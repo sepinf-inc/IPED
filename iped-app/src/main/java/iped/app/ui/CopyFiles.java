@@ -22,7 +22,6 @@ import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
 import java.util.ArrayList;
 
 import javax.swing.JFileChooser;
@@ -85,7 +84,6 @@ public class CopyFiles extends SwingWorker<Boolean, Integer> implements Property
 
                 IItem e = App.get().appCase.getItemByItemId(item);
                 String dstName = Util.getValidFilename(Util.getNameWithTrueExt(e));
-                InputStream in = e.getBufferedInputStream();
 
                 File dst = new File(subdir, dstName);
                 int num = 1;
@@ -95,9 +93,7 @@ public class CopyFiles extends SwingWorker<Boolean, Integer> implements Property
 
                 LOGGER.info("Exporting file " + e.getPath()); //$NON-NLS-1$
 
-                IOUtil.copyInputStreamToPath(in, dst.toPath());
-
-                in.close();
+                IOUtil.copyItemToPath(e, dst.toPath());
 
                 if (e.getModDate() != null)
                     dst.setLastModified(e.getModDate().getTime());

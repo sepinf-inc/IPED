@@ -32,6 +32,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.ByteBuffer;
 import java.nio.channels.Channels;
+import java.nio.channels.ClosedByInterruptException;
 import java.nio.channels.FileChannel;
 import java.nio.channels.ReadableByteChannel;
 import java.nio.file.Files;
@@ -324,6 +325,17 @@ public class IOUtil {
     }
 
     public static void copyFile(File origem, File destino, boolean append) throws IOException {
+        if (!append) {
+            try {
+                copyFileToPath(origem.toPath(), destino.toPath());
+            } catch (ClosedByInterruptException e) {
+                // incomplete copy is deleted below
+            }
+            if (Thread.currentThread().isInterrupted() && !destino.delete()) {
+                throw new IOException("Fail to delete " + destino.getPath());
+            }
+            return;
+        }
         InputStream in = new BufferedInputStream(new FileInputStream(origem));
         OutputStream out = new BufferedOutputStream(new FileOutputStream(destino, append));
         if (append)
@@ -348,6 +360,8 @@ public class IOUtil {
         }
     }
 
+    private static final boolean IS_WINDOWS = System.getProperty("os.name").toLowerCase().startsWith("windows");
+
     private static final int COPY_BUFFER_SIZE = 1 << 20;
 
     // reused by each thread, allocating a direct buffer per file is expensive when copying many small files
@@ -370,6 +384,54 @@ public class IOUtil {
                 }
                 buffer.clear();
             }
+        }
+    }
+
+    /**
+     * Copies the content of a file to the destination, replacing it if it exists.
+     * The attributes of the source file are not copied.
+     * 
+     * Except on Windows, the transfer is delegated to the OS, which allows
+     * copy-on-write clones in file systems like BTRFS and XFS when running on Java
+     * 21 or newer. On Windows the JDK would use memory mapped I/O for that, turning
+     * read errors into InternalError, so the file is copied through a stream.
+     */
+    public static void copyFileToPath(Path in, Path out) throws IOException {
+        if (IS_WINDOWS) {
+            try (InputStream is = new BufferedInputStream(Files.newInputStream(in), COPY_BUFFER_SIZE)) {
+                copyInputStreamToPath(is, out);
+            }
+            return;
+        }
+        try (FileChannel srcChannel = FileChannel.open(in, StandardOpenOption.READ);
+                FileChannel destChannel = FileChannel.open(out, StandardOpenOption.CREATE, StandardOpenOption.WRITE,
+                        StandardOpenOption.TRUNCATE_EXISTING)) {
+            long size = srcChannel.size();
+            long position = 0;
+            while (position < size) {
+                long transferred = srcChannel.transferTo(position, size - position, destChannel);
+                if (transferred <= 0) {
+                    // source file was truncated during the copy
+                    break;
+                }
+                position += transferred;
+            }
+        }
+    }
+
+    /**
+     * Copies the content of an item to the destination, replacing it if it exists.
+     * If the item is backed by a regular file, the file is copied directly, see
+     * {@link #copyFileToPath(Path, Path)}. Otherwise the item stream is copied.
+     */
+    public static void copyItemToPath(IItemReader item, Path out) throws IOException {
+        File file = hasFile(item) ? getFile(item) : null;
+        if (file != null && file.isFile()) {
+            copyFileToPath(file.toPath(), out);
+            return;
+        }
+        try (InputStream in = item.getBufferedInputStream()) {
+            copyInputStreamToPath(in, out);
         }
     }
 
