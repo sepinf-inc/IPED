@@ -89,9 +89,11 @@ public class SignalParser extends SQLite3DBParser {
     public static final MediaType SIGNAL_CHAT    = MediaType.application("x-signal-chat");
     public static final MediaType SIGNAL_MESSAGE = MediaType.parse("message/x-signal-message");
     public static final MediaType SIGNAL_ATTACHMENT = MediaType.parse("message/x-signal-attachment");
+    // A file of app_parts as found on the device, matched by its name
+    public static final MediaType SIGNAL_ATTACHMENT_ENCRYPTED = MediaType.application("x-signal-attachment-encrypted");
 
     private static final Set<MediaType> SUPPORTED_TYPES = MediaType.set(SIGNAL_DB, SIGNAL_DB_ENCRYPTED, SIGNAL_DB_F,
-            SIGNAL_DB_ENCRYPTED_F);
+            SIGNAL_DB_ENCRYPTED_F, SIGNAL_ATTACHMENT_ENCRYPTED);
 
     // Attachment files sit in app_parts, next to the databases folder of the app
     private static final String DATABASES_DIR = "/databases/";
@@ -127,6 +129,17 @@ public class SignalParser extends SQLite3DBParser {
     public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
 
+        String contentType = metadata.get(StandardParser.INDEXER_CONTENT_TYPE);
+        if (SIGNAL_ATTACHMENT_ENCRYPTED.toString().equals(contentType)) {
+            // Only inside Signal's own folder: other apps may name files alike
+            ItemInfo info = context.get(ItemInfo.class);
+            String path = info != null ? info.getPath().replace('\\', '/') : "";
+            if (path.contains(SIGNAL_PACKAGE + "/" + PARTS_DIR))
+                throw new EncryptedDocumentException("Signal attachment file, encrypted on the device; when the "
+                        + "attachment key is in the case, its decrypted copy is extracted from signal.db");
+            return;
+        }
+
         EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class,
                 new ParsingEmbeddedDocumentExtractor(context));
 
@@ -135,7 +148,6 @@ public class SignalParser extends SQLite3DBParser {
 
         IItemSearcher searcher = context.get(IItemSearcher.class);
         IItemReader dbItem = context.get(IItemReader.class);
-        String contentType = metadata.get(StandardParser.INDEXER_CONTENT_TYPE);
         boolean attachmentsPass = !SIGNAL_DB_F.toString().equals(contentType)
                 && !SIGNAL_DB_ENCRYPTED_F.toString().equals(contentType);
         // Outside the processing there is no case to find the attachment files in: the
@@ -791,12 +803,19 @@ public class SignalParser extends SQLite3DBParser {
         }
     }
 
-    /** E.g. "[Attachment: photo.jpg]", or null when the message has none. */
+    /**
+     * E.g. "[Attachment: photo.jpg]", or null when the message has none. Contact cards
+     * count too: like attachments, they are the content of a message with no text.
+     */
     static String attachmentsLabel(SignalMessage m) {
         StringBuilder sb = new StringBuilder();
         for (SignalAttachment a : m.getAttachments()) {
             sb.append(sb.length() == 0 ? "" : " ");
             sb.append(a.isQuote() ? "[Quoted attachment: " : "[Attachment: ").append(a.getLabel()).append("]");
+        }
+        for (String contact : m.getSharedContacts()) {
+            sb.append(sb.length() == 0 ? "" : " ");
+            sb.append("[Shared contact: ").append(contact).append("]");
         }
         return sb.length() > 0 ? sb.toString() : null;
     }

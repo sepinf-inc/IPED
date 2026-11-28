@@ -403,6 +403,11 @@
         <sub-class-of type="message/x-chat-message"/>
     </mime-type>
 
+    <!-- Attachment file kept encrypted by Signal under app_parts -->
+    <mime-type type="application/x-signal-attachment-encrypted">
+        <glob pattern="part*.mms"/>
+    </mime-type>
+
     <mime-type type="message/x-signal-attachment">
         <sub-class-of type="message/x-signal-message"/>
     </mime-type>

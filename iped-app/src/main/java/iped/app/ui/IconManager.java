@@ -313,6 +313,7 @@ public class IconManager {
             mimeIconMap.put("application/x-signal-chat", icon);
             mimeIconMap.put("message/x-signal-message", icon);
             mimeIconMap.put("message/x-signal-attachment", icon);
+            mimeIconMap.put("application/x-signal-attachment-encrypted", icon);
         }
 
         icon = availableIconsMap.get("snapchat");

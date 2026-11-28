@@ -180,23 +180,42 @@ public class SignalParserTest extends AbstractPkgTest {
                 tracker.messageBodies.contains(expected));
     }
 
+    /** The indexed body of a call, in the language of the processing. */
+    private static String call(String key, String outcomeKey) {
+        String text = SignalEvents.text(key);
+        if (outcomeKey != null)
+            text += " (" + SignalEvents.text(outcomeKey) + ")";
+        return "[" + text + "]";
+    }
+
+    private static boolean isCallBody(String body) {
+        for (String key : new String[] { "Call.IncomingVoice", "Call.IncomingVideo", "Call.OutgoingVoice",
+                "Call.OutgoingVideo", "Call.MissedVoice", "Call.MissedVideo", "Call.DeclinedVoice",
+                "Call.DeclinedVideo", "Call.UnansweredVoice", "Call.UnansweredVideo", "Call.Group",
+                "Call.IncomingGroup", "Call.OutgoingGroup", "Call.MissedGroup" })
+            if (body.startsWith("[" + SignalEvents.text(key) + " (") || body.equals("[" + SignalEvents.text(key) + "]"))
+                return true;
+        return false;
+    }
+
     public void testCallBodyLabels() throws Exception {
         // Calls come from the call table, which knows direction, media and outcome
         EmbeddedSignalParser tracker = parse(true);
         assertTrue("Outgoing audio call must describe its outcome",
-                tracker.messageBodies.contains("[Outgoing audio call (accepted)]"));
+                tracker.messageBodies.contains(call("Call.OutgoingVoice", "Call.Outcome.Accepted")));
         assertTrue("Incoming missed call must be described as missed",
-                tracker.messageBodies.contains("[Incoming audio call (missed)]"));
+                tracker.messageBodies.contains(call("Call.MissedVoice", null)));
         assertTrue("Group call must be described as such",
-                tracker.messageBodies.contains("[Outgoing group call (accepted)]"));
+                tracker.messageBodies.contains(call("Call.OutgoingGroup", "Call.Outcome.Accepted")));
     }
 
     public void testCallWhosePeerHasNoConversationIsExtracted() throws Exception {
         // Signal keeps call link calls in the calls tab without creating a conversation,
         // so reading the call table per conversation alone would never see them
         EmbeddedSignalParser tracker = parse(true);
-        assertTrue("A call whose peer has no thread must still be extracted",
-                tracker.messageBodies.contains("[Outgoing call link call (accepted)]"));
+        // Signal describes call link calls as group calls; recipient 8 has no thread
+        assertEquals("A call whose peer has no thread must still be extracted", 2,
+                tracker.messageBodies.stream().filter(call("Call.OutgoingGroup", "Call.Outcome.Accepted")::equals).count());
     }
 
     public void testCallWithoutMessageRowIsExtracted() throws Exception {
@@ -204,16 +223,17 @@ public class SignalParserTest extends AbstractPkgTest {
         // call table: reading messages alone would lose it
         EmbeddedSignalParser tracker = parse(true);
         assertTrue("Call with no message row must still be extracted",
-                tracker.messageBodies.contains("[Incoming video call (declined)]"));
+                tracker.messageBodies.contains(call("Call.DeclinedVideo", null)));
     }
 
     public void testCallsAreNotCountedTwice() throws Exception {
         // Call rows exist in both tables; they must be read from the call table only
         EmbeddedSignalParser tracker = parse(true);
-        long callBodies = tracker.messageBodies.stream().filter(b -> b.contains(" call (")).count();
-        assertEquals("Each call must produce exactly one message", 7, callBodies);
+        // 8 rows in the call table, plus message row 12, which has none
+        long callBodies = tracker.messageBodies.stream().filter(SignalParserTest::isCallBody).count();
+        assertEquals("Each call must produce exactly one message", 9, callBodies);
         assertTrue("A generic group call event carries no outcome in its label",
-                tracker.messageBodies.contains("[group call]"));
+                tracker.messageBodies.contains(call("Call.Group", null)));
     }
 
     public void testCallRowWithoutCallTableEntryIsKept() throws Exception {
@@ -221,7 +241,7 @@ public class SignalParserTest extends AbstractPkgTest {
         // still be extracted, since only rows a call row points to are replaced
         EmbeddedSignalParser tracker = parse(true);
         assertTrue("Call present only in the message table must be kept",
-                tracker.messageBodies.contains("[Missed Call]"));
+                tracker.messageBodies.contains(call("Call.MissedVideo", null)));
     }
 
     public void testGroupCallWithoutRingerHasNoSender() throws Exception {
@@ -240,7 +260,7 @@ public class SignalParserTest extends AbstractPkgTest {
         assertTrue("Incoming group call must be attributed to the ringer",
                 tracker.messageFroms.contains(ALICE_FULL_ID));
         assertTrue("Incoming group call must be described as a group call",
-                tracker.messageBodies.contains("[Incoming group call (accepted)]"));
+                tracker.messageBodies.contains(call("Call.IncomingGroup", "Call.Outcome.Accepted")));
     }
 
     public void testSentMessagesUseBaseSentType() throws Exception {

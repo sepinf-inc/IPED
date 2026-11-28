@@ -38,6 +38,8 @@ public class SignalMessage {
     private String systemDetail;
     private List<SignalAttachment> attachments = new ArrayList<>();
     private List<SignalReaction> reactions = new ArrayList<>();
+    // Contact cards sent in the message, each already described as text
+    private List<String> sharedContacts = new ArrayList<>();
     // The message this one replies to: its date_sent, author and a copy of its text,
     // kept by Signal even when the original is gone (quoteMissing)
     private long quoteId;
@@ -54,6 +56,8 @@ public class SignalMessage {
     public List<SignalAttachment> getAttachments() { return attachments; }
 
     public List<SignalReaction> getReactions() { return reactions; }
+
+    public List<String> getSharedContacts() { return sharedContacts; }
 
     public long getQuoteId() { return quoteId; }
     public void setQuoteId(long quoteId) { this.quoteId = quoteId; }

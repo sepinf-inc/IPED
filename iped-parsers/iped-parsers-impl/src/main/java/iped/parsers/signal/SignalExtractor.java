@@ -30,6 +30,7 @@ public class SignalExtractor {
             "profile_joined_name, system_joined_name, group_id";
 
     private static final String COL_ACI = "aci";
+    private static final String COL_PNI = "pni";
     private static final String COL_USERNAME = "username";
 
     private static final String SELECT_THREADS_COLUMNS = "SELECT _id, recipient_id, date";
@@ -64,6 +65,12 @@ public class SignalExtractor {
     private static final String COL_QUOTE_AUTHOR = "quote_author";
     private static final String COL_QUOTE_BODY = "quote_body";
     private static final String COL_QUOTE_MISSING = "quote_missing";
+    // Details of conversation events, a serialized MessageExtras (protobuf)
+    private static final String COL_MESSAGE_EXTRAS = "message_extras";
+    // Timer of a disappearing messages change
+    private static final String COL_EXPIRES_IN = "expires_in";
+    // Contact cards, as JSON
+    private static final String COL_SHARED_CONTACTS = "shared_contacts";
 
     private static final String SELECT_REACTIONS =
             "SELECT message_id, author_id, emoji, date_sent FROM reaction ORDER BY message_id, date_sent, _id";
@@ -97,33 +104,18 @@ public class SignalExtractor {
     // The call table (since Signal 6.7) holds every call event with its direction and
     // outcome. Its message_id is nullable, so calls with no row in the message table
     // exist and would be missed if only messages were read.
-    private static final String SELECT_CALLS =
-            "SELECT _id, message_id, peer, type, direction, event, timestamp, ringer " +
-            "FROM call WHERE peer = ? ORDER BY timestamp ASC";
+    // The body of a group call's message row holds its GroupCallUpdateDetails
+    private static final String SELECT_CALLS_COLUMNS =
+            "SELECT c._id, c.message_id, c.peer, c.type, c.direction, c.event, c.timestamp, c.ringer, " +
+            "m.body AS message_body";
+    private static final String SELECT_CALLS_TAIL =
+            " FROM call c LEFT JOIN message m ON m._id = c.message_id WHERE c.peer = ? ORDER BY c.timestamp ASC";
+    private static final String COL_LOCAL_JOINED = "local_joined";
+    private static final String COL_GROUP_CALL_ACTIVE = "group_call_active";
 
     // MessageTypes.BASE_TYPE_MASK in Signal-Android: the lower 5 bits of the type
     // column hold the base type, the remaining bits are flags.
     private static final long BASE_TYPE_MASK = 0x1F;
-
-    // Flags above the base type (MessageTypes.java). A group update or a timer change is
-    // stored as BASE_INBOX_TYPE with one of these set, so the base type alone would make
-    // them look like ordinary incoming messages.
-    private static final long GROUP_UPDATE_BIT = 0x10000;
-    private static final long GROUP_LEAVE_BIT = 0x20000;
-    private static final long GROUP_V2_BIT = 0x80000;
-    private static final long EXPIRATION_TIMER_UPDATE_BIT = 0x40000;
-    private static final long KEY_EXCHANGE_BIT = 0x8000;
-    private static final long END_SESSION_BIT = 0x400000;
-
-    // CallTable.Type / Direction / Event codes in Signal-Android
-    private static final int CALL_TYPE_AUDIO = 0, CALL_TYPE_VIDEO = 1, CALL_TYPE_GROUP = 3,
-            CALL_TYPE_AD_HOC = 4;
-    private static final int CALL_DIRECTION_OUTGOING = 1;
-    private static final int CALL_EVENT_ONGOING = 0, CALL_EVENT_ACCEPTED = 1,
-            CALL_EVENT_NOT_ACCEPTED = 2, CALL_EVENT_MISSED = 3, CALL_EVENT_DELETE = 4,
-            CALL_EVENT_GENERIC_GROUP = 5, CALL_EVENT_JOINED = 6, CALL_EVENT_RINGING = 7,
-            CALL_EVENT_DECLINED = 8, CALL_EVENT_OUTGOING_RING = 9,
-            CALL_EVENT_MISSED_NOTIFICATION_PROFILE = 10;
 
     private static final String VALIDATE_TABLES =
             "SELECT COUNT(*) FROM sqlite_master WHERE type='table' " +
@@ -143,6 +135,9 @@ public class SignalExtractor {
     private Map<Long, SignalContact> recipients;
     private Map<Long, List<SignalAttachment>> attachments;
     private Map<Long, List<SignalReaction>> reactions;
+    private SignalContact selfContact;
+    private boolean selfResolved;
+    private SignalEvents events;
 
     public SignalExtractor(Connection connection, String itemPath) {
         this.connection = connection;
@@ -155,6 +150,14 @@ public class SignalExtractor {
      * messages exist or the recipient cannot be resolved.
      */
     public SignalContact findSelfContact() {
+        if (!selfResolved) {
+            selfContact = querySelfContact();
+            selfResolved = true;
+        }
+        return selfContact;
+    }
+
+    private SignalContact querySelfContact() {
         try (Statement st = connection.createStatement();
              ResultSet rs = st.executeQuery(SELECT_SELF_ID)) {
             if (rs.next()) {
@@ -220,78 +223,12 @@ public class SignalExtractor {
     }
 
     private static SignalMessage.MessageType callMessageType(int type, int direction, int event) {
-        if (event == CALL_EVENT_MISSED || event == CALL_EVENT_MISSED_NOTIFICATION_PROFILE)
+        if (event == SignalEvents.CALL_EVENT_MISSED || event == SignalEvents.CALL_EVENT_MISSED_NOTIFICATION_PROFILE)
             return SignalMessage.MessageType.CALL_MISSED;
-        if (type == CALL_TYPE_GROUP || type == CALL_TYPE_AD_HOC)
+        if (type == SignalEvents.CALL_TYPE_GROUP || type == SignalEvents.CALL_TYPE_AD_HOC)
             return SignalMessage.MessageType.CALL_GROUP;
-        return direction == CALL_DIRECTION_OUTGOING ? SignalMessage.MessageType.CALL_OUTGOING
+        return direction == SignalEvents.CALL_DIRECTION_OUTGOING ? SignalMessage.MessageType.CALL_OUTGOING
                 : SignalMessage.MessageType.CALL_INCOMING;
-    }
-
-    /** What kind of event a flagged row records, or null when it is a plain message. */
-    private static String systemDescription(long rawType) {
-        if ((rawType & GROUP_UPDATE_BIT) != 0) {
-            // MessageTypes.isGroupQuit: the leave bit only means a quit on a v1 group; on a
-            // v2 group leaving arrives as an ordinary group update
-            boolean quit = (rawType & GROUP_LEAVE_BIT) != 0 && (rawType & GROUP_V2_BIT) == 0;
-            return quit ? "Left the group" : "Group updated";
-        }
-        if ((rawType & EXPIRATION_TIMER_UPDATE_BIT) != 0)
-            return "Disappearing messages timer changed";
-        if ((rawType & END_SESSION_BIT) != 0)
-            return "Secure session ended";
-        if ((rawType & KEY_EXCHANGE_BIT) != 0)
-            return "Encryption key exchange";
-
-        // Base types that are events rather than messages (MessageTypes.java)
-        switch ((int) (rawType & BASE_TYPE_MASK)) {
-            case 4:  return "Joined Signal";
-            case 5:  return "Message not supported by this Signal version";
-            case 6:  return "Invalid message";
-            case 7:  return "Profile changed";
-            case 9:  return "Group migrated to a new version";
-            case 13: return "Message could not be decrypted";
-            case 14: return "Phone number changed";
-            case 16: return "Conversations merged";
-            case 17: return "SMS export";
-            case 18: return "Session switched over";
-            default: return null;
-        }
-    }
-
-    /** Human readable description of a call event, e.g. "Incoming video call (declined)". */
-    private static String callDescription(int type, int direction, int event) {
-        StringBuilder sb = new StringBuilder(48);
-        if (event != CALL_EVENT_GENERIC_GROUP)
-            sb.append(direction == CALL_DIRECTION_OUTGOING ? "Outgoing " : "Incoming ");
-        switch (type) {
-            case CALL_TYPE_VIDEO:  sb.append("video call"); break;
-            case CALL_TYPE_GROUP:  sb.append("group call"); break;
-            case CALL_TYPE_AD_HOC: sb.append("call link call"); break;
-            case CALL_TYPE_AUDIO:
-            default:               sb.append("audio call"); break;
-        }
-        String outcome = callOutcome(event);
-        if (outcome != null)
-            sb.append(" (").append(outcome).append(")");
-        return sb.toString();
-    }
-
-    private static String callOutcome(int event) {
-        switch (event) {
-            case CALL_EVENT_ONGOING:       return "ongoing";
-            case CALL_EVENT_ACCEPTED:      return "accepted";
-            case CALL_EVENT_NOT_ACCEPTED:  return "not accepted";
-            case CALL_EVENT_MISSED:        return "missed";
-            case CALL_EVENT_MISSED_NOTIFICATION_PROFILE: return "missed, notification profile";
-            case CALL_EVENT_DELETE:        return "deleted";
-            case CALL_EVENT_GENERIC_GROUP: return null; // the call type already says it
-            case CALL_EVENT_JOINED:        return "joined";
-            case CALL_EVENT_RINGING:       return "ringing";
-            case CALL_EVENT_DECLINED:      return "declined";
-            case CALL_EVENT_OUTGOING_RING: return "ringing";
-            default:                       return null;
-        }
     }
 
     /** All columns the queries need must be there, or the case would come out empty. */
@@ -323,6 +260,13 @@ public class SignalExtractor {
         return loadThreads(recipients());
     }
 
+    /** Describes conversation events, from the point of view of the device owner. */
+    private SignalEvents events() {
+        if (events == null)
+            events = new SignalEvents(recipients(), findSelfContact());
+        return events;
+    }
+
     /** The recipient table, loaded once per database. */
     private Map<Long, SignalContact> recipients() {
         if (recipients == null)
@@ -333,7 +277,7 @@ public class SignalExtractor {
     private Map<Long, SignalContact> loadRecipients() {
         Map<Long, SignalContact> map = new HashMap<>();
         List<String> optional = new ArrayList<>();
-        for (String column : new String[] { COL_ACI, COL_USERNAME }) {
+        for (String column : new String[] { COL_ACI, COL_PNI, COL_USERNAME }) {
             if (hasColumn("recipient", column))
                 optional.add(column);
         }
@@ -356,6 +300,8 @@ public class SignalExtractor {
                         rs.getString("group_id"));
                 if (optional.contains(COL_ACI))
                     c.setAci(rs.getString(COL_ACI));
+                if (optional.contains(COL_PNI))
+                    c.setPni(rs.getString(COL_PNI));
                 if (optional.contains(COL_USERNAME))
                     c.setUsername(rs.getString(COL_USERNAME));
                 map.put(id, c);
@@ -407,7 +353,7 @@ public class SignalExtractor {
                         ? loadCalls(threadId, recipientId, recipients, replacedMessageIds)
                         : new ArrayList<>();
 
-                List<SignalMessage> messages = loadMessages(threadId, recipients, replacedMessageIds);
+                List<SignalMessage> messages = loadMessages(threadId, contact, recipients, replacedMessageIds);
                 messages.addAll(calls);
                 // SQLite sorts rows with no usable date first; keep that order here so the
                 // report does not depend on whether the database has a call table
@@ -416,8 +362,10 @@ public class SignalExtractor {
                 chat.setMessages(messages);
 
                 // Groups are kept even when empty, since their membership is evidence on
-                // its own; 1:1 threads only when they have messages or an identified contact
-                if (!chat.getMessages().isEmpty() || contact.isGroup() || contact.isIdentified()) {
+                // its own; 1:1 threads only when they have messages or the contact is an
+                // account: Signal's release notes channel, a local recipient, holds stories
+                // only and would otherwise become an empty conversation
+                if (!chat.getMessages().isEmpty() || contact.isGroup() || contact.hasAccountId()) {
                     chats.add(chat);
                 }
             }
@@ -514,7 +462,11 @@ public class SignalExtractor {
     private List<SignalMessage> loadCalls(long threadId, long peerRecipientId,
             Map<Long, SignalContact> recipients, Set<Long> replacedMessageIds) {
         List<SignalMessage> calls = new ArrayList<>();
-        try (PreparedStatement st = connection.prepareStatement(SELECT_CALLS)) {
+        boolean hasLocalJoined = hasColumn("call", COL_LOCAL_JOINED);
+        boolean hasGroupCallActive = hasColumn("call", COL_GROUP_CALL_ACTIVE);
+        String sql = SELECT_CALLS_COLUMNS + (hasLocalJoined ? ", c." + COL_LOCAL_JOINED : "")
+                + (hasGroupCallActive ? ", c." + COL_GROUP_CALL_ACTIVE : "") + SELECT_CALLS_TAIL;
+        try (PreparedStatement st = connection.prepareStatement(sql)) {
             st.setLong(1, peerRecipientId);
             try (ResultSet rs = st.executeQuery()) {
                 while (rs.next()) {
@@ -527,14 +479,18 @@ public class SignalExtractor {
 
                     SignalMessage m = new SignalMessage();
                     m.setMessageType(callMessageType(type, direction, event));
-                    m.setCallDetail(callDescription(type, direction, event));
-                    m.setFromMe(direction == CALL_DIRECTION_OUTGOING);
+                    m.setCallDetail(events().describeCall(type, direction, event, rs.getString("message_body"),
+                            // Without the column, whether the owner joined is unknown: the
+                            // call is then not taken for a missed one
+                            !hasLocalJoined || rs.getInt(COL_LOCAL_JOINED) != 0,
+                            hasGroupCallActive && rs.getInt(COL_GROUP_CALL_ACTIVE) != 0));
+                    m.setFromMe(direction == SignalEvents.CALL_DIRECTION_OUTGOING);
                     if (!m.isFromMe()) {
                         // On a group thread the peer is the group itself; the caller is the
                         // ringer, and is left unset when the column is absent or null
                         long ringer = rs.getLong("ringer");
                         boolean hasRinger = !rs.wasNull();
-                        boolean groupCall = type == CALL_TYPE_GROUP || type == CALL_TYPE_AD_HOC;
+                        boolean groupCall = type == SignalEvents.CALL_TYPE_GROUP || type == SignalEvents.CALL_TYPE_AD_HOC;
                         // On a group thread the peer is the group, so the caller comes from
                         // the ringer column, which Signal only fills for ring events; with
                         // no ringer the caller was simply not recorded and stays unset
@@ -656,7 +612,8 @@ public class SignalExtractor {
             optionalMessageColumns = new ArrayList<>();
             for (String column : new String[] { COL_LATEST_REVISION, COL_REMOTE_DELETED,
                     COL_STORY_TYPE, COL_PARENT_STORY, COL_SCHEDULED_DATE, COL_DELETED_BY,
-                    COL_VIEW_ONCE, COL_QUOTE_ID, COL_QUOTE_AUTHOR, COL_QUOTE_BODY, COL_QUOTE_MISSING }) {
+                    COL_VIEW_ONCE, COL_QUOTE_ID, COL_QUOTE_AUTHOR, COL_QUOTE_BODY, COL_QUOTE_MISSING,
+                    COL_MESSAGE_EXTRAS, COL_EXPIRES_IN, COL_SHARED_CONTACTS }) {
                 if (hasColumn("message", column))
                     optionalMessageColumns.add(column);
             }
@@ -664,8 +621,8 @@ public class SignalExtractor {
         return optionalMessageColumns;
     }
 
-    private List<SignalMessage> loadMessages(long threadId, Map<Long, SignalContact> recipients,
-            Set<Long> replacedMessageIds) {
+    private List<SignalMessage> loadMessages(long threadId, SignalContact threadContact,
+            Map<Long, SignalContact> recipients, Set<Long> replacedMessageIds) {
         List<SignalMessage> messages = new ArrayList<>();
         List<String> optional = optionalMessageColumns();
         StringBuilder sql = new StringBuilder(SELECT_MESSAGES_COLUMNS);
@@ -751,10 +708,22 @@ public class SignalExtractor {
                     long rawType = rs.getLong("type");
                     SignalMessage.MessageType msgType = classifyMessageType(rawType);
                     m.setMessageType(msgType);
-                    m.setSystemDetail(systemDescription(rawType));
                     // outgoing calls are initiated by self; missed/incoming are from the other party
                     m.setFromMe(msgType == SignalMessage.MessageType.OUTGOING
                             || msgType == SignalMessage.MessageType.CALL_OUTGOING);
+                    if (msgType != SignalMessage.MessageType.OUTGOING && msgType != SignalMessage.MessageType.INCOMING) {
+                        // Events and calls: the body holds serialized details, not text
+                        String description = events().describe(rawType, m.getBody(),
+                                optional.contains(COL_MESSAGE_EXTRAS) ? rs.getBytes(COL_MESSAGE_EXTRAS) : null,
+                                optional.contains(COL_EXPIRES_IN) ? rs.getLong(COL_EXPIRES_IN) : 0,
+                                m.getSender(), threadContact, threadContact != null && threadContact.isGroup());
+                        if (msgType == SignalMessage.MessageType.SYSTEM)
+                            m.setSystemDetail(description);
+                        else
+                            m.setCallDetail(description);
+                    }
+                    if (optional.contains(COL_SHARED_CONTACTS))
+                        m.getSharedContacts().addAll(SignalSharedContacts.describe(rs.getString(COL_SHARED_CONTACTS)));
 
                     // Should revisions of an edited message share a date_sent, the latest
                     // revision is preferred
@@ -780,8 +749,18 @@ public class SignalExtractor {
     // Signal message type classification based on the lower 5 bits.
     // Values taken from MessageTypes.java (BASE_TYPE_MASK area) in Signal-Android.
     private static SignalMessage.MessageType classifyMessageType(long rawType) {
+        // Calls are compared with the whole type, as Signal's MessageTypes does
+        if (rawType == 12)
+            return SignalMessage.MessageType.CALL_GROUP;
+        if (SignalEvents.isCall(rawType)) {
+            if (rawType == 1 || rawType == 10)
+                return SignalMessage.MessageType.CALL_INCOMING;
+            if (rawType == 2 || rawType == 11)
+                return SignalMessage.MessageType.CALL_OUTGOING;
+            return SignalMessage.MessageType.CALL_MISSED;
+        }
         // Event rows come with an ordinary base type and a flag: they are not messages
-        if (systemDescription(rawType) != null)
+        if (SignalEvents.isEvent(rawType))
             return SignalMessage.MessageType.SYSTEM;
 
         switch ((int) (rawType & BASE_TYPE_MASK)) {
@@ -795,20 +774,8 @@ public class SignalExtractor {
             case 26: // BASE_PENDING_INSECURE_SMS_FALLBACK
             case 28: // BASE_SENDING_SKIPPED_TYPE
                 return SignalMessage.MessageType.OUTGOING;
-            case 1:  // INCOMING_AUDIO_CALL_TYPE
-            case 10: // INCOMING_VIDEO_CALL_TYPE
-                return SignalMessage.MessageType.CALL_INCOMING;
-            case 2:  // OUTGOING_AUDIO_CALL_TYPE
-            case 11: // OUTGOING_VIDEO_CALL_TYPE
-                return SignalMessage.MessageType.CALL_OUTGOING;
-            case 3:  // MISSED_AUDIO_CALL_TYPE
-            case 8:  // MISSED_VIDEO_CALL_TYPE
-                return SignalMessage.MessageType.CALL_MISSED;
-            case 12: // GROUP_CALL_TYPE
-                return SignalMessage.MessageType.CALL_GROUP;
             default:
-                // JOINED_TYPE, UNSUPPORTED_MESSAGE_TYPE, BASE_DRAFT_TYPE, profile
-                // changes, group updates and every other event message
+                // BASE_DRAFT_TYPE and any base type of a newer version
                 return SignalMessage.MessageType.SYSTEM;
         }
     }

@@ -14,6 +14,7 @@ public class SignalContact {
     // Signal account identifier and username. Since phone number privacy (2024) a contact
     // may have no phone number at all, and these are then the only stable identifiers.
     private String aci;
+    private String pni;
     private String username;
 
     public SignalContact(long id, String phone, String profileGivenName, String profileFamilyName,
@@ -35,6 +36,29 @@ public class SignalContact {
         this.aci = aci;
     }
 
+    public String getAci() {
+        return aci;
+    }
+
+    /** Phone number identity, "PNI:" followed by a UUID in the recipient table. */
+    public String getPni() {
+        return pni;
+    }
+
+    public void setPni(String pni) {
+        this.pni = pni;
+    }
+
+    /**
+     * True when the recipient is a Signal account or a phone number: something outside this
+     * database identifies it. Signal's release notes channel, for one, is a local recipient
+     * with a name only.
+     */
+    public boolean hasAccountId() {
+        return (phone != null && !phone.isBlank()) || (aci != null && !aci.isBlank())
+                || (username != null && !username.isBlank());
+    }
+
     public void setUsername(String username) {
         this.username = username;
     }
@@ -51,12 +75,12 @@ public class SignalContact {
         return groupId;
     }
 
-    /** Best available display name for this contact. */
     /** True when the recipient has any name or phone number of its own. */
     public boolean isIdentified() {
         return !getDisplayName().equals(UNKNOWN);
     }
 
+    /** Best available display name for this contact. */
     public String getDisplayName() {
         if (systemDisplayName != null && !systemDisplayName.isBlank())
             return systemDisplayName;

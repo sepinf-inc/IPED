@@ -103,15 +103,16 @@ public class ReportGenerator {
             SignalMessage m = all.get(current++);
             SignalMessage.MessageType type = m.getMessageType();
 
-            if (type == SignalMessage.MessageType.SYSTEM) {
-                messages.append(renderSystemMessage(m));
-                continue;
-            }
-
+            // Events start a new day too: they are dated like any message
             Date msgDate = m.getDateSent() != null ? m.getDateSent() : m.getDateReceived();
             if (msgDate != null && !isSameDay(lastDate, msgDate)) {
                 messages.append(renderDateSeparator(msgDate));
                 lastDate = msgDate;
+            }
+
+            if (type == SignalMessage.MessageType.SYSTEM) {
+                messages.append(renderSystemMessage(m));
+                continue;
             }
 
             messages.append(renderMessage(m, chat));
@@ -177,6 +178,9 @@ public class ReportGenerator {
         if (reply)
             sb.append(renderQuote(m));
         sb.append(bodyHtml);
+        for (String contact : m.getSharedContacts())
+            sb.append("<div class=\"attachment\"><span class=\"attachment-label\">&#128100; ")
+                    .append(escapeHtml(contact)).append("</span></div>");
         for (SignalAttachment a : m.getAttachments())
             if (!reply || !a.isQuote())
                 sb.append(renderAttachment(a));
@@ -260,8 +264,8 @@ public class ReportGenerator {
         else if (m.isScheduled())
             prefix = "<span class=\"revision-label\">[Scheduled, never sent]</span> ";
         if (m.getBody() == null) {
-            // The attachments below are the content
-            if (!m.getAttachments().isEmpty())
+            // The attachments or contact cards below are the content
+            if (!m.getAttachments().isEmpty() || !m.getSharedContacts().isEmpty())
                 return prefix.isEmpty() ? "" : "<div class=\"body\">" + prefix + "</div>";
             return "<div class=\"body attachment-label\">" + prefix + "[Empty message]</div>";
         }
@@ -334,6 +338,11 @@ public class ReportGenerator {
         // group updates, profile changes and merges, which would be shown as a blob
         String text = m.getSystemDetail() != null ? escapeHtml(m.getSystemDetail())
                 : m.getBody() != null ? escapeHtml(m.getBody()) : "System message";
+        // A group change can describe several updates, one per line
+        text = text.replace("\n", "<br/>");
+        Date date = m.getDateSent() != null ? m.getDateSent() : m.getDateReceived();
+        if (date != null)
+            text += " &middot; " + formatTime(date);
         // Also an anchor: a reply can quote an event row
         return "<div class=\"systemmessage\" id=\"m" + m.getId() + "\"><span>" + text + "</span></div>\n";
     }
