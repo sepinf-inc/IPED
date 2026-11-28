@@ -487,7 +487,8 @@ public class ReportGenerator {
         if (note != null)
             info.append(" - ").append(note);
         if (info.length() > 0)
-            out.append("<br/><span class=\"info\">").append(escapeHtml(info.toString())).append("</span><br/>\n");
+            // On its own line: the media above already ends one
+            out.append("<span class=\"info\">").append(escapeHtml(info.toString())).append("</span><br/>\n");
         if (a.getCaption() != null && !a.getCaption().isBlank())
             out.append(format(a.getCaption())).append("<br/>\n");
     }

@@ -125,3 +125,56 @@ body.signal #conversation .groupinfo {
 body.signal #conversation .groupinfo td {
 	vertical-align:top;
 }
+
+/* Room for the elements inside the bubbles: the shared style keeps them close */
+body.signal #conversation .incoming,
+body.signal #conversation .outgoing,
+body.signal #conversation .specialmessage {
+	padding:6px 10px;
+	line-height:1.3;
+}
+body.signal .name,
+body.signal .name_call {
+	display:inline-block;
+	padding-bottom:3px;
+}
+body.signal .quoteTo,
+body.signal .quoteFrom {
+	padding:4px 8px;
+	margin:2px 0px 6px 0px;
+}
+body.signal .quoteUser {
+	display:inline-block;
+	padding-bottom:2px;
+}
+body.signal .quoteImg {
+	padding:0px;
+	margin-left:8px;
+	border-radius:4px;
+}
+body.signal #conversation .thumb {
+	margin:3px 0px;
+	border-radius:4px;
+}
+body.signal span.info {
+	display:inline-block;
+	padding:1px 5px;
+	margin:3px 0px;
+	border-radius:3px;
+}
+body.signal #conversation .time {
+	margin-top:4px;
+}
+body.signal #conversation .systemmessage {
+	padding:6px 10px 20px 10px;
+	line-height:1.3;
+}
+body.signal #conversation .date {
+	padding:4px 10px;
+}
+body.signal #conversation .groupinfo {
+	padding:6px 10px;
+}
+body.signal .contact-table td {
+	padding:4px 8px;
+}
