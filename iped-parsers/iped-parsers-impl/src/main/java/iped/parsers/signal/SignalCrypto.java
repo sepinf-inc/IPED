@@ -242,4 +242,53 @@ public class SignalCrypto {
             throw new IOException(e);
         }
     }
+
+    // EncryptedCoder.MAGIC_BYTES: start of every file of Signal's Glide disk cache, in
+    // the clear and again as the first encrypted bytes
+    static final byte[] IMAGE_CACHE_MAGIC = { (byte) 0x91, (byte) 0x5e, (byte) 0x6d, (byte) 0xb4, (byte) 0x09,
+            (byte) 0xa6, (byte) 0x68, (byte) 0xbe, (byte) 0xe5, (byte) 0xb1, (byte) 0x1b, (byte) 0xd7, (byte) 0x29,
+            (byte) 0xe5, (byte) 0x04, (byte) 0xcc };
+    private static final int RANDOM_SIZE = 32;
+
+    /**
+     * Decrypts a file written with the random inline (ModernEncryptingPartOutputStream with
+     * inline = true), as the profile pictures of app_avatars: 32 random bytes, then the
+     * content in AES-CTR. Nothing in the file tells a wrong key apart.
+     */
+    public static byte[] decryptInline(byte[] data, byte[] modernKey) throws IOException {
+        if (data == null || data.length <= RANDOM_SIZE)
+            return null;
+        try (InputStream in = decryptAttachment(
+                new java.io.ByteArrayInputStream(data, RANDOM_SIZE, data.length - RANDOM_SIZE), modernKey,
+                Arrays.copyOf(data, RANDOM_SIZE))) {
+            return in.readAllBytes();
+        }
+    }
+
+    /** Whether the file is an encrypted file of Signal's image cache. */
+    public static boolean isImageCache(byte[] prefix) {
+        return prefix != null && prefix.length >= IMAGE_CACHE_MAGIC.length
+                && Arrays.equals(Arrays.copyOf(prefix, IMAGE_CACHE_MAGIC.length), IMAGE_CACHE_MAGIC);
+    }
+
+    /**
+     * Decrypts a file of Signal's Glide disk cache (EncryptedCoder): the magic, 32 random
+     * bytes, then the magic again and the content in AES-CTR. Returns null when the key is
+     * not the one that encrypted it: the encrypted magic then does not match.
+     */
+    public static byte[] decryptImageCache(byte[] data, byte[] modernKey) throws IOException {
+        int header = IMAGE_CACHE_MAGIC.length + RANDOM_SIZE;
+        if (!isImageCache(data) || data.length < header + IMAGE_CACHE_MAGIC.length)
+            return null;
+        byte[] random = Arrays.copyOfRange(data, IMAGE_CACHE_MAGIC.length, header);
+        byte[] plain;
+        try (InputStream in = decryptAttachment(new java.io.ByteArrayInputStream(data, header, data.length - header),
+                modernKey, random)) {
+            plain = in.readAllBytes();
+        }
+        if (plain.length < IMAGE_CACHE_MAGIC.length
+                || !Arrays.equals(Arrays.copyOf(plain, IMAGE_CACHE_MAGIC.length), IMAGE_CACHE_MAGIC))
+            return null;
+        return Arrays.copyOfRange(plain, IMAGE_CACHE_MAGIC.length, plain.length);
+    }
 }

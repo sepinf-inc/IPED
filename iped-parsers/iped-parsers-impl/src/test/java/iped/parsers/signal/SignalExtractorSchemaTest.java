@@ -46,9 +46,11 @@ public class SignalExtractorSchemaTest extends TestCase {
                 new SignalExtractor(connection, "test.db").isValidSignalDatabase());
     }
 
-    public void testRejectsSchemaWithLegacyRecipientId() throws Exception {
+    public void testAcceptsSchemaWithLegacyRecipientId() throws Exception {
+        // Before 6.19 recipient_id was the sender of incoming messages and the recipient of
+        // outgoing ones (V185_MessageRecipientsAndEditMessageMigration)
         createSchema("recipient_id");
-        assertFalse("Pre-6.19 schema should be rejected instead of yielding empty chats",
+        assertTrue("Signal 6.10 to 6.18 schemas should be accepted",
                 new SignalExtractor(connection, "test.db").isValidSignalDatabase());
     }
 

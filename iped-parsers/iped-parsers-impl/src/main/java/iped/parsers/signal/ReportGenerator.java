@@ -53,6 +53,106 @@ public class ReportGenerator {
         return f;
     });
 
+    /** Id of the element of a message in the report: "m" and the row id, negative for calls. */
+    static String anchor(SignalMessage m) {
+        return "m" + m.getId();
+    }
+
+    /** A date and time as the reports show them, with the UTC offset. */
+    static String formatDateTime(Date date) {
+        return date != null ? TIME_FMT.get().format(date) : "";
+    }
+
+    private static String text(String key, Object... args) {
+        return SignalEvents.text(key, args);
+    }
+
+    /** A page with the look of the conversations, holding the given block. */
+    private static byte[] page(String title, String body) {
+        final String escapedTitle = escapeHtml(title);
+        String html = PLACEHOLDER.matcher(TEMPLATE).replaceAll(mr -> {
+            switch (mr.group(1)) {
+                case "css":        return Matcher.quoteReplacement(CSS);
+                case "title":      return Matcher.quoteReplacement(escapedTitle);
+                case "messages":   return Matcher.quoteReplacement(body);
+                case "javascript": return Matcher.quoteReplacement(JS);
+                default:           return Matcher.quoteReplacement(mr.group(0));
+            }
+        });
+        return html.getBytes(StandardCharsets.UTF_8);
+    }
+
+    /** A card with a picture and a table of label and value rows; empty values are left out. */
+    private static String infoCard(byte[] avatar, List<String[]> rows) {
+        StringBuilder sb = new StringBuilder(512);
+        sb.append("<div class=\"info-card\">");
+        if (avatar != null && avatar.length > 0)
+            sb.append("<img class=\"avatar\" src=\"data:image/jpg;base64,")
+                    .append(Base64.getEncoder().encodeToString(avatar)).append("\"/>");
+        sb.append("<table class=\"info-table\">");
+        for (String[] row : rows) {
+            if (row[1] == null || row[1].isBlank())
+                continue;
+            sb.append("<tr><th>").append(escapeHtml(row[0])).append("</th><td>")
+                    .append(escapeHtml(row[1]).replace("\n", "<br/>")).append("</td></tr>");
+        }
+        sb.append("</table></div>\n");
+        return sb.toString();
+    }
+
+    private static String yesNo(boolean value) {
+        return text(value ? "Yes" : "No");
+    }
+
+    /** The page of a contact: names, identifiers and what Signal records about it. */
+    public byte[] generateContactHtml(SignalContact c) {
+        List<String[]> rows = new java.util.ArrayList<>();
+        rows.add(new String[] { text("Contact.Name"), c.getDisplayName() });
+        rows.add(new String[] { text("Contact.ProfileName"), c.getProfileName() });
+        rows.add(new String[] { text("Contact.SystemName"), c.getSystemName() });
+        rows.add(new String[] { text("Contact.Phone"), c.getPhone() });
+        rows.add(new String[] { text("Contact.Username"), c.getUsername() });
+        rows.add(new String[] { text("Contact.Aci"), c.getAci() });
+        rows.add(new String[] { text("Contact.Pni"), c.getPni() });
+        rows.add(new String[] { text("Contact.About"), c.getAbout() });
+        rows.add(new String[] { text("Contact.Note"), c.getNote() });
+        // RegisteredState: 1 registered, 2 not registered, 0 unknown
+        if (c.getRegistered() == 1 || c.getRegistered() == 2)
+            rows.add(new String[] { text("Contact.Registered"), yesNo(c.getRegistered() == 1) });
+        rows.add(new String[] { text("Contact.Blocked"), yesNo(c.isBlocked()) });
+        rows.add(new String[] { text("Contact.Hidden"), yesNo(c.isHidden()) });
+        return page("Signal Contact - " + c.getFullId(), infoCard(c.getAvatar(), rows));
+    }
+
+    /** The page of the owner's account, with the settings of the key-value store. */
+    public byte[] generateAccountHtml(SignalAccount account, SignalContact self, String name) {
+        List<String[]> rows = new java.util.ArrayList<>();
+        if (self != null) {
+            rows.add(new String[] { text("Contact.Name"), self.getDisplayName() });
+            rows.add(new String[] { text("Contact.About"), self.getAbout() });
+        }
+        for (String[] value : account.reportedValues())
+            rows.add(new String[] { text(value[0]), value[1] });
+        return page("Signal Account - " + name, infoCard(self != null ? self.getAvatar() : null, rows));
+    }
+
+    /** Details of a group, shown at the top of its conversation. */
+    private static String renderGroupInfo(SignalChat chat) {
+        List<String[]> rows = new java.util.ArrayList<>();
+        rows.add(new String[] { text("Group.Info.Description"), chat.getGroupDescription() });
+        if (chat.getGroupCreatedOnDevice() != null)
+            rows.add(new String[] { text("Group.Info.CreatedOnDevice"), formatDateTime(chat.getGroupCreatedOnDevice()) });
+        List<String> members = new java.util.ArrayList<>();
+        for (SignalContact member : chat.getParticipants()) {
+            boolean admin = chat.getAdmins().stream().anyMatch(a -> a.getId() == member.getId());
+            members.add(member.getFullId() + (admin ? " (" + text("Group.Info.Admin") + ")" : ""));
+        }
+        rows.add(new String[] { text("Group.Info.Members"), String.join("\n", members) });
+        rows.add(new String[] { text("Group.Info.Invited"), String.join("\n", chat.getInvited()) });
+        rows.add(new String[] { text("Group.Info.Requesting"), String.join("\n", chat.getRequesting()) });
+        return infoCard(chat.getContact() != null ? chat.getContact().getAvatar() : null, rows);
+    }
+
     /** One piece of a conversation report, and where the next piece starts. */
     public static class Fragment {
         private final byte[] html;
@@ -98,6 +198,8 @@ public class ReportGenerator {
 
         if (current > 0)
             messages.append(renderChatNote("Continuation of the previous conversation fragment"));
+        else if (chat.isGroupChat())
+            messages.append(renderGroupInfo(chat));
 
         while (current < all.size()) {
             SignalMessage m = all.get(current++);
@@ -163,7 +265,7 @@ public class ReportGenerator {
 
         StringBuilder sb = new StringBuilder(256);
         // The anchor a reply jumps to
-        sb.append("<div class=\"linha ").append(dirClass).append("\" id=\"m").append(m.getId()).append("\">");
+        sb.append("<div class=\"linha ").append(dirClass).append("\" id=\"").append(anchor(m)).append("\">");
         sb.append("<div class=\"").append(bubbleClass).append("\">");
 
         if (incoming && chat.isGroupChat()) {
@@ -173,6 +275,15 @@ public class ReportGenerator {
             }
         }
 
+        if (m.isStory())
+            sb.append("<div class=\"story-label\">").append(escapeHtml(text("Story.Label"))).append("</div>");
+        else if (m.isStoryReply()) {
+            sb.append("<div class=\"story-label\">").append(escapeHtml(text("Story.Reply")));
+            SignalMessage story = m.getRepliedStory();
+            if (story != null && story.getBody() != null && !story.getBody().isBlank())
+                sb.append(": ").append(escapeHtml(story.getBody()));
+            sb.append("</div>");
+        }
         // The thumbnail of quoted media goes inside the quote
         boolean reply = m.isReply();
         if (reply)
@@ -186,9 +297,28 @@ public class ReportGenerator {
                 sb.append(renderAttachment(a));
         if (!m.getReactions().isEmpty())
             sb.append(renderReactions(m.getReactions()));
+        if (m.getCallDeletedAt() != null)
+            sb.append("<div class=\"attachment-meta\">")
+                    .append(escapeHtml(text("Call.DeletedFromHistory", formatDateTime(m.getCallDeletedAt()))))
+                    .append("</div>");
         sb.append(timeHtml);
+        String status = statusText(m);
+        if (status != null)
+            sb.append("<div class=\"status\">").append(escapeHtml(status)).append("</div>");
         sb.append("</div></div>\n");
         return sb.toString();
+    }
+
+    /** Delivery and reading state, and the disappearing messages timer of a message. */
+    private static String statusText(SignalMessage m) {
+        List<String> parts = new java.util.ArrayList<>();
+        if (m.getStatus() != null)
+            parts.add(text("Status." + m.getStatus().name().charAt(0) + m.getStatus().name().substring(1).toLowerCase(Locale.ROOT)));
+        else if (m.getRead() != null)
+            parts.add(text(m.getRead() ? "Status.IncomingRead" : "Status.IncomingUnread"));
+        if (m.getExpiresIn() > 0)
+            parts.add(text("Status.Timer", SignalEvents.duration((int) (m.getExpiresIn() / 1000))));
+        return parts.isEmpty() ? null : String.join(" \u00b7 ", parts);
     }
 
     private static String displayName(SignalContact contact) {
@@ -344,7 +474,7 @@ public class ReportGenerator {
         if (date != null)
             text += " &middot; " + formatTime(date);
         // Also an anchor: a reply can quote an event row
-        return "<div class=\"systemmessage\" id=\"m" + m.getId() + "\"><span>" + text + "</span></div>\n";
+        return "<div class=\"systemmessage\" id=\"" + anchor(m) + "\"><span>" + text + "</span></div>\n";
     }
 
     private String renderDateSeparator(Date date) {

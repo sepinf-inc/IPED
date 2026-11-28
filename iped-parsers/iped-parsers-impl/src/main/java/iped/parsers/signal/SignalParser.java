@@ -15,6 +15,7 @@ import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -36,6 +37,7 @@ import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.mime.MediaType;
 import org.apache.tika.parser.ParseContext;
+import org.apache.tika.parser.html.HtmlParser;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.xml.sax.ContentHandler;
@@ -49,7 +51,6 @@ import iped.parsers.util.ItemInfo;
 import iped.properties.BasicProps;
 import iped.properties.ExtraProperties;
 import iped.search.IItemSearcher;
-import iped.utils.EmptyInputStream;
 
 /**
  * Parser for Signal Messenger Android databases (signal.db).
@@ -91,13 +92,22 @@ public class SignalParser extends SQLite3DBParser {
     public static final MediaType SIGNAL_ATTACHMENT = MediaType.parse("message/x-signal-attachment");
     // A file of app_parts as found on the device, matched by its name
     public static final MediaType SIGNAL_ATTACHMENT_ENCRYPTED = MediaType.application("x-signal-attachment-encrypted");
+    // A file of Signal's Glide disk cache, matched by its magic bytes
+    public static final MediaType SIGNAL_IMAGE_CACHE = MediaType.application("x-signal-image-cache");
+    public static final MediaType SIGNAL_CONTACT = MediaType.parse("contact/x-signal-contact");
+    public static final MediaType SIGNAL_ACCOUNT = MediaType.application("x-signal-account");
 
     private static final Set<MediaType> SUPPORTED_TYPES = MediaType.set(SIGNAL_DB, SIGNAL_DB_ENCRYPTED, SIGNAL_DB_F,
-            SIGNAL_DB_ENCRYPTED_F, SIGNAL_ATTACHMENT_ENCRYPTED);
+            SIGNAL_DB_ENCRYPTED_F, SIGNAL_ATTACHMENT_ENCRYPTED, SIGNAL_IMAGE_CACHE, SIGNAL_MESSAGE, SIGNAL_ATTACHMENT);
 
     // Attachment files sit in app_parts, next to the databases folder of the app
     private static final String DATABASES_DIR = "/databases/";
     private static final String PARTS_DIR = "app_parts/";
+    private static final String AVATARS_DIR = "app_avatars/";
+    private static final String KEY_VALUE_DB = "signal-key-value.db";
+    // Name prefix of the decrypted profile pictures extracted from app_avatars
+    private static final String AVATAR_PREFIX = "avatar_";
+    private static final String THUMBNAIL_SUFFIX = "_thumbnail";
     private static final int FILE_SEARCH_BATCH_SIZE = 200;
     // Attachments decrypted to tell apart the keys of several extractions
     private static final int MAX_KEY_PROBES = 3;
@@ -130,6 +140,11 @@ public class SignalParser extends SQLite3DBParser {
             throws IOException, SAXException, TikaException {
 
         String contentType = metadata.get(StandardParser.INDEXER_CONTENT_TYPE);
+        if (SIGNAL_MESSAGE.toString().equals(contentType) || SIGNAL_ATTACHMENT.toString().equals(contentType)) {
+            // A message item: its content is the HTML view with the message in JSON
+            new HtmlParser().parse(stream, handler, metadata, context);
+            return;
+        }
         if (SIGNAL_ATTACHMENT_ENCRYPTED.toString().equals(contentType)) {
             // Only inside Signal's own folder: other apps may name files alike
             ItemInfo info = context.get(ItemInfo.class);
@@ -142,6 +157,11 @@ public class SignalParser extends SQLite3DBParser {
 
         EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class,
                 new ParsingEmbeddedDocumentExtractor(context));
+
+        if (SIGNAL_IMAGE_CACHE.toString().equals(contentType)) {
+            parseImageCache(stream, handler, metadata, context, extractor);
+            return;
+        }
 
         if (!extractor.shouldParseEmbedded(metadata))
             return;
@@ -216,6 +236,10 @@ public class SignalParser extends SQLite3DBParser {
             try {
                 SignalExtractor signalExtractor = new SignalExtractor(connection, itemPath);
                 unsupported = !signalExtractor.isValidSignalDatabase();
+                // The owner's account, from the key-value store next to the database
+                SignalAccount account = unsupported ? null
+                        : readAccount(searcher, dbItem, encrypted ? keys : null, candidates, tmp, itemPath);
+                signalExtractor.setAccount(account);
                 if (unsupported) {
                     // Opened by its key but unreadable: reported as a parsing error, instead of
                     // a case that looks like it has no Signal data at all
@@ -239,14 +263,18 @@ public class SignalParser extends SQLite3DBParser {
                         byte[] attachmentKey = encrypted ? keys.getAttachmentKey()
                                 : chooseAttachmentKey(candidates, attachments, itemPath);
                         extractAttachments(attachments, attachmentKey, encrypted, handler, extractor, tmp, itemPath);
+                        extractThumbnails(attachments, attachmentKey, handler, extractor, itemPath);
+                        extractAvatars(searcher, dbItem, attachmentKey, handler, extractor, itemPath);
                         // Conversations come in a later queue, once the attachments just
                         // extracted are indexed and can be linked
                         metadata.set(StandardParser.INDEXER_CONTENT_TYPE,
                                 (encrypted ? SIGNAL_DB_ENCRYPTED_F : SIGNAL_DB_F).toString());
                         return;
                     }
-                    if (!attachmentsPass)
+                    if (!attachmentsPass) {
                         linkDecryptedAttachments(attachments, keyFound, searcher, dbItem);
+                        loadAvatars(signalExtractor.getRecipients(), searcher, dbItem);
+                    }
 
                     List<SignalChat> chats = signalExtractor.extractChats();
                     SignalContact selfContact = signalExtractor.findSelfContact();
@@ -255,6 +283,8 @@ public class SignalParser extends SQLite3DBParser {
                         LOGGER.warn("Could not identify the device owner in {}: outgoing messages will have no sender",
                                 itemPath);
                     createReports(chats, selfContact, handler, extractor);
+                    createAccount(account, selfContact, handler, extractor);
+                    createContacts(signalExtractor.getRecipients(), selfContact, handler, extractor);
                 }
             } finally {
                 // Closed before any fallback: the generic parser opens the same temporary
@@ -309,22 +339,29 @@ public class SignalParser extends SQLite3DBParser {
 
     /** The encrypted -wal of the database, copied to a temporary file, or null. */
     private static File findWal(IItemSearcher searcher, IItemReader dbItem, TemporaryResources tmp) throws IOException {
-        if (searcher == null || dbItem == null)
+        return findSibling(searcher, dbItem, dbItem != null ? dbItem.getName() + "-wal" : null, tmp);
+    }
+
+    /** A file in the folder of the database, copied to a temporary file, or null. */
+    private static File findSibling(IItemSearcher searcher, IItemReader dbItem, String name, TemporaryResources tmp)
+            throws IOException {
+        if (searcher == null || dbItem == null || name == null)
             return null;
-        String walName = dbItem.getName() + "-wal";
-        String query = BasicProps.PATH + ":\"" + searcher.escapeQuery(dbItem.getPath() + "-wal") + "\"";
-        IItemReader wal = null;
+        String path = dbItem.getPath();
+        int slash = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));
+        String query = BasicProps.PATH + ":\"" + searcher.escapeQuery(path.substring(0, slash + 1) + name) + "\"";
+        IItemReader found = null;
         for (IItemReader item : searcher.search(query)) {
-            if (item.isDir() || !walName.equalsIgnoreCase(item.getName()))
+            if (item.isDir() || !name.equalsIgnoreCase(item.getName()))
                 continue;
             // Same deleted status as the database, when there is a choice
-            if (wal == null || item.isDeleted() == dbItem.isDeleted())
-                wal = item;
+            if (found == null || item.isDeleted() == dbItem.isDeleted())
+                found = item;
         }
-        if (wal == null)
+        if (found == null)
             return null;
         File file = tmp.createTemporaryFile();
-        try (InputStream in = wal.getBufferedInputStream()) {
+        try (InputStream in = found.getBufferedInputStream()) {
             Files.copy(in, file.toPath(), StandardCopyOption.REPLACE_EXISTING);
         }
         return file;
@@ -372,6 +409,25 @@ public class SignalParser extends SQLite3DBParser {
             for (SignalAttachment a : list)
                 if (a.getItem() == null)
                     a.setState(SignalAttachment.State.MISSING);
+
+        // Thumbnails, a smaller copy some versions keep apart from the media
+        Map<String, List<SignalAttachment>> byThumbnail = new HashMap<>();
+        for (SignalAttachment a : attachments)
+            if (a.getStoredThumbnailName() != null)
+                byThumbnail.computeIfAbsent(partsDir + a.getStoredThumbnailName(), k -> new ArrayList<>()).add(a);
+        List<String> thumbnails = new ArrayList<>(byThumbnail.keySet());
+        for (int i = 0; i < thumbnails.size(); i += FILE_SEARCH_BATCH_SIZE) {
+            StringBuilder query = new StringBuilder();
+            for (String path : thumbnails.subList(i, Math.min(thumbnails.size(), i + FILE_SEARCH_BATCH_SIZE)))
+                query.append(BasicProps.PATH).append(":\"").append(searcher.escapeQuery(path)).append("\" ");
+            for (IItemReader item : searcher.search(query.toString())) {
+                List<SignalAttachment> list = byThumbnail.get(item.getPath().replace('\\', '/'));
+                if (list != null && !item.isDir())
+                    for (SignalAttachment a : list)
+                        if (a.getThumbnailItem() == null || (a.getThumbnailItem().isDeleted() && !item.isDeleted()))
+                            a.setThumbnailItem(item);
+            }
+        }
     }
 
     /** Name of the decrypted sub-item: the stored file, plus the original name if any. */
@@ -544,6 +600,239 @@ public class SignalParser extends SQLite3DBParser {
                 }
             }
         }
+        for (SignalAttachment a : attachments) {
+            // Only the decrypted thumbnail is linked: the encrypted file shows nothing
+            IItemReader thumbnail = a.getStoredThumbnailName() != null ? children.get(thumbnailName(a)) : null;
+            a.setThumbnailItem(thumbnail);
+        }
+    }
+
+    /** Name of the decrypted thumbnail sub-item. */
+    static String thumbnailName(SignalAttachment a) {
+        String stored = a.getStoredThumbnailName();
+        int dot = stored.lastIndexOf('.');
+        return (dot > 0 ? stored.substring(0, dot) : stored) + THUMBNAIL_SUFFIX;
+    }
+
+    /**
+     * Decrypts the thumbnails of the attachments into sub-items. A thumbnail has no stored
+     * hash: one that decrypts to no known format is taken for a wrong key and skipped.
+     */
+    private static void extractThumbnails(List<SignalAttachment> attachments, byte[] attachmentKey,
+            ContentHandler handler, EmbeddedDocumentExtractor extractor, String itemPath)
+            throws SAXException, IOException {
+        if (attachmentKey == null)
+            return;
+        Set<String> done = new java.util.HashSet<>();
+        for (SignalAttachment a : attachments) {
+            IItemReader item = a.getThumbnailItem();
+            if (item == null || a.getThumbnailRandom() == null || !done.add(thumbnailName(a)))
+                continue;
+            byte[] plain;
+            try (InputStream in = SignalCrypto.decryptAttachment(item.getBufferedInputStream(), attachmentKey,
+                    a.getThumbnailRandom())) {
+                plain = in.readAllBytes();
+            } catch (IOException e) {
+                LOGGER.warn("Could not decrypt Signal thumbnail {} of {}: {}", a.getStoredThumbnailName(), itemPath,
+                        e.getMessage());
+                continue;
+            }
+            if (!hasKnownFormat(plain))
+                continue;
+            extractDecrypted(plain, thumbnailName(a), handler, extractor);
+        }
+    }
+
+    private static void extractDecrypted(byte[] plain, String name, ContentHandler handler,
+            EmbeddedDocumentExtractor extractor) throws SAXException, IOException {
+        Metadata meta = new Metadata();
+        meta.set(TikaCoreProperties.RESOURCE_NAME_KEY, name);
+        meta.set(TikaCoreProperties.TITLE, name);
+        meta.set(ExtraProperties.DECODED_DATA, Boolean.TRUE.toString());
+        if (extractor.shouldParseEmbedded(meta))
+            extractor.parseEmbedded(new ByteArrayInputStream(plain), handler, meta, false);
+    }
+
+    /** Whether decrypted bytes have a known format. */
+    private static boolean hasKnownFormat(byte[] data) throws IOException {
+        try (TikaInputStream in = TikaInputStream.get(data)) {
+            return !MediaType.OCTET_STREAM.equals(TikaConfig.getDefaultConfig().getDetector().detect(in, new Metadata()));
+        }
+    }
+
+    /** The profile pictures of app_avatars, next to the databases folder. */
+    private static List<IItemReader> findAvatarFiles(IItemSearcher searcher, IItemReader dbItem) {
+        List<IItemReader> files = new ArrayList<>();
+        if (searcher == null || dbItem == null)
+            return files;
+        String dbPath = dbItem.getPath().replace('\\', '/');
+        int dir = dbPath.lastIndexOf(DATABASES_DIR);
+        if (dir < 0)
+            return files;
+        String avatarsDir = dbPath.substring(0, dir + 1) + AVATARS_DIR;
+        String query = BasicProps.PATH + ":\"" + searcher.escapeQuery(avatarsDir) + "\"";
+        for (IItemReader item : searcher.search(query)) {
+            String path = item.getPath().replace('\\', '/');
+            // Files named after the recipient id, "<id>" or "<id>-sync"
+            if (!item.isDir() && path.startsWith(avatarsDir) && path.indexOf('/', avatarsDir.length()) < 0
+                    && item.getName().matches("\\d+(-sync)?"))
+                files.add(item);
+        }
+        return files;
+    }
+
+    /**
+     * Decrypts the profile and group pictures of app_avatars (AvatarHelper) into sub-items
+     * named after their recipient. They carry no hash: one that decrypts to no known image
+     * is taken for a wrong key and skipped.
+     */
+    private static void extractAvatars(IItemSearcher searcher, IItemReader dbItem, byte[] attachmentKey,
+            ContentHandler handler, EmbeddedDocumentExtractor extractor, String itemPath)
+            throws SAXException, IOException {
+        if (attachmentKey == null)
+            return;
+        for (IItemReader item : findAvatarFiles(searcher, dbItem)) {
+            byte[] plain;
+            try (InputStream in = item.getBufferedInputStream()) {
+                plain = SignalCrypto.decryptInline(in.readAllBytes(), attachmentKey);
+            } catch (IOException e) {
+                LOGGER.warn("Could not decrypt Signal avatar {} of {}: {}", item.getName(), itemPath, e.getMessage());
+                continue;
+            }
+            if (plain != null && hasKnownFormat(plain))
+                extractDecrypted(plain, AVATAR_PREFIX + item.getName(), handler, extractor);
+        }
+    }
+
+    /** Sets the decrypted pictures the first pass extracted on their recipients. */
+    private static void loadAvatars(Map<Long, SignalContact> recipients, IItemSearcher searcher, IItemReader dbItem) {
+        if (searcher == null || dbItem == null)
+            return;
+        for (IItemReader child : searcher.search(BasicProps.PARENTID + ":" + dbItem.getId())) {
+            String name = child.getName();
+            if (name == null || !name.matches(AVATAR_PREFIX + "\\d+(-sync)?"))
+                continue;
+            boolean sync = name.endsWith("-sync");
+            long id = Long.parseLong(name.substring(AVATAR_PREFIX.length(), name.length() - (sync ? 5 : 0)));
+            SignalContact contact = recipients.get(id);
+            // The profile picture is preferred to the one synced from the address book
+            if (contact == null || (sync && contact.getAvatar() != null))
+                continue;
+            try (InputStream in = child.getBufferedInputStream()) {
+                contact.setAvatar(in.readAllBytes());
+            } catch (IOException e) {
+                LOGGER.warn("Could not read Signal avatar {}: {}", name, e.getMessage());
+            }
+        }
+    }
+
+    /**
+     * Reads the owner's account from signal-key-value.db, next to the database. It is
+     * encrypted with the key of signal.db; a plain copy is read as is.
+     */
+    private SignalAccount readAccount(IItemSearcher searcher, IItemReader dbItem, SignalKeys keysOfDatabase,
+            List<SignalKeys> candidates, TemporaryResources tmp, String itemPath) {
+        try {
+            File store = findSibling(searcher, dbItem, KEY_VALUE_DB, tmp);
+            if (store == null)
+                return null;
+            byte[] prefix = new byte[16];
+            try (InputStream in = Files.newInputStream(store.toPath())) {
+                if (in.readNBytes(prefix, 0, prefix.length) < prefix.length)
+                    return null;
+            }
+            File plain = store;
+            if (!SignalCrypto.isPlainSqlite(prefix)) {
+                File wal = findSibling(searcher, dbItem, KEY_VALUE_DB + "-wal", tmp);
+                List<SignalKeys> keys = keysOfDatabase != null ? List.of(keysOfDatabase) : candidates;
+                plain = tmp.createTemporaryFile();
+                if (decryptDatabase(store, wal, keys, plain, itemPath, new SignalCrypto.Result[1]) == null) {
+                    LOGGER.warn("No Signal key found in the case opens the key-value store of {}", itemPath);
+                    return null;
+                }
+            }
+            try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + plain.getAbsolutePath())) {
+                SignalAccount account = SignalAccount.read(connection, itemPath);
+                return account != null && account.isIdentified() ? account : null;
+            }
+        } catch (IOException | SQLException e) {
+            LOGGER.warn("Could not read the Signal key-value store of {}: {}", itemPath, e.getMessage());
+            return null;
+        }
+    }
+
+    /** The account of the device owner, as an item of its own. */
+    private void createAccount(SignalAccount account, SignalContact self, ContentHandler handler,
+            EmbeddedDocumentExtractor extractor) throws SAXException, IOException {
+        if (account == null)
+            return;
+        String phone = account.getE164() != null ? account.getE164() : self != null ? self.getPhone() : null;
+        String name = self != null ? self.getFullId() : phone != null ? phone : account.getAci();
+        Metadata meta = new Metadata();
+        meta.set(TikaCoreProperties.TITLE, "Signal Account - " + name);
+        meta.set(StandardParser.INDEXER_CONTENT_TYPE, SIGNAL_ACCOUNT.toString());
+        meta.set(ExtraProperties.USER_NAME, self != null ? self.getDisplayName() : null);
+        meta.set(ExtraProperties.USER_PHONE, phone);
+        meta.set(ExtraProperties.USER_ACCOUNT, account.getAci());
+        meta.set(ExtraProperties.USER_ACCOUNT_TYPE, SIGNAL);
+        meta.set(ExtraProperties.DECODED_DATA, Boolean.TRUE.toString());
+        if (self != null && self.getAvatar() != null)
+            meta.set(ExtraProperties.THUMBNAIL_BASE64, Base64.getEncoder().encodeToString(self.getAvatar()));
+        if (extractor.shouldParseEmbedded(meta))
+            extractor.parseEmbedded(new ByteArrayInputStream(REPORT_GEN.generateAccountHtml(account, self, name)),
+                    handler, meta, false);
+    }
+
+    /** One item per person in the recipient table, the owner aside. */
+    private void createContacts(Map<Long, SignalContact> recipients, SignalContact self, ContentHandler handler,
+            EmbeddedDocumentExtractor extractor) throws SAXException, IOException {
+        List<SignalContact> contacts = new ArrayList<>(recipients.values());
+        contacts.sort(java.util.Comparator.comparingLong(SignalContact::getId));
+        for (SignalContact c : contacts) {
+            if (!c.isIndividual() || !c.hasAccountId() || (self != null && c.getId() == self.getId()))
+                continue;
+            Metadata meta = new Metadata();
+            meta.set(TikaCoreProperties.TITLE, "Signal Contact - " + c.getFullId());
+            meta.set(StandardParser.INDEXER_CONTENT_TYPE, SIGNAL_CONTACT.toString());
+            meta.set(ExtraProperties.USER_NAME, c.getDisplayName());
+            meta.set(ExtraProperties.USER_PHONE, c.getPhone());
+            meta.set(ExtraProperties.USER_ACCOUNT, c.getAci() != null ? c.getAci() : c.getUsername());
+            meta.set(ExtraProperties.USER_ACCOUNT_TYPE, SIGNAL);
+            if (c.getAbout() != null || c.getNote() != null)
+                meta.set(ExtraProperties.USER_NOTES, String.join(" ",
+                        java.util.Arrays.asList(c.getAbout(), c.getNote()).stream()
+                                .filter(java.util.Objects::nonNull).toArray(String[]::new)));
+            meta.set(ExtraProperties.DECODED_DATA, Boolean.TRUE.toString());
+            if (c.getAvatar() != null)
+                meta.set(ExtraProperties.THUMBNAIL_BASE64, Base64.getEncoder().encodeToString(c.getAvatar()));
+            if (extractor.shouldParseEmbedded(meta))
+                extractor.parseEmbedded(new ByteArrayInputStream(REPORT_GEN.generateContactHtml(c)), handler, meta,
+                        false);
+        }
+    }
+
+    /**
+     * A file of Signal's Glide image cache: decrypted with the attachment key of the case
+     * whose encrypted check value matches (EncryptedCoder), and extracted as a sub-item.
+     */
+    private static void parseImageCache(InputStream stream, ContentHandler handler, Metadata metadata,
+            ParseContext context, EmbeddedDocumentExtractor extractor) throws IOException, SAXException, TikaException {
+        byte[] data = stream.readAllBytes();
+        List<byte[]> keys = new ArrayList<>();
+        for (SignalKeys k : SignalKeys.findAll(context.get(IItemSearcher.class)))
+            if (k.getAttachmentKey() != null && keys.stream().noneMatch(other -> Arrays.equals(other, k.getAttachmentKey())))
+                keys.add(k.getAttachmentKey());
+        for (byte[] key : keys) {
+            byte[] plain = SignalCrypto.decryptImageCache(data, key);
+            if (plain != null) {
+                String name = metadata.get(TikaCoreProperties.RESOURCE_NAME_KEY);
+                extractDecrypted(plain, (name != null ? name : "image_cache") + "_decrypted", handler, extractor);
+                return;
+            }
+        }
+        throw new EncryptedDocumentException(keys.isEmpty()
+                ? "Signal image cache file, encrypted; the Signal attachment key was not found in the case"
+                : "No Signal attachment key found in the case decrypts this image cache file");
     }
 
     /**
@@ -664,6 +953,8 @@ public class SignalParser extends SQLite3DBParser {
             msgMeta.set(TikaCoreProperties.TITLE, chatTitle + "_message_" + msgCount++);
             msgMeta.set(StandardParser.INDEXER_CONTENT_TYPE, SIGNAL_MESSAGE.toString());
             msgMeta.set(ExtraProperties.PARENT_VIRTUAL_ID, Integer.toString(parentVirtualId));
+            // Anchor of the message in the conversation report, where "go to chat" scrolls
+            msgMeta.set(ExtraProperties.PARENT_VIEW_POSITION, ReportGenerator.anchor(m));
             msgMeta.set(ExtraProperties.DECODED_DATA, Boolean.TRUE.toString());
 
             // fall back to dateReceived like ReportGenerator does, so a message
@@ -685,9 +976,6 @@ public class SignalParser extends SQLite3DBParser {
 
             if (chat.isGroupChat())
                 msgMeta.set(ExtraProperties.IS_GROUP_MESSAGE, "true");
-            // Sub-items have no content of their own: an empty length becomes null,
-            // instead of being indexed as 0 bytes (same as WhatsApp/Telegram/Threema)
-            msgMeta.set(BasicProps.LENGTH, "");
 
             SignalContact contact = chat.getContact();
             // Built from the conversation title, not the fragment one, so splitting a long
@@ -727,7 +1015,9 @@ public class SignalParser extends SQLite3DBParser {
             if (!extractor.shouldParseEmbedded(msgMeta))
                 continue;
 
-            extractor.parseEmbedded(new EmptyInputStream(), handler, msgMeta, false);
+            // The content is the message in JSON, which becomes its view, as UFED messages do
+            extractor.parseEmbedded(new ByteArrayInputStream(SignalMessageJson.html(chat, m)), handler, msgMeta,
+                    false);
         }
     }
 
@@ -777,6 +1067,17 @@ public class SignalParser extends SQLite3DBParser {
     }
 
     private static String resolveText(SignalMessage m, boolean noAttachments) {
+        String text = resolveContent(m, noAttachments);
+        if (m.isStory())
+            text = "[" + SignalEvents.text("Story.Label") + "] " + (text != null ? text : "");
+        else if (m.isStoryReply())
+            text = "[" + SignalEvents.text("Story.Reply") + "] " + (text != null ? text : "");
+        if (m.getCallDeletedAt() != null)
+            text = (text != null ? text : "") + " [" + SignalEvents.text("Call.DeletedFromHistory", ReportGenerator.formatDateTime(m.getCallDeletedAt())) + "]";
+        return text;
+    }
+
+    private static String resolveContent(SignalMessage m, boolean noAttachments) {
         // Calls read from the call table describe their own type and outcome
         if (m.isRemoteDeleted())
             return m.getDeletedBy() != null

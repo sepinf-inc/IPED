@@ -108,6 +108,8 @@ public class QueuesProcessingOrder {
         mediaTypes.put(SignalParser.SIGNAL_DB_ENCRYPTED, 3);
         mediaTypes.put(SignalParser.SIGNAL_DB_F, 4);
         mediaTypes.put(SignalParser.SIGNAL_DB_ENCRYPTED_F, 4);
+        // Decrypted with the keys of secrets.json, which must be indexed by then
+        mediaTypes.put(SignalParser.SIGNAL_IMAGE_CACHE, 3);
 
         // required to load ContactPhotos and Attachments
         mediaTypes.put(MediaTypes.UFED_CONTACT_MIME, 2);

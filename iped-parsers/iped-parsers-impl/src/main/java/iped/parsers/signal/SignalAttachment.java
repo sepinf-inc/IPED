@@ -42,6 +42,10 @@ public class SignalAttachment {
 
     private State state = State.UNKNOWN;
     private IItemReader item;
+    // A smaller copy of the media, kept by newer versions (thumbnail_file), and its item
+    private String thumbnailFile;
+    private byte[] thumbnailRandom;
+    private IItemReader thumbnailItem;
 
     public long getId() { return id; }
     public void setId(long id) { this.id = id; }
@@ -92,6 +96,24 @@ public class SignalAttachment {
 
     public boolean isQuote() { return quote; }
     public void setQuote(boolean quote) { this.quote = quote; }
+
+    public String getThumbnailFile() { return thumbnailFile; }
+    public void setThumbnailFile(String thumbnailFile) { this.thumbnailFile = thumbnailFile; }
+
+    public byte[] getThumbnailRandom() { return thumbnailRandom; }
+    public void setThumbnailRandom(byte[] thumbnailRandom) { this.thumbnailRandom = thumbnailRandom; }
+
+    /** The decrypted thumbnail sub-item, or the encrypted file before decryption. */
+    public IItemReader getThumbnailItem() { return thumbnailItem; }
+    public void setThumbnailItem(IItemReader thumbnailItem) { this.thumbnailItem = thumbnailItem; }
+
+    /** Base name of the stored thumbnail file, or null. */
+    public String getStoredThumbnailName() {
+        if (thumbnailFile == null || thumbnailFile.isBlank())
+            return null;
+        String name = thumbnailFile.replace('\\', '/');
+        return name.substring(name.lastIndexOf('/') + 1);
+    }
 
     public State getState() { return state; }
     public void setState(State state) { this.state = state; }

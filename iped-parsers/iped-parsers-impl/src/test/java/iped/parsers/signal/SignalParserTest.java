@@ -66,8 +66,10 @@ public class SignalParserTest extends AbstractPkgTest {
     private static final String FIXTURE = "test-files/test_signal.db";
 
     private static final int EXPECTED_CHAT_DOCS    = 8;  // 7 threads + the call-link calls
-    private static final int EXPECTED_MESSAGE_DOCS = 26;  // system excluded, stories skipped
-    private static final int EXPECTED_TOTAL_DOCS   = 34;
+    // System rows excluded; the story and the reply to it are messages of their thread
+    private static final int EXPECTED_MESSAGE_DOCS = 28;
+    // Chats, messages and one item per person in the recipient table
+    private static final int EXPECTED_TOTAL_DOCS   = 41;
 
     private static final String EXPECTED_GROUP_TITLE      = "Signal Group - Operacao Digital";
     private static final String EXPECTED_INDIVIDUAL_TITLE = "Signal Chat - Alice Walker (+5511999990001)";
@@ -556,12 +558,14 @@ public class SignalParserTest extends AbstractPkgTest {
                 tracker.messageBodies.contains("[Message deleted]"));
     }
 
-    public void testStoriesAreNotConversationMessages() throws Exception {
+    public void testStoriesAreLabeledAsSuch() throws Exception {
+        // Stories and the replies to them are kept in their thread, flagged as such, so
+        // they are never taken for ordinary chat messages
         EmbeddedSignalParser tracker = parse(true);
-        assertFalse("A story must not be indexed as a chat message",
-                tracker.messageBodies.contains("my story"));
-        assertFalse("A story reply must not be indexed as a chat message",
-                tracker.messageBodies.contains("reply to story"));
+        assertTrue("A story must be indexed labeled as a story",
+                tracker.messageBodies.contains("[" + SignalEvents.text("Story.Label") + "] my story"));
+        assertTrue("A reply to a story must be labeled as such",
+                tracker.messageBodies.contains("[" + SignalEvents.text("Story.Reply") + "] reply to story"));
     }
 
     // ── Chat splitting ───────────────────────────────────────────────────────

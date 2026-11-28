@@ -403,6 +403,21 @@
         <sub-class-of type="message/x-chat-message"/>
     </mime-type>
 
+    <!-- File of Signal's Glide image cache (EncryptedCoder.MAGIC_BYTES) -->
+    <mime-type type="application/x-signal-image-cache">
+        <magic priority="60">
+            <match value="\x91\x5e\x6d\xb4\x09\xa6\x68\xbe\xe5\xb1\x1b\xd7\x29\xe5\x04\xcc" type="string" offset="0"/>
+        </magic>
+    </mime-type>
+
+    <mime-type type="contact/x-signal-contact">
+        <sub-class-of type="text/html"/>
+    </mime-type>
+
+    <mime-type type="application/x-signal-account">
+        <sub-class-of type="text/html"/>
+    </mime-type>
+
     <!-- Attachment file kept encrypted by Signal under app_parts -->
     <mime-type type="application/x-signal-attachment-encrypted">
         <glob pattern="part*.mms"/>

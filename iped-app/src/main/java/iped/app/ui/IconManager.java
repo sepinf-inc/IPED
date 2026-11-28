@@ -314,6 +314,9 @@ public class IconManager {
             mimeIconMap.put("message/x-signal-message", icon);
             mimeIconMap.put("message/x-signal-attachment", icon);
             mimeIconMap.put("application/x-signal-attachment-encrypted", icon);
+            mimeIconMap.put("application/x-signal-image-cache", icon);
+            mimeIconMap.put("contact/x-signal-contact", icon);
+            mimeIconMap.put("application/x-signal-account", icon);
         }
 
         icon = availableIconsMap.get("snapchat");

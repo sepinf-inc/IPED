@@ -40,6 +40,24 @@ public class SignalMessage {
     private List<SignalReaction> reactions = new ArrayList<>();
     // Contact cards sent in the message, each already described as text
     private List<String> sharedContacts = new ArrayList<>();
+
+    /** Delivery state of an outgoing message, from its type and receipts. */
+    public enum Status {
+        PENDING, SENT, DELIVERED, READ, VIEWED, FAILED
+    }
+
+    private Status status;
+    // Whether the device owner read an incoming message; null when unknown
+    private Boolean read;
+    // Disappearing messages timer of the message, in milliseconds; 0 when none
+    private long expiresIn;
+    // StoryType: 0 not a story, 1/2 media story, 3/4 text story
+    private int storyType;
+    // The story this message replies to (message _id), or 0
+    private long storyReplyTo;
+    private SignalMessage repliedStory;
+    // When the call was deleted from the call history, or null
+    private java.util.Date callDeletedAt;
     // The message this one replies to: its date_sent, author and a copy of its text,
     // kept by Signal even when the original is gone (quoteMissing)
     private long quoteId;
@@ -58,6 +76,29 @@ public class SignalMessage {
     public List<SignalReaction> getReactions() { return reactions; }
 
     public List<String> getSharedContacts() { return sharedContacts; }
+
+    public Status getStatus() { return status; }
+    public void setStatus(Status status) { this.status = status; }
+
+    public Boolean getRead() { return read; }
+    public void setRead(Boolean read) { this.read = read; }
+
+    public long getExpiresIn() { return expiresIn; }
+    public void setExpiresIn(long expiresIn) { this.expiresIn = expiresIn; }
+
+    public boolean isStory() { return storyType != 0; }
+    public int getStoryType() { return storyType; }
+    public void setStoryType(int storyType) { this.storyType = storyType; }
+
+    public long getStoryReplyTo() { return storyReplyTo; }
+    public void setStoryReplyTo(long storyReplyTo) { this.storyReplyTo = storyReplyTo; }
+    public boolean isStoryReply() { return storyReplyTo != 0; }
+
+    public SignalMessage getRepliedStory() { return repliedStory; }
+    public void setRepliedStory(SignalMessage repliedStory) { this.repliedStory = repliedStory; }
+
+    public java.util.Date getCallDeletedAt() { return callDeletedAt; }
+    public void setCallDeletedAt(java.util.Date callDeletedAt) { this.callDeletedAt = callDeletedAt; }
 
     public long getQuoteId() { return quoteId; }
     public void setQuoteId(long quoteId) { this.quoteId = quoteId; }

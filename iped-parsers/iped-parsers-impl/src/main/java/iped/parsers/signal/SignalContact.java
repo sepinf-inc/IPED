@@ -16,6 +16,19 @@ public class SignalContact {
     private String aci;
     private String pni;
     private String username;
+    // RecipientTable.RecipientType: 0 individual, 1 MMS, 2 group v1, 3 group v2,
+    // 4 story distribution list, 5 call link
+    private int recipientType;
+    // Name of the story distribution list, for a recipient of type 4
+    private String distributionListName;
+    private boolean blocked;
+    private boolean hidden;
+    private String about;
+    private String note;
+    // RecipientTable.RegisteredState: 0 unknown, 1 registered, 2 not registered
+    private int registered;
+    // Decrypted profile picture from app_avatars, or null
+    private byte[] avatar;
 
     public SignalContact(long id, String phone, String profileGivenName, String profileFamilyName,
             String profileJoinedName, String systemDisplayName, String groupId) {
@@ -39,6 +52,48 @@ public class SignalContact {
     public String getAci() {
         return aci;
     }
+
+    public String getUsername() { return username; }
+
+    public String getProfileName() {
+        if (profileJoinedName != null && !profileJoinedName.isBlank())
+            return profileJoinedName;
+        String given = profileGivenName != null ? profileGivenName.strip() : "";
+        String family = profileFamilyName != null ? profileFamilyName.strip() : "";
+        String name = (given + " " + family).strip();
+        return name.isEmpty() ? null : name;
+    }
+
+    /** The name the contact has in the phone's address book, or null. */
+    public String getSystemName() {
+        return systemDisplayName != null && !systemDisplayName.isBlank() ? systemDisplayName : null;
+    }
+
+    public int getRecipientType() { return recipientType; }
+    public void setRecipientType(int recipientType) { this.recipientType = recipientType; }
+
+    public boolean isDistributionList() { return recipientType == 4 || distributionListName != null; }
+
+    public String getDistributionListName() { return distributionListName; }
+    public void setDistributionListName(String distributionListName) { this.distributionListName = distributionListName; }
+
+    public boolean isBlocked() { return blocked; }
+    public void setBlocked(boolean blocked) { this.blocked = blocked; }
+
+    public boolean isHidden() { return hidden; }
+    public void setHidden(boolean hidden) { this.hidden = hidden; }
+
+    public String getAbout() { return about; }
+    public void setAbout(String about) { this.about = about; }
+
+    public String getNote() { return note; }
+    public void setNote(String note) { this.note = note; }
+
+    public int getRegistered() { return registered; }
+    public void setRegistered(int registered) { this.registered = registered; }
+
+    public byte[] getAvatar() { return avatar; }
+    public void setAvatar(byte[] avatar) { this.avatar = avatar; }
 
     /** Phone number identity, "PNI:" followed by a UUID in the recipient table. */
     public String getPni() {
@@ -69,6 +124,11 @@ public class SignalContact {
 
     public boolean isGroup() {
         return groupId != null && !groupId.isBlank();
+    }
+
+    /** A person: neither a group, a story distribution list nor a call link. */
+    public boolean isIndividual() {
+        return !isGroup() && !isDistributionList() && recipientType != 5;
     }
 
     public String getGroupId() {

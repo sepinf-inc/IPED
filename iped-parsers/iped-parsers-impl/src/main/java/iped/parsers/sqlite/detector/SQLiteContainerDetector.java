@@ -268,8 +268,9 @@ public class SQLiteContainerDetector implements Detector {
         
         // Signal for Android, once decrypted: signal.db itself is SQLCipher-encrypted and
         // is matched by file name. msl_payload (message send log) is Signal's own.
-        if (tableNames.contains("recipient") && tableNames.contains("thread") && tableNames.contains("message")
-                && tableNames.contains("msl_payload")) {
+        // The message table was named mms before Signal 6.11
+        if (tableNames.contains("recipient") && tableNames.contains("thread")
+                && (tableNames.contains("message") || tableNames.contains("mms")) && tableNames.contains("msl_payload")) {
             return SignalParser.SIGNAL_DB;
         }
 
