@@ -3,9 +3,9 @@
 body.signal {
 	/* A soft Signal blue gradient with a faint dot pattern, fixed as the wallpapers of
 	   the other chat reports */
-	background-color:#e6edfb;
-	background-image:radial-gradient(rgba(44, 107, 237, 0.10) 1.2px, transparent 1.6px),
-		linear-gradient(160deg, #f1f5fe 0%, #dde6f9 100%);
+	background-color:#d6e1f7;
+	background-image:radial-gradient(rgba(44, 107, 237, 0.13) 1.2px, transparent 1.6px),
+		linear-gradient(160deg, #e2eafa 0%, #c9d7f3 100%);
 	background-size:22px 22px, 100% 100%;
 	background-repeat:repeat, no-repeat;
 	background-attachment:fixed;
@@ -65,14 +65,14 @@ body.signal .bbl:hover .awl {
 }
 /* Calls */
 body.signal #conversation .specialmessage {
-	background-color:#dfe8fd;
+	background-color:#eef3fe;
 	color:#1b1b1d;
 }
 body.signal .awls {
-	border-right-color:#dfe8fd;
+	border-right-color:#eef3fe;
 }
 body.signal .awrs {
-	border-left-color:#dfe8fd;
+	border-left-color:#eef3fe;
 }
 body.signal .bbls:hover .from,
 body.signal .bbrs:hover .to {
