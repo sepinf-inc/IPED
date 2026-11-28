@@ -289,9 +289,10 @@ public class ParsingTask extends ThumbTask implements EmbeddedDocumentExtractor 
         }
         return WhatsAppParser.WA_USER_PLIST.equals(item.getMediaType())
                 || TelegramParser.TELEGRAM_USER_CONF.equals(item.getMediaType())
-                // Signal attachment files: their decrypted copy is a sub-item, whatever the
-                // category they are in
-                || SignalAttachmentCryptoParser.SIGNAL_ATTACHMENT_ENCRYPTED.equals(item.getMediaType());
+                // Signal attachment and image cache files: their decrypted copy is a sub-item,
+                // whatever the category they are in
+                || SignalAttachmentCryptoParser.SIGNAL_ATTACHMENT_ENCRYPTED.equals(item.getMediaType())
+                || SignalAttachmentCryptoParser.SIGNAL_IMAGE_CACHE.equals(item.getMediaType());
     }
 
     private void setEmptyTextCache(IItem evidence) {

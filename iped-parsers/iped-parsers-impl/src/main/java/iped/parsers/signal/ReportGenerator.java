@@ -331,7 +331,9 @@ public class ReportGenerator {
             out.append(outgoing ? "<div class=\"bbrs\"><div class=\"specialmessage to\">\n"
                     : "<div class=\"bbls\"><div class=\"aw\"><div class=\"awls\"></div></div><div class=\"specialmessage from\">\n");
             out.append("<span class=\"name_call\">").append(escapeHtml(senderName(m, chat))).append("</span><br/>");
-            out.append("&#128222; ").append(escapeHtml(m.getCallDetail() != null ? m.getCallDetail() : "")).append("<br/>");
+            // The character, not an HTML entity: EmojiUtil replaces it by an image, as the
+            // fonts of the viewer may have no glyph for it
+            out.append("\uD83D\uDCDE ").append(escapeHtml(m.getCallDetail() != null ? m.getCallDetail() : "")).append("<br/>");
             if (m.getCallDeletedAt() != null)
                 out.append("<span class=\"info\">")
                         .append(escapeHtml(text("Call.DeletedFromHistory", formatDateTime(m.getCallDeletedAt()))))
@@ -579,7 +581,7 @@ public class ReportGenerator {
         if (Boolean.FALSE.equals(m.getRead()))
             out.append("<br/><span class=\"info\">").append(escapeHtml(text("Status.IncomingUnread"))).append("</span>\n");
         if (m.getExpiresIn() > 0)
-            out.append("<br/><span class=\"info\">&#9201; ")
+            out.append("<br/><span class=\"info\">\u23F1 ")
                     .append(escapeHtml(text("Status.Timer", SignalEvents.duration((int) (m.getExpiresIn() / 1000)))))
                     .append("</span>\n");
     }

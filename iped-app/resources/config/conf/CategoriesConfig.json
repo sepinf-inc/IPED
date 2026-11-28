@@ -91,7 +91,7 @@
         {"name": "Jabber", "mimes":["application/x-jabber-chat"]},
         {"name": "Facebook", "mimes":["application/x-ufed-chat-preview-facebook"]},
         {"name": "Instagram", "mimes":["application/x-ufed-chat-preview-instagram"]},
-        {"name": "Signal", "mimes":["application/x-signal-db", "application/x-signal-db-encrypted", "application/x-signal-key-value-encrypted", "application/x-signal-chat", "application/x-signal-image-cache", "application/x-ufed-chat-preview-signal"]},
+        {"name": "Signal", "mimes":["application/x-signal-db", "application/x-signal-db-encrypted", "application/x-signal-key-value-encrypted", "application/x-signal-chat", "application/x-ufed-chat-preview-signal"]},
         {"name": "Snapchat", "mimes":["application/x-ufed-chat-preview-snapchat"]},
         {"name": "TikTok", "mimes":["application/x-ufed-chat-preview-tiktok"]},
         {"name": "Viber", "mimes":["application/x-ufed-chat-preview-viber"]},
@@ -112,7 +112,7 @@
       {"name": "Texts in System Folders"},
       {"name": "Other Texts"}
     ]},
-    {"name": "Other files", "mimes": ["application/octet-stream", "application/x-nls"]},
+    {"name": "Other files", "mimes": ["application/octet-stream", "application/x-nls", "application/x-signal-image-cache"]},
     {"name": "Peer-to-peer", "categories":[
       {"name": "Ares Galaxy", "mimes": ["application/x-ares-galaxy","application/x-ares-galaxy-entry"]},
       {"name": "E-Mule", "mimes": ["application/x-emule-known-met", "application/x-emule-collection", "application/x-emule-part-met", "application/x-emule-searches", "application/x-emule-preferences-ini", "application/x-emule-preferences-dat", "application/x-emule-known-met-entry", "application/x-emule-part-met-entry"]},

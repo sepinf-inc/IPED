@@ -21,6 +21,7 @@ import java.util.Map;
 import java.util.Set;
 
 import org.apache.commons.io.IOUtils;
+import org.apache.tika.config.TikaConfig;
 import org.apache.tika.exception.EncryptedDocumentException;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
@@ -29,6 +30,7 @@ import org.apache.tika.io.TemporaryResources;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.mime.MediaType;
+import org.apache.tika.mime.MimeTypeException;
 import org.apache.tika.parser.AbstractParser;
 import org.apache.tika.parser.ParseContext;
 import org.slf4j.Logger;
@@ -317,14 +319,32 @@ public class SignalAttachmentCryptoParser extends AbstractParser {
         return digest.digest();
     }
 
-    /** Name of the decrypted media: the stored file, plus the original name if any. */
+    /**
+     * Name of the decrypted media: the original name of the file, as sent; with none, the
+     * stored file with the extension of its type, e.g. part1234.jpg.
+     */
     static String decryptedName(SignalAttachment a) {
+        if (a.getFileName() != null && !a.getFileName().isBlank()) {
+            // Some are paths, as the images of Signal's own stories
+            String name = a.getFileName().strip().replace('\\', '/');
+            name = name.substring(name.lastIndexOf('/') + 1);
+            if (!name.isBlank())
+                return name;
+        }
         String stored = a.getStoredFileName();
         int dot = stored.lastIndexOf('.');
-        String name = dot > 0 ? stored.substring(0, dot) : stored;
-        if (a.getFileName() != null && !a.getFileName().isBlank())
-            name += "_" + a.getFileName().strip().replaceAll("[/\\\\]", "_");
-        return name;
+        return (dot > 0 ? stored.substring(0, dot) : stored) + extensionOf(a.getContentType());
+    }
+
+    /** The usual extension of a media type, e.g. ".jpg", or none. */
+    private static String extensionOf(String contentType) {
+        if (contentType == null || contentType.isBlank())
+            return "";
+        try {
+            return TikaConfig.getDefaultConfig().getMimeRepository().forName(contentType.strip()).getExtension();
+        } catch (MimeTypeException | RuntimeException e) {
+            return "";
+        }
     }
 
     /** Name of the decrypted thumbnail. */

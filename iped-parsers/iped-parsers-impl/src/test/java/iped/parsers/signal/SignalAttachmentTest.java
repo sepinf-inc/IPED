@@ -483,12 +483,13 @@ public class SignalAttachmentTest extends AbstractPkgTest {
 
     public void testAttachmentFilesAreDecrypted() throws Exception {
         Map<String, String> decrypted = decryptParts(decryptedFixture(), OWN_SECRETS);
-        // part1004 is shared by two rows and comes out once, named after the first
+        // Named as sent, or else as stored with the extension of the type; part1004 is shared
+        // by two rows and comes out once, named after the first
         Map<String, String> expected = new LinkedHashMap<>();
-        expected.put("part1001.mms", "part1001");
-        expected.put("part1002.mms", "part1002_contrato.pdf");
-        expected.put("part1004.mms", "part1004");
-        expected.put("part1005.mms", "part1005");
+        expected.put("part1001.mms", "part1001.png");
+        expected.put("part1002.mms", "contrato.pdf");
+        expected.put("part1004.mms", "part1004.png");
+        expected.put("part1005.mms", "part1005.png");
         assertEquals(expected, decrypted);
         for (Map.Entry<String, String> e : decrypted.entrySet()) {
             byte[] content = Files.readAllBytes(resource("test_signal_app_parts/" + e.getKey() + ".plain").toPath());
@@ -506,14 +507,14 @@ public class SignalAttachmentTest extends AbstractPkgTest {
         // case) and 23 (never downloaded); the one of message 21 is a quoted thumbnail
         assertEquals(6, signalTracker.contentTypes.stream()
                 .filter(SignalParser.SIGNAL_ATTACHMENT.toString()::equals).count());
-        assertTrue(signalTracker.linkedItems.contains("hash:dec-part1001"));
-        assertTrue(signalTracker.linkedItems.contains("hash:dec-part1002_contrato.pdf"));
+        assertTrue(signalTracker.linkedItems.contains("hash:dec-part1001.png"));
+        assertTrue(signalTracker.linkedItems.contains("hash:dec-contrato.pdf"));
         // Sent by the owner: the image of message 3 and the media of message 7
-        assertTrue(signalTracker.sharedHashes.contains("hash:dec-part1001"));
-        assertTrue(signalTracker.sharedHashes.contains("hash:dec-part1004"));
+        assertTrue(signalTracker.sharedHashes.contains("hash:dec-part1001.png"));
+        assertTrue(signalTracker.sharedHashes.contains("hash:dec-part1004.png"));
         // Received, and a quoted thumbnail: not shared by the owner
-        assertFalse(signalTracker.sharedHashes.contains("hash:dec-part1002_contrato.pdf"));
-        assertFalse(signalTracker.sharedHashes.contains("hash:dec-part1005"));
+        assertFalse(signalTracker.sharedHashes.contains("hash:dec-contrato.pdf"));
+        assertFalse(signalTracker.sharedHashes.contains("hash:dec-part1005.png"));
 
         assertTrue(signalTracker.messageBodies.contains("[Attachment: image/png]"));
         // Messages 16 and 22 were deleted for everyone, but their attachment rows remain
@@ -524,7 +525,7 @@ public class SignalAttachmentTest extends AbstractPkgTest {
                 .contains("🔒 Evidência & <prova> \"anexada\" [Attachment: image/png]"));
 
         String html = String.join("\n", signalTracker.chatHtml);
-        assertTrue(html.contains("app.open('hash:dec-part1001')"));
+        assertTrue(html.contains("app.open('hash:dec-part1001.png')"));
         assertTrue(html.contains("foto da prova"));
         assertTrue(html.contains(SignalEvents.text("Attachment.Missing")));
         assertTrue(html.contains(SignalEvents.text("Attachment.NoFile")));
@@ -582,12 +583,12 @@ public class SignalAttachmentTest extends AbstractPkgTest {
                 // What a wrong key or a damaged file would decrypt to
                 "UPDATE attachment SET data_hash_start = 'bm90IHRoZSBzYW1lIGNvbnRlbnQ=' WHERE _id = 2"));
         Map<String, String> decrypted = decryptParts(db, null);
-        assertEquals("part1001", decrypted.get("part1001.mms"));
+        assertEquals("part1001.png", decrypted.get("part1001.mms"));
         assertFalse("Content that does not match Signal's hash is not the file",
                 decrypted.containsKey("part1002.mms"));
 
         chats(db, null);
-        assertFalse(signalTracker.sharedHashes.contains("hash:dec-part1002_contrato.pdf"));
+        assertFalse(signalTracker.sharedHashes.contains("hash:dec-contrato.pdf"));
         String html = String.join("\n", signalTracker.chatHtml);
         assertTrue(html.contains(SignalEvents.text("Attachment.NotDecrypted")));
         assertFalse(html.contains(SignalEvents.text("Attachment.Encrypted")));
@@ -603,7 +604,7 @@ public class SignalAttachmentTest extends AbstractPkgTest {
         Map<String, String> decrypted = decryptParts(db, null);
         assertEquals("The key matched by one hash decrypts the files with none", 4, decrypted.size());
         byte[] expected = Files.readAllBytes(resource("test_signal_app_parts/part1002.mms.plain").toPath());
-        assertTrue(Arrays.equals(expected, signalTracker.decoded.get("part1002_contrato.pdf")));
+        assertTrue(Arrays.equals(expected, signalTracker.decoded.get("contrato.pdf")));
     }
 
     public void testKeysOfSeveralExtractionsWithoutHashesAreNotGuessed() throws Exception {
@@ -625,13 +626,13 @@ public class SignalAttachmentTest extends AbstractPkgTest {
         // Attachments 5 and 6 share part1004.mms
         File db = plainCopy("UPDATE attachment SET file_name = 'a.png' WHERE _id = 5",
                 "UPDATE attachment SET file_name = 'b.png' WHERE _id = 6");
-        assertEquals("part1004_a.png", decryptParts(db, null).get("part1004.mms"));
+        assertEquals("a.png", decryptParts(db, null).get("part1004.mms"));
 
         chats(db, null);
         // Both messages link the one sub-item; message 7 was sent by the owner
-        assertTrue(signalTracker.linkedItems.contains("hash:dec-part1004_a.png"));
-        assertFalse(signalTracker.linkedItems.stream().anyMatch(l -> l.contains("part1004_b")));
-        assertTrue(signalTracker.sharedHashes.contains("hash:dec-part1004_a.png"));
+        assertTrue(signalTracker.linkedItems.contains("hash:dec-a.png"));
+        assertFalse(signalTracker.linkedItems.stream().anyMatch(l -> l.contains("b.png")));
+        assertTrue(signalTracker.sharedHashes.contains("hash:dec-a.png"));
         String html = String.join("\n", signalTracker.chatHtml);
         assertFalse("Neither row is left without its file", html.contains(SignalEvents.text("Attachment.Encrypted"))
                 || html.contains(SignalEvents.text("Attachment.NotDecrypted")));
