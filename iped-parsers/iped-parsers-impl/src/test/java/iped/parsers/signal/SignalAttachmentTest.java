@@ -531,7 +531,7 @@ public class SignalAttachmentTest extends AbstractPkgTest {
         String html = chatHtmlOf(plainCopy(withQuotes(
                 "UPDATE message SET quote_id = 1700000010000, quote_author = 1, quote_body = 'Hello from Alice!' WHERE _id = 2")));
         assertTrue(html.contains("<div class=\"quoteBlock quoteTo\" onclick=\"goToAnchorId('1');\"><div class=\"quoteTop\">"
-                + "<span class=\"quoteUser\">Alice Walker</span><br/><span class=\"quoteMsg\">Hello from Alice!</span></div></div>\n"
+                + "<span class=\"quoteUser\">Alice Walker (+5511999990001)</span><br/><span class=\"quoteMsg\">Hello from Alice!</span></div></div>\n"
                 + "Hi Alice, how are you?<br/>"));
         assertTrue("The original is the anchor the reply jumps to", html.contains("<div id=\"1\" class=\"line\">"));
     }
@@ -539,7 +539,7 @@ public class SignalAttachmentTest extends AbstractPkgTest {
     public void testReplyToAMessageNoLongerOnTheDevice() throws Exception {
         String html = chatHtmlOf(plainCopy(withQuotes(
                 "UPDATE message SET quote_id = 1699999999999, quote_author = 1, quote_body = 'gone', quote_missing = 1 WHERE _id = 2")));
-        assertTrue(html.contains("<div class=\"quoteBlock quoteTo\"><div class=\"quoteTop\"><span class=\"quoteUser\">Alice Walker"
+        assertTrue(html.contains("<div class=\"quoteBlock quoteTo\"><div class=\"quoteTop\"><span class=\"quoteUser\">Alice Walker (+5511999990001)"
                 + "</span><br/><span class=\"quoteMsg\">gone</span>"));
         assertTrue(html.contains(iped.parsers.util.Messages.getString("WhatsAppReport.QuoteNotFound")));
     }
@@ -585,7 +585,7 @@ public class SignalAttachmentTest extends AbstractPkgTest {
         // As the WhatsApp report shows them: the emojis below the bubble, who and when on hover
         assertTrue(html.contains("<div class=\"reaction from\">"));
         assertTrue("The tooltip has who and when",
-                html.matches("(?s).*<span class=\"tt\">.*Device Owner \\[\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}[^\\]]*\\]<br>.*Alice Walker \\[.*"));
+                html.matches("(?s).*<span class=\"tt\">.*Device Owner \\([^)]*\\) \\[\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}[^\\]]*\\]<br>.*Alice Walker \\([^)]*\\) \\[.*"));
     }
 
     // ── Detection ────────────────────────────────────────────────────────────

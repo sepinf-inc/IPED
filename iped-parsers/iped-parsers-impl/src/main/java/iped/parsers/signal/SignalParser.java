@@ -849,6 +849,9 @@ public class SignalParser extends SQLite3DBParser {
                 if (m.getMessageType() != SignalMessage.MessageType.INCOMING
                         && m.getSender() != null && m.getSender().getId() == selfContact.getId())
                     m.setFromMe(true);
+                // Rows of the call table name no sender: the owner made what is outgoing
+                if (m.isFromMe() && m.getSender() == null)
+                    m.setSender(selfContact);
             }
         }
     }

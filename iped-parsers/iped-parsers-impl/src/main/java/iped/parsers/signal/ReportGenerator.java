@@ -325,9 +325,7 @@ public class ReportGenerator {
         if (call) {
             out.append(outgoing ? "<div class=\"bbrs\"><div class=\"specialmessage to\">\n"
                     : "<div class=\"bbls\"><div class=\"aw\"><div class=\"awls\"></div></div><div class=\"specialmessage from\">\n");
-            if (!outgoing && chat.isGroupChat() && m.getSender() != null)
-                out.append("<span class=\"name_call\">").append(escapeHtml(m.getSender().getDisplayName()))
-                        .append("</span><br/>");
+            out.append("<span class=\"name_call\">").append(escapeHtml(senderName(m, chat))).append("</span><br/>");
             out.append("&#128222; ").append(escapeHtml(m.getCallDetail() != null ? m.getCallDetail() : "")).append("<br/>");
             if (m.getCallDeletedAt() != null)
                 out.append("<span class=\"info\">")
@@ -341,12 +339,8 @@ public class ReportGenerator {
 
         out.append(outgoing ? "<div class=\"bbr\"><div class=\"outgoing to\">\n"
                 : "<div class=\"bbl\"><div class=\"aw\"><div class=\"awl\"></div></div><div class=\"incoming from\">\n");
-        // As Signal shows it: the sender's name on incoming messages of a group
-        if (!outgoing && chat.isGroupChat()) {
-            String name = m.getSender() != null ? m.getSender().getDisplayName()
-                    : Messages.getString("ReportGenerator.Unknown");
-            out.append("<span class=\"name\">").append(escapeHtml(name)).append("</span><br/>\n");
-        }
+        // The sender of every message, as the UFED, WhatsApp and Telegram reports show it
+        out.append("<span class=\"name\">").append(escapeHtml(senderName(m, chat))).append("</span><br/>\n");
         if (m.isStory())
             out.append("<span class=\"fwd\">").append(escapeHtml(text("Story.Label"))).append("</span><br/>\n");
         else if (m.isStoryReply()) {
@@ -369,6 +363,27 @@ public class ReportGenerator {
         out.append(outgoing ? "</div><div class=\"aw\"><div class=\"awr\"></div></div>" : "</div>");
         out.append("</div></div>\n");
         printReactions(out, m);
+    }
+
+    /**
+     * Who sent a message, as {@link SignalContact#getFullId()} writes it. The contact of a
+     * one-to-one conversation sends what the owner receives in it.
+     */
+    private static String senderName(SignalMessage m, SignalChat chat) {
+        SignalContact sender = m.getSender();
+        if (sender == null && !m.isFromMe() && !chat.isGroupChat())
+            sender = chat.getContact();
+        if (sender != null && !sender.isGroup()) {
+            String name = sender.getFullId();
+            if (!name.isEmpty())
+                return name;
+        }
+        return Messages.getString(m.isFromMe() ? "WhatsAppReport.Owner" : "ReportGenerator.Unknown");
+    }
+
+    private static String partyName(SignalContact c) {
+        String name = c != null ? c.getFullId() : null;
+        return name != null && !name.isEmpty() ? name : Messages.getString("ReportGenerator.Unknown");
     }
 
     /** The content of a message: deletion, attachments, contact cards and text. */
@@ -490,22 +505,42 @@ public class ReportGenerator {
         if (original != null)
             out.append(" onclick=\"goToAnchorId('").append(anchor(original)).append("');\"");
         out.append("><div class=\"quoteTop\"><span class=\"quoteUser\">")
-                .append(escapeHtml(m.getQuoteAuthor() != null ? m.getQuoteAuthor().getDisplayName()
-                        : Messages.getString("ReportGenerator.Unknown")))
+                .append(escapeHtml(partyName(m.getQuoteAuthor())))
                 .append("</span><br/>");
+        StringBuilder icons = new StringBuilder();
         for (SignalAttachment a : m.getAttachments()) {
             if (!a.isQuote())
                 continue;
+            // Signal keeps no thumbnail nor type for some quoted media, a voice message for
+            // one: the original message, when still there, tells what it was
+            boolean audio = a.isVoiceNote() || startsWith(a.getContentType(), "audio");
+            boolean video = startsWith(a.getContentType(), "video");
+            if (a.getContentType() == null && original != null) {
+                for (SignalAttachment o : original.getAttachments()) {
+                    if (!o.isQuote()) {
+                        audio = o.isVoiceNote() || startsWith(o.getContentType(), "audio");
+                        video = startsWith(o.getContentType(), "video");
+                        break;
+                    }
+                }
+            }
             byte[] thumb = a.getItem() != null && a.getState() == SignalAttachment.State.DECRYPTED ? a.getItem().getThumb()
                     : null;
-            if (thumb != null)
+            if (audio) {
+                icons.append("\uD83C\uDFA7 ");
+            } else if (thumb != null) {
+                if (video)
+                    icons.append("\uD83D\uDCF9 ");
                 out.append("<div><img class=\"quoteImg\" src=\"data:image/jpg;base64,")
                         .append(ChatUtil.encodeBase64(thumb)).append("\"/></div>");
-            else
+            } else if (video) {
+                out.append("<div class=\"videoImg quoteImg\" title=\"Video\"></div>");
+            } else {
                 out.append("<div class=\"attachImg quoteImg\" title=\"").append(escapeHtml(a.getLabel()))
                         .append("\"></div>");
+            }
         }
-        out.append("<span class=\"quoteMsg\">").append(format(m.getQuoteBody())).append("</span>");
+        out.append("<span class=\"quoteMsg\">").append(icons).append(format(m.getQuoteBody())).append("</span>");
         // Signal's quote_missing tells only what it knew when the reply arrived
         if (original == null)
             out.append("<br/><span class=\"recovered\" style=\"float:none\"><i>")
@@ -555,8 +590,7 @@ public class ReportGenerator {
             if (details.length() > 0)
                 details.append("<br>");
             details.append(escapeHtml(r.getEmoji())).append(' ')
-                    .append(escapeHtml(r.getAuthor() != null ? r.getAuthor().getDisplayName()
-                            : Messages.getString("ReportGenerator.Unknown")));
+                    .append(escapeHtml(partyName(r.getAuthor())));
             if (r.getDateSent() != null)
                 details.append(" [").append(formatDateTime(r.getDateSent())).append("]");
         }
@@ -573,6 +607,10 @@ public class ReportGenerator {
         if (bytes < 1024 * 1024)
             return (bytes / 1024) + " KB";
         return String.format(Locale.ROOT, "%.1f MB", bytes / (1024.0 * 1024));
+    }
+
+    private static boolean startsWith(String contentType, String prefix) {
+        return contentType != null && contentType.toLowerCase(Locale.ROOT).startsWith(prefix);
     }
 
     /** Escaped text, its line breaks kept. */

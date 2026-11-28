@@ -1,8 +1,31 @@
 
 /* Signal theme over the shared chat style: colors and background only */
 body.signal {
-	background-image:none;
-	background-color:#ffffff;
+	/* A soft Signal blue gradient with a faint dot pattern, fixed as the wallpapers of
+	   the other chat reports */
+	background-color:#e6edfb;
+	background-image:radial-gradient(rgba(44, 107, 237, 0.10) 1.2px, transparent 1.6px),
+		linear-gradient(160deg, #f1f5fe 0%, #dde6f9 100%);
+	background-size:22px 22px, 100% 100%;
+	background-repeat:repeat, no-repeat;
+	background-attachment:fixed;
+}
+/* More room for the text in the bubbles */
+body.signal #conversation .incoming,
+body.signal #conversation .outgoing,
+body.signal #conversation .specialmessage {
+	padding:8px 12px;
+	line-height:1.4;
+	border-radius:10px;
+}
+body.signal #conversation .time {
+	margin-top:4px;
+}
+body.signal .bbl,
+body.signal .bbr,
+body.signal .bbls,
+body.signal .bbrs {
+	margin:4px 0px 4px 0px;
 }
 #topbar.signal {
 	background:#3a76f0;
@@ -36,21 +59,25 @@ body.signal #conversation .outgoing span.info {
 body.signal #conversation .outgoing a {
 	color:#ffffff;
 }
+body.signal #conversation .outgoing .name {
+	color:#ffffff;
+	font-weight:bold;
+}
 body.signal #conversation .outgoing .recovered {
 	color:#ffd2d2;
 }
-/* Incoming: light gray */
+/* Incoming: white over the wallpaper */
 body.signal #conversation .incoming {
-	background-color:#e9e9eb;
+	background-color:#ffffff;
 }
 body.signal .awl {
-	border-right-color:#e9e9eb;
+	border-right-color:#ffffff;
 }
 body.signal .bbl:hover .from {
-	background-color:#dcdce0 !important;
+	background-color:#eef1f7 !important;
 }
 body.signal .bbl:hover .awl {
-	border-right:16px solid #dcdce0 !important;
+	border-right:16px solid #eef1f7 !important;
 }
 /* Calls */
 body.signal #conversation .specialmessage {
@@ -75,7 +102,7 @@ body.signal .bbrs:hover .awrs {
 }
 /* Quotes */
 body.signal .quoteFrom {
-	background:#f6f6f8;
+	background:#eef2fa;
 	border-left:4px solid #3a76f0;
 }
 body.signal .quoteTo {
@@ -91,24 +118,30 @@ body.signal .quoteTo .quoteMsg {
 }
 /* Dates, events and group details */
 body.signal #conversation .date {
-	background-color:#e9e9eb;
+	background-color:rgba(255, 255, 255, 0.85);
 	color:#3c3c3e;
 	border-radius:10px;
+	padding:3px 8px;
+	margin-top:10px;
+	margin-bottom:6px;
 	box-shadow:none;
 }
 body.signal #conversation .systemmessage {
-	background-color:#f2f2f4;
+	background-color:rgba(255, 255, 255, 0.75);
 	color:#4a4a4c;
+	padding:8px 12px 22px 12px;
+	line-height:1.4;
+	border-radius:10px;
 	box-shadow:none;
 }
 body.signal #conversation .systemmessage:hover {
-	background-color:#e6e6ea;
+	background-color:rgba(255, 255, 255, 0.95);
 }
 body.signal #conversation .groupinfo {
-	margin:6px 8px;
-	padding:6px;
-	border-radius:6px;
-	background-color:#f2f2f4;
+	margin:8px 8px;
+	padding:8px 10px;
+	border-radius:10px;
+	background-color:rgba(255, 255, 255, 0.85);
 	font-size:90%;
 }
 body.signal #conversation .groupinfo td {
