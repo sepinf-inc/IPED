@@ -108,6 +108,9 @@ public class QueuesProcessingOrder {
         mediaTypes.put(SignalParser.SIGNAL_DB_ENCRYPTED, 3);
         mediaTypes.put(SignalParser.SIGNAL_DB_F, 4);
         mediaTypes.put(SignalParser.SIGNAL_DB_ENCRYPTED_F, 4);
+        // After the original database, so that it is indexed when the copy is processed
+        mediaTypes.put(SignalParser.SIGNAL_DB_COPY, 5);
+        mediaTypes.put(SignalParser.SIGNAL_DB_COPY_F, 6);
         // Decrypted with the keys of secrets.json, which must be indexed by then
         mediaTypes.put(SignalParser.SIGNAL_IMAGE_CACHE, 3);
 

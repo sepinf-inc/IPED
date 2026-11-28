@@ -391,6 +391,14 @@
         <sub-class-of type="application/x-signal-db"/>
     </mime-type>
 
+    <mime-type type="application/x-signal-db-copy">
+        <sub-class-of type="application/x-signal-db"/>
+    </mime-type>
+
+    <mime-type type="application/x-signal-db-copy-f">
+        <sub-class-of type="application/x-signal-db-copy"/>
+    </mime-type>
+
     <mime-type type="application/x-signal-db-encrypted-f">
         <sub-class-of type="application/x-signal-db-encrypted"/>
     </mime-type>

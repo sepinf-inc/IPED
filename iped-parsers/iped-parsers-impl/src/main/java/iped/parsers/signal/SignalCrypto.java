@@ -144,6 +144,35 @@ public class SignalCrypto {
         }
     }
 
+    /**
+     * Whether the key opens the database: the HMAC of its first page matches. Cheaper than
+     * decrypting it, to tell which of several copies of a database to read.
+     */
+    public static boolean opens(File database, String databaseKey) throws IOException {
+        if (database.length() < PAGE_SIZE)
+            return false;
+        byte[] page = new byte[PAGE_SIZE];
+        try (RandomAccessFile main = new RandomAccessFile(database, "r")) {
+            main.readFully(page);
+        }
+        try {
+            byte[] salt = Arrays.copyOf(page, SALT_SIZE);
+            byte[] encryptionKey = pbkdf2(databaseKey.strip().getBytes(StandardCharsets.UTF_8), salt, KDF_ITERATIONS);
+            byte[] hmacSalt = salt.clone();
+            for (int i = 0; i < hmacSalt.length; i++)
+                hmacSalt[i] ^= HMAC_SALT_MASK;
+            Mac mac = Mac.getInstance("HmacSHA1");
+            mac.init(new SecretKeySpec(pbkdf2(encryptionKey, hmacSalt, HMAC_KDF_ITERATIONS), "HmacSHA1"));
+            int end = PAGE_SIZE - RESERVE;
+            mac.update(page, SALT_SIZE, end + IV_SIZE - SALT_SIZE);
+            mac.update(ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putInt(1).array());
+            return MessageDigest.isEqual(mac.doFinal(),
+                    Arrays.copyOfRange(page, end + IV_SIZE, end + IV_SIZE + HMAC_SIZE));
+        } catch (GeneralSecurityException e) {
+            throw new IOException(e);
+        }
+    }
+
     private static boolean decryptPage(byte[] page, int pageNumber, Cipher cipher, SecretKeySpec aesKey,
             Mac mac, OutputStream out) throws GeneralSecurityException, IOException {
         // The salt takes the place of the SQLite header on the first page

@@ -82,6 +82,7 @@ public class SignalAttachmentTest extends AbstractPkgTest {
         when(item.getHash()).thenReturn(hash);
         when(item.getId()).thenReturn(Math.abs(path.hashCode()));
         when(item.getMediaType()).thenReturn(MediaType.OCTET_STREAM);
+        when(item.getLength()).thenReturn(file != null ? file.length() : null);
         if (file != null) {
             try {
                 when(item.getBufferedInputStream())

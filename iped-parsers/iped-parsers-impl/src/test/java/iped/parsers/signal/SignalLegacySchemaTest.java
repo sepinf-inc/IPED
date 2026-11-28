@@ -169,4 +169,28 @@ public class SignalLegacySchemaTest extends TestCase {
             assertTrue(html.contains("\"messageId\": 2"));
         }
     }
+
+    // ---------------------------------------------------------------- detection
+
+    public void testDecryptedCopiesAreDetected() throws Exception {
+        // A copy keeping only some tables, as the one Physical Analyzer decrypts next to the
+        // original: no msl_payload, but Signal's own recipient columns
+        java.io.File db = java.io.File.createTempFile("signal", ".db");
+        db.deleteOnExit();
+        try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + db.getAbsolutePath());
+                Statement st = c.createStatement()) {
+            st.executeUpdate("CREATE TABLE recipient (_id INTEGER PRIMARY KEY, e164 TEXT, profile_joined_name TEXT, group_id TEXT)");
+            st.executeUpdate("CREATE TABLE thread (_id INTEGER PRIMARY KEY, recipient_id INTEGER, date INTEGER)");
+            st.executeUpdate("CREATE TABLE message (_id INTEGER PRIMARY KEY, thread_id INTEGER)");
+        }
+        iped.parsers.sqlite.detector.SQLiteContainerDetector detector = new iped.parsers.sqlite.detector.SQLiteContainerDetector();
+        for (String[] expected : new String[][] { { "signal.db.decrypted", SignalParser.SIGNAL_DB_COPY.toString() },
+                { "signal.db", SignalParser.SIGNAL_DB.toString() } }) {
+            org.apache.tika.metadata.Metadata metadata = new org.apache.tika.metadata.Metadata();
+            metadata.set(org.apache.tika.metadata.TikaCoreProperties.RESOURCE_NAME_KEY, expected[0]);
+            try (org.apache.tika.io.TikaInputStream tis = org.apache.tika.io.TikaInputStream.get(db.toPath())) {
+                assertEquals(expected[0], expected[1], detector.detect(tis, metadata).toString());
+            }
+        }
+    }
 }

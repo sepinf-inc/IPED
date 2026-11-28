@@ -17,6 +17,7 @@ import java.util.Set;
 import org.apache.tika.detect.Detector;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
+import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.mime.MediaType;
 import org.sqlite.SQLiteConfig;
 import org.sqlite.SQLiteOpenMode;
@@ -90,7 +91,13 @@ public class SQLiteContainerDetector implements Detector {
                     return MediaType.OCTET_STREAM;
 
             dbFile = tis.getFile();
-            return detectSQLiteFormat(dbFile);
+            MediaType type = detectSQLiteFormat(dbFile);
+            // A Signal database an extraction tool decrypted next to the original
+            String name = metadata != null ? metadata.get(TikaCoreProperties.RESOURCE_NAME_KEY) : null;
+            if (SignalParser.SIGNAL_DB.equals(type) && name != null
+                    && name.toLowerCase().endsWith(SignalParser.DECRYPTED_SUFFIX))
+                return SignalParser.SIGNAL_DB_COPY;
+            return type;
 
         } finally {
             if (dbFile != null && IOUtil.isTemporaryFile(dbFile)) {
@@ -266,12 +273,16 @@ public class SQLiteContainerDetector implements Detector {
             }
         }
         
-        // Signal for Android, once decrypted: signal.db itself is SQLCipher-encrypted and
-        // is matched by file name. msl_payload (message send log) is Signal's own.
+        // Signal for Android, once decrypted (by IPED, or by the extraction tool, as Physical
+        // Analyzer's signal.db.decrypted): signal.db itself is SQLCipher-encrypted and is
+        // matched by file name. msl_payload (message send log) is Signal's own, and so is the
+        // profile name column of its recipient table, for copies that keep only some tables.
         // The message table was named mms before Signal 6.11
         if (tableNames.contains("recipient") && tableNames.contains("thread")
-                && (tableNames.contains("message") || tableNames.contains("mms")) && tableNames.contains("msl_payload")) {
-            return SignalParser.SIGNAL_DB;
+                && (tableNames.contains("message") || tableNames.contains("mms"))) {
+            Set<String> cols = tableNames.contains("msl_payload") ? null : detectColumnNames(conn, "recipient");
+            if (cols == null || cols.contains("profile_joined_name") || cols.contains("signal_profile_name"))
+                return SignalParser.SIGNAL_DB;
         }
 
         if (tableNames.contains("ZCONVERSATION") && tableNames.contains("ZMESSAGE") && tableNames.contains("ZCONTACT") && tableNames.contains("ZFILEDATA") && tableNames.contains("ZIMAGEDATA")) {

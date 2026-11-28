@@ -88,6 +88,11 @@ public class SignalParser extends SQLite3DBParser {
     // type of its own, so it is never taken for a SQLite file
     public static final MediaType SIGNAL_DB_F    = MediaType.application("x-signal-db-f");
     public static final MediaType SIGNAL_DB_ENCRYPTED_F = MediaType.application("x-signal-db-encrypted-f");
+    // A copy an extraction tool decrypted (Physical Analyzer's signal.db.decrypted, next to
+    // the original). Processed after the original, which is read instead when a key of the
+    // case opens it, so the conversations are not reported twice
+    public static final MediaType SIGNAL_DB_COPY = MediaType.application("x-signal-db-copy");
+    public static final MediaType SIGNAL_DB_COPY_F = MediaType.application("x-signal-db-copy-f");
     public static final MediaType SIGNAL_CHAT    = MediaType.application("x-signal-chat");
     public static final MediaType SIGNAL_MESSAGE = MediaType.parse("message/x-signal-message");
     public static final MediaType SIGNAL_ATTACHMENT = MediaType.parse("message/x-signal-attachment");
@@ -99,13 +104,16 @@ public class SignalParser extends SQLite3DBParser {
     public static final MediaType SIGNAL_ACCOUNT = MediaType.application("x-signal-account");
 
     private static final Set<MediaType> SUPPORTED_TYPES = MediaType.set(SIGNAL_DB, SIGNAL_DB_ENCRYPTED, SIGNAL_DB_F,
-            SIGNAL_DB_ENCRYPTED_F, SIGNAL_ATTACHMENT_ENCRYPTED, SIGNAL_IMAGE_CACHE, SIGNAL_MESSAGE, SIGNAL_ATTACHMENT);
+            SIGNAL_DB_ENCRYPTED_F, SIGNAL_DB_COPY, SIGNAL_DB_COPY_F, SIGNAL_ATTACHMENT_ENCRYPTED, SIGNAL_IMAGE_CACHE,
+            SIGNAL_MESSAGE, SIGNAL_ATTACHMENT);
 
     // Attachment files sit in app_parts, next to the databases folder of the app
     private static final String DATABASES_DIR = "/databases/";
     private static final String PARTS_DIR = "app_parts/";
     private static final String AVATARS_DIR = "app_avatars/";
     private static final String KEY_VALUE_DB = "signal-key-value.db";
+    // Suffix of the copies Physical Analyzer decrypts, stored under the original
+    public static final String DECRYPTED_SUFFIX = ".decrypted";
     // Name prefix of the decrypted profile pictures extracted from app_avatars
     private static final String AVATAR_PREFIX = "avatar_";
     private static final String THUMBNAIL_SUFFIX = "_thumbnail";
@@ -176,7 +184,9 @@ public class SignalParser extends SQLite3DBParser {
         IItemSearcher searcher = context.get(IItemSearcher.class);
         IItemReader dbItem = context.get(IItemReader.class);
         boolean attachmentsPass = !SIGNAL_DB_F.toString().equals(contentType)
-                && !SIGNAL_DB_ENCRYPTED_F.toString().equals(contentType);
+                && !SIGNAL_DB_ENCRYPTED_F.toString().equals(contentType)
+                && !SIGNAL_DB_COPY_F.toString().equals(contentType);
+        boolean copy = SIGNAL_DB_COPY.toString().equals(contentType) || SIGNAL_DB_COPY_F.toString().equals(contentType);
         // Outside the processing there is no case to find the attachment files in: the
         // conversations are built at once, with attachments listed but not extracted
         boolean twoPasses = dbItem != null && searcher != null;
@@ -231,6 +241,8 @@ public class SignalParser extends SQLite3DBParser {
                     throw new IOException(e);
                 }
             } else {
+                if (copy && attachmentsPass && isOpenedOriginal(searcher, dbItem, candidates, tmp, itemPath))
+                    return;
                 try {
                     connection = getConnection(tis, metadata, context);
                 } catch (IOException e) {
@@ -275,7 +287,7 @@ public class SignalParser extends SQLite3DBParser {
                         // Conversations come in a later queue, once the attachments just
                         // extracted are indexed and can be linked
                         metadata.set(StandardParser.INDEXER_CONTENT_TYPE,
-                                (encrypted ? SIGNAL_DB_ENCRYPTED_F : SIGNAL_DB_F).toString());
+                                (encrypted ? SIGNAL_DB_ENCRYPTED_F : copy ? SIGNAL_DB_COPY_F : SIGNAL_DB_F).toString());
                         return;
                     }
                     if (!attachmentsPass) {
@@ -352,26 +364,10 @@ public class SignalParser extends SQLite3DBParser {
     /** A file in the folder of the database, copied to a temporary file, or null. */
     private static File findSibling(IItemSearcher searcher, IItemReader dbItem, String name, TemporaryResources tmp)
             throws IOException {
-        if (searcher == null || dbItem == null || name == null)
+        if (dbItem == null || name == null)
             return null;
-        String path = dbItem.getPath();
-        int slash = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));
-        String query = BasicProps.PATH + ":\"" + searcher.escapeQuery(path.substring(0, slash + 1) + name) + "\"";
-        IItemReader found = null;
-        for (IItemReader item : searcher.search(query)) {
-            if (item.isDir() || !name.equalsIgnoreCase(item.getName()))
-                continue;
-            // Same deleted status as the database, when there is a choice
-            if (found == null || item.isDeleted() == dbItem.isDeleted())
-                found = item;
-        }
-        if (found == null)
-            return null;
-        File file = tmp.createTemporaryFile();
-        try (InputStream in = found.getBufferedInputStream()) {
-            Files.copy(in, file.toPath(), StandardCopyOption.REPLACE_EXISTING);
-        }
-        return file;
+        String path = dbItem.getPath().replace('\\', '/');
+        return findFile(searcher, dbItem, path.substring(0, path.lastIndexOf('/') + 1) + name, tmp);
     }
 
     /**
@@ -739,18 +735,24 @@ public class SignalParser extends SQLite3DBParser {
      */
     private SignalAccount readAccount(IItemSearcher searcher, IItemReader dbItem, SignalKeys keysOfDatabase,
             List<SignalKeys> candidates, TemporaryResources tmp, String itemPath) {
+        String folder = databasesFolder(dbItem);
+        if (folder == null)
+            return null;
         try {
-            File store = findSibling(searcher, dbItem, KEY_VALUE_DB, tmp);
+            // A copy decrypted by the extraction tool (Physical Analyzer keeps it next to the
+            // original, as signal-key-value.db/signal-key-value.db.decrypted). Its data may be
+            // missing, still in the write-ahead log it did not apply
+            File copy = findFile(searcher, dbItem, folder + KEY_VALUE_DB + "/" + KEY_VALUE_DB + DECRYPTED_SUFFIX, tmp);
+            SignalAccount account = copy != null && isPlainSqlite(copy) ? readAccount(copy, itemPath) : null;
+            if (account != null)
+                return account;
+
+            File store = findFileInAppFolder(searcher, dbItem, folder + KEY_VALUE_DB, tmp);
             if (store == null)
                 return null;
-            byte[] prefix = new byte[16];
-            try (InputStream in = Files.newInputStream(store.toPath())) {
-                if (in.readNBytes(prefix, 0, prefix.length) < prefix.length)
-                    return null;
-            }
             File plain = store;
-            if (!SignalCrypto.isPlainSqlite(prefix)) {
-                File wal = findSibling(searcher, dbItem, KEY_VALUE_DB + "-wal", tmp);
+            if (!isPlainSqlite(store)) {
+                File wal = findFileInAppFolder(searcher, dbItem, folder + KEY_VALUE_DB + "-wal", tmp);
                 List<SignalKeys> keys = keysOfDatabase != null ? List.of(keysOfDatabase) : candidates;
                 plain = tmp.createTemporaryFile();
                 if (decryptDatabase(store, wal, keys, plain, itemPath, new SignalCrypto.Result[1]) == null) {
@@ -758,14 +760,106 @@ public class SignalParser extends SQLite3DBParser {
                     return null;
                 }
             }
-            try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + plain.getAbsolutePath())) {
-                SignalAccount account = SignalAccount.read(connection, itemPath);
-                return account != null && account.isIdentified() ? account : null;
-            }
+            return readAccount(plain, itemPath);
         } catch (IOException | SQLException e) {
             LOGGER.warn("Could not read the Signal key-value store of {}: {}", itemPath, e.getMessage());
             return null;
         }
+    }
+
+    private static SignalAccount readAccount(File store, String itemPath) throws SQLException {
+        try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + store.getAbsolutePath())) {
+            SignalAccount account = SignalAccount.read(connection, itemPath);
+            return account != null && account.isIdentified() ? account : null;
+        }
+    }
+
+    private static boolean isPlainSqlite(File file) throws IOException {
+        byte[] prefix = new byte[16];
+        try (InputStream in = Files.newInputStream(file.toPath())) {
+            return in.readNBytes(prefix, 0, prefix.length) == prefix.length && SignalCrypto.isPlainSqlite(prefix);
+        }
+    }
+
+    /** The databases folder of the app, where signal.db and its companions are. */
+    private static String databasesFolder(IItemReader dbItem) {
+        if (dbItem == null)
+            return null;
+        String path = dbItem.getPath().replace('\\', '/');
+        int dir = path.lastIndexOf(DATABASES_DIR);
+        if (dir >= 0)
+            return path.substring(0, dir + DATABASES_DIR.length());
+        return path.substring(0, path.lastIndexOf('/') + 1);
+    }
+
+    /**
+     * Whether this plain database is a copy an extraction tool decrypted (Physical Analyzer
+     * stores signal.db/signal.db.decrypted next to the original) whose original a key of the
+     * case opens: that one is read instead, with its write-ahead log and the authentication of
+     * every page, so the conversations are not reported twice.
+     */
+    private static boolean isOpenedOriginal(IItemSearcher searcher, IItemReader dbItem, List<SignalKeys> candidates,
+            TemporaryResources tmp, String itemPath) throws IOException {
+        if (searcher == null || dbItem == null)
+            return false;
+        String path = dbItem.getPath().replace('\\', '/');
+        String originalPath = path.substring(0, path.lastIndexOf('/'));
+        File original = findFile(searcher, dbItem, originalPath, tmp);
+        if (original == null || isPlainSqlite(original))
+            return false;
+        for (SignalKeys keys : candidates) {
+            if (keys.getDatabaseKey() != null && SignalCrypto.opens(original, keys.getDatabaseKey())) {
+                LOGGER.info("{} is a decrypted copy of a Signal database a key of the case opens: the original is read",
+                        itemPath);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // The data folder of an app is reachable as /data/data/<package> and /data/user/0/<package>,
+    // and extractions may list a file under either
+    private static final String[][] APP_FOLDER_ALIASES = { { "/data/data/", "/data/user/0/" } };
+
+    /** As {@link #findFile}, also looking under the other path of the app's data folder. */
+    private static File findFileInAppFolder(IItemSearcher searcher, IItemReader dbItem, String path,
+            TemporaryResources tmp) throws IOException {
+        File file = findFile(searcher, dbItem, path, tmp);
+        for (String[] aliases : APP_FOLDER_ALIASES) {
+            for (int i = 0; file == null && i < aliases.length; i++) {
+                if (path.contains(aliases[i]))
+                    file = findFile(searcher, dbItem, path.replace(aliases[i], aliases[1 - i]), tmp);
+            }
+        }
+        return file;
+    }
+
+    /** A file of the case by its path, copied to a temporary file, or null. */
+    private static File findFile(IItemSearcher searcher, IItemReader dbItem, String path, TemporaryResources tmp)
+            throws IOException {
+        if (searcher == null || dbItem == null)
+            return null;
+        String name = path.substring(path.lastIndexOf('/') + 1);
+        String query = BasicProps.PATH + ":\"" + searcher.escapeQuery(path) + "\"";
+        IItemReader found = null;
+        for (IItemReader item : searcher.search(query)) {
+            // Extractions may also list a folder node under the path of a file, as the one
+            // Physical Analyzer puts its decrypted copy in, and empty files
+            if (item.isDir() || !name.equalsIgnoreCase(item.getName())
+                    || !path.equalsIgnoreCase(item.getPath().replace('\\', '/'))
+                    || (item.getLength() != null && item.getLength() == 0))
+                continue;
+            // Same deleted status as the database, when there is a choice
+            if (found == null || item.isDeleted() == dbItem.isDeleted())
+                found = item;
+        }
+        if (found == null)
+            return null;
+        File file = tmp.createTemporaryFile();
+        try (InputStream in = found.getBufferedInputStream()) {
+            Files.copy(in, file.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        }
+        return file;
     }
 
     /** The account of the device owner, as an item of its own. */

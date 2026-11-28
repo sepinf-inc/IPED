@@ -310,6 +310,8 @@ public class IconManager {
             mimeIconMap.put("application/x-signal-db-encrypted", icon);
             mimeIconMap.put("application/x-signal-db-f", icon);
             mimeIconMap.put("application/x-signal-db-encrypted-f", icon);
+            mimeIconMap.put("application/x-signal-db-copy", icon);
+            mimeIconMap.put("application/x-signal-db-copy-f", icon);
             mimeIconMap.put("application/x-signal-chat", icon);
             mimeIconMap.put("message/x-signal-message", icon);
             mimeIconMap.put("message/x-signal-attachment", icon);

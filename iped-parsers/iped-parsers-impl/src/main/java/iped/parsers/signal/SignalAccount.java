@@ -72,6 +72,15 @@ public class SignalAccount {
     public static SignalAccount read(Connection connection, String path) {
         SignalAccount account = new SignalAccount();
         try (Statement st = connection.createStatement();
+                ResultSet tables = st.executeQuery("SELECT 1 FROM sqlite_master WHERE type='table' AND name='key_value'")) {
+            // A store with no settings yet, or a copy missing what its write-ahead log held
+            if (!tables.next())
+                return null;
+        } catch (SQLException e) {
+            LOGGER.warn("Could not read the Signal key-value store {}: {}", path, e.getMessage());
+            return null;
+        }
+        try (Statement st = connection.createStatement();
                 ResultSet rs = st.executeQuery("SELECT key, value, type FROM key_value")) {
             while (rs.next()) {
                 String key = rs.getString(1);
