@@ -9,7 +9,7 @@ supportedMimes = application/x-sqlite3; application/sqlite-skype; application/x-
 supportedMimes = application/x-whatsapp-db; application/x-whatsapp-db-f; application/x-whatsapp-chatstorage; application/x-whatsapp-chatstorage-f; application/x-threema-chatstorage; application/x-shareaza-searches-dat; application/x-msie-cache
 supportedMimes = application/x-prefetch; text/x-vcard; application/x-emule-preferences-dat; application/vnd.android.package-archive; application/x-bittorrent-settings-dat
 supportedMimes = application/x-ufed-useraccount; application/x-ufed-contact; application/x-ufed-instantmessage; application/x-ufed-email
-# Signal messages show their JSON. Messages with attachments are left out: with a preview,
+# Signal messages show their JSON. Their attachment sub-items are left out: with a preview,
 # the viewer would show it instead of the attached file
 supportedMimes = message/x-signal-message
 

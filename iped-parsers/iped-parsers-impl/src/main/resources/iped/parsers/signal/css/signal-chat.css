@@ -1,0 +1,116 @@
+
+/* Signal theme over the shared chat style: colors and background only */
+body.signal {
+	background-image:none;
+	background-color:#ffffff;
+}
+#topbar.signal {
+	background:#3a76f0;
+	border:1px solid #2c6bed;
+}
+body.signal .name {
+	color:#3a76f0;
+}
+body.signal .name_call {
+	color:#2c6bed;
+}
+/* Outgoing: Signal blue */
+body.signal #conversation .outgoing {
+	background-color:#2c6bed;
+	color:#ffffff;
+}
+body.signal .awr {
+	border-left-color:#2c6bed;
+}
+body.signal .bbr:hover .to {
+	background-color:#1f58c9 !important;
+}
+body.signal .bbr:hover .awr {
+	border-left:16px solid #1f58c9 !important;
+}
+body.signal #conversation .outgoing .time,
+body.signal #conversation .outgoing .fwd,
+body.signal #conversation .outgoing span.info {
+	color:#dbe6ff;
+}
+body.signal #conversation .outgoing a {
+	color:#ffffff;
+}
+body.signal #conversation .outgoing .recovered {
+	color:#ffd2d2;
+}
+/* Incoming: light gray */
+body.signal #conversation .incoming {
+	background-color:#e9e9eb;
+}
+body.signal .awl {
+	border-right-color:#e9e9eb;
+}
+body.signal .bbl:hover .from {
+	background-color:#dcdce0 !important;
+}
+body.signal .bbl:hover .awl {
+	border-right:16px solid #dcdce0 !important;
+}
+/* Calls */
+body.signal #conversation .specialmessage {
+	background-color:#dfe8fd;
+	color:#1b1b1d;
+}
+body.signal .awls {
+	border-right-color:#dfe8fd;
+}
+body.signal .awrs {
+	border-left-color:#dfe8fd;
+}
+body.signal .bbls:hover .from,
+body.signal .bbrs:hover .to {
+	background-color:#c9d8fb !important;
+}
+body.signal .bbls:hover .awls {
+	border-right:16px solid #c9d8fb !important;
+}
+body.signal .bbrs:hover .awrs {
+	border-left:16px solid #c9d8fb !important;
+}
+/* Quotes */
+body.signal .quoteFrom {
+	background:#f6f6f8;
+	border-left:4px solid #3a76f0;
+}
+body.signal .quoteTo {
+	background:rgba(255, 255, 255, 0.2);
+	border-left:4px solid #ffffff;
+}
+body.signal .quoteUser {
+	color:#3a76f0;
+}
+body.signal .quoteTo .quoteUser,
+body.signal .quoteTo .quoteMsg {
+	color:#ffffff;
+}
+/* Dates, events and group details */
+body.signal #conversation .date {
+	background-color:#e9e9eb;
+	color:#3c3c3e;
+	border-radius:10px;
+	box-shadow:none;
+}
+body.signal #conversation .systemmessage {
+	background-color:#f2f2f4;
+	color:#4a4a4c;
+	box-shadow:none;
+}
+body.signal #conversation .systemmessage:hover {
+	background-color:#e6e6ea;
+}
+body.signal #conversation .groupinfo {
+	margin:6px 8px;
+	padding:6px;
+	border-radius:6px;
+	background-color:#f2f2f4;
+	font-size:90%;
+}
+body.signal #conversation .groupinfo td {
+	vertical-align:top;
+}

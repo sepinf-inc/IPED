@@ -30,6 +30,19 @@ final class SignalMessageJson {
         return html.getBytes(StandardCharsets.UTF_8);
     }
 
+    /** An HTML page holding the JSON of one attachment of a message. */
+    static byte[] html(SignalChat chat, SignalMessage m, SignalAttachment a) {
+        JsonObject o = toJson(a);
+        o.addProperty("conversation", chat.getTitle());
+        o.addProperty(m.getId() >= 0 ? "messageId" : "callId", Math.abs(m.getId()));
+        add(o, "dateSent", m.getDateSent());
+        add(o, "sender", m.getSender());
+        String json = GSON.toJson(o);
+        String html = "<!DOCTYPE html><html><head><meta charset=\"UTF-8\"></head><body><pre>"
+                + json.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;") + "</pre></body></html>";
+        return html.getBytes(StandardCharsets.UTF_8);
+    }
+
     static JsonObject toJson(SignalChat chat, SignalMessage m) {
         JsonObject o = new JsonObject();
         // Negative ids are rows of the call table

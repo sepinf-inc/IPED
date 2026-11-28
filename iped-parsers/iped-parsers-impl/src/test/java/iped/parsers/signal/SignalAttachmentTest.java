@@ -321,8 +321,8 @@ public class SignalAttachmentTest extends AbstractPkgTest {
 
         secondPass(resource("test_signal_encrypted.db"), SignalParser.SIGNAL_DB_ENCRYPTED_F);
         String html = String.join("\n", signalTracker.chatHtml);
-        assertTrue(html.contains("the Signal attachment key was not found in the case"));
-        assertFalse(html.contains("could not be decrypted"));
+        assertTrue(html.contains(SignalEvents.text("Attachment.Encrypted")));
+        assertFalse(html.contains(SignalEvents.text("Attachment.NotDecrypted")));
     }
 
     public void testUnverifiedKeyWithoutStoredHashIsNotTakenForTheFile() throws Exception {
@@ -381,9 +381,9 @@ public class SignalAttachmentTest extends AbstractPkgTest {
         parse("test_signal_encrypted.db", SignalParser.SIGNAL_DB_ENCRYPTED, true);
         secondPass(resource("test_signal_encrypted.db"), SignalParser.SIGNAL_DB_ENCRYPTED_F);
 
-        // Messages 3, 6, 7, 16 and 21 link a file; 22 (file not in the case) and 23 (never
-        // downloaded) have nothing for the attachment viewer to show
-        assertEquals(5, signalTracker.contentTypes.stream()
+        // One item per attachment sent, under its message: 3, 6, 7, 16, 22 (file not in the
+        // case) and 23 (never downloaded); the one of message 21 is a quoted thumbnail
+        assertEquals(6, signalTracker.contentTypes.stream()
                 .filter(SignalParser.SIGNAL_ATTACHMENT.toString()::equals).count());
         assertTrue(signalTracker.linkedItems.contains("hash:dec-part1001"));
         assertTrue(signalTracker.linkedItems.contains("hash:dec-part1002_contrato.pdf"));
@@ -405,9 +405,10 @@ public class SignalAttachmentTest extends AbstractPkgTest {
         String html = String.join("\n", signalTracker.chatHtml);
         assertTrue(html.contains("app.open('hash:dec-part1001')"));
         assertTrue(html.contains("foto da prova"));
-        assertTrue(html.contains("file not found in the case"));
-        assertTrue(html.contains("no file on the device"));
-        assertFalse(html.contains("encrypted file"));
+        assertTrue(html.contains(SignalEvents.text("Attachment.Missing")));
+        assertTrue(html.contains(SignalEvents.text("Attachment.NoFile")));
+        assertFalse(html.contains(SignalEvents.text("Attachment.Encrypted")));
+        assertFalse(html.contains(SignalEvents.text("Attachment.NotDecrypted")));
     }
 
     public void testAttachmentsStayEncryptedWithoutTheKey() throws Exception {
@@ -423,7 +424,7 @@ public class SignalAttachmentTest extends AbstractPkgTest {
         assertTrue(signalTracker.linkedItems.contains("hash:enc-part1001.mms"));
         assertTrue("The hash of an encrypted copy is not a shared file", signalTracker.sharedHashes.isEmpty());
         String html = String.join("\n", signalTracker.chatHtml);
-        assertTrue(html.contains("encrypted file, the Signal attachment key was not found in the case"));
+        assertTrue(html.contains(SignalEvents.text("Attachment.Encrypted")));
     }
 
     public void testAttachmentNotMatchingTheStoredHashIsNotExtracted() throws Exception {
@@ -440,8 +441,8 @@ public class SignalAttachmentTest extends AbstractPkgTest {
         secondPass(db, SignalParser.SIGNAL_DB_F);
         assertFalse(signalTracker.sharedHashes.contains("hash:dec-part1002_contrato.pdf"));
         String html = String.join("\n", signalTracker.chatHtml);
-        assertTrue(html.contains("could not be decrypted with the Signal keys found in the case"));
-        assertFalse(html.contains("key was not found"));
+        assertTrue(html.contains(SignalEvents.text("Attachment.NotDecrypted")));
+        assertFalse(html.contains(SignalEvents.text("Attachment.Encrypted")));
     }
 
     public void testKeysOfSeveralExtractionsAreToldApartByHash() throws Exception {
@@ -467,8 +468,9 @@ public class SignalAttachmentTest extends AbstractPkgTest {
 
         secondPass(resource("test_signal_attachments.db"), SignalParser.SIGNAL_DB_F);
         String html = String.join("\n", signalTracker.chatHtml);
-        assertFalse("Keys were found, just not one that could be told apart", html.contains("key was not found"));
-        assertTrue(html.contains("could not be decrypted with the Signal keys found in the case"));
+        assertFalse("Keys were found, just not one that could be told apart",
+                html.contains(SignalEvents.text("Attachment.Encrypted")));
+        assertTrue(html.contains(SignalEvents.text("Attachment.NotDecrypted")));
     }
 
     public void testSharedFileWithTwoNamesIsExtractedOnce() throws Exception {
@@ -486,7 +488,8 @@ public class SignalAttachmentTest extends AbstractPkgTest {
         assertFalse(signalTracker.linkedItems.stream().anyMatch(l -> l.contains("part1004_b")));
         assertTrue(signalTracker.sharedHashes.contains("hash:dec-part1004_a.png"));
         String html = String.join("\n", signalTracker.chatHtml);
-        assertFalse("Neither row is left without its file", html.contains("encrypted file"));
+        assertFalse("Neither row is left without its file", html.contains(SignalEvents.text("Attachment.Encrypted"))
+                || html.contains(SignalEvents.text("Attachment.NotDecrypted")));
     }
 
     public void testPlainDatabaseWithoutAttachmentsIsUnchanged() throws Exception {
@@ -527,24 +530,26 @@ public class SignalAttachmentTest extends AbstractPkgTest {
         // Message 2, from the owner, replies to Alice's message 1
         String html = chatHtmlOf(plainCopy(withQuotes(
                 "UPDATE message SET quote_id = 1700000010000, quote_author = 1, quote_body = 'Hello from Alice!' WHERE _id = 2")));
-        assertTrue(html.contains("<div class=\"quote\" data-target=\"m1\" onclick=\"goToMessage('m1')\"><div class=\"quote-author\">Alice Walker</div>"
-                + "<div class=\"body\">Hello from Alice!</div></div><div class=\"body\">Hi Alice, how are you?</div>"));
-        assertTrue("The original is the anchor the reply jumps to", html.contains("id=\"m1\""));
+        assertTrue(html.contains("<div class=\"quoteBlock quoteTo\" onclick=\"goToAnchorId('1');\"><div class=\"quoteTop\">"
+                + "<span class=\"quoteUser\">Alice Walker</span><br/><span class=\"quoteMsg\">Hello from Alice!</span></div></div>\n"
+                + "Hi Alice, how are you?<br/>"));
+        assertTrue("The original is the anchor the reply jumps to", html.contains("<div id=\"1\" class=\"line\">"));
     }
 
     public void testReplyToAMessageNoLongerOnTheDevice() throws Exception {
         String html = chatHtmlOf(plainCopy(withQuotes(
                 "UPDATE message SET quote_id = 1699999999999, quote_author = 1, quote_body = 'gone', quote_missing = 1 WHERE _id = 2")));
-        assertTrue(html.contains("<div class=\"quote\"><div class=\"quote-author\">Alice Walker</div><div class=\"body\">gone</div>"));
-        assertTrue(html.contains("original message not found in the database"));
+        assertTrue(html.contains("<div class=\"quoteBlock quoteTo\"><div class=\"quoteTop\"><span class=\"quoteUser\">Alice Walker"
+                + "</span><br/><span class=\"quoteMsg\">gone</span>"));
+        assertTrue(html.contains(iped.parsers.util.Messages.getString("WhatsAppReport.QuoteNotFound")));
     }
 
     public void testOriginalFoundLaterIsNotReportedMissing() throws Exception {
         // quote_missing is what Signal knew when the reply arrived; the original is here now
         String html = chatHtmlOf(plainCopy(withQuotes(
                 "UPDATE message SET quote_id = 1700000010000, quote_author = 1, quote_body = 'Hello from Alice!', quote_missing = 1 WHERE _id = 2")));
-        assertTrue(html.contains("goToMessage('m1')"));
-        assertFalse(html.contains("original message not found"));
+        assertTrue(html.contains("goToAnchorId('1')"));
+        assertFalse(html.contains(iped.parsers.util.Messages.getString("WhatsAppReport.QuoteNotFound")));
     }
 
     public void testQuoteWithoutAuthorOrTextIsNotAReply() throws Exception {
@@ -552,21 +557,23 @@ public class SignalAttachmentTest extends AbstractPkgTest {
         String html = chatHtmlOf(plainCopy(withQuotes(
                 "UPDATE message SET quote_id = 1700000010000, quote_author = 0, quote_body = 'x' WHERE _id = 2",
                 "UPDATE message SET quote_id = 1700000010000, quote_author = 1, quote_body = '' WHERE _id = 14")));
-        assertFalse(html.contains("class=\"quote\""));
+        assertFalse(html.contains("<div class=\"quoteBlock"));
     }
 
     public void testQuotedAttachmentIsShownInsideTheQuote() throws Exception {
         // Attachment 7 is the thumbnail of the media message 21 quotes
         String html = chatHtmlOf(plainCopy(withQuotes(
                 "UPDATE message SET quote_id = 1700000010000, quote_author = 1 WHERE _id = 21")));
-        int quote = html.indexOf("<div class=\"quote\"");
-        // Message 21 is also a scheduled one, hence the prefix of its body
-        int replyBody = html.indexOf("see you tomorrow</div>");
+        int quote = html.indexOf("<div class=\"quoteBlock");
+        int replyBody = html.indexOf("see you tomorrow<br/>");
         assertTrue(quote >= 0 && replyBody > quote);
         assertTrue("The thumbnail belongs to the quote, above the reply",
-                html.substring(quote, replyBody).contains("Quoted: "));
-        assertFalse("And is not shown again below it",
-                html.startsWith("see you tomorrow</div><div class=\"attachment\">", replyBody));
+                html.substring(quote, replyBody).contains("quoteImg"));
+        // Within the conversation of the reply: each report embeds a stylesheet naming the class
+        String report = html.substring(html.lastIndexOf("<!DOCTYPE", quote), html.indexOf("</html>", quote));
+        String conversation = report.substring(report.indexOf("<div id=\"conversation\">"));
+        assertEquals("And is not shown again below it", conversation.indexOf("quoteImg"),
+                conversation.lastIndexOf("quoteImg"));
     }
 
     public void testReactionsAreShownWithTheirAuthor() throws Exception {
@@ -575,11 +582,10 @@ public class SignalAttachmentTest extends AbstractPkgTest {
                         + " emoji TEXT NOT NULL, date_sent INTEGER NOT NULL, date_received INTEGER NOT NULL)",
                 "INSERT INTO reaction VALUES (1, 1, 5, '\uD83D\uDE00', 1700000025000, 1700000025000)",
                 "INSERT INTO reaction VALUES (2, 1, 1, '\u2764\uFE0F', 1700000026000, 1700000026000)"));
-        assertTrue(html.contains("<div class=\"reactions\"><span class=\"reaction\""));
-        assertTrue(html.contains("\uD83D\uDE00 Device Owner</span>"));
-        assertTrue(html.contains("\u2764\uFE0F Alice Walker</span>"));
-        assertTrue("The tooltip has who and when, the date once",
-                html.matches("(?s).*title=\"Device Owner \\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}[^\"\\d]*[^\"]*\">\uD83D\uDE00 Device Owner</span>.*"));
+        // As the WhatsApp report shows them: the emojis below the bubble, who and when on hover
+        assertTrue(html.contains("<div class=\"reaction from\">"));
+        assertTrue("The tooltip has who and when",
+                html.matches("(?s).*<span class=\"tt\">.*Device Owner \\[\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}[^\\]]*\\]<br>.*Alice Walker \\[.*"));
     }
 
     // ── Detection ────────────────────────────────────────────────────────────

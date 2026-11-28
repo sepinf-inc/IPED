@@ -1,5 +1,7 @@
 package iped.parsers.signal;
 
+import iped.parsers.chat.SignalPartyStringBuilder;
+
 public class SignalContact {
 
     private static final String UNKNOWN = "Unknown";
@@ -159,26 +161,21 @@ public class SignalContact {
         return UNKNOWN;
     }
 
+    /** The name of the contact, from the address book or its profile; null when it has none. */
+    public String getName() {
+        if (systemDisplayName != null && !systemDisplayName.isBlank())
+            return systemDisplayName.strip();
+        return getProfileName();
+    }
+
     /**
-     * Full identifier used in metadata: display name + phone (if available). Recipients
-     * with neither name nor phone are qualified with their recipient id, so that
-     * unrelated unidentified people do not collapse into a single node in link analysis.
+     * Identifier of the contact in metadata and reports, as {@link SignalPartyStringBuilder}
+     * writes it: the name, then the phone number and the username, or the account id
+     * (ACI) when there are none, so that unrelated people sharing a name do not collapse
+     * into a single node in link analysis.
      */
     public String getFullId() {
-        String name = getDisplayName();
-        boolean hasPhone = phone != null && !phone.isBlank();
-        if (hasPhone)
-            return name.equals(phone) ? name : name + " (" + phone + ")";
-        // Without a phone number the account id keeps people apart, and keeps the same
-        // person together across devices, which a database-local recipient id cannot do
-        if (aci != null && !aci.isBlank())
-            return name + " (" + aci + ")";
-        // Signal usernames are reserved, so one identifies the account across devices,
-        // which a database-local recipient id cannot do
-        if (username != null && !username.isBlank())
-            return name.equals(username) ? name : name + " (" + username + ")";
-        // Nothing outside this database identifies the contact: the recipient id at least
-        // keeps two people sharing a profile name apart within the case
-        return name + " (rid:" + id + ")";
+        return new SignalPartyStringBuilder().withRecipientId(id).withName(getName()).withPhoneNumber(phone)
+                .withUsername(username).withUserId(aci).build();
     }
 }

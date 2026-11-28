@@ -856,7 +856,9 @@ public class SignalParser extends SQLite3DBParser {
     private void createReports(List<SignalChat> chats, SignalContact selfContact,
             ContentHandler handler, EmbeddedDocumentExtractor extractor) throws SAXException, IOException {
 
-        int chatVirtualId = 0;
+        // Virtual ids of the sub-items: conversations, messages and attachments draw from
+        // the same sequence, so that a message can be the parent of its attachments
+        int[] nextVirtualId = { 0 };
         for (SignalChat chat : chats) {
             String chatTitle = chat.getTitle();
             List<SignalMessage> allMessages = chat.getMessages();
@@ -868,6 +870,7 @@ public class SignalParser extends SQLite3DBParser {
             // A long conversation becomes several items, as the WhatsApp, Telegram and
             // Threema parsers do, instead of one huge preview held whole in memory
             do {
+                int chatVirtualId = nextVirtualId[0]++;
                 ReportGenerator.Fragment fragment =
                         REPORT_GEN.generateChatFragment(chat, firstMessage, minChatSplitSize);
                 List<SignalMessage> fragmentMessages =
@@ -926,19 +929,18 @@ public class SignalParser extends SQLite3DBParser {
 
                     if (extractMessages) {
                         extractMessages(fragmentTitle, chat, fragmentMessages, selfContact,
-                                chatVirtualId, handler, extractor);
+                                chatVirtualId, nextVirtualId, handler, extractor);
                     }
                 }
 
                 firstMessage = fragment.getNextMessage();
                 fragmentNum++;
-                chatVirtualId++;
             } while (hasMore);
         }
     }
 
     private void extractMessages(String chatTitle, SignalChat chat, List<SignalMessage> messages,
-            SignalContact selfContact, int parentVirtualId, ContentHandler handler,
+            SignalContact selfContact, int parentVirtualId, int[] nextVirtualId, ContentHandler handler,
             EmbeddedDocumentExtractor extractor) throws SAXException, IOException {
 
         String selfId = selfContact != null ? selfContact.getFullId() : null;
@@ -950,7 +952,8 @@ public class SignalParser extends SQLite3DBParser {
                 continue;
 
             Metadata msgMeta = new Metadata();
-            msgMeta.set(TikaCoreProperties.TITLE, chatTitle + "_message_" + msgCount++);
+            String msgTitle = chatTitle + "_message_" + msgCount++;
+            msgMeta.set(TikaCoreProperties.TITLE, msgTitle);
             msgMeta.set(StandardParser.INDEXER_CONTENT_TYPE, SIGNAL_MESSAGE.toString());
             msgMeta.set(ExtraProperties.PARENT_VIRTUAL_ID, Integer.toString(parentVirtualId));
             // Anchor of the message in the conversation report, where "go to chat" scrolls
@@ -970,9 +973,16 @@ public class SignalParser extends SQLite3DBParser {
             msgMeta.set(ExtraProperties.MESSAGE_BODY, resolveBody(m));
             msgMeta.set(ExtraProperties.USER_ACCOUNT_TYPE, SIGNAL);
 
-            // Only when a file in the case is linked: the viewer of this type shows it
-            if (storeLinkedItems(List.of(m), msgMeta))
-                msgMeta.set(StandardParser.INDEXER_CONTENT_TYPE, SIGNAL_ATTACHMENT.toString());
+            // Files sent with the message are its sub-items: the message keeps its JSON view
+            // and each attachment item shows its file
+            List<SignalAttachment> attached = new ArrayList<>();
+            for (SignalAttachment a : m.getAttachments())
+                if (!a.isQuote())
+                    attached.add(a);
+            int msgVirtualId = nextVirtualId[0]++;
+            msgMeta.set(ExtraProperties.ITEM_VIRTUAL_ID, Integer.toString(msgVirtualId));
+            if (!attached.isEmpty())
+                msgMeta.set(BasicProps.HASCHILD, Boolean.TRUE.toString());
 
             if (chat.isGroupChat())
                 msgMeta.set(ExtraProperties.IS_GROUP_MESSAGE, "true");
@@ -1015,11 +1025,45 @@ public class SignalParser extends SQLite3DBParser {
             if (!extractor.shouldParseEmbedded(msgMeta))
                 continue;
 
-            // The content is the message in JSON, the view of a message without attachments,
-            // as UFED messages do; with attachments the viewer shows the attached file
+            // The content is the message in JSON, which becomes its view, as UFED messages do
             extractor.parseEmbedded(new ByteArrayInputStream(SignalMessageJson.html(chat, m)), handler, msgMeta,
                     false);
+
+            int attachmentCount = 0;
+            for (SignalAttachment a : attached) {
+                Metadata meta = new Metadata();
+                meta.set(TikaCoreProperties.TITLE, msgTitle + "_attachment_" + attachmentCount++);
+                meta.set(StandardParser.INDEXER_CONTENT_TYPE, SIGNAL_ATTACHMENT.toString());
+                meta.set(ExtraProperties.PARENT_VIRTUAL_ID, Integer.toString(msgVirtualId));
+                meta.set(ExtraProperties.ITEM_VIRTUAL_ID, Integer.toString(nextVirtualId[0]++));
+                meta.set(ExtraProperties.PARENT_VIEW_POSITION, ReportGenerator.anchor(m));
+                meta.set(ExtraProperties.DECODED_DATA, Boolean.TRUE.toString());
+                meta.set(ExtraProperties.USER_ACCOUNT_TYPE, SIGNAL);
+                if (msgDate != null) {
+                    meta.set(ExtraProperties.MESSAGE_DATE, msgDate);
+                    meta.set(TikaCoreProperties.CREATED, msgDate);
+                }
+                meta.set(ExtraProperties.MESSAGE_BODY, "[Attachment: " + a.getLabel() + "]");
+                if (chat.isGroupChat())
+                    meta.set(ExtraProperties.IS_GROUP_MESSAGE, "true");
+                // The file of the attachment, which the viewer of this type shows. Sender and
+                // recipients stay on the message, so that link analysis counts it once
+                storeLinkedItems(m, a, meta);
+                if (extractor.shouldParseEmbedded(meta))
+                    extractor.parseEmbedded(new ByteArrayInputStream(SignalMessageJson.html(chat, m, a)), handler,
+                            meta, false);
+            }
         }
+    }
+
+    /** Links the file of one attachment; it counts as shared when the owner sent it decrypted. */
+    private static void storeLinkedItems(SignalMessage m, SignalAttachment a, Metadata metadata) {
+        if (a.getItem() == null || a.getItem().getHash() == null)
+            return;
+        String query = BasicProps.HASH + ":" + a.getItem().getHash();
+        metadata.add(ExtraProperties.LINKED_ITEMS, query);
+        if (m.isFromMe() && a.getState() == SignalAttachment.State.DECRYPTED)
+            metadata.add(ExtraProperties.SHARED_HASHES, query);
     }
 
     /**

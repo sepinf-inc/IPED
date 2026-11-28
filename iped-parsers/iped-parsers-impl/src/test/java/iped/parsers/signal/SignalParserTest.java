@@ -73,7 +73,7 @@ public class SignalParserTest extends AbstractPkgTest {
 
     private static final String EXPECTED_GROUP_TITLE      = "Signal Group - Operacao Digital";
     private static final String EXPECTED_INDIVIDUAL_TITLE = "Signal Chat - Alice Walker (+5511999990001)";
-    private static final String EXPECTED_PHONE_TITLE      = "Signal Chat - +5511999990004";
+    private static final String EXPECTED_PHONE_TITLE      = "Signal Chat - [+5511999990004]";
 
     private static final String ALICE_FULL_ID = "Alice Walker (+5511999990001)";
     private static final String BOB_FULL_ID   = "Bob Costa (+5511999990002)";
@@ -305,7 +305,7 @@ public class SignalParserTest extends AbstractPkgTest {
         // instead of falling back to "Unknown".
         EmbeddedSignalParser tracker = parse(true);
         assertTrue("Former group member must be named as sender",
-                tracker.messageFroms.contains("+5511999990004"));
+                tracker.messageFroms.contains("[+5511999990004]"));
         assertFalse("No group message should fall back to Unknown",
                 tracker.messageFroms.contains("Unknown"));
     }
@@ -325,7 +325,7 @@ public class SignalParserTest extends AbstractPkgTest {
     public void testCallOutgoingIsFromMe() throws Exception {
         EmbeddedSignalParser tracker = parse(true);
         assertTrue("Outgoing call must have phone contact as TO",
-                tracker.messageTos.contains("+5511999990004"));
+                tracker.messageTos.contains("[+5511999990004]"));
         assertTrue("Outgoing messages must carry self as MESSAGE_FROM",
                 tracker.messageFroms.contains(SELF_FULL_ID));
     }
@@ -404,7 +404,7 @@ public class SignalParserTest extends AbstractPkgTest {
                 output.contains("${messages}"));
         // Must not contain a second &lt;div class=&quot;messages&quot;&gt; block
         // from the title position (template duplication check).
-        int messagesBlockCount = countOccurrences(output, "<div class=\"messages\">");
+        int messagesBlockCount = countOccurrences(output, "<div id=\"conversation\">");
         assertEquals("Messages block must appear exactly once (no duplication from title injection)",
                 1, messagesBlockCount);
     }
@@ -439,14 +439,14 @@ public class SignalParserTest extends AbstractPkgTest {
         // single node in link analysis, and could not be matched across devices.
         EmbeddedSignalParser tracker = parse(true);
         assertTrue("A contact known only by its account id must be identified by it",
-                tracker.messageFroms.contains("Unknown (aaaaaaaa-1111-2222-3333-bbbbbbbbbbbb)"));
+                tracker.messageFroms.contains("[ID:aaaaaaaa-1111-2222-3333-bbbbbbbbbbbb]"));
     }
 
     public void testContactWithOnlyAUsernameIsIdentifiedByIt() throws Exception {
         EmbeddedSignalParser tracker = parse(true);
         // The username itself identifies the account, including on another device
         assertTrue("A contact known only by its username must be identified by it",
-                tracker.messageFroms.contains("carol.42"));
+                tracker.messageFroms.contains("[@carol.42]"));
     }
 
     // ── Edited, deleted and story rows ───────────────────────────────────────
@@ -478,7 +478,7 @@ public class SignalParserTest extends AbstractPkgTest {
         String html = new String(new ReportGenerator().generateChatHtml(removed),
                 java.nio.charset.StandardCharsets.UTF_8);
         assertTrue("A conversation Signal no longer lists must say so",
-                html.contains("does not list this conversation"));
+                html.contains(SignalEvents.text("ChatNotListed")));
     }
 
     public void testEmptyInactiveThreadIsNotReportedAsRemoved() throws Exception {
@@ -493,7 +493,7 @@ public class SignalParserTest extends AbstractPkgTest {
         String html = new String(new ReportGenerator().generateChatHtml(neverUsed),
                 java.nio.charset.StandardCharsets.UTF_8);
         assertFalse("An empty inactive thread must not be reported as removed",
-                html.contains("does not list this conversation"));
+                html.contains(SignalEvents.text("ChatNotListed")));
     }
 
     public void testGroupUpdateShowsItsDescriptionNotTheRawBody() throws Exception {
