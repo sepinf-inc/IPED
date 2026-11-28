@@ -79,6 +79,7 @@ import iped.engine.localization.Messages;
 import iped.engine.task.ExportFileTask;
 import iped.engine.task.die.DIETask;
 import iped.engine.util.Util;
+import iped.parsers.signal.SignalParser;
 import iped.parsers.telegram.TelegramParser;
 import iped.parsers.ufed.UfedChatParser;
 import iped.parsers.ufed.model.BaseModel;
@@ -134,7 +135,8 @@ public class UfedXmlReader extends DataSourceReader {
     public static final String ATTACHED_MEDIA_MSG = "ATTACHED_MEDIA: ";
 
     private Set<String> supportedApps = new HashSet<String>(Arrays.asList(WhatsAppParser.WHATSAPP,
-            TelegramParser.TELEGRAM, WhatsAppParser.WHATSAPP + " Business", WhatsAppParser.WHATSAPP + " (Dual App)"));
+            TelegramParser.TELEGRAM, WhatsAppParser.WHATSAPP + " Business", WhatsAppParser.WHATSAPP + " (Dual App)",
+            SignalParser.SIGNAL));
 
     private static HashMap<File, UFDRInputStreamFactory> uisfMap = new HashMap<>();
 

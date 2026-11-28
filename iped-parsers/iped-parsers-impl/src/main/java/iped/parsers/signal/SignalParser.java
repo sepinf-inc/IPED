@@ -48,6 +48,7 @@ import iped.parsers.sqlite.SQLite3DBParser;
 import iped.parsers.sqlite.SQLite3Parser;
 import iped.parsers.standard.StandardParser;
 import iped.parsers.util.ItemInfo;
+import iped.parsers.util.PhoneParsingConfig;
 import iped.properties.BasicProps;
 import iped.properties.ExtraProperties;
 import iped.search.IItemSearcher;
@@ -138,6 +139,12 @@ public class SignalParser extends SQLite3DBParser {
     @Override
     public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
+
+        // With phoneParsersToUse = external, what came from a UFDR is left to the external
+        // (UFED) decoding, as the WhatsApp and Telegram parsers do
+        if (PhoneParsingConfig.isExternalPhoneParsersOnly()
+                && PhoneParsingConfig.isFromUfdrDatasourceReader(context.get(IItemReader.class)))
+            return;
 
         String contentType = metadata.get(StandardParser.INDEXER_CONTENT_TYPE);
         if (SIGNAL_MESSAGE.toString().equals(contentType) || SIGNAL_ATTACHMENT.toString().equals(contentType)) {
