@@ -383,16 +383,17 @@
         <sub-class-of type="application/x-sqlite3"/>
     </mime-type>
 
+    <!-- Signal's SQLCipher databases, decrypted by SignalCryptoParser -->
     <mime-type type="application/x-signal-db-encrypted">
         <glob pattern="signal.db"/>
     </mime-type>
 
-    <mime-type type="application/x-signal-db-f">
-        <sub-class-of type="application/x-signal-db"/>
+    <mime-type type="application/x-signal-key-value-encrypted">
+        <glob pattern="signal-key-value.db"/>
     </mime-type>
 
-    <mime-type type="application/x-signal-db-encrypted-f">
-        <sub-class-of type="application/x-signal-db-encrypted"/>
+    <mime-type type="application/x-signal-db-f">
+        <sub-class-of type="application/x-signal-db"/>
     </mime-type>
 
     <mime-type type="application/x-signal-chat">

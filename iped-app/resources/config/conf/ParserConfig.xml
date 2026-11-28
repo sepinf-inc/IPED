@@ -335,6 +335,8 @@
                 <param name="extractMediasAsFiles" type="bool">false</param>
             </params>
         </parser>
+        <parser class="iped.parsers.signal.SignalCryptoParser"></parser>
+        <parser class="iped.parsers.signal.SignalAttachmentCryptoParser"></parser>
         <parser class="iped.parsers.signal.SignalParser">
             <params>
                 <param name="minChatSplitSize" type="int">6000000</param>

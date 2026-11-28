@@ -621,10 +621,10 @@ public class SignalParserTest extends AbstractPkgTest {
     public void testUnreadableDatabaseIsFlaggedAsEncrypted() throws Exception {
         // signal.db is SQLCipher-encrypted on the device. With no key in the case it must
         // be flagged as encrypted, instead of looking like a case with no Signal data.
-        SignalParser parser = new SignalParser();
+        SignalCryptoParser parser = new SignalCryptoParser();
         ContentHandler handler = new BodyContentHandler(-1);
         Metadata metadata = new Metadata();
-        metadata.set(StandardParser.INDEXER_CONTENT_TYPE, SignalParser.SIGNAL_DB_ENCRYPTED.toString());
+        metadata.set(StandardParser.INDEXER_CONTENT_TYPE, SignalCryptoParser.SIGNAL_DB_ENCRYPTED.toString());
 
         byte[] encrypted = new byte[8192];
         new java.util.Random(42).nextBytes(encrypted);
@@ -642,8 +642,8 @@ public class SignalParserTest extends AbstractPkgTest {
     public void testZeroedFileIsNotFlaggedAsEncrypted() throws Exception {
         // A deleted signal.db overwritten with zeros carries nothing, encrypted or not
         Metadata metadata = new Metadata();
-        metadata.set(StandardParser.INDEXER_CONTENT_TYPE, SignalParser.SIGNAL_DB_ENCRYPTED.toString());
-        new SignalParser().parse(new java.io.ByteArrayInputStream(new byte[8192]), new BodyContentHandler(-1),
+        metadata.set(StandardParser.INDEXER_CONTENT_TYPE, SignalCryptoParser.SIGNAL_DB_ENCRYPTED.toString());
+        new SignalCryptoParser().parse(new java.io.ByteArrayInputStream(new byte[8192]), new BodyContentHandler(-1),
                 metadata, signalContext);
         assertTrue(signalTracker.contentTypes.isEmpty());
     }

@@ -21,6 +21,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.Collections;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Set;
 import java.util.List;
 
 import org.apache.tika.exception.EncryptedDocumentException;
@@ -37,7 +41,9 @@ import iped.parsers.util.ItemInfo;
 import iped.search.IItemSearcher;
 
 /**
- * Encrypted databases and attachments.
+ * Encrypted databases and attachments, as the processing handles them: SignalCryptoParser
+ * decrypts the database into a sub-item, SignalParser reads it in two passes, and between
+ * them SignalAttachmentCryptoParser decrypts each file of app_parts into a sub-item of its own.
  *
  * Fixtures, built outside this code base so that they do not share its reading of the
  * format: test_signal_encrypted.db was written by SQLCipher 4.12 with the PRAGMAs of
@@ -58,14 +64,26 @@ public class SignalAttachmentTest extends AbstractPkgTest {
 
     private static final String APP = "/case/data/data/org.thoughtcrime.securesms/";
     private static final String DB_PATH = APP + "databases/signal.db";
+    private static final String PARTS_DIR = APP + "app_parts/";
+    // Path of the first secrets.json the index returns, the one of the device by default
+    private static final String OWN_SECRETS = "/case0/extra/Secrets/secrets.json";
 
     private static final String[] PARTS = { "part1001.mms", "part1002.mms", "part1004.mms", "part1005.mms" };
 
+    // Decrypted files of app_parts, as the index returns them
     private final List<IItemReader> children = new ArrayList<>();
+    // The plain database, as the index returns it to the parser of app_parts
+    private IItemReader database;
     private boolean withSecrets = true;
     // secrets.json files in the case, in the order the index returns them
     private final List<File> secrets = new ArrayList<>();
     private String walFixture = "test_signal_encrypted.db-wal";
+
+    @Override
+    protected void setUp() throws Exception {
+        super.setUp();
+        SignalAttachmentCryptoParser.clearCache();
+    }
 
     private static File resource(String name) throws URISyntaxException {
         return new File(SignalAttachmentTest.class.getClassLoader().getResource("test-files/" + name).toURI());
@@ -94,7 +112,41 @@ public class SignalAttachmentTest extends AbstractPkgTest {
         return item;
     }
 
-    /** Answers the queries the parser makes, as the case index would. */
+    /**
+     * The database as indexed: the sub-item of the encrypted one, with the secrets.json whose
+     * key decrypted it, when IPED did; else a plain copy found in its place.
+     */
+    private static IItemReader databaseItem(File db, String keyPath) {
+        IItemReader item = keyPath != null ? item(DB_PATH + ">>signal.db", "signal.db", db, "db") : item(DB_PATH, db, "db");
+        // As indexed by the first pass
+        when(item.getMediaType()).thenReturn(SignalParser.SIGNAL_DB_F);
+        Metadata metadata = new Metadata();
+        if (keyPath != null)
+            metadata.set(SignalFiles.METADATA_KEY_PATH, keyPath);
+        when(item.getMetadata()).thenReturn(metadata);
+        return item;
+    }
+
+    /**
+     * The encrypted signal.db as indexed once SignalCryptoParser decrypted it: what the
+     * parser of app_parts finds, as the decrypted sub-item is indexed only after its second
+     * pass.
+     */
+    private static IItemReader encryptedDatabaseItem(String keyPath) throws URISyntaxException {
+        IItemReader item = item(DB_PATH, resource("test_signal_encrypted.db"), "enc-db");
+        when(item.getMediaType()).thenReturn(SignalCryptoParser.SIGNAL_DB_ENCRYPTED);
+        Metadata metadata = new Metadata();
+        metadata.set(SignalFiles.METADATA_DECRYPTION_STATUS, "decrypted");
+        metadata.set(SignalFiles.METADATA_KEY_PATH, keyPath);
+        when(item.getMetadata()).thenReturn(metadata);
+        return item;
+    }
+
+    private static IItemReader partItem(String part) throws URISyntaxException {
+        return item(PARTS_DIR + part, resource("test_signal_app_parts/" + part), "enc-" + part);
+    }
+
+    /** Answers the queries the parsers make, as the case index would. */
     private IItemSearcher searcher() {
         return new IItemSearcher() {
             @Override
@@ -115,15 +167,20 @@ public class SignalAttachmentTest extends AbstractPkgTest {
                         for (int i = 0; i < secrets.size(); i++)
                             result.add(item("/case" + i + "/extra/Secrets/secrets.json", secrets.get(i), "s" + i));
                     }
-                    else if (query.contains("signal.db-wal") && walFixture != null)
+                    else if (query.contains("\"" + DB_PATH + "-wal\"") && walFixture != null)
                         result.add(item(DB_PATH + "-wal", resource(walFixture), "w"));
-                    else if (query.startsWith("parentId:"))
-                        result.addAll(children);
+                    else if (query.contains("databases/\"") && database != null)
+                        result.add(database);
+                    else if (query.startsWith("parentId:")) {
+                        Set<String> terms = new HashSet<>(Arrays.asList(query.split(" OR ")));
+                        for (IItemReader child : children)
+                            if (terms.contains("parentId:" + child.getParentId()))
+                                result.add(child);
+                    }
                     else if (query.contains("app_parts"))
                         for (String part : PARTS)
                             if (query.contains(part))
-                                result.add(item(APP + "app_parts/" + part,
-                                        resource("test_signal_app_parts/" + part), "enc-" + part));
+                                result.add(partItem(part));
                 } catch (URISyntaxException e) {
                     throw new AssertionError(e);
                 }
@@ -143,14 +200,48 @@ public class SignalAttachmentTest extends AbstractPkgTest {
         };
     }
 
-    private Metadata parse(String fixture, MediaType type, boolean inProcessing) throws Exception {
-        return parse(resource(fixture), type, inProcessing);
+    /** A fresh record of the sub-items, as each item is parsed apart. */
+    private void newTracker() {
+        signalTracker = new EmbeddedSignalParser();
+        signalContext.set(org.apache.tika.parser.Parser.class, signalTracker);
     }
 
-    private Metadata parse(File db, MediaType type, boolean inProcessing) throws Exception {
+    // ── The stages of the processing ─────────────────────────────────────────
+
+    /** SignalCryptoParser on an encrypted signal.db. */
+    private Metadata decryptDatabase(File db, boolean inProcessing) throws Exception {
         signalContext.set(IItemSearcher.class, searcher());
-        if (inProcessing)
-            signalContext.set(IItemReader.class, item(DB_PATH, null, "db"));
+        signalContext.set(IItemReader.class, inProcessing ? item(DB_PATH, db, "db") : null);
+        Metadata metadata = new Metadata();
+        metadata.set(StandardParser.INDEXER_CONTENT_TYPE, SignalCryptoParser.SIGNAL_DB_ENCRYPTED.toString());
+        try (InputStream is = new FileInputStream(db)) {
+            new SignalCryptoParser().parse(is, new BodyContentHandler(-1), metadata, signalContext);
+        }
+        return metadata;
+    }
+
+    /** The encrypted fixture decrypted, with its write-ahead log, as its sub-item holds it. */
+    private File decryptedFixture() throws Exception {
+        newTracker();
+        decryptDatabase(resource("test_signal_encrypted.db"), true);
+        byte[] plain = signalTracker.decoded.get("signal.db");
+        assertNotNull("The decrypted database is a sub-item named as the encrypted one", plain);
+        File file = File.createTempFile("signal_decrypted", ".db");
+        file.deleteOnExit();
+        Files.write(file.toPath(), plain);
+        newTracker();
+        return file;
+    }
+
+    /** SignalParser on a plain database, in the processing or outside it. */
+    private Metadata parse(File db, MediaType type, boolean inProcessing) throws Exception {
+        return parse(db, type, inProcessing, null);
+    }
+
+    private Metadata parse(File db, MediaType type, boolean inProcessing, String keyPath) throws Exception {
+        signalContext.set(IItemSearcher.class, searcher());
+        signalContext.set(ItemInfo.class, new ItemInfo(0, "signal.db", null, null, DB_PATH, false));
+        signalContext.set(IItemReader.class, inProcessing ? databaseItem(db, keyPath) : null);
         Metadata metadata = new Metadata();
         metadata.set(StandardParser.INDEXER_CONTENT_TYPE, type.toString());
         try (InputStream is = new FileInputStream(db)) {
@@ -159,18 +250,47 @@ public class SignalAttachmentTest extends AbstractPkgTest {
         return metadata;
     }
 
-    /** What the first pass extracted, as the case index returns it to the second. */
-    private void indexDecryptedChildren() {
-        for (String name : signalTracker.decoded.keySet())
-            children.add(item(DB_PATH + ">>" + name, name, null, "dec-" + name));
+    /**
+     * SignalAttachmentCryptoParser on each file of app_parts, once the database is indexed.
+     * Returns the name of the decrypted sub-item by file, each indexed as a child of it.
+     */
+    private Map<String, String> decryptParts(File db, String keyPath) throws Exception {
+        database = keyPath != null ? encryptedDatabaseItem(keyPath) : databaseItem(db, null);
+        signalContext.set(IItemSearcher.class, searcher());
+        Map<String, String> decrypted = new LinkedHashMap<>();
+        for (String part : PARTS) {
+            IItemReader file = partItem(part);
+            signalContext.set(IItemReader.class, file);
+            signalContext.set(ItemInfo.class, new ItemInfo(0, part, null, null, PARTS_DIR + part, false));
+            Set<String> before = new HashSet<>(signalTracker.decoded.keySet());
+            Metadata metadata = new Metadata();
+            metadata.set(StandardParser.INDEXER_CONTENT_TYPE,
+                    SignalAttachmentCryptoParser.SIGNAL_ATTACHMENT_ENCRYPTED.toString());
+            try (InputStream is = file.getBufferedInputStream()) {
+                new SignalAttachmentCryptoParser().parse(is, new BodyContentHandler(-1), metadata, signalContext);
+            } catch (EncryptedDocumentException e) {
+                // Left encrypted, flagged as such
+                assertNotNull(metadata.get(SignalFiles.METADATA_DECRYPTION_STATUS));
+                continue;
+            }
+            assertEquals("decrypted", metadata.get(SignalFiles.METADATA_DECRYPTION_STATUS));
+            for (String name : signalTracker.decoded.keySet()) {
+                if (before.contains(name))
+                    continue;
+                Integer parentId = file.getId();
+                IItemReader child = item(PARTS_DIR + part + ">>" + name, name, null, "dec-" + name);
+                when(child.getParentId()).thenReturn(parentId);
+                children.add(child);
+                decrypted.put(part, name);
+            }
+        }
+        return decrypted;
     }
 
-    /** Runs the second pass over the same database, with a fresh tracker. */
-    private void secondPass(File db, MediaType type) throws Exception {
-        indexDecryptedChildren();
-        signalTracker = new EmbeddedSignalParser();
-        signalContext.set(org.apache.tika.parser.Parser.class, signalTracker);
-        parse(db, type, true);
+    /** The second pass of SignalParser, with a fresh tracker. */
+    private void chats(File db, String keyPath) throws Exception {
+        newTracker();
+        parse(db, SignalParser.SIGNAL_DB_F, true, keyPath);
     }
 
     /** A copy of the plain fixture with the given SQL applied, e.g. the hash columns of newer Signal versions. */
@@ -219,13 +339,26 @@ public class SignalAttachmentTest extends AbstractPkgTest {
 
     public void testEncryptedDatabaseWithoutKeyIsFlagged() throws Exception {
         withSecrets = false;
+        Metadata metadata = new Metadata();
         try {
-            parse("test_signal_encrypted.db", SignalParser.SIGNAL_DB_ENCRYPTED, true);
+            metadata = decryptDatabase(resource("test_signal_encrypted.db"), true);
             fail("An encrypted database with no key must be flagged as encrypted");
         } catch (EncryptedDocumentException e) {
             // expected: the processing marks the item as encrypted
         }
-        assertTrue("Nothing can be extracted without the key", signalTracker.contentTypes.isEmpty());
+        assertTrue("Nothing can be extracted without the key", signalTracker.decoded.isEmpty());
+    }
+
+    public void testDatabaseIsDecryptedIntoASubItem() throws Exception {
+        Metadata metadata = decryptDatabase(resource("test_signal_encrypted.db"), true);
+        assertEquals("decrypted", metadata.get(SignalFiles.METADATA_DECRYPTION_STATUS));
+        assertEquals("The key comes from the secrets.json of the device", OWN_SECRETS,
+                metadata.get(SignalFiles.METADATA_KEY_PATH));
+        assertEquals(List.of("signal.db"), new ArrayList<>(signalTracker.decoded.keySet()));
+        byte[] plain = signalTracker.decoded.get("signal.db");
+        assertTrue(SignalCrypto.isPlainSqlite(Arrays.copyOf(plain, 16)));
+        assertFalse("Nothing but the database: conversations come from its own parsing",
+                signalTracker.contentTypes.contains(SignalParser.SIGNAL_CHAT.toString()));
     }
 
     public void testWrongKeyIsRejected() throws Exception {
@@ -267,7 +400,7 @@ public class SignalAttachmentTest extends AbstractPkgTest {
         data[100] ^= 1;
         Files.write(copy.toPath(), data);
         try {
-            parse(copy, SignalParser.SIGNAL_DB_ENCRYPTED, true);
+            decryptDatabase(copy, true);
             fail("A damaged database must be reported");
         } catch (EncryptedDocumentException e) {
             fail("The key opens it: it is damaged, not encrypted");
@@ -288,50 +421,24 @@ public class SignalAttachmentTest extends AbstractPkgTest {
 
     public void testOtherFileNamedSignalDbIsNotFlaggedAsEncrypted() throws Exception {
         withSecrets = false;
-        parse(notADatabase(), SignalParser.SIGNAL_DB_ENCRYPTED, true);
-        assertTrue(signalTracker.contentTypes.isEmpty());
+        decryptDatabase(notADatabase(), true);
+        assertTrue(signalTracker.decoded.isEmpty());
     }
 
     public void testOtherFileNamedSignalDbIsNotFlaggedWithKeysInTheCase() throws Exception {
-        parse(notADatabase(), SignalParser.SIGNAL_DB_ENCRYPTED, true);
-        assertTrue(signalTracker.contentTypes.isEmpty());
+        decryptDatabase(notADatabase(), true);
+        assertTrue(signalTracker.decoded.isEmpty());
     }
 
     public void testTruncatedDatabaseInSignalsFolderIsFlagged() throws Exception {
         withSecrets = false;
         signalContext.set(ItemInfo.class, new ItemInfo(0, "db", null, null, DB_PATH, false));
         try {
-            parse(notADatabase(), SignalParser.SIGNAL_DB_ENCRYPTED, true);
+            decryptDatabase(notADatabase(), true);
             fail("A cut-short signal.db in Signal's folder is still an encrypted database");
         } catch (EncryptedDocumentException e) {
             // expected
         }
-    }
-
-    public void testAttachmentKeyOfAnotherExtractionIsNotTriedOnAnEncryptedDatabase() throws Exception {
-        // The extraction that opens the database captured no attachment key; another one did
-        File databaseKeyOnly = File.createTempFile("secrets", ".json");
-        databaseKeyOnly.deleteOnExit();
-        Files.write(databaseKeyOnly.toPath(), ("[{\"app\": \"org.thoughtcrime.securesms\", \"script_output\": ["
-                + "{\"payload\": {\"sqlite db key\": \"6a1f0e9b3c5d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f\"}}]}]")
-                .getBytes(StandardCharsets.UTF_8));
-        secrets.add(databaseKeyOnly);
-        secrets.add(otherExtractionSecrets());
-        parse("test_signal_encrypted.db", SignalParser.SIGNAL_DB_ENCRYPTED, true);
-        assertTrue(signalTracker.decoded.isEmpty());
-
-        secondPass(resource("test_signal_encrypted.db"), SignalParser.SIGNAL_DB_ENCRYPTED_F);
-        String html = String.join("\n", signalTracker.chatHtml);
-        assertTrue(html.contains(SignalEvents.text("Attachment.Encrypted")));
-        assertFalse(html.contains(SignalEvents.text("Attachment.NotDecrypted")));
-    }
-
-    public void testUnverifiedKeyWithoutStoredHashIsNotTakenForTheFile() throws Exception {
-        // A plain copy, no hash columns (older Signal), and only another device's key
-        walFixture = null;
-        secrets.add(otherExtractionSecrets());
-        parse("test_signal_attachments.db", SignalParser.SIGNAL_DB, true);
-        assertTrue("Random bytes from a wrong key are not the file", signalTracker.decoded.isEmpty());
     }
 
     public void testEveryPageAuthenticatesWithTheRightKey() throws Exception {
@@ -345,42 +452,55 @@ public class SignalAttachmentTest extends AbstractPkgTest {
     }
 
     public void testEncryptedDatabaseIsReadWithTheKey() throws Exception {
-        parse("test_signal_encrypted.db", SignalParser.SIGNAL_DB_ENCRYPTED, false);
+        // Outside the processing: the decrypted sub-item is parsed as any plain database
+        decryptDatabase(resource("test_signal_encrypted.db"), false);
+        File plain = File.createTempFile("signal_decrypted", ".db");
+        plain.deleteOnExit();
+        Files.write(plain.toPath(), signalTracker.decoded.get("signal.db"));
+        newTracker();
+        parse(plain, SignalParser.SIGNAL_DB, false);
         assertTrue("Conversations must be read from the decrypted database",
                 signalTracker.contentTypes.contains(SignalParser.SIGNAL_CHAT.toString()));
         assertTrue(signalTracker.messageBodies.contains("Hello from Alice!"));
     }
 
     public void testWriteAheadLogIsApplied() throws Exception {
-        parse("test_signal_encrypted.db", SignalParser.SIGNAL_DB_ENCRYPTED_F, true);
+        parse(decryptedFixture(), SignalParser.SIGNAL_DB, false);
         assertTrue("A message only in the -wal must be read",
                 signalTracker.messageBodies.contains("only in the write-ahead log"));
     }
 
     // ── Attachments ──────────────────────────────────────────────────────────
 
-    public void testFirstPassDecryptsAttachments() throws Exception {
-        Metadata metadata = parse("test_signal_encrypted.db", SignalParser.SIGNAL_DB_ENCRYPTED, true);
-
-        // Its own type, never a subtype of SQLite: the file is still SQLCipher
-        assertEquals("The conversations come in the second pass", SignalParser.SIGNAL_DB_ENCRYPTED_F.toString(),
+    public void testFirstPassLeavesTheFilesToTheirParser() throws Exception {
+        File db = decryptedFixture();
+        Metadata metadata = parse(db, SignalParser.SIGNAL_DB, true, OWN_SECRETS);
+        assertEquals("The conversations come in the second pass", SignalParser.SIGNAL_DB_F.toString(),
                 metadata.get(StandardParser.INDEXER_CONTENT_TYPE));
         assertFalse(signalTracker.contentTypes.contains(SignalParser.SIGNAL_CHAT.toString()));
+        assertTrue("Attachments are not decrypted by the database parser", signalTracker.decoded.isEmpty());
+    }
 
-        // In message order; part1004 is shared by two rows and must come out once
-        assertEquals(List.of("part1001", "part1004", "part1002_contrato.pdf", "part1005"),
-                new ArrayList<>(signalTracker.decoded.keySet()));
-        String[] plain = { "part1001.mms", "part1004.mms", "part1002.mms", "part1005.mms" };
-        int i = 0;
-        for (byte[] content : signalTracker.decoded.values()) {
-            byte[] expected = Files.readAllBytes(resource("test_signal_app_parts/" + plain[i++] + ".plain").toPath());
-            assertTrue("Attachment must decrypt to the original content", java.util.Arrays.equals(expected, content));
+    public void testAttachmentFilesAreDecrypted() throws Exception {
+        Map<String, String> decrypted = decryptParts(decryptedFixture(), OWN_SECRETS);
+        // part1004 is shared by two rows and comes out once, named after the first
+        Map<String, String> expected = new LinkedHashMap<>();
+        expected.put("part1001.mms", "part1001");
+        expected.put("part1002.mms", "part1002_contrato.pdf");
+        expected.put("part1004.mms", "part1004");
+        expected.put("part1005.mms", "part1005");
+        assertEquals(expected, decrypted);
+        for (Map.Entry<String, String> e : decrypted.entrySet()) {
+            byte[] content = Files.readAllBytes(resource("test_signal_app_parts/" + e.getKey() + ".plain").toPath());
+            assertTrue("Attachment must decrypt to the original content",
+                    Arrays.equals(content, signalTracker.decoded.get(e.getValue())));
         }
     }
 
     public void testSecondPassLinksDecryptedAttachments() throws Exception {
-        parse("test_signal_encrypted.db", SignalParser.SIGNAL_DB_ENCRYPTED, true);
-        secondPass(resource("test_signal_encrypted.db"), SignalParser.SIGNAL_DB_ENCRYPTED_F);
+        File db = decryptedFixture();
+        decryptParts(db, OWN_SECRETS);
+        chats(db, OWN_SECRETS);
 
         // One item per attachment sent, under its message: 3, 6, 7, 16, 22 (file not in the
         // case) and 23 (never downloaded); the one of message 21 is a quoted thumbnail
@@ -412,15 +532,42 @@ public class SignalAttachmentTest extends AbstractPkgTest {
         assertFalse(html.contains(SignalEvents.text("Attachment.NotDecrypted")));
     }
 
+    public void testAttachmentKeyOfAnotherExtractionIsNotTriedOnAnEncryptedDatabase() throws Exception {
+        // The extraction that opens the database captured no attachment key; another one did
+        File databaseKeyOnly = File.createTempFile("secrets", ".json");
+        databaseKeyOnly.deleteOnExit();
+        Files.write(databaseKeyOnly.toPath(), ("[{\"app\": \"org.thoughtcrime.securesms\", \"script_output\": ["
+                + "{\"payload\": {\"sqlite db key\": \"6a1f0e9b3c5d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f\"}}]}]")
+                .getBytes(StandardCharsets.UTF_8));
+        secrets.add(databaseKeyOnly);
+        secrets.add(otherExtractionSecrets());
+        File db = decryptedFixture();
+        assertTrue(decryptParts(db, OWN_SECRETS).isEmpty());
+
+        chats(db, OWN_SECRETS);
+        String html = String.join("\n", signalTracker.chatHtml);
+        assertTrue(html.contains(SignalEvents.text("Attachment.Encrypted")));
+        assertFalse(html.contains(SignalEvents.text("Attachment.NotDecrypted")));
+    }
+
+    public void testUnverifiedKeyWithoutStoredHashIsNotTakenForTheFile() throws Exception {
+        // A plain copy, no hash columns (older Signal), and only another device's key
+        walFixture = null;
+        secrets.add(otherExtractionSecrets());
+        assertTrue("Random bytes from a wrong key are not the file",
+                decryptParts(resource("test_signal_attachments.db"), null).isEmpty());
+    }
+
     public void testAttachmentsStayEncryptedWithoutTheKey() throws Exception {
         // A plain copy of the database, but no secrets.json in the case
         withSecrets = false;
         walFixture = null;
-        Metadata metadata = parse("test_signal_attachments.db", SignalParser.SIGNAL_DB, true);
-        assertTrue("Nothing can be decrypted without the key", signalTracker.decoded.isEmpty());
+        File db = resource("test_signal_attachments.db");
+        Metadata metadata = parse(db, SignalParser.SIGNAL_DB, true);
         assertEquals(SignalParser.SIGNAL_DB_F.toString(), metadata.get(StandardParser.INDEXER_CONTENT_TYPE));
+        assertTrue("Nothing can be decrypted without the key", decryptParts(db, null).isEmpty());
 
-        parse("test_signal_attachments.db", SignalParser.SIGNAL_DB_F, true);
+        chats(db, null);
         // Linked to the encrypted file itself, which is still the evidence
         assertTrue(signalTracker.linkedItems.contains("hash:enc-part1001.mms"));
         assertTrue("The hash of an encrypted copy is not a shared file", signalTracker.sharedHashes.isEmpty());
@@ -434,12 +581,12 @@ public class SignalAttachmentTest extends AbstractPkgTest {
                 "UPDATE attachment SET data_hash_end = '" + sha256("part1001.mms.plain") + "' WHERE _id = 1",
                 // What a wrong key or a damaged file would decrypt to
                 "UPDATE attachment SET data_hash_start = 'bm90IHRoZSBzYW1lIGNvbnRlbnQ=' WHERE _id = 2"));
-        parse(db, SignalParser.SIGNAL_DB, true);
-        assertTrue(signalTracker.decoded.containsKey("part1001"));
+        Map<String, String> decrypted = decryptParts(db, null);
+        assertEquals("part1001", decrypted.get("part1001.mms"));
         assertFalse("Content that does not match Signal's hash is not the file",
-                signalTracker.decoded.containsKey("part1002_contrato.pdf"));
+                decrypted.containsKey("part1002.mms"));
 
-        secondPass(db, SignalParser.SIGNAL_DB_F);
+        chats(db, null);
         assertFalse(signalTracker.sharedHashes.contains("hash:dec-part1002_contrato.pdf"));
         String html = String.join("\n", signalTracker.chatHtml);
         assertTrue(html.contains(SignalEvents.text("Attachment.NotDecrypted")));
@@ -453,9 +600,8 @@ public class SignalAttachmentTest extends AbstractPkgTest {
         secrets.add(resource("test_signal_secrets.json"));
         File db = plainCopy(withHashes(
                 "UPDATE attachment SET data_hash_end = '" + sha256("part1001.mms.plain") + "' WHERE _id = 1"));
-        parse(db, SignalParser.SIGNAL_DB, true);
-        assertEquals(List.of("part1001", "part1004", "part1002_contrato.pdf", "part1005"),
-                new ArrayList<>(signalTracker.decoded.keySet()));
+        Map<String, String> decrypted = decryptParts(db, null);
+        assertEquals("The key matched by one hash decrypts the files with none", 4, decrypted.size());
         byte[] expected = Files.readAllBytes(resource("test_signal_app_parts/part1002.mms.plain").toPath());
         assertTrue(Arrays.equals(expected, signalTracker.decoded.get("part1002_contrato.pdf")));
     }
@@ -464,10 +610,10 @@ public class SignalAttachmentTest extends AbstractPkgTest {
         walFixture = null;
         secrets.add(otherExtractionSecrets());
         secrets.add(resource("test_signal_secrets.json"));
-        parse("test_signal_attachments.db", SignalParser.SIGNAL_DB, true);
-        assertTrue("With no way to tell the keys apart, none is taken", signalTracker.decoded.isEmpty());
+        File db = resource("test_signal_attachments.db");
+        assertTrue("With no way to tell the keys apart, none is taken", decryptParts(db, null).isEmpty());
 
-        secondPass(resource("test_signal_attachments.db"), SignalParser.SIGNAL_DB_F);
+        chats(db, null);
         String html = String.join("\n", signalTracker.chatHtml);
         assertFalse("Keys were found, just not one that could be told apart",
                 html.contains(SignalEvents.text("Attachment.Encrypted")));
@@ -479,11 +625,9 @@ public class SignalAttachmentTest extends AbstractPkgTest {
         // Attachments 5 and 6 share part1004.mms
         File db = plainCopy("UPDATE attachment SET file_name = 'a.png' WHERE _id = 5",
                 "UPDATE attachment SET file_name = 'b.png' WHERE _id = 6");
-        parse(db, SignalParser.SIGNAL_DB, true);
-        assertEquals(List.of("part1001", "part1004_a.png", "part1002_contrato.pdf", "part1005"),
-                new ArrayList<>(signalTracker.decoded.keySet()));
+        assertEquals("part1004_a.png", decryptParts(db, null).get("part1004.mms"));
 
-        secondPass(db, SignalParser.SIGNAL_DB_F);
+        chats(db, null);
         // Both messages link the one sub-item; message 7 was sent by the owner
         assertTrue(signalTracker.linkedItems.contains("hash:dec-part1004_a.png"));
         assertFalse(signalTracker.linkedItems.stream().anyMatch(l -> l.contains("part1004_b")));
@@ -491,6 +635,13 @@ public class SignalAttachmentTest extends AbstractPkgTest {
         String html = String.join("\n", signalTracker.chatHtml);
         assertFalse("Neither row is left without its file", html.contains(SignalEvents.text("Attachment.Encrypted"))
                 || html.contains(SignalEvents.text("Attachment.NotDecrypted")));
+    }
+
+    public void testFileNotInTheDatabaseIsLeftEncrypted() throws Exception {
+        walFixture = null;
+        // A database that does not know the files of app_parts, e.g. another app's
+        File db = plainCopy("DELETE FROM attachment");
+        assertTrue(decryptParts(db, null).isEmpty());
     }
 
     public void testPlainDatabaseWithoutAttachmentsIsUnchanged() throws Exception {

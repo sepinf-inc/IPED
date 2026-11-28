@@ -35,10 +35,39 @@ public class SignalKeys {
 
     private final String databaseKey;
     private final byte[] attachmentKey;
+    // Path of the secrets.json the keys were read from, which tells the extraction apart
+    private String source;
 
     SignalKeys(String databaseKey, byte[] attachmentKey) {
         this.databaseKey = databaseKey;
         this.attachmentKey = attachmentKey;
+    }
+
+    /** Path of the secrets.json in the case the keys come from, or null. */
+    public String getSource() { return source; }
+
+    /**
+     * The keys read from the given secrets.json, among the ones found, or null. Used to take
+     * the attachment key of the same extraction whose database key opened a database.
+     */
+    public static SignalKeys bySource(List<SignalKeys> candidates, String source) {
+        if (source == null)
+            return null;
+        for (SignalKeys keys : candidates)
+            if (source.equals(keys.source))
+                return keys;
+        return null;
+    }
+
+    /** The distinct attachment keys among the ones found. */
+    public static List<byte[]> attachmentKeys(List<SignalKeys> candidates) {
+        List<byte[]> keys = new ArrayList<>();
+        for (SignalKeys k : candidates) {
+            byte[] key = k.getAttachmentKey();
+            if (key != null && keys.stream().noneMatch(other -> java.util.Arrays.equals(other, key)))
+                keys.add(key);
+        }
+        return keys;
     }
 
     /** Passphrase of the SQLCipher database, or null. */
@@ -63,8 +92,10 @@ public class SignalKeys {
                 continue;
             try (InputStream is = item.getBufferedInputStream()) {
                 SignalKeys keys = read(is);
-                if (keys.databaseKey != null || keys.attachmentKey != null)
+                if (keys.databaseKey != null || keys.attachmentKey != null) {
+                    keys.source = item.getPath();
                     found.add(keys);
+                }
             } catch (Exception e) {
                 LOGGER.warn("Could not read Signal keys from {}: {}", item.getPath(), e.getMessage());
             }
