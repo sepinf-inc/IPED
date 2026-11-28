@@ -1015,7 +1015,8 @@ public class SignalParser extends SQLite3DBParser {
             if (!extractor.shouldParseEmbedded(msgMeta))
                 continue;
 
-            // The content is the message in JSON, which becomes its view, as UFED messages do
+            // The content is the message in JSON, the view of a message without attachments,
+            // as UFED messages do; with attachments the viewer shows the attached file
             extractor.parseEmbedded(new ByteArrayInputStream(SignalMessageJson.html(chat, m)), handler, msgMeta,
                     false);
         }
