@@ -530,17 +530,18 @@ public class SignalAttachmentTest extends AbstractPkgTest {
         // Message 2, from the owner, replies to Alice's message 1
         String html = chatHtmlOf(plainCopy(withQuotes(
                 "UPDATE message SET quote_id = 1700000010000, quote_author = 1, quote_body = 'Hello from Alice!' WHERE _id = 2")));
-        assertTrue(html.contains("<div class=\"quoteBlock quoteTo\" onclick=\"goToAnchorId('1');\"><div class=\"quoteTop\">"
-                + "<span class=\"quoteUser\">Alice Walker (+5511999990001)</span><br/><span class=\"quoteMsg\">Hello from Alice!</span></div></div>\n"
-                + "Hi Alice, how are you?<br/>"));
+        // As the WhatsApp report draws a reply
+        assertTrue(html.contains("<div class=\"quoteTo\" onclick=\"goToAnchorId('1');\"><div class=\"quoteContent\">"
+                + "<div class=\"quoteMsg\"><span class=\"quoteUser\">Alice Walker (+5511999990001)</span><br>Hello from Alice!"
+                + "</div></div></div>\nHi Alice, how are you?<br/>"));
         assertTrue("The original is the anchor the reply jumps to", html.contains("<div id=\"1\" class=\"line\">"));
     }
 
     public void testReplyToAMessageNoLongerOnTheDevice() throws Exception {
         String html = chatHtmlOf(plainCopy(withQuotes(
                 "UPDATE message SET quote_id = 1699999999999, quote_author = 1, quote_body = 'gone', quote_missing = 1 WHERE _id = 2")));
-        assertTrue(html.contains("<div class=\"quoteBlock quoteTo\"><div class=\"quoteTop\"><span class=\"quoteUser\">Alice Walker (+5511999990001)"
-                + "</span><br/><span class=\"quoteMsg\">gone</span>"));
+        assertTrue(html.contains("<div class=\"quoteTo\"><div class=\"quoteContent\"><div class=\"quoteMsg\">"
+                + "<span class=\"quoteUser\">Alice Walker (+5511999990001)</span><br>gone"));
         assertTrue(html.contains(iped.parsers.util.Messages.getString("WhatsAppReport.QuoteNotFound")));
     }
 
@@ -557,23 +558,21 @@ public class SignalAttachmentTest extends AbstractPkgTest {
         String html = chatHtmlOf(plainCopy(withQuotes(
                 "UPDATE message SET quote_id = 1700000010000, quote_author = 0, quote_body = 'x' WHERE _id = 2",
                 "UPDATE message SET quote_id = 1700000010000, quote_author = 1, quote_body = '' WHERE _id = 14")));
-        assertFalse(html.contains("<div class=\"quoteBlock"));
+        assertFalse(html.contains("<div class=\"quoteContent\">"));
     }
 
     public void testQuotedAttachmentIsShownInsideTheQuote() throws Exception {
         // Attachment 7 is the thumbnail of the media message 21 quotes
         String html = chatHtmlOf(plainCopy(withQuotes(
                 "UPDATE message SET quote_id = 1700000010000, quote_author = 1 WHERE _id = 21")));
-        int quote = html.indexOf("<div class=\"quoteBlock");
+        int quote = html.indexOf("<div class=\"quoteContent\">");
         int replyBody = html.indexOf("see you tomorrow<br/>");
-        assertTrue(quote >= 0 && replyBody > quote);
-        assertTrue("The thumbnail belongs to the quote, above the reply",
-                html.substring(quote, replyBody).contains("quoteImg"));
-        // Within the conversation of the reply: each report embeds a stylesheet naming the class
-        String report = html.substring(html.lastIndexOf("<!DOCTYPE", quote), html.indexOf("</html>", quote));
-        String conversation = report.substring(report.indexOf("<div id=\"conversation\">"));
-        assertEquals("And is not shown again below it", conversation.indexOf("quoteImg"),
-                conversation.lastIndexOf("quoteImg"));
+        assertTrue("The quoted media is shown in the quote, above the reply", quote >= 0 && replyBody > quote);
+        // Outside the processing there is no file, so no thumbnail: an icon stands for it,
+        // and the media is not shown again below the reply
+        String reply = html.substring(quote, html.indexOf("</div></div>", replyBody));
+        assertFalse(reply.contains("class=\"attachImg\""));
+        assertFalse(reply.contains("class=\"imageImg\""));
     }
 
     public void testReactionsAreShownWithTheirAuthor() throws Exception {

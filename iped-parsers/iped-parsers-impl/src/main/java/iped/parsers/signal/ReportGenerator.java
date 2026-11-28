@@ -256,11 +256,16 @@ public class ReportGenerator {
                 .append("<link rel=\"icon\" href=\"").append(FAVICON).append("\">\n")
                 .append("<style>\n").append(CHAT_CSS).append("\n</style>\n")
                 .append("<style>.check {vertical-align: top;}</style>\n</head>\n<body class=\"signal\">\n")
-                .append("<div id=\"topbar\" class=\"signal\">\n <span class=\"left\"> &nbsp; ");
-        if (avatar != null && avatar.length > 0)
-            out.append("<img src=\"data:image/jpg;base64,").append(ChatUtil.encodeBase64(avatar))
-                    .append("\" width=\"72\" height=\"72\"/>\n");
-        out.append(title).append("</span>\n").append(ChatUtil.getNavControls()).append("</div>\n")
+                .append("<div id=\"topbar\" class=\"signal\">\n");
+        // Always a picture, the default one when the recipient has none, as WhatsApp does
+        String picture = avatar != null && avatar.length > 0 ? "data:image/jpg;base64," + ChatUtil.encodeBase64(avatar)
+                : ChatUtil.getImageResourceAsEmbedded("img/avatar.png");
+        // The markup of the topbar of chat-html-template.txt, the WhatsApp one
+        out.append("<div style=\"display: inline-block; padding: 6px 0px 2px 6px;\"><img src=\"").append(picture)
+                .append("\" width=\"72\" height=\"72\"></div>\n")
+                .append("<div style=\"display: inline-block; flex: 1; min-width: 0; overflow: hidden; vertical-align: bottom;\">")
+                .append("<span class=\"left\">").append(title).append("</span></div>\n")
+                .append(ChatUtil.getNavControls()).append("</div>\n")
                 .append("<div id=\"conversation\">\n");
     }
 
@@ -497,17 +502,20 @@ public class ReportGenerator {
         }
     }
 
-    /** The message replied to: its author and Signal's copy of its text, linked when still in the conversation. */
+    /**
+     * The message replied to, as the WhatsApp report draws it: its author and Signal's copy
+     * of its text, the thumbnail of quoted media on the right, linked to the original when
+     * it is still in the conversation.
+     */
     private static void printQuote(StringBuilder out, SignalMessage m) {
         SignalMessage original = m.getQuotedMessage();
-        String quoteClass = "quoteBlock " + (m.isFromMe() ? "quoteTo" : "quoteFrom");
-        out.append("<div class=\"").append(quoteClass).append("\"");
+        out.append("<div class=\"").append(m.isFromMe() ? "quoteTo" : "quoteFrom").append("\"");
         if (original != null)
             out.append(" onclick=\"goToAnchorId('").append(anchor(original)).append("');\"");
-        out.append("><div class=\"quoteTop\"><span class=\"quoteUser\">")
-                .append(escapeHtml(partyName(m.getQuoteAuthor())))
-                .append("</span><br/>");
-        StringBuilder icons = new StringBuilder();
+        out.append("><div class=\"quoteContent\"><div class=\"quoteMsg\"><span class=\"quoteUser\">")
+                .append(escapeHtml(partyName(m.getQuoteAuthor()))).append("</span><br>");
+
+        StringBuilder thumbs = new StringBuilder();
         for (SignalAttachment a : m.getAttachments()) {
             if (!a.isQuote())
                 continue;
@@ -527,25 +535,22 @@ public class ReportGenerator {
             byte[] thumb = a.getItem() != null && a.getState() == SignalAttachment.State.DECRYPTED ? a.getItem().getThumb()
                     : null;
             if (audio) {
-                icons.append("\uD83C\uDFA7 ");
-            } else if (thumb != null) {
-                if (video)
-                    icons.append("\uD83D\uDCF9 ");
-                out.append("<div><img class=\"quoteImg\" src=\"data:image/jpg;base64,")
-                        .append(ChatUtil.encodeBase64(thumb)).append("\"/></div>");
+                out.append("\uD83C\uDFA7 ");
             } else if (video) {
-                out.append("<div class=\"videoImg quoteImg\" title=\"Video\"></div>");
-            } else {
-                out.append("<div class=\"attachImg quoteImg\" title=\"").append(escapeHtml(a.getLabel()))
-                        .append("\"></div>");
+                out.append("\uD83D\uDCF9 ");
+            } else if (thumb == null) {
+                out.append("\uD83D\uDCCE ");
             }
+            if (thumb != null && !audio)
+                thumbs.append("<img class=\"quoteImg\" src=\"data:image/jpg;base64,")
+                        .append(ChatUtil.encodeBase64(thumb)).append("\">");
         }
-        out.append("<span class=\"quoteMsg\">").append(icons).append(format(m.getQuoteBody())).append("</span>");
+        out.append(format(m.getQuoteBody()));
         // Signal's quote_missing tells only what it knew when the reply arrived
         if (original == null)
-            out.append("<br/><span class=\"recovered\" style=\"float:none\"><i>")
+            out.append("<br><span style=\"float:none\" class=\"recovered\"><div class=\"deletedIcon\"></div><i> ")
                     .append(escapeHtml(Messages.getString("WhatsAppReport.QuoteNotFound"))).append("</i></span>");
-        out.append("</div></div>\n");
+        out.append("</div>").append(thumbs).append("</div></div>\n");
     }
 
     /** Time, delivery state, reading and timer of a message. */

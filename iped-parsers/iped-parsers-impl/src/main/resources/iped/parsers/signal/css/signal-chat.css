@@ -10,23 +10,7 @@ body.signal {
 	background-repeat:repeat, no-repeat;
 	background-attachment:fixed;
 }
-/* More room for the text in the bubbles */
-body.signal #conversation .incoming,
-body.signal #conversation .outgoing,
-body.signal #conversation .specialmessage {
-	padding:8px 12px;
-	line-height:1.4;
-	border-radius:10px;
-}
-body.signal #conversation .time {
-	margin-top:4px;
-}
-body.signal .bbl,
-body.signal .bbr,
-body.signal .bbls,
-body.signal .bbrs {
-	margin:4px 0px 4px 0px;
-}
+
 #topbar.signal {
 	background:#3a76f0;
 	border:1px solid #2c6bed;
@@ -106,7 +90,7 @@ body.signal .quoteFrom {
 	border-left:4px solid #3a76f0;
 }
 body.signal .quoteTo {
-	background:rgba(255, 255, 255, 0.2);
+	background:#5a8af2;
 	border-left:4px solid #ffffff;
 }
 body.signal .quoteUser {
@@ -118,31 +102,25 @@ body.signal .quoteTo .quoteMsg {
 }
 /* Dates, events and group details */
 body.signal #conversation .date {
-	background-color:rgba(255, 255, 255, 0.85);
+	background-color:#ffffff;
 	color:#3c3c3e;
-	border-radius:10px;
-	padding:3px 8px;
-	margin-top:10px;
-	margin-bottom:6px;
-	box-shadow:none;
 }
 body.signal #conversation .systemmessage {
-	background-color:rgba(255, 255, 255, 0.75);
+	background-color:#f4f6fb;
 	color:#4a4a4c;
-	padding:8px 12px 22px 12px;
-	line-height:1.4;
-	border-radius:10px;
-	box-shadow:none;
 }
 body.signal #conversation .systemmessage:hover {
 	background-color:rgba(255, 255, 255, 0.95);
 }
+/* Same frame as the events of the conversation */
 body.signal #conversation .groupinfo {
-	margin:8px 8px;
-	padding:8px 10px;
-	border-radius:10px;
-	background-color:rgba(255, 255, 255, 0.85);
 	font-size:90%;
+	border-radius:6px;
+	box-shadow:0 0 6px #a7a7a7;
+	display:block;
+	padding:4px 6px;
+	margin:3px 8px 3px 8px;
+	background-color:#f4f6fb;
 }
 body.signal #conversation .groupinfo td {
 	vertical-align:top;
