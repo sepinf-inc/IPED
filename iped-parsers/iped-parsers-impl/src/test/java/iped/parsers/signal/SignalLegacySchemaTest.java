@@ -184,13 +184,8 @@ public class SignalLegacySchemaTest extends TestCase {
             st.executeUpdate("CREATE TABLE message (_id INTEGER PRIMARY KEY, thread_id INTEGER)");
         }
         iped.parsers.sqlite.detector.SQLiteContainerDetector detector = new iped.parsers.sqlite.detector.SQLiteContainerDetector();
-        for (String[] expected : new String[][] { { "signal.db.decrypted", SignalParser.SIGNAL_DB_COPY.toString() },
-                { "signal.db", SignalParser.SIGNAL_DB.toString() } }) {
-            org.apache.tika.metadata.Metadata metadata = new org.apache.tika.metadata.Metadata();
-            metadata.set(org.apache.tika.metadata.TikaCoreProperties.RESOURCE_NAME_KEY, expected[0]);
-            try (org.apache.tika.io.TikaInputStream tis = org.apache.tika.io.TikaInputStream.get(db.toPath())) {
-                assertEquals(expected[0], expected[1], detector.detect(tis, metadata).toString());
-            }
+        try (org.apache.tika.io.TikaInputStream tis = org.apache.tika.io.TikaInputStream.get(db.toPath())) {
+            assertEquals(SignalParser.SIGNAL_DB, detector.detect(tis, new org.apache.tika.metadata.Metadata()));
         }
     }
 }

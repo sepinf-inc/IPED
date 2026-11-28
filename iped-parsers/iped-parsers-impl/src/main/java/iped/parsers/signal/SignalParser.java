@@ -88,11 +88,6 @@ public class SignalParser extends SQLite3DBParser {
     // type of its own, so it is never taken for a SQLite file
     public static final MediaType SIGNAL_DB_F    = MediaType.application("x-signal-db-f");
     public static final MediaType SIGNAL_DB_ENCRYPTED_F = MediaType.application("x-signal-db-encrypted-f");
-    // A copy an extraction tool decrypted (Physical Analyzer's signal.db.decrypted, next to
-    // the original). Processed after the original, which is read instead when a key of the
-    // case opens it, so the conversations are not reported twice
-    public static final MediaType SIGNAL_DB_COPY = MediaType.application("x-signal-db-copy");
-    public static final MediaType SIGNAL_DB_COPY_F = MediaType.application("x-signal-db-copy-f");
     public static final MediaType SIGNAL_CHAT    = MediaType.application("x-signal-chat");
     public static final MediaType SIGNAL_MESSAGE = MediaType.parse("message/x-signal-message");
     public static final MediaType SIGNAL_ATTACHMENT = MediaType.parse("message/x-signal-attachment");
@@ -104,8 +99,7 @@ public class SignalParser extends SQLite3DBParser {
     public static final MediaType SIGNAL_ACCOUNT = MediaType.application("x-signal-account");
 
     private static final Set<MediaType> SUPPORTED_TYPES = MediaType.set(SIGNAL_DB, SIGNAL_DB_ENCRYPTED, SIGNAL_DB_F,
-            SIGNAL_DB_ENCRYPTED_F, SIGNAL_DB_COPY, SIGNAL_DB_COPY_F, SIGNAL_ATTACHMENT_ENCRYPTED, SIGNAL_IMAGE_CACHE,
-            SIGNAL_MESSAGE, SIGNAL_ATTACHMENT);
+            SIGNAL_DB_ENCRYPTED_F, SIGNAL_ATTACHMENT_ENCRYPTED, SIGNAL_IMAGE_CACHE, SIGNAL_MESSAGE, SIGNAL_ATTACHMENT);
 
     // Attachment files sit in app_parts, next to the databases folder of the app
     private static final String DATABASES_DIR = "/databases/";
@@ -113,7 +107,15 @@ public class SignalParser extends SQLite3DBParser {
     private static final String AVATARS_DIR = "app_avatars/";
     private static final String KEY_VALUE_DB = "signal-key-value.db";
     // Suffix of the copies Physical Analyzer decrypts, stored under the original
-    public static final String DECRYPTED_SUFFIX = ".decrypted";
+    private static final String DECRYPTED_SUFFIX = ".decrypted";
+
+    /** Result of the decryption of signal.db, one of the {@link DecryptionStatus} values. */
+    public static final String METADATA_DECRYPTION_STATUS = "signal:decryptionStatus";
+
+    /** Possible values of the {@link #METADATA_DECRYPTION_STATUS} metadata. */
+    enum DecryptionStatus {
+        decrypted, alreadyDecrypted, keyNotFound, failed;
+    }
     // Name prefix of the decrypted profile pictures extracted from app_avatars
     private static final String AVATAR_PREFIX = "avatar_";
     private static final String THUMBNAIL_SUFFIX = "_thumbnail";
@@ -184,9 +186,7 @@ public class SignalParser extends SQLite3DBParser {
         IItemSearcher searcher = context.get(IItemSearcher.class);
         IItemReader dbItem = context.get(IItemReader.class);
         boolean attachmentsPass = !SIGNAL_DB_F.toString().equals(contentType)
-                && !SIGNAL_DB_ENCRYPTED_F.toString().equals(contentType)
-                && !SIGNAL_DB_COPY_F.toString().equals(contentType);
-        boolean copy = SIGNAL_DB_COPY.toString().equals(contentType) || SIGNAL_DB_COPY_F.toString().equals(contentType);
+                && !SIGNAL_DB_ENCRYPTED_F.toString().equals(contentType);
         // Outside the processing there is no case to find the attachment files in: the
         // conversations are built at once, with attachments listed but not extracted
         boolean twoPasses = dbItem != null && searcher != null;
@@ -206,6 +206,16 @@ public class SignalParser extends SQLite3DBParser {
                 return;
             }
             boolean encrypted = !SignalCrypto.isPlainSqlite(prefix);
+
+            if (encrypted && PhoneParsingConfig.isDecryptedByUfed(dbItem, searcher)) {
+                // UFED already decrypted it and the UFDR includes the decrypted file
+                // (signal.db/signal.db.decrypted), which is parsed as any other Signal
+                // database, so decrypting again would duplicate the conversations
+                LOGGER.info("Skipping {}, it was already decrypted by UFED", itemPath);
+                metadata.set(StandardParser.ENCRYPTED_DOCUMENT, Boolean.toString(true));
+                metadata.set(METADATA_DECRYPTION_STATUS, DecryptionStatus.alreadyDecrypted.toString());
+                return;
+            }
 
             // Signal's SQLCipher file is a whole number of pages. Outside the app's folder,
             // anything else named signal.db is another app's file, not an encrypted database;
@@ -230,10 +240,13 @@ public class SignalParser extends SQLite3DBParser {
                 if (keys == null) {
                     // Flagged as an encrypted item by the processing, instead of a case that
                     // looks like it has no Signal data at all
-                    throw new EncryptedDocumentException(candidates.isEmpty()
+                    metadata.set(METADATA_DECRYPTION_STATUS,
+                            (anyDatabaseKey ? DecryptionStatus.failed : DecryptionStatus.keyNotFound).toString());
+                    throw new EncryptedDocumentException(!anyDatabaseKey
                             ? "Signal database is encrypted and its key was not found in the case"
                             : "No Signal key found in the case opens this database");
                 }
+                metadata.set(METADATA_DECRYPTION_STATUS, DecryptionStatus.decrypted.toString());
                 damaged = opened[0].getVerified() < opened[0].getPages();
                 try {
                     connection = DriverManager.getConnection("jdbc:sqlite:" + plain.getAbsolutePath());
@@ -241,8 +254,6 @@ public class SignalParser extends SQLite3DBParser {
                     throw new IOException(e);
                 }
             } else {
-                if (copy && attachmentsPass && isOpenedOriginal(searcher, dbItem, candidates, tmp, itemPath))
-                    return;
                 try {
                     connection = getConnection(tis, metadata, context);
                 } catch (IOException e) {
@@ -287,7 +298,7 @@ public class SignalParser extends SQLite3DBParser {
                         // Conversations come in a later queue, once the attachments just
                         // extracted are indexed and can be linked
                         metadata.set(StandardParser.INDEXER_CONTENT_TYPE,
-                                (encrypted ? SIGNAL_DB_ENCRYPTED_F : copy ? SIGNAL_DB_COPY_F : SIGNAL_DB_F).toString());
+                                (encrypted ? SIGNAL_DB_ENCRYPTED_F : SIGNAL_DB_F).toString());
                         return;
                     }
                     if (!attachmentsPass) {
@@ -790,31 +801,6 @@ public class SignalParser extends SQLite3DBParser {
         if (dir >= 0)
             return path.substring(0, dir + DATABASES_DIR.length());
         return path.substring(0, path.lastIndexOf('/') + 1);
-    }
-
-    /**
-     * Whether this plain database is a copy an extraction tool decrypted (Physical Analyzer
-     * stores signal.db/signal.db.decrypted next to the original) whose original a key of the
-     * case opens: that one is read instead, with its write-ahead log and the authentication of
-     * every page, so the conversations are not reported twice.
-     */
-    private static boolean isOpenedOriginal(IItemSearcher searcher, IItemReader dbItem, List<SignalKeys> candidates,
-            TemporaryResources tmp, String itemPath) throws IOException {
-        if (searcher == null || dbItem == null)
-            return false;
-        String path = dbItem.getPath().replace('\\', '/');
-        String originalPath = path.substring(0, path.lastIndexOf('/'));
-        File original = findFile(searcher, dbItem, originalPath, tmp);
-        if (original == null || isPlainSqlite(original))
-            return false;
-        for (SignalKeys keys : candidates) {
-            if (keys.getDatabaseKey() != null && SignalCrypto.opens(original, keys.getDatabaseKey())) {
-                LOGGER.info("{} is a decrypted copy of a Signal database a key of the case opens: the original is read",
-                        itemPath);
-                return true;
-            }
-        }
-        return false;
     }
 
     // The data folder of an app is reachable as /data/data/<package> and /data/user/0/<package>,

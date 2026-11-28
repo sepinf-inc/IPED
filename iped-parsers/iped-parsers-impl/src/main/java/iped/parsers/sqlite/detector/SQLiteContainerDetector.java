@@ -17,7 +17,6 @@ import java.util.Set;
 import org.apache.tika.detect.Detector;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
-import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.mime.MediaType;
 import org.sqlite.SQLiteConfig;
 import org.sqlite.SQLiteOpenMode;
@@ -91,13 +90,7 @@ public class SQLiteContainerDetector implements Detector {
                     return MediaType.OCTET_STREAM;
 
             dbFile = tis.getFile();
-            MediaType type = detectSQLiteFormat(dbFile);
-            // A Signal database an extraction tool decrypted next to the original
-            String name = metadata != null ? metadata.get(TikaCoreProperties.RESOURCE_NAME_KEY) : null;
-            if (SignalParser.SIGNAL_DB.equals(type) && name != null
-                    && name.toLowerCase().endsWith(SignalParser.DECRYPTED_SUFFIX))
-                return SignalParser.SIGNAL_DB_COPY;
-            return type;
+            return detectSQLiteFormat(dbFile);
 
         } finally {
             if (dbFile != null && IOUtil.isTemporaryFile(dbFile)) {
