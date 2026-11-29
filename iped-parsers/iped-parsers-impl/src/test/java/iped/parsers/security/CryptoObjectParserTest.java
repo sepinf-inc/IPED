@@ -25,6 +25,9 @@ import org.apache.tika.metadata.Metadata;
 import org.apache.tika.mime.MediaType;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.sax.BodyContentHandler;
+import org.bouncycastle.pkcs.jcajce.JcaPKCS10CertificationRequestBuilder;
+import org.bouncycastle.cert.jcajce.JcaX509ExtensionUtils;
+import org.bouncycastle.asn1.x509.Extension;
 import org.bouncycastle.asn1.ASN1EncodableVector;
 import org.bouncycastle.asn1.ASN1Integer;
 import org.bouncycastle.asn1.ASN1Primitive;
@@ -52,6 +55,7 @@ import org.junit.Test;
 import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
 
+import iped.properties.ExtraProperties;
 import iped.parsers.security.detector.ASN1SequenceDetector;
 import iped.parsers.security.detector.PemDetector;
 import iped.parsers.standard.StandardParser;
@@ -349,6 +353,108 @@ public class CryptoObjectParserTest extends TestCase {
         assertTrue(Arrays.equals(cert.getEncoded(), embedded.get(0)));
         assertTrue(Arrays.equals(content, embedded.get(1)));
         assertTrue(handler.toString().contains(Messages.getString("CryptoObjectParser.CMS.SigningTime")));
+    }
+
+    private static Metadata parse(byte[] data) throws Exception {
+        Metadata metadata = new Metadata();
+        parseCollectingEmbedded(data, metadata, new BodyContentHandler());
+        return metadata;
+    }
+
+    /**
+     * @return true if any link of the referencing object matches a query rebuilt from the referenced object
+     */
+    private static boolean references(Metadata referencing, Metadata referenced) {
+        List<String> links = Arrays.asList(referencing.getValues(ExtraProperties.LINKED_ITEMS));
+        return CryptoObjectLinks.getReferencedByQueries(referenced::getValues).stream().anyMatch(links::contains);
+    }
+
+    @Test
+    public void testLinkedItems() throws Exception {
+        KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
+        generator.initialize(2048);
+        KeyPair caKeyPair = generator.generateKeyPair();
+        KeyPair keyPair = generator.generateKeyPair();
+        KeyPair otherKeyPair = generator.generateKeyPair();
+        ContentSigner caSigner = new JcaContentSignerBuilder("SHA256withRSA").build(caKeyPair.getPrivate());
+        ContentSigner signer = new JcaContentSignerBuilder("SHA256withRSA").build(keyPair.getPrivate());
+        JcaX509ExtensionUtils extensionUtils = new JcaX509ExtensionUtils();
+        Date notBefore = new Date(1622568518000L);
+        Date notAfter = new Date(1625160518000L);
+
+        X500Name caName = new X500Name("CN=Test CA");
+        X500Name name = new X500Name("CN=Test Subject");
+        X509CertificateHolder caCert = new JcaX509v3CertificateBuilder(caName, BigInteger.ONE, notBefore, notAfter, caName, caKeyPair.getPublic())
+                .addExtension(Extension.subjectKeyIdentifier, false, extensionUtils.createSubjectKeyIdentifier(caKeyPair.getPublic()))
+                .build(caSigner);
+        X509CertificateHolder cert = new JcaX509v3CertificateBuilder(caName, BigInteger.valueOf(0xABCD), notBefore, notAfter, name,
+                keyPair.getPublic())
+                        .addExtension(Extension.authorityKeyIdentifier, false, extensionUtils.createAuthorityKeyIdentifier(caKeyPair.getPublic()))
+                        .build(caSigner);
+        // issued by the same CA, but without the authority key identifier
+        X509CertificateHolder certWithoutKeyId = new JcaX509v3CertificateBuilder(caName, BigInteger.valueOf(0xABCE), notBefore, notAfter, name,
+                otherKeyPair.getPublic()).build(caSigner);
+        byte[] crl = new X509v2CRLBuilder(caName, notBefore).build(caSigner).getEncoded();
+        byte[] csr = new JcaPKCS10CertificationRequestBuilder(name, keyPair.getPublic()).build(signer).getEncoded();
+
+        CMSSignedDataGenerator cmsGenerator = new CMSSignedDataGenerator();
+        cmsGenerator.addSignerInfoGenerator(
+                new JcaSignerInfoGeneratorBuilder(new JcaDigestCalculatorProviderBuilder().build()).build(signer, cert));
+        byte[] signedData = cmsGenerator.generate(new CMSProcessableByteArray(new byte[] { 1, 2, 3 }), true).getEncoded();
+
+        Metadata caCertMeta = parse(caCert.getEncoded());
+        Metadata certMeta = parse(cert.getEncoded());
+        Metadata certWithoutKeyIdMeta = parse(certWithoutKeyId.getEncoded());
+        Metadata crlMeta = parse(crl);
+        Metadata csrMeta = parse(csr);
+        Metadata privateKeyMeta = parse(keyPair.getPrivate().getEncoded());
+        Metadata publicKeyMeta = parse(keyPair.getPublic().getEncoded());
+        Metadata otherKeyMeta = parse(otherKeyPair.getPrivate().getEncoded());
+        Metadata cmsMeta = parse(signedData);
+
+        assertNotNull(certMeta.get(CryptoObjectLinks.META_CERT_ISSUER_NAME_HASH));
+        assertEquals(caCertMeta.get(CryptoObjectLinks.META_CERT_SUBJECT_NAME_HASH), certMeta.get(CryptoObjectLinks.META_CERT_ISSUER_NAME_HASH));
+        assertEquals(caCertMeta.get(CryptoObjectLinks.META_CERT_SUBJECT_NAME_HASH), crlMeta.get(CryptoObjectLinks.META_CRL_ISSUER_NAME_HASH));
+
+        // certificate -> issuer, CRL of the issuer and objects with the same public key
+        assertTrue(references(certMeta, caCertMeta));
+        assertTrue(references(certMeta, crlMeta));
+        assertTrue(references(certMeta, privateKeyMeta));
+        assertTrue(references(certMeta, publicKeyMeta));
+        assertTrue(references(certMeta, csrMeta));
+        assertFalse(references(certMeta, otherKeyMeta));
+        assertFalse(references(certMeta, certWithoutKeyIdMeta));
+
+        // the issuer is found by its name if there is no authority key identifier
+        assertTrue(references(certWithoutKeyIdMeta, caCertMeta));
+        assertTrue(references(certWithoutKeyIdMeta, crlMeta));
+        assertTrue(references(certWithoutKeyIdMeta, otherKeyMeta));
+        assertFalse(references(certWithoutKeyIdMeta, privateKeyMeta));
+
+        // a self signed certificate does not reference an issuer, only its CRLs
+        assertFalse(references(caCertMeta, certMeta));
+        assertTrue(references(caCertMeta, crlMeta));
+
+        // CRL -> issuer
+        assertTrue(references(crlMeta, caCertMeta));
+        assertFalse(references(crlMeta, certMeta));
+
+        // keys and request -> objects with the same public key
+        assertTrue(references(privateKeyMeta, certMeta));
+        assertTrue(references(privateKeyMeta, csrMeta));
+        assertTrue(references(publicKeyMeta, privateKeyMeta));
+        assertTrue(references(csrMeta, certMeta));
+        assertFalse(references(privateKeyMeta, caCertMeta));
+
+        // CMS -> signer certificate, identified by issuer and serial number
+        assertTrue(references(cmsMeta, certMeta));
+        assertFalse(references(cmsMeta, certWithoutKeyIdMeta));
+        assertFalse(references(cmsMeta, caCertMeta));
+
+        // the colons of the field names are escaped in the queries
+        for (String link : certMeta.getValues(ExtraProperties.LINKED_ITEMS)) {
+            assertTrue(link, link.contains("crypto\\:"));
+        }
     }
 
     private static byte[] createPKCS12(KeyPair keyPair, X509CertificateHolder cert, String password) throws Exception {
