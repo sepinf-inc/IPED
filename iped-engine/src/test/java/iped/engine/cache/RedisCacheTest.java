@@ -1,5 +1,6 @@
 package iped.engine.cache;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -132,6 +133,37 @@ public class RedisCacheTest {
         TextAndScore result = cache.get("Whisper/medium/pt:ABC");
         assertNotNull(result);
         assertEquals("olá mundo 2", CacheProviderTest.getText(result));
+    }
+
+    @Test
+    public void testThumbsAreStoredAsBase64() {
+        ThumbCacheEntry entry = new ThumbCacheEntry();
+        entry.thumb = new byte[] { -1, -40, 0, 127, -128 };
+        entry.preview = new byte[300_000];
+        entry.preview[1000] = 7;
+        entry.previewExt = "jpg";
+        entry.extraAttributes.put("externalThumb", "true");
+        entry.metadata.put("codec", new String[] { "h264", "aac" });
+
+        ICache<ThumbCacheEntry> cache = CacheProvider.getInstance(CacheProviderTest.createConfig("redis", url)) //
+                .getCache("thumbs", ThumbCacheEntry.class);
+        cache.put("256:ABC", entry);
+
+        try (Jedis jedis = new Jedis("localhost", port)) {
+            JsonObject value = JsonParser.parseString(jedis.lindex("thumbs:256:ABC", -1)).getAsJsonObject() //
+                    .get(RedisClient.VALUE_FIELD).getAsJsonObject();
+            assertEquals("/9gAf4A=", value.get("thumb").getAsString());
+        }
+
+        // loaded from the server by a new provider
+        CacheProvider.closeAll();
+        ThumbCacheEntry loaded = CacheProvider.getInstance(CacheProviderTest.createConfig("redis", url)) //
+                .getCache("thumbs", ThumbCacheEntry.class).get("256:ABC");
+        assertArrayEquals(entry.thumb, loaded.thumb);
+        assertArrayEquals(entry.preview, loaded.preview);
+        assertEquals("jpg", loaded.previewExt);
+        assertEquals("true", loaded.extraAttributes.get("externalThumb"));
+        assertArrayEquals(new String[] { "h264", "aac" }, loaded.metadata.get("codec"));
     }
 
     @Test

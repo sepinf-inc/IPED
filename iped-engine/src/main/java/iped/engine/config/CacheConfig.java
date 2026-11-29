@@ -6,6 +6,8 @@ import java.nio.file.DirectoryStream;
 import java.nio.file.DirectoryStream.Filter;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashSet;
+import java.util.Set;
 
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
@@ -27,6 +29,7 @@ public class CacheConfig extends AbstractPropertiesConfigurable {
     private static final String MODE_PROP = "mode";
     private static final String CACHE_DIR_PROP = "cacheDir";
     private static final String REDIS_URL_PROP = "redisUrl";
+    private static final String DISABLED_CACHES_PROP = "disabledCaches";
 
     private static final String DISK_POOL_SIZE_IN_MB_PROP = "diskPoolSizeInMB";
     private static final String OFF_HEAP_POOL_SIZE_IN_MB_PROP = "offHeapPoolSizeInMB";
@@ -43,6 +46,8 @@ public class CacheConfig extends AbstractPropertiesConfigurable {
     private String redisUrl;
 
     private long heapPoolEntries;
+
+    private Set<String> disabledCaches = new HashSet<>();
     private long offHeapPoolSize;
     private long diskPoolSize;
 
@@ -86,6 +91,13 @@ public class CacheConfig extends AbstractPropertiesConfigurable {
         }
 
         heapPoolEntries = Long.parseLong(properties.getProperty(HEAP_POOL_ENTRIES_PROP).trim());
+
+        disabledCaches = new HashSet<>();
+        for (String name : StringUtils.defaultString(properties.getProperty(DISABLED_CACHES_PROP)).split("[,;\\s]+")) {
+            if (!name.isEmpty()) {
+                disabledCaches.add(name);
+            }
+        }
 
         String offHeapPoolSizeInMBValue = properties.getProperty(OFF_HEAP_POOL_SIZE_IN_MB_PROP);
         if ("auto".equalsIgnoreCase(offHeapPoolSizeInMBValue)) {
@@ -176,6 +188,13 @@ public class CacheConfig extends AbstractPropertiesConfigurable {
 
     public CacheMode getMode() {
         return mode;
+    }
+
+    /**
+     * Names of the caches that must not be used.
+     */
+    public Set<String> getDisabledCaches() {
+        return disabledCaches;
     }
 
     public boolean isInternalCacheDir() {

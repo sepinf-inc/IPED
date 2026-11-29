@@ -41,6 +41,18 @@ public class CacheProvider implements ICacheProvider, AutoCloseable {
     // last process using it was aborted and the stored data is not reliable.
     private static final String DIRTY_MARKER = "iped-cache-open";
 
+    // Used for the caches disabled by the user: nothing is stored
+    private static final ICache<?> DISABLED_CACHE = new ICache<Object>() {
+        @Override
+        public Object get(String key) {
+            return null;
+        }
+
+        @Override
+        public void put(String key, Object value) {
+        }
+    };
+
     private static final Map<String, CacheProvider> instances = new HashMap<>();
     private static boolean shutdownHookAdded;
 
@@ -190,6 +202,9 @@ public class CacheProvider implements ICacheProvider, AutoCloseable {
     @Override
     @SuppressWarnings("unchecked")
     public <V extends Serializable> ICache<V> getCache(String name, Class<V> valueType) {
+        if (config.getDisabledCaches().contains(name)) {
+            return (ICache<V>) DISABLED_CACHE;
+        }
         // fast path, this is called for each processed item by some parsers
         ICache<?> cache = caches.get(name);
         if (cache == null) {

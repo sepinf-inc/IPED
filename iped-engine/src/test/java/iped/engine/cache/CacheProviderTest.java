@@ -23,6 +23,7 @@ public class CacheProviderTest {
         props.setProperty("offHeapPoolSizeInMB", "4");
         props.setProperty("cacheDir", "internal");
         props.setProperty("diskPoolSizeInMB", "16");
+        props.setProperty("disabledCaches", "DisabledCache, OtherDisabledCache");
         if (redisUrl != null) {
             props.setProperty("redisUrl", redisUrl);
         }
@@ -45,6 +46,14 @@ public class CacheProviderTest {
         ICache<String> cache = provider.getCache("test", String.class);
         cache.put("key", "value");
         assertEquals("value", cache.get("key"));
+    }
+
+    @Test
+    public void testDisabledCacheStoresNothing() {
+        CacheProvider provider = CacheProvider.getInstance(createConfig("memoryOnly", null));
+        ICache<String> cache = provider.getCache("OtherDisabledCache", String.class);
+        cache.put("key", "value");
+        assertNull(cache.get("key"));
     }
 
     @Test
