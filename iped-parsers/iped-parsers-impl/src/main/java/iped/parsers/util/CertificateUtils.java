@@ -1,5 +1,6 @@
 package iped.parsers.util;
 
+import java.io.IOException;
 import java.security.Key;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -13,11 +14,13 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.bouncycastle.asn1.ASN1Encoding;
 import org.bouncycastle.asn1.ASN1ObjectIdentifier;
 import org.bouncycastle.asn1.ASN1Primitive;
 import org.bouncycastle.asn1.edec.EdECObjectIdentifiers;
 import org.bouncycastle.asn1.pkcs.PKCSObjectIdentifiers;
 import org.bouncycastle.asn1.pkcs.RSAPublicKey;
+import org.bouncycastle.asn1.x500.X500Name;
 import org.bouncycastle.asn1.x509.AlgorithmIdentifier;
 import org.bouncycastle.asn1.x509.ExtendedKeyUsage;
 import org.bouncycastle.asn1.x509.Extension;
@@ -103,6 +106,18 @@ public class CertificateUtils {
             return toHex(MessageDigest.getInstance(algorithm).digest(data));
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
+        }
+    }
+
+    /**
+     * @return the SHA-1 of the DER encoding of the name, as used to identify issuers in OCSP, or null if the name is
+     *         null or can not be encoded
+     */
+    public static String getNameHash(X500Name name) {
+        try {
+            return name != null ? digestHex("SHA-1", name.getEncoded(ASN1Encoding.DER)) : null;
+        } catch (IOException | RuntimeException e) {
+            return null;
         }
     }
 

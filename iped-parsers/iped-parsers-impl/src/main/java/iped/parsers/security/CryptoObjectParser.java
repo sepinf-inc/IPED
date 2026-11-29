@@ -591,11 +591,13 @@ public class CryptoObjectParser extends AbstractParser {
                     String serialNumber = toHex(pkixriId.getSerialNumber());
                     metadata.add(META_CMS_PREFIX + "recipient:issuer", issuer);
                     metadata.add(META_CMS_PREFIX + "recipient:serialNumber", serialNumber);
+                    CryptoObjectLinks.linkToCertificate(metadata, CertificateUtils.getNameHash(pkixriId.getIssuer()), serialNumber, null);
                     recipient += String.format(": %s=[%s], %s=[%s]", getString("CryptoObjectParser.Cert.Issuer"), issuer,
                             getString("CryptoObjectParser.Cert.SerialNumber"), serialNumber);
                 } else if (pkixriId.getSubjectKeyIdentifier() != null) {
                     String subjectKeyIdentifier = CertificateUtils.toHex(pkixriId.getSubjectKeyIdentifier());
                     metadata.add(META_CMS_PREFIX + "recipient:subjectKeyIdentifier", subjectKeyIdentifier);
+                    CryptoObjectLinks.linkToCertificate(metadata, null, null, subjectKeyIdentifier);
                     recipient += String.format(": %s=[%s]", getString("CryptoObjectParser.Cert.SubjectKeyIdentifier"), subjectKeyIdentifier);
                 }
             }
@@ -697,6 +699,8 @@ public class CryptoObjectParser extends AbstractParser {
             metadata.add(META_CMS_PREFIX + "signer:issuer", issuer);
             metadata.add(META_CMS_PREFIX + "signer:serialNumber", serialNumber);
             metadata.add(META_CMS_PREFIX + "signer:subjectKeyIdentifier", CertificateUtils.toHex(sid.getSubjectKeyIdentifier()));
+            CryptoObjectLinks.linkToCertificate(metadata, CertificateUtils.getNameHash(sid.getIssuer()), serialNumber,
+                    CertificateUtils.toHex(sid.getSubjectKeyIdentifier()));
             if (signingTime != null) {
                 metadata.add(META_CMS_PREFIX + "signingTime", DateUtil.dateToString(signingTime));
             }
@@ -764,6 +768,8 @@ public class CryptoObjectParser extends AbstractParser {
         String commonName = getFirstNameValue(certHolder.getSubject(), BCStyle.CN);
         String serialNumber = certHolder.getSerialNumber().toString();
         String serialNumberHex = toHex(certHolder.getSerialNumber());
+        String subjectNameHash = CertificateUtils.getNameHash(certHolder.getSubject());
+        String issuerNameHash = CertificateUtils.getNameHash(certHolder.getIssuer());
         String sha1 = CertificateUtils.digestHex("SHA-1", encoded);
         String sha256 = CertificateUtils.digestHex("SHA-256", encoded);
         String signatureAlgorithm = safe(() -> cert.getSigAlgName());
@@ -822,6 +828,8 @@ public class CryptoObjectParser extends AbstractParser {
         metadata.set(META_CERT_PREFIX + "selfSigned", Boolean.toString(selfSigned));
         metadata.set(META_CERT_PREFIX + "subjectKeyIdentifier", subjectKeyIdentifier);
         metadata.set(META_CERT_PREFIX + "authorityKeyIdentifier", authorityKeyIdentifier);
+        metadata.set(CryptoObjectLinks.META_CERT_SUBJECT_NAME_HASH, subjectNameHash);
+        metadata.set(CryptoObjectLinks.META_CERT_ISSUER_NAME_HASH, issuerNameHash);
         for (String keyUsage : keyUsages) {
             metadata.add(META_CERT_PREFIX + "keyUsage", keyUsage);
         }
@@ -831,6 +839,14 @@ public class CryptoObjectParser extends AbstractParser {
         for (String email : emails) {
             metadata.add(META_CERT_PREFIX + "email", email);
         }
+
+        // links to the keys and requests with the same public key, to the issuer certificate and to its CRLs
+        CryptoObjectLinks.linkToPublicKey(metadata, publicKeyId);
+        if (!selfSigned) {
+            CryptoObjectLinks.linkToIssuerCertificate(metadata, issuerNameHash, authorityKeyIdentifier);
+        }
+        CryptoObjectLinks.linkToIssuerCRLs(metadata, issuerNameHash,
+                authorityKeyIdentifier == null && selfSigned ? subjectKeyIdentifier : authorityKeyIdentifier);
 
         String keyDetails = keySize > 0 ? getString("CryptoObjectParser.Key.Bits", Integer.toString(keySize)) : "";
         if (StringUtils.isNotBlank(curve)) {
@@ -1065,6 +1081,7 @@ public class CryptoObjectParser extends AbstractParser {
         String notDefined = getString("CryptoObjectParser.NotDefined");
 
         String issuer = nameToString(crlHolder.getIssuer());
+        String issuerNameHash = CertificateUtils.getNameHash(crlHolder.getIssuer());
         String signatureAlgorithm = safe(() -> crl.getSigAlgName());
         String crlNumber = safe(() -> {
             Extension extension = crlHolder.getExtension(Extension.cRLNumber);
@@ -1089,6 +1106,8 @@ public class CryptoObjectParser extends AbstractParser {
         metadata.set(META_CRL_PREFIX + "crlNumber", crlNumber);
         metadata.set(META_CRL_PREFIX + "signatureAlgorithm", signatureAlgorithm);
         metadata.set(META_CRL_PREFIX + "authorityKeyIdentifier", authorityKeyIdentifier);
+        metadata.set(CryptoObjectLinks.META_CRL_ISSUER_NAME_HASH, issuerNameHash);
+        CryptoObjectLinks.linkToIssuerCertificate(metadata, issuerNameHash, authorityKeyIdentifier);
         metadata.set(META_CRL_PREFIX + "revokedCount", Integer.toString(revokedCount));
 
         HtmlTableWriter table = new HtmlTableWriter(xhtml);
@@ -1247,6 +1266,7 @@ public class CryptoObjectParser extends AbstractParser {
         int keySize = CertificateUtils.getKeySize(toPublicKey(spki));
 
         metadata.set(META_PUBLIC_KEY_ID, publicKeyId);
+        CryptoObjectLinks.linkToPublicKey(metadata, publicKeyId);
         metadata.set(META_CSR_PREFIX + "subject", subject);
         metadata.set(META_CSR_PREFIX + "signatureAlgorithm", signatureAlgorithm);
         metadata.set(META_CSR_PREFIX + "publicKey:algorithm", publicKeyAlgorithm);
@@ -1309,6 +1329,7 @@ public class CryptoObjectParser extends AbstractParser {
         String curve = algorithmId != null ? CertificateUtils.getECCurveName(algorithmId) : null;
 
         metadata.set(META_PUBLIC_KEY_ID, publicKeyId);
+        CryptoObjectLinks.linkToPublicKey(metadata, publicKeyId);
         metadata.set(META_KEY_PREFIX + "algorithm", algorithm);
         metadata.set(META_KEY_PREFIX + "format", format);
         if (keySize > 0) {
