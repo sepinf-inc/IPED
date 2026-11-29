@@ -1,5 +1,9 @@
 package iped.parsers.security;
 
+import org.bouncycastle.asn1.x500.style.BCStyle;
+import org.bouncycastle.asn1.x500.RDN;
+import org.bouncycastle.asn1.DERUTF8String;
+import org.bouncycastle.asn1.DERPrintableString;
 import iped.parsers.security.detector.KeystoreDetector;
 import javax.crypto.spec.SecretKeySpec;
 import java.io.ByteArrayInputStream;
@@ -278,6 +282,37 @@ public class CryptoObjectParserTest extends TestCase {
         assertEquals("signedAndEnvelopedData", metadata.get("crypto:cms:contentType"));
         assertEquals(1, embedded.size());
         assertTrue(Arrays.equals(certBytes, embedded.get(0)));
+    }
+
+    @Test
+    public void testPemWithByteOrderMark() throws Exception {
+        byte[] pem = getStream("test-files/test_serverPEM.pem").readAllBytes();
+        byte[] data = new byte[pem.length + 3];
+        data[0] = (byte) 0xEF;
+        data[1] = (byte) 0xBB;
+        data[2] = (byte) 0xBF;
+        System.arraycopy(pem, 0, data, 3, pem.length);
+
+        Metadata metadata = parse(data);
+        assertEquals(CryptoObjectParser.TYPE_CERTIFICATE, metadata.get(CryptoObjectParser.META_OBJECT_TYPE));
+        try (TikaInputStream tis = TikaInputStream.get(data)) {
+            assertEquals(CryptoObjectMimeTypes.X509_CERT_TYPE, new PemDetector().detect(tis, new Metadata()));
+        }
+
+        // data that is not a crypto object is marked as unknown
+        metadata = parse("not a crypto object".getBytes(StandardCharsets.US_ASCII));
+        assertEquals(CryptoObjectParser.TYPE_UNKNOWN, metadata.get(CryptoObjectParser.META_OBJECT_TYPE));
+    }
+
+    @Test
+    public void testNameHash() throws Exception {
+        // names that differ only in the string type and case of their values are the same name
+        X500Name utf8 = new X500Name(new RDN[] { new RDN(BCStyle.CN, new DERUTF8String("Test CA")) });
+        X500Name printable = new X500Name(new RDN[] { new RDN(BCStyle.CN, new DERPrintableString("test ca")) });
+        assertNotNull(CertificateUtils.getNameHash(utf8));
+        assertEquals(CertificateUtils.getNameHash(utf8), CertificateUtils.getNameHash(printable));
+        assertFalse(CertificateUtils.getNameHash(utf8).equals(CertificateUtils.getNameHash(new X500Name("CN=Other CA"))));
+        assertNull(CertificateUtils.getNameHash(new X500Name(new RDN[0])));
     }
 
     @Test
