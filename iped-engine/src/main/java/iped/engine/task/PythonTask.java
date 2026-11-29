@@ -9,10 +9,10 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 import org.apache.commons.lang3.StringUtils;
-import org.ehcache.Cache;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import iped.cache.ICache;
 import iped.configuration.Configurable;
 import iped.data.IItem;
 import iped.engine.cache.CacheProvider;
@@ -54,7 +54,7 @@ public class PythonTask extends AbstractTask {
     private boolean throwExceptionInsteadOfLogging = false;
 
     @SuppressWarnings("rawtypes")
-    private Cache<String, HashMap> cache;
+    private ICache<HashMap> cache;
 
     public PythonTask(File scriptFile) {
         this.scriptFile = scriptFile;
@@ -239,7 +239,7 @@ public class PythonTask extends AbstractTask {
             CacheProvider cacheProvider = CacheProvider.getInstance(cacheConfig);
 
             String cacheAlias = StringUtils.removeEnd(moduleName, "Task") + "Cache";
-            this.cache = cacheProvider.getOrCreateCache(cacheAlias, String.class, HashMap.class);
+            this.cache = cacheProvider.getCache(cacheAlias, HashMap.class);
 
             // the script was already loaded in this thread with cache == null
             jep.set("cache", this.cache);

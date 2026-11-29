@@ -25,10 +25,10 @@ import javax.sound.sampled.AudioSystem;
 import org.apache.tika.io.TemporaryResources;
 import org.apache.tika.mime.MediaType;
 import org.apache.tika.utils.SystemUtils;
-import org.ehcache.Cache;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import iped.cache.ICache;
 import iped.configuration.Configurable;
 import iped.configuration.IConfigurationDirectory;
 import iped.data.IItem;
@@ -64,7 +64,8 @@ public abstract class AbstractTranscriptTask extends AbstractTask {
 
     // Cache
     private static final String CACHE_ALIAS = "AudioTranscriptionCache";
-    private Cache<String, TextAndScore> cache;
+    private ICache<TextAndScore> cache;
+    private String cacheKeyPrefix;
 
 
     // Variables to store some statistics
@@ -77,7 +78,6 @@ public abstract class AbstractTranscriptTask extends AbstractTask {
     private static final AtomicLong transcriptionChars = new AtomicLong();
 
     protected IItem evidence;
-
 
     @Override
     public boolean isEnabled() {
@@ -115,17 +115,34 @@ public abstract class AbstractTranscriptTask extends AbstractTask {
             this.score = score;
         }
 
+        // writeUTF() is not used because it fails with null and with strings larger than 64KB
         @Override
         public void writeExternal(ObjectOutput out) throws IOException {
-            out.writeUTF(text);
+            out.writeObject(text);
             out.writeDouble(score);
         }
 
         @Override
         public void readExternal(ObjectInput in) throws IOException, ClassNotFoundException {
-            text = in.readUTF();
+            text = (String) in.readObject();
             score = in.readDouble();
         }
+    }
+
+    /**
+     * Name of the model used by the implementation, if it is known. It is part of
+     * the cache keys, so results of different models are not mixed up when the
+     * cache is shared by different cases or machines.
+     */
+    protected String getModelName() {
+        return null;
+    }
+
+    private String buildCacheKeyPrefix() {
+        String impl = getClass().getSimpleName().replace("TranscriptTask", "").replace("TranscriptionTask", "");
+        String model = getModelName();
+        String langs = String.join("+", transcriptConfig.getLanguages());
+        return (impl + "/" + (model != null ? model : "") + "/" + langs).replaceAll("\\s+", "_") + ":";
     }
 
     @Override
@@ -144,13 +161,13 @@ public abstract class AbstractTranscriptTask extends AbstractTask {
         // clear profile config service address in output
         this.transcriptConfig.clearTranscriptionServiceAddress(new File(output, "profile"));
 
-        CacheConfig cacheConfig = configurationManager.findObject(CacheConfig.class);
-        CacheProvider cacheProvider = CacheProvider.getInstance(cacheConfig);
-
-        this.cache = cacheProvider.getOrCreateCache(CACHE_ALIAS, String.class, TextAndScore.class);
-
         if (transcriptConfig.isEnabled()) {
             checkDependency(HashTask.class);
+
+            CacheConfig cacheConfig = configurationManager.findObject(CacheConfig.class);
+            CacheProvider cacheProvider = CacheProvider.getInstance(cacheConfig);
+            this.cache = cacheProvider.getCache(CACHE_ALIAS, TextAndScore.class);
+            this.cacheKeyPrefix = buildCacheKeyPrefix();
         }
     }
 
@@ -336,7 +353,8 @@ public abstract class AbstractTranscriptTask extends AbstractTask {
         if (hash == null || hash.isEmpty())
             return;
 
-        TextAndScore prevResult = cache.get(hash);
+        String cacheKey = cacheKeyPrefix + hash;
+        TextAndScore prevResult = cache.get(cacheKey);
         if (prevResult != null) {
             evidence.getMetadata().set(ExtraProperties.CONFIDENCE_ATTR, Double.toString(prevResult.score));
             evidence.getMetadata().set(ExtraProperties.TRANSCRIPT_ATTR, prevResult.text);
@@ -364,7 +382,7 @@ public abstract class AbstractTranscriptTask extends AbstractTask {
             if (result != null) {
                 evidence.getMetadata().set(ExtraProperties.CONFIDENCE_ATTR, Double.toString(result.score));
                 evidence.getMetadata().set(ExtraProperties.TRANSCRIPT_ATTR, result.text);
-                cache.put(evidence.getHash(), result);
+                cache.put(cacheKey, result);
                 transcriptionSuccess.incrementAndGet();
                 if (result.text != null) {
                     transcriptionChars.addAndGet(result.text.length());

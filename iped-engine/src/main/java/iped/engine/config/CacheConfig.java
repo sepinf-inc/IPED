@@ -33,10 +33,9 @@ public class CacheConfig extends AbstractPropertiesConfigurable {
 
     private static final String DISK_POOL_SIZE_IN_MB_PROP = "diskPoolSizeInMB";
     private static final String OFF_HEAP_POOL_SIZE_IN_MB_PROP = "offHeapPoolSizeInMB";
-    private static final String HEAP_POOL_SIZE_IN_MB_PROP = "heapPoolSizeInMB";
+    private static final String HEAP_POOL_ENTRIES_PROP = "heapPoolEntries";
 
     private static final int ONE_MB = 1024 * 1024;
-    private static final double DEFAULT_AUTO_HEAP_FACTOR = 0.005; // 0.5%
     private static final double DEFAULT_AUTO_OFF_HEAP_FACTOR = 0.01; // 1%
 
     private CacheMode mode;
@@ -46,9 +45,11 @@ public class CacheConfig extends AbstractPropertiesConfigurable {
 
     private String redisUrl;
 
-    private long heapPoolSize;
+    private long heapPoolEntries;
     private long offHeapPoolSize;
     private long diskPoolSize;
+
+    private boolean autoOffHeapPoolSize;
 
     public enum CacheMode {
         memoryOnly, disk, redis;
@@ -74,11 +75,12 @@ public class CacheConfig extends AbstractPropertiesConfigurable {
     private void readObject(ObjectInputStream in) throws IOException, ClassNotFoundException {
         in.defaultReadObject();
 
-        // if SleuthkitServer or ForkServer is running, the Xmx is smaller, so adjust the factors
+        // if SleuthkitServer or ForkServer is running, the Xmx is smaller, so adjust the factor
         String mainClass = Util.getMainClass();
         if (StringUtils.equalsAny(mainClass, SleuthkitServer.class.getName(), "iped.parsers.fork.ForkServer")) {
-            parseAutoHeapPoolSize(0.02); // 2%
-            parseAutoOffHeapPoolSize(0.04); // 4%
+            if (autoOffHeapPoolSize) {
+                parseAutoOffHeapPoolSize(0.04); // 4%
+            }
         }
     }
 
@@ -100,15 +102,11 @@ public class CacheConfig extends AbstractPropertiesConfigurable {
             break;
         }
 
-        String heapPoolSizeInMBValue = properties.getProperty(HEAP_POOL_SIZE_IN_MB_PROP);
-        if ("auto".equalsIgnoreCase(heapPoolSizeInMBValue)) {
-            parseAutoHeapPoolSize(DEFAULT_AUTO_HEAP_FACTOR);
-        } else {
-            heapPoolSize = Long.parseLong(heapPoolSizeInMBValue) * ONE_MB;
-        }
+        heapPoolEntries = Long.parseLong(properties.getProperty(HEAP_POOL_ENTRIES_PROP).trim());
 
         String offHeapPoolSizeInMBValue = properties.getProperty(OFF_HEAP_POOL_SIZE_IN_MB_PROP);
-        if ("auto".equalsIgnoreCase(offHeapPoolSizeInMBValue)) {
+        autoOffHeapPoolSize = "auto".equalsIgnoreCase(offHeapPoolSizeInMBValue);
+        if (autoOffHeapPoolSize) {
             parseAutoOffHeapPoolSize(DEFAULT_AUTO_OFF_HEAP_FACTOR);
         } else {
             offHeapPoolSize = Long.parseLong(offHeapPoolSizeInMBValue) * ONE_MB;
@@ -129,7 +127,7 @@ public class CacheConfig extends AbstractPropertiesConfigurable {
             break;
 
         case internal:
-            // cacheDir will be defined later in postProcess()
+            // cacheDir depends on the case folder, see resolveCacheDir()
             break;
 
         case temp:
@@ -142,7 +140,7 @@ public class CacheConfig extends AbstractPropertiesConfigurable {
 
         case userDefined:
             cacheDir = new File(cacheDirValue);
-            if (!cacheDir.isDirectory() || !cacheDir.mkdirs()) {
+            if (!cacheDir.isDirectory() && !cacheDir.mkdirs()) {
                 throw new IllegalArgumentException("cacheDir is not valid: " + cacheDir);
             }
             logger.info("Using cache directory at {}", cacheDir.getAbsolutePath());
@@ -152,48 +150,42 @@ public class CacheConfig extends AbstractPropertiesConfigurable {
         diskPoolSize = Long.parseLong(properties.getProperty(DISK_POOL_SIZE_IN_MB_PROP)) * ONE_MB;
     }
 
-    public void postProcess(Manager manager) {
+    /**
+     * Returns the folder of the disk cache of the given processing. The internal
+     * folder depends on the case being processed, so it is only known here.
+     */
+    public File resolveCacheDir(Manager manager) {
 
-        if (mode == CacheMode.disk) {
-
-            if (manager == null) {
-
-                // if it is not the Main processing, uses memoryOnly
-                mode = CacheMode.memoryOnly;
-                cacheDir = null;
-
-            } else if (cacheDirMode == CacheDirMode.internal) {
-
-                if (manager.getCaseData().isIpedReport()) {
-
-                    // uses cache from original case folder
-                    String ipedRoot = System.getProperty(IConfigurationDirectory.IPED_APP_ROOT);
-                    cacheDir = new File(ipedRoot, CACHE_DIR_INTERNAL);
-                } else {
-
-                    // uses cache from current case folder
-                    cacheDir = new File(manager.getOutputFolder(), CACHE_DIR_INTERNAL);
-                }
-            }
+        if (cacheDirMode != CacheDirMode.internal) {
+            return cacheDir;
         }
+
+        if (manager.getCaseData().isIpedReport()) {
+            // uses cache from original case folder
+            String ipedRoot = System.getProperty(IConfigurationDirectory.IPED_APP_ROOT);
+            return new File(ipedRoot, CACHE_DIR_INTERNAL);
+        }
+
+        // uses cache from current case folder
+        return new File(manager.getOutputFolder(), CACHE_DIR_INTERNAL);
+    }
+
+    /**
+     * Identifies the cache storage defined by this configuration. Configurations
+     * with the same key share the same cache provider in a process.
+     */
+    public String getInstanceKey() {
+        return mode + "|" + cacheDirMode + "|" + cacheDir + "|" + redisUrl;
     }
 
     private void parserRedisUrl(UTF8Properties properties) {
         String redisUrlValue = properties.getProperty(REDIS_URL_PROP);
-        if (!StringUtils.startsWith(redisUrlValue, "redis:")) {
-            throw new IllegalArgumentException("Invalid redisUrl: " + redisUrlValue + ". Use the form redis://<host>:<port>");
+        redisUrlValue = StringUtils.trimToEmpty(redisUrlValue);
+        if (!redisUrlValue.startsWith("redis://") && !redisUrlValue.startsWith("rediss://")) {
+            throw new IllegalArgumentException("Invalid redisUrl. Use the form redis://<host>:<port> or rediss://<host>:<port>");
         }
 
         redisUrl = redisUrlValue;
-    }
-
-    /**
-     * If "auto", calculate x% of the maximum Java heap size (-Xmx).
-     */
-    private void parseAutoHeapPoolSize(double factor) {
-        long maxHeapBytes = Runtime.getRuntime().maxMemory();
-        heapPoolSize = (long) (maxHeapBytes * factor);
-        logger.info("Auto-configured heapPoolSize to {} MB", (long) (heapPoolSize / ONE_MB));
     }
 
     /**
@@ -209,16 +201,16 @@ public class CacheConfig extends AbstractPropertiesConfigurable {
         return mode;
     }
 
-    public File getCacheDir() {
-        return cacheDir;
+    public boolean isTempCacheDir() {
+        return cacheDirMode == CacheDirMode.temp;
     }
 
     public String getRedisUrl() {
         return redisUrl;
     }
 
-    public long getHeapPoolSize() {
-        return heapPoolSize;
+    public long getHeapPoolEntries() {
+        return heapPoolEntries;
     }
 
     public long getOffHeapPoolSize() {

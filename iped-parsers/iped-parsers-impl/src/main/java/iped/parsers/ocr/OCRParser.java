@@ -61,7 +61,6 @@ import org.apache.tika.mime.MediaType;
 import org.apache.tika.parser.AbstractParser;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.sax.XHTMLContentHandler;
-import org.ehcache.Cache;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.sqlite.SQLiteConfig;
@@ -69,6 +68,7 @@ import org.sqlite.SQLiteConfig.SynchronousMode;
 import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
 
+import iped.cache.ICache;
 import iped.cache.ICacheProvider;
 import iped.parsers.standard.StandardParser;
 import iped.parsers.util.CharCountContentHandler;
@@ -256,7 +256,7 @@ public class OCRParser extends AbstractParser implements AutoCloseable {
     }
 
     public static void preloadCache(ICacheProvider cacheProvider) {
-        cacheProvider.getOrCreateCache(CACHE_ALIAS, String.class, OCRResult.class);
+        cacheProvider.getCache(CACHE_ALIAS, OCRResult.class);
     }
 
     public static class OCRResult implements Externalizable {
@@ -273,21 +273,17 @@ public class OCRParser extends AbstractParser implements AutoCloseable {
         private String text;
         private String tesseractVersion;
 
+        // writeUTF() is not used because it fails with null and with strings larger than 64KB
         @Override
         public void writeExternal(ObjectOutput out) throws IOException {
-            out.writeUTF(text);
-            out.writeBoolean(tesseractVersion != null);
-            if (tesseractVersion != null) {
-                out.writeUTF(tesseractVersion);
-            }
+            out.writeObject(text);
+            out.writeObject(tesseractVersion);
         }
 
         @Override
         public void readExternal(ObjectInput in) throws IOException, ClassNotFoundException {
-            text = in.readUTF();
-            if (in.readBoolean()) {
-                tesseractVersion = in.readUTF();
-            }
+            text = (String) in.readObject();
+            tesseractVersion = (String) in.readObject();
         }
 
         @Override
@@ -415,9 +411,10 @@ public class OCRParser extends AbstractParser implements AutoCloseable {
             if (outDir != null)
                 outputBase = new File(outDir.getPath(), TEXT_DIR);
 
-            // get cache
+            // get cache, it is optional
             ICacheProvider cacheProvider = context.get(ICacheProvider.class);
-            Cache<String, OCRResult> cache = cacheProvider.getOrCreateCache(CACHE_ALIAS, String.class, OCRResult.class);
+            ICache<OCRResult> cache = cacheProvider == null ? null : cacheProvider.getCache(CACHE_ALIAS, OCRResult.class);
+            String cacheKey = null;
 
             if (size >= MIN_SIZE && size <= MAX_SIZE && (bookmarksToOCR == null || isFromBookmarkToOCR(itemInfo))
                     && !(SKIP_KNOWN_FILES && itemInfo.isKnown())) {
@@ -430,33 +427,24 @@ public class OCRParser extends AbstractParser implements AutoCloseable {
                         resultKey += CHILD_PREFIX + itemInfo.getChild();
                     }
 
-                    boolean gotResultsFromDB = false;
+                    // the OCR settings are part of the cache key, because the cache can
+                    // be shared by cases or machines using different settings
+                    cacheKey = LANGUAGE + "/" + PAGESEGMODE + ":" + resultKey;
 
-                    // try first from cache
-                    OCRResult result = cache.get(resultKey);
-                    LOGGER.debug("Got from cache: {} => {}", resultKey, result);
-
-                    // if not found in cache, try from DB
-                    if (result == null) {
-                        result = getOcrTextFromDb(resultKey, outputBase);
-                        LOGGER.debug("  Got from DB: {} => {}", resultKey, result);
-
-                        if (result != null) {
-                            LOGGER.debug("    Saving in DB: {} => {}", resultKey, result);
-                            cache.put(resultKey, result);
-                        }
-                        gotResultsFromDB = true;
+                    // try first the results stored in the case
+                    OCRResult result = getOcrTextFromDb(resultKey, outputBase);
+                    LOGGER.debug("Got from DB: {} => {}", resultKey, result);
+                    if (result != null) {
+                        extractOutput(result.text, xhtml);
+                        return;
                     }
 
-                    // if found and was processed with current tesseract version, use this result
-                    if (result != null && (tessVersion == null || result.tesseractVersion == null || tessVersion.equals(result.tesseractVersion))) {
-                        LOGGER.debug("Reused result: {} => {}", resultKey, result);
-
-                        if (!gotResultsFromDB) {
-                            LOGGER.debug("  Saving in DB if absent: " + resultKey + " => " + result);
-                            storeOcrTextInDb(resultKey, result, outputBase);
-                        }
-
+                    // then try the cache, using the result only if it was produced by the
+                    // current tesseract version
+                    result = cache == null ? null : cache.get(cacheKey);
+                    LOGGER.debug("Got from cache: {} => {}", cacheKey, result);
+                    if (result != null && (result.tesseractVersion == null || result.tesseractVersion.equals(tessVersion))) {
+                        storeOcrTextInDb(resultKey, result, outputBase);
                         extractOutput(result.text, xhtml);
                         return;
                     }
@@ -519,8 +507,10 @@ public class OCRParser extends AbstractParser implements AutoCloseable {
                     String ocrText = new String(resultBytes, StandardCharsets.UTF_8).trim();
                     OCRResult result = new OCRResult(ocrText, tessVersion);
                     LOGGER.debug("Saving result in DB and cache: {} => {}", resultKey, result);
-                    cache.put(resultKey, result);
                     storeOcrTextInDb(resultKey, result, outputBase);
+                    if (cache != null) {
+                        cache.put(cacheKey, result);
+                    }
                 }
             }
 

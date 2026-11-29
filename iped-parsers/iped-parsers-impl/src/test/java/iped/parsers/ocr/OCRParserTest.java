@@ -4,11 +4,14 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
 import java.io.File;
+import java.io.Serializable;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.sql.SQLException;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.Properties;
 
 import org.apache.commons.io.FileUtils;
@@ -22,10 +25,6 @@ import org.apache.tika.exception.TikaException;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.sax.BodyContentHandler;
-import org.ehcache.Cache;
-import org.ehcache.config.builders.CacheConfigurationBuilder;
-import org.ehcache.config.builders.CacheManagerBuilder;
-import org.ehcache.config.builders.ResourcePoolsBuilder;
 import org.junit.AfterClass;
 import org.junit.BeforeClass;
 import org.junit.Rule;
@@ -36,6 +35,7 @@ import org.slf4j.LoggerFactory;
 import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
 
+import iped.cache.ICache;
 import iped.cache.ICacheProvider;
 import iped.parsers.standard.StandardParser;
 import iped.parsers.util.ItemInfo;
@@ -52,23 +52,24 @@ public class OCRParserTest {
     @Rule
     public TestName testName = new TestName();
 
+    // simple in-memory cache
     private ICacheProvider cacheProvider = new ICacheProvider() {
 
-        public ResourcePoolsBuilder getDefaultResourcePoolsBuilder() {
-            return ResourcePoolsBuilder.heap(10);
-        };
+        private Map<String, Object> values = new ConcurrentHashMap<>();
 
         @Override
-        public <K, V> Cache<K, V> getOrCreateCache(String alias, Class<K> keyType, Class<V> valueType, ResourcePoolsBuilder resourcePoolsBuilder) {
-            return CacheManagerBuilder.newCacheManagerBuilder() //
-                    .build(true) //
-                    .createCache(alias, //
-                            CacheConfigurationBuilder.newCacheConfigurationBuilder(keyType, valueType, resourcePoolsBuilder));
-        }
+        public <V extends Serializable> ICache<V> getCache(String name, Class<V> valueType) {
+            return new ICache<V>() {
+                @Override
+                public V get(String key) {
+                    return valueType.cast(values.get(name + key));
+                }
 
-        @Override
-        public File getCacheDir() {
-            return new File(OCR_OUTPUT_FOLDER_NAME);
+                @Override
+                public void put(String key, V value) {
+                    values.put(name + key, value);
+                }
+            };
         }
     };
 
