@@ -34,6 +34,7 @@ import org.slf4j.LoggerFactory;
 
 import iped.configuration.Configurable;
 import iped.data.IItem;
+import iped.engine.cache.ThumbCacheEntry;
 import iped.engine.config.ConfigurationManager;
 import iped.engine.config.DocThumbTaskConfig;
 import iped.engine.config.ParsingTaskConfig;
@@ -48,6 +49,8 @@ import iped.utils.ImageUtil;
 import iped.viewers.util.LibreOfficeFinder;
 
 public class DocThumbTask extends ThumbTask {
+
+    private static final String CACHE_NAME = "DocThumbCache";
 
     private static final String thumbTimeout = ImageThumbTask.THUMB_TIMEOUT;
 
@@ -115,6 +118,9 @@ public class DocThumbTask extends ThumbTask {
                 logger.info("Task " + (docThumbsConfig.isEnabled() ? "enabled" : "disabled"));
                 init.set(true);
             }
+        }
+        if (docThumbsConfig.isEnabled()) {
+            initThumbCache(configurationManager, CACHE_NAME, String.valueOf(docThumbsConfig.getThumbSize()));
         }
         if (docThumbsConfig.isEnabled() && docThumbsConfig.isLoEnabled()) {
             loOutDir = Files.createTempDirectory("doc-thumb").toFile();
@@ -189,6 +195,19 @@ public class DocThumbTask extends ThumbTask {
         if (hasThumb(item, thumbFile)) {
             return;
         }
+
+        // reuse a thumb created for the same file in another case
+        ThumbCacheEntry cached = getCachedThumb(item);
+        if (cached != null) {
+            try {
+                applyCachedThumb(item, cached);
+                updateHasThumb(item);
+                return;
+            } catch (Throwable e) {
+                logger.warn("Error using cached thumb of " + item, e);
+            }
+        }
+
         if (isPdfType(item.getMediaType())) {
             PDFThumbCreator pdfThumbCreator = new PDFThumbCreator(item, thumbFile);
             Future<?> future = executor.submit(pdfThumbCreator);
@@ -196,6 +215,7 @@ public class DocThumbTask extends ThumbTask {
                 int timeout = docThumbsConfig.getPdfTimeout()
                         + (int) ((item.getLength() * docThumbsConfig.getTimeoutIncPerMB()) >>> 20);
                 future.get(timeout, TimeUnit.SECONDS);
+                cacheCreatedThumb(item);
             } catch (TimeoutException e) {
                 future.cancel(true);
                 stats.incTimeouts();
@@ -219,12 +239,24 @@ public class DocThumbTask extends ThumbTask {
             int timeout = docThumbsConfig.getLoTimeout()
                     + (int) ((item.getLength() * docThumbsConfig.getTimeoutIncPerMB()) >>> 20);
             future.get(timeout, TimeUnit.SECONDS);
+            cacheCreatedThumb(item);
         } catch (TimeoutException e) {
             future.cancel(true);
             stats.incTimeouts();
             item.setExtraAttribute(thumbTimeout, "true");
             logger.warn("Timeout creating thumb: " + item);
             totalLoTimeout.incrementAndGet();
+        }
+    }
+
+    /**
+     * Stores in the cache the thumb just created, if it was created without errors.
+     */
+    private void cacheCreatedThumb(IItem item) {
+        if (item.getThumb() != null && item.getThumb().length > 0) {
+            ThumbCacheEntry entry = new ThumbCacheEntry();
+            entry.thumb = item.getThumb();
+            cacheThumb(item, entry);
         }
     }
 
