@@ -230,6 +230,10 @@ class FaceRecognitionTask:
             result.append(list(i))
         return result
     
+    # Encodings are cached as plain lists of floats, so they can be stored by any cache backend
+    def toKnnVectors(self, encodings):
+        return [javaConverter.toKnnVector(np.array(e)) for e in encodings]
+
     def cacheResults(self, hash, locations, encodings, count):
         entry = {
             'face_locations': locations,
@@ -274,7 +278,7 @@ class FaceRecognitionTask:
                     if face_locations is not None and face_encodings is not None:
                         if len(face_locations) > 0 and len(face_encodings) > 0:
                             item.setExtraAttribute(ExtraProperties.FACE_LOCATIONS, face_locations)
-                            item.setExtraAttribute(ExtraProperties.FACE_ENCODINGS, list(map(np.array, face_encodings)))
+                            item.setExtraAttribute(ExtraProperties.FACE_ENCODINGS, self.toKnnVectors(face_encodings))
                 return
 
         try:
@@ -285,16 +289,23 @@ class FaceRecognitionTask:
             tiff_orient = 1
 
         # Load absolute path
-        isVideo = False
+        img_path = None
         mediaType = item.getMediaType().toString()
+        if item.getViewFile() is not None and os.path.exists(item.getViewFile().getAbsolutePath()):
+            img_path = item.getViewFile().getAbsolutePath()
+        elif item.hasPreview():
+            from iped.engine.preview import PreviewRepositoryManager
+            img_path = PreviewRepositoryManager.get(moduleDir).readPreview(item, True).getFile().getAbsolutePath()
+
+        isVideo = False
         if mediaType.startswith('image'):
-            if item.getViewFile() is not None and os.path.exists(item.getViewFile().getAbsolutePath()):
-                img_path = item.getViewFile().getAbsolutePath()
+            if img_path is not None:
                 tiff_orient = 1
             else:
                 img_path = item.getTempFile().getAbsolutePath()
         elif mediaType.startswith('video') and not FaceRecognitionTask.videoSubitems:
-            img_path = item.getViewFile().getAbsolutePath()
+            if img_path is None:
+                return
             isVideo = True
         else:
             return
@@ -376,7 +387,7 @@ class FaceRecognitionTask:
         face_count = len(face_locations)
 
         item.setExtraAttribute(ExtraProperties.FACE_LOCATIONS, face_locations)
-        item.setExtraAttribute(ExtraProperties.FACE_ENCODINGS, list(map(np.array, face_encodings)))
+        item.setExtraAttribute(ExtraProperties.FACE_ENCODINGS, self.toKnnVectors(face_encodings))
         item.setExtraAttribute(ExtraProperties.FACE_COUNT, face_count)
         
         self.cacheResults(hash, face_locations, face_encodings, face_count)

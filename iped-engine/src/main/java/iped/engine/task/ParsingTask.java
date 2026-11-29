@@ -29,11 +29,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
 import org.apache.commons.compress.archivers.ArchiveStreamFactory;
+import org.apache.commons.lang3.StringUtils;
+import org.apache.poi.poifs.filesystem.POIFSFileSystem;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
 import org.apache.tika.io.TemporaryResources;
@@ -70,9 +71,9 @@ import iped.engine.config.ParsersConfig;
 import iped.engine.config.ParsingTaskConfig;
 import iped.engine.config.PluginConfig;
 import iped.engine.config.SplitLargeBinaryConfig;
+import iped.engine.core.Manager;
 import iped.engine.core.Statistics;
 import iped.engine.core.Worker;
-import iped.engine.core.Worker.ProcessTime;
 import iped.engine.data.CaseData;
 import iped.engine.data.IPEDSource;
 import iped.engine.data.Item;
@@ -85,6 +86,7 @@ import iped.engine.tika.SyncMetadata;
 import iped.engine.util.ItemInfoFactory;
 import iped.engine.util.ParentInfo;
 import iped.engine.util.TextCache;
+import iped.engine.util.TikaInitializer;
 import iped.engine.util.Util;
 import iped.exception.IPEDException;
 import iped.exception.ZipBombException;
@@ -165,7 +167,6 @@ public class ParsingTask extends ThumbTask implements EmbeddedDocumentExtractor 
     private static final Set<MediaType> typesToCheckZipBomb = getTypesToCheckZipbomb();
 
     private static AtomicInteger containersBeingExpanded = new AtomicInteger();
-    private static AtomicBoolean tikaSAXPoolSizeSet = new AtomicBoolean(false);
 
     private CategoryToExpandConfig expandConfig;
     private ParsingTaskConfig parsingConfig;
@@ -320,9 +321,17 @@ public class ParsingTask extends ThumbTask implements EmbeddedDocumentExtractor 
                 task.parsingConfig = this.parsingConfig;
                 task.expandConfig = this.expandConfig;
                 task.cacheConfig = this.cacheConfig;
-                task.safeProcess(evidence);
-
+                task.evidence = evidence;
+                task.getTikaContext();
+                if (task.extractEmbedded && containersBeingExpanded.incrementAndGet() > max_expanding_containers) {
+                    task.reEnqueueItem(evidence);
+                 } else {
+                    task.safeProcess();
+                 }
             } finally {
+                if (task != null && task.extractEmbedded) {
+                    containersBeingExpanded.decrementAndGet();
+                }
                 String parserName = getParserName(parser, evidence.getMetadata().get(Metadata.CONTENT_TYPE));
                 long st = task == null ? 0 : task.subitemsTime;
                 long diff = System.nanoTime() / 1000 - start;
@@ -334,9 +343,7 @@ public class ParsingTask extends ThumbTask implements EmbeddedDocumentExtractor 
                     timesPerParser.merge(parserName, diff - st, Long::sum);
                 }
             }
-
         }
-
     }
 
     private String getParserName(Parser parser, String contentType) {
@@ -354,21 +361,12 @@ public class ParsingTask extends ThumbTask implements EmbeddedDocumentExtractor 
         return autoParser.hasSpecificParser(evidence.getMetadata());
     }
 
-    private void safeProcess(IItem evidence) throws Exception {
-
-        this.evidence = evidence;
-
-        context = getTikaContext();
+    private void safeProcess() throws Exception {
 
         if (this.extractEmbedded) {
-            if (containersBeingExpanded.incrementAndGet() > max_expanding_containers) {
-                containersBeingExpanded.decrementAndGet();
-                super.reEnqueueItem(evidence);
-                return;
-            }
             // Don't expand subitem if its hash is equal to parent container hash, could lead to infinite recursion.
             // See https://github.com/sepinf-inc/IPED/issues/1814
-            if (evidence.isSubItem() && evidence.getHash() != null && evidence.getHash().equals(evidence.getTempAttribute(PARENT_CONTAINER_HASH))) {
+            if (evidence.isSubItem() && StringUtils.isNotEmpty(evidence.getHash()) && evidence.getHash().equals(evidence.getTempAttribute(PARENT_CONTAINER_HASH))) {
                 return;
             }
         }
@@ -379,9 +377,6 @@ public class ParsingTask extends ThumbTask implements EmbeddedDocumentExtractor 
 
         } catch (IOException e) {
             LOGGER.warn("{} Error opening: {} {}", Thread.currentThread().getName(), evidence.getPath(), e.toString()); //$NON-NLS-1$
-            if (this.extractEmbedded) {
-                containersBeingExpanded.decrementAndGet();
-            }
             return;
         }
 
@@ -429,9 +424,6 @@ public class ParsingTask extends ThumbTask implements EmbeddedDocumentExtractor 
 
         } finally {
             // IOUtil.closeQuietly(tis);
-            if (this.extractEmbedded) {
-                containersBeingExpanded.decrementAndGet();
-            }
             IOUtil.closeQuietly(reader);
             if (numSubitems > 0) {
                 evidence.setExtraAttribute(NUM_SUBITEMS, numSubitems);
@@ -454,7 +446,7 @@ public class ParsingTask extends ThumbTask implements EmbeddedDocumentExtractor 
             int charCount = Integer.parseInt(value);
             evidence.setExtraAttribute(OCRParser.OCR_CHAR_COUNT, charCount);
             metadata.remove(OCRParser.OCR_CHAR_COUNT);
-            if (charCount >= 100 && evidence.getMediaType().getType().equals("image")) { //$NON-NLS-1$
+            if (charCount >= 100 && MetadataUtil.isImageType(evidence.getMediaType())) {
                 evidence.setCategory(SetCategoryTask.SCANNED_CATEGORY);
             }
         }
@@ -464,8 +456,10 @@ public class ParsingTask extends ThumbTask implements EmbeddedDocumentExtractor 
             metadata.remove(ExtraProperties.THUMBNAIL_BASE64);
             evidence.setThumb(Base64.getDecoder().decode(base64Thumb));
             try {
-                File thumbFile = getThumbFile(evidence);
-                saveThumb(evidence, thumbFile);
+                if (evidence.getHash() != null) {
+                    File thumbFile = getThumbFile(evidence);
+                    saveThumb(evidence, thumbFile);
+                }
             } catch (Throwable t) {
                 LOGGER.warn("Error saving thumb of " + evidence.toString(), t);
             } finally {
@@ -492,11 +486,6 @@ public class ParsingTask extends ThumbTask implements EmbeddedDocumentExtractor 
             evidence.getMetadata().remove(EntropyTask.COMPRESS_RATIO);
             evidence.setExtraAttribute(EntropyTask.COMPRESS_RATIO, Double.valueOf(compressRatio));
         }
-        
-        if (MediaTypes.isInstanceOf(evidence.getMediaType(), MediaTypes.UFED_MESSAGE_MIME)) {
-            evidence.getMetadata().set(ExtraProperties.PARENT_VIEW_POSITION, String.valueOf(evidence.getId()));
-        }
-
     }
 
     @Override
@@ -682,6 +671,12 @@ public class ParsingTask extends ThumbTask implements EmbeddedDocumentExtractor 
 
             checkRecursiveZipBomb(subItem);
 
+            // set the subItem openContainer with the object passed in the inputStrem of the call parseEmbedded()
+            // it will be used in the parser of the the subitem
+            if (inputStream instanceof TikaInputStream) {
+                subItem.setOpenContainer(getEmbeddedOpenContainer(TikaInputStream.cast(inputStream)));
+            }
+
             if ("".equals(metadata.get(BasicProps.LENGTH))) {
                 subItem.setLength(null);
             }
@@ -694,10 +689,11 @@ public class ParsingTask extends ThumbTask implements EmbeddedDocumentExtractor 
             if (reader.setTimeoutPaused(true)) {
                 long start = System.nanoTime() / 1000;
                 try {
-
-                    ProcessTime time = ProcessTime.AUTO;
-
-                    worker.processNewItem(subItem, time);
+                    // Add subitems to queue and blocks if queue is full. It shouldn't deadlock
+                    // because we have at least 2 workers and a maximum of workers/2 expanding
+                    // containers, so at least 1 worker is consuming items from the queue.
+                    Manager.getInstance().getProcessingQueues().addItemFirst(subItem);
+                    caseData.incDiscoveredEvidences(1);
                     Statistics.get().incSubitemsDiscovered();
                     numSubitems++;
 
@@ -787,7 +783,7 @@ public class ParsingTask extends ThumbTask implements EmbeddedDocumentExtractor 
         SplitLargeBinaryConfig splitConfig = configurationManager.findObject(SplitLargeBinaryConfig.class);
         minItemSizeToFragment = splitConfig.getMinItemSizeToFragment();
 
-        setupParsingOptions(configurationManager);
+        TikaInitializer.init(configurationManager);
 
         this.autoParser = new StandardParser();
     }
@@ -802,12 +798,10 @@ public class ParsingTask extends ThumbTask implements EmbeddedDocumentExtractor 
         org.apache.poi.hpsf.CodePageString.setMaxRecordLength(512_000);
 
         // heavy Tika configuration
-        if (!tikaSAXPoolSizeSet.getAndSet(true)) {
-            try {
-                XMLReaderUtils.setPoolSize(Runtime.getRuntime().availableProcessors());
-            } catch (TikaException e) {
-                e.printStackTrace();
-            }
+        try {
+            XMLReaderUtils.setPoolSize(Runtime.getRuntime().availableProcessors());
+        } catch (TikaException e) {
+            LOGGER.error("Error setting XMLReaderUtils poolSize to availableProcessors", e);
         }
 
         // most options below are set using sys props because they are also used by
@@ -818,15 +812,19 @@ public class ParsingTask extends ThumbTask implements EmbeddedDocumentExtractor 
             PluginConfig pluginConfig = configurationManager.findObject(PluginConfig.class);
             ForkParser.setPluginDir(pluginConfig.getPluginFolder().getAbsolutePath());
             ForkParser.setPoolSize(parsingConfig.getNumExternalParsers());
-            max_expanding_containers = parsingConfig.getNumExternalParsers() / 2;
-            if (max_expanding_containers == 0) {
+            if (parsingConfig.getNumExternalParsers() < 2) {
                 // Abort. We must have at least 2 external parsing processes, 1 causes deadlock.
                 throw new IPEDException("You must have a minimum of 2 external parsing processes! Adjust the '" + ParsingTaskConfig.NUM_EXTERNAL_PARSERS + "' option.");
             }
             ForkParser.setServerMaxHeap(parsingConfig.getExternalParsingMaxMem());
+            max_expanding_containers = Math.max(1, parsingConfig.getNumExternalParsers() / 4);
         } else {
             LocalConfig localConfig = configurationManager.findObject(LocalConfig.class);
-            max_expanding_containers = Math.max(localConfig.getNumThreads() / 2, 1);
+            if (localConfig.getNumThreads() < 2) {
+                // Just 1 worker can cause a deadlock if a big container is being expanded due to max queue size
+                throw new IPEDException("You should have at least 2 processing workers! Please adjust '" + LocalConfig.NUM_THREADS + "' option.");
+            }
+            max_expanding_containers = Math.max(1, localConfig.getNumThreads() / 4);
         }
 
         String appRoot = Configuration.getInstance().appRoot;
@@ -864,8 +862,9 @@ public class ParsingTask extends ThumbTask implements EmbeddedDocumentExtractor 
     }
 
     private static void setupOCROptions(OCRConfig ocrConfig) {
-        if (ocrConfig.isOCREnabled()) {
-            System.setProperty(OCRParser.ENABLE_PROP, "true");
+        boolean enabled = ocrConfig.isOCREnabled();
+        System.setProperty(OCRParser.ENABLE_PROP, Boolean.toString(enabled));
+        if (enabled) {
             System.setProperty(OCRParser.LANGUAGE_PROP, ocrConfig.getOcrLanguage());
             System.setProperty(OCRParser.SKIP_KNOWN_FILES_PROP, String.valueOf(ocrConfig.isSkipKnownFiles()));
             System.setProperty(OCRParser.MIN_SIZE_PROP, ocrConfig.getMinFileSize2OCR());
@@ -895,4 +894,12 @@ public class ParsingTask extends ThumbTask implements EmbeddedDocumentExtractor 
             dest.putAll(timesPerParser);
         }
     }
+
+    static Object getEmbeddedOpenContainer(TikaInputStream stream) {
+        Object container = stream.getOpenContainer();
+        // The extraction stream owns POIFS and may close it before the queued child
+        // is parsed. Let OfficeParser reopen the extracted bytes instead.
+        return container instanceof POIFSFileSystem ? null : container;
+    }
+
 }

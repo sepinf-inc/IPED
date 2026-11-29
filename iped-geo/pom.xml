@@ -7,7 +7,7 @@
 	<parent>
         <groupId>iped</groupId>
         <artifactId>iped-parent</artifactId>
-        <version>4.3.0-snapshot</version>
+        <version>4.4.0-SNAPSHOT</version>
     </parent>
 
     <artifactId>iped-geo</artifactId>
@@ -50,6 +50,11 @@
             <groupId>iped</groupId>
             <artifactId>iped-parsers-impl</artifactId>
             <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.twelvemonkeys.imageio</groupId>
+            <artifactId>imageio-webp</artifactId>
+            <version>${twelvemonkeys.version}</version>
         </dependency>
         <dependency>
             <groupId>junit</groupId>
@@ -105,10 +110,6 @@
             <plugin>
                 <artifactId>maven-compiler-plugin</artifactId>
                 <version>3.7.0</version>
-            </plugin>
-            <plugin>
-                <artifactId>maven-surefire-plugin</artifactId>
-                <version>2.20.1</version>
             </plugin>
             <plugin>
                 <artifactId>maven-jar-plugin</artifactId>
