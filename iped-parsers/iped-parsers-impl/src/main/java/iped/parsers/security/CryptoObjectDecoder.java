@@ -39,8 +39,15 @@ import org.bouncycastle.util.io.pem.PemReader;
 
 public class CryptoObjectDecoder {
 
+    /**
+     * Objects are fully decoded in memory, so larger inputs are not detected nor parsed.
+     */
+    public static final int MAX_OBJECT_SIZE = 64 * 1024 * 1024;
+
     private static volatile CryptoObjectDecoder instance;
-    private final CertificateFactory certificateFactory;
+
+    // BouncyCastle CertificateFactory keeps state between calls, so it is not thread-safe
+    private final ThreadLocal<CertificateFactory> certificateFactory;
 
     private final List<String> keyAlgorithms = Arrays.asList("RSA", "DSA", "EC", "EdDSA", "XDH");
 
@@ -52,19 +59,26 @@ public class CryptoObjectDecoder {
         System.setProperty("org.bouncycastle.asn1.allow_wrong_oid_enc", "true");
 
         // uses BouncyCastle as provider
-        Provider provider = Security.getProvider(BouncyCastleProvider.PROVIDER_NAME);
-        if (provider == null) {
-            provider = new BouncyCastleProvider();
-            Security.addProvider(provider);
+        Provider registeredProvider = Security.getProvider(BouncyCastleProvider.PROVIDER_NAME);
+        if (registeredProvider == null) {
+            registeredProvider = new BouncyCastleProvider();
+            Security.addProvider(registeredProvider);
         }
+        final Provider provider = registeredProvider;
 
         // initialize JCA factories
+        certificateFactory = ThreadLocal.withInitial(() -> {
+            try {
+                return CertificateFactory.getInstance("X.509", provider);
+            } catch (CertificateException e) {
+                throw new IllegalStateException(e);
+            }
+        });
         try {
-            certificateFactory = CertificateFactory.getInstance("X.509", provider);
             for (String algorithm : keyAlgorithms) {
                 keyFactories.put(algorithm, KeyFactory.getInstance(algorithm, provider));
             }
-        } catch (CertificateException | NoSuchAlgorithmException e) {
+        } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }
     }
@@ -82,7 +96,7 @@ public class CryptoObjectDecoder {
 
     /**
      * @return a List<PemObject> in case of multiple objects in PEM or a single parsed Object in case of single object in
-     *         PEM
+     *         PEM. If the single object can not be decoded, the PemObject itself is returned.
      */
     public Object parsePem(InputStream input) throws IOException {
 
@@ -110,7 +124,15 @@ public class CryptoObjectDecoder {
         } else {
 
             // single object in PEM
-            return parseObject(pemObject);
+            try {
+                Object object = parseObject(pemObject);
+                if (object != null) {
+                    return object;
+                }
+            } catch (IOException | RuntimeException ignore) {
+                // valid PEM armor, but with unknown or malformed content
+            }
+            return pemObject;
         }
     }
 
@@ -158,7 +180,7 @@ public class CryptoObjectDecoder {
 
     public List<? extends Certificate> tryParseCertificatePath(byte[] data) {
         try {
-            return certificateFactory.generateCertPath(new ByteArrayInputStream(data), "PKCS7").getCertificates();
+            return certificateFactory.get().generateCertPath(new ByteArrayInputStream(data), "PKCS7").getCertificates();
         } catch (Exception e) {
             return null;
         }
@@ -166,7 +188,7 @@ public class CryptoObjectDecoder {
 
     private Certificate tryParseCertificate(byte[] data) {
         try {
-            return certificateFactory.generateCertificate(new ByteArrayInputStream(data));
+            return certificateFactory.get().generateCertificate(new ByteArrayInputStream(data));
         } catch (Exception e) {
             return null;
         }
@@ -174,7 +196,7 @@ public class CryptoObjectDecoder {
 
     private CRL tryParseCRL(byte[] data) {
         try {
-            return certificateFactory.generateCRL(new ByteArrayInputStream(data));
+            return certificateFactory.get().generateCRL(new ByteArrayInputStream(data));
         } catch (Exception e) {
             return null;
         }

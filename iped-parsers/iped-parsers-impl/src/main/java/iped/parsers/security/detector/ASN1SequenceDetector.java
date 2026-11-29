@@ -29,10 +29,12 @@ public class ASN1SequenceDetector implements Detector {
                 return ASN1_SEQUENCE_MIME;
             }
 
-            if (tis.hasLength() && tis.getLength() < Integer.MAX_VALUE) {
-                tis.mark((int) tis.getLength() + 1);
+            // the whole object is decoded in memory, so its size must be known and limited
+            if (!tis.hasLength() || tis.getLength() > CryptoObjectDecoder.MAX_OBJECT_SIZE) {
+                return MediaType.OCTET_STREAM;
             }
 
+            tis.mark((int) tis.getLength() + 1);
             try {
                 Object result = CryptoObjectDecoder.getInstance().parseObject(IOUtils.toByteArray(tis));
 

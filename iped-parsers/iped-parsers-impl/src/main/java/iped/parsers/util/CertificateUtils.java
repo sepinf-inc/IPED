@@ -1,8 +1,5 @@
 package iped.parsers.util;
 
-import java.security.PublicKey;
-import java.security.cert.X509Certificate;
-import java.security.interfaces.RSAPublicKey;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -46,16 +43,6 @@ public class CertificateUtils {
         keyPurposeIdMap.put(KeyPurposeId.anyExtendedKeyUsage, "Any Extended Key Usage");
     }
 
-    public static int getRSAKeySize(X509Certificate cert) {
-        PublicKey publicKey = cert.getPublicKey();
-        if (publicKey instanceof RSAPublicKey) {
-            RSAPublicKey rsaKey = (RSAPublicKey) publicKey;
-            return rsaKey.getModulus().bitLength();
-        } else {
-            throw new IllegalArgumentException("Certificate does not contain an RSA public key.");
-        }
-    }
-
     public static String getECCurveName(X509CertificateHolder holder) {
         SubjectPublicKeyInfo spki = holder.getSubjectPublicKeyInfo();
 
@@ -82,7 +69,13 @@ public class CertificateUtils {
 
         Extension extendedKeyUsageExtension = certHolder.getExtension(Extension.extendedKeyUsage);
         if (extendedKeyUsageExtension != null) {
-            ExtendedKeyUsage eku = ExtendedKeyUsage.getInstance(extendedKeyUsageExtension.getParsedValue());
+            ExtendedKeyUsage eku;
+            try {
+                eku = ExtendedKeyUsage.getInstance(extendedKeyUsageExtension.getParsedValue());
+            } catch (RuntimeException e) {
+                // malformed extension (e.g. empty sequence)
+                return extendedKeyUsages;
+            }
             KeyPurposeId[] usages = eku.getUsages();
             for (KeyPurposeId keyPurposeId : usages) {
                 String name = keyPurposeIdMap.get(keyPurposeId);

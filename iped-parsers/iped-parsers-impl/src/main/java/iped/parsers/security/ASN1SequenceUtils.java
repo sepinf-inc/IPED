@@ -3,7 +3,9 @@ package iped.parsers.security;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.Arrays;
 
+import org.apache.commons.io.IOUtils;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.mime.MediaType;
 import org.slf4j.Logger;
@@ -24,20 +26,27 @@ public class ASN1SequenceUtils {
 
         input.mark(TAG_LEN_HEADER_SIZE);
         byte[] initialBytes = new byte[TAG_LEN_HEADER_SIZE];
-        input.read(initialBytes);
-        input.reset();
+        int n;
+        try {
+            n = IOUtils.read(input, initialBytes);
+        } finally {
+            input.reset();
+        }
+        if (n < 2 || initialBytes[0] != ASN1_SEQUENCE_TAG) {
+            return false;
+        }
+        if (n < TAG_LEN_HEADER_SIZE) {
+            initialBytes = Arrays.copyOf(initialBytes, n);
+        }
 
+        // only uses the length if it is already known, since getLength() could spool the whole stream
         long inputLength = -1;
         TikaInputStream tis = TikaInputStream.cast(input);
-        if (tis != null) {
+        if (tis != null && tis.hasLength()) {
             inputLength = tis.getLength();
         }
 
-        if (isPotentiallyValidASN1Sequence(initialBytes, inputLength)) {
-            return true;
-        }
-
-        return false;
+        return isPotentiallyValidASN1Sequence(initialBytes, inputLength);
     }
 
     /**
@@ -78,12 +87,12 @@ public class ASN1SequenceUtils {
             } else { // Long form: bit 8 is 1
                 int numLengthOctets = lengthOctet1 & 0x7F;
                 if (numLengthOctets > 4) {
-                    logger.warn("Invalid number of length octets in long form or indefinite length for ASN.1 SEQUENCE: " + numLengthOctets);
+                    logger.debug("Invalid number of length octets in long form or indefinite length for ASN.1 SEQUENCE: " + numLengthOctets);
                     return false;
                 }
 
                 if (bais.available() < numLengthOctets) {
-                    logger.warn("Insufficient initial bytes to read the entire long-form Length field for ASN.1 SEQUENCE. Needed: " + numLengthOctets
+                    logger.debug("Insufficient initial bytes to read the entire long-form Length field for ASN.1 SEQUENCE. Needed: " + numLengthOctets
                             + ", Available: " + bais.available());
                     return false;
                 }
@@ -92,23 +101,18 @@ public class ASN1SequenceUtils {
                 int bytesReadFromLengthField = bais.read(lengthBytes);
 
                 if (bytesReadFromLengthField < numLengthOctets) {
-                    logger.warn("Could not read all octets of the long-form Length field for ASN.1 SEQUENCE.");
+                    logger.debug("Could not read all octets of the long-form Length field for ASN.1 SEQUENCE.");
                     return false;
                 }
 
                 if (lengthBytes[0] == 0x00) {
-                    logger.warn("DER violation: first octet of long-form Length field is 0x00 for DER SEQUENCE.");
+                    logger.debug("DER violation: first octet of long-form Length field is 0x00 for DER SEQUENCE.");
                     return false;
                 }
 
                 decodedValueLength = 0;
                 for (byte b : lengthBytes) {
                     decodedValueLength = (decodedValueLength << 8) | (b & 0xFF);
-
-                    if ((decodedValueLength >>> 23) != 0) {
-                        logger.warn("Long form definite-length more than 31 bits");
-                        return false;
-                    }
                 }
                 lengthFieldSize += numLengthOctets;
             }
@@ -124,7 +128,7 @@ public class ASN1SequenceUtils {
             return expectedObjectSize == totalFileSize;
 
         } catch (IOException e) {
-            logger.warn("Unexpected IO error", e);
+            logger.debug("Unexpected IO error", e);
             return false;
         }
     }

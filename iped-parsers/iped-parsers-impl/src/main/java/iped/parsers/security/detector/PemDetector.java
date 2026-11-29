@@ -29,12 +29,12 @@ public class PemDetector implements Detector {
                 return PEM_MIME;
             }
 
-            if (tis.hasLength() && tis.getLength() < Integer.MAX_VALUE) {
-                tis.mark((int) tis.getLength() + 1);
-            } else {
+            // the whole object is decoded in memory, so its size must be known and limited
+            if (!tis.hasLength() || tis.getLength() > CryptoObjectDecoder.MAX_OBJECT_SIZE) {
                 return PEM_MIME;
             }
 
+            tis.mark((int) tis.getLength() + 1);
             try {
                 Object result = CryptoObjectDecoder.getInstance().parsePem(tis);
 
@@ -52,8 +52,8 @@ public class PemDetector implements Detector {
                 } else {
                     return PEM_MIME;
                 }
-            } catch (IOException ignore) {
-
+            } catch (IOException | RuntimeException ignore) {
+                // not a valid PEM armor (e.g. PGP armored data): let other detectors handle it
             } finally {
                 tis.reset();
             }

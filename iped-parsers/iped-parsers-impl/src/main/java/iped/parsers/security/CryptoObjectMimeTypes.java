@@ -21,6 +21,8 @@ public class CryptoObjectMimeTypes {
 
     // MediaType constants
     public static final MediaType X509_CERT_TYPE = MediaType.application("pkix-cert");
+    // type detected by Tika for X.509 certificates
+    public static final MediaType X509_CERT_TIKA_TYPE = MediaType.application("x-x509-cert");
     public static final MediaType X509_CRL_TYPE = MediaType.application("pkix-crl");
     public static final MediaType PKCS10_TYPE = MediaType.application("pkcs10");
     public static final MediaType PKCS7_DATA_TYPE = MediaType.application("pkcs7-mime");
