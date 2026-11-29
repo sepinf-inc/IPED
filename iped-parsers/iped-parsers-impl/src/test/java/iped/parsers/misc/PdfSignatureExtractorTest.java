@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.MessageDigest;
+import java.security.Signature;
 import java.security.cert.X509Certificate;
 import java.time.Instant;
 import java.util.Arrays;
@@ -19,6 +20,8 @@ import java.util.List;
 import java.util.TimeZone;
 import java.util.concurrent.atomic.AtomicReference;
 
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSDictionary;
 import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
@@ -26,16 +29,26 @@ import org.apache.pdfbox.pdmodel.interactive.digitalsignature.ExternalSigningSup
 import org.apache.pdfbox.pdmodel.interactive.digitalsignature.PDSignature;
 import org.apache.pdfbox.pdmodel.interactive.form.PDAcroForm;
 import org.apache.pdfbox.pdmodel.interactive.form.PDSignatureField;
+import org.bouncycastle.asn1.ASN1EncodableVector;
 import org.bouncycastle.asn1.ASN1Encoding;
 import org.bouncycastle.asn1.ASN1Integer;
 import org.bouncycastle.asn1.ASN1ObjectIdentifier;
+import org.bouncycastle.asn1.ASN1Set;
+import org.bouncycastle.asn1.DERNull;
+import org.bouncycastle.asn1.DEROctetString;
 import org.bouncycastle.asn1.DERSet;
+import org.bouncycastle.asn1.DLSequence;
+import org.bouncycastle.asn1.DLSet;
+import org.bouncycastle.asn1.DLTaggedObject;
 import org.bouncycastle.asn1.cms.Attribute;
 import org.bouncycastle.asn1.cms.AttributeTable;
+import org.bouncycastle.asn1.cms.CMSAttributes;
 import org.bouncycastle.asn1.cms.CMSObjectIdentifiers;
 import org.bouncycastle.asn1.cms.ContentInfo;
+import org.bouncycastle.asn1.cms.IssuerAndSerialNumber;
 import org.bouncycastle.asn1.cms.SignedData;
 import org.bouncycastle.asn1.cms.SignerInfo;
+import org.bouncycastle.asn1.nist.NISTObjectIdentifiers;
 import org.bouncycastle.asn1.oiw.OIWObjectIdentifiers;
 import org.bouncycastle.asn1.pkcs.PKCSObjectIdentifiers;
 import org.bouncycastle.asn1.x500.X500Name;
@@ -491,9 +504,174 @@ public class PdfSignatureExtractorTest extends TestCase {
     }
 
     @Test
-    public void testUnfilledSignaturePlaceholderIsIgnored() throws Exception {
-        // external signing that never completed: /Contents is only zero padding
-        assertTrue(extractBytes(createPdf(signatureDictionary(), bytes -> new byte[0])).isEmpty());
+    public void testSignatureWithoutValueIsListedAsUnknown() throws Exception {
+        // external signing that never completed, or a signature whose value was
+        // removed: /Contents is only zero padding
+        List<SignatureInfo> sigs = extractBytes(createPdf(signatureDictionary(), bytes -> new byte[0]));
+        assertEquals(1, sigs.size());
+        assertEquals(Status.UNKNOWN, sigs.get(0).status);
+        assertEquals("empty /Contents", sigs.get(0).statusDetail);
+        assertEquals(0, PdfSignatureExtractor.cmsBytes(sigs.get(0)).length);
+    }
+
+    /**
+     * A SignerInfo built by hand, as non conformant signers do.
+     *
+     * @param signedAttributes signs attributes stored out of DER order, in the order they are stored
+     * @param digestAlgorithm the digest algorithm written in the SignerInfo
+     */
+    private static byte[] handMadeCms(byte[] content, boolean encapsulate, boolean signedAttributes,
+            String jcaDigest, String jcaSignature, ASN1ObjectIdentifier digestAlgorithm) throws Exception {
+        JcaX509CertificateHolder holder = new JcaX509CertificateHolder(testCert);
+        ASN1Set attributes = null;
+        byte[] toSign = content;
+        if (signedAttributes) {
+            ASN1EncodableVector v = new ASN1EncodableVector();
+            // DER sorts the SET by encoding, contentType (...9.3) before messageDigest (...9.4)
+            v.add(new Attribute(CMSAttributes.messageDigest,
+                    new DERSet(new DEROctetString(MessageDigest.getInstance(jcaDigest).digest(content)))));
+            v.add(new Attribute(CMSAttributes.contentType, new DERSet(CMSObjectIdentifiers.data)));
+            attributes = new DLSet(v);
+            toSign = attributes.getEncoded(ASN1Encoding.DL);
+            assertFalse(Arrays.equals(toSign, attributes.getEncoded(ASN1Encoding.DER)));
+        }
+        Signature signature = Signature.getInstance(jcaSignature);
+        signature.initSign(testKeyPair.getPrivate());
+        signature.update(toSign);
+        AlgorithmIdentifier digestId = new AlgorithmIdentifier(digestAlgorithm, DERNull.INSTANCE);
+        // plain sequences encoded as they are (DL): the CMS classes of BouncyCastle
+        // would write the signed attributes in DER
+        ASN1EncodableVector signerInfo = new ASN1EncodableVector();
+        signerInfo.add(new ASN1Integer(1));
+        signerInfo.add(new IssuerAndSerialNumber(holder.getIssuer(), holder.getSerialNumber()));
+        signerInfo.add(digestId);
+        if (attributes != null) {
+            signerInfo.add(new DLTaggedObject(false, 0, attributes));
+        }
+        signerInfo.add(new AlgorithmIdentifier(PKCSObjectIdentifiers.rsaEncryption, DERNull.INSTANCE));
+        signerInfo.add(new DEROctetString(signature.sign()));
+
+        ASN1EncodableVector signedData = new ASN1EncodableVector();
+        signedData.add(new ASN1Integer(1));
+        signedData.add(new DERSet(digestId));
+        signedData.add(new ContentInfo(CMSObjectIdentifiers.data, encapsulate ? new DEROctetString(content) : null));
+        signedData.add(new DLTaggedObject(false, 0, new DLSet(holder.toASN1Structure())));
+        signedData.add(new DLSet(new DLSequence(signerInfo)));
+
+        ASN1EncodableVector contentInfo = new ASN1EncodableVector();
+        contentInfo.add(CMSObjectIdentifiers.signedData);
+        contentInfo.add(new DLTaggedObject(true, 0, new DLSequence(signedData)));
+        return new DLSequence(contentInfo).getEncoded(ASN1Encoding.DL);
+    }
+
+    @Test
+    public void testSignedAttributesNotInDerOrder() throws Exception {
+        // signed as stored instead of in DER: other validators accept it
+        byte[] pdf = createPdf(signatureDictionary(), bytes -> handMadeCms(bytes, false, true, "SHA-256",
+                "SHA256withRSA", NISTObjectIdentifiers.id_sha256));
+        List<SignatureInfo> sigs = extractBytes(pdf);
+        assertEquals(1, sigs.size());
+        assertEquals(sigs.get(0).statusDetail, Status.VALID, sigs.get(0).status);
+
+        // the stored encoding does not hide a changed document
+        pdf[10] ^= 1;
+        sigs = extractBytes(pdf);
+        assertEquals(Status.INVALID, sigs.get(0).status);
+        assertEquals("message digest does not match /ByteRange content", sigs.get(0).statusDetail);
+    }
+
+    @Test
+    public void testSignatureAlgorithmAsDigestAlgorithm() throws Exception {
+        // old adbe.pkcs7.sha1 signers wrote sha1WithRSAEncryption as the digest algorithm
+        PDSignature dictionary = signatureDictionary();
+        dictionary.setSubFilter(PDSignature.SUBFILTER_ADBE_PKCS7_SHA1);
+        byte[] pdf = createPdf(dictionary, bytes -> handMadeCms(MessageDigest.getInstance("SHA-1").digest(bytes), true,
+                false, "SHA-1", "SHA1withRSA", PKCSObjectIdentifiers.sha1WithRSAEncryption));
+        List<SignatureInfo> sigs = extractBytes(pdf);
+        assertEquals(1, sigs.size());
+        assertEquals(sigs.get(0).statusDetail, Status.VALID, sigs.get(0).status);
+        assertEquals(PKCSObjectIdentifiers.sha1WithRSAEncryption.getId(), sigs.get(0).digestAlgorithmOid);
+    }
+
+    @Test
+    public void testEncapsulatedByteRangeContent() throws Exception {
+        // the CMS carries the signed bytes themselves instead of being detached
+        byte[] pdf = createPdf(signatureDictionary(), bytes -> encapsulatedCms(bytes).getEncoded());
+        List<SignatureInfo> sigs = extractBytes(pdf);
+        assertEquals(sigs.get(0).statusDetail, Status.VALID, sigs.get(0).status);
+
+        // same length, other bytes: the CMS is consistent but is not about this document
+        pdf = createPdf(signatureDictionary(), bytes -> {
+            byte[] other = bytes.clone();
+            other[10] ^= 1;
+            return encapsulatedCms(other).getEncoded();
+        });
+        sigs = extractBytes(pdf);
+        assertEquals(Status.INVALID, sigs.get(0).status);
+        assertEquals("encapsulated content does not match /ByteRange content", sigs.get(0).statusDetail);
+    }
+
+    @Test
+    public void testSignatureFieldOutOfTheAcroForm() throws Exception {
+        // a document rewritten after signing: the field stays on the page, the form is gone
+        byte[] rewritten;
+        try (PDDocument doc = PDDocument.load(createSignedPdf())) {
+            COSDictionary field = doc.getDocumentCatalog().getAcroForm(null).getFields().get(0).getCOSObject();
+            COSArray annotations = new COSArray();
+            annotations.add(field);
+            doc.getPage(0).getCOSObject().setItem(COSName.ANNOTS, annotations);
+            doc.getDocumentCatalog().setAcroForm(null);
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            doc.save(out);
+            rewritten = out.toByteArray();
+        }
+        try (PDDocument doc = PDDocument.load(rewritten)) {
+            assertNull(doc.getDocumentCatalog().getAcroForm(null));
+        }
+        List<SignatureInfo> sigs = extractBytes(rewritten);
+        assertEquals(1, sigs.size());
+        assertEquals("Signature1", sigs.get(0).fieldName);
+        assertNotNull(sigs.get(0).contents);
+        assertFalse(Status.VALID == sigs.get(0).status);
+    }
+
+    @Test
+    public void testSignatureLeftWithoutAnyReference() throws Exception {
+        // a rewrite that dropped the field from the form but kept its objects in the file
+        String pdf = new String(createSignedPdf(), StandardCharsets.ISO_8859_1);
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("/Fields\\s*\\[\\s*(\\d+ \\d+ R)").matcher(pdf);
+        assertTrue(m.find());
+        String blank = m.group(1).replaceAll(".", " ");
+        byte[] rewritten = (pdf.substring(0, m.start(1)) + blank + pdf.substring(m.end(1)))
+                .getBytes(StandardCharsets.ISO_8859_1);
+        try (PDDocument doc = PDDocument.load(rewritten)) {
+            assertTrue(doc.getSignatureDictionaries().isEmpty());
+        }
+        List<SignatureInfo> sigs = extractBytes(rewritten);
+        assertEquals(1, sigs.size());
+        assertEquals("adbe.pkcs7.detached", sigs.get(0).subFilter);
+        assertTrue(PdfSignatureExtractor.cmsBytes(sigs.get(0)).length > 0);
+        // the change is inside the signed bytes
+        assertEquals(Status.INVALID, sigs.get(0).status);
+    }
+
+    @Test
+    public void testCoverage() throws Exception {
+        assertEquals(SignatureMetadata.COVERAGE_WHOLE_DOCUMENT,
+                extractCorpus("A01_pades_bb_single.pdf").get(0).coverage);
+        // a first signature, followed by the revision of the second one
+        List<SignatureInfo> two = extractCorpus("C01_two_signatures.pdf");
+        assertEquals(SignatureMetadata.COVERAGE_REVISION, two.get(0).coverage);
+        assertEquals(SignatureMetadata.COVERAGE_WHOLE_DOCUMENT, two.get(1).coverage);
+        assertEquals(SignatureMetadata.COVERAGE_REVISION,
+                extractCorpus("D01_incremental_after_signing.pdf").get(0).coverage);
+        // the unsigned gap holds more than the signature value
+        assertEquals(SignatureMetadata.COVERAGE_PARTIAL, extractCorpus("E02_byterange_gap_wider.pdf").get(0).coverage);
+
+        Metadata metadata = new Metadata();
+        PdfSignatureExtractor.addMetadata(two, metadata);
+        assertEquals(Arrays.asList(SignatureMetadata.COVERAGE_REVISION, SignatureMetadata.COVERAGE_WHOLE_DOCUMENT),
+                Arrays.asList(metadata.getValues(SignatureMetadata.COVERAGE)));
     }
 
     @Test

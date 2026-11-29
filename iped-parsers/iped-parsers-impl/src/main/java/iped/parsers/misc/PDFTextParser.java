@@ -307,11 +307,12 @@ public class PDFTextParser extends PDFParser {
     }
 
     /**
-     * Adds signature metadata. Runs only on documents Tika flagged as signed, on
-     * XFA forms (Tika does not walk their AcroForm fields, so it never flags them),
-     * or, when Tika did not parse the document, on documents with a /ByteRange
-     * entry, so unsigned PDFs are not loaded again. Errors are logged and never
-     * stop the parsing of the PDF.
+     * Adds signature metadata. Runs on documents Tika flagged as signed and on the
+     * other documents with a /ByteRange entry, so unsigned PDFs are not loaded
+     * again. Tika only sees the signatures listed in the AcroForm, and not even
+     * those of XFA forms: a document rewritten after signing may keep its
+     * signatures out of the AcroForm. Errors are logged and never stop the parsing
+     * of the PDF.
      */
     private void extractSignatures(File file, IItemReader item, Metadata metadata, boolean tikaMayHaveMissed,
             ContentHandler handler, ParseContext context) throws ZipBombException {
@@ -320,12 +321,9 @@ public class PDFTextParser extends PDFParser {
         try {
             boolean flagged = Boolean.parseBoolean(metadata.get(TikaCoreProperties.HAS_SIGNATURE));
             boolean xfa = Boolean.parseBoolean(metadata.get(PDF.HAS_XFA));
-            if (!flagged && !xfa && !tikaMayHaveMissed) {
-                metadata.set(SignatureMetadata.COUNT, "0");
-                return;
-            }
             // Signers write /ByteRange uncompressed, to fill it in after signing. A later
-            // compressed rewrite could hide it, so no count is written when it is not found.
+            // compressed rewrite could hide it, so when Tika may have missed signatures no
+            // count is written if it is not found.
             if (!flagged) {
                 boolean found;
                 if (pdf != null) {
@@ -338,6 +336,9 @@ public class PDFTextParser extends PDFParser {
                     }
                 }
                 if (!found) {
+                    if (!xfa && !tikaMayHaveMissed) {
+                        metadata.set(SignatureMetadata.COUNT, "0");
+                    }
                     return;
                 }
             }
@@ -405,11 +406,10 @@ public class PDFTextParser extends PDFParser {
             return;
         }
         for (SignatureInfo info : signatures) {
-            // a reserved signature that was never filled has only zero padding
-            byte[] cms = info.contents == null ? null : PdfSignatureExtractor.cmsBytes(info);
-            if (cms == null || cms.length == 0) {
-                continue;
-            }
+            // A signature without a value (reserved and never filled, or removed) becomes
+            // an empty file: the subitem is where the details of each signature are, so
+            // there is one for every signature counted on the PDF item.
+            byte[] cms = PdfSignatureExtractor.cmsBytes(info);
             Metadata subitemMetadata = PdfSignatureExtractor.subitemMetadata(info);
             if (extractor.shouldParseEmbedded(subitemMetadata)) {
                 try (InputStream in = new ByteArrayInputStream(cms)) {

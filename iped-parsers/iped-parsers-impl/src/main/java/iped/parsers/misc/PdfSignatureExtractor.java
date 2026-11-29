@@ -1,6 +1,7 @@
 package iped.parsers.misc;
 
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
@@ -14,17 +15,23 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Calendar;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSBase;
 import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSDocument;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSNumber;
+import org.apache.pdfbox.cos.COSObject;
+import org.apache.pdfbox.cos.COSObjectKey;
 import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.interactive.digitalsignature.PDSignature;
 import org.apache.pdfbox.pdmodel.interactive.form.PDAcroForm;
 import org.apache.pdfbox.pdmodel.interactive.form.PDField;
@@ -32,8 +39,10 @@ import org.apache.pdfbox.pdmodel.interactive.form.PDSignatureField;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.mime.MediaType;
+import org.bouncycastle.asn1.ASN1Encoding;
 import org.bouncycastle.asn1.ASN1InputStream;
 import org.bouncycastle.asn1.ASN1ObjectIdentifier;
+import org.bouncycastle.asn1.ASN1Set;
 import org.bouncycastle.asn1.cms.Attribute;
 import org.bouncycastle.asn1.cms.AttributeTable;
 import org.bouncycastle.asn1.cms.CMSAttributes;
@@ -49,15 +58,21 @@ import org.bouncycastle.asn1.x509.AlgorithmIdentifier;
 import org.bouncycastle.asn1.x509.GeneralName;
 import org.bouncycastle.cert.X509CertificateHolder;
 import org.bouncycastle.cms.CMSException;
+import org.bouncycastle.cms.CMSSignatureAlgorithmNameGenerator;
 import org.bouncycastle.cms.CMSSignedData;
 import org.bouncycastle.cms.CMSSignerDigestMismatchException;
 import org.bouncycastle.cms.CMSTypedData;
+import org.bouncycastle.cms.DefaultCMSSignatureAlgorithmNameGenerator;
 import org.bouncycastle.cms.SignerInformation;
 import org.bouncycastle.cms.SignerInformationVerifier;
-import org.bouncycastle.cms.jcajce.JcaSimpleSignerInfoVerifierBuilder;
 import org.bouncycastle.jce.provider.BouncyCastleProvider;
+import org.bouncycastle.operator.ContentVerifier;
+import org.bouncycastle.operator.ContentVerifierProvider;
+import org.bouncycastle.operator.DefaultSignatureAlgorithmIdentifierFinder;
 import org.bouncycastle.operator.DigestCalculator;
+import org.bouncycastle.operator.DigestCalculatorProvider;
 import org.bouncycastle.operator.OperatorCreationException;
+import org.bouncycastle.operator.jcajce.JcaContentVerifierProviderBuilder;
 import org.bouncycastle.operator.jcajce.JcaDigestCalculatorProviderBuilder;
 import org.bouncycastle.tsp.TimeStampToken;
 import org.bouncycastle.tsp.TimeStampTokenInfo;
@@ -123,6 +138,11 @@ public class PdfSignatureExtractor {
         public boolean gapIsContentsOnly;
         /** signed bytes reach the end of the file and the gap holds only /Contents */
         public boolean coversWholeDocument;
+        /**
+         * how much of the file the signature covers: one of the
+         * SignatureMetadata.COVERAGE_* values, or null when /ByteRange is not valid
+         */
+        public String coverage;
         public Status status = Status.UNKNOWN;
         /** short reason for an invalid or unknown status */
         public String statusDetail;
@@ -158,8 +178,11 @@ public class PdfSignatureExtractor {
     /**
      * Returns the signatures of the document, ordered by how much of the file each
      * one covers (the first signed revision first). Signature fields without a
-     * signature value are ignored. Errors in one signature are recorded in its
-     * status and do not prevent the others from being extracted.
+     * signature dictionary are ignored. A signature dictionary without a value
+     * (/Contents missing, empty or only padding) is listed with an unknown status:
+     * it is what a reserved signature never filled looks like, and also what is
+     * left when the value of a signature is removed. Errors in one signature are
+     * recorded in its status and do not prevent the others from being extracted.
      */
     public List<SignatureInfo> extract(PDDocument document, File pdfFile) throws IOException {
         List<SignatureInfo> result = new ArrayList<>();
@@ -183,7 +206,8 @@ public class PdfSignatureExtractor {
             }
         }
         // two fields may share one signature dictionary: it is a single signature
-        Set<COSDictionary> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+        Map<COSDictionary, String> dictionaries = new IdentityHashMap<>();
+        List<COSDictionary> ordered = new ArrayList<>();
         for (PDSignatureField field : fields) {
             PDSignature signature;
             try {
@@ -192,22 +216,30 @@ public class PdfSignatureExtractor {
                 LOGGER.debug("Error reading signature dictionary", e);
                 continue;
             }
-            if (signature == null || !seen.add(signature.getCOSObject())) {
+            if (signature == null) {
                 continue;
             }
-            SignatureInfo info = new SignatureInfo();
+            String fieldName = null;
             try {
-                info.fieldName = field.getFullyQualifiedName();
+                fieldName = field.getFullyQualifiedName();
             } catch (RuntimeException e) {
                 LOGGER.debug("Error reading signature field name", e);
             }
+            addDictionary(signature.getCOSObject(), fieldName, dictionaries, ordered);
+        }
+        // A document rewritten or merged after signing may keep its signature fields
+        // on the pages, or only as loose objects, without listing them in the AcroForm:
+        // viewers no longer show them, but they tell the document was signed before.
+        addWidgetSignatures(document, dictionaries, ordered);
+        if (ordered.isEmpty()) {
+            addLooseSignatures(document, pdfFile, dictionaries, ordered);
+        }
+
+        for (COSDictionary dictionary : ordered) {
+            SignatureInfo info = new SignatureInfo();
+            info.fieldName = dictionaries.get(dictionary);
             try {
-                extractSignature(signature, pdfFile, fileLength, info);
-                // a placeholder reserved for a signature that was never filled holds
-                // only zero padding: there is no signature value
-                if (info.contents == null || cmsBytes(info).length == 0) {
-                    continue;
-                }
+                extractSignature(new PDSignature(dictionary), pdfFile, fileLength, info);
             } catch (Exception | StackOverflowError e) {
                 // StackOverflowError: BouncyCastle parses deeply nested ASN.1 recursively
                 info.status = Status.UNKNOWN;
@@ -222,6 +254,187 @@ public class PdfSignatureExtractor {
             result.get(i).index = i;
         }
         return result;
+    }
+
+    private static void addDictionary(COSDictionary dictionary, String fieldName,
+            Map<COSDictionary, String> dictionaries, List<COSDictionary> ordered) {
+        if (!dictionaries.containsKey(dictionary)) {
+            dictionaries.put(dictionary, fieldName);
+            ordered.add(dictionary);
+        }
+    }
+
+    private static final int MAX_FIELD_DEPTH = 32;
+
+    /** Signature fields found as widget annotations of the pages. */
+    private static void addWidgetSignatures(PDDocument document, Map<COSDictionary, String> dictionaries,
+            List<COSDictionary> ordered) {
+        try {
+            for (PDPage page : document.getPages()) {
+                COSBase annots = page.getCOSObject().getDictionaryObject(COSName.ANNOTS);
+                if (!(annots instanceof COSArray)) {
+                    continue;
+                }
+                COSArray array = (COSArray) annots;
+                for (int i = 0; i < array.size(); i++) {
+                    COSBase annot = array.getObject(i);
+                    if (!(annot instanceof COSDictionary)) {
+                        continue;
+                    }
+                    COSDictionary widget = (COSDictionary) annot;
+                    if (!COSName.SIG.equals(inherited(widget, COSName.FT))) {
+                        continue;
+                    }
+                    COSBase value = inherited(widget, COSName.V);
+                    if (value instanceof COSDictionary) {
+                        addDictionary((COSDictionary) value, fieldName(widget), dictionaries, ordered);
+                    }
+                }
+            }
+        } catch (RuntimeException | StackOverflowError e) {
+            LOGGER.debug("Error reading signature fields from the page annotations", e);
+        }
+    }
+
+    /**
+     * Signature fields and signature dictionaries not reachable from the form nor
+     * from the pages, like the ones a rewrite of the document left without any
+     * reference. Goes through every object of the cross reference table, so it is
+     * only used when no signature field was found.
+     */
+    private static void addLooseSignatures(PDDocument document, File pdfFile,
+            Map<COSDictionary, String> dictionaries, List<COSDictionary> ordered) {
+        try {
+            COSDocument cos = document.getDocument();
+            for (Map.Entry<COSObjectKey, Long> entry : new ArrayList<>(cos.getXrefTable().entrySet())) {
+                COSBase base;
+                try {
+                    COSObject object = cos.getObjectFromPool(entry.getKey());
+                    base = object == null ? null : object.getObject();
+                    // PDFBox only loads the objects reachable from the trailer
+                    if (base == null && entry.getValue() != null && entry.getValue() > 0) {
+                        base = readUnreferencedSignature(pdfFile, entry.getValue());
+                    }
+                } catch (IOException | RuntimeException e) {
+                    continue;
+                }
+                if (!(base instanceof COSDictionary)) {
+                    continue;
+                }
+                COSDictionary dictionary = (COSDictionary) base;
+                if (COSName.SIG.equals(dictionary.getDictionaryObject(COSName.FT))) {
+                    COSBase value = dictionary.getDictionaryObject(COSName.V);
+                    if (value instanceof COSDictionary) {
+                        // replaces the name of a dictionary found before its field
+                        if (dictionaries.put((COSDictionary) value, fieldName(dictionary)) == null
+                                && !ordered.contains(value)) {
+                            ordered.add((COSDictionary) value);
+                        }
+                    }
+                } else if (dictionary.containsKey(COSName.BYTERANGE) && dictionary.containsKey(COSName.CONTENTS)) {
+                    // the /Type of a signature dictionary is optional
+                    addDictionary(dictionary, null, dictionaries, ordered);
+                }
+            }
+        } catch (RuntimeException | StackOverflowError e) {
+            LOGGER.debug("Error looking for signature dictionaries", e);
+        }
+    }
+
+    /** a signature value is rarely larger than a few hundred kilobytes */
+    private static final int MAX_UNREFERENCED_OBJECT = 16 << 20;
+    private static final byte[] OBJ = "obj".getBytes(StandardCharsets.ISO_8859_1);
+    private static final byte[] ENDOBJ = "endobj".getBytes(StandardCharsets.ISO_8859_1);
+    private static final byte[] STREAM = "stream".getBytes(StandardCharsets.ISO_8859_1);
+    private static final String LOOSE_KEY = "IPEDLoose";
+
+    /**
+     * Reads the object at the given offset if it is a dictionary with /ByteRange,
+     * or returns null. PDFBox has no public way to load an object that nothing
+     * refers to, so the dictionary is parsed as the value of an entry of a minimal
+     * document made for it. References it has to other objects are lost.
+     */
+    private static COSDictionary readUnreferencedSignature(File pdfFile, long offset) throws IOException {
+        byte[] object;
+        try (RandomAccessFile raf = new RandomAccessFile(pdfFile, "r")) {
+            if (offset >= raf.length()) {
+                return null;
+            }
+            raf.seek(offset);
+            byte[] buf = new byte[(int) Math.min(MAX_UNREFERENCED_OBJECT, raf.length() - offset)];
+            int length = 0;
+            int end = -1;
+            // read in growing steps: most objects are small
+            for (int step = 4096; end < 0 && length < buf.length; step *= 4) {
+                int read = raf.read(buf, length, Math.min(step, buf.length - length));
+                if (read <= 0) {
+                    break;
+                }
+                int from = Math.max(0, length - ENDOBJ.length);
+                length += read;
+                end = indexOf(buf, ENDOBJ, from, length);
+            }
+            if (end < 0) {
+                return null;
+            }
+            object = Arrays.copyOf(buf, end);
+        }
+        int start = indexOf(object, OBJ, 0, Math.min(object.length, 32));
+        if (start < 0 || indexOf(object, BYTE_RANGE_KEY, start, object.length) < 0
+                || indexOf(object, STREAM, start, object.length) >= 0) {
+            return null;
+        }
+        ByteArrayOutputStream pdf = new ByteArrayOutputStream(object.length + 256);
+        pdf.write(("%PDF-1.4\n1 0 obj\n<</Type/Catalog/Pages 2 0 R/" + LOOSE_KEY + " ")
+                .getBytes(StandardCharsets.ISO_8859_1));
+        pdf.write(object, start + OBJ.length, object.length - start - OBJ.length);
+        pdf.write("\n>>\nendobj\n2 0 obj\n<</Type/Pages/Kids[]/Count 0>>\nendobj\ntrailer\n<</Root 1 0 R>>\n%%EOF\n"
+                .getBytes(StandardCharsets.ISO_8859_1));
+        try (PDDocument holder = PDDocument.load(pdf.toByteArray())) {
+            COSBase value = holder.getDocumentCatalog().getCOSObject().getDictionaryObject(COSName.getPDFName(LOOSE_KEY));
+            return value instanceof COSDictionary ? (COSDictionary) value : null;
+        }
+    }
+
+    private static int indexOf(byte[] data, byte[] key, int from, int to) {
+        outer: for (int i = Math.max(0, from); i <= to - key.length; i++) {
+            for (int j = 0; j < key.length; j++) {
+                if (data[i + j] != key[j]) {
+                    continue outer;
+                }
+            }
+            return i;
+        }
+        return -1;
+    }
+
+    /** value of a field attribute, looked up in the field and then in its ancestors */
+    private static COSBase inherited(COSDictionary field, COSName key) {
+        COSDictionary node = field;
+        for (int depth = 0; node != null && depth < MAX_FIELD_DEPTH; depth++) {
+            COSBase value = node.getDictionaryObject(key);
+            if (value != null) {
+                return value;
+            }
+            COSBase parent = node.getDictionaryObject(COSName.PARENT);
+            node = parent instanceof COSDictionary ? (COSDictionary) parent : null;
+        }
+        return null;
+    }
+
+    /** fully qualified name of a field: the partial names (/T) from the root, joined by dots */
+    private static String fieldName(COSDictionary field) {
+        String name = null;
+        COSDictionary node = field;
+        for (int depth = 0; node != null && depth < MAX_FIELD_DEPTH; depth++) {
+            String partial = node.getString(COSName.T);
+            if (partial != null) {
+                name = name == null ? partial : partial + "." + name;
+            }
+            COSBase parent = node.getDictionaryObject(COSName.PARENT);
+            node = parent instanceof COSDictionary ? (COSDictionary) parent : null;
+        }
+        return name;
     }
 
     /**
@@ -247,6 +460,9 @@ public class PdfSignatureExtractor {
             metadata.add(SignatureMetadata.DATE_SOURCE, SignatureMetadata.DATE_SOURCE_CMS);
         }
         metadata.add(SignatureMetadata.COVERS_WHOLE_DOCUMENT, Boolean.toString(info.coversWholeDocument));
+        if (info.coverage != null) {
+            metadata.add(SignatureMetadata.COVERAGE, info.coverage);
+        }
         if (Boolean.TRUE.equals(info.timestampImprintMatches)) {
             metadata.add(SignatureMetadata.TIMESTAMP_DATE, DateUtil.dateToString(info.timestampGenTime));
             SignatureMetadata.addIfNotEmpty(metadata, SignatureMetadata.TIMESTAMP_AUTHORITY, info.timestampAuthority);
@@ -321,6 +537,9 @@ public class PdfSignatureExtractor {
      */
     public static byte[] cmsBytes(SignatureInfo info) {
         byte[] contents = info.contents;
+        if (contents == null) {
+            return new byte[0];
+        }
         int length = encodedLength(contents);
         if (length <= 0) {
             // not a parsable ASN.1 object: only strip the trailing zeros
@@ -401,19 +620,28 @@ public class PdfSignatureExtractor {
         info.subFilter = signature.getSubFilter();
         info.documentTimestamp = SUBFILTER_DOC_TIMESTAMP.equals(info.subFilter);
         info.signDate = signature.getSignDate();
-        info.byteRange = signature.getByteRange();
+        info.byteRange = readByteRange(signature.getCOSObject());
         info.byteRangeValid = isByteRangeValid(info.byteRange, fileLength);
 
         if (info.byteRangeValid) {
             info.gapIsContentsOnly = isGapContentsOnly(pdfFile, info.byteRange);
             long signedEnd = (long) info.byteRange[2] + info.byteRange[3];
-            info.coversWholeDocument = info.gapIsContentsOnly && info.byteRange[0] == 0 && signedEnd == fileLength;
+            boolean fromStart = info.gapIsContentsOnly && info.byteRange[0] == 0;
+            info.coversWholeDocument = fromStart && signedEnd == fileLength;
+            if (info.coversWholeDocument) {
+                info.coverage = SignatureMetadata.COVERAGE_WHOLE_DOCUMENT;
+            } else if (fromStart && endsRevision(pdfFile, signedEnd)) {
+                info.coverage = SignatureMetadata.COVERAGE_REVISION;
+            } else {
+                info.coverage = SignatureMetadata.COVERAGE_PARTIAL;
+            }
         }
 
         // read /Contents from the dictionary, not from the /ByteRange gap: PDFBox fails
         // to parse the gap when it is wider than the /Contents string
         info.contents = signature.getContents();
-        if (info.contents == null || info.contents.length == 0) {
+        // a reserved signature that was never filled holds only zero padding
+        if (info.contents == null || cmsBytes(info).length == 0) {
             info.statusDetail = "empty /Contents";
             return;
         }
@@ -422,6 +650,50 @@ public class PdfSignatureExtractor {
             return;
         }
         verify(pdfFile, info);
+    }
+
+    /**
+     * /ByteRange as stored, or null when it is missing or is not an array of
+     * numbers (PDSignature.getByteRange fails on those).
+     */
+    static int[] readByteRange(COSDictionary signature) {
+        COSBase base = signature.getDictionaryObject(COSName.BYTERANGE);
+        if (!(base instanceof COSArray)) {
+            return null;
+        }
+        COSArray array = (COSArray) base;
+        int[] result = new int[array.size()];
+        for (int i = 0; i < result.length; i++) {
+            COSBase value = array.getObject(i);
+            if (!(value instanceof COSNumber)) {
+                return null;
+            }
+            result[i] = ((COSNumber) value).intValue();
+        }
+        return result;
+    }
+
+    private static final byte[] EOF_MARKER = "%%EOF".getBytes(StandardCharsets.ISO_8859_1);
+
+    /**
+     * Whether the bytes before the given offset end a revision of the document:
+     * the %%EOF marker, followed at most by an end of line. A signature covers the
+     * revision it was added in, so its signed bytes normally end there.
+     */
+    static boolean endsRevision(File pdfFile, long end) throws IOException {
+        int length = (int) Math.min(end, EOF_MARKER.length + 4);
+        byte[] tail = new byte[length];
+        try (RandomAccessFile raf = new RandomAccessFile(pdfFile, "r")) {
+            raf.seek(end - length);
+            raf.readFully(tail);
+        }
+        while (length > 0 && (tail[length - 1] == '\r' || tail[length - 1] == '\n' || tail[length - 1] == ' ')) {
+            length--;
+        }
+        if (length < EOF_MARKER.length) {
+            return false;
+        }
+        return Arrays.equals(Arrays.copyOfRange(tail, length - EOF_MARKER.length, length), EOF_MARKER);
     }
 
     /**
@@ -570,13 +842,26 @@ public class PdfSignatureExtractor {
 
     /**
      * Valid if the encapsulated content is the digest of the /ByteRange bytes by
-     * some algorithm of its length. Invalid only if every such algorithm could be
-     * computed and none matches; unknown otherwise, never a false invalid.
+     * some algorithm of its length, or those bytes themselves. Invalid only if
+     * every such algorithm could be computed and none matches; unknown otherwise,
+     * never a false invalid.
      */
     private static Status checkEncapsulatedDigest(byte[] encapsulated, ByteRangeContent signedContent,
             SignatureInfo info) {
         List<String> algorithms = DIGESTS_BY_LENGTH.get(encapsulated.length);
         if (algorithms == null) {
+            // not a digest: some signers encapsulate the /ByteRange bytes themselves
+            if (encapsulated.length == signedContent.length()) {
+                try {
+                    if (signedContent.sameBytes(encapsulated)) {
+                        return Status.VALID;
+                    }
+                    info.statusDetail = "encapsulated content does not match /ByteRange content";
+                    return Status.INVALID;
+                } catch (IOException e) {
+                    LOGGER.debug("Error comparing encapsulated content with /ByteRange content", e);
+                }
+            }
             info.statusDetail = "encapsulated content is not a known digest";
             return Status.UNKNOWN;
         }
@@ -641,7 +926,7 @@ public class PdfSignatureExtractor {
                 // verifier built from the public key only: building it from the certificate
                 // makes BouncyCastle also reject certificates not valid at the CMS signing
                 // time, which is a different question from the signature check
-                if (signer.verify(verifier(key))) {
+                if (verifySignature(signer, key)) {
                     if (reported) {
                         info.signerCertificate = cert;
                     }
@@ -748,7 +1033,7 @@ public class PdfSignatureExtractor {
                 return;
             }
             info.signerCertificate = tsaCert;
-            if (signer.verify(verifier(key))) {
+            if (verifySignature(signer, key)) {
                 info.status = Status.VALID;
             } else {
                 info.status = Status.INVALID;
@@ -788,9 +1073,117 @@ public class PdfSignatureExtractor {
 
     private static final Provider BC_PROVIDER = new BouncyCastleProvider();
 
-    /** with the BouncyCastle provider, whether or not the JVM registered it */
-    private static SignerInformationVerifier verifier(PublicKey key) throws OperatorCreationException {
-        return new JcaSimpleSignerInfoVerifierBuilder().setProvider(BC_PROVIDER).build(key);
+    /**
+     * Signature algorithms that old signers wrote where the digest algorithm of
+     * the SignerInfo is expected (seen with adbe.pkcs7.sha1), and the digest they
+     * mean.
+     */
+    private static final Map<String, ASN1ObjectIdentifier> DIGEST_OF_SIGNATURE_ALGORITHM = new HashMap<>();
+    static {
+        DIGEST_OF_SIGNATURE_ALGORITHM.put(PKCSObjectIdentifiers.md5WithRSAEncryption.getId(), PKCSObjectIdentifiers.md5);
+        DIGEST_OF_SIGNATURE_ALGORITHM.put(PKCSObjectIdentifiers.sha1WithRSAEncryption.getId(),
+                OIWObjectIdentifiers.idSHA1);
+        DIGEST_OF_SIGNATURE_ALGORITHM.put(OIWObjectIdentifiers.sha1WithRSA.getId(), OIWObjectIdentifiers.idSHA1);
+        DIGEST_OF_SIGNATURE_ALGORITHM.put(PKCSObjectIdentifiers.sha224WithRSAEncryption.getId(),
+                NISTObjectIdentifiers.id_sha224);
+        DIGEST_OF_SIGNATURE_ALGORITHM.put(PKCSObjectIdentifiers.sha256WithRSAEncryption.getId(),
+                NISTObjectIdentifiers.id_sha256);
+        DIGEST_OF_SIGNATURE_ALGORITHM.put(PKCSObjectIdentifiers.sha384WithRSAEncryption.getId(),
+                NISTObjectIdentifiers.id_sha384);
+        DIGEST_OF_SIGNATURE_ALGORITHM.put(PKCSObjectIdentifiers.sha512WithRSAEncryption.getId(),
+                NISTObjectIdentifiers.id_sha512);
+    }
+
+    private static AlgorithmIdentifier digestAlgorithm(AlgorithmIdentifier declared) {
+        ASN1ObjectIdentifier digest = DIGEST_OF_SIGNATURE_ALGORITHM.get(declared.getAlgorithm().getId());
+        return digest == null ? declared : new AlgorithmIdentifier(digest);
+    }
+
+    /**
+     * With the BouncyCastle provider, whether or not the JVM registered it. Built
+     * from the public key only, and reading the digest algorithm through
+     * {@link #digestAlgorithm(AlgorithmIdentifier)}.
+     */
+    private static SignerInformationVerifier verifier(PublicKey key, AlgorithmIdentifier declaredDigest)
+            throws OperatorCreationException {
+        CMSSignatureAlgorithmNameGenerator names = new DefaultCMSSignatureAlgorithmNameGenerator();
+        DigestCalculatorProvider digests = new JcaDigestCalculatorProviderBuilder().setProvider(BC_PROVIDER).build();
+        ContentVerifierProvider verifiers = new JcaContentVerifierProviderBuilder().setProvider(BC_PROVIDER).build(key);
+        if (digestAlgorithm(declaredDigest) != declaredDigest) {
+            // Without signed attributes BouncyCastle checks the signature of an already
+            // computed digest, naming it by the declared algorithm. A verifier that only
+            // takes the content makes it sign-check the content with the right digest.
+            ContentVerifierProvider raw = verifiers;
+            verifiers = new ContentVerifierProvider() {
+                @Override
+                public boolean hasAssociatedCertificate() {
+                    return raw.hasAssociatedCertificate();
+                }
+
+                @Override
+                public X509CertificateHolder getAssociatedCertificate() {
+                    return raw.getAssociatedCertificate();
+                }
+
+                @Override
+                public ContentVerifier get(AlgorithmIdentifier algorithm) throws OperatorCreationException {
+                    ContentVerifier verifier = raw.get(algorithm);
+                    return new ContentVerifier() {
+                        @Override
+                        public AlgorithmIdentifier getAlgorithmIdentifier() {
+                            return verifier.getAlgorithmIdentifier();
+                        }
+
+                        @Override
+                        public OutputStream getOutputStream() {
+                            return verifier.getOutputStream();
+                        }
+
+                        @Override
+                        public boolean verify(byte[] expected) {
+                            return verifier.verify(expected);
+                        }
+                    };
+                }
+            };
+        }
+        return new SignerInformationVerifier(
+                (digestAlg, encryptionAlg) -> names.getSignatureName(digestAlgorithm(digestAlg), encryptionAlg),
+                new DefaultSignatureAlgorithmIdentifierFinder(), verifiers,
+                algorithm -> digests.get(digestAlgorithm(algorithm)));
+    }
+
+    /**
+     * Verifies the signature of a signer. CMS requires the signed attributes to be
+     * signed in their DER encoding, which is what BouncyCastle checks, but some
+     * signers sign them as they wrote them (e.g. not sorted) and other validators
+     * accept that. So when the DER check fails and the stored encoding is not DER,
+     * the signature is also checked against the stored encoding.
+     */
+    private static boolean verifySignature(SignerInformation signer, PublicKey key)
+            throws CMSException, OperatorCreationException, IOException {
+        if (signer.verify(verifier(key, signer.getDigestAlgorithmID()))) {
+            return true;
+        }
+        ASN1Set attributes = signer.toASN1Structure().getAuthenticatedAttributes();
+        if (attributes == null || Arrays.equals(attributes.getEncoded(ASN1Encoding.DER),
+                attributes.getEncoded(ASN1Encoding.DL))) {
+            return false;
+        }
+        return new StoredAttributesSigner(signer).verify(verifier(key, signer.getDigestAlgorithmID()));
+    }
+
+    /** a signer whose signed attributes are checked in the encoding they are stored in */
+    private static class StoredAttributesSigner extends SignerInformation {
+
+        StoredAttributesSigner(SignerInformation signer) {
+            super(signer);
+        }
+
+        @Override
+        public byte[] getEncodedSignedAttributes() throws IOException {
+            return signedAttributeSet == null ? null : signedAttributeSet.getEncoded(ASN1Encoding.DL);
+        }
     }
 
     private static PublicKey publicKey(X509CertificateHolder cert) throws IOException {
@@ -869,6 +1262,33 @@ public class PdfSignatureExtractor {
         @Override
         public Object getContent() {
             return file;
+        }
+
+        long length() {
+            return (long) byteRange[1] + byteRange[3];
+        }
+
+        /** whether the signed bytes are exactly the given ones */
+        boolean sameBytes(byte[] expected) throws IOException {
+            boolean[] same = { true };
+            write(new OutputStream() {
+                private int pos;
+
+                @Override
+                public void write(int b) {
+                    same[0] &= pos < expected.length && expected[pos] == (byte) b;
+                    pos++;
+                }
+
+                @Override
+                public void write(byte[] b, int off, int len) {
+                    for (int i = 0; i < len && same[0]; i++) {
+                        same[0] = pos + i < expected.length && expected[pos + i] == b[off + i];
+                    }
+                    pos += len;
+                }
+            });
+            return same[0];
         }
     }
 }

@@ -37,6 +37,27 @@ public class SignatureMetadata {
     public static final String DATE_SOURCE_M = "/M";
     public static final String DATE_SOURCE_CMS = "signingTime";
     public static final String COVERS_WHOLE_DOCUMENT = PREFIX + "coversWholeDocument";
+    /**
+     * How much of the file the signature covers: {@link #COVERAGE_WHOLE_DOCUMENT},
+     * {@link #COVERAGE_REVISION} or {@link #COVERAGE_PARTIAL}. Absent when
+     * /ByteRange is not valid.
+     */
+    public static final String COVERAGE = PREFIX + "coverage";
+    /** the whole file, except the signature value */
+    public static final String COVERAGE_WHOLE_DOCUMENT = "wholeDocument";
+    /**
+     * A complete earlier revision of the file, from its start to an end of file
+     * marker: the file was changed after signing by appending to it. That is how
+     * later signatures and timestamps are added, and also how the content shown
+     * can be changed without breaking the signature.
+     */
+    public static final String COVERAGE_REVISION = "revision";
+    /**
+     * Neither of the above: the signed bytes do not start at the beginning of the
+     * file, do not end at the end of a revision, or leave out more than the
+     * signature value.
+     */
+    public static final String COVERAGE_PARTIAL = "partial";
     /** {@link #TYPE_SIGNATURE} or {@link #TYPE_DOCUMENT_TIMESTAMP} */
     public static final String TYPE = PREFIX + "type";
     public static final String TYPE_SIGNATURE = "signature";

@@ -497,6 +497,32 @@ public class PDFTextParserSignatureTest extends TestCase {
     }
 
     @Test
+    public void testSubitemOfSignatureWithoutValue() throws Exception {
+        byte[] pdf = PdfSignatureExtractorTest.createPdf(PdfSignatureExtractorTest.signatureDictionary(),
+                bytes -> new byte[0]);
+        SubitemCapture capture = new SubitemCapture();
+        Metadata metadata = new Metadata();
+        File file = Files.createTempFile("iped-test-empty-signature-", ".pdf").toFile();
+        try {
+            Files.write(file.toPath(), pdf);
+            metadata.set(TikaCoreProperties.RESOURCE_NAME_KEY, file.getName());
+            metadata.set(Metadata.CONTENT_LENGTH, Long.toString(file.length()));
+            ParseContext context = new ParseContext();
+            context.set(IItemReader.class, item(file, file.getName(), new AtomicInteger()));
+            context.set(Parser.class, capture);
+            new PDFTextParser().parse(new ByteArrayInputStream(pdf), new BodyContentHandler(-1), metadata, context);
+        } finally {
+            file.delete();
+        }
+        // every signature counted on the PDF has its subitem, with the reason of its status
+        assertEquals("1", metadata.get(SignatureMetadata.COUNT));
+        assertEquals(1, capture.metadata.size());
+        assertEquals("unknown", capture.metadata.get(0).get(SignatureMetadata.STATUS));
+        assertEquals("empty /Contents", capture.metadata.get(0).get(SignatureMetadata.STATUS_DETAIL));
+        assertEquals(0, capture.bytes.get(0).length);
+    }
+
+    @Test
     public void testNoSubitemsWhenPdfsAreNotExpanded() throws Exception {
         // IPED's extractor for items whose category is not expanded parses embedded
         // documents into the parent text

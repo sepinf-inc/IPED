@@ -4234,6 +4234,7 @@ signature:certificatePolicies = java.lang.String
 signature:cmsSigningTime = java.util.Date
 signature:contactInfo = java.lang.String
 signature:count = java.lang.Integer
+signature:coverage = java.lang.String
 signature:coversWholeDocument = java.lang.Boolean
 signature:date = java.util.Date
 signature:dateSource = java.lang.String
