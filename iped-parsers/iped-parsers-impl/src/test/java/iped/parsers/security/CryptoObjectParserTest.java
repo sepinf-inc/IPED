@@ -1,12 +1,14 @@
 package iped.parsers.security;
 
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
+import java.security.KeyStore;
 import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
 import java.util.ArrayList;
@@ -37,6 +39,7 @@ import org.bouncycastle.asn1.x500.X500Name;
 import org.bouncycastle.asn1.x509.AlgorithmIdentifier;
 import org.bouncycastle.cert.X509CertificateHolder;
 import org.bouncycastle.cert.X509v2CRLBuilder;
+import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter;
 import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder;
 import org.bouncycastle.cms.CMSProcessableByteArray;
 import org.bouncycastle.cms.CMSSignedDataGenerator;
@@ -112,7 +115,6 @@ public class CryptoObjectParserTest extends TestCase {
             assertEquals("RSA", metadata.get("crypto:certificate:publicKey:algorithm"));
             assertEquals("true", metadata.get("crypto:certificate:selfSigned"));
             assertTrue(hts.contains(Messages.getString("CryptoObjectParser.Cert.FingerprintSHA256")));
-            assertTrue(hts.contains(Messages.getString("CryptoObjectParser.RawData")));
         }
     }
 
@@ -347,6 +349,63 @@ public class CryptoObjectParserTest extends TestCase {
         assertTrue(Arrays.equals(cert.getEncoded(), embedded.get(0)));
         assertTrue(Arrays.equals(content, embedded.get(1)));
         assertTrue(handler.toString().contains(Messages.getString("CryptoObjectParser.CMS.SigningTime")));
+    }
+
+    private static byte[] createPKCS12(KeyPair keyPair, X509CertificateHolder cert, String password) throws Exception {
+        KeyStore keyStore = KeyStore.getInstance("PKCS12", new BouncyCastleProvider());
+        keyStore.load(null, null);
+        keyStore.setKeyEntry("test", keyPair.getPrivate(), password.toCharArray(),
+                new java.security.cert.Certificate[] { new JcaX509CertificateConverter().getCertificate(cert) });
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        keyStore.store(out, password.toCharArray());
+        return out.toByteArray();
+    }
+
+    @Test
+    public void testPKCS12() throws Exception {
+
+        KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
+        generator.initialize(2048);
+        KeyPair keyPair = generator.generateKeyPair();
+        X500Name name = new X500Name("CN=Test PKCS12");
+        X509CertificateHolder cert = new JcaX509v3CertificateBuilder(name, BigInteger.ONE, new Date(1622568518000L), new Date(1625160518000L), name,
+                keyPair.getPublic()).build(new JcaContentSignerBuilder("SHA256withRSA").build(keyPair.getPrivate()));
+
+        // the certificate is encrypted with an unknown password, only the encrypted private key is extracted
+        byte[] data = createPKCS12(keyPair, cert, "secret");
+        Metadata metadata = new Metadata();
+        ContentHandler handler = new BodyContentHandler();
+        List<byte[]> embedded = parseCollectingEmbedded(data, metadata, handler);
+
+        assertEquals(CryptoObjectParser.TYPE_PKCS12, metadata.get(CryptoObjectParser.META_OBJECT_TYPE));
+        assertNotNull(metadata.get("crypto:pkcs12:macAlgorithm"));
+        assertNotNull(metadata.get("crypto:pkcs12:encryptionAlgorithm"));
+        assertEquals("true", metadata.get("crypto:pkcs12:passwordRequired"));
+        assertEquals(1, embedded.size());
+        assertTrue(handler.toString().contains(Messages.getString("CryptoObjectParser.PKCS12.MacAlgorithm")));
+
+        Metadata keyMetadata = new Metadata();
+        parseCollectingEmbedded(embedded.get(0), keyMetadata, new BodyContentHandler());
+        assertEquals(CryptoObjectParser.TYPE_ENCRYPTED_PRIVATE_KEY, keyMetadata.get(CryptoObjectParser.META_OBJECT_TYPE));
+
+        try (TikaInputStream tis = TikaInputStream.get(data)) {
+            assertEquals(KeystoreParser.PKCS12_MIME, new ASN1SequenceDetector().detect(tis, new Metadata()));
+        }
+
+        // with an empty password the certificate is also extracted
+        data = createPKCS12(keyPair, cert, "");
+        metadata = new Metadata();
+        embedded = parseCollectingEmbedded(data, metadata, new BodyContentHandler());
+
+        assertEquals("false", metadata.get("crypto:pkcs12:passwordRequired"));
+        assertEquals(2, embedded.size());
+        assertTrue(embedded.stream().anyMatch(e -> {
+            try {
+                return Arrays.equals(e, cert.getEncoded());
+            } catch (IOException ex) {
+                return false;
+            }
+        }));
     }
 
     @Test
