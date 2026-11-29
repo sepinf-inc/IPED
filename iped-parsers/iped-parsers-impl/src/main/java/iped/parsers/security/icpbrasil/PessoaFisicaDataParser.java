@@ -36,7 +36,8 @@ public class PessoaFisicaDataParser {
     private static final int PIS_PASEP_LEN = 11;
     private static final int RG_NUMBER_LEN = 15;
 
-    public static final int EXPECTED_MIN_TOTAL_LENGTH = BIRTH_DATE_LEN + CPF_LEN + PIS_PASEP_LEN + RG_NUMBER_LEN;
+    /** The birth date and the CPF are required, the other fields are read if present. */
+    public static final int EXPECTED_MIN_TOTAL_LENGTH = BIRTH_DATE_LEN + CPF_LEN;
 
     public static Map<PessoaFisicaField, String> parseDadosPessoaFisica(String dataString) {
         if (dataString == null) {
@@ -66,12 +67,18 @@ public class PessoaFisicaDataParser {
         currentIndex += CPF_LEN;
 
         // 3. PIS/PASEP (11 positions)
+        if (dataString.length() < currentIndex + PIS_PASEP_LEN) {
+            return resultMap;
+        }
         String pisPasep = dataString.substring(currentIndex, currentIndex + PIS_PASEP_LEN);
         pisPasep = StringUtils.stripStart(pisPasep, "0");
         resultMap.put(PessoaFisicaField.PIS_PASEP, pisPasep);
         currentIndex += PIS_PASEP_LEN;
 
         // 4. RG Number (15 positions)
+        if (dataString.length() < currentIndex + RG_NUMBER_LEN) {
+            return resultMap;
+        }
         String rgNumber = dataString.substring(currentIndex, currentIndex + RG_NUMBER_LEN);
         rgNumber = StringUtils.stripStart(rgNumber, "0");
         resultMap.put(PessoaFisicaField.RG_NUMBER, rgNumber);

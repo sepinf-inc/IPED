@@ -1,6 +1,5 @@
 package iped.parsers.security;
 
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -10,7 +9,6 @@ import java.util.regex.Pattern;
 
 import org.bouncycastle.asn1.ASN1Encodable;
 import org.bouncycastle.asn1.ASN1ObjectIdentifier;
-import org.bouncycastle.asn1.ASN1OctetString;
 import org.bouncycastle.asn1.ASN1Sequence;
 import org.bouncycastle.asn1.ASN1String;
 import org.bouncycastle.asn1.x500.RDN;
@@ -29,12 +27,16 @@ import org.bouncycastle.cert.X509CertificateHolder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import iped.parsers.security.icpbrasil.PessoaFisicaDataParser;
+import iped.parsers.security.icpbrasil.PessoaFisicaDataParser.PessoaFisicaField;
+import iped.parsers.security.icpbrasil.X509OtherName;
+
 /**
  * Identity of a signer and technical indicators read from its certificate.
  *
  * The CPF and CNPJ come from the ICP-Brasil otherName fields of the subject
- * alternative name (DOC-ICP-04), following the parsing done by Patrick Dalla
- * Bernardina in PR #1981. When they are absent, the "NAME:digits" common name
+ * alternative name (DOC-ICP-04), decoded by {@link X509OtherName} and
+ * {@link PessoaFisicaDataParser}, the same code used for certificate items. When they are absent, the "NAME:digits" common name
  * convention of ICP-Brasil certificates is used.
  *
  * The certificate policies and QC statements only say what the certificate
@@ -45,16 +47,6 @@ public class SignerCertificateInfo {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(SignerCertificateInfo.class);
 
-    /** ICP-Brasil natural person data: birth date (8), CPF (11), PIS (11), RG (15), issuer */
-    static final String OID_ICP_PESSOA_FISICA = "2.16.76.1.3.1";
-    /** ICP-Brasil name of the person responsible for a company certificate */
-    static final String OID_ICP_RESPONSAVEL_NOME = "2.16.76.1.3.2";
-    /** ICP-Brasil CNPJ of a company certificate */
-    static final String OID_ICP_CNPJ = "2.16.76.1.3.3";
-    /** ICP-Brasil data of the person responsible for a company certificate, same layout as 2.16.76.1.3.1 */
-    static final String OID_ICP_RESPONSAVEL_DADOS = "2.16.76.1.3.4";
-
-    private static final int BIRTH_DATE_LEN = 8;
     private static final int CPF_LEN = 11;
     private static final int CNPJ_LEN = 14;
 
@@ -149,9 +141,7 @@ public class SignerCertificateInfo {
                 if (gn.getTagNo() == GeneralName.rfc822Name) {
                     emails.add(((ASN1String) gn.getName()).getString());
                 } else if (gn.getTagNo() == GeneralName.otherName) {
-                    OtherName otherName = OtherName.getInstance(gn.getName());
-                    readIcpBrasilOtherName(otherName.getTypeID().getId(), otherNameValue(otherName.getValue()),
-                            sanCpfs, sanCnpjs);
+                    readIcpBrasilOtherName(X509OtherName.fromOtherName(OtherName.getInstance(gn.getName())), sanCpfs, sanCnpjs);
                 }
             } catch (RuntimeException e) {
                 LOGGER.debug("Error reading subject alternative name", e);
@@ -167,29 +157,21 @@ public class SignerCertificateInfo {
         }
     }
 
-    private static String otherNameValue(ASN1Encodable value) {
-        if (value instanceof ASN1String) {
-            return ((ASN1String) value).getString();
-        }
-        if (value instanceof ASN1OctetString) {
-            return new String(((ASN1OctetString) value).getOctets(), StandardCharsets.ISO_8859_1);
-        }
-        return null;
-    }
-
-    private void readIcpBrasilOtherName(String oid, String value, Set<String> sanCpfs, Set<String> sanCnpjs) {
+    private void readIcpBrasilOtherName(X509OtherName otherName, Set<String> sanCpfs, Set<String> sanCnpjs) {
+        String oid = otherName.getTypeID().getId();
+        String value = otherName.getDecodedValue();
         if (value == null) {
             return;
         }
-        if (OID_ICP_PESSOA_FISICA.equals(oid) || OID_ICP_RESPONSAVEL_DADOS.equals(oid)) {
-            if (value.length() >= BIRTH_DATE_LEN + CPF_LEN) {
-                addIfDefined(sanCpfs, value.substring(BIRTH_DATE_LEN, BIRTH_DATE_LEN + CPF_LEN));
+        if (otherName.hasPessoaFisicaData()) {
+            if (value.length() >= PessoaFisicaDataParser.EXPECTED_MIN_TOTAL_LENGTH) {
+                addIfDefined(sanCpfs, otherName.getPessoaFisicaData().get(PessoaFisicaField.CPF));
             }
-        } else if (OID_ICP_CNPJ.equals(oid)) {
+        } else if (X509OtherName.OID_CNPJ.equals(oid)) {
             if (value.length() >= CNPJ_LEN) {
                 addIfDefined(sanCnpjs, value.substring(0, CNPJ_LEN));
             }
-        } else if (OID_ICP_RESPONSAVEL_NOME.equals(oid)) {
+        } else if (X509OtherName.OID_RESPONSAVEL_NOME.equals(oid)) {
             String responsible = value.trim();
             responsibleName = responsible.isEmpty() ? null : responsible;
         }

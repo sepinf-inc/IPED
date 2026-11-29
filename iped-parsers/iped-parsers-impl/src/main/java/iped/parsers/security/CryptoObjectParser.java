@@ -241,8 +241,8 @@ public class CryptoObjectParser extends AbstractParser {
         RECEIPIENT_ID_TO_NAME.put(RecipientId.keyTrans, "keyTrans");
         RECEIPIENT_ID_TO_NAME.put(RecipientId.password, "password");
 
-        ICP_OID_TO_META.put("2.16.76.1.3.2", "responsible:name");
-        ICP_OID_TO_META.put("2.16.76.1.3.3", "cnpj");
+        ICP_OID_TO_META.put(X509OtherName.OID_RESPONSAVEL_NOME, "responsible:name");
+        ICP_OID_TO_META.put(X509OtherName.OID_CNPJ, "cnpj");
         ICP_OID_TO_META.put("2.16.76.1.3.5", "voterRegistration");
         ICP_OID_TO_META.put("2.16.76.1.3.6", "cei");
         ICP_OID_TO_META.put("2.16.76.1.3.7", "cei");
@@ -1069,7 +1069,7 @@ public class CryptoObjectParser extends AbstractParser {
 
         if (otherName.hasPessoaFisicaData()) {
             // 2.16.76.1.3.1 has the data of the certificate holder and 2.16.76.1.3.4 the data of the responsible for the company
-            String metaPrefix = "2.16.76.1.3.4".equals(oid) ? META_ICP_PREFIX + "responsible:" : META_ICP_PREFIX;
+            String metaPrefix = X509OtherName.OID_RESPONSAVEL_DADOS.equals(oid) ? META_ICP_PREFIX + "responsible:" : META_ICP_PREFIX;
             try {
                 for (Map.Entry<PessoaFisicaField, String> entry : otherName.getPessoaFisicaData().entrySet()) {
                     String value = StringUtils.trimToNull(entry.getValue());

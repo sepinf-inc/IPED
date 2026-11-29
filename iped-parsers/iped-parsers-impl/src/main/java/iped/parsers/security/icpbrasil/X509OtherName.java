@@ -10,9 +10,9 @@ import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.builder.ToStringBuilder;
 import org.bouncycastle.asn1.ASN1Encodable;
 import org.bouncycastle.asn1.ASN1ObjectIdentifier;
+import org.bouncycastle.asn1.ASN1OctetString;
 import org.bouncycastle.asn1.ASN1String;
 import org.bouncycastle.asn1.ASN1TaggedObject;
-import org.bouncycastle.asn1.DEROctetString;
 import org.bouncycastle.asn1.x500.DirectoryString;
 import org.bouncycastle.asn1.x509.OtherName;
 import org.bouncycastle.util.encoders.Hex;
@@ -25,6 +25,15 @@ public class X509OtherName extends OtherName {
      * https://www.gov.br/iti/pt-br/central-de-conteudo/doc-icp-04-01-versao-3-3-atribuicao-de-oid-na-icp-brasil-pdf
      */
     private static final ASN1ObjectIdentifier OTHER_NAME_ATTRIBUTES = new ASN1ObjectIdentifier("2.16.76.1");
+
+    /** Natural person data of the certificate holder: birth date, CPF, PIS/PASEP, RG and its issuer */
+    public static final String OID_PESSOA_FISICA = "2.16.76.1.3.1";
+    /** Name of the person responsible for a company certificate */
+    public static final String OID_RESPONSAVEL_NOME = "2.16.76.1.3.2";
+    /** CNPJ of a company certificate */
+    public static final String OID_CNPJ = "2.16.76.1.3.3";
+    /** Natural person data of the person responsible for a company certificate, same layout as {@link #OID_PESSOA_FISICA} */
+    public static final String OID_RESPONSAVEL_DADOS = "2.16.76.1.3.4";
 
     public String decodedValue;
 
@@ -42,7 +51,7 @@ public class X509OtherName extends OtherName {
     }
 
     public boolean hasPessoaFisicaData() {
-        return StringUtils.equalsAny(getTypeID().toString(), "2.16.76.1.3.1", "2.16.76.1.3.4");
+        return StringUtils.equalsAny(getTypeID().getId(), OID_PESSOA_FISICA, OID_RESPONSAVEL_DADOS);
     }
 
     public Map<PessoaFisicaField, String> getPessoaFisicaData() {
@@ -73,6 +82,15 @@ public class X509OtherName extends OtherName {
             throw new IllegalArgumentException("taggedValue.getBaseObject() not valid");
         }
 
+        return fromOtherName(otherName);
+    }
+
+    /**
+     * Decodes the value of an OtherName, as the ones of the subject alternative names of a certificate.
+     */
+    @Nonnull
+    public static X509OtherName fromOtherName(OtherName otherName) {
+
         ASN1Encodable valuePrimitive = otherName.getValue();
         String valueString;
         try {
@@ -81,8 +99,8 @@ public class X509OtherName extends OtherName {
 
             if (valuePrimitive instanceof ASN1String) {
                 valueString = ((ASN1String) valuePrimitive).getString();
-            } else if (valuePrimitive instanceof DEROctetString) {
-                valueString = new String(((DEROctetString) valuePrimitive).getOctets(), StandardCharsets.UTF_8);
+            } else if (valuePrimitive instanceof ASN1OctetString) {
+                valueString = new String(((ASN1OctetString) valuePrimitive).getOctets(), StandardCharsets.UTF_8);
             } else {
                 try {
                     valueString = Hex.toHexString(valuePrimitive.toASN1Primitive().getEncoded());
