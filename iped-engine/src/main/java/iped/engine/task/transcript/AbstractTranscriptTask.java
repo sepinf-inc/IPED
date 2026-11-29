@@ -84,9 +84,18 @@ public abstract class AbstractTranscriptTask extends AbstractTask {
         return transcriptConfig.isEnabled();
     }
 
+    /**
+     * Checks if the item already has a transcription result, for example when it
+     * comes from another case to a report. The confidence is also checked because
+     * an empty transcription is not stored in the index, just its confidence.
+     */
+    private static boolean isAlreadyTranscribed(IItem evidence) {
+        return evidence.getMetadata().get(ExtraProperties.TRANSCRIPT_ATTR) != null || evidence.getMetadata().get(ExtraProperties.CONFIDENCE_ATTR) != null;
+    }
+
     protected boolean isToProcess(IItem evidence) {
 
-        if (evidence.getLength() == null || evidence.getLength() == 0 || !evidence.isToAddToCase() || evidence.getMetadata().get(ExtraProperties.TRANSCRIPT_ATTR) != null) {
+        if (evidence.getLength() == null || evidence.getLength() == 0 || !evidence.isToAddToCase() || isAlreadyTranscribed(evidence)) {
             return false;
         }
         if (transcriptConfig.getSkipKnownFiles() && evidence.getExtraAttribute(ExtraProperties.HASHDB_STATUS) != null) {
@@ -346,9 +355,6 @@ public abstract class AbstractTranscriptTask extends AbstractTask {
             return;
         }
 
-        if (evidence.getMetadata().get(ExtraProperties.TRANSCRIPT_ATTR) != null && evidence.getMetadata().get(ExtraProperties.CONFIDENCE_ATTR) != null)
-            return;
-        
         String hash = evidence.getHash();
         if (hash == null || hash.isEmpty())
             return;
