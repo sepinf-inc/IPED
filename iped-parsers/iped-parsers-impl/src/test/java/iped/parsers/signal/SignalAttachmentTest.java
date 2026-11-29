@@ -79,12 +79,6 @@ public class SignalAttachmentTest extends AbstractPkgTest {
     private final List<File> secrets = new ArrayList<>();
     private String walFixture = "test_signal_encrypted.db-wal";
 
-    @Override
-    protected void setUp() throws Exception {
-        super.setUp();
-        SignalAttachmentCryptoParser.clearCache();
-    }
-
     private static File resource(String name) throws URISyntaxException {
         return new File(SignalAttachmentTest.class.getClassLoader().getResource("test-files/" + name).toURI());
     }
@@ -339,6 +333,7 @@ public class SignalAttachmentTest extends AbstractPkgTest {
 
     public void testEncryptedDatabaseWithoutKeyIsFlagged() throws Exception {
         withSecrets = false;
+        signalContext.set(ItemInfo.class, new ItemInfo(0, "signal.db", null, null, DB_PATH, false));
         Metadata metadata = new Metadata();
         try {
             metadata = decryptDatabase(resource("test_signal_encrypted.db"), true);
@@ -427,6 +422,20 @@ public class SignalAttachmentTest extends AbstractPkgTest {
 
     public void testOtherFileNamedSignalDbIsNotFlaggedWithKeysInTheCase() throws Exception {
         decryptDatabase(notADatabase(), true);
+        assertTrue(signalTracker.decoded.isEmpty());
+    }
+
+    public void testOtherFileOfWholePagesIsNotFlagged() throws Exception {
+        // The size of a SQLCipher file, but outside Signal's folder and opened by no key:
+        // another app's file, not an encrypted Signal database
+        byte[] data = new byte[2 * 4096];
+        new java.util.Random(2).nextBytes(data);
+        File other = File.createTempFile("signal", ".db");
+        other.deleteOnExit();
+        Files.write(other.toPath(), data);
+        Metadata metadata = decryptDatabase(other, true);
+        assertNull(metadata.get(StandardParser.ENCRYPTED_DOCUMENT));
+        assertNull(metadata.get(SignalFiles.METADATA_DECRYPTION_STATUS));
         assertTrue(signalTracker.decoded.isEmpty());
     }
 

@@ -11,10 +11,12 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -69,6 +71,8 @@ public class SignalParser extends SQLite3DBParser {
     // Signal accounts on their own nodes instead of merging them into phone nodes,
     // which is what WhatsAppParser opts into (see GraphTask.getAccountNodeValues).
     public static final String SIGNAL = "Signal";
+    // The app's package, the name of its data folder
+    public static final String SIGNAL_PACKAGE = SignalFiles.SIGNAL_PACKAGE;
 
     // A plain database, detected by its tables
     public static final MediaType SIGNAL_DB      = MediaType.application("x-signal-db");
@@ -178,6 +182,11 @@ public class SignalParser extends SQLite3DBParser {
             boolean unsupported;
             try {
                 SignalExtractor signalExtractor = new SignalExtractor(connection, itemPath);
+                // Recipient ids repeat across devices: those of unidentified contacts are
+                // qualified by the database, the start of its hash
+                String hash = dbItem != null ? dbItem.getHash() : null;
+                if (hash != null && hash.length() >= 8)
+                    signalExtractor.setDatabaseTag(hash.substring(0, 8).toLowerCase(Locale.ROOT));
                 unsupported = !signalExtractor.isValidSignalDatabase();
                 if (unsupported) {
                     // A decrypted file is not something the generic parser could read
@@ -271,59 +280,79 @@ public class SignalParser extends SQLite3DBParser {
             IItemReader dbItem) {
         if (searcher == null || dbItem == null || attachments.isEmpty())
             return;
+        List<String> partsDirs = appFolders(dbItem, SignalFiles.PARTS_DIR);
+        if (partsDirs.isEmpty())
+            return;
+
+        Set<String> names = new LinkedHashSet<>();
+        for (SignalAttachment a : attachments) {
+            if (a.getStoredFileName() != null)
+                names.add(a.getStoredFileName());
+            if (a.getStoredThumbnailName() != null)
+                names.add(a.getStoredThumbnailName());
+        }
+        Map<String, List<IItemReader>> files = findInFolders(searcher, partsDirs, names);
+
+        for (SignalAttachment a : attachments) {
+            IItemReader file = a.getStoredFileName() != null ? best(files.get(lower(a.getStoredFileName()))) : null;
+            if (file != null) {
+                a.setItem(file);
+                a.setState(SignalAttachment.State.ENCRYPTED);
+            } else if (a.getStoredFileName() != null) {
+                a.setState(SignalAttachment.State.MISSING);
+            }
+            // Thumbnails, a smaller copy some versions keep apart from the media
+            if (a.getStoredThumbnailName() != null)
+                a.setThumbnailItem(best(files.get(lower(a.getStoredThumbnailName()))));
+        }
+    }
+
+    /**
+     * A folder of the app's data folder, next to the databases folder the database is in,
+     * under each name the extraction may list the data folder by (/data/data/ and
+     * /data/user/0/).
+     */
+    private static List<String> appFolders(IItemReader dbItem, String folder) {
         String databases = SignalFiles.folderOf(dbItem, SignalFiles.DATABASES_DIR);
         if (databases == null)
-            return;
-        String partsDir = databases.substring(0, databases.length() - SignalFiles.DATABASES_DIR.length() + 1)
-                + SignalFiles.PARTS_DIR;
+            return Collections.emptyList();
+        String appDir = databases.substring(0, databases.length() - SignalFiles.DATABASES_DIR.length() + 1);
+        return SignalFiles.appFolderAliases(appDir + folder);
+    }
 
-        Map<String, List<SignalAttachment>> byPath = new HashMap<>();
-        for (SignalAttachment a : attachments) {
-            String stored = a.getStoredFileName();
-            if (stored != null)
-                byPath.computeIfAbsent(partsDir + stored, k -> new ArrayList<>()).add(a);
-        }
-        List<String> paths = new ArrayList<>(byPath.keySet());
+    /** The files with the given names in any of the folders, by lower-case name. */
+    private static Map<String, List<IItemReader>> findInFolders(IItemSearcher searcher, List<String> folders,
+            java.util.Collection<String> names) {
+        List<String> paths = new ArrayList<>();
+        for (String folder : folders)
+            for (String name : names)
+                paths.add(folder + name);
+        Map<String, List<IItemReader>> found = new HashMap<>();
         for (int i = 0; i < paths.size(); i += FILE_SEARCH_BATCH_SIZE) {
             StringBuilder query = new StringBuilder();
             for (String path : paths.subList(i, Math.min(paths.size(), i + FILE_SEARCH_BATCH_SIZE)))
                 query.append(BasicProps.PATH).append(":\"").append(searcher.escapeQuery(path)).append("\" ");
             for (IItemReader item : searcher.search(query.toString())) {
-                List<SignalAttachment> list = byPath.get(item.getPath().replace('\\', '/'));
-                if (list == null || item.isDir())
-                    continue;
-                for (SignalAttachment a : list) {
-                    // A deleted copy only when nothing better was found
-                    if (a.getItem() == null || (a.getItem().isDeleted() && !item.isDeleted())) {
-                        a.setItem(item);
-                        a.setState(SignalAttachment.State.ENCRYPTED);
-                    }
-                }
+                String name = item.isDir() ? null : SignalFiles.relativePath(folders, item);
+                if (name != null && name.indexOf('/') < 0)
+                    found.computeIfAbsent(name, k -> new ArrayList<>()).add(item);
             }
         }
-        for (List<SignalAttachment> list : byPath.values())
-            for (SignalAttachment a : list)
-                if (a.getItem() == null)
-                    a.setState(SignalAttachment.State.MISSING);
+        return found;
+    }
 
-        // Thumbnails, a smaller copy some versions keep apart from the media
-        Map<String, List<SignalAttachment>> byThumbnail = new HashMap<>();
-        for (SignalAttachment a : attachments)
-            if (a.getStoredThumbnailName() != null)
-                byThumbnail.computeIfAbsent(partsDir + a.getStoredThumbnailName(), k -> new ArrayList<>()).add(a);
-        List<String> thumbnails = new ArrayList<>(byThumbnail.keySet());
-        for (int i = 0; i < thumbnails.size(); i += FILE_SEARCH_BATCH_SIZE) {
-            StringBuilder query = new StringBuilder();
-            for (String path : thumbnails.subList(i, Math.min(thumbnails.size(), i + FILE_SEARCH_BATCH_SIZE)))
-                query.append(BasicProps.PATH).append(":\"").append(searcher.escapeQuery(path)).append("\" ");
-            for (IItemReader item : searcher.search(query.toString())) {
-                List<SignalAttachment> list = byThumbnail.get(item.getPath().replace('\\', '/'));
-                if (list != null && !item.isDir())
-                    for (SignalAttachment a : list)
-                        if (a.getThumbnailItem() == null || (a.getThumbnailItem().isDeleted() && !item.isDeleted()))
-                            a.setThumbnailItem(item);
-            }
-        }
+    /** One of the copies of a file: a deleted one only when nothing better was found. */
+    private static IItemReader best(List<IItemReader> copies) {
+        IItemReader best = null;
+        if (copies != null)
+            for (IItemReader item : copies)
+                if (best == null || (best.isDeleted() && !item.isDeleted()))
+                    best = item;
+        return best;
+    }
+
+    private static String lower(String s) {
+        return s.toLowerCase(Locale.ROOT);
     }
 
     /**
@@ -420,17 +449,16 @@ public class SignalParser extends SQLite3DBParser {
         List<IItemReader> files = new ArrayList<>();
         if (searcher == null || dbItem == null)
             return files;
-        String databases = SignalFiles.folderOf(dbItem, SignalFiles.DATABASES_DIR);
-        if (databases == null)
+        List<String> avatarsDirs = appFolders(dbItem, SignalFiles.AVATARS_DIR);
+        StringBuilder query = new StringBuilder();
+        for (String dir : avatarsDirs)
+            query.append(BasicProps.PATH).append(":\"").append(searcher.escapeQuery(dir)).append("\" ");
+        if (query.length() == 0)
             return files;
-        String avatarsDir = databases.substring(0, databases.length() - SignalFiles.DATABASES_DIR.length() + 1)
-                + SignalFiles.AVATARS_DIR;
-        String query = BasicProps.PATH + ":\"" + searcher.escapeQuery(avatarsDir) + "\"";
-        for (IItemReader item : searcher.search(query)) {
-            String path = item.getPath().replace('\\', '/');
+        for (IItemReader item : searcher.search(query.toString())) {
+            String name = item.isDir() ? null : SignalFiles.relativePath(avatarsDirs, item);
             // Files named after the recipient id, "<id>" or "<id>-sync"
-            if (!item.isDir() && path.startsWith(avatarsDir) && path.indexOf('/', avatarsDir.length()) < 0
-                    && item.getName().matches("\\d+(-sync)?"))
+            if (name != null && name.indexOf('/') < 0 && SignalFiles.recipientId(item.getName()) != null)
                 files.add(item);
         }
         return files;
@@ -477,7 +505,7 @@ public class SignalParser extends SQLite3DBParser {
         Map<Integer, IItemReader> copies = findDecryptedByUfed(avatarFiles, searcher);
         for (IItemReader file : avatarFiles) {
             IItemReader copy = copies.get(file.getId());
-            SignalContact contact = copy == null ? null : recipients.get(Long.parseLong(file.getName().split("-")[0]));
+            SignalContact contact = copy == null ? null : recipients.get(SignalFiles.recipientId(file.getName()));
             boolean sync = file.getName().endsWith("-sync");
             if (contact == null || (sync && contact.getAvatar() != null))
                 continue;
@@ -489,10 +517,12 @@ public class SignalParser extends SQLite3DBParser {
         }
         for (IItemReader child : searcher.search(BasicProps.PARENTID + ":" + dbItem.getId())) {
             String name = child.getName();
-            if (name == null || !name.matches(AVATAR_PREFIX + "\\d+(-sync)?"))
+            Long id = name != null && name.startsWith(AVATAR_PREFIX)
+                    ? SignalFiles.recipientId(name.substring(AVATAR_PREFIX.length()))
+                    : null;
+            if (id == null)
                 continue;
             boolean sync = name.endsWith("-sync");
-            long id = Long.parseLong(name.substring(AVATAR_PREFIX.length(), name.length() - (sync ? 5 : 0)));
             SignalContact contact = recipients.get(id);
             // The profile picture is preferred to the one synced from the address book
             if (contact == null || (sync && contact.getAvatar() != null))

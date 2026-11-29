@@ -29,6 +29,10 @@ public class PartyStringBuilderFactory {
         if (StringUtils.containsIgnoreCase(source, SOURCE_WHATSAPP)) {
             return new WhatsAppPartyStringBuilder();
         }
+        // Physical Analyzer names it "Signal Private Messenger"
+        if (StringUtils.containsIgnoreCase(source, SOURCE_SIGNAL)) {
+            return new SignalPartyStringBuilder();
+        }
 
         switch (source) {
             case SOURCE_TELEGRAM:
@@ -37,8 +41,6 @@ public class PartyStringBuilderFactory {
                 return new InstagramPartyStringBuilder();
             case SOURCE_EMAIL:
                 return new EmailPartyStringBuilder();
-            case SOURCE_SIGNAL:
-                return new SignalPartyStringBuilder();
             default:
                 return new GenericPartyStringBuilder();
         }

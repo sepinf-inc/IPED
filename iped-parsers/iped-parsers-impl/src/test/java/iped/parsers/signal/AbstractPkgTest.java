@@ -36,6 +36,9 @@ public abstract class AbstractPkgTest extends TestCase {
     @Override
     protected void setUp() throws Exception {
         super.setUp();
+        // The keys and attachment rows read are kept by item: tests reuse ids and paths
+        SignalKeys.clearCache();
+        SignalAttachmentCryptoParser.clearCache();
 
         IItemSearcher noopSearcher = new IItemSearcher() {
             @Override

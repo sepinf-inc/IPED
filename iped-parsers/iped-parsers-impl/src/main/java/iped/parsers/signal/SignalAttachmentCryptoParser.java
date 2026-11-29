@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 
 import org.apache.commons.io.IOUtils;
 import org.apache.tika.config.TikaConfig;
@@ -77,14 +78,15 @@ public class SignalAttachmentCryptoParser extends AbstractParser {
     private static final String THUMBNAIL_SUFFIX = "_thumbnail";
     private static final String DECRYPTED_SUFFIX = "_decrypted";
 
-    // The attachment rows of the last databases read, as every file of app_parts needs them
+    // The attachment rows of the last databases read, as every file of app_parts needs them.
+    // Each database is read by the first of its files; the others wait for that read only
     private static final int CACHED_DATABASES = 4;
-    private static final Map<String, Attachments> CACHE = Collections
-            .synchronizedMap(new LinkedHashMap<String, Attachments>(CACHED_DATABASES, 0.75f, true) {
+    private static final Map<String, CompletableFuture<Attachments>> CACHE = Collections
+            .synchronizedMap(new LinkedHashMap<String, CompletableFuture<Attachments>>(CACHED_DATABASES, 0.75f, true) {
                 private static final long serialVersionUID = 1L;
 
                 @Override
-                protected boolean removeEldestEntry(Map.Entry<String, Attachments> eldest) {
+                protected boolean removeEldestEntry(Map.Entry<String, CompletableFuture<Attachments>> eldest) {
                     return size() > CACHED_DATABASES;
                 }
             });
@@ -424,50 +426,72 @@ public class SignalAttachmentCryptoParser extends AbstractParser {
     private static Attachments attachmentsOf(IItemReader db, IItemSearcher searcher, List<SignalKeys> candidates,
             TemporaryResources tmp) {
         String cacheKey = db.getId() + "|" + db.getPath() + "|" + db.getHash();
+        CompletableFuture<Attachments> future;
+        boolean reader = false;
         synchronized (CACHE) {
-            if (CACHE.containsKey(cacheKey))
-                return CACHE.get(cacheKey);
+            future = CACHE.get(cacheKey);
+            if (future == null) {
+                future = new CompletableFuture<>();
+                CACHE.put(cacheKey, future);
+                reader = true;
+            }
+        }
+        if (reader) {
             Attachments attachments = null;
+            boolean read = false;
             try {
-                Metadata dbMetadata = db.getMetadata();
-                String keyPath = dbMetadata != null ? dbMetadata.get(SignalFiles.METADATA_KEY_PATH) : null;
-                File file = SignalFiles.copyToTemp(db, tmp);
-                if (SignalCryptoParser.SIGNAL_DB_ENCRYPTED.equals(db.getMediaType())) {
-                    SignalKeys keys = SignalKeys.bySource(candidates, keyPath);
-                    IItemReader walItem = SignalFiles.findItemInAppFolder(searcher, db,
-                            SignalFiles.normalize(db.getPath()) + "-wal");
-                    File wal = walItem != null ? SignalFiles.copyToTemp(walItem, tmp) : null;
-                    File plain = tmp.createTemporaryFile();
-                    SignalCrypto.Result[] opened = new SignalCrypto.Result[1];
-                    if (keys == null || SignalCryptoParser.decrypt(file, wal, List.of(keys), plain, opened) == null) {
-                        LOGGER.warn("Could not decrypt the Signal database {} again", db.getPath());
-                        CACHE.put(cacheKey, null);
-                        return null;
-                    }
-                    Files.deleteIfExists(file.toPath());
-                    file = plain;
-                }
-                try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + file.getAbsolutePath())) {
-                    SignalExtractor signal = new SignalExtractor(connection, db.getPath());
-                    if (signal.isValidSignalDatabase()) {
-                        attachments = new Attachments();
-                        for (SignalAttachment a : signal.extractAttachments()) {
-                            if (a.getStoredFileName() != null)
-                                attachments.byFile.computeIfAbsent(a.getStoredFileName(), k -> new ArrayList<>()).add(a);
-                            if (a.getStoredThumbnailName() != null)
-                                attachments.byThumbnail.computeIfAbsent(a.getStoredThumbnailName(), k -> new ArrayList<>())
-                                        .add(a);
-                        }
-                        attachments.keyPath = keyPath;
-                    }
-                }
-                Files.deleteIfExists(file.toPath());
+                attachments = readAttachments(db, searcher, candidates, tmp);
+                read = true;
             } catch (IOException | SQLException e) {
                 LOGGER.warn("Could not read the attachments of the Signal database {}: {}", db.getPath(), e.getMessage());
+            } finally {
+                // A failure may be transient: the next file of the database reads it again
+                if (!read)
+                    CACHE.remove(cacheKey, future);
+                future.complete(attachments);
             }
-            CACHE.put(cacheKey, attachments);
-            return attachments;
         }
+        return future.join();
+    }
+
+    /** Reads the attachment rows, or null when the database cannot be decrypted or is not Signal's. */
+    private static Attachments readAttachments(IItemReader db, IItemSearcher searcher, List<SignalKeys> candidates,
+            TemporaryResources tmp) throws IOException, SQLException {
+        Metadata dbMetadata = db.getMetadata();
+        String keyPath = dbMetadata != null ? dbMetadata.get(SignalFiles.METADATA_KEY_PATH) : null;
+        File file = SignalFiles.copyToTemp(db, tmp);
+        if (SignalCryptoParser.SIGNAL_DB_ENCRYPTED.equals(db.getMediaType())) {
+            SignalKeys keys = SignalKeys.bySource(candidates, keyPath);
+            IItemReader walItem = SignalFiles.findItemInAppFolder(searcher, db, SignalFiles.normalize(db.getPath()) + "-wal");
+            File wal = walItem != null ? SignalFiles.copyToTemp(walItem, tmp) : null;
+            File plain = tmp.createTemporaryFile();
+            SignalCrypto.Result[] opened = new SignalCrypto.Result[1];
+            boolean decrypted = keys != null && SignalCryptoParser.decrypt(file, wal, List.of(keys), plain, opened) != null;
+            Files.deleteIfExists(file.toPath());
+            if (!decrypted) {
+                LOGGER.warn("Could not decrypt the Signal database {} again", db.getPath());
+                return null;
+            }
+            file = plain;
+        }
+        Attachments attachments = null;
+        try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + file.getAbsolutePath())) {
+            SignalExtractor signal = new SignalExtractor(connection, db.getPath());
+            if (signal.isValidSignalDatabase()) {
+                attachments = new Attachments();
+                for (SignalAttachment a : signal.extractAttachments()) {
+                    if (a.getStoredFileName() != null)
+                        attachments.byFile.computeIfAbsent(a.getStoredFileName(), k -> new ArrayList<>()).add(a);
+                    if (a.getStoredThumbnailName() != null)
+                        attachments.byThumbnail.computeIfAbsent(a.getStoredThumbnailName(), k -> new ArrayList<>())
+                                .add(a);
+                }
+                attachments.keyPath = keyPath;
+            }
+        } finally {
+            Files.deleteIfExists(file.toPath());
+        }
+        return attachments;
     }
 
     /** Forgets the databases read, for tests that reuse paths and ids. */

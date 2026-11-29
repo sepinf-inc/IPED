@@ -23,6 +23,9 @@ public class SignalPartyStringBuilderTest extends TestCase {
 
     public void testRecipientIdKeepsUnidentifiedPeopleApart() {
         assertEquals("Ana (rid:7)", new SignalPartyStringBuilder().withRecipientId(7).withName("Ana").build());
+        // Ids repeat across databases: qualified, two devices keep their people apart
+        assertEquals("[rid:7@1a2b3c4d]",
+                new SignalPartyStringBuilder().withRecipientId(7).withDatabase("1a2b3c4d").build());
     }
 
     public void testPhoneNumberAsIdentifier() {

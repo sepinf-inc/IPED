@@ -97,16 +97,16 @@ public class SignalCryptoParser extends AbstractParser {
                 return;
             }
             // Signal's SQLCipher file is a whole number of pages. Outside the app's folder,
-            // anything else with the name is another app's file, not an encrypted database;
-            // inside it, a truncated copy is still tried, and flagged if no key opens it
+            // anything else with the name is another app's file, not an encrypted database,
+            // and so is one no key of the case opens; inside it, a truncated copy is still
+            // tried, and flagged if no key opens it
             File database = tis.getFile();
-            if (database.length() % SignalCrypto.PAGE_SIZE != 0
-                    && !SignalFiles.normalize(itemPath).contains(SignalFiles.SIGNAL_PACKAGE + "/")) {
+            String path = SignalFiles.normalize(itemPath);
+            boolean inSignalFolder = path != null && path.contains(SignalFiles.SIGNAL_PACKAGE + "/");
+            if (!inSignalFolder && database.length() % SignalCrypto.PAGE_SIZE != 0) {
                 LOGGER.debug("{} is not a SQLCipher database, skipping it", itemPath);
                 return;
             }
-
-            metadata.set(StandardParser.ENCRYPTED_DOCUMENT, Boolean.toString(true));
 
             boolean decryptedByUfed = PhoneParsingConfig.isDecryptedByUfed(item, searcher);
 
@@ -114,14 +114,19 @@ public class SignalCryptoParser extends AbstractParser {
             boolean anyDatabaseKey = candidates.stream().anyMatch(k -> k.getDatabaseKey() != null);
             File wal = null;
             if (anyDatabaseKey && item != null) {
-                String path = SignalFiles.normalize(item.getPath());
-                IItemReader walItem = SignalFiles.findItemInAppFolder(searcher, item, path + "-wal");
+                IItemReader walItem = SignalFiles.findItemInAppFolder(searcher, item,
+                        SignalFiles.normalize(item.getPath()) + "-wal");
                 wal = walItem != null ? SignalFiles.copyToTemp(walItem, tmp) : null;
             }
 
             File plain = tmp.createTemporaryFile();
             SignalCrypto.Result[] opened = new SignalCrypto.Result[1];
             SignalKeys keys = anyDatabaseKey ? decrypt(database, wal, candidates, plain, opened) : null;
+            if (keys == null && !inSignalFolder) {
+                LOGGER.debug("{} is not in Signal's folder and no Signal key opens it, skipping it", itemPath);
+                return;
+            }
+            metadata.set(StandardParser.ENCRYPTED_DOCUMENT, Boolean.toString(true));
             if (keys == null && decryptedByUfed) {
                 // The copy UFED decrypted into the UFDR is read instead
                 LOGGER.info("Skipping {}, no key of the case opens it and it was already decrypted by UFED", itemPath);

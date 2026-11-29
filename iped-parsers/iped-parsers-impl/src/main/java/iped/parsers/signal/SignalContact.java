@@ -32,6 +32,9 @@ public class SignalContact {
     // Decrypted profile picture from app_avatars, or null
     private byte[] avatar;
 
+    // Short tag of the database the contact is a row of, which qualifies its id
+    private String database;
+
     public SignalContact(long id, String phone, String profileGivenName, String profileFamilyName,
             String profileJoinedName, String systemDisplayName, String groupId) {
         this.id = id;
@@ -174,8 +177,11 @@ public class SignalContact {
      * (ACI) when there are none, so that unrelated people sharing a name do not collapse
      * into a single node in link analysis.
      */
+    public void setDatabase(String database) { this.database = database; }
+
     public String getFullId() {
-        return new SignalPartyStringBuilder().withRecipientId(id).withName(getName()).withPhoneNumber(phone)
+        return new SignalPartyStringBuilder().withRecipientId(id).withDatabase(database).withName(getName())
+                .withPhoneNumber(phone)
                 .withUsername(username).withUserId(aci).build();
     }
 }

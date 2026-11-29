@@ -77,6 +77,7 @@ public class SignalExtractor {
 
     private final Connection connection;
     private final String itemPath;
+    private String databaseTag;
     private final Map<String, Set<String>> columns = new HashMap<>();
     private String messageTable;
     private Map<Long, SignalContact> recipients;
@@ -90,6 +91,11 @@ public class SignalExtractor {
     public SignalExtractor(Connection connection, String itemPath) {
         this.connection = connection;
         this.itemPath = itemPath;
+    }
+
+    /** Tag of the database, which qualifies the recipient ids of unidentified contacts. */
+    public void setDatabaseTag(String databaseTag) {
+        this.databaseTag = databaseTag;
     }
 
     /** The owner's account from the key-value store, which identifies the owner for sure. */
@@ -300,6 +306,7 @@ public class SignalExtractor {
                 SignalContact c = new SignalContact(id, rs.getString("r_e164"), rs.getString("r_given"),
                         rs.getString("r_family"), rs.getString("r_joined"), rs.getString("r_system"),
                         rs.getString("group_id"));
+                c.setDatabase(databaseTag);
                 c.setAci(rs.getString("r_aci"));
                 c.setPni(rs.getString("r_pni"));
                 c.setUsername(rs.getString("r_username"));

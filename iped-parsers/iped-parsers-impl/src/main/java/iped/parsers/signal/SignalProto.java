@@ -15,7 +15,7 @@ import java.util.UUID;
  * order they appear. Signal stores group changes, profile changes and other event details
  * as protobuf blobs, and only a handful of their fields are read, so generated classes
  * would add a dependency for no gain. Messages can also be built, to express a legacy
- * group change in the newer form (see {@link SignalGroupUpdates}).
+ * group change in the newer form (see {@link SignalEvents}).
  */
 public class SignalProto {
 

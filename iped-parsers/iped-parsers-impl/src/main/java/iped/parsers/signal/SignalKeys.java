@@ -4,7 +4,11 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -86,21 +90,48 @@ public class SignalKeys {
         List<SignalKeys> found = new ArrayList<>();
         if (searcher == null)
             return found;
+        // Searched every time, as a secrets.json may be indexed after the first files are
+        // parsed; each one is read only once, as every Signal file of the case needs them
         String query = BasicProps.NAME + ":\"" + searcher.escapeQuery(SECRETS_FILE) + "\"";
         for (IItemReader item : searcher.search(query)) {
             if (item.isDir() || !SECRETS_FILE.equalsIgnoreCase(item.getName()))
                 continue;
-            try (InputStream is = item.getBufferedInputStream()) {
-                SignalKeys keys = read(is);
-                if (keys.databaseKey != null || keys.attachmentKey != null) {
-                    keys.source = item.getPath();
-                    found.add(keys);
+            String cacheKey = item.getId() + "|" + item.getPath();
+            Optional<SignalKeys> keys = READ.get(cacheKey);
+            if (keys == null) {
+                keys = Optional.empty();
+                try (InputStream is = item.getBufferedInputStream()) {
+                    SignalKeys read = read(is);
+                    if (read.databaseKey != null || read.attachmentKey != null) {
+                        read.source = item.getPath();
+                        keys = Optional.of(read);
+                    }
+                    READ.put(cacheKey, keys);
+                } catch (Exception e) {
+                    // Not cached: a failure to read the file may be transient
+                    LOGGER.warn("Could not read Signal keys from {}: {}", item.getPath(), e.getMessage());
                 }
-            } catch (Exception e) {
-                LOGGER.warn("Could not read Signal keys from {}: {}", item.getPath(), e.getMessage());
             }
+            keys.ifPresent(found::add);
         }
         return found;
+    }
+
+    // The keys read from each secrets.json, or none, by item
+    private static final int CACHED_FILES = 64;
+    private static final Map<String, Optional<SignalKeys>> READ = Collections
+            .synchronizedMap(new LinkedHashMap<String, Optional<SignalKeys>>(16, 0.75f, true) {
+                private static final long serialVersionUID = 1L;
+
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, Optional<SignalKeys>> eldest) {
+                    return size() > CACHED_FILES;
+                }
+            });
+
+    /** Forgets the files read, for tests that reuse paths and ids. */
+    static void clearCache() {
+        READ.clear();
     }
 
     /**

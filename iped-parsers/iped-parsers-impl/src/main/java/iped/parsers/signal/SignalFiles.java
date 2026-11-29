@@ -6,6 +6,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 
 import org.apache.tika.config.TikaConfig;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
@@ -96,14 +99,45 @@ final class SignalFiles {
 
     /** As {@link #findItem}, also looking under the other path of the app's data folder. */
     static IItemReader findItemInAppFolder(IItemSearcher searcher, IItemReader reference, String path) {
-        IItemReader item = findItem(searcher, reference, path);
-        for (String[] aliases : APP_FOLDER_ALIASES) {
-            for (int i = 0; item == null && i < aliases.length; i++) {
-                if (path.contains(aliases[i]))
-                    item = findItem(searcher, reference, path.replace(aliases[i], aliases[1 - i]));
-            }
+        IItemReader item = null;
+        for (String alias : appFolderAliases(path)) {
+            item = findItem(searcher, reference, alias);
+            if (item != null)
+                break;
         }
         return item;
+    }
+
+    /** The path, then the same path under the other names of the app's data folder. */
+    static List<String> appFolderAliases(String path) {
+        List<String> paths = new ArrayList<>();
+        paths.add(path);
+        for (String[] aliases : APP_FOLDER_ALIASES)
+            for (int i = 0; i < aliases.length; i++)
+                if (path.contains(aliases[i]))
+                    paths.add(path.replace(aliases[i], aliases[1 - i]));
+        return paths;
+    }
+
+    /**
+     * The path of the item inside one of the given folders, in lower case, or null when it
+     * is in none of them. Folders are compared ignoring case, as extractions may differ.
+     */
+    static String relativePath(List<String> folders, IItemReader item) {
+        String path = normalize(item.getPath()).toLowerCase(Locale.ROOT);
+        for (String folder : folders) {
+            String f = folder.toLowerCase(Locale.ROOT);
+            if (path.startsWith(f))
+                return path.substring(f.length());
+        }
+        return null;
+    }
+
+    /** The recipient id a file is named after ("123", "123-sync"), or null when it is none. */
+    static Long recipientId(String name) {
+        if (name == null || !name.matches("\\d{1,18}(-sync)?"))
+            return null;
+        return Long.valueOf(name.endsWith("-sync") ? name.substring(0, name.length() - 5) : name);
     }
 
     /** The content of the item in a temporary file. */

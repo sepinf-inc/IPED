@@ -136,7 +136,15 @@ public class UfedXmlReader extends DataSourceReader {
 
     private Set<String> supportedApps = new HashSet<String>(Arrays.asList(WhatsAppParser.WHATSAPP,
             TelegramParser.TELEGRAM, WhatsAppParser.WHATSAPP + " Business", WhatsAppParser.WHATSAPP + " (Dual App)",
-            SignalParser.SIGNAL));
+            SignalParser.SIGNAL, SIGNAL_UFED_SOURCE));
+
+    // The source Physical Analyzer gives to Signal chats
+    private static final String SIGNAL_UFED_SOURCE = "Signal Private Messenger";
+
+    // Signal's files that let SignalParser read the conversations of an Android extraction:
+    // the database Physical Analyzer decrypted, or the encrypted one with a secrets.json
+    // that may hold its key. Without them, or on iOS, UFED's Signal chats are kept.
+    private boolean signalDbFound, signalDecryptedDbFound, signalSecretsFound, iosExtraction;
 
     private static HashMap<File, UFDRInputStreamFactory> uisfMap = new HashMap<>();
 
@@ -326,7 +334,37 @@ public class UfedXmlReader extends DataSourceReader {
         configureParsers(false);
     }
 
+    private void noteSignalFile(String path) {
+        if (path == null)
+            return;
+        String p = path.replace('\\', '/');
+        if (p.endsWith("/secrets.json"))
+            signalSecretsFound = true;
+        else if (p.contains(SignalParser.SIGNAL_PACKAGE + "/databases/signal.db")) {
+            if (p.endsWith("/signal.db"))
+                signalDbFound = true;
+            else if (p.endsWith("/signal.db.decrypted"))
+                signalDecryptedDbFound = true;
+        }
+    }
+
+    private static boolean isSignal(String source) {
+        return SignalParser.SIGNAL.equals(source) || SIGNAL_UFED_SOURCE.equals(source);
+    }
+
+    /**
+     * Whether SignalParser builds the Signal conversations of this extraction, so that
+     * UFED's are left out. It reads only Android databases, decrypted by Physical Analyzer
+     * or by a key of the case: otherwise UFED's chats are all there is.
+     */
+    private boolean isSignalReadByInternalParser() {
+        return !iosExtraction && (signalDecryptedDbFound || (signalDbFound && signalSecretsFound));
+    }
+
     private void configureParsers(boolean isIOS) {
+
+        if (isIOS)
+            iosExtraction = true;
 
         ParsingTaskConfig parsingConfig = ConfigurationManager.get().findObject(ParsingTaskConfig.class);
 
@@ -618,11 +656,12 @@ public class UfedXmlReader extends DataSourceReader {
                 String name = atts.getValue("name"); //$NON-NLS-1$
                 extractionInfoMap.put(id, name);
 
-            } else if (qName.equals("file")) { //$NON-NLS-1$
-                String len = atts.getValue("size"); //$NON-NLS-1$
+            } else if (qName.equals("file")) {
+                String len = atts.getValue("size");
                 Long size = null;
                 if (len != null)
                     size = Long.valueOf(len.trim());
+                noteSignalFile(atts.getValue("path"));
 
 
                 if (listOnly) {
@@ -1548,7 +1587,8 @@ public class UfedXmlReader extends DataSourceReader {
 
             boolean ignoreChat = model instanceof Chat
                     && ignoreSupportedChats
-                    && supportedApps.contains(((Chat) model).getSource());
+                    && supportedApps.contains(((Chat) model).getSource())
+                    && (!isSignal(((Chat) model).getSource()) || isSignalReadByInternalParser());
 
             if (listOnly) {
                 if (!ignoreChat) {

@@ -640,6 +640,9 @@ public class SignalParserTest extends AbstractPkgTest {
 
         byte[] encrypted = new byte[8192];
         new java.util.Random(42).nextBytes(encrypted);
+        // The device's signal.db: elsewhere, a file no key opens is taken for another app's
+        signalContext.set(iped.parsers.util.ItemInfo.class, new iped.parsers.util.ItemInfo(0, "signal.db", null, null,
+                "/data/data/org.thoughtcrime.securesms/databases/signal.db", false));
 
         try {
             parser.parse(new java.io.ByteArrayInputStream(encrypted), handler, metadata, signalContext);
