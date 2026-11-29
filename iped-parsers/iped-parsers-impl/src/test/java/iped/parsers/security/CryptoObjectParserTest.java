@@ -1,5 +1,7 @@
 package iped.parsers.security;
 
+import iped.parsers.security.detector.KeystoreDetector;
+import javax.crypto.spec.SecretKeySpec;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -517,6 +519,95 @@ public class CryptoObjectParserTest extends TestCase {
                 return false;
             }
         }));
+    }
+
+    private static byte[] createKeystore(KeyStore keyStore, KeyPair keyPair, X509CertificateHolder cert, boolean secretKey) throws Exception {
+        char[] password = "secret".toCharArray();
+        java.security.cert.Certificate certificate = new JcaX509CertificateConverter().getCertificate(cert);
+        keyStore.load(null, null);
+        keyStore.setCertificateEntry("trusted", certificate);
+        keyStore.setKeyEntry("private", keyPair.getPrivate(), password, new java.security.cert.Certificate[] { certificate });
+        if (secretKey) {
+            keyStore.setKeyEntry("symmetric", new SecretKeySpec(new byte[16], "AES"), password, null);
+        }
+        keyStore.setCertificateEntry("zlast", certificate);
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        keyStore.store(out, password);
+        return out.toByteArray();
+    }
+
+    @Test
+    public void testKeystores() throws Exception {
+        KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
+        generator.initialize(2048);
+        KeyPair keyPair = generator.generateKeyPair();
+        X500Name name = new X500Name("CN=Test Keystore");
+        X509CertificateHolder cert = new JcaX509v3CertificateBuilder(name, BigInteger.TEN, new Date(1622568518000L), new Date(1625160518000L), name,
+                keyPair.getPublic()).build(new JcaContentSignerBuilder("SHA256withRSA").build(keyPair.getPrivate()));
+
+        // JKS: trusted certificates and a private key with its chain
+        byte[] jks = createKeystore(KeyStore.getInstance("JKS"), keyPair, cert, false);
+        Metadata metadata = new Metadata();
+        ContentHandler handler = new BodyContentHandler();
+        List<byte[]> embedded = parseCollectingEmbedded(jks, metadata, handler);
+
+        assertEquals(CryptoObjectParser.TYPE_KEYSTORE, metadata.get(CryptoObjectParser.META_OBJECT_TYPE));
+        assertEquals("JKS", metadata.get("crypto:keystore:format"));
+        assertEquals("3", metadata.get("crypto:keystore:entryCount"));
+        List<String> aliases = Arrays.asList(metadata.getValues("crypto:keystore:alias"));
+        assertTrue(aliases.containsAll(Arrays.asList("trusted", "private", "zlast")));
+        // 3 certificates and the encrypted private key
+        assertEquals(4, embedded.size());
+        assertEquals(3, embedded.stream().filter(e -> Arrays.equals(e, safeEncoded(cert))).count());
+        byte[] encryptedKey = embedded.stream().filter(e -> !Arrays.equals(e, safeEncoded(cert))).findFirst().get();
+        Metadata keyMetadata = parse(encryptedKey);
+        assertEquals(CryptoObjectParser.TYPE_ENCRYPTED_PRIVATE_KEY, keyMetadata.get(CryptoObjectParser.META_OBJECT_TYPE));
+        assertEquals("JKS Key Protector", keyMetadata.get("crypto:key:encryptionAlgorithm"));
+        assertFalse(handler.toString().contains(Messages.getString("CryptoObjectParser.Keystore.Incomplete")));
+        assertEquals(KeystoreDecoder.JKS_MIME, new KeystoreDetector().detect(TikaInputStream.get(jks), new Metadata()));
+
+        // JCEKS: the secret key is a serialized object, which is not decoded
+        byte[] jceks = createKeystore(KeyStore.getInstance("JCEKS"), keyPair, cert, true);
+        metadata = new Metadata();
+        embedded = parseCollectingEmbedded(jceks, metadata, new BodyContentHandler());
+        assertEquals("JCEKS", metadata.get("crypto:keystore:format"));
+        assertTrue(Arrays.asList(metadata.getValues("crypto:keystore:alias")).contains("symmetric"));
+        assertTrue(embedded.size() >= 1);
+        assertEquals(KeystoreDecoder.JCEKS_MIME, new KeystoreDetector().detect(TikaInputStream.get(jceks), new Metadata()));
+
+        // BKS: the keys are sealed with the password, only the certificates are extracted
+        for (String type : new String[] { "BKS" }) {
+            byte[] bks = createKeystore(KeyStore.getInstance(type, new BouncyCastleProvider()), keyPair, cert, true);
+            metadata = new Metadata();
+            handler = new BodyContentHandler();
+            embedded = parseCollectingEmbedded(bks, metadata, handler);
+            assertEquals(CryptoObjectParser.TYPE_KEYSTORE, metadata.get(CryptoObjectParser.META_OBJECT_TYPE));
+            assertEquals("BKS", metadata.get("crypto:keystore:format"));
+            assertEquals("4", metadata.get("crypto:keystore:entryCount"));
+            assertEquals(3, embedded.size());
+            assertTrue(embedded.stream().allMatch(e -> Arrays.equals(e, safeEncoded(cert))));
+            assertFalse(handler.toString().contains(Messages.getString("CryptoObjectParser.Keystore.Incomplete")));
+            assertEquals(KeystoreDecoder.BKS_MIME, new KeystoreDetector().detect(TikaInputStream.get(bks), new Metadata()));
+
+            // a truncated keystore keeps the entries already decoded
+            metadata = new Metadata();
+            handler = new BodyContentHandler();
+            parseCollectingEmbedded(Arrays.copyOf(bks, bks.length / 2), metadata, handler);
+            assertEquals("BKS", metadata.get("crypto:keystore:format"));
+            assertTrue(handler.toString().contains(Messages.getString("CryptoObjectParser.Keystore.Incomplete")));
+        }
+
+        // other data is not detected as a keystore
+        assertEquals(MediaType.OCTET_STREAM, new KeystoreDetector().detect(TikaInputStream.get(cert.getEncoded()), new Metadata()));
+        assertEquals(MediaType.OCTET_STREAM, new KeystoreDetector().detect(TikaInputStream.get(new byte[64]), new Metadata()));
+    }
+
+    private static byte[] safeEncoded(X509CertificateHolder cert) {
+        try {
+            return cert.getEncoded();
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     @Test
