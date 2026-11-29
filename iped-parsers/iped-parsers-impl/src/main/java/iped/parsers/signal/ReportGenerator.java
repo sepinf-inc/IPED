@@ -12,6 +12,7 @@ import java.util.TimeZone;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import org.apache.tika.metadata.Metadata;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -20,6 +21,7 @@ import iped.parsers.util.ChatUtil;
 import iped.parsers.util.Messages;
 import iped.parsers.util.Util;
 import iped.properties.BasicProps;
+import iped.properties.ExtraProperties;
 import iped.utils.EmojiUtil;
 import iped.utils.IOUtil;
 
@@ -491,8 +493,28 @@ public class ReportGenerator {
         if (info.length() > 0)
             // On its own line: the media above already ends one
             out.append("<span class=\"info\">").append(escapeHtml(info.toString())).append("</span><br/>\n");
+        printTranscription(out, item);
         if (a.getCaption() != null && !a.getCaption().isBlank())
             out.append(format(a.getCaption())).append("<br/>\n");
+    }
+
+    /** The transcription the processing made of the audio, as the other chats show it. */
+    private static void printTranscription(StringBuilder out, IItemReader item) {
+        Metadata metadata = item != null ? item.getMetadata() : null;
+        String transcription = metadata != null ? metadata.get(ExtraProperties.TRANSCRIPT_ATTR) : null;
+        if (transcription == null)
+            return;
+        out.append("<span class=\"transcriptTitle\">")
+                .append(escapeHtml(Messages.getString("ReportGenerator.TranscriptionTitle")));
+        String confidence = metadata.get(ExtraProperties.CONFIDENCE_ATTR);
+        if (confidence != null) {
+            try {
+                out.append(" [").append((int) (Float.parseFloat(confidence) * 100)).append("%]");
+            } catch (NumberFormatException e) {
+                // Shown without the score
+            }
+        }
+        out.append(": </span><i>").append(format(transcription)).append("</i><br/>\n");
     }
 
     private static String stateNote(SignalAttachment.State state) {

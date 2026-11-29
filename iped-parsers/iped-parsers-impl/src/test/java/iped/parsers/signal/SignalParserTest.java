@@ -688,4 +688,39 @@ public class SignalParserTest extends AbstractPkgTest {
                         .filter(t -> t.equals(SignalParser.SIGNAL_CHAT.toString()))
                         .count());
     }
+
+    public void testVoiceNoteShowsItsTranscription() throws Exception {
+        // The processing transcribes the audio before the chat is built: as in the other
+        // chats, the text is shown under the voice note
+        Metadata audioMeta = new Metadata();
+        audioMeta.set(iped.properties.ExtraProperties.TRANSCRIPT_ATTR, "bom dia tudo bem");
+        audioMeta.set(iped.properties.ExtraProperties.CONFIDENCE_ATTR, "0.87");
+        iped.data.IItemReader audio = org.mockito.Mockito.mock(iped.data.IItemReader.class);
+        org.mockito.Mockito.when(audio.getMetadata()).thenReturn(audioMeta);
+
+        SignalAttachment voiceNote = new SignalAttachment();
+        voiceNote.setContentType("audio/aac");
+        voiceNote.setVoiceNote(true);
+        voiceNote.setState(SignalAttachment.State.DECRYPTED);
+        voiceNote.setItem(audio);
+        SignalMessage m = new SignalMessage();
+        m.setMessageType(SignalMessage.MessageType.INCOMING);
+        m.getAttachments().add(voiceNote);
+        SignalChat chat = new SignalChat();
+        chat.setId(45L);
+        chat.setContact(new SignalContact(45L, "+5511999990045", null, null, null, null, null));
+        chat.setMessages(new java.util.ArrayList<>(java.util.List.of(m)));
+
+        String html = new String(new ReportGenerator().generateChatHtml(chat),
+                java.nio.charset.StandardCharsets.UTF_8);
+        assertTrue("The transcription must be shown", html.contains("<i>bom dia tudo bem</i>"));
+        assertTrue("With its confidence", html.contains("[87%]"));
+    }
+
+    public void testVoiceNoteIsNamedWithTheAacExtension() {
+        // Signal records voice notes as audio/aac, which Tika knows as audio/x-aac
+        assertEquals(".aac", SignalAttachmentCryptoParser.extensionOf("audio/aac"));
+        assertEquals(".pdf", SignalAttachmentCryptoParser.extensionOf("application/pdf"));
+        assertEquals("", SignalAttachmentCryptoParser.extensionOf(null));
+    }
 }

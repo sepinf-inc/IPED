@@ -17,6 +17,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -337,11 +338,22 @@ public class SignalAttachmentCryptoParser extends AbstractParser {
     }
 
     /** The usual extension of a media type, e.g. ".jpg", or none. */
-    private static String extensionOf(String contentType) {
+    static String extensionOf(String contentType) {
         if (contentType == null || contentType.isBlank())
             return "";
+        String type = contentType.strip().toLowerCase(Locale.ROOT);
+        String extension = registeredExtension(type);
+        // Some types Signal records are registered in Tika only by their x- name, as
+        // audio/aac of the voice notes, known as audio/x-aac
+        int slash = type.indexOf('/');
+        if (extension.isEmpty() && slash > 0 && !type.startsWith("x-", slash + 1))
+            extension = registeredExtension(type.substring(0, slash + 1) + "x-" + type.substring(slash + 1));
+        return extension;
+    }
+
+    private static String registeredExtension(String contentType) {
         try {
-            return TikaConfig.getDefaultConfig().getMimeRepository().forName(contentType.strip()).getExtension();
+            return TikaConfig.getDefaultConfig().getMimeRepository().forName(contentType).getExtension();
         } catch (MimeTypeException | RuntimeException e) {
             return "";
         }
