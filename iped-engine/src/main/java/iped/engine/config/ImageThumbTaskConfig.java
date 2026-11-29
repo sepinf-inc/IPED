@@ -14,18 +14,21 @@ public class ImageThumbTaskConfig extends AbstractTaskPropertiesConfig {
 
     private static final String CONFIG_FILE = "ImageThumbsConfig.txt"; //$NON-NLS-1$
 
+    public static final int DEFAULT_THUMB_SIZE = 256;
+
     private boolean enableExternalConv = true;
     private boolean useGraphicsMagick = false;
     private boolean extractThumb = true;
     private boolean logGalleryRendering = false;
     private int minTimeout = 20;
     private int timeoutPerMB = 2;
-    private int thumbSize = 256;
+    private int thumbSize = DEFAULT_THUMB_SIZE;
     private int galleryThreads = 1;
     private int lowResDensity = 96;
     private int highResDensity = 250;
     private int maxMPixelsInMemory = 32;
     private int maxViewImageSize = 2400;
+    private int compression = 60;
     private final Set<String> mimesToCreateView = new HashSet<String>();
 
     public boolean isEnableExternalConv() {
@@ -56,6 +59,10 @@ public class ImageThumbTaskConfig extends AbstractTaskPropertiesConfig {
         return thumbSize;
     }
 
+    public void setThumbSize(int value) {
+        this.thumbSize = value;
+    }
+
     public int getGalleryThreads() {
         return galleryThreads;
     }
@@ -74,6 +81,10 @@ public class ImageThumbTaskConfig extends AbstractTaskPropertiesConfig {
 
     public int getMaxViewImageSize() {
         return maxViewImageSize;
+    }
+
+    public int getCompression() {
+        return compression;
     }
 
     public Set<String> getMimesToCreateView() {
@@ -150,6 +161,11 @@ public class ImageThumbTaskConfig extends AbstractTaskPropertiesConfig {
         value = properties.getProperty("maxMPixelsInMemory"); //$NON-NLS-1$
         if (value != null && !value.trim().isEmpty()) {
             maxMPixelsInMemory = Integer.valueOf(value.trim());
+        }
+
+        value = properties.getProperty("compression");
+        if (value != null && !value.trim().isEmpty()) {
+            compression = Integer.valueOf(value.trim());
         }
 
         value = properties.getProperty("mimesToCreateView");

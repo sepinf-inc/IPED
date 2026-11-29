@@ -1,22 +1,23 @@
 package iped.properties;
 
-import org.apache.tika.config.TikaConfig;
 import org.apache.tika.mime.MediaType;
 import org.apache.tika.mime.MediaTypeRegistry;
 
+import iped.content.TikaManager;
 import iped.data.IItemReader;
 
 public class MediaTypes {
 
     public static final MediaType METADATA_ENTRY = MediaType.application("x-metadata-entry"); //$NON-NLS-1$
-    public static final MediaType UFED_EMAIL_MIME = MediaType.parse("message/x-ufed-email"); //$NON-NLS-1$
-    public static final MediaType UFED_MESSAGE_ATTACH_MIME = MediaType.parse("message/x-ufed-attachment"); //$NON-NLS-1$
     public static final MediaType CHAT_MESSAGE_MIME = MediaType.parse("message/x-chat-message"); //$NON-NLS-1$
+    public static final MediaType UFED_EMAIL_MIME = MediaType.application("x-ufed-email");
     public static final MediaType UFED_MESSAGE_MIME = MediaType.application("x-ufed-instantmessage"); //$NON-NLS-1$
+    public static final MediaType UFED_ATTACHMENT_MIME = MediaType.application("x-ufed-attachment");
     public static final MediaType UFED_CALL_MIME = MediaType.application("x-ufed-call"); //$NON-NLS-1$
     public static final MediaType UFED_SMS_MIME = MediaType.application("x-ufed-sms"); //$NON-NLS-1$
     public static final MediaType UFED_MMS_MIME = MediaType.application("x-ufed-mms"); //$NON-NLS-1$
     public static final MediaType UFED_CONTACT_MIME = MediaType.application("x-ufed-contact"); //$NON-NLS-1$
+    public static final MediaType UFED_USER_ACCOUNT_MIME = MediaType.application("x-ufed-useraccount");
     public static final MediaType UFED_DEVICE_INFO = MediaType.application("x-ufed-deviceinfo"); //$NON-NLS-1$
     public static final MediaType UNALLOCATED = MediaType.application("x-unallocated"); //$NON-NLS-1$
     public static final MediaType OUTLOOK_MSG = MediaType.application("vnd.ms-outlook");
@@ -37,17 +38,8 @@ public class MediaTypes {
 
     public static final String UFED_MIME_PREFIX = "x-ufed-"; //$NON-NLS-1$
 
-    private static MediaTypeRegistry mediaTypeRegistry;
-
     public static MediaTypeRegistry getMediaTypeRegistry() {
-        if (mediaTypeRegistry == null) {
-            synchronized (MediaTypes.class) {
-                if (mediaTypeRegistry == null) {
-                    mediaTypeRegistry = TikaConfig.getDefaultConfig().getMediaTypeRegistry();
-                }
-            }
-        }
-        return mediaTypeRegistry;
+        return TikaManager.getTikaConfig().getMediaTypeRegistry();
     }
 
     public static MediaType normalize(MediaType type) {

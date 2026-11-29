@@ -9,13 +9,17 @@ import java.awt.RenderingHints;
 import java.awt.color.ColorSpace;
 import java.awt.image.BufferedImage;
 import java.awt.image.ColorConvertOp;
+import java.awt.image.ColorModel;
 import java.awt.image.DataBufferByte;
+import java.awt.image.WritableRaster;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -27,14 +31,15 @@ import javax.imageio.ImageIO;
 import javax.imageio.ImageReadParam;
 import javax.imageio.ImageReader;
 import javax.imageio.ImageTypeSpecifier;
+import javax.imageio.ImageWriteParam;
 import javax.imageio.ImageWriter;
 import javax.imageio.metadata.IIOMetadata;
 import javax.imageio.metadata.IIOMetadataNode;
-import javax.imageio.plugins.jpeg.JPEGImageWriteParam;
 import javax.imageio.spi.IIORegistry;
 import javax.imageio.spi.ImageReaderSpi;
 import javax.imageio.stream.ImageInputStream;
 import javax.imageio.stream.ImageOutputStream;
+import javax.imageio.stream.MemoryCacheImageOutputStream;
 
 import org.w3c.dom.Element;
 import org.w3c.dom.NamedNodeMap;
@@ -125,6 +130,10 @@ public class ImageUtil {
 
     public static BufferedImage getSubSampledImage(InputStream inputStream, int size) {
         return doGetSubSampledImage(inputStream, size, null, null);
+    }
+
+    public static BufferedImage getSubSampledImage(InputStream inputStream, int size, String mimeType) {
+        return doGetSubSampledImage(inputStream, size, null, mimeType);
     }
 
     public static BufferedImage getSubSampledImage(File file, int size, String mimeType) {
@@ -390,7 +399,7 @@ public class ImageUtil {
      *
      * @return Array com {BufferedImage, String}
      */
-    public static Object[] readJpegWithMetaData(File inFile) throws IOException {
+    public static Object[] readJpegWithMetaData(Object inFile) throws IOException {
         ImageReader reader = null;
         ImageInputStream iis = null;
         try {
@@ -533,7 +542,7 @@ public class ImageUtil {
         return result;
     }
 
-    public static List<BufferedImage> getFrames(File videoFramesFile) throws IOException {
+    public static List<BufferedImage> getFrames(Object videoFramesFile) throws IOException {
         Object[] read = ImageUtil.readJpegWithMetaData(videoFramesFile);
         if (read != null && read.length == 2) {
             String videoComment = (String) read[1];
@@ -607,10 +616,12 @@ public class ImageUtil {
     /**
      * Grava uma imagem JPEG e insere um comentário nos metadados da imagem.
      */
-    public static void saveJpegWithMetadata(BufferedImage img, File outFile, String data) throws IOException {
+    public static void saveJpegWithMetadata(BufferedImage img, File outFile, String data, int compression) throws IOException {
         ImageWriter writer = ImageIO.getImageWritersBySuffix("jpeg").next(); //$NON-NLS-1$
-        JPEGImageWriteParam jpegParams = (JPEGImageWriteParam) writer.getDefaultWriteParam();
-        IIOMetadata imageMetadata = writer.getDefaultImageMetadata(new ImageTypeSpecifier(img), jpegParams);
+        ImageWriteParam jpgWriteParam = writer.getDefaultWriteParam();
+        jpgWriteParam.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
+        jpgWriteParam.setCompressionQuality(compression / 100f);
+        IIOMetadata imageMetadata = writer.getDefaultImageMetadata(new ImageTypeSpecifier(img), jpgWriteParam);
 
         Element tree = (Element) imageMetadata.getAsTree("javax_imageio_jpeg_image_1.0"); //$NON-NLS-1$
         NodeList comNL = tree.getElementsByTagName("com"); //$NON-NLS-1$
@@ -628,7 +639,7 @@ public class ImageUtil {
         IIOImage iioimage = new IIOImage(img, null, imageMetadata);
         ImageOutputStream os = ImageIO.createImageOutputStream(outFile);
         writer.setOutput(os);
-        writer.write(null, iioimage, jpegParams);
+        writer.write(null, iioimage, jpgWriteParam);
         os.close();
         writer.dispose();
     }
@@ -680,6 +691,17 @@ public class ImageUtil {
             }
         }
         return true;
+    }
+
+    public static void writeCompressedJPG(BufferedImage img, OutputStream baos, int compression) throws IOException {
+        ImageWriter jpgWriter = ImageIO.getImageWritersByFormatName("jpg").next();
+        ImageWriteParam jpgWriteParam = jpgWriter.getDefaultWriteParam();
+        jpgWriteParam.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
+        jpgWriteParam.setCompressionQuality(compression / 100f);
+        jpgWriter.setOutput(new MemoryCacheImageOutputStream(baos));
+        IIOImage outputImage = new IIOImage(img, null, null);
+        jpgWriter.write(null, outputImage, jpgWriteParam);
+        jpgWriter.dispose();        
     }
 
     /**
@@ -804,5 +826,39 @@ public class ImageUtil {
             }
         }
         pluginsPriorityUpdated = true;
+    }
+
+    public static BufferedImage cloneImage(BufferedImage source) {
+        if (source == null) {
+            return null;
+        }
+
+        ColorModel cm = source.getColorModel();
+        boolean isAlphaPremultiplied = cm.isAlphaPremultiplied();
+        WritableRaster raster = source.copyData(null);
+
+        return new BufferedImage(cm, raster, isAlphaPremultiplied, null);
+    }
+
+    /**
+     * Checks if a given byte array represents a structurally valid image.
+     * 
+     * @param imageData The byte array of the image/thumbnail.
+     * @return true if the image is valid and can be decoded, false otherwise.
+     */
+    public static boolean isImageValid(byte[] imageData) {
+        if (imageData == null || imageData.length < 10) {
+            return false;
+        }
+
+        try (InputStream is = new ByteArrayInputStream(imageData)) {
+            // ImageIO.read returns a BufferedImage if successful,
+            // or null if no registered ImageReader claims to be able to read the stream.
+            return ImageIO.read(is) != null;
+        } catch (Exception e) {
+            // Any parsing error (like unexpected EOF from carved fragments) means it's
+            // structurally invalid
+            return false;
+        }
     }
 }
