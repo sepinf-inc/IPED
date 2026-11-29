@@ -83,6 +83,10 @@ public class PDFTextParserSignatureTest extends TestCase {
         assertEquals("/M", metadata.get(SignatureMetadata.DATE_SOURCE));
         assertEquals("true", metadata.get(SignatureMetadata.COVERS_WHOLE_DOCUMENT));
         assertEquals("Alice Example (TEST)", metadata.get(SignatureMetadata.SIGNER_NAME));
+        // the document is linked to the certificate of its signer, as identified in the signature
+        String[] links = metadata.getValues(ExtraProperties.LINKED_ITEMS);
+        assertEquals(1, links.length);
+        assertTrue(links[0], links[0].contains("issuerNameHash") && links[0].contains("serialNumberHex:1001"));
         assertTrue(metadata.get(SignatureMetadata.SIGNER_SUBJECT_DN).contains("CN=Alice Example (TEST)"));
         assertTrue(metadata.get(SignatureMetadata.ISSUER_DN).contains("CN=Synthetic Test Root CA"));
         assertEquals("77382817ea280a2ed4ba9b4872d63f735c88931d43d034325324ede9d9e1cbfe",
