@@ -468,8 +468,10 @@ public class ReportGenerator {
         String source = link && decrypted ? Util.getSourceFileIfExists(item).orElse("") : null;
 
         DomContent media;
-        if (att.isVoiceNote() || contentType.startsWith("audio")) {
-            media = each(plain(Messages.getString("UfedChatParser.AudioMessageTitle")), br(),
+        boolean audio = att.isVoiceNote() || contentType.startsWith("audio");
+        if (audio) {
+            // As the WhatsApp report: the title, the player and its transcription below
+            media = each(span(Messages.getString("UfedChatParser.AudioMessageTitle")), br(),
                     playable(div().withClasses("audioImg", exportPath != null ? "iped-audio" : null).withTitle("Audio"),
                             exportPath, source));
         } else if (contentType.startsWith("video")) {
@@ -495,8 +497,10 @@ public class ReportGenerator {
                     .withName(hash), open);
         }
 
-        // Name, type and size, and why the file is not shown when it is not
+        // Name, type and size, and why the file is not shown when it is not. A voice note
+        // that plays has nothing to add, as in the WhatsApp report
         StringBuilder info = new StringBuilder();
+        boolean playsAlone = audio && exportPath != null && (att.getFileName() == null || att.getFileName().isBlank());
         if (att.getFileName() != null && !att.getFileName().isBlank())
             info.append(att.getFileName().strip());
         else if (att.isSticker())
@@ -510,9 +514,9 @@ public class ReportGenerator {
             info.append(" - ").append(note);
         boolean caption = att.getCaption() != null && !att.getCaption().isBlank();
         return each(media,
-                // On its own line: the media above already ends one
-                info.length() > 0 ? each(info(info.toString()), br()) : null,
                 transcription(item),
+                // On its own line: the media above already ends one
+                info.length() > 0 && !playsAlone ? each(info(info.toString()), br()) : null,
                 caption ? each(rawHtml(format(att.getCaption())), br()) : null);
     }
 
