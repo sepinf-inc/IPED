@@ -53,7 +53,7 @@
         <telegram.version>1.0.16</telegram.version>
         <twelvemonkeys.version>3.15.0</twelvemonkeys.version>
         <bencode.version>1.4.1</bencode.version>
-        <bouncycastle.version>1.80</bouncycastle.version>
+        <bouncycastle.version>1.87</bouncycastle.version>
     </properties>
 
     <repositories>
