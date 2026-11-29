@@ -40,6 +40,7 @@ import iped.exception.ParseException;
 import iped.exception.QueryNodeException;
 import iped.parsers.ares.AresParser;
 import iped.parsers.emule.KnownMetParser;
+import iped.parsers.security.CryptoObjectLinks;
 import iped.parsers.shareaza.ShareazaLibraryDatParser;
 import iped.properties.BasicProps;
 import iped.properties.ExtraProperties;
@@ -115,6 +116,15 @@ public class ReferencedByTableModel extends BaseTableModel {
             String appIdQuery = QueryBuilder.escape(JumpListTask.JUMPLIST_PROGRAM_APP_IDS) + ":" + appId;
             try {
                 queryBuilder.add(b.getQuery(ExtraProperties.LINKED_ITEMS + ":\"" + appIdQuery + "\""), Occur.SHOULD);
+            } catch (ParseException | QueryNodeException e) {
+                e.printStackTrace();
+            }
+        }
+
+        // crypto objects referenced by their identifiers: the linkedItems query is rebuilt from the item metadata
+        for (String cryptoQuery : CryptoObjectLinks.getReferencedByQueries(doc::getValues)) {
+            try {
+                queryBuilder.add(b.getQuery(ExtraProperties.LINKED_ITEMS + ":\"" + QueryBuilder.escape(cryptoQuery) + "\""), Occur.SHOULD);
             } catch (ParseException | QueryNodeException e) {
                 e.printStackTrace();
             }
