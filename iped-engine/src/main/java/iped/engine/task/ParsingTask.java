@@ -60,6 +60,7 @@ import iped.data.ICaseData;
 import iped.data.IItem;
 import iped.data.IItemReader;
 import iped.engine.cache.CacheProvider;
+import iped.engine.cache.ThumbCacheEntry;
 import iped.engine.config.CacheConfig;
 import iped.engine.config.CategoryToExpandConfig;
 import iped.engine.config.Configuration;
@@ -143,6 +144,8 @@ import iped.utils.IOUtil;
 public class ParsingTask extends ThumbTask implements EmbeddedDocumentExtractor {
 
     private static Logger LOGGER = LoggerFactory.getLogger(ParsingTask.class);
+
+    private static final String PDF_MIME = "application/pdf";
 
     public static final String ENCRYPTED = "encrypted"; //$NON-NLS-1$
     public static final String HAS_SUBITEM = "hasSubitem"; //$NON-NLS-1$
@@ -361,6 +364,39 @@ public class ParsingTask extends ThumbTask implements EmbeddedDocumentExtractor 
         return autoParser.hasSpecificParser(evidence.getMetadata());
     }
 
+    /**
+     * PDF thumbs are created by the PDF parser when external parsing is enabled,
+     * instead of by DocThumbTask. This enables, for a PDF item, the same cache used
+     * by that task. Returns false if the cache is not applicable.
+     */
+    private boolean initPdfThumbCache(IItem evidence) {
+        if (!Boolean.valueOf(System.getProperty(PDFTextParser.CREATE_THUMB)) || !PDF_MIME.equals(evidence.getMediaType().toString())) {
+            return false;
+        }
+        initThumbCache(ConfigurationManager.get(), DocThumbTask.CACHE_NAME, System.getProperty(PDFTextParser.THUMB_SIZE));
+        return true;
+    }
+
+    /**
+     * Sets the PDF thumb created for the same file in another case, if there is
+     * one in the cache.
+     */
+    private boolean useCachedPdfThumb(IItem evidence) {
+        try {
+            if (initPdfThumbCache(evidence)) {
+                ThumbCacheEntry cached = getCachedThumb(evidence);
+                if (cached != null) {
+                    applyCachedThumb(evidence, cached);
+                    updateHasThumb(evidence);
+                    return true;
+                }
+            }
+        } catch (Throwable e) {
+            LOGGER.warn("Error using cached thumb of " + evidence, e);
+        }
+        return false;
+    }
+
     private void safeProcess() throws Exception {
 
         if (this.extractEmbedded) {
@@ -383,7 +419,7 @@ public class ParsingTask extends ThumbTask implements EmbeddedDocumentExtractor 
         if (evidence.getHashValue() != null && evidence.getLength() != null && evidence.getLength() > 0) {
             try {
                 File thumbFile = getThumbFile(evidence);
-                if (!hasThumb(evidence, thumbFile)) {
+                if (!hasThumb(evidence, thumbFile) && !useCachedPdfThumb(evidence)) {
                     context.set(ComputeThumb.class, new ComputeThumb());
                 }
             } catch (Exception e1) {
@@ -459,6 +495,11 @@ public class ParsingTask extends ThumbTask implements EmbeddedDocumentExtractor 
                 if (evidence.getHash() != null) {
                     File thumbFile = getThumbFile(evidence);
                     saveThumb(evidence, thumbFile);
+                    if (evidence.getThumb().length > 0 && initPdfThumbCache(evidence)) {
+                        ThumbCacheEntry entry = new ThumbCacheEntry();
+                        entry.thumb = evidence.getThumb();
+                        cacheThumb(evidence, entry);
+                    }
                 }
             } catch (Throwable t) {
                 LOGGER.warn("Error saving thumb of " + evidence.toString(), t);

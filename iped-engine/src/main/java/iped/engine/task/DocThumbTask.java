@@ -50,7 +50,7 @@ import iped.viewers.util.LibreOfficeFinder;
 
 public class DocThumbTask extends ThumbTask {
 
-    private static final String CACHE_NAME = "DocThumbCache";
+    static final String CACHE_NAME = "DocThumbCache";
 
     private static final String thumbTimeout = ImageThumbTask.THUMB_TIMEOUT;
 
