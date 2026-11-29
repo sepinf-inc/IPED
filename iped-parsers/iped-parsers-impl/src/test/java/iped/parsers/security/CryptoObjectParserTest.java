@@ -3,6 +3,7 @@ package iped.parsers.security;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
@@ -36,8 +37,14 @@ import org.bouncycastle.asn1.x500.X500Name;
 import org.bouncycastle.asn1.x509.AlgorithmIdentifier;
 import org.bouncycastle.cert.X509CertificateHolder;
 import org.bouncycastle.cert.X509v2CRLBuilder;
+import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder;
+import org.bouncycastle.cms.CMSProcessableByteArray;
+import org.bouncycastle.cms.CMSSignedDataGenerator;
+import org.bouncycastle.cms.jcajce.JcaSignerInfoGeneratorBuilder;
 import org.bouncycastle.jce.provider.BouncyCastleProvider;
+import org.bouncycastle.operator.ContentSigner;
 import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder;
+import org.bouncycastle.operator.jcajce.JcaDigestCalculatorProviderBuilder;
 import org.junit.Test;
 import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
@@ -45,6 +52,7 @@ import org.xml.sax.SAXException;
 import iped.parsers.security.detector.ASN1SequenceDetector;
 import iped.parsers.security.detector.PemDetector;
 import iped.parsers.standard.StandardParser;
+import iped.parsers.util.CertificateUtils;
 import iped.parsers.util.Messages;
 import junit.framework.TestCase;
 
@@ -87,6 +95,24 @@ public class CryptoObjectParserTest extends TestCase {
             assertEquals("2021-07-01T17:28:38Z", metadata.get("crypto:certificate:notAfter"));
             assertEquals("C=BR,ST=Brasília,L=Asa Sul,O=Polícia Federal,OU=PF,CN=pf.gov.br,E=guilhermeandreuce@gmail.com", metadata.get("crypto:certificate:subject"));
             assertEquals("C=BR,ST=Brasília,L=Asa Sul,O=Polícia Federal,OU=PF,CN=pf.gov.br,E=guilhermeandreuce@gmail.com", metadata.get("crypto:certificate:issuer"));
+
+            byte[] certBytes;
+            try (InputStream certStream = getStream("test-files/test_serverCert.der")) {
+                certBytes = certStream.readAllBytes();
+            }
+            X509CertificateHolder holder = new X509CertificateHolder(certBytes);
+
+            assertEquals(CryptoObjectParser.TYPE_CERTIFICATE, metadata.get(CryptoObjectParser.META_OBJECT_TYPE));
+            assertEquals(CertificateUtils.digestHex("SHA-1", certBytes), metadata.get("crypto:certificate:fingerprint:sha1"));
+            assertEquals(CertificateUtils.digestHex("SHA-256", certBytes), metadata.get("crypto:certificate:fingerprint:sha256"));
+            assertEquals(CertificateUtils.getPublicKeyId(holder.getSubjectPublicKeyInfo()), metadata.get(CryptoObjectParser.META_PUBLIC_KEY_ID));
+            assertEquals(new BigInteger("12677675471164634689").toString(16).toUpperCase(), metadata.get("crypto:certificate:serialNumberHex"));
+            assertEquals("pf.gov.br", metadata.get("crypto:certificate:subjectCommonName"));
+            assertEquals("guilhermeandreuce@gmail.com", metadata.get("crypto:certificate:email"));
+            assertEquals("RSA", metadata.get("crypto:certificate:publicKey:algorithm"));
+            assertEquals("true", metadata.get("crypto:certificate:selfSigned"));
+            assertTrue(hts.contains(Messages.getString("CryptoObjectParser.Cert.FingerprintSHA256")));
+            assertTrue(hts.contains(Messages.getString("CryptoObjectParser.RawData")));
         }
     }
 
@@ -206,7 +232,9 @@ public class CryptoObjectParserTest extends TestCase {
         ContentHandler handler = new BodyContentHandler();
         parseCollectingEmbedded(crl, metadata, handler);
 
-        assertEquals("X509CRL", metadata.get("crypto:object:class"));
+        assertEquals(CryptoObjectParser.TYPE_CRL, metadata.get(CryptoObjectParser.META_OBJECT_TYPE));
+        assertEquals("0", metadata.get("crypto:crl:revokedCount"));
+        assertEquals("SHA256WITHRSA", metadata.get("crypto:crl:signatureAlgorithm"));
         assertEquals("CN=Test CA", metadata.get("crypto:crl:issuer"));
         assertEquals("2021-06-01T17:28:38Z", metadata.get("crypto:crl:thisUpdate"));
         assertNull(metadata.get("crypto:crl:nextUpdate"));
@@ -238,7 +266,7 @@ public class CryptoObjectParserTest extends TestCase {
         Metadata metadata = new Metadata();
         List<byte[]> embedded = parseCollectingEmbedded(data, metadata, new BodyContentHandler());
 
-        assertEquals("ContentInfo", metadata.get("crypto:object:class"));
+        assertEquals(CryptoObjectParser.TYPE_CMS, metadata.get(CryptoObjectParser.META_OBJECT_TYPE));
         assertEquals("signedAndEnvelopedData", metadata.get("crypto:cms:contentType"));
         assertEquals(1, embedded.size());
         assertTrue(Arrays.equals(certBytes, embedded.get(0)));
@@ -253,8 +281,72 @@ public class CryptoObjectParserTest extends TestCase {
         ContentHandler handler = new BodyContentHandler();
         parseCollectingEmbedded(pem.getBytes(StandardCharsets.US_ASCII), metadata, handler);
 
-        assertEquals("Unknown", metadata.get("crypto:object:class"));
+        assertEquals(CryptoObjectParser.TYPE_UNKNOWN, metadata.get(CryptoObjectParser.META_OBJECT_TYPE));
         assertTrue(handler.toString().contains(Messages.getString("CryptoObjectParser.UnknownObjectType", "UNKNOWN OBJECT")));
+    }
+
+    @Test
+    public void testKeysAndSignedData() throws Exception {
+        TimeZone.setDefault(TimeZone.getTimeZone("UTC"));
+
+        KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
+        generator.initialize(2048);
+        KeyPair keyPair = generator.generateKeyPair();
+        ContentSigner signer = new JcaContentSignerBuilder("SHA256withRSA").build(keyPair.getPrivate());
+
+        X500Name name = new X500Name("CN=Test Signer");
+        X509CertificateHolder cert = new JcaX509v3CertificateBuilder(name, BigInteger.valueOf(0x1234), new Date(1622568518000L),
+                new Date(1625160518000L), name, keyPair.getPublic()).build(signer);
+        String publicKeyId = CertificateUtils.getPublicKeyId(cert.getSubjectPublicKeyInfo());
+
+        // private key
+        Metadata metadata = new Metadata();
+        parseCollectingEmbedded(keyPair.getPrivate().getEncoded(), metadata, new BodyContentHandler());
+        assertEquals(CryptoObjectParser.TYPE_PRIVATE_KEY, metadata.get(CryptoObjectParser.META_OBJECT_TYPE));
+        assertEquals("RSA", metadata.get("crypto:key:algorithm"));
+        assertEquals("2048", metadata.get("crypto:key:keySize"));
+        assertEquals("false", metadata.get("crypto:key:encrypted"));
+        assertEquals(publicKeyId, metadata.get(CryptoObjectParser.META_PUBLIC_KEY_ID));
+
+        // public key
+        metadata = new Metadata();
+        parseCollectingEmbedded(keyPair.getPublic().getEncoded(), metadata, new BodyContentHandler());
+        assertEquals(CryptoObjectParser.TYPE_PUBLIC_KEY, metadata.get(CryptoObjectParser.META_OBJECT_TYPE));
+        assertEquals("2048", metadata.get("crypto:key:keySize"));
+        assertEquals(publicKeyId, metadata.get(CryptoObjectParser.META_PUBLIC_KEY_ID));
+
+        // certificate
+        metadata = new Metadata();
+        parseCollectingEmbedded(cert.getEncoded(), metadata, new BodyContentHandler());
+        assertEquals(publicKeyId, metadata.get(CryptoObjectParser.META_PUBLIC_KEY_ID));
+        assertEquals("1234", metadata.get("crypto:certificate:serialNumberHex"));
+        assertEquals("2048", metadata.get("crypto:certificate:publicKey:keySize"));
+        assertEquals("true", metadata.get("crypto:certificate:selfSigned"));
+        assertEquals("false", metadata.get("crypto:certificate:isCA"));
+
+        // signed data with attached content
+        byte[] content = "signed content".getBytes(StandardCharsets.US_ASCII);
+        CMSSignedDataGenerator cmsGenerator = new CMSSignedDataGenerator();
+        cmsGenerator.addSignerInfoGenerator(
+                new JcaSignerInfoGeneratorBuilder(new JcaDigestCalculatorProviderBuilder().build()).build(signer, cert));
+        cmsGenerator.addCertificate(cert);
+        byte[] signedData = cmsGenerator.generate(new CMSProcessableByteArray(content), true).getEncoded();
+
+        metadata = new Metadata();
+        ContentHandler handler = new BodyContentHandler();
+        List<byte[]> embedded = parseCollectingEmbedded(signedData, metadata, handler);
+
+        assertEquals(CryptoObjectParser.TYPE_CMS, metadata.get(CryptoObjectParser.META_OBJECT_TYPE));
+        assertEquals("signedData", metadata.get("crypto:cms:contentType"));
+        assertEquals("false", metadata.get("crypto:cms:detached"));
+        assertEquals("CN=Test Signer", metadata.get("crypto:cms:signers"));
+        assertEquals("1234", metadata.get("crypto:cms:signer:serialNumber"));
+        assertEquals("SHA256", metadata.get("crypto:cms:digestAlgorithm"));
+        assertNotNull(metadata.get("crypto:cms:signingTime"));
+        assertEquals(2, embedded.size());
+        assertTrue(Arrays.equals(cert.getEncoded(), embedded.get(0)));
+        assertTrue(Arrays.equals(content, embedded.get(1)));
+        assertTrue(handler.toString().contains(Messages.getString("CryptoObjectParser.CMS.SigningTime")));
     }
 
     @Test
