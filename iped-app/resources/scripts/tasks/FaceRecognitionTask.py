@@ -234,13 +234,17 @@ class FaceRecognitionTask:
     def toKnnVectors(self, encodings):
         return [javaConverter.toKnnVector(np.array(e)) for e in encodings]
 
+    # The settings that change the results are part of the key, because the cache can be shared by different cases
+    def cacheKey(self, hash):
+        return '{}/{}/{}:{}'.format(detection_model, max_size, up_sampling, hash)
+
     def cacheResults(self, hash, locations, encodings, count):
         entry = {
             'face_locations': locations,
             'face_encodings': encodings,
             'face_count': count
         }
-        cache.put(hash, entry)
+        cache.put(self.cacheKey(hash), entry)
     
     # This function is executed on all case items
     def process(self, item):
@@ -267,7 +271,7 @@ class FaceRecognitionTask:
             return
 
         # reuse cached results
-        cacheEntry = cache.get(hash)
+        cacheEntry = cache.get(self.cacheKey(hash))
         if cacheEntry is not None:
             face_locations = cacheEntry['face_locations']
             face_encodings = cacheEntry['face_encodings']

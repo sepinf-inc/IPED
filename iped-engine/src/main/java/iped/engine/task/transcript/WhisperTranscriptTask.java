@@ -136,6 +136,11 @@ public class WhisperTranscriptTask extends Wav2Vec2TranscriptTask {
     }
 
     @Override
+    protected String getModelName() {
+        return transcriptConfig.getWhisperModel();
+    }
+
+    @Override
     protected TextAndScore transcribeAudio(File tmpFile) throws Exception {
         return transcribeWavPart(tmpFile);
     }
