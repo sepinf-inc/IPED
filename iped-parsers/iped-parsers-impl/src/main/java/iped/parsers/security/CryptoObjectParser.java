@@ -22,6 +22,7 @@ import java.security.cert.X509Certificate;
 import java.text.DateFormat;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Date;
 import java.util.HashMap;
@@ -69,6 +70,7 @@ import org.bouncycastle.asn1.x500.style.IETFUtils;
 import org.bouncycastle.asn1.x509.AuthorityKeyIdentifier;
 import org.bouncycastle.asn1.x509.CRLNumber;
 import org.bouncycastle.asn1.x509.Certificate;
+import org.apache.tika.config.Field;
 import org.bouncycastle.asn1.x509.Extension;
 import org.bouncycastle.asn1.x509.Extensions;
 import org.bouncycastle.asn1.x509.GeneralName;
@@ -120,6 +122,23 @@ public class CryptoObjectParser extends AbstractParser {
     private static final long serialVersionUID = 5607548651956823436L;
 
     private static final Logger logger = LoggerFactory.getLogger(CryptoObjectParser.class);
+
+    /**
+     * Passwords tried to open the encrypted content of PKCS#12 containers, most common first: an empty password and the
+     * default password of Java keystores and truststores.
+     */
+    private static final char[][] CONTAINER_PASSWORDS = { {}, "changeit".toCharArray() };
+
+    /**
+     * If the certificates and keys of Java and Bouncy Castle keystores are extracted as subitems. It can be disabled to
+     * avoid extracting the many certificates of truststores like cacerts.
+     */
+    private boolean expandKeystores = true;
+
+    @Field
+    public void setExpandKeystores(boolean value) {
+        this.expandKeystores = value;
+    }
 
     private static final Set<MediaType> SUPPORTED_TYPES = MediaType.set(//
             PemUtils.PEM_MIME, //
@@ -1202,16 +1221,16 @@ public class CryptoObjectParser extends AbstractParser {
                         String algorithm = getAlgorithmName(
                                 EncryptedData.getInstance(contentInfo.getContent()).getEncryptionAlgorithm().getAlgorithm());
                         encryptionAlgorithms.add(algorithm);
-                        try {
-                            // many containers are exported with an empty password
-                            safeBags = new PKCS12SafeBagFactory(contentInfo, new JcePKCSPBEInputDecryptorProviderBuilder()
-                                    .setProvider(BouncyCastleProvider.PROVIDER_NAME).build(new char[0])).getSafeBags();
-                            contents.add(getString("CryptoObjectParser.PKCS12.EmptyPassword", algorithm));
-                        } catch (Exception e) {
+                        // many containers are exported with an empty password or the default keystore password
+                        safeBags = openEncryptedSafeBags(contentInfo);
+                        if (safeBags == null) {
                             passwordRequired = true;
                             contents.add(getString("CryptoObjectParser.PKCS12.EncryptedContent", algorithm));
                             continue;
                         }
+                        boolean emptyPassword = lastContainerPassword.length == 0;
+                        contents.add(getString(emptyPassword ? "CryptoObjectParser.PKCS12.EmptyPassword" : "CryptoObjectParser.PKCS12.DefaultPassword",
+                                algorithm));
                     } else {
                         safeBags = new PKCS12SafeBagFactory(contentInfo).getSafeBags();
                         contents.add(getString("CryptoObjectParser.PKCS12.PlainContent"));
@@ -1226,6 +1245,7 @@ public class CryptoObjectParser extends AbstractParser {
         }
 
         metadata.set(META_PKCS12_PREFIX + "passwordRequired", Boolean.toString(passwordRequired));
+        metadata.set(META_PKCS12_PREFIX + "expanded", Boolean.toString(!passwordRequired));
         for (String algorithm : encryptionAlgorithms) {
             metadata.add(META_PKCS12_PREFIX + "encryptionAlgorithm", algorithm);
         }
@@ -1255,6 +1275,7 @@ public class CryptoObjectParser extends AbstractParser {
 
         metadata.set(META_KEYSTORE_PREFIX + "format", keystore.format);
         metadata.set(META_KEYSTORE_PREFIX + "entryCount", Integer.toString(keystore.entries.size()));
+        metadata.set(META_KEYSTORE_PREFIX + "expanded", Boolean.toString(expandKeystores));
 
         HtmlTableWriter table = new HtmlTableWriter(xhtml);
         table.startTable();
@@ -1266,15 +1287,22 @@ public class CryptoObjectParser extends AbstractParser {
         if (keystore.incomplete) {
             xhtml.element("p", getString("CryptoObjectParser.Keystore.Incomplete"));
         }
+        if (!expandKeystores) {
+            // the extraction of the entries is disabled, see setExpandKeystores
+            xhtml.element("p", getString("CryptoObjectParser.Keystore.NotExpanded"));
+        }
         if (keystore.entries.isEmpty()) {
             return;
         }
 
         table.startTable();
-        table.addHeaderRow(getString("CryptoObjectParser.Keystore.Alias"), //
+        List<String> header = new ArrayList<>(Arrays.asList(getString("CryptoObjectParser.Keystore.Alias"), //
                 getString("CryptoObjectParser.Keystore.EntryType"), //
-                getString("CryptoObjectParser.Keystore.CreationDate"), //
-                getString("CryptoObjectParser.ExtractedItems"));
+                getString("CryptoObjectParser.Keystore.CreationDate")));
+        if (expandKeystores) {
+            header.add(getString("CryptoObjectParser.ExtractedItems"));
+        }
+        table.addHeaderRow(header.toArray(new String[0]));
 
         int certIndex = 0;
         int keyIndex = 0;
@@ -1282,12 +1310,13 @@ public class CryptoObjectParser extends AbstractParser {
             metadata.add(META_KEYSTORE_PREFIX + "alias", entry.alias);
 
             List<String> extractedItems = new ArrayList<>();
+            // the view still lists the entries even when the extraction is disabled
             try {
-                if (entry.encryptedPrivateKey != null) {
+                if (expandKeystores && entry.encryptedPrivateKey != null) {
                     addEmbbeddedObject(entry.encryptedPrivateKey, String.format("encryptedPrivateKey-%d.der", keyIndex++), extractor);
                     extractedItems.add(getString("CryptoObjectParser.Type." + TYPE_ENCRYPTED_PRIVATE_KEY));
                 }
-                if (entry.key != null) {
+                if (expandKeystores && entry.key != null) {
                     // keys stored without encryption: private keys are encoded as PKCS#8 and public keys as X.509
                     if ("PKCS#8".equals(entry.keyFormat) || "PKCS8".equals(entry.keyFormat)) {
                         addEmbbeddedObject(entry.key, String.format("privateKey-%d.der", keyIndex++), extractor);
@@ -1297,7 +1326,7 @@ public class CryptoObjectParser extends AbstractParser {
                         extractedItems.add(getString("CryptoObjectParser.Type." + TYPE_PUBLIC_KEY));
                     }
                 }
-                for (byte[] certificate : entry.certificates) {
+                for (byte[] certificate : expandKeystores ? entry.certificates : java.util.Collections.<byte[]>emptyList()) {
                     X509CertificateHolder holder = safe(() -> {
                         try {
                             return new X509CertificateHolder(certificate);
@@ -1313,12 +1342,37 @@ public class CryptoObjectParser extends AbstractParser {
                 logger.warn("Error extracting keystore entry: " + e);
             }
 
-            table.addRow(false, entry.alias, //
+            List<String> row = new ArrayList<>(Arrays.asList(entry.alias, //
                     getString("CryptoObjectParser.Keystore.Entry." + entry.type.getName()), //
-                    entry.date != null ? df.format(entry.date) : null, //
-                    String.join("; ", extractedItems));
+                    entry.date != null ? df.format(entry.date) : null));
+            if (expandKeystores) {
+                row.add(String.join("; ", extractedItems));
+            }
+            table.addRow(false, row.toArray(new String[0]));
         }
         table.endTable();
+    }
+
+    /** Password that opened the last encrypted content, set by {@link #openEncryptedSafeBags}. */
+    private char[] lastContainerPassword = {};
+
+    /**
+     * Tries to open an encrypted PKCS#12 content with the known passwords.
+     *
+     * @return the safe bags, or null if none of the passwords worked
+     */
+    private PKCS12SafeBag[] openEncryptedSafeBags(org.bouncycastle.asn1.pkcs.ContentInfo contentInfo) {
+        for (char[] password : CONTAINER_PASSWORDS) {
+            try {
+                PKCS12SafeBag[] safeBags = new PKCS12SafeBagFactory(contentInfo, new JcePKCSPBEInputDecryptorProviderBuilder()
+                        .setProvider(BouncyCastleProvider.PROVIDER_NAME).build(password)).getSafeBags();
+                lastContainerPassword = password;
+                return safeBags;
+            } catch (Exception e) {
+                // tries the next password
+            }
+        }
+        return null;
     }
 
     private void processSafeBag(PKCS12SafeBag safeBag, int[] index, List<String> extractedItems, Set<String> encryptionAlgorithms,
