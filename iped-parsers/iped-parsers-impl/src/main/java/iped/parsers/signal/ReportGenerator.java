@@ -1,13 +1,31 @@
 package iped.parsers.signal;
 
+import static j2html.TagCreator.a;
+import static j2html.TagCreator.b;
+import static j2html.TagCreator.br;
+import static j2html.TagCreator.div;
+import static j2html.TagCreator.each;
+import static j2html.TagCreator.i;
+import static j2html.TagCreator.img;
+import static j2html.TagCreator.input;
+import static j2html.TagCreator.rawHtml;
+import static j2html.TagCreator.span;
+import static j2html.TagCreator.table;
+import static j2html.TagCreator.td;
+import static j2html.TagCreator.th;
+import static j2html.TagCreator.tr;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Date;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.TimeZone;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -24,7 +42,20 @@ import iped.properties.BasicProps;
 import iped.properties.ExtraProperties;
 import iped.utils.EmojiUtil;
 import iped.utils.IOUtil;
+import j2html.tags.DomContent;
+import j2html.tags.Tag;
+import j2html.tags.Text;
+import j2html.tags.specialized.ATag;
+import j2html.tags.specialized.DivTag;
+import j2html.tags.specialized.SpanTag;
+import j2html.tags.specialized.TableTag;
 
+/**
+ * The HTML of Signal's conversations, contacts and account. The blocks built from what the
+ * device recorded (attachments, quotes, reactions, cards) are made with j2html, which
+ * escapes text and attribute values; only text already escaped by {@link #format} is added
+ * as raw HTML.
+ */
 public class ReportGenerator {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(ReportGenerator.class);
@@ -92,20 +123,33 @@ public class ReportGenerator {
 
     /** A card with a picture and a table of label and value rows; empty values are left out. */
     private static String infoCard(byte[] avatar, List<String[]> rows) {
-        StringBuilder sb = new StringBuilder(512);
-        sb.append("<div class=\"info-card\">");
+        DivTag card = div().withClass("info-card");
         if (avatar != null && avatar.length > 0)
-            sb.append("<img class=\"avatar\" src=\"data:image/jpg;base64,")
-                    .append(Base64.getEncoder().encodeToString(avatar)).append("\"/>");
-        sb.append("<table class=\"info-table\">");
+            card.with(img().withClass("avatar").withSrc("data:image/jpg;base64," + Base64.getEncoder().encodeToString(avatar)));
+        TableTag table = table().withClass("info-table");
         for (String[] row : rows) {
-            if (row[1] == null || row[1].isBlank())
-                continue;
-            sb.append("<tr><th>").append(escapeHtml(row[0])).append("</th><td>")
-                    .append(escapeHtml(row[1]).replace("\n", "<br/>")).append("</td></tr>");
+            if (row[1] != null && !row[1].isBlank())
+                table.with(tr(th(row[0]), td(lines(row[1]))));
         }
-        sb.append("</table></div>\n");
-        return sb.toString();
+        return card.with(table).render() + "\n";
+    }
+
+    /** Text on several lines, escaped. */
+    private static DomContent lines(String s) {
+        return rawHtml(escapeHtml(s).replace("\n", "<br/>"));
+    }
+
+    /** A text node: escaped when rendered. */
+    private static DomContent plain(String s) {
+        return new Text(s != null ? s : "");
+    }
+
+    /** Appends a block, on a line of its own as the rest of the report. */
+    private static void append(StringBuilder out, DomContent... content) {
+        for (DomContent c : content)
+            if (c != null)
+                out.append(c.render());
+        out.append('\n');
     }
 
     private static String yesNo(boolean value) {
@@ -114,7 +158,7 @@ public class ReportGenerator {
 
     /** The page of a contact: names, identifiers and what Signal records about it. */
     public byte[] generateContactHtml(SignalContact c) {
-        List<String[]> rows = new java.util.ArrayList<>();
+        List<String[]> rows = new ArrayList<>();
         rows.add(new String[] { text("Contact.Name"), c.getDisplayName() });
         rows.add(new String[] { text("Contact.ProfileName"), c.getProfileName() });
         rows.add(new String[] { text("Contact.SystemName"), c.getSystemName() });
@@ -134,7 +178,7 @@ public class ReportGenerator {
 
     /** The page of the owner's account, with the settings of the key-value store. */
     public byte[] generateAccountHtml(SignalAccount account, SignalContact self, String name) {
-        List<String[]> rows = new java.util.ArrayList<>();
+        List<String[]> rows = new ArrayList<>();
         if (self != null) {
             rows.add(new String[] { text("Contact.Name"), self.getDisplayName() });
             rows.add(new String[] { text("Contact.About"), self.getAbout() });
@@ -142,23 +186,6 @@ public class ReportGenerator {
         for (String[] value : account.reportedValues())
             rows.add(new String[] { text(value[0]), value[1] });
         return page("Signal Account - " + name, infoCard(self != null ? self.getAvatar() : null, rows));
-    }
-
-    /** Details of a group, shown at the top of its conversation. */
-    private static String renderGroupInfo(SignalChat chat) {
-        List<String[]> rows = new java.util.ArrayList<>();
-        rows.add(new String[] { text("Group.Info.Description"), chat.getGroupDescription() });
-        if (chat.getGroupCreatedOnDevice() != null)
-            rows.add(new String[] { text("Group.Info.CreatedOnDevice"), formatDateTime(chat.getGroupCreatedOnDevice()) });
-        List<String> members = new java.util.ArrayList<>();
-        for (SignalContact member : chat.getParticipants()) {
-            boolean admin = chat.getAdmins().stream().anyMatch(a -> a.getId() == member.getId());
-            members.add(member.getFullId() + (admin ? " (" + text("Group.Info.Admin") + ")" : ""));
-        }
-        rows.add(new String[] { text("Group.Info.Members"), String.join("\n", members) });
-        rows.add(new String[] { text("Group.Info.Invited"), String.join("\n", chat.getInvited()) });
-        rows.add(new String[] { text("Group.Info.Requesting"), String.join("\n", chat.getRequesting()) });
-        return infoCard(chat.getContact() != null ? chat.getContact().getAvatar() : null, rows);
     }
 
     /** One piece of a conversation report, and where the next piece starts. */
@@ -206,8 +233,7 @@ public class ReportGenerator {
         // Only for a conversation that actually holds messages: a thread that was created
         // and never used is inactive too, and saying it was removed would be wrong
         if (!chat.isListed() && !all.isEmpty())
-            out.append("<div class=\"line\"><div class=\"recoveredChat\">").append(escapeHtml(text("ChatNotListed")))
-                    .append("</div></div>\n");
+            append(out, div(div(text("ChatNotListed")).withClass("recoveredChat")).withClass("line"));
 
         if (current > 0)
             printDateLine(out, Messages.getString("ChatReport.ChatContinuation"));
@@ -285,16 +311,16 @@ public class ReportGenerator {
     }
 
     private static void printDateLine(StringBuilder out, String text) {
-        out.append("<div class=\"line\"><div class=\"date\">").append(escapeHtml(text)).append("</div></div>\n");
+        append(out, div(div(text).withClass("date")).withClass("line"));
     }
 
     /** Details of a group, shown at the top of its conversation. */
     private static void printGroupInfo(StringBuilder out, SignalChat chat) {
-        List<String[]> rows = new java.util.ArrayList<>();
+        List<String[]> rows = new ArrayList<>();
         rows.add(new String[] { text("Group.Info.Description"), chat.getGroupDescription() });
         if (chat.getGroupCreatedOnDevice() != null)
             rows.add(new String[] { text("Group.Info.CreatedOnDevice"), formatDateTime(chat.getGroupCreatedOnDevice()) });
-        List<String> members = new java.util.ArrayList<>();
+        List<String> members = new ArrayList<>();
         for (SignalContact member : chat.getParticipants()) {
             boolean admin = chat.getAdmins().stream().anyMatch(a -> a.getId() == member.getId());
             members.add(member.getFullId() + (admin ? " (" + text("Group.Info.Admin") + ")" : ""));
@@ -302,12 +328,11 @@ public class ReportGenerator {
         rows.add(new String[] { text("Group.Info.Members"), String.join("\n", members) });
         rows.add(new String[] { text("Group.Info.Invited"), String.join("\n", chat.getInvited()) });
         rows.add(new String[] { text("Group.Info.Requesting"), String.join("\n", chat.getRequesting()) });
-        out.append("<div class=\"line\"><div class=\"groupinfo\"><table class=\"contact-table\">");
+        TableTag table = table().withClass("contact-table");
         for (String[] row : rows)
             if (row[1] != null && !row[1].isBlank())
-                out.append("<tr><td>").append(escapeHtml(row[0])).append("</td><td>")
-                        .append(format(row[1])).append("</td></tr>");
-        out.append("</table></div></div>\n");
+                table.with(tr(td(row[0]), td(rawHtml(format(row[1])))));
+        append(out, div(div(table).withClass("groupinfo")).withClass("line"));
     }
 
     /** One message: its frame, as the UFED, WhatsApp and Telegram reports draw it. */
@@ -332,14 +357,12 @@ public class ReportGenerator {
         if (call) {
             out.append(outgoing ? "<div class=\"bbrs\"><div class=\"specialmessage to\">\n"
                     : "<div class=\"bbls\"><div class=\"aw\"><div class=\"awls\"></div></div><div class=\"specialmessage from\">\n");
-            out.append("<span class=\"name_call\">").append(escapeHtml(senderName(m, chat))).append("</span><br/>");
             // The character, not an HTML entity: EmojiUtil replaces it by an image, as the
             // fonts of the viewer may have no glyph for it
-            out.append("\uD83D\uDCDE ").append(escapeHtml(m.getCallDetail() != null ? m.getCallDetail() : "")).append("<br/>");
+            append(out, span(senderName(m, chat)).withClass("name_call"), br(),
+                    plain("\uD83D\uDCDE " + (m.getCallDetail() != null ? m.getCallDetail() : "")), br());
             if (m.getCallDeletedAt() != null)
-                out.append("<span class=\"info\">")
-                        .append(escapeHtml(text("Call.DeletedFromHistory", formatDateTime(m.getCallDeletedAt()))))
-                        .append("</span><br/>");
+                append(out, info(text("Call.DeletedFromHistory", formatDateTime(m.getCallDeletedAt()))), br());
             printTime(out, m);
             out.append(outgoing ? "</div><div class=\"aw\"><div class=\"awrs\"></div></div>" : "</div>");
             out.append("</div></div>\n");
@@ -349,20 +372,18 @@ public class ReportGenerator {
         out.append(outgoing ? "<div class=\"bbr\"><div class=\"outgoing to\">\n"
                 : "<div class=\"bbl\"><div class=\"aw\"><div class=\"awl\"></div></div><div class=\"incoming from\">\n");
         // The sender of every message, as the UFED, WhatsApp and Telegram reports show it
-        out.append("<span class=\"name\">").append(escapeHtml(senderName(m, chat))).append("</span><br/>\n");
+        append(out, span(senderName(m, chat)).withClass("name"), br());
         if (m.isStory())
-            out.append("<span class=\"fwd\">").append(escapeHtml(text("Story.Label"))).append("</span><br/>\n");
+            append(out, label(text("Story.Label")), br());
         else if (m.isStoryReply()) {
-            out.append("<span class=\"fwd\">").append(escapeHtml(text("Story.Reply")));
             SignalMessage story = m.getRepliedStory();
-            if (story != null && story.getBody() != null && !story.getBody().isBlank())
-                out.append(": ").append(escapeHtml(story.getBody()));
-            out.append("</span><br/>\n");
+            boolean body = story != null && story.getBody() != null && !story.getBody().isBlank();
+            append(out, label(text("Story.Reply") + (body ? ": " + story.getBody() : "")), br());
         }
         if (m.isEarlierRevision())
-            out.append("<span class=\"fwd\">").append(escapeHtml(text("Message.EarlierRevision"))).append("</span><br/>\n");
+            append(out, label(text("Message.EarlierRevision")), br());
         else if (m.isScheduled())
-            out.append("<span class=\"fwd\">").append(escapeHtml(text("Message.Scheduled"))).append("</span><br/>\n");
+            append(out, label(text("Message.Scheduled")), br());
         if (m.isReply())
             printQuote(out, m);
 
@@ -390,6 +411,16 @@ public class ReportGenerator {
         return Messages.getString(m.isFromMe() ? "WhatsAppReport.Owner" : "ReportGenerator.Unknown");
     }
 
+    /** What is said about a message above it, as a forward is in the other chats. */
+    private static SpanTag label(String text) {
+        return span(text).withClass("fwd");
+    }
+
+    /** Details in a smaller type, as the state of an attachment. */
+    private static SpanTag info(String text) {
+        return span(text).withClass("info");
+    }
+
     private static String partyName(SignalContact c) {
         String name = c != null ? c.getFullId() : null;
         return name != null && !name.isEmpty() ? name : Messages.getString("ReportGenerator.Unknown");
@@ -400,121 +431,117 @@ public class ReportGenerator {
         if (m.isRemoteDeleted()) {
             String deleted = m.getDeletedBy() != null ? text("Message.DeletedBy", m.getDeletedBy().getFullId())
                     : text("Message.Deleted");
-            out.append("<i><div class=\"deletedIcon\"></div> ").append(escapeHtml(deleted)).append("</i><br/>\n");
+            append(out, i(div().withClass("deletedIcon"), plain(" " + deleted)), br());
         }
         if (m.isViewOnce() && m.getBody() == null && m.getAttachments().isEmpty())
-            out.append("<i>").append(escapeHtml(text("Message.ViewOnce"))).append("</i><br/>\n");
+            append(out, i(text("Message.ViewOnce")), br());
 
         for (SignalAttachment a : m.getAttachments())
             if (!a.isQuote())
-                printAttachment(out, a);
+                append(out, attachment(a));
 
-        if (!m.getSharedContacts().isEmpty()) {
-            out.append("<div><b>").append(escapeHtml(Messages.getString("UfedChatParser.SharedContact.Title")))
-                    .append("</b><br/>");
-            for (String contact : m.getSharedContacts())
-                out.append("<table class=\"contact-table\"><tr><td>").append(escapeHtml(contact))
-                        .append("</td></tr></table>");
-            out.append("</div>\n");
-        }
+        if (!m.getSharedContacts().isEmpty())
+            append(out, div(b(Messages.getString("UfedChatParser.SharedContact.Title")), br(),
+                    each(m.getSharedContacts(), contact -> table(tr(td(contact))).withClass("contact-table"))));
 
         if (m.getBody() != null && !m.getBody().isBlank())
-            out.append(format(m.getBody())).append("<br/>\n");
+            append(out, rawHtml(format(m.getBody())), br());
         else if (m.getAttachments().isEmpty() && m.getSharedContacts().isEmpty() && !m.isRemoteDeleted()
                 && !m.isViewOnce())
-            out.append("<i>").append(escapeHtml(text("Message.Empty"))).append("</i><br/>\n");
+            append(out, i(text("Message.Empty")), br());
     }
 
     /** An attachment: the decrypted file linked and playable, or what is known of it. */
-    private static void printAttachment(StringBuilder out, SignalAttachment a) {
-        IItemReader item = a.getItem();
-        boolean decrypted = a.getState() == SignalAttachment.State.DECRYPTED;
-        String contentType = a.getContentType() != null ? a.getContentType().toLowerCase(Locale.ROOT) : "";
+    private static DomContent attachment(SignalAttachment att) {
+        IItemReader item = att.getItem();
+        boolean decrypted = att.getState() == SignalAttachment.State.DECRYPTED;
+        String contentType = att.getContentType() != null ? att.getContentType().toLowerCase(Locale.ROOT) : "";
         byte[] thumb = item != null && decrypted ? item.getThumb() : null;
         // Without the media itself, the thumbnail Signal keeps apart from it
-        IItemReader thumbnailItem = a.getThumbnailItem();
+        IItemReader thumbnailItem = att.getThumbnailItem();
         if (thumb == null && thumbnailItem != null)
             thumb = thumbnailItem.getThumb();
 
         String hash = item != null ? item.getHash() : null;
         boolean link = hash != null;
-        if (link) {
-            String query = BasicProps.HASH + ":" + hash;
-            out.append("<input class=\"check\" type=\"checkbox\" onclick=\"app.check('").append(query)
-                    .append("',this.checked)\" name=\"").append(hash).append("\" />\n");
-            out.append("<a onclick=\"app.open('").append(query).append("')\"");
-            if (item.getMediaType() != null)
-                out.append(" href=\"").append(escapeHtml(Util.getReportHref(item))).append("\"");
-            out.append(">\n");
-        }
         String exportPath = link && decrypted ? Util.getExportPath(item) : null;
         String source = link && decrypted ? Util.getSourceFileIfExists(item).orElse("") : null;
 
-        if (a.isVoiceNote() || contentType.startsWith("audio")) {
-            out.append(escapeHtml(Messages.getString("UfedChatParser.AudioMessageTitle"))).append("<br/>");
-            out.append("<div class=\"audioImg").append(exportPath != null ? " iped-audio" : "").append("\" title=\"Audio\"");
-            if (exportPath != null)
-                out.append(" data-src1=\"").append(escapeHtml(exportPath)).append("\" data-src2=\"")
-                        .append(escapeHtml(source)).append("\"");
-            out.append("></div>");
+        DomContent media;
+        if (att.isVoiceNote() || contentType.startsWith("audio")) {
+            media = each(plain(Messages.getString("UfedChatParser.AudioMessageTitle")), br(),
+                    playable(div().withClasses("audioImg", exportPath != null ? "iped-audio" : null).withTitle("Audio"),
+                            exportPath, source));
         } else if (contentType.startsWith("video")) {
-            out.append(escapeHtml(Messages.getString("UfedChatParser.VideoMessageTitle"))).append("<br/>");
-            String media = exportPath != null ? " iped-video\" data-src1=\"" + escapeHtml(exportPath)
-                    + "\" data-src2=\"" + escapeHtml(source) : "";
-            if (thumb != null)
-                out.append("<img class=\"thumb").append(media).append("\" src=\"data:image/jpg;base64,")
-                        .append(ChatUtil.encodeBase64(thumb)).append("\" title=\"Video\"/><br/>");
-            else
-                out.append("<div class=\"videoImg").append(media).append("\" title=\"Video\"></div>");
+            String player = exportPath != null ? "iped-video" : null;
+            media = each(plain(Messages.getString("UfedChatParser.VideoMessageTitle")), br(), thumb != null
+                    ? each(playable(img().withClasses("thumb", player).withSrc(jpg(thumb)).withTitle("Video"), exportPath,
+                            source), br())
+                    : playable(div().withClasses("videoImg", player).withTitle("Video"), exportPath, source));
         } else if (thumb != null) {
-            out.append("<img class=\"thumb\" src=\"data:image/jpg;base64,").append(ChatUtil.encodeBase64(thumb))
-                    .append("\" title=\"").append(escapeHtml(a.getLabel())).append("\"/><br/>");
-        } else if (contentType.startsWith("image") || a.isSticker()) {
-            out.append("<div class=\"imageImg\" title=\"Image\"></div>");
+            media = each(img().withClass("thumb").withSrc(jpg(thumb)).withTitle(att.getLabel() != null ? att.getLabel() : ""),
+                    br());
+        } else if (contentType.startsWith("image") || att.isSticker()) {
+            media = div().withClass("imageImg").withTitle("Image");
         } else {
-            out.append("<div class=\"attachImg\" title=\"Doc\"></div>");
+            media = div().withClass("attachImg").withTitle("Doc");
         }
-        if (link)
-            out.append("</a>\n");
+        if (link) {
+            String query = BasicProps.HASH + ":" + hash;
+            ATag open = a(media).attr("onclick", "app.open('" + query + "')");
+            if (item.getMediaType() != null)
+                open.withHref(Util.getReportHref(item));
+            media = each(input().withClass("check").withType("checkbox").attr("onclick", "app.check('" + query + "',this.checked)")
+                    .withName(hash), open);
+        }
 
         // Name, type and size, and why the file is not shown when it is not
         StringBuilder info = new StringBuilder();
-        if (a.getFileName() != null && !a.getFileName().isBlank())
-            info.append(a.getFileName().strip());
-        else if (a.isSticker())
+        if (att.getFileName() != null && !att.getFileName().isBlank())
+            info.append(att.getFileName().strip());
+        else if (att.isSticker())
             info.append("Sticker");
-        if (a.getContentType() != null)
-            info.append(info.length() > 0 ? " - " : "").append(a.getContentType());
-        if (a.getDataSize() > 0)
-            info.append(", ").append(formatSize(a.getDataSize()));
-        String note = stateNote(a.getState());
+        if (att.getContentType() != null)
+            info.append(info.length() > 0 ? " - " : "").append(att.getContentType());
+        if (att.getDataSize() > 0)
+            info.append(", ").append(formatSize(att.getDataSize()));
+        String note = stateNote(att.getState());
         if (note != null)
             info.append(" - ").append(note);
-        if (info.length() > 0)
-            // On its own line: the media above already ends one
-            out.append("<span class=\"info\">").append(escapeHtml(info.toString())).append("</span><br/>\n");
-        printTranscription(out, item);
-        if (a.getCaption() != null && !a.getCaption().isBlank())
-            out.append(format(a.getCaption())).append("<br/>\n");
+        boolean caption = att.getCaption() != null && !att.getCaption().isBlank();
+        return each(media,
+                // On its own line: the media above already ends one
+                info.length() > 0 ? each(info(info.toString()), br()) : null,
+                transcription(item),
+                caption ? each(rawHtml(format(att.getCaption())), br()) : null);
+    }
+
+    /** Media the viewer plays from the exported file, when there is one. */
+    private static <T extends Tag<T>> T playable(T tag, String exportPath, String source) {
+        return tag.withCondData(exportPath != null, "src1", exportPath).withCondData(exportPath != null, "src2", source);
+    }
+
+    private static String jpg(byte[] image) {
+        return "data:image/jpg;base64," + ChatUtil.encodeBase64(image);
     }
 
     /** The transcription the processing made of the audio, as the other chats show it. */
-    private static void printTranscription(StringBuilder out, IItemReader item) {
+    private static DomContent transcription(IItemReader item) {
         Metadata metadata = item != null ? item.getMetadata() : null;
         String transcription = metadata != null ? metadata.get(ExtraProperties.TRANSCRIPT_ATTR) : null;
         if (transcription == null)
-            return;
-        out.append("<span class=\"transcriptTitle\">")
-                .append(escapeHtml(Messages.getString("ReportGenerator.TranscriptionTitle")));
+            return null;
+        StringBuilder title = new StringBuilder(Messages.getString("ReportGenerator.TranscriptionTitle"));
         String confidence = metadata.get(ExtraProperties.CONFIDENCE_ATTR);
         if (confidence != null) {
             try {
-                out.append(" [").append((int) (Float.parseFloat(confidence) * 100)).append("%]");
+                title.append(" [").append((int) (Float.parseFloat(confidence) * 100)).append("%]");
             } catch (NumberFormatException e) {
                 // Shown without the score
             }
         }
-        out.append(": </span><i>").append(format(transcription)).append("</i><br/>\n");
+        return each(span(title.append(": ").toString()).withClass("transcriptTitle"), i(rawHtml(format(transcription))),
+                br());
     }
 
     private static String stateNote(SignalAttachment.State state) {
@@ -534,13 +561,8 @@ public class ReportGenerator {
      */
     private static void printQuote(StringBuilder out, SignalMessage m) {
         SignalMessage original = m.getQuotedMessage();
-        out.append("<div class=\"").append(m.isFromMe() ? "quoteTo" : "quoteFrom").append("\"");
-        if (original != null)
-            out.append(" onclick=\"goToAnchorId('").append(anchor(original)).append("');\"");
-        out.append("><div class=\"quoteContent\"><div class=\"quoteMsg\"><span class=\"quoteUser\">")
-                .append(escapeHtml(partyName(m.getQuoteAuthor()))).append("</span><br>");
-
-        StringBuilder thumbs = new StringBuilder();
+        DivTag text = div(span(partyName(m.getQuoteAuthor())).withClass("quoteUser"), br()).withClass("quoteMsg");
+        List<DomContent> thumbs = new ArrayList<>();
         for (SignalAttachment a : m.getAttachments()) {
             if (!a.isQuote())
                 continue;
@@ -560,27 +582,29 @@ public class ReportGenerator {
             byte[] thumb = a.getItem() != null && a.getState() == SignalAttachment.State.DECRYPTED ? a.getItem().getThumb()
                     : null;
             if (audio) {
-                out.append("\uD83C\uDFA7 ");
+                text.with(plain("\uD83C\uDFA7 "));
             } else if (video) {
-                out.append("\uD83D\uDCF9 ");
+                text.with(plain("\uD83D\uDCF9 "));
             } else if (thumb == null) {
-                out.append("\uD83D\uDCCE ");
+                text.with(plain("\uD83D\uDCCE "));
             }
             if (thumb != null && !audio)
-                thumbs.append("<img class=\"quoteImg\" src=\"data:image/jpg;base64,")
-                        .append(ChatUtil.encodeBase64(thumb)).append("\">");
+                thumbs.add(img().withClass("quoteImg").withSrc(jpg(thumb)));
         }
-        out.append(format(m.getQuoteBody()));
+        text.with(rawHtml(format(m.getQuoteBody())));
         // Signal's quote_missing tells only what it knew when the reply arrived
         if (original == null)
-            out.append("<br><span style=\"float:none\" class=\"recovered\"><div class=\"deletedIcon\"></div><i> ")
-                    .append(escapeHtml(Messages.getString("WhatsAppReport.QuoteNotFound"))).append("</i></span>");
-        out.append("</div>").append(thumbs).append("</div></div>\n");
+            text.with(br(), span(div().withClass("deletedIcon"), i(" " + Messages.getString("WhatsAppReport.QuoteNotFound")))
+                    .withStyle("float:none").withClass("recovered"));
+        DivTag quote = div(div(text).with(thumbs).withClass("quoteContent")).withClass(m.isFromMe() ? "quoteTo" : "quoteFrom");
+        if (original != null)
+            quote.attr("onclick", "goToAnchorId('" + anchor(original) + "');");
+        append(out, quote);
     }
 
     /** Time, delivery state, reading and timer of a message. */
     private static void printTime(StringBuilder out, SignalMessage m) {
-        out.append("<span class=\"time\">").append(formatDateTime(date(m)));
+        SpanTag time = span(formatDateTime(date(m))).withClass("time");
         SignalMessage.Status status = m.getStatus();
         if (status != null) {
             String icon;
@@ -593,42 +617,40 @@ public class ReportGenerator {
                 default: icon = "sent";
             }
             String name = status.name();
-            out.append("<div class=\"").append(icon).append("\" title=\"")
-                    .append(escapeHtml(text("Status." + name.charAt(0) + name.substring(1).toLowerCase(Locale.ROOT))))
-                    .append("\"></div>");
+            time.with(div().withClass(icon)
+                    .withTitle(text("Status." + name.charAt(0) + name.substring(1).toLowerCase(Locale.ROOT))));
         }
-        out.append("</span>\n");
+        append(out, time);
         if (status == SignalMessage.Status.FAILED)
-            out.append("<br/><span class=\"recovered\">").append(escapeHtml(text("Status.Failed"))).append("</span>\n");
+            append(out, br(), span(text("Status.Failed")).withClass("recovered"));
         if (Boolean.FALSE.equals(m.getRead()))
-            out.append("<br/><span class=\"info\">").append(escapeHtml(text("Status.IncomingUnread"))).append("</span>\n");
+            append(out, br(), info(text("Status.IncomingUnread")));
         if (m.getExpiresIn() > 0)
-            out.append("<br/><span class=\"info\">\u23F1 ")
-                    .append(escapeHtml(text("Status.Timer", SignalEvents.duration((int) (m.getExpiresIn() / 1000)))))
-                    .append("</span>\n");
+            append(out, br(), info("\u23F1 " + text("Status.Timer", SignalEvents.duration((int) (m.getExpiresIn() / 1000)))));
     }
 
     /** Reactions, as the WhatsApp report shows them: the emojis, and who reacted on hover. */
     private static void printReactions(StringBuilder out, SignalMessage m) {
         if (m.getReactions().isEmpty())
             return;
-        java.util.Set<String> emojis = new java.util.LinkedHashSet<>();
-        StringBuilder details = new StringBuilder();
+        Set<String> emojis = new LinkedHashSet<>();
+        SpanTag details = span().withClass("tt");
+        boolean first = true;
         for (SignalReaction r : m.getReactions()) {
             if (r.getEmoji() != null)
                 emojis.add(r.getEmoji());
-            if (details.length() > 0)
-                details.append("<br>");
-            details.append(escapeHtml(r.getEmoji())).append(' ')
-                    .append(escapeHtml(partyName(r.getAuthor())));
-            if (r.getDateSent() != null)
-                details.append(" [").append(formatDateTime(r.getDateSent())).append("]");
+            String who = (r.getEmoji() != null ? r.getEmoji() : "") + " " + partyName(r.getAuthor())
+                    + (r.getDateSent() != null ? " [" + formatDateTime(r.getDateSent()) + "]" : "");
+            if (!first)
+                details.with(br());
+            details.with(plain(who));
+            first = false;
         }
-        out.append("<div class=\"reaction ").append(m.isFromMe() ? "to" : "from").append("\">");
-        emojis.forEach(e -> out.append(escapeHtml(e)));
+        DivTag reaction = div().withClasses("reaction", m.isFromMe() ? "to" : "from");
+        emojis.forEach(e -> reaction.with(plain(e)));
         if (m.getReactions().size() > emojis.size())
-            out.append(m.getReactions().size());
-        out.append("<span class=\"tt\">").append(details).append("</span></div><br>\n");
+            reaction.with(plain(Integer.toString(m.getReactions().size())));
+        append(out, reaction.with(details), br());
     }
 
     private static String formatSize(long bytes) {
