@@ -511,14 +511,20 @@ public class CryptoObjectParserTest extends TestCase {
         embedded = parseCollectingEmbedded(data, metadata, new BodyContentHandler());
 
         assertEquals("false", metadata.get("crypto:pkcs12:passwordRequired"));
+        assertEquals("true", metadata.get("crypto:pkcs12:expanded"));
         assertEquals(2, embedded.size());
-        assertTrue(embedded.stream().anyMatch(e -> {
-            try {
-                return Arrays.equals(e, cert.getEncoded());
-            } catch (IOException ex) {
-                return false;
-            }
-        }));
+        assertTrue(embedded.stream().anyMatch(e -> Arrays.equals(e, safeEncoded(cert))));
+
+        // the default keystore password "changeit" is also tried
+        data = createPKCS12(keyPair, cert, "changeit");
+        metadata = new Metadata();
+        handler = new BodyContentHandler();
+        embedded = parseCollectingEmbedded(data, metadata, handler);
+
+        assertEquals("false", metadata.get("crypto:pkcs12:passwordRequired"));
+        assertEquals(2, embedded.size());
+        assertTrue(embedded.stream().anyMatch(e -> Arrays.equals(e, safeEncoded(cert))));
+        assertTrue(handler.toString().contains(Messages.getString("CryptoObjectParser.PKCS12.DefaultPassword").replace("({0})", "").trim()));
     }
 
     private static byte[] createKeystore(KeyStore keyStore, KeyPair keyPair, X509CertificateHolder cert, boolean secretKey) throws Exception {
@@ -596,6 +602,30 @@ public class CryptoObjectParserTest extends TestCase {
             assertEquals("BKS", metadata.get("crypto:keystore:format"));
             assertTrue(handler.toString().contains(Messages.getString("CryptoObjectParser.Keystore.Incomplete")));
         }
+
+        // with the extraction of entries disabled, the keystore is still parsed but nothing is extracted
+        CryptoObjectParser parser = new CryptoObjectParser();
+        parser.setExpandKeystores(false);
+        metadata = new Metadata();
+        handler = new BodyContentHandler();
+        List<byte[]> notExtracted = new ArrayList<>();
+        ParseContext context = new ParseContext();
+        context.set(EmbeddedDocumentExtractor.class, new EmbeddedDocumentExtractor() {
+            public boolean shouldParseEmbedded(Metadata m) {
+                return true;
+            }
+
+            public void parseEmbedded(InputStream stream, ContentHandler h, Metadata m, boolean outputHtml) throws IOException {
+                notExtracted.add(stream.readAllBytes());
+            }
+        });
+        parser.parse(new ByteArrayInputStream(jks), handler, metadata, context);
+        assertEquals(CryptoObjectParser.TYPE_KEYSTORE, metadata.get(CryptoObjectParser.META_OBJECT_TYPE));
+        assertEquals("false", metadata.get("crypto:keystore:expanded"));
+        assertEquals("3", metadata.get("crypto:keystore:entryCount"));
+        assertTrue(Arrays.asList(metadata.getValues("crypto:keystore:alias")).contains("private"));
+        assertTrue(notExtracted.isEmpty());
+        assertTrue(handler.toString().contains(Messages.getString("CryptoObjectParser.Keystore.NotExpanded")));
 
         // other data is not detected as a keystore
         assertEquals(MediaType.OCTET_STREAM, new KeystoreDetector().detect(TikaInputStream.get(cert.getEncoded()), new Metadata()));
