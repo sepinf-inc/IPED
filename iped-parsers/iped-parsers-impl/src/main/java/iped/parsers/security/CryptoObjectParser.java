@@ -132,7 +132,10 @@ public class CryptoObjectParser extends AbstractParser {
             CryptoObjectMimeTypes.PKCS7_SIGNED_DATA_TYPE, //
             CryptoObjectMimeTypes.PKCS8_UNENCRYPTED_TYPE, //
             CryptoObjectMimeTypes.PKCS8_ENCRYPTED_TYPE, //
-            KeystoreParser.PKCS12_MIME //
+            KeystoreParser.PKCS12_MIME, //
+            KeystoreDecoder.JKS_MIME, //
+            KeystoreDecoder.JCEKS_MIME, //
+            KeystoreDecoder.BKS_MIME //
     );
 
     /**
@@ -160,6 +163,7 @@ public class CryptoObjectParser extends AbstractParser {
     private static final String META_CMS_PREFIX = META_PREFIX + "cms:";
     private static final String META_ICP_PREFIX = META_PREFIX + "icpBrasil:";
     private static final String META_PKCS12_PREFIX = META_PREFIX + "pkcs12:";
+    private static final String META_KEYSTORE_PREFIX = META_PREFIX + "keystore:";
 
     /**
      * Type of the parsed object. See TYPE_* constants.
@@ -186,6 +190,7 @@ public class CryptoObjectParser extends AbstractParser {
     public static final String TYPE_EC_PARAMETERS = "ecParameters";
     public static final String TYPE_OID = "oid";
     public static final String TYPE_PKCS12 = "pkcs12";
+    public static final String TYPE_KEYSTORE = "keystore";
     public static final String TYPE_PEM_BUNDLE = "pemBundle";
     public static final String TYPE_UNKNOWN = "unknown";
 
@@ -255,8 +260,9 @@ public class CryptoObjectParser extends AbstractParser {
         }
         ByteArrayInputStream bytesStream = new ByteArrayInputStream(bytes);
 
-        Object result = null;
-        if (PemUtils.isPossiblyPem(bytesStream, metadata)) {
+        // Java and Bouncy Castle keystores are neither PEM nor ASN.1 objects
+        Object result = KeystoreDecoder.decode(bytes);
+        if (result == null && PemUtils.isPossiblyPem(bytesStream, metadata)) {
             result = CryptoObjectDecoder.getInstance().parsePem(bytesStream);
         }
 
@@ -329,7 +335,10 @@ public class CryptoObjectParser extends AbstractParser {
     protected void processObject(Object cryptoObject, XHTMLContentHandler xhtml, Metadata metadata, ParseContext context)
             throws TikaException, SAXException, IOException, GeneralSecurityException {
 
-        if (cryptoObject instanceof X509Certificate) {
+        if (cryptoObject instanceof KeystoreDecoder.Keystore) {
+            processKeystore((KeystoreDecoder.Keystore) cryptoObject, xhtml, metadata, context);
+
+        } else if (cryptoObject instanceof X509Certificate) {
             processCertificate((X509Certificate) cryptoObject, xhtml, metadata, context);
 
         } else if (cryptoObject instanceof X509CRL) {
@@ -1230,6 +1239,86 @@ public class CryptoObjectParser extends AbstractParser {
         table.endTable();
 
         writeDump(dumpAsString(pfx), xhtml, true);
+    }
+
+    /**
+     * Java (JKS and JCEKS) and Bouncy Castle (BKS) keystores. The certificates and the keys are extracted as subitems.
+     * The keys are usually encrypted with the password of their entry, which is not tried here.
+     */
+    private void processKeystore(KeystoreDecoder.Keystore keystore, XHTMLContentHandler xhtml, Metadata metadata, ParseContext context)
+            throws SAXException, IOException {
+
+        startObject(TYPE_KEYSTORE, xhtml, metadata);
+
+        EmbeddedDocumentExtractor extractor = createdEmbeddedDocumentExtractor(context);
+        DateFormat df = createDateFormat();
+
+        metadata.set(META_KEYSTORE_PREFIX + "format", keystore.format);
+        metadata.set(META_KEYSTORE_PREFIX + "entryCount", Integer.toString(keystore.entries.size()));
+
+        HtmlTableWriter table = new HtmlTableWriter(xhtml);
+        table.startTable();
+        table.addRow(true, getString("CryptoObjectParser.Keystore.Format"),
+                getString("CryptoObjectParser.Keystore.FormatVersion", keystore.format, Integer.toString(keystore.version)));
+        table.addRow(true, getString("CryptoObjectParser.Keystore.Entries"), Integer.toString(keystore.entries.size()));
+        table.endTable();
+
+        if (keystore.incomplete) {
+            xhtml.element("p", getString("CryptoObjectParser.Keystore.Incomplete"));
+        }
+        if (keystore.entries.isEmpty()) {
+            return;
+        }
+
+        table.startTable();
+        table.addHeaderRow(getString("CryptoObjectParser.Keystore.Alias"), //
+                getString("CryptoObjectParser.Keystore.EntryType"), //
+                getString("CryptoObjectParser.Keystore.CreationDate"), //
+                getString("CryptoObjectParser.ExtractedItems"));
+
+        int certIndex = 0;
+        int keyIndex = 0;
+        for (KeystoreDecoder.Entry entry : keystore.entries) {
+            metadata.add(META_KEYSTORE_PREFIX + "alias", entry.alias);
+
+            List<String> extractedItems = new ArrayList<>();
+            try {
+                if (entry.encryptedPrivateKey != null) {
+                    addEmbbeddedObject(entry.encryptedPrivateKey, String.format("encryptedPrivateKey-%d.der", keyIndex++), extractor);
+                    extractedItems.add(getString("CryptoObjectParser.Type." + TYPE_ENCRYPTED_PRIVATE_KEY));
+                }
+                if (entry.key != null) {
+                    // keys stored without encryption: private keys are encoded as PKCS#8 and public keys as X.509
+                    if ("PKCS#8".equals(entry.keyFormat) || "PKCS8".equals(entry.keyFormat)) {
+                        addEmbbeddedObject(entry.key, String.format("privateKey-%d.der", keyIndex++), extractor);
+                        extractedItems.add(getString("CryptoObjectParser.Type." + TYPE_PRIVATE_KEY));
+                    } else if ("X.509".equals(entry.keyFormat) || "X509".equals(entry.keyFormat)) {
+                        addEmbbeddedObject(entry.key, String.format("publicKey-%d.der", keyIndex++), extractor);
+                        extractedItems.add(getString("CryptoObjectParser.Type." + TYPE_PUBLIC_KEY));
+                    }
+                }
+                for (byte[] certificate : entry.certificates) {
+                    X509CertificateHolder holder = safe(() -> {
+                        try {
+                            return new X509CertificateHolder(certificate);
+                        } catch (IOException e) {
+                            return null;
+                        }
+                    });
+                    if (holder != null) {
+                        certIndex = addEmbeddedCertificate(holder, "certificate", certIndex, extractedItems, extractor);
+                    }
+                }
+            } catch (RuntimeException e) {
+                logger.warn("Error extracting keystore entry: " + e);
+            }
+
+            table.addRow(false, entry.alias, //
+                    getString("CryptoObjectParser.Keystore.Entry." + entry.type.getName()), //
+                    entry.date != null ? df.format(entry.date) : null, //
+                    String.join("; ", extractedItems));
+        }
+        table.endTable();
     }
 
     private void processSafeBag(PKCS12SafeBag safeBag, int[] index, List<String> extractedItems, Set<String> encryptionAlgorithms,

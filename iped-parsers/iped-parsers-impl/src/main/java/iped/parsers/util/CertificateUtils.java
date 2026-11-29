@@ -60,6 +60,9 @@ public class CertificateUtils {
         algorithmNameMap.put(EdECObjectIdentifiers.id_X25519, "X25519");
         algorithmNameMap.put(EdECObjectIdentifiers.id_X448, "X448");
         algorithmNameMap.put(PKCSObjectIdentifiers.id_PBES2, "PBES2");
+        // proprietary key protection algorithms of JKS and JCEKS keystores
+        algorithmNameMap.put(new ASN1ObjectIdentifier("1.3.6.1.4.1.42.2.17.1.1"), "JKS Key Protector");
+        algorithmNameMap.put(new ASN1ObjectIdentifier("1.3.6.1.4.1.42.2.19.1"), "PBEWithMD5AndTripleDES (JCEKS)");
         algorithmNameMap.put(PKCSObjectIdentifiers.pbeWithSHAAnd128BitRC4, "PBEWithSHAAnd128BitRC4");
         algorithmNameMap.put(PKCSObjectIdentifiers.pbeWithSHAAnd40BitRC4, "PBEWithSHAAnd40BitRC4");
         algorithmNameMap.put(PKCSObjectIdentifiers.pbeWithSHAAnd3_KeyTripleDES_CBC, "PBEWithSHAAnd3-KeyTripleDES-CBC");
