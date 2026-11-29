@@ -195,6 +195,10 @@ public class CacheConfig extends AbstractPropertiesConfigurable {
         return mode;
     }
 
+    public boolean isInternalCacheDir() {
+        return cacheDirMode == CacheDirMode.internal;
+    }
+
     public boolean isTempCacheDir() {
         return cacheDirMode == CacheDirMode.temp;
     }
