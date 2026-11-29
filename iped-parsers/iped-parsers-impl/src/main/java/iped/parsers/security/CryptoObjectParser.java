@@ -33,7 +33,6 @@ import java.util.Set;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
-import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
@@ -57,7 +56,10 @@ import org.bouncycastle.asn1.cms.CMSAttributes;
 import org.bouncycastle.asn1.cms.CMSObjectIdentifiers;
 import org.bouncycastle.asn1.cms.ContentInfo;
 import org.bouncycastle.asn1.cms.Time;
+import org.bouncycastle.asn1.pkcs.EncryptedData;
 import org.bouncycastle.asn1.pkcs.EncryptedPrivateKeyInfo;
+import org.bouncycastle.asn1.pkcs.PKCSObjectIdentifiers;
+import org.bouncycastle.asn1.pkcs.Pfx;
 import org.bouncycastle.asn1.pkcs.PrivateKeyInfo;
 import org.bouncycastle.asn1.util.ASN1Dump;
 import org.bouncycastle.asn1.x500.RDN;
@@ -93,7 +95,11 @@ import org.bouncycastle.openssl.PEMKeyPair;
 import org.bouncycastle.openssl.X509TrustedCertificateBlock;
 import org.bouncycastle.openssl.jcajce.JcaPEMKeyConverter;
 import org.bouncycastle.pkcs.PKCS10CertificationRequest;
+import org.bouncycastle.pkcs.PKCS12PfxPdu;
+import org.bouncycastle.pkcs.PKCS12SafeBag;
+import org.bouncycastle.pkcs.PKCS12SafeBagFactory;
 import org.bouncycastle.pkcs.PKCS8EncryptedPrivateKeyInfo;
+import org.bouncycastle.pkcs.jcajce.JcePKCSPBEInputDecryptorProviderBuilder;
 import org.bouncycastle.util.encoders.Hex;
 import org.bouncycastle.util.io.pem.PemObject;
 import org.bouncycastle.util.io.pem.PemWriter;
@@ -101,7 +107,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
-import org.xml.sax.helpers.AttributesImpl;
 import org.xml.sax.helpers.DefaultHandler;
 
 import iped.parsers.security.icpbrasil.PessoaFisicaDataParser.PessoaFisicaField;
@@ -126,13 +131,21 @@ public class CryptoObjectParser extends AbstractParser {
             CryptoObjectMimeTypes.PKCS7_DATA_TYPE, //
             CryptoObjectMimeTypes.PKCS7_SIGNED_DATA_TYPE, //
             CryptoObjectMimeTypes.PKCS8_UNENCRYPTED_TYPE, //
-            CryptoObjectMimeTypes.PKCS8_ENCRYPTED_TYPE //
+            CryptoObjectMimeTypes.PKCS8_ENCRYPTED_TYPE, //
+            KeystoreParser.PKCS12_MIME //
     );
 
     /**
      * Maximum number of characters of the raw dump of an object written to the preview.
      */
     private static final int MAX_DUMP_LENGTH = 64 * 1024;
+
+    /**
+     * Raw dumps larger than this number of characters are written collapsed in the preview.
+     */
+    private static final int COLLAPSE_DUMP_LENGTH = 16 * 1024;
+
+    private static final String SIGNED_CONTENT_NAME = "signedContent.dat";
 
     /**
      * Maximum number of revoked certificates of a CRL listed in the preview.
@@ -146,6 +159,7 @@ public class CryptoObjectParser extends AbstractParser {
     private static final String META_KEY_PREFIX = META_PREFIX + "key:";
     private static final String META_CMS_PREFIX = META_PREFIX + "cms:";
     private static final String META_ICP_PREFIX = META_PREFIX + "icpBrasil:";
+    private static final String META_PKCS12_PREFIX = META_PREFIX + "pkcs12:";
 
     /**
      * Type of the parsed object. See TYPE_* constants.
@@ -171,6 +185,7 @@ public class CryptoObjectParser extends AbstractParser {
     public static final String TYPE_ENCRYPTED_KEY_PAIR = "encryptedKeyPair";
     public static final String TYPE_EC_PARAMETERS = "ecParameters";
     public static final String TYPE_OID = "oid";
+    public static final String TYPE_PKCS12 = "pkcs12";
     public static final String TYPE_PEM_BUNDLE = "pemBundle";
     public static final String TYPE_UNKNOWN = "unknown";
 
@@ -261,7 +276,7 @@ public class CryptoObjectParser extends AbstractParser {
                         "ol, ul {margin: 2px; padding-left: 25px } " + //
                         "th {text-align:left; min-width: 150px; background-color: #CCC} " + //
                         "summary {cursor: pointer; font-weight: bold; margin: 10px 0} " + //
-                        "a {cursor: pointer} " //
+                        "details {margin-bottom: 15px} " //
         );
 
         try {
@@ -301,10 +316,8 @@ public class CryptoObjectParser extends AbstractParser {
             for (Object object : list) {
                 if (object instanceof PemObject) {
                     PemObject pemObject = (PemObject) object;
-                    String hash = addEmbbeddedObject(pemObject, index++, extractor);
-                    xhtml.startElement("li");
-                    writeItemLink(xhtml, pemObject.getType(), hash);
-                    xhtml.endElement("li");
+                    addEmbbeddedObject(pemObject, index++, extractor);
+                    xhtml.element("li", pemObject.getType());
                 } else {
                     logger.warn("Unexpected object in the list: " + object.getClass());
                 }
@@ -364,6 +377,9 @@ public class CryptoObjectParser extends AbstractParser {
         } else if (cryptoObject instanceof X509TrustedCertificateBlock) {
             processTrustedCertificateBlock((X509TrustedCertificateBlock) cryptoObject, xhtml, metadata, context);
 
+        } else if (cryptoObject instanceof Pfx) {
+            processPfx((Pfx) cryptoObject, xhtml, metadata, context);
+
         } else {
             startObject(TYPE_UNKNOWN, xhtml, metadata);
 
@@ -382,10 +398,7 @@ public class CryptoObjectParser extends AbstractParser {
         xhtml.element("h3", getString("CryptoObjectParser.Type." + type));
     }
 
-    /**
-     * @return the MD5 hash of the extracted object, used to link to it in the preview
-     */
-    private String addEmbbeddedObject(PemObject pemObject, int index, EmbeddedDocumentExtractor extractor) throws SAXException, IOException {
+    private void addEmbbeddedObject(PemObject pemObject, int index, EmbeddedDocumentExtractor extractor) throws SAXException, IOException {
 
         String name = String.format("pem-object-%d-[%s].pem", index, pemObject.getType());
 
@@ -394,32 +407,15 @@ public class CryptoObjectParser extends AbstractParser {
             writer.writeObject(pemObject);
         }
 
-        return addEmbbeddedObject(byteStream.toByteArray(), name, extractor);
+        addEmbbeddedObject(byteStream.toByteArray(), name, extractor);
     }
 
-    /**
-     * @return the MD5 hash of the extracted object, used to link to it in the preview
-     */
-    private String addEmbbeddedObject(byte[] data, String name, EmbeddedDocumentExtractor extractor) throws SAXException, IOException {
+    private void addEmbbeddedObject(byte[] data, String name, EmbeddedDocumentExtractor extractor) throws SAXException, IOException {
 
         Metadata metadata = new Metadata();
         metadata.add(TikaCoreProperties.RESOURCE_NAME_KEY, name);
 
         extractor.parseEmbedded(new ByteArrayInputStream(data), new DefaultHandler(), metadata, true);
-
-        return DigestUtils.md5Hex(data).toUpperCase();
-    }
-
-    /**
-     * Writes a link that opens the case item with the given hash.
-     */
-    private void writeItemLink(XHTMLContentHandler xhtml, String text, String hash) throws SAXException {
-        AttributesImpl attributes = new AttributesImpl();
-        attributes.addAttribute("", "href", "href", "CDATA", "javascript:void(0)");
-        attributes.addAttribute("", "onclick", "onclick", "CDATA", "app.open('hash:" + hash + "')");
-        xhtml.startElement("a", attributes);
-        xhtml.characters(text != null ? text : hash);
-        xhtml.endElement("a");
     }
 
     /**
@@ -433,26 +429,6 @@ public class CryptoObjectParser extends AbstractParser {
         xhtml.startElement("ul");
         for (String value : values) {
             xhtml.element("li", value);
-        }
-        xhtml.endElement("ul");
-        table.endRow();
-    }
-
-    /**
-     * Writes a row with links to extracted items, if there is any.
-     *
-     * @param links map from the hash of the extracted item to the text of its link
-     */
-    private void writeLinksRow(HtmlTableWriter table, XHTMLContentHandler xhtml, String header, Map<String, String> links) throws SAXException {
-        if (links.isEmpty()) {
-            return;
-        }
-        table.startRow(header);
-        xhtml.startElement("ul");
-        for (Map.Entry<String, String> link : links.entrySet()) {
-            xhtml.startElement("li");
-            writeItemLink(xhtml, link.getValue(), link.getKey());
-            xhtml.endElement("li");
         }
         xhtml.endElement("ul");
         table.endRow();
@@ -533,7 +509,7 @@ public class CryptoObjectParser extends AbstractParser {
             }
         }
 
-        writeDump(dumpAsString(ci), xhtml);
+        writeDump(dumpAsString(ci), xhtml, true);
     }
 
     /**
@@ -556,7 +532,7 @@ public class CryptoObjectParser extends AbstractParser {
 
         EmbeddedDocumentExtractor extractor = createdEmbeddedDocumentExtractor(context);
 
-        Map<String, String> certLinks = new LinkedHashMap<>();
+        List<String> certNames = new ArrayList<>();
         int index = 0;
         for (ASN1Encodable element : ASN1Sequence.getInstance(ci.getContent())) {
             if (!(element instanceof ASN1TaggedObject) || ((ASN1TaggedObject) element).getTagNo() != 0) {
@@ -565,28 +541,28 @@ public class CryptoObjectParser extends AbstractParser {
             for (ASN1Encodable certElement : ASN1Set.getInstance((ASN1TaggedObject) element, false)) {
                 try {
                     X509CertificateHolder cert = new X509CertificateHolder(Certificate.getInstance(certElement));
-                    index = addEmbeddedCertificate(cert, "certificate", index, certLinks, extractor);
+                    index = addEmbeddedCertificate(cert, "certificate", index, certNames, extractor);
                 } catch (IllegalArgumentException e) {
                     // extended certificates are not supported
                     logger.warn("Error extracting certificate from SignedAndEnvelopedData: " + e);
                 }
             }
         }
-        writeLinksRow(table, xhtml, getString("CryptoObjectParser.CMS.Certificates"), certLinks);
+        writeListRow(table, xhtml, getString("CryptoObjectParser.CMS.Certificates"), certNames);
     }
 
     /**
-     * Extracts the certificate as a subitem and adds its link to the map.
+     * Extracts the certificate as a subitem and adds its subject to the list of extracted items.
      *
      * @return the index for the next certificate
      */
-    private int addEmbeddedCertificate(X509CertificateHolder cert, String prefix, int index, Map<String, String> links,
+    private int addEmbeddedCertificate(X509CertificateHolder cert, String prefix, int index, List<String> extractedItems,
             EmbeddedDocumentExtractor extractor) throws SAXException, IOException {
 
         String subject = nameToString(cert.getSubject());
         String name = String.format("%s-%d-[%s].crt", prefix, index, subject);
-        String hash = addEmbbeddedObject(cert.getEncoded(), name, extractor);
-        links.put(hash, subject != null ? subject : name);
+        addEmbbeddedObject(cert.getEncoded(), name, extractor);
+        extractedItems.add(subject != null ? subject : name);
         return index + 1;
     }
 
@@ -631,13 +607,13 @@ public class CryptoObjectParser extends AbstractParser {
         if (cms.getOriginatorInfo() != null) {
             EmbeddedDocumentExtractor extractor = createdEmbeddedDocumentExtractor(context);
 
-            Map<String, String> certLinks = new LinkedHashMap<>();
+            List<String> certNames = new ArrayList<>();
             Collection<X509CertificateHolder> certs = cms.getOriginatorInfo().getCertificates().getMatches(null);
             int index = 0;
             for (X509CertificateHolder cert : certs) {
-                index = addEmbeddedCertificate(cert, "originator", index, certLinks, extractor);
+                index = addEmbeddedCertificate(cert, "originator", index, certNames, extractor);
             }
-            writeLinksRow(table, xhtml, getString("CryptoObjectParser.CMS.Originator"), certLinks);
+            writeListRow(table, xhtml, getString("CryptoObjectParser.CMS.Originator"), certNames);
         }
     }
 
@@ -648,36 +624,31 @@ public class CryptoObjectParser extends AbstractParser {
         EmbeddedDocumentExtractor extractor = createdEmbeddedDocumentExtractor(context);
 
         // extract CMS certificates
-        Map<String, String> certLinks = new LinkedHashMap<>();
+        List<String> certNames = new ArrayList<>();
         Collection<X509CertificateHolder> certs = cms.getCertificates().getMatches(null);
         int index = 0;
         for (X509CertificateHolder cert : certs) {
-            index = addEmbeddedCertificate(cert, "certificate", index, certLinks, extractor);
+            index = addEmbeddedCertificate(cert, "certificate", index, certNames, extractor);
         }
 
         // extract SignedContent
-        String contentHash = null;
         CMSTypedData signedContent = cms.getSignedContent();
         if (signedContent != null) {
             try {
                 ByteArrayOutputStream bytes = new ByteArrayOutputStream();
                 signedContent.write(bytes);
-                contentHash = addEmbbeddedObject(bytes.toByteArray(), "signedContent.dat", extractor);
+                addEmbbeddedObject(bytes.toByteArray(), SIGNED_CONTENT_NAME, extractor);
             } catch (IOException | CMSException e) {
                 logger.warn("Error extracting CMSSignedData content", e);
             }
         }
         metadata.set(META_CMS_PREFIX + "detached", Boolean.toString(signedContent == null));
 
-        table.startRow(getString("CryptoObjectParser.CMS.Content"));
-        if (contentHash != null) {
-            writeItemLink(xhtml, getString("CryptoObjectParser.CMS.SignedContent"), contentHash);
-        } else {
-            xhtml.element("em", getString("CryptoObjectParser.CMS.DetachedContent"));
-        }
-        table.endRow();
+        table.addRow(true, getString("CryptoObjectParser.CMS.Content"), signedContent != null //
+                ? getString("CryptoObjectParser.CMS.SignedContent") + " (" + SIGNED_CONTENT_NAME + ")" //
+                : getString("CryptoObjectParser.CMS.DetachedContent"));
 
-        writeLinksRow(table, xhtml, getString("CryptoObjectParser.CMS.Certificates"), certLinks);
+        writeListRow(table, xhtml, getString("CryptoObjectParser.CMS.Certificates"), certNames);
     }
 
     @SuppressWarnings("unchecked")
@@ -759,11 +730,9 @@ public class CryptoObjectParser extends AbstractParser {
         EmbeddedDocumentExtractor extractor = createdEmbeddedDocumentExtractor(context);
         AuthenticatedData authData = AuthenticatedData.getInstance(ci.getContent());
         byte[] encapsulatedContentInfo = ASN1OctetString.getInstance(authData.getEncapsulatedContentInfo().getContent()).getOctets();
-        String hash = addEmbbeddedObject(encapsulatedContentInfo, "encapsulatedContentInfo.dat", extractor);
+        addEmbbeddedObject(encapsulatedContentInfo, "encapsulatedContentInfo.dat", extractor);
 
-        table.startRow(getString("CryptoObjectParser.CMS.Content"));
-        writeItemLink(xhtml, "encapsulatedContentInfo.dat", hash);
-        table.endRow();
+        table.addRow(true, getString("CryptoObjectParser.CMS.Content"), "encapsulatedContentInfo.dat");
     }
 
     private void processCertificate(X509Certificate cert, XHTMLContentHandler xhtml, Metadata metadata, ParseContext context)
@@ -915,7 +884,7 @@ public class CryptoObjectParser extends AbstractParser {
             table.endTable();
         }
 
-        writeDump(dumpAsString(cert), xhtml);
+        writeDump(dumpAsString(cert), xhtml, false);
     }
 
     /**
@@ -1157,7 +1126,7 @@ public class CryptoObjectParser extends AbstractParser {
             }
         }
 
-        writeDump(dumpAsString(crl), xhtml);
+        writeDump(dumpAsString(crl), xhtml, false);
     }
 
     private void processTrustedCertificateBlock(X509TrustedCertificateBlock block, XHTMLContentHandler xhtml, Metadata metadata, ParseContext context)
@@ -1166,13 +1135,102 @@ public class CryptoObjectParser extends AbstractParser {
         startObject(TYPE_TRUSTED_CERTIFICATE, xhtml, metadata);
 
         EmbeddedDocumentExtractor extractor = createdEmbeddedDocumentExtractor(context);
-        Map<String, String> certLinks = new LinkedHashMap<>();
-        addEmbeddedCertificate(block.getCertificateHolder(), "certificate", 0, certLinks, extractor);
+        List<String> certNames = new ArrayList<>();
+        addEmbeddedCertificate(block.getCertificateHolder(), "certificate", 0, certNames, extractor);
 
         HtmlTableWriter table = new HtmlTableWriter(xhtml);
         table.startTable();
-        writeLinksRow(table, xhtml, getString("CryptoObjectParser.ExtractedItems"), certLinks);
+        writeListRow(table, xhtml, getString("CryptoObjectParser.ExtractedItems"), certNames);
         table.endTable();
+    }
+
+    /**
+     * PKCS#12 containers normally have their contents encrypted with a password. The contents that are not encrypted, or
+     * that are encrypted with an empty password, are extracted as subitems: certificates, private keys and encrypted
+     * private keys (which have their own encryption).
+     */
+    private void processPfx(Pfx pfx, XHTMLContentHandler xhtml, Metadata metadata, ParseContext context) throws SAXException, IOException {
+
+        startObject(TYPE_PKCS12, xhtml, metadata);
+
+        PKCS12PfxPdu pdu = new PKCS12PfxPdu(pfx);
+        EmbeddedDocumentExtractor extractor = createdEmbeddedDocumentExtractor(context);
+
+        String macAlgorithm = pdu.hasMac() ? safe(() -> getAlgorithmName(pdu.getMacAlgorithmID().getAlgorithm())) : null;
+        metadata.set(META_PKCS12_PREFIX + "macAlgorithm", macAlgorithm);
+
+        List<String> contents = new ArrayList<>();
+        List<String> extractedItems = new ArrayList<>();
+        Set<String> encryptionAlgorithms = new LinkedHashSet<>();
+        boolean passwordRequired = false;
+        int[] index = { 0 };
+
+        org.bouncycastle.asn1.pkcs.ContentInfo[] contentInfos = safe(() -> pdu.getContentInfos());
+        if (contentInfos != null) {
+            for (org.bouncycastle.asn1.pkcs.ContentInfo contentInfo : contentInfos) {
+                try {
+                    PKCS12SafeBag[] safeBags;
+                    if (PKCSObjectIdentifiers.encryptedData.equals(contentInfo.getContentType())) {
+                        String algorithm = getAlgorithmName(
+                                EncryptedData.getInstance(contentInfo.getContent()).getEncryptionAlgorithm().getAlgorithm());
+                        encryptionAlgorithms.add(algorithm);
+                        try {
+                            // many containers are exported with an empty password
+                            safeBags = new PKCS12SafeBagFactory(contentInfo, new JcePKCSPBEInputDecryptorProviderBuilder()
+                                    .setProvider(BouncyCastleProvider.PROVIDER_NAME).build(new char[0])).getSafeBags();
+                            contents.add(getString("CryptoObjectParser.PKCS12.EmptyPassword", algorithm));
+                        } catch (Exception e) {
+                            passwordRequired = true;
+                            contents.add(getString("CryptoObjectParser.PKCS12.EncryptedContent", algorithm));
+                            continue;
+                        }
+                    } else {
+                        safeBags = new PKCS12SafeBagFactory(contentInfo).getSafeBags();
+                        contents.add(getString("CryptoObjectParser.PKCS12.PlainContent"));
+                    }
+                    for (PKCS12SafeBag safeBag : safeBags) {
+                        processSafeBag(safeBag, index, extractedItems, encryptionAlgorithms, extractor);
+                    }
+                } catch (Exception e) {
+                    logger.warn("Error processing PKCS#12 content: " + e);
+                }
+            }
+        }
+
+        metadata.set(META_PKCS12_PREFIX + "passwordRequired", Boolean.toString(passwordRequired));
+        for (String algorithm : encryptionAlgorithms) {
+            metadata.add(META_PKCS12_PREFIX + "encryptionAlgorithm", algorithm);
+        }
+
+        HtmlTableWriter table = new HtmlTableWriter(xhtml);
+        table.startTable();
+        table.addRow(true, getString("CryptoObjectParser.PKCS12.MacAlgorithm"),
+                macAlgorithm != null ? macAlgorithm : getString("CryptoObjectParser.NotDefined"));
+        writeListRow(table, xhtml, getString("CryptoObjectParser.CMS.Content"), contents);
+        writeListRow(table, xhtml, getString("CryptoObjectParser.ExtractedItems"), extractedItems);
+        table.endTable();
+
+        writeDump(dumpAsString(pfx), xhtml, true);
+    }
+
+    private void processSafeBag(PKCS12SafeBag safeBag, int[] index, List<String> extractedItems, Set<String> encryptionAlgorithms,
+            EmbeddedDocumentExtractor extractor) throws SAXException, IOException {
+
+        Object value = safeBag.getBagValue();
+
+        if (value instanceof X509CertificateHolder) {
+            index[0] = addEmbeddedCertificate((X509CertificateHolder) value, "certificate", index[0], extractedItems, extractor);
+
+        } else if (value instanceof PKCS8EncryptedPrivateKeyInfo) {
+            EncryptedPrivateKeyInfo encryptedKey = ((PKCS8EncryptedPrivateKeyInfo) value).toASN1Structure();
+            encryptionAlgorithms.add(getAlgorithmName(encryptedKey.getEncryptionAlgorithm().getAlgorithm()));
+            addEmbbeddedObject(encryptedKey.getEncoded(), String.format("encryptedPrivateKey-%d.der", index[0]++), extractor);
+            extractedItems.add(getString("CryptoObjectParser.Type." + TYPE_ENCRYPTED_PRIVATE_KEY));
+
+        } else if (value instanceof PrivateKeyInfo) {
+            addEmbbeddedObject(((PrivateKeyInfo) value).getEncoded(), String.format("privateKey-%d.der", index[0]++), extractor);
+            extractedItems.add(getString("CryptoObjectParser.Type." + TYPE_PRIVATE_KEY));
+        }
     }
 
     private void processCSR(PKCS10CertificationRequest csr, XHTMLContentHandler xhtml, Metadata metadata, ParseContext context) throws SAXException {
@@ -1211,7 +1269,7 @@ public class CryptoObjectParser extends AbstractParser {
         table.addOptionalRow(getString("CryptoObjectParser.PublicKeyId"), publicKeyId);
         table.endTable();
 
-        writeDump(dumpAsString(csr.toASN1Structure()), xhtml);
+        writeDump(dumpAsString(csr.toASN1Structure()), xhtml, false);
     }
 
     /**
@@ -1280,7 +1338,7 @@ public class CryptoObjectParser extends AbstractParser {
 
         writeKeyInfo(key, algorithmId, CertificateUtils.getPublicKeyId(key), xhtml, metadata);
 
-        writeDump(dumpAsString(key), xhtml);
+        writeDump(dumpAsString(key), xhtml, false);
     }
 
     private void processPublicKey(PublicKey key, XHTMLContentHandler xhtml, Metadata metadata, ParseContext context) throws SAXException {
@@ -1291,7 +1349,7 @@ public class CryptoObjectParser extends AbstractParser {
 
         writeKeyInfo(key, spki != null ? spki.getAlgorithm() : null, spki != null ? CertificateUtils.getPublicKeyId(spki) : null, xhtml, metadata);
 
-        writeDump(dumpAsString(key), xhtml);
+        writeDump(dumpAsString(key), xhtml, false);
     }
 
     private void processPEMKeyPair(PEMKeyPair kp, XHTMLContentHandler xhtml, Metadata metadata, ParseContext context)
@@ -1301,15 +1359,15 @@ public class CryptoObjectParser extends AbstractParser {
 
         EmbeddedDocumentExtractor extractor = createdEmbeddedDocumentExtractor(context);
 
-        Map<String, String> links = new LinkedHashMap<>();
+        List<String> extractedItems = new ArrayList<>();
         if (kp.getPublicKeyInfo() != null) {
-            String hash = addEmbbeddedObject(kp.getPublicKeyInfo().getEncoded(), "publicKey.der", extractor);
-            links.put(hash, getString("CryptoObjectParser.Type." + TYPE_PUBLIC_KEY));
+            addEmbbeddedObject(kp.getPublicKeyInfo().getEncoded(), "publicKey.der", extractor);
+            extractedItems.add(getString("CryptoObjectParser.Type." + TYPE_PUBLIC_KEY));
         }
 
         if (kp.getPrivateKeyInfo() != null) {
-            String hash = addEmbbeddedObject(kp.getPrivateKeyInfo().getEncoded(), "privateKey.der", extractor);
-            links.put(hash, getString("CryptoObjectParser.Type." + TYPE_PRIVATE_KEY));
+            addEmbbeddedObject(kp.getPrivateKeyInfo().getEncoded(), "privateKey.der", extractor);
+            extractedItems.add(getString("CryptoObjectParser.Type." + TYPE_PRIVATE_KEY));
         }
 
         SubjectPublicKeyInfo spki = kp.getPublicKeyInfo();
@@ -1321,7 +1379,7 @@ public class CryptoObjectParser extends AbstractParser {
 
         HtmlTableWriter table = new HtmlTableWriter(xhtml);
         table.startTable();
-        writeLinksRow(table, xhtml, getString("CryptoObjectParser.ExtractedItems"), links);
+        writeListRow(table, xhtml, getString("CryptoObjectParser.ExtractedItems"), extractedItems);
         table.endTable();
     }
 
@@ -1332,7 +1390,7 @@ public class CryptoObjectParser extends AbstractParser {
 
         writeKeyInfo(toPublicKey(publicKey), publicKey.getAlgorithm(), CertificateUtils.getPublicKeyId(publicKey), xhtml, metadata);
 
-        writeDump(dumpAsString(publicKey), xhtml);
+        writeDump(dumpAsString(publicKey), xhtml, false);
     }
 
     private void processPrivateKeyInfo(PrivateKeyInfo privateKey, XHTMLContentHandler xhtml, Metadata metadata, ParseContext context)
@@ -1344,7 +1402,7 @@ public class CryptoObjectParser extends AbstractParser {
 
         writeKeyInfo(key, privateKey.getPrivateKeyAlgorithm(), key != null ? CertificateUtils.getPublicKeyId(key) : null, xhtml, metadata);
 
-        writeDump(dumpAsString(privateKey), xhtml);
+        writeDump(dumpAsString(privateKey), xhtml, false);
     }
 
     private void processEncryptedPrivateKeyInfo(EncryptedPrivateKeyInfo epki, XHTMLContentHandler xhtml, Metadata metadata, ParseContext context)
@@ -1354,7 +1412,7 @@ public class CryptoObjectParser extends AbstractParser {
 
         writeEncryptedKeyInfo(getAlgorithmName(epki.getEncryptionAlgorithm().getAlgorithm()), xhtml, metadata);
 
-        writeDump(dumpAsString(epki), xhtml);
+        writeDump(dumpAsString(epki), xhtml, false);
     }
 
     private void processEncryptedKeyPair(PEMEncryptedKeyPair obj, XHTMLContentHandler xhtml, Metadata metadata, ParseContext context)
@@ -1383,7 +1441,7 @@ public class CryptoObjectParser extends AbstractParser {
 
         startObject(TYPE_EC_PARAMETERS, xhtml, metadata);
 
-        writeDump(dumpAsString(obj), xhtml);
+        writeDump(dumpAsString(obj), xhtml, false);
     }
 
     private void processAttributeCertificateHolder(X509AttributeCertificateHolder obj, Metadata metadata, XHTMLContentHandler xhtml,
@@ -1391,7 +1449,7 @@ public class CryptoObjectParser extends AbstractParser {
 
         startObject(TYPE_ATTRIBUTE_CERTIFICATE, xhtml, metadata);
 
-        writeDump(dumpAsString(obj.toASN1Structure()), xhtml);
+        writeDump(dumpAsString(obj.toASN1Structure()), xhtml, false);
     }
 
     private void processASN1ObjectIdentifier(ASN1ObjectIdentifier obj, XHTMLContentHandler xhtml, Metadata metadata, ParseContext context)
@@ -1405,18 +1463,23 @@ public class CryptoObjectParser extends AbstractParser {
     }
 
     /**
-     * Writes the raw dump of the object in a collapsed section.
+     * Writes the raw dump of the object. It is written in a collapsed section if it is very large or if requested (e.g.
+     * objects with embedded content).
      */
-    private void writeDump(String dump, XHTMLContentHandler xhtml) throws SAXException {
+    private void writeDump(String dump, XHTMLContentHandler xhtml, boolean collapse) throws SAXException {
 
         if (dump.length() > MAX_DUMP_LENGTH) {
             dump = dump.substring(0, MAX_DUMP_LENGTH) + "\n" + getString("CryptoObjectParser.Truncated");
         }
 
-        xhtml.startElement("details");
-        xhtml.element("summary", getString("CryptoObjectParser.RawData"));
-        xhtml.element("pre", dump);
-        xhtml.endElement("details");
+        if (collapse || dump.length() > COLLAPSE_DUMP_LENGTH) {
+            xhtml.startElement("details");
+            xhtml.element("summary", getString("CryptoObjectParser.RawData"));
+            xhtml.element("pre", dump);
+            xhtml.endElement("details");
+        } else {
+            xhtml.element("pre", dump);
+        }
     }
 
     private String dumpAsString(ASN1Encodable obj) {
