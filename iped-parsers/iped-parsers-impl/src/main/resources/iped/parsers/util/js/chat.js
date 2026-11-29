@@ -206,11 +206,26 @@ document.addEventListener("DOMContentLoaded", () => {
         const IGNORE_SELECTOR = "a, input, button, audio, video, .check, .quoteTo, .quoteFrom";
         const DRAG_THRESHOLD = 4;
         const DBLCLICK_DELAY = 200;
+        const UNDO_TOGGLE_WINDOW = 1000;
 
         let startX = 0;
         let startY = 0;
         let startLine = null;
         let clickTimer = null;
+        let lastToggle = null;
+
+        function toggleLine(line) {
+            const isSel = line.classList.toggle("sel");
+            if (window.msgApp) {
+                window.msgApp.selectMessage(line.id, isSel);
+            }
+            updateNavigation(line);
+        }
+
+        function hasTextSelection() {
+            const sel = window.getSelection();
+            return sel && !sel.isCollapsed && sel.toString().trim().length > 0;
+        }
 
         conversation.addEventListener("mousedown", (event) => {
             if (event.button !== 0) return;
@@ -228,8 +243,14 @@ document.addEventListener("DOMContentLoaded", () => {
             if (event.detail > 1) {
                 clearTimeout(clickTimer);
                 clickTimer = null;
+                if (lastToggle && lastToggle.line === event.target.closest(".line")
+                        && Date.now() - lastToggle.time < UNDO_TOGGLE_WINDOW) {
+                    toggleLine(lastToggle.line);
+                }
+                lastToggle = null;				
                 return;
             }
+			lastToggle = null;			
             if (event.target.closest(IGNORE_SELECTOR)) {
                 return;
             }
@@ -238,11 +259,10 @@ document.addEventListener("DOMContentLoaded", () => {
                 return;
             }
             const moved = Math.hypot(event.clientX - startX, event.clientY - startY);
-            if (moved > DRAG_THRESHOLD) {
+            if (moved > DRAG_THRESHOLD || hasTextSelection()) {
                 return;
             }
-            const sel = window.getSelection();
-            if (sel && !sel.isCollapsed && sel.toString().trim().length > 0) {
+            if (hasTextSelection()) {
                 return;
             }
             clearTimeout(clickTimer);
@@ -252,16 +272,9 @@ document.addEventListener("DOMContentLoaded", () => {
                 if (currentSel && !currentSel.isCollapsed && currentSel.toString().trim().length > 0) {
                     return;
                 }
-                const isSel = line.classList.toggle("sel");
-                if (window.msgApp) {
-                    window.msgApp.selectMessage(line.id, isSel);
-                }
-                updateNavigation(line);
+                toggleLine(line);
+                lastToggle = { line: line, time: Date.now() };
             }, DBLCLICK_DELAY);
-        });
-        conversation.addEventListener("dblclick", () => {
-            clearTimeout(clickTimer);
-            clickTimer = null;
         });
     }
 
