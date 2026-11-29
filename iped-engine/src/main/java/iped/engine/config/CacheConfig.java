@@ -12,7 +12,6 @@ import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import iped.configuration.IConfigurationDirectory;
 import iped.engine.core.Manager;
 import iped.engine.sleuthkit.SleuthkitServer;
 import iped.engine.util.Util;
@@ -160,13 +159,8 @@ public class CacheConfig extends AbstractPropertiesConfigurable {
             return cacheDir;
         }
 
-        if (manager.getCaseData().isIpedReport()) {
-            // uses cache from original case folder
-            String ipedRoot = System.getProperty(IConfigurationDirectory.IPED_APP_ROOT);
-            return new File(ipedRoot, CACHE_DIR_INTERNAL);
-        }
-
-        // uses cache from current case folder
+        // The folder of the case being created is used, also when it is a report:
+        // the source case may be read-only and must not be changed.
         return new File(manager.getOutputFolder(), CACHE_DIR_INTERNAL);
     }
 
