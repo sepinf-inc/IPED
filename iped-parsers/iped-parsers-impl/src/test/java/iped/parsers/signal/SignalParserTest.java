@@ -59,7 +59,7 @@ import iped.parsers.standard.StandardParser;
  *             Alice (no msg row, ringer=1), generic group call event with no ringer
  *
  *   Expected output (extractMessages=true):
- *     8 x-signal-chat + 26 x-signal-message = 34 docs
+ *     8 x-signal-chat + 19 x-signal-message + 9 x-signal-call = 36 docs
  */
 public class SignalParserTest extends AbstractPkgTest {
 
@@ -67,7 +67,15 @@ public class SignalParserTest extends AbstractPkgTest {
 
     private static final int EXPECTED_CHAT_DOCS    = 8;  // 7 threads + the call-link calls
     // System rows excluded; the story and the reply to it are messages of their thread
-    private static final int EXPECTED_MESSAGE_DOCS = 28;
+    private static final int EXPECTED_MESSAGE_DOCS = 19;
+    // Calls are items of their own type, as WhatsApp and Telegram calls are
+    private static final int EXPECTED_CALL_DOCS = 9;
+
+    /** A message or a call: the items a conversation is broken into. */
+    private static boolean isMessageOrCall(String contentType) {
+        return SignalParser.SIGNAL_MESSAGE.toString().equals(contentType)
+                || SignalParser.SIGNAL_CALL.toString().equals(contentType);
+    }
     // Chats, messages and one item per person in the recipient table
     private static final int EXPECTED_TOTAL_DOCS   = 41;
 
@@ -120,10 +128,16 @@ public class SignalParserTest extends AbstractPkgTest {
         long msgCount = tracker.contentTypes.stream()
                 .filter(t -> t.equals(SignalParser.SIGNAL_MESSAGE.toString()))
                 .count();
-        // 23 message rows + 7 call rows; 1 system filtered, 2 stories skipped,
-        // 4 message rows replaced by their call rows → 23 indexed
         assertEquals("System messages must be excluded from indexed message count",
                 EXPECTED_MESSAGE_DOCS, (int) msgCount);
+    }
+
+    public void testCallsAreCallItems() throws Exception {
+        // As WhatsApp and Telegram calls, so that they are listed under Calls and drawn as
+        // calls in the graph; the message rows the call rows replace are not repeated
+        EmbeddedSignalParser tracker = parse(true);
+        assertEquals(EXPECTED_CALL_DOCS, (int) tracker.contentTypes.stream()
+                .filter(t -> t.equals(SignalParser.SIGNAL_CALL.toString())).count());
     }
 
     // ── Chat ordering and titles ──────────────────────────────────────────────
@@ -367,7 +381,7 @@ public class SignalParserTest extends AbstractPkgTest {
     public void testMessageHasUserAccountType() throws Exception {
         EmbeddedSignalParser tracker = parse(true);
         assertEquals("Every message doc must carry USER_ACCOUNT_TYPE",
-                EXPECTED_MESSAGE_DOCS, tracker.userAccountTypes.size());
+                EXPECTED_MESSAGE_DOCS + EXPECTED_CALL_DOCS, tracker.userAccountTypes.size());
         assertTrue("USER_ACCOUNT_TYPE must be the service name, as the other parsers do",
                 tracker.userAccountTypes.stream().allMatch(t -> t.equals(SignalParser.SIGNAL)));
     }
@@ -377,7 +391,7 @@ public class SignalParserTest extends AbstractPkgTest {
     public void testMessageDatesPresent() throws Exception {
         EmbeddedSignalParser tracker = parse(true);
         assertEquals("All indexable messages must have a date",
-                EXPECTED_MESSAGE_DOCS, tracker.messageDates.size());
+                EXPECTED_MESSAGE_DOCS + EXPECTED_CALL_DOCS, tracker.messageDates.size());
     }
 
     // ── Template injection prevention ────────────────────────────────────────
@@ -585,11 +599,9 @@ public class SignalParserTest extends AbstractPkgTest {
     public void testSplittingKeepsEveryMessageExactlyOnce() throws Exception {
         // Splitting must not lose a message at a fragment boundary nor repeat one
         EmbeddedSignalParser split = parse(true, 1);
-        long splitMsgs = split.contentTypes.stream()
-                .filter(t -> t.equals(SignalParser.SIGNAL_MESSAGE.toString()))
-                .count();
+        long splitMsgs = split.contentTypes.stream().filter(SignalParserTest::isMessageOrCall).count();
         assertEquals("Split and unsplit runs must index the same messages",
-                EXPECTED_MESSAGE_DOCS, (int) splitMsgs);
+                EXPECTED_MESSAGE_DOCS + EXPECTED_CALL_DOCS, (int) splitMsgs);
         assertTrue("A message body must still be indexed once",
                 split.messageBodies.contains("Hi Alice, how are you?"));
         assertEquals("No message may be indexed twice", 1,
@@ -679,9 +691,7 @@ public class SignalParserTest extends AbstractPkgTest {
 
     public void testNoMessagesWhenExtractDisabled() throws Exception {
         EmbeddedSignalParser tracker = parse(false);
-        long msgCount = tracker.contentTypes.stream()
-                .filter(t -> t.equals(SignalParser.SIGNAL_MESSAGE.toString()))
-                .count();
+        long msgCount = tracker.contentTypes.stream().filter(SignalParserTest::isMessageOrCall).count();
         assertEquals("No message docs when extractMessages=false", 0L, msgCount);
         assertEquals("Still " + EXPECTED_CHAT_DOCS + " chat docs when extractMessages=false",
                 EXPECTED_CHAT_DOCS, (int) tracker.contentTypes.stream()

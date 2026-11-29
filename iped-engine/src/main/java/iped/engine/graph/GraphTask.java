@@ -275,6 +275,7 @@ public class GraphTask extends AbstractTask {
 
         if (WhatsAppParser.WHATSAPP_CALL.toString().equals(mediaType)
                 || TelegramParser.TELEGRAM_CALL.toString().equals(mediaType)
+                || SignalParser.SIGNAL_CALL.toString().equals(mediaType)
                 || DiscordParser.CALL_MIME_TYPE.equals(mediaType)
                 || MediaTypes.UFED_CALL_MIME.toString().equals(mediaType)) {
             return "call";

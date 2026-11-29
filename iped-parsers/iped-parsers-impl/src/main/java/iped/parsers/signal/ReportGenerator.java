@@ -339,7 +339,7 @@ public class ReportGenerator {
     private static void printMessage(StringBuilder out, SignalMessage m, SignalChat chat) {
         boolean outgoing = m.isFromMe();
         boolean system = m.getMessageType() == SignalMessage.MessageType.SYSTEM;
-        boolean call = m.getCallDetail() != null || m.getMessageType().name().startsWith("CALL_");
+        boolean call = SignalParser.isCall(m);
 
         // The anchor of the message: where "go to chat" and replies scroll to
         out.append("<div id=\"").append(anchor(m)).append("\" class=\"line\">\n");

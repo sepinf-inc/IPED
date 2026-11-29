@@ -433,6 +433,7 @@ public class IconManager {
             mimeIconMap.put("call/x-whatsapp-call", icon);
             mimeIconMap.put("call/x-telegram-call", icon);
             mimeIconMap.put("call/x-threema-call", icon);
+            mimeIconMap.put("call/x-signal-call", icon);
             mimeIconMap.put("application/x-ios-calllog-db", icon);
             mimeIconMap.put("application/x-ios8-calllog-db", icon);
             mimeIconMap.put("call/x-discord-call", icon);

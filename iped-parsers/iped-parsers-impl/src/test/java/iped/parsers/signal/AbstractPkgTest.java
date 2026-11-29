@@ -127,8 +127,8 @@ public abstract class AbstractPkgTest extends TestCase {
                 messageDates.add(date);
 
             String uat = metadata.get(ExtraProperties.USER_ACCOUNT_TYPE);
-            // Messages only: contact and account items carry the service name too
-            if (uat != null && ct != null && ct.startsWith("message/"))
+            // Messages and calls only: contact and account items carry the service name too
+            if (uat != null && ct != null && (ct.startsWith("message/") || ct.startsWith("call/")))
                 userAccountTypes.add(uat);
 
             String gid = metadata.get(ExtraProperties.GROUP_ID);

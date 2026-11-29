@@ -13,7 +13,7 @@ supportedMimes = application/x-ufed-useraccount; application/x-ufed-contact; app
 supportedMimes = application/x-signal-db; application/x-signal-db-f
 # Signal messages show their JSON. Their attachment sub-items are left out: with a preview,
 # the viewer would show it instead of the attached file
-supportedMimes = message/x-signal-message
+supportedMimes = message/x-signal-message; call/x-signal-call
 
 # List of MIME types whose parsers insert links to other case items into the preview.
 supportedMimesWithLinks = application/x-emule-known-met; application/x-emule-collection; application/x-emule-part-met; application/x-ares-galaxy; application/x-shareaza-library-dat; application/x-shareaza-download; application/x-bittorrent-resume-dat; application/x-bittorrent-resume-dat-entry; application/x-bittorrent; application/x-transmission-resume

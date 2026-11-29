@@ -77,11 +77,13 @@ public class SignalParser extends SQLite3DBParser {
     public static final MediaType SIGNAL_CHAT    = MediaType.application("x-signal-chat");
     public static final MediaType SIGNAL_MESSAGE = MediaType.parse("message/x-signal-message");
     public static final MediaType SIGNAL_ATTACHMENT = MediaType.parse("message/x-signal-attachment");
+    // A call: a message item of its own type, as WhatsApp and Telegram calls are
+    public static final MediaType SIGNAL_CALL = MediaType.parse("call/x-signal-call");
     public static final MediaType SIGNAL_CONTACT = MediaType.parse("contact/x-signal-contact");
     public static final MediaType SIGNAL_ACCOUNT = MediaType.application("x-signal-account");
 
     private static final Set<MediaType> SUPPORTED_TYPES = MediaType.set(SIGNAL_DB, SIGNAL_DB_F, SIGNAL_MESSAGE,
-            SIGNAL_ATTACHMENT);
+            SIGNAL_ATTACHMENT, SIGNAL_CALL);
 
     private static final String KEY_VALUE_DB = SignalFiles.KEY_VALUE_DB;
     // Name prefix of the decrypted profile pictures extracted from app_avatars
@@ -122,7 +124,8 @@ public class SignalParser extends SQLite3DBParser {
             return;
 
         String contentType = metadata.get(StandardParser.INDEXER_CONTENT_TYPE);
-        if (SIGNAL_MESSAGE.toString().equals(contentType) || SIGNAL_ATTACHMENT.toString().equals(contentType)) {
+        if (SIGNAL_MESSAGE.toString().equals(contentType) || SIGNAL_ATTACHMENT.toString().equals(contentType)
+                || SIGNAL_CALL.toString().equals(contentType)) {
             // A message item: its content is the HTML view with the message in JSON
             new HtmlParser().parse(stream, handler, metadata, context);
             return;
@@ -711,7 +714,7 @@ public class SignalParser extends SQLite3DBParser {
             Metadata msgMeta = new Metadata();
             String msgTitle = chatTitle + "_message_" + msgCount++;
             msgMeta.set(TikaCoreProperties.TITLE, msgTitle);
-            msgMeta.set(StandardParser.INDEXER_CONTENT_TYPE, SIGNAL_MESSAGE.toString());
+            msgMeta.set(StandardParser.INDEXER_CONTENT_TYPE, (isCall(m) ? SIGNAL_CALL : SIGNAL_MESSAGE).toString());
             msgMeta.set(ExtraProperties.PARENT_VIRTUAL_ID, Integer.toString(parentVirtualId));
             // Anchor of the message in the conversation report, where "go to chat" scrolls
             msgMeta.set(ExtraProperties.PARENT_VIEW_POSITION, ReportGenerator.anchor(m));
@@ -877,6 +880,11 @@ public class SignalParser extends SQLite3DBParser {
         if (m.getCallDeletedAt() != null)
             text = (text != null ? text : "") + " [" + SignalEvents.text("Call.DeletedFromHistory", ReportGenerator.formatDateTime(m.getCallDeletedAt())) + "]";
         return text;
+    }
+
+    /** A call event, from the call table or from a call row of the message table. */
+    static boolean isCall(SignalMessage m) {
+        return m.getCallDetail() != null || m.getMessageType().name().startsWith("CALL_");
     }
 
     private static String resolveContent(SignalMessage m, boolean noAttachments) {

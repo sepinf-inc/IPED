@@ -1505,6 +1505,10 @@
         <sub-class-of type="message/x-chat-message"/>
     </mime-type>
 
+    <mime-type type="call/x-signal-call">
+        <sub-class-of type="message/x-chat-message"/>
+    </mime-type>
+
     <mime-type type="call/x-threema-call">
         <sub-class-of type="message/x-chat-message"/>
     </mime-type>
