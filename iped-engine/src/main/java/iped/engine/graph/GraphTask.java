@@ -84,7 +84,8 @@ public class GraphTask extends AbstractTask {
     // TODO externalize to config file
     private static String[] contactMimes = { VCardParser.VCARD_MIME.toString(), OutlookPSTParser.OUTLOOK_CONTACT_MIME,
             SkypeParser.CONTACT_MIME_TYPE, WhatsAppParser.WHATSAPP_CONTACT.toString(),
-            TelegramParser.TELEGRAM_CONTACT.toString(), "application/windows-adress-book",
+            TelegramParser.TELEGRAM_CONTACT.toString(), SignalParser.SIGNAL_CONTACT.toString(),
+            "application/windows-adress-book",
             "application/x-ufed-contact" };
 
     private static final int MAX_PHONE_CACHE_KEY = 50 * 1024;
@@ -267,6 +268,7 @@ public class GraphTask extends AbstractTask {
         if (SkypeParser.ACCOUNT_MIME_TYPE.toString().equals(mediaType)
                 || WhatsAppParser.WHATSAPP_ACCOUNT.toString().equals(mediaType)
                 || TelegramParser.TELEGRAM_ACCOUNT.toString().equals(mediaType)
+                || SignalParser.SIGNAL_ACCOUNT.toString().equals(mediaType)
                 || mediaType.equals("application/x-ufed-user") || mediaType.equals("application/x-ufed-useraccount")) {
             return "useraccount";
         }

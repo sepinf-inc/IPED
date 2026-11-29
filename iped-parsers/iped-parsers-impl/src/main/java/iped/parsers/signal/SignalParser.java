@@ -130,8 +130,12 @@ public class SignalParser extends SQLite3DBParser {
 
         EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class,
                 new ParsingEmbeddedDocumentExtractor(context));
-        if (!extractor.shouldParseEmbedded(metadata))
+        if (!extractor.shouldParseEmbedded(metadata)) {
+            // No conversations to create, as for the HTML preview of the database: its
+            // tables, as the WhatsApp databases show them
+            sqliteParser.parse(stream, handler, metadata, context);
             return;
+        }
 
         IItemSearcher searcher = context.get(IItemSearcher.class);
         IItemReader dbItem = context.get(IItemReader.class);
