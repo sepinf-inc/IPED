@@ -446,6 +446,11 @@ public class CryptoObjectParserTest extends TestCase {
         assertTrue(references(csrMeta, certMeta));
         assertFalse(references(privateKeyMeta, caCertMeta));
 
+        // objects of the same type are not linked by the public key, they would be copies of the same object
+        assertFalse(references(certMeta, certMeta));
+        assertFalse(references(privateKeyMeta, privateKeyMeta));
+        assertFalse(references(csrMeta, csrMeta));
+
         // CMS -> signer certificate, identified by issuer and serial number
         assertTrue(references(cmsMeta, certMeta));
         assertFalse(references(cmsMeta, certWithoutKeyIdMeta));

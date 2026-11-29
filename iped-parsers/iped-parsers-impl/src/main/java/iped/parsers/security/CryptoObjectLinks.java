@@ -43,10 +43,18 @@ public class CryptoObjectLinks {
     }
 
     /**
-     * @return query for the objects with the given public key: certificates, requests and keys
+     * Types of the objects that are linked by their public key.
      */
-    public static String byPublicKey(String publicKeyId) {
-        return term(META_PUBLIC_KEY_ID, publicKeyId);
+    private static final List<String> PUBLIC_KEY_OBJECT_TYPES = List.of(CryptoObjectParser.TYPE_CERTIFICATE, CryptoObjectParser.TYPE_CSR,
+            CryptoObjectParser.TYPE_PRIVATE_KEY, CryptoObjectParser.TYPE_PUBLIC_KEY, CryptoObjectParser.TYPE_KEY_PAIR);
+
+    /**
+     * @param referencingType type of the object that makes the reference
+     * @return query for the objects of the other types with the given public key. Objects of the same type are not
+     *         returned because they would be mostly copies of the object itself, in the same or in another encoding
+     */
+    public static String byPublicKey(String publicKeyId, String referencingType) {
+        return "(" + term(META_PUBLIC_KEY_ID, publicKeyId) + " && !" + term(CryptoObjectParser.META_OBJECT_TYPE, referencingType) + ")";
     }
 
     public static String certificateBySubjectKeyId(String keyIdentifier) {
@@ -79,11 +87,12 @@ public class CryptoObjectLinks {
     }
 
     /**
-     * Links an object to the other objects with the same public key.
+     * Links an object to the objects of other types with the same public key, as a certificate to its private key.
      */
     public static void linkToPublicKey(Metadata metadata, String publicKeyId) {
-        if (StringUtils.isNotBlank(publicKeyId)) {
-            addLink(metadata, byPublicKey(publicKeyId));
+        String type = metadata.get(CryptoObjectParser.META_OBJECT_TYPE);
+        if (StringUtils.isNotBlank(publicKeyId) && type != null) {
+            addLink(metadata, byPublicKey(publicKeyId, type));
         }
     }
 
@@ -134,8 +143,13 @@ public class CryptoObjectLinks {
     public static List<String> getReferencedByQueries(Function<String, String[]> metadataValues) {
         Set<String> queries = new LinkedHashSet<>();
 
+        List<String> types = values(metadataValues, CryptoObjectParser.META_OBJECT_TYPE);
         for (String publicKeyId : values(metadataValues, META_PUBLIC_KEY_ID)) {
-            queries.add(byPublicKey(publicKeyId));
+            for (String referencingType : PUBLIC_KEY_OBJECT_TYPES) {
+                if (!types.contains(referencingType)) {
+                    queries.add(byPublicKey(publicKeyId, referencingType));
+                }
+            }
         }
         for (String keyIdentifier : values(metadataValues, META_CERT_SUBJECT_KEY_ID)) {
             queries.add(certificateBySubjectKeyId(keyIdentifier));
