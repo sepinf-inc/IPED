@@ -1,5 +1,6 @@
 package iped.parsers.security;
 
+import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -8,7 +9,9 @@ import java.util.function.Function;
 
 import org.apache.commons.lang3.StringUtils;
 import org.apache.tika.metadata.Metadata;
+import org.bouncycastle.cms.SignerId;
 
+import iped.parsers.util.CertificateUtils;
 import iped.properties.ExtraProperties;
 
 /**
@@ -132,6 +135,18 @@ public class CryptoObjectLinks {
         if (StringUtils.isNotBlank(subjectKeyIdentifier)) {
             addLink(metadata, certificateBySubjectKeyId(subjectKeyIdentifier));
         }
+    }
+
+    /**
+     * Links an object to the certificate of a signer, as it is identified in the signature.
+     */
+    public static void linkToCertificate(Metadata metadata, SignerId signerId) {
+        if (signerId == null) {
+            return;
+        }
+        BigInteger serialNumber = signerId.getSerialNumber();
+        linkToCertificate(metadata, CertificateUtils.getNameHash(signerId.getIssuer()),
+                serialNumber != null ? serialNumber.toString(16).toUpperCase() : null, CertificateUtils.toHex(signerId.getSubjectKeyIdentifier()));
     }
 
     /**

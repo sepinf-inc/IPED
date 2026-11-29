@@ -63,6 +63,7 @@ import org.bouncycastle.cms.CMSSignedData;
 import org.bouncycastle.cms.CMSSignerDigestMismatchException;
 import org.bouncycastle.cms.CMSTypedData;
 import org.bouncycastle.cms.DefaultCMSSignatureAlgorithmNameGenerator;
+import org.bouncycastle.cms.SignerId;
 import org.bouncycastle.cms.SignerInformation;
 import org.bouncycastle.cms.SignerInformationVerifier;
 import org.bouncycastle.jce.provider.BouncyCastleProvider;
@@ -80,6 +81,7 @@ import org.bouncycastle.util.encoders.Hex;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import iped.parsers.security.CryptoObjectLinks;
 import iped.parsers.security.SignatureMetadata;
 import iped.parsers.standard.StandardParser;
 import iped.utils.DateUtil;
@@ -147,6 +149,8 @@ public class PdfSignatureExtractor {
         /** short reason for an invalid or unknown status */
         public String statusDetail;
         public X509CertificateHolder signerCertificate;
+        /** identifiers of the signer certificates, as declared in the signature */
+        public List<SignerId> signerIds = new ArrayList<>();
         public String digestAlgorithmOid;
         public String signatureAlgorithmOid;
         /** raw CMS bytes from /Contents, including any zero padding */
@@ -445,6 +449,11 @@ public class PdfSignatureExtractor {
         metadata.set(SignatureMetadata.COUNT, Integer.toString(signatures.size()));
         for (SignatureInfo info : signatures) {
             addSignatureFields(info, metadata);
+            // links the document to the certificates of its signers. The subitem of each signature is
+            // linked when it is parsed as a CMS object
+            for (SignerId signerId : info.signerIds) {
+                CryptoObjectLinks.linkToCertificate(metadata, signerId);
+            }
         }
     }
 
@@ -898,6 +907,7 @@ public class PdfSignatureExtractor {
         // the first signer is the one reported: algorithms, signing time, timestamp and
         // certificate all come from it
         boolean reported = info.digestAlgorithmOid == null;
+        info.signerIds.add(signer.getSID());
         if (reported) {
             info.digestAlgorithmOid = signer.getDigestAlgOID();
             info.signatureAlgorithmOid = signer.getEncryptionAlgOID();

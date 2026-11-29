@@ -729,8 +729,7 @@ public class CryptoObjectParser extends AbstractParser {
             metadata.add(META_CMS_PREFIX + "signer:issuer", issuer);
             metadata.add(META_CMS_PREFIX + "signer:serialNumber", serialNumber);
             metadata.add(META_CMS_PREFIX + "signer:subjectKeyIdentifier", CertificateUtils.toHex(sid.getSubjectKeyIdentifier()));
-            CryptoObjectLinks.linkToCertificate(metadata, CertificateUtils.getNameHash(sid.getIssuer()), serialNumber,
-                    CertificateUtils.toHex(sid.getSubjectKeyIdentifier()));
+            CryptoObjectLinks.linkToCertificate(metadata, sid);
             if (signingTime != null) {
                 metadata.add(META_CMS_PREFIX + "signingTime", DateUtil.dateToString(signingTime));
             }
