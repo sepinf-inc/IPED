@@ -8,7 +8,7 @@ supportedMimes = application/x-msaccess; application/x-lnk; application/x-automa
 supportedMimes = application/x-sqlite3; application/sqlite-skype; application/x-win10-timeline; application/x-gdrive-cloud-graph; application/x-gdrive-snapshot
 supportedMimes = application/x-whatsapp-db; application/x-whatsapp-db-f; application/x-whatsapp-chatstorage; application/x-whatsapp-chatstorage-f; application/x-threema-chatstorage; application/x-shareaza-searches-dat; application/x-msie-cache
 supportedMimes = application/x-prefetch; text/x-vcard; application/x-emule-preferences-dat; application/vnd.android.package-archive; application/x-bittorrent-settings-dat
-supportedMimes = application/pkix-cert; application/pkix-crl; application/pkcs10; application/pkcs7-mime; application/pkcs7-signature; application/pkcs8; application/pkcs8-encrypted; application/x-pkcs12; application/x-pem-file
+supportedMimes = application/pkix-cert; application/pkix-crl; application/pkcs10; application/pkcs7-mime; application/pkcs7-signature; application/pkcs8; application/pkcs8-encrypted; application/x-pkcs12; application/x-java-keystore; application/x-java-jce-keystore; application/x-bouncycastle-keystore; application/x-pem-file
 supportedMimes = application/x-ufed-useraccount; application/x-ufed-contact; application/x-ufed-instantmessage; application/x-ufed-email
 
 # List of MIME types whose parsers insert links to other case items into the preview.
