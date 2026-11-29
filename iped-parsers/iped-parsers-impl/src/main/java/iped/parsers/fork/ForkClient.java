@@ -342,7 +342,6 @@ class ForkClient {
         } else if (object instanceof ParseContext) {
             ParseContextProxy contextProxy = new ParseContextProxy();
             contextProxy.set(OCROutputFolder.class, ((ParseContext) object).get(OCROutputFolder.class));
-            contextProxy.set(ICacheProvider.class, ((ParseContext) object).get(ICacheProvider.class));
             contextProxy.set(ItemInfo.class, ((ParseContext) object).get(ItemInfo.class));
             contextProxy.set(ComputeThumb.class, ((ParseContext) object).get(ComputeThumb.class));
             contextProxy.set(ParsingTimeout.class, ((ParseContext) object).get(ParsingTimeout.class));
@@ -352,6 +351,13 @@ class ForkClient {
                 contextProxy.set(EmbeddedDocumentExtractor.class, new EmbeddedDocumentExtractorProxy(n));
             } else
                 contextProxy.set(EmbeddedDocumentExtractor.class, extractor);
+
+            // the cache of this process is used by the forked process
+            ICacheProvider cacheProvider = ((ParseContext) object).get(ICacheProvider.class);
+            if (cacheProvider != null) {
+                contextProxy.set(ICacheProvider.class, new CacheProviderProxy(resources.size()));
+                resources.add(new CacheProviderResource(cacheProvider));
+            }
             object = contextProxy;
         }
 

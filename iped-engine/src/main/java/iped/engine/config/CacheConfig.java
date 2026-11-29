@@ -2,7 +2,6 @@ package iped.engine.config;
 
 import java.io.File;
 import java.io.IOException;
-import java.io.ObjectInputStream;
 import java.nio.file.DirectoryStream;
 import java.nio.file.DirectoryStream.Filter;
 import java.nio.file.Files;
@@ -13,7 +12,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import iped.engine.core.Manager;
-import iped.engine.sleuthkit.SleuthkitServer;
 import iped.engine.util.Util;
 import iped.utils.UTF8Properties;
 
@@ -48,7 +46,6 @@ public class CacheConfig extends AbstractPropertiesConfigurable {
     private long offHeapPoolSize;
     private long diskPoolSize;
 
-    private boolean autoOffHeapPoolSize;
 
     public enum CacheMode {
         memoryOnly, disk, redis;
@@ -68,19 +65,6 @@ public class CacheConfig extends AbstractPropertiesConfigurable {
     @Override
     public Filter<Path> getResourceLookupFilter() {
         return filter;
-    }
-
-    // Runs initialize() after deserialization
-    private void readObject(ObjectInputStream in) throws IOException, ClassNotFoundException {
-        in.defaultReadObject();
-
-        // if SleuthkitServer or ForkServer is running, the Xmx is smaller, so adjust the factor
-        String mainClass = Util.getMainClass();
-        if (StringUtils.equalsAny(mainClass, SleuthkitServer.class.getName(), "iped.parsers.fork.ForkServer")) {
-            if (autoOffHeapPoolSize) {
-                parseAutoOffHeapPoolSize(0.04); // 4%
-            }
-        }
     }
 
     @Override
@@ -104,8 +88,7 @@ public class CacheConfig extends AbstractPropertiesConfigurable {
         heapPoolEntries = Long.parseLong(properties.getProperty(HEAP_POOL_ENTRIES_PROP).trim());
 
         String offHeapPoolSizeInMBValue = properties.getProperty(OFF_HEAP_POOL_SIZE_IN_MB_PROP);
-        autoOffHeapPoolSize = "auto".equalsIgnoreCase(offHeapPoolSizeInMBValue);
-        if (autoOffHeapPoolSize) {
+        if ("auto".equalsIgnoreCase(offHeapPoolSizeInMBValue)) {
             parseAutoOffHeapPoolSize(DEFAULT_AUTO_OFF_HEAP_FACTOR);
         } else {
             offHeapPoolSize = Long.parseLong(offHeapPoolSizeInMBValue) * ONE_MB;

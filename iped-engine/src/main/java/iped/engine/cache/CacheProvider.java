@@ -29,9 +29,11 @@ import iped.engine.config.CacheConfig.CacheMode;
 import iped.engine.core.Manager;
 import iped.exception.IPEDException;
 
-public class CacheProvider implements ICacheProvider, AutoCloseable, Serializable {
-
-    private static final long serialVersionUID = 4341757434440803033L;
+/**
+ * Caches of the current process. Forked parsing processes do not have their
+ * own caches, they use the ones of the main process.
+ */
+public class CacheProvider implements ICacheProvider, AutoCloseable {
 
     private static Logger logger = LoggerFactory.getLogger(CacheProvider.class);
 
@@ -42,12 +44,12 @@ public class CacheProvider implements ICacheProvider, AutoCloseable, Serializabl
     private static final Map<String, CacheProvider> instances = new HashMap<>();
     private static boolean shutdownHookAdded;
 
-    private transient CacheManager cacheManager;
-    private transient ResourcePoolsBuilder resourcePoolsBuilder;
-    private transient Map<String, ICache<?>> caches;
-    private transient RedisClient redisClient;
-    private transient CacheMode mode;
-    private transient File cacheDir;
+    private CacheManager cacheManager;
+    private ResourcePoolsBuilder resourcePoolsBuilder;
+    private Map<String, ICache<?>> caches;
+    private RedisClient redisClient;
+    private CacheMode mode;
+    private File cacheDir;
 
     private CacheConfig config;
 
@@ -72,15 +74,6 @@ public class CacheProvider implements ICacheProvider, AutoCloseable, Serializabl
         this.config = config;
     }
 
-    /**
-     * Replaces each deserialized copy by the provider of the current process. A
-     * copy is received by ForkServer for each parsing request and they must share
-     * the same caches.
-     */
-    private Object readResolve() {
-        return getInstance(config);
-    }
-
     private void initialize() {
 
         mode = config.getMode();
@@ -88,7 +81,7 @@ public class CacheProvider implements ICacheProvider, AutoCloseable, Serializabl
         if (mode == CacheMode.disk) {
             Manager manager = Manager.getInstance();
             if (manager == null) {
-                // the disk store can't be shared by processes, so only the main processing uses it
+                // the disk store can't be shared by processes, so only the processing uses it
                 mode = CacheMode.memoryOnly;
             } else {
                 cacheDir = config.resolveCacheDir(manager);

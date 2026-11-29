@@ -2,12 +2,6 @@ package iped.engine.cache;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertSame;
-
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
-import java.io.ObjectInputStream;
-import java.io.ObjectOutputStream;
 
 import org.apache.commons.lang3.StringUtils;
 import org.junit.After;
@@ -40,28 +34,6 @@ public class CacheProviderTest {
     @After
     public void closeCaches() {
         CacheProvider.closeAll();
-    }
-
-    @Test
-    public void testDeserializedCopiesShareTheSameProvider() throws Exception {
-        CacheProvider provider = CacheProvider.getInstance(createConfig("memoryOnly", null));
-
-        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        try (ObjectOutputStream out = new ObjectOutputStream(bytes)) {
-            out.writeObject(provider);
-        }
-
-        // this is what happens in ForkServer for each parsing request
-        Object copy1, copy2;
-        try (ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
-            copy1 = in.readObject();
-        }
-        try (ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
-            copy2 = in.readObject();
-        }
-
-        assertSame(provider, copy1);
-        assertSame(provider, copy2);
     }
 
     @Test

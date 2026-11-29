@@ -662,15 +662,4 @@ public class Util {
             return Runtime.getRuntime().maxMemory();
         }
     }
-
-    public static String getMainClass() {
-        return Thread.getAllStackTraces().entrySet().stream() //
-                .filter(entry -> entry.getKey().getName().equals("main")) //
-                .map(entry -> { //
-                    StackTraceElement[] stackTrace = entry.getValue();
-                    return (stackTrace.length > 0) ? stackTrace[stackTrace.length - 1] : null;
-                }) //
-                .map(StackTraceElement::getClassName) //
-                .findFirst().orElse(null);
-    }
 }
