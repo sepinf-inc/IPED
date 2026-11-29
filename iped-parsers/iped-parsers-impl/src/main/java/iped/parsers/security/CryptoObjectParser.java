@@ -312,6 +312,8 @@ public class CryptoObjectParser extends AbstractParser {
                     processObject(result, xhtml, metadata, context);
                 }
             } else {
+                // detected as a crypto object by its name or header, but it could not be decoded
+                metadata.set(META_OBJECT_TYPE, TYPE_UNKNOWN);
                 xhtml.element("p", getString("CryptoObjectParser.NoResultParsed"));
             }
         } catch (GeneralSecurityException e) {

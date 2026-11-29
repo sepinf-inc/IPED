@@ -1,6 +1,7 @@
 package iped.parsers.util;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.security.Key;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -13,6 +14,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+
+import javax.security.auth.x500.X500Principal;
 
 import org.bouncycastle.asn1.ASN1Encoding;
 import org.bouncycastle.asn1.ASN1ObjectIdentifier;
@@ -113,12 +116,25 @@ public class CertificateUtils {
     }
 
     /**
-     * @return the SHA-1 of the DER encoding of the name, as used to identify issuers in OCSP, or null if the name is
-     *         null or can not be encoded
+     * Identifier of a name, used to match the issuer of an object with the subject of a certificate.
+     *
+     * @return the SHA-1 of the canonical form of the name, so names that differ only in the string type, case or spaces
+     *         of their values have the same hash. If the name has no canonical form, the SHA-1 of its DER encoding.
+     *         Null if the name is null or can not be encoded.
      */
     public static String getNameHash(X500Name name) {
+        // empty names do not identify anything
+        if (name == null || name.getRDNs().length == 0) {
+            return null;
+        }
         try {
-            return name != null ? digestHex("SHA-1", name.getEncoded(ASN1Encoding.DER)) : null;
+            byte[] encoded = name.getEncoded(ASN1Encoding.DER);
+            try {
+                String canonical = new X500Principal(encoded).getName(X500Principal.CANONICAL);
+                return digestHex("SHA-1", canonical.getBytes(StandardCharsets.UTF_8));
+            } catch (RuntimeException e) {
+                return digestHex("SHA-1", encoded);
+            }
         } catch (IOException | RuntimeException e) {
             return null;
         }

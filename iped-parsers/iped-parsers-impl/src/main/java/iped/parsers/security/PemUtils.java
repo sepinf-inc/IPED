@@ -6,6 +6,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Set;
 
+import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
@@ -19,21 +20,27 @@ public class PemUtils {
 
     private static final int BYTES_TO_READ_IN_PEM_EXTENSION = 8 * 1024;
 
+    private static final byte[] UTF8_BOM = { (byte) 0xEF, (byte) 0xBB, (byte) 0xBF };
+
     private static final byte[] BEGIN_TAG = "-----BEGIN".getBytes(StandardCharsets.US_ASCII);
 
     private static final Set<String> pemExtensions = Set.of("pem", "crt", "cer", "cert", "key", "csr", "pkcs8", "pub");
 
     public static boolean isPossiblyPem(InputStream input, Metadata metadata) throws IOException {
 
-        // check if input starts with "-----BEGIN"
-        input.mark(BEGIN_TAG.length);
-        byte[] initialBytes = new byte[BEGIN_TAG.length];
-        int n = input.read(initialBytes);
+        // check if input starts with "-----BEGIN", optionally preceded by an UTF-8 byte order mark
+        input.mark(UTF8_BOM.length + BEGIN_TAG.length);
+        byte[] initialBytes = new byte[UTF8_BOM.length + BEGIN_TAG.length];
+        int n = IOUtils.read(input, initialBytes);
         input.reset();
         if (n < BEGIN_TAG.length) {
             return false;
         }
-        if (Arrays.equals(initialBytes, BEGIN_TAG)) {
+        if (Arrays.equals(Arrays.copyOf(initialBytes, BEGIN_TAG.length), BEGIN_TAG)) {
+            return true;
+        }
+        if (n == initialBytes.length && Arrays.equals(Arrays.copyOf(initialBytes, UTF8_BOM.length), UTF8_BOM)
+                && Arrays.equals(Arrays.copyOfRange(initialBytes, UTF8_BOM.length, initialBytes.length), BEGIN_TAG)) {
             return true;
         }
 

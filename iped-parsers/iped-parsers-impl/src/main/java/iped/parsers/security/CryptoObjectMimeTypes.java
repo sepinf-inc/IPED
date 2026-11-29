@@ -10,6 +10,7 @@ import org.bouncycastle.asn1.cms.ContentInfo;
 import org.bouncycastle.asn1.pkcs.EncryptedPrivateKeyInfo;
 import org.bouncycastle.asn1.pkcs.Pfx;
 import org.bouncycastle.asn1.pkcs.PrivateKeyInfo;
+import org.bouncycastle.asn1.x509.SubjectPublicKeyInfo;
 import org.bouncycastle.cert.X509CRLHolder;
 import org.bouncycastle.cert.X509CertificateHolder;
 import org.bouncycastle.openssl.PEMEncryptedKeyPair;
@@ -49,6 +50,7 @@ public class CryptoObjectMimeTypes {
                 return PKCS7_DATA_TYPE;
             }
         } else if (object instanceof PrivateKeyInfo //
+                || object instanceof SubjectPublicKeyInfo //
                 || object instanceof PEMKeyPair) {
             return PKCS8_UNENCRYPTED_TYPE;
         } else if (object instanceof EncryptedPrivateKeyInfo //

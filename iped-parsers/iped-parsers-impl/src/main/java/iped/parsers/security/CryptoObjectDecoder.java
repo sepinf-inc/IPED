@@ -4,6 +4,7 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.PushbackReader;
 import java.nio.charset.StandardCharsets;
 import java.security.Key;
 import java.security.KeyFactory;
@@ -100,7 +101,13 @@ public class CryptoObjectDecoder {
      */
     public Object parsePem(InputStream input) throws IOException {
 
-        PemReader reader = new PemReader(new InputStreamReader(input, StandardCharsets.UTF_8));
+        // skips the byte order mark added by some text editors
+        PushbackReader pushbackReader = new PushbackReader(new InputStreamReader(input, StandardCharsets.UTF_8));
+        int firstChar = pushbackReader.read();
+        if (firstChar != -1 && firstChar != '\uFEFF') {
+            pushbackReader.unread(firstChar);
+        }
+        PemReader reader = new PemReader(pushbackReader);
 
         PemObject pemObject = reader.readPemObject();
         if (pemObject == null) {
