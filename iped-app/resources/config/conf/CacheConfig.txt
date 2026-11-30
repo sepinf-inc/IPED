@@ -15,7 +15,8 @@ mode = disk
 
 # Names of the caches that should not be used, separated by commas. The available caches are:
 #   OCRParserCache, AudioTranscriptionCache, FaceRecognitionCache, RemoteImageClassifierCache,
-#   ImageThumbCache, VideoThumbCache, DocThumbCache
+#   ImageThumbCache, VideoThumbCache, DocThumbCache, NSFWNudityDetectCache, AgeEstimationCache,
+#   CSAMDetectorCache
 # The thumb caches hold images, so they need much more space than the others (about 10 KB per
 # image and hundreds of KB per video). Consider disabling them when using a Redis server, that
 # keeps all data in memory.
