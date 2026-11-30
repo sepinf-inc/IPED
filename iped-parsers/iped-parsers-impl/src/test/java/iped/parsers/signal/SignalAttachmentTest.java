@@ -38,6 +38,8 @@ import iped.data.IItemReader;
 import iped.parsers.sqlite.detector.SQLiteContainerDetector;
 import iped.parsers.standard.StandardParser;
 import iped.parsers.util.ItemInfo;
+import iped.parsers.util.PhoneParsingConfig;
+import iped.properties.ExtraProperties;
 import iped.search.IItemSearcher;
 
 /**
@@ -354,6 +356,39 @@ public class SignalAttachmentTest extends AbstractPkgTest {
         assertTrue(SignalCrypto.isPlainSqlite(Arrays.copyOf(plain, 16)));
         assertFalse("Nothing but the database: conversations come from its own parsing",
                 signalTracker.contentTypes.contains(SignalParser.SIGNAL_CHAT.toString()));
+    }
+
+    /** A UFDR database decrypted or not, as phoneParsersToUse is all or external. */
+    private Metadata decryptUfdrDatabase(boolean externalOnly) throws Exception {
+        newTracker();
+        signalContext.set(IItemSearcher.class, searcher());
+        File db = resource("test_signal_encrypted.db");
+        IItemReader item = item(DB_PATH, db, "db");
+        when(item.getExtraAttribute(ExtraProperties.DATASOURCE_READER)).thenReturn("UfedXmlReader");
+        signalContext.set(IItemReader.class, item);
+        Metadata metadata = new Metadata();
+        metadata.set(StandardParser.INDEXER_CONTENT_TYPE, SignalCryptoParser.SIGNAL_DB_ENCRYPTED.toString());
+        PhoneParsingConfig.setUfdrReaderName("UfedXmlReader");
+        if (externalOnly)
+            PhoneParsingConfig.enableExternalPhoneParsersOnly();
+        try (InputStream is = new FileInputStream(db)) {
+            new SignalCryptoParser().parse(is, new BodyContentHandler(-1), metadata, signalContext);
+        } finally {
+            System.clearProperty(PhoneParsingConfig.PHONE_PARSERS_KEY);
+            PhoneParsingConfig.setUfdrReaderName(null);
+        }
+        return metadata;
+    }
+
+    public void testUfdrDatabaseIsNotDecryptedWithExternalParsersOnly() throws Exception {
+        decryptUfdrDatabase(false);
+        assertEquals("With every parser, the UFDR database is decrypted", List.of("signal.db"),
+                new ArrayList<>(signalTracker.decoded.keySet()));
+
+        Metadata metadata = decryptUfdrDatabase(true);
+        assertTrue("With phoneParsersToUse = external, no decrypted copy feeds SignalParser",
+                signalTracker.decoded.isEmpty());
+        assertNull(metadata.get(SignalFiles.METADATA_DECRYPTION_STATUS));
     }
 
     public void testWrongKeyIsRejected() throws Exception {

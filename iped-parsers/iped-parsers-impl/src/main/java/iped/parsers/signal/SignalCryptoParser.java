@@ -75,10 +75,16 @@ public class SignalCryptoParser extends AbstractParser {
             return;
         }
 
+        IItemReader item = context.get(IItemReader.class);
+        // With phoneParsersToUse = external, what came from a UFDR is left to the external
+        // (UFED) decoding. The decrypted database is a sub-item that does not carry the
+        // UFDR origin, so SignalParser would build the chats from it: it is not created
+        if (PhoneParsingConfig.isExternalPhoneParsersOnly() && PhoneParsingConfig.isFromUfdrDatasourceReader(item))
+            return;
+
         EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class,
                 new ParsingEmbeddedDocumentExtractor(context));
         IItemSearcher searcher = context.get(IItemSearcher.class);
-        IItemReader item = context.get(IItemReader.class);
         ItemInfo itemInfo = context.get(ItemInfo.class);
         String itemPath = itemInfo != null ? itemInfo.getPath() : item != null ? item.getPath() : "";
 
