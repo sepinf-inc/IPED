@@ -92,6 +92,24 @@ public class WordReportDocumentTest {
     }
 
     @Test
+    public void previewBookmarkIsInsideNewEvidenceAndAbsentFromSavedReport() throws Exception {
+        WordReportDocument report = new WordReportDocument(fixture());
+        report.insert(2, Collections.singletonList(evidence()), true, true);
+        Path folder = temporary.getRoot().toPath();
+        Path preview = folder.resolve("review.docx");
+        String bookmark = report.writePreview(preview);
+        Path saved = folder.resolve("saved.docx");
+        report.write(saved);
+        try (ZipFile review = new ZipFile(preview.toFile()); ZipFile result = new ZipFile(saved.toFile())) {
+            String xml = new String(review.getInputStream(review.getEntry("word/document.xml")).readAllBytes(), StandardCharsets.UTF_8);
+            assertTrue(xml.indexOf(bookmark) > xml.indexOf("Existing table"));
+            assertTrue(xml.indexOf(bookmark) < xml.indexOf("<w:drawing"));
+            String clean = new String(result.getInputStream(result.getEntry("word/document.xml")).readAllBytes(), StandardCharsets.UTF_8);
+            assertFalse(clean.contains(bookmark));
+        }
+    }
+
+    @Test
     public void appendsBeforeFinalSectionAndSupportsMetadataAndTextOptions() throws Exception {
         WordReportDocument report = new WordReportDocument(fixture());
         report.insert(3, Collections.singletonList(evidence()), false, false);
@@ -749,6 +767,54 @@ public class WordReportDocumentTest {
     }
 
     @Test
+    public void fiveImagesCanExtendASavedImageOrStartOneOrFiveNewBlocks() throws Exception {
+        WordReportDocument first = new WordReportDocument(fixture());
+        int after = first.insert(3, Collections.singletonList(evidence()), true, true);
+        Path saved = temporary.getRoot().toPath().resolve("first.docx");
+        first.write(saved);
+        List<WordReportDocument.Evidence> images = new ArrayList<>();
+        for (int i = 0; i < 5; i++) {
+            WordReportDocument.Evidence item = evidence();
+            item.metadata.put("Hash", "new-hash-" + i);
+            item.imageDescription = "image-" + i;
+            images.add(item);
+        }
+        for (WordReportDocument.BlockPlacement placement : Arrays.asList(WordReportDocument.BlockPlacement.EXTEND,
+                WordReportDocument.BlockPlacement.GROUP, WordReportDocument.BlockPlacement.SEPARATE)) {
+            WordReportDocument report = new WordReportDocument(saved);
+            assertTrue(report.hasPreviousImageBlock(after));
+            assertFalse(report.hasPreviousImageBlock(3));
+            int next = report.insert(after, images, true, true, 2, placement);
+            Path output = temporary.getRoot().toPath().resolve(placement + ".docx");
+            report.write(output);
+            org.w3c.dom.NodeList tables = documentXml(output).getElementsByTagNameNS(WordReportDocument.W, "tbl");
+            boolean extend = placement == WordReportDocument.BlockPlacement.EXTEND;
+            boolean separate = placement == WordReportDocument.BlockPlacement.SEPARATE;
+            assertEquals(extend ? 2 : separate ? 7 : 3, tables.getLength());
+            for (int i = 0; i < 5; i++) {
+                org.w3c.dom.Element table = (org.w3c.dom.Element) tables.item(extend ? 1 : separate ? i + 2 : 2);
+                int cell = separate ? 0 : extend ? i + 1 : i;
+                org.w3c.dom.NodeList rows = table.getElementsByTagNameNS(WordReportDocument.W, "tr");
+                org.w3c.dom.Element data = (org.w3c.dom.Element) rows.item(cell / 2 * 3 + 2);
+                assertTrue(data.getElementsByTagNameNS(WordReportDocument.W, "tc").item(cell % 2)
+                        .getTextContent().contains("new-hash-" + i));
+            }
+            assertEquals(6, documentXml(output).getElementsByTagNameNS(WordReportDocument.W, "drawing").getLength());
+            if (placement == WordReportDocument.BlockPlacement.GROUP) {
+                WordReportDocument reopened = new WordReportDocument(output);
+                assertTrue(reopened.hasPreviousImageBlock(next));
+                reopened.insert(next, Collections.singletonList(evidence()), true, false, 1, WordReportDocument.BlockPlacement.EXTEND);
+                Path filled = temporary.getRoot().toPath().resolve("filled.docx");
+                reopened.write(filled);
+                org.w3c.dom.Element block = (org.w3c.dom.Element) documentXml(filled)
+                        .getElementsByTagNameNS(WordReportDocument.W, "tbl").item(2);
+                assertEquals(9, block.getElementsByTagNameNS(WordReportDocument.W, "tr").getLength());
+                assertEquals(6, block.getElementsByTagNameNS(WordReportDocument.W, "drawing").getLength());
+            }
+        }
+    }
+
+    @Test
     public void imageCanPairWithTheSavedSingleFrameAfterReopening() throws Exception {
         WordReportDocument first = new WordReportDocument(fixture());
         WordReportDocument.Evidence left = evidence();
@@ -922,6 +988,75 @@ public class WordReportDocumentTest {
         assertFalse(cells.item(1).getTextContent().contains(audio.text));
         assertEquals(1, ((org.w3c.dom.Element) cells.item(0)).getElementsByTagNameNS(WordReportDocument.W, "drawing").getLength());
         assertEquals(1, ((org.w3c.dom.Element) cells.item(1)).getElementsByTagNameNS(WordReportDocument.W, "drawing").getLength());
+    }
+
+    @Test
+    public void fiveApprovedChatsCanExtendOneSavedCropOrUseNewBlocks() throws Exception {
+        WordReportDocument report = new WordReportDocument(fixture());
+        int after = report.insert(3, Collections.singletonList(chat("first")), true, true);
+        Path saved = temporary.getRoot().toPath().resolve("first-crop.docx");
+        report.write(saved);
+        List<WordReportDocument.Evidence> crops = new ArrayList<>();
+        for (int i = 0; i < 5; i++) {
+            WordReportDocument.Evidence crop = chat("first");
+            crop.imageDescription = "capture-" + i;
+            crop.image = new BufferedImage(50 + i * 11, 90 + i, BufferedImage.TYPE_INT_RGB);
+            crops.add(crop);
+        }
+        crops.get(1).attachment = evidence();
+        crops.get(2).transcripts.add(evidence());
+        for (WordReportDocument.BlockPlacement placement : Arrays.asList(WordReportDocument.BlockPlacement.EXTEND,
+                WordReportDocument.BlockPlacement.GROUP, WordReportDocument.BlockPlacement.SEPARATE)) {
+            WordReportDocument next = new WordReportDocument(saved);
+            assertEquals(1, next.previousChatExcerptCount(after, "first-hash"));
+            assertFalse(next.hasPreviousChatBlock(3, "first-hash"));
+            int pos = next.insert(after, crops, true, true, 2, placement);
+            Path output = temporary.getRoot().toPath().resolve("chats-" + placement + ".docx");
+            next.write(output);
+            org.w3c.dom.Document xml = documentXml(output);
+            org.w3c.dom.NodeList tables = xml.getElementsByTagNameNS(WordReportDocument.W, "tbl");
+            boolean extend = placement == WordReportDocument.BlockPlacement.EXTEND;
+            boolean separate = placement == WordReportDocument.BlockPlacement.SEPARATE;
+            assertEquals(extend ? 2 : separate ? 7 : 3, tables.getLength());
+            if (!separate) {
+                assertEquals(2, ((org.w3c.dom.Element) tables.item(extend ? 1 : 2)).getTextContent().split("Hash:", -1).length);
+            }
+            assertEquals(0, next.previousChatExcerptCount(pos, "another-hash"));
+            assertEquals(7, xml.getElementsByTagNameNS(WordReportDocument.W, "drawing").getLength());
+            for (int i = 0; i < crops.size(); i++) {
+                WordReportDocument.Evidence crop = crops.get(i);
+                org.w3c.dom.Element block = (org.w3c.dom.Element) tables.item(extend ? 1 : separate ? 2 + i : 2);
+                assertTrue(block.getTextContent().contains(crop.metadata.get("Hash")));
+                assertTrue(block.getTextContent().contains(crop.metadata.get("Nome")));
+                assertTrue(block.getTextContent().contains(crop.metadata.get("Caminho")));
+                org.w3c.dom.NodeList drawings = block.getElementsByTagNameNS(WordReportDocument.W, "drawing");
+                boolean found = false;
+                for (int j = 0; j < drawings.getLength(); j++) {
+                    org.w3c.dom.Element drawing = (org.w3c.dom.Element) drawings.item(j);
+                    org.w3c.dom.Element props = (org.w3c.dom.Element) drawing.getElementsByTagNameNS("*", "docPr").item(0);
+                    if (crop.imageDescription.equals(props.getAttribute("descr"))) {
+                        org.w3c.dom.Element size = (org.w3c.dom.Element) drawing.getElementsByTagNameNS("*", "extent").item(0);
+                        assertEquals((double) crop.image.getWidth() / crop.image.getHeight(),
+                                Double.parseDouble(size.getAttribute("cx")) / Double.parseDouble(size.getAttribute("cy")), 0.0001);
+                        found = true;
+                    }
+                }
+                assertTrue(found);
+            }
+            assertTrue(xml.getDocumentElement().getTextContent().contains("Transcrição do áudio"));
+            assertEquals(extend ? 6 : separate ? 1 : 5, new WordReportDocument(output).previousChatExcerptCount(pos, "first-hash"));
+        }
+    }
+
+    @Test
+    public void groupedPlainCropsRetainTheFourExcerptPageLayout() throws Exception {
+        List<WordReportDocument.Evidence> crops = Arrays.asList(chat("same"), chat("same"), chat("same"), chat("same"));
+        WordReportDocument report = new WordReportDocument(fixture());
+        report.insert(3, crops, true, true, 2, WordReportDocument.BlockPlacement.GROUP);
+        Path output = temporary.getRoot().toPath().resolve("four-approved.docx");
+        report.write(output);
+        org.w3c.dom.Element caption = (org.w3c.dom.Element) documentXml(output).getElementsByTagNameNS(WordReportDocument.W, "tblCaption").item(0);
+        assertEquals("IPED_CHAT_GRID", caption.getAttributeNS(WordReportDocument.W, "val"));
     }
 
     @Test

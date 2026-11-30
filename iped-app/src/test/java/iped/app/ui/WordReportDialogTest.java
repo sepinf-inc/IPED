@@ -22,7 +22,10 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import iped.data.IItemId;
+import iped.engine.data.BitmapBookmarks;
 import iped.engine.data.ItemId;
+import iped.engine.search.MultiSearchResult;
 import sun.misc.Unsafe;
 
 public class WordReportDialogTest {
@@ -65,6 +68,28 @@ public class WordReportDialogTest {
     }
 
     @Test
+    public void checkedItemsIncludeOtherResultsAndHighlightedItemsFollowSortedRows() {
+        IItemId first = new ItemId(0, 3), second = new ItemId(1, 3);
+        JTable table = new JTable(new Object[][] { { "b" }, { "a" } }, new Object[] { "Name" });
+        table.setAutoCreateRowSorter(true);
+        table.getRowSorter().toggleSortOrder(0);
+        table.setRowSelectionInterval(0, 0);
+        MultiSearchResult results = new MultiSearchResult(new IItemId[] { first, second }, new float[2]);
+        assertEquals(Collections.singletonList(second), WordReportDialog.highlightedItems(table, results));
+        table.addRowSelectionInterval(1, 1);
+        assertEquals(Arrays.asList(second, first), WordReportDialog.highlightedItems(table, results));
+
+        BitmapBookmarks marks = new BitmapBookmarks(temporary.getRoot(), 5);
+        marks.setChecked(true, 3);
+        marks.setChecked(true, 5);
+        List<IItemId> checked = new ArrayList<>();
+        WordReportDialog.addCheckedItems(checked, 0, marks);
+        marks.setChecked(false, 5);
+        WordReportDialog.addCheckedItems(checked, 1, marks);
+        assertEquals(Arrays.asList(first, new ItemId(0, 5), second), checked);
+    }
+
+    @Test
     public void savedItemsLeaveTheCurrentBatchAndUncheckedPendingItemsRemain() throws Exception {
         WordReportDialog dialog = partialDialog();
         Object first = item(1, 1), pending = item(2, 1), last = item(3, 1);
@@ -78,12 +103,33 @@ public class WordReportDialogTest {
         table.getRowSorter().toggleSortOrder(1);
         set(dialog, "items", items);
         set(dialog, "tableModel", model);
-        invoke(dialog, "removeSavedItems", new Class<?>[] { List.class, int.class }, Arrays.asList(first, last), 5);
+        invoke(dialog, "removeItems", new Class<?>[] { List.class, int.class }, Arrays.asList(first, last), 5);
         assertEquals(Collections.singletonList(pending), items);
         assertEquals(1, table.getRowCount());
         assertEquals("pending", model.getValueAt(0, 1));
         assertEquals(false, model.getValueAt(0, 0));
         assertEquals(false, get(dialog, "updatingEvidence"));
+    }
+
+    @Test
+    public void removingPendingEntriesPreservesOtherExcerptsWithTheSameId() throws Exception {
+        WordReportDialog dialog = partialDialog();
+        Object first = item(1, 1), remaining = item(1, 1), other = item(2, 1);
+        set(remaining, "beside", first);
+        List<Object> items = new ArrayList<>(Arrays.asList(first, remaining, other));
+        DefaultTableModel model = new DefaultTableModel(new Object[] { "Include", "ID", "Name", "Status" }, 0);
+        for (Object entry : items) {
+            model.addRow(new Object[] { entry != remaining, "", "", "" });
+        }
+        set(dialog, "items", items);
+        set(dialog, "tableModel", model);
+        invoke(dialog, "removeItems", new Class<?>[] { List.class, int.class }, Arrays.asList(first, other), -1);
+        assertEquals(Collections.singletonList(remaining), items);
+        assertEquals(1, model.getRowCount());
+        assertEquals(false, model.getValueAt(0, 0));
+        assertNull(get(remaining, "beside"));
+        assertEquals(-1, get(remaining, "besideLocation"));
+        assertEquals(true, get(remaining, "separateRow"));
     }
 
     @Test
@@ -106,7 +152,7 @@ public class WordReportDialogTest {
         set(dialog, "loaded", new WordReportDocument(saved));
         set(dialog, "items", items);
         set(dialog, "tableModel", model);
-        invoke(dialog, "removeSavedItems", new Class<?>[] { List.class, int.class }, Collections.singletonList(first), after);
+        invoke(dialog, "removeItems", new Class<?>[] { List.class, int.class }, Collections.singletonList(first), after);
         assertEquals(Collections.singletonList(next), items);
         assertNull(get(next, "beside"));
         assertEquals(after, get(next, "besideLocation"));

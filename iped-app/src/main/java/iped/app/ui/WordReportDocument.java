@@ -14,9 +14,11 @@ import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Enumeration;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
@@ -62,6 +64,7 @@ public class WordReportDocument {
     private final Map<String, Integer> headingStyles = new LinkedHashMap<>();
     private final Map<String, byte[]> additions = new LinkedHashMap<>();
     private int drawingId;
+    private Element previewParagraph;
 
     public static class Evidence {
         public String title;
@@ -371,6 +374,16 @@ public class WordReportDocument {
     }
 
     public int insert(int location, List<Evidence> evidence, boolean includeMetadata, boolean includeText, int columns) throws Exception {
+        return insert(location, evidence, includeMetadata, includeText, columns, BlockPlacement.DEFAULT);
+    }
+
+    enum BlockPlacement { DEFAULT, GROUP, EXTEND, SEPARATE }
+
+    int insert(int location, List<Evidence> evidence, boolean includeMetadata, boolean includeText, int columns,
+            BlockPlacement placement) throws Exception {
+        if (placement == BlockPlacement.SEPARATE) {
+            columns = 1;
+        }
         if (location < 0 || location > blocks.size() || columns < 1 || columns > 2) {
             throw new IllegalArgumentException("Invalid insertion location or column count");
         }
@@ -395,18 +408,67 @@ public class WordReportDocument {
             pageGrids.add((Element) before);
         }
         boolean needsSpacer = location > 0 && "tbl".equals(blocks.get(location - 1).getLocalName());
+        Element firstTable = null;
+        int firstPicture = -1;
+        int firstRow = 0;
+        Element groupAnchor = null;
         for (int i = 0; i < evidence.size();) {
+            if (placement == BlockPlacement.GROUP || placement == BlockPlacement.EXTEND) {
+                boolean extend = placement == BlockPlacement.EXTEND;
+                boolean chat = evidence.get(0).chatCapture;
+                if (extend && !(chat ? hasPreviousChatBlock(location, evidence.get(0).metadata.get("Hash")) : canExtendImageBlock(previousFrame))) {
+                    throw new IOException(Messages.getString("WordReport.PreviousEvidenceUnavailable"));
+                }
+                Element block;
+                if (chat) {
+                    String hash = evidence.get(0).metadata.get("Hash");
+                    if (hash == null || hash.isBlank() || evidence.stream().anyMatch(item -> !item.chatCapture
+                            || !hash.equalsIgnoreCase(item.metadata.get("Hash")))) {
+                        throw new IOException(Messages.getString("WordReport.PreviousEvidenceUnavailable"));
+                    }
+                    firstPicture = extend ? previousFrame.getElementsByTagNameNS(W, "drawing").getLength() : 0;
+                    block = chatBlock(extend ? previousFrame : null, evidence, includeText);
+                    shareChatInformation(block);
+                    if (extend && block != previousFrame) {
+                        body.replaceChild(block, previousFrame);
+                    }
+                    if (isFullChatGrid(block) && !pageGrids.contains(block)) {
+                        pageGrids.add(block);
+                    }
+                } else {
+                    block = extend ? previousFrame : reportTable(mediaWidths(2));
+                    groupAnchor = appendImageBlock(block, evidence, includeText, extend);
+                }
+                if (!extend) {
+                    if (needsSpacer) {
+                        body.insertBefore(reportSpacer(), before);
+                    }
+                    body.insertBefore(block, before);
+                    body.insertBefore(reportSpacer(), before);
+                }
+                firstTable = block;
+                break;
+            }
             Evidence item = evidence.get(i);
             if (item.besidePrevious) {
                 if (item.chatCapture && item.attachment == null && canPairChat(previousFrame)
                         || isImageFrame(item) && canPairImage(previousFrame)) {
                     pairFrameTable(previousFrame, item, includeText);
+                    if (i == 0) {
+                        firstPicture = 1;
+                    }
                 } else if (item.chatCapture && item.attachment == null && (!includeText || item.transcripts.isEmpty())) {
                     List<ChatFrame> frames = gridFrames(previousFrame, item.metadata.get("Hash"));
                     if (frames.size() < 2) {
                         throw new IOException(Messages.getString("WordReport.PreviousEvidenceUnavailable"));
                     }
+                    if (i == 0) {
+                        firstPicture = frames.size();
+                    }
                     Element grid = appendChatToGrid(frames, item);
+                    if (firstTable == previousFrame) {
+                        firstTable = grid;
+                    }
                     if (isFullChatGrid(grid)) {
                         pageGrids.add(grid);
                     }
@@ -415,6 +477,9 @@ public class WordReportDocument {
                 } else {
                     throw new IOException(Messages.getString("WordReport.PreviousEvidenceUnavailable"));
                 }
+                if (i == 0) {
+                    firstTable = previousFrame;
+                }
                 i++;
                 continue;
             }
@@ -422,39 +487,48 @@ public class WordReportDocument {
                 body.insertBefore(reportSpacer(), before);
                 needsSpacer = false;
             }
-            if (item.chatCapture) {
-                previousFrame = chatTable(item, includeText);
-                body.insertBefore(previousFrame, before);
-                body.insertBefore(reportSpacer(), before);
-                i++;
-                continue;
-            }
-            previousFrame = null;
-            if (item.video) {
-                body.insertBefore(videoTable(item, includeText), before);
-                body.insertBefore(reportSpacer(), before);
-                i++;
-                continue;
-            }
-            boolean message = item.message;
+            Element table;
             int end = i + 1;
-            while (end < evidence.size() && !evidence.get(end).video && !evidence.get(end).chatCapture
-                    && !evidence.get(end).besidePrevious && !evidence.get(end).separateRow
-                    && evidence.get(end).message == message && (message || end - i < columns)) {
-                end++;
+            previousFrame = null;
+            if (item.chatCapture) {
+                table = chatTable(item, includeText);
+                previousFrame = table;
+            } else if (item.video) {
+                table = videoTable(item, includeText);
+            } else {
+                boolean message = item.message;
+                while (end < evidence.size() && !evidence.get(end).video && !evidence.get(end).chatCapture
+                        && !evidence.get(end).besidePrevious && !evidence.get(end).separateRow
+                        && evidence.get(end).message == message && (message || end - i < columns)) {
+                    end++;
+                }
+                List<Evidence> group = evidence.subList(i, end);
+                table = message ? messageTable(group, includeText) : evidenceTable(group, includeMetadata, includeText);
+                if (!message && group.size() == 1 && isImageFrame(item)) {
+                    previousFrame = table;
+                }
+                if (i == 0 && message) {
+                    firstRow = 1; // Skip the repeating column headers.
+                }
             }
-            List<Evidence> group = evidence.subList(i, end);
-            Element table = message ? messageTable(group, includeText) : evidenceTable(group, includeMetadata, includeText);
+            if (i == 0) {
+                firstTable = table;
+            }
             body.insertBefore(table, before);
             body.insertBefore(reportSpacer(), before);
-            if (!message && group.size() == 1 && isImageFrame(item)) {
-                previousFrame = table;
-            }
             i = end;
         }
         for (Element grid : pageGrids) {
             separateGridPage(grid, true);
             separateGridPage(grid, false);
+        }
+        previewParagraph = groupAnchor != null ? groupAnchor : wordElement(wordElement(firstTable, "tr", firstRow), "p", 0);
+        if (firstPicture >= 0) {
+            Node node = wordElement(firstTable, "drawing", firstPicture);
+            while (node != null && !"p".equals(node.getLocalName())) {
+                node = node.getParentNode();
+            }
+            previewParagraph = (Element) node;
         }
         int after = 0;
         for (Node child = body.getFirstChild(); child != null && child != before; child = child.getNextSibling()) {
@@ -506,31 +580,78 @@ public class WordReportDocument {
             append((Element) table.getFirstChild(), W, "w:tblCaption").setAttributeNS(W, "w:val", "IPED_IMAGE_SINGLE");
         }
         Element content = append(table, W, "w:tr");
+        Element heading = includeMetadata ? append(table, W, "w:tr") : null;
+        Element information = includeMetadata ? append(table, W, "w:tr") : null;
         for (int i = 0; i < evidence.size(); i++) {
-            Evidence item = evidence.get(i);
-            Element cell = reportCell(content, widths[i], null);
-            if (item.image != null) {
-                cell.appendChild(picture(item.image, item.imageDescription, widths[i]));
-            }
-            if (item.audio && includeText && item.text != null && !item.text.isEmpty()) {
-                cell.appendChild(reportParagraph("Transcrição do áudio", true, false, true));
-            }
-            appendText(cell, includeText ? item.text : null);
-            if (cell.getElementsByTagNameNS(W, "p").getLength() == 0) {
-                cell.appendChild(reportParagraph("", false, false, false));
-            }
-        }
-        if (includeMetadata) {
-            Element heading = append(table, W, "w:tr");
-            for (long width : widths) {
-                reportCell(heading, width, "DDD9C3").appendChild(reportParagraph(FILE_INFORMATION, false, false, true));
-            }
-            Element information = append(table, W, "w:tr");
-            for (int i = 0; i < evidence.size(); i++) {
-                appendInformation(reportCell(information, widths[i], "EEEEEE"), evidence.get(i));
-            }
+            appendEvidenceColumn(evidence.get(i), widths[i], content, heading, information, includeText);
         }
         return table;
+    }
+
+    private Element appendEvidenceColumn(Evidence item, long width, Element content, Element heading, Element information,
+            boolean includeText) throws Exception {
+        Element cell = reportCell(content, width, null);
+        if (item.image != null) {
+            cell.appendChild(picture(item.image, item.imageDescription, width));
+        }
+        if (item.audio && includeText && item.text != null && !item.text.isEmpty()) {
+            cell.appendChild(reportParagraph("Transcrição do áudio", true, false, true));
+        }
+        appendText(cell, includeText ? item.text : null);
+        if (cell.getElementsByTagNameNS(W, "p").getLength() == 0) {
+            cell.appendChild(reportParagraph("", false, false, false));
+        }
+        if (heading != null) {
+            reportCell(heading, width, "DDD9C3").appendChild(reportParagraph(FILE_INFORMATION, false, false, true));
+            appendInformation(reportCell(information, width, "EEEEEE"), item);
+        }
+        return wordElement(cell, "p", 0);
+    }
+
+    boolean hasPreviousImageBlock(int location) {
+        return canExtendImageBlock(previousFrameTable(location));
+    }
+
+    private boolean canExtendImageBlock(Element table) {
+        Element caption = wordElement(table, "tblCaption", 0);
+        String kind = caption == null ? "" : caption.getAttributeNS(W, "val");
+        return canPairImage(table) || "IPED_IMAGE_PAIR".equals(kind) || "IPED_IMAGE_BLOCK".equals(kind);
+    }
+
+    /** Each pair shares three rows, with the file information directly below its image. */
+    private Element appendImageBlock(Element table, List<Evidence> images, boolean includeText, boolean extend) throws Exception {
+        long[] widths = mediaWidths(2);
+        int index = 0;
+        Element anchor = null;
+        if (extend && canPairImage(table)) {
+            pairFrameTable(table, images.get(index++), includeText);
+            anchor = wordElement(wordElement(wordElement(table, "tr", 0), "tc", 1), "p", 0);
+        }
+        NodeList rows = table.getElementsByTagNameNS(W, "tr");
+        while (index < images.size()) {
+            int count = rows.getLength();
+            Element content, heading, info;
+            if (count >= 3 && wordElement((Element) rows.item(count - 3), "tc", 1) == null) {
+                content = (Element) rows.item(count - 3);
+                heading = (Element) rows.item(count - 2);
+                info = (Element) rows.item(count - 1);
+            } else {
+                content = append(table, W, "w:tr");
+                heading = append(table, W, "w:tr");
+                info = append(table, W, "w:tr");
+            }
+            int column = content.getElementsByTagNameNS(W, "tc").getLength();
+            Element start = appendEvidenceColumn(images.get(index++), widths[column], content, heading, info, includeText);
+            if (anchor == null) {
+                anchor = start;
+            }
+        }
+        Element caption = wordElement(table, "tblCaption", 0);
+        if (caption == null) {
+            caption = append(wordElement(table, "tblPr", 0), W, "w:tblCaption");
+        }
+        caption.setAttributeNS(W, "w:val", "IPED_IMAGE_BLOCK");
+        return anchor;
     }
 
     public boolean hasPreviousChat(int location) {
@@ -578,12 +699,12 @@ public class WordReportDocument {
         if (count == 1 && wordElement(wordElement(table, "tr", 0), "tc", 1) != null) {
             return Collections.emptyList();
         }
-        boolean shared = grid && rows == 4;
+        boolean shared = wordElement(wordElement(table, "tr", rows - 1), "tc", 1) == null;
         List<ChatFrame> frames = new ArrayList<>();
         for (int i = 0; i < count; i++) {
             int row = i / 2 * (shared ? 1 : 3);
             Element image = wordElement(wordElement(table, "tr", row), "tc", i % 2);
-            Element info = wordElement(wordElement(table, "tr", shared ? 3 : row + 2), "tc", shared ? 0 : i % 2);
+            Element info = wordElement(wordElement(table, "tr", shared ? rows - 1 : row + 2), "tc", shared ? 0 : i % 2);
             Element hashLine = wordElement(info, "p", 0);
             if (image == null || !text(image).isBlank() || image.getElementsByTagNameNS(W, "drawing").getLength() != 1
                     || hashLine == null || !hashLine.getTextContent().trim().replaceFirst("^Hash:\\s*", "").equalsIgnoreCase(hash.trim())) {
@@ -599,7 +720,7 @@ public class WordReportDocument {
         long width = widths[frames.size() % 2];
         Element staging = element(document, W, "w:tr");
         Element image = reportCell(staging, width, null);
-        image.appendChild(picture(item.image, item.imageDescription, width, 5486400));
+        image.appendChild(chatPicture(item, width));
         Element info = reportCell(staging, width, "EEEEEE");
         appendInformation(info, item);
         frames.add(new ChatFrame(image, info));
@@ -839,10 +960,7 @@ public class WordReportDocument {
                 item.attachment != null ? "IPED_CHAT_IMAGE" : withTranscript ? "IPED_CHAT_TRANSCRIPT" : "IPED_CHAT_SINGLE");
         Element row = append(table, W, "w:tr");
         Element screenshot = reportCell(row, widths[0], null);
-        Element crop = picture(item.image, item.imageDescription, widths[0], 5486400);
-        Element drawing = (Element) crop.getElementsByTagNameNS(WP, "docPr").item(0);
-        drawing.setAttribute("name", drawing.getAttribute("name").replace("iped-report-", "iped-report-chat-"));
-        screenshot.appendChild(crop);
+        screenshot.appendChild(chatPicture(item, widths[0]));
         if (widths.length == 2) {
             Element right = reportCell(row, widths[1], null);
             if (withTranscript) {
@@ -859,6 +977,193 @@ public class WordReportDocument {
             appendInformation(reportCell(information, widths[i], "EEEEEE"), item);
         }
         return table;
+    }
+
+    private Element chatPicture(Evidence item, long width) throws IOException {
+        Element crop = picture(item.image, item.imageDescription, width, 5486400);
+        Element drawing = (Element) crop.getElementsByTagNameNS(WP, "docPr").item(0);
+        drawing.setAttribute("name", drawing.getAttribute("name").replace("iped-report-", "iped-report-chat-"));
+        return crop;
+    }
+
+    boolean hasPreviousChatBlock(int location, String hash) {
+        Element table = previousFrameTable(location);
+        if (!canExtendChatBlock(table) || hash == null || hash.isBlank()) {
+            return false;
+        }
+        boolean found = false;
+        NodeList cells = table.getElementsByTagNameNS(W, "tc");
+        for (int i = 0; i < cells.getLength(); i++) {
+            String value = chatInformationHash((Element) cells.item(i));
+            if (value != null) {
+                if (!hash.equalsIgnoreCase(value)) {
+                    return false;
+                }
+                found = true;
+            }
+        }
+        return found;
+    }
+
+    /** Count conversation excerpts, excluding images enlarged next to an excerpt. */
+    int previousChatExcerptCount(int location, String hash) {
+        if (!hasPreviousChatBlock(location, hash)) {
+            return 0;
+        }
+        Element table = previousFrameTable(location);
+        Element caption = wordElement(table, "tblCaption", 0);
+        String kind = caption == null ? "" : caption.getAttributeNS(W, "val");
+        if ("IPED_CHAT_GRID".equals(kind) || "IPED_CHAT_PAIR".equals(kind)) {
+            return table.getElementsByTagNameNS(W, "drawing").getLength();
+        }
+        if (!"IPED_CHAT_BLOCK".equals(kind)) {
+            return 1;
+        }
+        int count = 0;
+        NodeList rows = table.getElementsByTagNameNS(W, "tr");
+        for (int i = 0; i < rows.getLength(); i++) {
+            Element row = (Element) rows.item(i);
+            Element first = (Element) row.getElementsByTagNameNS(WP, "docPr").item(0);
+            if (first == null) {
+                continue;
+            }
+            count++;
+            Element second = (Element) row.getElementsByTagNameNS(WP, "docPr").item(1);
+            if (second != null) {
+                if (second.getAttribute("name").startsWith("iped-report-chat-")) {
+                    count++;
+                } else {
+                    // Older reports use the source filename as the description of both paired crops.
+                    String description = first.getAttribute("descr");
+                    if (description.isEmpty() || second.getAttribute("descr").isEmpty()) {
+                        return -1;
+                    }
+                    if (description.equals(second.getAttribute("descr"))) {
+                        count++;
+                    }
+                }
+            }
+        }
+        return count;
+    }
+
+    private String chatInformationHash(Element cell) {
+        Element line = wordElement(cell, "p", 0);
+        if (line == null || !line.getTextContent().startsWith("Hash:") || wordElement(cell, "p", 2) == null
+                || !wordElement(cell, "p", 1).getTextContent().startsWith(FILE_NAME + ":")
+                || !wordElement(cell, "p", 2).getTextContent().startsWith("Caminho:")) {
+            return null;
+        }
+        return line.getTextContent().substring(5).trim();
+    }
+
+    /** Keep the original chat identification once, below every approved excerpt. */
+    private void shareChatInformation(Element block) {
+        NodeList rows = block.getElementsByTagNameNS(W, "tr");
+        List<Element> remove = new ArrayList<>();
+        Element original = null;
+        for (int i = 1; i < rows.getLength(); i++) {
+            Element row = (Element) rows.item(i);
+            Element cell = wordElement(row, "tc", 0);
+            Element heading = (Element) rows.item(i - 1);
+            if (chatInformationHash(cell) != null && FILE_INFORMATION.equals(text(wordElement(heading, "tc", 0)).trim())) {
+                if (original == null) {
+                    original = cell;
+                }
+                remove.add(heading);
+                remove.add(row);
+            }
+        }
+        if (original == null || remove.size() == 2 && wordElement(remove.get(1), "tc", 1) == null) {
+            return;
+        }
+        for (Element row : remove) {
+            block.removeChild(row);
+        }
+        long[] widths = mediaWidths(2);
+        for (boolean title : new boolean[] { true, false }) {
+            Element cell = reportCell(append(block, W, "w:tr"), widths[0] + widths[1], title ? "DDD9C3" : "EEEEEE");
+            Element props = wordElement(cell, "tcPr", 0);
+            Element span = element(document, W, "w:gridSpan");
+            span.setAttributeNS(W, "w:val", "2");
+            props.insertBefore(span, wordElement(props, "shd", 0));
+            if (title) {
+                cell.appendChild(reportParagraph(FILE_INFORMATION, false, false, true));
+            } else {
+                for (Node p = original.getFirstChild(); p != null; p = p.getNextSibling()) {
+                    if ("p".equals(p.getLocalName())) {
+                        cell.appendChild(p.cloneNode(true));
+                    }
+                }
+            }
+        }
+    }
+
+    private boolean canExtendChatBlock(Element table) {
+        if (canPairChat(table)) {
+            return true;
+        }
+        Element caption = wordElement(table, "tblCaption", 0);
+        if (caption == null) {
+            return false;
+        }
+        String kind = caption.getAttributeNS(W, "val");
+        return "IPED_CHAT_PAIR".equals(kind) || "IPED_CHAT_GRID".equals(kind) || "IPED_CHAT_IMAGE".equals(kind)
+                || "IPED_CHAT_BLOCK".equals(kind);
+    }
+
+    private Element chatBlock(Element block, List<Evidence> crops, boolean includeText) throws Exception {
+        int i = 0;
+        if (block == null) {
+            block = chatTable(crops.get(i++), includeText);
+        }
+        while (i < crops.size()) {
+            Evidence crop = crops.get(i++);
+            if (canPairChat(block) && crop.attachment == null) {
+                pairFrameTable(block, crop, includeText);
+                continue;
+            }
+            List<ChatFrame> frames = gridFrames(block, crop.metadata.get("Hash"));
+            if (frames.size() >= 2 && frames.size() + crops.size() - i + 1 <= 4 && crop.attachment == null
+                    && (!includeText || crop.transcripts.isEmpty())) {
+                block = appendChatToGrid(frames, crop);
+                continue;
+            }
+            Element next = chatTable(crop, includeText);
+            if (i < crops.size() && canPairChat(next) && crops.get(i).attachment == null) {
+                pairFrameTable(next, crops.get(i++), includeText);
+            }
+            useTwoColumnGrid(block);
+            useTwoColumnGrid(next);
+            Element row;
+            while ((row = wordElement(next, "tr", 0)) != null) {
+                block.appendChild(row);
+            }
+            Element caption = wordElement(block, "tblCaption", 0);
+            if (caption == null) {
+                caption = append(wordElement(block, "tblPr", 0), W, "w:tblCaption");
+            }
+            caption.setAttributeNS(W, "w:val", "IPED_CHAT_BLOCK");
+        }
+        return block;
+    }
+
+    /** A full-width crop keeps its width when appended to a two-column chat table. */
+    private void useTwoColumnGrid(Element table) {
+        Element grid = wordElement(table, "tblGrid", 0);
+        if (wordElement(grid, "gridCol", 1) != null) {
+            return;
+        }
+        long[] widths = mediaWidths(2);
+        wordElement(grid, "gridCol", 0).setAttributeNS(W, "w:w", Long.toString(widths[0]));
+        append(grid, W, "w:gridCol").setAttributeNS(W, "w:w", Long.toString(widths[1]));
+        NodeList cells = table.getElementsByTagNameNS(W, "tcPr");
+        for (int i = 0; i < cells.getLength(); i++) {
+            Element properties = (Element) cells.item(i);
+            Element span = element(document, W, "w:gridSpan");
+            span.setAttributeNS(W, "w:val", "2");
+            properties.insertBefore(span, wordElement(properties, "tcW", 0).getNextSibling());
+        }
     }
 
     private void appendChatTranscripts(Element transcript, Evidence item) {
@@ -915,7 +1220,12 @@ public class WordReportDocument {
                 rightProperties.insertBefore(borders.cloneNode(true), rightProperties.getElementsByTagNameNS(W, "shd").item(0));
             }
             if (i == 0) {
-                right.appendChild(picture(item.image, item.imageDescription, widths[1], 5486400));
+                if (item.image != null) {
+                    right.appendChild(item.chatCapture ? chatPicture(item, widths[1])
+                            : picture(item.image, item.imageDescription, widths[1], 5486400));
+                } else {
+                    right.appendChild(reportParagraph("", false, false, false));
+                }
                 if (includeText) {
                     if (item.chatCapture) {
                         appendChatTranscripts(right, item);
@@ -1303,6 +1613,41 @@ public class WordReportDocument {
         ByteArrayOutputStream output = new ByteArrayOutputStream();
         transformer.transform(new DOMSource(doc), new StreamResult(output));
         return output.toByteArray();
+    }
+
+    /** Export a zero-width destination for the renderer without changing the saved report. */
+    String writePreview(Path output) throws Exception {
+        if (previewParagraph == null) {
+            throw new IOException(Messages.getString("WordReport.PreviewFailed"));
+        }
+        String name = "IPED" + UUID.randomUUID().toString().replace("-", "");
+        Set<String> ids = new HashSet<>();
+        NodeList bookmarks = document.getElementsByTagNameNS(W, "bookmarkStart");
+        for (int i = 0; i < bookmarks.getLength(); i++) {
+            ids.add(((Element) bookmarks.item(i)).getAttributeNS(W, "id"));
+        }
+        int id = 0;
+        while (ids.contains(Integer.toString(id))) {
+            id++;
+        }
+        Element start = element(document, W, "w:bookmarkStart");
+        start.setAttributeNS(W, "w:name", name);
+        start.setAttributeNS(W, "w:id", Integer.toString(id));
+        Element end = element(document, W, "w:bookmarkEnd");
+        end.setAttributeNS(W, "w:id", Integer.toString(id));
+        Node content = previewParagraph.getFirstChild();
+        if (content != null && "pPr".equals(content.getLocalName())) {
+            content = content.getNextSibling();
+        }
+        previewParagraph.insertBefore(start, content);
+        previewParagraph.insertBefore(end, content);
+        try {
+            write(output);
+        } finally {
+            previewParagraph.removeChild(start);
+            previewParagraph.removeChild(end);
+        }
+        return name;
     }
 
     public void write(Path output) throws Exception {

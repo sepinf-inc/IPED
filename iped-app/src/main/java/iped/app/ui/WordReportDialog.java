@@ -25,7 +25,9 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -65,7 +67,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import iped.engine.data.IPEDSource;
+import iped.engine.data.ItemId;
+import iped.app.ui.WordReportDocument.BlockPlacement;
+import iped.data.IBookmarks;
 import iped.data.IItemId;
+import iped.search.IMultiSearchResult;
 import iped.data.IItem;
 import iped.viewers.DocumentViewport;
 import iped.viewers.HtmlViewer;
@@ -75,7 +81,7 @@ import iped.io.IStreamSource;
 import iped.engine.data.IPEDMultiSource;
 import iped.engine.task.index.IndexItem;
 
-/** Incremental Word export from the highlighted analysis results. */
+/** Incremental Word export from highlighted or checked analysis results. */
 public class WordReportDialog extends JDialog {
 
     private static final long serialVersionUID = 1L;
@@ -88,12 +94,14 @@ public class WordReportDialog extends JDialog {
 
     private final List<ReportItem> items = new ArrayList<>();
     private static boolean capturingExcerpt;
+    private static JDialog captureQueue;
 
     private static class ReportItem {
         final IItemId id;
         final WordReportChatSelection.Result capture;
         ReportItem beside;
         int besideLocation = -1;
+        String displayName;
         String chatHash;
         int chatGroupSize;
         int mediaType;
@@ -141,6 +149,7 @@ public class WordReportDialog extends JDialog {
     private final JLabel activity = new JLabel();
     private final JButton loadDocument = button("Load", this::load);
     private final JButton addSelection = button("AddSelection", this::addSelectedItems);
+    private final JButton removeSelection = button("RemoveSelection", this::removeSelectedItems);
     private final JButton view = button("Preview", this::preview);
     private final JButton saveReport = button("Save", () -> save(false));
     private final JButton saveAs = button("SaveAs", () -> save(true));
@@ -158,6 +167,7 @@ public class WordReportDialog extends JDialog {
     private WordReportOffice office;
     private BufferedImage renderedPage;
     private int page;
+    private int insertionPage;
     private List<ReportItem> preparedItems = new ArrayList<>();
     private int nextLocation;
     private boolean updatingSource;
@@ -202,39 +212,185 @@ public class WordReportDialog extends JDialog {
     }
 
     private static void prepareSelection(Consumer<List<ReportItem>> done) {
+        if (captureQueue != null && captureQueue.isDisplayable()) {
+            captureQueue.toFront();
+            return;
+        }
         if (capturingExcerpt) {
             return;
         }
         IPEDMultiSource source = App.get().appCase;
         List<ReportItem> selected = new ArrayList<>();
-        ReportItem excerpt = null;
+        List<ReportItem> excerpts = new ArrayList<>();
         boolean chat = false;
         try {
-            for (int row : App.get().resultsTable.getSelectedRows()) {
-                IItemId id = App.get().ipedResult.getItem(App.get().resultsTable.convertRowIndexToModel(row));
+            List<IItemId> ids = reportSelection(source);
+            if (ids == null) {
+                return;
+            }
+            for (IItemId id : ids) {
                 Document doc = source.getSearcher().doc(source.getLuceneId(id));
                 ReportItem item = new ReportItem(id, null);
                 String mime = doc.get(IndexItem.CONTENTTYPE);
                 boolean isChat = WordReportEvidence.isChat(mime, doc.get(IndexItem.NAME));
                 if (isChat || WordReportEvidence.isDocument(mime)) {
-                    if (excerpt != null) {
+                    if (!excerpts.isEmpty() && (!chat || !isChat)) {
                         JOptionPane.showMessageDialog(App.get(), message("OneExcerptAtATime"));
                         return;
                     }
-                    excerpt = item;
+                    excerpts.add(item);
+                    item.displayName = doc.get(IndexItem.NAME);
                     chat = isChat;
                 }
                 selected.add(item);
             }
-            if (excerpt == null) {
+            if (excerpts.isEmpty()) {
                 done.accept(selected);
                 return;
             }
-            captureExcerpt(source, selected, excerpt, chat, done);
+            ReportItem first = excerpts.get(0);
+            if (chat && (excerpts.size() > 1 || App.get().getLastSelectedDoc() != source.getLuceneId(first.id))) {
+                captureChats(source, selected, excerpts, done);
+            } else {
+                int position = selected.indexOf(first);
+                captureExcerpt(source, selected, first, chat, result -> {
+                    if (result.get(position).capture.captureAnother) {
+                        ReportItem next = new ReportItem(first.id, null);
+                        next.displayName = first.displayName;
+                        result.add(position + 1, next);
+                        captureChats(source, result, new ArrayList<>(Collections.singletonList(next)), done);
+                    } else {
+                        done.accept(result);
+                    }
+                });
+            }
         } catch (Exception e) {
             LOGGER.warn("Word excerpt capture failed: {}", e.getClass().getSimpleName());
             JOptionPane.showMessageDialog(App.get(), message(chat ? "OpenChatPreview" : "OpenDocumentPreview"));
         }
+    }
+
+    private static List<IItemId> reportSelection(IPEDMultiSource source) {
+        List<IItemId> highlighted = highlightedItems(App.get().resultsTable, App.get().ipedResult);
+        int checked = source.getMultiBookmarks().getTotalChecked();
+        if (checked == 0 || checked == highlighted.size() && highlighted.stream().allMatch(source.getMultiBookmarks()::isChecked)) {
+            return highlighted;
+        }
+        if (!highlighted.isEmpty()) {
+            Object[] choices = { message("UseChecked", checked), message("UseHighlighted", highlighted.size()), message("ChatCropCancel") };
+            int choice = JOptionPane.showOptionDialog(App.get(), message("SelectionSource"), message("Toolbar"),
+                    JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, choices, choices[0]);
+            if (choice != 0) {
+                return choice == 1 ? highlighted : null;
+            }
+        }
+        List<IItemId> result = new ArrayList<>(checked);
+        for (IPEDSource atomic : source.getAtomicSources()) {
+            addCheckedItems(result, atomic.getSourceId(), atomic.getBookmarks());
+        }
+        return result;
+    }
+
+    static List<IItemId> highlightedItems(JTable table, IMultiSearchResult results) {
+        LinkedHashSet<IItemId> ids = new LinkedHashSet<>();
+        for (int row : table.getSelectedRows()) {
+            IItemId item = results.getItem(table.convertRowIndexToModel(row));
+            ids.add(new ItemId(item.getSourceId(), item.getId()));
+        }
+        return new ArrayList<>(ids);
+    }
+
+    static void addCheckedItems(List<IItemId> result, int sourceId, IBookmarks bookmarks) {
+        if (bookmarks.getTotalChecked() > 0) {
+            int last = bookmarks.getLastId();
+            for (int id = 0; id <= last; id++) {
+                if (bookmarks.isChecked(id)) {
+                    result.add(new ItemId(sourceId, id));
+                }
+            }
+        }
+    }
+
+    /** Keep the main preview interactive while the analyst positions each checked chat. */
+    private static void captureChats(IPEDMultiSource source, List<ReportItem> selected, List<ReportItem> chats,
+            Consumer<List<ReportItem>> done) {
+        JDialog queue = new JDialog(App.get(), message("ChatBatchTitle"), false);
+        captureQueue = queue;
+        queue.setDefaultCloseOperation(DISPOSE_ON_CLOSE);
+        if (current != null) {
+            current.setVisible(false);
+        }
+        JLabel progress = new JLabel();
+        JButton capture = new JButton(message("CaptureVisible"));
+        JButton cancel = new JButton(message("ChatCropCancel"));
+        JPanel buttons = new JPanel(new FlowLayout());
+        buttons.add(capture);
+        buttons.add(cancel);
+        JPanel panel = new JPanel(new BorderLayout(6, 6));
+        panel.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
+        panel.add(progress, BorderLayout.NORTH);
+        panel.add(new JLabel(message("ChatBatchHint")), BorderLayout.CENTER);
+        panel.add(buttons, BorderLayout.SOUTH);
+        queue.setContentPane(panel);
+        cancel.addActionListener(e -> queue.dispose());
+        class Step {
+            int index;
+
+            void show() {
+                ReportItem chat = chats.get(index);
+                progress.setText(message("ChatBatchItem", index + 1, chats.size(), chat.displayName));
+                int docId = source.getLuceneId(chat.id);
+                if (App.get().getLastSelectedDoc() != docId) {
+                    new FileProcessor(docId, false).execute();
+                }
+                ViewerController controller = App.get().getViewerController();
+                controller.changeToViewer(controller.getMultiViewer());
+                queue.pack();
+                queue.setVisible(true);
+                queue.toFront();
+            }
+
+            void capture() {
+                if (source != App.get().appCase || capturingExcerpt) {
+                    return;
+                }
+                try {
+                    ReportItem entry = chats.get(index);
+                    int position = selected.indexOf(entry);
+                    captureExcerpt(source, selected, entry, true, result -> {
+                        if (!queue.isDisplayable()) {
+                            return;
+                        }
+                        if (result.get(position).capture.captureAnother) {
+                            ReportItem next = new ReportItem(entry.id, null);
+                            next.displayName = entry.displayName;
+                            result.add(position + 1, next);
+                            chats.add(index + 1, next);
+                        }
+                        if (++index < chats.size()) {
+                            show();
+                        } else {
+                            queue.dispose();
+                            done.accept(result);
+                        }
+                    });
+                } catch (IOException ex) {
+                    JOptionPane.showMessageDialog(queue, message("OpenChatPreview"));
+                }
+            }
+        }
+        Step step = new Step();
+        capture.addActionListener(e -> step.capture());
+        queue.addWindowListener(new java.awt.event.WindowAdapter() {
+            @Override
+            public void windowClosed(java.awt.event.WindowEvent event) {
+                if (captureQueue == queue) {
+                    captureQueue = null;
+                }
+            }
+        });
+        queue.setLocation(App.get().getX() + 16, App.get().getY() + 64);
+        step.show();
     }
 
     private static void captureExcerpt(IPEDMultiSource source, List<ReportItem> selected, ReportItem excerpt,
@@ -399,9 +555,10 @@ public class WordReportDialog extends JDialog {
                 updateActions();
             }
         });
-        table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        table.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
         table.getSelectionModel().addListSelectionListener(e -> {
             if (!updatingEvidence && !e.getValueIsAdjusting()) {
+                removeSelection.setEnabled(!busy && table.getSelectedRowCount() > 0);
                 showEvidencePreview();
             }
         });
@@ -531,6 +688,8 @@ public class WordReportDialog extends JDialog {
         JPanel first = new JPanel(new FlowLayout(FlowLayout.LEFT));
         JPanel add = new JPanel(new FlowLayout(FlowLayout.LEFT));
         add.add(addSelection);
+        removeSelection.setToolTipText(message("RemoveSelectionHint"));
+        add.add(removeSelection);
         options.add(add);
         first.add(new JLabel(message("Layout")));
         first.add(layout);
@@ -703,6 +862,7 @@ public class WordReportDialog extends JDialog {
         loadDocument.setEnabled(!busy && work != null
                 && (sourceType.getSelectedIndex() == 2 || !input.getText().trim().isEmpty()));
         addSelection.setEnabled(!busy && caseSource == App.get().appCase);
+        removeSelection.setEnabled(!busy && table.getSelectedRowCount() > 0);
         view.setEnabled(!busy && loaded != null && included > 0 && locations.getSelectedValue() != null);
         saveReport.setEnabled(!busy && prepared != null);
         saveAs.setEnabled(!busy && loaded != null && (prepared != null || included == 0));
@@ -711,7 +871,7 @@ public class WordReportDialog extends JDialog {
         documentHint.setText(message(workingDocument ? "WorkingDocumentHint" : loaded == null ? "SaveDestinationHint" : "NewCopyHint"));
         sections.setEnabled(!busy && loaded != null);
         locations.setEnabled(!busy && loaded != null);
-        layout.setEnabled(!busy && selectedItems().stream().anyMatch(item -> item.capture == null));
+        layout.setEnabled(!busy && selectedItems().stream().anyMatch(item -> item.capture == null && item.mediaType != 1));
         close.setEnabled(!busy);
         previousPage.setEnabled(!busy && preview != null && page > 0);
         nextPage.setEnabled(!busy && preview != null && page + 1 < preview.getPageCount());
@@ -730,6 +890,25 @@ public class WordReportDialog extends JDialog {
         if (!busy && caseSource == App.get().appCase) {
             prepareSelection(this::addItems);
         }
+    }
+
+    private void removeSelectedItems() {
+        if (busy || table.getSelectedRowCount() == 0) {
+            return;
+        }
+        if (table.isEditing()) {
+            table.getCellEditor().stopCellEditing();
+        }
+        List<ReportItem> removed = new ArrayList<>();
+        for (int row : table.getSelectedRows()) {
+            removed.add(items.get(table.convertRowIndexToModel(row)));
+        }
+        removeItems(removed, -1);
+        table.clearSelection();
+        preparedItems.clear();
+        invalidatePrepared();
+        showEvidencePreview();
+        status.setText(message("RemovedSelection", removed.size()));
     }
 
     private void addItems(List<ReportItem> selected) {
@@ -751,13 +930,14 @@ public class WordReportDialog extends JDialog {
                     String mime = doc.get(IndexItem.CONTENTTYPE);
                     entry.mediaType = entry.capture != null && entry.capture.document ? 1
                             : mime == null ? 5 : WordReportEvidence.mediaType(mime);
-                    if (entry.isChatCrop() && entry.capture.attachment == null && entry.capture.transcripts.isEmpty()) {
+                    if (entry.isChatCrop()) {
                         entry.chatHash = doc.get(IndexItem.HASH);
-                        if (entry.chatHash != null && !entry.chatHash.isBlank()) {
+                        if (entry.chatHash != null && !entry.chatHash.isBlank() && entry.capture.attachment == null && entry.capture.transcripts.isEmpty()) {
                             entry.chatGroupSize = 1;
                         }
                     }
-                    if ((entry.capture != null || entry.mediaType == 1 && selected.size() == 1) && !choosePlacement(entry)) {
+                    if (entry.capture != null && (!entry.isChatCrop() || selected.stream().anyMatch(item -> !item.isChatCrop()))
+                            && !choosePlacement(entry)) {
                         continue;
                     }
                     items.add(entry);
@@ -767,6 +947,7 @@ public class WordReportDialog extends JDialog {
                                 && item.id.getId() == id.getId()).count();
                         name = entry.capture.document || entry.capture.messageCount == 0 ? message("DocumentCropName", name, excerpt)
                                 : message("ChatCropName", name, excerpt, entry.capture.messageCount);
+                        entry.displayName = name;
                         if (entry.chatGroupSize < 3 && (entry.beside != null || entry.besideLocation >= 0)) {
                             name = message("ChatBesideName", name);
                         }
@@ -836,8 +1017,8 @@ public class WordReportDialog extends JDialog {
         Object[] options = { extendGrid ? message("ChatGridAdd", previousCount + 1)
                 : message(chat ? "ChatBesidePrevious" : "ImageBesidePrevious"),
                 message(chat ? "ChatKeepSingle" : "ImageKeepSingle"), message("ChatCropCancel") };
-        int choice = JOptionPane.showOptionDialog(this, message(extendGrid ? "ChatGridQuestion" : chat ? "ChatPlacementQuestion" : "ImagePlacementQuestion"),
-                message(chat ? "ChatPlacementTitle" : "ImagePlacementTitle"),
+        int choice = JOptionPane.showOptionDialog(this, message(extendGrid ? "ChatGridQuestion" : chat ? "ChatPlacementQuestion" : "BlockPlacementQuestion"),
+                message(chat ? "ChatPlacementTitle" : "BlockPlacementTitle"),
                 JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, options, options[0]);
         if (choice == 0) {
             entry.chatGroupSize = previousCount > 0 ? previousCount + 1 : 0;
@@ -1034,6 +1215,33 @@ public class WordReportDialog extends JDialog {
         return selected;
     }
 
+    private BlockPlacement chooseBlockPlacement(int count, int previousCount, boolean chat) {
+        boolean previous = previousCount != 0;
+        if (count == 1 && !previous) {
+            return BlockPlacement.SEPARATE;
+        }
+        List<BlockPlacement> placements = new ArrayList<>();
+        List<String> options = new ArrayList<>();
+        if (previous) {
+            placements.add(BlockPlacement.EXTEND);
+            options.add(message(chat ? "ExtendChatBlock" : "ExtendImageBlock"));
+        }
+        if (count > 1) {
+            placements.add(BlockPlacement.GROUP);
+            options.add(message(chat ? "NewChatBlock" : "NewImageBlock"));
+        }
+        placements.add(BlockPlacement.SEPARATE);
+        options.add(message(chat ? "SeparateChatBlocks" : "SeparateImageBlocks"));
+        options.add(message("ChatCropCancel"));
+        String question = chat && previousCount > 0
+                ? message("ExtendChatBlockQuestion", count, previousCount, previousCount + count)
+                : message(chat ? "ChatBlockQuestion" : "ImageBlockQuestion", count);
+        int choice = JOptionPane.showOptionDialog(this, question,
+                message(chat ? "ChatPlacementTitle" : "ImagePlacementTitle"),
+                JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, options.toArray(), options.get(0));
+        return choice >= 0 && choice < placements.size() ? placements.get(choice) : null;
+    }
+
     private void preview() {
         if (table.isEditing()) {
             table.getCellEditor().stopCellEditing();
@@ -1050,15 +1258,33 @@ public class WordReportDialog extends JDialog {
                 if (!loaded.isSourceCurrent()) {
                     throw new IOException(message("SourceChanged"));
                 }
-                return preview.render(page);
+                return preview.render(insertionPage);
             }, image -> {
-                displayPage(page, image);
+                displayPage(insertionPage, image);
                 status.setText(message("PreviewReused"));
                 LOGGER.info("Word report reused prepared preview");
             });
             return;
         }
         int location = chosen.index;
+        BlockPlacement placement = BlockPlacement.DEFAULT;
+        boolean chats = selected.stream().allMatch(ReportItem::isChatCrop);
+        if (chats || selected.stream().allMatch(item -> item.mediaType == 1 && item.capture == null)) {
+            String hash = selected.get(0).chatHash;
+            boolean shared = chats && hash != null && !hash.isBlank()
+                    && selected.stream().allMatch(item -> hash.equalsIgnoreCase(item.chatHash));
+            if (chats) {
+                placement = shared ? chooseBlockPlacement(selected.size(), loaded.previousChatExcerptCount(location, hash), true)
+                        : BlockPlacement.SEPARATE;
+            } else {
+                placement = chooseBlockPlacement(selected.size(), loaded.hasPreviousImageBlock(location) ? 1 : 0, false);
+            }
+            if (placement == null) {
+                showEvidencePreview();
+                return;
+            }
+        }
+        final BlockPlacement blockPlacement = placement;
         int columns = layout.getSelectedIndex() + 1;
         boolean withMetadata = true;
         boolean withText = text.isSelected();
@@ -1079,21 +1305,18 @@ public class WordReportDialog extends JDialog {
             for (int i = 0; i < selected.size(); i++) {
                 reportActivity("ReadingEvidence", i + 1, selected.size());
                 ReportItem item = selected.get(i);
-                if (item.beside != null && (i == 0 || selected.get(i - 1) != item.beside)
-                        || item.besideLocation >= 0 && (i != 0 || location != item.besideLocation)) {
+                if (blockPlacement == BlockPlacement.DEFAULT && (item.beside != null && (i == 0 || selected.get(i - 1) != item.beside)
+                        || item.besideLocation >= 0 && (i != 0 || location != item.besideLocation))) {
                     throw new IOException(message("PreviousEvidenceUnavailable"));
                 }
                 WordReportDocument.Evidence read = item.capture == null ? WordReportEvidence.read(caseSource, item.id, withText, work)
                         : WordReportEvidence.readCapture(caseSource, item.id, item.capture);
-                read.besidePrevious = item.beside != null || item.besideLocation >= 0;
+                read.besidePrevious = blockPlacement == BlockPlacement.DEFAULT && (item.beside != null || item.besideLocation >= 0);
                 read.separateRow = item.separateRow;
                 evidence.add(read);
             }
-            WordReportDocument.Evidence first = evidence.get(0);
-            String anchor = WordReportDocument.FILE_NAME + ": " + first.title;
-            int occurrence = report.countTextOccurrencesBefore(location, anchor, first.besidePrevious);
             reportActivity("WritingPreview");
-            int after = report.insert(location, evidence, withMetadata, withText, columns);
+            int after = report.insert(location, evidence, withMetadata, withText, columns, blockPlacement);
             Path output = work.resolve("preview-" + UUID.randomUUID() + ".docx");
             report.write(output);
             PreviewResult result = new PreviewResult();
@@ -1102,11 +1325,17 @@ public class WordReportDialog extends JDialog {
             result.missingImages = (int) evidence.stream().filter(item -> item.imageUnavailable).count();
             try {
                 reportActivity("RenderingPreview");
-                result.preview = new WordReportPreview(output, Files.createDirectory(work.resolve(UUID.randomUUID().toString())),
-                        office);
-                result.page = result.preview.findPageContaining(anchor, occurrence);
-                if (result.page < 0) {
-                    result.page = result.preview.findPage(first.title);
+                Path renderWork = Files.createDirectory(work.resolve(UUID.randomUUID().toString()));
+                Path renderDocument = renderWork.resolve("review.docx");
+                String bookmark = report.writePreview(renderDocument);
+                try {
+                    result.preview = new WordReportPreview(renderDocument, renderWork, office);
+                } finally {
+                    Files.deleteIfExists(renderDocument);
+                }
+                result.page = result.preview.findBookmarkPage(bookmark);
+                if (result.page < 0 || result.page >= result.preview.getPageCount()) {
+                    throw new IOException(message("PreviewFailed"));
                 }
                 reportActivity("RenderingPage");
                 result.image = result.preview.render(result.page);
@@ -1128,7 +1357,8 @@ public class WordReportDialog extends JDialog {
                 pageImage.setText(message("PreviewUnavailable"));
                 error(result.error);
             } else {
-                displayPage(result.page, result.image);
+                insertionPage = result.page;
+                displayPage(insertionPage, result.image);
                 if (result.missingImages > 0) {
                     status.setText(message("MissingImages", result.missingImages));
                 }
@@ -1180,7 +1410,7 @@ public class WordReportDialog extends JDialog {
             sourceType.setSelectedIndex(0);
             input.setText(saved.toAbsolutePath().normalize().toString());
             updatingSource = false;
-            removeSavedItems(inserted, after);
+            removeItems(inserted, after);
             prepared = null;
             preparedItems.clear();
             populatePositions(after);
@@ -1189,23 +1419,26 @@ public class WordReportDialog extends JDialog {
         });
     }
 
-    /** Keep only the unsaved batch while retaining a valid pairing anchor in the working report. */
-    private void removeSavedItems(List<ReportItem> inserted, int after) {
+    /** A saved anchor may now refer to the document. A discarded anchor has no report location. */
+    private void removeItems(List<ReportItem> removed, int after) {
         updatingEvidence = true;
         try {
             for (int i = items.size() - 1; i >= 0; i--) {
-                if (inserted.contains(items.get(i))) {
+                if (removed.contains(items.get(i))) {
                     items.remove(i);
                     tableModel.removeRow(i);
-                } else if (inserted.contains(items.get(i).beside)) {
+                } else if (removed.contains(items.get(i).beside)) {
                     ReportItem item = items.get(i);
-                    boolean last = !inserted.isEmpty() && item.beside == inserted.get(inserted.size() - 1);
+                    boolean last = after >= 0 && item.beside == removed.get(removed.size() - 1);
                     item.beside = null;
                     item.besideLocation = last && (item.isChatCrop() ? loaded.hasPreviousChat(after) || loaded.previousChatCount(after, item.chatHash) >= 2
                             : loaded.hasPreviousImage(after)) ? after : -1;
                     if (item.besideLocation < 0) {
                         item.chatGroupSize = item.chatHash == null || item.chatHash.isBlank() ? 0 : 1;
                         item.separateRow = true;
+                        if (item.capture != null) {
+                            tableModel.setValueAt(item.displayName, i, 2);
+                        }
                         tableModel.setValueAt(message("SeparateRow"), i, 3);
                     }
                 }
@@ -1358,6 +1591,10 @@ public class WordReportDialog extends JDialog {
     }
 
     static void disposeCurrent() {
+        if (captureQueue != null) {
+            captureQueue.dispose();
+            captureQueue = null;
+        }
         if (current != null) {
             current.cleanup();
             current.dispose();

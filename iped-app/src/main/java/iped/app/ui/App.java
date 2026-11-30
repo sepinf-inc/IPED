@@ -837,8 +837,9 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
         helpButton.addActionListener(appletListener);
         checkBox.addActionListener(appletListener);
         resultsTable.getSelectionModel().addListSelectionListener(resultTableListener);
-        resultsTable.getSelectionModel().addListSelectionListener(e ->
-                wordReportButton.setEnabled(resultsTable.getSelectedRowCount() > 0));
+        Runnable updateWordReport = () -> wordReportButton.setEnabled(resultsTable.getSelectedRowCount() > 0 || checkBox.isSelected());
+        resultsTable.getSelectionModel().addListSelectionListener(e -> updateWordReport.run());
+        checkBox.addItemListener(e -> updateWordReport.run());
         resultsTable.addMouseListener(resultTableListener);
         resultsTable.addKeyListener(resultTableListener);
 

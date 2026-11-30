@@ -22,6 +22,7 @@ class WordReportChatSelection {
 
     static class Result {
         boolean document;
+        boolean captureAnother;
         WordReportEvidence.ChatImage attachment;
         final List<HtmlViewerCapture.Attachment> images = new ArrayList<>();
         final List<Integer> transcriptIndices = new ArrayList<>();

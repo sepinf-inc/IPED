@@ -191,9 +191,12 @@ public class WordReportOffice implements Closeable {
                         PropertyValue resolution = new PropertyValue();
                         resolution.Name = "ReduceImageResolution";
                         resolution.Value = false;
+                        PropertyValue destinations = new PropertyValue();
+                        destinations.Name = "ExportBookmarksToPDFDestination";
+                        destinations.Value = true;
                         PropertyValue data = new PropertyValue();
                         data.Name = "FilterData";
-                        data.Value = new PropertyValue[] { compression, resolution };
+                        data.Value = new PropertyValue[] { compression, resolution, destinations };
                         UnoRuntime.queryInterface(XStorable.class, loaded.getXComponent())
                                 .storeToURL(Path.of(output).toUri().toString(), new PropertyValue[] { filter, data });
                     } finally {

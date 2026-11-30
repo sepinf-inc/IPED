@@ -55,6 +55,7 @@ class WordReportChatCropDialog extends JDialog {
     private boolean imageSearchFailed;
     private WordReportChatSelection.Result preview;
     private final JLabel count = new JLabel();
+    private final JButton another = new JButton(message("CaptureAnother"));
     private final JButton accept = new JButton(message("UseChatCrop"));
     private WordReportChatSelection selection;
     private Rectangle crop;
@@ -122,6 +123,13 @@ class WordReportChatCropDialog extends JDialog {
             result = preview;
             dispose();
         });
+        if (!document) {
+            another.addActionListener(e -> {
+                preview.captureAnother = true;
+                accept.doClick();
+            });
+            actions.add(another);
+        }
         actions.add(accept);
         content.add(actions, BorderLayout.SOUTH);
         add(content);
@@ -227,6 +235,7 @@ class WordReportChatCropDialog extends JDialog {
         count.setText(capture.messages.isEmpty() ? message("ChatVisualCrop")
                 : message("ChatCropCount", preview.messageCount, capture.messages.size()));
         accept.setEnabled(preview.messageCount > 0 || capture.messages.isEmpty());
+        another.setEnabled(accept.isEnabled());
         canvas.repaint();
     }
 

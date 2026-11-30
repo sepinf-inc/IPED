@@ -15,6 +15,8 @@ import java.util.concurrent.TimeUnit;
 
 import org.apache.pdfbox.io.MemoryUsageSetting;
 import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.interactive.documentnavigation.destination.PDNamedDestination;
+import org.apache.pdfbox.pdmodel.interactive.documentnavigation.destination.PDPageDestination;
 import org.apache.pdfbox.rendering.PDFRenderer;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.slf4j.Logger;
@@ -65,7 +67,8 @@ public class WordReportPreview implements Closeable {
         Path executable = WordReportOffice.executable();
         Path profile = Files.createDirectory(work.resolve("office-profile"));
         Process process = new ProcessBuilder(executable.toString(), "-env:UserInstallation=" + profile.toUri(),
-                "--headless", "--norestore", "--convert-to", "pdf", "--outdir", output.toString(), document.toString())
+                "--headless", "--norestore", "--convert-to",
+                "pdf:writer_pdf_Export:{\"ExportBookmarksToPDFDestination\":{\"type\":\"boolean\",\"value\":\"true\"}}", "--outdir", output.toString(), document.toString())
                 .redirectErrorStream(true).redirectOutput(work.resolve("conversion.log").toFile()).start();
         try {
             if (!process.waitFor(300, TimeUnit.SECONDS)) {
@@ -138,6 +141,11 @@ public class WordReportPreview implements Closeable {
             }
         }
         return 0;
+    }
+
+    int findBookmarkPage(String name) throws IOException {
+        PDPageDestination destination = pdf.getDocumentCatalog().findNamedDestinationPage(new PDNamedDestination(name));
+        return destination == null ? -1 : destination.retrievePageNumber();
     }
 
     public int getPageCount() {
