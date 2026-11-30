@@ -6,6 +6,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -13,7 +15,6 @@ import java.nio.file.Files;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.parser.html.charsetdetector.StandardHtmlEncodingDetector;
 import org.w3c.dom.Document;
-import org.w3c.dom.html.HTMLDocument;
 
 import javafx.scene.web.WebEngine;
 
@@ -47,6 +48,28 @@ public class WebViewContentLoader {
 
     private static final int CHUNK_SIZE = 1 << 16;
 
+    /**
+     * The HTMLDocument interface of the JDK (module jdk.xml.dom) is used by
+     * reflection. Its package, org.w3c.dom.html, is also in xercesImpl, a dependency
+     * of tika-parser-xml-module, so the Eclipse compiler refuses any reference to it
+     * ("The package is accessible from more than one module").
+     * <p>
+     * TODO Tika does not depend on xercesImpl since version 3.0: use the interface
+     * directly when that jar leaves the class path.
+     */
+    private static final Class<?> HTML_DOCUMENT;
+    private static final Method OPEN, WRITE, CLOSE;
+    static {
+        try {
+            HTML_DOCUMENT = Class.forName("org.w3c.dom.html.HTMLDocument");
+            OPEN = HTML_DOCUMENT.getMethod("open");
+            WRITE = HTML_DOCUMENT.getMethod("write", String.class);
+            CLOSE = HTML_DOCUMENT.getMethod("close");
+        } catch (ReflectiveOperationException e) {
+            throw new ExceptionInInitializerError(e);
+        }
+    }
+
     private static File shellFile;
 
     /**
@@ -74,12 +97,11 @@ public class WebViewContentLoader {
      */
     public static void write(WebEngine webEngine, File html) throws IOException {
         Document doc = webEngine.getDocument();
-        if (!(doc instanceof HTMLDocument) || !isShell(webEngine.getLocation())) {
+        if (!HTML_DOCUMENT.isInstance(doc) || !isShell(webEngine.getLocation())) {
             throw new IOException("Document with the content security policy not loaded");
         }
-        HTMLDocument htmlDoc = (HTMLDocument) doc;
         Charset charset = detectCharset(html);
-        htmlDoc.open();
+        call(OPEN, doc);
         try (Reader reader = new InputStreamReader(new BufferedInputStream(Files.newInputStream(html.toPath())), charset)) {
             char[] buf = new char[CHUNK_SIZE];
             // room for a high surrogate left from the previous chunk
@@ -99,7 +121,7 @@ public class WebViewContentLoader {
                 boolean splitPair = len > offset && Character.isHighSurrogate(buf[len - 1]);
                 int end = splitPair ? len - 1 : len;
                 if (end > offset) {
-                    htmlDoc.write(new String(buf, offset, end - offset));
+                    call(WRITE, doc, new String(buf, offset, end - offset));
                 }
                 if (splitPair) {
                     buf[0] = buf[len - 1];
@@ -109,10 +131,23 @@ public class WebViewContentLoader {
                 }
             }
             if (start == 1) {
-                htmlDoc.write(new String(buf, 0, 1));
+                call(WRITE, doc, new String(buf, 0, 1));
             }
         } finally {
-            htmlDoc.close();
+            call(CLOSE, doc);
+        }
+    }
+
+    private static void call(Method method, Document doc, Object... args) throws IOException {
+        try {
+            method.invoke(doc, args);
+        } catch (InvocationTargetException e) {
+            if (e.getCause() instanceof RuntimeException) {
+                throw (RuntimeException) e.getCause();
+            }
+            throw new IOException(e.getCause());
+        } catch (IllegalAccessException e) {
+            throw new IOException(e);
         }
     }
 
