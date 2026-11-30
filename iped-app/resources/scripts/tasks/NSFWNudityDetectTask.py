@@ -68,7 +68,15 @@ def supported(item):
 def convertJavaByteArray(byteArray):
     global arrayConvTime
     t = time.time()
-    result =  bytes(b % 256 for b in byteArray)
+    if len(byteArray) == 0:
+        result = b''
+    else:
+        try:
+            # a direct buffer is exposed to python by the buffer protocol, what is much faster than converting byte by byte
+            result = bytes(memoryview(javaConverter.toDirectBuffer(byteArray)))
+        except Exception:
+            # IPED versions without the converter method
+            result = bytes(b % 256 for b in byteArray)
     arrayConvTime += time.time() - t
     return result
     

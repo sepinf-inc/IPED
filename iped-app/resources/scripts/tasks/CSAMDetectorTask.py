@@ -619,12 +619,9 @@ def convertJavaByteArray(byteArray):
         return b''
     try:
         # a direct buffer is exposed to python by the buffer protocol, what is much faster than converting byte by byte
-        from java.nio import ByteBuffer
-        buffer = ByteBuffer.allocateDirect(len(byteArray))
-        buffer.put(byteArray)
-        buffer.flip()
-        return bytes(memoryview(buffer))
+        return bytes(memoryview(javaConverter.toDirectBuffer(byteArray)))
     except Exception:
+        # IPED versions without the converter method
         return bytes(b % 256 for b in byteArray)
 
 def supported(item):
