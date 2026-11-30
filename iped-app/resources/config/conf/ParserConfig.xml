@@ -312,6 +312,7 @@
         <parser class="iped.parsers.skype.SkypeParser"></parser>
         <parser class="iped.parsers.tor.TorTcParser"></parser>
         <parser class="iped.parsers.vcard.VCardParser"></parser>
+        <parser class="iped.parsers.whatsapp.WhatsAppCryptoParser"></parser>
         <parser class="iped.parsers.whatsapp.WhatsAppParser">
             <params>
                 <param name="extractMessages" type="bool">true</param>
@@ -384,7 +385,14 @@
         <parser class="iped.parsers.misc.GenericOLEParser"></parser>
         <parser class="iped.parsers.misc.OFXParser"></parser>
         <parser class="iped.parsers.misc.OFCParser"></parser>
-        <parser class="iped.parsers.misc.PDFTextParser"></parser>
+        <parser class="iped.parsers.misc.PDFTextParser">
+            <params>
+                <!-- extracts signer, certificate, signing time and a cryptographic status (no chain or revocation check) of digital signatures -->
+                <param name="extractSignatures" type="bool">true</param>
+                <!-- also extracts each signature as a .p7s subitem with its own fields -->
+                <param name="extractSignatureFiles" type="bool">true</param>
+            </params>
+        </parser>
         <parser class="iped.parsers.video.FLVParserWrapper"></parser>
         <parser class="iped.parsers.video.EmptyVideoParser"></parser>
         <parser class="iped.parsers.standard.RawStringParser">

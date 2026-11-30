@@ -24,6 +24,9 @@ public class Chat {
     private String recoveredFrom;
 
     private Set<WAContact> groupMembers = new HashSet<>();
+    private Set<WAContact> groupAdmins = new HashSet<>();
+
+    private boolean isOwnerAdmin;
 
     public Chat(WAContact remote) {
         this.remote = remote;
@@ -137,8 +140,9 @@ public class Chat {
                     title += " - " + remote.getName().strip(); //$NON-NLS-1$
                 }
             }
-            if (getPrintId() != null && !getPrintId().isBlank()) {
-                title += " - " + getPrintId().strip();
+            String printId = getPrintId();
+            if (printId != null && !printId.isBlank() && !printId.equals("0")) {
+                title += " - " + printId.strip();
             }
         }
         return title;
@@ -160,8 +164,16 @@ public class Chat {
         return groupMembers;
     }
 
-    public void setGroupMembers(Set<WAContact> groupmembers) {
-        this.groupMembers = groupmembers;
+    public Set<WAContact> getGroupAdmins() {
+        return groupAdmins;
+    }
+
+    public boolean isOwnerAdmin() {
+        return isOwnerAdmin;
+    }
+
+    public void setOwnerAdmin(boolean isOwnerAdmin) {
+        this.isOwnerAdmin = isOwnerAdmin;
     }
 
     public void setDeleted(boolean isDeleted) {
