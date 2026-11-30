@@ -23,6 +23,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.TimeZone;
 
+import org.apache.commons.lang3.ArrayUtils;
 import org.apache.tika.detect.Detector;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
@@ -704,6 +705,52 @@ public class CryptoObjectParserTest extends TestCase {
         // valid PEM armor with unknown content
         byte[] unknownPem = "-----BEGIN UNKNOWN OBJECT-----\nAQIDBAUGBwg=\n-----END UNKNOWN OBJECT-----\n".getBytes(StandardCharsets.US_ASCII);
         try (TikaInputStream tis = TikaInputStream.get(unknownPem)) {
+            assertEquals(PemUtils.PEM_MIME, pemDetector.detect(tis, new Metadata()));
+        }
+    }
+
+    private static byte[] largePem(String label, int objects, int objectSize) {
+        StringBuilder sb = new StringBuilder();
+        String base64Line = "A".repeat(64) + "\n";
+        for (int i = 0; i < objects; i++) {
+            sb.append("-----BEGIN ").append(label).append("-----\n");
+            for (int size = 0; size < objectSize; size += base64Line.length()) {
+                sb.append(base64Line);
+            }
+            sb.append("-----END ").append(label).append("-----\n");
+        }
+        return sb.toString().getBytes(StandardCharsets.US_ASCII);
+    }
+
+    @Test
+    public void testPemDetectorWithLargeFiles() throws Exception {
+        Detector pemDetector = new PemDetector();
+        int large = PemDetector.MAX_BYTES_TO_DECODE * 2;
+
+        // single objects too large to be decoded are detected by their label
+        try (TikaInputStream tis = TikaInputStream.get(largePem("X509 CRL", 1, large))) {
+            assertEquals(CryptoObjectMimeTypes.X509_CRL_TYPE, pemDetector.detect(tis, new Metadata()));
+            // the stream is not consumed
+            assertEquals('-', tis.read());
+        }
+        try (TikaInputStream tis = TikaInputStream.get(largePem("PKCS7", 1, large))) {
+            assertEquals(PemUtils.PEM_MIME, pemDetector.detect(tis, new Metadata()));
+        }
+
+        // OpenPGP armored data is left to other detectors, as when it is small
+        try (TikaInputStream tis = TikaInputStream.get(largePem("PGP PUBLIC KEY BLOCK", 1, large))) {
+            assertEquals(MediaType.OCTET_STREAM, pemDetector.detect(tis, new Metadata()));
+        }
+
+        // many objects, like a bundle of certificates
+        try (TikaInputStream tis = TikaInputStream.get(largePem("CERTIFICATE", large / 1024, 1024))) {
+            assertEquals(PemUtils.PEM_MIME, pemDetector.detect(tis, new Metadata()));
+        }
+
+        // a small object followed by a large one
+        byte[] small = getStream("test-files/test_serverPEM.pem").readAllBytes();
+        byte[] mixed = ArrayUtils.addAll(small, largePem("X509 CRL", 1, large));
+        try (TikaInputStream tis = TikaInputStream.get(mixed)) {
             assertEquals(PemUtils.PEM_MIME, pemDetector.detect(tis, new Metadata()));
         }
     }
