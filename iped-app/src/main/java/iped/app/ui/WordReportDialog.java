@@ -69,7 +69,6 @@ import org.slf4j.LoggerFactory;
 import iped.engine.data.IPEDSource;
 import iped.engine.data.ItemId;
 import iped.app.ui.WordReportDocument.BlockPlacement;
-import iped.data.IBookmarks;
 import iped.data.IItemId;
 import iped.search.IMultiSearchResult;
 import iped.data.IItem;
@@ -271,24 +270,26 @@ public class WordReportDialog extends JDialog {
     }
 
     private static List<IItemId> reportSelection(IPEDMultiSource source) {
-        List<IItemId> highlighted = highlightedItems(App.get().resultsTable, App.get().ipedResult);
-        int checked = source.getMultiBookmarks().getTotalChecked();
-        if (checked == 0 || checked == highlighted.size() && highlighted.stream().allMatch(source.getMultiBookmarks()::isChecked)) {
+        JTable table = App.get().resultsTable;
+        IMultiSearchResult results = App.get().ipedResult;
+        List<IItemId> highlighted = highlightedItems(table, results);
+        List<IItemId> checked = source.getMultiBookmarks().getTotalChecked() == 0
+                ? Collections.emptyList() : checkedResultItems(table, results);
+        if (checked.isEmpty()) {
+            if (highlighted.isEmpty()) {
+                JOptionPane.showMessageDialog(App.get(), message("SelectResultRows"));
+                return null;
+            }
             return highlighted;
         }
-        if (!highlighted.isEmpty()) {
-            Object[] choices = { message("UseChecked", checked), message("UseHighlighted", highlighted.size()), message("ChatCropCancel") };
-            int choice = JOptionPane.showOptionDialog(App.get(), message("SelectionSource"), message("Toolbar"),
-                    JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, choices, choices[0]);
-            if (choice != 0) {
-                return choice == 1 ? highlighted : null;
-            }
+        if (highlighted.isEmpty() || checked.size() == highlighted.size()
+                && highlighted.stream().allMatch(source.getMultiBookmarks()::isChecked)) {
+            return checked;
         }
-        List<IItemId> result = new ArrayList<>(checked);
-        for (IPEDSource atomic : source.getAtomicSources()) {
-            addCheckedItems(result, atomic.getSourceId(), atomic.getBookmarks());
-        }
-        return result;
+        Object[] choices = { message("UseChecked", checked.size()), message("UseHighlighted", highlighted.size()), message("ChatCropCancel") };
+        int choice = JOptionPane.showOptionDialog(App.get(), message("SelectionSource"), message("Toolbar"),
+                JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, choices, choices[0]);
+        return choice == 0 ? checked : choice == 1 ? highlighted : null;
     }
 
     static List<IItemId> highlightedItems(JTable table, IMultiSearchResult results) {
@@ -300,15 +301,16 @@ public class WordReportDialog extends JDialog {
         return new ArrayList<>(ids);
     }
 
-    static void addCheckedItems(List<IItemId> result, int sourceId, IBookmarks bookmarks) {
-        if (bookmarks.getTotalChecked() > 0) {
-            int last = bookmarks.getLastId();
-            for (int id = 0; id <= last; id++) {
-                if (bookmarks.isChecked(id)) {
-                    result.add(new ItemId(sourceId, id));
-                }
+    static List<IItemId> checkedResultItems(JTable table, IMultiSearchResult results) {
+        LinkedHashSet<IItemId> checked = new LinkedHashSet<>();
+        for (int row = 0; row < table.getRowCount(); row++) {
+            int model = table.convertRowIndexToModel(row);
+            if (Boolean.TRUE.equals(table.getModel().getValueAt(model, 1))) {
+                IItemId id = results.getItem(model);
+                checked.add(new ItemId(id.getSourceId(), id.getId()));
             }
         }
+        return new ArrayList<>(checked);
     }
 
     /** Keep the main preview interactive while the analyst positions each checked chat. */
@@ -322,17 +324,16 @@ public class WordReportDialog extends JDialog {
         }
         JLabel progress = new JLabel();
         JButton capture = new JButton(message("CaptureVisible"));
-        JButton cancel = new JButton(message("ChatCropCancel"));
+        JButton finish = new JButton(message("FinishCapture"));
         JPanel buttons = new JPanel(new FlowLayout());
         buttons.add(capture);
-        buttons.add(cancel);
+        buttons.add(finish);
         JPanel panel = new JPanel(new BorderLayout(6, 6));
         panel.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
         panel.add(progress, BorderLayout.NORTH);
         panel.add(new JLabel(message("ChatBatchHint")), BorderLayout.CENTER);
         panel.add(buttons, BorderLayout.SOUTH);
         queue.setContentPane(panel);
-        cancel.addActionListener(e -> queue.dispose());
         class Step {
             int index;
 
@@ -348,6 +349,18 @@ public class WordReportDialog extends JDialog {
                 queue.pack();
                 queue.setVisible(true);
                 queue.toFront();
+            }
+
+            void finish() {
+                queue.dispose();
+                if (source == App.get().appCase) {
+                    selected.removeAll(chats.subList(index, chats.size()));
+                    if (!selected.isEmpty()) {
+                        done.accept(selected);
+                    } else if (current != null && current.caseSource == source) {
+                        current.setVisible(true);
+                    }
+                }
             }
 
             void capture() {
@@ -370,8 +383,7 @@ public class WordReportDialog extends JDialog {
                         if (++index < chats.size()) {
                             show();
                         } else {
-                            queue.dispose();
-                            done.accept(result);
+                            finish();
                         }
                     });
                 } catch (IOException ex) {
@@ -381,6 +393,11 @@ public class WordReportDialog extends JDialog {
         }
         Step step = new Step();
         capture.addActionListener(e -> step.capture());
+        finish.addActionListener(e -> {
+            if (!capturingExcerpt) {
+                step.finish();
+            }
+        });
         queue.addWindowListener(new java.awt.event.WindowAdapter() {
             @Override
             public void windowClosed(java.awt.event.WindowEvent event) {
@@ -648,6 +665,11 @@ public class WordReportDialog extends JDialog {
         fields.add(type, field);
         JPanel file = new JPanel(new BorderLayout(8, 0));
         file.add(input, BorderLayout.CENTER);
+        input.addActionListener(e -> {
+            if (sourceType.getSelectedIndex() == 0 && loadDocument.isEnabled()) {
+                load();
+            }
+        });
         JButton choose = button("Choose", () -> chooseFile(false));
         JButton openLink = button("OpenLink", this::openLink);
         JPanel fileButtons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
@@ -1090,6 +1112,7 @@ public class WordReportDialog extends JDialog {
         } else {
             sourceType.setSelectedIndex(0);
             input.setText(selected.toString());
+            load();
         }
     }
 

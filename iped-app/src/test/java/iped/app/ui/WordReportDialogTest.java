@@ -23,7 +23,8 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
 import iped.data.IItemId;
-import iped.engine.data.BitmapBookmarks;
+import javax.swing.RowFilter;
+import javax.swing.table.TableRowSorter;
 import iped.engine.data.ItemId;
 import iped.engine.search.MultiSearchResult;
 import sun.misc.Unsafe;
@@ -68,25 +69,25 @@ public class WordReportDialogTest {
     }
 
     @Test
-    public void checkedItemsIncludeOtherResultsAndHighlightedItemsFollowSortedRows() {
-        IItemId first = new ItemId(0, 3), second = new ItemId(1, 3);
-        JTable table = new JTable(new Object[][] { { "b" }, { "a" } }, new Object[] { "Name" });
-        table.setAutoCreateRowSorter(true);
-        table.getRowSorter().toggleSortOrder(0);
+    public void onlyChecksInCurrentResultsAreAddedInViewOrder() {
+        DefaultTableModel model = new DefaultTableModel(new Object[] { "Result", "Checked" }, 0);
+        IItemId[] ids = new IItemId[12];
+        for (int i = 0; i < ids.length; i++) {
+            ids[i] = new ItemId(i / 6, i % 6);
+            model.addRow(new Object[] { i < 5 || i == 11 ? "visible" : "other", i != 11 });
+        }
+        JTable table = new JTable(model);
+        TableRowSorter<DefaultTableModel> sorter = new TableRowSorter<>(model);
+        table.setRowSorter(sorter);
+        sorter.setRowFilter(RowFilter.regexFilter("^visible$", 0));
+        MultiSearchResult results = new MultiSearchResult(ids, new float[ids.length]);
+        assertEquals(Arrays.asList(ids[0], ids[1], ids[2], ids[3], ids[4]), WordReportDialog.checkedResultItems(table, results));
+        sorter.toggleSortOrder(1);
         table.setRowSelectionInterval(0, 0);
-        MultiSearchResult results = new MultiSearchResult(new IItemId[] { first, second }, new float[2]);
-        assertEquals(Collections.singletonList(second), WordReportDialog.highlightedItems(table, results));
-        table.addRowSelectionInterval(1, 1);
-        assertEquals(Arrays.asList(second, first), WordReportDialog.highlightedItems(table, results));
-
-        BitmapBookmarks marks = new BitmapBookmarks(temporary.getRoot(), 5);
-        marks.setChecked(true, 3);
-        marks.setChecked(true, 5);
-        List<IItemId> checked = new ArrayList<>();
-        WordReportDialog.addCheckedItems(checked, 0, marks);
-        marks.setChecked(false, 5);
-        WordReportDialog.addCheckedItems(checked, 1, marks);
-        assertEquals(Arrays.asList(first, new ItemId(0, 5), second), checked);
+        assertEquals(Collections.singletonList(ids[11]), WordReportDialog.highlightedItems(table, results));
+        assertEquals(5, WordReportDialog.checkedResultItems(table, results).size());
+        sorter.setRowFilter(RowFilter.regexFilter("^other$", 0));
+        assertEquals(Arrays.asList(ids[5], ids[6], ids[7], ids[8], ids[9], ids[10]), WordReportDialog.checkedResultItems(table, results));
     }
 
     @Test
