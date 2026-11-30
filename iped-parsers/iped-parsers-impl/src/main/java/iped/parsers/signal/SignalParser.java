@@ -14,12 +14,14 @@ import java.util.Base64;
 import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
+import org.apache.commons.lang3.StringUtils;
 import org.apache.tika.config.Field;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
@@ -40,6 +42,7 @@ import iped.data.IItemReader;
 import iped.parsers.sqlite.SQLite3DBParser;
 import iped.parsers.sqlite.SQLite3Parser;
 import iped.parsers.standard.StandardParser;
+import iped.parsers.util.ConversationConstants;
 import iped.parsers.util.ItemInfo;
 import iped.parsers.util.PhoneParsingConfig;
 import iped.properties.BasicProps;
@@ -652,6 +655,9 @@ public class SignalParser extends SQLite3DBParser {
         for (SignalChat chat : chats) {
             String chatTitle = chat.getTitle();
             List<SignalMessage> allMessages = chat.getMessages();
+            // Of the whole conversation, as the other parsers count: system events aside
+            int messagesCount = (int) allMessages.stream()
+                    .filter(m -> m.getMessageType() != SignalMessage.MessageType.SYSTEM).count();
 
             int firstMessage = 0;
             int fragmentNum = 0;
@@ -682,22 +688,7 @@ public class SignalParser extends SQLite3DBParser {
                 chatMeta.set(ExtraProperties.ITEM_VIRTUAL_ID, Integer.toString(chatVirtualId));
                 chatMeta.set(ExtraProperties.DECODED_DATA, Boolean.TRUE.toString());
 
-                if (chat.isGroupChat()) {
-                    chatMeta.add(ExtraProperties.GROUP_ID, chat.getContact().getGroupId());
-                    // Self first (device owner); then members, excluding self to avoid duplication
-                    if (selfContact != null)
-                        chatMeta.add(ExtraProperties.PARTICIPANTS, selfContact.getFullId());
-                    for (SignalContact member : chat.getParticipants()) {
-                        if (selfContact == null || member.getId() != selfContact.getId())
-                            chatMeta.add(ExtraProperties.PARTICIPANTS, member.getFullId());
-                    }
-                } else if (chat.getContact() != null) {
-                    if (selfContact != null)
-                        chatMeta.add(ExtraProperties.PARTICIPANTS, selfContact.getFullId());
-                    // Note to Self has the owner as the chat contact: do not list them twice
-                    if (selfContact == null || chat.getContact().getId() != selfContact.getId())
-                        chatMeta.add(ExtraProperties.PARTICIPANTS, chat.getContact().getFullId());
-                }
+                addConversationFields(chatMeta, chat, selfContact, messagesCount);
 
                 // Period covered by this fragment, so split conversations are readable
                 // on the timeline without opening each one
@@ -733,8 +724,6 @@ public class SignalParser extends SQLite3DBParser {
             SignalContact selfContact, int parentVirtualId, int[] nextVirtualId, ContentHandler handler,
             EmbeddedDocumentExtractor extractor) throws SAXException, IOException {
 
-        String selfId = selfContact != null ? selfContact.getFullId() : null;
-
         int msgCount = 0;
         for (SignalMessage m : messages) {
             // System messages are rendered only in the HTML report; not indexed individually
@@ -756,7 +745,7 @@ public class SignalParser extends SQLite3DBParser {
             // still showing a date in the HTML report
             Date msgDate = m.getDateSent() != null ? m.getDateSent() : m.getDateReceived();
             if (msgDate != null) {
-                msgMeta.set(ExtraProperties.MESSAGE_DATE, msgDate);
+                msgMeta.set(ExtraProperties.COMMUNICATION_DATE, msgDate);
                 msgMeta.set(TikaCoreProperties.CREATED, msgDate);
             }
 
@@ -775,42 +764,43 @@ public class SignalParser extends SQLite3DBParser {
                 msgMeta.set(BasicProps.HASCHILD, Boolean.TRUE.toString());
 
             if (chat.isGroupChat())
-                msgMeta.set(ExtraProperties.IS_GROUP_MESSAGE, "true");
+                msgMeta.set(ExtraProperties.IS_GROUP_MESSAGE, Boolean.TRUE.toString());
 
             SignalContact contact = chat.getContact();
-            // Built from the conversation title, not the fragment one, so splitting a long
-            // conversation does not split its group node; the Signal group_id keeps
-            // untitled or same-named groups apart
-            String groupTo = chat.isGroupChat()
-                    ? chat.getTitle() + " (id:" + chat.getContact().getGroupId() + ")"
-                    : null;
+            SignalContact from;
+            SignalContact to = null;
             if (m.isFromMe()) {
                 // The row's own sender is more precise than the global heuristic, which
                 // picks a single recipient row even when the owner changed numbers
-                String fromId = m.getSender() != null ? m.getSender().getFullId() : selfId;
-                if (fromId != null)
-                    msgMeta.set(org.apache.tika.metadata.Message.MESSAGE_FROM, fromId);
-                // For groups, TO is the chat title; for individual, TO is the contact
-                if (chat.isGroupChat()) {
-                    msgMeta.add(org.apache.tika.metadata.Message.MESSAGE_TO, groupTo);
-                } else if (contact != null) {
-                    msgMeta.add(org.apache.tika.metadata.Message.MESSAGE_TO, contact.getFullId());
-                }
+                from = m.getSender() != null ? m.getSender() : selfContact;
+                if (!chat.isGroupChat())
+                    to = contact;
+            } else if (chat.isGroupChat()) {
+                // Resolved from the recipient table, so former members are named too.
+                // Left unset when the sender cannot be resolved: an "Unknown" literal
+                // would merge unrelated people into one node in link analysis
+                from = m.getSender();
             } else {
-                if (chat.isGroupChat()) {
-                    // Resolved from the recipient table, so former members are named too
-                    // Left unset when the sender cannot be resolved: an "Unknown" literal
-                    // would merge unrelated people into one node in link analysis
-                    SignalContact sender = m.getSender();
-                    if (sender != null)
-                        msgMeta.set(org.apache.tika.metadata.Message.MESSAGE_FROM, sender.getFullId());
-                    msgMeta.set(org.apache.tika.metadata.Message.MESSAGE_TO, groupTo);
-                } else if (contact != null) {
-                    msgMeta.set(org.apache.tika.metadata.Message.MESSAGE_FROM, contact.getFullId());
-                    if (selfId != null)
-                        msgMeta.add(org.apache.tika.metadata.Message.MESSAGE_TO, selfId);
-                }
+                from = contact;
+                to = selfContact;
             }
+            addPartyFields(msgMeta, ExtraProperties.COMMUNICATION_FROM, from);
+            if (chat.isGroupChat()) {
+                // Built from the conversation title, not the fragment one, so splitting a
+                // long conversation does not split its group node; the Signal group_id
+                // keeps untitled or same-named groups apart
+                msgMeta.add(ExtraProperties.COMMUNICATION_TO,
+                        chat.getTitle() + " (id:" + contact.getGroupId() + ")");
+                addIfPresent(msgMeta, ExtraProperties.COMMUNICATION_TO + ExtraProperties.CONVERSATION_SUFFIX_ID,
+                        contact.getGroupId());
+                addIfPresent(msgMeta, ExtraProperties.COMMUNICATION_TO + ExtraProperties.CONVERSATION_SUFFIX_NAME,
+                        chat.getGroupTitle());
+            } else {
+                addPartyFields(msgMeta, ExtraProperties.COMMUNICATION_TO, to);
+            }
+            String direction = direction(chat, m);
+            if (direction != null)
+                msgMeta.set(ExtraProperties.COMMUNICATION_DIRECTION, direction);
 
             if (!extractor.shouldParseEmbedded(msgMeta))
                 continue;
@@ -830,12 +820,14 @@ public class SignalParser extends SQLite3DBParser {
                 meta.set(ExtraProperties.DECODED_DATA, Boolean.TRUE.toString());
                 meta.set(ExtraProperties.USER_ACCOUNT_TYPE, SIGNAL);
                 if (msgDate != null) {
-                    meta.set(ExtraProperties.MESSAGE_DATE, msgDate);
+                    meta.set(ExtraProperties.COMMUNICATION_DATE, msgDate);
                     meta.set(TikaCoreProperties.CREATED, msgDate);
                 }
                 meta.set(ExtraProperties.MESSAGE_BODY, "[Attachment: " + a.getLabel() + "]");
                 if (chat.isGroupChat())
-                    meta.set(ExtraProperties.IS_GROUP_MESSAGE, "true");
+                    meta.set(ExtraProperties.IS_GROUP_MESSAGE, Boolean.TRUE.toString());
+                if (direction != null)
+                    meta.set(ExtraProperties.COMMUNICATION_DIRECTION, direction);
                 // The file of the attachment, which the viewer of this type shows. Sender and
                 // recipients stay on the message, so that link analysis counts it once
                 storeLinkedItems(m, a, meta);
@@ -844,6 +836,118 @@ public class SignalParser extends SQLite3DBParser {
                             meta, false);
             }
         }
+    }
+
+    /**
+     * The Conversation metadata of a chat item, as the other chat parsers set them: its id,
+     * name and type, its participants and administrators, the owner's account and the
+     * number of messages of the whole conversation.
+     */
+    private static void addConversationFields(Metadata meta, SignalChat chat, SignalContact self,
+            int messagesCount) {
+        SignalContact contact = chat.getContact();
+        // By recipient id: the owner first, and nobody twice (as in Note to Self, where the
+        // owner is the chat contact too)
+        Map<Long, SignalContact> participants = new LinkedHashMap<>();
+        String type;
+        String name = null;
+        if (chat.isGroupChat()) {
+            type = ConversationConstants.TYPE_GROUP;
+            name = chat.getGroupTitle();
+            if (self != null)
+                participants.put(self.getId(), self);
+            for (SignalContact member : chat.getParticipants())
+                participants.putIfAbsent(member.getId(), member);
+            // Administrators are participants too
+            for (SignalContact admin : chat.getAdmins()) {
+                participants.putIfAbsent(admin.getId(), admin);
+                addPartyFields(meta, ExtraProperties.CONVERSATION_ADMINS, admin);
+                if (self != null && admin.getId() == self.getId())
+                    meta.set(ExtraProperties.CONVERSATION_IS_OWNER_ADMIN, true);
+            }
+        } else {
+            if (self != null)
+                participants.put(self.getId(), self);
+            if (contact == null) {
+                type = ConversationConstants.TYPE_UNKNOWN;
+            } else if (contact.isDistributionList()) {
+                // Outgoing stories, sent to every member of the list
+                type = ConversationConstants.TYPE_BROADCAST;
+                name = contact.getDistributionListName();
+            } else if (contact.isIndividual()) {
+                type = ConversationConstants.TYPE_ONEONONE;
+                name = contact.getName();
+                participants.putIfAbsent(contact.getId(), contact);
+            } else {
+                // A call link: neither a person nor a group
+                type = ConversationConstants.TYPE_UNKNOWN;
+            }
+        }
+        for (SignalContact participant : participants.values())
+            addPartyFields(meta, ExtraProperties.CONVERSATION_PARTICIPANTS, participant);
+
+        meta.set(ExtraProperties.CONVERSATION_TYPE, type);
+        String id = conversationId(chat);
+        if (id != null)
+            meta.set(ExtraProperties.CONVERSATION_ID, id);
+        if (StringUtils.isNotBlank(name))
+            meta.set(ExtraProperties.CONVERSATION_NAME, name.strip());
+        addPartyFields(meta, ExtraProperties.CONVERSATION_ACCOUNT, self);
+        meta.set(ExtraProperties.CONVERSATION_MESSAGES_COUNT, messagesCount);
+        meta.set(ExtraProperties.CONVERSATION_IS_EMPTY, messagesCount == 0);
+    }
+
+    /**
+     * What identifies the conversation outside this database: the group id, or the account
+     * id (ACI), phone number or username of the contact. Otherwise the id of its thread.
+     */
+    private static String conversationId(SignalChat chat) {
+        SignalContact contact = chat.getContact();
+        if (contact != null && contact.isGroup())
+            return contact.getGroupId();
+        if (contact != null && contact.isIndividual()) {
+            String id = StringUtils.firstNonBlank(accountId(contact), contact.getPhone(), contact.getUsername());
+            if (id != null)
+                return id;
+        }
+        return chat.getId() > 0 ? Long.toString(chat.getId()) : null;
+    }
+
+    /** The account id (ACI) of a contact, without its prefix; null when it has none. */
+    private static String accountId(SignalContact contact) {
+        return StringUtils.stripToNull(StringUtils.removeStartIgnoreCase(contact.getAci(), "ACI:"));
+    }
+
+    /**
+     * Adds a party to a Conversation or Communication field, with its id, name, phone number
+     * and username in the fields of their own. The id is the account id (ACI): the recipient
+     * id the party string falls back to is only a row of this database.
+     */
+    private static void addPartyFields(Metadata meta, String field, SignalContact contact) {
+        if (contact == null)
+            return;
+        meta.add(field, contact.getFullId());
+        addIfPresent(meta, field + ExtraProperties.CONVERSATION_SUFFIX_ID, accountId(contact));
+        addIfPresent(meta, field + ExtraProperties.CONVERSATION_SUFFIX_NAME, contact.getName());
+        addIfPresent(meta, field + ExtraProperties.CONVERSATION_SUFFIX_PHONE, contact.getPhone());
+        addIfPresent(meta, field + ExtraProperties.CONVERSATION_SUFFIX_USERNAME, contact.getUsername());
+    }
+
+    private static void addIfPresent(Metadata meta, String field, String value) {
+        if (StringUtils.isNotBlank(value))
+            meta.add(field, value.strip());
+    }
+
+    /**
+     * Incoming or outgoing; null for a group call nobody is known to have started, whose
+     * row carries no direction.
+     */
+    private static String direction(SignalChat chat, SignalMessage m) {
+        if (m.isFromMe())
+            return ConversationConstants.DIRECTION_OUTGOING;
+        if (chat.isGroupChat() && isCall(m) && m.getSender() == null)
+            return null;
+        return ConversationConstants.DIRECTION_INCOMING;
     }
 
     /** Links the file of one attachment; it counts as shared when the owner sent it decrypted. */

@@ -89,6 +89,9 @@ public abstract class AbstractPkgTest extends TestCase {
         protected List<String> linkedItems      = new ArrayList<>();
         protected List<String> sharedHashes     = new ArrayList<>();
         protected List<String> chatHtml         = new ArrayList<>();
+        // The metadata of every conversation, and of every message, call and attachment
+        protected List<Metadata> chats          = new ArrayList<>();
+        protected List<Metadata> communications = new ArrayList<>();
         // Decrypted attachments, by item name
         protected Map<String, byte[]> decoded   = new LinkedHashMap<>();
 
@@ -113,19 +116,19 @@ public abstract class AbstractPkgTest extends TestCase {
             if (body != null)
                 messageBodies.add(body);
 
-            String from = metadata.get(org.apache.tika.metadata.Message.MESSAGE_FROM);
+            String from = metadata.get(ExtraProperties.COMMUNICATION_FROM);
             if (from != null)
                 messageFroms.add(from);
 
-            String to = metadata.get(org.apache.tika.metadata.Message.MESSAGE_TO);
+            String to = metadata.get(ExtraProperties.COMMUNICATION_TO);
             if (to != null)
                 messageTos.add(to);
 
-            String[] parts = metadata.getValues(ExtraProperties.PARTICIPANTS);
+            String[] parts = metadata.getValues(ExtraProperties.CONVERSATION_PARTICIPANTS);
             if (parts != null)
                 for (String p : parts) participants.add(p);
 
-            String date = metadata.get(ExtraProperties.MESSAGE_DATE);
+            String date = metadata.get(ExtraProperties.COMMUNICATION_DATE);
             if (date != null)
                 messageDates.add(date);
 
@@ -134,9 +137,14 @@ public abstract class AbstractPkgTest extends TestCase {
             if (uat != null && ct != null && (ct.startsWith("message/") || ct.startsWith("call/")))
                 userAccountTypes.add(uat);
 
-            String gid = metadata.get(ExtraProperties.GROUP_ID);
-            if (gid != null)
-                groupIds.add(gid);
+            // The id of a group conversation is its Signal group id
+            if ("Group".equals(metadata.get(ExtraProperties.CONVERSATION_TYPE)))
+                groupIds.add(metadata.get(ExtraProperties.CONVERSATION_ID));
+
+            if ("application/x-signal-chat".equals(ct))
+                chats.add(metadata);
+            else if (ct != null && (ct.startsWith("message/") || ct.startsWith("call/")))
+                communications.add(metadata);
 
             String[] linked = metadata.getValues(ExtraProperties.LINKED_ITEMS);
             if (linked != null)

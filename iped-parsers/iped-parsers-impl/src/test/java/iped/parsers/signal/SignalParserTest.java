@@ -1,12 +1,16 @@
 package iped.parsers.signal;
 
 import java.io.InputStream;
+import java.util.Arrays;
+import java.util.List;
 
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.sax.BodyContentHandler;
 import org.xml.sax.ContentHandler;
 
 import iped.parsers.standard.StandardParser;
+import iped.parsers.util.ConversationConstants;
+import iped.properties.ExtraProperties;
 
 /**
  * Unit tests for {@link SignalParser}.
@@ -45,7 +49,7 @@ import iped.parsers.standard.StandardParser;
  *                        and a story reply, which are not conversation messages
  *     Thread 2 (Group):  incoming from Alice (20), incoming from Bob (20, emoji+HTML
  *                        chars), OUTGOING from self (23) — tests group outgoing
- *                        MESSAGE_TO, GROUP_CALL (12), and incoming from recipient 4,
+ *                        recipient, GROUP_CALL (12), and incoming from recipient 4,
  *                        who is NOT in group_membership (a former member)
  *     Thread 3 (Phone):  outgoing audio call (2), incoming audio call (1),
  *                        missed audio call (3), missed video call (8)
@@ -305,11 +309,11 @@ public class SignalParserTest extends AbstractPkgTest {
     }
 
     public void testGroupOutgoingMessageTo() throws Exception {
-        // When self sends a message in a group, MESSAGE_TO must be the group title,
+        // When self sends a message in a group, the recipient must be the group title,
         // NOT "Unknown" (which is what the group placeholder contact returns via getFullId())
         EmbeddedSignalParser tracker = parse(true);
         // The group_id is appended so untitled or same-named groups stay distinct nodes
-        assertTrue("Group outgoing message must have group title and id as MESSAGE_TO",
+        assertTrue("Group outgoing message must have group title and id as recipient",
                 tracker.messageTos.contains(EXPECTED_GROUP_TITLE + " (id:GRP001FORENSICS)"));
     }
 
@@ -340,15 +344,15 @@ public class SignalParserTest extends AbstractPkgTest {
         EmbeddedSignalParser tracker = parse(true);
         assertTrue("Outgoing call must have phone contact as TO",
                 tracker.messageTos.contains("[+5511999990004]"));
-        assertTrue("Outgoing messages must carry self as MESSAGE_FROM",
+        assertTrue("Outgoing messages must carry self as sender",
                 tracker.messageFroms.contains(SELF_FULL_ID));
     }
 
-    // ── Phase 2: device owner (self) in PARTICIPANTS ──────────────────────────
+    // ── Phase 2: device owner (self) in the participants ──────────────────────
 
     public void testSelfInParticipants() throws Exception {
         // Self (device owner, identified from from_recipient_id on outgoing messages)
-        // must appear as the first PARTICIPANTS entry in every chat, matching the
+        // must appear as the first participant of every chat, matching the
         // convention established by the WhatsApp and Threema parsers.
         EmbeddedSignalParser tracker = parse(true);
         long selfCount = tracker.participants.stream()
@@ -364,16 +368,139 @@ public class SignalParserTest extends AbstractPkgTest {
                 tracker.participants.contains(ALICE_FULL_ID));
     }
 
-    // ── GROUP_ID ──────────────────────────────────────────────────────────────
+    // ── Conversation id of groups ─────────────────────────────────────────────
 
     public void testGroupIdUsesActualSignalGroupId() throws Exception {
-        // GROUP_ID must use the actual Signal group_id from recipient.group_id,
+        // The conversation id must be the actual Signal group_id from recipient.group_id,
         // NOT a synthetic "SignalThread_<id>" string, so link analysis can correlate
         // the same group across multiple databases.
         EmbeddedSignalParser tracker = parse(true);
-        assertEquals("Exactly one group chat must have GROUP_ID", 1, tracker.groupIds.size());
-        assertEquals("GROUP_ID must be the actual Signal group_id from the recipient table",
+        assertEquals("Exactly one group chat must have its group id", 1, tracker.groupIds.size());
+        assertEquals("The conversation id must be the actual Signal group_id from the recipient table",
                 "GRP001FORENSICS", tracker.groupIds.get(0));
+    }
+
+    // ── Conversation and Communication metadata ───────────────────────────────
+
+    private static final String PARTICIPANTS = ExtraProperties.CONVERSATION_PARTICIPANTS;
+    private static final String FROM = ExtraProperties.COMMUNICATION_FROM;
+    private static final String TO = ExtraProperties.COMMUNICATION_TO;
+    private static final String ID = ExtraProperties.CONVERSATION_SUFFIX_ID;
+    private static final String NAME = ExtraProperties.CONVERSATION_SUFFIX_NAME;
+    private static final String PHONE = ExtraProperties.CONVERSATION_SUFFIX_PHONE;
+    private static final String USERNAME = ExtraProperties.CONVERSATION_SUFFIX_USERNAME;
+
+    private static final String ALICE_ACI = "11111111-0000-0000-0000-000000000001";
+    private static final String SELF_ACI  = "55555555-0000-0000-0000-000000000005";
+
+    private static Metadata byTitle(List<Metadata> items, String title) {
+        for (Metadata m : items)
+            if (title.equals(m.get(org.apache.tika.metadata.TikaCoreProperties.TITLE)))
+                return m;
+        fail("No item titled " + title);
+        return null;
+    }
+
+    private static Metadata byBody(List<Metadata> items, String body) {
+        for (Metadata m : items)
+            if (body.equals(m.get(ExtraProperties.MESSAGE_BODY)))
+                return m;
+        fail("No message with body " + body);
+        return null;
+    }
+
+    private static List<String> values(Metadata m, String name) {
+        return Arrays.asList(m.getValues(name));
+    }
+
+    public void testGroupConversationMetadata() throws Exception {
+        Metadata chat = byTitle(parse(true).chats, EXPECTED_GROUP_TITLE);
+        assertEquals(ConversationConstants.TYPE_GROUP, chat.get(ExtraProperties.CONVERSATION_TYPE));
+        assertEquals("GRP001FORENSICS", chat.get(ExtraProperties.CONVERSATION_ID));
+        assertEquals("Operacao Digital", chat.get(ExtraProperties.CONVERSATION_NAME));
+        assertEquals("The owner first, then the members",
+                Arrays.asList(SELF_FULL_ID, ALICE_FULL_ID, BOB_FULL_ID), values(chat, PARTICIPANTS));
+        assertTrue(values(chat, PARTICIPANTS + ID).contains(ALICE_ACI));
+        assertTrue(values(chat, PARTICIPANTS + NAME).contains("Bob Costa"));
+        assertTrue(values(chat, PARTICIPANTS + PHONE).contains("+5511999990002"));
+        // System rows aside: 3 messages, the former member's and 3 calls
+        assertEquals(7, (int) chat.getInt(ExtraProperties.CONVERSATION_MESSAGES_COUNT));
+        assertEquals("false", chat.get(ExtraProperties.CONVERSATION_IS_EMPTY));
+    }
+
+    public void testOneOnOneConversationMetadata() throws Exception {
+        Metadata chat = byTitle(parse(true).chats, EXPECTED_INDIVIDUAL_TITLE);
+        assertEquals(ConversationConstants.TYPE_ONEONONE, chat.get(ExtraProperties.CONVERSATION_TYPE));
+        assertEquals("The account id (ACI) identifies the conversation", ALICE_ACI,
+                chat.get(ExtraProperties.CONVERSATION_ID));
+        assertEquals("Alice Walker", chat.get(ExtraProperties.CONVERSATION_NAME));
+        assertEquals(Arrays.asList(SELF_FULL_ID, ALICE_FULL_ID), values(chat, PARTICIPANTS));
+        assertNull("Only groups have administrators", chat.get(ExtraProperties.CONVERSATION_ADMINS));
+    }
+
+    public void testEveryConversationNamesTheOwnerAccount() throws Exception {
+        EmbeddedSignalParser tracker = parse(true);
+        assertEquals(EXPECTED_CHAT_DOCS, tracker.chats.size());
+        for (Metadata chat : tracker.chats) {
+            assertEquals(SELF_FULL_ID, chat.get(ExtraProperties.CONVERSATION_ACCOUNT));
+            assertEquals(SELF_ACI, chat.get(ExtraProperties.CONVERSATION_ACCOUNT + ID));
+            assertEquals("Device Owner", chat.get(ExtraProperties.CONVERSATION_ACCOUNT + NAME));
+            assertEquals("+5511999990005", chat.get(ExtraProperties.CONVERSATION_ACCOUNT + PHONE));
+            assertNotNull(chat.get(ExtraProperties.CONVERSATION_TYPE));
+        }
+    }
+
+    public void testContactWithOnlyAUsernameFillsItsUsernameField() throws Exception {
+        Metadata chat = byTitle(parse(true).chats, "Signal Chat - [@carol.42]");
+        assertEquals(Arrays.asList("carol.42"), values(chat, PARTICIPANTS + USERNAME));
+        assertEquals("With no account id or phone number, the username identifies the conversation",
+                "carol.42", chat.get(ExtraProperties.CONVERSATION_ID));
+    }
+
+    public void testRecipientIdIsNotAnIdField() throws Exception {
+        // The recipient id the party string falls back to is a row of this database only:
+        // the id fields are for what identifies the account outside it
+        Metadata chat = byTitle(parse(true).chats, "Signal Chat - Ana (rid:10)");
+        assertEquals(Arrays.asList(SELF_FULL_ID, "Ana (rid:10)"), values(chat, PARTICIPANTS));
+        assertEquals("Only the owner has an account id", Arrays.asList(SELF_ACI), values(chat, PARTICIPANTS + ID));
+        assertEquals("Ana", chat.get(ExtraProperties.CONVERSATION_NAME));
+    }
+
+    public void testOutgoingMessagePartyFields() throws Exception {
+        Metadata msg = byBody(parse(true).communications, "Hi Alice, how are you?");
+        assertEquals(ConversationConstants.DIRECTION_OUTGOING, msg.get(ExtraProperties.COMMUNICATION_DIRECTION));
+        assertEquals(SELF_FULL_ID, msg.get(FROM));
+        assertEquals(SELF_ACI, msg.get(FROM + ID));
+        assertEquals("Device Owner", msg.get(FROM + NAME));
+        assertEquals("+5511999990005", msg.get(FROM + PHONE));
+        assertEquals(ALICE_FULL_ID, msg.get(TO));
+        assertEquals(ALICE_ACI, msg.get(TO + ID));
+        assertEquals("Alice Walker", msg.get(TO + NAME));
+        assertEquals("+5511999990001", msg.get(TO + PHONE));
+        assertNotNull(msg.get(ExtraProperties.COMMUNICATION_DATE));
+        assertNull("Not a group message", msg.get(ExtraProperties.IS_GROUP_MESSAGE));
+    }
+
+    public void testIncomingGroupMessagePartyFields() throws Exception {
+        Metadata msg = byBody(parse(true).communications, "Hi team, forensics meeting tomorrow!");
+        assertEquals(ConversationConstants.DIRECTION_INCOMING, msg.get(ExtraProperties.COMMUNICATION_DIRECTION));
+        assertEquals(ALICE_FULL_ID, msg.get(FROM));
+        assertEquals(ALICE_ACI, msg.get(FROM + ID));
+        // The recipient is the group: its id and name, in the fields of their own
+        assertEquals(Arrays.asList(EXPECTED_GROUP_TITLE + " (id:GRP001FORENSICS)"), values(msg, TO));
+        assertEquals("GRP001FORENSICS", msg.get(TO + ID));
+        assertEquals("Operacao Digital", msg.get(TO + NAME));
+        assertEquals("true", msg.get(ExtraProperties.IS_GROUP_MESSAGE));
+    }
+
+    public void testGroupCallWithoutRingerHasNoDirection() throws Exception {
+        // Its row carries no direction and names nobody: neither is guessed
+        List<Metadata> items = parse(true).communications;
+        Metadata call = byBody(items, call("Call.Group", null));
+        assertNull(call.get(FROM));
+        assertNull(call.get(ExtraProperties.COMMUNICATION_DIRECTION));
+        Metadata rung = byBody(items, call("Call.IncomingGroup", "Call.Outcome.Accepted"));
+        assertEquals(ConversationConstants.DIRECTION_INCOMING, rung.get(ExtraProperties.COMMUNICATION_DIRECTION));
     }
 
     // ── USER_ACCOUNT_TYPE (required for IPED communication graph) ────────────
@@ -609,11 +736,11 @@ public class SignalParserTest extends AbstractPkgTest {
     }
 
     public void testSplitGroupKeepsASingleGraphNode() throws Exception {
-        // MESSAGE_TO feeds the group node in link analysis: it must stay the conversation
+        // The recipient feeds the group node in link analysis: it must stay the conversation
         // title, otherwise each fragment would become a separate group in the graph
         EmbeddedSignalParser split = parse(true, 1);
         String expected = EXPECTED_GROUP_TITLE + " (id:GRP001FORENSICS)";
-        assertTrue("Group MESSAGE_TO must not carry the fragment suffix",
+        assertTrue("Group recipient must not carry the fragment suffix",
                 split.messageTos.contains(expected));
         assertFalse("No fragment-numbered group node may exist",
                 split.messageTos.stream().anyMatch(t -> t.startsWith(EXPECTED_GROUP_TITLE + "_")));
