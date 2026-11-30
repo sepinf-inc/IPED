@@ -615,7 +615,17 @@ def softmax(x, axis=-1):
     return e_x / e_x.sum(axis=axis, keepdims=True)
     
 def convertJavaByteArray(byteArray):
-    return bytes(b % 256 for b in byteArray)    
+    if len(byteArray) == 0:
+        return b''
+    try:
+        # a direct buffer is exposed to python by the buffer protocol, what is much faster than converting byte by byte
+        from java.nio import ByteBuffer
+        buffer = ByteBuffer.allocateDirect(len(byteArray))
+        buffer.put(byteArray)
+        buffer.flip()
+        return bytes(memoryview(buffer))
+    except Exception:
+        return bytes(b % 256 for b in byteArray)
 
 def supported(item):
     supported = (
