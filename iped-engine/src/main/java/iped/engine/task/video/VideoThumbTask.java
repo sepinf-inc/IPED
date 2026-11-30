@@ -197,6 +197,16 @@ public class VideoThumbTask extends ThumbTask {
     }
 
     /**
+     * Returns the settings that change the created thumbs and frames, to be used
+     * in the keys of caches of results computed from them.
+     */
+    public static String getCacheSettings(VideoThumbsConfig videoConfig) {
+        String settings = videoConfig.getSize() + "/" + videoConfig.getColumns() + "x" + videoConfig.getRows() + "/" + videoConfig.getNumFramesEquation() + "/"
+                + videoConfig.getCompression() + "/" + videoConfig.getGalleryThumbSize() + "/" + videoConfig.getGalleryMinThumbs() + "-" + videoConfig.getGalleryMaxThumbs();
+        return settings.replaceAll("\\s+", "");
+    }
+
+    /**
      * Inicializa a tarefa de processamento de vídeos. Carrega configurações sobre o
      * tamanho/layout a ser gerado e camimnho do MPlayer, que é o programa
      * responsável pela extração de frames.
@@ -213,10 +223,7 @@ public class VideoThumbTask extends ThumbTask {
         videoConfig = configurationManager.findObject(VideoThumbsConfig.class);
 
         if (videoConfig.isEnabled()) {
-            // settings that change the created thumbs
-            String settings = videoConfig.getSize() + "/" + videoConfig.getColumns() + "x" + videoConfig.getRows() + "/" + videoConfig.getNumFramesEquation() + "/"
-                    + videoConfig.getCompression() + "/" + videoConfig.getGalleryThumbSize() + "/" + videoConfig.getGalleryMinThumbs() + "-" + videoConfig.getGalleryMaxThumbs();
-            initThumbCache(configurationManager, CACHE_NAME, settings.replaceAll("\\s+", ""));
+            initThumbCache(configurationManager, CACHE_NAME, getCacheSettings(videoConfig));
         }
 
         // Inicialização sincronizada
