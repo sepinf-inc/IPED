@@ -489,6 +489,21 @@ def processar_imagem(item):
         return get_tensor_from_path_or_bytes(file_path, None)       
             
     except Exception as e:           
+        # formats not decoded here (like HEIC) have a view image created by IPED
+        try:
+            view_path = None
+            viewFile = item.getViewFile()
+            if viewFile is not None and viewFile.exists():
+                view_path = viewFile.getAbsolutePath()
+            elif item.hasPreview():
+                from iped.engine.preview import PreviewRepositoryManager
+                view_path = PreviewRepositoryManager.get(moduleDir).readPreview(item, True).getFile().getAbsolutePath()
+            if view_path is not None:
+                logger.debug(f"CSAMDetector: Using the view image of {item.getPath()}: {e}")
+                return get_tensor_from_path_or_bytes(view_path, None)
+        except Exception as view_e:
+            logger.warn(f"CSAMDetector: Error processing view image of {item.getPath()}: {view_e}")
+
         logger.warn(f"CSAMDetector: Error processing image {item.getPath()}, trying thumbnail... {e}")
         
         try:
