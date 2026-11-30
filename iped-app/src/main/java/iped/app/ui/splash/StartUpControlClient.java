@@ -16,7 +16,7 @@ public class StartUpControlClient {
 
                 // Sets the directory and file to communicate with the parent process
                 // Folder/file are created/deleted in the client, that writes to the file
-                File tmpFolder = StartUpControl.getTempFolder();
+                File tmpFolder = StartUpControl.getTempFolder(new File(System.getProperty("java.io.tmpdir")));
                 if (!tmpFolder.exists()) {
                     try {
                         tmpFolder.mkdirs();

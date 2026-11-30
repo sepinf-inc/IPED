@@ -9,7 +9,7 @@ public class StartUpControlServer {
     private volatile boolean finished;
     private volatile int progress;
 
-    public void start() {
+    public void start(File base) {
         Thread thread = new Thread() {
             public void run() {
                 // Wait unit child process PID is available
@@ -30,7 +30,7 @@ public class StartUpControlServer {
                 }
 
                 // Sets the directory and file to communicate with child process
-                File tmpFolder = StartUpControl.getTempFolder();
+                File tmpFolder = StartUpControl.getTempFolder(base);
                 File startUpFile = StartUpControl.getStartUpFile(tmpFolder, pid);
                 startUpFile.deleteOnExit();
 

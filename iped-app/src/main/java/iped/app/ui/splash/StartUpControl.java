@@ -17,8 +17,8 @@ public class StartUpControl {
         return 0;
     }
 
-    public static File getTempFolder() {
-        return new File(System.getProperty("java.io.tmpdir"), "iped-start");
+    public static File getTempFolder(File base) {
+        return new File(base, "iped-start");
     }
 
     public static File getStartUpFile(File tmpFolder, long pid) {

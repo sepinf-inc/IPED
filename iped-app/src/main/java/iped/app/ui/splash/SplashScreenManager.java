@@ -30,7 +30,7 @@ public class SplashScreenManager {
      */
     private static int minProgress = 3500;
 
-    public void start() {
+    public void start(File tempFolder) {
         SplashScreen sc = null;
         try {
             sc = SplashScreen.getSplashScreen();
@@ -189,6 +189,6 @@ public class SplashScreenManager {
         threadUpdate.setDaemon(true);
         threadUpdate.start();
 
-        server.start();
+        server.start(tempFolder);
     }
 }

@@ -193,7 +193,9 @@ public class Bootstrap {
             cmd.add("-Djava.net.useSystemProxies=true"); // fix for #1446
             cmd.add(getMainClassName());
             cmd.addAll(finalArgs);
-            
+
+            new SplashScreenManager().start(subProcessTempFolder);
+
             ProcessBuilder pb = new ProcessBuilder();
             // pb.directory(directory)
             pb.command(cmd);
@@ -246,7 +248,6 @@ public class Bootstrap {
      * actions at this execution point.
      */
     protected void configLoaded() {
-        new SplashScreenManager().start();
     }
     
     private static List<String> getCustomJVMArgs(){
