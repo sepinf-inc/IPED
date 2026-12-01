@@ -1,12 +1,14 @@
 package iped.viewers.util;
 
 import java.io.BufferedInputStream;
+import java.io.ByteArrayInputStream;
 import java.io.Closeable;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
+import java.io.StringReader;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.nio.charset.Charset;
@@ -94,16 +96,34 @@ public class WebViewContentLoader {
 
     /**
      * Starts replacing the content of the shell document, already loaded, by this
-     * HTML. Must be called in the JavaFX thread.
+     * HTML file. Must be called in the JavaFX thread.
      *
      * @return the writer of the content, to be closed by the caller.
      */
     public static ContentWriter open(WebEngine webEngine, File html) throws IOException {
+        return open(webEngine, new ChunkReader(html));
+    }
+
+    /**
+     * Same as {@link #open(WebEngine, File)}, for HTML kept in memory. Prefer it for
+     * content just written to a temporary file: on Windows the antivirus may take
+     * seconds to scan a new file when it is opened.
+     */
+    public static ContentWriter open(WebEngine webEngine, byte[] html) throws IOException {
+        return open(webEngine, new ChunkReader(html));
+    }
+
+    /** Same as {@link #open(WebEngine, File)}, for HTML already decoded. */
+    public static ContentWriter open(WebEngine webEngine, String html) throws IOException {
+        return open(webEngine, new ChunkReader(html));
+    }
+
+    private static ContentWriter open(WebEngine webEngine, ChunkReader reader) throws IOException {
         Document doc = webEngine.getDocument();
         if (!HTML_DOCUMENT.isInstance(doc) || !isShell(webEngine.getLocation())) {
+            reader.close();
             throw new IOException("Document with the content security policy not loaded");
         }
-        ChunkReader reader = new ChunkReader(html);
         try {
             call(OPEN, doc);
         } catch (IOException | RuntimeException e) {
@@ -162,7 +182,7 @@ public class WebViewContentLoader {
         }
     }
 
-    /** Decodes the HTML file in chunks that never split a surrogate pair. */
+    /** Decodes the HTML in chunks that never split a surrogate pair. */
     static class ChunkReader implements Closeable {
 
         private final Reader reader;
@@ -178,6 +198,25 @@ public class WebViewContentLoader {
         ChunkReader(File html, int chunkSize) throws IOException {
             Charset charset = detectCharset(html);
             reader = new InputStreamReader(new BufferedInputStream(Files.newInputStream(html.toPath())), charset);
+            buf = new char[chunkSize];
+        }
+
+        ChunkReader(byte[] html) throws IOException {
+            this(html, CHUNK_SIZE);
+        }
+
+        ChunkReader(byte[] html, int chunkSize) throws IOException {
+            Charset charset = detectCharset(new ByteArrayInputStream(html));
+            reader = new InputStreamReader(new ByteArrayInputStream(html), charset);
+            buf = new char[chunkSize];
+        }
+
+        ChunkReader(String html) {
+            this(html, CHUNK_SIZE);
+        }
+
+        ChunkReader(String html, int chunkSize) {
+            reader = new StringReader(html);
             buf = new char[chunkSize];
         }
 
@@ -240,9 +279,14 @@ public class WebViewContentLoader {
      */
     static Charset detectCharset(File html) throws IOException {
         try (InputStream is = new BufferedInputStream(Files.newInputStream(html.toPath()))) {
-            Charset charset = new StandardHtmlEncodingDetector().detect(is, new Metadata());
-            return charset != null ? charset : DEFAULT_CHARSET;
+            return detectCharset(is);
         }
+    }
+
+    /** @param is stream supporting mark, it is reset after the detection. */
+    private static Charset detectCharset(InputStream is) throws IOException {
+        Charset charset = new StandardHtmlEncodingDetector().detect(is, new Metadata());
+        return charset != null ? charset : DEFAULT_CHARSET;
     }
 
 }

@@ -2,11 +2,12 @@ package iped.viewers;
 
 import java.awt.Desktop;
 import java.awt.GridLayout;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Set;
@@ -45,6 +46,9 @@ public class HtmlViewer extends AbstractViewer {
     private JFXPanel jfxPanel;
     private static int MAX_SIZE = 10000000;
 
+    // larger files are read again from the temporary file instead of being kept in memory
+    private static final int MAX_SIZE_IN_MEMORY = 1 << 25;
+
     // time writing the html before releasing the JavaFX thread to render it
     private static final long MIN_WRITE_SLICE_MILLIS = 20;
     private static final long MAX_WRITE_SLICE_MILLIS = 200;
@@ -67,8 +71,10 @@ public class HtmlViewer extends AbstractViewer {
     FileHandler fileHandler = new FileHandler();
 
     protected volatile File tmpFile;
+    // content of tmpFile, if not too large
+    private byte[] tmpFileBytes;
     // html waiting for the document with the content security policy to be loaded
-    private File contentToWrite;
+    private ContentOpener contentToWrite;
     // html being written into that document, in slices of time
     private ContentWriter contentWriter;
     private volatile String fileName;
@@ -157,9 +163,16 @@ public class HtmlViewer extends AbstractViewer {
                     if (tmpFile.length() <= getMaxHtmlSize()) {
                         webEngine.setJavaScriptEnabled(enableJavascript);
                         webEngine.setUserStyleSheetLocation(UiUtil.getUIHtmlStyle());
-                        loadHtmlFile(tmpFile);
+                        byte[] bytes = tmpFileBytes;
+                        tmpFileBytes = null;
+                        if (bytes != null) {
+                            load(() -> WebViewContentLoader.open(webEngine, bytes));
+                        } else {
+                            loadHtmlFile(tmpFile);
+                        }
 
                     } else {
+                        tmpFileBytes = null;
                         webEngine.setJavaScriptEnabled(true);
                         webEngine.loadContent(LARGE_FILE_MSG);
                     }
@@ -173,9 +186,22 @@ public class HtmlViewer extends AbstractViewer {
      * {@link WebViewContentLoader}. Must be called in the JavaFX thread.
      */
     protected void loadHtmlFile(File html) {
+        load(() -> WebViewContentLoader.open(webEngine, html));
+    }
+
+    /** Same as {@link #loadHtmlFile(File)}, for html kept in memory. */
+    protected void loadHtmlContent(String html) {
+        load(() -> WebViewContentLoader.open(webEngine, html));
+    }
+
+    private interface ContentOpener {
+        ContentWriter open() throws IOException;
+    }
+
+    private void load(ContentOpener content) {
         try {
             closeContentWriter();
-            contentToWrite = html;
+            contentToWrite = content;
             webEngine.load(WebViewContentLoader.getShellFile().toURI().toURL().toString());
 
         } catch (IOException e) {
@@ -186,10 +212,27 @@ public class HtmlViewer extends AbstractViewer {
     }
 
     private File getTempFile(IStreamSource content) {
+        tmpFileBytes = null;
         try (InputStream in = content.getSeekableInputStream()) {
             File tmpFile = File.createTempFile("iped", ".html");
-            Files.copy(in, tmpFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
             tmpFile.deleteOnExit();
+            // the content is also kept in memory, see WebViewContentLoader.open(WebEngine, byte[])
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            try (OutputStream out = Files.newOutputStream(tmpFile.toPath())) {
+                byte[] buf = new byte[1 << 16];
+                int len;
+                while ((len = in.read(buf)) != -1) {
+                    out.write(buf, 0, len);
+                    if (bytes != null) {
+                        if (bytes.size() + len <= MAX_SIZE_IN_MEMORY) {
+                            bytes.write(buf, 0, len);
+                        } else {
+                            bytes = null;
+                        }
+                    }
+                }
+            }
+            tmpFileBytes = bytes != null ? bytes.toByteArray() : null;
             return tmpFile;
 
         } catch (IOException e) {
@@ -252,10 +295,10 @@ public class HtmlViewer extends AbstractViewer {
                             if (tmpFile != null && !WebViewContentLoader.isShell(webEngine.getLocation()))
                                 return;
 
-                            File html = contentToWrite;
-                            if (html != null && newState == Worker.State.SUCCEEDED) {
+                            ContentOpener content = contentToWrite;
+                            if (content != null && newState == Worker.State.SUCCEEDED) {
                                 // writing changes the load state, do it out of this listener
-                                Platform.runLater(() -> writeContent(html));
+                                Platform.runLater(() -> writeContent(content));
                                 return;
                             }
                             onDocumentLoaded();
@@ -266,8 +309,8 @@ public class HtmlViewer extends AbstractViewer {
         });
     }
 
-    private void writeContent(File html) {
-        if (contentToWrite != html || !WebViewContentLoader.isShell(webEngine.getLocation())) {
+    private void writeContent(ContentOpener content) {
+        if (contentToWrite != content || !WebViewContentLoader.isShell(webEngine.getLocation())) {
             // another file was loaded meanwhile
             return;
         }
@@ -275,7 +318,7 @@ public class HtmlViewer extends AbstractViewer {
         try {
             // scripts of the content may need it while the content is parsed
             addJavascriptListener(webEngine);
-            ContentWriter writer = contentWriter = WebViewContentLoader.open(webEngine, html);
+            ContentWriter writer = contentWriter = content.open();
             writeNextSlice(writer, MIN_WRITE_SLICE_MILLIS);
 
         } catch (IOException e) {

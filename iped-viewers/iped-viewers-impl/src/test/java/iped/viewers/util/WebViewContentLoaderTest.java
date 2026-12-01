@@ -96,6 +96,40 @@ public class WebViewContentLoaderTest {
         assertEquals(html, String.join("", readChunks(write(html.getBytes(windows1252)), 16)));
     }
 
+    private List<String> readChunks(ChunkReader reader) throws IOException {
+        List<String> chunks = new ArrayList<>();
+        try (reader) {
+            String chunk;
+            while ((chunk = reader.next()) != null) {
+                chunks.add(chunk);
+            }
+        }
+        return chunks;
+    }
+
+    @Test
+    public void testContentInMemory() throws IOException {
+        String html = "<html><head><meta charset=\"utf-8\"></head><body>" + "\u00E7\u00E3o \uD83D\uDE00 ".repeat(40) + "</body></html>";
+
+        // bytes are decoded as a file is
+        byte[] bytes = ("\uFEFF" + html).getBytes(StandardCharsets.UTF_8);
+        List<String> chunks = readChunks(new ChunkReader(bytes, 7));
+        assertTrue(chunks.size() > 1);
+        assertEquals(html, String.join("", chunks));
+
+        String noCharset = "<html><body>\u00E7\u00E3o \u20AC</body></html>";
+        chunks = readChunks(new ChunkReader(noCharset.getBytes(Charset.forName("windows-1252")), 7));
+        assertEquals(noCharset, String.join("", chunks));
+
+        // a string is written as it is, whatever charset it declares
+        String declared = "<html><head><meta charset=\"ISO-8859-1\"></head><body>\u00E7\u00E3o \uD83D\uDE00</body></html>";
+        chunks = readChunks(new ChunkReader(declared, 7));
+        for (String chunk : chunks) {
+            assertFalse(Character.isHighSurrogate(chunk.charAt(chunk.length() - 1)));
+        }
+        assertEquals(declared, String.join("", chunks));
+    }
+
     @Test
     public void testEmptyFile() throws IOException {
         assertTrue(readChunks(write(new byte[0]), 16).isEmpty());

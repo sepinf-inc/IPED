@@ -108,7 +108,7 @@ public class AudioViewer extends AbstractViewer {
                         }
                         Files.write(htmlViewer.tmpFile.toPath(), preview.getBytes("UTF-8"),
                                 StandardOpenOption.TRUNCATE_EXISTING);
-                        htmlViewer.loadHtmlFile(htmlViewer.tmpFile);
+                        htmlViewer.loadHtmlContent(preview);
 
                     } catch (IOException e) {
                         webEngine.loadContent(preview);
