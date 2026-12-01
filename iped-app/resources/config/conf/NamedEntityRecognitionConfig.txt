@@ -1,7 +1,7 @@
 ####################################################################################
 # Named Entity Recognition Configuration
-# It recognizes names of people, organizations and places in text.
-# It can slowdown the processing up to 4x or more
+# Recognizes names of people, organizations, and places in text.
+# Can slow down processing by up to 4x or more.
 ####################################################################################
 
 # NER Implementation. Choose one of:
@@ -42,11 +42,11 @@ processTimeout = 300
 #pythonPath = python3
 
 # Minimum detected language score to use its model.
-# If the score is smaller than configured, the "default" language model is used.
+# If the score is lower than configured, the "default" language model is used.
 minLangScore = 0.2
 
-# Do not run NER on the following mimetypes
+# Do not run NER on the following MIME types
 mimeTypesToIgnore = audio; video; application/x-unallocated; application/octet-stream
 
 # Do not run NER on the following categories
-categoriesToIgnore = Programs and Libraries; Virtual disks; Other files; Texts in System Folders
+categoriesToIgnore = Programs and Libraries; Virtual disks; Other files
