@@ -145,7 +145,7 @@ class ImageTextSearchTask:
             logger.info('ImageTextSearchTask: Device to use is ' + str(device))
 
         try:
-            loadModel()
+            # the model is loaded by loadCategories, only if there is a valid category
             loadCategories(extraProps)
         except Exception as e:
             logger.error('ImageTextSearchTask could not load the model and was disabled. It needs a version of transformers with SigLIP 2 support and, on the first run, internet access to download the model: ' + str(e))
@@ -171,7 +171,8 @@ class ImageTextSearchTask:
             logger.info('ImageTextSearchTask: Duplicates taken from cache: ' + str(duplicatesCount))
             logger.info('ImageTextSearchTask: Images that failed: ' + str(imagesFailed))
             if imagesProcessed > duplicatesCount:
-                total = predictTime / numThreads
+                # on gpu the calls are serialized by the semaphore
+                total = predictTime if device.type == 'cuda' else predictTime / numThreads
                 logger.info('ImageTextSearchTask: Time to run the model (s): ' + str(round(total, 3)))
                 logger.info('ImageTextSearchTask: Average time (ms/image): ' + str(round(total * 1000 / (imagesProcessed - duplicatesCount), 3)))
 
@@ -339,7 +340,7 @@ def processImages(itemList, imageList):
     global predictTime, imagesProcessed
     vectors = caseData.getCaseObject('image_text_search_vectors')
     model, processor = loadModel()
-    inputs = processor(images=imageList, return_tensors='pt').to(device)
+    inputs = processor(images=imageList, return_tensors='pt')
 
     if semaphore is not None:
         semaphore.acquire()
@@ -348,6 +349,8 @@ def processImages(itemList, imageList):
     if device.type == 'cpu':
         torch.set_num_threads(1)
     try:
+        # moved to the device only while holding the semaphore, to not take gpu memory while waiting
+        inputs = inputs.to(device)
         t = time.time()
         with torch.no_grad():
             images = normalize(model.get_image_features(**inputs))
