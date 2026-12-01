@@ -33,6 +33,7 @@ import iped.properties.ExtraProperties;
 import iped.properties.MediaTypes;
 import iped.utils.DateUtil;
 import iped.utils.EmojiUtil;
+import iped.utils.JFXPanelErrorFilter;
 import iped.utils.LocalizedFormat;
 import iped.utils.SimpleHTMLEncoder;
 import iped.utils.UiUtil;
@@ -77,6 +78,7 @@ public abstract class MetadataViewer extends AbstractViewer {
         dateFormat.setTimeZone(TimeZone.getTimeZone("UTC"));
 
         jfxPanel = new JFXPanel();
+        JFXPanelErrorFilter.install();
         for (int i = 0; i < 3; i++)
             htmlViewers.add(new HtmlViewer());
 

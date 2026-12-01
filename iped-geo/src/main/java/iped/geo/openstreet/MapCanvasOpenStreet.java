@@ -16,6 +16,7 @@ import org.apache.commons.io.IOUtils;
 import iped.geo.AbstractMapCanvas;
 import iped.geo.googlemaps.GoogleTileURLStreamHandlerProvider;
 import iped.geo.impl.JMapOptionsPane;
+import iped.utils.JFXPanelErrorFilter;
 import iped.utils.UiUtil;
 import javafx.application.Platform;
 import javafx.beans.value.ChangeListener;
@@ -56,6 +57,7 @@ public class MapCanvasOpenStreet extends AbstractMapCanvas {
 
     public MapCanvasOpenStreet() {
         this.jfxPanel = new JFXPanel();
+        JFXPanelErrorFilter.install();
 
         this.url = JMapOptionsPane.getSavedTilesSourceURL();
         if (url != null) {

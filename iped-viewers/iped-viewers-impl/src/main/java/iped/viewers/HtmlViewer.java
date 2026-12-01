@@ -22,6 +22,7 @@ import iped.data.IItem;
 import iped.io.IStreamSource;
 import iped.parsers.util.Util;
 import iped.utils.IOUtil;
+import iped.utils.JFXPanelErrorFilter;
 import iped.utils.UiUtil;
 import iped.viewers.api.AbstractViewer;
 import iped.viewers.localization.Messages;
@@ -125,6 +126,7 @@ public class HtmlViewer extends AbstractViewer {
 
         Platform.setImplicitExit(false);
         jfxPanel = new JFXPanel();
+        JFXPanelErrorFilter.install();
 
         Platform.runLater(new Runnable() {
             @Override
