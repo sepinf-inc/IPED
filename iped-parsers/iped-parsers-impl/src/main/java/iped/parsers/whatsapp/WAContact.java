@@ -1,9 +1,17 @@
 package iped.parsers.whatsapp;
 
+import java.util.regex.Pattern;
+
+import org.apache.commons.lang3.StringUtils;
+
 public class WAContact {
+
+    // e.g. 5561999999999@s.whatsapp.net, 120363000000000000@g.us, status@broadcast
+    private static final Pattern JID_PATTERN = Pattern.compile("[\\w.:-]+@[a-z]+(\\.[a-z]+)*");
 
     public static final String waSuffix = "@s.whatsapp.net";
     public static final String waStatusBroadcast = "status@broadcast";
+    public static final String waBroadcastSuffix = "@broadcast";
     public static final String waGroupSuffix = "@g.us";
     public static final String waStatusSuffix = "@status";
     public static final String waNewsletterSuffix = "@newsletter";
@@ -25,11 +33,21 @@ public class WAContact {
 
     private String nickName;
 
+    private String username;
+
     private byte[] avatar;
 
     private String avatarPath;
     
     private boolean deleted = false;
+
+    /**
+     * Checks if the id is a well formed JID, used to discard partially overwritten
+     * records recovered from deleted space.
+     */
+    public static boolean isValidJid(String id) {
+        return id != null && JID_PATTERN.matcher(id).matches();
+    }
 
     public WAContact(String id) {
         updateId(id);
@@ -97,17 +115,20 @@ public class WAContact {
         this.nickName = nickName;
     }
 
+    /**
+     * @return the WhatsApp username, without the "@" prefix
+     */
+    public String getUsername() {
+        return username;
+    }
+
+    public void setUsername(String username) {
+        username = username != null ? username.strip() : null;
+        this.username = username != null && !username.isEmpty() ? StringUtils.removeStart(username, "@") : null;
+    }
+
     public String getName() {
-        if (displayName != null && !displayName.isBlank())
-            return displayName;
-        else if (waName != null && !waName.isBlank())
-            return waName;
-        else if (givenName != null && !givenName.isBlank())
-            return givenName;
-        else if (nickName != null && !nickName.isBlank())
-            return nickName;
-        else
-            return id;
+        return StringUtils.firstNonBlank(displayName, waName, givenName, nickName, id);
 
     }
 
@@ -167,6 +188,12 @@ public class WAContact {
     @Override
     public int hashCode() {
         return this.getFullId().hashCode();
+    }
+
+    @Override
+    public String toString() {
+        // for debug
+        return getName() + " (" + getFullId() + ")";
     }
 
     public boolean matches(WAContact o) {

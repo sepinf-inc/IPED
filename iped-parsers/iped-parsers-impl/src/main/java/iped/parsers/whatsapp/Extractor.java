@@ -8,7 +8,19 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 public abstract class Extractor {
+
+    private static final Logger logger = LoggerFactory.getLogger(Extractor.class);
+
+    /**
+     * Rough estimate of the memory needed to recover deleted records, in relation
+     * to the size of the database. Measured with databases from 15 MB to 2 GB.
+     */
+    private static final int RECOVERY_MEMORY_FACTOR = 8;
+
     protected final File databaseFile;
     protected List<Chat> chatList;
     protected final WAContactsDirectory contacts;
@@ -23,6 +35,26 @@ public abstract class Extractor {
         this.contacts = contacts;
         this.account = account;
         this.recoverDeletedRecords = recoverDeletedRecords;
+    }
+
+    /**
+     * Warns, before recovering deleted records, if the memory available may not be
+     * enough for it. The recovery is not skipped: it is an estimate, and the memory
+     * may be freed by the time it is needed.
+     */
+    protected void warnIfLowMemoryToRecoverDeletedRecords() {
+        Runtime runtime = Runtime.getRuntime();
+        long available = runtime.maxMemory() - (runtime.totalMemory() - runtime.freeMemory());
+        long needed = databaseFile.length() * RECOVERY_MEMORY_FACTOR;
+        if (needed > available) {
+            // error level, so it is shown in the console while processing (warn is not)
+            logger.error("Recovering deleted WhatsApp records from {} ({} MB) may need about {} MB of memory, but only {} MB are available. "
+                    + "If the processing fails with OutOfMemoryError, give IPED more memory (e.g. add -Xmx32G to its command line, after iped.jar or iped.exe) "
+                    + "or disable this recovery (set {} to false for WhatsAppParser in conf/ParserConfig.xml).",
+                    itemPath, databaseFile.length() >> 20, needed >> 20, available >> 20,
+                    // a backup is only carved if the option for backups is enabled
+                    WhatsAppParser.isBackupDatabase(itemPath) ? "recoverDeletedRecordsFromBackups" : "recoverDeletedRecords");
+        }
     }
 
     /**
@@ -43,28 +75,74 @@ public abstract class Extractor {
 
     protected abstract Connection getConnection() throws SQLException;
 
-    protected void setGroupMembers(Chat c, Connection conn, String SELECT_GROUP_MEMBERS) throws SQLException {
+    /**
+     * Android stores the account owner as a group member using special JIDs:
+     * "status_me" or "lid_me" in group_participant_user (newer databases), or an
+     * empty JID in group_participants (older databases).
+     */
+    protected boolean isOwnerMemberId(String memberId) {
+        return false;
+    }
+
+    protected void setGroupMembers(Chat c, Connection conn, String selectGroupMembersQuery) throws SQLException {
         // adds all contacts that sent at least one message
         for (Message m : c.getMessages()) {
-            if (m.getRemoteResource() != null)
+            if (m.getRemoteResource() != null) {
+                if (c.isGroupOrChannelChat() && c.getRemote() != null && m.getRemoteResource().equals(c.getRemote().getFullId())) {
+                    continue; // don't add the group itself as a member
+                }
                 c.getGroupMembers().add(contacts.getContact(m.getRemoteResource()));
+            }
         }
-        if (SELECT_GROUP_MEMBERS == null) {
+
+        // the account owner is a member if sent a message (as other members above), or
+        // if listed in the group participants table
+        boolean isOwnerMember = c.getMessages().stream().anyMatch(Message::isFromMe);
+
+        if (selectGroupMembersQuery == null) {
+            // participants table not available, so assume the owner is a member
+            addOwnerAsMember(c);
             return;
         }
         // adds all contacts which is a member of the group now
-        try (PreparedStatement stmt = conn.prepareStatement(SELECT_GROUP_MEMBERS)) {
+        try (PreparedStatement stmt = conn.prepareStatement(selectGroupMembersQuery)) {
             stmt.setString(1, c.getRemote().getFullId());
             try (ResultSet rs = stmt.executeQuery()) {
 
                 while (rs.next()) {
                     String memberId = rs.getString("member");
-                    if (memberId != null && !memberId.trim().isEmpty()) {
+                    boolean isAdmin = rs.getBoolean("admin");
+                    if (isOwnerMemberId(memberId)) {
+                        isOwnerMember = true;
+                        if (isAdmin) {
+                            c.setOwnerAdmin(true);
+                        }
+                    } else if (memberId != null && !memberId.trim().isEmpty()) {
                         c.getGroupMembers().add(contacts.getContact(memberId));
+                        if (isAdmin) {
+                            c.getGroupAdmins().add(contacts.getContact(memberId));
+                        }
                     }
                 }
             }
         }
+
+        if (isOwnerMember) {
+            addOwnerAsMember(c);
+        }
+        if (c.isOwnerAdmin()) {
+            c.getGroupAdmins().add(getOwnerContact());
+        }
+    }
+
+    private void addOwnerAsMember(Chat c) {
+        c.getGroupMembers().add(getOwnerContact());
+    }
+
+    private WAContact getOwnerContact() {
+        // if unknown, the account itself is used, so its unknown id is not output as a
+        // contact id
+        return account.isUnknown() ? account : contacts.getContact(account.getFullId());
     }
     
     protected static boolean isSqliteCorruptException(SQLException exception) {
