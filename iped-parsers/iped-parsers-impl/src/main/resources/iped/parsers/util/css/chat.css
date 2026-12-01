@@ -179,6 +179,13 @@ div.catalogIcon {
 	align-items:center;
 	justify-content:center;
 	transition:opacity 0.3s ease;
+	/* only shown if the page is still loading after a while */
+	visibility:hidden;
+	animation:show-loading 0.01s linear 0.5s forwards;
+}
+
+@keyframes show-loading {
+	to { visibility:visible; }
 }
 
 #loading-modal.fade-out {

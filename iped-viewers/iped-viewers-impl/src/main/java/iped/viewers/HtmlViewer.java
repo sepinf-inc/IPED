@@ -49,6 +49,15 @@ public class HtmlViewer extends AbstractViewer {
     // larger files are read again from the temporary file instead of being kept in memory
     private static final int MAX_SIZE_IN_MEMORY = 1 << 25;
 
+    /**
+     * The "loading" message of chats is only shown if the page is still loading
+     * after a while. Chats created by previous versions show it immediately, so
+     * the rule of chat.css is also applied here. It can't have the '#' character,
+     * the style sheet is set as a data URL.
+     */
+    private static final String USER_STYLE_SHEET = "[id=loading-modal] {visibility:hidden; animation:iped-show-loading 0.01s linear 0.5s forwards;}"
+            + " @keyframes iped-show-loading {to {visibility:visible;}} ";
+
     // time writing the html before releasing the JavaFX thread to render it
     private static final long MIN_WRITE_SLICE_MILLIS = 20;
     private static final long MAX_WRITE_SLICE_MILLIS = 200;
@@ -162,7 +171,8 @@ public class HtmlViewer extends AbstractViewer {
 
                     if (tmpFile.length() <= getMaxHtmlSize()) {
                         webEngine.setJavaScriptEnabled(enableJavascript);
-                        webEngine.setUserStyleSheetLocation(UiUtil.getUIHtmlStyle());
+                        String uiStyle = UiUtil.getUIHtmlStyle();
+                        webEngine.setUserStyleSheetLocation("data:," + USER_STYLE_SHEET + uiStyle.substring(uiStyle.indexOf(',') + 1));
                         byte[] bytes = tmpFileBytes;
                         tmpFileBytes = null;
                         if (bytes != null) {
