@@ -14,6 +14,8 @@ import java.lang.reflect.Method;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.parser.html.charsetdetector.StandardHtmlEncodingDetector;
@@ -50,6 +52,10 @@ public class WebViewContentLoader {
     private static final Charset DEFAULT_CHARSET = Charset.forName("windows-1252");
 
     private static final int CHUNK_SIZE = 1 << 16;
+
+    private static final int XML_DECLARATION_MAX_SIZE = 1024;
+
+    private static final Pattern XML_ENCODING = Pattern.compile("encoding\\s*=\\s*[\"']([^\"']+)[\"']");
 
     /**
      * The HTMLDocument interface of the JDK (module jdk.xml.dom) is used by
@@ -275,7 +281,8 @@ public class WebViewContentLoader {
 
     /**
      * WebKit is not decoding the file anymore, so do it as browsers do: byte order
-     * mark, then encoding declared in the first bytes, then the default one.
+     * mark, then encoding declared in the first bytes (XML declaration or meta
+     * tags), then the default one.
      */
     static Charset detectCharset(File html) throws IOException {
         try (InputStream is = new BufferedInputStream(Files.newInputStream(html.toPath()))) {
@@ -285,8 +292,67 @@ public class WebViewContentLoader {
 
     /** @param is stream supporting mark, it is reset after the detection. */
     private static Charset detectCharset(InputStream is) throws IOException {
-        Charset charset = new StandardHtmlEncodingDetector().detect(is, new Metadata());
+        is.mark(XML_DECLARATION_MAX_SIZE);
+        byte[] head = is.readNBytes(XML_DECLARATION_MAX_SIZE);
+        is.reset();
+        Charset charset = getXmlDeclarationCharset(head);
+        if (charset == null) {
+            // byte order mark and meta tags
+            charset = new StandardHtmlEncodingDetector().detect(is, new Metadata());
+        }
         return charset != null ? charset : DEFAULT_CHARSET;
+    }
+
+    /**
+     * Encoding of a XML declaration at the beginning of the file, usual in XHTML,
+     * which browsers use also for HTML but the detector of Tika ignores. It follows
+     * the HTML standard (prescan of the byte stream to determine its encoding).
+     *
+     * @return null if there is a byte order mark, which has priority, or no XML
+     *         declaration with a known encoding.
+     */
+    static Charset getXmlDeclarationCharset(byte[] head) {
+        // UTF-16 with no byte order mark
+        if (startsWith(head, '<', 0, '?', 0, 'x', 0)) {
+            return StandardCharsets.UTF_16LE;
+        }
+        if (startsWith(head, 0, '<', 0, '?', 0, 'x')) {
+            return StandardCharsets.UTF_16BE;
+        }
+        // a byte order mark does not start with these bytes
+        if (!startsWith(head, '<', '?', 'x', 'm', 'l')) {
+            return null;
+        }
+        String declaration = new String(head, StandardCharsets.ISO_8859_1);
+        int end = declaration.indexOf('>');
+        if (end == -1) {
+            return null;
+        }
+        Matcher matcher = XML_ENCODING.matcher(declaration.substring(0, end));
+        if (!matcher.find()) {
+            return null;
+        }
+        try {
+            Charset charset = Charset.forName(matcher.group(1).trim());
+            // the declaration was read as single bytes, so the file is not UTF-16
+            return charset.name().startsWith("UTF-16") ? StandardCharsets.UTF_8 : charset;
+
+        } catch (IllegalArgumentException e) {
+            // unknown or invalid name
+            return null;
+        }
+    }
+
+    private static boolean startsWith(byte[] bytes, int... prefix) {
+        if (bytes.length < prefix.length) {
+            return false;
+        }
+        for (int i = 0; i < prefix.length; i++) {
+            if ((bytes[i] & 0xFF) != prefix[i]) {
+                return false;
+            }
+        }
+        return true;
     }
 
 }

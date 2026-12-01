@@ -131,6 +131,48 @@ public class WebViewContentLoaderTest {
     }
 
     @Test
+    public void testXmlDeclarationCharset() throws IOException {
+        Charset windows1251 = Charset.forName("windows-1251");
+        String body = "<html xmlns=\"http://www.w3.org/1999/xhtml\"><body>\u041F\u0440\u0438\u0432\u0435\u0442 \u00E7\u00E3o</body></html>";
+
+        // no meta tag: only the XML declaration says the encoding
+        String xhtml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" + body;
+        assertEquals(StandardCharsets.UTF_8, WebViewContentLoader.detectCharset(write(xhtml.getBytes(StandardCharsets.UTF_8))));
+        assertEquals(xhtml, String.join("", readChunks(write(xhtml.getBytes(StandardCharsets.UTF_8)), 16)));
+
+        String cyrillic = "<?xml version='1.0' encoding = 'windows-1251' ?>\n<html><body>\u041F\u0440\u0438\u0432\u0435\u0442</body></html>";
+        assertEquals(windows1251, WebViewContentLoader.detectCharset(write(cyrillic.getBytes(windows1251))));
+        assertEquals(cyrillic, String.join("", readChunks(new ChunkReader(cyrillic.getBytes(windows1251), 16))));
+
+        // the byte order mark has priority over the declaration
+        String wrong = "\uFEFF<?xml version=\"1.0\" encoding=\"windows-1251\"?>\n" + body;
+        assertEquals(StandardCharsets.UTF_8, WebViewContentLoader.detectCharset(write(wrong.getBytes(StandardCharsets.UTF_8))));
+
+        // the declaration has priority over a meta tag
+        String both = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<html><head><meta charset=\"windows-1251\"/></head></html>";
+        assertEquals(StandardCharsets.UTF_8, WebViewContentLoader.detectCharset(write(both.getBytes(StandardCharsets.UTF_8))));
+
+        // unknown encoding or no encoding in the declaration: meta tag, then the default
+        String unknown = "<?xml version=\"1.0\" encoding=\"no-such-charset\"?>\n<html><head><meta charset=\"windows-1251\"/></head></html>";
+        assertEquals(windows1251, WebViewContentLoader.detectCharset(write(unknown.getBytes(StandardCharsets.US_ASCII))));
+        String none = "<?xml version=\"1.0\"?>\n<html><body>encoding=\"UTF-8\"</body></html>";
+        assertEquals(Charset.forName("windows-1252"), WebViewContentLoader.detectCharset(write(none.getBytes(StandardCharsets.US_ASCII))));
+
+        // a declaration read as single bytes can't be of a UTF-16 file
+        String utf16Label = "<?xml version=\"1.0\" encoding=\"UTF-16\"?>\n" + body;
+        assertEquals(StandardCharsets.UTF_8, WebViewContentLoader.detectCharset(write(utf16Label.getBytes(StandardCharsets.UTF_8))));
+
+        // UTF-16 with no byte order mark
+        assertEquals(StandardCharsets.UTF_16LE, WebViewContentLoader.detectCharset(write(xhtml.getBytes(StandardCharsets.UTF_16LE))));
+        assertEquals(StandardCharsets.UTF_16BE, WebViewContentLoader.detectCharset(write(xhtml.getBytes(StandardCharsets.UTF_16BE))));
+        assertEquals(xhtml, String.join("", readChunks(write(xhtml.getBytes(StandardCharsets.UTF_16LE)), 16)));
+
+        // not at the beginning of the file
+        String late = "<!-- x --><?xml version=\"1.0\" encoding=\"UTF-8\"?><html></html>";
+        assertEquals(Charset.forName("windows-1252"), WebViewContentLoader.detectCharset(write(late.getBytes(StandardCharsets.US_ASCII))));
+    }
+
+    @Test
     public void testEmptyFile() throws IOException {
         assertTrue(readChunks(write(new byte[0]), 16).isEmpty());
     }
