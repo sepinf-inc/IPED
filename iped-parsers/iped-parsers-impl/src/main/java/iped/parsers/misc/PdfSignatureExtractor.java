@@ -770,8 +770,10 @@ public class PdfSignatureExtractor {
         // of the /ByteRange bytes and sign that value instead: the CMS content decides.
         byte[] encapsulated;
         CMSSignedData cms;
+        // without the zero padding of /Contents, which recent BouncyCastle versions reject as extra data
+        byte[] contents = cmsBytes(info);
         try {
-            cms = new CMSSignedData(info.contents);
+            cms = new CMSSignedData(contents);
             if (cms.getSignedContent() != null && !(cms.getSignedContent().getContent() instanceof byte[])) {
                 // not an OCTET STRING: neither a digest nor the /ByteRange bytes
                 info.statusDetail = "unsupported encapsulated content";
@@ -779,7 +781,7 @@ public class PdfSignatureExtractor {
             }
             encapsulated = encapsulatedContent(cms);
             if (encapsulated == null) {
-                cms = new CMSSignedData(signedContent, info.contents);
+                cms = new CMSSignedData(signedContent, contents);
             }
         } catch (CMSException | RuntimeException e) {
             info.statusDetail = "unparsable CMS";
@@ -996,7 +998,7 @@ public class PdfSignatureExtractor {
     private void verifyDocumentTimestamp(File pdfFile, SignatureInfo info) {
         TimeStampToken token;
         try {
-            token = new TimeStampToken(new CMSSignedData(info.contents));
+            token = new TimeStampToken(new CMSSignedData(cmsBytes(info)));
         } catch (Exception e) {
             info.statusDetail = "unparsable timestamp token";
             LOGGER.debug("Error parsing document timestamp", e);
