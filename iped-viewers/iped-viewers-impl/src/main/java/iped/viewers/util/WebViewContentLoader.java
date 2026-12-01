@@ -1,6 +1,7 @@
 package iped.viewers.util;
 
 import java.io.BufferedInputStream;
+import java.io.Closeable;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -74,7 +75,7 @@ public class WebViewContentLoader {
 
     /**
      * @return the empty document carrying the policy, to be loaded before
-     *         {@link #write(WebEngine, File)} is called.
+     *         {@link #open(WebEngine, File)} is called.
      */
     public static synchronized File getShellFile() throws IOException {
         if (shellFile == null || !shellFile.exists()) {
@@ -92,49 +93,131 @@ public class WebViewContentLoader {
     }
 
     /**
-     * Replaces the content of the shell document, already loaded, by this HTML. Must
-     * be called in the JavaFX thread.
+     * Starts replacing the content of the shell document, already loaded, by this
+     * HTML. Must be called in the JavaFX thread.
+     *
+     * @return the writer of the content, to be closed by the caller.
      */
-    public static void write(WebEngine webEngine, File html) throws IOException {
+    public static ContentWriter open(WebEngine webEngine, File html) throws IOException {
         Document doc = webEngine.getDocument();
         if (!HTML_DOCUMENT.isInstance(doc) || !isShell(webEngine.getLocation())) {
             throw new IOException("Document with the content security policy not loaded");
         }
-        Charset charset = detectCharset(html);
-        call(OPEN, doc);
-        try (Reader reader = new InputStreamReader(new BufferedInputStream(Files.newInputStream(html.toPath())), charset)) {
-            char[] buf = new char[CHUNK_SIZE];
-            // room for a high surrogate left from the previous chunk
-            int start = 0, read;
-            boolean first = true;
+        ChunkReader reader = new ChunkReader(html);
+        try {
+            call(OPEN, doc);
+        } catch (IOException | RuntimeException e) {
+            reader.close();
+            throw e;
+        }
+        return new ContentWriter(doc, reader);
+    }
+
+    /**
+     * Writes the HTML into the document in chunks, so the caller can release the
+     * JavaFX thread between them: the WebView renders what was already written and
+     * stays responsive while a large HTML is loaded. All methods must be called in
+     * the JavaFX thread.
+     */
+    public static class ContentWriter implements Closeable {
+
+        private final Document doc;
+        private final ChunkReader reader;
+        private boolean closed;
+
+        private ContentWriter(Document doc, ChunkReader reader) {
+            this.doc = doc;
+            this.reader = reader;
+        }
+
+        /**
+         * Writes the next chunk of the HTML.
+         *
+         * @return false if there is nothing more to write.
+         */
+        public boolean writeNext() throws IOException {
+            if (closed) {
+                return false;
+            }
+            String chunk = reader.next();
+            if (chunk == null) {
+                return false;
+            }
+            call(WRITE, doc, chunk);
+            return true;
+        }
+
+        /** Ends the document, also when not all the content was written. */
+        @Override
+        public void close() throws IOException {
+            if (closed) {
+                return;
+            }
+            closed = true;
+            try {
+                call(CLOSE, doc);
+            } finally {
+                reader.close();
+            }
+        }
+    }
+
+    /** Decodes the HTML file in chunks that never split a surrogate pair. */
+    static class ChunkReader implements Closeable {
+
+        private final Reader reader;
+        private final char[] buf;
+        // 1 if a high surrogate was left from the previous chunk
+        private int start = 0;
+        private boolean first = true;
+
+        ChunkReader(File html) throws IOException {
+            this(html, CHUNK_SIZE);
+        }
+
+        ChunkReader(File html, int chunkSize) throws IOException {
+            Charset charset = detectCharset(html);
+            reader = new InputStreamReader(new BufferedInputStream(Files.newInputStream(html.toPath())), charset);
+            buf = new char[chunkSize];
+        }
+
+        /** @return the next chunk, never empty, or null at the end of the file. */
+        String next() throws IOException {
+            int read;
             while ((read = reader.read(buf, start, buf.length - start)) != -1) {
                 int len = start + read;
                 int offset = 0;
                 if (first && len > 0) {
                     first = false;
-                    if (buf[0] == '﻿') {
+                    if (buf[0] == '\uFEFF') {
                         // byte order mark
                         offset = 1;
                     }
                 }
-                // do not split a surrogate pair between two chunks
                 boolean splitPair = len > offset && Character.isHighSurrogate(buf[len - 1]);
                 int end = splitPair ? len - 1 : len;
-                if (end > offset) {
-                    call(WRITE, doc, new String(buf, offset, end - offset));
-                }
+                String chunk = end > offset ? new String(buf, offset, end - offset) : null;
                 if (splitPair) {
                     buf[0] = buf[len - 1];
                     start = 1;
                 } else {
                     start = 0;
                 }
+                if (chunk != null) {
+                    return chunk;
+                }
             }
             if (start == 1) {
-                call(WRITE, doc, new String(buf, 0, 1));
+                // unpaired high surrogate at the end of the file
+                start = 0;
+                return new String(buf, 0, 1);
             }
-        } finally {
-            call(CLOSE, doc);
+            return null;
+        }
+
+        @Override
+        public void close() throws IOException {
+            reader.close();
         }
     }
 

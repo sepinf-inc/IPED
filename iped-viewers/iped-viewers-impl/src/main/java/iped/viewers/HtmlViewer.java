@@ -26,6 +26,7 @@ import iped.viewers.api.AbstractViewer;
 import iped.viewers.localization.Messages;
 import iped.viewers.search.HitsUpdater;
 import iped.viewers.util.WebViewContentLoader;
+import iped.viewers.util.WebViewContentLoader.ContentWriter;
 import javafx.application.Platform;
 import javafx.beans.value.ChangeListener;
 import javafx.beans.value.ObservableValue;
@@ -43,6 +44,10 @@ public class HtmlViewer extends AbstractViewer {
 
     private JFXPanel jfxPanel;
     private static int MAX_SIZE = 10000000;
+
+    // time writing the html before releasing the JavaFX thread to render it
+    private static final long MIN_WRITE_SLICE_MILLIS = 20;
+    private static final long MAX_WRITE_SLICE_MILLIS = 200;
 
     private static final String hitStyle = "color:#2F3603; background-color:#FDFE2D";
     private static final String selStyle = "color:#2F0201; background-color:#F79131";
@@ -64,6 +69,8 @@ public class HtmlViewer extends AbstractViewer {
     protected volatile File tmpFile;
     // html waiting for the document with the content security policy to be loaded
     private File contentToWrite;
+    // html being written into that document, in slices of time
+    private ContentWriter contentWriter;
     private volatile String fileName;
     protected Set<String> highlightTerms;
     private volatile boolean scrollToPositionDone = false;
@@ -134,6 +141,7 @@ public class HtmlViewer extends AbstractViewer {
             public void run() {
                 scrollToPositionDone = false;
                 contentToWrite = null;
+                closeContentWriter();
                 webEngine.load(null);
                 webEngine.loadContent(UiUtil.getUIEmptyHtml());
 
@@ -166,6 +174,7 @@ public class HtmlViewer extends AbstractViewer {
      */
     protected void loadHtmlFile(File html) {
         try {
+            closeContentWriter();
             contentToWrite = html;
             webEngine.load(WebViewContentLoader.getShellFile().toURI().toURL().toString());
 
@@ -266,14 +275,55 @@ public class HtmlViewer extends AbstractViewer {
         try {
             // scripts of the content may need it while the content is parsed
             addJavascriptListener(webEngine);
-            WebViewContentLoader.write(webEngine, html);
+            ContentWriter writer = contentWriter = WebViewContentLoader.open(webEngine, html);
+            writeNextSlice(writer, MIN_WRITE_SLICE_MILLIS);
 
         } catch (IOException e) {
             LOGGER.error("Error loading html", e);
         }
+    }
+
+    /**
+     * Writes the content for a slice of time and schedules the next slice,
+     * releasing the JavaFX thread between them, so the content already written is
+     * rendered while a large html is being loaded. The WebView lays out the whole
+     * document after each slice, so they get longer as the document grows: the
+     * beginning is shown quickly and the total time stays close to a single write.
+     */
+    private void writeNextSlice(ContentWriter writer, long sliceMillis) {
+        if (contentWriter != writer) {
+            // another file was loaded meanwhile
+            return;
+        }
+        try {
+            long end = System.nanoTime() + sliceMillis * 1_000_000;
+            boolean hasMore;
+            while ((hasMore = writer.writeNext()) && System.nanoTime() < end) {
+            }
+            if (hasMore) {
+                long nextSlice = Math.min(sliceMillis * 2, MAX_WRITE_SLICE_MILLIS);
+                Platform.runLater(() -> writeNextSlice(writer, nextSlice));
+                return;
+            }
+        } catch (IOException e) {
+            LOGGER.error("Error loading html", e);
+        }
+        closeContentWriter();
         // the load state does not change to succeeded after writing the content
         onDocumentLoaded();
         onContentWritten();
+    }
+
+    private void closeContentWriter() {
+        ContentWriter writer = contentWriter;
+        contentWriter = null;
+        if (writer != null) {
+            try {
+                writer.close();
+            } catch (IOException | RuntimeException e) {
+                LOGGER.warn("Error closing html", e);
+            }
+        }
     }
 
     /** Called after the html content was written into the loaded document. */
