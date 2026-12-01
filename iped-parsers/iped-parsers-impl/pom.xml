@@ -121,7 +121,7 @@
 		<dependency>
   		    <groupId>net.java.dev.jna</groupId>
 		    <artifactId>jna</artifactId>
-		    <version>5.7.0</version>
+		    <version>${jna.version}</version>
 		</dependency>
 		<dependency>
   		    <groupId>com.fasterxml.jackson.core</groupId>
