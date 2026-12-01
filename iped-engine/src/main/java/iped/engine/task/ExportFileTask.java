@@ -556,7 +556,7 @@ public class ExportFileTask extends AbstractTask {
                         // criando arquivo com mesmo hash entre as 2 chamadas acima
                         if (hashFile.exists()) {
                             changeTargetFile(evidence, hashFile);
-                            if (!file.delete()) {
+                            if (!IOUtil.deleteFile(file)) {
                                 LOGGER.warn("{} Error deleting {}", Thread.currentThread().getName(), //$NON-NLS-1$
                                         file.getAbsolutePath());
                             }
@@ -569,7 +569,8 @@ public class ExportFileTask extends AbstractTask {
 
                 } else {
                     changeTargetFile(evidence, hashFile);
-                    if (!file.equals(hashFile) && !file.delete()) {
+                    // exported files are read-only, see changeTargetFile()
+                    if (!file.equals(hashFile) && !IOUtil.deleteFile(file)) {
                         LOGGER.warn("{} Error Deleting {}", Thread.currentThread().getName(), file.getAbsolutePath()); //$NON-NLS-1$
                     }
                 }
@@ -946,7 +947,8 @@ public class ExportFileTask extends AbstractTask {
         } else {
             String exportPath = root.relativize(file.toPath()).toString();
             if (sdv == null || sdv.lookupTerm(new BytesRef(exportPath)) < 0) {
-                if (file.delete()) {
+                // exported files are read-only, see changeTargetFile()
+                if (IOUtil.deleteFile(file)) {
                     deleted++;
                 }
             }

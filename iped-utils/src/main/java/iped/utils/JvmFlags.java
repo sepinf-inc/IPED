@@ -48,6 +48,14 @@ public final class JvmFlags {
      */
     public static final String VECTOR_MODULE = "jdk.incubator.vector";
 
+    /**
+     * Since Java 25, File.delete() fails for read-only files on Windows
+     * (JDK-8355954). The known cases use IOUtil.deleteFile(); this keeps the
+     * previous behavior for the other ones, like cases copied from a read-only
+     * media. It is a compatibility option that may be removed from the JDK.
+     */
+    public static final String DELETE_READ_ONLY_FILES = "-Djdk.io.File.allowDeleteReadOnlyFiles=true";
+
     private JvmFlags() {
     }
 
@@ -82,6 +90,7 @@ public final class JvmFlags {
         List<String> flags = new java.util.ArrayList<>(NATIVE_AND_UNSAFE);
         flags.addAll(ADD_OPENS);
         flags.addAll(vectorApi());
+        flags.add(DELETE_READ_ONLY_FILES);
         return flags;
     }
 }
