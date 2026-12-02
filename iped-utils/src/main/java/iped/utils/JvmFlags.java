@@ -37,18 +37,15 @@ public final class JvmFlags {
             "--sun-misc-unsafe-memory-access=allow");
 
     /**
-     * Deep reflection into JDK internals by serialization libraries, neo4j
-     * (java.nio.DirectByteBuffer), etc.
+     * Deep reflection into JDK internals by neo4j, the only library that needs it:
+     * these are the packages listed by neo4j itself (neo4j-dbms). Without java.nio
+     * the graph import fails ("java.nio.DirectByteBuffer is not available"), for
+     * the other ones it has slower fallbacks.
      */
     public static final List<String> ADD_OPENS = List.of( //
-            "--add-opens=java.base/java.util=ALL-UNNAMED",
-            "--add-opens=java.base/java.util.concurrent=ALL-UNNAMED",
-            "--add-opens=java.base/java.lang=ALL-UNNAMED",
-            "--add-opens=java.base/java.math=ALL-UNNAMED",
-            "--add-opens=java.base/java.net=ALL-UNNAMED",
-            "--add-opens=java.base/java.io=ALL-UNNAMED",
             "--add-opens=java.base/java.nio=ALL-UNNAMED",
-            "--add-opens=java.base/java.text=ALL-UNNAMED",
+            "--add-opens=java.base/java.io=ALL-UNNAMED",
+            "--add-opens=java.base/java.util.concurrent=ALL-UNNAMED",
             "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED");
 
     /**
@@ -105,19 +102,18 @@ public final class JvmFlags {
 
     /**
      * Flags for the JVMs of forked parsers, which run any parser: the same of the
-     * main process, without JavaFX and without the Vector API, only used by Lucene
-     * (the JVM prints a warning about incubator modules when it is enabled).
+     * main process, without the ones only used there by JavaFX, by Lucene (the
+     * Vector API, which makes the JVM print a warning about incubator modules) and
+     * by neo4j.
      */
     public static List<String> forParsers() {
         List<String> flags = new java.util.ArrayList<>(NATIVE_AND_UNSAFE_NO_JAVAFX);
-        flags.addAll(ADD_OPENS);
         flags.add(DELETE_READ_ONLY_FILES);
         return flags;
     }
 
     /**
-     * Flags for the graph import, run by neo4j: it needs e.g. java.nio opened (the
-     * import failed on Java 17+ without it) and uses Lucene.
+     * Flags for the graph import, run by neo4j, which also uses Lucene.
      */
     public static List<String> forGraphImport() {
         List<String> flags = new java.util.ArrayList<>(NATIVE_AND_UNSAFE_NO_JAVAFX);
