@@ -31,6 +31,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 
+import org.apache.commons.lang3.SystemUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -226,7 +227,7 @@ public class LibreOfficeViewer extends AbstractViewer {
         } catch (Exception e1) {
             String msg = e1.toString().toLowerCase();
             if (msg.contains(".dll") && msg.contains("32-bit") && msg.contains("64-bit")
-                    && !System.getProperty("os.arch").contains("64"))
+                    && !SystemUtils.OS_ARCH.contains("64"))
                 throw new NotSupported32BitPlatformExcepion();
 
             e1.printStackTrace();
@@ -242,9 +243,8 @@ public class LibreOfficeViewer extends AbstractViewer {
      * the application. A plugin chosen by the user is kept.
      */
     private static boolean useX11Plugin() {
-        String os = System.getProperty("os.name");
         String plugin = System.getenv(VCL_PLUGIN_VAR);
-        return os != null && os.toLowerCase().startsWith("linux") && (plugin == null || plugin.isEmpty());
+        return SystemUtils.IS_OS_LINUX && (plugin == null || plugin.isEmpty());
     }
 
     public static class NotSupported32BitPlatformExcepion extends RuntimeException {
@@ -264,7 +264,7 @@ public class LibreOfficeViewer extends AbstractViewer {
                 @Override
                 public void run() {
                     LOGGER.info("Constructing LibreOffice frame..."); //$NON-NLS-1$
-                    if (System.getProperty("os.name").startsWith("Windows")) {
+                    if (SystemUtils.IS_OS_WINDOWS) {
                         File msvcr100 = new File(nativelib, "64bit/msvcr100.dll");
                         System.load(msvcr100.getAbsolutePath());
                     }
