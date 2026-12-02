@@ -77,8 +77,7 @@ public class GraphImportRunner {
         List<String> args = new ArrayList<>();
 
         args.add(getJreExecutable().getAbsolutePath());
-        // neo4j needs e.g. java.nio opened, the import failed on Java 17+ without it (#1522)
-        args.addAll(JvmFlags.all());
+        args.addAll(JvmFlags.forGraphImport());
         args.add("-cp");
         try {
             URL url = URLUtil.getURL(AdminTool.class);

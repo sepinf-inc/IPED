@@ -4,9 +4,11 @@ import java.lang.module.ModuleFinder;
 import java.util.List;
 
 /**
- * JVM flags IPED and its libraries need on Java 25, shared by every JVM IPED
- * starts (processing/analysis child process, graph import...). Keep in sync
- * with iped.jvm.flags in the root pom.xml, used by the tests.
+ * JVM flags IPED and its libraries need on Java 25, for the JVMs IPED starts.
+ * Each one gets only the flags it needs: see {@link #all()},
+ * {@link #forParsers()}, {@link #forGraphImport()} and
+ * {@link #NATIVE_AND_UNSAFE_NO_JAVAFX}. Keep {@link #all()} in sync with
+ * iped.jvm.flags in the root pom.xml, used by the tests.
  */
 public final class JvmFlags {
 
@@ -25,6 +27,13 @@ public final class JvmFlags {
      */
     public static final List<String> NATIVE_AND_UNSAFE = List.of( //
             nativeAccess(),
+            "--sun-misc-unsafe-memory-access=allow");
+
+    /**
+     * Same as {@link #NATIVE_AND_UNSAFE}, for JVMs that do not use JavaFX.
+     */
+    public static final List<String> NATIVE_AND_UNSAFE_NO_JAVAFX = List.of( //
+            "--enable-native-access=ALL-UNNAMED",
             "--sun-misc-unsafe-memory-access=allow");
 
     /**
@@ -85,12 +94,35 @@ public final class JvmFlags {
         return List.of();
     }
 
-    /** All the flags above. */
+    /** All the flags above, for the processing and analysis process. */
     public static List<String> all() {
         List<String> flags = new java.util.ArrayList<>(NATIVE_AND_UNSAFE);
         flags.addAll(ADD_OPENS);
         flags.addAll(vectorApi());
         flags.add(DELETE_READ_ONLY_FILES);
+        return flags;
+    }
+
+    /**
+     * Flags for the JVMs of forked parsers, which run any parser: the same of the
+     * main process, without JavaFX and without the Vector API, only used by Lucene
+     * (the JVM prints a warning about incubator modules when it is enabled).
+     */
+    public static List<String> forParsers() {
+        List<String> flags = new java.util.ArrayList<>(NATIVE_AND_UNSAFE_NO_JAVAFX);
+        flags.addAll(ADD_OPENS);
+        flags.add(DELETE_READ_ONLY_FILES);
+        return flags;
+    }
+
+    /**
+     * Flags for the graph import, run by neo4j: it needs e.g. java.nio opened (the
+     * import failed on Java 17+ without it) and uses Lucene.
+     */
+    public static List<String> forGraphImport() {
+        List<String> flags = new java.util.ArrayList<>(NATIVE_AND_UNSAFE_NO_JAVAFX);
+        flags.addAll(ADD_OPENS);
+        flags.addAll(vectorApi());
         return flags;
     }
 }

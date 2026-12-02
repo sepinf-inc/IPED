@@ -48,6 +48,7 @@ import org.xml.sax.SAXException;
 import iped.io.URLUtil;
 import iped.utils.IOUtil;
 import iped.utils.JavaExecutable;
+import iped.utils.JvmFlags;
 
 public class ForkParser extends AbstractParser {
 
@@ -151,6 +152,7 @@ public class ForkParser extends AbstractParser {
     private static List<String> getCommand(String maxHeap) {
         List<String> cmd = new ArrayList<>();
         cmd.add(JavaExecutable.getPath());
+        cmd.addAll(JvmFlags.forParsers());
         cmd.add("-Xmx" + maxHeap);
         for (Object key : System.getProperties().keySet()) {
             cmd.add("-D" + key + "=" + System.getProperty(key.toString()).replace("\"", "\\\""));
