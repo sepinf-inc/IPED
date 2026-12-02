@@ -297,6 +297,26 @@ public class AppMain {
         thread.start();
     }
 
+    /**
+     * Updates the font configuration of the JRE copy in the user home when this
+     * JVM runs from it. iped.exe and IPED-SearchApp.exe prefer that copy to the
+     * bundled JRE, and a copy made by an older version lacks the font fallback
+     * list. A JVM reads that file when it first uses a font, so the update at the
+     * end of start() only takes effect in the next session: Bootstrap calls this
+     * before it draws on the splash screen and starts the child JVM.
+     */
+    public static void syncUserJreFontConfig(File bundledJrePath, File javaHome) {
+        File userJrePath = new File(System.getProperty("user.home"), HOME_JRE_FOLDER);
+        try {
+            if (userJrePath.isDirectory() && javaHome.isDirectory()
+                    && Files.isSameFile(userJrePath.toPath(), javaHome.toPath())) {
+                syncJreFile(bundledJrePath, userJrePath, FONT_CONFIG_FILE);
+            }
+        } catch (Exception e) {
+            LoggerFactory.getLogger(AppMain.class).warn("Could not check the user JRE copy: {}", e.toString()); //$NON-NLS-1$
+        }
+    }
+
     /** Copies a file from the bundled JRE to the user JRE copy if missing or different. */
     private static void syncJreFile(File bundledJrePath, File userJrePath, String relativePath) {
         try {

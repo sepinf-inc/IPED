@@ -22,6 +22,7 @@ import org.apache.tika.utils.SystemUtils;
 import ag.ion.bion.officelayer.application.IOfficeApplication;
 import iped.app.config.LogConfiguration;
 import iped.app.processing.Main;
+import iped.app.ui.AppMain;
 import iped.app.ui.splash.SplashScreenManager;
 import iped.app.ui.splash.StartUpControl;
 import iped.engine.config.Configuration;
@@ -134,6 +135,14 @@ public class Bootstrap {
             iped.setLogConfiguration(logConfig);
 
             Configuration.getInstance().loadConfigurables(iped.getConfigPath(), false);
+
+            if (SystemUtils.IS_OS_WINDOWS) {
+                // iped.exe and IPED-SearchApp.exe prefer the JRE copy in the user home: update its
+                // font list before this JVM (splash screen) and the child JVM, which runs on the
+                // same JRE, read it
+                AppMain.syncUserJreFontConfig(new File(iped.getRootPath(), "jre"),
+                        new File(System.getProperty("java.home")));
+            }
             
             configLoaded();
             
