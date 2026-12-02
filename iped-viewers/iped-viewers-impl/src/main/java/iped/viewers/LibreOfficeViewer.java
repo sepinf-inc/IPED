@@ -197,7 +197,12 @@ public class LibreOfficeViewer extends AbstractViewer {
             configuration.put(IOfficeApplication.APPLICATION_TYPE_KEY, IOfficeApplication.LOCAL_APPLICATION);
 
             ArrayList<String> options = new ArrayList<String>();
-            options.add("-env:UserInstallation=" + getUserProfile()); //$NON-NLS-1$
+            options.add("-env:UserInstallation=" + getUserProfile());
+            if (useX11Plugin()) {
+                // LibreOffice also reads it from its bootstrap variables, so it does not affect
+                // the programs opened externally, as setting the environment variable would
+                options.add("-env:" + VCL_PLUGIN_VAR + "=gen");
+            }
             String prefix = ""; //$NON-NLS-1$
             if (pathLO.toLowerCase().contains("libre")) { //$NON-NLS-1$
                 prefix = "-"; //$NON-NLS-1$
@@ -229,6 +234,19 @@ public class LibreOfficeViewer extends AbstractViewer {
 
     }
 
+    private static final String VCL_PLUGIN_VAR = "SAL_USE_VCLPLUGIN";
+
+    /**
+     * On Linux, the frame of LibreOffice is only embedded in the viewer with its
+     * X11 plugin (gen): the default one, GTK3, opens it over the whole window of
+     * the application. A plugin chosen by the user is kept.
+     */
+    private static boolean useX11Plugin() {
+        String os = System.getProperty("os.name");
+        String plugin = System.getenv(VCL_PLUGIN_VAR);
+        return os != null && os.toLowerCase().startsWith("linux") && (plugin == null || plugin.isEmpty());
+    }
+
     public static class NotSupported32BitPlatformExcepion extends RuntimeException {
 
         private static final long serialVersionUID = 1L;
@@ -237,9 +255,10 @@ public class LibreOfficeViewer extends AbstractViewer {
 
     public void constructLOFrame() {
         try {
-            if (!System.getProperty("os.name").startsWith("Windows")
-                    && !"gen".equals(System.getenv("SAL_USE_VCLPLUGIN")))
-                LOGGER.error("LibreOffice viewer may not work properly. Set environment var SAL_USE_VCLPLUGIN='gen'");
+            String plugin = System.getenv(VCL_PLUGIN_VAR);
+            if (plugin != null && !plugin.isEmpty() && !"gen".equals(plugin)) {
+                LOGGER.error("LibreOffice viewer may not work properly with {}={}, use 'gen' or unset it.", VCL_PLUGIN_VAR, plugin);
+            }
 
             SwingUtilities.invokeAndWait(new Runnable() {
                 @Override
