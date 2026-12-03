@@ -96,6 +96,7 @@ public class HtmlViewer extends AbstractViewer {
     private volatile boolean isNavigableTree;
     private volatile int currTerm = -1;
     private volatile Object currExec;
+    private volatile Object currLoad;
     private volatile boolean isRunning;
     private final Object lock = new Object();
 
@@ -148,22 +149,32 @@ public class HtmlViewer extends AbstractViewer {
 
     @Override
     public void loadFile(final IStreamSource content, final Set<String> terms) {
-
-        if (tmpFile != null) {
-            tmpFile.delete();
-        }
+        final Object loadToken = currLoad = new Object();
+        currExec = new Object();
 
         Platform.runLater(new Runnable() {
             @Override
             public void run() {
+                if (loadToken != currLoad) {
+                    return;
+                }
                 scrollToPositionDone = false;
                 contentToWrite = null;
                 closeContentWriter();
-                webEngine.load(null);
+                if (tmpFile != null) {
+                    tmpFile.delete();
+                    tmpFile = null;
+                }
+                webEngine.getLoadWorker().cancel();
                 webEngine.loadContent(UiUtil.getUIEmptyHtml());
 
                 if (content != null) {
-                    tmpFile = getTempFile(content);
+                    File newTmpFile = getTempFile(content);
+                    if (loadToken != currLoad) {
+                        newTmpFile.delete();
+                        return;
+                    }
+                    tmpFile = newTmpFile;
                     if (content instanceof IItem) {
                         fileName = ((IItem) content).getName();
                     } else {
@@ -174,13 +185,14 @@ public class HtmlViewer extends AbstractViewer {
                     if (tmpFile.length() <= getMaxHtmlSize()) {
                         webEngine.setJavaScriptEnabled(enableJavascript);
                         String uiStyle = UiUtil.getUIHtmlStyle();
-                        webEngine.setUserStyleSheetLocation("data:," + USER_STYLE_SHEET + uiStyle.substring(uiStyle.indexOf(',') + 1));
+                        webEngine.setUserStyleSheetLocation(
+                                "data:," + USER_STYLE_SHEET + uiStyle.substring(uiStyle.indexOf(',') + 1));
                         byte[] bytes = tmpFileBytes;
                         tmpFileBytes = null;
                         if (bytes != null) {
-                            load(() -> WebViewContentLoader.open(webEngine, bytes));
+                            load(() -> WebViewContentLoader.open(webEngine, bytes), loadToken);
                         } else {
-                            loadHtmlFile(tmpFile);
+                            loadHtmlFile(tmpFile, loadToken);
                         }
 
                     } else {
@@ -201,16 +213,23 @@ public class HtmlViewer extends AbstractViewer {
         load(() -> WebViewContentLoader.open(webEngine, html));
     }
 
+    private void loadHtmlFile(File html, Object loadToken) {
+        load(() -> WebViewContentLoader.open(webEngine, html), loadToken);
+    }
+
     /** Same as {@link #loadHtmlFile(File)}, for html kept in memory. */
     protected void loadHtmlContent(String html) {
         load(() -> WebViewContentLoader.open(webEngine, html));
     }
 
-    private interface ContentOpener {
-        ContentWriter open() throws IOException;
+    private void load(ContentOpener content) {
+        load(content, currLoad = new Object());
     }
 
-    private void load(ContentOpener content) {
+    private void load(ContentOpener content, Object loadToken) {
+        if (loadToken != currLoad) {
+            return;
+        }
         try {
             closeContentWriter();
             contentToWrite = content;
@@ -221,6 +240,10 @@ public class HtmlViewer extends AbstractViewer {
             contentToWrite = null;
             LOGGER.error("Error loading html", e);
         }
+    }
+
+    private interface ContentOpener {
+        ContentWriter open() throws IOException;
     }
 
     private File getTempFile(IStreamSource content) {
@@ -309,8 +332,9 @@ public class HtmlViewer extends AbstractViewer {
 
                             ContentOpener content = contentToWrite;
                             if (content != null && newState == Worker.State.SUCCEEDED) {
+                                final Object loadToken = currLoad;
                                 // writing changes the load state, do it out of this listener
-                                Platform.runLater(() -> writeContent(content));
+                                Platform.runLater(() -> writeContent(content, loadToken));
                                 return;
                             }
                             onDocumentLoaded();
@@ -321,8 +345,9 @@ public class HtmlViewer extends AbstractViewer {
         });
     }
 
-    private void writeContent(ContentOpener content) {
-        if (contentToWrite != content || !WebViewContentLoader.isShell(webEngine.getLocation())) {
+    private void writeContent(ContentOpener content, Object loadToken) {
+        if (loadToken != currLoad || contentToWrite != content
+                || !WebViewContentLoader.isShell(webEngine.getLocation())) {
             // another file was loaded meanwhile
             return;
         }
@@ -331,7 +356,7 @@ public class HtmlViewer extends AbstractViewer {
             // scripts of the content may need it while the content is parsed
             addJavascriptListener(webEngine);
             ContentWriter writer = contentWriter = content.open();
-            writeNextSlice(writer, MIN_WRITE_SLICE_MILLIS);
+            writeNextSlice(writer, MIN_WRITE_SLICE_MILLIS, loadToken);
 
         } catch (IOException e) {
             LOGGER.error("Error loading html", e);
@@ -341,23 +366,28 @@ public class HtmlViewer extends AbstractViewer {
     /**
      * Writes the content for a slice of time and schedules the next slice,
      * releasing the JavaFX thread between them, so the content already written is
-     * rendered while a large html is being loaded. The WebView lays out the whole
+     * rendered while a large HTML is being loaded. The WebView lays out the whole
      * document after each slice, so they get longer as the document grows: the
      * beginning is shown quickly and the total time stays close to a single write.
      */
-    private void writeNextSlice(ContentWriter writer, long sliceMillis) {
-        if (contentWriter != writer) {
+    private void writeNextSlice(ContentWriter writer, long sliceMillis, Object loadToken) {
+        if (loadToken != currLoad || contentWriter != writer) {
             // another file was loaded meanwhile
+            closeContentWriter(writer);
             return;
         }
         try {
             long end = System.nanoTime() + sliceMillis * 1_000_000;
-            boolean hasMore;
-            while ((hasMore = writer.writeNext()) && System.nanoTime() < end) {
+            boolean hasMore = false;
+            while (loadToken == currLoad && (hasMore = writer.writeNext()) && System.nanoTime() < end) {
+            }
+            if (loadToken != currLoad || contentWriter != writer) {
+                closeContentWriter(writer);
+                return;
             }
             if (hasMore) {
                 long nextSlice = Math.min(sliceMillis * 2, MAX_WRITE_SLICE_MILLIS);
-                Platform.runLater(() -> writeNextSlice(writer, nextSlice));
+                Platform.runLater(() -> writeNextSlice(writer, nextSlice, loadToken));
                 return;
             }
         } catch (IOException e) {
@@ -370,9 +400,14 @@ public class HtmlViewer extends AbstractViewer {
     }
 
     private void closeContentWriter() {
-        ContentWriter writer = contentWriter;
-        contentWriter = null;
+        closeContentWriter(contentWriter);
+    }
+
+    private void closeContentWriter(ContentWriter writer) {
         if (writer != null) {
+            if (contentWriter == writer) {
+                contentWriter = null;
+            }
             try {
                 writer.close();
             } catch (IOException | RuntimeException e) {
