@@ -15,9 +15,8 @@ import org.json.simple.parser.JSONParser;
 import org.json.simple.parser.ParseException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.vosk.LibVosk;
-import org.vosk.Model;
-import org.vosk.Recognizer;
+
+import com.sun.jna.Pointer;
 
 import iped.engine.config.Configuration;
 import iped.engine.config.ConfigurationManager;
@@ -27,9 +26,10 @@ public class VoskTranscriptTask extends AbstractTranscriptTask {
 
     private static Logger logger = LoggerFactory.getLogger(VoskTranscriptTask.class);
 
-    private static Model model;
+    // the classes of the Java library of Vosk are not used, see VoskLibrary
+    private static Pointer model;
 
-    private Recognizer recognizer;
+    private Pointer recognizer;
 
     @Override
     public void init(ConfigurationManager configurationManager) throws Exception {
@@ -42,7 +42,7 @@ public class VoskTranscriptTask extends AbstractTranscriptTask {
 
         if (model == null) {
             // Suppress Vosk messages shown on the console
-            LibVosk.vosk_set_log_level(-2);
+            VoskLibrary.vosk_set_log_level(-2);
 
             List<String> langs = transcriptConfig.getLanguages();
             if (langs.size() > 1) {
@@ -68,11 +68,17 @@ public class VoskTranscriptTask extends AbstractTranscriptTask {
                 }
                 throw new IPEDException(msg);
             }
-            model = new Model(modelDir.getAbsolutePath());
+            model = VoskLibrary.vosk_model_new(modelDir.getAbsolutePath());
+            if (model == null) {
+                throw new IOException("Failed to create Vosk model from " + modelDir.getAbsolutePath());
+            }
         }
 
-        recognizer = new Recognizer(model, 16000);
-        recognizer.setWords(true);
+        recognizer = VoskLibrary.vosk_recognizer_new(model, 16000);
+        if (recognizer == null) {
+            throw new IOException("Failed to create Vosk recognizer");
+        }
+        VoskLibrary.vosk_recognizer_set_words(recognizer, true);
 
     }
 
@@ -80,9 +86,12 @@ public class VoskTranscriptTask extends AbstractTranscriptTask {
     public void finish() throws Exception {
         super.finish();
         if (this.isEnabled()) {
-            recognizer.close();
+            if (recognizer != null) {
+                VoskLibrary.vosk_recognizer_free(recognizer);
+                recognizer = null;
+            }
             if (model != null) {
-                model.close();
+                VoskLibrary.vosk_model_free(model);
                 model = null;
             }
         }
@@ -92,7 +101,7 @@ public class VoskTranscriptTask extends AbstractTranscriptTask {
     protected TextAndScore transcribeAudio(File tmpFile) throws Exception {
 
         TextAndScore textAndScore = null;
-        recognizer.reset();
+        VoskLibrary.vosk_recognizer_reset(recognizer);
 
         try (InputStream ais = AudioSystem.getAudioInputStream(tmpFile)) {
 
@@ -104,8 +113,8 @@ public class VoskTranscriptTask extends AbstractTranscriptTask {
             // Buffer must be small (see #1909)
             byte[] buf = new byte[(int) Math.min(tmpFile.length(), 1 << 16)];
             while ((nbytes = ais.read(buf)) >= 0) {
-                if (recognizer.acceptWaveForm(buf, nbytes)) {
-                    TextScoreWords result = decodeFromJson(recognizer.getResult());
+                if (VoskLibrary.vosk_recognizer_accept_waveform(recognizer, buf, nbytes)) {
+                    TextScoreWords result = decodeFromJson(toUTF8String(VoskLibrary.vosk_recognizer_result(recognizer)));
                     if (result != null) {
                         totalText.append(result.text);
                         totalScore += result.score;
@@ -116,7 +125,7 @@ public class VoskTranscriptTask extends AbstractTranscriptTask {
                 }
             }
 
-            TextScoreWords result = decodeFromJson(recognizer.getFinalResult());
+            TextScoreWords result = decodeFromJson(toUTF8String(VoskLibrary.vosk_recognizer_final_result(recognizer)));
             if (result != null) {
                 totalText.append(result.text);
                 totalScore += result.score;
@@ -135,13 +144,17 @@ public class VoskTranscriptTask extends AbstractTranscriptTask {
         return textAndScore;
     }
 
+    /** Vosk returns the results in UTF-8. */
+    private static String toUTF8String(Pointer result) {
+        return result.getString(0, StandardCharsets.UTF_8.name());
+    }
+
     private TextScoreWords decodeFromJson(String json) throws ParseException {
         // workaround for https://github.com/sepinf-inc/IPED/issues/1058
         json = fixJsonNumberFormatting(json);
 
-        String str = new String(json.getBytes(), StandardCharsets.UTF_8);
         JSONParser parser = new JSONParser();
-        JSONObject root = (JSONObject) parser.parse(str);
+        JSONObject root = (JSONObject) parser.parse(json);
         JSONArray array = (JSONArray) root.get("result");
         if (array == null || array.size() == 0) {
             return null;
