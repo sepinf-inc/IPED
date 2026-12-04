@@ -14,6 +14,10 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 import javax.imageio.ImageIO;
 
@@ -71,12 +75,27 @@ public class GoogleTileURLConnection extends URLConnection {
                 request.setHeader(header, value);
             }
         }
+        // The timeout of the request only covers the response headers (until JDK 26,
+        // JDK-8208693), so the whole exchange is bounded here. Otherwise a connection
+        // stalled while receiving the body would block a loader thread of the WebView.
         HttpResponse<byte[]> response;
+        CompletableFuture<HttpResponse<byte[]>> future = ClientHolder.CLIENT.sendAsync(request.build(),
+                HttpResponse.BodyHandlers.ofByteArray());
         try {
-            response = ClientHolder.CLIENT.send(request.build(), HttpResponse.BodyHandlers.ofByteArray());
+            response = future.get(REQUEST_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS);
         } catch (InterruptedException e) {
+            future.cancel(true);
             Thread.currentThread().interrupt();
             throw new IOException(e);
+        } catch (TimeoutException e) {
+            future.cancel(true);
+            throw new IOException("Timeout loading map tile", e);
+        } catch (ExecutionException e) {
+            Throwable cause = e.getCause();
+            if (cause instanceof IOException) {
+                throw (IOException) cause;
+            }
+            throw new IOException(cause);
         }
         if (response.statusCode() != 200) {
             throw new IOException("Unexpected response code " + response.statusCode() + " loading map tile");
