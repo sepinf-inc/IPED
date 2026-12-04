@@ -2,6 +2,7 @@ package iped.app.graph;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -54,9 +55,16 @@ class LoadGraphDatabaseWorker extends SwingWorker<Void, Void> {
             return null;
         }
         List<IPEDSource> cases = App.get().appCase.getAtomicSources();
-        if (cases.size() == 1) {
-            loaded = initGraphService(new File(cases.get(0).getModuleDir(), GraphTask.DB_HOME_DIR));
+        File caseGraphHome = cases.size() == 1 ? new File(cases.get(0).getModuleDir(), GraphTask.DB_HOME_DIR) : null;
+        if (caseGraphHome != null && !hasOldStoreFormat(caseGraphHome)) {
+            loaded = initGraphService(caseGraphHome);
         } else {
+            if (caseGraphHome != null) {
+                // Rare: a case is usually opened by the IPED version in its own folder. Its graph
+                // is recreated from its CSVs, like the graph of multiple cases.
+                AppGraphAnalytics.LOGGER.warn("Graph database of the case created by an older version, "
+                        + "a new one will be created like for multiple cases: {}", caseGraphHome.getAbsolutePath());
+            }
             String caseNames = cases.stream().map(c -> c.getCaseDir().getName()).sorted()
                     .collect(Collectors.joining("-"));
             String hash = DigestUtils.md5Hex(caseNames);
@@ -66,6 +74,12 @@ class LoadGraphDatabaseWorker extends SwingWorker<Void, Void> {
                 multiCaseGraphPath = new File(System.getProperty("java.io.basetmpdir"), suffix);
             }
             File graphDataDir = new File(multiCaseGraphPath, GraphTask.DB_DATA_DIR);
+            if (graphDataDir.exists() && hasOldStoreFormat(multiCaseGraphPath)) {
+                // created by an older neo4j version, it is recreated from the CSVs of the cases
+                AppGraphAnalytics.LOGGER.warn("Multicase graph created by an older version, it will be recreated: {}",
+                        multiCaseGraphPath.getAbsolutePath());
+                IOUtil.deleteDirectory(graphDataDir, false);
+            }
             if (graphDataDir.exists() && !new File(multiCaseGraphPath, GraphTask.CSVS_DIR).exists()) {
                 IOUtil.deleteDirectory(graphDataDir, false);
             }
@@ -74,9 +88,7 @@ class LoadGraphDatabaseWorker extends SwingWorker<Void, Void> {
                 try {
                     loaded = initGraphService(multiCaseGraphPath);
                 } catch (RuntimeException e) {
-                    // Other failures, like a database locked by another running instance, must
-                    // not be handled as an outdated database.
-                    if (ExceptionUtils.indexOfType(e, UnableToMigrateException.class) == -1) {
+                    if (!isOutdatedDatabase(e)) {
                         throw e;
                     }
                     // The cached multicase graph was created by an older neo4j version, which
@@ -93,6 +105,64 @@ class LoadGraphDatabaseWorker extends SwingWorker<Void, Void> {
         }
         AppGraphAnalytics.LOGGER.info("Init graph database took {}s", (System.currentTimeMillis() - t) / 1000);
         return null;
+    }
+
+    /**
+     * Neo4j 5+ can't open the stores of older versions, and starting it with such
+     * a store may hang: the system database fails to start (UnableToMigrateException)
+     * and the startup waits for it forever. So the format is checked before.
+     * <p>
+     * Up to neo4j 4.4, the 5th record of the neostore file of each database is the
+     * store version: an "in use" byte followed by a long with the version string
+     * (e.g. "AF4.3.0") in its upper bytes and its length in the lowest byte. Newer
+     * stores have other content there.
+     *
+     * @return if a database of this neo4j home has the format of neo4j 4.4 or older
+     */
+    static boolean hasOldStoreFormat(File neo4jHome) {
+        File[] dbs = new File(neo4jHome, GraphTask.DB_DATA_DIR + "/databases").listFiles(File::isDirectory);
+        if (dbs == null) {
+            return false;
+        }
+        for (File db : dbs) {
+            File neostore = new File(db, "neostore");
+            if (!neostore.isFile()) {
+                continue;
+            }
+            try (InputStream in = Files.newInputStream(neostore.toPath())) {
+                byte[] record = new byte[9];
+                if (in.skip(4 * 9) == 4 * 9 && in.readNBytes(record, 0, 9) == 9 && isOldStoreVersion(record)) {
+                    return true;
+                }
+            } catch (IOException e) {
+                AppGraphAnalytics.LOGGER.warn("Error reading " + neostore.getAbsolutePath(), e);
+            }
+        }
+        return false;
+    }
+
+    static boolean isOldStoreVersion(byte[] record) {
+        int length = record[8];
+        if (record[0] != 1 || length < 1 || length > 7) {
+            return false;
+        }
+        // the version string, from the byte above the length upwards
+        for (int i = 0; i < length; i++) {
+            int c = record[7 - i] & 0xff;
+            if (c < 0x20 || c > 0x7e) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * @return if the database was created by an older neo4j version, which can't be
+     *         opened or migrated. Other failures, like a database locked by another
+     *         running instance, must not be handled as an outdated database.
+     */
+    private static boolean isOutdatedDatabase(Throwable e) {
+        return ExceptionUtils.indexOfType(e, UnableToMigrateException.class) != -1;
     }
 
     private void createMultiCaseGraph(List<IPEDSource> cases, File multiCaseGraphPath) {
