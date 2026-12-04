@@ -105,6 +105,7 @@ import iped.parsers.python.PythonParser;
 import iped.parsers.registry.RegRipperParser;
 import iped.parsers.standard.RawStringParser;
 import iped.parsers.standard.StandardParser;
+import iped.parsers.signal.SignalAttachmentCryptoParser;
 import iped.parsers.telegram.TelegramParser;
 import iped.parsers.util.ComputeThumb;
 import iped.parsers.util.EmbeddedItem;
@@ -287,7 +288,11 @@ public class ParsingTask extends ThumbTask implements EmbeddedDocumentExtractor 
             return false;
         }
         return WhatsAppParser.WA_USER_PLIST.equals(item.getMediaType())
-                || TelegramParser.TELEGRAM_USER_CONF.equals(item.getMediaType());
+                || TelegramParser.TELEGRAM_USER_CONF.equals(item.getMediaType())
+                // Signal attachment and image cache files: their decrypted copy is a sub-item,
+                // whatever the category they are in
+                || SignalAttachmentCryptoParser.SIGNAL_ATTACHMENT_ENCRYPTED.equals(item.getMediaType())
+                || SignalAttachmentCryptoParser.SIGNAL_IMAGE_CACHE.equals(item.getMediaType());
     }
 
     private void setEmptyTextCache(IItem evidence) {
