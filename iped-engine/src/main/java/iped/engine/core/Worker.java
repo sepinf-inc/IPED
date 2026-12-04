@@ -137,8 +137,19 @@ public class Worker extends Thread {
         for (AbstractTask task : tasks) {
             task.finish();
         }
-        // only this thread can close its Python interpreter
-        PythonParser.closeJep();
+        closeJep();
+    }
+
+    /**
+     * Only this thread can close its Python interpreter. A failure is only logged,
+     * so it doesn't abort the processing after all tasks finished.
+     */
+    private void closeJep() {
+        try {
+            PythonParser.closeJep();
+        } catch (Throwable t) {
+            LOGGER.warn("Error closing Python interpreter of " + getName(), t);
+        }
     }
 
     public void finish() throws Exception {
@@ -325,12 +336,8 @@ public class Worker extends Thread {
                 task.interrupted();
             LOGGER.info("{} interrupted on {} ({} bytes)", getName(), evidence.getPath(), evidence.getLength()); //$NON-NLS-1$
         }
-        try {
-            // no-op if finishTasks() already did it
-            PythonParser.closeJep();
-        } catch (Throwable t) {
-            LOGGER.warn("Error closing Python interpreter of " + getName(), t);
-        }
+        // no-op if finishTasks() already did it
+        closeJep();
     }
 
 }
