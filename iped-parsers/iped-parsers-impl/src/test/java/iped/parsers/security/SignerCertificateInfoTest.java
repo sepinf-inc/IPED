@@ -1,5 +1,6 @@
 package iped.parsers.security;
 
+import iped.parsers.security.icpbrasil.X509OtherName;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyPair;
@@ -88,7 +89,7 @@ public class SignerCertificateInfoTest extends TestCase {
     @Test
     public void testIcpBrasilPessoaFisica() throws Exception {
         X509CertificateHolder cert = cert("CN=FULANO DE TESTE:" + CPF + ", OU=Synthetic, O=ICP-Brasil, C=BR",
-                new GeneralName[] { otherName(SignerCertificateInfo.OID_ICP_PESSOA_FISICA, octets(pessoaFisica(CPF))),
+                new GeneralName[] { otherName(X509OtherName.OID_PESSOA_FISICA, octets(pessoaFisica(CPF))),
                         new GeneralName(GeneralName.rfc822Name, "fulano@example.invalid") },
                 policies("2.16.76.1.2.3.99"));
         SignerCertificateInfo info = new SignerCertificateInfo(cert);
@@ -103,9 +104,9 @@ public class SignerCertificateInfoTest extends TestCase {
     @Test
     public void testIcpBrasilPessoaJuridica() throws Exception {
         X509CertificateHolder cert = cert("CN=EMPRESA TESTE LTDA:" + CNPJ + ", O=ICP-Brasil, C=BR",
-                new GeneralName[] { otherName(SignerCertificateInfo.OID_ICP_CNPJ, new DERPrintableString(CNPJ)),
-                        otherName(SignerCertificateInfo.OID_ICP_RESPONSAVEL_NOME, new DERPrintableString("RESPONSAVEL TESTE")),
-                        otherName(SignerCertificateInfo.OID_ICP_RESPONSAVEL_DADOS, octets(pessoaFisica(CPF_RESPONSIBLE))) });
+                new GeneralName[] { otherName(X509OtherName.OID_CNPJ, new DERPrintableString(CNPJ)),
+                        otherName(X509OtherName.OID_RESPONSAVEL_NOME, new DERPrintableString("RESPONSAVEL TESTE")),
+                        otherName(X509OtherName.OID_RESPONSAVEL_DADOS, octets(pessoaFisica(CPF_RESPONSIBLE))) });
         SignerCertificateInfo info = new SignerCertificateInfo(cert);
         assertEquals("EMPRESA TESTE LTDA", info.getName());
         assertEquals("RESPONSAVEL TESTE", info.getResponsibleName());
@@ -135,7 +136,7 @@ public class SignerCertificateInfoTest extends TestCase {
     @Test
     public void testUndefinedFieldsFilledWithZerosAreIgnored() throws Exception {
         X509CertificateHolder cert = cert("CN=FULANO DE TESTE, C=BR", new GeneralName[] {
-                otherName(SignerCertificateInfo.OID_ICP_PESSOA_FISICA, octets(pessoaFisica("00000000000"))) });
+                otherName(X509OtherName.OID_PESSOA_FISICA, octets(pessoaFisica("00000000000"))) });
         SignerCertificateInfo info = new SignerCertificateInfo(cert);
         assertTrue(info.getCpfs().isEmpty());
         assertEquals("FULANO DE TESTE", info.getName());
@@ -162,7 +163,7 @@ public class SignerCertificateInfoTest extends TestCase {
     @Test
     public void testSignerMetadata() throws Exception {
         X509CertificateHolder cert = cert("CN=FULANO DE TESTE:" + CPF + ", C=BR", new GeneralName[] {
-                otherName(SignerCertificateInfo.OID_ICP_PESSOA_FISICA, octets(pessoaFisica(CPF))) });
+                otherName(X509OtherName.OID_PESSOA_FISICA, octets(pessoaFisica(CPF))) });
         Metadata metadata = new Metadata();
         SignatureMetadata.addSigner(metadata, cert);
         // the same signer twice (two signatures) is written once

@@ -42,11 +42,12 @@ import org.xml.sax.SAXException;
 import iped.data.IItemReader;
 import iped.exception.ZipBombException;
 import iped.parsers.fork.EmbeddedDocumentParser;
-import iped.parsers.security.CertificateParser;
+import iped.parsers.security.CryptoObjectParser;
 import iped.parsers.security.SignatureMetadata;
 import iped.parsers.standard.StandardParser;
 import iped.parsers.util.ItemInfo;
 import iped.parsers.util.MetadataUtil;
+import iped.properties.ExtraProperties;
 import junit.framework.TestCase;
 
 /**
@@ -82,6 +83,10 @@ public class PDFTextParserSignatureTest extends TestCase {
         assertEquals("/M", metadata.get(SignatureMetadata.DATE_SOURCE));
         assertEquals("true", metadata.get(SignatureMetadata.COVERS_WHOLE_DOCUMENT));
         assertEquals("Alice Example (TEST)", metadata.get(SignatureMetadata.SIGNER_NAME));
+        // the document is linked to the certificate of its signer, as identified in the signature
+        String[] links = metadata.getValues(ExtraProperties.LINKED_ITEMS);
+        assertEquals(1, links.length);
+        assertTrue(links[0], links[0].contains("issuerNameHash") && links[0].contains("serialNumberHex:1001"));
         assertTrue(metadata.get(SignatureMetadata.SIGNER_SUBJECT_DN).contains("CN=Alice Example (TEST)"));
         assertTrue(metadata.get(SignatureMetadata.ISSUER_DN).contains("CN=Synthetic Test Root CA"));
         assertEquals("77382817ea280a2ed4ba9b4872d63f735c88931d43d034325324ede9d9e1cbfe",
@@ -455,18 +460,23 @@ public class PDFTextParserSignatureTest extends TestCase {
     }
 
     @Test
-    public void testExistingCertificateParserReadsSubitem() throws Exception {
-        byte[] p7s = parseWithSubitems("A01_pades_bb_single.pdf", new PDFTextParser()).bytes.get(0);
-        Metadata md = new Metadata();
-        md.set(StandardParser.INDEXER_CONTENT_TYPE, PdfSignatureExtractor.PKCS7_SIGNATURE.toString());
+    public void testCryptoObjectParserReadsSubitem() throws Exception {
+        SubitemCapture capture = parseWithSubitems("A01_pades_bb_single.pdf", new PDFTextParser());
+        Metadata md = capture.metadata.get(0);
         BodyContentHandler text = new BodyContentHandler(-1);
-        new CertificateParser().parse(new ByteArrayInputStream(p7s), text, md, new ParseContext());
-        // every certificate of the CMS is listed in the text
-        assertTrue(text.toString().contains("CN=Alice Example (TEST)"));
-        assertTrue(text.toString().contains("CN=Synthetic Test Root CA"));
-        // but its metadata describes only the last certificate of the CMS (here the root
-        // CA), not the signer: the signer fields come from the signature: metadata
-        assertTrue(md.get(CertificateParser.SUBJECT), md.get(CertificateParser.SUBJECT).contains("CN=Synthetic Test Root CA"));
+        new CryptoObjectParser().parse(new ByteArrayInputStream(capture.bytes.get(0)), text, md, new ParseContext());
+        // the subitem keeps the signature fields and gets the fields of the CMS object
+        assertEquals("valid", md.get(SignatureMetadata.STATUS));
+        assertEquals("cms", md.get(CryptoObjectParser.META_OBJECT_TYPE));
+        assertEquals("signedData", md.get("crypto:cms:contentType"));
+        assertEquals("true", md.get("crypto:cms:detached"));
+        assertTrue(md.get("crypto:cms:signers").contains("CN=Alice Example (TEST)"));
+        assertTrue(md.get("crypto:cms:signer:issuer").contains("CN=Synthetic Test Root CA"));
+        assertEquals("1001", md.get("crypto:cms:signer:serialNumber"));
+        // and is linked to the certificate of its signer
+        String[] links = md.getValues(ExtraProperties.LINKED_ITEMS);
+        assertEquals(1, links.length);
+        assertTrue(links[0], links[0].contains("serialNumberHex:1001"));
     }
 
     @Test

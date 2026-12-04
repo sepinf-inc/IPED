@@ -1,5 +1,10 @@
 package iped.parsers.misc;
 
+import iped.properties.ExtraProperties;
+import iped.parsers.security.CryptoObjectParser;
+import org.apache.tika.sax.BodyContentHandler;
+import org.apache.tika.parser.ParseContext;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
@@ -919,9 +924,36 @@ public class PdfSignatureExtractorTest extends TestCase {
             List<SignatureInfo> sigs = (List<SignatureInfo>) result.get();
             assertEquals(1, sigs.size());
             assertEquals(Status.UNKNOWN, sigs.get(0).status);
-            assertTrue(sigs.get(0).statusDetail, sigs.get(0).statusDetail.contains("StackOverflowError"));
+            // recent BouncyCastle versions limit the nesting and fail without overflowing the stack
+            String detail = sigs.get(0).statusDetail;
+            assertTrue(detail, detail.contains("StackOverflowError") || detail.equals("unparsable CMS"));
         } finally {
             file.delete();
         }
+    }
+
+    private static Metadata parseAsCryptoObject(SignatureInfo info, byte[] data) throws Exception {
+        Metadata metadata = PdfSignatureExtractor.subitemMetadata(info);
+        new CryptoObjectParser().parse(new ByteArrayInputStream(data), new BodyContentHandler(-1), metadata, new ParseContext());
+        return metadata;
+    }
+
+    @Test
+    public void testDocumentTimestampSubitemIsParsedAsCms() throws Exception {
+        SignatureInfo s = extractBytes(createDocumentTimestampPdf(true)).get(0);
+        Metadata metadata = parseAsCryptoObject(s, PdfSignatureExtractor.cmsBytes(s));
+        assertEquals("cms", metadata.get(CryptoObjectParser.META_OBJECT_TYPE));
+        assertEquals("documentTimestamp", metadata.get(SignatureMetadata.TYPE));
+        assertTrue(metadata.get("crypto:cms:signers").contains("CN=Synthetic Test TSA"));
+        // the token is linked to the certificate of the timestamp authority
+        assertEquals(1, metadata.getValues(ExtraProperties.LINKED_ITEMS).length);
+    }
+
+    @Test
+    public void testSubitemWithoutValueIsNotACryptoObject() throws Exception {
+        SignatureInfo s = extractBytes(createDocumentTimestampPdf(true)).get(0);
+        Metadata metadata = parseAsCryptoObject(s, new byte[0]);
+        assertEquals("unknown", metadata.get(CryptoObjectParser.META_OBJECT_TYPE));
+        assertEquals(0, metadata.getValues(ExtraProperties.LINKED_ITEMS).length);
     }
 }
