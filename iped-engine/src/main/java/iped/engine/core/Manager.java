@@ -31,6 +31,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 
+import org.apache.commons.io.FileUtils;
 import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -53,7 +54,10 @@ import org.bouncycastle.jce.provider.BouncyCastleProvider;
 import iped.data.ICaseData;
 import iped.data.IItem;
 import iped.engine.CmdLineArgs;
+import iped.engine.cache.CacheProvider;
 import iped.engine.config.AnalysisConfig;
+import iped.engine.config.CacheConfig;
+import iped.engine.config.CacheConfig.CacheMode;
 import iped.engine.config.Configuration;
 import iped.engine.config.ConfigurationManager;
 import iped.engine.config.IndexTaskConfig;
@@ -321,6 +325,8 @@ public class Manager {
 
         shutDownSleuthkitServers();
 
+        closeCacheProviders();
+
         deleteTempDir();
 
         stats.logStatistics(this);
@@ -372,6 +378,22 @@ public class Manager {
         if (producer != null) {
             producer.interrupt();
             // produtor.join(5000);
+        }
+    }
+
+    private void closeCacheProviders() {
+        LOGGER.info("Closing Caches.");
+        CacheProvider.closeAll();
+
+        // the internal disk cache is kept to be reused if more evidences are added to
+        // the case, so tell the user how much space it takes and that it is optional
+        CacheConfig cacheConfig = ConfigurationManager.get().findObject(CacheConfig.class);
+        if (cacheConfig.getMode() == CacheMode.disk && cacheConfig.isInternalCacheDir()) {
+            File cacheDir = cacheConfig.resolveCacheDir(this);
+            if (cacheDir.isDirectory()) {
+                LOGGER.log(Level.getLevel("MSG"), "The cache of this case uses {} at {}. It will speed up the processing if more evidences are added to the case, otherwise this folder can be deleted to reduce the case size.",
+                        FileUtils.byteCountToDisplaySize(FileUtils.sizeOfDirectory(cacheDir)), cacheDir.getAbsolutePath());
+            }
         }
     }
 
@@ -986,4 +1008,7 @@ public class Manager {
         }
     }
 
+    public File getOutputFolder() {
+        return output;
+    }
 }

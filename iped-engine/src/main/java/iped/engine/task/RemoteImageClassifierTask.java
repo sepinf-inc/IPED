@@ -22,7 +22,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
@@ -57,9 +56,11 @@ import org.slf4j.LoggerFactory;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import iped.cache.ICache;
 import iped.configuration.Configurable;
-import iped.data.IHashValue;
 import iped.data.IItem;
+import iped.engine.cache.CacheProvider;
+import iped.engine.config.CacheConfig;
 import iped.engine.config.ConfigurationManager;
 import iped.engine.config.ImageThumbTaskConfig;
 import iped.engine.config.RemoteImageClassifierConfig;
@@ -120,8 +121,16 @@ public class RemoteImageClassifierTask extends AbstractTask {
     private static final String AI_CLASSIFICATION_SKIP_HASHDB = "skippedHashDB";
     private static final String AI_CLASSIFICATION_LABEL_ATTR = aiPrefix + "label";
 
-    // Classifications cache (avoids classification of duplicates)
-    private static ConcurrentHashMap<IHashValue, String> classifications = new ConcurrentHashMap<>();
+    // Classifications cache (avoids classification of duplicates and of files already classified in other cases).
+    // The values are the classes probabilities as className=classProb pairs separated by ';'.
+    private static final String CACHE_ALIAS = "RemoteImageClassifierCache";
+    private ICache<String> classifications;
+
+    // Prefix of the cache keys, it identifies what changes the classification of a file
+    private String cacheKeyPrefix;
+
+    // Version of the model used by the remote classifier
+    private String modelVersion;
 
     // Queue to store 'name' to 'evidence' mapping
     private Map<String, IItem> queue = new TreeMap<>();
@@ -148,7 +157,6 @@ public class RemoteImageClassifierTask extends AbstractTask {
     private static final AtomicInteger skipSizeCount = new AtomicInteger();
     private static final AtomicInteger skipDimensionCount = new AtomicInteger();
     private static final AtomicInteger skipHashDBFilesCount = new AtomicInteger();
-    private static final AtomicInteger activeInstances = new AtomicInteger(0);
 
     // Number of the current batch of files being processed
     private int currentBatch;
@@ -266,7 +274,6 @@ public class RemoteImageClassifierTask extends AbstractTask {
         if (!isEnabled()) {
             return;
         }
-        activeInstances.incrementAndGet();
 
         urlZip = "https://" + config.getUrl() + "/zip"; // enforces secure communication (required for sensitive data
                                                         // transfer)
@@ -294,6 +301,7 @@ public class RemoteImageClassifierTask extends AbstractTask {
                         JsonNode jsonResponse = objectMapper.readTree(responseStream);
                         String protocol_version = jsonResponse.get("protocol_version").asText();
                         String model_version = jsonResponse.get("model_version").asText();
+                        modelVersion = model_version;
                         JsonNode thumb_size = jsonResponse.get("thumbnail_size");
                         if (thumb_size != null) {
                             thumbSize = thumb_size.asInt();
@@ -320,11 +328,18 @@ public class RemoteImageClassifierTask extends AbstractTask {
             logger.error("Task disabled. Failed to connect to remote image classifier at '" + urlVersion + "': " + e.getMessage());
         }
 
+        ImageThumbTaskConfig imgThumbConfig = configurationManager.findObject(ImageThumbTaskConfig.class);
         if (isEnabled() && thumbSize != 0) {
-            ImageThumbTaskConfig imgThumbConfig = configurationManager.findObject(ImageThumbTaskConfig.class);
             VideoThumbsConfig videoConfig = configurationManager.findObject(VideoThumbsConfig.class);
             imgThumbConfig.setThumbSize(thumbSize);
             videoConfig.setSize(thumbSize);
+        }
+
+        if (isEnabled()) {
+            CacheConfig cacheConfig = configurationManager.findObject(CacheConfig.class);
+            classifications = CacheProvider.getInstance(cacheConfig).getCache(CACHE_ALIAS, String.class);
+            // the classification depends on the model and on the thumbs sent to the classifier
+            cacheKeyPrefix = modelVersion + "/" + imgThumbConfig.getThumbSize() + ":";
         }
 
         if (zip == null) {
@@ -343,10 +358,6 @@ public class RemoteImageClassifierTask extends AbstractTask {
 
     @Override
     public void finish() throws Exception {
-        // "Close" classifications cache
-        if (activeInstances.decrementAndGet() == 0){
-            classifications.clear();
-        }
         // Summary statistics
         if (!finishNow.getAndSet(true)) {
             long totClassifications = classificationSuccess.longValue() + classificationFail.longValue();
@@ -382,7 +393,7 @@ public class RemoteImageClassifierTask extends AbstractTask {
                 logger.info("  Skipped classification by size: {}", skipSizeCount.intValue());
                 logger.info("  Skipped classification by dimension: {}", skipDimensionCount.intValue());
                 logger.info("  Skipped classification by hashDBFiles: {}", skipHashDBFilesCount.intValue());
-                logger.info("  Skipped classification by duplicates: {}", skipDuplicatesCount.intValue());
+                logger.info("  Skipped classification by duplicates or cached results: {}", skipDuplicatesCount.intValue());
             }
         }
     }
@@ -541,26 +552,23 @@ public class RemoteImageClassifierTask extends AbstractTask {
                     // Classification classes as a String holding className=classProb pairs (used
                     // when retrieving cached classifications)
                     StringBuilder classes = new StringBuilder();
+                    Map<String, Double> classesProb = new HashMap<>();
                     while (iterator.hasNext()) {
                         String className = iterator.next();
                         double classProb = res.getClassProb(className);
-                        // Add classification class to the evidence
-                        evidence.setExtraAttribute(className, classProb);
+                        classesProb.put(className, classProb);
                         classes.append(className).append('=').append(classProb);
                         if (iterator.hasNext()) {
                             classes.append(';');
                         }
                     }
 
-                    // Get the label to be assigned based on classes probabilities
-                    String label = getLabel(res);
-                    if (label != null) {
-                        evidence.setExtraAttribute(AI_CLASSIFICATION_LABEL_ATTR, label);
-                        classes.append(';').append(AI_CLASSIFICATION_LABEL_ATTR).append('=').append(label);
-                    }
+                    // Add classification classes and label to the evidence
+                    setClassification(evidence, classesProb);
 
-                    // Store classification in classifications cache
-                    classifications.put(evidence.getHashValue(), classes.toString());
+                    // Store classification in classifications cache. The label is not stored
+                    // because it depends on the configured threshold.
+                    classifications.put(cacheKeyPrefix + evidence.getHash(), classes.toString());
                 }
             }
 
@@ -852,24 +860,13 @@ public class RemoteImageClassifierTask extends AbstractTask {
 
         // Skip classification of images/videos duplicates if classification exists in classifications cache
         // Retrieve classification from classifications cache
-        String classes = classifications.get(evidence.getHashValue());
-        if (classes != null) {
+        Map<String, Double> classesProb = parseClassification(classifications.get(cacheKeyPrefix + evidence.getHash()));
+        if (classesProb != null) {
             // Classification exists in classifications cache
             // Add classification status
             evidence.setExtraAttribute(AI_CLASSIFICATION_STATUS_ATTR, AI_CLASSIFICATION_SUCCESS);
-            // Add classification classes to the evidence 
-            String[] classesArray = classes.split(";");
-            for (int i = 0; i < classesArray.length; i++) {
-                // classParts[0] will hold className and classParts[1] will hold classProb
-                String[] classParts = classesArray[i].split("="); 
-                // Add classification class to the evidence
-                String key = classParts[0];
-                if (key.equals(AI_CLASSIFICATION_LABEL_ATTR)) {
-                    evidence.setExtraAttribute(key, classParts[1]);
-                } else {
-                    evidence.setExtraAttribute(key, Double.parseDouble(classParts[1]));
-                }
-            }
+            // Add classification classes and label to the evidence
+            setClassification(evidence, classesProb);
             skipDuplicatesCount.incrementAndGet();
             return;
         }
@@ -935,13 +932,48 @@ public class RemoteImageClassifierTask extends AbstractTask {
     }
 
     /**
+     * Parses a cached classification, a String holding className=classProb pairs.
+     * Returns null if there is no valid classification.
+     */
+    private static Map<String, Double> parseClassification(String classes) {
+        if (classes == null || classes.isEmpty()) {
+            return null;
+        }
+        Map<String, Double> classesProb = new HashMap<>();
+        try {
+            for (String classPair : classes.split(";")) {
+                // classParts[0] will hold className and classParts[1] will hold classProb
+                String[] classParts = classPair.split("=");
+                classesProb.put(classParts[0], Double.parseDouble(classParts[1]));
+            }
+        } catch (RuntimeException e) {
+            logger.warn("Invalid cached classification: {}", classes);
+            return null;
+        }
+        return classesProb;
+    }
+
+    /**
+     * Adds the classes probabilities and the label based on them to the evidence.
+     */
+    private void setClassification(IItem evidence, Map<String, Double> classesProb) {
+        for (Map.Entry<String, Double> entry : classesProb.entrySet()) {
+            evidence.setExtraAttribute(entry.getKey(), entry.getValue());
+        }
+        String label = getLabel(classesProb);
+        if (label != null) {
+            evidence.setExtraAttribute(AI_CLASSIFICATION_LABEL_ATTR, label);
+        }
+    }
+
+    /**
      * Return the label to be assigned base on probabilities of each class. Null if
      * no label should be assigned, because no class probability reached the minimum
      * threshold.
      */
-    private String getLabel(ResultItem res) {
+    private String getLabel(Map<String, Double> classesProb) {
         for (String className : classesName) {
-            Double prob = res.getClassProb(className);
+            Double prob = classesProb.get(className);
             if (prob != null && prob >= labelingThreshold) {
                 return labelNames.get(className);
             }

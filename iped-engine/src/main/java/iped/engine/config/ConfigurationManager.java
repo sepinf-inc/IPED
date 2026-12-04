@@ -93,6 +93,7 @@ public class ConfigurationManager implements ObjectManager<Configurable<?>> {
         return result;
     }
 
+    @SuppressWarnings("unchecked")
     public <T extends Configurable<?>> T findObject(Class<T> clazz) {
         for (Configurable<?> configurable : singleton.loadedConfigurables.keySet()) {
             if (configurable.getClass().equals(clazz)) {

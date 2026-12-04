@@ -53,8 +53,11 @@ import org.apache.tika.sax.RecursiveParserWrapperHandler;
 import org.apache.tika.sax.TeeContentHandler;
 import org.apache.tika.utils.ProcessUtils;
 import org.apache.tika.utils.SystemUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.xml.sax.ContentHandler;
 
+import iped.cache.ICacheProvider;
 import iped.parsers.fork.MemoryURLStreamHandlerFactory.MemoryURLStreamHandler;
 import iped.parsers.fork.MemoryURLStreamHandlerFactory.MemoryURLStreamHandler.MemoryURLConnection;
 import iped.parsers.fork.MemoryURLStreamHandlerFactory.MemoryURLStreamHandler.MemoryURLStreamRecord;
@@ -63,6 +66,9 @@ import iped.parsers.util.ItemInfo;
 import iped.parsers.util.OCROutputFolder;
 
 class ForkClient {
+
+    private static Logger logger = LoggerFactory.getLogger(ForkClient.class);
+
     private static AtomicInteger CLIENT_COUNTER = new AtomicInteger(0);
 
     private final List<ForkResource> resources = new ArrayList<>();
@@ -345,6 +351,13 @@ class ForkClient {
                 contextProxy.set(EmbeddedDocumentExtractor.class, new EmbeddedDocumentExtractorProxy(n));
             } else
                 contextProxy.set(EmbeddedDocumentExtractor.class, extractor);
+
+            // the cache of this process is used by the forked process
+            ICacheProvider cacheProvider = ((ParseContext) object).get(ICacheProvider.class);
+            if (cacheProvider != null) {
+                contextProxy.set(ICacheProvider.class, new CacheProviderProxy(resources.size()));
+                resources.add(new CacheProviderResource(cacheProvider));
+            }
             object = contextProxy;
         }
 
@@ -352,8 +365,9 @@ class ForkClient {
             ForkObjectInputStream.sendObject(object, output);
         } catch (NotSerializableException nse) {
             // Build a more friendly error message for this
-            throw new TikaException(
-                    "Unable to serialize " + object.getClass().getSimpleName() + " to pass to the Forked Parser", nse);
+            String msg = "Unable to serialize " + object.getClass().getSimpleName() + " to pass to the Forked Parser";
+            logger.error(msg, nse);
+            throw new TikaException(msg, nse);
         }
 
         waitForResponse(resources);
