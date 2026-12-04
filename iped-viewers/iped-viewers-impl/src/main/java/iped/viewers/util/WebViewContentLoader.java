@@ -11,14 +11,18 @@ import java.io.Reader;
 import java.io.StringReader;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.net.URLConnection;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.Base64;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.parser.html.charsetdetector.StandardHtmlEncodingDetector;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.w3c.dom.Document;
 
 import javafx.scene.web.WebEngine;
@@ -38,11 +42,19 @@ import javafx.scene.web.WebEngine;
  */
 public class WebViewContentLoader {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(WebViewContentLoader.class);
+
     /**
-     * Only inline content and local resources. No scheme used to reach the network
-     * is listed, so they are blocked for all kinds of resources.
+     * Only inline content. No scheme used to reach the network is listed, so they
+     * are blocked for all kinds of resources. File URLs are not allowed either: on
+     * Windows a file URL with a host (file://host/share/...) is a network share,
+     * which JavaFX accesses before loading it, possibly sending the credentials of
+     * the user. A policy can't allow local files only, local resources must be
+     * written as data URIs, see {@link #toDataUri(File, String)}.
      */
-    public static final String CONTENT_SECURITY_POLICY = "default-src 'unsafe-inline' 'unsafe-eval' data: blob: file:; form-action 'none'";
+    public static final String CONTENT_SECURITY_POLICY = "default-src 'unsafe-inline' 'unsafe-eval' data: blob:; form-action 'none'";
+
+    private static final Pattern MIME_TYPE = Pattern.compile("[\\w.+-]+/[\\w.+-]+");
 
     // no doctype, the one of the written HTML (or its absence) defines the rendering mode
     private static final String SHELL_HTML = "<html><head><meta http-equiv=\"Content-Security-Policy\" content=\""
@@ -93,6 +105,33 @@ public class WebViewContentLoader {
             shellFile = file;
         }
         return shellFile;
+    }
+
+    /**
+     * @param mimeType
+     *            type of the file, detected from its content if null or invalid.
+     * @return a data URI with the content of a local file, to be referenced by the
+     *         HTML (e.g. an inline image of an email), as file URLs are blocked. An
+     *         empty string if the file can't be read.
+     */
+    public static String toDataUri(File file, String mimeType) {
+        byte[] bytes;
+        try {
+            bytes = Files.readAllBytes(file.toPath());
+            if (mimeType != null) {
+                mimeType = mimeType.split(";", 2)[0].trim();
+            }
+            if (mimeType == null || !MIME_TYPE.matcher(mimeType).matches()) {
+                mimeType = URLConnection.guessContentTypeFromStream(new ByteArrayInputStream(bytes));
+            }
+        } catch (IOException e) {
+            LOGGER.warn("Error reading local resource of html " + file, e);
+            return "";
+        }
+        if (mimeType == null) {
+            mimeType = "application/octet-stream";
+        }
+        return "data:" + mimeType + ";base64," + Base64.getEncoder().encodeToString(bytes);
     }
 
     /** @return if the shell document is the one loaded at this location. */

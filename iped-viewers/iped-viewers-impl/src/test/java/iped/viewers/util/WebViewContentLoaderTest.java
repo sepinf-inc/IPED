@@ -10,6 +10,7 @@ import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 
 import org.junit.Rule;
@@ -175,6 +176,32 @@ public class WebViewContentLoaderTest {
     @Test
     public void testEmptyFile() throws IOException {
         assertTrue(readChunks(write(new byte[0]), 16).isEmpty());
+    }
+
+    @Test
+    public void testPolicyBlocksFileUrls() {
+        // on Windows file://host/... is a network share
+        assertFalse(WebViewContentLoader.CONTENT_SECURITY_POLICY.contains("file:"));
+    }
+
+    @Test
+    public void testDataUri() throws IOException {
+        byte[] png = Base64.getDecoder().decode(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==");
+        String base64 = Base64.getEncoder().encodeToString(png);
+        File image = write(png);
+
+        assertEquals("data:image/jpeg;base64," + base64, WebViewContentLoader.toDataUri(image, "image/jpeg"));
+        // parameters are removed
+        assertEquals("data:image/png;base64," + base64,
+                WebViewContentLoader.toDataUri(image, "image/png; name=\"a.png\""));
+        // detected from the content when missing or invalid, e.g. could end the attribute
+        assertEquals("data:image/png;base64," + base64, WebViewContentLoader.toDataUri(image, null));
+        assertEquals("data:image/png;base64," + base64, WebViewContentLoader.toDataUri(image, "image/x\" onerror=\"x"));
+        assertEquals("data:application/octet-stream;base64,AQID",
+                WebViewContentLoader.toDataUri(write(new byte[] { 1, 2, 3 }), null));
+        // not readable
+        assertEquals("", WebViewContentLoader.toDataUri(new File(folder.getRoot(), "missing.png"), "image/png"));
     }
 
 }
