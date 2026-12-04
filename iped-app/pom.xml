@@ -13,6 +13,7 @@
     <properties>
     	<release.dir>${project.parent.build.directory}/release/iped-${project.version}</release.dir>
     	<parent.root>${resources.dir}/../..</parent.root>
+        <skipSleuthkitDlls>false</skipSleuthkitDlls>
         <!-- the external tools of the parsers go into the release: see the pluginManagement of the parent pom -->
         <tools.unpack.phase>package</tools.unpack.phase>
         <tools.windows.skip>false</tools.windows.skip>
@@ -148,6 +149,7 @@
                             <goal>unpack</goal>
                         </goals>
                         <configuration>
+                            <skip>${skipSleuthkitDlls}</skip>
                             <artifactItems>
                                 <artifactItem>
                                     <groupId>org.sleuthkit</groupId>
