@@ -1,11 +1,11 @@
 package iped.engine.graph;
 
+import iped.utils.JavaExecutable;
 import iped.utils.JvmFlags;
 import iped.utils.CharsetUtil;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileFilter;
-import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -76,7 +76,7 @@ public class GraphImportRunner {
 
         List<String> args = new ArrayList<>();
 
-        args.add(getJreExecutable().getAbsolutePath());
+        args.add(JavaExecutable.getPath());
         args.addAll(JvmFlags.forGraphImport());
         args.add("-cp");
         try {
@@ -154,32 +154,6 @@ public class GraphImportRunner {
             return pathname.getName().startsWith(ARGS_FILE_NAME) && !pathname.getName().equals(ARGS_FILE_NAME + ".txt");
         }
 
-    }
-
-    private boolean isWindows() {
-        String os = System.getProperty("os.name");
-        if (os == null) {
-            throw new IllegalStateException("os.name");
-        }
-        os = os.toLowerCase();
-        return os.startsWith("windows");
-    }
-
-    private File getJreExecutable() throws FileNotFoundException {
-        String jreDirectory = System.getProperty("java.home");
-        if (jreDirectory == null) {
-            throw new IllegalStateException("java.home");
-        }
-        File exe;
-        if (isWindows()) {
-            exe = new File(jreDirectory, "bin/java.exe");
-        } else {
-            exe = new File(jreDirectory, "bin/java");
-        }
-        if (!exe.isFile()) {
-            throw new FileNotFoundException(exe.toString());
-        }
-        return exe;
     }
 
 }
