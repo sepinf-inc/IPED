@@ -236,10 +236,6 @@ public class MapCanvasOpenStreet extends AbstractMapCanvas {
         }
     }
 
-    private static boolean isGoogleUrl(String url) {
-        return url != null && url.contains("googleapis");
-    }
-
     public String getMainHtml() throws IOException {
         if(this.url == null) {
             setUrl(JMapOptionsPane.getSavedTilesSourceURL());
@@ -264,7 +260,7 @@ public class MapCanvasOpenStreet extends AbstractMapCanvas {
 
         // Google scripts are only loaded in Google mode, so other tile servers don't
         // make requests to Google (they are blocked by WebKitNetworkGuard)
-        googleScriptsLoaded = isGoogleUrl(url);
+        googleScriptsLoaded = JMapOptionsPane.isGoogleMapsUrl(url);
         if (googleScriptsLoaded) {
             String apikey = JMapOptionsPane.getGoogleAPIKey();
             // GoogleMutant 0.15.0 is the last version compatible with Leaflet 1.x
@@ -563,7 +559,7 @@ public class MapCanvasOpenStreet extends AbstractMapCanvas {
         if (url.contains("googleapis") && url.contains("key") && !url.substring(url.indexOf("key=")).equals(lastGoogleApiKey)) {
             lastGoogleApiKey = url.substring(url.indexOf("key="));
             return true;
-        } else if (isGoogleUrl(url) && !googleScriptsLoaded) {
+        } else if (JMapOptionsPane.isGoogleMapsUrl(url) && !googleScriptsLoaded) {
             // current page has no Google scripts, reload it
             return true;
         } else {

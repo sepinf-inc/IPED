@@ -237,10 +237,6 @@ public class AppMapPanel extends JPanel implements Consumer<Object[]> {
     /** tile server currently allowed, to remove it when another one is chosen */
     private static String allowedTilesSourceURL;
 
-    private static boolean isGoogleMaps(String tilesSourceURL) {
-        return tilesSourceURL.contains("googleapis");
-    }
-
     private static synchronized void allowMapNetworkAccess(String tilesSourceURL) {
         WebKitNetworkGuard.allow(LEAFLET_FILES);
         if (tilesSourceURL.equals(allowedTilesSourceURL)) {
@@ -248,15 +244,15 @@ public class AppMapPanel extends JPanel implements Consumer<Object[]> {
         }
         if (allowedTilesSourceURL != null) {
             // do not keep the previous tile server allowed until the application is closed
-            if (isGoogleMaps(allowedTilesSourceURL)) {
-                if (!isGoogleMaps(tilesSourceURL)) {
+            if (JMapOptionsPane.isGoogleMapsUrl(allowedTilesSourceURL)) {
+                if (!JMapOptionsPane.isGoogleMapsUrl(tilesSourceURL)) {
                     WebKitNetworkGuard.disallow(GOOGLE_MAPS_FILES);
                 }
             } else {
                 WebKitNetworkGuard.disallowUrlTemplate(allowedTilesSourceURL);
             }
         }
-        if (isGoogleMaps(tilesSourceURL)) {
+        if (JMapOptionsPane.isGoogleMapsUrl(tilesSourceURL)) {
             WebKitNetworkGuard.allow(GOOGLE_MAPS_FILES);
         } else {
             WebKitNetworkGuard.allowUrlTemplate(tilesSourceURL);
