@@ -113,6 +113,7 @@ import org.slf4j.LoggerFactory;
 import iped.data.IItem;
 import iped.io.IStreamSource;
 import iped.io.SeekableInputStream;
+import iped.utils.CharsetUtil;
 import iped.utils.IOUtil;
 import iped.utils.SeekableFileInputStream;
 import iped.utils.UiUtil;
@@ -233,6 +234,9 @@ public class HexViewerPlus extends AbstractViewer implements KeyListener, MouseL
         selecao_final = new CustomTextField();
 
         codeArea = new CodeArea();
+        // CodeArea starts with the default charset, always UTF-8 since Java 18: use the OS one
+        // (e.g. windows-1252) as before, a single byte charset shows text inside binary data
+        codeArea.setCharset(CharsetUtil.NATIVE);
         preferredCharset = codeArea.getCharset();
         codeArea.setHandleClipboard(true);
         codeArea.setEditationAllowed(EditationAllowed.READ_ONLY);

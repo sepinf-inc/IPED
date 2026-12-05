@@ -17,7 +17,9 @@ import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Map.Entry;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -188,13 +190,14 @@ public class Bootstrap {
             // computed for this runtime and the classes need at least its version
             String javaBin = JavaExecutable.getPath();
 
+            Map<String, String> childEnv = new HashMap<>();
             List<String> cmd = new ArrayList<>();
             cmd.addAll(Arrays.asList(javaBin, "-cp", classpath));
             cmd.addAll(heapArgs);
             cmd.addAll(getCurrentJVMArgs());
             cmd.addAll(getCustomJVMArgs());
             cmd.addAll(getSystemProperties());
-            cmd.addAll(getTempDirArgs());
+            cmd.addAll(getTempDirArgs(childEnv));
             // The output of the child process is piped to this one, use a fixed encoding in
             // both sides: its System.out would use the OS charset and log4j the default one.
             cmd.add("-Dstdout.encoding=" + CHILD_OUTPUT_CHARSET.name());
@@ -212,6 +215,7 @@ public class Bootstrap {
             ProcessBuilder pb = new ProcessBuilder();
             // pb.directory(directory)
             pb.command(cmd);
+            pb.environment().putAll(childEnv);
 
             Process process = pb.start();
             System.setProperty(StartUpControl.ipedChildProcessPID, String.valueOf(process.pid()));
@@ -293,12 +297,25 @@ public class Bootstrap {
     }
 
     /**
-     * Creates the temp folder of the child process and returns the JVM arguments
-     * that make it its java.io.tmpdir. It must be given in the command line:
-     * since Java 21 the JVM reads java.io.tmpdir only at startup, changing it
-     * later does not change where File.createTempFile() creates its files.
+     * Decodes the system properties passed encoded by getTempDirArgs(). Called first
+     * by the main method of the child process.
      */
-    private static List<String> getTempDirArgs() throws IOException {
+    public static void decodeChildSystemProperties() {
+        UnicodeArgs.decodeSystemProperties(LocalConfig.SYS_PROP_IPED_TEMP, "java.io.basetmpdir");
+    }
+
+    /**
+     * Creates the temp folder of the child process and returns the JVM arguments
+     * that make it its java.io.tmpdir. It must be given at JVM startup: since
+     * Java 21 the JVM reads java.io.tmpdir only at startup, changing it later
+     * does not change where File.createTempFile() creates its files.
+     * <p>
+     * If the path has characters the command line would replace by '?' (see
+     * {@link UnicodeArgs}), java.io.tmpdir is set through the TMP and TEMP
+     * environment variables of the child instead, from which the JVM computes it
+     * on Windows, and the other properties are passed encoded.
+     */
+    private static List<String> getTempDirArgs(Map<String, String> childEnv) throws IOException {
         UTF8Properties localConfig = new UTF8Properties();
         File localConfigFile = new File(Configuration.getInstance().appRoot, LocalConfig.CONFIG_FILE);
         if (localConfigFile.exists()) {
@@ -310,10 +327,18 @@ public class Bootstrap {
         }
         // cleaned when the child process ends, even if it never reports its temp folder
         subProcessTempFolder = ipedTemp;
-        return Arrays.asList( //
-                "-Djava.io.tmpdir=" + ipedTemp.getAbsolutePath(), //
-                "-D" + LocalConfig.SYS_PROP_IPED_TEMP + "=" + ipedTemp.getAbsolutePath(), //
-                "-Djava.io.basetmpdir=" + System.getProperty("java.io.basetmpdir"));
+        String tempPath = ipedTemp.getAbsolutePath();
+        List<String> args = new ArrayList<>();
+        if (UnicodeArgs.canPassOnCommandLine(tempPath) || !SystemUtils.IS_OS_WINDOWS) {
+            args.add("-Djava.io.tmpdir=" + tempPath);
+        } else {
+            childEnv.put("TMP", tempPath);
+            childEnv.put("TEMP", tempPath);
+        }
+        // decoded by the child, see UnicodeArgs.decodeSystemProperties()
+        args.add(UnicodeArgs.systemPropertyArg(LocalConfig.SYS_PROP_IPED_TEMP, tempPath));
+        args.add(UnicodeArgs.systemPropertyArg("java.io.basetmpdir", System.getProperty("java.io.basetmpdir")));
+        return args;
     }
 
     private static List<String> getSystemProperties() {

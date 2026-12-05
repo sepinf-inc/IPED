@@ -196,6 +196,30 @@ public final class UnicodeArgs {
     }
 
     /**
+     * @return a -D argument for a child JVM, with the value encoded if it would
+     *         not reach the child intact, see {@link #decodeSystemProperties}
+     */
+    public static String systemPropertyArg(String key, String value) {
+        if (value == null) {
+            value = ""; //$NON-NLS-1$
+        }
+        return "-D" + key + "=" + (canPassOnCommandLine(value) ? value : encode(value)); //$NON-NLS-1$ //$NON-NLS-2$
+    }
+
+    /**
+     * Decodes the system properties passed by {@link #systemPropertyArg}. Must be
+     * called at startup, before they are read.
+     */
+    public static void decodeSystemProperties(String... keys) {
+        for (String key : keys) {
+            String value = System.getProperty(key);
+            if (value != null && value.startsWith(ENCODED_ARG_PREFIX)) {
+                System.setProperty(key, decode(new String[] { value })[0]);
+            }
+        }
+    }
+
+    /**
      * @return true if the text can be passed to a child process in the command
      *         line (e.g. as a -D system property) without being changed
      */

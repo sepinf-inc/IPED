@@ -100,7 +100,8 @@ public class AppMain {
     File libDir;
 
     public static void main(String[] args) {
-        // BootstrapUI passes arguments with characters the launcher would lose encoded
+        // BootstrapUI passes arguments and properties with characters the launcher would lose encoded
+        Bootstrap.decodeChildSystemProperties();
         args = UnicodeArgs.decode(UnicodeArgs.recoverWindowsArgs(args, Collections.singleton(AppMain.class.getName())));
 
         // Start up control client should be is created as soon as possible

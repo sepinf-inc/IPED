@@ -95,4 +95,24 @@ public class UnicodeArgsTest {
                 UnicodeArgs.decode(new String[] { UnicodeArgs.ENCODED_ARG_PREFIX + "%%%" }));
         assertEquals(Arrays.asList("plain"), Arrays.asList(UnicodeArgs.decode(new String[] { "plain" })));
     }
+
+    @Test
+    public void testSystemPropertiesRoundTrip() {
+        String key = "iped.test.unicodeargs";
+        String[] values = { "C:\\temp\\plain", "C:\\Users\\\u041f\u0440\u0438\u0432\u0435\u0442\\\u4e2d\u6587\\iped-temp1" };
+        try {
+            for (String value : values) {
+                String arg = UnicodeArgs.systemPropertyArg(key, value);
+                assertTrue(arg.startsWith("-D" + key + "="));
+                // what the child JVM receives if the arg is kept intact by the command line
+                String received = arg.substring(("-D" + key + "=").length());
+                assertTrue("passed value must survive the command line", UnicodeArgs.canPassOnCommandLine(received));
+                System.setProperty(key, received);
+                UnicodeArgs.decodeSystemProperties(key);
+                assertEquals(value, System.getProperty(key));
+            }
+        } finally {
+            System.clearProperty(key);
+        }
+    }
 }

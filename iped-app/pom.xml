@@ -663,6 +663,25 @@
                             </resources>
                         </configuration>
                     </execution>
+                    <!-- COPY FILES ADDED TO THE BUNDLED JRE (e.g. lib/fontconfig.properties). In the package
+                         phase and declared after download-jre: check-jre deletes an outdated jre folder and
+                         download-jre unpacks a new one, so files copied before would be lost. -->
+                    <execution>
+                        <id>copy-jre-files</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>copy-resources</goal>
+                        </goals>
+                        <configuration>
+                            <outputDirectory>${release.dir}/jre</outputDirectory>
+                            <resources>
+                                <resource>
+                                    <directory>${resources.dir}/jre</directory>
+                                    <filtering>false</filtering>
+                                </resource>
+                            </resources>
+                        </configuration>
+                    </execution>
                     <!-- COPY LOCALIZATION FOLDER -->
                     <execution>
                         <id>copy-localization</id>

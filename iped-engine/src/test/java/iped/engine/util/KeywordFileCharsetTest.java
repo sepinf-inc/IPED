@@ -10,6 +10,8 @@ import java.util.Arrays;
 
 import org.junit.Test;
 
+import iped.utils.CharsetUtil;
+
 public class KeywordFileCharsetTest {
 
     private static final String TEXT = "москве\n这是什么\nação\n🎉";
@@ -36,11 +38,21 @@ public class KeywordFileCharsetTest {
 
     @Test
     public void testLegacyListsInWindows1252StillWork() {
-        // not valid UTF-8: decoded with the platform charset, or windows-1252 if the platform is UTF-8
+        // not valid UTF-8: decoded with the OS charset, or windows-1252 if the OS charset is UTF-8
         byte[] legacy = "ação\ncafé".getBytes(Charset.forName("windows-1252"));
-        Charset expected = StandardCharsets.UTF_8.equals(Charset.defaultCharset()) ? Charset.forName("windows-1252")
-                : Charset.defaultCharset();
+        Charset expected = StandardCharsets.UTF_8.equals(CharsetUtil.NATIVE) ? Charset.forName("windows-1252")
+                : CharsetUtil.NATIVE;
         assertEquals(new String(legacy, expected), Util.decodeTextDetectingCharset(legacy));
+    }
+
+    @Test
+    public void testLegacyListsInTheOsCharset() {
+        // e.g. a list saved by Notepad on a Russian Windows: the OS charset, not the default one (UTF-8 since Java 18)
+        Charset cp1251 = Charset.forName("windows-1251");
+        assertEquals("москве", Util.decodeTextDetectingCharset("москве".getBytes(cp1251), cp1251));
+        // OS charset UTF-8 (e.g. Linux) and the bytes are not UTF-8
+        assertEquals("ação", Util.decodeTextDetectingCharset("ação".getBytes(Charset.forName("windows-1252")),
+                StandardCharsets.UTF_8));
     }
 
     @Test
