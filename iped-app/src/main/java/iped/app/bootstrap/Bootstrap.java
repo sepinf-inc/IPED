@@ -3,6 +3,7 @@ package iped.app.bootstrap;
 import iped.utils.JavaExecutable;
 import iped.utils.JvmFlags;
 import iped.utils.CharsetUtil;
+import iped.utils.ChildProcessArgs;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
@@ -328,13 +329,7 @@ public class Bootstrap {
         // cleaned when the child process ends, even if it never reports its temp folder
         subProcessTempFolder = ipedTemp;
         String tempPath = ipedTemp.getAbsolutePath();
-        List<String> args = new ArrayList<>();
-        if (UnicodeArgs.canPassOnCommandLine(tempPath) || !SystemUtils.IS_OS_WINDOWS) {
-            args.add("-Djava.io.tmpdir=" + tempPath);
-        } else {
-            childEnv.put("TMP", tempPath);
-            childEnv.put("TEMP", tempPath);
-        }
+        List<String> args = new ArrayList<>(ChildProcessArgs.tempDirArgs(tempPath, childEnv));
         // decoded by the child, see UnicodeArgs.decodeSystemProperties()
         args.add(UnicodeArgs.systemPropertyArg(LocalConfig.SYS_PROP_IPED_TEMP, tempPath));
         args.add(UnicodeArgs.systemPropertyArg("java.io.basetmpdir", System.getProperty("java.io.basetmpdir")));

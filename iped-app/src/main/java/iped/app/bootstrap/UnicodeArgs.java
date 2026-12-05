@@ -2,14 +2,13 @@ package iped.app.bootstrap;
 
 import java.nio.charset.Charset;
 import java.nio.charset.CharsetEncoder;
-import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Base64;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Supplier;
+
+import iped.utils.ChildProcessArgs;
 
 /**
  * Keeps command line arguments with any Unicode character intact.
@@ -23,11 +22,12 @@ import java.util.function.Supplier;
  * <p>
  * {@link #recoverWindowsArgs} reads the original arguments from the operating
  * system and {@link #encodeForChildProcess}/{@link #decode} pass them to the
- * processing JVM started by {@link Bootstrap} in an ASCII only form.
+ * processing JVM started by {@link Bootstrap} in an ASCII only form, with
+ * {@link ChildProcessArgs}, which the other child JVMs of IPED use too.
  */
 public final class UnicodeArgs {
 
-    public static final String ENCODED_ARG_PREFIX = "iped-b64:";
+    public static final String ENCODED_ARG_PREFIX = ChildProcessArgs.ENCODED_PREFIX;
 
     private static final boolean IS_WINDOWS = System.getProperty("os.name", "").toLowerCase(Locale.ROOT)
             .startsWith("windows");
@@ -162,38 +162,20 @@ public final class UnicodeArgs {
      * Windows, wildcards.
      */
     public static List<String> encodeForChildProcess(List<String> args) {
-        CharsetEncoder encoder = commandLineCharset().newEncoder();
-        List<String> result = new ArrayList<>(args.size());
-        for (String arg : args) {
-            result.add(needsEncoding(arg, encoder, IS_WINDOWS) ? encode(arg) : arg);
-        }
-        return result;
+        return ChildProcessArgs.encodeArgs(args);
     }
 
     static boolean needsEncoding(String arg, CharsetEncoder encoder, boolean windows) {
-        return arg.startsWith(ENCODED_ARG_PREFIX) || !encoder.canEncode(arg)
-                || (windows && (arg.indexOf('*') >= 0 || arg.indexOf('?') >= 0));
+        return ChildProcessArgs.needsEncoding(arg, encoder, windows);
     }
 
     static String encode(String arg) {
-        return ENCODED_ARG_PREFIX
-                + Base64.getUrlEncoder().withoutPadding().encodeToString(arg.getBytes(StandardCharsets.UTF_8));
+        return ChildProcessArgs.encode(arg);
     }
 
     /** Decodes the arguments encoded by {@link #encodeForChildProcess}. */
     public static String[] decode(String[] args) {
-        String[] result = args.clone();
-        for (int i = 0; i < result.length; i++) {
-            if (result[i].startsWith(ENCODED_ARG_PREFIX)) {
-                try {
-                    byte[] bytes = Base64.getUrlDecoder().decode(result[i].substring(ENCODED_ARG_PREFIX.length()));
-                    result[i] = new String(bytes, StandardCharsets.UTF_8);
-                } catch (IllegalArgumentException e) {
-                    // not encoded by us, keep it
-                }
-            }
-        }
-        return result;
+        return ChildProcessArgs.decodeArgs(args);
     }
 
     /**
@@ -201,10 +183,7 @@ public final class UnicodeArgs {
      *         reach the child intact, see {@link #decodeSystemProperties}
      */
     public static String systemPropertyArg(String key, String value) {
-        if (value == null) {
-            value = "";
-        }
-        return "-D" + key + "=" + (canPassOnCommandLine(value) ? value : encode(value));
+        return ChildProcessArgs.systemPropertyArg(key, value);
     }
 
     /**
@@ -212,12 +191,7 @@ public final class UnicodeArgs {
      * called at startup, before they are read.
      */
     public static void decodeSystemProperties(String... keys) {
-        for (String key : keys) {
-            String value = System.getProperty(key);
-            if (value != null && value.startsWith(ENCODED_ARG_PREFIX)) {
-                System.setProperty(key, decode(new String[] { value })[0]);
-            }
-        }
+        ChildProcessArgs.decodeSystemProperties(keys);
     }
 
     /**
@@ -225,19 +199,11 @@ public final class UnicodeArgs {
      *         (e.g. as a -D system property) without being changed
      */
     public static boolean canPassOnCommandLine(String text) {
-        return commandLineCharset().newEncoder().canEncode(text);
+        return ChildProcessArgs.canPassOnCommandLine(text);
     }
 
     /** Charset used by the JVM to decode command line arguments. */
     static Charset commandLineCharset() {
-        String name = System.getProperty("sun.jnu.encoding");
-        if (name != null) {
-            try {
-                return Charset.forName(name);
-            } catch (IllegalArgumentException e) {
-                // fall back to the default
-            }
-        }
-        return Charset.defaultCharset();
+        return ChildProcessArgs.commandLineCharset();
     }
 }
