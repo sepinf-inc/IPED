@@ -489,6 +489,25 @@ def processar_imagem(item):
         return get_tensor_from_path_or_bytes(file_path, None)       
             
     except Exception as e:           
+        # formats not decoded here (like HEIC) have a view image created by IPED
+        try:
+            viewFile = item.getViewFile()
+            if viewFile is not None and viewFile.exists():
+                logger.debug(f"CSAMDetector: Using the view file of {item.getPath()}: {e}")
+                return get_tensor_from_path_or_bytes(viewFile.getAbsolutePath(), None)
+            elif item.hasPreview():
+                # read the preview bytes directly, without exporting them to a temp file
+                from iped.engine.preview import PreviewRepositoryManager
+                stream = PreviewRepositoryManager.get(moduleDir).readPreview(item, False)
+                try:
+                    image_bytes = convertJavaByteArray(stream.readAllBytes())
+                finally:
+                    stream.close()
+                logger.debug(f"CSAMDetector: Using the preview of {item.getPath()}: {e}")
+                return get_tensor_from_path_or_bytes(None, image_bytes)
+        except Exception as view_e:
+            logger.warn(f"CSAMDetector: Error processing view image of {item.getPath()}: {view_e}")
+
         logger.warn(f"CSAMDetector: Error processing image {item.getPath()}, trying thumbnail... {e}")
         
         try:
@@ -596,7 +615,14 @@ def softmax(x, axis=-1):
     return e_x / e_x.sum(axis=axis, keepdims=True)
     
 def convertJavaByteArray(byteArray):
-    return bytes(b % 256 for b in byteArray)    
+    if len(byteArray) == 0:
+        return b''
+    try:
+        # a direct buffer is exposed to python by the buffer protocol, what is much faster than converting byte by byte
+        return bytes(memoryview(javaConverter.toDirectBuffer(byteArray)))
+    except Exception:
+        # IPED versions without the converter method
+        return bytes(b % 256 for b in byteArray)
 
 def supported(item):
     supported = (

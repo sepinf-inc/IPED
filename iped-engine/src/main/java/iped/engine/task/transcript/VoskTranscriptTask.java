@@ -19,6 +19,11 @@ import org.vosk.LibVosk;
 import org.vosk.Model;
 import org.vosk.Recognizer;
 
+import com.sun.jna.Native;
+import com.sun.jna.NativeLibrary;
+import com.sun.jna.Platform;
+import com.sun.jna.Pointer;
+
 import iped.engine.config.Configuration;
 import iped.engine.config.ConfigurationManager;
 import iped.exception.IPEDException;
@@ -105,7 +110,7 @@ public class VoskTranscriptTask extends AbstractTranscriptTask {
             byte[] buf = new byte[(int) Math.min(tmpFile.length(), 1 << 16)];
             while ((nbytes = ais.read(buf)) >= 0) {
                 if (recognizer.acceptWaveForm(buf, nbytes)) {
-                    TextScoreWords result = decodeFromJson(recognizer.getResult());
+                    TextScoreWords result = decodeFromJson(VoskResults.getResult(recognizer));
                     if (result != null) {
                         totalText.append(result.text);
                         totalScore += result.score;
@@ -116,7 +121,7 @@ public class VoskTranscriptTask extends AbstractTranscriptTask {
                 }
             }
 
-            TextScoreWords result = decodeFromJson(recognizer.getFinalResult());
+            TextScoreWords result = decodeFromJson(VoskResults.getFinalResult(recognizer));
             if (result != null) {
                 totalText.append(result.text);
                 totalScore += result.score;
@@ -135,13 +140,41 @@ public class VoskTranscriptTask extends AbstractTranscriptTask {
         return textAndScore;
     }
 
+    /**
+     * Vosk returns its results in UTF-8, but its Java binding declares them as
+     * String, which JNA decodes with the native encoding: on Windows that is not
+     * UTF-8 and some bytes can't be recovered from the decoded string. So the
+     * functions are mapped here returning the pointer, read as UTF-8.
+     */
+    private static class VoskResults {
+
+        static {
+            // The same library instance loaded by the binding of Vosk must be used, so it is asked
+            // with the same name and class loader. Otherwise JNA extracts the library from the jar
+            // and loads it again: two copies in the process abort the JVM when it exits.
+            String name = Platform.isWindows() ? "libvosk" : "vosk";
+            Native.register(VoskResults.class, NativeLibrary.getInstance(name, LibVosk.class.getClassLoader()));
+        }
+
+        private static native Pointer vosk_recognizer_result(Pointer recognizer);
+
+        private static native Pointer vosk_recognizer_final_result(Pointer recognizer);
+
+        static String getResult(Recognizer recognizer) {
+            return vosk_recognizer_result(recognizer.getPointer()).getString(0, StandardCharsets.UTF_8.name());
+        }
+
+        static String getFinalResult(Recognizer recognizer) {
+            return vosk_recognizer_final_result(recognizer.getPointer()).getString(0, StandardCharsets.UTF_8.name());
+        }
+    }
+
     private TextScoreWords decodeFromJson(String json) throws ParseException {
         // workaround for https://github.com/sepinf-inc/IPED/issues/1058
         json = fixJsonNumberFormatting(json);
 
-        String str = new String(json.getBytes(), StandardCharsets.UTF_8);
         JSONParser parser = new JSONParser();
-        JSONObject root = (JSONObject) parser.parse(str);
+        JSONObject root = (JSONObject) parser.parse(json);
         JSONArray array = (JSONArray) root.get("result");
         if (array == null || array.size() == 0) {
             return null;
