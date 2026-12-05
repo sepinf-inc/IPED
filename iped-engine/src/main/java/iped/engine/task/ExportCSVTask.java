@@ -42,6 +42,7 @@ import iped.engine.config.EnableTaskProperty;
 import iped.engine.localization.Messages;
 import iped.engine.lucene.analysis.CategoryTokenizer;
 import iped.engine.util.Util;
+import iped.utils.DateUtil;
 import iped.utils.HashValue;
 import iped.utils.IOUtil;
 
@@ -170,7 +171,7 @@ public class ExportCSVTask extends AbstractTask {
         if (date == null) {
             value = ""; //$NON-NLS-1$
         } else {
-            value = date.toString();
+            value = DateUtil.dateToString(date);
         }
         list.append("\"" + escape(value) + "\""); //$NON-NLS-1$ //$NON-NLS-2$
         list.append(SEPARATOR);
@@ -179,7 +180,7 @@ public class ExportCSVTask extends AbstractTask {
         if (date == null) {
             value = ""; //$NON-NLS-1$
         } else {
-            value = date.toString();
+            value = DateUtil.dateToString(date);
         }
         list.append("\"" + escape(value) + "\""); //$NON-NLS-1$ //$NON-NLS-2$
         list.append(SEPARATOR);
@@ -188,7 +189,7 @@ public class ExportCSVTask extends AbstractTask {
         if (date == null) {
             value = ""; //$NON-NLS-1$
         } else {
-            value = date.toString();
+            value = DateUtil.dateToString(date);
         }
         list.append("\"" + escape(value) + "\""); //$NON-NLS-1$ //$NON-NLS-2$
         list.append(SEPARATOR);

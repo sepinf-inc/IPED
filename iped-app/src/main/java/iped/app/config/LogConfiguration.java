@@ -5,6 +5,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.net.MalformedURLException;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -73,8 +74,9 @@ public class LogConfiguration {
             out = System.out;
             err = System.err;
             FileOutputStream fos = new FileOutputStream(logFile, true);
-            // UTF-8 like the log4j file appender writing to the same file
-            log = new PrintStream(new FilterOutputStream(fos, out, "IPED"), false, StandardCharsets.UTF_8.name()); //$NON-NLS-1$
+            // same encoding used by the log4j file appender
+            Charset charset = StandardCharsets.UTF_8;
+            log = new PrintStream(new FilterOutputStream(fos, out, "IPED", charset), false, charset);
             System.setOut(log);
             System.setErr(log);
 

@@ -36,7 +36,7 @@ public class Wav2Vec2TranscriptTask extends AbstractTranscriptTask {
     private static final String PING = "ping";
 
     protected static final int MAX_TRANSCRIPTIONS = 100000;
-    protected static final byte[] NEW_LINE = "\n".getBytes();
+    protected static final byte[] NEW_LINE = "\n".getBytes(StandardCharsets.US_ASCII);
 
     protected static volatile Integer numProcesses;
 
