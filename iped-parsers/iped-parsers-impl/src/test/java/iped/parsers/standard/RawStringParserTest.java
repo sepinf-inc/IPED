@@ -187,11 +187,17 @@ public class RawStringParserTest extends TestCase {
      * (null: option not set).
      */
     private static String extract(byte[] data, String encodings) throws IOException, SAXException, TikaException {
+        return extract(data, encodings, false);
+    }
+
+    private static String extract(byte[] data, String encodings, boolean filterRandomBytes)
+            throws IOException, SAXException, TikaException {
         String previous = encodings == null ? System.clearProperty(RawStringParser.ENCODINGS)
                 : System.setProperty(RawStringParser.ENCODINGS, encodings);
         try {
             ContentHandler handler = new BodyContentHandler(-1);
-            new RawStringParser().parse(new ByteArrayInputStream(data), handler, new Metadata(), new ParseContext());
+            new RawStringParser(filterRandomBytes).parse(new ByteArrayInputStream(data), handler, new Metadata(),
+                    new ParseContext());
             return handler.toString();
         } finally {
             if (previous == null) {
@@ -319,6 +325,26 @@ public class RawStringParserTest extends TestCase {
             String all = extract(data, RawStringParser.ALL);
             for (String s : strings) {
                 assertTrue(charset + ": " + all, all.contains(s));
+            }
+        }
+    }
+
+    @Test
+    public void testRawStringAcrossBufferBoundary() throws IOException, SAXException, TikaException {
+        // each string crosses the end of the first 128 KiB buffer of the parser,
+        // split inside a character
+        int boundary = 128 * 1024;
+        String[] strings = { "pneumonoultramicroscopicsilicovolcanoconiosis", "Достопримечательности",
+                "中华人民共和国国务院新闻办公室" };
+        Charset[] charsets = { StandardCharsets.US_ASCII, StandardCharsets.UTF_8, StandardCharsets.UTF_16LE };
+        for (int i = 0; i < strings.length; i++) {
+            byte[] bytes = strings[i].getBytes(charsets[i]);
+            byte[] data = new byte[3 * boundary];
+            System.arraycopy(bytes, 0, data, boundary - bytes.length / 2, bytes.length);
+            for (boolean filterRandomBytes : new boolean[] { false, true }) {
+                String text = extract(data, RawStringParser.ALL, filterRandomBytes);
+                assertTrue(charsets[i] + ", filterRandomBytes=" + filterRandomBytes + ": " + text,
+                        text.contains(strings[i]));
             }
         }
     }

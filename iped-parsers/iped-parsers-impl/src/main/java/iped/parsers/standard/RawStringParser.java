@@ -181,7 +181,9 @@ public class RawStringParser extends AbstractParser {
         int i = 0;
         do {
             int size = 0;
-            while ((i = stream.read(data, size, BUF_SIZE - size)) > 0) {
+            // stop at a full buffer: reading 0 bytes returns 0, which would be taken for
+            // skipped random data and end the strings at every buffer boundary
+            while (size < BUF_SIZE && (i = stream.read(data, size, BUF_SIZE - size)) > 0) {
                 size += i;
             }
             extractor.process(data, size);
