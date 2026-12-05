@@ -194,12 +194,12 @@ public class Wav2Vec2TranscriptTask extends AbstractTranscriptTask {
 
     /**
      * Runs Python in UTF-8 mode: by default its pipes use the Windows ANSI code
-     * page, so file paths with other characters are not decoded and transcripts
-     * in other alphabets cannot be written. Both ends must use UTF-8.
+     * page, so file paths with other characters are not decoded and transcripts in
+     * other alphabets cannot be written. Both ends must use UTF-8.
      */
     protected static void setPythonUTF8Mode(ProcessBuilder pb) {
-        pb.environment().put("PYTHONUTF8", "1"); //$NON-NLS-1$ //$NON-NLS-2$
-        pb.environment().put("PYTHONIOENCODING", "utf-8"); //$NON-NLS-1$ //$NON-NLS-2$
+        pb.environment().put("PYTHONUTF8", "1");
+        pb.environment().put("PYTHONIOENCODING", "utf-8");
     }
 
     protected void logInputStream(InputStream is) {

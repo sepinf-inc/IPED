@@ -300,10 +300,11 @@ public class Main {
      */
     public static void main(String[] args) {
 
-        // Bootstrap passes arguments and properties with characters the launcher would lose encoded
+        // Bootstrap passes arguments and properties with characters the launcher would
+        // lose encoded
         Bootstrap.decodeChildSystemProperties();
         args = UnicodeArgs.decode(UnicodeArgs.recoverWindowsArgs(args, Collections.singleton(Main.class.getName())));
-        System.setProperty(Statistics.JAVA_COMMAND_PROPERTY, Main.class.getName() + " " + String.join(" ", args)); //$NON-NLS-1$
+        System.setProperty(Statistics.JAVA_COMMAND_PROPERTY, Main.class.getName() + " " + String.join(" ", args));
 
         Main iped = new Main(args, true);
         PrintStream SystemOut = System.out; // this is redirected by LogConfiguration

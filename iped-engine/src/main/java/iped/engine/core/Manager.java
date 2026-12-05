@@ -783,7 +783,7 @@ public class Manager {
                     Messages.getString("Manager.FilteringKeywords")); //$NON-NLS-1$
             // the keyword list given by the user may be UTF-8 or in the platform charset
             ArrayList<String> palavras = Util.loadKeywordsDetectingCharset(
-                    new File(output.getAbsolutePath(), "palavras-chave.txt")); //$NON-NLS-1$
+                    new File(output.getAbsolutePath(), "palavras-chave.txt"));
 
             if (palavras.size() != 0) {
                 IPEDSource ipedCase = new IPEDSource(output.getParentFile());

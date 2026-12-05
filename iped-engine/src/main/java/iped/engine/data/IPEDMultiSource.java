@@ -178,8 +178,8 @@ public class IPEDMultiSource extends IPEDSource {
         analyzer = AppAnalyzer.get(analyzerVersion);
         analyzersByVersion.put(analyzerVersion, analyzer);
         if (analyzerVersions.size() > 1) {
-            LOGGER.warn("Cases were indexed with different text analysis versions {}. Queries are parsed with each " //$NON-NLS-1$
-                    + "of them and combined. Reprocess older cases for best results.", analyzerVersions); //$NON-NLS-1$
+            LOGGER.warn("Cases were indexed with different text analysis versions {}. Queries are parsed with each "
+                    + "of them and combined. Reprocess older cases for best results.", analyzerVersions);
         }
 
         LOGGER.info("Loaded " + cases.size() + " cases."); //$NON-NLS-1$ //$NON-NLS-2$

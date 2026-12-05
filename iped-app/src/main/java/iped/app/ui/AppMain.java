@@ -348,12 +348,12 @@ public class AppMain {
     }
 
     /**
-     * Updates the font configuration of the JRE copy in the user home when this
-     * JVM runs from it. iped.exe and IPED-SearchApp.exe prefer that copy to the
-     * bundled JRE, and a copy made by an older version lacks the font fallback
-     * list. A JVM reads that file when it first uses a font, so the update at the
-     * end of start() only takes effect in the next session: Bootstrap calls this
-     * before it draws on the splash screen and starts the child JVM.
+     * Updates the font configuration of the JRE copy in the user home when this JVM
+     * runs from it. iped.exe and IPED-SearchApp.exe prefer that copy to the bundled
+     * JRE, and a copy made by an older version lacks the font fallback list. A JVM
+     * reads that file when it first uses a font, so the update at the end of
+     * start() only takes effect in the next session: Bootstrap calls this before it
+     * draws on the splash screen and starts the child JVM.
      */
     public static void syncUserJreFontConfig(File bundledJrePath, File javaHome) {
         try {
@@ -371,11 +371,14 @@ public class AppMain {
                 syncJreFile(bundledJrePath, userJrePath, FONT_CONFIG_FILE);
             }
         } catch (Exception e) {
-            LoggerFactory.getLogger(AppMain.class).warn("Could not check the user JRE copy: {}", e.toString()); //$NON-NLS-1$
+            LoggerFactory.getLogger(AppMain.class).warn("Could not check the user JRE copy: {}", e.toString());
         }
     }
 
-    /** Copies a file from the bundled JRE to the user JRE copy if missing or different. */
+    /**
+     * Copies a file from the bundled JRE to the user JRE copy if missing or
+     * different.
+     */
     private static void syncJreFile(File bundledJrePath, File userJrePath, String relativePath) {
         try {
             File source = new File(bundledJrePath, relativePath);
@@ -385,7 +388,7 @@ public class AppMain {
                 Files.copy(source.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING);
             }
         } catch (Exception e) {
-            LoggerFactory.getLogger(AppMain.class).warn("Could not update {} in user JRE copy: {}", relativePath, //$NON-NLS-1$
+            LoggerFactory.getLogger(AppMain.class).warn("Could not update {} in user JRE copy: {}", relativePath,
                     e.toString());
         }
     }

@@ -56,9 +56,9 @@ public class RawStringParser extends AbstractParser {
     public static final String MIN_STRING_SIZE = "minRawStringSize"; //$NON-NLS-1$
 
     /** System property with the encodings to search: {@value #LATIN1} or {@value #ALL} */
-    public static final String ENCODINGS = "rawStrings"; //$NON-NLS-1$
-    public static final String LATIN1 = "latin1"; //$NON-NLS-1$
-    public static final String ALL = "all"; //$NON-NLS-1$
+    public static final String ENCODINGS = "rawStrings";
+    public static final String LATIN1 = "latin1";
+    public static final String ALL = "all";
 
     private static final Set<MediaType> SUPPORTED_TYPES = getTypes();
 

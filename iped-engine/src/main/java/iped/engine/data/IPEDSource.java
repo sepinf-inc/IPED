@@ -234,7 +234,7 @@ public class IPEDSource implements IIPEDSource {
 
             IndexSearcher.setMaxClauseCount(Integer.MAX_VALUE);
             analyzerVersion = readAnalyzerVersion(iw);
-            LOGGER.debug("Index text analysis version: {}", analyzerVersion); //$NON-NLS-1$
+            LOGGER.debug("Index text analysis version: {}", analyzerVersion);
             analyzer = AppAnalyzer.get(analyzerVersion);
 
             populateLuceneIdToIdMap();
@@ -848,7 +848,7 @@ public class IPEDSource implements IIPEDSource {
                 return AnalyzerVersion.fromCommitData(((DirectoryReader) reader).getIndexCommit().getUserData());
             }
         } catch (IOException e) {
-            LOGGER.warn("Error reading index analysis version, using legacy one", e); //$NON-NLS-1$
+            LOGGER.warn("Error reading index analysis version, using legacy one", e);
         }
         return AnalyzerVersion.LEGACY;
     }

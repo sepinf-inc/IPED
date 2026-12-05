@@ -114,7 +114,7 @@ public class QueryBuilder {
     }
 
     private static boolean[] buildFoldsToQuerySyntax() {
-        String syntaxChars = "+-&|!(){}[]^~*?:\\/"; //$NON-NLS-1$
+        String syntaxChars = "+-&|!(){}[]^~*?:\\/";
         boolean[] result = new boolean[Character.MAX_VALUE + 1];
         char[] in = new char[1];
         char[] out = new char[8];
@@ -532,7 +532,7 @@ public class QueryBuilder {
                 }
             }
         }
-        logger.warn("Could not configure phrase queries for scripts written without spaces"); //$NON-NLS-1$
+        logger.warn("Could not configure phrase queries for scripts written without spaces");
     }
 
     private Query handleNegativeQueries(Query q, Analyzer analyzer) {

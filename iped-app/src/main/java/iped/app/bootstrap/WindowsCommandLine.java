@@ -70,7 +70,8 @@ final class WindowsCommandLine {
                 int status = NtDll.INSTANCE.NtQueryInformationProcess(handle, PROCESS_COMMAND_LINE_INFORMATION, buffer,
                         size, needed);
                 if (status == STATUS_SUCCESS) {
-                    // UNICODE_STRING: USHORT Length (in bytes), USHORT MaximumLength, PWSTR Buffer (pointer aligned)
+                    // UNICODE_STRING: USHORT Length (in bytes), USHORT MaximumLength, PWSTR Buffer
+                    // (pointer aligned)
                     int length = buffer.getShort(0) & 0xFFFF;
                     Pointer chars = buffer.getPointer(Native.POINTER_SIZE);
                     if (chars == null) {

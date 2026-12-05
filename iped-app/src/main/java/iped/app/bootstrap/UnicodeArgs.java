@@ -27,10 +27,10 @@ import java.util.function.Supplier;
  */
 public final class UnicodeArgs {
 
-    public static final String ENCODED_ARG_PREFIX = "iped-b64:"; //$NON-NLS-1$
+    public static final String ENCODED_ARG_PREFIX = "iped-b64:";
 
-    private static final boolean IS_WINDOWS = System.getProperty("os.name", "").toLowerCase(Locale.ROOT) //$NON-NLS-1$ //$NON-NLS-2$
-            .startsWith("windows"); //$NON-NLS-1$
+    private static final boolean IS_WINDOWS = System.getProperty("os.name", "").toLowerCase(Locale.ROOT)
+            .startsWith("windows");
 
     private UnicodeArgs() {
     }
@@ -40,9 +40,9 @@ public final class UnicodeArgs {
      * otherwise (or if they cannot be read) returns args unchanged.
      *
      * @param mainClassNames
-     *            names of the main class this process may have been started
-     *            with, to find where the application arguments start (after the
-     *            JVM options), "-jar file" is recognized too
+     *            names of the main class this process may have been started with,
+     *            to find where the application arguments start (after the JVM
+     *            options), "-jar file" is recognized too
      */
     public static String[] recoverWindowsArgs(String[] args, Collection<String> mainClassNames) {
         if (!IS_WINDOWS) {
@@ -75,8 +75,9 @@ public final class UnicodeArgs {
         if (ownArgs == null || !containsQuestionMark(ownArgs)) {
             return ownArgs;
         }
-        // A launcher may have replaced characters by '?' before starting this process. If the last
-        // arguments of the parent process convert to exactly what we received, they are the originals.
+        // A launcher may have replaced characters by '?' before starting this process.
+        // If the last arguments of the parent process convert to exactly what we
+        // received, they are the originals.
         String[] parentArgv = launcherArgv.get();
         if (parentArgv != null && parentArgv.length - 1 >= ownArgs.length) {
             String[] candidate = Arrays.copyOfRange(parentArgv, parentArgv.length - ownArgs.length, parentArgv.length);
@@ -96,7 +97,7 @@ public final class UnicodeArgs {
             if (mainClassNames.contains(argv[i])) {
                 return Arrays.copyOfRange(argv, i + 1, argv.length);
             }
-            if ("-jar".equals(argv[i])) { //$NON-NLS-1$
+            if ("-jar".equals(argv[i])) {
                 return i + 1 < argv.length ? Arrays.copyOfRange(argv, i + 2, argv.length) : null;
             }
         }
@@ -196,14 +197,14 @@ public final class UnicodeArgs {
     }
 
     /**
-     * @return a -D argument for a child JVM, with the value encoded if it would
-     *         not reach the child intact, see {@link #decodeSystemProperties}
+     * @return a -D argument for a child JVM, with the value encoded if it would not
+     *         reach the child intact, see {@link #decodeSystemProperties}
      */
     public static String systemPropertyArg(String key, String value) {
         if (value == null) {
-            value = ""; //$NON-NLS-1$
+            value = "";
         }
-        return "-D" + key + "=" + (canPassOnCommandLine(value) ? value : encode(value)); //$NON-NLS-1$ //$NON-NLS-2$
+        return "-D" + key + "=" + (canPassOnCommandLine(value) ? value : encode(value));
     }
 
     /**
@@ -220,8 +221,8 @@ public final class UnicodeArgs {
     }
 
     /**
-     * @return true if the text can be passed to a child process in the command
-     *         line (e.g. as a -D system property) without being changed
+     * @return true if the text can be passed to a child process in the command line
+     *         (e.g. as a -D system property) without being changed
      */
     public static boolean canPassOnCommandLine(String text) {
         return commandLineCharset().newEncoder().canEncode(text);
@@ -229,7 +230,7 @@ public final class UnicodeArgs {
 
     /** Charset used by the JVM to decode command line arguments. */
     static Charset commandLineCharset() {
-        String name = System.getProperty("sun.jnu.encoding"); //$NON-NLS-1$
+        String name = System.getProperty("sun.jnu.encoding");
         if (name != null) {
             try {
                 return Charset.forName(name);

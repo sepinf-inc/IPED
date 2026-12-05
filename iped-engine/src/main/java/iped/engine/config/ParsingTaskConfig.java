@@ -93,7 +93,7 @@ public class ParsingTaskConfig extends AbstractTaskPropertiesConfig {
             minRawStringSize = Integer.valueOf(value.trim());
         }
 
-        value = properties.getProperty("rawStrings"); //$NON-NLS-1$
+        value = properties.getProperty("rawStrings");
         if (value != null && !value.trim().isEmpty()) {
             rawStrings = parseRawStrings(value.trim());
         }
@@ -131,8 +131,8 @@ public class ParsingTaskConfig extends AbstractTaskPropertiesConfig {
                 return option;
             }
         }
-        throw new IPEDException("Invalid rawStrings value in " + CONF_FILE + ": " + value + ". Use " //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-                + RawStringParser.LATIN1 + " or " + RawStringParser.ALL + "."); //$NON-NLS-1$ //$NON-NLS-2$
+        throw new IPEDException("Invalid rawStrings value in " + CONF_FILE + ": " + value + ". Use "
+                + RawStringParser.LATIN1 + " or " + RawStringParser.ALL + ".");
     }
 
     public boolean isEnableExternalParsing() {

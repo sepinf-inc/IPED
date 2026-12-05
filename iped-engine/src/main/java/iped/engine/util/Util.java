@@ -409,7 +409,7 @@ public class Util {
             return keywords;
         }
         String text = decodeTextDetectingCharset(Files.readAllBytes(file.toPath()));
-        for (String line : text.split("\\r?\\n|\\r")) { //$NON-NLS-1$
+        for (String line : text.split("\\r?\\n|\\r")) {
             if (!line.trim().isEmpty()) {
                 keywords.add(line.trim());
             }
@@ -443,7 +443,7 @@ public class Util {
         } catch (CharacterCodingException e) {
             Charset fallback = osCharset;
             if (StandardCharsets.UTF_8.equals(fallback)) {
-                fallback = Charset.forName("windows-1252"); //$NON-NLS-1$
+                fallback = Charset.forName("windows-1252");
             }
             return new String(bytes, fallback);
         }
