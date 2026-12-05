@@ -95,9 +95,9 @@ L.IPEDMap = L.Map.extend({
 		var menu = document.createElement('div');
 		menu.className = 'area-selection-menu';
 		var actions = [
-			['select', 'Select items in the area', false],
-			['mark', 'Mark items in the area', false],
-			['filter', 'Create area filter', false]
+			['select', window.app.getAreaMenuTextBF('selectItemsInArea'), false],
+			['mark', window.app.getAreaMenuTextBF('markItemsInArea'), false],
+			['filter', window.app.getAreaMenuTextBF('createAreaFilter'), false]
 		];
 
         actions.forEach(function (action) {

@@ -9,6 +9,7 @@ import iped.geo.AreaFilterCreationListener;
 import iped.geo.MarkerCheckBoxListener;
 import iped.geo.MarkerEventListener;
 import iped.geo.webkit.JSInterfaceFunctions;
+import iped.viewers.api.Messages;
 import netscape.javascript.JSObject;
 
 public class JSInterfaceFunctionsOpenStreet implements JSInterfaceFunctions {
@@ -145,6 +146,11 @@ public class JSInterfaceFunctionsOpenStreet implements JSInterfaceFunctions {
             String[] ids = markers.toString().split(",");
             l.onClicked(ids, checked);
         }
+    }
+
+    @Override
+    public String getAreaMenuTextBF(String key) {
+        return Messages.get("iped.geo.impl.GeoAreaFilterer." + key);
     }
 
     public void createBoundsAreaFilterBF(double minLatitude, double minLongitude, double maxLatitude,
