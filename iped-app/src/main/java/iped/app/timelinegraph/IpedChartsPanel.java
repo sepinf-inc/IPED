@@ -1084,48 +1084,64 @@ public class IpedChartsPanel extends JPanel implements ResultSetViewer, TableMod
         refreshChart(true);
     }
 
+    class ChartDateRangeFilter implements IQueryFilter {
+        private final Date[] dates;
+        private Query query;
+
+        ChartDateRangeFilter(Date[] dates) {
+            this.dates = dates;
+        }
+
+        @Override
+        public String toString() {
+            String timeFilter = domainAxis.ISO8601DateFormatUTC(dates[0]);
+            timeFilter += " TO ";
+            timeFilter += domainAxis.ISO8601DateFormatUTC(dates[1]);
+            return timeFilter;
+        }
+
+        @Override
+        public Query getQuery() {
+            if (query == null) {
+                String timeFilter = "timeStamp:[";
+                timeFilter += domainAxis.ISO8601DateFormatUTC(dates[0]);
+                timeFilter += " TO ";
+                timeFilter += domainAxis.ISO8601DateFormatUTC(dates[1]);
+                timeFilter += "]";
+
+                try {
+                    query = new QueryBuilder(App.get().appCase).getQuery(timeFilter);
+                } catch (ParseException | QueryNodeException e) {
+                    e.printStackTrace();
+                }
+            }
+            return query;
+        }
+    }
+
+    class ExcludedEventFilter implements IFilter {
+        private final String event;
+
+        ExcludedEventFilter(String event) {
+            this.event = event;
+        }
+
+        @Override
+        public String toString() {
+            return "-eventType:" + event;
+        }
+    }
+
     @Override
     public List getDefinedFilters() {
         ArrayList<IFilter> result = new ArrayList<IFilter>();
         if (chartPanel.definedFilters.size() > 0) {
             for (Date[] dates : chartPanel.definedFilters) {
-                result.add(new IQueryFilter() {
-                    private Query query;
-
-                    public String toString() {
-                        String timeFilter = domainAxis.ISO8601DateFormatUTC(dates[0]);
-                        timeFilter += " TO ";
-                        timeFilter += domainAxis.ISO8601DateFormatUTC(dates[1]);
-                        return timeFilter;
-                    }
-
-                    @Override
-                    public Query getQuery() {
-                        if (query == null) {
-                            String timeFilter = "timeStamp:[";
-                            timeFilter += domainAxis.ISO8601DateFormatUTC(dates[0]);
-                            timeFilter += " TO ";
-                            timeFilter += domainAxis.ISO8601DateFormatUTC(dates[1]);
-                            timeFilter += "]";
-
-                            try {
-                                query = new QueryBuilder(App.get().appCase).getQuery(timeFilter);
-                            } catch (ParseException | QueryNodeException e) {
-                                // TODO Auto-generated catch block
-                                e.printStackTrace();
-                            }
-                        }
-                        return query;
-                    }
-                });
+                result.add(new ChartDateRangeFilter(dates));
             }
         }
         for (String event : chartPanel.excludedEvents) {
-            result.add(new IFilter() {
-                public String toString() {
-                    return "-eventType:" + event;
-                }
-            });
+            result.add(new ExcludedEventFilter(event));
         }
 
         return result;

@@ -60,28 +60,35 @@ public class TableHeaderFilterManager implements IResultSetFilterer, IQueryFilte
 
     private void addQueryFilter(String escapedField, String filterExpression) {
         otherFilters.put(escapedField, filterExpression);
-        definedFilters.put(escapedField, new IQueryFilter() {
-            private Query query;
-
-            @Override
-            public Query getQuery() {
-                if (query == null) {
-                    try {
-                        query = new QueryBuilder(App.get().appCase).getQuery(filterExpression);
-                    } catch (ParseException | QueryNodeException e) {
-                        // TODO Auto-generated catch block
-                        e.printStackTrace();
-                    }
-                }
-                return query;
-            }
-
-            public String toString() {
-                return filterExpression;
-            }
-        });
+        definedFilters.put(escapedField, new HeaderQueryFilter(filterExpression));
         selectedValues.remove(escapedField);
         App.get().getFilterManager().notifyFilterChange();
+    }
+
+    class HeaderQueryFilter implements IQueryFilter {
+        private final String filterExpression;
+        private Query query;
+
+        HeaderQueryFilter(String filterExpression) {
+            this.filterExpression = filterExpression;
+        }
+
+        @Override
+        public Query getQuery() {
+            if (query == null) {
+                try {
+                    query = new QueryBuilder(App.get().appCase).getQuery(filterExpression);
+                } catch (ParseException | QueryNodeException e) {
+                    e.printStackTrace();
+                }
+            }
+            return query;
+        }
+
+        @Override
+        public String toString() {
+            return filterExpression;
+        }
     }
 
     public void addEmptyFilter(String field) {
@@ -233,38 +240,40 @@ public class TableHeaderFilterManager implements IResultSetFilterer, IQueryFilte
         return "Main table header filterer";
     }
 
-    @Override
-    public IFilter getFilter() {
-        return new IResultSetFilter() {
-            @Override
-            public IMultiSearchResult filterResult(IMultiSearchResult src) throws ParseException, QueryNodeException, IOException {
-                MultiSearchResult result = (MultiSearchResult) src;
-                for (String filterField : panels.keySet()) {
-                    MetadataSearch internalMetadataSearch = panels.get(filterField);
-                    Set<Integer> ords = new HashSet<>();
-                    Set<ValueCount> values = selectedValues.get(escape(filterField));
-                    if (values != null && values.size() > 0) {
-                        for (ValueCount value : values) {
-                            ords.add(value.getOrd());
-                        }
-                        result = internalMetadataSearch.getIdsWithOrd(result, filterField, ords);
-                        if (result.getLength() <= 0) {
-                            return result;
-                        }
+    class HeaderResultSetFilter implements IResultSetFilter {
+        @Override
+        public IMultiSearchResult filterResult(IMultiSearchResult src) throws ParseException, QueryNodeException, IOException {
+            MultiSearchResult result = (MultiSearchResult) src;
+            for (String filterField : panels.keySet()) {
+                MetadataSearch internalMetadataSearch = panels.get(filterField);
+                Set<Integer> ords = new HashSet<>();
+                Set<ValueCount> values = selectedValues.get(escape(filterField));
+                if (values != null && values.size() > 0) {
+                    for (ValueCount value : values) {
+                        ords.add(value.getOrd());
                     }
-                }
-                for (IFilter filter : definedFilters.values()) {
-                    if (filter instanceof IResultSetFilter) {
-                        IResultSetFilter rsFilter = (IResultSetFilter) filter;
-                        result = (MultiSearchResult) rsFilter.filterResult(result);
-                    }
+                    result = internalMetadataSearch.getIdsWithOrd(result, filterField, ords);
                     if (result.getLength() <= 0) {
                         return result;
                     }
                 }
-                return result;
             }
-        };
+            for (IFilter filter : definedFilters.values()) {
+                if (filter instanceof IResultSetFilter) {
+                    IResultSetFilter rsFilter = (IResultSetFilter) filter;
+                    result = (MultiSearchResult) rsFilter.filterResult(result);
+                }
+                if (result.getLength() <= 0) {
+                    return result;
+                }
+            }
+            return result;
+        }
+    }
+
+    @Override
+    public IFilter getFilter() {
+        return new HeaderResultSetFilter();
     }
 
     @Override

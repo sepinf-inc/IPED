@@ -626,21 +626,24 @@ public class MetadataPanel extends JPanel implements ActionListener, ListSelecti
         return "Metadata panel filterer";
     }
 
+    class MetadataSelectionFilter implements IResultSetFilter {
+        @Override
+        public String toString() {
+            String field = (String) props.getSelectedItem();
+            field = LocalizedProperties.getNonLocalizedField(field.trim());
+            return field + ":" + list.getSelectedValue();
+        }
+
+        @Override
+        public IMultiSearchResult filterResult(IMultiSearchResult src) throws ParseException, QueryNodeException, IOException {
+            return getFilteredItemIds((MultiSearchResult) src);
+        }
+    }
+
     @Override
     public IFilter getFilter() {
         if (isFiltering()) {
-            return new IResultSetFilter() {
-                public String toString() {
-                    String field = (String) props.getSelectedItem();
-                    field = LocalizedProperties.getNonLocalizedField(field.trim());
-                    return field + ":" + list.getSelectedValue();
-                }
-
-                @Override
-                public IMultiSearchResult filterResult(IMultiSearchResult src) throws ParseException, QueryNodeException, IOException {
-                    return getFilteredItemIds((MultiSearchResult) src);
-                }
-            };
+            return new MetadataSelectionFilter();
         }
         return null;
     }

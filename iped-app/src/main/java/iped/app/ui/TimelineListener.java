@@ -108,23 +108,26 @@ public class TimelineListener implements IResultSetFilterer {
         return "Timeline view";
     }
 
+    class TimelineViewFilter implements IResultSetFilter {
+        @Override
+        public String toString() {
+            return Messages.get("FilterValue.TimelineView");
+        }
+
+        @Override
+        public IMultiSearchResult filterResult(IMultiSearchResult src) throws ParseException, QueryNodeException, IOException {
+            if (isTimelineViewEnabled()) {
+                return new TimelineResults(App.get().appCase).expandTimestamps((MultiSearchResult) src);
+            } else {
+                return src;
+            }
+        }
+    }
+
     @Override
     public IFilter getFilter() {
         if (isTimelineViewEnabled()) {
-            return new IResultSetFilter() {
-                public String toString() {
-                    return Messages.get("FilterValue.TimelineView");
-                }
-
-                @Override
-                public IMultiSearchResult filterResult(IMultiSearchResult src) throws ParseException, QueryNodeException, IOException {
-                    if (isTimelineViewEnabled()) {
-                        return new TimelineResults(App.get().appCase).expandTimestamps((MultiSearchResult) src);
-                    } else {
-                        return src;
-                    }
-                }
-            };
+            return new TimelineViewFilter();
         }
         return null;
     }

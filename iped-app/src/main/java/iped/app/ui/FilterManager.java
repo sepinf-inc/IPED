@@ -444,6 +444,34 @@ public class FilterManager implements ActionListener, ListSelectionListener {
 }
 
 class ComboFilterer implements IQueryFilterer, IResultSetFilterer {
+    class SavedQueryFilter implements IQueryFilter {
+        private final String filterName;
+        private final String filterExpression;
+        private Query query;
+
+        SavedQueryFilter(String filterName, String filterExpression) {
+            this.filterName = filterName;
+            this.filterExpression = filterExpression;
+        }
+
+        @Override
+        public Query getQuery() {
+            if (query == null) {
+                try {
+                    query = new QueryBuilder(App.get().appCase).getQuery(filterExpression);
+                } catch (ParseException | QueryNodeException e) {
+                    e.printStackTrace();
+                }
+            }
+            return query;
+        }
+
+        @Override
+        public String toString() {
+            return filterName;
+        }
+    }
+
     private JComboBox<String> comboFilter;
     FilterManager fm;
 
@@ -457,29 +485,8 @@ class ComboFilterer implements IQueryFilterer, IResultSetFilterer {
         List<IFilter> result = new ArrayList<IFilter>();
         if (comboFilter.getSelectedIndex() != -1 && !App.FILTER_NO_FILTER.equals(comboFilter.getSelectedItem())) {
             if (!App.FILTER_CHECKED.equals(comboFilter.getSelectedItem())) {
-                result.add(new IQueryFilter() {
-                    String filterName = (String) comboFilter.getSelectedItem();
-                    String filterExpression = fm.getFilterExpression((String) comboFilter.getSelectedItem());
-                    private Query query;
-
-                    @Override
-                    public Query getQuery() {
-                        if (query == null) {
-                            try {
-                                query = new QueryBuilder(App.get().appCase).getQuery(filterExpression);
-                            } catch (ParseException | QueryNodeException e) {
-                                // TODO Auto-generated catch block
-                                e.printStackTrace();
-                            }
-                        }
-                        return query;
-                    }
-
-                    @Override
-                    public String toString() {
-                        return filterName;
-                    }
-                });
+                String filterName = (String) comboFilter.getSelectedItem();
+                result.add(new SavedQueryFilter(filterName, fm.getFilterExpression(filterName)));
             } else {
                 result.add(getFilter());
             }

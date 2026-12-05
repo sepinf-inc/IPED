@@ -2043,6 +2043,26 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
     }
 
     class SearchFilterer implements IQueryFilterer {
+        class SearchQueryFilter implements IQueryFilter {
+            private final String title;
+            private final Query query;
+
+            SearchQueryFilter(String title, Query query) {
+                this.title = title;
+                this.query = query;
+            }
+
+            @Override
+            public Query getQuery() {
+                return query;
+            }
+
+            @Override
+            public String toString() {
+                return title;
+            }
+        }
+
         @Override
         public List<IFilter> getDefinedFilters() {
             ArrayList<IFilter> result = new ArrayList<IFilter>();
@@ -2050,18 +2070,7 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
             Query query;
             try {
                 query = new QueryBuilder(appCase).getQuery(filterText);
-                result.add(new IQueryFilter() {
-                    String title = filterText;
-
-                    @Override
-                    public Query getQuery() {
-                        return query;
-                    }
-
-                    public String toString() {
-                        return title;
-                    }
-                });
+                result.add(new SearchQueryFilter(filterText, query));
             } catch (ParseException | QueryNodeException e) {
                 e.printStackTrace();
             }

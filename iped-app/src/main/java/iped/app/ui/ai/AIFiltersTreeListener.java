@@ -106,20 +106,29 @@ public class AIFiltersTreeListener implements TreeSelectionListener, TreeExpansi
         return selection;
     }
 
+    class AINodeQueryFilter implements IQueryFilter {
+        private final SimpleFilterNode node;
+
+        AINodeQueryFilter(SimpleFilterNode node) {
+            this.node = node;
+        }
+
+        @Override
+        public Query getQuery() {
+            return getNodeQuery(node);
+        }
+
+        @Override
+        public String toString() {
+            return AIFiltersLocalization.get(node);
+        }
+    }
+
     @Override
     public List<IFilter> getDefinedFilters() {
         List<IFilter> result = new ArrayList<IFilter>();
         for (SimpleFilterNode node : aiFiltersList) {
-            result.add(new IQueryFilter() {
-                @Override
-                public Query getQuery() {
-                    return getNodeQuery(node);
-                }
-
-                public String toString() {
-                    return AIFiltersLocalization.get(node);
-                }
-            });
+            result.add(new AINodeQueryFilter(node));
         }
         return result;
     }

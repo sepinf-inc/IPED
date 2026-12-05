@@ -110,33 +110,42 @@ public class CategoryTreeListener implements TreeSelectionListener, TreeExpansio
         return selection;
     }
 
+    class CategoryQueryFilter implements IQueryFilter {
+        private final Category category;
+
+        CategoryQueryFilter(Category category) {
+            this.category = category;
+        }
+
+        @Override
+        public Query getQuery() {
+            String name = IndexItem.normalize(category.getName(), true);
+            StringBuffer queryStr = new StringBuffer();
+            queryStr.append(" category:\"");
+            queryStr.append(name);
+            queryStr.append("\"");
+
+            Query query;
+            try {
+                query = new QueryBuilder(App.get().appCase).getQuery(queryStr.toString());
+                return query;
+            } catch (ParseException | QueryNodeException e) {
+                e.printStackTrace();
+            }
+            return null;
+        }
+
+        @Override
+        public String toString() {
+            return IndexItem.normalize(category.getName(), true);
+        }
+    }
+
     @Override
     public List<IFilter> getDefinedFilters() {
         List<IFilter> result = new ArrayList<IFilter>();
         for (Category category : categoryList) {
-            result.add(new IQueryFilter() {
-                @Override
-                public Query getQuery() {
-                    String name = IndexItem.normalize(category.getName(), true);
-                    StringBuffer queryStr = new StringBuffer();
-                    queryStr.append(" category:\"");
-                    queryStr.append(name);
-                    queryStr.append("\"");
-
-                    Query query;
-                    try {
-                        query = new QueryBuilder(App.get().appCase).getQuery(queryStr.toString());
-                        return query;
-                    } catch (ParseException | QueryNodeException e) {
-                        e.printStackTrace();
-                    }
-                    return null;
-                }
-
-                public String toString() {
-                    return IndexItem.normalize(category.getName(), true);
-                }
-            });
+            result.add(new CategoryQueryFilter(category));
         }
         return result;
     }
