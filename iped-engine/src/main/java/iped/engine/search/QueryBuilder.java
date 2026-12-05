@@ -198,6 +198,9 @@ public class QueryBuilder {
             } else if (query instanceof ConstantScoreQuery) {
                 result.addAll(getQueryStrings(((ConstantScoreQuery) query).getQuery()));
 
+            } else if (query instanceof SegmentRestrictedQuery) {
+                result.addAll(getQueryStrings(((SegmentRestrictedQuery) query).getQuery()));
+
             } else if (query instanceof ToParentBlockJoinQuery) {
                 result.addAll(getQueryStrings(((ToParentBlockJoinQuery) query).getChildQuery()));
 
@@ -387,6 +390,10 @@ public class QueryBuilder {
             ConstantScoreQuery q = (ConstantScoreQuery) query;
             return new ConstantScoreQuery(rewriteQuery(q.getQuery(), expandCategories));
 
+        } else if (query instanceof SegmentRestrictedQuery) {
+            SegmentRestrictedQuery q = (SegmentRestrictedQuery) query;
+            return new SegmentRestrictedQuery(rewriteQuery(q.getQuery(), expandCategories), q.getSegmentKeys());
+
         } else {
             // TODO: handle MultiPhraseQuery and DisjunctionMaxQuery
             throw new RuntimeException(query.getClass().getSimpleName() + " not handled currently");
@@ -446,12 +453,16 @@ public class QueryBuilder {
 
     public Query getQuery(String texto) throws ParseException, QueryNodeException {
         if (ipedCase instanceof IPEDMultiSource && !texto.trim().isEmpty()) {
-            // cases indexed with different text analysis versions: each one matches the query parsed with its own
+            // cases indexed with different text analysis versions: each one matches the
+            // query parsed with its own. The other parses must not search its documents:
+            // their terms are not in its index, so a negated clause of another version
+            // would let through documents this case's own parse excludes.
             IPEDMultiSource multiSource = (IPEDMultiSource) ipedCase;
             if (multiSource.getAnalyzerVersions().size() > 1) {
                 BooleanQuery.Builder builder = new BooleanQuery.Builder();
                 for (int version : multiSource.getAnalyzerVersions()) {
-                    builder.add(getQuery(texto, multiSource.getAnalyzer(version)), Occur.SHOULD);
+                    Query query = getQuery(texto, multiSource.getAnalyzer(version));
+                    builder.add(new SegmentRestrictedQuery(query, multiSource.getSegmentKeys(version)), Occur.SHOULD);
                 }
                 return builder.build();
             }

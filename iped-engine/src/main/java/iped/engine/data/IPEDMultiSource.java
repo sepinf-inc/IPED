@@ -34,6 +34,7 @@ import iped.engine.lucene.SlowCompositeReaderWrapper;
 import iped.engine.lucene.analysis.AnalyzerVersion;
 import iped.engine.lucene.analysis.AppAnalyzer;
 import iped.engine.search.LuceneSearchResult;
+import iped.engine.search.SegmentRestrictedQuery;
 import iped.exception.IPEDException;
 
 public class IPEDMultiSource extends IPEDSource {
@@ -198,6 +199,21 @@ public class IPEDMultiSource extends IPEDSource {
      */
     public synchronized Analyzer getAnalyzer(int version) {
         return analyzersByVersion.computeIfAbsent(version, AppAnalyzer::get);
+    }
+
+    /**
+     * @return the index segments of the cases indexed with a text analysis
+     *         version, to restrict the query parsed with its analyzer to them, see
+     *         {@link SegmentRestrictedQuery}
+     */
+    public Set<Object> getSegmentKeys(int analyzerVersion) {
+        Set<Object> keys = new HashSet<>();
+        for (IPEDSource iCase : cases) {
+            if (iCase.getAnalyzerVersion() == analyzerVersion) {
+                keys.addAll(SegmentRestrictedQuery.getSegmentKeys(iCase.reader));
+            }
+        }
+        return keys;
     }
 
     private void loadCategories() {
