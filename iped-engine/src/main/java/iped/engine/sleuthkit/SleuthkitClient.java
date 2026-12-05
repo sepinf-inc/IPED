@@ -1,5 +1,8 @@
 package iped.engine.sleuthkit;
 
+import iped.utils.CharsetUtil;
+import iped.utils.JavaExecutable;
+import iped.utils.JvmFlags;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -199,10 +202,19 @@ public class SleuthkitClient implements Comparable<SleuthkitClient> {
             classpath += pluginConfig.getTskJarFile().getAbsolutePath();
         }
 
-        String[] cmd = { "java", "-cp", classpath, "-Xmx128M", //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-                "-Djava.io.tmpdir=" + System.getProperty("java.io.tmpdir").replace("\"", "\\\"") + File.separator + "tsk-server-" + Math.abs(rand.nextLong()),
-                SleuthkitServer.class.getCanonicalName(), tskDb.getAbsolutePath(), // $NON-NLS-1$
-                Configuration.getInstance().appRoot, pipePath };
+        // inside the temp folder of this process, removed when it finishes
+        File serverTmpDir = new File(System.getProperty("java.io.tmpdir"), "tsk-server-" + Math.abs(rand.nextLong()));
+        serverTmpDir.mkdirs();
+
+        List<String> cmdList = new ArrayList<>();
+        cmdList.add(JavaExecutable.getPath());
+        // the server loads the native library of sleuthkit and uses sun.misc.Unsafe
+        cmdList.addAll(JvmFlags.NATIVE_AND_UNSAFE_NO_JAVAFX);
+        cmdList.addAll(Arrays.asList("-cp", classpath, "-Xmx128M",
+                "-Djava.io.tmpdir=" + serverTmpDir.getAbsolutePath().replace("\"", "\\\""),
+                SleuthkitServer.class.getCanonicalName(), tskDb.getAbsolutePath(),
+                Configuration.getInstance().appRoot, pipePath));
+        String[] cmd = cmdList.toArray(new String[0]);
 
         try {
             logger.info("Starting SleuthkitServer " + id + ": " + Arrays.asList(cmd));
@@ -255,7 +267,7 @@ public class SleuthkitClient implements Comparable<SleuthkitClient> {
                 try {
                     int r = 0;
                     while ((r = is.read(b)) != -1) {
-                        String msg = new String(b, 0, r).trim();
+                        String msg = new String(b, 0, r, CharsetUtil.NATIVE).trim();
                         if (!msg.isEmpty())
                             logger.info("SleuthkitServer " + id + ": " + msg); //$NON-NLS-1$ //$NON-NLS-2$
                     }

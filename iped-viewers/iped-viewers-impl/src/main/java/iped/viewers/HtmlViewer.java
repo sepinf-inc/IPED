@@ -2,12 +2,12 @@ package iped.viewers;
 
 import java.awt.Desktop;
 import java.awt.GridLayout;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.MalformedURLException;
+import java.io.OutputStream;
 import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Set;
@@ -22,10 +22,13 @@ import iped.data.IItem;
 import iped.io.IStreamSource;
 import iped.parsers.util.Util;
 import iped.utils.IOUtil;
+import iped.utils.JFXPanelErrorFilter;
 import iped.utils.UiUtil;
 import iped.viewers.api.AbstractViewer;
 import iped.viewers.localization.Messages;
 import iped.viewers.search.HitsUpdater;
+import iped.viewers.util.WebViewContentLoader;
+import iped.viewers.util.WebViewContentLoader.ContentWriter;
 import javafx.application.Platform;
 import javafx.beans.value.ChangeListener;
 import javafx.beans.value.ObservableValue;
@@ -43,6 +46,22 @@ public class HtmlViewer extends AbstractViewer {
 
     private JFXPanel jfxPanel;
     private static int MAX_SIZE = 10000000;
+
+    // larger files are read again from the temporary file instead of being kept in memory
+    private static final int MAX_SIZE_IN_MEMORY = 1 << 25;
+
+    /**
+     * The "loading" message of chats is only shown if the page is still loading
+     * after a while. Chats created by previous versions show it immediately, so
+     * the rule of chat.css is also applied here. It can't have the '#' character,
+     * the style sheet is set as a data URL.
+     */
+    private static final String USER_STYLE_SHEET = "[id=loading-modal] {visibility:hidden; animation:iped-show-loading 0.01s linear 0.5s forwards;}"
+            + " @keyframes iped-show-loading {to {visibility:visible;}} ";
+
+    // time writing the html before releasing the JavaFX thread to render it
+    private static final long MIN_WRITE_SLICE_MILLIS = 20;
+    private static final long MAX_WRITE_SLICE_MILLIS = 200;
 
     private static final String hitStyle = "color:#2F3603; background-color:#FDFE2D";
     private static final String selStyle = "color:#2F0201; background-color:#F79131";
@@ -62,6 +81,12 @@ public class HtmlViewer extends AbstractViewer {
     FileHandler fileHandler = new FileHandler();
 
     protected volatile File tmpFile;
+    // content of tmpFile, if not too large
+    private byte[] tmpFileBytes;
+    // html waiting for the document with the content security policy to be loaded
+    private ContentOpener contentToWrite;
+    // html being written into that document, in slices of time
+    private ContentWriter contentWriter;
     private volatile String fileName;
     protected Set<String> highlightTerms;
     private volatile boolean scrollToPositionDone = false;
@@ -71,6 +96,7 @@ public class HtmlViewer extends AbstractViewer {
     private volatile boolean isNavigableTree;
     private volatile int currTerm = -1;
     private volatile Object currExec;
+    private volatile Object currLoad;
     private volatile boolean isRunning;
     private final Object lock = new Object();
 
@@ -101,6 +127,7 @@ public class HtmlViewer extends AbstractViewer {
 
         Platform.setImplicitExit(false);
         jfxPanel = new JFXPanel();
+        JFXPanelErrorFilter.install();
 
         Platform.runLater(new Runnable() {
             @Override
@@ -122,51 +149,125 @@ public class HtmlViewer extends AbstractViewer {
 
     @Override
     public void loadFile(final IStreamSource content, final Set<String> terms) {
-
-        if (tmpFile != null) {
-            tmpFile.delete();
-        }
+        final Object loadToken = currLoad = new Object();
+        currExec = new Object();
 
         Platform.runLater(new Runnable() {
             @Override
             public void run() {
+                if (loadToken != currLoad) {
+                    return;
+                }
                 scrollToPositionDone = false;
-                webEngine.load(null);
+                contentToWrite = null;
+                closeContentWriter();
+                if (tmpFile != null) {
+                    tmpFile.delete();
+                    tmpFile = null;
+                }
+                webEngine.getLoadWorker().cancel();
                 webEngine.loadContent(UiUtil.getUIEmptyHtml());
 
                 if (content != null) {
-                    try {
-                        tmpFile = getTempFile(content);
-                        if (content instanceof IItem) {
-                            fileName = ((IItem) content).getName();
+                    File newTmpFile = getTempFile(content);
+                    if (loadToken != currLoad) {
+                        newTmpFile.delete();
+                        return;
+                    }
+                    tmpFile = newTmpFile;
+                    if (content instanceof IItem) {
+                        fileName = ((IItem) content).getName();
+                    } else {
+                        fileName = tmpFile.getName();
+                    }
+                    highlightTerms = terms;
+
+                    if (tmpFile.length() <= getMaxHtmlSize()) {
+                        webEngine.setJavaScriptEnabled(enableJavascript);
+                        String uiStyle = UiUtil.getUIHtmlStyle();
+                        webEngine.setUserStyleSheetLocation(
+                                "data:," + USER_STYLE_SHEET + uiStyle.substring(uiStyle.indexOf(',') + 1));
+                        byte[] bytes = tmpFileBytes;
+                        tmpFileBytes = null;
+                        if (bytes != null) {
+                            load(() -> WebViewContentLoader.open(webEngine, bytes), loadToken);
                         } else {
-                            fileName = tmpFile.getName();
-                        }
-                        highlightTerms = terms;
-
-                        if (tmpFile.length() <= getMaxHtmlSize()) {
-                            webEngine.setJavaScriptEnabled(enableJavascript);
-                            webEngine.setUserStyleSheetLocation(UiUtil.getUIHtmlStyle());
-                            webEngine.load(tmpFile.toURI().toURL().toString());
-
-                        } else {
-                            webEngine.setJavaScriptEnabled(true);
-                            webEngine.loadContent(LARGE_FILE_MSG);
+                            loadHtmlFile(tmpFile, loadToken);
                         }
 
-                    } catch (MalformedURLException e) {
-                        e.printStackTrace();
+                    } else {
+                        tmpFileBytes = null;
+                        webEngine.setJavaScriptEnabled(true);
+                        webEngine.loadContent(LARGE_FILE_MSG);
                     }
                 }
             }
         });
     }
 
+    /**
+     * Loads a html file blocking all network access of its content, see
+     * {@link WebViewContentLoader}. Must be called in the JavaFX thread.
+     */
+    protected void loadHtmlFile(File html) {
+        load(() -> WebViewContentLoader.open(webEngine, html));
+    }
+
+    private void loadHtmlFile(File html, Object loadToken) {
+        load(() -> WebViewContentLoader.open(webEngine, html), loadToken);
+    }
+
+    /** Same as {@link #loadHtmlFile(File)}, for html kept in memory. */
+    protected void loadHtmlContent(String html) {
+        load(() -> WebViewContentLoader.open(webEngine, html));
+    }
+
+    private void load(ContentOpener content) {
+        load(content, currLoad = new Object());
+    }
+
+    private void load(ContentOpener content, Object loadToken) {
+        if (loadToken != currLoad) {
+            return;
+        }
+        try {
+            closeContentWriter();
+            contentToWrite = content;
+            webEngine.load(WebViewContentLoader.getShellFile().toURI().toURL().toString());
+
+        } catch (IOException e) {
+            // do not load the content without the policy
+            contentToWrite = null;
+            LOGGER.error("Error loading html", e);
+        }
+    }
+
+    private interface ContentOpener {
+        ContentWriter open() throws IOException;
+    }
+
     private File getTempFile(IStreamSource content) {
+        tmpFileBytes = null;
         try (InputStream in = content.getSeekableInputStream()) {
             File tmpFile = File.createTempFile("iped", ".html");
-            Files.copy(in, tmpFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
             tmpFile.deleteOnExit();
+            // the content is also kept in memory, see WebViewContentLoader.open(WebEngine, byte[])
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            try (OutputStream out = Files.newOutputStream(tmpFile.toPath())) {
+                byte[] buf = new byte[1 << 16];
+                int len;
+                while ((len = in.read(buf)) != -1) {
+                    out.write(buf, 0, len);
+                    if (bytes != null) {
+                        if (bytes.size() + len <= MAX_SIZE_IN_MEMORY) {
+                            bytes.write(buf, 0, len);
+                        } else {
+                            bytes = null;
+                        }
+                    }
+                }
+            }
+            tmpFileBytes = bytes != null ? bytes.toByteArray() : null;
             return tmpFile;
 
         } catch (IOException e) {
@@ -226,57 +327,143 @@ public class HtmlViewer extends AbstractViewer {
 
                         if (newState == Worker.State.SUCCEEDED || newState == Worker.State.FAILED) {
 
-                            if (tmpFile != null && !webEngine.getLocation().endsWith(tmpFile.getName()))
+                            if (tmpFile != null && !WebViewContentLoader.isShell(webEngine.getLocation()))
                                 return;
 
-                            try {
-                                Object exec = currExec = new Object();
-                                synchronized (lock) {
-                                    while (isRunning) {
-                                        lock.wait();
-                                    }
-                                    isRunning = true;
-                                }
-                                doc = webEngine.getDocument();
-                                isNavigableTree = false;
-                                if (doc != null) {
-                                    try {
-                                        Boolean nt = (Boolean) webEngine.executeScript("document.querySelector('details') != null");
-                                        isNavigableTree = nt.booleanValue();
-                                    } catch (Exception e) {
-                                    }
-    
-                                    currentHit = -1;
-                                    totalHits = 0;
-                                    hits = new ArrayList<Object>();
-                                    if (highlightTerms != null && highlightTerms.size() > 0) {
-                                        highlightNode(doc, false, exec);
-                                    }
-    
-                                } else if (tmpFile != null) {
-                                    LOGGER.info("Null DOM to highlight!");
-                                    queryTerms = highlightTerms.toArray(new String[0]);
-                                    currTerm = queryTerms.length > 0 ? 0 : -1;
-                                    if (shouldScrollToHit()) {
-                                        scrollToNextHit(true);
-                                    }
-                                }
-                                if (doc != null) {
-                                    scrollToPosition();
-                                }
-                            } catch(Exception e) {
-                                e.printStackTrace();
-                            } finally{
-                                synchronized (lock) {
-                                    isRunning = false;
-                                    lock.notifyAll();
-                                }
+                            ContentOpener content = contentToWrite;
+                            if (content != null && newState == Worker.State.SUCCEEDED) {
+                                final Object loadToken = currLoad;
+                                // writing changes the load state, do it out of this listener
+                                Platform.runLater(() -> writeContent(content, loadToken));
+                                return;
                             }
+                            onDocumentLoaded();
                         }
                     }
                 });
             }
         });
+    }
+
+    private void writeContent(ContentOpener content, Object loadToken) {
+        if (loadToken != currLoad || contentToWrite != content
+                || !WebViewContentLoader.isShell(webEngine.getLocation())) {
+            // another file was loaded meanwhile
+            return;
+        }
+        contentToWrite = null;
+        try {
+            // scripts of the content may need it while the content is parsed
+            addJavascriptListener(webEngine);
+            ContentWriter writer = contentWriter = content.open();
+            writeNextSlice(writer, MIN_WRITE_SLICE_MILLIS, loadToken);
+
+        } catch (IOException e) {
+            LOGGER.error("Error loading html", e);
+        }
+    }
+
+    /**
+     * Writes the content for a slice of time and schedules the next slice,
+     * releasing the JavaFX thread between them, so the content already written is
+     * rendered while a large HTML is being loaded. The WebView lays out the whole
+     * document after each slice, so they get longer as the document grows: the
+     * beginning is shown quickly and the total time stays close to a single write.
+     */
+    private void writeNextSlice(ContentWriter writer, long sliceMillis, Object loadToken) {
+        if (loadToken != currLoad || contentWriter != writer) {
+            // another file was loaded meanwhile
+            closeContentWriter(writer);
+            return;
+        }
+        try {
+            long end = System.nanoTime() + sliceMillis * 1_000_000;
+            boolean hasMore = false;
+            while (loadToken == currLoad && (hasMore = writer.writeNext()) && System.nanoTime() < end) {
+            }
+            if (loadToken != currLoad || contentWriter != writer) {
+                closeContentWriter(writer);
+                return;
+            }
+            if (hasMore) {
+                long nextSlice = Math.min(sliceMillis * 2, MAX_WRITE_SLICE_MILLIS);
+                Platform.runLater(() -> writeNextSlice(writer, nextSlice, loadToken));
+                return;
+            }
+        } catch (IOException e) {
+            LOGGER.error("Error loading html", e);
+        }
+        closeContentWriter();
+        // the load state does not change to succeeded after writing the content
+        onDocumentLoaded();
+        onContentWritten();
+    }
+
+    private void closeContentWriter() {
+        closeContentWriter(contentWriter);
+    }
+
+    private void closeContentWriter(ContentWriter writer) {
+        if (writer != null) {
+            if (contentWriter == writer) {
+                contentWriter = null;
+            }
+            try {
+                writer.close();
+            } catch (IOException | RuntimeException e) {
+                LOGGER.warn("Error closing html", e);
+            }
+        }
+    }
+
+    /** Called after the html content was written into the loaded document. */
+    protected void onContentWritten() {
+    }
+
+    private void onDocumentLoaded() {
+        try {
+            Object exec = currExec = new Object();
+            synchronized (lock) {
+                while (isRunning) {
+                    lock.wait();
+                }
+                isRunning = true;
+            }
+            doc = webEngine.getDocument();
+            isNavigableTree = false;
+            if (doc != null) {
+                try {
+                    Boolean nt = (Boolean) webEngine.executeScript("document.querySelector('details') != null");
+                    isNavigableTree = nt.booleanValue();
+                } catch (Exception e) {
+                }
+
+                currentHit = -1;
+                totalHits = 0;
+                hits = new ArrayList<Object>();
+                if (highlightTerms != null && highlightTerms.size() > 0) {
+                    highlightNode(doc, false, exec);
+                }
+
+            } else if (tmpFile != null) {
+                LOGGER.info("Null DOM to highlight!");
+                queryTerms = highlightTerms.toArray(new String[0]);
+                currTerm = queryTerms.length > 0 ? 0 : -1;
+                if (shouldScrollToHit()) {
+                    scrollToNextHit(true);
+                }
+            }
+            if (doc != null) {
+                scrollToPosition();
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        } finally {
+            synchronized (lock) {
+                isRunning = false;
+                lock.notifyAll();
+            }
+        }
     }
 
     @Override

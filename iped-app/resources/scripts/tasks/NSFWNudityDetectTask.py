@@ -245,14 +245,15 @@ def videoScore(scores):
         weight *= mult
     if div > 0:
         sum /= div
-    return sum * 100
+    return float(sum * 100)
 
 def processImages(imageList, itemList):
     logger.debug('Processing batch of ' + str(len(imageList)) + " images.")
     preds = makePrediction(imageList)
     cache = caseData.getCaseObject('nsfw_score_cache')
     for i in range(len(itemList)):
-        score = preds[i][1] * 100
+        # a python float is always converted to a java Double, a numpy scalar depends on the jep and numpy versions
+        score = float(preds[i][1] * 100)
         itemList[i].setExtraAttribute('nsfw_nudity_score', score)
         cache.put(itemList[i].getHash(), score)
 
