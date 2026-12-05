@@ -1,5 +1,7 @@
 package iped.parsers.ufed;
 
+import static org.hamcrest.CoreMatchers.hasItems;
+import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.mock;
@@ -8,6 +10,7 @@ import static org.mockito.Mockito.when;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -81,6 +84,17 @@ public class UfedChatParserTest {
         return item;
     }
 
+    /**
+     * A contact item for {@code Party.setReferencedContact()}. ReferencedAccountable
+     * reads its data from the item's metadata, so getMetadata() must not return
+     * Mockito's null default.
+     */
+    private static IItemReader newContactMock() {
+        IItemReader contact = mock(IItemReader.class);
+        when(contact.getMetadata()).thenReturn(new Metadata());
+        return contact;
+    }
+
     private static IItemSearcher newItemSearcherMock() {
         IItemSearcher searcher = mock(IItemSearcher.class);
         when(searcher.escapeQuery(org.mockito.ArgumentMatchers.anyString()))
@@ -136,6 +150,23 @@ public class UfedChatParserTest {
                 .anyMatch(m -> UfedChatParser.appToMime.get("whatsapp").toString()
                         .equals(m.get(StandardParser.INDEXER_CONTENT_TYPE)));
         assertTrue("Chat preview doc must use the WhatsApp-specific preview media type", hasWhatsAppPreview);
+    }
+
+    @Test
+    public void testOldBrazilianMobileGetsNinthDigitForm() throws Exception {
+        Chat chat = UfedChatFixtures.buildChatWithOldMobileParticipant(newContactMock());
+        EmbeddedDocTracker tracker = parse(chat);
+
+        String previewMime = UfedChatParser.appToMime.get("whatsapp").toString();
+        Metadata preview = tracker.docs.stream()
+                .filter(m -> previewMime.equals(m.get(StandardParser.INDEXER_CONTENT_TYPE)))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("Chat preview doc not found"));
+
+        // the key gathers the phones of all participants, so check only that both forms are there
+        List<String> phones = Arrays.asList(preview.getValues(
+                ExtraProperties.CONVERSATION_PARTICIPANTS + ExtraProperties.CONVERSATION_SUFFIX_PHONE));
+        assertThat(phones, hasItems("+556188887777", "+5561988887777"));
     }
 
     @Test
