@@ -1,6 +1,7 @@
 package iped.engine.task;
 
 import java.io.File;
+import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -62,6 +63,18 @@ public class PythonTask extends AbstractTask {
     public class Converter {
         public KnnVector toKnnVector(double[] array) {
             return new KnnVector(array);
+        }
+
+        /**
+         * Copies the array to a direct buffer. Python reads it at once by the buffer
+         * protocol, with bytes(memoryview(buffer)), what is much faster than iterating
+         * over a java byte[].
+         */
+        public ByteBuffer toDirectBuffer(byte[] array) {
+            ByteBuffer buffer = ByteBuffer.allocateDirect(array.length);
+            buffer.put(array);
+            buffer.flip();
+            return buffer;
         }
     }
 
