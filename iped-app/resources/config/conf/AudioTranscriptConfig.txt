@@ -35,11 +35,7 @@ implementationClass = iped.engine.task.transcript.VoskTranscriptTask
 
 # If you want to use the Google service implementation, comment out the active line above and uncomment the line below.
 # Remove the previous Google Speech jar (including any all-in-one jar) and its old dependencies from the plugins folder.
-# In an empty directory, save the following as pom.xml (without the leading comment marker):
-# <project><modelVersion>4.0.0</modelVersion><groupId>local</groupId><artifactId>speech-plugin</artifactId><version>1</version>
-# <dependencies><dependency><groupId>com.google.cloud</groupId><artifactId>google-cloud-speech</artifactId><version>4.98.0</version>
-# </dependency></dependencies></project>
-# Run mvn dependency:copy-dependencies -DincludeScope=runtime and copy all jars from target/dependency into the plugins folder.
+# You MUST include ALL google-cloud-speech 4.98.0 DEPENDENCIES in the plugins folder.
 # Finally, you must set the environment variable GOOGLE_APPLICATION_CREDENTIALS pointing to your credentials file.
 #implementationClass = iped.engine.task.transcript.GoogleTranscriptTask
 
