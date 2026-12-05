@@ -1,8 +1,9 @@
 package iped.app.processing;
 
+import iped.utils.CharsetUtil;
+import iped.utils.JavaExecutable;
 import java.io.File;
 import java.io.IOException;
-import java.nio.charset.Charset;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -362,14 +363,14 @@ public class CmdLineArgsImpl implements CmdLineArgs {
         if (this.isAppendIndex()) {
             String classpath = outputDir.getAbsolutePath() + "/iped/lib/iped-search-app.jar"; //$NON-NLS-1$
             List<String> cmd = new ArrayList<>();
-            cmd.addAll(Arrays.asList("java", "-cp", classpath, Main.class.getCanonicalName(), "-h"));
+            cmd.addAll(Arrays.asList(JavaExecutable.getPath(), "-cp", classpath, Main.class.getCanonicalName(), "-h"));
 
             ProcessBuilder pb = new ProcessBuilder(cmd);
             pb.redirectErrorStream(true);
             List<String> lines;
             try {
                 Process process = pb.start();
-                lines = IOUtils.readLines(process.getInputStream(), Charset.defaultCharset());
+                lines = IOUtils.readLines(process.getInputStream(), CharsetUtil.NATIVE);
             } catch (IOException e) {
                 throw new RuntimeException(e);
             }
@@ -392,7 +393,36 @@ public class CmdLineArgsImpl implements CmdLineArgs {
             if (!version.equals(thisVersion)) {
                 throw new IPEDException("Appending to case with old version " + fullVersion + " not supported.");
             }
+            // The index format may also change between builds of the same version. The case
+            // keeps the application that created it, which would not open an index with
+            // segments written by another Lucene major version.
+            int caseLucene = getLuceneMajorVersion(new File(outputDir, "iped/lib"));
+            int thisLucene = org.apache.lucene.util.Version.LATEST.major;
+            if (caseLucene != -1 && caseLucene != thisLucene) {
+                throw new IPEDException("Appending to this case is not supported: it was created by a build using Lucene "
+                        + caseLucene + " and this one uses Lucene " + thisLucene
+                        + ", so the application in the case would not open its index anymore. Use the build that created the case or process the evidences again.");
+            }
         }
+    }
+
+    private static final Pattern LUCENE_CORE_JAR_PATTERN = Pattern.compile("lucene-core-(\\d+)\\..*\\.jar");
+
+    /**
+     * @return the major version of the lucene-core jar in this lib folder, or -1 if
+     *         it is not found.
+     */
+    static int getLuceneMajorVersion(File libDir) {
+        String[] names = libDir.list();
+        if (names != null) {
+            for (String name : names) {
+                Matcher matcher = LUCENE_CORE_JAR_PATTERN.matcher(name);
+                if (matcher.matches()) {
+                    return Integer.parseInt(matcher.group(1));
+                }
+            }
+        }
+        return -1;
     }
 
     private void checkDuplicateDataSources() {

@@ -97,10 +97,37 @@
             <type>jar</type>
         </dependency>
         <dependency>
+            <!-- icepdf-core with its own FontBox, see the pom of that module -->
+            <groupId>iped</groupId>
+            <artifactId>iped-icepdf</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <!-- Only for IDEs, which use the output folder of iped-icepdf, with no classes, instead
+                 of its jar. It must be declared after iped-icepdf, whose classes are the ones to be used. -->
+            <groupId>com.github.pcorless.icepdf</groupId>
+            <artifactId>icepdf-core</artifactId>
+            <version>${icepdf.version}</version>
+            <scope>provided</scope>
+            <exclusions>
+                <exclusion>
+                    <groupId>*</groupId>
+                    <artifactId>*</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
             <groupId>com.github.pcorless.icepdf</groupId>
             <artifactId>icepdf-viewer</artifactId>
             <version>${icepdf.version}</version>
             <type>jar</type>
+            <exclusions>
+                <!-- replaced by iped-icepdf -->
+                <exclusion>
+                    <groupId>com.github.pcorless.icepdf</groupId>
+                    <artifactId>icepdf-core</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
         <dependency>
             <groupId>com.github.bbottema</groupId>
