@@ -5,7 +5,9 @@ import java.awt.Component;
 import java.io.IOException;
 import java.util.Base64;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.Semaphore;
 
@@ -14,8 +16,12 @@ import javax.swing.UIManager;
 import org.apache.commons.io.IOUtils;
 
 import iped.geo.AbstractMapCanvas;
+import iped.geo.AreaFilterCreationListener;
 import iped.geo.impl.JMapOptionsPane;
+import iped.geo.impl.GeoBoundsFilter;
+import iped.geo.impl.GeoRadiusFilter;
 import iped.utils.UiUtil;
+import iped.viewers.api.IQueryFilter;
 import javafx.application.Platform;
 import javafx.beans.value.ChangeListener;
 import javafx.beans.value.ObservableValue;
@@ -40,6 +46,7 @@ public class MapCanvasOpenStreet extends AbstractMapCanvas {
     WebEngine webEngine = null;
     final JFXPanel jfxPanel;
     JSInterfaceFunctionsOpenStreet jsInterface = new JSInterfaceFunctionsOpenStreet(this);
+    private final Map<String, String> areaFilterOverlayScripts = new LinkedHashMap<>();
 
     boolean dragging = false;
     double dragStartX, dragStartY;
@@ -113,6 +120,11 @@ public class MapCanvasOpenStreet extends AbstractMapCanvas {
                             window.setMember("app", jsInterface); //$NON-NLS-1$
                             try {
                                 executeOnLoadRunnables();
+                                synchronized (areaFilterOverlayScripts) {
+                                    for (String script : areaFilterOverlayScripts.values()) {
+                                        webEngine.executeScript(script);
+                                    }
+                                }
                             } catch (Exception e) {
                                 e.printStackTrace();
                             }
@@ -334,6 +346,48 @@ public class MapCanvasOpenStreet extends AbstractMapCanvas {
     @Override
     public boolean isConnected() {
         return (webEngine != null);
+    }
+
+    public void setAreaFilterCreationListener(AreaFilterCreationListener listener) {
+        jsInterface.setAreaFilterCreationListener(listener);
+    }
+
+    public void clearSelectedAreaFilterOverlay() {
+        Platform.runLater(() -> {
+            if (webEngine != null) {
+                webEngine.executeScript("if (typeof track !== 'undefined' && track) track.clearSelectedAreaFilterOverlay();");
+            }
+        });
+    }
+
+    public void setAreaFilterOverlay(String id, IQueryFilter filter, boolean visible) {
+        String script;
+        if (filter instanceof GeoBoundsFilter) {
+            GeoBoundsFilter bounds = (GeoBoundsFilter) filter;
+            script = "map.setAreaFilterOverlay('" + id + "','bounds',"
+                    + bounds.getMinLatitude() + "," + bounds.getMinLongitude() + ","
+                    + bounds.getMaxLatitude() + "," + bounds.getMaxLongitude() + ",0," + visible + ");";
+        } else if (filter instanceof GeoRadiusFilter) {
+            GeoRadiusFilter radius = (GeoRadiusFilter) filter;
+            script = "map.setAreaFilterOverlay('" + id + "','circle',"
+                    + radius.getLatitude() + "," + radius.getLongitude() + ",0,0,"
+                    + radius.getRadiusMeters() + "," + visible + ");";
+        } else {
+            throw new IllegalArgumentException("Unsupported geographic filter: " + filter.getClass().getName());
+        }
+        synchronized (areaFilterOverlayScripts) {
+            areaFilterOverlayScripts.put(id, script);
+        }
+        Platform.runLater(() -> {
+            try {
+                if (webEngine == null) {
+                    throw new IllegalStateException("Map is not connected");
+                }
+                webEngine.executeScript(script);
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+        });
     }
 
     @Override

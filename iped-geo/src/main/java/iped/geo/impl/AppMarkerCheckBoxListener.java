@@ -1,6 +1,7 @@
 package iped.geo.impl;
 
 import javax.swing.JTable;
+import javax.swing.SwingUtilities;
 
 import iped.geo.MarkerCheckBoxListener;
 import iped.geo.kml.GetResultsKMLWorker;
@@ -14,21 +15,28 @@ public class AppMarkerCheckBoxListener implements MarkerCheckBoxListener {
 
     @Override
     public void onClicked(String mid, boolean checked) {
-        // desabilita renderização automatica pela alteração no modelo por ser uma
-        // alteração feita no próprio mapa;
-        MapViewer.desabilitaTemp = true;
+        onClicked(new String[] { mid }, checked);
+    }
 
-        // procura pela posição correspondente na tabela do item clicado no mapa
-        int pos = 0;
-        mid = GetResultsKMLWorker.getBaseGID(mid);
-
-        pos = mapaPanel.getItemPositioninResultsTable(mid);
-        if (pos != -1) {
-            JTable t = mapaPanel.getResultsProvider().getResultsTable();
-            mapaPanel.disableLastMidReset();
-            t.setValueAt(checked, pos, t.convertColumnIndexToView(1));
+    @Override
+    public void onClicked(String[] mids, boolean checked) {
+        Runnable update = () -> {
+            MapViewer.desabilitaTemp = true;
+            JTable table = mapaPanel.getResultsProvider().getResultsTable();
+            for (String markerId : mids) {
+                String itemId = GetResultsKMLWorker.getBaseGID(markerId);
+                int position = mapaPanel.getItemPositioninResultsTable(itemId);
+                if (position != -1) {
+                    mapaPanel.disableLastMidReset();
+                    table.setValueAt(checked, position, table.convertColumnIndexToView(1));
+                }
+            }
+        };
+        if (SwingUtilities.isEventDispatchThread()) {
+            update.run();
+        } else {
+            SwingUtilities.invokeLater(update);
         }
-
     }
 
 }

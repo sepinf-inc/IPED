@@ -13,6 +13,8 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseMotionListener;
 import java.net.URL;
+import java.util.ArrayList;
+import java.util.Enumeration;
 import java.util.List;
 import java.util.function.Predicate;
 
@@ -124,7 +126,7 @@ public class FiltersPanel extends JPanel implements ClearFilterListener, IQueryF
             }
         });
 
-        filtersTree.setModel(new FiltersTreeModel(filterManager.getFilterers()));
+        refreshFiltersTree();
 
         combinedFilterer = new CombinedFilterer();
 
@@ -352,6 +354,33 @@ public class FiltersPanel extends JPanel implements ClearFilterListener, IQueryF
 
     public CombinedFilterer getCombinedFilterer() {
         return combinedFilterer;
+    }
+
+    public void refreshFiltersTree() {
+        refreshFiltersTree(null);
+    }
+
+    public void refreshFiltersTree(IFilterer changedFilterer) {
+        if (filtersTree != null) {
+            List<IFilterer> expandedFilterers = new ArrayList<>();
+            Enumeration<TreePath> expanded = filtersTree.getExpandedDescendants(
+                    new TreePath(filtersTree.getModel().getRoot()));
+            while (expanded != null && expanded.hasMoreElements()) {
+                TreePath path = expanded.nextElement();
+                if (path.getPathCount() == 2 && path.getLastPathComponent() instanceof IFilterer) {
+                    expandedFilterers.add((IFilterer) path.getLastPathComponent());
+                }
+            }
+            filtersTree.setModel(new FiltersTreeModel(filterManager.getFilterers()));
+            filtersTree.updateUI();
+            Object root = filtersTree.getModel().getRoot();
+            for (IFilterer filterer : expandedFilterers) {
+                filtersTree.expandPath(new TreePath(new Object[] { root, filterer }));
+            }
+            if (changedFilterer != null) {
+                filtersTree.expandPath(new TreePath(new Object[] { root, changedFilterer }));
+            }
+        }
     }
 
     @Override

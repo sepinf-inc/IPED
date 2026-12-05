@@ -103,6 +103,41 @@
 		.leaflet-popup{
             opacity: 0.8;
         }
+
+		.area-selection-menu {
+			display: flex;
+			flex-direction: column;
+			gap: 4px;
+			min-width: 190px;
+		}
+
+		.area-selection-menu button {
+			background: transparent;
+			border: 0;
+			cursor: pointer;
+			padding: 6px 8px;
+			text-align: left;
+			white-space: nowrap;
+		}
+
+		.area-selection-menu button:hover,
+		.area-selection-menu button:focus {
+			background: #e7f0ff;
+		}
+
+		.leaflet-area-filter-mask {
+			position: absolute;
+			inset: 0;
+			z-index: 450;
+			pointer-events: none;
+			background-color: rgba(30, 95, 255, 0.2);
+			-webkit-backdrop-filter: blur(2px);
+			backdrop-filter: blur(2px);
+			-webkit-mask-repeat: no-repeat;
+			mask-repeat: no-repeat;
+			-webkit-mask-size: 100% 100%;
+			mask-size: 100% 100%;
+		}
 		
 		.rect_class{
 			border-radius: 0%;

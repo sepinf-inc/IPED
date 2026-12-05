@@ -70,7 +70,180 @@ L.IPEDMap = L.Map.extend({
 	boxSelect: null,
 	initialize:function(id, options){
 		L.Map.prototype.initialize.apply(this, [id, options]);
-		this.boxSelect = new BoxSelect(this);
+		this._areaFilterOverlays = {};
+		this.boxSelect = new BoxSelect(this, this._processBoxSelect.bind(this));
+		this.on('move zoom resize', this._updateAreaFilterOverlays, this);
+	},
+    _processBoxSelect: function (boxselect) {
+		var map = this;
+		var bounds = null;
+		var center = null;
+		var radiusMeters = 0;
+		if (boxselect.type === 'box') {
+			bounds = new L.LatLngBounds(
+				map.containerPointToLatLng(boxselect._startPoint),
+				map.containerPointToLatLng(boxselect._point));
+		} else {
+			center = map.containerPointToLatLng(boxselect._startPoint);
+			var edge = map.containerPointToLatLng([
+				boxselect._startPoint.x + boxselect.distance,
+				boxselect._startPoint.y
+			]);
+			radiusMeters = center.distanceTo(edge);
+		}
+
+		var menu = document.createElement('div');
+		menu.className = 'area-selection-menu';
+		var actions = [
+			['select', 'Select items in the area', false],
+			['mark', 'Mark items in the area', false],
+			['filter', 'Create area filter', false]
+		];
+
+        actions.forEach(function (action) {
+			var button = document.createElement('button');
+			button.type = 'button';
+			button.textContent = action[1];
+
+            menu.popup = L.popup({ closeButton: true, autoClose: true })
+                .setLatLng(map.containerPointToLatLng(boxselect._point))
+                .setContent(menu);
+            menu.popup.selectedAction = action;
+
+            L.DomEvent.on(button, 'click', L.DomEvent.stop);
+			L.DomEvent.on(button, 'click', function () {
+                alert('click:'+menu.popup.selectedAction);
+				if (menu.popup.selectedAction[0] === 'select') {
+					if (boxselect.type === 'box') {
+						track.selecionaMarcadorBounds(bounds);
+					} else {
+						track.selecionaMarcadorCircle(boxselect._startPoint, boxselect.distance);
+					}
+				} else if (menu.popup.selectedAction[0] === 'mark') {
+					if (boxselect.type === 'box') {
+						track.marcarMarcadorBounds(bounds);
+					} else {
+						track.marcarMarcadorCircle(boxselect._startPoint, boxselect.distance);
+					}
+				} else if (menu.popup.selectedAction[0] === 'filter') {
+                    if (boxselect.type === 'box') {
+                        const area = L.rectangle(bounds, {
+                            color: "#2563eb",
+                            weight: 2,
+                            fill: false
+                        }).addTo(map);
+
+                        menu.popup.filterMask = track.shadeOutside(map, area);
+
+					    window.app.createBoundsAreaFilterBF(
+						    bounds.getSouth(), bounds.getWest(), bounds.getNorth(), bounds.getEast());
+                    } else {
+                        const circle = L.circle([center.lat, center.lng], {
+                            radius: radiusMeters,  // meters
+                            fill: false
+                        }).addTo(map);
+
+                        menu.popup.filterMask = track.shadeOutside(map, circle);
+
+                        window.app.createRadiusAreaFilterBF(center.lat, center.lng, radiusMeters);
+                    }
+                }
+                menu.popup.selectedAction[2]=true;
+				map.closePopup();
+			});
+			menu.appendChild(button);
+		});
+
+		L.DomEvent.disableClickPropagation(menu);
+
+        menu.popup.on('remove', function () {
+            alert('Menu:'+menu);
+            alert('Menu popup:'+menu.popup);
+            alert('Menu popup action:'+menu.popup.selectedAction[0]);
+            alert('Menu popup action:'+menu.popup.selectedAction[2]);
+            if (menu.popup.selectedAction
+                && menu.popup.selectedAction[0] === 'filter'
+                && menu.popup.selectedAction[2] === true
+                ) {
+                if (boxselect._box && boxselect._box.parentNode) {
+                    L.DomUtil.remove(boxselect._box);
+                }
+                if(track.selectedBoxFilterOverlay){
+                    track.selectedBoxFilterOverlay.remove();
+                }
+                track.selectedBoxFilterOverlay = menu.popup.filterMask;
+            }else{
+                if (boxselect._box && boxselect._box.parentNode) {
+                    L.DomUtil.remove(boxselect._box);
+                }
+            }
+		});
+
+		menu.popup.openOn(map);
+    },
+	setAreaFilterOverlay: function (id, shape, first, second, third, fourth, radiusMeters, visible) {
+		var overlay = this._areaFilterOverlays[id];
+		if (!overlay) {
+			overlay = L.DomUtil.create('div', 'leaflet-area-filter-mask', this.getContainer());
+			overlay.style.display = 'none';
+			overlay._shape = shape;
+			overlay._coordinates = [first, second, third, fourth];
+			overlay._radiusMeters = radiusMeters;
+			this._areaFilterOverlays[id] = overlay;
+		}
+		overlay._shape = shape;
+		overlay._coordinates = [first, second, third, fourth];
+		overlay._radiusMeters = radiusMeters;
+		overlay.style.display = visible ? 'block' : 'none';
+		this._updateAreaFilterOverlay(overlay);
+	},
+	_updateAreaFilterOverlays: function () {
+		for (var id in this._areaFilterOverlays) {
+			this._updateAreaFilterOverlay(this._areaFilterOverlays[id]);
+		}
+	},
+	_updateAreaFilterOverlay: function (overlay) {
+		if (!overlay || overlay.style.display === 'none') {
+			return;
+		}
+		var size = this.getSize();
+		var width = Math.max(1, Math.ceil(size.x));
+		var height = Math.max(1, Math.ceil(size.y));
+		var path = 'M0 0 H' + width + ' V' + height + ' H0 Z ';
+		if (overlay._shape === 'bounds') {
+			var coords = overlay._coordinates;
+			var northWest = this.latLngToContainerPoint([coords[2], coords[1]]);
+			var southEast = this.latLngToContainerPoint([coords[0], coords[3]]);
+			path += 'M' + northWest.x + ' ' + northWest.y + ' L' + southEast.x + ' ' + northWest.y
+				+ ' L' + southEast.x + ' ' + southEast.y + ' L' + northWest.x + ' ' + southEast.y + ' Z';
+		} else {
+			var center = L.latLng(overlay._coordinates[0], overlay._coordinates[1]);
+			var radius = overlay._radiusMeters;
+			var earthRadius = 6378137;
+			var angularDistance = radius / earthRadius;
+			var latitude = center.lat * Math.PI / 180;
+			var longitude = center.lng * Math.PI / 180;
+			for (var i = 0; i <= 64; i++) {
+				var bearing = 2 * Math.PI * i / 64;
+				var pointLatitude = Math.asin(Math.sin(latitude) * Math.cos(angularDistance)
+					+ Math.cos(latitude) * Math.sin(angularDistance) * Math.cos(bearing));
+				var pointLongitude = longitude + Math.atan2(
+					Math.sin(bearing) * Math.sin(angularDistance) * Math.cos(latitude),
+					Math.cos(angularDistance) - Math.sin(latitude) * Math.sin(pointLatitude));
+				var point = this.latLngToContainerPoint([
+					pointLatitude * 180 / Math.PI,
+					pointLongitude * 180 / Math.PI
+				]);
+				path += (i === 0 ? 'M' : ' L') + point.x + ' ' + point.y;
+			}
+			path += ' Z';
+		}
+		var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height
+			+ '" viewBox="0 0 ' + width + ' ' + height + '"><path d="' + path
+			+ '" fill="white" fill-rule="evenodd"/></svg>';
+		var mask = 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")';
+		overlay.style.webkitMaskImage = mask;
+		overlay.style.maskImage = mask;
 	},
 	_draggableMoved: function (obj) {
 		obj = obj.dragging && obj.dragging.enabled() ? obj : this;
@@ -96,8 +269,9 @@ L.IPEDMap = L.Map.extend({
 
 
 BoxSelect = L.Handler.extend({
-	initialize: function (map) {
+	initialize: function (map, onBoxSelectFinished) {
 		this._map = map;
+		this.onBoxSelectFinished = onBoxSelectFinished;
 		this._container = map._container;
 		this._pane = map._panes.overlayPane;
 		this._resetStateTimeout = 0;
@@ -199,9 +373,15 @@ BoxSelect = L.Handler.extend({
 		}
 	},
 
-	_finish: function () {
+	_finish: function (keepSelection) {
 		if (this._moved) {
+			if (this._box) {
+				if (keepSelection) {
+					this._box.style.pointerEvents = 'none';
+				} else if (this._box.parentNode) {
 			L.DomUtil.remove(this._box);
+				}
+			}
 			L.DomUtil.removeClass(this._container, 'leaflet-crosshair');
 		}
 
@@ -220,7 +400,7 @@ BoxSelect = L.Handler.extend({
 
 	_onMouseUp: function (e) {
 		this.moving=false;
-		this._finish();
+		this._finish(true);
 
 		if (!this._moved) { return; }
 		// Postpone to next JS tick so internal click event handling
@@ -228,20 +408,12 @@ BoxSelect = L.Handler.extend({
 		this._clearDeferredResetState();
 		this._resetStateTimeout = setTimeout(L.Util.bind(this._resetState, this), 0);
 
-		var bounds = new L.LatLngBounds(
-		        this._map.containerPointToLatLng(this._startPoint),
-		        this._map.containerPointToLatLng(this._point));
-
-		if(this.type=='box'){
-			track.selecionaMarcadorBounds(bounds);
-		}else{
-			track.selecionaMarcadorCircle(this._startPoint, this.distance);
-		}
-
+		this.onBoxSelectFinished(this);
 	},
 
 	_onKeyDown: function (e) {
 		if (e.keyCode === 27) {
+			this.moving = false;
 			this._finish();
 			this._clearDeferredResetState();
 			this._resetState();
@@ -309,6 +481,16 @@ L.KML = L.MarkerClusterGroup.extend({
     	}
 		window.app.selectMarkerBF(mids);
 	},
+	marcarMarcadorBounds: function (bounds) {
+		var mids = [];
+		for (var ind in this.markers) {
+			var marker = this.markers[ind];
+			if (bounds.contains(marker.getLatLng())) {
+				mids.push(marker.id);
+			}
+		}
+		this.checkMarcador(mids, 'true', true);
+	},
 	selecionaMarcadorCircle: function (p,distance){
 		mids=[];
     	for (var ind in this.markers){
@@ -326,6 +508,19 @@ L.KML = L.MarkerClusterGroup.extend({
 			}
     	}
 		window.app.selectMarkerBF(mids);
+	},
+	marcarMarcadorCircle: function (p, distance) {
+		var mids = [];
+		for (var ind in this.markers) {
+			var marker = this.markers[ind];
+			var bounds = new L.Bounds(p, this._map.latLngToContainerPoint(marker.getLatLng()));
+			var size = bounds.getSize();
+			var markerDistance = Math.sqrt(Math.pow(size.x, 2) + Math.pow(size.y, 2));
+			if (markerDistance < distance) {
+				mids.push(marker.id);
+			}
+		}
+		this.checkMarcador(mids, 'true', true);
 	},
     selecionaMarcador: function (id, b){
         selecionaMarcador(id, b, true);
@@ -361,6 +556,9 @@ L.KML = L.MarkerClusterGroup.extend({
                 }
                 mark.atualizaIcone();
             }
+			if (notify && id.length > 0) {
+				window.app.checkMarkersBF(id, b === 'true');
+			}
     },
 	marca: function (id, b){
         try{
@@ -670,6 +868,67 @@ L.KML = L.MarkerClusterGroup.extend({
 		return l;
 	},
 	
+    clearSelectedAreaFilterOverlay: function () {
+        if (this.selectedBoxFilterOverlay) {
+            this.selectedBoxFilterOverlay.remove();
+            this.selectedBoxFilterOverlay = null;
+        }
+    },
+    shadeOutside: function (map, area) {
+        const overlay = L.DomUtil.create("div", "");
+        Object.assign(overlay.style, {
+            position: "absolute",
+            inset: "0",
+            zIndex: "650",
+            pointerEvents: "none",
+            background: "rgba(255, 255, 255, 0.65)",
+            backdropFilter: "blur(10px)"
+        });
+
+        function update() {
+            const { x: width, y: height } = map.getSize();
+            const viewport = `M 0 0 H ${width} V ${height} H 0 Z`;
+            let hole;
+
+            if (area instanceof L.Circle) {
+                const bounds = area.getBounds();
+                const sw = map.latLngToContainerPoint(bounds.getSouthWest());
+                const ne = map.latLngToContainerPoint(bounds.getNorthEast());
+                const rx = Math.max(0.5, Math.abs(ne.x - sw.x) / 2);
+                const ry = Math.max(0.5, Math.abs(sw.y - ne.y) / 2);
+                const cy = (sw.y + ne.y) / 2;
+
+                hole = `M ${sw.x} ${cy}
+                        A ${rx} ${ry} 0 0 1 ${ne.x} ${cy}
+                        A ${rx} ${ry} 0 0 1 ${sw.x} ${cy} Z`;
+            } else {
+                const vertices = area.getLatLngs()[0];
+                const points = vertices.map(latLng => {
+                    const { x, y } = map.latLngToContainerPoint(latLng);
+                    return `${x} ${y}`;
+                });
+                hole = `M ${points.join(" L ")} Z`;
+            }
+
+            const path = `${viewport} ${hole}`.replace(/\s+/g, " ").trim();
+            overlay.style.clipPath = `path(evenodd, "${path}")`;
+        }
+
+        update();
+        map.getContainer().appendChild(overlay);
+        map.on("move zoom zoomend resize", update);
+        area.on("move", update);
+
+        return {
+            update,
+            remove() {
+                map.off("move zoom zoomend resize", update);
+                area.off("move", update);
+                area.remove();
+                overlay.remove();
+            }
+        };
+    },
     msAddPlacemark:[],
     selectedPlacemarks:[],
     lastAddedPlacemark: null,
