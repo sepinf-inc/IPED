@@ -279,10 +279,11 @@
                 </exclusion>
             </exclusions>
         </dependency>
+        <!-- Source: https://mvnrepository.com/artifact/org.apache.commons/commons-lang3 -->
         <dependency>
-            <groupId>commons-lang</groupId>
-            <artifactId>commons-lang</artifactId>
-            <version>2.6</version>
+            <groupId>org.apache.commons</groupId>
+            <artifactId>commons-lang3</artifactId>
+            <version>3.21.0</version>
         </dependency>
         <dependency>
             <groupId>com.github.horrorho</groupId>
