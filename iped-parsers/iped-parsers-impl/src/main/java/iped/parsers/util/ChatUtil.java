@@ -16,7 +16,7 @@ public class ChatUtil {
 
     private static final String navControls = 
               "    <div id=\"nav-controls\" class=\"nav-controls\">\n"
-            + "        <div id=\"topbar-spinner\" class=\"topbar-spinner\"></div>\n"
+            + "        <div id=\"topbar-loading\" class=\"topbar-loading\"></div>\n"
             + "        <div id=\"nav-content\" class=\"nav-content\" style=\"display: none;\">\n"
             + "            <div class=\"nav-buttons-row\">\n"
             + "                <button id=\"btn-prev\" title=\"" + Messages.getString("ChatReport.Prev") + "\">&#9650;</button>\n"
