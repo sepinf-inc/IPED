@@ -58,6 +58,7 @@ import iped.properties.BasicProps;
 import iped.properties.ExtraProperties;
 import iped.properties.MediaTypes;
 import iped.utils.IOUtil;
+import iped.utils.PhoneUtil;
 
 public class GraphTask extends AbstractTask {
 
@@ -78,7 +79,6 @@ public class GraphTask extends AbstractTask {
     private static Pattern emailPattern = Pattern
             .compile("[0-9a-zA-Z\\+\\.\\_\\%\\-\\#\\!]{1,64}\\@[0-9a-zA-Z\\-]{2,64}(\\.[0-9a-zA-Z\\-]{2,25}){1,3}");
     private static Pattern whatsappPattern = Pattern.compile("([0-9]{7,20})\\@[sg]\\.whatsapp\\.net");
-    private static Pattern oldBRPhonePattern = Pattern.compile("(\\+55 \\d\\d )([7-9]\\d{3}\\-\\d{4})");
 
     // TODO externalize to config file
     private static String[] contactMimes = { VCardParser.VCARD_MIME.toString(), OutlookPSTParser.OUTLOOK_CONTACT_MIME,
@@ -330,9 +330,9 @@ public class GraphTask extends AbstractTask {
         for (PhoneNumber phoneNumber : phoneNumbers) {
             String phone = phoneUtil.format(phoneNumber, PhoneNumberFormat.INTERNATIONAL);
             if (configuration.getPhoneRegion().equals("BR")) {
-                Matcher matcher = oldBRPhonePattern.matcher(phone);
-                if (matcher.matches()) {
-                    phone = matcher.group(1) + "9" + matcher.group(2);
+                String withNinthDigit = PhoneUtil.addBrazilianNinthDigit(phone);
+                if (withNinthDigit != null) {
+                    phone = withNinthDigit;
                 }
             }
             result.add(phone);
