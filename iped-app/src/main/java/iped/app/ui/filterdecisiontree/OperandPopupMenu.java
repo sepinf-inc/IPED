@@ -78,13 +78,9 @@ public class OperandPopupMenu extends JPopupMenu implements ActionListener {
     public void actionPerformed(ActionEvent e) {
         if (e.getSource() == orMenuitem) {
             ((OperandNode) op).addOperand(Operand.OR);
-            filtersTree.updateUI();
-            return;
         }
         if (e.getSource() == andMenuitem) {
             ((OperandNode) op).addOperand(Operand.AND);
-            filtersTree.updateUI();
-            return;
         }
         if (e.getSource() == gotToRefMenuItem) {
             if (op instanceof FilterNode) {

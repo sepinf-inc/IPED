@@ -1,9 +1,9 @@
 /*
 	Copyright (c) 2021, Patrick Dalla Bernardina - MIT licence
-	
-	This work was almost all based on code downloaded in 30/07/2021 from https://github.com/windycom/leaflet-kml/blob/master/L.KML.js 
+
+	This work was almost all based on code downloaded in 30/07/2021 from https://github.com/windycom/leaflet-kml/blob/master/L.KML.js
 	which has the Copyright (c) 2011-2015, Pavel Shramov, Bruno Bergot - MIT licence
-	 
+
 */
 
 
@@ -42,7 +42,7 @@ L.TileLayer = L.TileLayer.include({
 			}
 
 			result=L.Util.template(this._url, L.Util.extend(data, this.options));
-			return result; 
+			return result;
 		}
 	}
 });
@@ -53,9 +53,9 @@ L.Control.TilesSrcSelect = L.Control.extend({
         return this.img;
 	},
 	OnRemove: function(map){
-		
+
 	}
-	
+
 });
 
 
@@ -108,12 +108,12 @@ L.IPEDMap = L.Map.extend({
             menu.popup = L.popup({ closeButton: true, autoClose: true })
                 .setLatLng(map.containerPointToLatLng(boxselect._point))
                 .setContent(menu);
-            menu.popup.selectedAction = action;
 
             L.DomEvent.on(button, 'click', L.DomEvent.stop);
 			L.DomEvent.on(button, 'click', function () {
-                alert('click:'+menu.popup.selectedAction);
-				if (menu.popup.selectedAction[0] === 'select') {
+                menu.popup.selectedAction = action;
+
+                if (menu.popup.selectedAction[0] === 'select') {
 					if (boxselect.type === 'box') {
 						track.selecionaMarcadorBounds(bounds);
 					} else {
@@ -126,30 +126,35 @@ L.IPEDMap = L.Map.extend({
 						track.marcarMarcadorCircle(boxselect._startPoint, boxselect.distance);
 					}
 				} else if (menu.popup.selectedAction[0] === 'filter') {
-                    if (boxselect.type === 'box') {
-                        const area = L.rectangle(bounds, {
-                            color: "#2563eb",
-                            weight: 2,
-                            fill: false
-                        }).addTo(map);
+                    try{
+                        if (boxselect.type === 'box') {
+                            window.app.createBoundsAreaFilterBF(
+                                bounds.getSouth(), bounds.getWest(), bounds.getNorth(), bounds.getEast());
+                            const area = L.rectangle(bounds, {
+                                color: "#2563eb",
+                                weight: 2,
+                                fill: false
+                            }).addTo(map);
 
-                        menu.popup.filterMask = track.shadeOutside(map, area);
+                            menu.popup.filterMask = track.shadeOutside(map, area);
+                        } else {
+                            window.app.createRadiusAreaFilterBF(center.lat, center.lng, radiusMeters);
 
-					    window.app.createBoundsAreaFilterBF(
-						    bounds.getSouth(), bounds.getWest(), bounds.getNorth(), bounds.getEast());
-                    } else {
-                        const circle = L.circle([center.lat, center.lng], {
-                            radius: radiusMeters,  // meters
-                            fill: false
-                        }).addTo(map);
+                            const circle = L.circle([center.lat, center.lng], {
+                                radius: radiusMeters,  // meters
+                                fill: false
+                            }).addTo(map);
 
-                        menu.popup.filterMask = track.shadeOutside(map, circle);
+                            menu.popup.filterMask = track.shadeOutside(map, circle);
+                        }
+                        menu.popup.selectedAction[2]=true;
 
-                        window.app.createRadiusAreaFilterBF(center.lat, center.lng, radiusMeters);
+                    }catch(e){
+                        alert(e);
+                    }finally{
+        				map.closePopup();
                     }
                 }
-                menu.popup.selectedAction[2]=true;
-				map.closePopup();
 			});
 			menu.appendChild(button);
 		});
@@ -157,25 +162,18 @@ L.IPEDMap = L.Map.extend({
 		L.DomEvent.disableClickPropagation(menu);
 
         menu.popup.on('remove', function () {
-            alert('Menu:'+menu);
-            alert('Menu popup:'+menu.popup);
-            alert('Menu popup action:'+menu.popup.selectedAction[0]);
-            alert('Menu popup action:'+menu.popup.selectedAction[2]);
+            if (boxselect._box && boxselect._box.parentNode) {
+                L.DomUtil.remove(boxselect._box);
+            }
+
             if (menu.popup.selectedAction
                 && menu.popup.selectedAction[0] === 'filter'
                 && menu.popup.selectedAction[2] === true
                 ) {
-                if (boxselect._box && boxselect._box.parentNode) {
-                    L.DomUtil.remove(boxselect._box);
-                }
                 if(track.selectedBoxFilterOverlay){
                     track.selectedBoxFilterOverlay.remove();
                 }
                 track.selectedBoxFilterOverlay = menu.popup.filterMask;
-            }else{
-                if (boxselect._box && boxselect._box.parentNode) {
-                    L.DomUtil.remove(boxselect._box);
-                }
             }
 		});
 
@@ -279,7 +277,7 @@ BoxSelect = L.Handler.extend({
 		map.on('unload', this._destroy, this);
 	},
 	setType:function (t){
-		this.type=t;		
+		this.type=t;
 	},
 	addHooks: function () {
 		L.DomUtil.disableTextSelection();
@@ -312,7 +310,7 @@ BoxSelect = L.Handler.extend({
 			this._resetStateTimeout = 0;
 		}
 	},
-	
+
 	moving:false,
 
 	_onClick:function(e){
@@ -337,7 +335,7 @@ BoxSelect = L.Handler.extend({
 		if(this.moving){
 			if (!this._moved) {
 				this._moved = true;
-				
+
 				this._box = L.DomUtil.create('div', 'leaflet-zoom-box', this._container);
 				if(this.type=='circle'){
 					var att = document.createAttribute("style");
@@ -362,9 +360,9 @@ BoxSelect = L.Handler.extend({
 			    	size = bounds.getSize();
 
 				this.distance = Math.sqrt(Math.pow(size.x,2)+Math.pow(size.y,2));
-				
+
 				bounds = new L.Bounds([this._startPoint.x-this.distance, this._startPoint.y-this.distance ], [this._startPoint.x+this.distance, this._startPoint.y+this.distance ]);
-				
+
 				L.DomUtil.setPosition(this._box, bounds.min);
 
 				this._box.style.width  = this.distance*2 + 'px';
@@ -379,7 +377,7 @@ BoxSelect = L.Handler.extend({
 				if (keepSelection) {
 					this._box.style.pointerEvents = 'none';
 				} else if (this._box.parentNode) {
-			L.DomUtil.remove(this._box);
+					L.DomUtil.remove(this._box);
 				}
 			}
 			L.DomUtil.removeClass(this._container, 'leaflet-crosshair');
@@ -394,7 +392,7 @@ BoxSelect = L.Handler.extend({
 			mouseup: this._onMouseUp,
 			keydown: this._onKeyDown
 		}, this);
-		
+
 		this.disable();
 	},
 
@@ -504,7 +502,7 @@ L.KML = L.MarkerClusterGroup.extend({
 			if(mdistance < distance){
    				mids.push(m.id);
 				m.selected='true';
-				m.atualizaIcone();				
+				m.atualizaIcone();
 			}
     	}
 		window.app.selectMarkerBF(mids);
@@ -530,7 +528,7 @@ L.KML = L.MarkerClusterGroup.extend({
             mark=this.markers[id[i]];
             if(b=='true'){
                 mark.selected='true';
-                //mark.showDirectionLines(); 
+                //mark.showDirectionLines();
                 this.selectedPlacemarks.push(mark);
             }else{
                 mark.selected='false';
@@ -579,12 +577,12 @@ L.KML = L.MarkerClusterGroup.extend({
             alert(e);
         }
 	},
-	minlat:0, 
-	minlongit:0, 
-	maxlat:0, 
+	minlat:0,
+	minlongit:0,
+	maxlat:0,
 	maxlingit:0,
 	orderPromise:null,
-	
+
     viewAll: function(){
         var corner1 = L.latLng(this.minlat, this.minlongit);
         var corner2 = L.latLng(this.maxlat, this.maxlongit);
@@ -600,7 +598,7 @@ L.KML = L.MarkerClusterGroup.extend({
         this.minlat = minlat;
         this.maxlongit = maxlongit;
         this.maxlat=maxlat;
-        this.viewAll();        
+        this.viewAll();
     },
     centralizaMarcador: function(m){
         this._map.setView(m.getLatLng());
@@ -612,7 +610,7 @@ L.KML = L.MarkerClusterGroup.extend({
 			var target = this._map._getBoundsCenterZoom(bounds, map.options);
 			var zoom = this._map._zoom;
 			if(target.zoom < zoom){
-				zoom = target.zoom; 	
+				zoom = target.zoom;
 			}
 			if(ms.length>1){
                 map.fitBounds(fg.getBounds());
@@ -652,12 +650,12 @@ L.KML = L.MarkerClusterGroup.extend({
                           frequency: 'allvertices'
                     });
                 }catch(e){
-                    alert(e);                
+                    alert(e);
                 }
            });
         }
     },
-    
+
     tooglePaths: function (){
         if(this.pathsVisible){
             this.removeLayer(this.paths);
@@ -669,7 +667,7 @@ L.KML = L.MarkerClusterGroup.extend({
             });
         }
     },
-	
+
 	addKML: function (xml, kmlOptions) {
 		layers = this.parseKML(xml, kmlOptions);
 		if (!layers || !layers.length) return;
@@ -690,7 +688,7 @@ L.KML = L.MarkerClusterGroup.extend({
         let xmldoc = parser.parseFromString(xmlString, 'text/xml');
         this.styles = this.parseStyles(xmldoc, kmlOptions);
     },
-    
+
 	parseKML: function (xml, kmlOptions) {
 		styles = this.parseStyles(xml, kmlOptions);
 		style = styles;
@@ -700,8 +698,8 @@ L.KML = L.MarkerClusterGroup.extend({
 		for (var i = 0; i < el.length; i++) {
 			if (!this._check_folder(el[i])) { continue; }
 			l = this.parseFolder(el[i], style);
-			if (l) { 
-				layers.push(l); 
+			if (l) {
+				layers.push(l);
 			}
 		}
 		el = xml.getElementsByTagName('Placemark');
@@ -867,7 +865,6 @@ L.KML = L.MarkerClusterGroup.extend({
 		}
 		return l;
 	},
-	
     clearSelectedAreaFilterOverlay: function () {
         if (this.selectedBoxFilterOverlay) {
             this.selectedBoxFilterOverlay.remove();
@@ -912,6 +909,7 @@ L.KML = L.MarkerClusterGroup.extend({
 
             const path = `${viewport} ${hole}`.replace(/\s+/g, " ").trim();
             overlay.style.clipPath = `path(evenodd, "${path}")`;
+
         }
 
         update();
@@ -958,12 +956,12 @@ L.KML = L.MarkerClusterGroup.extend({
         }
         this.curMark = this.markers[marker];
     },
-    
+
     highlight: function(mark){
         mark.selected='true';
-        this.selectedPlacemarks.push(mark);        
+        this.selectedPlacemarks.push(mark);
     },
-    
+
     unhighlight: function(mark){
         mark.selected='false';
         mark.hideDirectionLines();
@@ -972,7 +970,7 @@ L.KML = L.MarkerClusterGroup.extend({
             this.selectedPlacemarks.splice(i,1);
         }
     },
-    
+
     addPlacemark: function (id, name, descr, lat, long, checked, selected, options) {
         var m = new L.KMLMarker(new L.LatLng(lat, long), options);
         m.id=id;
@@ -1008,7 +1006,7 @@ L.KML = L.MarkerClusterGroup.extend({
         }
         return m;
     },
-    
+
     flushAddPlacemarkArray: function (placemarks){
         if(placemarks.length>0){
             this.visibleLayer = new L.FeatureGroup(placemarks);
@@ -1066,16 +1064,16 @@ L.KML = L.MarkerClusterGroup.extend({
             this.removeLayer(this.paths);
         }
         this.pathsVisible=false;
-        
+
         this.paths=null;
-        
+
         this.fullyLoaded = new Promise((resolve, reject) => {this.resolveFullyLoaded = resolve});
         this.afterFullyLoadedEvent = this.fullyLoaded.then((track)=>{
             if(track.onFullyLoaded){
                 track.onFullyLoaded();
             }
         });
-        
+
 
         this.placemarks=[];
         this.placemarkIndexes=[];
@@ -1106,7 +1104,7 @@ L.KML = L.MarkerClusterGroup.extend({
                                 if(m.nextLine && that.hasLayer(m.nextLine)){
                                     that.removeLayer(m.nextLine);
                                 }
-                                m.nextLine=null;                                
+                                m.nextLine=null;
                                 if(m.previousLine && that.hasLayer(m.previousLine)){
                                     that.removeLayer(m.previousLine);
                                 }
@@ -1126,7 +1124,7 @@ L.KML = L.MarkerClusterGroup.extend({
                         resolve();
                     }catch(e){
                         alert(e);
-                        reject();                    
+                        reject();
                     }
                 });
                 let self = this;
@@ -1139,13 +1137,13 @@ L.KML = L.MarkerClusterGroup.extend({
 
         /*
         Promise.all(this.addpromises).then(()=>{
-        });*/        
+        });*/
     },
     drawPolyline(a){
         try{
             if(a){
                 let m=this.markers['marker_'+a[0]];
-                
+
                 if(m.track){
                     poly=m.track;
                 }else{
@@ -1262,7 +1260,7 @@ L.KML = L.MarkerClusterGroup.extend({
 			el = place.getElementsByTagName(tag);
 			for (i = 0; i < el.length; i++) {
 				var l = this['parse' + tag.replace(/gx:/, '')](el[i], xml, opts);
-				if (l) { 
+				if (l) {
 					el2 = place.getElementsByTagName('ExtendedData');
 					if(el2){
 						el2 = el2[0].getElementsByTagName('Data');
@@ -1271,7 +1269,7 @@ L.KML = L.MarkerClusterGroup.extend({
 						}
 						this.markers[l.id]=l;
 						l.atualizaIcone();
-						layers.push(l); 
+						layers.push(l);
 					}
 				}
 			}
@@ -1303,7 +1301,7 @@ L.KML = L.MarkerClusterGroup.extend({
           }
         }
         layer.descr=descr;
-    
+
         if (name) {
           layer.bindPopup('<input type="checkbox" id="marker_checkbox" value=""/><h2>' + name + '</h2>' + descr, { className: 'kml-popup'});
         }
@@ -1532,7 +1530,7 @@ L.KMLMarker = L.Marker.extend({
     nextLine:null,
     previousLine:null,
     directionLinesVisible:false,
-    createNextDirectionLine: function(){        
+    createNextDirectionLine: function(){
         if(this.nextLine){
         }else{
             if(this.next){
@@ -1544,7 +1542,7 @@ L.KMLMarker = L.Marker.extend({
                     latLng = this.getLatLng();
                 }
                 if(this.next._spiderLeg){
-                    nextLatLng = this.next._spiderLeg.getLatLngs()[0];                    
+                    nextLatLng = this.next._spiderLeg.getLatLngs()[0];
                 }else{
                     nextLatLng = this.next.getLatLng();
                 }
@@ -1562,24 +1560,24 @@ L.KMLMarker = L.Marker.extend({
         this.createNextDirectionLine();
         if(this.previousLine){
         }else{
-            if(this.previous){                
+            if(this.previous){
                 this.previous.createNextDirectionLine();
                 this.previousLine = this.previous.nextLine;
             }
         }
     },
-    
+
     hideTrack(){
         if(this.track){
             this.parent.removeLayer(this.track);
-        }        
+        }
     },
 
     showDirectionLines: function(){
         this.createDirectionLines();
         if(this.nextLine){
             this.nextLine.setStyle(this.parent.nextlinestyle);
-            this.parent.addLayer(this.nextLine);            
+            this.parent.addLayer(this.nextLine);
         }
         if(this.previousLine) {
             this.previousLine.setStyle(this.parent.previouslinestyle);
@@ -1603,7 +1601,7 @@ L.KMLMarker = L.Marker.extend({
             if(!e.originalEvent.isTrusted) {
                 return;
             }
-    
+
             if(this.parent){
                 if(!e.originalEvent.ctrlKey && !e.originalEvent.shiftKey){
                     this.parent.deselectAll();
@@ -1626,14 +1624,14 @@ L.KMLMarker = L.Marker.extend({
             }
             this.atualizaIcone();
 
-            if(this.checked && this.checked=='true'){                
+            if(this.checked && this.checked=='true'){
                 document.getElementById('marker_checkbox_'+this.id).checked=true;
             }else{
                 document.getElementById('marker_checkbox_'+this.id).checked=false;
             }
-            
+
             var button = (typeof e.originalEvent.which != "undefined") ? e.originalEvent.which : e.originalEvent.button;
-            
+
             if(e.originalEvent.shiftKey){
                 modf=modf+'|shift';
 
@@ -1644,12 +1642,12 @@ L.KMLMarker = L.Marker.extend({
             }else{
                 if(e.originalEvent.ctrlKey){
                     window.app.checkMarkerBF(this.id, this.checked=='true');
-                }           
+                }
                 window.app.markerMouseClickedBF(this.id, button, modf);
             }
-            
+
             this.parent.curMark=this;
-            
+
             var that = this;
         }catch(e){
             alert(e);
