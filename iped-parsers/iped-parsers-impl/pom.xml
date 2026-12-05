@@ -271,7 +271,7 @@
         <dependency>
             <groupId>org.springframework</groupId>
             <artifactId>spring-expression</artifactId>
-            <version>5.3.39</version>
+            <version>7.1.0</version>
             <exclusions>
                 <exclusion>
                     <groupId>org.springframework</groupId>
