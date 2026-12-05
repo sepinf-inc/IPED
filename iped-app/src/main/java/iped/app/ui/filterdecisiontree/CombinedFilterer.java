@@ -2,6 +2,7 @@ package iped.app.ui.filterdecisiontree;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -42,24 +43,30 @@ public class CombinedFilterer implements IResultSetFilterer, IFilterChangeListen
 
     private CombinedBitSet cbs;
 
+    class CombinedFilter implements IResultSetFilter {
+        OperandNode rootNode;
+
+        public CombinedFilter(OperandNode rootNode2) {
+            this.rootNode = rootNode2;
+        }
+
+        @Override
+        public IMultiSearchResult filterResult(IMultiSearchResult src)
+                throws ParseException, QueryNodeException, IOException {
+            IMultiSearchResult result = getSearchResult(src);
+            return result;
+        }
+    }
+
+    IResultSetFilter filter = new CombinedFilter(rootNode);
+
     @Override
     public List getDefinedFilters() {
-        ArrayList<IFilter> result = new ArrayList<IFilter>();
-        result.add(getFilter());
-        return result;
+        return Collections.<IFilter>singletonList(filter);
     }
 
     public IFilter getFilter() {
-        return new IResultSetFilter() {
-            @Override
-            public IMultiSearchResult filterResult(IMultiSearchResult src) throws ParseException, QueryNodeException, IOException {
-                Date d1 = new Date();
-                IMultiSearchResult result = getSearchResult(src);
-                Date d2 = new Date();
-                long tempo = d2.getTime() - d1.getTime();
-                return result;
-            }
-        };
+        return filter;
     }
 
     public void removePreCachedFilter(IFilter filter) {
@@ -70,7 +77,7 @@ public class CombinedFilterer implements IResultSetFilterer, IFilterChangeListen
      * Class that represents a future calculated bitset of a filter. When the filter
      * is added to Combined filter its bitset is calculated in background, so when
      * it is effectivelly calculated, it can be used to filter results.
-     * 
+     *
      * @author patrick.pdb
      */
     class FutureBitSetResult implements Future<RoaringBitmap[]> {
@@ -161,7 +168,8 @@ public class CombinedFilterer implements IResultSetFilterer, IFilterChangeListen
         }
 
         @Override
-        public RoaringBitmap[] get(long timeout, TimeUnit unit) throws InterruptedException, ExecutionException, TimeoutException {
+        public RoaringBitmap[] get(long timeout, TimeUnit unit)
+                throws InterruptedException, ExecutionException, TimeoutException {
             return null;
         }
     }
@@ -188,9 +196,8 @@ public class CombinedFilterer implements IResultSetFilterer, IFilterChangeListen
     }
 
     public void startSearchResult(IMultiSearchResult input) {
-        if (cbs != null) {
-            cbs.cancel(true);
-        }
+        invalidateCache();
+
         cbs = new CombinedBitSet((MultiSearchResult) input, rootNode);
     }
 
@@ -236,7 +243,8 @@ public class CombinedFilterer implements IResultSetFilterer, IFilterChangeListen
         return result;
     }
 
-    public IMultiSearchResult getSearchResultQuery(IMultiSearchResult input) throws ParseException, QueryNodeException, IOException {
+    public IMultiSearchResult getSearchResultQuery(IMultiSearchResult input)
+            throws ParseException, QueryNodeException, IOException {
         return getSearchResult(input, rootNode);
     }
 
@@ -331,7 +339,8 @@ public class CombinedFilterer implements IResultSetFilterer, IFilterChangeListen
         }
 
         @Override
-        public RoaringBitmap[] get(long timeout, TimeUnit unit) throws InterruptedException, ExecutionException, TimeoutException {
+        public RoaringBitmap[] get(long timeout, TimeUnit unit)
+                throws InterruptedException, ExecutionException, TimeoutException {
             return result;
         }
     }
@@ -549,7 +558,6 @@ public class CombinedFilterer implements IResultSetFilterer, IFilterChangeListen
 
     @Override
     public void onFilterChange(IMutableFilter filter) {
-
     }
 
     @Override
@@ -559,6 +567,11 @@ public class CombinedFilterer implements IResultSetFilterer, IFilterChangeListen
     }
 
     public void invalidateCache() {
+        filter = new CombinedFilter(rootNode);
+
+        if (cbs != null) {
+            cbs.cancel(true);
+        }
         cbs = null;
     }
 
