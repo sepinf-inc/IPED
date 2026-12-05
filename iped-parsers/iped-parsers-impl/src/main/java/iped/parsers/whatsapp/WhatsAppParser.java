@@ -87,6 +87,7 @@ import iped.properties.BasicProps;
 import iped.properties.ExtraProperties;
 import iped.search.IItemSearcher;
 import iped.utils.EmptyInputStream;
+import iped.utils.PhoneUtil;
 import iped.utils.SimpleHTMLEncoder;
 
 /**
@@ -452,7 +453,7 @@ public class WhatsAppParser extends SQLite3DBParser {
 
         chatMetadata.add(field + ExtraProperties.CONVERSATION_SUFFIX_ID, member.getFullId());
         chatMetadata.add(field + ExtraProperties.CONVERSATION_SUFFIX_NAME, member.getName());
-        chatMetadata.add(field + ExtraProperties.CONVERSATION_SUFFIX_PHONE, phoneNumber);
+        addPhoneNumber(chatMetadata, field + ExtraProperties.CONVERSATION_SUFFIX_PHONE, phoneNumber);
         chatMetadata.add(field + ExtraProperties.CONVERSATION_SUFFIX_USERNAME, member.getUsername());
     }
 
@@ -929,7 +930,7 @@ public class WhatsAppParser extends SQLite3DBParser {
         meta.set(StandardParser.INDEXER_CONTENT_TYPE, WHATSAPP_ACCOUNT.toString());
         meta.set(TikaCoreProperties.TITLE, account.getTitle());
         meta.set(ExtraProperties.USER_NAME, account.getName());
-        meta.set(ExtraProperties.USER_PHONE, getInternationalPhone(account.getId()));
+        addPhoneNumber(meta, ExtraProperties.USER_PHONE, getInternationalPhone(account.getId()));
         meta.set(ExtraProperties.USER_ACCOUNT, account.getFullId());
         meta.set(ExtraProperties.USER_ACCOUNT_TYPE, WHATSAPP);
         meta.set(ExtraProperties.USER_NOTES, account.getStatus());
@@ -1004,6 +1005,19 @@ public class WhatsAppParser extends SQLite3DBParser {
             return "+" + id; //$NON-NLS-1$
         else
             return null;
+    }
+
+    /**
+     * Adds the phone number to the metadata key and, if it is an old (8-digit)
+     * Brazilian mobile number, also adds the form with the ninth digit. The
+     * original number is added first, so metadata.get(key) still returns it.
+     */
+    private static void addPhoneNumber(Metadata metadata, String key, String phone) {
+        metadata.add(key, phone);
+        String withNinthDigit = PhoneUtil.addBrazilianNinthDigit(phone);
+        if (withNinthDigit != null) {
+            metadata.add(key, withNinthDigit);
+        }
     }
 
     private WAAccount getUserAccount(IItemSearcher searcher, String dbPath, boolean isAndroid) {
@@ -1365,7 +1379,7 @@ public class WhatsAppParser extends SQLite3DBParser {
                     cMetadata.set(StandardParser.INDEXER_CONTENT_TYPE, WHATSAPP_CONTACT.toString());
                     cMetadata.set(TikaCoreProperties.TITLE, c.getTitle());
                     cMetadata.set(ExtraProperties.USER_NAME, c.getName());
-                    cMetadata.set(ExtraProperties.USER_PHONE, getInternationalPhone(c.getId()));
+                    addPhoneNumber(cMetadata, ExtraProperties.USER_PHONE, getInternationalPhone(c.getId()));
                     cMetadata.set(ExtraProperties.USER_ACCOUNT, c.getFullId());
                     cMetadata.set(ExtraProperties.USER_ACCOUNT_TYPE, WHATSAPP);
                     cMetadata.set(ExtraProperties.CONTACT_OF_ACCOUNT, account.getFullId());
