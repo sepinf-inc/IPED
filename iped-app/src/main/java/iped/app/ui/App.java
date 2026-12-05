@@ -1369,9 +1369,9 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
     public void setDockablesColors() {
         for (int i = 0; i < dockingControl.getCDockableCount(); i++) {
             DefaultSingleCDockable tabDock = (DefaultSingleCDockable) dockingControl.getCDockable(i);
-            Component c = tabDock.getContentPane().getComponent(0);
-            if (c instanceof IQueryFilterer) {
-                setTabColor(tabDock, !((IQueryFilterer) c).hasFiltersApplied());
+            IQueryFilterer filterer = findQueryFilterer(tabDock.getContentPane());
+            if (filterer != null) {
+                setTabColor(tabDock, !filterer.hasFiltersApplied());
             }
         }
 
@@ -1382,6 +1382,21 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
         setTabColor(bookmarksTabDock, bookmarksDefaultColor);
         setTabColor(graphDock, graphDefaultColor);
         setTabColor(tableTabDock, tableDefaultColor);
+    }
+
+    private IQueryFilterer findQueryFilterer(Component component) {
+        if (component instanceof IQueryFilterer) {
+            return (IQueryFilterer) component;
+        }
+        if (component instanceof Container) {
+            for (Component child : ((Container) component).getComponents()) {
+                IQueryFilterer filterer = findQueryFilterer(child);
+                if (filterer != null) {
+                    return filterer;
+                }
+            }
+        }
+        return null;
     }
 
     private void setTabColor(DefaultSingleCDockable dock, boolean isDefault) {
@@ -1764,6 +1779,38 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
 
     public FilterManager getFilterManager() {
         return filterManager;
+    }
+
+    @Override
+    public void addQueryFilterer(IQueryFilterer filterer, boolean enabled) {
+        Runnable addFilterer = () -> {
+            filterManager.addQueryFilterer(filterer);
+            filterManager.setFilterEnabled(filterer, enabled);
+            clearAllFilters.addClearListener(filterer);
+            filtersPanel.refreshFiltersTree();
+        };
+        if (SwingUtilities.isEventDispatchThread()) {
+            addFilterer.run();
+        } else {
+            SwingUtilities.invokeLater(addFilterer);
+        }
+    }
+
+    @Override
+    public void refreshFilterer(IFilterer filterer) {
+        Runnable refresh = () -> {
+            filterManager.setFilterEnabled(filterer, filterer.hasFilters());
+            if (filterer.hasFilters()) {
+                appletListener.updateFileListing();
+            }
+            setDockablesColors();
+            filtersPanel.refreshFiltersTree(filterer);
+        };
+        if (SwingUtilities.isEventDispatchThread()) {
+            refresh.run();
+        } else {
+            SwingUtilities.invokeLater(refresh);
+        }
     }
 
     class SimilarImageFilter implements IQueryFilter, IResultSetFilter, IMiniaturizable, IItemRef {
