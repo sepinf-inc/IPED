@@ -50,7 +50,7 @@
         <dependency>
             <groupId>com.google.cloud</groupId>
             <artifactId>google-cloud-speech</artifactId>
-            <version>1.22.5</version>
+            <version>4.98.0</version>
             <scope>provided</scope>
         </dependency>
         <dependency>
