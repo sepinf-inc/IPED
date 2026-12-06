@@ -1,10 +1,17 @@
 package iped.viewers.util;
 
+import java.util.BitSet;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import iped.utils.CssFontFamilies;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontPosture;
 import javafx.scene.text.FontWeight;
@@ -26,11 +33,15 @@ import javafx.scene.text.Text;
  * This lays out a letter of each of these scripts, forced to the complex path
  * by a right-to-left override, with the fonts WebView uses for the default and
  * generic CSS families and with common fonts. The fonts DirectWrite chooses for
- * them become fallback fonts of these fonts for all text.
+ * them become fallback fonts of these fonts for all text. Other fonts get them
+ * from {@link PageFonts}, when a page names them.
  */
 public class WebViewFontFallback {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(WebViewFontFallback.class);
+
+    /** Makes JavaFX lay out the text after it as complex text. */
+    private static final String RIGHT_TO_LEFT_OVERRIDE = Character.toString(0x202E);
 
     /**
      * A letter of each script that JavaFX does not lay out as complex text and that
@@ -92,7 +103,27 @@ public class WebViewFontFallback {
     private static final List<String> FAMILIES = List.of("System", "SansSerif", "Serif", "Monospaced", "Arial",
             "Times New Roman", "Courier New", "Segoe UI", "Calibri", "Tahoma", "Verdana");
 
+    /** The letters of LETTERS of each Unicode block. */
+    private static final Map<Character.UnicodeBlock, String> LETTERS_BY_BLOCK = new HashMap<>();
+
+    static {
+        for (int letter : LETTERS) {
+            LETTERS_BY_BLOCK.merge(Character.UnicodeBlock.of(letter), Character.toString(letter), String::concat);
+        }
+    }
+
     private static boolean installed;
+
+    private static boolean enabled;
+
+    /** Characters of the BMP in the blocks of LETTERS. */
+    private static BitSet bmpLetters;
+
+    /** Installed font families not in FAMILIES, by name in lower case. */
+    private static Map<String, String> otherFamilies;
+
+    /** Blocks of LETTERS whose fonts each other family already has. */
+    private static final Map<String, Set<Character.UnicodeBlock>> blocksDone = new HashMap<>();
 
     /**
      * Must be called in the JavaFX thread, before WebView renders any text. Only
@@ -107,21 +138,133 @@ public class WebViewFontFallback {
         if (!System.getProperty("os.name").startsWith("Windows")) {
             return;
         }
-        String text = "\u202E" + new String(LETTERS, 0, LETTERS.length);
+        enabled = true;
+        String letters = new String(LETTERS, 0, LETTERS.length);
+        for (String family : FAMILIES) {
+            addFonts(family, letters);
+        }
+        // here instead of when the first page is written
+        getOtherFamily("");
+        findBlocks("", new HashSet<>());
+        CssFontFamilies.find("", name -> {
+        });
+    }
+
+    /**
+     * Lays out the letters with each style of the family, which adds the fonts
+     * DirectWrite chooses for them to the fallback fonts of the family.
+     */
+    private static void addFonts(String family, String letters) {
+        String text = RIGHT_TO_LEFT_OVERRIDE + letters;
         try {
-            for (String family : FAMILIES) {
-                for (FontWeight weight : List.of(FontWeight.NORMAL, FontWeight.BOLD)) {
-                    for (FontPosture posture : List.of(FontPosture.REGULAR, FontPosture.ITALIC)) {
-                        Text node = new Text(text);
-                        node.setFont(Font.font(family, weight, posture, 12));
-                        // laying out the text adds the fonts
-                        node.getLayoutBounds();
-                    }
+            for (FontWeight weight : List.of(FontWeight.NORMAL, FontWeight.BOLD)) {
+                for (FontPosture posture : List.of(FontPosture.REGULAR, FontPosture.ITALIC)) {
+                    Text node = new Text(text);
+                    node.setFont(Font.font(family, weight, posture, 12));
+                    node.getLayoutBounds();
                 }
             }
         } catch (RuntimeException e) {
-            // the WebView must be created anyway
-            LOGGER.warn("Error adding fallback fonts for WebView", e);
+            // the WebView must work anyway
+            LOGGER.warn("Error adding fallback fonts to " + family, e);
+        }
+    }
+
+    /**
+     * @return the installed family with this name (as found by
+     *         {@link CssFontFamilies}), or null if there is none or it is one of
+     *         FAMILIES.
+     */
+    private static String getOtherFamily(String name) {
+        if (otherFamilies == null) {
+            otherFamilies = new HashMap<>();
+            for (String family : Font.getFamilies()) {
+                otherFamilies.put(family.toLowerCase(Locale.ROOT), family);
+            }
+            for (String family : FAMILIES) {
+                otherFamilies.remove(family.toLowerCase(Locale.ROOT));
+            }
+        }
+        return otherFamilies.get(name.toLowerCase(Locale.ROOT));
+    }
+
+    /** Adds the blocks of LETTERS the text has. */
+    private static void findBlocks(String text, Set<Character.UnicodeBlock> blocks) {
+        if (bmpLetters == null) {
+            bmpLetters = new BitSet(Character.MIN_SUPPLEMENTARY_CODE_POINT);
+            for (int c = 0; c < Character.MIN_SUPPLEMENTARY_CODE_POINT; c++) {
+                if (LETTERS_BY_BLOCK.containsKey(Character.UnicodeBlock.of(c))) {
+                    bmpLetters.set(c);
+                }
+            }
+        }
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (Character.isHighSurrogate(c) && i + 1 < text.length() && Character.isLowSurrogate(text.charAt(i + 1))) {
+                Character.UnicodeBlock block = Character.UnicodeBlock.of(Character.toCodePoint(c, text.charAt(++i)));
+                if (LETTERS_BY_BLOCK.containsKey(block)) {
+                    blocks.add(block);
+                }
+            } else if (bmpLetters.get(c)) {
+                blocks.add(Character.UnicodeBlock.of(c));
+            }
+        }
+    }
+
+    /**
+     * Adds the fonts for the scripts of LETTERS an HTML has to the other font
+     * families it names, before WebView renders it. WebView only tries the families
+     * of the CSS list, so when the last installed family of a list is not one of
+     * FAMILIES, like in font-family: Georgia, that family must have these fonts
+     * too. Each family gets each script once.
+     * <p>
+     * With some families DirectWrite finds no font for some scripts, like Tai Le or
+     * Javanese with Georgia, which stay as boxes. Families set by scripts of the
+     * page are not found.
+     */
+    public static class PageFonts {
+
+        /** End of the previous part, which may have the start of a declaration. */
+        private static final int OVERLAP = 256;
+
+        private final Set<String> families = new HashSet<>();
+
+        private final Set<Character.UnicodeBlock> blocks = new HashSet<>();
+
+        private String previousEnd = "";
+
+        /**
+         * Must be called in the JavaFX thread with each part of the HTML, in order,
+         * before WebView gets it.
+         */
+        public void add(String html) {
+            install();
+            if (!enabled) {
+                return;
+            }
+            CssFontFamilies.find(previousEnd + html, name -> {
+                String family = getOtherFamily(name);
+                if (family != null) {
+                    families.add(family);
+                }
+            });
+            previousEnd = html.substring(Math.max(0, html.length() - OVERLAP));
+            findBlocks(html, blocks);
+            if (blocks.isEmpty()) {
+                return;
+            }
+            for (String family : families) {
+                Set<Character.UnicodeBlock> done = blocksDone.computeIfAbsent(family, f -> new HashSet<>());
+                StringBuilder letters = new StringBuilder();
+                for (Character.UnicodeBlock block : blocks) {
+                    if (done.add(block)) {
+                        letters.append(LETTERS_BY_BLOCK.get(block));
+                    }
+                }
+                if (letters.length() > 0) {
+                    addFonts(family, letters.toString());
+                }
+            }
         }
     }
 }
