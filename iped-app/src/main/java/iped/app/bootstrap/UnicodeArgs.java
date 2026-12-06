@@ -33,7 +33,8 @@ public final class UnicodeArgs {
 
     /**
      * On Windows, returns the arguments of this process as given by the user,
-     * otherwise (or if they cannot be read) returns args unchanged.
+     * otherwise (or if they cannot be read) returns args unchanged. Wildcards
+     * the java launcher expanded in them are kept expanded, see {@link #merge}.
      *
      * @param mainClassNames
      *            names of the main class this process may have been started with,
@@ -47,9 +48,9 @@ public final class UnicodeArgs {
         try {
             Supplier<String[]> launcherArgs = () -> ProcessHandle.current().parent()
                     .map(parent -> WindowsCommandLine.processArgs(parent.pid())).orElse(null);
-            String[] recovered = recover(WindowsCommandLine.currentProcessArgs(), mainClassNames, launcherArgs,
-                    ChildProcessArgs.commandLineCharset());
-            return recovered != null ? recovered : args;
+            Charset ansi = ChildProcessArgs.commandLineCharset();
+            String[] recovered = recover(WindowsCommandLine.currentProcessArgs(), mainClassNames, launcherArgs, ansi);
+            return merge(args, recovered, ansi);
         } catch (Throwable t) {
             // JNA not available or an old Windows version: use the args as received
             return args;
@@ -82,6 +83,47 @@ public final class UnicodeArgs {
             }
         }
         return ownArgs;
+    }
+
+    /**
+     * The java launcher converts the arguments to the ANSI code page, then
+     * expands their unquoted wildcards: -d E:\images\*.E01 reaches main() as the
+     * file the pattern matched.
+     *
+     * @param received
+     *            the arguments main() received
+     * @param recovered
+     *            the arguments before the conversion, or null if unknown
+     * @return the arguments received, except those the conversion changed,
+     *         which are replaced by their originals. If a wildcard matched
+     *         several files, the arguments received can't be matched to the
+     *         originals: then, if the conversion changed some argument, the
+     *         originals are returned, with their wildcards not expanded.
+     */
+    static String[] merge(String[] received, String[] recovered, Charset ansi) {
+        if (recovered == null) {
+            return received;
+        }
+        CharsetEncoder encoder = ansi.newEncoder();
+        boolean changed = false;
+        for (String arg : recovered) {
+            changed |= !encoder.canEncode(arg);
+        }
+        if (!changed) {
+            return received;
+        }
+        // each argument expands to at least itself, so the same count means each
+        // argument received comes from the original at the same position
+        if (received.length != recovered.length) {
+            return recovered;
+        }
+        String[] result = received.clone();
+        for (int i = 0; i < result.length; i++) {
+            if (!encoder.canEncode(recovered[i])) {
+                result[i] = recovered[i];
+            }
+        }
+        return result;
     }
 
     /** @return the arguments after the main class or "-jar file", or null */

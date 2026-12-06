@@ -55,6 +55,30 @@ public class UnicodeArgsTest {
     }
 
     @Test
+    public void testWildcardsExpandedByTheJavaLauncherAreKept() {
+        // java -jar iped.jar -d E:\imgs\*.E01 -o out: main() gets the file that
+        // matched the pattern
+        String[] recovered = { "-d", "E:\\imgs\\*.E01", "-o", "out" };
+        String[] received = { "-d", "E:\\imgs\\a.E01", "-o", "out" };
+        assertArrayEquals(received, UnicodeArgs.merge(received, recovered, CP1252));
+        String[] several = { "-d", "E:\\imgs\\a.E01", "E:\\imgs\\b.E01", "-o", "out" };
+        assertArrayEquals(several, UnicodeArgs.merge(several, recovered, CP1252));
+        assertArrayEquals(received, UnicodeArgs.merge(received, null, CP1252));
+    }
+
+    @Test
+    public void testArgsChangedByTheConversionAreReplaced() {
+        String[] recovered = { "-d", "E:\\imgs\\*.E01", "-o", "C:\\案件" };
+        String[] received = { "-d", "E:\\imgs\\a.E01", "-o", "C:\\??" };
+        assertArrayEquals(new String[] { "-d", "E:\\imgs\\a.E01", "-o", "C:\\案件" },
+                UnicodeArgs.merge(received, recovered, CP1252));
+        // a pattern matched several files: the arguments received can't be matched
+        // to the originals
+        String[] several = { "-d", "E:\\imgs\\a.E01", "E:\\imgs\\b.E01", "-o", "C:\\??" };
+        assertArrayEquals(recovered, UnicodeArgs.merge(several, recovered, CP1252));
+    }
+
+    @Test
     public void testMatchesAfterConversion() {
         assertTrue(UnicodeArgs.matchesAfterConversion(new String[] { "C:\\证据" }, new String[] { "C:\\??" }, CP1252));
         // best fit conversions (ł -> l) and supplementary characters
