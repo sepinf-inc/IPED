@@ -44,6 +44,7 @@ import iped.parsers.misc.PDFTextParser;
 import iped.parsers.standard.StandardParser;
 import iped.parsers.util.PDFToThumb;
 import iped.parsers.util.Util;
+import iped.utils.ChildProcessArgs;
 import iped.utils.IOUtil;
 import iped.utils.ImageUtil;
 import iped.utils.JavaExecutable;
@@ -291,8 +292,8 @@ public class DocThumbTask extends ThumbTask {
                     String classpath = jarDir + "/*";
                     File file = item.getTempFile();
                     String[] cmd = { JavaExecutable.getPath(), "-cp", classpath, "-Xmx" + docThumbsConfig.getMaxPdfExternalMemory() + "M",
-                            PDFToThumb.class.getCanonicalName(), file.getAbsolutePath(),
-                            String.valueOf(docThumbsConfig.getThumbSize()), item.toString(),
+                            PDFToThumb.class.getCanonicalName(), ChildProcessArgs.encodeArg(file.getAbsolutePath()),
+                            String.valueOf(docThumbsConfig.getThumbSize()), ChildProcessArgs.encodeArg(item.toString()),
                             Boolean.toString(logger.isDebugEnabled()) };
 
                     ProcessBuilder pb = new ProcessBuilder(cmd);
