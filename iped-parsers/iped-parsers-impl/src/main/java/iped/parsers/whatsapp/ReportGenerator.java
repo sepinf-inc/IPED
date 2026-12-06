@@ -11,6 +11,7 @@ import java.text.SimpleDateFormat;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Supplier;
@@ -21,9 +22,9 @@ import org.apache.commons.text.lookup.StringLookup;
 import org.apache.commons.text.lookup.StringLookupFactory;
 
 import iped.data.IItemReader;
+import iped.parsers.util.ChatUtil;
 import iped.parsers.util.Messages;
 import iped.parsers.vcard.VCardParser;
-import iped.parsers.util.ChatUtil;
 import iped.parsers.whatsapp.Message.MessageType;
 import iped.properties.ExtraProperties;
 import iped.utils.EmojiUtil;
@@ -200,7 +201,7 @@ public class ReportGenerator {
     }
 
     public byte[] generateNextChatHtml(Chat c, WAContactsDirectory contactsDirectory, WAAccount account, int frag,
-            StringBuilder histFrag) {
+            Map<Long, Integer> fragFromId) {
 
         if ((!firstFragment && currentMsg == 0) || (currentMsg > 0 && currentMsg == c.getMessages().size()))
             return null;
@@ -224,7 +225,6 @@ public class ReportGenerator {
                         + Messages.getString("ChatReport.ChatContinuation") + "</div></div>"); //$NON-NLS-1$ //$NON-NLS-2$
 
             String lastDate = null;
-            String lastId = "1000000000";
             while (currentMsg < c.getMessages().size()) {
                 Message m = c.getMessages().get(currentMsg++);
                 if (m.getMessageType() == MessageType.MESSAGE_ASSOCIATION || m.getMessageType() == MessageType.IGNORE_MESSAGE) {
@@ -237,26 +237,20 @@ public class ReportGenerator {
                             + thisDate + "</div></div>"); //$NON-NLS-1$
                     lastDate = thisDate;
                 }
-                printMessage(out, m, c.isGroupOrChannelChat(), contactsDirectory, account);
-                lastId = m.getUniqueId();
+                fragFromId.put(m.getId(), frag);
+                printMessage(out, m, c.isGroupOrChannelChat(), contactsDirectory, account, fragFromId);
                 if (currentMsg != c.getMessages().size() && bout.size() >= minChatSplitSize) {
                     out.println("<div class=\"line\"><div class=\"date\">" //$NON-NLS-1$
                             + Messages.getString("ChatReport.ChatContinues") + "</div></div>"); //$NON-NLS-1$ //$NON-NLS-2$
                     break;
                 }
             }
-
-            if (histFrag.length() == 0) {
-                histFrag.append("<input type=\"hidden\" id=\"fragMessageChat\" value=\""
-                        + Messages.getString("WhatsAppReport.ChatFragment") + "\">");
-                histFrag.append("<input type=\"hidden\" id=\"fragMessageId\" value=\""
-                        + Messages.getString("WhatsAppReport.ReferenceId") + "\">");
-                histFrag.append("<input type=\"hidden\" id=\"fragMessageClose\" value=\""
-                        + Messages.getString("WhatsAppReport.Close") + "\">");
-            }
-
-            histFrag.append("<input type=\"hidden\" id=\"frag" + frag + "\" value=\"" + lastId + "\">");
-            out.println(histFrag);
+            out.println("<input type=\"hidden\" id=\"fragMessageChat\" value=\""
+                    + Messages.getString("WhatsAppReport.ChatFragment") + "\">");
+            out.println("<input type=\"hidden\" id=\"fragMessageId\" value=\""
+                    + Messages.getString("WhatsAppReport.ReferenceId") + "\">");
+            out.println("<input type=\"hidden\" id=\"fragMessageClose\" value=\""
+                    + Messages.getString("WhatsAppReport.Close") + "\">");
             out.flush();
             return new String(bout.toByteArray(), StandardCharsets.UTF_8);
         });
@@ -267,7 +261,7 @@ public class ReportGenerator {
     }
 
     private synchronized void printMessage(PrintWriter out, Message message, boolean isGroupOrChannel,
-            WAContactsDirectory contactsDirectory, WAAccount account) {
+            WAContactsDirectory contactsDirectory, WAAccount account, Map<Long, Integer> fragFromId) {
 
         boolean isFrom = false;
         boolean isTo = false;
@@ -902,7 +896,7 @@ public class ReportGenerator {
                 }
 
                 if (message.isQuoted()) {
-                    printQuote(out, message, contactsDirectory, account);
+                    printQuote(out, message, contactsDirectory, account, fragFromId);
                 }
  
                 switch (message.getMessageType()) {
@@ -1411,13 +1405,17 @@ public class ReportGenerator {
     }
 
     private void printQuote(PrintWriter out, Message message, WAContactsDirectory contactsDirectory,
-            WAAccount account) {
+            WAAccount account, Map<Long, Integer> fragFromId) {
         String quoteClass = "quoteBlock " + (message.isFromMe() ? "quoteTo" : "quoteFrom");
         Message messageQuote = message.getMessageQuote();
 
         if (messageQuote != null) {
+            Integer frag = fragFromId.get(messageQuote.getId());
+            if (frag == null) {
+                frag = -1;
+            }
             String quoteData = messageQuote.getData();
-            String quoteClick = "onclick=\"goToAnchorId(" + messageQuote.getId() + ");\"";
+            String quoteClick = "onclick=\"goToAnchorId(" + messageQuote.getId() + "," + frag + ");\"";
             String quoteIcon = "";
             String quoteDuration = formatDuration(messageQuote.getDuration());
             String quoteUser = getBestContactName(messageQuote, contactsDirectory, account);

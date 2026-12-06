@@ -75,6 +75,10 @@ function showMessage(message) {
 }
 
 function goToAnchorId(id) {
+    return goToAnchorId(id, -1);
+}
+
+function goToAnchorId(id, frag) {
     var scroll_padding_top = document.getElementById('topbar').getBoundingClientRect().height;
     var r = document.querySelector(':root');
     var rs = getComputedStyle(r);
@@ -91,23 +95,11 @@ function goToAnchorId(id) {
             window.scrollTo(0, scrollY);
         }
     } else { // Id not found, can be in previous pages
-        var input;
         var fragMessageChat = document.getElementById('fragMessageChat').value;
         var fragMessageId = document.getElementById('fragMessageId').value;
         var fragMessageClose = document.getElementById('fragMessageClose').value;
-        var i = 0;
-        while (true) {
-            input = document.getElementById('frag' + i);
-            if (input) {
-                if (id <= input.value) {
-                    show_prompt("", fragMessageChat + " " + i + "</br> " + fragMessageId + " " + id, false, fragMessageClose);
-                    break;
-                } else {
-                    i = i + 1;
-                }
-            } else {
-                break;
-            }
+        if (frag >= 0) {
+            show_prompt("", fragMessageChat + " " + frag + "</br> " + fragMessageId + " " + id, false, fragMessageClose);
         }
         return false;
     }
