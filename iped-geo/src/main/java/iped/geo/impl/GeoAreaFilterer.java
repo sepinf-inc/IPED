@@ -3,6 +3,7 @@ package iped.geo.impl;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.Consumer;
 
 import org.apache.lucene.search.Query;
 
@@ -14,9 +15,14 @@ public final class GeoAreaFilterer implements IQueryFilterer {
 
     ArrayList<IQueryFilter> filters = new ArrayList<IQueryFilter>();
     private Runnable changeListener;
+    private Consumer<IQueryFilter> restorationListener;
 
     public void setChangeListener(Runnable changeListener) {
         this.changeListener = changeListener;
+    }
+
+    public void setRestorationListener(Consumer<IQueryFilter> restorationListener) {
+        this.restorationListener = restorationListener;
     }
 
     @Override
@@ -66,6 +72,13 @@ public final class GeoAreaFilterer implements IQueryFilterer {
         filters.clear();// just one filter at a time, so clear the previous one
         filters.add(filter);
         notifyChange();
+    }
+
+    public void restoreFilter(IQueryFilter filter) {
+        addFilter(filter);
+        if (restorationListener != null) {
+            restorationListener.accept(filter);
+        }
     }
 
     private void notifyChange() {

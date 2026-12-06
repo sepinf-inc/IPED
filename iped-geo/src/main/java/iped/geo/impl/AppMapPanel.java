@@ -75,6 +75,7 @@ public class AppMapPanel extends JPanel implements Consumer<Object[]>, IQueryFil
     private MapPanelConfig mpConfig;
 
     GeoAreaFilterer filterer;
+    private IQueryFilter restoredAreaFilter;
 
     private JProgressBar gpsProgressBar;
 
@@ -113,7 +114,20 @@ public class AppMapPanel extends JPanel implements Consumer<Object[]>, IQueryFil
 
     public void init() {
         this.filterer = new GeoAreaFilterer();
+        this.filterer.setRestorationListener(filter -> {
+            restoredAreaFilter = filter;
+            if (browserCanvas instanceof MapCanvasOpenStreet) {
+                ((MapCanvasOpenStreet) browserCanvas).setAreaFilterOverlay("restored-area", filter, true);
+            }
+        });
         this.filterer.setChangeListener(() -> {
+            if (restoredAreaFilter != null && (!filterer.hasFilters()
+                    || filterer.getDefinedFilters().get(0) != restoredAreaFilter)) {
+                if (browserCanvas instanceof MapCanvasOpenStreet) {
+                    ((MapCanvasOpenStreet) browserCanvas).setAreaFilterOverlay("restored-area", restoredAreaFilter, false);
+                }
+                restoredAreaFilter = null;
+            }
             if (!filterer.hasFilters() && browserCanvas instanceof MapCanvasOpenStreet) {
                 ((MapCanvasOpenStreet) browserCanvas).clearSelectedAreaFilterOverlay();
             }
@@ -230,6 +244,13 @@ public class AppMapPanel extends JPanel implements Consumer<Object[]>, IQueryFil
             }
         };
         browserCanvas = mcf.createMapCanvas(savedTilesSourceURL);
+        applyRestoredAreaOverlay();
+    }
+
+    private void applyRestoredAreaOverlay() {
+        if (restoredAreaFilter != null && browserCanvas instanceof MapCanvasOpenStreet) {
+            ((MapCanvasOpenStreet) browserCanvas).setAreaFilterOverlay("restored-area", restoredAreaFilter, true);
+        }
     }
 
     public boolean config(String url) {
@@ -238,6 +259,7 @@ public class AppMapPanel extends JPanel implements Consumer<Object[]>, IQueryFil
         } else {
             if (browserCanvas == null) {
                 browserCanvas = mcf.createMapCanvas(url);
+                applyRestoredAreaOverlay();
                 return false;
             } else {
                 return browserCanvas.setTileServerUrl(url);
