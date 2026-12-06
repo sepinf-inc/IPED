@@ -1,6 +1,5 @@
 package iped.app.ui;
 
-import iped.utils.CharsetUtil;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -30,7 +29,8 @@ public class KeywordListImporter extends CancelableWorker {
         this.addBookMarkList = addBookMarkList;
         this.addBookMarkWords = addBookMarkWords;
         try {
-            keywords = Util.loadKeywords(file.getAbsolutePath(), CharsetUtil.NATIVE.name());
+            // the list may be UTF-8 or in the platform charset
+            keywords = Util.loadKeywordsDetectingCharset(file);
             fileName = file.getName().trim();
             progress = new ProgressDialog(App.get(), this, false);
             progress.setMaximum(keywords.size());
