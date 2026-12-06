@@ -12,6 +12,8 @@ import org.apache.lucene.store.Directory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import iped.exception.IPEDException;
+
 /**
  * Versions of the text analysis used to build a case index.
  * <p>
@@ -19,7 +21,9 @@ import org.slf4j.LoggerFactory;
  * new rules, so the version is stored in the commit user data of each index:
  * a case keeps being processed (--append, --continue) and searched with the
  * analysis it was created with. Indexes without the entry were created before
- * versioning existed and use {@link #LEGACY}.
+ * versioning existed and use {@link #LEGACY}. An IPED version that doesn't know
+ * the version of a case can search it, with its latest analysis, but can't
+ * process it.
  */
 public final class AnalyzerVersion {
 
@@ -61,17 +65,31 @@ public final class AnalyzerVersion {
     }
 
     /**
-     * Reads the analyzer version of the latest commit of an index.
+     * Reads the analyzer version of the latest commit of an index, to add items to
+     * it or to remove them.
      *
      * @return the version, or {@code defaultIfNoIndex} if the directory has no
      *         index commit yet
+     * @throws IPEDException
+     *             if the index was created with a version newer than this IPED
+     *             knows: new items would be indexed with other rules, and the
+     *             version recorded in the index would be overwritten
      */
     public static int readFromIndex(Directory directory, int defaultIfNoIndex) throws IOException {
+        Map<String, String> userData;
         try {
-            return fromCommitData(SegmentInfos.readLatestCommit(directory).getUserData());
+            userData = SegmentInfos.readLatestCommit(directory).getUserData();
         } catch (IndexNotFoundException e) {
             return defaultIfNoIndex;
         }
+        String value = userData.get(COMMIT_DATA_KEY);
+        int recorded = parseRecorded(value);
+        if (recorded > LATEST) {
+            throw new IPEDException("The case was created by a newer IPED version, with text analysis version "
+                    + recorded + ". This IPED version supports up to version " + LATEST
+                    + ", so it can't add items to the case or remove them. Use the newer IPED version.");
+        }
+        return parse(value);
     }
 
     /**
@@ -87,6 +105,21 @@ public final class AnalyzerVersion {
         }
         result.put(COMMIT_DATA_KEY, Integer.toString(version));
         return Collections.unmodifiableMap(result);
+    }
+
+    /**
+     * @return the version recorded, even if newer than {@link #LATEST}, or
+     *         {@link #LEGACY} if none or invalid
+     */
+    private static int parseRecorded(String value) {
+        if (value != null) {
+            try {
+                return Integer.parseInt(value.trim());
+            } catch (NumberFormatException e) {
+                // parse() warns about it
+            }
+        }
+        return LEGACY;
     }
 
     private static int parse(String value) {

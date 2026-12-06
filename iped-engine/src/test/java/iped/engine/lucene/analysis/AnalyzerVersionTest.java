@@ -1,6 +1,8 @@
 package iped.engine.lucene.analysis;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import java.io.IOException;
 import java.util.Collections;
@@ -13,9 +15,12 @@ import org.apache.lucene.document.Field;
 import org.apache.lucene.document.StringField;
 import org.apache.lucene.index.IndexWriter;
 import org.apache.lucene.index.IndexWriterConfig;
+import org.apache.lucene.index.SegmentInfos;
 import org.apache.lucene.store.ByteBuffersDirectory;
 import org.apache.lucene.store.Directory;
 import org.junit.Test;
+
+import iped.exception.IPEDException;
 
 public class AnalyzerVersionTest {
 
@@ -46,6 +51,24 @@ public class AnalyzerVersionTest {
             // a later session (e.g. --append) that does not set it again keeps it
             commit(dir, null);
             assertEquals(AnalyzerVersion.UNICODE, AnalyzerVersion.readFromIndex(dir, AnalyzerVersion.LEGACY));
+        }
+    }
+
+    @Test
+    public void testIndexOfANewerVersionIsNotUpdated() throws IOException {
+        int newer = AnalyzerVersion.LATEST + 1;
+        try (Directory dir = new ByteBuffersDirectory()) {
+            commit(dir, newer);
+            try {
+                AnalyzerVersion.readFromIndex(dir, AnalyzerVersion.LATEST);
+                fail("an index of a newer analysis version must not be processed");
+            } catch (IPEDException e) {
+                assertTrue(e.getMessage(), e.getMessage().contains("version " + newer));
+            }
+            // it is still searched, with the latest analysis known
+            Map<String, String> userData = SegmentInfos.readLatestCommit(dir).getUserData();
+            assertEquals(Integer.toString(newer), userData.get(AnalyzerVersion.COMMIT_DATA_KEY));
+            assertEquals(AnalyzerVersion.LATEST, AnalyzerVersion.fromCommitData(userData));
         }
     }
 
