@@ -47,6 +47,8 @@ import java.util.Set;
 
 import javax.swing.JOptionPane;
 
+import org.apache.commons.lang3.SystemUtils;
+
 import org.slf4j.LoggerFactory;
 
 import iped.data.IItem;
@@ -360,8 +362,6 @@ public class IOUtil {
         }
     }
 
-    private static final boolean IS_WINDOWS = System.getProperty("os.name").toLowerCase().startsWith("windows");
-
     private static final int COPY_BUFFER_SIZE = 1 << 20;
 
     // reused by each thread, allocating a direct buffer per file is expensive when copying many small files
@@ -397,7 +397,7 @@ public class IOUtil {
      * read errors into InternalError, so the file is copied through a stream.
      */
     public static void copyFileToPath(Path in, Path out) throws IOException {
-        if (IS_WINDOWS) {
+        if (SystemUtils.IS_OS_WINDOWS) {
             try (InputStream is = new BufferedInputStream(Files.newInputStream(in), COPY_BUFFER_SIZE)) {
                 copyInputStreamToPath(is, out);
             }
