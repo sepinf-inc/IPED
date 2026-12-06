@@ -163,10 +163,14 @@ public class WindowsBlockCloner {
             }
             return clone(toWin32Path(src), toWin32Path(dst));
 
-        } catch (Throwable t) {
-            // e.g. JNA could not be loaded
+        } catch (LinkageError e) {
+            // JNA or its native library could not be loaded
             unavailable = true;
-            logger.warn("Block cloning disabled: {}", t.toString());
+            logger.warn("Block cloning disabled: {}", e.toString());
+            return false;
+
+        } catch (RuntimeException e) {
+            logger.debug("Block cloning of {} failed: {}", source, e.toString());
             return false;
         }
     }
@@ -250,8 +254,10 @@ public class WindowsBlockCloner {
 
             // DUPLICATE_EXTENTS_DATA: source handle, source offset, target offset, byte count
             // https://learn.microsoft.com/en-us/windows/win32/api/winioctl/ns-winioctl-duplicate_extents_data
-            int offset = Native.POINTER_SIZE;
+            // the 64 bits offsets are aligned to 8 bytes, whatever the size of the handle
+            int offset = Long.BYTES;
             Memory request = new Memory(offset + 3 * Long.BYTES);
+            request.clear();
             for (long position = 0; position < size; position += MAX_CLONE_REQUEST) {
                 // ranges must end at a cluster boundary, the last one may go beyond the end of the file
                 long count = Math.min(MAX_CLONE_REQUEST, size - position);
