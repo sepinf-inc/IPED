@@ -259,6 +259,20 @@ public class IOUtil {
         return result;
     }
 
+    /**
+     * Deletes a file, also if it is read-only. Since Java 25, File.delete() fails
+     * for read-only files on Windows (JDK-8355954), where it used to clear that
+     * attribute first.
+     *
+     * @return if the file was deleted.
+     */
+    public static boolean deleteFile(File file) {
+        if (file.delete()) {
+            return true;
+        }
+        return file.exists() && file.setWritable(true) && file.delete();
+    }
+
     public static void deleteDirectory(File file) {
         try {
             deleteDirectory(file, true);
@@ -284,7 +298,8 @@ public class IOUtil {
             // also catch InvalidPathException and others
             if (System.getProperty("os.name").toLowerCase().startsWith("windows")) {
                 // see https://learn.microsoft.com/en-us/troubleshoot/windows-server/backup-and-storage/cannot-delete-file-folder-on-ntfs-file-system
-                new File("\\\\?\\" + file.getAbsolutePath()).delete();
+                // Files.delete() does not delete read-only files
+                deleteFile(new File("\\\\?\\" + file.getAbsolutePath()));
                 /*
                 String[] cmd = { "powershell.exe", "rm", "-Recurse", "-Force", "\\\"\\\\?\\" + file.getAbsolutePath() + "\\\"" };
                 try {

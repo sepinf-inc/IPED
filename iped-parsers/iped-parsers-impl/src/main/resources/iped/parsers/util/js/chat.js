@@ -166,16 +166,16 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function updateNavigation(targetLine = null) {
-        const spinner = document.getElementById("topbar-spinner");
+        const topLoading = document.getElementById("topbar-loading");
         const navContent = document.getElementById("nav-content");
 
         if (isLoading) {
-            if (spinner) spinner.style.display = "block";
+            if (topLoading) topLoading.style.display = "block";
             if (navContent) navContent.style.display = "none";
             return;
         }
-        if (spinner) {
-            spinner.style.display = "none";
+        if (topLoading) {
+            topLoading.style.display = "none";
         }
 
         const selectedLines = Array.from(document.querySelectorAll("#conversation .line.sel"));
@@ -314,9 +314,9 @@ let isLoading = true;
 window.addEventListener('load', () => {
     isLoading = false;
 
-    const spinner = document.getElementById('topbar-spinner');
-    if (spinner) {
-        spinner.style.display = 'none';
+    const topLoading = document.getElementById('topbar-loading');
+    if (topLoading) {
+        topLoading.style.display = 'none';
     }
 
     const modal = document.getElementById('loading-modal');

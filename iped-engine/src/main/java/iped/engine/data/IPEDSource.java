@@ -47,12 +47,14 @@ import org.apache.lucene.index.IndexWriter;
 import org.apache.lucene.index.LeafReader;
 import org.apache.lucene.index.NumericDocValues;
 import org.apache.lucene.index.SortedDocValues;
+import org.apache.lucene.index.StoredFields;
 import org.apache.lucene.index.Terms;
 import org.apache.lucene.index.TermsEnum;
 import org.apache.lucene.search.DocIdSetIterator;
 import org.apache.lucene.search.IndexSearcher;
 import org.apache.lucene.store.Directory;
 import org.apache.lucene.util.Bits;
+import org.apache.lucene.util.CloseableThreadLocal;
 import org.sleuthkit.datamodel.DataSource;
 import org.sleuthkit.datamodel.SleuthkitCase;
 import org.sleuthkit.datamodel.TskCoreException;
@@ -75,6 +77,7 @@ import iped.engine.datasource.SleuthkitReader;
 import iped.engine.localization.Messages;
 import iped.engine.lucene.ConfiguredFSDirectory;
 import iped.engine.lucene.SlowCompositeReaderWrapper;
+import iped.engine.lucene.analysis.AnalyzerVersion;
 import iped.engine.lucene.analysis.AppAnalyzer;
 import iped.engine.search.IPEDSearcher;
 import iped.engine.search.IndexerSimilarity;
@@ -115,7 +118,15 @@ public class IPEDSource implements IIPEDSource {
     IndexSearcher searcher;
     Analyzer analyzer;
 
+    int analyzerVersion = AnalyzerVersion.LEGACY;
+
     private ExecutorService searchExecutorService;
+
+    private record ReaderStoredFields(IndexReader reader, StoredFields storedFields) {
+    }
+
+    // replaced on reopen(), it can not be used after being closed
+    private volatile CloseableThreadLocal<ReaderStoredFields> storedFieldsPerThread = new CloseableThreadLocal<>();
 
     protected ArrayList<String> leafCategories = new ArrayList<String>();
     protected Category categoryTree;
@@ -222,7 +233,9 @@ public class IPEDSource implements IIPEDSource {
             openIndex(index, iw);
 
             IndexSearcher.setMaxClauseCount(Integer.MAX_VALUE);
-            analyzer = AppAnalyzer.get();
+            analyzerVersion = readAnalyzerVersion(iw);
+            LOGGER.debug("Index text analysis version: {}", analyzerVersion);
+            analyzer = AppAnalyzer.get(analyzerVersion);
 
             populateLuceneIdToIdMap();
             invertIdToLuceneIdArray();
@@ -554,6 +567,7 @@ public class IPEDSource implements IIPEDSource {
     public void close() {
         try {
             IOUtil.closeQuietly(reader);
+            storedFieldsPerThread.close();
 
             if (searchExecutorService != null)
                 searchExecutorService.shutdown();
@@ -568,7 +582,7 @@ public class IPEDSource implements IIPEDSource {
 
     public IItem getItemByLuceneID(int docID) {
         try {
-            Document doc = searcher.doc(docID);
+            Document doc = storedFields().document(docID);
             IItem item = IndexItem.getItem(doc, this, false);
             return item;
 
@@ -584,6 +598,7 @@ public class IPEDSource implements IIPEDSource {
 
     public void reopen() throws IOException {
         close();
+        storedFieldsPerThread = new CloseableThreadLocal<>();
         openIndex(index, iw);
     }
 
@@ -738,7 +753,7 @@ public class IPEDSource implements IIPEDSource {
     public String getItemProperty(int id, String propertyName) {
         String propertyValue = null;
         try {
-            Document doc = searcher.doc(getLuceneId(id));
+            Document doc = storedFields().document(getLuceneId(id));
             propertyValue = doc.get(propertyName);
         } catch (IOException e) {
             e.printStackTrace();
@@ -781,7 +796,7 @@ public class IPEDSource implements IIPEDSource {
     public int getParentId(int id) {
         try {
             Set<String> field = Collections.singleton(BasicProps.PARENTID);
-            Document doc = searcher.doc(getLuceneId(id), field);
+            Document doc = storedFields().document(getLuceneId(id), field);
             String parent = doc.get(BasicProps.PARENTID);
             if (parent != null && !parent.isEmpty()) {
                 return Integer.valueOf(parent);
@@ -816,6 +831,28 @@ public class IPEDSource implements IIPEDSource {
         return analyzer;
     }
 
+    /**
+     * @return the text analysis version the index was built with, see
+     *         {@link AnalyzerVersion}
+     */
+    public int getAnalyzerVersion() {
+        return analyzerVersion;
+    }
+
+    private int readAnalyzerVersion(IndexWriter iw) {
+        try {
+            if (iw != null) {
+                return AnalyzerVersion.fromCommitData(iw.getLiveCommitData());
+            }
+            if (reader instanceof DirectoryReader) {
+                return AnalyzerVersion.fromCommitData(((DirectoryReader) reader).getIndexCommit().getUserData());
+            }
+        } catch (IOException e) {
+            LOGGER.warn("Error reading index analysis version, using legacy one", e);
+        }
+        return AnalyzerVersion.LEGACY;
+    }
+
     public SleuthkitCase getSleuthCase() {
         return sleuthCase;
     }
@@ -834,6 +871,18 @@ public class IPEDSource implements IIPEDSource {
 
     public IndexSearcher getSearcher() {
         return searcher;
+    }
+
+    @Override
+    public StoredFields storedFields() throws IOException {
+        IndexReader currentReader = reader;
+        ReaderStoredFields cached = storedFieldsPerThread.get();
+        // reader changes on reopen()
+        if (cached == null || cached.reader() != currentReader) {
+            cached = new ReaderStoredFields(currentReader, currentReader.storedFields());
+            storedFieldsPerThread.set(cached);
+        }
+        return cached.storedFields();
     }
 
     public IBookmarks getBookmarks() {

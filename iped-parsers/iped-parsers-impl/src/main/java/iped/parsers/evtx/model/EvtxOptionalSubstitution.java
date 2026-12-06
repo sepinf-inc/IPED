@@ -3,6 +3,8 @@ package iped.parsers.evtx.model;
 import java.nio.ByteBuffer;
 
 import iped.parsers.evtx.template.TemplateInstance;
+import iped.utils.DateUtil;
+import java.util.Date;
 
 public class EvtxOptionalSubstitution {
     private short template_value_index;
@@ -36,6 +38,10 @@ public class EvtxOptionalSubstitution {
     public String toString() {
         try {
             Object o = evtxElement.getTemplateInstance().getValue(template_value_index);
+            if (o instanceof Date) {
+                // Date.toString() depends on the time zone and on the Java version of the machine
+                return DateUtil.dateToString((Date) o);
+            }
             return o.toString();
         } catch (Exception e) {
             return "Index " + template_value_index + " not found";

@@ -383,6 +383,14 @@ public class JMapOptionsPane extends JOptionPane {
         dialog.dispose();
     }
 
+    /**
+     * @return true if the tile source URL is the one of Google Maps, which is
+     *         loaded with the Google Maps JS API instead of a URL template.
+     */
+    public static boolean isGoogleMapsUrl(String tilesSourceURL) {
+        return tilesSourceURL != null && tilesSourceURL.contains("googleapis");
+    }
+
     public static File getLastTileSourceURLFile() {
         try {
             if (tileServerUrlFile == null) {
