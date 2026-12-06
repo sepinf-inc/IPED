@@ -84,6 +84,8 @@ public class SleuthkitClient implements Comparable<SleuthkitClient> {
     Random rand = new Random();
 
     private boolean serverError = false;
+    // could not be restarted: out of service, its open streams fail
+    private boolean givenUp = false;
     private int openedStreams = 0;
     private Set<SleuthkitClientInputStream> currentStreams = new HashSet<>();
     private int priority = 0;
@@ -370,9 +372,16 @@ public class SleuthkitClient implements Comparable<SleuthkitClient> {
 
     synchronized void restartServer() throws IOException {
 
+        if (givenUp) {
+            throw new IOException("SleuthkitServer " + id + " was given up");
+        }
+
         finishProcess(false);
 
         if (!startWithRetries()) {
+            // streams still open on it skip the server when closed
+            givenUp = true;
+            serverError = true;
             // the next requests go to the other servers, or are read by this process
             // if none is left
             synchronized (lock) {
@@ -391,7 +400,8 @@ public class SleuthkitClient implements Comparable<SleuthkitClient> {
 
     synchronized void removeStream(SleuthkitClientInputStream stream) {
         boolean removed = currentStreams.remove(stream);
-        if (removed) {
+        // a given-up server must not get new requests
+        if (removed && !givenUp) {
             synchronized (lock) {
                 clientPriorityQueue.remove(this);
                 priority--;
