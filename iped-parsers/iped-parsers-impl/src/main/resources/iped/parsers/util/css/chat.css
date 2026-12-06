@@ -350,7 +350,11 @@ div.catalogIcon {
 }
 
 #conversation .line {
-	display:block;
+	display: block;
+	padding-bottom: 10px;
+	margin-bottom: -10px;
+	content-visibility: auto;
+	contain-intrinsic-size: auto 58px;
 }
 
 #conversation .line:after {
@@ -363,6 +367,7 @@ div.catalogIcon {
 
 #conversation .line.sel {
 	background-color:rgba(240, 0, 0, 0.3);
+	background-clip: content-box;
 	transition:background-color 0.3s ease;
 }
 
