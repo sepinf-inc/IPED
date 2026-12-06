@@ -313,19 +313,19 @@ public class ReportGenerator {
         if (isOutgoing && message.getStatus() != null) {
             switch (message.getStatus()) {
             case Unsent:
-                out.print("<div class=\"unsent\"></div>");
+                out.print("<i class=\"unsent\"></i>");
                 hasStatus = true;
                 break;
             case Sent:
-                out.print("<div class=\"sent\"></div>");
+                out.print("<i class=\"sent\"></i>");
                 hasStatus = true;
                 break;
             case Delivered:
-                out.print("<div class=\"delivered\"></div>");
+                out.print("<i class=\"delivered\"></i>");
                 hasStatus = true;
                 break;
             case Read:
-                out.print("<div class=\"viewed\"></div>");
+                out.print("<i class=\"viewed\"></i>");
                 hasStatus = true;
                 break;
             default:
@@ -341,12 +341,12 @@ public class ReportGenerator {
             if ("Trash".equalsIgnoreCase(message.getDeletedState())) {
                 out.println("<br/><span class=\"recovered\">");
                 out.println("<i>" + Messages.getString("UfedChatParser.MessageRecovered") + "</i>");
-                out.println("<div class=\"trashIcon\"></div>");
+                out.println("<i class=\"trashIcon\"></i>");
                 out.println("</span>");
             } else {
                 out.println("<br/><span class=\"recovered\">");
                 out.println("<i>" + Messages.getString("UfedChatParser.MessageDeletedRecovered") + "</i>");
-                out.println("<div class=\"deletedIcon\"></div>");
+                out.println("<i class=\"deletedIcon\"></i>");
                 out.println("</span>");
             }
         }
@@ -610,7 +610,7 @@ public class ReportGenerator {
 
         String quoteEnd = "";
         if (quotedMessage.isDeleted()) {
-            quoteEnd = "<br/><span style=\"display:table-cell\" class=\"recovered\"><div class=\"deletedIcon\"></div>"
+            quoteEnd = "<br/><span style=\"display:table-cell\" class=\"recovered\"><i class=\"deletedIcon\"></i>"
                     + "<i>" + Messages.getString("UfedChatParser.MessageDeletedRecovered") + "</i></span>";
         }
 
