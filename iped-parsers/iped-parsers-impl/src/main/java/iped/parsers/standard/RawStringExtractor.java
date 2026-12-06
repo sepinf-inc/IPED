@@ -95,6 +95,14 @@ final class RawStringExtractor {
     private static final int UTF16_HANDICAP = 2;
     /** A UTF-16 string ended by U+0000, or starting after it */
     private static final int END_BONUS16 = 6, START_BONUS16 = 3;
+    /**
+     * Uppercase letter right after a lowercase one of the same script other than
+     * Latin, in a UTF-16 string: rare in text, but the reading one byte off with the
+     * other byte order turns the space or punctuation after each Cyrillic word into
+     * an uppercase letter glued to it (the space into U+0420). The other units of
+     * the two readings are mostly the same, so without it their edges would decide.
+     */
+    private static final int CASE_SWITCH16 = 6;
     /** Letters of a second non Latin script */
     private static final int SCRIPT_SWITCH16 = 12;
     /** Combining mark without a base letter */
@@ -436,6 +444,16 @@ final class RawStringExtractor {
         return cls == SPACE || cls == NEWLINE;
     }
 
+    /**
+     * Whether c is an uppercase letter after the lowercase letter prev of the same
+     * script other than Latin (see CASE_SWITCH16).
+     */
+    private static boolean isCaseSwitch(char prev, char c) {
+        int info = INFO[c];
+        return (info & SPECIFIC) != 0 && ((info ^ INFO[prev]) & (0xFF << SCRIPT_SHIFT)) == 0
+                && Character.isUpperCase(c) && Character.isLowerCase(prev);
+    }
+
     // ---------------------------- state -------------------------------------
 
     private static final int MAX_RUN = 4096;
@@ -492,6 +510,11 @@ final class RawStringExtractor {
         int segForeign;
         /** segAbove and segForeign where the score was the highest */
         int bestAbove, bestForeign;
+        /**
+         * Score of the first unit of the segment if it holds the last byte of a
+         * suspended range: left out where readings compete (see utf16Pass)
+         */
+        int segEdge;
         boolean prevLatin;
 
         Utf16Lane(int lane, boolean bigEndian, int parity) {
@@ -1179,9 +1202,12 @@ final class RawStringExtractor {
         int limit = suspCount > 0 ? (int) Math.min(n, susp[0] - base) : n;
         // the lane state is kept in local variables in the loop
         int seg = r.seg, segBest = r.segBest, lastScript = r.lastScript, segAbove = r.segAbove,
-                segForeign = r.segForeign, bestAbove = r.bestAbove, bestForeign = r.bestForeign;
+                segForeign = r.segForeign, bestAbove = r.bestAbove, bestForeign = r.bestForeign,
+                segEdge = r.segEdge;
         long segStart = r.segStart, segBestEnd = r.segBestEnd;
         boolean prevLetter = r.prevLetter, prevZero = r.prevZero, prevLatin = r.prevLatin;
+        // the unit holding the last byte of the suspended range just skipped
+        long edgeAt = -1;
         while (true) {
             if (j + 1 >= limit) {
                 if (limit >= n) {
@@ -1189,7 +1215,7 @@ final class RawStringExtractor {
                 }
                 // skip the suspended range
                 if (seg > 0) {
-                    closeSegment(r, segStart, segBest, segBestEnd, bestAbove, bestForeign, 0);
+                    closeSegment(r, segStart, segBest, segBestEnd, bestAbove, bestForeign, 0, segEdge);
                     seg = 0;
                 }
                 prevZero = prevLetter = prevLatin = false;
@@ -1197,7 +1223,20 @@ final class RawStringExtractor {
                 k++;
                 limit = k < suspCount ? (int) Math.min(n, susp[2 * k] - base) : n;
                 if (((next ^ j) & 1) != 0) {
-                    next++;
+                    if (startsWord(base + next - 1)) {
+                        // resume with the unit holding the last byte of the range: UTF-16LE
+                        // text right after single byte text begins with its low byte, which
+                        // the byte decoder took for one more character (the T of "T\0E\0"
+                        // after spaces). When UTF-16BE text follows, that unit is an extra
+                        // first unit of the reading one byte off with the other byte order
+                        // instead, so its score is left out where the readings compete
+                        next--;
+                        edgeAt = base + next;
+                    } else {
+                        // resume after it: after a letter or digit, it more likely ends a
+                        // word of the single byte text (the e of "Active\0\0")
+                        next++;
+                    }
                 }
                 if (next > j) {
                     j = next;
@@ -1231,7 +1270,7 @@ final class RawStringExtractor {
                 // end of a string
                 if (seg > 0) {
                     closeSegment(r, segStart, segBest, segBestEnd, bestAbove, bestForeign,
-                            unit == 0 && segBestEnd == p ? END_BONUS16 : 0);
+                            unit == 0 && segBestEnd == p ? END_BONUS16 : 0, segEdge);
                     seg = 0;
                 }
                 prevZero = unit == 0;
@@ -1254,6 +1293,7 @@ final class RawStringExtractor {
                     }
                     segStart = p;
                     seg = segBest = w;
+                    segEdge = p == edgeAt ? w : 0;
                     segBestEnd = p + 2;
                     bestAbove = segAbove = unit >>> 8 != 0 ? 1 : 0;
                     bestForeign = segForeign = (u & U_SPECIFIC) != 0 ? 1 : 0;
@@ -1278,7 +1318,7 @@ final class RawStringExtractor {
                 }
                 if (seg <= 0 || seg < segBest - MAX_DROP16) {
                     // garbage after the string
-                    closeSegment(r, segStart, segBest, segBestEnd, bestAbove, bestForeign, 0);
+                    closeSegment(r, segStart, segBest, segBestEnd, bestAbove, bestForeign, 0, segEdge);
                     seg = 0;
                 } else {
                     if (seg > segBest) {
@@ -1290,7 +1330,7 @@ final class RawStringExtractor {
                     if (p + 2 - segStart >= 2L * MAX_RUN) {
                         // long string: written in parts
                         if (segBest >= MIN_SCORE16 && segAbove > 0) {
-                            decodeUtf16(r, segStart, p + 2, true, segBest);
+                            decodeUtf16(r, segStart, p + 2, true, segBest - segEdge);
                         }
                         seg = 0;
                     }
@@ -1308,10 +1348,23 @@ final class RawStringExtractor {
         r.segForeign = segForeign;
         r.bestAbove = bestAbove;
         r.bestForeign = bestForeign;
+        r.segEdge = segEdge;
         r.lastScript = lastScript;
         r.prevLetter = prevLetter;
         r.prevLatin = prevLatin;
         r.prevZero = prevZero;
+    }
+
+    /**
+     * Whether the single byte character at p would start a word: the byte before it
+     * is not a letter or digit.
+     */
+    private boolean startsWord(long p) {
+        if (p - 1 < bufStart - histLen) {
+            return true;
+        }
+        int type = BYTE_TYPE[byteAt(p - 1)];
+        return type != 1 && type != 2;
     }
 
     private boolean isSuspended(long p) {
@@ -1332,7 +1385,7 @@ final class RawStringExtractor {
         if ((u & U_INVALID) != 0) {
             if (r.seg > 0) {
                 closeSegment(r, r.segStart, r.segBest, r.segBestEnd, r.bestAbove, r.bestForeign,
-                        unit == 0 && r.segBestEnd == unitPos ? END_BONUS16 : 0);
+                        unit == 0 && r.segBestEnd == unitPos ? END_BONUS16 : 0, r.segEdge);
                 r.seg = 0;
             }
             r.prevZero = unit == 0;
@@ -1353,6 +1406,7 @@ final class RawStringExtractor {
                 }
                 r.segStart = unitPos;
                 r.seg = r.segBest = w;
+                r.segEdge = 0;
                 r.segBestEnd = unitPos + 2;
                 r.bestAbove = r.segAbove = unit >>> 8 != 0 ? 1 : 0;
                 r.bestForeign = r.segForeign = (u & U_SPECIFIC) != 0 ? 1 : 0;
@@ -1376,7 +1430,7 @@ final class RawStringExtractor {
                 r.segAbove++;
             }
             if (r.seg <= 0 || r.seg < r.segBest - MAX_DROP16) {
-                closeSegment(r, r.segStart, r.segBest, r.segBestEnd, r.bestAbove, r.bestForeign, 0);
+                closeSegment(r, r.segStart, r.segBest, r.segBestEnd, r.bestAbove, r.bestForeign, 0, r.segEdge);
                 r.seg = 0;
             } else if (r.seg > r.segBest) {
                 r.segBest = r.seg;
@@ -1391,16 +1445,16 @@ final class RawStringExtractor {
     }
 
     private void closeSegment(Utf16Lane r, long segStart, int segBest, long segBestEnd, int above, int foreign,
-            int bonus) {
+            int bonus, int edge) {
         if (above > 0 && segBest + bonus >= (foreign > 0 ? MIN_SCORE16 : MIN_SCORE16_LATIN)) {
-            decodeUtf16(r, segStart, segBestEnd, false, segBest + bonus);
+            decodeUtf16(r, segStart, segBestEnd, false, segBest + bonus - edge);
         }
     }
 
     /** Ends a UTF-16 string, not by U+0000. */
     private void endUtf16(Utf16Lane r, boolean byZero) {
         if (r.seg > 0) {
-            closeSegment(r, r.segStart, r.segBest, r.segBestEnd, r.bestAbove, r.bestForeign, 0);
+            closeSegment(r, r.segStart, r.segBest, r.segBestEnd, r.bestAbove, r.bestForeign, 0, r.segEdge);
             r.seg = 0;
         }
         r.prevLetter = r.prevLatin = false;
@@ -1672,12 +1726,15 @@ final class RawStringExtractor {
         if (to - from < minSize) {
             return;
         }
-        int letters = 0, digits = 0, nonLatin1 = 0;
+        int letters = 0, digits = 0, nonLatin1 = 0, caseSwitches = 0;
         boolean hasMarks = false;
         for (int k = from; k < to; k++) {
             int cls = INFO[chars[k]] & CLASS_MASK;
             if (cls == LETTER || Character.isHighSurrogate(chars[k])) {
                 letters++;
+                if (k > from && isCaseSwitch(chars[k - 1], chars[k])) {
+                    caseSwitches++;
+                }
             } else if (cls == DIGIT) {
                 digits++;
             } else if (cls == MARK) {
@@ -1702,7 +1759,7 @@ final class RawStringExtractor {
         c.chars = from == 0 && to == n ? chars : Arrays.copyOfRange(chars, from, to);
         c.ends = from == 0 && to == n ? ends : Arrays.copyOfRange(ends, from, to);
         c.score = letters + digits - UTF16_HANDICAP;
-        c.score16 = score16;
+        c.score16 = score16 - CASE_SWITCH16 * caseSwitches;
         c.continued = continued;
         c.hasMarks = hasMarks;
         addPending(c);
