@@ -742,7 +742,13 @@ public class Item implements IItem {
                         if (data != null) {
                             Files.write(path, data);
                         } else {
-                            IOUtil.copyInputStreamToPath(new BufferedInputStream(sis, getBestBufferSize()), path);
+                            try {
+                                IOUtil.copyInputStreamToPath(new BufferedInputStream(sis, getBestBufferSize()), path);
+                            } catch (IOException e) {
+                                // do not leave an incomplete temp file behind
+                                Files.deleteIfExists(path);
+                                throw e;
+                            }
                         }
                         tmpFile = path.toFile();
                     }

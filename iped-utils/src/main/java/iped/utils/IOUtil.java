@@ -29,6 +29,7 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InterruptedIOException;
 import java.io.OutputStream;
 import java.nio.ByteBuffer;
 import java.nio.channels.Channels;
@@ -330,11 +331,11 @@ public class IOUtil {
         if (!append) {
             try {
                 copyFileToPath(origem.toPath(), destino.toPath());
-            } catch (ClosedByInterruptException e) {
-                // incomplete copy is deleted below
-            }
-            if (Thread.currentThread().isInterrupted() && !destino.delete()) {
-                throw new IOException("Fail to delete " + destino.getPath());
+            } catch (ClosedByInterruptException | InterruptedIOException e) {
+                // the copy was interrupted: the incomplete file is deleted
+                if (!destino.delete()) {
+                    throw new IOException("Fail to delete " + destino.getPath());
+                }
             }
             return;
         }
@@ -367,6 +368,13 @@ public class IOUtil {
     // reused by each thread, allocating a direct buffer per file is expensive when copying many small files
     private static final ThreadLocal<ByteBuffer> COPY_BUFFER = ThreadLocal.withInitial(() -> ByteBuffer.allocateDirect(COPY_BUFFER_SIZE));
 
+    /**
+     * Copies the stream to the destination, replacing it if it exists.
+     * 
+     * @throws InterruptedIOException
+     *             if the thread is interrupted before the end of the stream. The
+     *             destination is left incomplete.
+     */
     public static void copyInputStreamToPath(InputStream in, Path out) throws IOException {
         if (!(in instanceof BufferedInputStream)) {
             // the channel below only fills the whole buffer if the stream reports available bytes
@@ -377,7 +385,10 @@ public class IOUtil {
                         StandardOpenOption.TRUNCATE_EXISTING)) {
             ByteBuffer buffer = COPY_BUFFER.get();
             buffer.clear();
-            while (srcChannel.read(buffer) != -1 && !Thread.currentThread().isInterrupted()) {
+            while (srcChannel.read(buffer) != -1) {
+                if (Thread.currentThread().isInterrupted()) {
+                    throw new InterruptedIOException("Copy to " + out + " interrupted");
+                }
                 buffer.flip();
                 while (buffer.hasRemaining()) {
                     destChannel.write(buffer);
@@ -397,21 +408,25 @@ public class IOUtil {
      * read errors into InternalError, so the blocks are cloned if the volume
      * supports it (ReFS, e.g. a Dev Drive), otherwise the file is copied through a
      * stream.
+     * 
+     * The size of the file is read when the copy starts: data appended to it
+     * later is not copied.
      */
     public static void copyFileToPath(Path in, Path out) throws IOException {
         if (SystemUtils.IS_OS_WINDOWS) {
             if (!WindowsBlockCloner.clone(in, out)) {
-                try (InputStream is = new BufferedInputStream(Files.newInputStream(in), COPY_BUFFER_SIZE)) {
-                    copyInputStreamToPath(is, out);
-                }
+                copyFileStreamToPath(in, out);
             }
             return;
         }
+        boolean copied = false;
         try (FileChannel srcChannel = FileChannel.open(in, StandardOpenOption.READ);
                 FileChannel destChannel = FileChannel.open(out, StandardOpenOption.CREATE, StandardOpenOption.WRITE,
                         StandardOpenOption.TRUNCATE_EXISTING)) {
             long size = srcChannel.size();
             long position = 0;
+            // some virtual files (e.g. in procfs) have content but report an empty size
+            copied = size > 0;
             while (position < size) {
                 long transferred = srcChannel.transferTo(position, size - position, destChannel);
                 if (transferred <= 0) {
@@ -420,6 +435,18 @@ public class IOUtil {
                 }
                 position += transferred;
             }
+        } catch (InternalError e) {
+            // the JDK may fall back to memory mapped I/O, which reports read errors this way
+            copied = false;
+        }
+        if (!copied) {
+            copyFileStreamToPath(in, out);
+        }
+    }
+
+    private static void copyFileStreamToPath(Path in, Path out) throws IOException {
+        try (InputStream is = new BufferedInputStream(Files.newInputStream(in), COPY_BUFFER_SIZE)) {
+            copyInputStreamToPath(is, out);
         }
     }
 

@@ -99,6 +99,10 @@ public class CopyFiles extends SwingWorker<Boolean, Integer> implements Property
                     dst.setLastModified(e.getModDate().getTime());
 
             } catch (IOException e1) {
+                if (this.isCancelled()) {
+                    // the copy was interrupted by the user
+                    break;
+                }
                 e1.printStackTrace();
                 ExportFileTree.showErrorMessage(e1);
                 break;
