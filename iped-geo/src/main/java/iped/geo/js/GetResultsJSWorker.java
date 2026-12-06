@@ -16,7 +16,7 @@ import java.util.function.Consumer;
 import javax.swing.JProgressBar;
 import javax.swing.SortOrder;
 
-import org.apache.commons.lang.StringEscapeUtils;
+import org.apache.commons.text.StringEscapeUtils;
 import org.apache.lucene.document.Document;
 import org.apache.tika.metadata.Metadata;
 import org.roaringbitmap.RoaringBitmap;
@@ -419,7 +419,7 @@ public class GetResultsJSWorker extends iped.viewers.api.CancelableWorker<KMLRes
                                 if (finalGids.length() > 1) {
                                     finalGids.append(",");
                                 }
-                                finalGids.append("['" + gid + "'," + finalRow + ",'" + StringEscapeUtils.escapeJavaScript(htmlFormat(doc.get(BasicProps.NAME))) + "','" + Messages.getString("KMLResult.SearchResultsDescription") + "'," + lat
+                                finalGids.append("['" + gid + "'," + finalRow + ",'" + StringEscapeUtils.escapeEcmaScript(htmlFormat(doc.get(BasicProps.NAME))) + "','" + Messages.getString("KMLResult.SearchResultsDescription") + "'," + lat
                                         + "," + longit + "," + checked + "," + selected + "]");
 
                                 updateViewableRegion(longit, lat);
@@ -445,7 +445,7 @@ public class GetResultsJSWorker extends iped.viewers.api.CancelableWorker<KMLRes
                                     if (finalGids.length() > 1) {
                                         finalGids.append(",");
                                     }
-                                    finalGids.append("['" + gid + "'," + finalRow + ",'" + StringEscapeUtils.escapeJavaScript(htmlFormat(doc.get(BasicProps.NAME))) + "','" + Messages.getString("KMLResult.SearchResultsDescription") + "',"
+                                    finalGids.append("['" + gid + "'," + finalRow + ",'" + StringEscapeUtils.escapeEcmaScript(htmlFormat(doc.get(BasicProps.NAME))) + "','" + Messages.getString("KMLResult.SearchResultsDescription") + "',"
                                             + lat + "," + longit + "," + checked + "," + selected + "]");
 
                                     updateViewableRegion(longit, lat);
