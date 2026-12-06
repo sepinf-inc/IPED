@@ -4,7 +4,6 @@ import java.nio.charset.Charset;
 import java.nio.charset.CharsetEncoder;
 import java.util.Arrays;
 import java.util.Collection;
-import java.util.List;
 import java.util.Locale;
 import java.util.function.Supplier;
 
@@ -21,13 +20,10 @@ import iped.utils.ChildProcessArgs;
  * Cyrillic characters in a western Windows would be lost.
  * <p>
  * {@link #recoverWindowsArgs} reads the original arguments from the operating
- * system and {@link #encodeForChildProcess}/{@link #decode} pass them to the
- * processing JVM started by {@link Bootstrap} in an ASCII only form, with
- * {@link ChildProcessArgs}, which the other child JVMs of IPED use too.
+ * system. {@link Bootstrap} passes them to the processing JVM in an ASCII only
+ * form with {@link ChildProcessArgs}, as the other launchers of child JVMs do.
  */
 public final class UnicodeArgs {
-
-    public static final String ENCODED_ARG_PREFIX = ChildProcessArgs.ENCODED_PREFIX;
 
     private static final boolean IS_WINDOWS = System.getProperty("os.name", "").toLowerCase(Locale.ROOT)
             .startsWith("windows");
@@ -52,7 +48,7 @@ public final class UnicodeArgs {
             Supplier<String[]> launcherArgs = () -> ProcessHandle.current().parent()
                     .map(parent -> WindowsCommandLine.processArgs(parent.pid())).orElse(null);
             String[] recovered = recover(WindowsCommandLine.currentProcessArgs(), mainClassNames, launcherArgs,
-                    commandLineCharset());
+                    ChildProcessArgs.commandLineCharset());
             return recovered != null ? recovered : args;
         } catch (Throwable t) {
             // JNA not available or an old Windows version: use the args as received
@@ -154,56 +150,5 @@ public final class UnicodeArgs {
             i += n;
         }
         return j == converted.length();
-    }
-
-    /**
-     * Encodes the arguments that would not reach a child JVM intact through the
-     * command line: characters not representable in the platform charset and, on
-     * Windows, wildcards.
-     */
-    public static List<String> encodeForChildProcess(List<String> args) {
-        return ChildProcessArgs.encodeArgs(args);
-    }
-
-    static boolean needsEncoding(String arg, CharsetEncoder encoder, boolean windows) {
-        return ChildProcessArgs.needsEncoding(arg, encoder, windows);
-    }
-
-    static String encode(String arg) {
-        return ChildProcessArgs.encode(arg);
-    }
-
-    /** Decodes the arguments encoded by {@link #encodeForChildProcess}. */
-    public static String[] decode(String[] args) {
-        return ChildProcessArgs.decodeArgs(args);
-    }
-
-    /**
-     * @return a -D argument for a child JVM, with the value encoded if it would not
-     *         reach the child intact, see {@link #decodeSystemProperties}
-     */
-    public static String systemPropertyArg(String key, String value) {
-        return ChildProcessArgs.systemPropertyArg(key, value);
-    }
-
-    /**
-     * Decodes the system properties passed by {@link #systemPropertyArg}. Must be
-     * called at startup, before they are read.
-     */
-    public static void decodeSystemProperties(String... keys) {
-        ChildProcessArgs.decodeSystemProperties(keys);
-    }
-
-    /**
-     * @return true if the text can be passed to a child process in the command line
-     *         (e.g. as a -D system property) without being changed
-     */
-    public static boolean canPassOnCommandLine(String text) {
-        return ChildProcessArgs.canPassOnCommandLine(text);
-    }
-
-    /** Charset used by the JVM to decode command line arguments. */
-    static Charset commandLineCharset() {
-        return ChildProcessArgs.commandLineCharset();
     }
 }

@@ -1,14 +1,11 @@
 package iped.app.bootstrap;
 
 import static org.junit.Assert.assertArrayEquals;
-import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.nio.charset.Charset;
-import java.nio.charset.CharsetEncoder;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -67,52 +64,5 @@ public class UnicodeArgsTest {
         assertFalse(UnicodeArgs.matchesAfterConversion(new String[] { "C:\\证据" }, new String[] { "C:\\???" }, CP1252));
         assertFalse(UnicodeArgs.matchesAfterConversion(new String[] { "abc" }, new String[] { "abd" }, CP1252));
         assertFalse(UnicodeArgs.matchesAfterConversion(new String[] { "a", "b" }, new String[] { "a" }, CP1252));
-    }
-
-    @Test
-    public void testEncodingRoundTrip() {
-        CharsetEncoder encoder = CP1252.newEncoder();
-        assertFalse(UnicodeArgs.needsEncoding("C:\\ação\\out", encoder, true));
-        assertTrue(UnicodeArgs.needsEncoding("C:\\证据", encoder, true));
-        // wildcards would be expanded by the Windows java launcher
-        assertTrue(UnicodeArgs.needsEncoding("pass?word*", encoder, true));
-        assertFalse(UnicodeArgs.needsEncoding("pass?word*", encoder, false));
-        assertTrue(UnicodeArgs.needsEncoding(UnicodeArgs.ENCODED_ARG_PREFIX + "x", encoder, true));
-
-        String[] original = { "-d", "C:\\证据\\Привет 🎉.E01", "-p", "a?b*", UnicodeArgs.ENCODED_ARG_PREFIX + "x" };
-        String[] encoded = new String[original.length];
-        for (int i = 0; i < original.length; i++) {
-            encoded[i] = UnicodeArgs.needsEncoding(original[i], encoder, true) ? UnicodeArgs.encode(original[i])
-                    : original[i];
-            for (char c : encoded[i].toCharArray()) {
-                assertTrue("encoded args must be plain ASCII without wildcards", c < 128 && c != '?' && c != '*');
-            }
-        }
-        assertEquals("-d", encoded[0]);
-        assertArrayEquals(original, UnicodeArgs.decode(encoded));
-        // args that just look encoded are kept
-        assertArrayEquals(new String[] { UnicodeArgs.ENCODED_ARG_PREFIX + "%%%" },
-                UnicodeArgs.decode(new String[] { UnicodeArgs.ENCODED_ARG_PREFIX + "%%%" }));
-        assertEquals(Arrays.asList("plain"), Arrays.asList(UnicodeArgs.decode(new String[] { "plain" })));
-    }
-
-    @Test
-    public void testSystemPropertiesRoundTrip() {
-        String key = "iped.test.unicodeargs";
-        String[] values = { "C:\\temp\\plain", "C:\\Users\\\u041f\u0440\u0438\u0432\u0435\u0442\\\u4e2d\u6587\\iped-temp1" };
-        try {
-            for (String value : values) {
-                String arg = UnicodeArgs.systemPropertyArg(key, value);
-                assertTrue(arg.startsWith("-D" + key + "="));
-                // what the child JVM receives if the arg is kept intact by the command line
-                String received = arg.substring(("-D" + key + "=").length());
-                assertTrue("passed value must survive the command line", UnicodeArgs.canPassOnCommandLine(received));
-                System.setProperty(key, received);
-                UnicodeArgs.decodeSystemProperties(key);
-                assertEquals(value, System.getProperty(key));
-            }
-        } finally {
-            System.clearProperty(key);
-        }
     }
 }

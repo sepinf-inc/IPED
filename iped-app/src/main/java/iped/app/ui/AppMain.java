@@ -30,6 +30,7 @@ import iped.engine.config.ConfigurationManager;
 import iped.engine.core.Manager;
 import iped.engine.util.Util;
 import iped.io.URLUtil;
+import iped.utils.ChildProcessArgs;
 import iped.utils.IOUtil;
 
 public class AppMain {
@@ -102,7 +103,8 @@ public class AppMain {
     public static void main(String[] args) {
         // BootstrapUI passes arguments and properties with characters the launcher would lose encoded
         Bootstrap.decodeChildSystemProperties();
-        args = UnicodeArgs.decode(UnicodeArgs.recoverWindowsArgs(args, Collections.singleton(AppMain.class.getName())));
+        args = UnicodeArgs.recoverWindowsArgs(args, Collections.singleton(AppMain.class.getName()));
+        args = ChildProcessArgs.decodeArgs(args);
 
         // Start up control client should be is created as soon as possible
         // and only when main is called (not when AppMain is instantiated directly).

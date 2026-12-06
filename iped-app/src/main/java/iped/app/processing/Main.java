@@ -48,6 +48,7 @@ import iped.engine.util.UIPropertyListenerProvider;
 import iped.exception.IPEDException;
 import iped.io.URLUtil;
 import iped.parsers.ocr.OCRParser;
+import iped.utils.ChildProcessArgs;
 
 /**
  * Processing program entry point.
@@ -303,7 +304,8 @@ public class Main {
         // Bootstrap passes arguments and properties with characters the launcher would
         // lose encoded
         Bootstrap.decodeChildSystemProperties();
-        args = UnicodeArgs.decode(UnicodeArgs.recoverWindowsArgs(args, Collections.singleton(Main.class.getName())));
+        args = UnicodeArgs.recoverWindowsArgs(args, Collections.singleton(Main.class.getName()));
+        args = ChildProcessArgs.decodeArgs(args);
         System.setProperty(Statistics.JAVA_COMMAND_PROPERTY, Main.class.getName() + " " + String.join(" ", args));
 
         Main iped = new Main(args, true);

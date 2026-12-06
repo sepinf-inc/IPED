@@ -209,7 +209,7 @@ public class Bootstrap {
             cmd.add("-Djava.net.useSystemProxies=true"); // fix for #1446
             cmd.add(getMainClassName());
             // arguments with characters the child launcher would lose are passed encoded
-            cmd.addAll(UnicodeArgs.encodeForChildProcess(finalArgs));
+            cmd.addAll(ChildProcessArgs.encodeArgs(finalArgs));
 
             new SplashScreenManager().start(subProcessTempFolder);
 
@@ -302,7 +302,7 @@ public class Bootstrap {
      * by the main method of the child process.
      */
     public static void decodeChildSystemProperties() {
-        UnicodeArgs.decodeSystemProperties(LocalConfig.SYS_PROP_IPED_TEMP, "java.io.basetmpdir");
+        ChildProcessArgs.decodeSystemProperties(LocalConfig.SYS_PROP_IPED_TEMP, "java.io.basetmpdir");
     }
 
     /**
@@ -312,7 +312,7 @@ public class Bootstrap {
      * does not change where File.createTempFile() creates its files.
      * <p>
      * If the path has characters the command line would replace by '?' (see
-     * {@link UnicodeArgs}), java.io.tmpdir is set through the TMP and TEMP
+     * {@link ChildProcessArgs}), java.io.tmpdir is set through the TMP and TEMP
      * environment variables of the child instead, from which the JVM computes it
      * on Windows, and the other properties are passed encoded.
      */
@@ -330,9 +330,9 @@ public class Bootstrap {
         subProcessTempFolder = ipedTemp;
         String tempPath = ipedTemp.getAbsolutePath();
         List<String> args = new ArrayList<>(ChildProcessArgs.tempDirArgs(tempPath, childEnv));
-        // decoded by the child, see UnicodeArgs.decodeSystemProperties()
-        args.add(UnicodeArgs.systemPropertyArg(LocalConfig.SYS_PROP_IPED_TEMP, tempPath));
-        args.add(UnicodeArgs.systemPropertyArg("java.io.basetmpdir", System.getProperty("java.io.basetmpdir")));
+        // decoded by the child, see ChildProcessArgs.decodeSystemProperties()
+        args.add(ChildProcessArgs.systemPropertyArg(LocalConfig.SYS_PROP_IPED_TEMP, tempPath));
+        args.add(ChildProcessArgs.systemPropertyArg("java.io.basetmpdir", System.getProperty("java.io.basetmpdir")));
         return args;
     }
 
@@ -346,7 +346,7 @@ public class Bootstrap {
                     && !key.equals("java.io.tmpdir") && !key.equals("java.io.basetmpdir")
                     && !key.equals("stdout.encoding") && !key.equals("stderr.encoding")) {
                 String value = e.getValue().toString();
-                if (!UnicodeArgs.canPassOnCommandLine(key + value)) {
+                if (!ChildProcessArgs.canPassOnCommandLine(key + value)) {
                     // would reach the child with characters replaced by '?'. JVM provided properties like
                     // user.dir are computed correctly by the child itself.
                     continue;

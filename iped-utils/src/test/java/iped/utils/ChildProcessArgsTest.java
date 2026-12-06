@@ -1,5 +1,6 @@
 package iped.utils;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -90,5 +91,24 @@ public class ChildProcessArgsTest {
         assertTrue(ChildProcessArgs.tempDirArgs(UNICODE_PATH, env, true, WINDOWS_1252).isEmpty());
         assertEquals(UNICODE_PATH, env.get("TMP"));
         assertEquals(UNICODE_PATH, env.get("TEMP"));
+    }
+
+    @Test
+    public void testArgsForTheWindowsCommandLine() {
+        CharsetEncoder encoder = WINDOWS_1252.newEncoder();
+        String[] original = { "-d", "C:\\\u8bc1\u636e\\\u041f\u0440\u0438\u0432\u0435\u0442 \ud83c\udf89.E01", "-p",
+                "a?b*", ChildProcessArgs.ENCODED_PREFIX + "x" };
+        String[] encoded = new String[original.length];
+        for (int i = 0; i < original.length; i++) {
+            encoded[i] = ChildProcessArgs.needsEncoding(original[i], encoder, true)
+                    ? ChildProcessArgs.encode(original[i])
+                    : original[i];
+            for (char c : encoded[i].toCharArray()) {
+                // the Windows java launcher would expand wildcards
+                assertTrue("encoded args must be plain ASCII without wildcards", c < 128 && c != '?' && c != '*');
+            }
+        }
+        assertEquals("-d", encoded[0]);
+        assertArrayEquals(original, ChildProcessArgs.decodeArgs(encoded));
     }
 }
