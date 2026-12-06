@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.StringTokenizer;
 
-import org.apache.commons.lang.ArrayUtils;
+import org.apache.commons.lang3.ArrayUtils;
 
 import iped.data.IItemId;
 import iped.geo.localization.Messages;
@@ -65,7 +65,7 @@ public class KMLResult {
             try {
                 w = new FileWriter(f, StandardCharsets.UTF_8);
                 String[] cols = guiProvider.getColumnsManager().getLoadedCols();
-                cols = (String[]) ArrayUtils.subarray(cols, 2, cols.length);
+                cols = ArrayUtils.subarray(cols, 2, cols.length);
                 GetResultsKMLWorker kmlWorker = new GetResultsKMLWorker(app, cols, null, null);
                 kmlWorker.execute();
                 w.write(kmlWorker.get().getKML());

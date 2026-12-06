@@ -12,6 +12,10 @@
 
     <artifactId>iped-geo</artifactId>
 
+    <properties>
+        <geotools.version>35.2</geotools.version>
+    </properties>
+
     <repositories>
         <repository>
             <id>osgeo2</id>
@@ -71,17 +75,17 @@
 		<dependency>
             <groupId>org.geotools</groupId>
             <artifactId>gt-main</artifactId>
-            <version>19.2</version>
+            <version>${geotools.version}</version>
         </dependency>
         <dependency>
             <groupId>org.geotools</groupId>
-            <artifactId>gt-opengis</artifactId>
-            <version>19.2</version>
+            <artifactId>gt-api</artifactId>
+            <version>${geotools.version}</version>
         </dependency>
         <dependency>
             <groupId>org.geotools</groupId>
             <artifactId>gt-geojson</artifactId>
-            <version>19.2</version>
+            <version>${geotools.version}</version>
         </dependency>
         <!-- https://mvnrepository.com/artifact/org.roaringbitmap/RoaringBitmap -->
         <dependency>
