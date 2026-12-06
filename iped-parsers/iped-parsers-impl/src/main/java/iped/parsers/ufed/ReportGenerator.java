@@ -251,7 +251,7 @@ public class ReportGenerator {
             if (isOutgoing) {
                 out.println("<div class=\"bbr\"><div class=\"outgoing to\">");
             } else {
-                out.println("<div class=\"bbl\"><div class=\"aw\"><div class=\"awl\"></div></div><div class=\"incoming from\">");
+                out.println("<div class=\"bbl\"><div class=\"incoming from\">");
             }
 
             if (message.getFrom().isPresent()) {
@@ -351,11 +351,7 @@ public class ReportGenerator {
             }
         }
         if (!message.isSystemMessage()) {
-            if (isOutgoing) {
-                out.println("</div><div class=\"aw\"><div class=\"awr\"></div></div>");
-            } else {
-                out.println("</div>");
-            }
+            out.println("</div>");
         }
 
         out.println("</div></div>");

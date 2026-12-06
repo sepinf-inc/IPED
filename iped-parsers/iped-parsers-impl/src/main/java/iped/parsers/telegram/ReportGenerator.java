@@ -401,7 +401,7 @@ public class ReportGenerator {
         if (message.isFromMe()) {
             out.println("<div class=\"bbr\"><div class=\"outgoing to\">");
         } else {
-            out.println("<div class=\"bbl\"><div class=\"aw\"><div class=\"awl\"></div></div><div class=\"incoming from\">");
+            out.println("<div class=\"bbl\"><div class=\"incoming from\">");
         }
         if (message.isDeleted()) {
             out.println("<span class=\"recovered\">"); //$NON-NLS-1$
@@ -485,16 +485,8 @@ public class ReportGenerator {
         if (message.getTimeStamp() != null) {
             out.println(timeFormat.format(message.getTimeStamp()) + " &nbsp;"); //$NON-NLS-1$
         }
-        out.println("</span>"); //$NON-NLS-1$
-
-        if (message.isFromMe()) {
-            out.println("</div><div class=\"aw\"><div class=\"awr\"></div></div>");
-        } else {
-            out.println("</div>");
-        }
-
-        out.println("</div></div>"); //$NON-NLS-1$
-
+        out.println("</span>");
+        out.println("</div></div></div>");
     }
 
     private static void printMessageFileHeader(PrintWriter out, String title, byte[] avatar,

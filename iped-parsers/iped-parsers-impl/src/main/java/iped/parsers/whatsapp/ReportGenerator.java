@@ -273,9 +273,9 @@ public class ReportGenerator {
         boolean isTo = false;
         boolean isFromSpecial = false;
         boolean isToSpecial = false;
-        String bubbleFrom = "<div class=\"bbl\"><div class=\"aw\"><div class=\"awl\"></div></div><div class=\"incoming from\">";
+        String bubbleFrom = "<div class=\"bbl\"><div class=\"incoming from\">";
         String bubbleTo = "<div class=\"bbr\"><div class=\"outgoing to\">";
-        String bubbleFromSpecial = "<div class=\"bbls\"><div class=\"aw\"><div class=\"awls\"></div></div><div class=\"specialmessage from\">";
+        String bubbleFromSpecial = "<div class=\"bbls\"><div class=\"specialmessage from\">";
         String bubbleToSpecial = "<div class=\"bbrs\"><div class=\"specialmessage to\">";
 
         out.println("<div class=\"line\" id=\"" + message.getUniqueId() + "\">"); //$NON-NLS-1$
@@ -1315,16 +1315,10 @@ public class ReportGenerator {
 
         }
 
-        if (isTo)
-            out.println("</div><div class=\"aw\"><div class=\"awr\"></div></div>");
-        if (isFrom)
+        if (isTo || isFrom || isToSpecial || isFromSpecial) {
             out.println("</div>");
-        if (isToSpecial)
-            out.println("</div><div class=\"aw\"><div class=\"awrs\"></div></div>");
-        if (isFromSpecial)
-            out.println("</div>");
-
-        out.println("</div></div>"); //$NON-NLS-1$
+        }
+        out.println("</div></div>");
 
         if (reactionsCount > 0) {
             out.print("<div class=\"reaction ");
