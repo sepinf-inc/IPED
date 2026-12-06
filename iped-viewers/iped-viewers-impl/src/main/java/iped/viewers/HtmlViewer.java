@@ -32,6 +32,7 @@ import iped.viewers.localization.Messages;
 import iped.viewers.search.HitsUpdater;
 import iped.viewers.util.WebViewContentLoader;
 import iped.viewers.util.WebViewContentLoader.ContentWriter;
+import iped.viewers.util.WebViewFontFallback;
 import javafx.application.Platform;
 import javafx.beans.value.ChangeListener;
 import javafx.beans.value.ObservableValue;
@@ -136,6 +137,7 @@ public class HtmlViewer extends AbstractViewer {
         Platform.runLater(new Runnable() {
             @Override
             public void run() {
+                WebViewFontFallback.install();
                 htmlViewer = new WebView();
                 webEngine = htmlViewer.getEngine();
                 addHighlighter();

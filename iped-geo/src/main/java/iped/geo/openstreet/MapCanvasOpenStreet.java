@@ -18,6 +18,7 @@ import iped.geo.googlemaps.GoogleTileURLStreamHandlerProvider;
 import iped.geo.impl.JMapOptionsPane;
 import iped.utils.JFXPanelErrorFilter;
 import iped.utils.UiUtil;
+import iped.viewers.util.WebViewFontFallback;
 import javafx.application.Platform;
 import javafx.beans.value.ChangeListener;
 import javafx.beans.value.ObservableValue;
@@ -69,6 +70,7 @@ public class MapCanvasOpenStreet extends AbstractMapCanvas {
 
         Platform.runLater(new Runnable() {
             public void run() {
+                WebViewFontFallback.install();
                 browser = new WebView();
                 jfxPanel.setScene(new Scene(browser));
 
