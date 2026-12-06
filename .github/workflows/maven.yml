@@ -154,17 +154,3 @@ jobs:
         path: iped-snapshot-${{ github.sha }}.tar.gz
         # uploads the tar.gz itself, named after the file, instead of a zip with it inside
         archive: false
-
-  build-java11:
-    name: build-java11
-    runs-on: ubuntu-latest
-    steps:
-      - name: Bypass legacy check
-        run: echo "Java 11 check bypassed during migration to Java 25"
-
-  build-java14:
-    name: build-java14
-    runs-on: ubuntu-latest
-    steps:
-      - name: Bypass legacy check
-        run: echo "Java 14 check bypassed during migration to Java 25"
