@@ -394,12 +394,16 @@ public class IOUtil {
      * Except on Windows, the transfer is delegated to the OS, which allows
      * copy-on-write clones in file systems like BTRFS and XFS when running on Java
      * 21 or newer. On Windows the JDK would use memory mapped I/O for that, turning
-     * read errors into InternalError, so the file is copied through a stream.
+     * read errors into InternalError, so the blocks are cloned if the volume
+     * supports it (ReFS, e.g. a Dev Drive), otherwise the file is copied through a
+     * stream.
      */
     public static void copyFileToPath(Path in, Path out) throws IOException {
         if (SystemUtils.IS_OS_WINDOWS) {
-            try (InputStream is = new BufferedInputStream(Files.newInputStream(in), COPY_BUFFER_SIZE)) {
-                copyInputStreamToPath(is, out);
+            if (!WindowsBlockCloner.clone(in, out)) {
+                try (InputStream is = new BufferedInputStream(Files.newInputStream(in), COPY_BUFFER_SIZE)) {
+                    copyInputStreamToPath(is, out);
+                }
             }
             return;
         }
