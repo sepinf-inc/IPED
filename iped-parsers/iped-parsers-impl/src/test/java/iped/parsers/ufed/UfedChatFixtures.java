@@ -3,6 +3,7 @@ package iped.parsers.ufed;
 import java.util.Date;
 import java.util.List;
 
+import iped.data.IItemReader;
 import iped.parsers.ufed.model.Attachment;
 import iped.parsers.ufed.model.Chat;
 import iped.parsers.ufed.model.ChatActivity;
@@ -35,6 +36,7 @@ final class UfedChatFixtures {
     static final String SHARED_CONTACT_PHONE = "+55 11 99999-2222";
     static final String ACTIVITY_ID = "activity-1";
     static final String ACTIVITY_SYSTEM_MESSAGE = "Alice Wonder joined the group";
+    static final String OLD_MOBILE_ID = "556188887777@s.whatsapp.net";
 
     private UfedChatFixtures() {
     }
@@ -131,6 +133,41 @@ final class UfedChatFixtures {
         attachment.setId("att-image");
         attachment.setField("ContentType", contentType);
         msg.getAttachments().add(attachment);
+        chat.getMessages().add(msg);
+
+        return chat;
+    }
+
+    /**
+     * A one-message WhatsApp chat with a participant whose JID is an old (8-digit)
+     * Brazilian mobile number. The participant references the given contact item,
+     * so {@code PartyHandler} fills its phone number metadata.
+     */
+    static Chat buildChatWithOldMobileParticipant(IItemReader contact) {
+
+        Chat chat = new Chat();
+        chat.setId("chat-old-mobile");
+        chat.setField("Source", Chat.SOURCE_WHATSAPP);
+        chat.setField("ChatType", ConversationConstants.TYPE_ONEONONE);
+
+        Party owner = new Party();
+        owner.setId("party-owner");
+        owner.setField("Identifier", OWNER_ID);
+        owner.setField("IsPhoneOwner", Boolean.TRUE);
+        chat.getParticipants().add(owner);
+
+        Party oldMobile = new Party();
+        oldMobile.setId("party-old-mobile");
+        oldMobile.setField("Identifier", OLD_MOBILE_ID);
+        oldMobile.setField("IsPhoneOwner", Boolean.FALSE);
+        oldMobile.setReferencedContact(contact);
+        chat.getParticipants().add(oldMobile);
+
+        InstantMessage msg = new InstantMessage(chat);
+        msg.setId("msg-old-mobile");
+        msg.setField("Body", MSG1_BODY);
+        msg.setField("TimeStamp", new Date(1_650_000_000_000L));
+        msg.setFrom(oldMobile);
         chat.getMessages().add(msg);
 
         return chat;
