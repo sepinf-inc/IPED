@@ -188,6 +188,7 @@ public class WebViewContentLoader {
 
         private final Document doc;
         private final ChunkReader reader;
+        private final WebViewFontFallback.PageFonts fonts = new WebViewFontFallback.PageFonts();
         private boolean closed;
 
         private ContentWriter(Document doc, ChunkReader reader) {
@@ -208,6 +209,8 @@ public class WebViewContentLoader {
             if (chunk == null) {
                 return false;
             }
+            // before WebView looks for the glyphs of the chunk
+            fonts.add(chunk);
             call(WRITE, doc, chunk);
             return true;
         }
