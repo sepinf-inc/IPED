@@ -444,9 +444,21 @@ public class IOUtil {
         }
     }
 
+    // reads until the end of the file, straight into the copy buffer
     private static void copyFileStreamToPath(Path in, Path out) throws IOException {
-        try (InputStream is = new BufferedInputStream(Files.newInputStream(in), COPY_BUFFER_SIZE)) {
-            copyInputStreamToPath(is, out);
+        try (FileChannel srcChannel = FileChannel.open(in, StandardOpenOption.READ);
+                FileChannel destChannel = FileChannel.open(out, StandardOpenOption.CREATE, StandardOpenOption.WRITE,
+                        StandardOpenOption.TRUNCATE_EXISTING)) {
+            ByteBuffer buffer = COPY_BUFFER.get();
+            buffer.clear();
+            // interrupting the thread closes the channels and ends the copy with an exception
+            while (srcChannel.read(buffer) != -1) {
+                buffer.flip();
+                while (buffer.hasRemaining()) {
+                    destChannel.write(buffer);
+                }
+                buffer.clear();
+            }
         }
     }
 
