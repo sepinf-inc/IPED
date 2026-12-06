@@ -16,7 +16,7 @@ import java.util.Calendar;
 import java.util.Hashtable;
 import java.util.List;
 
-import org.apache.commons.lang.ArrayUtils;
+import org.apache.commons.lang3.ArrayUtils;
 
 import iped.data.IItemReader;
 import iped.properties.BasicProps;
