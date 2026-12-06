@@ -427,7 +427,7 @@ div:target {
 	padding:5px;
 	margin-top:2px;
 	margin-bottom:10px;
-	display:table;
+	display:block;
 	width:-webkit-fill-available;
 }
 
