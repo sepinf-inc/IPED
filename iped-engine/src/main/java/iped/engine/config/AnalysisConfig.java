@@ -8,7 +8,6 @@ import java.nio.file.Path;
 import iped.engine.util.SaveStateThread;
 import iped.utils.IOUtil;
 import iped.utils.IOUtil.ExternalOpenEnum;
-import iped.utils.SizeParser;
 import iped.utils.UTF8Properties;
 
 public class AnalysisConfig extends AbstractPropertiesConfigurable {
@@ -53,23 +52,9 @@ public class AnalysisConfig extends AbstractPropertiesConfigurable {
             copyJREToUserHome = Boolean.valueOf(value.trim());
         }
         
-        value = properties.getProperty("searchThreads"); //$NON-NLS-1$
-        if (value != null) {
-            value = value.trim();
-        }
-        if (value != null && !value.isEmpty()) {
-            searchThreads = SizeParser.parseInt(value);
-        }
-
-        value = properties.getProperty("maxBackups"); //$NON-NLS-1$
-        if (value != null && !value.trim().isEmpty()) {
-            SaveStateThread.MAX_BACKUPS = SizeParser.parseInt(value);
-        }
-
-        value = properties.getProperty("backupInterval"); //$NON-NLS-1$
-        if (value != null && !value.trim().isEmpty()) {
-            SaveStateThread.BKP_INTERVAL = SizeParser.parseLong(value);
-        }
+        searchThreads = properties.getIntProperty("searchThreads", searchThreads);        
+        SaveStateThread.MAX_BACKUPS = properties.getIntProperty("maxBackups", SaveStateThread.MAX_BACKUPS);
+        SaveStateThread.BKP_INTERVAL = properties.getLongProperty("backupInterval", SaveStateThread.BKP_INTERVAL);
 
         value = properties.getProperty("autoManageCols"); //$NON-NLS-1$
         if (value != null && !value.trim().isEmpty()) {
@@ -86,10 +71,7 @@ public class AnalysisConfig extends AbstractPropertiesConfigurable {
             openImagesCacheWarmUpEnabled = Boolean.valueOf(value.trim());
         }
 
-        value = properties.getProperty("openImagesCacheWarmUpThreads"); //$NON-NLS-1$
-        if (value != null && !value.trim().isEmpty()) {
-            openImagesCacheWarmUpThreads = SizeParser.parseInt(value);
-        }
+        openImagesCacheWarmUpThreads = properties.getIntProperty("openImagesCacheWarmUpThreads", openImagesCacheWarmUpThreads);  
 
         value = properties.getProperty("openWithDoubleClick"); //$NON-NLS-1$
         if (value != null && !value.trim().isEmpty()) {

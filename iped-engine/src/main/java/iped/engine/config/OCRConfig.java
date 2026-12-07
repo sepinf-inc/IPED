@@ -5,7 +5,6 @@ import java.nio.file.DirectoryStream;
 import java.nio.file.DirectoryStream.Filter;
 import java.nio.file.Path;
 
-import iped.utils.SizeParser;
 import iped.utils.UTF8Properties;
 
 public class OCRConfig extends AbstractPropertiesConfigurable {
@@ -73,25 +72,10 @@ public class OCRConfig extends AbstractPropertiesConfigurable {
             skipKnownFiles = Boolean.valueOf(value.trim());
         }
 
-        value = properties.getProperty("minFileSize2OCR"); //$NON-NLS-1$
-        if (value != null && !value.trim().isEmpty()) {
-            minFileSize2OCR = SizeParser.parseLong(value);
-        }
-
-        value = properties.getProperty("maxFileSize2OCR"); //$NON-NLS-1$
-        if (value != null && !value.trim().isEmpty()) {
-            maxFileSize2OCR = SizeParser.parseLong(value);
-        }
-
-        value = properties.getProperty("pageSegMode"); //$NON-NLS-1$
-        if (value != null && !value.trim().isEmpty()) {
-            pageSegMode = SizeParser.parseInt(value);
-        }
-
-        value = properties.getProperty("pdfToImgResolution"); //$NON-NLS-1$
-        if (value != null && !value.trim().isEmpty()) {
-            pdfToImgResolution = SizeParser.parseInt(value);
-        }
+        minFileSize2OCR = properties.getLongProperty("minFileSize2OCR", minFileSize2OCR);
+        maxFileSize2OCR = properties.getLongProperty("maxFileSize2OCR", maxFileSize2OCR);
+        pageSegMode = properties.getIntProperty("pageSegMode", pageSegMode);
+        pdfToImgResolution = properties.getIntProperty("pdfToImgResolution", pdfToImgResolution);
 
         value = properties.getProperty("pdfToImgLib"); //$NON-NLS-1$
         if (value != null && !value.trim().isEmpty()) {
@@ -108,21 +92,14 @@ public class OCRConfig extends AbstractPropertiesConfigurable {
             externalConvMaxMem = value.trim();
         }
 
-        value = properties.getProperty("maxPDFTextSize2OCR"); //$NON-NLS-1$
-        if (value != null && !value.trim().isEmpty()) {
-            maxPdfTextSize2OCR = SizeParser.parseInt(value);
-        }
+        maxPdfTextSize2OCR = properties.getIntProperty("maxPDFTextSize2OCR", maxPdfTextSize2OCR);
 
         value = properties.getProperty("processNonStandard");
         if (value != null && !value.trim().isEmpty()) {
             processNonStandard = value.trim();
         }
 
-        value = properties.getProperty("maxConvImageSize");
-        if (value != null && !value.trim().isEmpty()) {
-            maxConvImageSize = SizeParser.parseInt(value);
-        }
-
+        maxConvImageSize = properties.getIntProperty("maxConvImageSize", maxConvImageSize);
     }
 
     public Boolean isOCREnabled() {

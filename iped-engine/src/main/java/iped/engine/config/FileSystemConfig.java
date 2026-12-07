@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.nio.file.DirectoryStream.Filter;
 import java.nio.file.Path;
 
-import iped.utils.SizeParser;
 import iped.utils.UTF8Properties;
 
 public class FileSystemConfig extends AbstractPropertiesConfigurable {
@@ -51,20 +50,9 @@ public class FileSystemConfig extends AbstractPropertiesConfigurable {
             robustImageReading = Boolean.valueOf(value.trim());
         }
 
-        value = properties.getProperty("numImageReaders"); //$NON-NLS-1$
-        if (value != null && !(value = value.trim()).equalsIgnoreCase("auto")) {
-            numImageReaders = SizeParser.parseInt(value);
-        }
-
-        value = properties.getProperty("unallocatedFragSize"); //$NON-NLS-1$
-        if (value != null) {
-            unallocatedFragSize = SizeParser.parseLong(value);
-        }
-
-        value = properties.getProperty("minOrphanSizeToIgnore"); //$NON-NLS-1$
-        if (value != null) {
-            minOrphanSizeToIgnore = SizeParser.parseLong(value);
-        }
+        numImageReaders = properties.getIntProperty("numImageReaders", numImageReaders, "auto");
+        unallocatedFragSize = properties.getLongProperty("unallocatedFragSize", unallocatedFragSize);
+        minOrphanSizeToIgnore = properties.getLongProperty("minOrphanSizeToIgnore", minOrphanSizeToIgnore);
 
         value = properties.getProperty("ignoreHardLinks"); //$NON-NLS-1$
         if (value != null) {

@@ -3,7 +3,6 @@ package iped.engine.config;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import iped.utils.SizeParser;
 import iped.utils.UTF8Properties;
 
 public class DocThumbTaskConfig extends AbstractTaskPropertiesConfig {
@@ -88,30 +87,11 @@ public class DocThumbTaskConfig extends AbstractTaskPropertiesConfig {
             }
         }
 
-        value = properties.getProperty("pdfTimeout");
-        if (value != null && !value.trim().isEmpty()) {
-            pdfTimeout = SizeParser.parseInt(value);
-        }
-
-        value = properties.getProperty("libreOfficeTimeout");
-        if (value != null && !value.trim().isEmpty()) {
-            loTimeout = SizeParser.parseInt(value);
-        }
-
-        value = properties.getProperty("timeoutIncPerMB");
-        if (value != null && !value.trim().isEmpty()) {
-            timeoutIncPerMB = SizeParser.parseInt(value);
-        }
-
-        value = properties.getProperty("maxPdfExternalMemory");
-        if (value != null && !value.trim().isEmpty()) {
-            maxPdfExternalMemory = SizeParser.parseInt(value);
-        }
-
-        value = properties.getProperty("thumbSize");
-        if (value != null && !value.trim().isEmpty()) {
-            thumbSize = SizeParser.parseInt(value);
-        }
+        pdfTimeout = properties.getIntProperty("pdfTimeout", pdfTimeout);
+        loTimeout = properties.getIntProperty("libreOfficeTimeout", loTimeout);
+        timeoutIncPerMB = properties.getIntProperty("timeoutIncPerMB", timeoutIncPerMB);
+        maxPdfExternalMemory = properties.getIntProperty("maxPdfExternalMemory", maxPdfExternalMemory);
+        thumbSize = properties.getIntProperty("thumbSize", thumbSize);
 
         if (!loEnabled && !pdfEnabled) {
             logger.warn("Both PDF and LibreOffice thumb generation disabled!");

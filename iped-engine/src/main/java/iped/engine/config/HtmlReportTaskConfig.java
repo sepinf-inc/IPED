@@ -1,7 +1,6 @@
 package iped.engine.config;
 
 import iped.engine.data.ReportInfo;
-import iped.utils.SizeParser;
 import iped.utils.UTF8Properties;
 
 public class HtmlReportTaskConfig extends AbstractTaskPropertiesConfig {
@@ -114,23 +113,12 @@ public class HtmlReportTaskConfig extends AbstractTaskPropertiesConfig {
 
     @Override
     public void processProperties(UTF8Properties properties) {
-        
-        String value = properties.getProperty("ItemsPerPage"); //$NON-NLS-1$
-        if (value != null) {
-            itemsPerPage = SizeParser.parseInt(value);
-        }
 
-        value = properties.getProperty("ThumbsPerPage"); //$NON-NLS-1$
-        if (value != null) {
-            thumbsPerPage = SizeParser.parseInt(value);
-        }
+        itemsPerPage = properties.getIntProperty("ItemsPerPage", itemsPerPage);
+        thumbsPerPage = properties.getIntProperty("ThumbsPerPage", thumbsPerPage);
+        thumbSize = properties.getIntProperty("ThumbSize", thumbSize);
 
-        value = properties.getProperty("ThumbSize"); //$NON-NLS-1$
-        if (value != null) {
-            thumbSize = SizeParser.parseInt(value);
-        }
-
-        value = properties.getProperty("EnableImageThumbs"); //$NON-NLS-1$
+        String value = properties.getProperty("EnableImageThumbs"); //$NON-NLS-1$
         if (value != null) {
             imageThumbsEnabled = Boolean.valueOf(value.trim());
         }
@@ -140,15 +128,8 @@ public class HtmlReportTaskConfig extends AbstractTaskPropertiesConfig {
             videoThumbsEnabled = Boolean.valueOf(value.trim());
         }
 
-        value = properties.getProperty("FramesPerStripe"); //$NON-NLS-1$
-        if (value != null) {
-            framesPerStripe = SizeParser.parseInt(value);
-        }
-
-        value = properties.getProperty("VideoStripeWidth"); //$NON-NLS-1$
-        if (value != null) {
-            videoStripeWidth = SizeParser.parseInt(value);
-        }
+        framesPerStripe = properties.getIntProperty("FramesPerStripe", framesPerStripe);
+        videoStripeWidth = properties.getIntProperty("VideoStripeWidth", videoStripeWidth);
 
         value = properties.getProperty("EnableCategoriesList"); //$NON-NLS-1$
         if (value != null) {

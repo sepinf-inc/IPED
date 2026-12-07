@@ -1,6 +1,5 @@
 package iped.engine.config;
 
-import iped.utils.SizeParser;
 import iped.utils.UTF8Properties;
 
 public class TempFileTaskConfig extends AbstractTaskPropertiesConfig {
@@ -12,10 +11,7 @@ public class TempFileTaskConfig extends AbstractTaskPropertiesConfig {
 
     @Override
     public void processProperties(UTF8Properties properties) {
-        String value = properties.getProperty("maxFileSize");
-        if (value != null && !value.isBlank()) {
-            maxFileSize = SizeParser.parseLong(value);
-        }
+        maxFileSize = properties.getLongProperty("maxFileSize", maxFileSize);
     }
 
     @Override

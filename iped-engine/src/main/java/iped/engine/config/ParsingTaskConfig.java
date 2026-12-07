@@ -76,20 +76,9 @@ public class ParsingTaskConfig extends AbstractTaskPropertiesConfig {
             externalParsingMaxMem = value.trim();
         }
 
-        value = properties.getProperty("timeOut"); //$NON-NLS-1$
-        if (value != null) {
-            timeOut = SizeParser.parseInt(value);
-        }
-
-        value = properties.getProperty("timeOutPerMB"); //$NON-NLS-1$
-        if (value != null) {
-            timeOutPerMB = SizeParser.parseInt(value);
-        }
-
-        value = properties.getProperty("minRawStringSize"); //$NON-NLS-1$
-        if (value != null) {
-            minRawStringSize = SizeParser.parseInt(value);
-        }
+        timeOut = properties.getIntProperty("timeOut", timeOut);
+        timeOutPerMB = properties.getIntProperty("timeOutPerMB", timeOutPerMB);
+        minRawStringSize = properties.getIntProperty("minRawStringSize", minRawStringSize);
 
         value = properties.getProperty("rawStrings");
         if (value != null && !value.trim().isEmpty()) {

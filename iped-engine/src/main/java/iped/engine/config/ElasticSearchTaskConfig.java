@@ -1,6 +1,5 @@
 package iped.engine.config;
 
-import iped.utils.SizeParser;
 import iped.utils.UTF8Properties;
 
 public class ElasticSearchTaskConfig extends AbstractTaskPropertiesConfig {
@@ -112,16 +111,16 @@ public class ElasticSearchTaskConfig extends AbstractTaskPropertiesConfig {
     public void processProperties(UTF8Properties props) {
 
         host = props.getProperty(HOST_KEY).trim();
-        port = SizeParser.parseInt(props.getProperty(PORT_KEY));
+        port = props.getIntProperty(PORT_KEY);
         protocol = props.getProperty(PROTOCOL_KEY);
-        max_fields = SizeParser.parseInt(props.getProperty(MAX_FIELDS_KEY));
-        min_bulk_size = SizeParser.parseInt(props.getProperty(MIN_BULK_SIZE_KEY));
-        min_bulk_items = SizeParser.parseInt(props.getProperty(MIN_BULK_ITEMS_KEY));
-        connect_timeout = SizeParser.parseInt(props.getProperty(CONNECT_TIMEOUT_KEY));
-        timeout_millis = SizeParser.parseInt(props.getProperty(TIMEOUT_MILLIS_KEY));
-        max_async_requests = SizeParser.parseInt(props.getProperty(MAX_ASYNC_REQUESTS_KEY));
-        index_shards = SizeParser.parseInt(props.getProperty(INDEX_SHARDS_KEY));
-        index_replicas = SizeParser.parseInt(props.getProperty(INDEX_REPLICAS_KEY));
+        max_fields = props.getIntProperty(MAX_FIELDS_KEY);
+        min_bulk_size = props.getIntProperty(MIN_BULK_SIZE_KEY);
+        min_bulk_items = props.getIntProperty(MIN_BULK_ITEMS_KEY);
+        connect_timeout = props.getIntProperty(CONNECT_TIMEOUT_KEY);
+        timeout_millis = props.getIntProperty(TIMEOUT_MILLIS_KEY);
+        max_async_requests = props.getIntProperty(MAX_ASYNC_REQUESTS_KEY);
+        index_shards = props.getIntProperty(INDEX_SHARDS_KEY);
+        index_replicas = props.getIntProperty(INDEX_REPLICAS_KEY);
         index_policy = props.getProperty(INDEX_POLICY_KEY);
         index_policy = index_policy == null ? "" : index_policy.trim();
         useCustomAnalyzer = Boolean.valueOf(props.getProperty(CUSTOM_ANALYZER_KEY).trim());
@@ -131,7 +130,7 @@ public class ElasticSearchTaskConfig extends AbstractTaskPropertiesConfig {
             termVector = Boolean.valueOf(value.trim());
         }
 
-        retries = SizeParser.parseInt(properties.getProperty(RETRIES, Integer.toString(DEFAULT_RETRIES)));
+        retries = properties.getIntProperty(RETRIES, DEFAULT_RETRIES);
 
     }
 

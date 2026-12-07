@@ -1,6 +1,5 @@
 package iped.engine.config;
 
-import iped.utils.SizeParser;
 import iped.utils.UTF8Properties;
 
 public class PhotoDNAConfig extends AbstractTaskPropertiesConfig {
@@ -58,9 +57,7 @@ public class PhotoDNAConfig extends AbstractTaskPropertiesConfig {
         if (value != null && !value.trim().isEmpty())
             useThumbnail = Boolean.valueOf(value.trim());
 
-        value = properties.getProperty(MIN_FILE_SIZE);
-        if (value != null && !value.trim().isEmpty())
-            minFileSize = SizeParser.parseInt(value);
+        minFileSize = properties.getIntProperty(MIN_FILE_SIZE, minFileSize);
 
         value = properties.getProperty(SKIP_HASH_DB_FILES);
         if (value != null && !value.trim().isEmpty())

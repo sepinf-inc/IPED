@@ -1,6 +1,5 @@
 package iped.engine.config;
 
-import iped.utils.SizeParser;
 import iped.utils.UTF8Properties;
 
 public class PhotoDNALookupConfig extends AbstractTaskPropertiesConfig {
@@ -60,9 +59,7 @@ public class PhotoDNALookupConfig extends AbstractTaskPropertiesConfig {
         if (value != null && !value.trim().isEmpty())
             statusHashDBFilter = value.trim();
 
-        value = properties.getProperty(MAX_SIMILARITY_DISTANCE);
-        if (value != null && !value.trim().isEmpty())
-            maxDistance = SizeParser.parseInt(value);
+        maxDistance = properties.getIntProperty(MAX_SIMILARITY_DISTANCE, maxDistance);
 
         value = properties.getProperty(TEST_ROTATED_FLIPPED);
         if (value != null && !value.trim().isEmpty())

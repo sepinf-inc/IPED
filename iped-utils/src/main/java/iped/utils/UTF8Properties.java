@@ -85,6 +85,18 @@ public class UTF8Properties extends Properties {
         }
     }
 
+    public int getIntProperty(String key, int defaultValue, String ignore) {
+        String val = getProperty(key);
+        if (val == null || val.isBlank() || val.trim().equalsIgnoreCase(ignore)) {
+            return defaultValue;
+        }
+        try {
+            return SizeParser.parseInt(val);
+        } catch (NumberFormatException | ArithmeticException e) {
+            throw new IllegalArgumentException("Invalid integer property '" + key + "': " + val, e);
+        }
+    }
+
     public long getLongProperty(String key) {
         String val = getProperty(key);
         if (val == null || val.isBlank()) {

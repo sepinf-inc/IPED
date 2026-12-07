@@ -12,7 +12,6 @@ import java.util.Random;
 
 import org.slf4j.Logger;
 
-import iped.utils.SizeParser;
 import iped.utils.UTF8Properties;
 
 public class LocalConfig extends AbstractPropertiesConfigurable {
@@ -91,15 +90,7 @@ public class LocalConfig extends AbstractPropertiesConfigurable {
             ipedTemp.mkdirs();
         }
 
-        value = properties.getProperty(NUM_THREADS); // $NON-NLS-1$
-        if (value != null) {
-            value = value.trim();
-        }
-        if (value != null && !value.equalsIgnoreCase(DEFAULT_VAL)) { // $NON-NLS-1$
-            numThreads = SizeParser.parseInt(value);
-        } else {
-            numThreads = Runtime.getRuntime().availableProcessors();
-        }
+        numThreads = properties.getIntProperty(NUM_THREADS, Runtime.getRuntime().availableProcessors(), DEFAULT_VAL);
 
         value = properties.getProperty(TEMP_ON_SSD); // $NON-NLS-1$
         if (value != null) {

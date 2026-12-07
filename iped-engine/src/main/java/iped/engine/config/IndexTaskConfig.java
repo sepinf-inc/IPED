@@ -2,7 +2,6 @@ package iped.engine.config;
 
 import java.util.ArrayList;
 
-import iped.utils.SizeParser;
 import iped.utils.UTF8Properties;
 
 public class IndexTaskConfig extends AbstractTaskPropertiesConfig {
@@ -58,10 +57,7 @@ public class IndexTaskConfig extends AbstractTaskPropertiesConfig {
             storeTermVectors = Boolean.valueOf(value.trim());
         }
 
-        value = properties.getProperty("maxTokenLength"); //$NON-NLS-1$
-        if (value != null && !value.trim().isEmpty()) {
-            maxTokenLength = SizeParser.parseInt(value);
-        }
+        maxTokenLength = properties.getIntProperty("maxTokenLength", maxTokenLength);
 
         value = properties.getProperty("filterNonLatinChars"); //$NON-NLS-1$
         if (value != null && !value.trim().isEmpty()) {
@@ -73,10 +69,7 @@ public class IndexTaskConfig extends AbstractTaskPropertiesConfig {
             convertCharsToAscii = Boolean.valueOf(value.trim());
         }
 
-        value = properties.getProperty("textSplitSize"); //$NON-NLS-1$
-        if (value != null && !value.trim().isEmpty()) {
-            textSplitSize = SizeParser.parseInt(value);
-        }
+        textSplitSize = properties.getIntProperty("textSplitSize", textSplitSize);
 
         value = properties.getProperty("useNIOFSDirectory"); //$NON-NLS-1$
         if (value != null && !value.trim().isEmpty()) {
@@ -88,11 +81,7 @@ public class IndexTaskConfig extends AbstractTaskPropertiesConfig {
             forceMerge = Boolean.valueOf(value.trim());
         }
 
-        value = properties.getProperty("commitIntervalSeconds"); //$NON-NLS-1$
-        if (value != null) {
-            commitIntervalSeconds = SizeParser.parseInt(value);
-        }
-
+        commitIntervalSeconds = properties.getIntProperty("commitIntervalSeconds", commitIntervalSeconds);
     }
 
     private int[] convertExtraCharsToIndex(String chars) {

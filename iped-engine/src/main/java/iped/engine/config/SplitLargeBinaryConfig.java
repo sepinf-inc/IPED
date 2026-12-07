@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.nio.file.DirectoryStream.Filter;
 import java.nio.file.Path;
 
-import iped.utils.SizeParser;
 import iped.utils.UTF8Properties;
 
 public class SplitLargeBinaryConfig extends AbstractPropertiesConfigurable {
@@ -31,22 +30,9 @@ public class SplitLargeBinaryConfig extends AbstractPropertiesConfigurable {
 
     @Override
     public void processProperties(UTF8Properties properties) {
-
-        String value = properties.getProperty("minItemSizeToFragment"); //$NON-NLS-1$
-        if (value != null) {
-            minItemSizeToFragment = SizeParser.parseLong(value);
-        }
-
-        value = properties.getProperty("itemFragmentSize"); //$NON-NLS-1$
-        if (value != null) {
-            itemFragmentSize = SizeParser.parseInt(value);
-        }
-
-        value = properties.getProperty("fragmentOverlapSize"); //$NON-NLS-1$
-        if (value != null) {
-            fragmentOverlapSize = SizeParser.parseInt(value);
-        }
-
+        minItemSizeToFragment = properties.getLongProperty("minItemSizeToFragment", minItemSizeToFragment);
+        itemFragmentSize = properties.getIntProperty("itemFragmentSize", itemFragmentSize);
+        fragmentOverlapSize = properties.getIntProperty("fragmentOverlapSize", fragmentOverlapSize);
     }
 
     @Override

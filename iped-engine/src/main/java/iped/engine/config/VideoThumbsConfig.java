@@ -229,21 +229,16 @@ public class VideoThumbsConfig extends AbstractTaskPropertiesConfig {
             maxDimensionSize = SizeParser.parseInt(value);
         }
 
-        value = properties.getProperty(COMPRESSION);
-        if (value != null) {
-            compression = SizeParser.parseInt(value);
-            if (compression < 0) {
-                compression = 0;
-            } else if (compression > 100) {
-                compression = 100;
-            }
+        compression = properties.getIntProperty(COMPRESSION,compression);
+        if (compression < 0) {
+            compression = 0;
+        } else if (compression > 100) {
+            compression = 100;
         }
 
         value = properties.getProperty(NUM_FRAMES_EQUATION);
         if (value != null) {
             numFramesEquation = value.trim();
         }
-
     }
-
 }
