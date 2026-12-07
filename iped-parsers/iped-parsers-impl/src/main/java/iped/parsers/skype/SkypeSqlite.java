@@ -1,10 +1,8 @@
 package iped.parsers.skype;
 
 import java.io.File;
-import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
@@ -21,6 +19,7 @@ import org.apache.commons.lang3.ArrayUtils;
 import iped.data.IItemReader;
 import iped.properties.BasicProps;
 import iped.search.IItemSearcher;
+import iped.utils.IOUtil;
 
 /**
  * Classe de persistência (apenas leitura) para acesso aos dados no banco de
@@ -88,9 +87,9 @@ public class SkypeSqlite implements SkypeStorage {
     }
 
     private File getTempFile(IItemReader item) {
-        try (InputStream is = item.getBufferedInputStream()) {
-            Path temp = Files.createTempFile("sqlite-parser", null); //$NON-NLS-1$
-            Files.copy(is, temp, StandardCopyOption.REPLACE_EXISTING);
+        try {
+            Path temp = Files.createTempFile("sqlite-parser", null);
+            IOUtil.copyItemToPath(item, temp);
             return temp.toFile();
 
         } catch (Exception e) {
