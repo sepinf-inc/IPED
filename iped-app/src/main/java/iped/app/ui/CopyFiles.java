@@ -75,6 +75,7 @@ public class CopyFiles extends SwingWorker<Boolean, Integer> implements Property
 
         int progress = 0, subdirCount = 1;
         for (IItemId item : uniqueIds) {
+            File dst = null;
             try {
                 if (progress % 1000 == 0 && progress > 0) {
                     do {
@@ -85,7 +86,7 @@ public class CopyFiles extends SwingWorker<Boolean, Integer> implements Property
                 IItem e = App.get().appCase.getItemByItemId(item);
                 String dstName = Util.getValidFilename(Util.getNameWithTrueExt(e));
 
-                File dst = new File(subdir, dstName);
+                dst = new File(subdir, dstName);
                 int num = 1;
                 while (dst.exists()) {
                     dst = new File(subdir, Util.concat(dstName, num++));
@@ -100,7 +101,10 @@ public class CopyFiles extends SwingWorker<Boolean, Integer> implements Property
 
             } catch (IOException e1) {
                 if (this.isCancelled()) {
-                    // the copy was interrupted by the user
+                    // the copy was interrupted by the user: the incomplete file is removed
+                    if (dst != null) {
+                        dst.delete();
+                    }
                     break;
                 }
                 e1.printStackTrace();

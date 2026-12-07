@@ -425,21 +425,26 @@ public class IOUtil {
                         StandardOpenOption.TRUNCATE_EXISTING)) {
             long size = srcChannel.size();
             long position = 0;
-            // some virtual files (e.g. in procfs) have content but report an empty size
-            copied = size > 0;
             while (position < size) {
                 long transferred = srcChannel.transferTo(position, size - position, destChannel);
                 if (transferred <= 0) {
-                    // source file was truncated during the copy
                     break;
                 }
                 position += transferred;
             }
-        } catch (InternalError e) {
-            // the JDK may fall back to memory mapped I/O, which reports read errors this way
-            copied = false;
+            // some virtual files (e.g. in procfs) have content but report an empty size
+            copied = size > 0 && position == size;
+
+        } catch (ClosedByInterruptException e) {
+            throw e;
+
+        } catch (IOException | InternalError e) {
+            // the transfer may be refused by the file system and the JDK may fall back to
+            // memory mapped I/O, which reports read errors as InternalError
+            LoggerFactory.getLogger(IOUtil.class).debug("Transfer of {} failed, copying with a buffer: {}", in, e.toString());
         }
         if (!copied) {
+            // also reached if the transfer ended before the expected size
             copyFileWithBuffer(in, out);
         }
     }
@@ -468,7 +473,7 @@ public class IOUtil {
      * {@link #copyFileToPath(Path, Path)}. Otherwise the item stream is copied.
      */
     public static void copyItemToPath(IItemReader item, Path out) throws IOException {
-        File file = hasFile(item) ? getFile(item) : null;
+        File file = hasFile(item) && item.getIdInDataSource() != null ? getFile(item) : null;
         if (file != null && file.isFile()) {
             copyFileToPath(file.toPath(), out);
             return;
