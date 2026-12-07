@@ -10,11 +10,19 @@ import java.nio.file.StandardOpenOption;
 
 import iped.io.SeekableInputStream;
 
+/**
+ * Stream of a file or channel that is not modified while it is read: its size
+ * is queried only once.
+ */
 public class SeekableFileInputStream extends SeekableInputStream {
 
     private File file;
     private SeekableByteChannel sbc;
     private boolean closed = false;
+
+    // Cached because available() may be called for each block read and querying the
+    // size is slow in some file systems, e.g. over a network.
+    private long size = -1;
 
     public SeekableFileInputStream(File file) throws IOException {
         this.file = file;
@@ -63,7 +71,7 @@ public class SeekableFileInputStream extends SeekableInputStream {
     @Override
     public int available() throws IOException {
         checkIfClosed();
-        long avail = sbc.size() - sbc.position();
+        long avail = Math.max(0, size() - sbc.position());
         return (int) Math.min(avail, Integer.MAX_VALUE);
     }
 
@@ -72,7 +80,7 @@ public class SeekableFileInputStream extends SeekableInputStream {
         checkIfClosed();
         long pos = sbc.position();
         long newPos = pos + n;
-        long len = sbc.size();
+        long len = size();
 
         if (newPos > len)
             newPos = len;
@@ -115,7 +123,10 @@ public class SeekableFileInputStream extends SeekableInputStream {
     @Override
     public long size() throws IOException {
         checkIfClosed();
-        return sbc.size();
+        if (size == -1) {
+            size = sbc.size();
+        }
+        return size;
     }
 
 }
