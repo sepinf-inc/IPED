@@ -150,7 +150,7 @@ public class ShareazaLibraryDatParser extends AbstractParser {
             bme.registerTransformationMapping(LibraryFile.class, BasicProps.NAME, "Library-Entry-[${name}].dat");
 
             String albumLibraryFilesQuery = String.format(
-                    "path:\"%s\" && p2p\\:index:(${T(org.apache.commons.lang3.StringUtils).join(albumFileIndexes, ',')})",
+                    "path:\"%s\" && p2p\\:index:(${str:join(albumFileIndexes, ',')})",
                     searcher.escapeQuery(item.getPath()));
             bme.registerTransformationMapping(AlbumFolder.class, ExtraProperties.LINKED_ITEMS, albumLibraryFilesQuery);
 

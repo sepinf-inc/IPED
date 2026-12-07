@@ -267,17 +267,11 @@
             <artifactId>libfqlite</artifactId>
             <version>1.57.09</version>
         </dependency>
-        <!-- https://mvnrepository.com/artifact/org.springframework/spring-expression -->
+        <!-- expressions of BeanMetadataExtraction -->
         <dependency>
-            <groupId>org.springframework</groupId>
-            <artifactId>spring-expression</artifactId>
-            <version>5.3.39</version>
-            <exclusions>
-                <exclusion>
-                    <groupId>org.springframework</groupId>
-                    <artifactId>spring-jcl</artifactId>
-                </exclusion>
-            </exclusions>
+            <groupId>org.apache.commons</groupId>
+            <artifactId>commons-jexl3</artifactId>
+            <version>3.7.1</version>
         </dependency>
         <dependency>
             <groupId>org.apache.commons</groupId>
