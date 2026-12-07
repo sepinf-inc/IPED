@@ -415,7 +415,7 @@ public class IOUtil {
     public static void copyFileToPath(Path in, Path out) throws IOException {
         if (SystemUtils.IS_OS_WINDOWS) {
             if (!WindowsBlockCloner.clone(in, out)) {
-                copyFileStreamToPath(in, out);
+                copyFileWithBuffer(in, out);
             }
             return;
         }
@@ -440,12 +440,12 @@ public class IOUtil {
             copied = false;
         }
         if (!copied) {
-            copyFileStreamToPath(in, out);
+            copyFileWithBuffer(in, out);
         }
     }
 
     // reads until the end of the file, straight into the copy buffer
-    private static void copyFileStreamToPath(Path in, Path out) throws IOException {
+    private static void copyFileWithBuffer(Path in, Path out) throws IOException {
         try (FileChannel srcChannel = FileChannel.open(in, StandardOpenOption.READ);
                 FileChannel destChannel = FileChannel.open(out, StandardOpenOption.CREATE, StandardOpenOption.WRITE,
                         StandardOpenOption.TRUNCATE_EXISTING)) {
