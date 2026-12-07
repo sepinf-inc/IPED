@@ -188,16 +188,14 @@ public class ExportFilesToZip extends SwingWorker<Boolean, Integer> implements P
 
     @Override
     public void propertyChange(PropertyChangeEvent evt) {
-        if ("progress" == evt.getPropertyName()) { //$NON-NLS-1$
+        if ("progress" == evt.getPropertyName()) {
             int progress = (Integer) evt.getNewValue();
             progressMonitor.setProgress(progress);
-            progressMonitor.setNote(Messages.getString("ExportFilesToZip.Copying") + progress //$NON-NLS-1$
-                    + Messages.getString("ExportFilesToZip.from") + uniqueIds.size()); //$NON-NLS-1$
+            progressMonitor.setNote(Messages.getString("ExportFilesToZip.Copying") + " " + progress + " "
+                    + Messages.getString("ExportFilesToZip.from") + " " + uniqueIds.size());
         }
         if (progressMonitor.isCanceled()) {
             this.cancel(false);
         }
-
     }
-
 }
