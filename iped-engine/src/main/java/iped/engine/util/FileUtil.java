@@ -4,10 +4,8 @@ import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
-import java.nio.channels.FileChannel;
 
 /**
  * Reúne métodos auxiliares para manipulação de arquivos.
@@ -80,34 +78,5 @@ public final class FileUtil {
      */
     public static final String read(File file, boolean removeLineBreaks) throws IOException {
         return read(file, removeLineBreaks, 10 << 20);
-    }
-
-    /**
-     * Copia um arquivo.
-     *
-     * @param src
-     *            arquivo origem
-     * @param dst
-     *            arquivo destino
-     * @return indicador se a cópia foi bem sucedida
-     */
-    public static final boolean copy(File src, File dst) {
-        if (dst.exists()) {
-            dst.delete();
-        }
-        try (FileChannel srcChannel = new FileInputStream(src).getChannel();
-        		FileChannel dstChannel = new FileOutputStream(dst).getChannel()){
-
-            long size = srcChannel.size();
-            long position = 0;
-            while (position < size) {
-                position += srcChannel.transferTo(position, 32 << 20, dstChannel);
-            }
-
-            return true;
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
-        return false;
     }
 }
