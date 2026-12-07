@@ -80,6 +80,10 @@ public class WebViewFontFallback {
             0xA930, // Rejang
             0xA882, // Saurashtra
             0x1700, 0x1720, 0x1740, 0x1760, // Philippine scripts
+            0x11103, // Chakma
+            0xA800, // Syloti Nagri
+            0x118A0, // Warang Citi
+            0xA640, 0x2DE0, // Cyrillic Extended-B and -A (Church Slavonic)
             0x1681, // Ogham
             0x16A0, // Runic
             0x2C00, // Glagolitic
