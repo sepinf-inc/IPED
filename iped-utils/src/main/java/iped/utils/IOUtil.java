@@ -32,10 +32,8 @@ import java.io.InputStream;
 import java.io.InterruptedIOException;
 import java.io.OutputStream;
 import java.nio.ByteBuffer;
-import java.nio.channels.Channels;
 import java.nio.channels.ClosedByInterruptException;
 import java.nio.channels.FileChannel;
-import java.nio.channels.ReadableByteChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -365,8 +363,10 @@ public class IOUtil {
 
     private static final int COPY_BUFFER_SIZE = 1 << 20;
 
-    // reused by each thread, allocating a direct buffer per file is expensive when copying many small files
+    // reused by each thread, allocating a buffer per file is expensive when copying many small files
     private static final ThreadLocal<ByteBuffer> COPY_BUFFER = ThreadLocal.withInitial(() -> ByteBuffer.allocateDirect(COPY_BUFFER_SIZE));
+
+    private static final ThreadLocal<byte[]> STREAM_COPY_BUFFER = ThreadLocal.withInitial(() -> new byte[COPY_BUFFER_SIZE]);
 
     /**
      * Copies the stream to the destination, replacing it if it exists.
@@ -376,24 +376,23 @@ public class IOUtil {
      *             destination is left incomplete.
      */
     public static void copyInputStreamToPath(InputStream in, Path out) throws IOException {
-        if (!(in instanceof BufferedInputStream)) {
-            // the channel below only fills the whole buffer if the stream reports available bytes
-            in = new BufferedInputStream(in, COPY_BUFFER_SIZE);
-        }
-        try (ReadableByteChannel srcChannel = Channels.newChannel(in);
+        try (InputStream src = in;
                 FileChannel destChannel = FileChannel.open(out, StandardOpenOption.CREATE, StandardOpenOption.WRITE,
                         StandardOpenOption.TRUNCATE_EXISTING)) {
-            ByteBuffer buffer = COPY_BUFFER.get();
-            buffer.clear();
-            while (srcChannel.read(buffer) != -1) {
+            byte[] array = STREAM_COPY_BUFFER.get();
+            int read;
+            // The buffer is filled with readNBytes() instead of reading through a channel
+            // of the stream: that would call InputStream.available() for each 8 KB read,
+            // which is slow in streams that query the file size for it, e.g. over a
+            // network.
+            while ((read = src.readNBytes(array, 0, array.length)) > 0) {
                 if (Thread.currentThread().isInterrupted()) {
                     throw new InterruptedIOException("Copy to " + out + " interrupted");
                 }
-                buffer.flip();
+                ByteBuffer buffer = ByteBuffer.wrap(array, 0, read);
                 while (buffer.hasRemaining()) {
                     destChannel.write(buffer);
                 }
-                buffer.clear();
             }
         }
     }
