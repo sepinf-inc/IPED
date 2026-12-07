@@ -42,7 +42,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Queue;
 import java.util.Set;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import javax.swing.JOptionPane;
 
@@ -361,12 +364,71 @@ public class IOUtil {
         }
     }
 
-    private static final int COPY_BUFFER_SIZE = 1 << 20;
+    // Files are read faster in larger blocks (about 5% for large files on NTFS with 8 MB instead of 1 MB), but such
+    // a buffer per thread would use too much memory with many threads. So the copy buffers are shared: created on
+    // demand, up to a limit proportional to the number of threads, and reused.
+    private static final int COPY_BUFFER_SIZE = 8 << 20;
+    private static final int THREADS_PER_COPY_BUFFER = 4;
+    private static final int MIN_COPY_BUFFERS = 2;
+    private static final Queue<ByteBuffer> POOLED_COPY_BUFFERS = new ConcurrentLinkedQueue<>();
+    private static final AtomicInteger pooledCopyBuffersCreated = new AtomicInteger();
+    private static volatile int maxPooledCopyBuffers = getMaxPooledCopyBuffers(Runtime.getRuntime().availableProcessors());
 
-    // reused by each thread, allocating a buffer per file is expensive when copying many small files
-    private static final ThreadLocal<ByteBuffer> COPY_BUFFER = ThreadLocal.withInitial(() -> ByteBuffer.allocateDirect(COPY_BUFFER_SIZE));
+    // used when all the pooled buffers are taken, not reused
+    private static final int TEMP_COPY_BUFFER_SIZE = 1 << 20;
 
-    private static final ThreadLocal<byte[]> STREAM_COPY_BUFFER = ThreadLocal.withInitial(() -> new byte[COPY_BUFFER_SIZE]);
+    private static final int MIN_FILE_READ_SIZE = 1 << 16;
+
+    // Sizes of the blocks read from a stream into the copy buffer. Allocating the large one for each small file is
+    // expensive, and reading a large file in small blocks is slow if the stream is not buffered.
+    private static final int STREAM_READ_SIZE = 1 << 16;
+    private static final int LARGE_STREAM_READ_SIZE = 1 << 20;
+
+    private static int getMaxPooledCopyBuffers(int numThreads) {
+        return Math.max(MIN_COPY_BUFFERS, numThreads / THREADS_PER_COPY_BUFFER);
+    }
+
+    /**
+     * Sets the number of threads that may copy files at the same time, used to
+     * limit the number of shared copy buffers. The default is the number of
+     * processors.
+     */
+    public static void setNumCopyThreads(int numThreads) {
+        maxPooledCopyBuffers = getMaxPooledCopyBuffers(numThreads);
+    }
+
+    // never waits: if all the pooled buffers are in use, returns a smaller temporary one
+    private static ByteBuffer takeCopyBuffer() {
+        ByteBuffer buffer = POOLED_COPY_BUFFERS.poll();
+        if (buffer == null) {
+            if (pooledCopyBuffersCreated.incrementAndGet() <= maxPooledCopyBuffers) {
+                try {
+                    return ByteBuffer.allocateDirect(COPY_BUFFER_SIZE);
+                } catch (OutOfMemoryError e) {
+                    // no direct memory left, use a temporary buffer
+                }
+            }
+            pooledCopyBuffersCreated.decrementAndGet();
+            return ByteBuffer.allocate(TEMP_COPY_BUFFER_SIZE);
+        }
+        buffer.clear();
+        return buffer;
+    }
+
+    private static void releaseCopyBuffer(ByteBuffer buffer) {
+        // only the pooled buffers are direct
+        if (buffer.isDirect()) {
+            POOLED_COPY_BUFFERS.offer(buffer);
+        }
+    }
+
+    private static void writeFully(FileChannel channel, ByteBuffer buffer) throws IOException {
+        buffer.flip();
+        while (buffer.hasRemaining()) {
+            channel.write(buffer);
+        }
+        buffer.clear();
+    }
 
     /**
      * Copies the stream to the destination, replacing it if it exists.
@@ -379,20 +441,27 @@ public class IOUtil {
         try (InputStream src = in;
                 FileChannel destChannel = FileChannel.open(out, StandardOpenOption.CREATE, StandardOpenOption.WRITE,
                         StandardOpenOption.TRUNCATE_EXISTING)) {
-            byte[] array = STREAM_COPY_BUFFER.get();
-            int read;
-            // The buffer is filled with readNBytes() instead of reading through a channel
-            // of the stream: that would call InputStream.available() for each 8 KB read,
-            // which is slow in streams that query the file size for it, e.g. over a
-            // network.
-            while ((read = src.readNBytes(array, 0, array.length)) > 0) {
-                if (Thread.currentThread().isInterrupted()) {
-                    throw new InterruptedIOException("Copy to " + out + " interrupted");
+            ByteBuffer buffer = takeCopyBuffer();
+            try {
+                // readNBytes() does not call available(), which is slow for files in the network
+                byte[] block = new byte[STREAM_READ_SIZE];
+                int read;
+                while ((read = src.readNBytes(block, 0, block.length)) > 0) {
+                    if (Thread.currentThread().isInterrupted()) {
+                        throw new InterruptedIOException("Copy to " + out + " interrupted");
+                    }
+                    if (buffer.remaining() < read) {
+                        writeFully(destChannel, buffer);
+                    }
+                    buffer.put(block, 0, read);
+                    if (read == STREAM_READ_SIZE && block.length == STREAM_READ_SIZE) {
+                        // not a small file
+                        block = new byte[LARGE_STREAM_READ_SIZE];
+                    }
                 }
-                ByteBuffer buffer = ByteBuffer.wrap(array, 0, read);
-                while (buffer.hasRemaining()) {
-                    destChannel.write(buffer);
-                }
+                writeFully(destChannel, buffer);
+            } finally {
+                releaseCopyBuffer(buffer);
             }
         }
     }
@@ -453,15 +522,18 @@ public class IOUtil {
         try (FileChannel srcChannel = FileChannel.open(in, StandardOpenOption.READ);
                 FileChannel destChannel = FileChannel.open(out, StandardOpenOption.CREATE, StandardOpenOption.WRITE,
                         StandardOpenOption.TRUNCATE_EXISTING)) {
-            ByteBuffer buffer = COPY_BUFFER.get();
-            buffer.clear();
-            // interrupting the thread closes the channels and ends the copy with an exception
-            while (srcChannel.read(buffer) != -1) {
-                buffer.flip();
-                while (buffer.hasRemaining()) {
-                    destChannel.write(buffer);
+            ByteBuffer buffer = takeCopyBuffer();
+            try {
+                // asking for much more than a small file has makes its read slower
+                int blockSize = (int) Math.clamp(srcChannel.size(), MIN_FILE_READ_SIZE, buffer.capacity());
+                buffer.limit(blockSize);
+                // interrupting the thread closes the channels and ends the copy with an exception
+                while (srcChannel.read(buffer) != -1) {
+                    writeFully(destChannel, buffer);
+                    buffer.limit(blockSize);
                 }
-                buffer.clear();
+            } finally {
+                releaseCopyBuffer(buffer);
             }
         }
     }
