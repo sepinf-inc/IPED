@@ -45,6 +45,7 @@ public class WindowsBlockCloner {
      * <ul>
      * <li>https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-createfilew</li>
      * <li>https://learn.microsoft.com/en-us/windows/win32/api/handleapi/nf-handleapi-closehandle</li>
+     * <li>https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-deletefilew</li>
      * <li>https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-getfilesizeex</li>
      * <li>https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-getfileinformationbyhandle</li>
      * <li>https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-setfilepointerex</li>
@@ -58,6 +59,8 @@ public class WindowsBlockCloner {
         Pointer CreateFileW(WString fileName, int desiredAccess, int shareMode, Pointer securityAttributes, int creationDisposition, int flagsAndAttributes, Pointer templateFile);
 
         boolean CloseHandle(Pointer handle);
+
+        boolean DeleteFileW(WString fileName);
 
         boolean GetFileSizeEx(Pointer handle, LongByReference fileSize);
 
@@ -187,12 +190,19 @@ public class WindowsBlockCloner {
     }
 
     private static boolean supportsBlockCloning(String root) {
-        return volumeSupport.computeIfAbsent(root.toLowerCase(), k -> {
+        String key = root.toLowerCase();
+        Boolean supported = volumeSupport.get(key);
+        if (supported == null) {
             IntByReference flags = new IntByReference();
             String rootPath = root.endsWith("\\") ? root : root + "\\";
-            boolean ok = getKernel32().GetVolumeInformationW(new WString(rootPath), null, 0, null, null, flags, null, 0);
-            return ok && (flags.getValue() & FILE_SUPPORTS_BLOCK_REFCOUNTING) != 0;
-        });
+            if (!getKernel32().GetVolumeInformationW(new WString(rootPath), null, 0, null, null, flags, null, 0)) {
+                // e.g. the volume is not ready: asked again in the next copy
+                return false;
+            }
+            supported = (flags.getValue() & FILE_SUPPORTS_BLOCK_REFCOUNTING) != 0;
+            volumeSupport.put(key, supported);
+        }
+        return supported;
     }
 
     private static WString toWin32Path(Path path) {
@@ -214,6 +224,7 @@ public class WindowsBlockCloner {
             return false;
         }
         Pointer dst = null;
+        boolean cloned = false;
         try {
             LongByReference sizeRef = new LongByReference();
             Memory fileInfo = new Memory(BY_HANDLE_FILE_INFORMATION_SIZE);
@@ -271,11 +282,16 @@ public class WindowsBlockCloner {
                     return false;
                 }
             }
+            cloned = true;
             return true;
 
         } finally {
             if (isValid(dst)) {
                 k32.CloseHandle(dst);
+                if (!cloned) {
+                    // do not leave the size, sparse and integrity settings applied above
+                    k32.DeleteFileW(dest);
+                }
             }
             k32.CloseHandle(src);
         }
