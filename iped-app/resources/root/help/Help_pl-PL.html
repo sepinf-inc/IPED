@@ -1,0 +1,51 @@
+<html>
+    <head>
+        <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+        <title>Pomoc IPED</title>
+    </head>
+    <body class="ipedtheme">
+        <p style="font-size:24px"><b>Krótka pomoc IPED</b></p>
+        <b>Składnia wyszukiwania:</b><br />
+        <br />
+        Aby otworzyć interfejs analizy, wymagany jest 64-bitowy system operacyjny. Jeśli sprawa lub raport są zapisane na płycie optycznej, analiza może działać wolno. W takim przypadku skopiuj całą sprawę na lokalny dysk twardy i uruchom z niego aplikację analityczną.<br>
+        <br>
+        Wyszukiwanie według słów kluczowych przeszukuje nazwy plików oraz zawartość plików tekstowych, takich jak dokumenty Word, Excel, PDF, wiadomości e-mail, strony internetowe, czaty itp. Jeśli opcja ta została włączona, do wyszukiwania tekstu w plikach obrazów wykorzystywana jest technologia OCR (<i>Optical Character Recognition</i> – optyczne rozpoznawanie znaków). Niektóre wyniki mogą jednak nie zostać znalezione na obrazach o niskiej jakości lub niskiej rozdzielczości, a także w przypadku małych lub nietypowych czcionek.<br>
+        <br>
+        Wyszukiwanie według słów kluczowych nie rozróżnia wielkości liter ani znaków diakrytycznych. <b>Zaleca się jednak uwzględnianie znaków diakrytycznych podczas wyszukiwania, aby słowa kluczowe były poprawnie podświetlane na karcie „Podgląd”</b>. Nie zaleca się wyszukiwania bardzo krótkich lub pospolitych słów kluczowych, takich jak <b>OD</b>. Poniżej przedstawiono kilka przykładów wyszukiwania:
+        <br>
+        <ul>
+            <li>1. <b>podejrzany</b><br/>Wyszukuje pliki zawierające dokładne słowo <b>podejrzany</b>. Pliki zawierające słowo <b>podejrzani</b> nie zostaną znalezione.
+                <br><br /></li>
+            <li>2. <b>podejrzan?</b><br/>Wyszukuje pliki zawierające słowa rozpoczynające się od <b>podejrzan</b> z dowolną jedną literą na końcu, takie jak <b>podejrzany</b>, <b>podejrzana</b> czy <b>podejrzane</b>.
+                <br><br /></li>
+            <li>3. <b>podejrzan*</b><br/>Wyszukuje pliki zawierające słowa rozpoczynające się od <b>podejrzan</b> z przyrostkiem lub bez, takie jak <b>podejrzany</b>, <b>podejrzani</b> oraz <b>podejrzanego</b>.
+                <br><br /></li>
+            <li>4. <b>Kowalski~</b><br>Wyszukuje pliki zawierające słowa identyczne lub podobne do <b>Kowalski</b>, takie jak <b>Kowalska</b>, <b>Kowalskl</b> czy <b>Kowalskiego</b>. Wyszukiwanie to jest wolniejsze, ale zaleca się jego używanie do przeszukiwania tekstu na obrazach (jeśli włączono OCR).
+                <br /><br /></li>
+            <li>5. <b>"Jan Kowalski"</b><br>Wyszukuje dokładne wyrażenie <b>Jan Kowalski</b>. Wewnątrz podwójnego cudzysłowu nie można używać znaków * ? ~.<br>
+                <br /></li>
+            <li>6. <b>Jan Kowalski</b><br>Wyszukuje pliki zawierające którekolwiek ze słów <b>Jan</b> lub <b>Kowalski</b>. Jest to równoznaczne z zapytaniem <b>Jan OR Kowalski</b>.
+                <br/><br /></li>
+            <li>7. <b>Jan AND Kowalski</b><br>Wyszukuje pliki zawierające jednocześnie oba słowa: <b>Jan</b> oraz <b>Kowalski</b>.
+                <br><br /></li>
+            <li>8. <b>łapówka -płatność</b><br>Wyszukuje pliki zawierające słowo <b>łapówka</b>, ale niezawierające odniesień do słowa <b>płatność</b>. Jest to równoznaczne z zapytaniem <b>łapówka AND NOT płatność</b>.
+                <br /><br /></li>
+            <li>9. <b>(Jan Kowalski) && płatność</b><br>Wyszukuje pliki zawierające słowo <b>płatność</b> ORAZ którekolwiek ze słów <b>Jan</b> LUB <b>Kowalski</b>.
+                <br /><br /></li>
+            <li>10. <b>"Jan Kowalski"~5</b><br>Wyszukuje pliki zawierające słowo <b>Jan</b> w odległości maksymalnie 5 słów od słowa <b>Kowalski</b>.
+                <br><br /></li>
+            <li>11. <b>(Jan Kowalski Piotr)@2</b><br>Wyszukuje pliki zawierające co najmniej dwa wyrazy z podanego zbioru.
+                <br><br /></li>
+            <li>12. <b>name:potwierdzenie</b><br>Wyszukuje pliki zawierające słowo <b>potwierdzenie</b> we właściwości nazwy.
+                <br>Można używać wszystkich właściwości wyświetlanych w menedżerze kolumn, z wyjątkiem właściwości „zakładka” oraz „wynik”.
+                <br><br /></li>
+            <li>13. <b>size:[5000 TO *]</b><br>Wyszukuje pliki o rozmiarze większym lub równym 5000 bajtów (włącznie). Użyj nawiasów {} zamiast [], aby wykluczyć wartość graniczną.
+                <br><br /></li>
+            <li>14. <b>modified:[2015-01-31 TO 2015-03-31T12\:59\:59Z]</b><br>Wyszukuje pliki z datą modyfikacji pomiędzy godziną 00:00 dnia 31.01.2015 a godziną 12:59:59 dnia 31.03.2015.
+                <br><br /></li>
+            <li>15. <b>/<0-17>y(r|o)/</b><br>Wyszukuje wyrażenie regularne (regex) ograniczone dwoma ukośnikami. Działa wyłącznie dla zindeksowanych znaków (domyślnie alfanumerycznych).
+                <br><br /></li>
+        </ul>
+        Więcej informacji na temat składni wyszukiwania można znaleźć na stronie https://lucene.apache.org/core/9_2_0/queryparser/org/apache/lucene/queryparser/flexible/standard/StandardQueryParser.html.
+    </body>
+</html>
