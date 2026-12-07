@@ -60,4 +60,52 @@ public class UTF8Properties extends Properties {
         }
         writer.close();
     }
+
+    public int getIntProperty(String key) {
+        String val = getProperty(key);
+        if (val == null || val.isBlank()) {
+            throw new IllegalArgumentException("Missing required integer property: " + key);
+        }
+        try {
+            return SizeParser.parseInt(val);
+        } catch (NumberFormatException | ArithmeticException e) {
+            throw new IllegalArgumentException("Invalid integer property '" + key + "': " + val, e);
+        }
+    }
+
+    public int getIntProperty(String key, int defaultValue) {
+        String val = getProperty(key);
+        if (val == null || val.isBlank()) {
+            return defaultValue;
+        }
+        try {
+            return SizeParser.parseInt(val);
+        } catch (NumberFormatException | ArithmeticException e) {
+            throw new IllegalArgumentException("Invalid integer property '" + key + "': " + val, e);
+        }
+    }
+
+    public long getLongProperty(String key) {
+        String val = getProperty(key);
+        if (val == null || val.isBlank()) {
+            throw new IllegalArgumentException("Missing required long property: " + key);
+        }
+        try {
+            return SizeParser.parseLong(val);
+        } catch (NumberFormatException | ArithmeticException e) {
+            throw new IllegalArgumentException("Invalid long property '" + key + "': " + val, e);
+        }
+    }
+
+    public long getLongProperty(String key, long defaultValue) {
+        String val = getProperty(key);
+        if (val == null || val.isBlank()) {
+            return defaultValue;
+        }
+        try {
+            return SizeParser.parseLong(val);
+        } catch (NumberFormatException | ArithmeticException e) {
+            throw new IllegalArgumentException("Invalid long property '" + key + "': " + val, e);
+        }
+    }
 }
