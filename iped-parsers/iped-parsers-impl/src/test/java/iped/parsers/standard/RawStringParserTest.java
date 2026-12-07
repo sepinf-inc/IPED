@@ -7,6 +7,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.Random;
 
 import org.apache.tika.exception.TikaException;
@@ -345,6 +346,156 @@ public class RawStringParserTest extends TestCase {
                 String text = extract(data, RawStringParser.ALL, filterRandomBytes);
                 assertTrue(charsets[i] + ", filterRandomBytes=" + filterRandomBytes + ": " + text,
                         text.contains(strings[i]));
+            }
+        }
+    }
+
+    /** Text between other data: 16 zeros, before, the text, after and 16 zeros. */
+    private static byte[] between(byte[] before, String text, Charset charset, byte[] after) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        out.write(new byte[16]);
+        out.write(before);
+        out.write(text.getBytes(charset));
+        out.write(after);
+        out.write(new byte[16]);
+        return out.toByteArray();
+    }
+
+    private static byte[] spaces(int length) {
+        byte[] bytes = new byte[length];
+        Arrays.fill(bytes, (byte) ' ');
+        return bytes;
+    }
+
+    private static byte[] asciiText(int length) {
+        byte[] text = "The quick brown fox jumps over the lazy dog and keeps running far away. "
+                .getBytes(StandardCharsets.US_ASCII);
+        byte[] bytes = new byte[length];
+        for (int i = 0; i < length; i++) {
+            bytes[i] = text[i % text.length];
+        }
+        return bytes;
+    }
+
+    /** zeros, spaces or ASCII text */
+    private static byte[] fill(String kind, int length) {
+        switch (kind) {
+            case "zeros":
+                return new byte[length];
+            case "spaces":
+                return spaces(length);
+            default:
+                return asciiText(length);
+        }
+    }
+
+    @Test
+    public void testRawStringUTF16AfterSingleByteText() throws IOException, SAXException, TikaException {
+        // UTF-16 text right after a long run of single byte text, like text files
+        // written one after the other in unallocated space: the first byte of
+        // UTF-16LE text looks like one more character of the run
+        String[] strings = { "Россия и Сибирь", "тест строки текста", "Kazakh: Қазақ тілі", "שלום עולם",
+                "مرحبا بالعالم", "τέλος καλό", "สวัสดีชาวโลก", "Zażółć gęślą jaźń", "Tiếng Việt có dấu" };
+        for (String s : strings) {
+            for (Charset charset : new Charset[] { StandardCharsets.UTF_16LE, StandardCharsets.UTF_16BE }) {
+                for (int offset = 0; offset < 2; offset++) {
+                    for (byte[] after : new byte[][] { new byte[64], spaces(64) }) {
+                        byte[] data = between(spaces(64 + offset), s, charset, after);
+                        String text = extract(data, RawStringParser.ALL);
+                        assertTrue(s + ", " + charset + ", offset " + offset + ": " + text, text.contains(s));
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    public void testRawStringUTF16FileAfterPadding() throws IOException, SAXException, TikaException {
+        // a UTF-16LE text file in unallocated space, after the space padding of the
+        // file before it (NIST CFTT string search data set, FT-SS-07-NoBOM): its first
+        // letter was lost and the reading one byte off with the other byte order won,
+        // with the first letter of the Cyrillic word moved after it. Inside a buffer of
+        // the parser, and at the start of its second buffer, as in the data set
+        String file = "TESTFILE: (LIVE-Russia-unalloc-utf-16-le) pond\r\nBrook Bay\r\n"
+                + "NoBOM UTF 16 LE ====> Россия 1082 <==== unalloc Island. Creek. SEA BlueCrab Squid! pond\r\n";
+        byte[] bytes = file.getBytes(StandardCharsets.UTF_16LE);
+        int boundary = 128 * 1024;
+        for (int at : new int[] { 4096, boundary }) {
+            byte[] data = new byte[2 * boundary];
+            Arrays.fill(data, at - 1581, at, (byte) ' ');
+            System.arraycopy(bytes, 0, data, at, bytes.length);
+            Arrays.fill(data, at + bytes.length, at + bytes.length + 600, (byte) ' ');
+            String text = extract(data, RawStringParser.ALL);
+            assertTrue(at + ": " + text, text.contains("TESTFILE: (LIVE-Russia-unalloc-utf-16-le) pond"));
+            assertTrue(at + ": " + text, text.contains("====> Россия 1082 <===="));
+        }
+    }
+
+    @Test
+    public void testRawStringUTF16ByteOrderNotDecidedByEdges() throws IOException, SAXException, TikaException {
+        // the reading one byte off with the other byte order differs from the right one
+        // only next to letters of other scripts and at its edges. Here a first unit made
+        // of the last byte of the single byte text before gave it more evidence
+        Object[][] cases = { { "Привет, как дела?", StandardCharsets.UTF_16LE, "spaces", "text" },
+                { "Москва столица", StandardCharsets.UTF_16LE, "spaces", "text" },
+                { "สวัสดีชาวโลก", StandardCharsets.UTF_16BE, "spaces", "text" },
+                { "NoBOM UTF 16 LE ====> Россия 1082 <==== unalloc", StandardCharsets.UTF_16BE, "spaces", "zeros" },
+                { "NoBOM UTF 16 LE ====> Россия 1082 <==== unalloc", StandardCharsets.UTF_16BE, "text", "zeros" } };
+        for (Object[] c : cases) {
+            String s = (String) c[0];
+            for (int offset = 0; offset < 2; offset++) {
+                byte[] data = between(fill((String) c[2], 64 + offset), s, (Charset) c[1], fill((String) c[3], 64));
+                String text = extract(data, RawStringParser.ALL);
+                assertTrue(s + ", " + c[1] + ", " + c[2] + " before, offset " + offset + ": " + text,
+                        text.contains(s));
+            }
+        }
+    }
+
+    @Test
+    public void testRawStringUTF16CyrillicWordNotReadOneByteOff() throws IOException, SAXException, TikaException {
+        // UTF-16LE text with Cyrillic words, padded with spaces or followed by text:
+        // read one byte off with the other byte order, it has the same units except
+        // next to the Cyrillic words, which then end with an uppercase letter glued to
+        // them, and at its edges, which gave it more evidence
+        String[][] cases = { { "NoBOM UTF 16 LE ====> Россия 1082 <==== unalloc", "zeros", "spaces" },
+                { "NoBOM UTF 16 LE ====> Россия 1082 <==== unalloc", "zeros", "text" },
+                { "Сибирь далеко", "spaces", "text" } };
+        for (String[] c : cases) {
+            for (int offset = 0; offset < 2; offset++) {
+                byte[] data = between(fill(c[1], 64 + offset), c[0], StandardCharsets.UTF_16LE, fill(c[2], 64));
+                String text = extract(data, RawStringParser.ALL);
+                assertTrue(c[0] + ", " + c[1] + " before, " + c[2] + " after, offset " + offset + ": " + text,
+                        text.contains(c[0]));
+            }
+        }
+    }
+
+    @Test
+    public void testRawStringASCIIWordBeforeUTF16() throws IOException, SAXException, TikaException {
+        // a registry key name in ASCII, a zero, a cell size and the UTF-16LE value: the
+        // last letter of the name and the zero read as UTF-16BE (U+6500) must not take
+        // the letter from the name. With minRawStringSize = 2, the rest of that string
+        // is kept
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        out.write(new byte[16]);
+        out.write(new byte[] { 1, 0, 0, 0, 1, 0, 0, 0 });
+        out.write("RemoteAssistance-SSDPSrv-In-TCP-Active".getBytes(StandardCharsets.US_ASCII));
+        out.write(new byte[] { 0, 0, (byte) 0xE8, (byte) 0xFD, (byte) 0xFF, (byte) 0xFF });
+        out.write(("v2.10|Action=Allow|Active=TRUE|Dir=In|Protocol=6|Profile=Domain|Profile=Private|LPort=2869|"
+                + "RA4=LocalSubnet|RA6=LocalSubnet|App=%SystemRoot%/system32/svchost.exe|Svc=SSDPSRV|")
+                        .getBytes(StandardCharsets.UTF_16LE));
+        out.write(new byte[16]);
+        String previous = System.setProperty(RawStringParser.MIN_STRING_SIZE, "2");
+        try {
+            String text = extract(out.toByteArray(), RawStringParser.ALL);
+            assertTrue(text, text.contains("RemoteAssistance-SSDPSrv-In-TCP-Active"));
+            assertTrue(text, text.contains("Action=Allow|Active=TRUE"));
+        } finally {
+            if (previous == null) {
+                System.clearProperty(RawStringParser.MIN_STRING_SIZE);
+            } else {
+                System.setProperty(RawStringParser.MIN_STRING_SIZE, previous);
             }
         }
     }
