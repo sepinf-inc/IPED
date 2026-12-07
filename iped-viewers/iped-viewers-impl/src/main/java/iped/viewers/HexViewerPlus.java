@@ -2628,7 +2628,7 @@ public class HexViewerPlus extends AbstractViewer implements KeyListener, MouseL
                     }
                     // otherwise unmappable characters would be silently searched as '?'
                     if (!charsetParam.canEncode() || !charsetParam.newEncoder().canEncode(texto)) {
-                        JOptionPane.showMessageDialog(dialogPesquisar, Messages.getString("HexViewerPlus.cannotEncodeSearchText") + " " + charSetString, appName, JOptionPane.ERROR_MESSAGE);
+                        JOptionPane.showMessageDialog(dialogPesquisar, Messages.getString("HexViewerPlus.cannotEncodeSearchText") + ": " + charSetString, appName, JOptionPane.ERROR_MESSAGE);
                         return;
                     }
                 }
