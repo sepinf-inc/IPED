@@ -55,7 +55,7 @@ public class ExportCSVTask extends AbstractTask {
 
     private static final String CSV_NAME = Messages.getString("ExportCSVTask.CsvName"); //$NON-NLS-1$
     private static final String COMMIT_FILE_PATH = "iped/data/FileListCSV.commit";
-    private static final String HEADER = Messages.getString("ExportCSVTask.CsvColNames"); //$NON-NLS-1$
+    private static final String HEADER = Messages.getString("ExportCSVTask.CsvColNames");
     private static final String SEPARATOR = Messages.getString("ExportCSVTask.CsvSeparator"); //$NON-NLS-1$
     private static final String LINK_FUNCTION = Messages.getString("ExportCSVTask.LinkFunction"); //$NON-NLS-1$
     private static final String LINK_NAME = Messages.getString("ExportCSVTask.LinkName"); //$NON-NLS-1$
@@ -239,6 +239,7 @@ public class ExportCSVTask extends AbstractTask {
             byte[] utf8bom = { (byte) 0xEF, (byte) 0xBB, (byte) 0xBF };
             os.write(utf8bom);
             writer.write(HEADER);
+            writer.write(System.lineSeparator());
         }
     }
 
