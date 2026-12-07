@@ -400,7 +400,7 @@ public class PDFBoxViewer extends AbstractViewer {
 
                 } catch (Exception e) {
                     JOptionPane.showMessageDialog(null,
-                            "<" + value + "> " + Messages.getString("TiffViewer.InvalidPage") + numPages); //$NON-NLS-1$
+                            "<" + value + "> " + Messages.getString("TiffViewer.InvalidPage") + " " + numPages);
                 }
 
             }
