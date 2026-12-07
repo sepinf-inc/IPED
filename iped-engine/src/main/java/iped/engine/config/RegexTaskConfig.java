@@ -13,9 +13,9 @@ import java.util.List;
 import org.apache.commons.lang3.tuple.Pair;
 
 import iped.engine.localization.Messages;
-import iped.engine.util.SizeParser;
 import iped.engine.util.Util;
 import iped.exception.IPEDException;
+import iped.utils.SizeParser;
 
 public class RegexTaskConfig extends AbstractTaskConfig<Pair<Boolean, List<iped.engine.config.RegexTaskConfig.RegexEntry>>> implements Externalizable {
 

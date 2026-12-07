@@ -1,8 +1,8 @@
 package iped.engine.config;
 
-import iped.engine.util.SizeParser;
 import iped.exception.IPEDException;
 import iped.parsers.standard.RawStringParser;
+import iped.utils.SizeParser;
 import iped.utils.UTF8Properties;
 
 public class ParsingTaskConfig extends AbstractTaskPropertiesConfig {

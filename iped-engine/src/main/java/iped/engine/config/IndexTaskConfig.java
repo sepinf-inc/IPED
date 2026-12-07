@@ -2,7 +2,7 @@ package iped.engine.config;
 
 import java.util.ArrayList;
 
-import iped.engine.util.SizeParser;
+import iped.utils.SizeParser;
 import iped.utils.UTF8Properties;
 
 public class IndexTaskConfig extends AbstractTaskPropertiesConfig {

@@ -29,7 +29,7 @@ import org.xml.sax.InputSource;
 import org.xml.sax.SAXException;
 
 import iped.configuration.Configurable;
-import iped.engine.util.SizeParser;
+import iped.utils.SizeParser;
 
 public class ParsersConfig implements Configurable<String> {
 

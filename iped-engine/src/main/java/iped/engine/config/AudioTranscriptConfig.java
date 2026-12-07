@@ -6,8 +6,8 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 
-import iped.engine.util.SizeParser;
 import iped.localization.LocaleResolver;
+import iped.utils.SizeParser;
 import iped.utils.UTF8Properties;
 
 public class AudioTranscriptConfig extends AbstractTaskPropertiesConfig {

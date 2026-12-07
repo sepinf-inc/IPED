@@ -1,4 +1,4 @@
-package iped.engine.util;
+package iped.utils;
 
 public final class SizeParser {
     private SizeParser() {

@@ -1,7 +1,7 @@
 package iped.engine.config;
 
 import iped.engine.data.ReportInfo;
-import iped.engine.util.SizeParser;
+import iped.utils.SizeParser;
 import iped.utils.UTF8Properties;
 
 public class HtmlReportTaskConfig extends AbstractTaskPropertiesConfig {

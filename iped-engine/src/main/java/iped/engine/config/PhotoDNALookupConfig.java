@@ -1,6 +1,6 @@
 package iped.engine.config;
 
-import iped.engine.util.SizeParser;
+import iped.utils.SizeParser;
 import iped.utils.UTF8Properties;
 
 public class PhotoDNALookupConfig extends AbstractTaskPropertiesConfig {

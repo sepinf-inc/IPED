@@ -4,7 +4,7 @@ import java.io.IOException;
 import java.nio.file.DirectoryStream.Filter;
 import java.nio.file.Path;
 
-import iped.engine.util.SizeParser;
+import iped.utils.SizeParser;
 import iped.utils.UTF8Properties;
 
 public class FileSystemConfig extends AbstractPropertiesConfigurable {

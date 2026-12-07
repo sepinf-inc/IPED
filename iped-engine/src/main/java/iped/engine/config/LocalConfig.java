@@ -12,7 +12,7 @@ import java.util.Random;
 
 import org.slf4j.Logger;
 
-import iped.engine.util.SizeParser;
+import iped.utils.SizeParser;
 import iped.utils.UTF8Properties;
 
 public class LocalConfig extends AbstractPropertiesConfigurable {
