@@ -71,8 +71,7 @@ public class SeekableFileInputStream extends SeekableInputStream {
     @Override
     public int available() throws IOException {
         checkIfClosed();
-        long avail = Math.max(0, size() - sbc.position());
-        return (int) Math.min(avail, Integer.MAX_VALUE);
+        return Math.clamp(size() - sbc.position(), 0, Integer.MAX_VALUE);
     }
 
     @Override
