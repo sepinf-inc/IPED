@@ -5,6 +5,7 @@ import java.nio.file.DirectoryStream;
 import java.nio.file.DirectoryStream.Filter;
 import java.nio.file.Path;
 
+import iped.engine.util.SizeParser;
 import iped.utils.UTF8Properties;
 
 /**
@@ -51,7 +52,7 @@ public class BFACClientConfig extends AbstractPropertiesConfigurable {
         value = properties.getProperty("maxConcurrentUploads"); //$NON-NLS-1$
         if (value != null && !value.trim().isEmpty()) {
             try {
-                maxConcurrentUploads = Integer.parseInt(value.trim());
+                maxConcurrentUploads = SizeParser.parseInt(value);
                 if (maxConcurrentUploads < 1) {
                     maxConcurrentUploads = DEFAULT_MAX_CONCURRENT_UPLOADS;
                 }

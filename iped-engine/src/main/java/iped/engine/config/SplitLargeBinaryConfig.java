@@ -4,13 +4,11 @@ import java.io.IOException;
 import java.nio.file.DirectoryStream.Filter;
 import java.nio.file.Path;
 
+import iped.engine.util.SizeParser;
 import iped.utils.UTF8Properties;
 
 public class SplitLargeBinaryConfig extends AbstractPropertiesConfigurable {
 
-    /**
-     * 
-     */
     private static final long serialVersionUID = 1L;
 
     private static final String CONF_FILE = "SplitLargeBinaryConfig.txt";
@@ -36,17 +34,17 @@ public class SplitLargeBinaryConfig extends AbstractPropertiesConfigurable {
 
         String value = properties.getProperty("minItemSizeToFragment"); //$NON-NLS-1$
         if (value != null) {
-            minItemSizeToFragment = Long.valueOf(value.trim());
+            minItemSizeToFragment = SizeParser.parseLong(value);
         }
 
         value = properties.getProperty("itemFragmentSize"); //$NON-NLS-1$
         if (value != null) {
-            itemFragmentSize = Integer.valueOf(value.trim());
+            itemFragmentSize = SizeParser.parseInt(value);
         }
 
         value = properties.getProperty("fragmentOverlapSize"); //$NON-NLS-1$
         if (value != null) {
-            fragmentOverlapSize = Integer.valueOf(value.trim());
+            fragmentOverlapSize = SizeParser.parseInt(value);
         }
 
     }

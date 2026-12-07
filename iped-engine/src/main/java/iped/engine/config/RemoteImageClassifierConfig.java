@@ -1,5 +1,6 @@
 package iped.engine.config;
 
+import iped.engine.util.SizeParser;
 import iped.utils.UTF8Properties;
 
 public class RemoteImageClassifierConfig extends AbstractTaskPropertiesConfig {
@@ -107,7 +108,7 @@ public class RemoteImageClassifierConfig extends AbstractTaskPropertiesConfig {
 
         value = properties.getProperty(BATCH_SIZE);
         if (value != null && !value.trim().isEmpty()) {
-            batchSize = Integer.valueOf(value.trim());
+            batchSize = SizeParser.parseInt(value);
             // enforce minimum value
             if (batchSize < 1)
                 batchSize = 1;
@@ -126,7 +127,7 @@ public class RemoteImageClassifierConfig extends AbstractTaskPropertiesConfig {
 
         value = properties.getProperty(SKIP_SIZE);
         if (value != null && !value.trim().isEmpty()) {
-            skipSize = Integer.valueOf(value.trim());
+            skipSize = SizeParser.parseInt(value);
             // enforce minimum value
             if (skipSize < 0)
                 skipSize = 0;
@@ -134,7 +135,7 @@ public class RemoteImageClassifierConfig extends AbstractTaskPropertiesConfig {
 
         value = properties.getProperty(SKIP_DIMENSION);
         if (value != null && !value.trim().isEmpty()) {
-            skipDimension = Integer.valueOf(value.trim());
+            skipDimension = SizeParser.parseInt(value);
             // enforce minimum value
             if (skipDimension < 0)
                 skipDimension = 0;
@@ -150,12 +151,12 @@ public class RemoteImageClassifierConfig extends AbstractTaskPropertiesConfig {
 
         value = properties.getProperty(CONNECT_TIMEOUT);
         if (value != null && !value.trim().isEmpty()) {
-            connectTimeout = Integer.valueOf(value.trim());
+            connectTimeout = SizeParser.parseInt(value);
         }
 
         value = properties.getProperty(SOCKET_TIMEOUT);
         if (value != null && !value.trim().isEmpty()) {
-            socketTimeout = Integer.valueOf(value.trim());
+            socketTimeout = SizeParser.parseInt(value);
         }
     
     }

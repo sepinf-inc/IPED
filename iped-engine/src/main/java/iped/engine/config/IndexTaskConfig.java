@@ -2,13 +2,11 @@ package iped.engine.config;
 
 import java.util.ArrayList;
 
+import iped.engine.util.SizeParser;
 import iped.utils.UTF8Properties;
 
 public class IndexTaskConfig extends AbstractTaskPropertiesConfig {
 
-    /**
-     * 
-     */
     private static final long serialVersionUID = 1L;
 
     private static final String ENABLE_PARAM = "indexFileContents";
@@ -62,7 +60,7 @@ public class IndexTaskConfig extends AbstractTaskPropertiesConfig {
 
         value = properties.getProperty("maxTokenLength"); //$NON-NLS-1$
         if (value != null && !value.trim().isEmpty()) {
-            maxTokenLength = Integer.valueOf(value.trim());
+            maxTokenLength = SizeParser.parseInt(value);
         }
 
         value = properties.getProperty("filterNonLatinChars"); //$NON-NLS-1$
@@ -77,7 +75,7 @@ public class IndexTaskConfig extends AbstractTaskPropertiesConfig {
 
         value = properties.getProperty("textSplitSize"); //$NON-NLS-1$
         if (value != null && !value.trim().isEmpty()) {
-            textSplitSize = Integer.valueOf(value.trim());
+            textSplitSize = SizeParser.parseInt(value);
         }
 
         value = properties.getProperty("useNIOFSDirectory"); //$NON-NLS-1$
@@ -92,7 +90,7 @@ public class IndexTaskConfig extends AbstractTaskPropertiesConfig {
 
         value = properties.getProperty("commitIntervalSeconds"); //$NON-NLS-1$
         if (value != null) {
-            commitIntervalSeconds = Integer.parseInt(value.trim());
+            commitIntervalSeconds = SizeParser.parseInt(value);
         }
 
     }

@@ -1,12 +1,10 @@
 package iped.engine.config;
 
+import iped.engine.util.SizeParser;
 import iped.utils.UTF8Properties;
 
 public class MinIOConfig extends AbstractTaskPropertiesConfig {
 
-    /**
-     * 
-     */
     private static final long serialVersionUID = 1L;
     private static final String CONFIG_FILE = "MinIOConfig.txt";
     private static final String ENABLE_KEY = "enableMinIO";
@@ -48,9 +46,9 @@ public class MinIOConfig extends AbstractTaskPropertiesConfig {
 
         host = properties.getProperty(HOST_KEY).trim();
         port = properties.getProperty(PORT_KEY).trim();
-        timeOut = Long.parseLong(properties.getProperty(TIME_OUT, Integer.toString(DEFAULT_TIMEOUT)).trim());
-        retries = Integer.parseInt(properties.getProperty(RETRIES, Integer.toString(DEFAULT_RETRIES)).trim());
-        setZipFilesMaxSize(Long.parseLong(properties.getProperty(ZIP_FILES_MAX_SIZE)));
+        timeOut = SizeParser.parseLong(properties.getProperty(TIME_OUT, Integer.toString(DEFAULT_TIMEOUT)));
+        retries = SizeParser.parseInt(properties.getProperty(RETRIES, Integer.toString(DEFAULT_RETRIES)));
+        setZipFilesMaxSize(SizeParser.parseLong(properties.getProperty(ZIP_FILES_MAX_SIZE)));
         updateRefsToMinIO = Boolean.valueOf(properties.getProperty(UPDATE_REFS_TO_MINIO, "false"));
     }
 

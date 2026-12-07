@@ -12,13 +12,11 @@ import java.util.Random;
 
 import org.slf4j.Logger;
 
+import iped.engine.util.SizeParser;
 import iped.utils.UTF8Properties;
 
 public class LocalConfig extends AbstractPropertiesConfigurable {
 
-    /**
-     * 
-     */
     private static final long serialVersionUID = 1L;
 
     public static final String CONFIG_FILE = "LocalConfig.txt"; //$NON-NLS-1$
@@ -98,7 +96,7 @@ public class LocalConfig extends AbstractPropertiesConfigurable {
             value = value.trim();
         }
         if (value != null && !value.equalsIgnoreCase(DEFAULT_VAL)) { // $NON-NLS-1$
-            numThreads = Integer.valueOf(value);
+            numThreads = SizeParser.parseInt(value);
         } else {
             numThreads = Runtime.getRuntime().availableProcessors();
         }

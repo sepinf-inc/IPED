@@ -3,13 +3,11 @@ package iped.engine.config;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import iped.engine.util.SizeParser;
 import iped.utils.UTF8Properties;
 
 public class DocThumbTaskConfig extends AbstractTaskPropertiesConfig {
 
-    /**
-     * 
-     */
     private static final long serialVersionUID = 1L;
     private static final String ENABLE_PROP = "enableDocThumbs";
     private static final String CONFIG_FILE = "DocThumbsConfig.txt";
@@ -92,27 +90,27 @@ public class DocThumbTaskConfig extends AbstractTaskPropertiesConfig {
 
         value = properties.getProperty("pdfTimeout");
         if (value != null && !value.trim().isEmpty()) {
-            pdfTimeout = Integer.parseInt(value);
+            pdfTimeout = SizeParser.parseInt(value);
         }
 
         value = properties.getProperty("libreOfficeTimeout");
         if (value != null && !value.trim().isEmpty()) {
-            loTimeout = Integer.parseInt(value);
+            loTimeout = SizeParser.parseInt(value);
         }
 
         value = properties.getProperty("timeoutIncPerMB");
         if (value != null && !value.trim().isEmpty()) {
-            timeoutIncPerMB = Integer.parseInt(value);
+            timeoutIncPerMB = SizeParser.parseInt(value);
         }
 
         value = properties.getProperty("maxPdfExternalMemory");
         if (value != null && !value.trim().isEmpty()) {
-            maxPdfExternalMemory = Integer.parseInt(value);
+            maxPdfExternalMemory = SizeParser.parseInt(value);
         }
 
         value = properties.getProperty("thumbSize");
         if (value != null && !value.trim().isEmpty()) {
-            thumbSize = Integer.valueOf(value.trim());
+            thumbSize = SizeParser.parseInt(value);
         }
 
         if (!loEnabled && !pdfEnabled) {

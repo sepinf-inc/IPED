@@ -1,14 +1,12 @@
 package iped.engine.config;
 
+import iped.engine.util.SizeParser;
 import iped.exception.IPEDException;
 import iped.parsers.standard.RawStringParser;
 import iped.utils.UTF8Properties;
 
 public class ParsingTaskConfig extends AbstractTaskPropertiesConfig {
 
-    /**
-     * 
-     */
     private static final long serialVersionUID = 1L;
 
     public static final String ENABLE_PARAM = "enableFileParsing";
@@ -62,7 +60,7 @@ public class ParsingTaskConfig extends AbstractTaskPropertiesConfig {
 
         value = properties.getProperty(NUM_EXTERNAL_PARSERS); // $NON-NLS-1$
         if (value != null && !value.trim().equalsIgnoreCase("auto")) { //$NON-NLS-1$
-            numExternalParsers = Integer.valueOf(value.trim());
+            numExternalParsers = SizeParser.parseInt(value);
         } else {
             OCRConfig ocrconfig = ConfigurationManager.get().findObject(OCRConfig.class);
             if (ocrconfig.isOCREnabled() == null) {
@@ -80,17 +78,17 @@ public class ParsingTaskConfig extends AbstractTaskPropertiesConfig {
 
         value = properties.getProperty("timeOut"); //$NON-NLS-1$
         if (value != null) {
-            timeOut = Integer.valueOf(value.trim());
+            timeOut = SizeParser.parseInt(value);
         }
 
         value = properties.getProperty("timeOutPerMB"); //$NON-NLS-1$
         if (value != null) {
-            timeOutPerMB = Integer.valueOf(value.trim());
+            timeOutPerMB = SizeParser.parseInt(value);
         }
 
         value = properties.getProperty("minRawStringSize"); //$NON-NLS-1$
         if (value != null) {
-            minRawStringSize = Integer.valueOf(value.trim());
+            minRawStringSize = SizeParser.parseInt(value);
         }
 
         value = properties.getProperty("rawStrings");

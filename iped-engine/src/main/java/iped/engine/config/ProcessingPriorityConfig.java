@@ -5,6 +5,7 @@ import java.nio.file.DirectoryStream;
 import java.nio.file.Path;
 import java.nio.file.DirectoryStream.Filter;
 
+import iped.engine.util.SizeParser;
 import iped.utils.UTF8Properties;
 
 public class ProcessingPriorityConfig extends AbstractPropertiesConfigurable {
@@ -40,7 +41,7 @@ public class ProcessingPriorityConfig extends AbstractPropertiesConfigurable {
             if (value.equalsIgnoreCase("auto") || value.equalsIgnoreCase("default")) {
                 maxQueueSize = 0;
             } else {
-                maxQueueSize = Integer.parseInt(value.trim());
+                maxQueueSize = SizeParser.parseInt(value);
             }
         }
     }

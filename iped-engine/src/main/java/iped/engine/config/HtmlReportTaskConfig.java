@@ -1,13 +1,11 @@
 package iped.engine.config;
 
 import iped.engine.data.ReportInfo;
+import iped.engine.util.SizeParser;
 import iped.utils.UTF8Properties;
 
 public class HtmlReportTaskConfig extends AbstractTaskPropertiesConfig {
 
-    /**
-     * 
-     */
     private static final long serialVersionUID = 1L;
 
     private static final String CONFIG_FILE = "HTMLReportConfig.txt"; //$NON-NLS-1$
@@ -119,17 +117,17 @@ public class HtmlReportTaskConfig extends AbstractTaskPropertiesConfig {
         
         String value = properties.getProperty("ItemsPerPage"); //$NON-NLS-1$
         if (value != null) {
-            itemsPerPage = Integer.parseInt(value.trim());
+            itemsPerPage = SizeParser.parseInt(value);
         }
 
         value = properties.getProperty("ThumbsPerPage"); //$NON-NLS-1$
         if (value != null) {
-            thumbsPerPage = Integer.parseInt(value.trim());
+            thumbsPerPage = SizeParser.parseInt(value);
         }
 
         value = properties.getProperty("ThumbSize"); //$NON-NLS-1$
         if (value != null) {
-            thumbSize = Integer.parseInt(value.trim());
+            thumbSize = SizeParser.parseInt(value);
         }
 
         value = properties.getProperty("EnableImageThumbs"); //$NON-NLS-1$
@@ -144,12 +142,12 @@ public class HtmlReportTaskConfig extends AbstractTaskPropertiesConfig {
 
         value = properties.getProperty("FramesPerStripe"); //$NON-NLS-1$
         if (value != null) {
-            framesPerStripe = Integer.parseInt(value.trim());
+            framesPerStripe = SizeParser.parseInt(value);
         }
 
         value = properties.getProperty("VideoStripeWidth"); //$NON-NLS-1$
         if (value != null) {
-            videoStripeWidth = Integer.parseInt(value.trim());
+            videoStripeWidth = SizeParser.parseInt(value);
         }
 
         value = properties.getProperty("EnableCategoriesList"); //$NON-NLS-1$

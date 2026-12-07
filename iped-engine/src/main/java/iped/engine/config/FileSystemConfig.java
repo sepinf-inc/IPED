@@ -4,13 +4,11 @@ import java.io.IOException;
 import java.nio.file.DirectoryStream.Filter;
 import java.nio.file.Path;
 
+import iped.engine.util.SizeParser;
 import iped.utils.UTF8Properties;
 
 public class FileSystemConfig extends AbstractPropertiesConfigurable {
 
-    /**
-     * 
-     */
     private static final long serialVersionUID = 1L;
 
     private static final String CONFIG_FILE = "FileSystemConfig.txt";
@@ -55,17 +53,17 @@ public class FileSystemConfig extends AbstractPropertiesConfigurable {
 
         value = properties.getProperty("numImageReaders"); //$NON-NLS-1$
         if (value != null && !(value = value.trim()).equalsIgnoreCase("auto")) {
-            numImageReaders = Integer.valueOf(value);
+            numImageReaders = SizeParser.parseInt(value);
         }
 
         value = properties.getProperty("unallocatedFragSize"); //$NON-NLS-1$
         if (value != null) {
-            unallocatedFragSize = Long.valueOf(value.trim());
+            unallocatedFragSize = SizeParser.parseLong(value);
         }
 
         value = properties.getProperty("minOrphanSizeToIgnore"); //$NON-NLS-1$
         if (value != null) {
-            minOrphanSizeToIgnore = Long.valueOf(value.trim());
+            minOrphanSizeToIgnore = SizeParser.parseLong(value);
         }
 
         value = properties.getProperty("ignoreHardLinks"); //$NON-NLS-1$

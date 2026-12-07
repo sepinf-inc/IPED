@@ -6,14 +6,12 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 
+import iped.engine.util.SizeParser;
 import iped.localization.LocaleResolver;
 import iped.utils.UTF8Properties;
 
 public class AudioTranscriptConfig extends AbstractTaskPropertiesConfig {
 
-    /**
-     * 
-     */
     private static final long serialVersionUID = 1L;
     public static final String CONF_FILE = "AudioTranscriptConfig.txt";
     private static final String ENABLE_KEY = "enableAudioTranscription";
@@ -163,8 +161,8 @@ public class AudioTranscriptConfig extends AbstractTaskPropertiesConfig {
         className = properties.getProperty(IMPL_CLASS_KEY).trim();
         serviceRegion = properties.getProperty(REGION_KEY).trim();
         convertCmd = properties.getProperty(CONVERT_CMD_KEY).trim();
-        requestIntervalMillis = Integer.valueOf(properties.getProperty(REQUEST_INTERVAL_KEY).trim());
-        maxConcurrentRequests = Integer.valueOf(properties.getProperty(MAX_REQUESTS_KEY).trim());
+        requestIntervalMillis = SizeParser.parseInt(properties.getProperty(REQUEST_INTERVAL_KEY));
+        maxConcurrentRequests = SizeParser.parseInt(properties.getProperty(MAX_REQUESTS_KEY));
         minWordScore = Float.valueOf(properties.getProperty(MIN_WORD_SCORE).trim());
         huggingFaceModel = properties.getProperty(HUGGING_FACE_MODEL);
         if (huggingFaceModel != null) {
@@ -193,11 +191,11 @@ public class AudioTranscriptConfig extends AbstractTaskPropertiesConfig {
         }
         String value = properties.getProperty(MIN_TIMEOUT_KEY);
         if (value != null) {
-            minTimeout = Integer.valueOf(value.trim());
+            minTimeout = SizeParser.parseInt(value);
         }
         value = properties.getProperty(TIMEOUT_PER_SEC_KEY);
         if (value != null) {
-            timeoutPerSec = Integer.valueOf(value.trim());
+            timeoutPerSec = SizeParser.parseInt(value);
         }
         value = properties.getProperty(PRECISION);
         if (value != null) {
@@ -205,7 +203,7 @@ public class AudioTranscriptConfig extends AbstractTaskPropertiesConfig {
         }
         value = properties.getProperty(BATCH_SIZE);
         if (value != null) {
-            batchSize = Integer.parseInt(value.trim());
+            batchSize = SizeParser.parseInt(value);
         }
 
         value = properties.getProperty(DEVICE);

@@ -1,12 +1,10 @@
 package iped.engine.config;
 
+import iped.engine.util.SizeParser;
 import iped.utils.UTF8Properties;
 
 public class PhotoDNAConfig extends AbstractTaskPropertiesConfig {
 
-    /**
-     * 
-     */
     private static final long serialVersionUID = 1L;
 
     public static final String CONFIG_FILE = "PhotoDNAConfig.txt";
@@ -62,7 +60,7 @@ public class PhotoDNAConfig extends AbstractTaskPropertiesConfig {
 
         value = properties.getProperty(MIN_FILE_SIZE);
         if (value != null && !value.trim().isEmpty())
-            minFileSize = Integer.valueOf(value.trim());
+            minFileSize = SizeParser.parseInt(value);
 
         value = properties.getProperty(SKIP_HASH_DB_FILES);
         if (value != null && !value.trim().isEmpty())

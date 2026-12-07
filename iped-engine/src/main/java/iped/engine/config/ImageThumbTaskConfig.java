@@ -4,6 +4,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
 
+import iped.engine.util.SizeParser;
 import iped.utils.UTF8Properties;
 
 public class ImageThumbTaskConfig extends AbstractTaskPropertiesConfig {
@@ -118,24 +119,24 @@ public class ImageThumbTaskConfig extends AbstractTaskPropertiesConfig {
 
         value = properties.getProperty("imgConvTimeout"); //$NON-NLS-1$
         if (value != null && !value.trim().isEmpty()) {
-            minTimeout = Integer.valueOf(value.trim());
+            minTimeout = SizeParser.parseInt(value);
         }
 
         value = properties.getProperty("imgConvTimeoutPerMB"); //$NON-NLS-1$
         if (value != null && !value.trim().isEmpty()) {
-            timeoutPerMB = Integer.valueOf(value.trim());
+            timeoutPerMB = SizeParser.parseInt(value);
         }
 
         value = properties.getProperty("galleryThreads"); //$NON-NLS-1$
         if (value != null && !value.trim().equalsIgnoreCase("default")) { //$NON-NLS-1$
-            galleryThreads = Integer.valueOf(value.trim());
+            galleryThreads = SizeParser.parseInt(value);
         } else {
             galleryThreads = Runtime.getRuntime().availableProcessors();
         }
 
         value = properties.getProperty("imgThumbSize"); //$NON-NLS-1$
         if (value != null && !value.trim().isEmpty()) {
-            thumbSize = Integer.valueOf(value.trim());
+            thumbSize = SizeParser.parseInt(value);
         }
 
         value = properties.getProperty("extractThumb"); //$NON-NLS-1$
@@ -150,22 +151,22 @@ public class ImageThumbTaskConfig extends AbstractTaskPropertiesConfig {
 
         value = properties.getProperty("lowResDensity"); //$NON-NLS-1$
         if (value != null && !value.trim().isEmpty()) {
-            lowResDensity = Integer.valueOf(value.trim());
+            lowResDensity = SizeParser.parseInt(value);
         }
 
         value = properties.getProperty("highResDensity"); //$NON-NLS-1$
         if (value != null && !value.trim().isEmpty()) {
-            highResDensity = Integer.valueOf(value.trim());
+            highResDensity = SizeParser.parseInt(value);
         }
 
         value = properties.getProperty("maxMPixelsInMemory"); //$NON-NLS-1$
         if (value != null && !value.trim().isEmpty()) {
-            maxMPixelsInMemory = Integer.valueOf(value.trim());
+            maxMPixelsInMemory = SizeParser.parseInt(value);
         }
 
         value = properties.getProperty("compression");
         if (value != null && !value.trim().isEmpty()) {
-            compression = Integer.valueOf(value.trim());
+            compression = SizeParser.parseInt(value);
         }
 
         value = properties.getProperty("mimesToCreateView");
@@ -178,7 +179,7 @@ public class ImageThumbTaskConfig extends AbstractTaskPropertiesConfig {
 
         value = properties.getProperty("maxViewImageSize");
         if (value != null && !value.trim().isEmpty()) {
-            maxViewImageSize = Integer.valueOf(value.trim());
+            maxViewImageSize = SizeParser.parseInt(value);
         }
     }
 }

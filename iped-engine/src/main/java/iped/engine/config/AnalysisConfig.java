@@ -6,15 +6,13 @@ import java.nio.file.DirectoryStream.Filter;
 import java.nio.file.Path;
 
 import iped.engine.util.SaveStateThread;
+import iped.engine.util.SizeParser;
 import iped.utils.IOUtil;
 import iped.utils.IOUtil.ExternalOpenEnum;
 import iped.utils.UTF8Properties;
 
 public class AnalysisConfig extends AbstractPropertiesConfigurable {
 
-    /**
-     * 
-     */
     private static final long serialVersionUID = 1L;
 
     public static final String CONFIG_FILE = "AnalysisConfig.txt"; //$NON-NLS-1$
@@ -60,17 +58,17 @@ public class AnalysisConfig extends AbstractPropertiesConfigurable {
             value = value.trim();
         }
         if (value != null && !value.isEmpty()) {
-            searchThreads = Integer.valueOf(value);
+            searchThreads = SizeParser.parseInt(value);
         }
 
         value = properties.getProperty("maxBackups"); //$NON-NLS-1$
         if (value != null && !value.trim().isEmpty()) {
-            SaveStateThread.MAX_BACKUPS = Integer.valueOf(value.trim());
+            SaveStateThread.MAX_BACKUPS = SizeParser.parseInt(value);
         }
 
         value = properties.getProperty("backupInterval"); //$NON-NLS-1$
         if (value != null && !value.trim().isEmpty()) {
-            SaveStateThread.BKP_INTERVAL = Long.valueOf(value.trim());
+            SaveStateThread.BKP_INTERVAL = SizeParser.parseLong(value);
         }
 
         value = properties.getProperty("autoManageCols"); //$NON-NLS-1$
@@ -90,7 +88,7 @@ public class AnalysisConfig extends AbstractPropertiesConfigurable {
 
         value = properties.getProperty("openImagesCacheWarmUpThreads"); //$NON-NLS-1$
         if (value != null && !value.trim().isEmpty()) {
-            openImagesCacheWarmUpThreads = Integer.parseInt(value.trim());
+            openImagesCacheWarmUpThreads = SizeParser.parseInt(value);
         }
 
         value = properties.getProperty("openWithDoubleClick"); //$NON-NLS-1$

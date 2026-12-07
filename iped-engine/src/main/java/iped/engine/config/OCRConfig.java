@@ -5,12 +5,11 @@ import java.nio.file.DirectoryStream;
 import java.nio.file.DirectoryStream.Filter;
 import java.nio.file.Path;
 
+import iped.engine.util.SizeParser;
 import iped.utils.UTF8Properties;
 
 public class OCRConfig extends AbstractPropertiesConfigurable {
-    /**
-     * 
-     */
+
     private static final long serialVersionUID = 1L;
 
     private static final String CONFIG_FILE0 = "IPEDConfig.txt"; //$NON-NLS-1$
@@ -19,16 +18,16 @@ public class OCRConfig extends AbstractPropertiesConfigurable {
     private Boolean enableOCR;
     private boolean skipKnownFiles;
     private String ocrLanguage;
-    private String minFileSize2OCR;
-    private String maxFileSize2OCR;
-    private String pageSegMode;
-    private String pdfToImgResolution;
+    private long minFileSize2OCR;
+    private long maxFileSize2OCR;
+    private int pageSegMode;
+    private int pdfToImgResolution;
     private String pdfToImgLib;
     private String externalPdfToImgConv;
     private String externalConvMaxMem;
-    private String maxPdfTextSize2OCR;
+    private int maxPdfTextSize2OCR;
     private String processNonStandard;
-    private String maxConvImageSize;
+    private int maxConvImageSize;
 
     public static final DirectoryStream.Filter<Path> filter = new Filter<Path>() {
         @Override
@@ -76,22 +75,22 @@ public class OCRConfig extends AbstractPropertiesConfigurable {
 
         value = properties.getProperty("minFileSize2OCR"); //$NON-NLS-1$
         if (value != null && !value.trim().isEmpty()) {
-            minFileSize2OCR = value.trim();
+            minFileSize2OCR = SizeParser.parseLong(value);
         }
 
         value = properties.getProperty("maxFileSize2OCR"); //$NON-NLS-1$
         if (value != null && !value.trim().isEmpty()) {
-            maxFileSize2OCR = value.trim();
+            maxFileSize2OCR = SizeParser.parseLong(value);
         }
 
         value = properties.getProperty("pageSegMode"); //$NON-NLS-1$
         if (value != null && !value.trim().isEmpty()) {
-            pageSegMode = value.trim();
+            pageSegMode = SizeParser.parseInt(value);
         }
 
         value = properties.getProperty("pdfToImgResolution"); //$NON-NLS-1$
         if (value != null && !value.trim().isEmpty()) {
-            pdfToImgResolution = value.trim();
+            pdfToImgResolution = SizeParser.parseInt(value);
         }
 
         value = properties.getProperty("pdfToImgLib"); //$NON-NLS-1$
@@ -111,7 +110,7 @@ public class OCRConfig extends AbstractPropertiesConfigurable {
 
         value = properties.getProperty("maxPDFTextSize2OCR"); //$NON-NLS-1$
         if (value != null && !value.trim().isEmpty()) {
-            maxPdfTextSize2OCR = value.trim();
+            maxPdfTextSize2OCR = SizeParser.parseInt(value);
         }
 
         value = properties.getProperty("processNonStandard");
@@ -121,7 +120,7 @@ public class OCRConfig extends AbstractPropertiesConfigurable {
 
         value = properties.getProperty("maxConvImageSize");
         if (value != null && !value.trim().isEmpty()) {
-            maxConvImageSize = value.trim();
+            maxConvImageSize = SizeParser.parseInt(value);
         }
 
     }
@@ -138,19 +137,19 @@ public class OCRConfig extends AbstractPropertiesConfigurable {
         return ocrLanguage;
     }
 
-    public String getMinFileSize2OCR() {
+    public long getMinFileSize2OCR() {
         return minFileSize2OCR;
     }
 
-    public String getMaxFileSize2OCR() {
+    public long getMaxFileSize2OCR() {
         return maxFileSize2OCR;
     }
 
-    public String getPageSegMode() {
+    public int getPageSegMode() {
         return pageSegMode;
     }
 
-    public String getPdfToImgResolution() {
+    public int getPdfToImgResolution() {
         return pdfToImgResolution;
     }
 
@@ -166,7 +165,7 @@ public class OCRConfig extends AbstractPropertiesConfigurable {
         return externalConvMaxMem;
     }
 
-    public String getMaxPdfTextSize2OCR() {
+    public int getMaxPdfTextSize2OCR() {
         return maxPdfTextSize2OCR;
     }
 
@@ -174,7 +173,7 @@ public class OCRConfig extends AbstractPropertiesConfigurable {
         return processNonStandard;
     }
 
-    public String getMaxConvImageSize() {
+    public int getMaxConvImageSize() {
         return maxConvImageSize;
     }
 

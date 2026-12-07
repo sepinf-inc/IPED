@@ -13,14 +13,12 @@ import java.util.List;
 import org.apache.commons.lang3.tuple.Pair;
 
 import iped.engine.localization.Messages;
+import iped.engine.util.SizeParser;
 import iped.engine.util.Util;
 import iped.exception.IPEDException;
 
 public class RegexTaskConfig extends AbstractTaskConfig<Pair<Boolean, List<iped.engine.config.RegexTaskConfig.RegexEntry>>> implements Externalizable {
 
-    /**
-     * 
-     */
     private static final long serialVersionUID = 2L;
 
     private static final String CONFIG_FILE = "RegexConfig.txt"; //$NON-NLS-1$
@@ -40,9 +38,6 @@ public class RegexTaskConfig extends AbstractTaskConfig<Pair<Boolean, List<iped.
 
     public static class RegexEntry implements Serializable {
 
-        /**
-         * 
-         */
         private static final long serialVersionUID = -3493962168817933193L;
 
         private String regexName;
@@ -149,8 +144,8 @@ public class RegexTaskConfig extends AbstractTaskConfig<Pair<Boolean, List<iped.
                 RegexEntry entry = new RegexEntry();
                 entry.regexName = params[0].trim();
                 entry.ignoreCase = params.length > 1 ? Boolean.valueOf(params[1].trim()) : true;
-                entry.prefix = params.length > 2 ? Integer.valueOf(params[2].trim()) : 0;
-                entry.suffix = params.length > 3 ? Integer.valueOf(params[3].trim()) : 0;
+                entry.prefix = params.length > 2 ? SizeParser.parseInt(params[2]) : 0;
+                entry.suffix = params.length > 3 ? SizeParser.parseInt(params[3]) : 0;
                 entry.regex = replace(values[1].trim());
                 replaceWordBoundaries(entry);
 

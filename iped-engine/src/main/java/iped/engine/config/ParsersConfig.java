@@ -8,6 +8,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream.Filter;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
@@ -27,6 +29,7 @@ import org.xml.sax.InputSource;
 import org.xml.sax.SAXException;
 
 import iped.configuration.Configurable;
+import iped.engine.util.SizeParser;
 
 public class ParsersConfig implements Configurable<String> {
 
@@ -176,7 +179,7 @@ public class ParsersConfig implements Configurable<String> {
             try {
                 tmp = Files.createTempFile("parser-config", ".xml");
 
-                Files.write(tmp, removeDisabledParsers(parserConfigXml).getBytes(StandardCharsets.UTF_8));
+                Files.write(tmp, processSizeSuffixes(removeDisabledParsers(parserConfigXml)).getBytes(StandardCharsets.UTF_8));
                 tmp.toFile().deleteOnExit();
 
             } catch (IOException e) {
@@ -186,4 +189,24 @@ public class ParsersConfig implements Configurable<String> {
         return tmp.toFile();
     }
 
+    private static final Pattern PARAM_INT_LONG_PATTERN = Pattern.compile(
+            "(<param\\b[^>]*\\btype\\s*=\\s*[\"'](int|long)[\"'][^>]*>)\\s*([^<]+?)\\s*(</param>)",
+            Pattern.CASE_INSENSITIVE);
+
+    private String processSizeSuffixes(String xml) {
+        Matcher matcher = PARAM_INT_LONG_PATTERN.matcher(xml);
+        StringBuilder sb = new StringBuilder();
+        while (matcher.find()) {
+            String openTag = matcher.group(1);
+            String type = matcher.group(2).toLowerCase();
+            String rawValue = matcher.group(3);
+            String closeTag = matcher.group(4);
+            String parsedValue = "int".equals(type)
+                    ? String.valueOf(SizeParser.parseInt(rawValue))
+                    : String.valueOf(SizeParser.parseLong(rawValue));
+            matcher.appendReplacement(sb, Matcher.quoteReplacement(openTag + parsedValue + closeTag));
+        }
+        matcher.appendTail(sb);
+        return sb.toString();
+    }
 }

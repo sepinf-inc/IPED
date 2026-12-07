@@ -1,12 +1,10 @@
 package iped.engine.config;
 
+import iped.engine.util.SizeParser;
 import iped.utils.UTF8Properties;
 
 public class ElasticSearchTaskConfig extends AbstractTaskPropertiesConfig {
 
-    /**
-     * 
-     */
     private static final long serialVersionUID = 1L;
 
     private static final String CONF_FILE_NAME = "ElasticSearchConfig.txt";
@@ -114,16 +112,16 @@ public class ElasticSearchTaskConfig extends AbstractTaskPropertiesConfig {
     public void processProperties(UTF8Properties props) {
 
         host = props.getProperty(HOST_KEY).trim();
-        port = Integer.valueOf(props.getProperty(PORT_KEY).trim());
+        port = SizeParser.parseInt(props.getProperty(PORT_KEY));
         protocol = props.getProperty(PROTOCOL_KEY);
-        max_fields = Integer.valueOf(props.getProperty(MAX_FIELDS_KEY).trim());
-        min_bulk_size = Integer.valueOf(props.getProperty(MIN_BULK_SIZE_KEY).trim());
-        min_bulk_items = Integer.valueOf(props.getProperty(MIN_BULK_ITEMS_KEY).trim());
-        connect_timeout = Integer.valueOf(props.getProperty(CONNECT_TIMEOUT_KEY).trim());
-        timeout_millis = Integer.valueOf(props.getProperty(TIMEOUT_MILLIS_KEY).trim());
-        max_async_requests = Integer.valueOf(props.getProperty(MAX_ASYNC_REQUESTS_KEY).trim());
-        index_shards = Integer.valueOf(props.getProperty(INDEX_SHARDS_KEY).trim());
-        index_replicas = Integer.valueOf(props.getProperty(INDEX_REPLICAS_KEY).trim());
+        max_fields = SizeParser.parseInt(props.getProperty(MAX_FIELDS_KEY));
+        min_bulk_size = SizeParser.parseInt(props.getProperty(MIN_BULK_SIZE_KEY));
+        min_bulk_items = SizeParser.parseInt(props.getProperty(MIN_BULK_ITEMS_KEY));
+        connect_timeout = SizeParser.parseInt(props.getProperty(CONNECT_TIMEOUT_KEY));
+        timeout_millis = SizeParser.parseInt(props.getProperty(TIMEOUT_MILLIS_KEY));
+        max_async_requests = SizeParser.parseInt(props.getProperty(MAX_ASYNC_REQUESTS_KEY));
+        index_shards = SizeParser.parseInt(props.getProperty(INDEX_SHARDS_KEY));
+        index_replicas = SizeParser.parseInt(props.getProperty(INDEX_REPLICAS_KEY));
         index_policy = props.getProperty(INDEX_POLICY_KEY);
         index_policy = index_policy == null ? "" : index_policy.trim();
         useCustomAnalyzer = Boolean.valueOf(props.getProperty(CUSTOM_ANALYZER_KEY).trim());
@@ -133,7 +131,7 @@ public class ElasticSearchTaskConfig extends AbstractTaskPropertiesConfig {
             termVector = Boolean.valueOf(value.trim());
         }
 
-        retries = Integer.parseInt(properties.getProperty(RETRIES, Integer.toString(DEFAULT_RETRIES)).trim());
+        retries = SizeParser.parseInt(properties.getProperty(RETRIES, Integer.toString(DEFAULT_RETRIES)));
 
     }
 
