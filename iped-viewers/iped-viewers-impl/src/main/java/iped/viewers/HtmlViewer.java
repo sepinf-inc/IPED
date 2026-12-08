@@ -7,9 +7,11 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -57,8 +59,7 @@ public class HtmlViewer extends AbstractViewer {
     /**
      * The "loading" message of chats is only shown if the page is still loading
      * after a while. Chats created by previous versions show it immediately, so
-     * the rule of chat.css is also applied here. It can't have the '#' character,
-     * the style sheet is set as a data URL.
+     * the rule of chat.css is also applied here.
      */
     private static final String USER_STYLE_SHEET = "[id=loading-modal] {visibility:hidden; animation:iped-show-loading 0.01s linear 0.5s forwards;}"
             + " @keyframes iped-show-loading {to {visibility:visible;}} ";
@@ -191,8 +192,11 @@ public class HtmlViewer extends AbstractViewer {
                     if (tmpFile.length() <= getMaxHtmlSize()) {
                         webEngine.setJavaScriptEnabled(enableJavascript);
                         String uiStyle = UiUtil.getUIHtmlStyle();
-                        webEngine.setUserStyleSheetLocation(
-                                "data:," + USER_STYLE_SHEET + uiStyle.substring(uiStyle.indexOf(',') + 1));
+                        String css = USER_STYLE_SHEET + uiStyle.substring(uiStyle.indexOf(',') + 1)
+                                + WebViewFontFallback.getFontFaceRules();
+                        // WebKit gets this form as is, without percent-decoding
+                        webEngine.setUserStyleSheetLocation("data:text/css;charset=utf-8;base64,"
+                                + Base64.getEncoder().encodeToString(css.getBytes(StandardCharsets.UTF_8)));
                         byte[] bytes = tmpFileBytes;
                         tmpFileBytes = null;
                         if (bytes != null) {
