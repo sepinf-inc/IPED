@@ -27,6 +27,7 @@ import iped.parsers.browsers.firefox.FirefoxSqliteParser;
 import iped.parsers.browsers.safari.SafariSqliteParser;
 import iped.parsers.eventtranscript.EventTranscriptParser;
 import iped.parsers.gdrive.GDriveMainParser;
+import iped.parsers.signal.SignalParser;
 import iped.parsers.skype.SkypeParser;
 import iped.parsers.telegram.TelegramParser;
 import iped.parsers.threema.ThreemaParser;
@@ -266,6 +267,18 @@ public class SQLiteContainerDetector implements Detector {
             }
         }
         
+        // Signal for Android, once decrypted (by IPED, or by the extraction tool, as Physical
+        // Analyzer's signal.db.decrypted): signal.db itself is SQLCipher-encrypted and is
+        // matched by file name. msl_payload (message send log) is Signal's own, and so is the
+        // profile name column of its recipient table, for copies that keep only some tables.
+        // The message table was named mms before Signal 6.11
+        if (tableNames.contains("recipient") && tableNames.contains("thread")
+                && (tableNames.contains("message") || tableNames.contains("mms"))) {
+            Set<String> cols = tableNames.contains("msl_payload") ? null : detectColumnNames(conn, "recipient");
+            if (cols == null || cols.contains("profile_joined_name") || cols.contains("signal_profile_name"))
+                return SignalParser.SIGNAL_DB;
+        }
+
         if (tableNames.contains("ZCONVERSATION") && tableNames.contains("ZMESSAGE") && tableNames.contains("ZCONTACT") && tableNames.contains("ZFILEDATA") && tableNames.contains("ZIMAGEDATA")) {
             return ThreemaParser.CHAT_STORAGE;
         }

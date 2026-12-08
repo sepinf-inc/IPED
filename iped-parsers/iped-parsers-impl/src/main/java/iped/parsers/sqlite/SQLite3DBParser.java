@@ -138,33 +138,46 @@ public class SQLite3DBParser extends AbstractDBParser {
             if (parsingItem != null) {
                 String parsingFilePath = parsingItem.getPath();
                 String relatedFileName = parsingItem.getName() + suffix;
-                String relatedFileQuery = BasicProps.PATH + ":\"" + searcher.escapeQuery(parsingFilePath + suffix) + "\"";
-                List<IItemReader> items = searcher.search(relatedFileQuery);
-                if (items.size() > 0) {
-                    IItemReader relatedItem = null;
-                    // Pick the journal/wal, prioritizing the same deleted status.
-                    for (IItemReader item : items) {
-                        if (item.isDir() || !relatedFileName.equalsIgnoreCase(item.getName())) {
-                            // Ignore folders or items with name that doesn't match SQLite name (see #1791)
-                            continue;
-                        }
-                        if (relatedItem == null || item.isDeleted() == parsingItem.isDeleted()) {
-                            relatedItem = item;
-                        }
+                IItemReader relatedItem = findRelatedFile(searcher, parsingItem, parsingFilePath + suffix, relatedFileName);
+                if (relatedItem == null) {
+                    // A database UFED decrypted is kept in a folder with the path of the
+                    // encrypted one, and so is its log: app.db/app.db.decrypted and
+                    // app.db-wal/app.db.decrypted-wal
+                    String path = parsingFilePath.replace('\\', '/');
+                    int folder = path.lastIndexOf('/');
+                    if (folder > 0)
+                        relatedItem = findRelatedFile(searcher, parsingItem,
+                                path.substring(0, folder) + suffix + "/" + relatedFileName, relatedFileName);
+                }
+                if (relatedItem != null) {
+                    File relatedFileTemp = new File(theFile.getAbsolutePath() + suffix);
+                    try (InputStream in = relatedItem.getBufferedInputStream()) {
+                        Files.copy(in, relatedFileTemp.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                    } catch (IOException e) {
+                        e.printStackTrace();
                     }
-                    if (relatedItem != null) {
-                        File relatedFileTemp = new File(theFile.getAbsolutePath() + suffix);
-                        try (InputStream in = relatedItem.getBufferedInputStream()) {
-                            Files.copy(in, relatedFileTemp.toPath(), StandardCopyOption.REPLACE_EXISTING);
-                        } catch (IOException e) {
-                            e.printStackTrace();
-                        }
-                        return relatedFileTemp;
-                    }
+                    return relatedFileTemp;
                 }
             }
         }
         return null;
+    }
+
+    private static IItemReader findRelatedFile(IItemSearcher searcher, IItemReader parsingItem, String path,
+            String relatedFileName) {
+        String relatedFileQuery = BasicProps.PATH + ":\"" + searcher.escapeQuery(path) + "\"";
+        IItemReader relatedItem = null;
+        // Pick the journal/wal, prioritizing the same deleted status.
+        for (IItemReader item : searcher.search(relatedFileQuery)) {
+            if (item.isDir() || !relatedFileName.equalsIgnoreCase(item.getName())) {
+                // Ignore folders or items with name that doesn't match SQLite name (see #1791)
+                continue;
+            }
+            if (relatedItem == null || item.isDeleted() == parsingItem.isDeleted()) {
+                relatedItem = item;
+            }
+        }
+        return relatedItem;
     }
 
     @Override
