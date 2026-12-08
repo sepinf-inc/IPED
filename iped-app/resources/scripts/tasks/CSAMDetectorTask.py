@@ -712,9 +712,9 @@ class CSAMDetectorTask:
         
         if(extraProps):
             CSAM_MODELFILE = extraProps.getProperty(CSAM_MODELFILE_PROPERTY, str(CSAM_MODELFILE))
-            CSAM_BATCH_SIZE = extraProps.getIntProperty(CSAM_BATCH_SIZE_PROPERTY, str(CSAM_BATCH_SIZE))
-            CSAM_MINIMUM_IMAGE_SIZE = extraProps.getIntProperty(CSAM_MINIMUM_IMAGE_SIZE_PROPERTY, str(CSAM_MINIMUM_IMAGE_SIZE))
-            CSAM_SKIP_DIMENSION = extraProps.getIntProperty(CSAM_SKIP_DIMENSION_PROPERTY, str(CSAM_SKIP_DIMENSION))
+            CSAM_BATCH_SIZE = extraProps.getIntProperty(CSAM_BATCH_SIZE_PROPERTY, CSAM_BATCH_SIZE)
+            CSAM_MINIMUM_IMAGE_SIZE = extraProps.getIntProperty(CSAM_MINIMUM_IMAGE_SIZE_PROPERTY, CSAM_MINIMUM_IMAGE_SIZE)
+            CSAM_SKIP_DIMENSION = extraProps.getIntProperty(CSAM_SKIP_DIMENSION_PROPERTY, CSAM_SKIP_DIMENSION)
             skipDBFiles = extraProps.getProperty(CSAM_SKIP_HASHDB_FILES_PROPERTY, str(CSAM_SKIP_HASHDB_FILES))
             CSAM_SKIP_HASHDB_FILES = True if skipDBFiles.lower() == 'true' else False
             createbookmarks = extraProps.getProperty(CSAM_CREATE_BOOKMARKS_PROPERTY, str(CSAM_CREATE_BOOKMARKS))
@@ -723,8 +723,8 @@ class CSAMDetectorTask:
             # --- LOADING NEW VIDEO CONFIGURATIONS ---
             CSAM_THRESHOLD = float(extraProps.getProperty(CSAM_THRESHOLD_PROPERTY, str(CSAM_THRESHOLD)))
             PORN_THRESHOLD = float(extraProps.getProperty(PORN_THRESHOLD_PROPERTY, str(PORN_THRESHOLD)))
-            CSAM_MIN_FRAMES = extraProps.getIntProperty(CSAM_MIN_FRAMES_PROPERTY, str(CSAM_MIN_FRAMES))
-            PORN_MIN_FRAMES = extraProps.getIntProperty(PORN_MIN_FRAMES_PROPERTY, str(PORN_MIN_FRAMES))
+            CSAM_MIN_FRAMES = extraProps.getIntProperty(CSAM_MIN_FRAMES_PROPERTY, CSAM_MIN_FRAMES)
+            PORN_MIN_FRAMES = extraProps.getIntProperty(PORN_MIN_FRAMES_PROPERTY, PORN_MIN_FRAMES)
             CSAM_AMBIGUITY_MAX_HITS_PERCENTAGE = float(extraProps.getProperty(CSAM_AMBIGUITY_MAX_HITS_PERCENTAGE_PROPERTY, str(CSAM_AMBIGUITY_MAX_HITS_PERCENTAGE)))
             CSAM_PORN_OVERRIDE_RATIO = float(extraProps.getProperty(CSAM_PORN_OVERRIDE_RATIO_PROPERTY, str(CSAM_PORN_OVERRIDE_RATIO)))
             
