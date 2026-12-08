@@ -55,9 +55,14 @@ public class OCRConfig extends AbstractPropertiesConfigurable {
     @Override
     public void processProperties(UTF8Properties properties) {
 
-        enableOCR = properties.getBooleanProperty("enableOCR", enableOCR);
+        String value = properties.getProperty("enableOCR");
+        if (value != null && !value.trim().isEmpty()) {
+            enableOCR = Boolean.valueOf(value.trim());
+        } else if (enableOCR == null) {
+            enableOCR = false;
+        }
 
-        String value = properties.getProperty("OCRLanguage"); //$NON-NLS-1$
+        value = properties.getProperty("OCRLanguage"); //$NON-NLS-1$
         if (value != null && !value.trim().isEmpty()) {
             ocrLanguage = value.trim();
         }
