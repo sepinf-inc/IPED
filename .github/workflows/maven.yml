@@ -33,13 +33,33 @@ jobs:
         # like the Maven repository below, only pushes to master save the JDK cache
         cache-read-only: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/master') }}
 
-    - name: Set up Maven
+    - name: Load Maven from cache
+      # Maven Central answers 429 (rate limit) to the runners now and then
+      id: maven
+      uses: actions/cache@v6
+      with:
+        path: ${{ runner.temp }}/apache-maven-${{ env.MAVEN_VERSION }}
+        key: apache-maven-${{ env.MAVEN_VERSION }}
+
+    - name: Download Maven
+      # Maven Central first, then the Apache archive (slower, but not rate limited the same way)
+      if: steps.maven.outputs.cache-hit != 'true'
       run: |
-        url="https://repo1.maven.org/maven2/org/apache/maven/apache-maven/$MAVEN_VERSION/apache-maven-$MAVEN_VERSION-bin.tar.gz"
-        curl -fsSL --retry 3 -o "$RUNNER_TEMP/maven.tar.gz" "$url"
-        echo "$(curl -fsSL --retry 3 "$url.sha512")  $RUNNER_TEMP/maven.tar.gz" | sha512sum -c -
-        tar -xzf "$RUNNER_TEMP/maven.tar.gz" -C "$RUNNER_TEMP"
-        echo "$RUNNER_TEMP/apache-maven-$MAVEN_VERSION/bin" >> "$GITHUB_PATH"
+        file="apache-maven-$MAVEN_VERSION-bin.tar.gz"
+        for base in "https://repo1.maven.org/maven2/org/apache/maven/apache-maven/$MAVEN_VERSION" \
+                    "https://archive.apache.org/dist/maven/maven-3/$MAVEN_VERSION/binaries"; do
+          if curl -fsSL --retry 3 -o "$RUNNER_TEMP/$file" "$base/$file" \
+              && sha512=$(curl -fsSL --retry 3 "$base/$file.sha512"); then
+            # the checksum file of the archive also has the file name
+            echo "${sha512%% *}  $RUNNER_TEMP/$file" | sha512sum -c - && ok=true && break
+          fi
+          echo "::warning::Maven download failed from $base"
+        done
+        [ "$ok" = true ]
+        tar -xzf "$RUNNER_TEMP/$file" -C "$RUNNER_TEMP"
+
+    - name: Set up Maven
+      run: echo "$RUNNER_TEMP/apache-maven-$MAVEN_VERSION/bin" >> "$GITHUB_PATH"
 
     - name: Restore Maven repository
       # Restore and save are split so a partial repository is cached even when
