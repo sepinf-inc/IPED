@@ -123,12 +123,9 @@ public class ElasticSearchTaskConfig extends AbstractTaskPropertiesConfig {
         index_replicas = props.getIntProperty(INDEX_REPLICAS_KEY);
         index_policy = props.getProperty(INDEX_POLICY_KEY);
         index_policy = index_policy == null ? "" : index_policy.trim();
-        useCustomAnalyzer = Boolean.valueOf(props.getProperty(CUSTOM_ANALYZER_KEY).trim());
-        validateSSL = Boolean.valueOf(props.getProperty(VALIDATE_SSL).trim());
-        String value = props.getProperty(TERM_VECTOR);
-        if (value != null) {
-            termVector = Boolean.valueOf(value.trim());
-        }
+        useCustomAnalyzer = props.getBooleanProperty(CUSTOM_ANALYZER_KEY);
+        validateSSL = props.getBooleanProperty(VALIDATE_SSL);
+        termVector = props.getBooleanProperty(TERM_VECTOR, termVector);
 
         retries = properties.getIntProperty(RETRIES, DEFAULT_RETRIES);
 

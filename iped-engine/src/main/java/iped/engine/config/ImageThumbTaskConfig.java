@@ -104,12 +104,9 @@ public class ImageThumbTaskConfig extends AbstractTaskPropertiesConfig {
     @Override
     public void processProperties(UTF8Properties properties) {
 
-        String value = properties.getProperty("enableExternalConv"); //$NON-NLS-1$
-        if (value != null) {
-            enableExternalConv = Boolean.valueOf(value.trim());
-        }
+        enableExternalConv = properties.getBooleanProperty("enableExternalConv", enableExternalConv);
 
-        value = properties.getProperty("externalConversionTool"); //$NON-NLS-1$
+        String value = properties.getProperty("externalConversionTool");
         if (value != null && value.trim().equals("graphicsmagick")) {
             useGraphicsMagick = true;
         } else {
@@ -119,19 +116,9 @@ public class ImageThumbTaskConfig extends AbstractTaskPropertiesConfig {
         minTimeout = properties.getIntProperty("imgConvTimeout", minTimeout);
         timeoutPerMB = properties.getIntProperty("imgConvTimeoutPerMB", timeoutPerMB);
         galleryThreads = properties.getIntProperty("galleryThreads", Runtime.getRuntime().availableProcessors(), "default");
-
-        thumbSize = properties.getIntProperty("imgThumbSize",thumbSize);
-
-        value = properties.getProperty("extractThumb"); //$NON-NLS-1$
-        if (value != null && !value.trim().isEmpty()) {
-            extractThumb = Boolean.valueOf(value.trim());
-        }
-
-        value = properties.getProperty("logGalleryRendering"); //$NON-NLS-1$
-        if (value != null && !value.trim().isEmpty()) {
-            logGalleryRendering = Boolean.valueOf(value.trim());
-        }
-
+        thumbSize = properties.getIntProperty("imgThumbSize", thumbSize);
+        extractThumb = properties.getBooleanProperty("extractThumb", extractThumb);
+        logGalleryRendering = properties.getBooleanProperty("logGalleryRendering", logGalleryRendering);
         lowResDensity = properties.getIntProperty("lowResDensity", lowResDensity);
         highResDensity = properties.getIntProperty("highResDensity", highResDensity);
         maxMPixelsInMemory = properties.getIntProperty("maxMPixelsInMemory", maxMPixelsInMemory);

@@ -60,10 +60,7 @@ public class PhotoDNALookupConfig extends AbstractTaskPropertiesConfig {
             statusHashDBFilter = value.trim();
 
         maxDistance = properties.getIntProperty(MAX_SIMILARITY_DISTANCE, maxDistance);
-
-        value = properties.getProperty(TEST_ROTATED_FLIPPED);
-        if (value != null && !value.trim().isEmpty())
-            rotateAndFlip = Boolean.valueOf(value.trim());
+        rotateAndFlip = properties.getBooleanProperty(TEST_ROTATED_FLIPPED, rotateAndFlip);
 
         value = properties.getProperty(MIN_ENTROPY);
         if (value != null && !value.trim().isEmpty())

@@ -91,22 +91,8 @@ public class LocalConfig extends AbstractPropertiesConfigurable {
         }
 
         numThreads = properties.getIntProperty(NUM_THREADS, Runtime.getRuntime().availableProcessors(), DEFAULT_VAL);
-
-        value = properties.getProperty(TEMP_ON_SSD); // $NON-NLS-1$
-        if (value != null) {
-            value = value.trim();
-        }
-        if (value != null && !value.isEmpty()) {
-            indexTempOnSSD = Boolean.valueOf(value);
-        }
-
-        value = properties.getProperty(OUTPUT_ON_SSD); // $NON-NLS-1$
-        if (value != null) {
-            value = value.trim();
-        }
-        if (value != null && !value.isEmpty()) {
-            outputOnSSD = Boolean.valueOf(value);
-        }
+        indexTempOnSSD = properties.getBooleanProperty(TEMP_ON_SSD, indexTempOnSSD);
+        outputOnSSD = properties.getBooleanProperty(OUTPUT_ON_SSD, outputOnSSD);
 
         if (outputOnSSD || !indexTempOnSSD || Boolean.valueOf(System.getProperty(SYS_PROP_APPEND)))
             indexTemp = null;

@@ -31,12 +31,9 @@ public class ProcessingPriorityConfig extends AbstractPropertiesConfigurable {
     @Override
     public void processProperties(UTF8Properties properties) {
 
-        String value = properties.getProperty("randomOrder");
-        if (value != null && !value.isBlank()) {
-            randomOrder = Boolean.valueOf(value.trim());
-        }
+        randomOrder = properties.getBooleanProperty("randomOrder", randomOrder);
 
-        value = properties.getProperty("maxQueueSize");
+        String value = properties.getProperty("maxQueueSize");
         if (value != null && !value.trim().isEmpty()) {
             if (value.equalsIgnoreCase("auto") || value.equalsIgnoreCase("default")) {
                 maxQueueSize = 0;

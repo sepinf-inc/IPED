@@ -34,36 +34,18 @@ public class FileSystemConfig extends AbstractPropertiesConfigurable {
 
     @Override
     public void processProperties(UTF8Properties properties) {
-
-        String value = properties.getProperty("addUnallocated"); // $NON-NLS-1$
-        if (value != null) {
-            toAddUnallocated = Boolean.valueOf(value.trim());
-        }
-
-        value = properties.getProperty("addFileSlacks"); // $NON-NLS-1$
-        if (value != null) {
-            toAddFileSlacks = Boolean.valueOf(value.trim());
-        }
-        
-        value = properties.getProperty("robustImageReading"); //$NON-NLS-1$
-        if (value != null) {
-            robustImageReading = Boolean.valueOf(value.trim());
-        }
-
+        toAddUnallocated = properties.getBooleanProperty("addUnallocated", toAddUnallocated);
+        toAddFileSlacks = properties.getBooleanProperty("addFileSlacks", toAddFileSlacks);
+        robustImageReading = properties.getBooleanProperty("robustImageReading", robustImageReading);
         numImageReaders = properties.getIntProperty("numImageReaders", numImageReaders, "auto");
         unallocatedFragSize = properties.getLongProperty("unallocatedFragSize", unallocatedFragSize);
         minOrphanSizeToIgnore = properties.getLongProperty("minOrphanSizeToIgnore", minOrphanSizeToIgnore);
+        ignoreHardLinks = properties.getBooleanProperty("ignoreHardLinks", ignoreHardLinks);
 
-        value = properties.getProperty("ignoreHardLinks"); //$NON-NLS-1$
-        if (value != null) {
-            ignoreHardLinks = Boolean.valueOf(value.trim());
-        }
-
-        value = properties.getProperty("skipFolderRegex"); //$NON-NLS-1$
+        String value = properties.getProperty("skipFolderRegex");
         if (value != null) {
             skipFolderRegex = value.trim();
         }
-
     }
 
     public String getSkipFolderRegex() {

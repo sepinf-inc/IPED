@@ -52,17 +52,8 @@ public class PhotoDNAConfig extends AbstractTaskPropertiesConfig {
 
     @Override
     public void processProperties(UTF8Properties properties) {
-
-        String value = properties.getProperty(USE_THUMBNAIL);
-        if (value != null && !value.trim().isEmpty())
-            useThumbnail = Boolean.valueOf(value.trim());
-
+        useThumbnail = properties.getBooleanProperty(USE_THUMBNAIL, useThumbnail);
         minFileSize = properties.getIntProperty(MIN_FILE_SIZE, minFileSize);
-
-        value = properties.getProperty(SKIP_HASH_DB_FILES);
-        if (value != null && !value.trim().isEmpty())
-            skipHashDBFiles = Boolean.valueOf(value.trim());
-
+        skipHashDBFiles = properties.getBooleanProperty(SKIP_HASH_DB_FILES, skipHashDBFiles);
     }
-
 }

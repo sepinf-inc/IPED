@@ -184,23 +184,14 @@ public class VideoThumbsConfig extends AbstractTaskPropertiesConfig {
             }
         }
 
-        // Verbose do MPlayer
-        value = properties.getProperty(VERBOSE); // $NON-NLS-1$
-        if (value != null && value.trim().equalsIgnoreCase("true")) { //$NON-NLS-1$
-            verbose = true;
-        }
+        // Verbose MPlayer
+        verbose = properties.getBooleanProperty(VERBOSE, verbose);
 
         // VideoThumbsOriginalDimension
-        value = properties.getProperty(ORIGINAL_DIMENSION); // $NON-NLS-1$
-        if (value != null && value.trim().equalsIgnoreCase("true")) { //$NON-NLS-1$
-            videoThumbsOriginalDimension = true;
-        }
+        videoThumbsOriginalDimension = properties.getBooleanProperty(ORIGINAL_DIMENSION, videoThumbsOriginalDimension);
 
         // VideoThumbsSubitems
-        value = properties.getProperty(THUMBS_SUBITEMS); // $NON-NLS-1$
-        if (value != null && value.trim().equalsIgnoreCase("true")) { //$NON-NLS-1$
-            videoThumbsSubitems = true;
-        }
+        videoThumbsSubitems = properties.getBooleanProperty(THUMBS_SUBITEMS, videoThumbsSubitems);
 
         // Timeouts
         value = properties.getProperty(TIMEOUTS); // $NON-NLS-1$

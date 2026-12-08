@@ -120,4 +120,20 @@ public class UTF8Properties extends Properties {
             throw new IllegalArgumentException("Invalid long property '" + key + "': " + val, e);
         }
     }
+
+    public boolean getBooleanProperty(String key) {
+        String val = getProperty(key);
+        if (val == null || val.isBlank()) {
+            throw new IllegalArgumentException("Missing required boolean property: " + key);
+        }
+        return Boolean.parseBoolean(val.trim());
+    }
+
+    public boolean getBooleanProperty(String key, boolean defaultValue) {
+        String val = getProperty(key);
+        if (val == null || val.isBlank()) {
+            return defaultValue;
+        }
+        return Boolean.parseBoolean(val.trim());
+    }
 }

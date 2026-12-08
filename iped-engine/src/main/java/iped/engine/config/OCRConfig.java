@@ -55,23 +55,14 @@ public class OCRConfig extends AbstractPropertiesConfigurable {
     @Override
     public void processProperties(UTF8Properties properties) {
 
-        String value = properties.getProperty("enableOCR"); //$NON-NLS-1$
-        if (value != null && !value.trim().isEmpty()) {
-            enableOCR = Boolean.valueOf(value.trim());
-        } else if (enableOCR == null) {
-            enableOCR = false;
-        }
+        enableOCR = properties.getBooleanProperty("enableOCR", enableOCR);
 
-        value = properties.getProperty("OCRLanguage"); //$NON-NLS-1$
+        String value = properties.getProperty("OCRLanguage"); //$NON-NLS-1$
         if (value != null && !value.trim().isEmpty()) {
             ocrLanguage = value.trim();
         }
 
-        value = properties.getProperty("skipKnownFiles"); //$NON-NLS-1$
-        if (value != null && !value.isBlank()) {
-            skipKnownFiles = Boolean.valueOf(value.trim());
-        }
-
+        skipKnownFiles = properties.getBooleanProperty("skipKnownFiles", skipKnownFiles);
         minFileSize2OCR = properties.getLongProperty("minFileSize2OCR", minFileSize2OCR);
         maxFileSize2OCR = properties.getLongProperty("maxFileSize2OCR", maxFileSize2OCR);
         pageSegMode = properties.getIntProperty("pageSegMode", pageSegMode);

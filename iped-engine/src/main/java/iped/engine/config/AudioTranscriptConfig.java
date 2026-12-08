@@ -184,11 +184,7 @@ public class AudioTranscriptConfig extends AbstractTaskPropertiesConfig {
             googleModel = googleModel.trim();
         }
 
-        String skipKnown = properties.getProperty(SKIP_KNOWN_FILES);
-        if (skipKnown != null) {
-            this.skipKnownFiles = Boolean.valueOf(skipKnown.trim());
-        }
-
+        skipKnownFiles = properties.getBooleanProperty(SKIP_KNOWN_FILES, skipKnownFiles);
         minTimeout = properties.getIntProperty(MIN_TIMEOUT_KEY, minTimeout);
         timeoutPerSec = properties.getIntProperty(TIMEOUT_PER_SEC_KEY, timeoutPerSec);
         batchSize = properties.getIntProperty(BATCH_SIZE, batchSize);

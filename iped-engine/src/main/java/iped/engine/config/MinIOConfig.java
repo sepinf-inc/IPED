@@ -47,7 +47,7 @@ public class MinIOConfig extends AbstractTaskPropertiesConfig {
         timeOut = properties.getLongProperty(TIME_OUT, DEFAULT_TIMEOUT);
         retries = properties.getIntProperty(RETRIES, DEFAULT_RETRIES);
         setZipFilesMaxSize(properties.getLongProperty(ZIP_FILES_MAX_SIZE));
-        updateRefsToMinIO = Boolean.valueOf(properties.getProperty(UPDATE_REFS_TO_MINIO, "false"));
+        updateRefsToMinIO = properties.getBooleanProperty(UPDATE_REFS_TO_MINIO, false);
     }
 
     @Override

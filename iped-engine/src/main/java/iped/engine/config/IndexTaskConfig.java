@@ -37,50 +37,21 @@ public class IndexTaskConfig extends AbstractTaskPropertiesConfig {
     @Override
     public void processProperties(UTF8Properties properties) {
 
-        String value = properties.getProperty("indexUnallocated"); //$NON-NLS-1$
-        if (value != null) {
-            indexUnallocated = Boolean.valueOf(value.trim());
-        }
+        indexUnallocated = properties.getBooleanProperty("indexUnallocated", indexUnallocated);
 
-        value = properties.getProperty("extraCharsToIndex"); //$NON-NLS-1$
+        String value = properties.getProperty("extraCharsToIndex");
         if (value != null) {
             extraCharsToIndexArray = convertExtraCharsToIndex(value.trim());
         }
 
-        value = properties.getProperty("convertCharsToLowerCase"); //$NON-NLS-1$
-        if (value != null) {
-            convertCharsToLowerCase = Boolean.valueOf(value.trim());
-        }
-
-        value = properties.getProperty("storeTermVectors"); //$NON-NLS-1$
-        if (value != null && !value.trim().isEmpty()) {
-            storeTermVectors = Boolean.valueOf(value.trim());
-        }
-
+        convertCharsToLowerCase = properties.getBooleanProperty("convertCharsToLowerCase", convertCharsToLowerCase);
+        storeTermVectors = properties.getBooleanProperty("storeTermVectors", storeTermVectors);
         maxTokenLength = properties.getIntProperty("maxTokenLength", maxTokenLength);
-
-        value = properties.getProperty("filterNonLatinChars"); //$NON-NLS-1$
-        if (value != null && !value.trim().isEmpty()) {
-            filterNonLatinChars = Boolean.valueOf(value.trim());
-        }
-
-        value = properties.getProperty("convertCharsToAscii"); //$NON-NLS-1$
-        if (value != null && !value.trim().isEmpty()) {
-            convertCharsToAscii = Boolean.valueOf(value.trim());
-        }
-
+        filterNonLatinChars = properties.getBooleanProperty("filterNonLatinChars", filterNonLatinChars);
+        convertCharsToAscii = properties.getBooleanProperty("convertCharsToAscii", convertCharsToAscii);
         textSplitSize = properties.getIntProperty("textSplitSize", textSplitSize);
-
-        value = properties.getProperty("useNIOFSDirectory"); //$NON-NLS-1$
-        if (value != null && !value.trim().isEmpty()) {
-            useNIOFSDirectory = Boolean.valueOf(value.trim());
-        }
-
-        value = properties.getProperty("forceMerge"); //$NON-NLS-1$
-        if (value != null) {
-            forceMerge = Boolean.valueOf(value.trim());
-        }
-
+        useNIOFSDirectory = properties.getBooleanProperty("useNIOFSDirectory", useNIOFSDirectory);
+        forceMerge = properties.getBooleanProperty("forceMerge", forceMerge);
         commitIntervalSeconds = properties.getIntProperty("commitIntervalSeconds", commitIntervalSeconds);
     }
 

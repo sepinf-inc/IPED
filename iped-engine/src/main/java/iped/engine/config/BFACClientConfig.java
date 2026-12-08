@@ -38,12 +38,9 @@ public class BFACClientConfig extends AbstractPropertiesConfigurable {
 
     @Override
     public void processProperties(UTF8Properties properties) {
-        String value = properties.getProperty("enableBFACClient"); //$NON-NLS-1$
-        if (value != null && !value.trim().isEmpty()) {
-            enabled = Boolean.valueOf(value.trim());
-        }
+        enabled = properties.getBooleanProperty("enableBFACClient", enabled);
 
-        value = properties.getProperty("baseUrl"); //$NON-NLS-1$
+        String value = properties.getProperty("baseUrl"); //$NON-NLS-1$
         if (value != null && !value.trim().isEmpty()) {
             baseUrl = value.trim();
         }

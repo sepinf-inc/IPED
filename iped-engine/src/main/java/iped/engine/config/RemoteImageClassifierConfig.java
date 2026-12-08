@@ -131,14 +131,8 @@ public class RemoteImageClassifierConfig extends AbstractTaskPropertiesConfig {
         if (skipDimension < 0)
             skipDimension = 0;
 
-        value = properties.getProperty(SKIP_HASH_DB_FILES);
-        if (value != null && !value.trim().isEmpty())
-            skipHashDBFiles = Boolean.valueOf(value.trim());
-
-        value = properties.getProperty(VALIDATE_SSL);
-        if (value != null && !value.trim().isEmpty())
-            validateSSL = Boolean.valueOf(value.trim());
-
+        skipHashDBFiles = properties.getBooleanProperty(SKIP_HASH_DB_FILES, skipHashDBFiles);
+        validateSSL = properties.getBooleanProperty(VALIDATE_SSL, validateSSL);
         connectTimeout = properties.getIntProperty(CONNECT_TIMEOUT, connectTimeout);
         socketTimeout = properties.getIntProperty(SOCKET_TIMEOUT, socketTimeout);
     }

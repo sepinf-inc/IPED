@@ -39,41 +39,17 @@ public class AnalysisConfig extends AbstractPropertiesConfigurable {
     @Override
     public void processProperties(UTF8Properties properties) {
 
-        String value = properties.getProperty("embedLibreOffice"); //$NON-NLS-1$
-        if (value != null) {
-            value = value.trim();
-        }
-        if (value != null && !value.isEmpty()) {
-            embedLibreOffice = Boolean.valueOf(value);
-        }
-
-        value = properties.getProperty("copyJREToUserHome"); //$NON-NLS-1$
-        if (value != null) {
-            copyJREToUserHome = Boolean.valueOf(value.trim());
-        }
-        
-        searchThreads = properties.getIntProperty("searchThreads", searchThreads);        
+        embedLibreOffice = properties.getBooleanProperty("embedLibreOffice", embedLibreOffice);
+        copyJREToUserHome = properties.getBooleanProperty("copyJREToUserHome", copyJREToUserHome);
+        searchThreads = properties.getIntProperty("searchThreads", searchThreads);
         SaveStateThread.MAX_BACKUPS = properties.getIntProperty("maxBackups", SaveStateThread.MAX_BACKUPS);
         SaveStateThread.BKP_INTERVAL = properties.getLongProperty("backupInterval", SaveStateThread.BKP_INTERVAL);
+        autoManageCols = properties.getBooleanProperty("autoManageCols", autoManageCols);
+        preOpenImagesOnSleuth = properties.getBooleanProperty("preOpenImagesOnSleuth", preOpenImagesOnSleuth);
+        openImagesCacheWarmUpEnabled = properties.getBooleanProperty("openImagesCacheWarmUpEnabled", openImagesCacheWarmUpEnabled);
+        openImagesCacheWarmUpThreads = properties.getIntProperty("openImagesCacheWarmUpThreads", openImagesCacheWarmUpThreads);
 
-        value = properties.getProperty("autoManageCols"); //$NON-NLS-1$
-        if (value != null && !value.trim().isEmpty()) {
-            autoManageCols = Boolean.valueOf(value.trim());
-        }
-
-        value = properties.getProperty("preOpenImagesOnSleuth"); //$NON-NLS-1$
-        if (value != null && !value.trim().isEmpty()) {
-            preOpenImagesOnSleuth = Boolean.valueOf(value.trim());
-        }
-
-        value = properties.getProperty("openImagesCacheWarmUpEnabled"); //$NON-NLS-1$
-        if (value != null && !value.trim().isEmpty()) {
-            openImagesCacheWarmUpEnabled = Boolean.valueOf(value.trim());
-        }
-
-        openImagesCacheWarmUpThreads = properties.getIntProperty("openImagesCacheWarmUpThreads", openImagesCacheWarmUpThreads);  
-
-        value = properties.getProperty("openWithDoubleClick"); //$NON-NLS-1$
+        String value = properties.getProperty("openWithDoubleClick"); //$NON-NLS-1$
         if (value != null && !value.trim().isEmpty()) {
             value = value.trim();
             if (ExternalOpenEnum.ALWAYS.toString().equalsIgnoreCase(value))

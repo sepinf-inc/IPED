@@ -117,29 +117,12 @@ public class HtmlReportTaskConfig extends AbstractTaskPropertiesConfig {
         itemsPerPage = properties.getIntProperty("ItemsPerPage", itemsPerPage);
         thumbsPerPage = properties.getIntProperty("ThumbsPerPage", thumbsPerPage);
         thumbSize = properties.getIntProperty("ThumbSize", thumbSize);
-
-        String value = properties.getProperty("EnableImageThumbs"); //$NON-NLS-1$
-        if (value != null) {
-            imageThumbsEnabled = Boolean.valueOf(value.trim());
-        }
-
-        value = properties.getProperty("EnableVideoThumbs"); //$NON-NLS-1$
-        if (value != null) {
-            videoThumbsEnabled = Boolean.valueOf(value.trim());
-        }
-
+        imageThumbsEnabled = properties.getBooleanProperty("EnableImageThumbs", imageThumbsEnabled);
+        videoThumbsEnabled = properties.getBooleanProperty("EnableVideoThumbs", videoThumbsEnabled);
         framesPerStripe = properties.getIntProperty("FramesPerStripe", framesPerStripe);
         videoStripeWidth = properties.getIntProperty("VideoStripeWidth", videoStripeWidth);
-
-        value = properties.getProperty("EnableCategoriesList"); //$NON-NLS-1$
-        if (value != null) {
-            categoriesListEnabled = Boolean.valueOf(value.trim());
-        }
-
-        value = properties.getProperty("EnableThumbsGallery"); //$NON-NLS-1$
-        if (value != null) {
-            thumbsPageEnabled = Boolean.valueOf(value.trim());
-        }
+        categoriesListEnabled = properties.getBooleanProperty("EnableCategoriesList", categoriesListEnabled);
+        thumbsPageEnabled = properties.getBooleanProperty("EnableThumbsGallery", thumbsPageEnabled);
 
         info = new ReportInfo();
         info.reportHeader = properties.getProperty("Header"); //$NON-NLS-1$

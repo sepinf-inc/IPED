@@ -43,23 +43,12 @@ public class ParsingTaskConfig extends AbstractTaskPropertiesConfig {
     @Override
     public void processProperties(UTF8Properties properties) {
 
-        String value = properties.getProperty("parseCorruptedFiles"); //$NON-NLS-1$
-        if (value != null) {
-            parseCorruptedFiles = Boolean.valueOf(value.trim());
-        }
+        parseCorruptedFiles = properties.getBooleanProperty("parseCorruptedFiles", parseCorruptedFiles);
+        parseUnknownFiles = properties.getBooleanProperty("parseUnknownFiles", parseUnknownFiles);
+        enableExternalParsing = properties.getBooleanProperty("enableExternalParsing", enableExternalParsing);
 
-        value = properties.getProperty("parseUnknownFiles"); //$NON-NLS-1$
-        if (value != null) {
-            parseUnknownFiles = Boolean.valueOf(value.trim());
-        }
-
-        value = properties.getProperty("enableExternalParsing"); //$NON-NLS-1$
-        if (value != null) {
-            enableExternalParsing = Boolean.valueOf(value.trim());
-        }
-
-        value = properties.getProperty(NUM_EXTERNAL_PARSERS); // $NON-NLS-1$
-        if (value != null && !value.trim().equalsIgnoreCase("auto")) { //$NON-NLS-1$
+        String value = properties.getProperty(NUM_EXTERNAL_PARSERS);
+        if (value != null && !value.trim().equalsIgnoreCase("auto")) {
             numExternalParsers = SizeParser.parseInt(value);
         } else {
             OCRConfig ocrconfig = ConfigurationManager.get().findObject(OCRConfig.class);
@@ -85,27 +74,16 @@ public class ParsingTaskConfig extends AbstractTaskPropertiesConfig {
             rawStrings = parseRawStrings(value.trim());
         }
 
-        value = properties.getProperty("storeTextCacheOnDisk"); //$NON-NLS-1$
-        if (value != null && !value.trim().isEmpty()) {
-            storeTextCacheOnDisk = Boolean.valueOf(value.trim());
-        }
+        storeTextCacheOnDisk = properties.getBooleanProperty("storeTextCacheOnDisk", storeTextCacheOnDisk);
+        sortPDFChars = properties.getBooleanProperty("sortPDFChars", sortPDFChars);
+        processImagesInPDFs = properties.getBooleanProperty("processImagesInPDFs", processImagesInPDFs);
 
-        value = properties.getProperty("sortPDFChars"); //$NON-NLS-1$
-        if (value != null) {
-            sortPDFChars = Boolean.valueOf(value.trim());
-        }
-
-        value = properties.getProperty("processImagesInPDFs"); //$NON-NLS-1$
-        if (value != null) {
-            processImagesInPDFs = Boolean.valueOf(value.trim());
-        }
-
-        value = properties.getProperty("phoneParsersToUse"); //$NON-NLS-1$
+        value = properties.getProperty("phoneParsersToUse");
         if (value != null) {
             phoneParsersToUse = value.trim();
         }
 
-        value = properties.getProperty(SOURCES_WITH_PARSERS); // $NON-NLS-1$
+        value = properties.getProperty(SOURCES_WITH_PARSERS);
         if (value != null) {
             internalParsersList = value.trim();
         }
