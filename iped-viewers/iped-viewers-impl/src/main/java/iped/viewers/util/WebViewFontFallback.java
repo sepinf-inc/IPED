@@ -35,6 +35,11 @@ import javafx.scene.text.Text;
  * generic CSS families and with common fonts. The fonts DirectWrite chooses for
  * them become fallback fonts of these fonts for all text. Other fonts get them
  * from {@link PageFonts}, when a page names them.
+ * <p>
+ * With some fonts, like Georgia or Comic Sans MS, DirectWrite chooses no font
+ * for some scripts (Myanmar, N'Ko, Javanese...). The CSS rules of
+ * {@link #getFontFaceRules()} give every font the fallback fonts of Times New
+ * Roman for them.
  */
 public class WebViewFontFallback {
 
@@ -80,6 +85,10 @@ public class WebViewFontFallback {
             0xA930, // Rejang
             0xA882, // Saurashtra
             0x1700, 0x1720, 0x1740, 0x1760, // Philippine scripts
+            0x11103, // Chakma
+            0xA800, // Syloti Nagri
+            0x118A0, // Warang Citi
+            0xA640, 0x2DE0, // Cyrillic Extended-B and -A (Church Slavonic)
             0x1681, // Ogham
             0x16A0, // Runic
             0x2C00, // Glagolitic
@@ -102,6 +111,18 @@ public class WebViewFontFallback {
      */
     private static final List<String> FAMILIES = List.of("System", "SansSerif", "Serif", "Monospaced", "Arial",
             "Times New Roman", "Courier New", "Segoe UI", "Calibri", "Tahoma", "Verdana");
+
+    /**
+     * The family whose glyphs the rules of {@link #getFontFaceRules()} use where
+     * another family has none: the font of Serif, WebView's default font, which
+     * install() prepares.
+     */
+    private static final String FALLBACK_FAMILY = "Times New Roman";
+
+    /** The logical fonts of JavaFX, listed by Font.getFamilies(). */
+    private static final Set<String> LOGICAL_FAMILIES = Set.of("system", "sansserif", "serif", "monospaced");
+
+    private static String fontFaceRules = "";
 
     /** The letters of LETTERS of each Unicode block. */
     private static final Map<Character.UnicodeBlock, String> LETTERS_BY_BLOCK = new HashMap<>();
@@ -143,6 +164,7 @@ public class WebViewFontFallback {
         for (String family : FAMILIES) {
             addFonts(family, letters);
         }
+        fontFaceRules = getFontFaceRules(Font.getFamilies(), FALLBACK_FAMILY);
         // here instead of when the first page is written
         getOtherFamily("");
         findBlocks("", new HashSet<>());
@@ -168,6 +190,55 @@ public class WebViewFontFallback {
             // the WebView must work anyway
             LOGGER.warn("Error adding fallback fonts to " + family, e);
         }
+    }
+
+    /**
+     * Must be called in the JavaFX thread.
+     *
+     * @return CSS rules to add to the user style sheet of a WebView, empty if not
+     *         on Windows. With them, a family used by a page takes the glyphs it
+     *         doesn't have from FALLBACK_FAMILY, before the next family of the
+     *         page's list. Without them, a family used alone, like font-family:
+     *         Georgia, has no fallback for the scripts DirectWrite finds no font
+     *         for with that family (Myanmar, N'Ko, Javanese...), which are shown as
+     *         boxes.
+     */
+    public static String getFontFaceRules() {
+        install();
+        return fontFaceRules;
+    }
+
+    /**
+     * Makes each family a CSS family of two faces: the fallback family, then the
+     * family itself. Faces with the same descriptors are tried in the reverse order
+     * of their rules, character by character (CSS Fonts, unicode-range), so the
+     * family's own glyphs come first. A local() face uses the font WebView uses for
+     * that name, in the style asked for.
+     */
+    static String getFontFaceRules(List<String> families, String fallback) {
+        StringBuilder rules = new StringBuilder();
+        String fallbackFace = "src:local(" + toCssString(fallback) + ")}";
+        for (String family : families) {
+            if (family.equalsIgnoreCase(fallback) || LOGICAL_FAMILIES.contains(family.toLowerCase(Locale.ROOT))) {
+                continue;
+            }
+            String name = toCssString(family);
+            rules.append("@font-face{font-family:").append(name).append(';').append(fallbackFace);
+            rules.append("@font-face{font-family:").append(name).append(";src:local(").append(name).append(")}");
+        }
+        return rules.toString();
+    }
+
+    private static String toCssString(String s) {
+        StringBuilder sb = new StringBuilder("\"");
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c == '"' || c == '\\') {
+                sb.append('\\');
+            }
+            sb.append(c);
+        }
+        return sb.append('"').toString();
     }
 
     /**
@@ -219,8 +290,8 @@ public class WebViewFontFallback {
      * too. Each family gets each script once.
      * <p>
      * With some families DirectWrite finds no font for some scripts, like Tai Le or
-     * Javanese with Georgia, which stay as boxes. Families set by scripts of the
-     * page are not found.
+     * Javanese with Georgia: the rules of {@link #getFontFaceRules()} cover them.
+     * Families set by scripts of the page are not found, and have only these rules.
      */
     public static class PageFonts {
 
