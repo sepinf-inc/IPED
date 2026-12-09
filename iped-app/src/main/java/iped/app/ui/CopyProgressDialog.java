@@ -9,6 +9,7 @@ import java.awt.Insets;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.text.NumberFormat;
+import java.util.ArrayDeque;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -54,11 +55,19 @@ public class CopyProgressDialog extends JDialog {
     // this time constant, sliding instead of jumping.
     private static final double BAR_SMOOTH_SECONDS = 0.4;
 
+    // The remaining time is estimated from the bytes copied in the last seconds, after the first ones.
+    private static final long SPEED_SAMPLE_NANOS = 1_000_000_000L;
+    private static final long SPEED_WINDOW_NANOS = 12_000_000_000L;
+    private static final long MIN_SPEED_WINDOW_NANOS = 1_000_000_000L;
+    private static final long MIN_REMAINING_WINDOW_NANOS = 4_000_000_000L;
+
     private final int numFiles;
     private final String copyingText, ofText;
     private final JLabel totalLabel = new JLabel(" ");
     private final JLabel totalSizeLabel = new JLabel(" ", SwingConstants.RIGHT);
     private final JProgressBar totalBar = new JProgressBar(0, BAR_MAX);
+    private final JLabel speedLabel = new JLabel(" ");
+    private final JLabel remainingLabel = new JLabel(" ", SwingConstants.RIGHT);
     private final JLabel fileLabel = new JLabel(" ");
     private final JLabel fileSizeLabel = new JLabel(" ", SwingConstants.RIGHT);
     private final JProgressBar fileBar = new JProgressBar(0, BAR_MAX);
@@ -78,6 +87,8 @@ public class CopyProgressDialog extends JDialog {
     private final SmoothValue totalShown = new SmoothValue(), fileShown = new SmoothValue();
     private long shownFileStartNanos;
     private long lastRefreshNanos, lastTextNanos;
+    // time and total bytes copied, one for each second
+    private final ArrayDeque<long[]> speedSamples = new ArrayDeque<>();
 
     /**
      * @param copyingText
@@ -126,11 +137,22 @@ public class CopyProgressDialog extends JDialog {
         c.gridy = 1;
         c.gridwidth = 2;
         c.weightx = 1;
-        c.insets = new Insets(0, 0, 14, 0);
+        // the speed and the remaining time are close to the bar of the total, to which they belong
+        c.insets = new Insets(0, 0, 2, 0);
         panel.add(totalBar, c);
 
         c.gridwidth = 1;
         c.gridy = 2;
+        c.insets = new Insets(0, 0, 24, 10);
+        panel.add(speedLabel, c);
+        c.gridx = 1;
+        c.weightx = 0;
+        c.insets = new Insets(0, 0, 24, 0);
+        panel.add(remainingLabel, c);
+
+        c.gridx = 0;
+        c.gridy = 3;
+        c.weightx = 1;
         c.insets = new Insets(0, 0, 4, 10);
         panel.add(fileLabel, c);
         c.gridx = 1;
@@ -139,7 +161,7 @@ public class CopyProgressDialog extends JDialog {
         panel.add(fileSizeLabel, c);
 
         c.gridx = 0;
-        c.gridy = 3;
+        c.gridy = 4;
         c.gridwidth = 2;
         c.weightx = 1;
         c.insets = new Insets(0, 0, 10, 0);
@@ -147,7 +169,7 @@ public class CopyProgressDialog extends JDialog {
 
         JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
         buttonPanel.add(cancelButton);
-        c.gridy = 4;
+        c.gridy = 5;
         c.insets = new Insets(0, 0, 0, 0);
         panel.add(buttonPanel, c);
 
@@ -244,6 +266,14 @@ public class CopyProgressDialog extends JDialog {
         }
         fileBar.setValue((int) Math.round(BAR_MAX * fileShown.next(slowFile ? fileFraction : 0, seconds)));
 
+        if (speedSamples.isEmpty() || now - speedSamples.getLast()[0] >= SPEED_SAMPLE_NANOS) {
+            speedSamples.addLast(new long[] { now, totalCopied });
+            while (now - speedSamples.getFirst()[0] > SPEED_WINDOW_NANOS) {
+                speedSamples.removeFirst();
+            }
+            refreshSpeed(now, total, totalCopied);
+        }
+
         if (lastTextNanos != 0 && now - lastTextNanos < TEXT_REFRESH_NANOS) {
             return;
         }
@@ -263,6 +293,32 @@ public class CopyProgressDialog extends JDialog {
         } else {
             fileSizeLabel.setText(formatSize(Math.min(copied, size)) + " " + ofText + " " + formatSize(size));
         }
+    }
+
+    private void refreshSpeed(long now, long total, long totalCopied) {
+        long[] first = speedSamples.getFirst();
+        long window = now - first[0];
+        double speed = window < MIN_SPEED_WINDOW_NANOS ? 0 : (totalCopied - first[1]) * 1e9 / window;
+        speedLabel.setText(speed < 1 ? " " : formatSize((long) speed) + "/s");
+        if (total < 0) {
+            remainingLabel.setText(" ");
+        } else if (speed < 1 || window < MIN_REMAINING_WINDOW_NANOS) {
+            // the first seconds are not enough for an estimate
+            remainingLabel.setText(Messages.getString("CopyProgressDialog.RemainingCalculating"));
+        } else {
+            remainingLabel.setText(formatRemaining(Math.max(0, total - totalCopied) / speed));
+        }
+    }
+
+    private static String formatRemaining(double seconds) {
+        if (seconds < 50) {
+            return Messages.getString("CopyProgressDialog.RemainingLessThanMinute");
+        }
+        long minutes = Math.round(seconds / 60);
+        if (minutes < 60) {
+            return Messages.getString("CopyProgressDialog.RemainingMinutes", minutes);
+        }
+        return Messages.getString("CopyProgressDialog.RemainingHours", minutes / 60, minutes % 60);
     }
 
     /**
