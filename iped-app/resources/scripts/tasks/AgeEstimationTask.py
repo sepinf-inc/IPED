@@ -146,7 +146,7 @@ class AgeEstimationTask:
 
         if extraProps.getProperty(batchSizeProp) is not None:
             try:
-                batchSize = int(extraProps.getProperty(batchSizeProp))
+                batchSize = extraProps.getIntProperty(batchSizeProp)
                 if batchSize < 1:
                     raise ValueError("AgeEstimationTask: Value for property 'batchSize' must be >0")
             except ValueError:
@@ -154,7 +154,7 @@ class AgeEstimationTask:
                 logger.warn("AgeEstimationTask: Using default value for property 'batchSize': " + str(batchSize))
         if extraProps.getProperty(categorizationThresholdProp) is not None:
             try:
-                categorizationThreshold = int(extraProps.getProperty(categorizationThresholdProp))
+                categorizationThreshold = extraProps.getIntProperty(categorizationThresholdProp)
                 if categorizationThreshold < 0 or categorizationThreshold > 100:
                     raise ValueError("AgeEstimationTask: Value for property 'categorizationThreshold' must be in range 0-100")
             except ValueError:
