@@ -1,5 +1,6 @@
 package iped.app.ui;
 
+import iped.app.ui.ViewerController.ChatContext;
 import iped.data.IItemId;
 import iped.viewers.api.MessageSelector;
 
@@ -23,7 +24,9 @@ public class MessageSelectorImpl implements MessageSelector {
     }
 
     private IItemId getItemId() {
-        int docId = App.get().getLastSelectedDoc();
+        // a message or attachment may be shown in its chat, which then owns the selection
+        ChatContext chatContext = App.get().getViewerController().getShownChatContext();
+        int docId = chatContext != null ? chatContext.chatLuceneId : App.get().getLastSelectedDoc();
         if (docId >= 0) {
             return App.get().appCase.getItemId(docId);
         }
