@@ -277,7 +277,7 @@
                 <headerSignature>SDL?\00\00\00\FF</headerSignature>
             </signatures>
             <minLength>128</minLength>
-            <maxLength>65536</maxLength>
+            <maxLength>64K</maxLength>
             <mediaType>application/x-shareaza-download</mediaType>
             <stopOnNextHeader>true</stopOnNextHeader>
         </carverType>
@@ -292,7 +292,7 @@
             </signatures>
             <carverClass>iped.carvers.custom.TorrentCarver</carverClass>
             <minLength>128</minLength>
-            <maxLength>262144</maxLength>
+            <maxLength>256K</maxLength>
             <mediaType>application/x-bittorrent</mediaType>
         </carverType>
 
@@ -302,8 +302,8 @@
                 <headerSignature>d10:.fileguard</headerSignature>
             </signatures>
             <carverClass>iped.carvers.custom.ResumeDatCarver</carverClass>
-            <minLength>1024</minLength>
-            <maxLength>104857600</maxLength>
+            <minLength>1K</minLength>
+            <maxLength>100MB</maxLength>
             <mediaType>application/x-bittorrent-resume-dat</mediaType>
         </carverType>
 
@@ -315,7 +315,7 @@
             </signatures>
             <carverClass>iped.carvers.custom.ResumeDatEntryCarver</carverClass>
             <minLength>256</minLength>
-            <maxLength>32768</maxLength>
+            <maxLength>32K</maxLength>
             <mediaType>application/x-bittorrent-resume-dat-entry</mediaType>
             <stopOnNextHeader>true</stopOnNextHeader>
         </carverType>
