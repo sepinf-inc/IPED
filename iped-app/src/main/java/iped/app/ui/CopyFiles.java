@@ -20,11 +20,11 @@ package iped.app.ui;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-import javax.swing.JFileChooser;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
 
@@ -36,7 +36,6 @@ import iped.data.IItem;
 import iped.data.IItemId;
 import iped.engine.task.index.IndexItem;
 import iped.engine.util.Util;
-import iped.utils.IOUtil;
 
 public class CopyFiles extends SwingWorker<Boolean, Integer> {
 
@@ -47,13 +46,23 @@ public class CopyFiles extends SwingWorker<Boolean, Integer> {
     private File subdir;
     private final CopyProgressDialog progressDialog;
 
+    private final FolderExport folderExport;
+
     public CopyFiles(File dir, ArrayList<IItemId> uniqueIds) {
         this.dir = dir;
         this.subdir = dir;
         this.uniqueIds = uniqueIds;
 
-        progressDialog = new CopyProgressDialog(App.get(), Messages.getString("MenuClass.ExportItens"), uniqueIds.size(),
-                Messages.getString("ExportFiles.Copying"), Messages.getString("ExportFiles.of"), () -> cancel(true));
+        progressDialog = new CopyProgressDialog(App.get(), Messages.getString("ExportFiles.Title"), uniqueIds.size(),
+                Messages.getString("ExportFiles.Copying"), Messages.getString("ExportFiles.of"), Messages.getString("ExportFiles.ConfirmCancel"),
+                this::cancelExport);
+        progressDialog.setDestination(null, dir);
+        folderExport = new FolderExport(progressDialog, Messages.getString("ExportFiles.Title"), dir);
+    }
+
+    private void cancelExport() {
+        cancel(false);
+        folderExport.interruptCopy();
     }
 
     @Override
@@ -69,6 +78,9 @@ public class CopyFiles extends SwingWorker<Boolean, Integer> {
             progressDialog.setTotalSize(getTotalSize(uniqueIds));
         }
 
+        folderExport.start();
+        // error that ended the export
+        IOException failure = null;
         int progress = 0, subdirCount = 1;
         for (IItemId item : uniqueIds) {
             File dst = null;
@@ -76,7 +88,8 @@ public class CopyFiles extends SwingWorker<Boolean, Integer> {
                 if (progress % 1000 == 0 && progress > 0) {
                     do {
                         subdir = new File(dir, Integer.toString(subdirCount++));
-                    } while (!subdir.mkdir());
+                    } while (subdir.exists());
+                    Files.createDirectory(subdir.toPath());
                 }
 
                 IItem e = App.get().appCase.getItemByItemId(item);
@@ -92,21 +105,13 @@ public class CopyFiles extends SwingWorker<Boolean, Integer> {
 
                 progressDialog.startFile(dst.getName(), e.getLength() != null ? e.getLength() : -1);
 
-                IOUtil.copyItemToPath(e, dst.toPath(), progressDialog::setFileCopied);
-
-                if (e.getModDate() != null)
-                    dst.setLastModified(e.getModDate().getTime());
-
-            } catch (IOException e1) {
-                if (this.isCancelled()) {
-                    // the copy was interrupted by the user: the incomplete file is removed
-                    if (dst != null) {
-                        dst.delete();
-                    }
+                if (!folderExport.copyItem(e, dst, this::isCancelled)) {
                     break;
                 }
+
+            } catch (IOException e1) {
                 e1.printStackTrace();
-                ExportFileTree.showErrorMessage(e1);
+                failure = e1;
                 break;
             }
 
@@ -117,6 +122,8 @@ public class CopyFiles extends SwingWorker<Boolean, Integer> {
                 break;
             }
         }
+        // also when the export was cancelled or failed, to show what was exported
+        folderExport.showResult(this.isCancelled(), failure);
 
         return null;
     }
@@ -133,12 +140,22 @@ public class CopyFiles extends SwingWorker<Boolean, Integer> {
      * @return the total size, -1 if it could not be read
      */
     static long getTotalSize(List<? extends IItemId> ids) {
+        int[] docs = new int[ids.size()];
+        for (int i = 0; i < docs.length; i++) {
+            docs[i] = App.get().appCase.getLuceneId(ids.get(i));
+        }
+        return getTotalSize(docs);
+    }
+
+    /**
+     * @param luceneIds
+     *            documents of the items, sorted by this method
+     * @return the sum of the sizes of the items, or -1 if it could not be read
+     */
+    static long getTotalSize(int[] luceneIds) {
         try {
             // the values must be read in the order of the documents
-            int[] docs = new int[ids.size()];
-            for (int i = 0; i < docs.length; i++) {
-                docs[i] = App.get().appCase.getLuceneId(ids.get(i));
-            }
+            int[] docs = luceneIds;
             Arrays.sort(docs);
             NumericDocValues lengths = App.get().appCase.getLeafReader().getNumericDocValues(IndexItem.LENGTH);
             long total = 0;
@@ -162,11 +179,9 @@ public class CopyFiles extends SwingWorker<Boolean, Integer> {
             ArrayList<IItemId> uniqueDoc = new ArrayList<IItemId>();
             uniqueDoc.add(App.get().appCase.getItemId(docId));
 
-            JFileChooser fileChooser = new JFileChooser();
-            fileChooser.setFileFilter(null);
-            fileChooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
-            if (fileChooser.showSaveDialog(App.get()) == JFileChooser.APPROVE_OPTION) {
-                File dir = fileChooser.getSelectedFile();
+            // a single file: the usual folders are never empty
+            File dir = ExportDestinationChooser.chooseFolder(false);
+            if (dir != null) {
                 (new CopyFiles(dir, uniqueDoc)).execute();
             }
         } catch (Exception e) {

@@ -1,18 +1,22 @@
 package iped.app.ui;
 
+import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.Font;
 import java.awt.Frame;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import java.io.File;
 import java.text.NumberFormat;
 import java.util.ArrayDeque;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -39,6 +43,8 @@ public class CopyProgressDialog extends JDialog {
 
     private static final int BAR_MAX = 1000;
     private static final int WIDTH = 440;
+    // a longer destination is truncated
+    private static final int MAX_DESTINATION_WIDTH = 560;
     private static final String[] SIZE_UNITS = { "KB", "MB", "GB", "TB" };
 
     private static final int REFRESH_MILLIS = 30;
@@ -60,8 +66,12 @@ public class CopyProgressDialog extends JDialog {
     private static final long MIN_SPEED_WINDOW_NANOS = 1_000_000_000L;
     private static final long MIN_REMAINING_WINDOW_NANOS = 4_000_000_000L;
 
-    private final int numFiles;
+    private final String cancelQuestion;
+    private final Runnable onCancel;
     private final String copyingText, ofText;
+    private final JLabel destinationFileLabel = new JLabel(" ");
+    private final JLabel destinationFolderLabel = new JLabel(" ");
+    private final JPanel destinationFilePanel, destinationFolderPanel;
     private final JLabel totalLabel = new JLabel(" ");
     private final JLabel totalSizeLabel = new JLabel(" ", SwingConstants.RIGHT);
     private final JProgressBar totalBar = new JProgressBar(0, BAR_MAX);
@@ -70,10 +80,11 @@ public class CopyProgressDialog extends JDialog {
     private final JLabel fileLabel = new JLabel(" ");
     private final JLabel fileSizeLabel = new JLabel(" ", SwingConstants.RIGHT);
     private final JProgressBar fileBar = new JProgressBar(0, BAR_MAX);
-    private final NumberFormat sizeFormat = NumberFormat.getNumberInstance(LocaleResolver.getLocale());
+    private final JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
     private final Timer timer = new Timer(REFRESH_MILLIS, e -> refresh());
 
     // written by the thread that copies the files
+    private volatile int numFiles;
     private volatile long totalSize = -1;
     private volatile long bytesDone;
     private volatile int filesDone;
@@ -86,6 +97,12 @@ public class CopyProgressDialog extends JDialog {
     private final SmoothValue totalShown = new SmoothValue(), fileShown = new SmoothValue();
     private long shownFileStartNanos;
     private long lastRefreshNanos, lastTextNanos;
+    private long pauseStartNanos;
+
+    // the copy waits while the user is asked to confirm the cancel
+    private final Object pauseLock = new Object();
+    private volatile boolean paused;
+    private volatile long pausedNanos;
     // time and total bytes copied, one for each second
     private final ArrayDeque<long[]> speedSamples = new ArrayDeque<>();
 
@@ -96,24 +113,28 @@ public class CopyProgressDialog extends JDialog {
      *            localized "Copying", shown as "Copying 3 of 10"
      * @param ofText
      *            localized "of"
+     * @param cancelQuestion
+     *            localized question asked when the user cancels or closes the
+     *            window, with the copy paused while it is shown
      * @param onCancel
-     *            called when the user cancels or closes the window
+     *            called when the user confirms the cancel
      */
-    public CopyProgressDialog(Frame owner, String title, int numFiles, String copyingText, String ofText, Runnable onCancel) {
+    public CopyProgressDialog(Frame owner, String title, int numFiles, String copyingText, String ofText, String cancelQuestion,
+            Runnable onCancel) {
         super(owner, title, false);
         this.numFiles = numFiles;
         this.copyingText = copyingText;
         this.ofText = ofText;
-        sizeFormat.setMinimumFractionDigits(1);
-        sizeFormat.setMaximumFractionDigits(1);
+        this.cancelQuestion = cancelQuestion;
+        this.onCancel = onCancel;
 
         JButton cancelButton = new JButton(Messages.getString("Cancel"));
-        cancelButton.addActionListener(e -> onCancel.run());
+        cancelButton.addActionListener(e -> askToCancel());
         setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
         addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosing(WindowEvent e) {
-                onCancel.run();
+                askToCancel();
             }
         });
 
@@ -121,12 +142,26 @@ public class CopyProgressDialog extends JDialog {
         fileLabel.setMinimumSize(new Dimension(0, fileLabel.getPreferredSize().height));
         fileLabel.setPreferredSize(fileLabel.getMinimumSize());
 
+        destinationFileLabel.setFont(destinationFileLabel.getFont().deriveFont(Font.BOLD));
+        destinationFilePanel = createDestinationRow(Messages.getString("CopyProgressDialog.DestinationFile"), destinationFileLabel);
+        destinationFolderPanel = createDestinationRow(Messages.getString("CopyProgressDialog.DestinationFolder"), destinationFolderLabel);
+
         JPanel panel = new JPanel(new GridBagLayout());
         panel.setBorder(BorderFactory.createEmptyBorder(12, 14, 8, 14));
         GridBagConstraints c = new GridBagConstraints();
         c.gridx = 0;
+        c.gridy = 0;
+        c.gridwidth = 2;
         c.weightx = 1;
         c.fill = GridBagConstraints.HORIZONTAL;
+        c.insets = new Insets(0, 0, 4, 0);
+        panel.add(destinationFilePanel, c);
+        c.gridy = 1;
+        c.insets = new Insets(0, 0, 16, 0);
+        panel.add(destinationFolderPanel, c);
+
+        c.gridy = 2;
+        c.gridwidth = 1;
         c.insets = new Insets(0, 0, 4, 10);
         panel.add(totalLabel, c);
         c.gridx = 1;
@@ -135,7 +170,7 @@ public class CopyProgressDialog extends JDialog {
         panel.add(totalSizeLabel, c);
 
         c.gridx = 0;
-        c.gridy = 1;
+        c.gridy = 3;
         c.gridwidth = 2;
         c.weightx = 1;
         // the speed and the remaining time are close to the bar of the total, to which they belong
@@ -143,7 +178,7 @@ public class CopyProgressDialog extends JDialog {
         panel.add(totalBar, c);
 
         c.gridwidth = 1;
-        c.gridy = 2;
+        c.gridy = 4;
         c.insets = new Insets(0, 0, 24, 10);
         panel.add(speedLabel, c);
         c.gridx = 1;
@@ -152,7 +187,7 @@ public class CopyProgressDialog extends JDialog {
         panel.add(remainingLabel, c);
 
         c.gridx = 0;
-        c.gridy = 3;
+        c.gridy = 5;
         c.weightx = 1;
         c.insets = new Insets(0, 0, 4, 10);
         panel.add(fileLabel, c);
@@ -162,23 +197,91 @@ public class CopyProgressDialog extends JDialog {
         panel.add(fileSizeLabel, c);
 
         c.gridx = 0;
-        c.gridy = 4;
+        c.gridy = 6;
         c.gridwidth = 2;
         c.weightx = 1;
         c.insets = new Insets(0, 0, 10, 0);
         panel.add(fileBar, c);
 
-        JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
         buttonPanel.add(cancelButton);
-        c.gridy = 5;
+        c.gridy = 7;
         c.insets = new Insets(0, 0, 0, 0);
         panel.add(buttonPanel, c);
 
         setContentPane(panel);
         setResizable(false);
+        fitToContents();
+    }
+
+    private static JPanel createDestinationRow(String title, JLabel value) {
+        JPanel row = new JPanel(new BorderLayout(6, 0));
+        row.add(new JLabel(title + ":"), BorderLayout.WEST);
+        row.add(value, BorderLayout.CENTER);
+        row.setVisible(false);
+        return row;
+    }
+
+    private static void setDestinationText(JPanel row, JLabel label, String text) {
+        label.setPreferredSize(null);
+        label.setText(text);
+        label.setToolTipText(text);
+        Dimension size = label.getPreferredSize();
+        label.setMinimumSize(new Dimension(0, size.height));
+        label.setPreferredSize(new Dimension(Math.min(size.width, MAX_DESTINATION_WIDTH), size.height));
+        row.setVisible(true);
+    }
+
+    private void fitToContents() {
         pack();
         setSize(Math.max(WIDTH, getWidth()), getHeight());
-        setLocationRelativeTo(owner);
+        setLocationRelativeTo(getOwner());
+    }
+
+    /**
+     * Shows where the files are copied to. Must be called in the event dispatch
+     * thread, before the window is shown.
+     *
+     * @param fileName
+     *            name of the file created in the folder, or null if the files are
+     *            copied to the folder
+     */
+    public void setDestination(String fileName, File folder) {
+        if (fileName != null) {
+            setDestinationText(destinationFilePanel, destinationFileLabel, fileName);
+        }
+        if (folder != null) {
+            setDestinationText(destinationFolderPanel, destinationFolderLabel, folder.getAbsolutePath());
+        }
+        fitToContents();
+    }
+
+    /**
+     * Shows only the bar of the whole operation, following the number of items
+     * reported with {@link #itemDone()}, for an export that does not copy files.
+     * Must be called in the event dispatch thread, before the window is shown.
+     */
+    public void setItemsOnly() {
+        for (JComponent component : new JComponent[] { totalSizeLabel, speedLabel, remainingLabel, fileLabel, fileSizeLabel, fileBar }) {
+            component.setVisible(false);
+        }
+        buttonPanel.setBorder(BorderFactory.createEmptyBorder(14, 0, 0, 0));
+        fitToContents();
+    }
+
+    /**
+     * Reports that an item without content was done. Must always be called from the
+     * same thread.
+     */
+    public void itemDone() {
+        filesDone = filesDone + 1;
+    }
+
+    /**
+     * Sets the number of files, when it is not known yet in the constructor. Can be
+     * called from any thread.
+     */
+    public void setNumFiles(int numFiles) {
+        this.numFiles = numFiles;
     }
 
     /**
@@ -240,6 +343,11 @@ public class CopyProgressDialog extends JDialog {
     }
 
     private void refresh() {
+        if (paused) {
+            // the bars, the speed and the remaining time are kept as they were
+            return;
+        }
+        int numFiles = this.numFiles;
         int done = filesDone;
         String name = fileName;
         long size = fileSize;
@@ -296,6 +404,65 @@ public class CopyProgressDialog extends JDialog {
         }
     }
 
+    private void askToCancel() {
+        setPaused(true);
+        try {
+            if (ConfirmDialog.yesNo(this, cancelQuestion, Messages.getString("Cancel"))) {
+                onCancel.run();
+            }
+        } finally {
+            setPaused(false);
+        }
+    }
+
+    /**
+     * While the copy is paused the window is not updated, and the time of the pause
+     * is not counted in the speed nor in the remaining time.
+     */
+    private void setPaused(boolean paused) {
+        synchronized (pauseLock) {
+            this.paused = paused;
+            pauseLock.notifyAll();
+        }
+        long now = System.nanoTime();
+        if (paused) {
+            pauseStartNanos = now;
+        } else {
+            long nanos = now - pauseStartNanos;
+            for (long[] sample : speedSamples) {
+                sample[0] += nanos;
+            }
+            lastRefreshNanos += nanos;
+            pausedNanos = pausedNanos + nanos;
+        }
+    }
+
+    /**
+     * Waits while the user is asked to confirm the cancel. Must be called by the
+     * thread that copies the files, between the blocks it writes.
+     */
+    public void awaitPause() {
+        synchronized (pauseLock) {
+            while (paused) {
+                try {
+                    pauseLock.wait();
+                } catch (InterruptedException e) {
+                    // the copy was cancelled
+                    Thread.currentThread().interrupt();
+                    return;
+                }
+            }
+        }
+    }
+
+    /**
+     * @return the time the copy was paused, in nanoseconds. Can be called from any
+     *         thread.
+     */
+    public long getPausedNanos() {
+        return pausedNanos;
+    }
+
     private void refreshSpeed(long now, long total, long totalCopied) {
         long[] first = speedSamples.getFirst();
         long window = now - first[0];
@@ -348,10 +515,16 @@ public class CopyProgressDialog extends JDialog {
         }
     }
 
-    private String formatSize(long size) {
+    /**
+     * Formats a size in bytes with a unit, like "1,5 GB".
+     */
+    static String formatSize(long size) {
         if (size < 1024) {
             return size + " B";
         }
+        NumberFormat sizeFormat = NumberFormat.getNumberInstance(LocaleResolver.getLocale());
+        sizeFormat.setMinimumFractionDigits(1);
+        sizeFormat.setMaximumFractionDigits(1);
         double value = size / 1024d;
         int unit = 0;
         while (value >= 1024 && unit < SIZE_UNITS.length - 1) {
