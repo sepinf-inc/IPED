@@ -434,14 +434,14 @@ div:target {
 	background:#F0F4F2;
 	border-left:4px solid #B1CBBE;
 	border-radius:5px;
-	padding:1px 3px 1px 3px;
+	padding:4px 6px 4px 6px;
 }
 
 .quoteTo {
 	background:#D7F2D0;
 	border-left:4px solid #8AAB81;
 	border-radius:5px;
-	padding:1px 3px 1px 3px;
+	padding:4px 6px 4px 6px;
 }
 
 .quoteUser {
