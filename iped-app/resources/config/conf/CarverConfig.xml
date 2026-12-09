@@ -303,7 +303,7 @@
             </signatures>
             <carverClass>iped.carvers.custom.ResumeDatCarver</carverClass>
             <minLength>1K</minLength>
-            <maxLength>100MB</maxLength>
+            <maxLength>100M</maxLength>
             <mediaType>application/x-bittorrent-resume-dat</mediaType>
         </carverType>
 
