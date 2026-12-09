@@ -76,6 +76,20 @@ public class ResultTableRowSorter extends ParallelTableRowSorter<ResultTableSort
         return false;
     }
 
+    /**
+     * Set while the table is told that the rows were sorted in background: it
+     * calls allRowsChanged(), which would sort them again in the event thread.
+     */
+    private boolean rowsJustSorted;
+
+    @Override
+    public void allRowsChanged() {
+        if (rowsJustSorted) {
+            return;
+        }
+        super.allRowsChanged();
+    }
+
     @Override
     public void setSortKeys(final List<? extends SortKey> sortKeys) {
         List<? extends SortKey> oldSortKeys = super.getSortKeys();
@@ -135,7 +149,12 @@ public class ResultTableRowSorter extends ParallelTableRowSorter<ResultTableSort
 
             if (!this.isCancelled()) {
                 App.get().resultsTable.setRowSorter(sorter);
-                App.get().resultsModel.fireTableChanged(new RowSorterTableDataChange(App.get().resultsModel, sortKeys));
+                sorter.rowsJustSorted = true;
+                try {
+                    App.get().resultsModel.fireTableChanged(new RowSorterTableDataChange(App.get().resultsModel, sortKeys));
+                } finally {
+                    sorter.rowsJustSorted = false;
+                }
             } else {
                 App.get().resultsTable.setRowSorter(oldSorter);
             }
