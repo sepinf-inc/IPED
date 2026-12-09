@@ -1,7 +1,7 @@
 ﻿##########################################################################
-#                       IPED - Processing Settings                       #  
+#                       IPED - Processing Settings                       #
 ##########################################################################
-# Integer values in the configuration files (under the "conf" subfolder) # 
+# Integer values in the configuration files (under the "conf" subfolder) #
 # support K, M, G, and T suffixes (powers of 1024).                      #
 ##########################################################################
 
@@ -38,7 +38,7 @@ enableYahooNSFWDetection = false
 #     ai:csamDetector:triggerFrame - frame number with the highest confidence from the video thumbnails
 #     ai:csamDetector:hitPercentage - percentage of the total frames analyzed in the csam or porn categories
 #     ai:csamDetector:avgConfidence - average of all the confidences of the chosen categorization
-# To change the model to be used and other parameters, edit the file "conf/CSAMDetector.txt"
+# To change the model to be used and other parameters, edit the file "conf/CSAMDetectorConfig.txt"
 enableCSAMDetector = false
 
 # Enables QR code detection and decoding.
