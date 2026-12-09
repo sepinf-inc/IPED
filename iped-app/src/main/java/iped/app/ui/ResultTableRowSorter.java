@@ -129,6 +129,7 @@ public class ResultTableRowSorter extends ParallelTableRowSorter<ResultTableSort
     /**
      * Set while the table is told that the rows were sorted in background: it
      * calls allRowsChanged(), which would sort them again in the event thread.
+     * Not set if the results changed while they were sorted.
      */
     private boolean rowsJustSorted;
 
@@ -165,6 +166,9 @@ public class ResultTableRowSorter extends ParallelTableRowSorter<ResultTableSort
         List<? extends SortKey> sortKeys;
         ResultTableRowSorter sorter = new ResultTableRowSorter();
 
+        // the results when the sort was requested
+        private final IMultiSearchResult results = App.get().ipedResult;
+
         public BackgroundSort(List<? extends SortKey> sortKeys) {
             this.sortKeys = sortKeys;
             progressMonitor = new ProgressDialog(App.get(), this, true, 200, Dialog.ModalityType.APPLICATION_MODAL);
@@ -199,7 +203,9 @@ public class ResultTableRowSorter extends ParallelTableRowSorter<ResultTableSort
 
             if (!this.isCancelled()) {
                 App.get().resultsTable.setRowSorter(sorter);
-                sorter.rowsJustSorted = true;
+                // if a search replaced the results meanwhile, the table sorts them
+                // again
+                sorter.rowsJustSorted = results == App.get().ipedResult;
                 try {
                     App.get().resultsModel.fireTableChanged(new RowSorterTableDataChange(App.get().resultsModel, sortKeys));
                 } finally {
