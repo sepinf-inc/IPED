@@ -12,6 +12,7 @@ import java.util.Random;
 
 import org.slf4j.Logger;
 
+import iped.utils.IOUtil;
 import iped.utils.UTF8Properties;
 
 public class LocalConfig extends AbstractPropertiesConfigurable {
@@ -102,6 +103,7 @@ public class LocalConfig extends AbstractPropertiesConfigurable {
         } else {
             numThreads = Runtime.getRuntime().availableProcessors();
         }
+        IOUtil.setNumCopyThreads(numThreads);
 
         value = properties.getProperty(TEMP_ON_SSD); // $NON-NLS-1$
         if (value != null) {
