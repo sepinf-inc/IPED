@@ -1,6 +1,9 @@
-﻿########################################################################
-# IPED - Processing Settings
-########################################################################
+﻿##########################################################################
+#                       IPED - Processing Settings                       #  
+##########################################################################
+# Integer values in the configuration files (under the "conf" subfolder) # 
+# support K, M, G, and T suffixes (powers of 1024).                      #
+##########################################################################
 
 # Enables file hash calculation.
 enableHash = true
@@ -35,7 +38,7 @@ enableYahooNSFWDetection = false
 #     ai:csamDetector:triggerFrame - frame number with the highest confidence from the video thumbnails
 #     ai:csamDetector:hitPercentage - percentage of the total frames analyzed in the csam or porn categories
 #     ai:csamDetector:avgConfidence - average of all the confidences of the chosen categorization
-# To change the model to be used and other parameters, edit the file conf/CSAMDetector.txt
+# To change the model to be used and other parameters, edit the file "conf/CSAMDetector.txt"
 enableCSAMDetector = false
 
 # Enables QR code detection and decoding.
@@ -46,7 +49,7 @@ enableQRCode = false
 # different metadata (name, path, dates) from the case, such as email attachments or files in relevant folders. See #574 and #931.
 ignoreDuplicates = false
 
-# Exports the properties of all files in the case to the file "Lista de Arquivos.csv".
+# Exports the properties of all items in the case to a CSV file.
 exportFileProps = true
 
 # Processes file signatures.
@@ -84,7 +87,7 @@ enableLanguageDetect = true
 enableNamedEntityRecogniton = false
 
 # Feature to create link graphs of communications (calls, messages, emails...).
-# Optionally, it can create entities and links based on nearby regex hits (experimental). This can be enabled in conf/GraphConfig.json.
+# Optionally, it can create entities and links based on nearby regex hits (experimental). This can be enabled in "conf/GraphConfig.json".
 enableGraphGeneration = true
 
 # Performs a test for randomness of binary items and unknown file types.
@@ -97,20 +100,20 @@ entropyTest = true
 indexFileContents = true
 
 # Enables indexing to an ElasticSearch/OpenSearch cluster.
-# You must configure at least the host/port options in conf/ElasticSearchConfig.txt.
+# You must configure at least the host/port options in "conf/ElasticSearchConfig.txt".
 enableIndexToElasticSearch = false
 
 # Enables exporting files to a MinIO object storage cluster.
-# You must configure at least the host/port options in conf/MinIOConfig.txt.
+# You must configure at least the host/port options in "conf/MinIOConfig.txt".
 enableMinIO = false
 
 # Enables OCR on images and scanned PDF files. It can increase processing time a lot.
-# The OCR language dictionary and other advanced settings can be found in conf/OCRConfig.txt.
+# The OCR language dictionary and other advanced settings can be found in "conf/OCRConfig.txt".
 enableOCR = false
 
 # Enables audio transcription.
 # The default implementation uses VOSK transcription on the local CPU (faster, but poor accuracy).
-# You can change the algorithm in conf/AudioTranscriptConfig.txt:
+# You can change the algorithm in "conf/AudioTranscriptConfig.txt":
 # - Wav2Vec2 algorithm (slower, with good accuracy)
 # - Whisper algorithm (much slower, but better accuracy)
 # - Google Cloud (about $1.00 per hour cost)
@@ -139,13 +142,13 @@ enableImageSimilarity = false
 
 # Enables the face recognition feature.
 # You must install Python and some dependencies; see https://github.com/sepinf-inc/IPED/wiki/User-Manual#facerecognition
-# Advanced configuration options can be found in conf/FaceRecognitionConfig.txt.
+# Advanced configuration options can be found in "conf/FaceRecognitionConfig.txt".
 # If enabled, you can search for faces from the analysis interface (check the options menu).
 enableFaceRecognition = false
 
 # Enables the age estimation feature.
 # You must install Python and some dependencies; see https://github.com/sepinf-inc/IPED/wiki/User-Manual#AgeEstimation
-# Advanced configuration options can be found in conf/AgeEstimationConfig.txt.
+# Advanced configuration options can be found in "conf/AgeEstimationConfig.txt".
 enableAgeEstimation = false
 
 # Enables searching for crypto hardware wallets.
@@ -156,7 +159,7 @@ enableSearchHardwareWallets = true
 enableVideoThumbs = true
 
 # Enables thumbnail creation for PDFs and many formats supported by LibreOffice.
-# Advanced settings can be found in conf/DocThumbsConfig.txt.
+# Advanced settings can be found in "conf/DocThumbsConfig.txt".
 enableDocThumbs = false
 
 # Enables HTML report generation on automatic extractions or from selected items.
