@@ -4,7 +4,6 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -272,7 +271,7 @@ public class EmbeddedDiskProcessTask extends AbstractTask {
                 TaggedInputStream tis = null;
                 try (InputStream is = item.getBufferedInputStream()) {
                     tis = new TaggedInputStream(is);
-                    Files.copy(tis, imageFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                    IOUtil.copyInputStreamToPath(tis, imageFile.toPath());
                 } catch (IOException e) {
                     if (tis == null || tis.isCauseOf(e)) {
                         logger.warn("Error reading item {} ({} bytes): {}", item.getPath(), item.getLength(), e.toString());

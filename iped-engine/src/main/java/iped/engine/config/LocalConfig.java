@@ -12,6 +12,7 @@ import java.util.Random;
 
 import org.slf4j.Logger;
 
+import iped.utils.IOUtil;
 import iped.utils.UTF8Properties;
 
 public class LocalConfig extends AbstractPropertiesConfigurable {
@@ -91,6 +92,8 @@ public class LocalConfig extends AbstractPropertiesConfigurable {
         }
 
         numThreads = properties.getIntProperty(NUM_THREADS, Runtime.getRuntime().availableProcessors(), DEFAULT_VAL);
+        IOUtil.setNumCopyThreads(numThreads);
+
         indexTempOnSSD = properties.getBooleanProperty(TEMP_ON_SSD, indexTempOnSSD);
         outputOnSSD = properties.getBooleanProperty(OUTPUT_ON_SSD, outputOnSSD);
 
