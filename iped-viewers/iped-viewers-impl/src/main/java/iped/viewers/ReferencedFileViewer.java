@@ -31,8 +31,8 @@ import iped.viewers.localization.Messages;
 
 public class ReferencedFileViewer extends AbstractViewer {
 
-    private static final String REFERENCE_NOT_FOUND = Messages.getString("ReferenceViewer.FileNotFound");
-    private static final String REFERENCE_NOT_SUPPORTED = Messages.getString("ReferenceViewer.NotSupported");
+    private static final String REFERENCE_NOT_FOUND = Messages.getString("ReferenceViewer.FileNotFound") + " ";
+    private static final String REFERENCE_NOT_SUPPORTED = Messages.getString("ReferenceViewer.NotSupported") + " ";
 
     private JLabel typeNotSupported;
 

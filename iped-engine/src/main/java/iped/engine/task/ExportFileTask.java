@@ -58,6 +58,7 @@ import org.apache.commons.compress.compressors.gzip.GzipCompressorOutputStream;
 import org.apache.commons.compress.compressors.gzip.GzipParameters;
 import org.apache.commons.compress.utils.SeekableInMemoryByteChannel;
 import org.apache.commons.io.IOUtils;
+import org.apache.commons.io.input.CloseShieldInputStream;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.LogManager;
@@ -423,7 +424,7 @@ public class ExportFileTask extends AbstractTask {
                 try {
                     Files.createDirectories(destFile.getParent());
                     tmpFile =  Files.createTempFile(destFile.getParent(), "viewFile", ".tmp");
-                    Files.copy(viewFile.toPath(), tmpFile, StandardCopyOption.REPLACE_EXISTING);
+                    IOUtil.copyFileToPath(viewFile.toPath(), tmpFile);
                     Files.move(tmpFile, destFile, StandardCopyOption.REPLACE_EXISTING);
                     evidence.setHasPreview(false);
                     evidence.setViewFile(destFile.toFile());
@@ -474,7 +475,8 @@ public class ExportFileTask extends AbstractTask {
                         Path tmpFile = null;
                         try {
                             tmpFile =  Files.createTempFile(destFile.getParent(), "viewFile", ".tmp");
-                            Files.copy(inputStream, tmpFile, StandardCopyOption.REPLACE_EXISTING);
+                            // the stream is closed by the repository
+                            IOUtil.copyInputStreamToPath(CloseShieldInputStream.wrap(inputStream), tmpFile);
                             Files.move(tmpFile, destFile, StandardCopyOption.REPLACE_EXISTING);
                             evidence.setHasPreview(false);
                             evidence.setViewFile(destFile.toFile());

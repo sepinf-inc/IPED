@@ -36,6 +36,8 @@ import org.apache.tika.sax.ContentHandlerDecorator;
 import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
 
+import iped.utils.ChildProcessArgs;
+
 class ForkServer implements Runnable {
 
     public static final byte ERROR = -1;
@@ -77,6 +79,10 @@ class ForkServer implements Runnable {
      *             if the server could not be started
      */
     public static void main(String[] args) throws Exception {
+        // values of system properties encoded by ForkParser if the command line
+        // would change them
+        ChildProcessArgs.decodeAllSystemProperties();
+
         long serverPulseMillis = Long.parseLong(args[0]);
         long serverParseTimeoutMillis = Long.parseLong(args[1]);
         long serverWaitTimeoutMillis = Long.parseLong(args[2]);

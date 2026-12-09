@@ -87,7 +87,6 @@
                             <goal>run</goal>
                         </goals>
                         <configuration>
-                            <exportAntProperties>true</exportAntProperties>
                             <target>
                                 <!-- ${release.dir} refers to the parent project, which is not resolved here -->
                                 <property name="bundled.jre.dir" location="${project.build.directory}/../../target/release/iped-${project.version}/jre" />
@@ -100,7 +99,30 @@
                                     <istrue value="${bundled.jre.skip}" />
                                 </condition>
                                 <delete dir="${bundled.jre.outdated.dir}" />
+                                <!-- passed to maven by the read-jre-check execution below: exportAntProperties
+                                     would warn about every maven property, as the ant project has them all -->
+                                <propertyfile file="${project.build.directory}/bundled-jre.properties">
+                                    <entry key="bundled.jre.skip" value="${bundled.jre.skip}" />
+                                </propertyfile>
                             </target>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>properties-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>read-jre-check</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>read-project-properties</goal>
+                        </goals>
+                        <configuration>
+                            <files>
+                                <file>${project.build.directory}/bundled-jre.properties</file>
+                            </files>
                         </configuration>
                     </execution>
                 </executions>
@@ -659,6 +681,25 @@
                 						<include>ThirdParty.txt</include>
                 						<include>ReleaseNotes.txt</include>
             						</includes>
+                                </resource>
+                            </resources>
+                        </configuration>
+                    </execution>
+                    <!-- COPY FILES ADDED TO THE BUNDLED JRE (e.g. lib/fontconfig.properties). In the package
+                         phase and declared after download-jre: check-jre deletes an outdated jre folder and
+                         download-jre unpacks a new one, so files copied before would be lost. -->
+                    <execution>
+                        <id>copy-jre-files</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>copy-resources</goal>
+                        </goals>
+                        <configuration>
+                            <outputDirectory>${release.dir}/jre</outputDirectory>
+                            <resources>
+                                <resource>
+                                    <directory>${resources.dir}/jre</directory>
+                                    <filtering>false</filtering>
                                 </resource>
                             </resources>
                         </configuration>

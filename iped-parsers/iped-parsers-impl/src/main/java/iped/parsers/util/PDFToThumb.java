@@ -20,6 +20,8 @@ import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.rendering.PDFRenderer;
 
+import iped.utils.ChildProcessArgs;
+
 public class PDFToThumb implements Closeable {
 
     // using volatile to allow closing from other threads
@@ -71,6 +73,9 @@ public class PDFToThumb implements Closeable {
     }
 
     public static void main(String[] args) {
+        // the file path and item name are encoded by DocThumbTask if the command
+        // line would change them
+        args = ChildProcessArgs.decodeArgs(args);
         String itemInfo = args[2];
         boolean debug = Boolean.valueOf(args[3]);
         try (PDFToThumb pdfThumb = new PDFToThumb()) {
