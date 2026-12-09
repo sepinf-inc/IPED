@@ -19,7 +19,7 @@ public class UTF8Properties extends Properties {
 
     private static final long serialVersionUID = -8198271272010610933L;
 
-    private static final String infoMsg =  "\nThis value must be an integer! Accepted suffixes are K, M, G and T (powers of 1024).";
+    private static final String infoMsg =  "\nThis value must be an integer!\nAccepted suffixes are K, M, G and T (powers of 1024).";
 
     public synchronized void load(File file) throws IOException {
         BufferedReader in = new BufferedReader(new InputStreamReader(new FileInputStream(file), "UTF-8"));
