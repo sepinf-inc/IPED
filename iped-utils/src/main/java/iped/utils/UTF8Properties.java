@@ -19,8 +19,6 @@ public class UTF8Properties extends Properties {
 
     private static final long serialVersionUID = -8198271272010610933L;
 
-    private static final String infoMsg =  "\nThis value must be an integer!\nAccepted suffixes are K, M, G and T (powers of 1024).";
-
     public synchronized void load(File file) throws IOException {
         BufferedReader in = new BufferedReader(new InputStreamReader(new FileInputStream(file), "UTF-8"));
         String str = null;
@@ -61,15 +59,7 @@ public class UTF8Properties extends Properties {
     }
 
     public int getIntProperty(String key) {
-        String val = getProperty(key);
-        if (val == null || val.isBlank()) {
-            throw new IllegalArgumentException("Missing required integer property: " + key);
-        }
-        try {
-            return SizeParser.parseInt(val);
-        } catch (NumberFormatException | ArithmeticException e) {
-            throw new IllegalArgumentException("Invalid integer property '" + key + "': " + val + infoMsg, e);
-        }
+        return parseInt(key, getRequiredProperty(key, "integer"));
     }
 
     public int getIntProperty(String key, int defaultValue) {
@@ -77,11 +67,7 @@ public class UTF8Properties extends Properties {
         if (val == null || val.isBlank()) {
             return defaultValue;
         }
-        try {
-            return SizeParser.parseInt(val);
-        } catch (NumberFormatException | ArithmeticException e) {
-            throw new IllegalArgumentException("Invalid integer property '" + key + "': " + val + infoMsg, e);
-        }
+        return parseInt(key, val);
     }
 
     public int getIntProperty(String key, int defaultValue, String ignore) {
@@ -89,23 +75,11 @@ public class UTF8Properties extends Properties {
         if (val == null || val.isBlank() || val.trim().equalsIgnoreCase(ignore)) {
             return defaultValue;
         }
-        try {
-            return SizeParser.parseInt(val);
-        } catch (NumberFormatException | ArithmeticException e) {
-            throw new IllegalArgumentException("Invalid integer property '" + key + "': " + val + infoMsg, e);
-        }
+        return parseInt(key, val);
     }
 
     public long getLongProperty(String key) {
-        String val = getProperty(key);
-        if (val == null || val.isBlank()) {
-            throw new IllegalArgumentException("Missing required long property: " + key);
-        }
-        try {
-            return SizeParser.parseLong(val);
-        } catch (NumberFormatException | ArithmeticException e) {
-            throw new IllegalArgumentException("Invalid long property '" + key + "': " + val + infoMsg, e);
-        }
+        return parseLong(key, getRequiredProperty(key, "long"));
     }
 
     public long getLongProperty(String key, long defaultValue) {
@@ -113,19 +87,39 @@ public class UTF8Properties extends Properties {
         if (val == null || val.isBlank()) {
             return defaultValue;
         }
+        return parseLong(key, val);
+    }
+
+    private String getRequiredProperty(String key, String type) {
+        String val = getProperty(key);
+        if (val == null || val.isBlank()) {
+            throw new IllegalArgumentException("Missing required " + type + " property: " + key);
+        }
+        return val;
+    }
+
+    private static int parseInt(String key, String val) {
         try {
-            return SizeParser.parseLong(val);
+            return SizeParser.parseInt(val);
         } catch (NumberFormatException | ArithmeticException e) {
-            throw new IllegalArgumentException("Invalid long property '" + key + "': " + val + infoMsg, e);
+            throw invalidValue(key, e);
         }
     }
 
-    public boolean getBooleanProperty(String key) {
-        String val = getProperty(key);
-        if (val == null || val.isBlank()) {
-            throw new IllegalArgumentException("Missing required boolean property: " + key);
+    private static long parseLong(String key, String val) {
+        try {
+            return SizeParser.parseLong(val);
+        } catch (NumberFormatException | ArithmeticException e) {
+            throw invalidValue(key, e);
         }
-        return Boolean.parseBoolean(val.trim());
+    }
+
+    private static IllegalArgumentException invalidValue(String key, RuntimeException cause) {
+        return new IllegalArgumentException("Invalid value of property '" + key + "': " + cause.getMessage(), cause);
+    }
+
+    public boolean getBooleanProperty(String key) {
+        return Boolean.parseBoolean(getRequiredProperty(key, "boolean").trim());
     }
 
     public boolean getBooleanProperty(String key, boolean defaultValue) {
