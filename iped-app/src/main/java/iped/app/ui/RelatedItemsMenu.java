@@ -28,15 +28,11 @@ public class RelatedItemsMenu extends JPopupMenu implements ActionListener {
 
     private static final long serialVersionUID = 1L;
 
-    private final BaseTableModel model;
-    private final JTable table;
     private final ArrayList<IItemId> highlightedIds;
 
     private final JMenuItem checkHighlighted, uncheckHighlighted, exportHighlighted, openExternally;
 
     public RelatedItemsMenu(BaseTableModel model, JTable table) {
-        this.model = model;
-        this.table = table;
         this.highlightedIds = model.getSelectedItemIds(table);
 
         checkHighlighted = createItem(highlightedLabel("MenuClass.CheckHighlighted"));
@@ -48,7 +44,7 @@ public class RelatedItemsMenu extends JPopupMenu implements ActionListener {
         exportHighlighted = createItem(highlightedLabel("MenuClass.ExportHighlighted"));
         addSeparator();
         openExternally = createItem(Messages.getString("RelatedItemsMenu.OpenExternally"));
-        openExternally.setEnabled(table.getSelectedRowCount() == 1);
+        openExternally.setEnabled(highlightedIds.size() == 1);
     }
 
     /**
@@ -116,15 +112,14 @@ public class RelatedItemsMenu extends JPopupMenu implements ActionListener {
             setChecked(e.getSource() == checkHighlighted);
 
         } else if (e.getSource() == exportHighlighted) {
-            File dir = new MenuListener(null).chooseExportFolder();
+            File dir = MenuListener.chooseExportFolder();
             if (dir != null) {
                 new CopyFiles(dir, highlightedIds).execute();
             }
 
         } else if (e.getSource() == openExternally) {
-            int row = table.getSelectedRow();
-            if (row != -1) {
-                ExternalFileOpen.open(model.getLuceneId(table.convertRowIndexToModel(row)));
+            if (highlightedIds.size() == 1) {
+                ExternalFileOpen.open(App.get().appCase.getLuceneId(highlightedIds.get(0)));
             }
         }
     }
