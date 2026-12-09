@@ -46,6 +46,7 @@ import java.util.Queue;
 import java.util.Set;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.LongConsumer;
 
 import javax.swing.JOptionPane;
 
@@ -384,6 +385,10 @@ public class IOUtil {
     private static final int STREAM_READ_SIZE = 1 << 16;
     private static final int LARGE_STREAM_READ_SIZE = 1 << 20;
 
+    // Size of each transfer delegated to the OS when the progress of the copy is reported. Small enough to report
+    // it often when the destination is slow, splitting the transfer in pieces of this size had no measurable cost.
+    private static final long TRANSFER_PROGRESS_SIZE = 8 << 20;
+
     private static int getMaxPooledCopyBuffers(int numThreads) {
         return Math.max(MIN_COPY_BUFFERS, numThreads / THREADS_PER_COPY_BUFFER);
     }
@@ -438,6 +443,17 @@ public class IOUtil {
      *             destination is left incomplete.
      */
     public static void copyInputStreamToPath(InputStream in, Path out) throws IOException {
+        copyInputStreamToPath(in, out, null);
+    }
+
+    /**
+     * Same as {@link #copyInputStreamToPath(InputStream, Path)}, reporting the
+     * progress of the copy.
+     * 
+     * @param progress
+     *            receives the number of bytes copied so far, may be null
+     */
+    public static void copyInputStreamToPath(InputStream in, Path out, LongConsumer progress) throws IOException {
         try (InputStream src = in;
                 FileChannel destChannel = FileChannel.open(out, StandardOpenOption.CREATE, StandardOpenOption.WRITE,
                         StandardOpenOption.TRUNCATE_EXISTING)) {
@@ -445,6 +461,7 @@ public class IOUtil {
             try {
                 // readNBytes() does not call available(), which is slow for files in the network
                 byte[] block = new byte[STREAM_READ_SIZE];
+                long copied = 0;
                 int read;
                 while ((read = src.readNBytes(block, 0, block.length)) > 0) {
                     if (Thread.currentThread().isInterrupted()) {
@@ -454,6 +471,9 @@ public class IOUtil {
                         writeFully(destChannel, buffer);
                     }
                     buffer.put(block, 0, read);
+                    if (progress != null) {
+                        progress.accept(copied += read);
+                    }
                     if (read == STREAM_READ_SIZE && block.length == STREAM_READ_SIZE) {
                         // not a small file
                         block = new byte[LARGE_STREAM_READ_SIZE];
@@ -481,9 +501,23 @@ public class IOUtil {
      * later is not copied.
      */
     public static void copyFileToPath(Path in, Path out) throws IOException {
+        copyFileToPath(in, out, null);
+    }
+
+    /**
+     * Same as {@link #copyFileToPath(Path, Path)}, reporting the progress of the
+     * copy.
+     * 
+     * @param progress
+     *            receives the number of bytes copied so far, may be null. It is not
+     *            called when the blocks of the file are cloned on Windows, and
+     *            starts again from the beginning if the copy has to be redone
+     *            with another method.
+     */
+    public static void copyFileToPath(Path in, Path out, LongConsumer progress) throws IOException {
         if (SystemUtils.IS_OS_WINDOWS) {
             if (!WindowsBlockCloner.clone(in, out)) {
-                copyFileWithBuffer(in, out);
+                copyFileWithBuffer(in, out, progress);
             }
             return;
         }
@@ -494,11 +528,16 @@ public class IOUtil {
             long size = srcChannel.size();
             long position = 0;
             while (position < size) {
-                long transferred = srcChannel.transferTo(position, size - position, destChannel);
+                // the OS only returns after each transfer, so it is split to report the progress
+                long count = progress == null ? size - position : Math.min(size - position, TRANSFER_PROGRESS_SIZE);
+                long transferred = srcChannel.transferTo(position, count, destChannel);
                 if (transferred <= 0) {
                     break;
                 }
                 position += transferred;
+                if (progress != null) {
+                    progress.accept(position);
+                }
             }
             // some virtual files (e.g. in procfs) have content but report an empty size
             copied = size > 0 && position == size;
@@ -513,12 +552,12 @@ public class IOUtil {
         }
         if (!copied) {
             // also reached if the transfer ended before the expected size
-            copyFileWithBuffer(in, out);
+            copyFileWithBuffer(in, out, progress);
         }
     }
 
     // reads until the end of the file, straight into the copy buffer
-    private static void copyFileWithBuffer(Path in, Path out) throws IOException {
+    private static void copyFileWithBuffer(Path in, Path out, LongConsumer progress) throws IOException {
         try (FileChannel srcChannel = FileChannel.open(in, StandardOpenOption.READ);
                 FileChannel destChannel = FileChannel.open(out, StandardOpenOption.CREATE, StandardOpenOption.WRITE,
                         StandardOpenOption.TRUNCATE_EXISTING)) {
@@ -527,10 +566,15 @@ public class IOUtil {
                 // asking for much more than a small file has makes its read slower
                 int blockSize = (int) Math.clamp(srcChannel.size(), MIN_FILE_READ_SIZE, buffer.capacity());
                 buffer.limit(blockSize);
+                long copied = 0;
                 // interrupting the thread closes the channels and ends the copy with an exception
                 while (srcChannel.read(buffer) != -1) {
+                    copied += buffer.position();
                     writeFully(destChannel, buffer);
                     buffer.limit(blockSize);
+                    if (progress != null) {
+                        progress.accept(copied);
+                    }
                 }
             } finally {
                 releaseCopyBuffer(buffer);
@@ -544,13 +588,25 @@ public class IOUtil {
      * {@link #copyFileToPath(Path, Path)}. Otherwise the item stream is copied.
      */
     public static void copyItemToPath(IItemReader item, Path out) throws IOException {
+        copyItemToPath(item, out, null);
+    }
+
+    /**
+     * Same as {@link #copyItemToPath(IItemReader, Path)}, reporting the progress of
+     * the copy.
+     * 
+     * @param progress
+     *            receives the number of bytes copied so far, may be null, see
+     *            {@link #copyFileToPath(Path, Path, LongConsumer)}
+     */
+    public static void copyItemToPath(IItemReader item, Path out, LongConsumer progress) throws IOException {
         File file = hasFile(item) && item.getIdInDataSource() != null ? getFile(item) : null;
         if (file != null && file.isFile()) {
-            copyFileToPath(file.toPath(), out);
+            copyFileToPath(file.toPath(), out, progress);
             return;
         }
         try (InputStream in = item.getBufferedInputStream()) {
-            copyInputStreamToPath(in, out);
+            copyInputStreamToPath(in, out, progress);
         }
     }
 

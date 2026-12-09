@@ -18,8 +18,6 @@
  */
 package iped.app.ui;
 
-import java.beans.PropertyChangeEvent;
-import java.beans.PropertyChangeListener;
 import java.io.BufferedOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -28,7 +26,7 @@ import java.io.InputStream;
 import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
 
-import javax.swing.ProgressMonitor;
+import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
 
 import org.apache.commons.compress.archivers.zip.X000A_NTFS;
@@ -44,13 +42,14 @@ import com.google.common.hash.HashingOutputStream;
 import iped.data.IItem;
 import iped.engine.data.ItemId;
 
-public class ExportFilesToZip extends SwingWorker<Boolean, Integer> implements PropertyChangeListener {
+public class ExportFilesToZip extends SwingWorker<Boolean, Integer> {
 
     private static Logger LOGGER = LoggerFactory.getLogger(ExportFilesToZip.class);
 
     ArrayList<ItemId> uniqueIds;
     File file, subdir;
-    ProgressMonitor progressMonitor;
+    private final CopyProgressDialog progressDialog;
+    private static final int PROGRESS_BLOCK_SIZE = 1 << 20;
     HashingOutputStream hos;
     volatile boolean error;
 
@@ -58,24 +57,32 @@ public class ExportFilesToZip extends SwingWorker<Boolean, Integer> implements P
         this.file = file;
         this.uniqueIds = uniqueIds;
 
-        progressMonitor = new ProgressMonitor(App.get(), "", "", 0, uniqueIds.size()); //$NON-NLS-1$ //$NON-NLS-2$
-        this.addPropertyChangeListener(this);
+        progressDialog = new CopyProgressDialog(App.get(), Messages.getString("MenuClass.ExportCheckedToZip"), uniqueIds.size(),
+                Messages.getString("ExportFilesToZip.Copying"), Messages.getString("ExportFilesToZip.from"), () -> cancel(false));
     }
 
     @Override
     protected Boolean doInBackground() {
 
-        if (!file.getName().toLowerCase().endsWith(".zip")) //$NON-NLS-1$
-            file = new File(file.getAbsolutePath() + ".zip"); //$NON-NLS-1$
+        if (!file.getName().toLowerCase().endsWith(".zip"))
+            file = new File(file.getAbsolutePath() + ".zip");
 
-        LOGGER.info("Exporting files to " + file.getAbsolutePath()); //$NON-NLS-1$
+        LOGGER.info("Exporting files to " + file.getAbsolutePath());
+
+        if (!uniqueIds.isEmpty()) {
+            // Show the progress window before copying the first file, as this operation may
+            // take a long time.
+            SwingUtilities.invokeLater(progressDialog::start);
+            progressDialog.setTotalSize(CopyFiles.getTotalSize(uniqueIds));
+        }
 
         try {
             BufferedOutputStream bos = new BufferedOutputStream(new FileOutputStream(file));
             hos = new HashingOutputStream(Hashing.md5(), bos);
             ZipArchiveOutputStream zaos = new ZipArchiveOutputStream(hos);
 
-            byte[] buf = new byte[8 * 1024 * 1024];
+            // smaller than the buffer of the item stream, to report the progress more often
+            byte[] buf = new byte[PROGRESS_BLOCK_SIZE];
             int subdir = 0;
             int progress = 0;
 
@@ -100,13 +107,17 @@ public class ExportFilesToZip extends SwingWorker<Boolean, Integer> implements P
 
                 zaos.putArchiveEntry(entry);
 
-                LOGGER.info("Exporting file " + e.getPath()); //$NON-NLS-1$
+                LOGGER.info("Exporting file " + e.getPath());
+
+                progressDialog.startFile(dstName, e.getLength() != null ? e.getLength() : -1);
 
                 try (InputStream in = e.getBufferedInputStream()) {
                     int len = 0;
+                    long copied = 0;
                     while ((len = in.read(buf)) != -1 && !this.isCancelled())
                         try {
                             zaos.write(buf, 0, len);
+                            progressDialog.setFileCopied(copied += len);
                         } catch (IOException e0) {
                             e0.printStackTrace();
                             ExportFileTree.showErrorMessage(e0);
@@ -119,7 +130,8 @@ public class ExportFilesToZip extends SwingWorker<Boolean, Integer> implements P
 
                 zaos.closeArchiveEntry();
 
-                this.firePropertyChange("progress", progress, ++progress); //$NON-NLS-1$
+                progress++;
+                progressDialog.endFile();
 
                 if (this.isCancelled()) {
                     break;
@@ -177,25 +189,13 @@ public class ExportFilesToZip extends SwingWorker<Boolean, Integer> implements P
 
     @Override
     protected void done() {
+        progressDialog.close();
         if (hos != null && !error) {
             String hash = hos.hash().toString().toUpperCase();
-            LOGGER.info("MD5 of " + file.getAbsolutePath() + ": " + hash); //$NON-NLS-1$ //$NON-NLS-2$
+            LOGGER.info("MD5 of " + file.getAbsolutePath() + ": " + hash);
             ExportFileTree.appendHashSuffixIfTriageMode(hash, file);
             HashDialog dialog = new HashDialog(hash);
             dialog.setVisible(true);
-        }
-    }
-
-    @Override
-    public void propertyChange(PropertyChangeEvent evt) {
-        if ("progress" == evt.getPropertyName()) {
-            int progress = (Integer) evt.getNewValue();
-            progressMonitor.setProgress(progress);
-            progressMonitor.setNote(Messages.getString("ExportFilesToZip.Copying") + " " + progress + " "
-                    + Messages.getString("ExportFilesToZip.from") + " " + uniqueIds.size());
-        }
-        if (progressMonitor.isCanceled()) {
-            this.cancel(false);
         }
     }
 }
