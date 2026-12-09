@@ -22,7 +22,6 @@ import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
 import java.util.ArrayList;
 
 import javax.swing.JFileChooser;
@@ -41,9 +40,10 @@ public class CopyFiles extends SwingWorker<Boolean, Integer> implements Property
 
     private static Logger LOGGER = LoggerFactory.getLogger(CopyFiles.class);
 
-    ArrayList<IItemId> uniqueIds;
-    File dir, subdir;
-    ProgressMonitor progressMonitor;
+    private final ArrayList<IItemId> uniqueIds;
+    private final File dir;
+    private File subdir;
+    private final ProgressMonitor progressMonitor;
 
     public CopyFiles(File dir, ArrayList<IItemId> uniqueIds) {
         this.dir = dir;
@@ -54,28 +54,23 @@ public class CopyFiles extends SwingWorker<Boolean, Integer> implements Property
         this.addPropertyChangeListener(this);
     }
 
-    private String addExtension(String srcName, String dstName) {
-        int srcExtIndex;
-        if ((srcExtIndex = srcName.lastIndexOf('.')) > -1) {
-            String srcExt = srcName.substring(srcExtIndex);
-            if (!dstName.endsWith(srcExt)) {
-                if (srcName.endsWith(".[AD]" + srcExt)) { //$NON-NLS-1$
-                    srcExt = ".[AD]" + srcExt; //$NON-NLS-1$
-                }
-                dstName += srcExt;
-            }
-        }
-        return dstName;
-    }
-
     @Override
     protected Boolean doInBackground() throws Exception {
 
-        LOGGER.info("Exporting files to " + dir.getAbsolutePath()); //$NON-NLS-1$
+        LOGGER.info("Exporting files to " + dir.getAbsolutePath());
         dir.mkdirs();
+
+        if (!uniqueIds.isEmpty()) {
+            // Show the progress window before copying the first file, as this operation may
+            // take a long time.
+            progressMonitor.setMillisToDecideToPopup(0);
+            progressMonitor.setMillisToPopup(0);
+            firePropertyChange("progress", -1, 0);
+        }
 
         int progress = 0, subdirCount = 1;
         for (IItemId item : uniqueIds) {
+            File dst = null;
             try {
                 if (progress % 1000 == 0 && progress > 0) {
                     do {
@@ -85,9 +80,8 @@ public class CopyFiles extends SwingWorker<Boolean, Integer> implements Property
 
                 IItem e = App.get().appCase.getItemByItemId(item);
                 String dstName = Util.getValidFilename(Util.getNameWithTrueExt(e));
-                InputStream in = e.getBufferedInputStream();
 
-                File dst = new File(subdir, dstName);
+                dst = new File(subdir, dstName);
                 int num = 1;
                 while (dst.exists()) {
                     dst = new File(subdir, Util.concat(dstName, num++));
@@ -95,20 +89,25 @@ public class CopyFiles extends SwingWorker<Boolean, Integer> implements Property
 
                 LOGGER.info("Exporting file " + e.getPath()); //$NON-NLS-1$
 
-                IOUtil.copyInputStreamToPath(in, dst.toPath());
-
-                in.close();
+                IOUtil.copyItemToPath(e, dst.toPath());
 
                 if (e.getModDate() != null)
                     dst.setLastModified(e.getModDate().getTime());
 
             } catch (IOException e1) {
+                if (this.isCancelled()) {
+                    // the copy was interrupted by the user: the incomplete file is removed
+                    if (dst != null) {
+                        dst.delete();
+                    }
+                    break;
+                }
                 e1.printStackTrace();
                 ExportFileTree.showErrorMessage(e1);
                 break;
             }
 
-            this.firePropertyChange("progress", progress, ++progress); //$NON-NLS-1$
+            this.firePropertyChange("progress", progress, ++progress);
 
             if (this.isCancelled()) {
                 break;

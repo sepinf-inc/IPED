@@ -205,10 +205,8 @@ public class ExportFileTree extends CancelableWorker {
             } else {
                 LOGGER.info("Exporting file " + item.getPath()); //$NON-NLS-1$
 
-                try (InputStream in = item.getBufferedInputStream()) {
-                    dst = getNonExistingFile(dst);
-                    IOUtil.copyInputStreamToPath(in, dst.toPath());
-                }
+                dst = getNonExistingFile(dst);
+                IOUtil.copyItemToPath(item, dst.toPath());
             }
 
             if (item.getModDate() != null)
