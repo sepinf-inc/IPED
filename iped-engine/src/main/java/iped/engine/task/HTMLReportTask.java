@@ -800,8 +800,8 @@ public class HTMLReportTask extends AbstractTask {
 
         StringBuilder p = new StringBuilder();
         p.append("<table width=\"100%\">\n"); //$NON-NLS-1$
-        p.append("<tr><td>" + Messages.getString("HTMLReportTask.Page") + " %PAG%" //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-                + Messages.getString("HTMLReportTask.of") + "%TOTPAG%</td>"); //$NON-NLS-1$ //$NON-NLS-2$
+        p.append("<tr><td>" + Messages.getString("HTMLReportTask.Page") + " %PAG%" + " "
+                + Messages.getString("HTMLReportTask.of") + " " + "%TOTPAG%</td>");
         replace(p, "%PAG%", String.valueOf(pag)); //$NON-NLS-1$
         replace(p, "%TOTPAG%", String.valueOf(totPags)); //$NON-NLS-1$
         if (totPags > 1) {
@@ -1071,8 +1071,8 @@ public class HTMLReportTask extends AbstractTask {
 
     private void addPageControl(int page, int np, StringBuilder sb) {
         StringBuilder sp = new StringBuilder();
-        sp.append("<table width=\"100%\"><tr><td>" + Messages.getString("HTMLReportTask.Page") + " ").append(page) //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-                .append(Messages.getString("HTMLReportTask.of")).append(np).append("</td>"); //$NON-NLS-1$ //$NON-NLS-2$
+        sp.append("<table width=\"100%\"><tr><td>" + Messages.getString("HTMLReportTask.Page") + " ").append(page)
+                .append(" ").append(Messages.getString("HTMLReportTask.of")).append(" ").append(np).append("</td>");
 
         if (page > 1) {
             sp.append("<td><a href=\"").append(pageName(1)) //$NON-NLS-1$

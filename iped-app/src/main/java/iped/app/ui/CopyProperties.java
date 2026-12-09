@@ -129,16 +129,13 @@ public class CopyProperties extends SwingWorker<Boolean, Integer> implements Pro
 
     @Override
     public void propertyChange(PropertyChangeEvent evt) {
-
         if (progressMonitor.isCanceled()) {
             this.cancel(true);
-        } else if ("progress" == evt.getPropertyName()) { //$NON-NLS-1$
+        } else if ("progress" == evt.getPropertyName()) {
             int progress = (Integer) evt.getNewValue();
             progressMonitor.setProgress(progress);
-            progressMonitor.setNote(Messages.getString("CopyProperties.Copying") + progress //$NON-NLS-1$
-                    + Messages.getString("CopyProperties.from") + total); //$NON-NLS-1$
+            progressMonitor.setNote(Messages.getString("CopyProperties.Copying") + " " + progress + " "
+                    + Messages.getString("CopyProperties.from") + " " + total);
         }
-
     }
-
 }

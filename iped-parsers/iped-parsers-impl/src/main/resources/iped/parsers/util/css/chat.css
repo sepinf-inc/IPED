@@ -139,7 +139,7 @@ div.edit {
 	align-items:center;
 	justify-content:space-between;
 	box-sizing:border-box;
-	padding:1px 1px;
+	padding:1px;
 }
 
 .nav-controls {
@@ -241,7 +241,7 @@ div.edit {
 	background-color:#ffffff;
 	border-bottom:2px solid #e5e5e5;
 	display:block;
-	padding:6px 6px;
+	padding:6px;
 	position:relative;
 }
 
@@ -356,14 +356,14 @@ div:target {
 	background:#F0F4F2;
 	border-left:4px solid #B1CBBE;
 	border-radius:5px;
-	padding:1px 3px 1px 3px;
+	padding:3px 5px;
 }
 
 .quoteTo {
 	background:#D7F2D0;
 	border-left:4px solid #8AAB81;
 	border-radius:5px;
-	padding:1px 3px 1px 3px;
+	padding:3px 5px;
 }
 
 .quoteUser {
@@ -621,7 +621,7 @@ div:target {
 	visibility:hidden;
 	color:#000000;
 	border-radius:6px;
-	padding:10% 10%;
+	padding:10%;
 	position:absolute;
 	z-index:1;
 	font-size:small;
@@ -647,6 +647,11 @@ div:target {
 
 #conversation .reaction:hover {
 	background-color:#eeeeff;
+}
+
+#conversation .reaction img.customEmoji {
+	height:18px;
+	vertical-align:middle;
 }
 
 #conversation .fwd {

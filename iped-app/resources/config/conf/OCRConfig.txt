@@ -15,10 +15,10 @@ skipKnownFiles = true
 pageSegMode = 1
 
 # Minimum file size (bytes) to submit to OCR
-minFileSize2OCR = 1000
+minFileSize2OCR = 1K
 
 # Maximum file size (bytes) to submit to OCR
-maxFileSize2OCR = 200000000
+maxFileSize2OCR = 200M
 
 # Resolution (DPI) for PDF-to-image conversion. Increase if the document's fonts are small.
 pdfToImgResolution = 250
