@@ -19,7 +19,6 @@ import javax.swing.JPanel;
 import javax.swing.JProgressBar;
 import javax.swing.SwingConstants;
 import javax.swing.Timer;
-import javax.swing.UIManager;
 import javax.swing.WindowConstants;
 
 import iped.localization.LocaleResolver;
@@ -91,6 +90,8 @@ public class CopyProgressDialog extends JDialog {
     private final ArrayDeque<long[]> speedSamples = new ArrayDeque<>();
 
     /**
+     * @param title
+     *            localized title of the window
      * @param copyingText
      *            localized "Copying", shown as "Copying 3 of 10"
      * @param ofText
@@ -98,15 +99,15 @@ public class CopyProgressDialog extends JDialog {
      * @param onCancel
      *            called when the user cancels or closes the window
      */
-    public CopyProgressDialog(Frame owner, int numFiles, String copyingText, String ofText, Runnable onCancel) {
-        super(owner, UIManager.getString("ProgressMonitor.progressText"), false);
+    public CopyProgressDialog(Frame owner, String title, int numFiles, String copyingText, String ofText, Runnable onCancel) {
+        super(owner, title, false);
         this.numFiles = numFiles;
         this.copyingText = copyingText;
         this.ofText = ofText;
         sizeFormat.setMinimumFractionDigits(1);
         sizeFormat.setMaximumFractionDigits(1);
 
-        JButton cancelButton = new JButton(UIManager.getString("OptionPane.cancelButtonText"));
+        JButton cancelButton = new JButton(Messages.getString("Cancel"));
         cancelButton.addActionListener(e -> onCancel.run());
         setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
         addWindowListener(new WindowAdapter() {

@@ -57,8 +57,8 @@ public class ExportFilesToZip extends SwingWorker<Boolean, Integer> {
         this.file = file;
         this.uniqueIds = uniqueIds;
 
-        progressDialog = new CopyProgressDialog(App.get(), uniqueIds.size(), Messages.getString("ExportFilesToZip.Copying"),
-                Messages.getString("ExportFilesToZip.from"), () -> cancel(false));
+        progressDialog = new CopyProgressDialog(App.get(), Messages.getString("MenuClass.ExportCheckedToZip"), uniqueIds.size(),
+                Messages.getString("ExportFilesToZip.Copying"), Messages.getString("ExportFilesToZip.from"), () -> cancel(false));
     }
 
     @Override

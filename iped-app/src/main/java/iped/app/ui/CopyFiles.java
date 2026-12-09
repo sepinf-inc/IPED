@@ -52,8 +52,8 @@ public class CopyFiles extends SwingWorker<Boolean, Integer> {
         this.subdir = dir;
         this.uniqueIds = uniqueIds;
 
-        progressDialog = new CopyProgressDialog(App.get(), uniqueIds.size(), Messages.getString("ExportFiles.Copying"),
-                Messages.getString("ExportFiles.of"), () -> cancel(true));
+        progressDialog = new CopyProgressDialog(App.get(), Messages.getString("MenuClass.ExportItens"), uniqueIds.size(),
+                Messages.getString("ExportFiles.Copying"), Messages.getString("ExportFiles.of"), () -> cancel(true));
     }
 
     @Override
