@@ -65,6 +65,7 @@ public class SubitemTableModel extends BaseTableModel {
 
     @Override
     public void onListItemsResultsComplete() {
-        App.get().subitemDock.setTitleText(LocalizedFormat.format(results.getLength()) + Messages.getString("SubitemTableModel.Subitens"));
+        App.get().subitemDock.setTitleText(
+                LocalizedFormat.format(results.getLength()) + " " + Messages.getString("SubitemTableModel.Subitens"));
     }
 }

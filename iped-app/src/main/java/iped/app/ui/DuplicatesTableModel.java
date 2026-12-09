@@ -68,7 +68,8 @@ public class DuplicatesTableModel extends BaseTableModel {
 
     @Override
     public void onListItemsResultsComplete() {
-        App.get().duplicateDock.setTitleText(results.getLength() + Messages.getString("DuplicatesTableModel.Duplicates"));
+        App.get().duplicateDock
+                .setTitleText(results.getLength() + " " + Messages.getString("DuplicatesTableModel.Duplicates"));
     }
 
     @Override

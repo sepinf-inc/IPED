@@ -123,8 +123,8 @@ public class KeywordListImporter extends CancelableWorker {
             JOptionPane.showMessageDialog(null, Messages.getString("KeywordListImporter.SyntaxError") + errorTerms); //$NON-NLS-1$
         }
 
-        JOptionPane.showMessageDialog(null, Messages.getString("KeywordListImporter.Msg.1") + result.size() //$NON-NLS-1$
-                + Messages.getString("KeywordListImporter.Msg.2") + keywords.size()); //$NON-NLS-1$
+        JOptionPane.showMessageDialog(null, Messages.getString("KeywordListImporter.Msg.1") + " " + result.size() + " "
+                + Messages.getString("KeywordListImporter.Msg.2") + " " + keywords.size());
     }
 
 }

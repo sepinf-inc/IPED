@@ -163,7 +163,7 @@ public class TextParser extends CancelableWorker implements ITextParser {
     @Override
     public void done() {
 
-        App.get().hitsDock.setTitleText(LocalizedFormat.format(hits.size()) + Messages.getString("TextParserListener.hits")); //$NON-NLS-1$
+        App.get().hitsDock.setTitleText(LocalizedFormat.format(hits.size()) + " " + Messages.getString("TextParserListener.hits"));
         if (progressMonitor != null) {
             progressMonitor.close();
         }

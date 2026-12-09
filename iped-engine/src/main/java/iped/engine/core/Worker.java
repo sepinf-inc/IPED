@@ -124,13 +124,12 @@ public class Worker extends Thread {
     private void initTasks() throws Exception {
         for (AbstractTask task : tasks) {
             if (this.getName().equals(workerNamePrefix + 0)) {
-                LOGGER.info("Starting " + task.getName()); //$NON-NLS-1$
-                UIPropertyListenerProvider.getInstance().firePropertyChange("mensagem", "", //$NON-NLS-1$ //$NON-NLS-2$
-                        Messages.getString("Worker.Starting") + task.getName()); //$NON-NLS-1$
+                LOGGER.info("Starting " + task.getName());
+                UIPropertyListenerProvider.getInstance().firePropertyChange("mensagem", "",
+                        Messages.getString("Worker.Starting") + " " + task.getName());
             }
             task.init(ConfigurationManager.get());
         }
-
     }
 
     private void finishTasks() throws Exception {
