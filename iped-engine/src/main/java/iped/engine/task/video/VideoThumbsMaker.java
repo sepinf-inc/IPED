@@ -15,7 +15,6 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -28,6 +27,7 @@ import javax.script.ScriptEngine;
 import javax.script.ScriptEngineManager;
 import javax.script.ScriptException;
 
+import iped.utils.IOUtil;
 import iped.utils.ImageUtil;
 
 import org.bytedeco.javacpp.Loader;
@@ -152,7 +152,7 @@ public class VideoThumbsMaker {
                         System.err.println("Using temp file = " + subTmpFile); //$NON-NLS-1$
                     }
                     try {
-                        Files.copy(inOrg.toPath(), subTmpFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                        IOUtil.copyFileToPath(inOrg.toPath(), subTmpFile.toPath());
                         in = subTmpFile;
                         cmds.set(cmds.size() - 1, in.getPath());
                         step--;

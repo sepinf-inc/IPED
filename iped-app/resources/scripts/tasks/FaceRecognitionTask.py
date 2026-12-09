@@ -172,9 +172,8 @@ class FaceRecognitionTask:
         global maxProcesses, firstInstance
         # load configuration properties
         extraProps = taskConfig.getConfiguration()
-        numProcs = extraProps.getProperty(numFaceRecognitionProcessesProp)
-        if firstInstance and numProcs is not None:
-            maxProcesses = int(numProcs)
+        if firstInstance and extraProps.getProperty(numFaceRecognitionProcessesProp) is not None:
+            maxProcesses = extraProps.getIntProperty(numFaceRecognitionProcessesProp)
         firstInstance = False
         
         # configure embedded python path on windows
@@ -182,22 +181,19 @@ class FaceRecognitionTask:
             global bin
             bin = os.path.join(ipedRoot, 'python', 'pythonw')
         
-        numProcs = extraProps.getProperty(numFaceRecognitionProcessesProp)
-        if maxProcesses is None and numProcs is not None:
-            maxProcesses = int(numProcs)
-        maxResolution = extraProps.getProperty(maxResolutionProp)
+        if maxProcesses is None and extraProps.getProperty(numFaceRecognitionProcessesProp) is not None:
+            maxProcesses = extraProps.getIntProperty(numFaceRecognitionProcessesProp)
+
         global max_size, detection_model, up_sampling, min_size
-        if maxResolution is not None:
-            max_size = int(maxResolution)
+        if extraProps.getProperty(maxResolutionProp) is not None:
+            max_size = extraProps.getIntProperty(maxResolutionProp)
         faceDetectionModel = extraProps.getProperty(faceDetectionModelProp)
         if faceDetectionModel is not None:
             detection_model = faceDetectionModel
-        upSampling = extraProps.getProperty(upSamplingProp)
-        if upSampling is not None:
-            up_sampling = int(upSampling)
-        minSize = extraProps.getProperty(minSizeProp)
-        if minSize is not None:
-            min_size = int(minSize)
+        if extraProps.getProperty(upSamplingProp) is not None:
+            up_sampling = extraProps.getIntProperty(upSamplingProp)
+        if extraProps.getProperty(minSizeProp) is not None:
+            min_size = extraProps.getIntProperty(minSizeProp)
         
         createProcessQueue()
         return
