@@ -19,6 +19,8 @@ public class UTF8Properties extends Properties {
 
     private static final long serialVersionUID = -8198271272010610933L;
 
+    private static final String infoMsg =  "\nThis value must be an integer! Accepted suffixes are K, M, G and T (powers of 1024).";
+
     public synchronized void load(File file) throws IOException {
         BufferedReader in = new BufferedReader(new InputStreamReader(new FileInputStream(file), "UTF-8"));
         String str = null;
@@ -66,7 +68,7 @@ public class UTF8Properties extends Properties {
         try {
             return SizeParser.parseInt(val);
         } catch (NumberFormatException | ArithmeticException e) {
-            throw new IllegalArgumentException("Invalid integer property '" + key + "': " + val, e);
+            throw new IllegalArgumentException("Invalid integer property '" + key + "': " + val + infoMsg, e);
         }
     }
 
@@ -78,7 +80,7 @@ public class UTF8Properties extends Properties {
         try {
             return SizeParser.parseInt(val);
         } catch (NumberFormatException | ArithmeticException e) {
-            throw new IllegalArgumentException("Invalid integer property '" + key + "': " + val, e);
+            throw new IllegalArgumentException("Invalid integer property '" + key + "': " + val + infoMsg, e);
         }
     }
 
@@ -90,7 +92,7 @@ public class UTF8Properties extends Properties {
         try {
             return SizeParser.parseInt(val);
         } catch (NumberFormatException | ArithmeticException e) {
-            throw new IllegalArgumentException("Invalid integer property '" + key + "': " + val, e);
+            throw new IllegalArgumentException("Invalid integer property '" + key + "': " + val + infoMsg, e);
         }
     }
 
@@ -102,7 +104,7 @@ public class UTF8Properties extends Properties {
         try {
             return SizeParser.parseLong(val);
         } catch (NumberFormatException | ArithmeticException e) {
-            throw new IllegalArgumentException("Invalid long property '" + key + "': " + val, e);
+            throw new IllegalArgumentException("Invalid long property '" + key + "': " + val + infoMsg, e);
         }
     }
 
@@ -114,7 +116,7 @@ public class UTF8Properties extends Properties {
         try {
             return SizeParser.parseLong(val);
         } catch (NumberFormatException | ArithmeticException e) {
-            throw new IllegalArgumentException("Invalid long property '" + key + "': " + val, e);
+            throw new IllegalArgumentException("Invalid long property '" + key + "': " + val + infoMsg, e);
         }
     }
 
