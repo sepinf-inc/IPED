@@ -11,10 +11,7 @@ public class TempFileTaskConfig extends AbstractTaskPropertiesConfig {
 
     @Override
     public void processProperties(UTF8Properties properties) {
-        String value = properties.getProperty("maxFileSize");
-        if (value != null && !value.isBlank()) {
-            maxFileSize = Long.valueOf(value.trim());
-        }
+        maxFileSize = properties.getLongProperty("maxFileSize", maxFileSize);
     }
 
     @Override

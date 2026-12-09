@@ -42,8 +42,8 @@ public class PythonParser extends AbstractParser {
 
     public static final String PYTHON_PARSERS_FOLDER = "PYTHON_PARSERS_FOLDER";
 
-    public static final String JEP_NOT_FOUND = Messages.getString("PythonModule.JepNotFound");
-    public static final String DISABLED = Messages.getString("PythonModule.ModuleDisabled");
+    public static final String JEP_NOT_FOUND = Messages.getString("PythonModule.JepNotFound") + " ";
+    public static final String DISABLED = " " + Messages.getString("PythonModule.ModuleDisabled") + " ";
     public static final String SEE_MANUAL = Messages.getString("PythonModule.SeeManual");
 
     /**
