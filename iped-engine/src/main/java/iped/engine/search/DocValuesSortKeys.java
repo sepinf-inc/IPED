@@ -655,28 +655,94 @@ public class DocValuesSortKeys {
     }
 
     /**
-     * Ranks documents by their tuples of value ranks, rank of the first i values at
-     * step i. Only documents with values take part.
+     * Ranks documents by their tuples of value ranks. The documents with values are
+     * sorted by their first value, then each group of documents with the same
+     * values so far is sorted by the next value, as long as some document of the
+     * group has one: the work is bounded by the values of the documents still tied,
+     * not by the longest tuple of the index (a document can have thousands of
+     * values).
      */
     private static int[] rankTuples(int[] count, int[] offsets, int[] values, int maxLen) {
         int maxDoc = count.length;
         int[] docs = IntStream.range(0, maxDoc).filter(d -> count[d] > 0).toArray();
         int n = docs.length;
-        int[] r = new int[n];
-        IntStream.range(0, n).parallel().forEach(i -> r[i] = values[offsets[docs[i]]]);
-        long[] key = new long[n];
-        for (int p = 1; p < maxLen; p++) {
-            int pos = p;
-            IntStream.range(0, n).parallel().forEach(i -> {
-                int d = docs[i];
-                key[i] = ((long) r[i] << 32) | (count[d] > pos ? values[offsets[d] + pos] + 1 : 0);
-            });
-            int[] next = denseRanks(key);
-            System.arraycopy(next, 0, r, 0, n);
+        long[] packed = new long[n];
+        IntStream.range(0, n).parallel().forEach(i -> packed[i] = ((long) values[offsets[docs[i]]] << 32) | docs[i]);
+        Arrays.parallelSort(packed);
+        checkInterrupted();
+        int[] order = new int[n];
+        // groupStart[i]: the document at order[i] has other values than the
+        // previous one
+        boolean[] groupStart = new boolean[n];
+        IntStream.range(0, n).parallel().forEach(i -> {
+            order[i] = (int) packed[i];
+            groupStart[i] = i == 0 || (packed[i] >>> 32) != (packed[i - 1] >>> 32);
+        });
+        int[][] groups = tiedGroups(new int[] { 0 }, new int[] { n }, groupStart, order, count, 1);
+        for (int pos = 1; groups[0].length > 0; pos++) {
+            int p = pos;
+            int[] from = groups[0], to = groups[1];
+            IntStream.range(0, from.length).parallel()
+                    .forEach(g -> sortGroup(from[g], to[g], p, packed, order, groupStart, count, offsets, values));
+            checkInterrupted();
+            groups = tiedGroups(from, to, groupStart, order, count, pos + 1);
         }
         int[] ranks = new int[maxDoc];
-        IntStream.range(0, n).parallel().forEach(i -> ranks[docs[i]] = r[i] + 1);
+        int rank = 0;
+        for (int i = 0; i < n; i++) {
+            if (groupStart[i]) {
+                rank++;
+            }
+            ranks[order[i]] = rank;
+        }
         return ranks;
+    }
+
+    /** Sorts the tied documents order[from, to) by their value at pos. */
+    private static void sortGroup(int from, int to, int pos, long[] packed, int[] order, boolean[] groupStart,
+            int[] count, int[] offsets, int[] values) {
+        for (int i = from; i < to; i++) {
+            int d = order[i];
+            long key = count[d] > pos ? values[offsets[d] + pos] + 1L : 0;
+            packed[i] = (key << 32) | d;
+        }
+        if (to - from > 1 << 16) {
+            Arrays.parallelSort(packed, from, to);
+        } else {
+            Arrays.sort(packed, from, to);
+        }
+        for (int i = from; i < to; i++) {
+            order[i] = (int) packed[i];
+            if (i > from && (packed[i] >>> 32) != (packed[i - 1] >>> 32)) {
+                groupStart[i] = true;
+            }
+        }
+    }
+
+    /**
+     * Returns the groups of the given ranges that are still tied: more than one
+     * document, some of them with a value at pos.
+     */
+    private static int[][] tiedGroups(int[] from, int[] to, boolean[] groupStart, int[] order, int[] count, int pos) {
+        IntStream.Builder starts = IntStream.builder(), ends = IntStream.builder();
+        for (int g = 0; g < from.length; g++) {
+            int start = from[g];
+            boolean hasValue = false;
+            for (int i = from[g]; i <= to[g]; i++) {
+                if (i == to[g] || (i > start && groupStart[i])) {
+                    if (i - start > 1 && hasValue) {
+                        starts.add(start);
+                        ends.add(i);
+                    }
+                    start = i;
+                    hasValue = false;
+                }
+                if (i < to[g] && count[order[i]] > pos) {
+                    hasValue = true;
+                }
+            }
+        }
+        return new int[][] { starts.build().toArray(), ends.build().toArray() };
     }
 
     // ---------------------------------------------------------------------

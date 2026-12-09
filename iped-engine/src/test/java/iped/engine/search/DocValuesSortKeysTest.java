@@ -113,8 +113,23 @@ public class DocValuesSortKeysTest {
         return doc;
     }
 
+    private static int docCount;
+
     private static Document randomDoc(Random random, String[] namePool) {
         Document doc = new Document();
+        // long tuples: shared prefixes of different depths, equal tuples,
+        // tuples that are prefixes of others and one document with 700 values
+        int n = docCount++;
+        int longTuple = n == 1234 ? 700 : n % 7 == 0 ? 20 + n % 40 : 0;
+        for (int i = 0; i < longTuple; i++) {
+            doc.add(new SortedSetDocValuesField("recipients", new BytesRef(String.format("p%04d", i))));
+        }
+        if (longTuple > 0 && n % 3 == 0) {
+            doc.add(new SortedSetDocValuesField("recipients", new BytesRef("r" + random.nextInt(5))));
+        }
+        for (int i = longTuple == 0 ? random.nextInt(4) : 0; i > 0; i--) {
+            doc.add(new SortedSetDocValuesField("recipients", new BytesRef("r" + random.nextInt(100000))));
+        }
         if (random.nextInt(10) > 0) {
             String name = random.nextInt(3) == 0 ? namePool[random.nextInt(namePool.length)]
                     : randomString(random) + random.nextInt(100000);
@@ -326,6 +341,13 @@ public class DocValuesSortKeysTest {
     public void testSortedSetManyValues() throws IOException {
         // too many values for an int: ranked value by value
         checkField(multiCase, "dates", "dates", Type.SORTED_SET);
+    }
+
+    @Test
+    public void testSortedSetLongTuples() throws IOException {
+        // too many values for a mixed radix number: groups of tied documents are
+        // refined value by value
+        checkField(multiCase, "recipients", "recipients", Type.SORTED_SET);
     }
 
     @Test
