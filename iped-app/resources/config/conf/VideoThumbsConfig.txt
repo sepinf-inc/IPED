@@ -48,4 +48,4 @@ enableVideoThumbsOriginalDimension = false
 
 # Upper bound for width/height dimensions used when extracting video frames.
 # This applies to and takes precedence over all options above.
-maxDimensionSize = 1K
+maxDimensionSize = 1024
