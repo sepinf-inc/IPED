@@ -18,17 +18,20 @@
  */
 package iped.app.ui;
 
-import java.beans.PropertyChangeEvent;
-import java.beans.PropertyChangeListener;
 import java.io.File;
-import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.OutputStreamWriter;
+import java.nio.charset.StandardCharsets;
+import java.text.NumberFormat;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.TimeZone;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.atomic.AtomicBoolean;
 
-import javax.swing.ProgressMonitor;
+import javax.swing.JOptionPane;
 import javax.swing.SwingWorker;
+import javax.swing.Timer;
 
 import org.apache.lucene.document.Document;
 
@@ -36,33 +39,80 @@ import iped.data.IItemId;
 import iped.engine.lucene.analysis.CategoryTokenizer;
 import iped.engine.task.index.IndexItem;
 import iped.engine.util.Util;
+import iped.localization.LocaleResolver;
 import iped.utils.DateUtil;
 
-public class CopyProperties extends SwingWorker<Boolean, Integer> implements PropertyChangeListener {
+public class CopyProperties extends SwingWorker<Boolean, Integer> {
+
+    // the progress window is shown only if the export takes longer than this
+    private static final int PROGRESS_DELAY_MILLIS = 500;
 
     ArrayList<Integer> uniqueIds;
     ArrayList<String> fields;
-    ProgressMonitor progressMonitor;
+    private final CopyProgressDialog progressDialog;
+    private final Timer showProgress;
     File file;
-    int total;
-    
+    // rows written to the file, shown at the end
+    private volatile int exportedItems;
+    // set by the worker thread when the file is complete
+    private volatile HashedOutputFile result;
+    // set by the first of the two: the cancel or the end of the file
+    private final AtomicBoolean ended = new AtomicBoolean();
+
     public CopyProperties(File file, ArrayList<Integer> uniqueIds, ArrayList<String> fields) {
         this.file = file;
         this.uniqueIds = uniqueIds;
         this.fields = fields;
-        this.total = uniqueIds.size();
 
-        progressMonitor = new ProgressMonitor(App.get(), "", "", 0, total); //$NON-NLS-1$ //$NON-NLS-2$
-        this.addPropertyChangeListener(this);
+        progressDialog = new CopyProgressDialog(App.get(), Messages.getString("CopyProperties.Title"), uniqueIds.size(),
+                Messages.getString("CopyProperties.Copying"), Messages.getString("CopyProperties.from"), Messages.getString("CopyProperties.ConfirmCancel"),
+                this::cancelExport);
+        progressDialog.setItemsOnly();
+        progressDialog.setDestination(file.getName(), file.getAbsoluteFile().getParentFile());
+        showProgress = new Timer(PROGRESS_DELAY_MILLIS, e -> progressDialog.start());
+        showProgress.setRepeats(false);
+        showProgress.start();
+    }
+
+    private void cancelExport() {
+        // too late if the file was already written to the end: its result is shown
+        if (ended.compareAndSet(false, true)) {
+            cancel(false);
+        }
     }
 
     @Override
     protected Boolean doInBackground() throws Exception {
 
-        FileOutputStream fos = new FileOutputStream(file);
-        OutputStreamWriter writer = new OutputStreamWriter(fos, "UTF-8"); //$NON-NLS-1$
-        byte[] utf8bom = { (byte) 0xEF, (byte) 0xBB, (byte) 0xBF };
-        fos.write(utf8bom);
+        // nothing is removed if the file can not be created
+        HashedOutputFile output = new HashedOutputFile(file);
+        boolean complete = false;
+        try {
+            byte[] utf8bom = { (byte) 0xEF, (byte) 0xBB, (byte) 0xBF };
+            output.getStream().write(utf8bom);
+            OutputStreamWriter writer = new OutputStreamWriter(output.getStream(), StandardCharsets.UTF_8);
+            writeItems(writer);
+            writer.flush();
+            if (!this.isCancelled()) {
+                output.finish();
+                if (ended.compareAndSet(false, true)) {
+                    // the export can not be cancelled anymore
+                    output.commit();
+                    complete = true;
+                    result = output;
+                }
+            }
+
+        } finally {
+            if (!complete) {
+                // the export was cancelled or failed
+                output.discard();
+            }
+        }
+        return null;
+    }
+
+    private void writeItems(OutputStreamWriter writer) throws IOException {
 
         if (fields == null || fields.isEmpty()) {
             fields = new ArrayList<String>();
@@ -76,12 +126,14 @@ public class CopyProperties extends SwingWorker<Boolean, Integer> implements Pro
         }
         writer.write("\r\n"); //$NON-NLS-1$
 
-        int progress = 0;
-        App app = App.get();
         SimpleDateFormat df = new SimpleDateFormat(Messages.getString("CopyProperties.CSVDateFormat")); //$NON-NLS-1$
         df.setTimeZone(TimeZone.getTimeZone("GMT")); //$NON-NLS-1$
         for (Integer docId : uniqueIds) {
-            this.firePropertyChange("progress", progress, ++progress); //$NON-NLS-1$
+            // waits while the user is asked to confirm the cancel
+            progressDialog.awaitPause();
+            progressDialog.itemDone();
+            // an item that can not be read is left out, but an error writing the file ends the export
+            StringBuilder row = new StringBuilder();
             try {
                 Document doc = App.get().appCase.storedFields().document(docId);
                 for (int col = 0; col < fields.size(); col++) {
@@ -111,31 +163,49 @@ public class CopyProperties extends SwingWorker<Boolean, Integer> implements Pro
                     }
 
                     String escapedVal = value.replace("\"", "\"\"").replaceAll("\r|\n", " "); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$
-                    writer.write("\"" + escapedVal + "\"" + Messages.getString("CopyProperties.CSVDelimiter")); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+                    row.append("\"" + escapedVal + "\"" + Messages.getString("CopyProperties.CSVDelimiter"));
                 }
-                writer.write("\r\n"); //$NON-NLS-1$
+                row.append("\r\n");
 
             } catch (Exception e1) {
                 e1.printStackTrace();
+                continue;
             }
+            writer.write(row.toString());
+            exportedItems = exportedItems + 1;
 
             if (this.isCancelled()) {
                 break;
             }
         }
-        writer.close();
-        return null;
     }
 
     @Override
-    public void propertyChange(PropertyChangeEvent evt) {
-        if (progressMonitor.isCanceled()) {
-            this.cancel(true);
-        } else if ("progress" == evt.getPropertyName()) {
-            int progress = (Integer) evt.getNewValue();
-            progressMonitor.setProgress(progress);
-            progressMonitor.setNote(Messages.getString("CopyProperties.Copying") + " " + progress + " "
-                    + Messages.getString("CopyProperties.from") + " " + total);
+    protected void done() {
+        showProgress.stop();
+        progressDialog.close();
+        if (this.isCancelled()) {
+            return;
         }
+        try {
+            get();
+
+        } catch (InterruptedException e) {
+            return;
+
+        } catch (ExecutionException e) {
+            e.getCause().printStackTrace();
+            ExportFileTree.showError(e.getCause());
+            return;
+        }
+        if (result == null) {
+            // cancelled when it was ending
+            return;
+        }
+        ExportResultPanel panel = ExportResultPanel.forFile(file);
+        panel.addRow(Messages.getString("CopyProperties.ResultItems"), NumberFormat.getIntegerInstance(LocaleResolver.getLocale()).format(exportedItems));
+        result.addHashRows(panel);
+        panel.show(Messages.getString("CopyProperties.ResultTitle"), JOptionPane.INFORMATION_MESSAGE);
     }
+
 }
