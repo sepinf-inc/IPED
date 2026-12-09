@@ -17,9 +17,6 @@ import iped.utils.UTF8Properties;
 
 public class LocalConfig extends AbstractPropertiesConfigurable {
 
-    /**
-     * 
-     */
     private static final long serialVersionUID = 1L;
 
     public static final String CONFIG_FILE = "LocalConfig.txt"; //$NON-NLS-1$
@@ -94,32 +91,11 @@ public class LocalConfig extends AbstractPropertiesConfigurable {
             ipedTemp.mkdirs();
         }
 
-        value = properties.getProperty(NUM_THREADS); // $NON-NLS-1$
-        if (value != null) {
-            value = value.trim();
-        }
-        if (value != null && !value.equalsIgnoreCase(DEFAULT_VAL)) { // $NON-NLS-1$
-            numThreads = Integer.valueOf(value);
-        } else {
-            numThreads = Runtime.getRuntime().availableProcessors();
-        }
+        numThreads = properties.getIntProperty(NUM_THREADS, Runtime.getRuntime().availableProcessors(), DEFAULT_VAL);
         IOUtil.setNumCopyThreads(numThreads);
 
-        value = properties.getProperty(TEMP_ON_SSD); // $NON-NLS-1$
-        if (value != null) {
-            value = value.trim();
-        }
-        if (value != null && !value.isEmpty()) {
-            indexTempOnSSD = Boolean.valueOf(value);
-        }
-
-        value = properties.getProperty(OUTPUT_ON_SSD); // $NON-NLS-1$
-        if (value != null) {
-            value = value.trim();
-        }
-        if (value != null && !value.isEmpty()) {
-            outputOnSSD = Boolean.valueOf(value);
-        }
+        indexTempOnSSD = properties.getBooleanProperty(TEMP_ON_SSD, indexTempOnSSD);
+        outputOnSSD = properties.getBooleanProperty(OUTPUT_ON_SSD, outputOnSSD);
 
         if (outputOnSSD || !indexTempOnSSD || Boolean.valueOf(System.getProperty(SYS_PROP_APPEND)))
             indexTemp = null;

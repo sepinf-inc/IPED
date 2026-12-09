@@ -1,2 +1,2 @@
 randomOrder = false
-maxQueueSize = 100000
+maxQueueSize = 100K
