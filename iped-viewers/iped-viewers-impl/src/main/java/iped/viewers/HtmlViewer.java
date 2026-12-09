@@ -639,6 +639,44 @@ public class HtmlViewer extends AbstractViewer {
         return sb.toString();
     }
 
+    /**
+     * Returns a script that scrolls again to the element while the page finishes
+     * loading, because the content is scrolled as soon as it is written and images
+     * loaded later move the element. It stops when the user interacts with the
+     * page or another position is requested.
+     */
+    private String keepPositionWhileLoading(String var) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("(function(e){");
+        // cancels the previous request
+        sb.append("  var token = window.ipedScrollToken = {};");
+        sb.append("  var pending = [];");
+        sb.append("  for (var i = 0; i < document.images.length; i++) {");
+        sb.append("    if (!document.images[i].complete) pending.push(document.images[i]);");
+        sb.append("  }");
+        sb.append("  if (pending.length == 0 && document.readyState == 'complete') return;");
+        sb.append("  var timer = 0;");
+        sb.append("  function again(){");
+        sb.append("    if (window.ipedScrollToken !== token || timer) return;");
+        // many images may load at once
+        sb.append("    timer = setTimeout(function(){");
+        sb.append("      timer = 0;");
+        sb.append("      if (window.ipedScrollToken === token) {").append(scrollToCenter("e")).append("}");
+        sb.append("    }, 30);");
+        sb.append("  }");
+        sb.append("  for (var i = 0; i < pending.length; i++) {");
+        sb.append("    pending[i].addEventListener('load', again);");
+        sb.append("    pending[i].addEventListener('error', again);");
+        sb.append("  }");
+        sb.append("  window.addEventListener('load', again);");
+        sb.append("  if (!window.ipedScrollStop) {");
+        sb.append("    window.ipedScrollStop = function(){ window.ipedScrollToken = null; };");
+        sb.append("    ['wheel', 'mousedown', 'keydown'].forEach(function(t){ window.addEventListener(t, window.ipedScrollStop, true); });");
+        sb.append("  }");
+        sb.append("})(").append(var).append(");");
+        return sb.toString();
+    }
+
     protected void scrollToPosition() {
         boolean done = false;
         boolean exception = false;
@@ -649,6 +687,7 @@ public class HtmlViewer extends AbstractViewer {
                         + "  var el = document.getElementById(\"" + idToScroll + "\");"
                         + "  if(el != null){"
                         + "    " + scrollToCenter("el")
+                        + "    " + keepPositionWhileLoading("el")
                         + "    " + highlightTemporarily("el")
                         + "    return true;"
                         + "  }"
@@ -666,6 +705,7 @@ public class HtmlViewer extends AbstractViewer {
                         + "    var p = el.closest('[id]');"
                         + "    if (p != null && p != document.body && p != document.documentElement) el = p;"
                         + "    " + scrollToCenter("el")
+                        + "    " + keepPositionWhileLoading("el")
                         + "    " + highlightTemporarily("el")
                         + "    return true;"
                         + "  }"
