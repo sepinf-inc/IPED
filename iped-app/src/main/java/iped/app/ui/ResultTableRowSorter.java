@@ -19,18 +19,23 @@
 package iped.app.ui;
 
 import java.awt.Dialog;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CancellationException;
 import java.util.stream.Collectors;
 
 import javax.swing.RowSorter;
+import javax.swing.SortOrder;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import iped.app.ui.parallelsorter.ParallelTableRowSorter;
+import iped.engine.search.DocValuesSortKeys;
+import iped.search.IMultiSearchResult;
 import iped.viewers.api.CancelableWorker;
 import iped.viewers.api.events.RowSorterTableDataChange;
 import iped.viewers.util.ProgressDialog;
@@ -74,6 +79,51 @@ public class ResultTableRowSorter extends ParallelTableRowSorter<ResultTableSort
     @Override
     protected boolean useToString(int column) {
         return false;
+    }
+
+    /**
+     * Sorts by int keys of the rows instead of comparing them (#1079).
+     */
+    @Override
+    protected int[] sortModelIndexes(int[] modelIndexes, SortKey[] sortKeys) {
+        try {
+            IMultiSearchResult results = App.get().ipedResult;
+            List<int[]> keys = new ArrayList<>();
+            List<Boolean> desc = new ArrayList<>();
+            for (SortKey sortKey : sortKeys) {
+                if (sortKey.getSortOrder() == SortOrder.UNSORTED) {
+                    // model order breaks the ties
+                    break;
+                }
+                RowComparator comparator = (RowComparator) getComparator(sortKey.getColumn());
+                int[] columnKeys = comparator.getSortKeys(results, modelIndexes);
+                if (columnKeys == null) {
+                    return null;
+                }
+                keys.add(columnKeys);
+                desc.add(sortKey.getSortOrder() == SortOrder.DESCENDING);
+            }
+            if (keys.isEmpty()) {
+                return modelIndexes;
+            }
+            boolean[] reverse = new boolean[desc.size()];
+            for (int i = 0; i < reverse.length; i++) {
+                reverse[i] = desc.get(i);
+            }
+            int[] order = DocValuesSortKeys.sortRows(keys.toArray(new int[0][]), reverse);
+            int[] sorted = new int[order.length];
+            for (int i = 0; i < order.length; i++) {
+                sorted[i] = modelIndexes[order[i]];
+            }
+            return sorted;
+
+        } catch (CancellationException e) {
+            throw new RuntimeException(Messages.getString("RowComparator.SortCanceled"));
+
+        } catch (Exception e) {
+            logger.error("Error sorting by row keys, comparing rows instead", e);
+            return null;
+        }
     }
 
     /**
