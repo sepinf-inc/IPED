@@ -82,11 +82,10 @@ public class MenuListener implements ActionListener {
         this.menu = menu;
     }
 
-    private void setupFileChooser() {
+    private static void setupFileChooser() {
         if (fileChooser != null)
             return;
         fileChooser = new JFileChooser();
-        defaultFilter = fileChooser.getFileFilter();
         File moduleDir = App.get().appCase.getAtomicSourceBySourceId(0).getModuleDir();
         fileChooser.setCurrentDirectory(moduleDir.getParentFile());
 
@@ -102,9 +101,9 @@ public class MenuListener implements ActionListener {
      *
      * @return the selected folder, or null if the user cancelled
      */
-    File chooseExportFolder() {
+    static File chooseExportFolder() {
         setupFileChooser();
-        fileChooser.setFileFilter(defaultFilter);
+        fileChooser.setFileFilter(fileChooser.getAcceptAllFileFilter());
         fileChooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
         if (fileChooser.showSaveDialog(App.get()) == JFileChooser.APPROVE_OPTION) {
             return fileChooser.getSelectedFile();
@@ -333,7 +332,7 @@ public class MenuListener implements ActionListener {
                 }
             }
             setupFileChooser();
-            fileChooser.setFileFilter(defaultFilter);
+            fileChooser.setFileFilter(fileChooser.getAcceptAllFileFilter());
             fileChooser.setFileSelectionMode(JFileChooser.FILES_ONLY);
             fileChooser.setSelectedFile(new File(Messages.getString("ExportToZIP.DefaultName")));
             if (fileChooser.showSaveDialog(App.get()) == JFileChooser.APPROVE_OPTION) {
