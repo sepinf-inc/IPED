@@ -9,7 +9,7 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-import org.apache.commons.lang.ArrayUtils;
+import org.apache.commons.lang3.ArrayUtils;
 import org.apache.lucene.index.SortedDocValues;
 import org.apache.lucene.index.SortedSetDocValues;
 import org.apache.lucene.util.BytesRef;
@@ -287,7 +287,8 @@ public class MetadataSearch extends MetadataSearchable {
                     int doc = App.get().appCase.getLuceneId(item);
                     boolean adv = docValuesSet.advanceExact(doc);
                     long ord;
-                    while (adv && (ord = docValuesSet.nextOrd()) != SortedSetDocValues.NO_MORE_ORDS) {
+                    for (int ordIdx = 0, ordCnt = adv ? docValuesSet.docValueCount() : 0; ordIdx < ordCnt; ordIdx++) {
+                        ord = docValuesSet.nextOrd();
                         if (ordsToGet.contains((int) ord)) {
                             items.add(item);
                             scores.add(result.getScore(k));
@@ -644,7 +645,8 @@ public class MetadataSearch extends MetadataSearchable {
                     int doc = App.get().appCase.getLuceneId(item);
                     boolean adv = docValuesSet.advanceExact(doc);
                     long ord, prevOrd = -1;
-                    while (adv && (ord = docValuesSet.nextOrd()) != SortedSetDocValues.NO_MORE_ORDS) {
+                    for (int ordIdx = 0, ordCnt = adv ? docValuesSet.docValueCount() : 0; ordIdx < ordCnt; ordIdx++) {
+                        ord = docValuesSet.nextOrd();
                         if (prevOrd != ord)
                             valueCount[(int) ord]++;
                         prevOrd = ord;

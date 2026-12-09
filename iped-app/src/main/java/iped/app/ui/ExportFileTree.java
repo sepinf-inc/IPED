@@ -92,7 +92,7 @@ public class ExportFileTree extends CancelableWorker {
         try {
             String textQuery = "*:*"; //$NON-NLS-1$
             if (baseDocId != root.docId) {
-                Document doc = App.get().appCase.getReader().document(baseDocId);
+                Document doc = App.get().appCase.storedFields().document(baseDocId);
 
                 String id = doc.get(IndexItem.ID);
 
@@ -133,7 +133,7 @@ public class ExportFileTree extends CancelableWorker {
             parentCache.put(docId, exportedItem);
         } else {
             try {
-                Document doc = App.get().appCase.getReader().document(docId);
+                Document doc = App.get().appCase.storedFields().document(docId);
 
                 int parentDocId = root.docId;
                 String parentIdStr = doc.get(IndexItem.PARENTID);
@@ -223,12 +223,10 @@ public class ExportFileTree extends CancelableWorker {
 
         if (!isParent) {
             progressDialog.setProgress(++progress);
-            progressDialog.setNote(Messages.getString("ExportFileTree.Copied") + progress //$NON-NLS-1$
-                    + Messages.getString("ExportFileTree.from") + total); //$NON-NLS-1$
+            progressDialog.setNote(Messages.getString("ExportFileTree.Copied") + " " + progress + " "
+                    + Messages.getString("ExportFileTree.from") + " " + total);
         }
-
         return dst;
-
     }
 
     private String exportItemToZip(int docId, Object subdir, boolean isParent) {
@@ -292,15 +290,12 @@ public class ExportFileTree extends CancelableWorker {
             if (item != null)
                 item.dispose();
         }
-
         if (!isParent) {
             progressDialog.setProgress(++progress);
-            progressDialog.setNote(Messages.getString("ExportFileTree.Copied") + progress //$NON-NLS-1$
-                    + Messages.getString("ExportFileTree.from") + total); //$NON-NLS-1$
+            progressDialog.setNote(Messages.getString("ExportFileTree.Copied") + " " + progress + " "
+                    + Messages.getString("ExportFileTree.from") + " " + total);
         }
-
         return dst;
-
     }
 
     public static void showErrorMessage(final Exception e) {
@@ -308,7 +303,8 @@ public class ExportFileTree extends CancelableWorker {
             SwingUtilities.invokeAndWait(new Runnable() {
                 @Override
                 public void run() {
-                    JOptionPane.showMessageDialog(App.get(), Messages.getString("ExportFileTree.ExportError") + e.getMessage(), "Error", //$NON-NLS-2$
+                    JOptionPane.showMessageDialog(App.get(),
+                            Messages.getString("ExportFileTree.ExportError") + "\n" + e.getMessage(), "Error",
                             JOptionPane.ERROR_MESSAGE);
                 }
             });

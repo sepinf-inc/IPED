@@ -134,7 +134,7 @@ public class P2PBookmarker {
             SearchResult p2pItems = searcher.search();
             for (int i = 0; i < p2pItems.getLength(); i++) {
                 int luceneId = ipedSrc.getLuceneId(p2pItems.getId(i));
-                Document doc = ipedSrc.getReader().document(luceneId);
+                Document doc = ipedSrc.storedFields().document(luceneId);
                 String mediaType = doc.get(IndexItem.CONTENTTYPE);
                 P2PProgram program = lookupProgram(mediaType, p2pPrograms);
                 if (program == null) {
@@ -197,7 +197,7 @@ public class P2PBookmarker {
                 }
 
                 int labelId = ipedSrc.getBookmarks()
-                        .newBookmark(Messages.getString("P2PBookmarker.P2PBookmarkPrefix") + bookmarkSufix); //$NON-NLS-1$
+                        .newBookmark(Messages.getString("P2PBookmarker.P2PBookmarkPrefix") + " " + bookmarkSufix);
                 if (program.color != null) {
                     ipedSrc.getBookmarks().setBookmarkColor(labelId, program.color);
                 }

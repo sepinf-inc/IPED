@@ -68,7 +68,15 @@ def supported(item):
 def convertJavaByteArray(byteArray):
     global arrayConvTime
     t = time.time()
-    result =  bytes(b % 256 for b in byteArray)
+    if len(byteArray) == 0:
+        result = b''
+    else:
+        try:
+            # a direct buffer is exposed to python by the buffer protocol, what is much faster than converting byte by byte
+            result = bytes(memoryview(javaConverter.toDirectBuffer(byteArray)))
+        except Exception:
+            # IPED versions without the converter method
+            result = bytes(b % 256 for b in byteArray)
     arrayConvTime += time.time() - t
     return result
     
@@ -237,14 +245,15 @@ def videoScore(scores):
         weight *= mult
     if div > 0:
         sum /= div
-    return sum * 100
+    return float(sum * 100)
 
 def processImages(imageList, itemList):
     logger.debug('Processing batch of ' + str(len(imageList)) + " images.")
     preds = makePrediction(imageList)
     cache = caseData.getCaseObject('nsfw_score_cache')
     for i in range(len(itemList)):
-        score = preds[i][1] * 100
+        # a python float is always converted to a java Double, a numpy scalar depends on the jep and numpy versions
+        score = float(preds[i][1] * 100)
         itemList[i].setExtraAttribute('nsfw_nudity_score', score)
         cache.put(itemList[i].getHash(), score)
 

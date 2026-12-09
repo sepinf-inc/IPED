@@ -15,6 +15,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Supplier;
 
+import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.text.StringSubstitutor;
 import org.apache.commons.text.lookup.StringLookup;
 import org.apache.commons.text.lookup.StringLookupFactory;
@@ -75,21 +76,25 @@ public class ReportGenerator {
                 + "</head>\n" //$NON-NLS-1$
                 + "<body>\n"); //$NON-NLS-1$
 
-        if (contact.getAvatar() != null)
-            out.println("<img src=\"data:image/jpg;base64," + ChatUtil.encodeBase64(contact.getAvatar()) //$NON-NLS-1$
-                    + "\" width=\"112\"><br>"); //$NON-NLS-1$
-        out.println(Messages.getString("WhatsAppReport.ContactID") + format(contact.getId())); //$NON-NLS-1$
-        out.println("<br>" + Messages.getString("WhatsAppReport.DisplayName") + format(contact.getDisplayName())); //$NON-NLS-1$ //$NON-NLS-2$
-        out.println("<br>" + Messages.getString("WhatsAppReport.WAName") + format(contact.getWaName())); //$NON-NLS-1$ //$NON-NLS-2$
-        out.println("<br>" + Messages.getString("WhatsAppReport.GivenName") + format(contact.getGivenName())); //$NON-NLS-1$ //$NON-NLS-2$
-        out.println("<br>" + Messages.getString("WhatsAppReport.NickName") + format(contact.getNickName())); //$NON-NLS-1$ //$NON-NLS-2$
-        out.println("<br>" + Messages.getString("WhatsAppReport.SortName") + format(contact.getSortName())); //$NON-NLS-1$ //$NON-NLS-2$
-        out.println("<br>" + Messages.getString("WhatsAppReport.Status") + format(contact.getStatus())); //$NON-NLS-1$ //$NON-NLS-2$
+        if (contact.getAvatar() != null) {
+            out.println("<img src=\"data:image/jpg;base64," + ChatUtil.encodeBase64(contact.getAvatar())
+                    + "\" width=\"112\"><br>");
+        }
+        out.println(Messages.getString("WhatsAppReport.ContactID") + " " + format(contact.getId()));
+        out.println("<br>" + Messages.getString("WhatsAppReport.DisplayName") + " " + format(contact.getDisplayName()));
+        out.println("<br>" + Messages.getString("WhatsAppReport.WAName") + " " + format(contact.getWaName()));
+        out.println("<br>" + Messages.getString("WhatsAppReport.GivenName") + " " + format(contact.getGivenName()));
+        out.println("<br>" + Messages.getString("WhatsAppReport.NickName") + " " + format(contact.getNickName()));
+        out.println("<br>" + Messages.getString("WhatsAppReport.SortName") + " " + format(contact.getSortName()));
+        out.println("<br>" + Messages.getString("WhatsAppReport.Status") + " " + format(contact.getStatus()));
+        if (contact.getUsername() != null) {
+            out.println("<br>" + Messages.getString("WhatsAppReport.Username") + " " + format("@" + contact.getUsername()));
+        }
         if (contact.isDeleted()) {
-            out.println("<br><i>" + Messages.getString("WhatsAppReport.ContactDeleted") + "</i>"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+            out.println("<br><i>" + Messages.getString("WhatsAppReport.ContactDeleted") + "</i>");
         }
 
-        out.println("</body>\n</html>"); //$NON-NLS-1$
+        out.println("</body>\n</html>");
 
         out.flush();
         out.close();
@@ -114,9 +119,12 @@ public class ReportGenerator {
         if (account.getAvatar() != null)
             out.println("<img src=\"data:image/jpg;base64," + ChatUtil.encodeBase64(account.getAvatar()) //$NON-NLS-1$
                     + "\" width=\"112\"><br>"); //$NON-NLS-1$
-        out.println(Messages.getString("WhatsAppReport.AccountID") + format(account.getId())); //$NON-NLS-1$
-        out.println("<br>" + Messages.getString("WhatsAppReport.WAName") + format(account.getWaName())); //$NON-NLS-1$ //$NON-NLS-2$
-        out.println("<br>" + Messages.getString("WhatsAppReport.Status") + format(account.getStatus())); //$NON-NLS-1$ //$NON-NLS-2$
+        out.println(Messages.getString("WhatsAppReport.AccountID") + " " + format(account.getId()));
+        out.println("<br>" + Messages.getString("WhatsAppReport.WAName") + " " + format(account.getWaName()));
+        out.println("<br>" + Messages.getString("WhatsAppReport.Status") + " " + format(account.getStatus()));
+        if (account.getUsername() != null) {
+            out.println("<br>" + Messages.getString("WhatsAppReport.Username") + " " + format("@" + account.getUsername()));
+        }
 
         out.println("</body>\n</html>"); //$NON-NLS-1$
 
@@ -276,8 +284,8 @@ public class ReportGenerator {
 
         switch (message.getMessageType()) {
             case UNKNOWN_MESSAGE:
-                out.println("<div class=\"systemmessage\">"); //$NON-NLS-1$
-                out.println("<i>" + Messages.getString("WhatsAppReport.UnknownMessage") + " [ID: " + message.getId() //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+                out.println("<div class=\"systemmessage\">");
+                out.println("<i>" + Messages.getString("WhatsAppReport.UnknownMessage") + " [ID: " + message.getId()
                         + "]</i>");
                 break;
             case AI_RECEIVE_MESSAGES:
@@ -1411,7 +1419,7 @@ public class ReportGenerator {
 
     private void printQuote(PrintWriter out, Message message, WAContactsDirectory contactsDirectory,
             WAAccount account) {
-        String quoteClass = message.isFromMe() ? "quoteTo" : "quoteFrom";
+        String quoteClass = "quoteBlock " + (message.isFromMe() ? "quoteTo" : "quoteFrom");
         Message messageQuote = message.getMessageQuote();
 
         if (messageQuote != null) {
@@ -1770,20 +1778,23 @@ public class ReportGenerator {
                 if (contact != null) {
                     name = contact.getName();
                     if (number.endsWith(WAContact.lidSuffix)) {
-                        number = contact.getId(); 
+                        number = contact.getFullId();
                     }
                 }
                 if (number.endsWith(WAContact.waSuffix)) {
-                    number = number.substring(0, number.length() - WAContact.waSuffix.length());
+                    // displayed phone number has the "+" prefix
+                    number = "+" + number.substring(0, number.length() - WAContact.waSuffix.length());
+                } else if (number.contains("@")) {
+                    number = number.substring(0, number.indexOf('@'));
                 }
             }
         }
         name = name == null ? "" : name.trim();
         number = number == null || number.equals("0") ? "" : number.trim();
         if (!number.isEmpty()) {
-            if (name.isEmpty()) {
+            if (name.isEmpty() || StringUtils.removeStart(number, "+").equals(StringUtils.removeStart(name, "+"))) {
                 name = number;
-            } else if (!number.equals(name)) {
+            } else {
                 name += " (" + number + ")";
             }
         }

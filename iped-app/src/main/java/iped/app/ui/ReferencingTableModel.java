@@ -77,7 +77,7 @@ public class ReferencingTableModel extends BaseTableModel {
             return null;
         }
         try {
-            Document doc = App.get().appCase.getSearcher().doc(luceneId);
+            Document doc = App.get().appCase.storedFields().document(luceneId);
             String hash = doc.get(getReferenceHashField(refDoc.get(BasicProps.CONTENTTYPE)));
             return StringUtils.isBlank(hash) ? null : hash;
 

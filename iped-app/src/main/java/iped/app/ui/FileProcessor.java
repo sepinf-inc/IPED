@@ -88,7 +88,7 @@ public class FileProcessor extends CancelableWorker<Void, Void> implements IFile
 
         if (docId >= 0) {
             try {
-                doc = App.get().appCase.getSearcher().doc(docId);
+                doc = App.get().appCase.storedFields().document(docId);
 
                 String path = doc.get(IndexItem.PATH);
                 if (path.length() > STATUS_LENGTH) {
@@ -258,7 +258,7 @@ public class FileProcessor extends CancelableWorker<Void, Void> implements IFile
             return null;
         }
         if (chatLuceneId != lastChatLuceneId) {
-            Document chatDoc = App.get().appCase.getSearcher().doc(chatLuceneId);
+            Document chatDoc = App.get().appCase.storedFields().document(chatLuceneId);
             IItem chat = IndexItem.getItem(chatDoc, (IPEDSource) App.get().appCase.getAtomicSource(chatLuceneId), false);
             HtmlLinkViewer linkViewer = App.get().getViewerController().getHtmlLinkViewer();
             if (chat == null || chat.getMediaType() == null || !linkViewer.isSupportedType(chat.getMediaType().toString(), true)) {
