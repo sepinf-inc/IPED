@@ -38,8 +38,7 @@ import iped.engine.core.Manager;
 import iped.engine.data.IPEDMultiSource;
 import iped.engine.data.IPEDSource;
 import iped.engine.preview.PreviewRepositoryManager;
-import iped.engine.task.ParsingTask;
-import iped.engine.task.SignatureTask;
+import iped.engine.util.TikaInitializer;
 import iped.parsers.standard.StandardParser;
 
 public class UICaseDataLoader extends SwingWorker<Void, Integer> {
@@ -118,9 +117,11 @@ public class UICaseDataLoader extends SwingWorker<Void, Integer> {
                 App.get().resultsModel.initCols();
                 App.get().resultsTable.setRowSorter(new ResultTableRowSorter());
 
-                SignatureTask.installCustomSignatures();
-                ParsingTask.setupParsingOptions(ConfigurationManager.get());
+                TikaInitializer.init(ConfigurationManager.get());
                 StandardParser autoParser = new StandardParser();
+                // Always parses in this process, even if external parsing is enabled, so the
+                // user does not have to wait for the startup of an external parsing process.
+                autoParser.setForkParserAllowed(false);
                 App.get().setAutoParser(autoParser);
 
                 FileProcessor exibirAjuda = new FileProcessor(-1, false);
@@ -159,7 +160,7 @@ public class UICaseDataLoader extends SwingWorker<Void, Integer> {
                 StringBuilder message = new StringBuilder();
                 if (!failedCases.isEmpty()) {
                     if (multiSource.getAtomicSources().size() > 1) {
-                        message.append(Messages.getString("ProcessingNotFinished.cases"));
+                        message.append(" " + Messages.getString("ProcessingNotFinished.cases"));
                     }
                     int i = 0;
                     for (String failedCase : failedCases.keySet()) {
@@ -193,10 +194,12 @@ public class UICaseDataLoader extends SwingWorker<Void, Integer> {
                 if (msg == null && e.getCause() != null) {
                     msg = e.getCause().getMessage();
                 }
-                JOptionPane.showMessageDialog(App.get(), Messages.getString("AppLazyInitializer.errorMsg.line1") //$NON-NLS-1$
-                        + Messages.getString("AppLazyInitializer.errorMsg.line2") //$NON-NLS-1$
-                        + App.get().getLogConfiguration().getLogFile() + Messages.getString("AppLazyInitializer.errorMsg.line3") + msg, // $NON-NLS-1$
-                        Messages.getString("AppLazyInitializer.errorTitle"), JOptionPane.ERROR_MESSAGE); //$NON-NLS-1$
+                JOptionPane.showMessageDialog(App.get(),
+                        Messages.getString("AppLazyInitializer.errorMsg.line1") + "\n"
+                                + Messages.getString("AppLazyInitializer.errorMsg.line2") + "\n"
+                                + App.get().getLogConfiguration().getLogFile() + "\n"
+                                + Messages.getString("AppLazyInitializer.errorMsg.line3") + "\n" + msg,
+                        Messages.getString("AppLazyInitializer.errorTitle"), JOptionPane.ERROR_MESSAGE);
             }
         });
     }

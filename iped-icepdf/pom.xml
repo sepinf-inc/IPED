@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>iped</groupId>
+        <artifactId>iped-parent</artifactId>
+        <version>4.4.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>iped-icepdf</artifactId>
+    <description>IcePDF core with its own copy of FontBox in other packages</description>
+
+    <!-- IcePDF needs FontBox 3 since version 7.2, while PDFBox 2, used by Tika and by IPED, only
+         works with FontBox 2. Both versions have the same packages, so this module builds a jar
+         with icepdf-core and FontBox 3, the latter moved to the packages org.icepdf.shaded.*.
+         TODO depend on icepdf-core directly and remove this module when PDFBox is upgraded to 3.x. -->
+
+    <properties>
+        <icepdf.fontbox.version>3.0.8</icepdf.fontbox.version>
+    </properties>
+
+    <dependencies>
+        <!-- Included in the jar of this module. They are optional so that the modules depending
+             on this one do not get the original jars too. -->
+        <dependency>
+            <groupId>com.github.pcorless.icepdf</groupId>
+            <artifactId>icepdf-core</artifactId>
+            <version>${icepdf.version}</version>
+            <optional>true</optional>
+            <exclusions>
+                <exclusion>
+                    <groupId>*</groupId>
+                    <artifactId>*</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.pdfbox</groupId>
+            <artifactId>fontbox</artifactId>
+            <version>${icepdf.fontbox.version}</version>
+            <optional>true</optional>
+            <exclusions>
+                <exclusion>
+                    <groupId>*</groupId>
+                    <artifactId>*</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.pdfbox</groupId>
+            <artifactId>pdfbox-io</artifactId>
+            <version>${icepdf.fontbox.version}</version>
+            <optional>true</optional>
+            <exclusions>
+                <exclusion>
+                    <groupId>*</groupId>
+                    <artifactId>*</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+
+        <!-- Other dependencies of icepdf-core, in the versions of its pom. Not listed:
+             - Bouncy Castle and commons-logging: the ones already used by IPED are kept;
+             - jpx-imageio, a JPEG 2000 reader that would also be used out of PDFs, by all image
+               decoding done with ImageIO. JPX images of PDFs still need the optional plugin
+               mentioned in PDFTextParser. -->
+        <dependency>
+            <groupId>com.github.pcorless.icepdf</groupId>
+            <artifactId>icepdf-fonts</artifactId>
+            <version>${icepdf.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.pdfbox</groupId>
+            <artifactId>jbig2-imageio</artifactId>
+            <version>3.0.4</version>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-shade-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>shade</goal>
+                        </goals>
+                        <configuration>
+                            <createDependencyReducedPom>false</createDependencyReducedPom>
+                            <artifactSet>
+                                <includes>
+                                    <include>com.github.pcorless.icepdf:icepdf-core</include>
+                                    <include>org.apache.pdfbox:fontbox</include>
+                                    <include>org.apache.pdfbox:pdfbox-io</include>
+                                </includes>
+                            </artifactSet>
+                            <relocations>
+                                <relocation>
+                                    <pattern>org.apache.fontbox</pattern>
+                                    <shadedPattern>org.icepdf.shaded.fontbox</shadedPattern>
+                                </relocation>
+                                <relocation>
+                                    <pattern>org.apache.pdfbox.io</pattern>
+                                    <shadedPattern>org.icepdf.shaded.pdfbox.io</shadedPattern>
+                                </relocation>
+                            </relocations>
+                            <filters>
+                                <filter>
+                                    <artifact>*:*</artifact>
+                                    <excludes>
+                                        <exclude>META-INF/MANIFEST.MF</exclude>
+                                        <exclude>META-INF/maven/**</exclude>
+                                    </excludes>
+                                </filter>
+                            </filters>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+
+</project>

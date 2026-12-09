@@ -1,6 +1,8 @@
 package iped.geo.webkit;
 
 import iped.geo.AbstractMapCanvas;
+import iped.utils.JFXPanelErrorFilter;
+import iped.viewers.util.WebViewFontFallback;
 import javafx.application.Platform;
 import javafx.beans.value.ChangeListener;
 import javafx.beans.value.ObservableValue;
@@ -27,9 +29,11 @@ public abstract class AbstractWebkitMapCanvas extends AbstractMapCanvas {
 
     public AbstractWebkitMapCanvas() {
         this.jfxPanel = new JFXPanel();
+        JFXPanelErrorFilter.install();
 
         Platform.runLater(new Runnable() {
             public void run() {
+                WebViewFontFallback.install();
                 browser = new WebView();
                 jfxPanel.setScene(new Scene(browser));
 

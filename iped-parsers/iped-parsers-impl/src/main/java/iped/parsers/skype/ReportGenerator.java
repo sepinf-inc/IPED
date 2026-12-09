@@ -140,7 +140,7 @@ public class ReportGenerator {
                     out.println("</a>"); //$NON-NLS-1$
                     List<String> hashSets = ChildPornHashLookup.lookupHash(item.getHash());
                     if (!hashSets.isEmpty()) {
-                        out.print("<div><i>" + Messages.getString("WhatsAppReport.FoundInPedoHashDB") + " " + hashSets.toString()
+                        out.print("<div><i>" + Messages.getString("ChatReport.FoundInPedoHashDB") + " " + hashSets.toString()
                                 + "</i></div>");
                     }
                 } catch (Exception e) {
@@ -397,7 +397,7 @@ public class ReportGenerator {
 
             List<String> hashSets = ChildPornHashLookup.lookupHash(item.getHash());
             if (!hashSets.isEmpty()) {
-                out.print("<div><i>" + Messages.getString("WhatsAppReport.FoundInPedoHashDB") + " " + hashSets.toString()
+                out.print("<div><i>" + Messages.getString("ChatReport.FoundInPedoHashDB") + " " + hashSets.toString()
                         + "</i></div>");
             }
         }
@@ -462,9 +462,9 @@ public class ReportGenerator {
         out.println("<BR>"); //$NON-NLS-1$
         out.println("<TABLE>"); //$NON-NLS-1$
         out.println("<TR><TH>" + Messages.getString("SkypeReport.TotalCount") + "</TH></TR>"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-        out.println(NEW_ROW + Messages.getString("SkypeReport.ContactCount") + contactCount + CLOSE_ROW); //$NON-NLS-1$
-        out.println(NEW_ROW + Messages.getString("SkypeReport.MessageCount") + msgCount + CLOSE_ROW); //$NON-NLS-1$
-        out.println(NEW_ROW + Messages.getString("SkypeReport.TransferCount") + transferCount + CLOSE_ROW); //$NON-NLS-1$
+        out.println(NEW_ROW + Messages.getString("SkypeReport.ContactCount") + " " + contactCount + CLOSE_ROW);
+        out.println(NEW_ROW + Messages.getString("SkypeReport.MessageCount") + " " + msgCount + CLOSE_ROW);
+        out.println(NEW_ROW + Messages.getString("SkypeReport.TransferCount") + " " + transferCount + CLOSE_ROW);
         out.println("</TABLE>"); //$NON-NLS-1$
 
         endDocument(out);

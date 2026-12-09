@@ -48,6 +48,7 @@ import iped.utils.FileContentSource;
 import iped.utils.IOUtil;
 import iped.utils.SimpleHTMLEncoder;
 import iped.viewers.localization.Messages;
+import iped.viewers.util.WebViewContentLoader;
 
 /**
  *
@@ -80,6 +81,12 @@ public class MsgViewer extends HtmlViewer {
     @Override
     public String getName() {
         return "Msg";
+    }
+
+    /** Images are embedded in the preview, which may be large. */
+    @Override
+    protected int getMaxHtmlSize() {
+        return Integer.MAX_VALUE;
     }
 
     @Override
@@ -462,7 +469,8 @@ public class MsgViewer extends HtmlViewer {
         inlined.stream().forEach(image -> cids.remove(image));
         for (String cid : cids.keySet()) {
             Pair<File, String> pair = cids.get(cid);
-            preview.append("<hr>" + pair.getRight() + ":<br><img src=\"" + pair.getLeft().toURI().toString() + "\">");
+            preview.append("<hr>" + pair.getRight() + ":<br><img src=\""
+                    + WebViewContentLoader.toDataUri(pair.getLeft(), null) + "\">");
         }
         cids.clear();
 
@@ -517,9 +525,9 @@ public class MsgViewer extends HtmlViewer {
 
     private String inlineImages(String corpo, Map<String, Pair<File, String>> cids, Set<String> inlined) {
         for (String cid : cids.keySet()) {
-            int prevLen = corpo.length();
-            corpo = corpo.replace("cid:" + cid, cids.get(cid).getLeft().toURI().toString());
-            if (corpo.length() != prevLen) {
+            String ref = "cid:" + cid;
+            if (corpo.contains(ref)) {
+                corpo = corpo.replace(ref, WebViewContentLoader.toDataUri(cids.get(cid).getLeft(), null));
                 inlined.add(cid);
             }
         }

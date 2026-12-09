@@ -31,8 +31,8 @@ import iped.viewers.localization.Messages;
 
 public class ReferencedFileViewer extends AbstractViewer {
 
-    private static final String REFERENCE_NOT_FOUND = Messages.getString("ReferenceViewer.FileNotFound");
-    private static final String REFERENCE_NOT_SUPPORTED = Messages.getString("ReferenceViewer.NotSupported");
+    private static final String REFERENCE_NOT_FOUND = Messages.getString("ReferenceViewer.FileNotFound") + " ";
+    private static final String REFERENCE_NOT_SUPPORTED = Messages.getString("ReferenceViewer.NotSupported") + " ";
 
     private JLabel typeNotSupported;
 
@@ -62,8 +62,8 @@ public class ReferencedFileViewer extends AbstractViewer {
                 || TelegramParser.TELEGRAM_ATTACHMENT.toString().equals(contentType)
                 || SkypeParser.ATTACHMENT_MIME_TYPE.equals(contentType)
                 || DiscordParser.ATTACH_MIME_TYPE.equals(contentType)
-                || KnownMetParser.KNOWN_MET_ENTRY_MIME_TYPE.equals(contentType)
-                || PartMetParser.PART_MET_ENTRY_MIME_TYPE.equals(contentType)
+                || KnownMetParser.EMULE_KNOWN_MET_ENTRY_MIME_TYPE.equals(contentType)
+                || PartMetParser.EMULE_PART_MET_ENTRY_MIME_TYPE.equals(contentType)
                 || AresParser.ARES_ENTRY_MIME_TYPE.equals(contentType)
                 || ShareazaLibraryDatParser.LIBRARY_DAT_ENTRY_MIME_TYPE.equals(contentType)
                 || MediaTypes.UFED_ATTACHMENT_MIME.toString().equals(contentType)

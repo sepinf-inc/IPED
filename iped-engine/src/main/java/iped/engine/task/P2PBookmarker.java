@@ -84,7 +84,9 @@ public class P2PBookmarker {
         HashMap<String, P2PProgram> p2pPrograms = new HashMap<String, P2PProgram>();
 
         P2PProgram progEMule = new P2PProgram(HashTask.HASH.EDONKEY.toString(), "Emule", new Color(140, 75, 30));
-        p2pPrograms.put(KnownMetParser.EMULE_MIME_TYPE, progEMule);
+        p2pPrograms.put(KnownMetParser.EMULE_KNOWN_MET_MIME_TYPE, progEMule);
+        // Legacy known.met media type, present when appending to cases processed before #2424
+        p2pPrograms.put(KnownMetParser.EMULE_KNOWN_MET_LEGACY_MIME_TYPE, progEMule);
         p2pPrograms.put(PartMetParser.EMULE_PART_MET_MIME_TYPE, progEMule);
 
         p2pPrograms.put(AresParser.ARES_MIME_TYPE,
@@ -132,7 +134,7 @@ public class P2PBookmarker {
             SearchResult p2pItems = searcher.search();
             for (int i = 0; i < p2pItems.getLength(); i++) {
                 int luceneId = ipedSrc.getLuceneId(p2pItems.getId(i));
-                Document doc = ipedSrc.getReader().document(luceneId);
+                Document doc = ipedSrc.storedFields().document(luceneId);
                 String mediaType = doc.get(IndexItem.CONTENTTYPE);
                 P2PProgram program = lookupProgram(mediaType, p2pPrograms);
                 if (program == null) {
@@ -195,7 +197,7 @@ public class P2PBookmarker {
                 }
 
                 int labelId = ipedSrc.getBookmarks()
-                        .newBookmark(Messages.getString("P2PBookmarker.P2PBookmarkPrefix") + bookmarkSufix); //$NON-NLS-1$
+                        .newBookmark(Messages.getString("P2PBookmarker.P2PBookmarkPrefix") + " " + bookmarkSufix);
                 if (program.color != null) {
                     ipedSrc.getBookmarks().setBookmarkColor(labelId, program.color);
                 }
