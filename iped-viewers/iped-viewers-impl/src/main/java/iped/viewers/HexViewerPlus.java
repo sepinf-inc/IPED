@@ -2601,14 +2601,17 @@ public class HexViewerPlus extends AbstractViewer implements KeyListener, MouseL
                     try {
                         max_hits = Integer.parseInt(jtfMaxHits.getText().toString().trim());
                     } catch (NumberFormatException nfe) {
-                        JOptionPane.showMessageDialog(dialogPesquisar, Messages.getString("HexViewerPlus.invalidMaxLessThen") + max_terms, appName, JOptionPane.ERROR_MESSAGE);
+                        JOptionPane.showMessageDialog(dialogPesquisar,
+                                Messages.getString("HexViewerPlus.invalidMaxLessThen") + " " + max_terms, appName,
+                                JOptionPane.ERROR_MESSAGE);
                         return;
                     }
                     if (max_hits > max_terms || max_hits <= 0) {
-                        JOptionPane.showMessageDialog(dialogPesquisar, Messages.getString("HexViewerPlus.invalidMaxLessThen") + max_terms, appName, JOptionPane.ERROR_MESSAGE);
+                        JOptionPane.showMessageDialog(dialogPesquisar,
+                                Messages.getString("HexViewerPlus.invalidMaxLessThen") + " " + max_terms, appName,
+                                JOptionPane.ERROR_MESSAGE);
                         return;
                     }
-
                 }
 
                 Set<String> palavras = new HashSet<String>();
@@ -2625,7 +2628,7 @@ public class HexViewerPlus extends AbstractViewer implements KeyListener, MouseL
                     }
                     // otherwise unmappable characters would be silently searched as '?'
                     if (!charsetParam.canEncode() || !charsetParam.newEncoder().canEncode(texto)) {
-                        JOptionPane.showMessageDialog(dialogPesquisar, Messages.getString("HexViewerPlus.cannotEncodeSearchText") + " " + charSetString, appName, JOptionPane.ERROR_MESSAGE);
+                        JOptionPane.showMessageDialog(dialogPesquisar, Messages.getString("HexViewerPlus.cannotEncodeSearchText") + ": " + charSetString, appName, JOptionPane.ERROR_MESSAGE);
                         return;
                     }
                 }
@@ -3832,181 +3835,6 @@ class CursorComponent extends JComponent {
                 g.setClip(clip);
                 break;
             }
-
         }
     }
-
 }
-
-// Class that emulates java ResourceBundle - comment if needed
-/*
- * class Messages {
- * 
- * static Map<String,String> map = new HashMap<String,String>();
- * 
- * static {
- * 
- * map.put( "HexViewerPlus.TabName", "Hex" ); map.put( "HexViewerPlus.appName",
- * "Hex AbstractViewer Plus" ); map.put( "HexViewerPlus.HvpFileSettings",
- * "Arquivo de Configuração do Hex AbstractViewer Plus" ); map.put(
- * "HexViewerPlus.position", "Posição" ); map.put( "HexViewerPlus.relative",
- * "Relativo" ); map.put( "HexViewerPlus.charset", "Charset" ); map.put(
- * "HexViewerPlus.selection", "Seleção" ); map.put( "HexViewerPlus.to", "a" );
- * map.put( "HexViewerPlus.settings", "Configurações" ); map.put(
- * "HexViewerPlus.hit", "Ocorrência" ); map.put( "HexViewerPlus.hits",
- * "Ocorrências" ); map.put( "HexViewerPlus.of", "de" ); map.put(
- * "HexViewerPlus.search", "Pesquisar" ); map.put( "HexViewerPlus.nextHit",
- * "Próxima ocorrência" ); map.put( "HexViewerPlus.preHit",
- * "Ocorrência anterior" ); map.put( "HexViewerPlus.goToHit",
- * "Ir para ocorrência" ); map.put( "HexViewerPlus.goToPosition",
- * "Ir para Posição" ); map.put( "HexViewerPlus.selectBlock", "Selecionar Bloco"
- * ); map.put( "HexViewerPlus.selectAll", "Selecionar Tudo" ); map.put(
- * "HexViewerPlus.copyHex", "Copiar Hexadecimal" ); map.put(
- * "HexViewerPlus.copyText", "Copiar Texto" ); map.put( "HexViewerPlus.options",
- * "Opções" ); map.put( "HexViewerPlus.selectColor", "Selecione uma cor" );
- * map.put( "HexViewerPlus.codeArea", "Conteúdo" ); map.put(
- * "HexViewerPlus.header", "Cabeçalho" ); map.put( "HexViewerPlus.layout",
- * "Layout" ); map.put( "HexViewerPlus.cursor", "Cursor" ); map.put(
- * "HexViewerPlus.mode", "Modo" ); map.put( "HexViewerPlus.font", "Fonte" );
- * map.put( "HexViewerPlus.size", "Tamanho" ); map.put( "HexViewerPlus.blink",
- * "Taxa" ); map.put( "HexViewerPlus.bytesPerLine", "Bytes por linha" );
- * map.put( "HexViewerPlus.cursorColor", "Cor do Cursor" ); map.put(
- * "HexViewerPlus.fontColor", "Cor da Fonte" ); map.put(
- * "HexViewerPlus.backGroundColor", "Cor do Fundo" ); map.put(
- * "HexViewerPlus.selectionCharactersMirror", "Seleção de Caracteres - Espelho"
- * ); map.put( "HexViewerPlus.selectionCharactersMain",
- * "Seleção de Caracteres - Principal" ); map.put(
- * "HexViewerPlus.searchHitsFoundMatch", "Ocorrência ao Pesquisar - Encontrado"
- * ); map.put( "HexViewerPlus.searchHitsCurrentMatch",
- * "Ocorrência ao Pesquisar - Selecionado" ); map.put(
- * "HexViewerPlus.loadDefault", "Carregar Padrão" ); map.put(
- * "HexViewerPlus.saveDefault", "Salvar Padrão" ); map.put(
- * "HexViewerPlus.loadFile", "Carregar Arquivo" ); map.put(
- * "HexViewerPlus.saveFile", "Salvar Arquivo" ); map.put( "HexViewerPlus.close",
- * "Fechar" ); map.put( "HexViewerPlus.ok", "OK" ); map.put(
- * "HexViewerPlus.cancel", "Cancel" ); map.put( "HexViewerPlus.hexLowerCase",
- * "Hexadecimal minúsculo" ); map.put( "HexViewerPlus.showHeader",
- * "Mostrar cabecalho" ); map.put( "HexViewerPlus.showLines", "Mostrar linhas"
- * ); map.put( "HexViewerPlus.lineBreak", "Quebra de linha" ); map.put(
- * "HexViewerPlus.showAllCharacters", "Exibir todos os caracteres" ); map.put(
- * "HexViewerPlus.failOpenFile", "Erro ao abrir arquivo!" ); map.put(
- * "HexViewerPlus.failSaveFile", "Erro ao salvar arquivo!" ); map.put(
- * "HexViewerPlus.yes", "Sim" ); map.put( "HexViewerPlus.no", "Não" ); map.put(
- * "HexViewerPlus.overWriteFile", "já existe.\nDeseja substituí-lo?" ); map.put(
- * "HexViewerPlus.select", "Seleção" ); map.put( "HexViewerPlus.type", "Tipo" );
- * map.put( "HexViewerPlus.interval", "Intervalo" ); map.put(
- * "HexViewerPlus.startPosition", "Posição Inicial" ); map.put(
- * "HexViewerPlus.endPosition", "Posição Final" ); map.put(
- * "HexViewerPlus.format", "Formato" ); map.put( "HexViewerPlus.hexadecimal",
- * "Hexadecimal" ); map.put( "HexViewerPlus.decimal", "Decimal" ); map.put(
- * "HexViewerPlus.octal", "Octal" ); map.put(
- * "HexViewerPlus.invalidStartPosition", "Posição Inicial inválida!" ); map.put(
- * "HexViewerPlus.invalidSize", "Tamanho inválido!" ); map.put(
- * "HexViewerPlus.invalidEndPosition", "Posição final inválida!" ); map.put(
- * "HexViewerPlus.start", "Início" ); map.put( "HexViewerPlus.cursor", "Cursor"
- * ); map.put( "HexViewerPlus.invalidHit", "Ocorrência inválida!" ); map.put(
- * "HexViewerPlus.text", "Texto" ); map.put( "HexViewerPlus.all", "Todas" );
- * map.put( "HexViewerPlus.max", "Máximo" ); map.put(
- * "HexViewerPlus.caseSensitive", "Diferenciar MAIÚSCULAS / minúsculas" );
- * map.put( "HexViewerPlus.invalidSearchText", "Texto para pesquisa inválido!"
- * ); map.put( "HexViewerPlus.invalidHexadecimalText",
- * "Hexadecimal para pesquisa inválido!" ); map.put( "HexViewerPlus.invalidMax",
- * "Máximo inválido!" ); map.put( "HexViewerPlus.invalidMaxLessThen",
- * "Máximo inválido!. Menor ou igual a " ); map.put( "HexViewerPlus.invalid",
- * "inválido" ); map.put( "HexViewerPlus.showPositionBar",
- * "Mostra barra de Posição" ); map.put(
- * "HexViewerPlus.showSelectionBar","Mostrar barra de Seleção" ); map.put(
- * "HexViewerPlus.showLineNumberBackground","Mesclar Cabeçalho com Layout" );
- * map.put( "HexViewerPlus.headerLineBackground","Cabeçalho e Linhas Numeradas:"
- * );
- * 
- * map.put( "HexSearcherImpl.hits", "ocorrências" ); map.put(
- * "HexSearcherImpl.hit", "Ocorrência" ); map.put( "HexSearcherImpl.of", "de" );
- * map.put( "HexSearcherImpl.timeLeft", "Tempo Restante" ); map.put(
- * "HexSearcherImpl.noHits", "Nenhum resultado encontrado" );
- * 
- * 
- * //English
- * 
- * map.put( "HexViewerPlus.TabName", "Hex" ); map.put( "HexViewerPlus.appName",
- * "Hex AbstractViewer Plus" ); map.put( "HexViewerPlus.HvpFileSettings",
- * "Hex AbstractViewer Plus File Settings" ); map.put( "HexViewerPlus.position",
- * "Position" ); map.put( "HexViewerPlus.relative", "Relative" ); map.put(
- * "HexViewerPlus.charset", "Charset" ); map.put( "HexViewerPlus.selection",
- * "Selection" ); map.put( "HexViewerPlus.to", "to" ); map.put(
- * "HexViewerPlus.settings", "Settings" ); map.put( "HexViewerPlus.hit", "Hit"
- * ); map.put( "HexViewerPlus.hits", "Hits" ); map.put( "HexViewerPlus.of", "of"
- * ); map.put( "HexViewerPlus.search", "Search" ); map.put(
- * "HexViewerPlus.nextHit", "Next Hit" ); map.put( "HexViewerPlus.preHit",
- * "Previous Hit" ); map.put( "HexViewerPlus.goToHit", "Go to Hit" ); map.put(
- * "HexViewerPlus.goToPosition", "Go to Position" ); map.put(
- * "HexViewerPlus.selectBlock", "Select Block" ); map.put(
- * "HexViewerPlus.selectAll", "Select All" ); map.put( "HexViewerPlus.copyHex",
- * "Copy Hexadecimal" ); map.put( "HexViewerPlus.copyText", "Copy Text" );
- * map.put( "HexViewerPlus.options", "Options" ); map.put(
- * "HexViewerPlus.selectColor", "Pick a Color" ); map.put(
- * "HexViewerPlus.codeArea", "Code Area" ); map.put( "HexViewerPlus.header",
- * "Header" ); map.put( "HexViewerPlus.layout", "Layout" ); map.put(
- * "HexViewerPlus.cursor", "Cursor" ); map.put( "HexViewerPlus.mode", "Mode" );
- * map.put( "HexViewerPlus.font", "Font" ); map.put( "HexViewerPlus.size",
- * "Size" ); map.put( "HexViewerPlus.blink", "Blink" ); map.put(
- * "HexViewerPlus.bytesPerLine", "Bytes per line" ); map.put(
- * "HexViewerPlus.cursorColor", "Cursor Color" ); map.put(
- * "HexViewerPlus.fontColor", "Font Color" ); map.put(
- * "HexViewerPlus.backGroundColor", "Background Color" ); map.put(
- * "HexViewerPlus.selectionCharactersMirror", "Select Characters - Mirror" );
- * map.put( "HexViewerPlus.selectionCharactersMain", "Select Characters - Main"
- * ); map.put( "HexViewerPlus.searchHitsFoundMatch", "Search Hits - Found Match"
- * ); map.put( "HexViewerPlus.searchHitsCurrentMatch",
- * "Search Hits - Current Match" ); map.put( "HexViewerPlus.loadDefault",
- * "Load Default" ); map.put( "HexViewerPlus.saveDefault", "Save Default" );
- * map.put( "HexViewerPlus.close", "Close" ); map.put( "HexViewerPlus.ok", "OK"
- * ); map.put( "HexViewerPlus.cancel", "Cancel" ); map.put(
- * "HexViewerPlus.hexLowerCase", "Hexadecimal lowercase" ); map.put(
- * "HexViewerPlus.showHeader", "Show Header" ); map.put(
- * "HexViewerPlus.showLines", "Show Lines" ); map.put(
- * "HexViewerPlus.lineBreak", "Line Break" ); map.put(
- * "HexViewerPlus.showAllCharacters", "Show All Characters" ); map.put(
- * "HexViewerPlus.loadFile", "Load File" ); map.put( "HexViewerPlus.saveFile",
- * "Save File" ); map.put( "HexViewerPlus.failOpenFile", "Failed to Open File!"
- * ); map.put( "HexViewerPlus.failSaveFile", "Failed to Save File!" ); map.put(
- * "HexViewerPlus.yes", "Yes" ); map.put( "HexViewerPlus.no", "No" ); map.put(
- * "HexViewerPlus.overWriteFile", "already exists. Overwrite?" ); map.put(
- * "HexViewerPlus.select", "Selection" ); map.put( "HexViewerPlus.type", "Type"
- * ); map.put( "HexViewerPlus.interval", "Interval" ); map.put(
- * "HexViewerPlus.startPosition", "Start Position" ); map.put(
- * "HexViewerPlus.endPosition", "End Position" ); map.put(
- * "HexViewerPlus.format", "Format" ); map.put( "HexViewerPlus.hexadecimal",
- * "Hexadecimal" ); map.put( "HexViewerPlus.decimal", "Decimal" ); map.put(
- * "HexViewerPlus.octal", "Octal" ); map.put(
- * "HexViewerPlus.invalidStartPosition", "Invalid Start Position!" ); map.put(
- * "HexViewerPlus.invalidSize", "Invalid Size!" ); map.put(
- * "HexViewerPlus.invalidEndPosition", "Invalid End Position!" ); map.put(
- * "HexViewerPlus.start", "Start" ); map.put( "HexViewerPlus.cursor", "Cursor"
- * ); map.put( "HexViewerPlus.invalidHit", "Invalid Hit!" ); map.put(
- * "HexViewerPlus.text", "Text" ); map.put( "HexViewerPlus.all", "All" );
- * map.put( "HexViewerPlus.max", "Max" ); map.put(
- * "HexViewerPlus.caseSensitive", "Case Sensitive" ); map.put(
- * "HexViewerPlus.invalidSearchText", "Invalid Serach Text!" ); map.put(
- * "HexViewerPlus.invalidHexadecimalText", "Invalid Hexadecimal Search!" );
- * map.put( "HexViewerPlus.invalidMax", "Invalid Max" ); map.put(
- * "HexViewerPlus.invalidMaxLessThen", "Invalid Max. Less than or equal to " );
- * map.put( "HexViewerPlus.invalid", "inválid" ); map.put(
- * "HexViewerPlus.showPositionBar", "Show Position Bar" ); map.put(
- * "HexViewerPlus.showSelectionBar","Show Selection Bar" ); map.put(
- * "HexViewerPlus.showLineNumberBackground","Merge Header and Line Column Background"
- * ); map.put(
- * "HexViewerPlus.headerLineBackground","Header and Line Number Column:" );
- * 
- * map.put( "HexSearcherImpl.hits", "Hits" ); map.put( "HexSearcherImpl.hit",
- * "Hit" ); map.put( "HexSearcherImpl.of", "of" ); map.put(
- * "HexSearcherImpl.timeLeft", "Time Left" ); map.put( "HexSearcherImpl.noHits",
- * "No results found" );
- * 
- * 
- * 
- * }
- * 
- * public static String getString(String key) { if ( map.containsKey( key ) ) {
- * return map.get(key); }else{ return "NOT FOUND MSG"; } } }
- */

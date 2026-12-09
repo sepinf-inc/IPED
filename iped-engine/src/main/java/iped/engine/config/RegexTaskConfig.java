@@ -131,10 +131,11 @@ public class RegexTaskConfig extends AbstractTaskConfig<Pair<Boolean, List<iped.
             if (line.startsWith("#") || line.isEmpty()) //$NON-NLS-1$
                 continue;
             else {
-                String[] values = line.split("=", 2); //$NON-NLS-1$
-                if (values.length < 2)
-                    throw new IPEDException(Messages.getString("RegexTask.SeparatorNotFound.1") + CONFIG_FILE //$NON-NLS-1$
-                            + Messages.getString("RegexTask.SeparatorNotFound.2") + line); //$NON-NLS-1$
+                String[] values = line.split("=", 2);
+                if (values.length < 2) {
+                    throw new IPEDException(Messages.getString("RegexTask.SeparatorNotFound.1") + " " + CONFIG_FILE
+                            + " " + Messages.getString("RegexTask.SeparatorNotFound.2") + " " + line);
+                }
                 String name = values[0].trim();
                 if (name.equals(FORMAT_MATCHES)) {
                     formatRegexMatches = Boolean.valueOf(values[1].trim());

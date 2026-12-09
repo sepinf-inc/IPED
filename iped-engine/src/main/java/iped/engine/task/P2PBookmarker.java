@@ -197,7 +197,7 @@ public class P2PBookmarker {
                 }
 
                 int labelId = ipedSrc.getBookmarks()
-                        .newBookmark(Messages.getString("P2PBookmarker.P2PBookmarkPrefix") + bookmarkSufix); //$NON-NLS-1$
+                        .newBookmark(Messages.getString("P2PBookmarker.P2PBookmarkPrefix") + " " + bookmarkSufix);
                 if (program.color != null) {
                     ipedSrc.getBookmarks().setBookmarkColor(labelId, program.color);
                 }
