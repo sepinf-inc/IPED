@@ -201,10 +201,14 @@ public class ParsersConfig implements Configurable<String> {
             String type = matcher.group(2).toLowerCase();
             String rawValue = matcher.group(3);
             String closeTag = matcher.group(4);
-            String parsedValue = "int".equals(type)
-                    ? String.valueOf(SizeParser.parseInt(rawValue))
-                    : String.valueOf(SizeParser.parseLong(rawValue));
-            matcher.appendReplacement(sb, Matcher.quoteReplacement(openTag + parsedValue + closeTag));
+            try {
+                String parsedValue = "int".equals(type) 
+                        ? String.valueOf(SizeParser.parseInt(rawValue))
+                        : String.valueOf(SizeParser.parseLong(rawValue));
+                matcher.appendReplacement(sb, Matcher.quoteReplacement(openTag + parsedValue + closeTag));
+            } catch (Exception e) {
+                // If any exception happens, just leave as it is.
+            }
         }
         matcher.appendTail(sb);
         return sb.toString();
