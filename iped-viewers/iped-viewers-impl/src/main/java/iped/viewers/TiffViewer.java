@@ -73,7 +73,7 @@ public class TiffViewer extends ImageViewer {
 
         textCurrentPage.setEditable(true);
         textCurrentPage.setHorizontalAlignment(SwingConstants.RIGHT);
-        textCurrentPage.setToolTipText(Messages.getString("TiffViewer.Page"));
+        textCurrentPage.setToolTipText(" " + Messages.getString("TiffViewer.Page") + " ");
         textCurrentPage.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent a) {
@@ -87,7 +87,7 @@ public class TiffViewer extends ImageViewer {
                     displayPage();
                 } catch (Exception e) {
                     JOptionPane.showMessageDialog(null,
-                            "<" + value + "> " + Messages.getString("TiffViewer.InvalidPage") + numPages); //$NON-NLS-1$
+                            "<" + value + "> " + Messages.getString("TiffViewer.InvalidPage") + " " + numPages);
                 }
             }
         });

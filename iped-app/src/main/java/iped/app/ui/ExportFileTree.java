@@ -221,12 +221,10 @@ public class ExportFileTree extends CancelableWorker {
 
         if (!isParent) {
             progressDialog.setProgress(++progress);
-            progressDialog.setNote(Messages.getString("ExportFileTree.Copied") + progress //$NON-NLS-1$
-                    + Messages.getString("ExportFileTree.from") + total); //$NON-NLS-1$
+            progressDialog.setNote(Messages.getString("ExportFileTree.Copied") + " " + progress + " "
+                    + Messages.getString("ExportFileTree.from") + " " + total);
         }
-
         return dst;
-
     }
 
     private String exportItemToZip(int docId, Object subdir, boolean isParent) {
@@ -290,15 +288,12 @@ public class ExportFileTree extends CancelableWorker {
             if (item != null)
                 item.dispose();
         }
-
         if (!isParent) {
             progressDialog.setProgress(++progress);
-            progressDialog.setNote(Messages.getString("ExportFileTree.Copied") + progress //$NON-NLS-1$
-                    + Messages.getString("ExportFileTree.from") + total); //$NON-NLS-1$
+            progressDialog.setNote(Messages.getString("ExportFileTree.Copied") + " " + progress + " "
+                    + Messages.getString("ExportFileTree.from") + " " + total);
         }
-
         return dst;
-
     }
 
     public static void showErrorMessage(final Exception e) {
@@ -306,7 +301,8 @@ public class ExportFileTree extends CancelableWorker {
             SwingUtilities.invokeAndWait(new Runnable() {
                 @Override
                 public void run() {
-                    JOptionPane.showMessageDialog(App.get(), Messages.getString("ExportFileTree.ExportError") + e.getMessage(), "Error", //$NON-NLS-2$
+                    JOptionPane.showMessageDialog(App.get(),
+                            Messages.getString("ExportFileTree.ExportError") + "\n" + e.getMessage(), "Error",
                             JOptionPane.ERROR_MESSAGE);
                 }
             });

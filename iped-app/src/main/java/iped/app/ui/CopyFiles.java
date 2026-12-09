@@ -124,11 +124,11 @@ public class CopyFiles extends SwingWorker<Boolean, Integer> implements Property
 
     @Override
     public void propertyChange(PropertyChangeEvent evt) {
-        if ("progress" == evt.getPropertyName()) { //$NON-NLS-1$
+        if ("progress" == evt.getPropertyName()) {
             int progress = (Integer) evt.getNewValue();
             progressMonitor.setProgress(progress);
-            progressMonitor.setNote(Messages.getString("ExportFiles.Copying") + progress //$NON-NLS-1$
-                    + Messages.getString("ExportFiles.of") + uniqueIds.size()); //$NON-NLS-1$
+            progressMonitor.setNote(Messages.getString("ExportFiles.Copying") + " " + progress + " "
+                    + Messages.getString("ExportFiles.of") + " " + uniqueIds.size());
         }
         if (progressMonitor.isCanceled()) {
             this.cancel(true);
@@ -152,5 +152,4 @@ public class CopyFiles extends SwingWorker<Boolean, Integer> implements Property
             e.printStackTrace();
         }
     }
-
 }

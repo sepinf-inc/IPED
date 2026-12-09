@@ -39,9 +39,9 @@ public class SelectImagePathWithDialog implements Runnable {
     @Override
     public void run() {
         JOptionPane.showMessageDialog(null,
-                Messages.getString("SelectImage.ImageNotFound") + origImage.getAbsolutePath()); //$NON-NLS-1$
+                Messages.getString("SelectImage.ImageNotFound") + " " + origImage.getAbsolutePath());
         JFileChooser fileChooser = new JFileChooser();
-        fileChooser.setDialogTitle(Messages.getString("SelectImage.NewImgPath") + origImage.getName()); //$NON-NLS-1$
+        fileChooser.setDialogTitle(Messages.getString("SelectImage.NewImgPath") + " " + origImage.getName());
         fileChooser.setFileFilter(new ImageFilter(origImage));
         if (selectFolder)
             fileChooser.setFileSelectionMode(JFileChooser.FILES_AND_DIRECTORIES);
