@@ -18,40 +18,42 @@
  */
 package iped.app.ui;
 
-import java.beans.PropertyChangeEvent;
-import java.beans.PropertyChangeListener;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 
 import javax.swing.JFileChooser;
-import javax.swing.ProgressMonitor;
+import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
 
+import org.apache.lucene.index.NumericDocValues;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import iped.data.IItem;
 import iped.data.IItemId;
+import iped.engine.task.index.IndexItem;
 import iped.engine.util.Util;
 import iped.utils.IOUtil;
 
-public class CopyFiles extends SwingWorker<Boolean, Integer> implements PropertyChangeListener {
+public class CopyFiles extends SwingWorker<Boolean, Integer> {
 
     private static Logger LOGGER = LoggerFactory.getLogger(CopyFiles.class);
 
     private final ArrayList<IItemId> uniqueIds;
     private final File dir;
     private File subdir;
-    private final ProgressMonitor progressMonitor;
+    private final CopyProgressDialog progressDialog;
 
     public CopyFiles(File dir, ArrayList<IItemId> uniqueIds) {
         this.dir = dir;
         this.subdir = dir;
         this.uniqueIds = uniqueIds;
 
-        progressMonitor = new ProgressMonitor(App.get(), "", "", 0, uniqueIds.size()); //$NON-NLS-1$ //$NON-NLS-2$
-        this.addPropertyChangeListener(this);
+        progressDialog = new CopyProgressDialog(App.get(), uniqueIds.size(), Messages.getString("ExportFiles.Copying"),
+                Messages.getString("ExportFiles.of"), () -> cancel(true));
     }
 
     @Override
@@ -63,9 +65,8 @@ public class CopyFiles extends SwingWorker<Boolean, Integer> implements Property
         if (!uniqueIds.isEmpty()) {
             // Show the progress window before copying the first file, as this operation may
             // take a long time.
-            progressMonitor.setMillisToDecideToPopup(0);
-            progressMonitor.setMillisToPopup(0);
-            firePropertyChange("progress", -1, 0);
+            SwingUtilities.invokeLater(progressDialog::start);
+            progressDialog.setTotalSize(getTotalSize(uniqueIds));
         }
 
         int progress = 0, subdirCount = 1;
@@ -87,9 +88,11 @@ public class CopyFiles extends SwingWorker<Boolean, Integer> implements Property
                     dst = new File(subdir, Util.concat(dstName, num++));
                 }
 
-                LOGGER.info("Exporting file " + e.getPath()); //$NON-NLS-1$
+                LOGGER.info("Exporting file " + e.getPath());
 
-                IOUtil.copyItemToPath(e, dst.toPath());
+                progressDialog.startFile(dst.getName(), e.getLength() != null ? e.getLength() : -1);
+
+                IOUtil.copyItemToPath(e, dst.toPath(), progressDialog::setFileCopied);
 
                 if (e.getModDate() != null)
                     dst.setLastModified(e.getModDate().getTime());
@@ -107,7 +110,8 @@ public class CopyFiles extends SwingWorker<Boolean, Integer> implements Property
                 break;
             }
 
-            this.firePropertyChange("progress", progress, ++progress);
+            progress++;
+            progressDialog.endFile();
 
             if (this.isCancelled()) {
                 break;
@@ -118,17 +122,39 @@ public class CopyFiles extends SwingWorker<Boolean, Integer> implements Property
     }
 
     @Override
-    public void propertyChange(PropertyChangeEvent evt) {
-        if ("progress" == evt.getPropertyName()) {
-            int progress = (Integer) evt.getNewValue();
-            progressMonitor.setProgress(progress);
-            progressMonitor.setNote(Messages.getString("ExportFiles.Copying") + " " + progress + " "
-                    + Messages.getString("ExportFiles.of") + " " + uniqueIds.size());
-        }
-        if (progressMonitor.isCanceled()) {
-            this.cancel(true);
-        }
+    protected void done() {
+        // runs in the event dispatch thread, after the window was shown
+        progressDialog.close();
+    }
 
+    /**
+     * Sums the sizes of the items, read from the index.
+     * 
+     * @return the total size, -1 if it could not be read
+     */
+    static long getTotalSize(List<? extends IItemId> ids) {
+        try {
+            // the values must be read in the order of the documents
+            int[] docs = new int[ids.size()];
+            for (int i = 0; i < docs.length; i++) {
+                docs[i] = App.get().appCase.getLuceneId(ids.get(i));
+            }
+            Arrays.sort(docs);
+            NumericDocValues lengths = App.get().appCase.getLeafReader().getNumericDocValues(IndexItem.LENGTH);
+            long total = 0;
+            if (lengths != null) {
+                for (int i = 0; i < docs.length; i++) {
+                    if (lengths.advanceExact(docs[i])) {
+                        total += lengths.longValue();
+                    }
+                }
+            }
+            return total;
+
+        } catch (IOException | RuntimeException e) {
+            LOGGER.warn("Could not read the total size of the exported items: {}", e.toString());
+            return -1;
+        }
     }
 
     public static void saveFile(int docId) {

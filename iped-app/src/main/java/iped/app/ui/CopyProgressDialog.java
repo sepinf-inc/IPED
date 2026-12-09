@@ -1,0 +1,306 @@
+package iped.app.ui;
+
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.Frame;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.Insets;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
+import java.text.NumberFormat;
+
+import javax.swing.BorderFactory;
+import javax.swing.JButton;
+import javax.swing.JDialog;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JProgressBar;
+import javax.swing.SwingConstants;
+import javax.swing.Timer;
+import javax.swing.UIManager;
+import javax.swing.WindowConstants;
+
+import iped.localization.LocaleResolver;
+
+/**
+ * Progress window of a copy of many files, with a bar for the whole copy and
+ * another one for the file being copied.
+ *
+ * The thread that copies the files reports its progress with
+ * {@link #startFile(String, long)}, {@link #setFileCopied(long)} and
+ * {@link #endFile()}, which only store values. The window reads them with a
+ * timer, instead of receiving an event for each file: thousands of small files
+ * per second would flood the event queue.
+ */
+public class CopyProgressDialog extends JDialog {
+
+    private static final long serialVersionUID = 1L;
+
+    private static final int BAR_MAX = 1000;
+    private static final int WIDTH = 440;
+    private static final String[] SIZE_UNITS = { "KB", "MB", "GB", "TB" };
+
+    private static final int REFRESH_MILLIS = 30;
+
+    // The texts change slower than the bars, to be readable while small files are copied.
+    private static final long TEXT_REFRESH_NANOS = 200_000_000L;
+
+    // The bar of the file only moves for files that take longer than this, otherwise
+    // it would keep jumping while files that take an instant are copied.
+    private static final long SLOW_FILE_NANOS = 300_000_000L;
+
+    // The progress is received in steps, so the bars follow it through a filter with
+    // this time constant, sliding instead of jumping.
+    private static final double BAR_SMOOTH_SECONDS = 0.4;
+
+    private final int numFiles;
+    private final String copyingText, ofText;
+    private final JLabel totalLabel = new JLabel(" ");
+    private final JLabel totalSizeLabel = new JLabel(" ", SwingConstants.RIGHT);
+    private final JProgressBar totalBar = new JProgressBar(0, BAR_MAX);
+    private final JLabel fileLabel = new JLabel(" ");
+    private final JLabel fileSizeLabel = new JLabel(" ", SwingConstants.RIGHT);
+    private final JProgressBar fileBar = new JProgressBar(0, BAR_MAX);
+    private final NumberFormat sizeFormat = NumberFormat.getNumberInstance(LocaleResolver.getLocale());
+    private final Timer timer = new Timer(REFRESH_MILLIS, e -> refresh());
+
+    // written by the thread that copies the files
+    private volatile long totalSize = -1;
+    private volatile long bytesDone;
+    private volatile int filesDone;
+    private volatile String fileName;
+    private volatile long fileSize;
+    private volatile long fileCopied;
+    private volatile long fileStartNanos;
+
+    // used only in the event dispatch thread
+    private final SmoothValue totalShown = new SmoothValue(), fileShown = new SmoothValue();
+    private long shownFileStartNanos;
+    private long lastRefreshNanos, lastTextNanos;
+
+    /**
+     * @param copyingText
+     *            localized "Copying", shown as "Copying 3 of 10"
+     * @param ofText
+     *            localized "of"
+     * @param onCancel
+     *            called when the user cancels or closes the window
+     */
+    public CopyProgressDialog(Frame owner, int numFiles, String copyingText, String ofText, Runnable onCancel) {
+        super(owner, UIManager.getString("ProgressMonitor.progressText"), false);
+        this.numFiles = numFiles;
+        this.copyingText = copyingText;
+        this.ofText = ofText;
+        sizeFormat.setMinimumFractionDigits(1);
+        sizeFormat.setMaximumFractionDigits(1);
+
+        JButton cancelButton = new JButton(UIManager.getString("OptionPane.cancelButtonText"));
+        cancelButton.addActionListener(e -> onCancel.run());
+        setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
+        addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosing(WindowEvent e) {
+                onCancel.run();
+            }
+        });
+
+        // a long file name must not change the size of the window: it is truncated by the label
+        fileLabel.setMinimumSize(new Dimension(0, fileLabel.getPreferredSize().height));
+        fileLabel.setPreferredSize(fileLabel.getMinimumSize());
+
+        JPanel panel = new JPanel(new GridBagLayout());
+        panel.setBorder(BorderFactory.createEmptyBorder(12, 14, 8, 14));
+        GridBagConstraints c = new GridBagConstraints();
+        c.gridx = 0;
+        c.weightx = 1;
+        c.fill = GridBagConstraints.HORIZONTAL;
+        c.insets = new Insets(0, 0, 4, 10);
+        panel.add(totalLabel, c);
+        c.gridx = 1;
+        c.weightx = 0;
+        c.insets = new Insets(0, 0, 4, 0);
+        panel.add(totalSizeLabel, c);
+
+        c.gridx = 0;
+        c.gridy = 1;
+        c.gridwidth = 2;
+        c.weightx = 1;
+        c.insets = new Insets(0, 0, 14, 0);
+        panel.add(totalBar, c);
+
+        c.gridwidth = 1;
+        c.gridy = 2;
+        c.insets = new Insets(0, 0, 4, 10);
+        panel.add(fileLabel, c);
+        c.gridx = 1;
+        c.weightx = 0;
+        c.insets = new Insets(0, 0, 4, 0);
+        panel.add(fileSizeLabel, c);
+
+        c.gridx = 0;
+        c.gridy = 3;
+        c.gridwidth = 2;
+        c.weightx = 1;
+        c.insets = new Insets(0, 0, 10, 0);
+        panel.add(fileBar, c);
+
+        JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
+        buttonPanel.add(cancelButton);
+        c.gridy = 4;
+        c.insets = new Insets(0, 0, 0, 0);
+        panel.add(buttonPanel, c);
+
+        setContentPane(panel);
+        setResizable(false);
+        pack();
+        setSize(Math.max(WIDTH, getWidth()), getHeight());
+        setLocationRelativeTo(owner);
+    }
+
+    /**
+     * Sets the sum of the sizes of all the files, shown with the bytes already
+     * copied. Can be called from any thread.
+     */
+    public void setTotalSize(long totalSize) {
+        this.totalSize = totalSize;
+    }
+
+    /**
+     * Reports that the copy of a file started. Can be called from any thread.
+     *
+     * @param size
+     *            size of the file, negative if unknown
+     */
+    public void startFile(String name, long size) {
+        fileCopied = 0;
+        fileSize = size;
+        fileStartNanos = System.nanoTime();
+        fileName = name;
+    }
+
+    /**
+     * Reports the number of bytes already copied of the current file. Can be called
+     * from any thread.
+     */
+    public void setFileCopied(long copied) {
+        fileCopied = copied;
+    }
+
+    /**
+     * Reports that the copy of the current file ended. Must always be called from
+     * the same thread.
+     */
+    public void endFile() {
+        fileName = null;
+        // a cloned file is copied without reporting bytes
+        bytesDone = bytesDone + (fileSize >= 0 ? fileSize : fileCopied);
+        filesDone = filesDone + 1;
+    }
+
+    /**
+     * Shows the window and starts updating it. Must be called in the event dispatch
+     * thread.
+     */
+    public void start() {
+        refresh();
+        setVisible(true);
+        timer.start();
+    }
+
+    /**
+     * Closes the window. Must be called in the event dispatch thread.
+     */
+    public void close() {
+        timer.stop();
+        dispose();
+    }
+
+    private void refresh() {
+        int done = filesDone;
+        String name = fileName;
+        long size = fileSize;
+        long copied = fileCopied;
+        boolean copying = name != null && done < numFiles;
+        boolean slowFile = copying && System.nanoTime() - fileStartNanos >= SLOW_FILE_NANOS;
+        double fileFraction = copying && size > 0 ? Math.min(1, (double) copied / size) : 0;
+
+        long total = totalSize;
+        long totalCopied = bytesDone + (copying ? copied : 0);
+        // The total follows the bytes, like the text beside it. Without the sizes it follows the number of
+        // files, counting the one being copied, or a single large file would leave it stopped.
+        double totalFraction = total > 0 ? Math.min(1, (double) totalCopied / total)
+                : (done + fileFraction) / Math.max(1, numFiles);
+
+        long now = System.nanoTime();
+        double seconds = Math.min(0.5, (now - lastRefreshNanos) / 1e9);
+        lastRefreshNanos = now;
+        totalBar.setValue((int) Math.round(BAR_MAX * totalShown.next(totalFraction, seconds)));
+        long shownFile = slowFile ? fileStartNanos : 0;
+        if (shownFile != shownFileStartNanos) {
+            // the bar goes back at once when the file ends, and starts again for the next slow one
+            shownFileStartNanos = shownFile;
+            fileShown.reset();
+        }
+        fileBar.setValue((int) Math.round(BAR_MAX * fileShown.next(slowFile ? fileFraction : 0, seconds)));
+
+        if (lastTextNanos != 0 && now - lastTextNanos < TEXT_REFRESH_NANOS) {
+            return;
+        }
+        lastTextNanos = now;
+        totalLabel.setText(copyingText + " " + Math.min(numFiles, done + (copying ? 1 : 0)) + " " + ofText + " " + numFiles);
+        totalSizeLabel.setText(total < 0 ? formatSize(totalCopied) : formatSize(Math.min(totalCopied, total)) + " " + ofText + " " + formatSize(total));
+        if (!copying) {
+            // between two files: the texts of the last one are kept
+            return;
+        }
+        fileLabel.setText(name);
+        fileLabel.setToolTipText(name);
+        if (size < 0) {
+            fileSizeLabel.setText(copied > 0 ? formatSize(copied) : " ");
+        } else if (!slowFile || copied <= 0) {
+            fileSizeLabel.setText(formatSize(size));
+        } else {
+            fileSizeLabel.setText(formatSize(Math.min(copied, size)) + " " + ofText + " " + formatSize(size));
+        }
+    }
+
+    /**
+     * Value of a bar, from 0 to 1, that follows the progress received in steps
+     * at its estimated speed, so that it moves evenly and does not stay behind
+     * (a critically damped g-h filter). It never goes back.
+     */
+    private static class SmoothValue {
+
+        private double value, speed, shown;
+
+        void reset() {
+            value = speed = shown = 0;
+        }
+
+        double next(double target, double seconds) {
+            if (seconds > 0) {
+                double theta = Math.exp(-seconds / BAR_SMOOTH_SECONDS);
+                double predicted = value + speed * seconds;
+                double error = target - predicted;
+                value = predicted + (1 - theta * theta) * error;
+                speed = Math.max(0, speed + (1 - theta) * (1 - theta) * error / seconds);
+                shown = Math.max(shown, Math.min(1, value));
+            }
+            return shown;
+        }
+    }
+
+    private String formatSize(long size) {
+        if (size < 1024) {
+            return size + " B";
+        }
+        double value = size / 1024d;
+        int unit = 0;
+        while (value >= 1024 && unit < SIZE_UNITS.length - 1) {
+            value /= 1024;
+            unit++;
+        }
+        return sizeFormat.format(value) + " " + SIZE_UNITS[unit];
+    }
+}
