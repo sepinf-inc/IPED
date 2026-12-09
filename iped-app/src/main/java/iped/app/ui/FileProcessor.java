@@ -69,8 +69,8 @@ public class FileProcessor extends CancelableWorker<Void, Void> implements IFile
     private String referencingElementName;
     private static volatile IItem lastItem;
 
-    // last chat rendered for a message or attachment, reused while messages of the same
-    // chat are selected, so the viewer can just scroll instead of reloading it
+    // last chat rendered, by itself or for a message or attachment, reused while the chat or
+    // items of the same chat are selected, so the viewer can just scroll instead of reloading it
     private static int lastChatLuceneId = -1;
     private static IItem lastChatItem;
 
@@ -160,9 +160,13 @@ public class FileProcessor extends CancelableWorker<Void, Void> implements IFile
         // TODO usar nova API e contornar exibição da Ajuda
         IPEDSource iCase = (IPEDSource) App.get().appCase.getAtomicSource(docId);
         App.get().setLastSelectedSource(iCase);
-        IItem item = IndexItem.getItem(doc, iCase, false);
+        // the chat already rendered for one of its messages is reused, see lastChatItem
+        boolean isLastChat = docId >= 0 && docId == lastChatLuceneId && lastChatItem != null;
+        IItem item = isLastChat ? lastChatItem : IndexItem.getItem(doc, iCase, false);
 
-        disposeItem(lastItem);
+        if (lastItem != item && lastItem != lastChatItem) {
+            disposeItem(lastItem);
+        }
         lastItem = item;
         String contentType = null;
         if (item.getMediaType() != null) {
@@ -183,6 +187,11 @@ public class FileProcessor extends CancelableWorker<Void, Void> implements IFile
 
         // messages and attachments can be rendered in the context of their chat
         ChatContext chatContext = getChatContext(item, iCase);
+
+        if (chatContext == null && docId >= 0 && viewItem == item && !isLastChat && isChat(item)) {
+            // the chat itself is rendered, so it is reused by its messages and attachments
+            setLastChat(docId, item);
+        }
 
         waitEvidenceOpening(item);
 
@@ -260,17 +269,28 @@ public class FileProcessor extends CancelableWorker<Void, Void> implements IFile
         if (chatLuceneId != lastChatLuceneId) {
             Document chatDoc = App.get().appCase.storedFields().document(chatLuceneId);
             IItem chat = IndexItem.getItem(chatDoc, (IPEDSource) App.get().appCase.getAtomicSource(chatLuceneId), false);
-            HtmlLinkViewer linkViewer = App.get().getViewerController().getHtmlLinkViewer();
-            if (chat == null || chat.getMediaType() == null || !linkViewer.isSupportedType(chat.getMediaType().toString(), true)) {
+            if (!isChat(chat)) {
                 chat = null;
             }
-            lastChatLuceneId = chatLuceneId;
-            lastChatItem = chat;
+            setLastChat(chatLuceneId, chat);
         }
         if (lastChatItem == null) {
             return null;
         }
         return new ChatContext(lastChatItem, lastChatItem.getMediaType().toString(), chatLuceneId, elementId, elementName);
+    }
+
+    private static boolean isChat(IItem item) {
+        HtmlLinkViewer linkViewer = App.get().getViewerController().getHtmlLinkViewer();
+        return item != null && item.getMediaType() != null && linkViewer.isSupportedType(item.getMediaType().toString(), true);
+    }
+
+    private void setLastChat(int chatLuceneId, IItem chat) {
+        if (lastChatItem != null && lastChatItem != chat && lastChatItem != lastItem) {
+            disposeItem(lastChatItem);
+        }
+        lastChatLuceneId = chatLuceneId;
+        lastChatItem = chat;
     }
 
     private void waitEvidenceOpening(final IItem item) throws InterruptedException {
