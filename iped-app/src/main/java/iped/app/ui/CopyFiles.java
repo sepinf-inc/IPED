@@ -40,9 +40,10 @@ public class CopyFiles extends SwingWorker<Boolean, Integer> implements Property
 
     private static Logger LOGGER = LoggerFactory.getLogger(CopyFiles.class);
 
-    ArrayList<IItemId> uniqueIds;
-    File dir, subdir;
-    ProgressMonitor progressMonitor;
+    private final ArrayList<IItemId> uniqueIds;
+    private final File dir;
+    private File subdir;
+    private final ProgressMonitor progressMonitor;
 
     public CopyFiles(File dir, ArrayList<IItemId> uniqueIds) {
         this.dir = dir;
@@ -53,25 +54,19 @@ public class CopyFiles extends SwingWorker<Boolean, Integer> implements Property
         this.addPropertyChangeListener(this);
     }
 
-    private String addExtension(String srcName, String dstName) {
-        int srcExtIndex;
-        if ((srcExtIndex = srcName.lastIndexOf('.')) > -1) {
-            String srcExt = srcName.substring(srcExtIndex);
-            if (!dstName.endsWith(srcExt)) {
-                if (srcName.endsWith(".[AD]" + srcExt)) { //$NON-NLS-1$
-                    srcExt = ".[AD]" + srcExt; //$NON-NLS-1$
-                }
-                dstName += srcExt;
-            }
-        }
-        return dstName;
-    }
-
     @Override
     protected Boolean doInBackground() throws Exception {
 
-        LOGGER.info("Exporting files to " + dir.getAbsolutePath()); //$NON-NLS-1$
+        LOGGER.info("Exporting files to " + dir.getAbsolutePath());
         dir.mkdirs();
+
+        if (!uniqueIds.isEmpty()) {
+            // Show the progress window before copying the first file, as this operation may
+            // take a long time.
+            progressMonitor.setMillisToDecideToPopup(0);
+            progressMonitor.setMillisToPopup(0);
+            firePropertyChange("progress", -1, 0);
+        }
 
         int progress = 0, subdirCount = 1;
         for (IItemId item : uniqueIds) {
@@ -112,7 +107,7 @@ public class CopyFiles extends SwingWorker<Boolean, Integer> implements Property
                 break;
             }
 
-            this.firePropertyChange("progress", progress, ++progress); //$NON-NLS-1$
+            this.firePropertyChange("progress", progress, ++progress);
 
             if (this.isCancelled()) {
                 break;
