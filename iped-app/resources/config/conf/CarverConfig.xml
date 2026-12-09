@@ -253,7 +253,7 @@
                 <headerSignature>Client UrlCache MMF Ver 5</headerSignature>
             </signatures>
             <minLength>1K</minLength>            
-            <maxLength>10</maxLength>
+            <maxLength>10M</maxLength>
             <lengthOffset>28</lengthOffset>
             <lengthSizeBytes>4</lengthSizeBytes>
             <lengthBigEndian>false</lengthBigEndian>
