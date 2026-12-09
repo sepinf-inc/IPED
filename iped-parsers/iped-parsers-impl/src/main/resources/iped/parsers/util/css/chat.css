@@ -817,6 +817,11 @@ div:target {
 	background-color:#eeeeff;
 }
 
+#conversation .reaction img.customEmoji {
+	height:18px;
+	vertical-align:middle;
+}
+
 #conversation .fwd {
 	font-style:italic;
 	color:#aaaaaa;
