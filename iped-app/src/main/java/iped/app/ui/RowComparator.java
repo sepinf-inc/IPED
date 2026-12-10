@@ -156,6 +156,15 @@ public class RowComparator implements Comparator<Integer> {
     }
 
     /**
+     * Returns the most memory this comparator can keep, in bytes: the ranks of all
+     * items and the keys of the rows of small results.
+     */
+    static long getMaxMemoryUsage() {
+        long maxDoc = App.get().appCase.getReader().maxDoc();
+        return 4 * maxDoc + 4 * (maxDoc / SMALL_RESULTS_FRACTION);
+    }
+
+    /**
      * Returns int keys that sort the given rows of the results like this
      * comparator, or null if the rows must be sorted by compare(). The keys must
      * not be modified: they can be kept for the next sorts.

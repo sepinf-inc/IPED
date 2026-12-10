@@ -42,7 +42,14 @@ import iped.viewers.util.ProgressDialog;
 
 public class ResultTableRowSorter extends ParallelTableRowSorter<ResultTableSortModel> {
 
-    private static final int MAX_COMPARATOR_CACHE = 3;
+    /**
+     * Comparators kept at least. More are kept while their most memory, the ranks
+     * of all items by their columns, fits in a fraction of the heap, so that
+     * sorting by more columns doesn't load the ranks again (#1079).
+     */
+    private static final int MIN_COMPARATOR_CACHE = 3;
+
+    private static final int COMPARATOR_CACHE_HEAP_FRACTION = 16;
 
     private static Logger logger = LoggerFactory.getLogger(ResultTableRowSorter.class);
 
@@ -54,9 +61,15 @@ public class ResultTableRowSorter extends ParallelTableRowSorter<ResultTableSort
 
         @Override
         protected boolean removeEldestEntry(Map.Entry<Integer, RowComparator> eldest) {
-            return this.size() > MAX_COMPARATOR_CACHE;
+            return this.size() > getMaxComparatorCache();
         }
     };
+
+    private static int getMaxComparatorCache() {
+        long budget = Runtime.getRuntime().maxMemory() / COMPARATOR_CACHE_HEAP_FRACTION;
+        long max = budget / Math.max(1, RowComparator.getMaxMemoryUsage());
+        return (int) Math.min(Math.max(MIN_COMPARATOR_CACHE, max), Integer.MAX_VALUE);
+    }
 
     public ResultTableRowSorter() {
         super(new ResultTableSortModel());
