@@ -23,8 +23,14 @@ maxFileSize2OCR = 200M
 # Resolution (DPI) for PDF-to-image conversion. Increase if the document's fonts are small.
 pdfToImgResolution = 250
 
-# Maximum number of text characters per page a PDF can contain to be submitted to OCR
+# Maximum number of text characters a PDF page can contain to be submitted to OCR.
+# It is checked page by page: only the pages up to this limit are submitted.
 maxPDFTextSize2OCR = 100
+
+# Maximum number of characters without unicode mapping a PDF page can contain.
+# Pages above this limit are also submitted to OCR, as their text is usually garbage.
+# A value below 1 is a fraction of the characters of the page (e.g. 0.1).
+maxPDFUnmappedChars2OCR = 10
 
 # Library for converting PDFs to images before OCR.
 # Possible values: pdfbox or icepdf (usually faster)

@@ -874,6 +874,7 @@ public class ParsingTask extends ThumbTask implements EmbeddedDocumentExtractor 
             System.setProperty(PDFToImage.PDFLIB_PROP, ocrConfig.getPdfToImgLib());
             System.setProperty(PDFToImage.EXTERNAL_CONV_MAXMEM_PROP, ocrConfig.getExternalConvMaxMem());
             System.setProperty(PDFTextParser.MAX_CHARS_TO_OCR, String.valueOf(ocrConfig.getMaxPdfTextSize2OCR()));
+            System.setProperty(PDFTextParser.MAX_UNMAPPED_CHARS_TO_OCR, String.valueOf(ocrConfig.getMaxPdfUnmappedChars2OCR()));
             System.setProperty(OCRParser.PROCESS_NON_STANDARD_FORMATS_PROP, ocrConfig.getProcessNonStandard());
             System.setProperty(OCRParser.MAX_CONV_IMAGE_SIZE_PROP, String.valueOf(ocrConfig.getMaxConvImageSize()));
         }
