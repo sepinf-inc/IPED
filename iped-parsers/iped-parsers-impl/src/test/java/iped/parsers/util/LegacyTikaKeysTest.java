@@ -20,7 +20,7 @@ import iped.properties.LegacyTikaKeys;
 public class LegacyTikaKeysTest {
 
     @Test
-    public void testNamesUsedUpToTika3() {
+    public void testNamesUsedBeforeTika4() {
         assertEquals("resourceName", LegacyTikaKeys.of(TikaCoreProperties.RESOURCE_NAME_KEY));
         assertEquals("X-TIKA:Parsed-By", ExtraProperties.TIKA_PARSER_USED);
         assertEquals("Message-Cc", LegacyTikaKeys.of(Message.MESSAGE_CC));

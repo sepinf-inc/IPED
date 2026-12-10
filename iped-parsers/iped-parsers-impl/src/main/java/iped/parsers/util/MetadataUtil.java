@@ -392,7 +392,7 @@ public class MetadataUtil {
     public static final void normalizeMetadata(Metadata metadata) {
         // remove possible null key (#329)
         metadata.remove((String) null);
-        // Tika 4 renamed its keys, the ones of Tika 3 are kept in the items and in the index
+        // Tika 4 renamed its keys, the previous ones are kept in the items and in the index
         LegacyTikaKeys.restore(metadata);
         String thumb = metadata.get(ExtraProperties.THUMBNAIL_BASE64);
         removeIgnorable(metadata);

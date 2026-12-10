@@ -16,7 +16,7 @@ import org.apache.tika.metadata.filter.LegacyKeyMigrationFilter;
  * tk:resource-name and Message-From became message:from.
  * <p>
  * Parsers work with the names of the current Tika, but IPED keeps the names
- * used up to Tika 3 in the metadata of the items and in the index, so existing
+ * used before Tika 4 in the metadata of the items and in the index, so existing
  * cases, filters, scripts and translations stay valid. The names are converted
  * when the metadata of an item is normalized after parsing.
  */
@@ -37,10 +37,10 @@ public class LegacyTikaKeys {
      */
     public static final String NER_PREFIX = "NER_";
 
-    // converts the keys of Tika 4 to the ones of Tika 3, other keys are not changed
+    // converts the keys of Tika 4 to the ones used before it, other keys are not changed
     private static final LegacyKeyMigrationFilter FILTER = new LegacyKeyMigrationFilter();
 
-    // families of keys that had no prefix up to Tika 3 and are not handled by the filter of Tika
+    // families of keys that had no prefix before Tika 4 and are not handled by the filter of Tika
     private static final String[] UNPREFIXED_FAMILIES = { "flv:" };
 
     // keys renamed by Tika 4 that its filter does not convert
@@ -50,7 +50,7 @@ public class LegacyTikaKeys {
     private static final Map<String, String> CACHE = new ConcurrentHashMap<>();
 
     /**
-     * Renames the keys of the given metadata to the names used up to Tika 3. Keys
+     * Renames the keys of the given metadata to the names used before Tika 4. Keys
      * that already have those names and keys not created by Tika are kept.
      */
     public static void restore(Metadata metadata) {
@@ -85,14 +85,14 @@ public class LegacyTikaKeys {
     }
 
     /**
-     * @return the name that the given property had up to Tika 3
+     * @return the name that the given property had before Tika 4
      */
     public static String of(Property property) {
         return of(property.getName());
     }
 
     /**
-     * @return the name that the given key had up to Tika 3
+     * @return the name that the given key had before Tika 4
      */
     public static String of(String key) {
         return CACHE.computeIfAbsent(key, k -> {
