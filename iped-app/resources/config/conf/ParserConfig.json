@@ -14,65 +14,50 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
+/*
+ * Parsers used by IPED, in the JSON format of Tika 4. Each entry is the name of a
+ * component and its parameters. "_mime-include" and "_mime-exclude" restrict the
+ * types handled by a parser. When two parsers support the same type, the last
+ * one in the list is used.
+ *
+ * The file of a profile is merged with this one: its entries replace the ones
+ * with the same name, or are added to the list, and "_disabled": true removes one.
+ *
+ * Parsers of Tika left out on purpose:
+ * - replaced by parsers of IPED: p-list-parser, rfc822-parser, mbox-parser,
+ *   outlook-pst-parser, package-parser, rar-parser, tesseract-ocr-parser and the
+ *   SQLite and external parsers of Tika
+ * - used inside parsers of IPED: dc-xml-parser, flv-parser, executable-parser and
+ *   the image parsers (jpeg, image, psd, tiff, web-p, heif, emf and wmf)
+ * - the raw strings parser is used instead: source-code-parser, mat-parser and
+ *   the scientific data parsers (HDF, NetCDF, GRIB)
+ * - pkcs-7-parser throws exception on most files, and the font parsers
+ *   (adobe-font-metric-parser, true-type-parser) crashed in the past
+ * - they need external libraries or services: GDAL, pooled time series, ISA-Tab,
+ *   geographic information, geo topic and journal parsers
+ * - not compared yet to the parsers of IPED: jackcess-parser (MDB), dbf-parser
+ * - not needed: xliff-12-parser, xlz-parser (localization files)
+ */
 {
     "parsers": [
-        { "iped-composite-external-parser": {} },
+        // Parsers of Tika
         { "apple-single-file-parser": {} },
-        {
-            "iped-plist-parser": {
-                "extractEntries": true
-            }
-        },
-        {
-            "iped-nskeyed-archiver-parser": {
-                "extractEntries": true
-            }
-        },
-        // { "p-list-parser": {} },
         { "class-parser": {} },
         { "audio-parser": {} },
         { "midi-parser": {} },
-        // throws exception on most files
-        // { "pkcs-7-parser": {} },
-        {
-            "iped-evtx-parser": {
-                "groupBy": "Event/System/EventID;Event/System/Computer",
-                "maxEventPerItem": 100
-            }
-        },
         { "tsd-parser": {} },
-        { "iped-emule-collection-parser": {} },
         { "text-and-csv-parser": {} },
         { "dwg-parser": {} },
         { "epub-parser": {} },
-        // Just extracts metadata. Used below in MultipleParser
-        // { "executable-parser": {} },
         { "feed-parser": {} },
-        // Disabled, I "think" font parsers caused crashes a long time ago, anyway, we don't need them
-        // { "adobe-font-metric-parser": {} },
-        // { "true-type-parser": {} },
         { "jsoup-parser": {} },
         { "hwp-v-5-parser": {} },
         { "bpg-parser": {} },
-        // { "image-parser": {} },
-        // { "psd-parser": {} },
-        // { "tiff-parser": {} },
-        // { "web-p-parser": {} },
-        // { "heif-parser": {} },
         { "iptc-anpa-parser": {} },
         { "i-work-package-parser": {} },
         { "i-work-13-package-parser": {} },
         { "i-work-18-package-parser": {} },
-        // { "jpeg-parser": {} },
-        // We have our own impls
-        // { "rfc822-parser": {} },
-        // { "mbox-parser": {} },
-        // { "outlook-pst-parser": {} },
-        // Returns empty content for some EMFs. Used below in MultipleParser
-        // { "emf-parser": {} },
-        // { "wmf-parser": {} },
-        // TODO: compare to our old MDB parser and possibly switch to this
-        // { "jackcess-parser": {} },
         { "ms-owner-file-parser": {} },
         {
             "office-parser": {
@@ -95,57 +80,19 @@
         { "mif-parser": {} },
         { "mp3-parser": {} },
         { "mp4-parser": {} },
-        // we use strings parser instead of these scientific data parsers
-        // { "org.apache.tika.parser.hdf.HDFParser": {} },
-        // { "org.apache.tika.parser.netcdf.NetCDFParser": {} },
         { "flat-open-document-parser": {} },
         { "open-document-parser": {} },
         { "pdf-parser": {} },
         { "compressor-parser": {} },
-        // we have our own impls
-        // { "package-parser": {} },
-        // { "rar-parser": {} },
         { "rtf-parser": {} },
         { "sas-7-bdat-parser": {} },
-        // used by FLVParserWrapper internally
-        // { "flv-parser": {} },
         { "quattro-pro-parser": {} },
         { "word-perfect-parser": {} },
-        // We have our own XMLParser that uses this internally
-        // { "dc-xml-parser": {} },
         { "dif-parser": {} },
         { "fiction-book-parser": {} },
         { "chm-parser": {} },
-        // we uses strings parser for this
-        // { "source-code-parser": {} },
-        // { "mat-parser": {} },
-        // we have our own OCR parser
-        // { "tesseract-ocr-parser": {} },
-        // extracts geo info from many formats, conflicts with other parsers, and requires GDAL installation
-        // { "org.apache.tika.parser.gdal.GDALParser": {} },
-        // creates a video time series feature vector, needs non trival libs to be installed
-        // { "org.apache.tika.parser.pot.PooledTimeSeriesParser": {} },
-        // parser meteorological data using Netcdf scientific lib
-        // { "org.apache.tika.parser.grib.GribParser": {} },
-        // we have our own sqlite parser fork
-        // { "org.apache.tika.parser.jdbc.SQLite3Parser": {} },
         { "idml-parser": {} },
-        // ontology parser, not thread-safe, relies on local file system structure as of 2021-04-05
-        // { "org.apache.tika.parser.isatab.ISArchiveParser": {} },
-        // this parses iso19139+xml files and uses the big opengis and apache sis libs excluded by us
-        // { "org.apache.tika.parser.geoinfo.GeographicInformationParser": {} },
-        // extract geo info using apache opennlp models, uses REST services and other not desired things
-        // { "geo-parser": {} },
-        // we use our own impl
-        // { "org.apache.tika.parser.external.CompositeExternalParser": {} },
-        // this uses a REST service to parse PDF journals
-        // { "journal-parser": {} },
         { "icns-parser": {} },
-        // TODO: compare with our old DBF parser and maybe switch to this
-        // { "dbf-parser": {} },
-        // these are related to localization xliff+zip and xliff+xml files
-        // { "xliff-12-parser": {} },
-        // { "xlz-parser": {} },
         { "prt-parser": {} },
         {
             "empty-parser": {
@@ -158,6 +105,8 @@
         { "opus-parser": {} },
         { "speex-parser": {} },
         { "theora-parser": {} },
+
+        // Parsers run in sequence on the same file: OCR, then the parser of the format
         { "iped-ocr-parser": {} },
         {
             "iped-multiple-parser": {
@@ -244,6 +193,8 @@
                 "parsers": ["executable-parser", "iped-raw-string-parser"]
             }
         },
+
+        // Browsers
         {
             "iped-firefox-sqlite-parser": {
                 "extractEntries": true
@@ -253,20 +204,36 @@
         { "iped-edge-web-cache-parser": {} },
         { "iped-safari-sqlite-parser": {} },
         { "iped-safari-plist-parser": {} },
+        { "iped-index-dat-parser": {} },
+        { "iped-firefox-saved-session-parser": {} },
+
+        // Windows artifacts
+        {
+            "iped-evtx-parser": {
+                "groupBy": "Event/System/EventID;Event/System/Computer",
+                "maxEventPerItem": 100
+            }
+        },
         { "iped-edb-parser": {} },
         { "iped-regripper-parser": {} },
-        { "iped-index-dat-parser": {} },
+        {
+            "iped-usnjrnl-parser": {
+                "extractEntries": false
+            }
+        },
+        { "iped-lnk-shortcut-parser": {} },
+        { "iped-winx-timeline-parser": {} },
+        { "iped-event-transcript-parser": {} },
+
+        // Containers and compressed files
         { "iped-package-parser": {} },
         { "iped-seven-zip-parser": {} },
         { "iped-lzfse-parser": {} },
-        {
-            "iped-xml-parser": {
-                "_mime-exclude": ["image/svg+xml"]
-            }
-        },
+        { "iped-apk-parser": {} },
+
+        // Emails and mailboxes
         { "iped-rfc822-parser": {} },
         { "iped-msg-parser": {} },
-        { "iped-ms-access-parser": {} },
         { "iped-mbox-parser": {} },
         { "iped-incredimail-parser": {} },
         {
@@ -276,13 +243,32 @@
             }
         },
         { "iped-outlook-dbx-parser": {} },
-        { "iped-xbase-parser": {} },
-        { "iped-sqlite3-parser": {} },
+        { "iped-win10-mail-parser": {} },
+
+        // Databases and structured data
         {
-            "iped-usnjrnl-parser": {
-                "extractEntries": false
+            "iped-plist-parser": {
+                "extractEntries": true
             }
         },
+        {
+            "iped-nskeyed-archiver-parser": {
+                "extractEntries": true
+            }
+        },
+        {
+            "iped-xml-parser": {
+                "_mime-exclude": ["image/svg+xml"]
+            }
+        },
+        { "iped-ms-access-parser": {} },
+        { "iped-xbase-parser": {} },
+        { "iped-sqlite3-parser": {} },
+        { "iped-generic-ole-parser": {} },
+        { "iped-ofx-parser": {} },
+        { "iped-ofc-parser": {} },
+
+        // Chats and contacts
         {
             "iped-telegram-parser": {
                 "extractMessages": true,
@@ -291,7 +277,6 @@
             }
         },
         { "iped-skype-parser": {} },
-        { "iped-tor-tc-parser": {} },
         { "iped-vcard-parser": {} },
         { "iped-whatsapp-crypto-parser": {} },
         {
@@ -333,6 +318,10 @@
         },
         { "iped-ufed-accountable-parser": {} },
         { "iped-ufed-email-parser": {} },
+        { "iped-discord-parser": {} },
+
+        // File sharing
+        { "iped-emule-collection-parser": {} },
         {
             "iped-known-met-parser": {
                 "extractEntries": true
@@ -361,10 +350,8 @@
         { "iped-bittorrent-generic-dat-parser": {} },
         { "iped-torrent-file-parser": {} },
         { "iped-transmission-resume-parser": {} },
-        { "iped-lnk-shortcut-parser": {} },
-        { "iped-generic-ole-parser": {} },
-        { "iped-ofx-parser": {} },
-        { "iped-ofc-parser": {} },
+
+        // Documents, media and cloud
         {
             "iped-pdf-text-parser": {
                 // extracts signer, certificate, signing time and a cryptographic status (no chain or revocation check) of digital signatures
@@ -375,21 +362,19 @@
         },
         { "iped-flv-parser-wrapper": {} },
         { "iped-empty-video-parser": {} },
+        { "iped-geofile-parser": {} },
+        { "iped-gdrive-main-parser": {} },
+        { "iped-vlc-ini-parser": {} },
+
+        // Others
+        { "iped-composite-external-parser": {} },
+        { "iped-tor-tc-parser": {} },
         {
             "iped-raw-string-parser": {
                 "_mime-include": ["application/skype", "application/irpf", "application/x-nls"]
             }
         },
-        { "iped-geofile-parser": {} },
-        { "iped-winx-timeline-parser": {} },
-        { "iped-gdrive-main-parser": {} },
-        { "iped-firefox-saved-session-parser": {} },
-        { "iped-event-transcript-parser": {} },
-        { "iped-python-parser": {} },
-        { "iped-win10-mail-parser": {} },
-        { "iped-discord-parser": {} },
-        { "iped-apk-parser": {} },
-        { "iped-vlc-ini-parser": {} }
+        { "iped-python-parser": {} }
     ],
 
     "encoding-detectors": [

@@ -14,58 +14,20 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
+/*
+ * This file is merged with the default ParserConfig.json: its entries replace the
+ * ones with the same name, or are added to the list.
+ */
 {
     "parsers": [
-        // parser class="iped.parsers.external.CompositeExternalParser"></parser
+        // Parsers of Tika
         { "apple-single-file-parser": {} },
-        {
-            "iped-plist-parser": {
-                "extractEntries": false
-            }
-        },
-        {
-            "iped-nskeyed-archiver-parser": {
-                "extractEntries": false
-            }
-        },
-        // parser class="org.apache.tika.parser.asm.ClassParser"></parser>
-        // { "audio-parser": {} },
-        // { "midi-parser": {} },
-        // throws exception on most files
-        // { "pkcs-7-parser": {} },
-        // parser class="org.apache.tika.parser.crypto.TSDParser"></parser
-        { "iped-emule-collection-parser": {} },
         { "text-and-csv-parser": {} },
-        // parser class="org.apache.tika.parser.dwg.DWGParser"></parser>
-        // { "epub-parser": {} },
-        // Just extracts metadata. Used below in MultipleParser
-        // { "executable-parser": {} },
-        // parser class="org.apache.tika.parser.feed.FeedParser"></parser
-        // Disabled, I "think" font parsers caused crashes a long time ago, anyway, we don't need them
-        // { "adobe-font-metric-parser": {} },
-        // { "true-type-parser": {} },
         { "jsoup-parser": {} },
-        // parser class="org.apache.tika.parser.hwp.HwpV5Parser"></parser
-        // parser class="org.apache.tika.parser.image.BPGParser"></parser>
-        // { "image-parser": {} },
-        // { "psd-parser": {} },
-        // { "tiff-parser": {} },
-        // { "web-p-parser": {} },
-        // { "heif-parser": {} },
-        // { "iptc-anpa-parser": {} },
         { "i-work-package-parser": {} },
         { "i-work-13-package-parser": {} },
         { "i-work-18-package-parser": {} },
-        // parser class="org.apache.tika.parser.image.JpegParser"></parser
-        // We have our own impls
-        // { "rfc822-parser": {} },
-        // { "mbox-parser": {} },
-        // { "outlook-pst-parser": {} },
-        // Returns empty content for some EMFs. Used below in MultipleParser
-        // { "emf-parser": {} },
-        // parser class="org.apache.tika.parser.microsoft.WMFParser"></parser
-        // TODO: compare to our old MDB parser and possibly switch to this
-        // { "jackcess-parser": {} },
         { "ms-owner-file-parser": {} },
         {
             "office-parser": {
@@ -85,61 +47,15 @@
         { "word-2006-ml-parser": {} },
         { "word-ml-parser": {} },
         { "spreadsheet-ml-parser": {} },
-        // parser class="org.apache.tika.parser.mif.MIFParser"></parser
-        // parser class="org.apache.tika.parser.mp3.Mp3Parser"></parser>
-        // { "mp4-parser": {} },
-        // we use strings parser instead of these scientific data parsers
-        // { "org.apache.tika.parser.hdf.HDFParser": {} },
-        // { "org.apache.tika.parser.netcdf.NetCDFParser": {} },
         { "flat-open-document-parser": {} },
         { "open-document-parser": {} },
         { "pdf-parser": {} },
         { "compressor-parser": {} },
-        // we have our own impls
-        // { "package-parser": {} },
-        // { "rar-parser": {} },
         { "rtf-parser": {} },
         { "sas-7-bdat-parser": {} },
-        // used by FLVParserWrapper internally
-        // { "flv-parser": {} },
         { "quattro-pro-parser": {} },
         { "word-perfect-parser": {} },
-        // We have our own XMLParser that uses this internally
-        // { "dc-xml-parser": {} },
-        // parser class="org.apache.tika.parser.dif.DIFParser"></parser
         { "fiction-book-parser": {} },
-        // parser class="org.apache.tika.parser.microsoft.chm.ChmParser"></parser
-        // we uses strings parser for this
-        // { "source-code-parser": {} },
-        // { "mat-parser": {} },
-        // we have our own OCR parser
-        // { "tesseract-ocr-parser": {} },
-        // extracts geo info from many formats, conflicts with other parsers, and requires GDAL installation
-        // { "org.apache.tika.parser.gdal.GDALParser": {} },
-        // creates a video time series feature vector, needs non trival libs to be installed
-        // { "org.apache.tika.parser.pot.PooledTimeSeriesParser": {} },
-        // parser meteorological data using Netcdf scientific lib
-        // { "org.apache.tika.parser.grib.GribParser": {} },
-        // we have our own sqlite parser fork
-        // { "org.apache.tika.parser.jdbc.SQLite3Parser": {} },
-        // parser class="org.apache.tika.parser.indesign.IDMLParser"></parser
-        // ontology parser, not thread-safe, relies on local file system structure as of 2021-04-05
-        // { "org.apache.tika.parser.isatab.ISArchiveParser": {} },
-        // this parses iso19139+xml files and uses the big opengis and apache sis libs excluded by us
-        // { "org.apache.tika.parser.geoinfo.GeographicInformationParser": {} },
-        // extract geo info using apache opennlp models, uses REST services and other not desired things
-        // { "geo-parser": {} },
-        // we use our own impl
-        // { "org.apache.tika.parser.external.CompositeExternalParser": {} },
-        // this uses a REST service to parse PDF journals
-        // { "journal-parser": {} },
-        // parser class="org.apache.tika.parser.image.ICNSParser"></parser
-        // TODO: compare with our old DBF parser and maybe switch to this
-        // { "dbf-parser": {} },
-        // these are related to localization xliff+zip and xliff+xml files
-        // { "xliff-12-parser": {} },
-        // { "xlz-parser": {} },
-        // parser class="org.apache.tika.parser.prt.PRTParser"></parser
         {
             "empty-parser": {
                 "_mime-include": [
@@ -151,115 +67,28 @@
                 ]
             }
         },
-        // parser class="org.apache.tika.parser.ogg.FlacParser"></parser>
-        // { "ogg-parser": {} },
-        // { "vorbis-parser": {} },
-        // { "opus-parser": {} },
-        // { "speex-parser": {} },
-        // { "theora-parser": {} },
-        // { "iped-ocr-parser": {} },
-        // {
-        //     "iped-multiple-parser": {
-        //         "_mime-include": ["image/jpeg"],
-        //         "parserName": "JPEGParser",
-        //         "parsers": ["iped-ocr-parser", "jpeg-parser"]
-        //     }
-        // },
-        // {
-        //     "iped-multiple-parser": {
-        //         "_mime-include": ["image/bmp", "image/gif", "image/png", "image/vnd.wap.wbmp", "image/x-jbig2"],
-        //         "parserName": "ImageParser",
-        //         "parsers": ["iped-ocr-parser", "image-parser"]
-        //     }
-        // },
-        // {
-        //     "iped-multiple-parser": {
-        //         "_mime-include": ["image/webp"],
-        //         "parserName": "WebpParser",
-        //         "parsers": ["iped-ocr-parser", "web-p-parser"]
-        //     }
-        // },
-        // {
-        //     "iped-multiple-parser": {
-        //         "_mime-include": ["image/vnd.adobe.photoshop"],
-        //         "parserName": "PSDParser",
-        //         "parsers": ["iped-ocr-parser", "psd-parser"]
-        //     }
-        // },
-        // {
-        //     "iped-multiple-parser": {
-        //         "_mime-include": ["image/tiff"],
-        //         "parserName": "TiffParser",
-        //         "parsers": ["iped-ocr-parser", "tiff-parser", "iped-tiff-page-parser"]
-        //     }
-        // },
-        // {
-        //     "iped-multiple-parser": {
-        //         "_mime-include": ["image/heic", "image/heif", "image/heic-sequence", "image/heif-sequence"],
-        //         "parserName": "HeicParser",
-        //         "parsers": ["iped-ocr-parser", "heif-parser"]
-        //     }
-        // },
-        // {
-        //     "iped-multiple-parser": {
-        //         "_mime-include": ["image/emf"],
-        //         "parserName": "EMFParser",
-        //         "parsers": ["iped-ocr-parser", "emf-parser"]
-        //     }
-        // },
-        // {
-        //     "iped-multiple-parser": {
-        //         "_mime-include": ["image/wmf"],
-        //         "parserName": "WMFParser",
-        //         "parsers": ["iped-ocr-parser", "wmf-parser"]
-        //     }
-        // },
-        // {
-        //     "iped-multiple-parser": {
-        //         "_mime-include": ["image/svg+xml"],
-        //         "parserName": "SVGXMLParser",
-        //         "parsers": ["iped-ocr-parser", "iped-xml-parser"]
-        //     }
-        // },
-        // parser class="iped.parsers.misc.MultipleParser">
-        // <mime>application/x-msdownload</mime>
-        // <mime>application/x-elf</mime>
-        // <mime>application/x-object</mime>
-        // <mime>application/x-executable</mime>
-        // <mime>application/x-sharedlib</mime>
-        // <mime>application/x-coredump</mime>
-        // <params>
-        // <param name="parserName" type="string">EXEParser</param>
-        // <param name="parsers" type="string">
-        // org.apache.tika.parser.executable.ExecutableParser;
-        // iped.parsers.standard.RawStringParser;
-        // </param>
-        // </params>
-        // </parser
-        // parser class="iped.parsers.browsers.firefox.FirefoxSqliteParser">
-        // <params>
-        // <param name="extractEntries" type="bool">true</param>
-        // </params>
-        // </parser>
-        // { "iped-chrome-sqlite-parser": {} },
-        // { "iped-edge-web-cache-parser": {} },
-        // { "iped-safari-sqlite-parser": {} },
-        // { "iped-safari-plist-parser": {} },
-        // Will be processed by RawStringParser below
-        // parser class="iped.parsers.database.EDBParser"></parser
-        // parser class="iped.parsers.registry.RegRipperParser"></parser>
-        // { "iped-index-dat-parser": {} },
+
+        // Browsers
+        { "iped-firefox-saved-session-parser": {} },
+
+        // Windows artifacts
+        {
+            "iped-usnjrnl-parser": {
+                "extractEntries": false
+            }
+        },
+        { "iped-lnk-shortcut-parser": {} },
+        { "iped-winx-timeline-parser": {} },
+        { "iped-event-transcript-parser": {} },
+
+        // Containers and compressed files
         { "iped-package-parser": {} },
         { "iped-seven-zip-parser": {} },
         { "iped-lzfse-parser": {} },
-        {
-            "iped-xml-parser": {
-                "_mime-exclude": ["image/svg+xml"]
-            }
-        },
+
+        // Emails and mailboxes
         { "iped-rfc822-parser": {} },
         { "iped-msg-parser": {} },
-        { "iped-ms-access-parser": {} },
         { "iped-mbox-parser": {} },
         { "iped-incredimail-parser": {} },
         {
@@ -269,14 +98,30 @@
             }
         },
         { "iped-outlook-dbx-parser": {} },
-        { "iped-xbase-parser": {} },
-        // Will be processed by RawStringParser below
-        // parser class="iped.parsers.sqlite.SQLite3Parser"></parser
+        { "iped-win10-mail-parser": {} },
+
+        // Databases and structured data
         {
-            "iped-usnjrnl-parser": {
+            "iped-plist-parser": {
                 "extractEntries": false
             }
         },
+        {
+            "iped-nskeyed-archiver-parser": {
+                "extractEntries": false
+            }
+        },
+        {
+            "iped-xml-parser": {
+                "_mime-exclude": ["image/svg+xml"]
+            }
+        },
+        { "iped-ms-access-parser": {} },
+        { "iped-xbase-parser": {} },
+        { "iped-ofx-parser": {} },
+        { "iped-ofc-parser": {} },
+
+        // Chats and contacts
         {
             "iped-telegram-parser": {
                 "extractMessages": false,
@@ -285,7 +130,6 @@
             }
         },
         { "iped-skype-parser": {} },
-        { "iped-tor-tc-parser": {} },
         { "iped-vcard-parser": {} },
         { "iped-whatsapp-crypto-parser": {} },
         {
@@ -322,6 +166,10 @@
             }
         },
         { "iped-ufed-accountable-parser": {} },
+        { "iped-discord-parser": {} },
+
+        // File sharing
+        { "iped-emule-collection-parser": {} },
         { "iped-known-met-parser": {} },
         { "iped-part-met-parser": {} },
         { "iped-preferences-dat-parser": {} },
@@ -333,13 +181,13 @@
         { "iped-bittorrent-resume-dat-entry-parser": {} },
         { "iped-torrent-file-parser": {} },
         { "iped-transmission-resume-parser": {} },
-        { "iped-lnk-shortcut-parser": {} },
-        { "iped-ofx-parser": {} },
-        { "iped-ofc-parser": {} },
-        // parser class="iped.parsers.misc.GenericOLEParser"></parser>
-        // { "iped-pdf-text-parser": {} },
-        // { "iped-flv-parser-wrapper": {} },
-        // { "iped-empty-video-parser": {} },
+
+        // Documents, media and cloud
+        { "iped-gdrive-main-parser": {} },
+        { "iped-vlc-ini-parser": {} },
+
+        // Others
+        { "iped-tor-tc-parser": {} },
         {
             "iped-raw-string-parser": {
                 "_mime-include": [
@@ -351,17 +199,7 @@
                     "application/x-sqlite3"
                 ]
             }
-        },
-        // parser class="iped.geo.parsers.GeofileParser"></parser
-        { "iped-winx-timeline-parser": {} },
-        { "iped-event-transcript-parser": {} },
-        { "iped-gdrive-main-parser": {} },
-        { "iped-firefox-saved-session-parser": {} },
-        // parser class="iped.parsers.python.PythonParser"></parser
-        { "iped-win10-mail-parser": {} },
-        { "iped-discord-parser": {} },
-        // parser class="iped.parsers.apk.APKParser"></parser
-        { "iped-vlc-ini-parser": {} }
+        }
     ],
 
     "encoding-detectors": [
