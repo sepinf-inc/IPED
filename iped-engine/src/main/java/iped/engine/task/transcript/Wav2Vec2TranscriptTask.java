@@ -264,6 +264,11 @@ public class Wav2Vec2TranscriptTask extends AbstractTranscriptTask {
     }
 
     @Override
+    protected String getModelName() {
+        return transcriptConfig.getHuggingFaceModel();
+    }
+
+    @Override
     protected TextAndScore transcribeAudio(File tmpFile) throws Exception {
         String path = evidence != null ? evidence.getPath() : tmpFile.getPath();
         return transcribeWavBreaking(tmpFile, path, f -> {

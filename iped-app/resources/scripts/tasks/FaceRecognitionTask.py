@@ -41,7 +41,6 @@ min_size = 48
 
 firstInstance = True
 processQueue = None
-cache = {}
 
 timeLock = threading.Lock()
 initLock = threading.Lock()
@@ -100,6 +99,7 @@ class FaceRecognitionTask:
 
     enabled = None
     videoSubitems = False
+    usesCache = True
     
     def isEnabled(self):
         return False if FaceRecognitionTask.enabled is None else FaceRecognitionTask.enabled
@@ -228,10 +228,21 @@ class FaceRecognitionTask:
             result.append(list(i))
         return result
     
+    # Encodings are cached as plain lists of floats, so they can be stored by any cache backend
+    def toKnnVectors(self, encodings):
+        return [javaConverter.toKnnVector(np.array(e)) for e in encodings]
+
+    # The settings that change the results are part of the key, because the cache can be shared by different cases
+    def cacheKey(self, hash):
+        return '{}/{}/{}:{}'.format(detection_model, max_size, up_sampling, hash)
+
     def cacheResults(self, hash, locations, encodings, count):
-        cache[hash + '_locations'] = locations
-        cache[hash + '_encodings'] = encodings
-        cache[hash + '_count'] = count
+        entry = {
+            'face_locations': locations,
+            'face_encodings': encodings,
+            'face_count': count
+        }
+        cache.put(self.cacheKey(hash), entry)
     
     # This function is executed on all case items
     def process(self, item):
@@ -258,17 +269,19 @@ class FaceRecognitionTask:
             return
 
         # reuse cached results
-        face_locations = cache.get(hash + '_locations')
-        face_encodings = cache.get(hash + '_encodings')
-        face_count = cache.get(hash + '_count')
-        if face_count is not None:
-            if face_count >= 0:
-                item.setExtraAttribute(ExtraProperties.FACE_COUNT, face_count)
-                if face_locations is not None and face_encodings is not None:
-                    if len(face_locations) > 0 and len(face_encodings) > 0:
-                        item.setExtraAttribute(ExtraProperties.FACE_LOCATIONS, face_locations)
-                        item.setExtraAttribute(ExtraProperties.FACE_ENCODINGS, face_encodings)
-            return
+        cacheEntry = cache.get(self.cacheKey(hash))
+        if cacheEntry is not None:
+            face_locations = cacheEntry['face_locations']
+            face_encodings = cacheEntry['face_encodings']
+            face_count = cacheEntry['face_count']
+            if face_count is not None:
+                if face_count >= 0:
+                    item.setExtraAttribute(ExtraProperties.FACE_COUNT, face_count)
+                    if face_locations is not None and face_encodings is not None:
+                        if len(face_locations) > 0 and len(face_encodings) > 0:
+                            item.setExtraAttribute(ExtraProperties.FACE_LOCATIONS, face_locations)
+                            item.setExtraAttribute(ExtraProperties.FACE_ENCODINGS, self.toKnnVectors(face_encodings))
+                return
 
         try:
             # Get tiff:Orientation attribute
@@ -362,8 +375,7 @@ class FaceRecognitionTask:
                 for j in range(128):
                     line = proc.stdout.readline()
                     encodings_list.append(float(line))
-                np_array = np.array(encodings_list)
-                face_encodings.append(np_array)
+                face_encodings.append(encodings_list)
             
             t3 = time.time()
             with timeLock:
@@ -374,11 +386,10 @@ class FaceRecognitionTask:
             processQueue.put(proc, block=True)
         
         face_locations = self.convertTuplesToList(face_locations)
-        face_encodings = list(map(javaConverter.toKnnVector, face_encodings))
         face_count = len(face_locations)
 
         item.setExtraAttribute(ExtraProperties.FACE_LOCATIONS, face_locations)
-        item.setExtraAttribute(ExtraProperties.FACE_ENCODINGS, face_encodings)
+        item.setExtraAttribute(ExtraProperties.FACE_ENCODINGS, self.toKnnVectors(face_encodings))
         item.setExtraAttribute(ExtraProperties.FACE_COUNT, face_count)
         
         self.cacheResults(hash, face_locations, face_encodings, face_count)

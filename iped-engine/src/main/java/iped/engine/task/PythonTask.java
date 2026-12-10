@@ -4,6 +4,7 @@ import java.io.File;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -12,8 +13,11 @@ import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import iped.cache.ICache;
 import iped.configuration.Configurable;
 import iped.data.IItem;
+import iped.engine.cache.CacheProvider;
+import iped.engine.config.CacheConfig;
 import iped.engine.config.ConfigurationManager;
 import iped.engine.config.LocalConfig;
 import iped.engine.data.CaseData;
@@ -31,6 +35,9 @@ public class PythonTask extends AbstractTask {
     private static final String DISABLED = PythonParser.DISABLED;
     private static final String SEE_MANUAL = PythonParser.SEE_MANUAL;
 
+    // The python script class must set usesCache = True if cache intended to be used
+    private static final String USES_CACHE_VARIABLE = "usesCache";
+
     private static final Logger LOGGER = LoggerFactory.getLogger(PythonTask.class);
     private static Map<File, JepException> jepExceptionPerScript = new ConcurrentHashMap<>();
     private static volatile File lastInstalledScript;
@@ -47,6 +54,9 @@ public class PythonTask extends AbstractTask {
     private boolean isEnabled = true;
     private boolean sendToNextTaskExists = true;
     private boolean throwExceptionInsteadOfLogging = false;
+
+    @SuppressWarnings("rawtypes")
+    private ICache<HashMap> cache;
 
     public PythonTask(File scriptFile) {
         this.scriptFile = scriptFile;
@@ -98,6 +108,7 @@ public class PythonTask extends AbstractTask {
         setGlobalVar(jep, "worker", this.worker);
         setGlobalVar(jep, "stats", this.stats);
         setGlobalVar(jep, "logger", LOGGER);
+        setGlobalVar(jep, "cache", this.cache);
         setGlobalVar(jep, "javaConverter", new Converter());
         setGlobalVar(jep, "ImageUtil", new ImageUtil());
 
@@ -222,6 +233,32 @@ public class PythonTask extends AbstractTask {
         }
         lastInstalledScript = scriptFile;
         numInstances++;
+
+        if (isEnabled) {
+            initCache(configurationManager);
+        }
+    }
+
+    /**
+     * Creates the managed cache if the python class declares
+     * <code>usesCache = True</code> and exposes it to the script as the module
+     * variable <code>cache</code>.
+     */
+    private void initCache(ConfigurationManager configurationManager) throws JepException {
+        Jep jep = getJep();
+        String classRef = moduleName + "." + moduleName;
+        Boolean usesCache = jep.getValue("getattr(" + classRef + ", '" + USES_CACHE_VARIABLE + "', False) is True", Boolean.class);
+        if (Boolean.TRUE.equals(usesCache)) {
+            CacheConfig cacheConfig = configurationManager.findObject(CacheConfig.class);
+            CacheProvider cacheProvider = CacheProvider.getInstance(cacheConfig);
+
+            String cacheAlias = StringUtils.removeEnd(moduleName, "Task") + "Cache";
+            this.cache = cacheProvider.getCache(cacheAlias, HashMap.class);
+
+            // the script was already loaded in this thread with cache == null
+            jep.set("cache", this.cache);
+            jep.eval(moduleName + ".cache = cache");
+        }
     }
 
     @Override
