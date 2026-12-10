@@ -46,11 +46,12 @@ import javax.imageio.ImageReadParam;
 import javax.imageio.ImageReader;
 import javax.imageio.stream.ImageInputStream;
 
-import org.apache.commons.io.IOUtils;
 import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.io.TemporaryResources;
 import org.apache.tika.io.TikaInputStream;
+import org.apache.tika.utils.FileProcessResult;
+import org.apache.tika.utils.ProcessUtils;
 import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.mime.MediaType;
@@ -71,6 +72,7 @@ import iped.parsers.util.OCROutputFolder;
 import iped.parsers.util.PDFToImage;
 import iped.utils.ExternalImageConverter;
 import iped.utils.IOUtil;
+import iped.utils.ProcessUtil;
 import iped.utils.ImageUtil;
 
 /**
@@ -704,17 +706,22 @@ public class OCRParser extends AbstractParser implements AutoCloseable {
     }
 
     public static List<String> checkVersionInfo(String... checkCmd) throws IOException, InterruptedException {
-        Process process = Runtime.getRuntime().exec(checkCmd);
-        int result = process.waitFor();
-
-        if (result != 0) {
-            throw new IOException("Returned error code " + result); //$NON-NLS-1$
+        FileProcessResult result = ProcessUtils.execute(new ProcessBuilder(checkCmd), ProcessUtil.CHECK_TIMEOUT_MILLIS,
+                ProcessUtil.CHECK_MAX_OUTPUT, 0);
+        // the interrupt flag is restored by execute(), clear it as Process.waitFor() did
+        if (Thread.interrupted()) {
+            throw new InterruptedException();
         }
-        return extractVersion(process.getInputStream());
+        if (result.getExitValue() != 0) {
+            throw new IOException("Returned error code " + result.getExitValue());
+        }
+        if (result.getStdoutLength() == 0) {
+            throw new IOException("No version information returned");
+        }
+        return extractVersion(Arrays.asList(result.getStdout().split("\n")));
     }
 
-    private static List<String> extractVersion(InputStream is) throws IOException {
-        List<String> lines = IOUtils.readLines(is);
+    private static List<String> extractVersion(List<String> lines) {
         String version = lines.get(0).replace("tesseract", "").trim(); //$NON-NLS-1$ //$NON-NLS-2$
         if (version.startsWith("v")) {
             version = version.substring(1);

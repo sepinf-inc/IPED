@@ -52,6 +52,7 @@ import org.apache.tika.parser.html.JSoupParser;
 import iped.parsers.util.Util;
 import org.apache.tika.parser.html.IdentityHtmlMapper;
 import org.apache.tika.sax.XHTMLContentHandler;
+import org.apache.tika.utils.ProcessUtils;
 import org.apache.tika.utils.SystemUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -60,6 +61,7 @@ import org.xml.sax.SAXException;
 
 import iped.io.URLUtil;
 import iped.utils.IOUtil;
+import iped.utils.ProcessUtil;
 
 /**
  * Parser that uses an external program (like catdoc or pdf2txt) to extract text
@@ -626,40 +628,12 @@ public class ExternalParser extends AbstractParser {
     }
 
     public static boolean check(String[] checkCmd, int... errorValue) {
-        if (errorValue.length == 0) {
-            errorValue = new int[] { 127 };
-        }
-
         try {
-            Process process = Runtime.getRuntime().exec(checkCmd);
-            Thread stdErrSuckerThread = ignoreStream(process.getErrorStream(), false);
-            Thread stdOutSuckerThread = ignoreStream(process.getInputStream(), false);
-            stdErrSuckerThread.join();
-            stdOutSuckerThread.join();
-            int result = process.waitFor();
-            for (int err : errorValue) {
-                if (result == err)
-                    return false;
-            }
-            return true;
-        } catch (IOException e) {
-            // Some problem, command is there or is broken
-            return false;
-        } catch (InterruptedException ie) {
-            // Some problem, command is there or is broken
-            return false;
+            // the default error value is 127 (command not found)
+            return ProcessUtils.checkCommandWithTimeout(checkCmd, ProcessUtil.CHECK_TIMEOUT_MILLIS, errorValue);
         } catch (SecurityException se) {
             // External process execution is banned by the security manager
             return false;
-        } catch (Error err) {
-            if (err.getMessage() != null
-                    && (err.getMessage().contains("posix_spawn") || err.getMessage().contains("UNIXProcess"))) {
-                // "Error forking command due to JVM locale bug
-                // (see TIKA-1526 and SOLR-6387)"
-                return false;
-            }
-            // throw if a different kind of error
-            throw err;
         }
     }
 

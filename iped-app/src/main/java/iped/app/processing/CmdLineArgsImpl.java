@@ -1,7 +1,7 @@
 package iped.app.processing;
 
-import iped.utils.CharsetUtil;
 import iped.utils.JavaExecutable;
+import iped.utils.ProcessUtil;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -13,7 +13,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.Map;
 
-import org.apache.commons.io.IOUtils;
+import org.apache.tika.utils.FileProcessResult;
+import org.apache.tika.utils.ProcessUtils;
 
 import com.beust.jcommander.DynamicParameter;
 import com.beust.jcommander.IParameterValidator;
@@ -369,8 +370,8 @@ public class CmdLineArgsImpl implements CmdLineArgs {
             pb.redirectErrorStream(true);
             List<String> lines;
             try {
-                Process process = pb.start();
-                lines = IOUtils.readLines(process.getInputStream(), CharsetUtil.NATIVE);
+                FileProcessResult result = ProcessUtils.execute(pb, ProcessUtil.CHECK_TIMEOUT_MILLIS, ProcessUtil.CHECK_MAX_OUTPUT, 0);
+                lines = Arrays.asList(result.getStdout().split("\n"));
             } catch (IOException e) {
                 throw new RuntimeException(e);
             }

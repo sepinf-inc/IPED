@@ -24,6 +24,8 @@ import org.apache.tika.extractor.EmbeddedDocumentExtractor;
 import org.apache.tika.extractor.EmbeddedDocumentUtil;
 import org.apache.tika.io.TemporaryResources;
 import org.apache.tika.io.TikaInputStream;
+import org.apache.tika.utils.FileProcessResult;
+import org.apache.tika.utils.ProcessUtils;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.mime.MediaType;
@@ -43,6 +45,7 @@ import iped.parsers.util.EmbeddedDocuments;
 import iped.parsers.util.ItemInfo;
 import iped.properties.ExtraProperties;
 import iped.utils.IOUtil;
+import iped.utils.ProcessUtil;
 import iped.utils.SimpleHTMLEncoder;
 
 @TikaComponent(name = "iped-regripper-parser", spi = false)
@@ -87,10 +90,9 @@ public class RegRipperParser extends AbstractParser {
                     if (!TOOL_PATH.isEmpty()) {
                         pb.directory(new File(TOOL_PATH));
                     }
-                    Process p = pb.start();
-                    p.waitFor();
-                    if (p.exitValue() != 0)
-                        throw new Exception("Rip exit value = " + p.exitValue());
+                    FileProcessResult result = ProcessUtils.execute(pb, ProcessUtil.CHECK_TIMEOUT_MILLIS, 0, 0);
+                    if (result.getExitValue() != 0)
+                        throw new Exception("Rip exit value = " + result.getExitValue());
 
                     SUPPORTED_TYPES = Collections.singleton(MediaType.application("x-windows-registry")); //$NON-NLS-1$
 

@@ -26,6 +26,18 @@ import java.util.StringTokenizer;
 public class ProcessUtil {
 
     /**
+     * Timeout of quick commands whose result is just an exit code or a small
+     * output, like the ones testing if an external tool is installed or reading its
+     * version. Not for commands processing evidence content.
+     */
+    public static final long CHECK_TIMEOUT_MILLIS = 60_000;
+
+    /**
+     * Maximum number of characters kept from the output of those quick commands.
+     */
+    public static final int CHECK_MAX_OUTPUT = 1 << 20;
+
+    /**
      * Splits a command line exactly like the deprecated
      * {@link Runtime#exec(String)} does: on whitespace (space, tab, new line,
      * carriage return and form feed), with no quoting support. Useful to replace
