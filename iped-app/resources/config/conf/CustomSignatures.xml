@@ -588,7 +588,7 @@
     </mime-type>
 
     <mime-type type="application/messenger-plus">
-        <magic priority="50">
+        <magic priority="62">
             <match value="Messenger Plus!" type="unicodeLE" offset="5624"/>
         </magic>
         <sub-class-of type="application/xhtml+xml"/>
@@ -720,7 +720,7 @@
 
     <mime-type type="application/xhtml+xml">
         <sub-class-of type="text/html"/>
-        <magic priority="45">
+        <magic priority="61">
             <match value="&lt;html xmlns=" type="string" offset="0:8192"/>
         </magic>
         <root-XML namespaceURI="http://www.w3.org/1999/xhtml" localName="html"/>
@@ -910,7 +910,7 @@
 
     <mime-type type="application/x-preview-with-links">
         <sub-class-of type="text/html"/>
-        <magic priority="50">
+        <magic priority="62">
             <match value="!--Preview With Links--" type="string" offset="40:50"/>
         </magic>
     </mime-type>
@@ -1012,7 +1012,7 @@
     <!-- UFED specific mimes-->
 
     <mime-type type="application/x-ufed-html-report">
-    	<magic priority="60">
+    	<magic priority="63">
     		<match value="&lt;title&gt;Extraction Report" type="string" offset="100:150"/>
             <match value="0x3C7469746C653E52656C6174C3B372696F206465206578747261C3A7C3A36F" type="string" offset="100:150"/>
         </magic>
@@ -1485,7 +1485,7 @@
     </mime-type>
 
     <mime-type type="application/x-jabber-chat">
-       <magic priority="50">
+       <magic priority="62">
             <match value=".{0,114}Conversation with.{1,50}at.{21}on" type="regex" offset="86"/>
        </magic>
        <sub-class-of type="text/html"/>
