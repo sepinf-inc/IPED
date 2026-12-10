@@ -25,6 +25,7 @@ import java.util.Collections;
 import java.util.Date;
 import java.util.Set;
 
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
@@ -40,6 +41,7 @@ import com.linuxense.javadbf.DBFReader;
 /**
  * Parser para arquivos xBase (DBF)
  */
+@TikaComponent(name = "iped-xbase-parser", spi = false)
 public class XBaseParser extends AbstractParser {
 
     private static final Set<MediaType> SUPPORTED_TYPES = Collections.singleton(MediaType.application("x-dbf")); //$NON-NLS-1$

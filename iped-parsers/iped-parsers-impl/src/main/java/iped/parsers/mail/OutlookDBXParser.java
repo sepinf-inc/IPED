@@ -5,6 +5,7 @@ import java.util.Collections;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
 import org.apache.tika.extractor.EmbeddedDocumentUtil;
@@ -23,6 +24,7 @@ import org.xml.sax.SAXException;
 import iped.parsers.standard.StandardParser;
 import iped.parsers.util.EmbeddedDocuments;
 
+@TikaComponent(name = "iped-outlook-dbx-parser", spi = false)
 public class OutlookDBXParser extends AbstractParser {
 
     private static final long serialVersionUID = 1L;

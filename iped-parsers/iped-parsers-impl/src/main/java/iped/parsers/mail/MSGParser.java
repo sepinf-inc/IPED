@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.util.Collections;
 import java.util.Set;
 
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
 import org.apache.tika.io.TikaInputStream;
@@ -17,6 +18,7 @@ import org.xml.sax.SAXException;
 import iped.properties.ExtraProperties;
 import iped.parsers.util.EmbeddedDocuments;
 
+@TikaComponent(name = "iped-msg-parser", spi = false)
 public class MSGParser extends OfficeParser {
 
     /**

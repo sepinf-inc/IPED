@@ -24,6 +24,7 @@ import java.io.UnsupportedEncodingException;
 import java.util.HashSet;
 import java.util.Set;
 
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
@@ -47,6 +48,7 @@ import iped.utils.RandomFilterInputStream;
  * {@link RawStringExtractor}. Slower on binary data.</li>
  * </ul>
  */
+@TikaComponent(name = "iped-raw-string-parser", spi = false)
 public class RawStringParser extends AbstractParser {
 
     private static final long serialVersionUID = 1L;

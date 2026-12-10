@@ -53,6 +53,7 @@ import java.util.stream.Collectors;
 import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.tuple.Pair;
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
 import org.apache.tika.extractor.EmbeddedDocumentUtil;
@@ -95,6 +96,7 @@ import iped.utils.SimpleHTMLEncoder;
  *
  * @author Fabio Melo Pfeifer <pfeifer.fmp@pf.gov.br>
  */
+@TikaComponent(name = "iped-whatsapp-parser", spi = false)
 public class WhatsAppParser extends SQLite3DBParser {
 
     private static Logger logger = LoggerFactory.getLogger(WhatsAppParser.class);

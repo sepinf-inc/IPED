@@ -34,6 +34,7 @@ import org.apache.poi.hssf.usermodel.HSSFWorkbook;
 import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.CreationHelper;
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
 import org.apache.tika.extractor.EmbeddedDocumentUtil;
@@ -61,6 +62,7 @@ import iped.properties.ExtraProperties;
  * 
  **/
 
+@TikaComponent(name = "iped-ofc-parser", spi = false)
 public class OFCParser extends AbstractParser {
 
     private static final long serialVersionUID = 1L;

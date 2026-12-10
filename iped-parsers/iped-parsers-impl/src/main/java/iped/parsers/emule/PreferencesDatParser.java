@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.util.Collections;
 import java.util.Set;
 
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
@@ -17,6 +18,7 @@ import org.xml.sax.SAXException;
 import iped.parsers.usnjrnl.Util;
 import iped.parsers.util.Messages;
 
+@TikaComponent(name = "iped-preferences-dat-parser", spi = false)
 public class PreferencesDatParser extends AbstractParser {
 
     public static final String EMULE_PREFERENCES_MIME_TYPE = "application/x-emule-preferences-dat"; //$NON-NLS-1$

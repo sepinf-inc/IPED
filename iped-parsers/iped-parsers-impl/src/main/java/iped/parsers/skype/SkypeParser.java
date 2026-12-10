@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Set;
 
 import org.apache.commons.lang3.StringUtils;
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
 import org.apache.tika.extractor.EmbeddedDocumentUtil;
@@ -43,6 +44,7 @@ import iped.utils.IOUtil;
  *
  * @author Patrick Dalla Bernardina patrick.pdb@pf.gov.br
  */
+@TikaComponent(name = "iped-skype-parser", spi = false)
 public class SkypeParser extends AbstractParser {
 
     /**

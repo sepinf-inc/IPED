@@ -14,6 +14,7 @@ import java.util.Iterator;
 import java.util.Set;
 import java.util.TimeZone;
 
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
 import org.apache.tika.extractor.EmbeddedDocumentUtil;
@@ -49,6 +50,7 @@ import iped.utils.EmptyInputStream;
  * @author Matheus Bichara de Assumpção <bda.matheus@gmail.com>
  */
 
+@TikaComponent(name = "iped-winx-timeline-parser", spi = false)
 public class WinXTimelineParser extends SQLite3DBParser {
 
     private static final long serialVersionUID = 1L;
@@ -60,7 +62,7 @@ public class WinXTimelineParser extends SQLite3DBParser {
     private static final Set<MediaType> SUPPORTED_TYPES = Collections.singleton(WIN10_TIMELINE);
 
     // Option to extract each Timeline registry as a subitem. Maybe also set this
-    // boolean in ParserConfig.xml..
+    // boolean in ParserConfig.json..
     private boolean extractEntries = true;
 
     // Fallback parser

@@ -11,6 +11,7 @@ import java.util.Iterator;
 import java.util.Map.Entry;
 import java.util.Set;
 
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
 import org.apache.tika.extractor.EmbeddedDocumentUtil;
@@ -42,6 +43,7 @@ import iped.utils.EmptyInputStream;
 /*
  * Parser that extract event records grouped by EventID  
  */
+@TikaComponent(name = "iped-evtx-parser", spi = false)
 public class EvtxParser extends AbstractParser {
     private static Logger LOGGER = LoggerFactory.getLogger(EvtxParser.class);
 

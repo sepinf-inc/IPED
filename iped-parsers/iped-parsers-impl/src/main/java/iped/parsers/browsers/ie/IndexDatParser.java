@@ -24,6 +24,7 @@ import java.io.InputStream;
 import java.util.Collections;
 import java.util.Set;
 
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
@@ -46,6 +47,7 @@ import iped.utils.IOUtil;
  * @author Nassif
  *
  */
+@TikaComponent(name = "iped-index-dat-parser", spi = false)
 public class IndexDatParser extends AbstractParser {
 
     /**

@@ -40,6 +40,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import org.apache.commons.codec.binary.Hex;
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.EncryptedDocumentException;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
@@ -91,6 +92,7 @@ import iped.utils.SimpleHTMLEncoder;
  * @author Nassif
  *
  */
+@TikaComponent(name = "iped-outlook-pst-parser", spi = false)
 public class OutlookPSTParser extends AbstractParser {
 
     private static Logger LOGGER = LoggerFactory.getLogger(OutlookPSTParser.class);

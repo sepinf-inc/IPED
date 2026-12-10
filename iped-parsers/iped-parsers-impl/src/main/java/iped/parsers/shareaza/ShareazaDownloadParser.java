@@ -16,6 +16,7 @@ import java.util.Date;
 import java.util.HashSet;
 import java.util.Set;
 
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
 import org.apache.tika.extractor.EmbeddedDocumentUtil;
@@ -42,6 +43,7 @@ import iped.properties.ExtraProperties;
 import iped.search.IItemSearcher;
 import iped.utils.DateUtil;
 
+@TikaComponent(name = "iped-shareaza-download-parser", spi = false)
 public class ShareazaDownloadParser extends AbstractParser {
 
     private static final long serialVersionUID = 1L;

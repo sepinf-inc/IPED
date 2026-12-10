@@ -33,6 +33,7 @@ import java.util.function.Predicate;
 
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.time.DateUtils;
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.HttpHeaders;
@@ -65,6 +66,7 @@ import iped.utils.DateUtil;
  * 
  * @author Gabriel
  */
+@TikaComponent(name = "iped-lnk-shortcut-parser", spi = false)
 public class LNKShortcutParser extends AbstractParser {
 
     private static final long serialVersionUID = -3156133141331973368L;

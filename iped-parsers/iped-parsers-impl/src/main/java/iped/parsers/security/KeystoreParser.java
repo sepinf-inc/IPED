@@ -23,6 +23,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
 
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.EncryptedDocumentException;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
@@ -41,6 +42,7 @@ import org.xml.sax.SAXException;
 import iped.parsers.standard.StandardParser;
 import iped.parsers.util.EmbeddedDocuments;
 
+@TikaComponent(name = "iped-keystore-parser", spi = false)
 public class KeystoreParser extends AbstractParser {
     /**
 	 * 

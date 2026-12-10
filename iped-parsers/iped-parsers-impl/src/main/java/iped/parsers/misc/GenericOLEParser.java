@@ -14,6 +14,7 @@ import org.apache.poi.poifs.filesystem.DocumentEntry;
 import org.apache.poi.poifs.filesystem.DocumentInputStream;
 import org.apache.poi.poifs.filesystem.Entry;
 import org.apache.poi.poifs.filesystem.POIFSFileSystem;
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
 import org.apache.tika.extractor.EmbeddedDocumentUtil;
@@ -31,6 +32,7 @@ import iped.parsers.standard.RawStringParser;
 import iped.parsers.util.EmbeddedDocuments;
 import iped.utils.IOUtil;
 
+@TikaComponent(name = "iped-generic-ole-parser", spi = false)
 public class GenericOLEParser extends AbstractParser {
 
     /**

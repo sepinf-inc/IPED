@@ -27,6 +27,7 @@ import java.io.InputStreamReader;
 import java.util.Collections;
 import java.util.Set;
 
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
 import org.apache.tika.extractor.EmbeddedDocumentUtil;
@@ -56,6 +57,7 @@ import iped.properties.ExtraProperties;
  * @author Nassif
  *
  */
+@TikaComponent(name = "iped-mbox-parser", spi = false)
 public class MboxParser extends AbstractParser {
 
     private static Logger LOGGER = LoggerFactory.getLogger(MboxParser.class);

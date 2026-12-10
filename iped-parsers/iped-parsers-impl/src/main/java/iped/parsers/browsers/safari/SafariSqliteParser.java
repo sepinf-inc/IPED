@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
 import org.apache.tika.extractor.EmbeddedDocumentUtil;
@@ -45,6 +46,7 @@ import iped.utils.EmptyInputStream;
  * 
  * @author Paulo César Herrmann Wanner <herrmann.pchw@pf.gov.br>
  */
+@TikaComponent(name = "iped-safari-sqlite-parser", spi = false)
 public class SafariSqliteParser extends AbstractSqliteBrowserParser {
 
     /**

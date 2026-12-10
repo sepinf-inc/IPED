@@ -12,6 +12,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
 
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
 import org.apache.tika.extractor.EmbeddedDocumentUtil;
@@ -42,6 +43,7 @@ import iped.utils.EmptyInputStream;
  * @author Matheus Bichara de Assumpção <bda.matheus@gmail.com>
  */
 
+@TikaComponent(name = "iped-gdrive-snapshot-parser", spi = false)
 public class GDriveSnapshotParser extends SQLite3DBParser {
 
     private static final long serialVersionUID = 1L;

@@ -9,6 +9,7 @@ import java.util.Set;
 import java.util.TimeZone;
 
 import org.apache.commons.codec.binary.Hex;
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.HttpHeaders;
@@ -29,6 +30,7 @@ import iped.properties.ExtraProperties;
 import iped.search.IItemSearcher;
 import iped.utils.LocalizedFormat;
 
+@TikaComponent(name = "iped-bittorrent-resume-dat-entry-parser", spi = false)
 public class BitTorrentResumeDatEntryParser extends AbstractParser {
     private static final long serialVersionUID = 9008710913652882111L;
     private static final Set<MediaType> SUPPORTED_TYPES = Collections

@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.TimeZone;
 
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.HttpHeaders;
@@ -41,6 +42,7 @@ import iped.utils.LocalizedFormat;
  * 
  * @author Wladimir
  */
+@TikaComponent(name = "iped-part-met-parser", spi = false)
 public class PartMetParser extends AbstractParser {
     private static final long serialVersionUID = 6100522577461358577L;
 

@@ -16,6 +16,7 @@ import java.util.Set;
 
 
 import org.apache.commons.text.StringEscapeUtils;
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
 import org.apache.tika.extractor.EmbeddedDocumentUtil;
@@ -43,6 +44,7 @@ import iped.properties.ExtraProperties;
 import iped.utils.DateUtil;
 import iped.parsers.util.EmbeddedDocuments;
 
+@TikaComponent(name = "iped-geofile-parser", spi = false)
 public class GeofileParser extends AbstractParser {
 
     /**

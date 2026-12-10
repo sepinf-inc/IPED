@@ -1,6 +1,7 @@
 package iped.parsers.discord;
 import java.util.zip.GZIPInputStream;
 import java.io.PushbackInputStream;
+import org.apache.tika.annotation.TikaComponent;
 import org.brotli.dec.BrotliInputStream;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
@@ -64,6 +65,7 @@ import iped.utils.ImageUtil;
  * @author PCF Patrick Dalla Bernardina
  *
  */
+@TikaComponent(name = "iped-discord-parser", spi = false)
 public class DiscordParser extends AbstractParser {
 
     private static final long serialVersionUID = 2785303004503782295L;

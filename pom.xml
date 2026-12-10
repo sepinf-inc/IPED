@@ -244,6 +244,14 @@
                     <version>3.16.0</version>
                     <configuration>
                         <showDeprecation>true</showDeprecation>
+                        <!-- registers the classes annotated with @TikaComponent, so they can be named in ParserConfig.json -->
+                        <annotationProcessorPaths>
+                            <path>
+                                <groupId>org.apache.tika</groupId>
+                                <artifactId>tika-annotation-processor</artifactId>
+                                <version>${tika.version}</version>
+                            </path>
+                        </annotationProcessorPaths>
                     </configuration>
                 </plugin>
                 <plugin>

@@ -17,6 +17,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.apache.commons.io.IOUtils;
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.detect.AutoDetectReader;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.io.TikaInputStream;
@@ -49,6 +50,7 @@ import iped.parsers.util.Messages;
 import iped.properties.ExtraProperties;
 import iped.utils.SimpleHTMLEncoder;
 
+@TikaComponent(name = "iped-vcard-parser", spi = false)
 public class VCardParser extends AbstractParser {
 
     private static final long serialVersionUID = -7436203736342471550L;

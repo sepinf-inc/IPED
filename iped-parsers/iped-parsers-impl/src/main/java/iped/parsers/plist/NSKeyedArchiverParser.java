@@ -16,6 +16,7 @@ import java.util.Set;
 
 import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.metadata.Geographic;
 import org.apache.tika.metadata.Metadata;
@@ -43,6 +44,7 @@ import iped.properties.ExtraProperties;
 import iped.utils.DateUtil;
 import iped.utils.EmptyInputStream;
 
+@TikaComponent(name = "iped-nskeyed-archiver-parser", spi = false)
 public class NSKeyedArchiverParser extends AbstractPListParser<NSKeyedArchiverParser.Extra> {
 
     private static final long serialVersionUID = -2634688360813722393L;

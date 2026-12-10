@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Set;
 
 import org.apache.commons.io.IOUtils;
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.detect.AutoDetectReader;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.io.TikaInputStream;
@@ -28,6 +29,7 @@ import iped.parsers.util.MetadataUtil;
  * https://torproject.gitlab.io/torspec/control-spec.html#circuit-status-changed)
  */
 
+@TikaComponent(name = "iped-tor-tc-parser", spi = false)
 public class TorTcParser extends AbstractParser {
 
     /**

@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Set;
 
 
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.HttpHeaders;
@@ -41,6 +42,7 @@ import org.bouncycastle.asn1.ASN1TaggedObject;
 import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
 
+@TikaComponent(name = "iped-certificate-parser", spi = false)
 public class CertificateParser extends AbstractParser {
     /**
 	 * 

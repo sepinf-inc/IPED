@@ -47,6 +47,7 @@ import javax.imageio.ImageReader;
 import javax.imageio.stream.ImageInputStream;
 
 import org.apache.commons.io.IOUtils;
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.io.TemporaryResources;
 import org.apache.tika.io.TikaInputStream;
@@ -81,6 +82,7 @@ import iped.utils.ImageUtil;
  * @author Nassif
  *
  */
+@TikaComponent(name = "iped-ocr-parser", spi = false)
 public class OCRParser extends AbstractParser implements AutoCloseable {
 
     /**

@@ -33,6 +33,7 @@ import java.util.Map;
 import java.util.Set;
 
 import org.apache.commons.lang3.StringUtils;
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
 import org.apache.tika.extractor.EmbeddedDocumentUtil;
@@ -75,6 +76,7 @@ import jep.JepException;
  * types it and, in the case of databases, {@link WhatsAppParser} decodes it.
  *
  */
+@TikaComponent(name = "iped-whatsapp-crypto-parser", spi = false)
 public class WhatsAppCryptoParser extends AbstractParser {
 
     private static final long serialVersionUID = 1L;

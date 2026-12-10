@@ -9,6 +9,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
 
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
@@ -34,6 +35,7 @@ import iped.parsers.util.Util;
  * Metadata chunks after the image data are lost, as with the former
  * png-reader plugin (#827), which this parser replaces (#1522).
  */
+@TikaComponent(name = "iped-png-image-parser", spi = false)
 public class PngImageParser extends AbstractParser {
 
     private static final long serialVersionUID = 1L;

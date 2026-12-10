@@ -14,6 +14,7 @@ import java.util.Collections;
 import java.util.Date;
 import java.util.Set;
 
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
 import org.apache.tika.extractor.EmbeddedDocumentUtil;
@@ -62,6 +63,7 @@ import iped.utils.EmptyInputStream;
  *
  * @author Felipe Farias da Costa <felipecostasdc@gmail.com>
  */
+@TikaComponent(name = "iped-event-transcript-parser", spi = false)
 public class EventTranscriptParser extends SQLite3DBParser {
 
     private static final long serialVersionUID = 1L;

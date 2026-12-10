@@ -13,6 +13,7 @@ import java.util.Collections;
 import java.util.Set;
 
 import org.apache.commons.io.input.CloseShieldInputStream;
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
 import org.apache.tika.extractor.EmbeddedDocumentUtil;
@@ -32,6 +33,7 @@ import com.github.horrorho.ragingmoose.LZFSEInputStream;
 import iped.utils.IOUtil;
 import iped.parsers.util.EmbeddedDocuments;
 
+@TikaComponent(name = "iped-lzfse-parser", spi = false)
 public class LZFSEParser extends AbstractParser {
 
     /**

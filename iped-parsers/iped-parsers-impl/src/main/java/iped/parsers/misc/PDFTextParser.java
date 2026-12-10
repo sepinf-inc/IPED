@@ -38,6 +38,7 @@ import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.io.MemoryUsageSetting;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException;
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
 import org.apache.tika.extractor.EmbeddedDocumentUtil;
@@ -82,6 +83,7 @@ import iped.properties.ExtraProperties;
  * @author Nassif
  *
  */
+@TikaComponent(name = "iped-pdf-text-parser", spi = false)
 public class PDFTextParser extends PDFParser {
 
     private static Logger LOGGER = LoggerFactory.getLogger(PDFTextParser.class);

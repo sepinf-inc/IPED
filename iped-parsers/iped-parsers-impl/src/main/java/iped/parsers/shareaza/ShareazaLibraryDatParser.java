@@ -25,6 +25,7 @@ import java.util.Map;
 import java.util.Set;
 
 import org.apache.commons.lang3.BooleanUtils;
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.HttpHeaders;
@@ -49,6 +50,7 @@ import iped.search.IItemSearcher;
  *
  * @author Fabio Melo Pfeifer <pfeifer.fmp@dpf.gov.br>
  */
+@TikaComponent(name = "iped-shareaza-library-dat-parser", spi = false)
 public class ShareazaLibraryDatParser extends AbstractParser {
 
     private static final long serialVersionUID = -207806473837042332L;

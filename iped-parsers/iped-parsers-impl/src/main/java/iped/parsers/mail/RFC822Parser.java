@@ -50,6 +50,7 @@ import org.apache.james.mime4j.stream.Field;
 import org.apache.james.mime4j.stream.MimeConfig;
 import org.apache.james.mime4j.util.CharsetUtil;
 import org.apache.poi.util.ReplacingInputStream;
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
 import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
@@ -86,6 +87,7 @@ import iped.utils.StringUtil;
  * @author jnioche@digitalpebble.com
  * @author Nassif (better attachment handling and name decoding)
  */
+@TikaComponent(name = "iped-rfc822-parser", spi = false)
 public class RFC822Parser extends AbstractParser {
 
     /** Serial version UID */

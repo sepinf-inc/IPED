@@ -22,6 +22,7 @@ import java.io.IOException;
 import java.util.Collections;
 import java.util.Set;
 
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.HttpHeaders;
@@ -39,6 +40,7 @@ import org.xml.sax.SAXException;
  *
  * @author Fabio Melo Pfeifer <pfeifer.fmp@pf.gov.br>
  */
+@TikaComponent(name = "iped-shareaza-searches-dat-parser", spi = false)
 public class ShareazaSearchesDatParser extends AbstractParser {
 
     private static final long serialVersionUID = -6775874100144141162L;

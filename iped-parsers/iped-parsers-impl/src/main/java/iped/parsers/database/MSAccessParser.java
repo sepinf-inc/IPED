@@ -29,6 +29,7 @@ import java.util.Collections;
 import java.util.Date;
 import java.util.Set;
 
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
 import org.apache.tika.extractor.EmbeddedDocumentUtil;
@@ -64,6 +65,7 @@ import iped.utils.IOUtil;
 /**
  * Parser para arquivos MS Access.
  */
+@TikaComponent(name = "iped-ms-access-parser", spi = false)
 public class MSAccessParser extends AbstractParser {
 
     private static final long serialVersionUID = 3632017735942270181L;

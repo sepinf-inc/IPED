@@ -11,6 +11,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
@@ -32,6 +33,7 @@ import jep.MainInterpreter;
 import jep.PyConfig;
 import jep.SharedInterpreter;
 
+@TikaComponent(name = "iped-python-parser", spi = false)
 public class PythonParser extends AbstractParser {
 
     /**

@@ -5,6 +5,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
 
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
@@ -19,6 +20,7 @@ import org.xml.sax.SAXException;
 import iped.properties.ExtraProperties;
 import iped.properties.LegacyTikaKeys;
 
+@TikaComponent(name = "iped-flv-parser-wrapper", spi = false)
 public class FLVParserWrapper extends AbstractParser {
 
     /**

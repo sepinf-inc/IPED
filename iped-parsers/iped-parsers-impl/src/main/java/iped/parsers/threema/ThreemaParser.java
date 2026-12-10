@@ -35,6 +35,7 @@ import java.util.Set;
 
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.tuple.Pair;
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
 import org.apache.tika.extractor.EmbeddedDocumentUtil;
@@ -69,6 +70,7 @@ import iped.utils.SimpleHTMLEncoder;
  *
  * @author André Rodrigues Costa <andre.arc@pf.gov.br>
  */
+@TikaComponent(name = "iped-threema-parser", spi = false)
 public class ThreemaParser extends SQLite3DBParser {
 
     private static final Logger logger = LoggerFactory.getLogger(ThreemaParser.class);

@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.TimeZone;
 
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
 import org.apache.tika.extractor.EmbeddedDocumentUtil;
@@ -45,6 +46,7 @@ import iped.utils.EmptyInputStream;
  * @author Matheus Bichara de Assumpção <bda.matheus@gmail.com>
  */
 
+@TikaComponent(name = "iped-gdrive-cloud-graph-parser", spi = false)
 public class GDriveCloudGraphParser extends SQLite3DBParser {
 
     private static final long serialVersionUID = 1L;

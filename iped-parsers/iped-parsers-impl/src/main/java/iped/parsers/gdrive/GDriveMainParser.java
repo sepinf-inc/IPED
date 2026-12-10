@@ -3,6 +3,7 @@ package iped.parsers.gdrive;
 import java.io.IOException;
 import java.util.Set;
 
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.HttpHeaders;
@@ -22,6 +23,7 @@ import iped.parsers.sqlite.SQLite3Parser;
  * @author Matheus Bichara de Assumpção <bda.matheus@gmail.com>
  */
 
+@TikaComponent(name = "iped-gdrive-main-parser", spi = false)
 public class GDriveMainParser extends AbstractParser {
 
     private static final long serialVersionUID = 1L;

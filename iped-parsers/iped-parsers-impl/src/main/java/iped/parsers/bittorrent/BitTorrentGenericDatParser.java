@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TimeZone;
 
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.HttpHeaders;
@@ -29,6 +30,7 @@ import iped.parsers.util.Messages;
 import iped.parsers.util.Util;
 import iped.utils.TimeConverter;
 
+@TikaComponent(name = "iped-bittorrent-generic-dat-parser", spi = false)
 public class BitTorrentGenericDatParser extends AbstractParser {
     private static final long serialVersionUID = -5053923300569187504L;
     private static final String SETTINGS_DAT_MIME_TYPE = "application/x-bittorrent-settings-dat";

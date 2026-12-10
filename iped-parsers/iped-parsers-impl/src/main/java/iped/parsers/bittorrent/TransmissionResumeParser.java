@@ -7,6 +7,7 @@ import java.util.Collections;
 import java.util.Set;
 import java.util.TimeZone;
 
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.HttpHeaders;
@@ -28,6 +29,7 @@ import iped.properties.ExtraProperties;
 import iped.search.IItemSearcher;
 import iped.utils.LocalizedFormat;
 
+@TikaComponent(name = "iped-transmission-resume-parser", spi = false)
 public class TransmissionResumeParser extends AbstractParser {
     private static final long serialVersionUID = 2692632610374337656L;
     private static final Set<MediaType> SUPPORTED_TYPES = Collections

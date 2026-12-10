@@ -52,6 +52,7 @@ import org.apache.commons.compress.archivers.zip.ZipExtraField;
 import org.apache.commons.compress.archivers.zip.ZipFile;
 import org.apache.commons.compress.utils.IOUtils;
 import org.apache.commons.io.input.CloseShieldInputStream;
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.EncryptedDocumentException;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
@@ -82,6 +83,7 @@ import iped.properties.ExtraProperties;
  * @author Nassif (better handling of encrypted zips and processing of XPS and
  *         generic OOXML)
  */
+@TikaComponent(name = "iped-package-parser", spi = false)
 public class PackageParser extends AbstractParser {
 
     /** Serial version UID */

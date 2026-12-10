@@ -13,6 +13,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
 
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
 import org.apache.tika.extractor.EmbeddedDocumentUtil;
@@ -46,6 +47,7 @@ import iped.properties.ExtraProperties;
 import iped.utils.EmptyInputStream;
 import iped.utils.TimeConverter;
 
+@TikaComponent(name = "iped-edge-web-cache-parser", spi = false)
 public class EdgeWebCacheParser extends AbstractParser {
 
     /**

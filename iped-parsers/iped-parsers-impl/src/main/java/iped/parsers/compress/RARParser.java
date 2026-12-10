@@ -25,6 +25,7 @@ import java.util.Collections;
 import java.util.Set;
 import java.util.TreeMap;
 
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.EncryptedDocumentException;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
@@ -56,6 +57,7 @@ import iped.utils.EmptyInputStream;
  * @author Nassif
  *
  */
+@TikaComponent(name = "iped-rar-parser", spi = false)
 public class RARParser extends AbstractParser {
 
     private static final long serialVersionUID = 6157727985054451501L;

@@ -9,6 +9,7 @@ import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
 import javax.imageio.stream.ImageInputStream;
 
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
@@ -21,6 +22,7 @@ import org.xml.sax.SAXException;
 
 import iped.data.IItemReader;
 
+@TikaComponent(name = "iped-tiff-page-parser", spi = false)
 public class TiffPageParser extends AbstractParser {
     private static final long serialVersionUID = 2340523222085300794L;
     public static final String propNumPages = "tiff:NumPages";

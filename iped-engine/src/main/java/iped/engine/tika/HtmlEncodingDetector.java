@@ -6,6 +6,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.List;
 
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.detect.EncodingResult;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
@@ -13,6 +14,7 @@ import org.apache.tika.parser.ParseContext;
 
 import iped.parsers.util.Util;
 
+@TikaComponent(name = "iped-html-encoding-detector", spi = false)
 public class HtmlEncodingDetector extends org.apache.tika.detect.html.HtmlEncodingDetector {
 
     private static final long serialVersionUID = 1L;

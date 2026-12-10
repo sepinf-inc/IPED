@@ -22,6 +22,7 @@ import java.io.IOException;
 import java.util.Set;
 import java.util.TreeSet;
 
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
@@ -40,6 +41,7 @@ import iped.parsers.util.MetadataUtil;
  * Extrai conteúdo vazio para vídeos sem parser específico, enquanto nao é
  * implementada extração de metadados para eles.
  */
+@TikaComponent(name = "iped-empty-video-parser", spi = false)
 public class EmptyVideoParser extends AbstractParser {
 
     private static final long serialVersionUID = 1L;

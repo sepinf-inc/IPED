@@ -19,6 +19,7 @@ import java.util.TimeZone;
 
 import javax.imageio.ImageIO;
 
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
 import org.apache.tika.extractor.EmbeddedDocumentUtil;
@@ -46,6 +47,7 @@ import net.dongliu.apk.parser.bean.Icon;
 import net.dongliu.apk.parser.bean.IconFace;
 import net.dongliu.apk.parser.bean.UseFeature;
 
+@TikaComponent(name = "iped-apk-parser", spi = false)
 public class APKParser extends AbstractParser {
     private static final long serialVersionUID = 8308661247390527209L;
     private static final MediaType apkMimeType = MediaType.application("vnd.android.package-archive");

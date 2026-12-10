@@ -30,6 +30,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.TimeZone;
 
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.HttpHeaders;
@@ -59,6 +60,7 @@ import iped.utils.LocalizedFormat;
  * 
  * @author Wladimir
  */
+@TikaComponent(name = "iped-known-met-parser", spi = false)
 public class KnownMetParser extends AbstractParser {
     private static final long serialVersionUID = 5039027273156031902L;
 
