@@ -21,6 +21,8 @@ package iped.parsers.misc;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.List;
 
 import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
@@ -31,17 +33,21 @@ import org.apache.tika.parser.html.HtmlMapper;
 import org.apache.tika.parser.html.JSoupParser;
 import org.apache.tika.parser.html.IdentityHtmlMapper;
 import org.apache.tika.parser.xml.DcXMLParser;
+import org.apache.tika.utils.XMLReaderUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
+import org.xml.sax.helpers.DefaultHandler;
 
 import iped.io.IStreamSource;
 import iped.parsers.standard.RawStringParser;
 import iped.parsers.util.Util;
 
 /**
- * Parser customizado para arquivos XML. Usa um parser menos restrito que o
- * parser padrão do Tika e tb executa o parser de strings para indexar elementos
- * e atributos.
+ * Custom parser of XML files. It uses a parser less strict than the default one
+ * of Tika and also runs the strings parser, to index elements and attributes.
+ * The Dublin Core elements are read as metadata.
  * 
  * @author Nassif
  *
@@ -50,6 +56,7 @@ import iped.parsers.util.Util;
 public class XMLParser extends DcXMLParser {
 
     private static final long serialVersionUID = 1L;
+    private static final Logger LOGGER = LoggerFactory.getLogger(XMLParser.class);
     private JSoupParser htmlParser = new JSoupParser();
     private RawStringParser rawParser = new RawStringParser();
 
@@ -69,14 +76,44 @@ public class XMLParser extends DcXMLParser {
 
         if (path != null) {
             try (TikaInputStream is = TikaInputStream.get(path)) {
+                parseDublinCore(is, metadata, context);
+            }
+            try (TikaInputStream is = TikaInputStream.get(path)) {
                 rawParser.parse(is, handler, metadata, context);
             }
         } else {
+            try (InputStream is = streamSource.getSeekableInputStream()) {
+                parseDublinCore(is, metadata, context);
+            }
             try (InputStream is = streamSource.getSeekableInputStream()) {
                 Util.parse(rawParser, is, handler, metadata, context);
             }
         }
 
+    }
+
+    /**
+     * Reads the Dublin Core elements with a namespace aware XML parser: the HTML
+     * parser used for the text does not keep the namespaces, so the handlers of
+     * {@link DcXMLParser} never match its events. A malformed file keeps the
+     * elements read before the error.
+     */
+    private void parseDublinCore(InputStream is, Metadata metadata, ParseContext context) {
+        Metadata dublinCore = new Metadata();
+        try {
+            XMLReaderUtils.parseSAX(is, getContentHandler(new DefaultHandler(), dublinCore, context), context);
+        } catch (IOException | SAXException | TikaException e) {
+            LOGGER.debug("Error reading the Dublin Core elements: {}", e.toString());
+        }
+        for (String name : dublinCore.names()) {
+            List<String> current = Arrays.asList(metadata.getValues(name));
+            for (String value : dublinCore.getValues(name)) {
+                // the HTML parser may already have set it, like the title
+                if (!current.contains(value)) {
+                    metadata.add(name, value);
+                }
+            }
+        }
     }
 
 }

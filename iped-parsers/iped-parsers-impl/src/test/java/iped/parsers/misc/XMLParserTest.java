@@ -1,8 +1,12 @@
 package iped.parsers.misc;
 
 
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
+import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.sax.BodyContentHandler;
 import org.junit.Test;
@@ -59,6 +63,46 @@ public class XMLParserTest extends TestCase {
             assertTrue(hts.contains(expected));
         }
 
+    }
+
+    @Test
+    public void testDublinCoreMetadata() throws Exception {
+        Metadata metadata = new Metadata();
+        try (TikaInputStream stream = getStream("test-files/test_xml.xml")) {
+            new XMLParser().parse(stream, new BodyContentHandler(), metadata, new ParseContext());
+        }
+        assertEquals("Tika test document", metadata.get(TikaCoreProperties.TITLE));
+        assertEquals("Rida Benjelloun", metadata.get(TikaCoreProperties.CREATOR));
+        assertEquals(Arrays.asList("Java", "XML", "XSLT", "JDOM", "Indexation"),
+                Arrays.asList(metadata.getValues(TikaCoreProperties.SUBJECT)));
+        assertEquals("2000-12-01T00:00:00.000Z", metadata.get(TikaCoreProperties.CREATED));
+        assertEquals("http://www.apache.org", metadata.get(TikaCoreProperties.IDENTIFIER));
+        assertEquals("Fr", metadata.get(TikaCoreProperties.LANGUAGE));
+    }
+
+    @Test
+    public void testDublinCoreOfMalformedXml() throws Exception {
+        // the text is extracted and the elements read before the error are kept
+        String xml = "<r xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:title>Broken file</dc:title>"
+                + "<a>some text<b></a><dc:creator>Nobody</dc:creator>";
+        Metadata metadata = new Metadata();
+        ContentHandler handler = new BodyContentHandler();
+        try (TikaInputStream stream = TikaInputStream.get(xml.getBytes(StandardCharsets.UTF_8))) {
+            new XMLParser().parse(stream, handler, metadata, new ParseContext());
+        }
+        assertTrue(handler.toString().contains("some text"));
+        assertEquals("Broken file", metadata.get(TikaCoreProperties.TITLE));
+        assertNull(metadata.get(TikaCoreProperties.CREATOR));
+    }
+
+    @Test
+    public void testNoDublinCoreWithoutNamespace() throws Exception {
+        String xml = "<r><creator>Not Dublin Core</creator></r>";
+        Metadata metadata = new Metadata();
+        try (TikaInputStream stream = TikaInputStream.get(xml.getBytes(StandardCharsets.UTF_8))) {
+            new XMLParser().parse(stream, new BodyContentHandler(), metadata, new ParseContext());
+        }
+        assertNull(metadata.get(TikaCoreProperties.CREATOR));
     }
 
 }
