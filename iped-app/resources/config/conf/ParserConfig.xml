@@ -56,7 +56,7 @@
         <!-- Disabled, I "think" font parsers caused crashes a long time ago, anyway, we don't need them
         <parser class="org.apache.tika.parser.font.AdobeFontMetricParser"></parser>
         <parser class="org.apache.tika.parser.font.TrueTypeParser"></parser>-->
-        <parser class="org.apache.tika.parser.html.HtmlParser"></parser>
+        <parser class="org.apache.tika.parser.html.JSoupParser"></parser>
         <parser class="org.apache.tika.parser.hwp.HwpV5Parser"></parser>
         <parser class="org.apache.tika.parser.image.BPGParser"></parser>
         <!--<parser class="org.apache.tika.parser.image.ImageParser"></parser>-->
@@ -90,8 +90,6 @@
         <parser class="org.apache.tika.parser.microsoft.onenote.OneNoteParser"></parser>
         <parser class="org.apache.tika.parser.microsoft.ooxml.OOXMLParser">
             <params>
-                <param name="useSAXDocxExtractor" type="bool">false</param>
-                <param name="useSAXPptxExtractor" type="bool">false</param>
                 <param name="extractMacros" type="bool">true</param>
                 <param name="includeDeletedContent" type="bool">true</param>
             </params>
@@ -160,12 +158,12 @@
             <mime>audio/ilbc</mime>
         </parser>
 
-        <parser class="org.gagravarr.tika.FlacParser"></parser>
-        <parser class="org.gagravarr.tika.OggParser"></parser>
-        <parser class="org.gagravarr.tika.VorbisParser"></parser>
-        <parser class="org.gagravarr.tika.OpusParser"></parser>
-        <parser class="org.gagravarr.tika.SpeexParser"></parser>
-        <parser class="org.gagravarr.tika.TheoraParser"></parser>
+        <parser class="org.apache.tika.parser.ogg.FlacParser"></parser>
+        <parser class="org.apache.tika.parser.ogg.OggParser"></parser>
+        <parser class="org.apache.tika.parser.ogg.VorbisParser"></parser>
+        <parser class="org.apache.tika.parser.ogg.OpusParser"></parser>
+        <parser class="org.apache.tika.parser.ogg.SpeexParser"></parser>
+        <parser class="org.apache.tika.parser.ogg.TheoraParser"></parser>
 
         <parser class="iped.parsers.ocr.OCRParser"></parser>
 
@@ -424,7 +422,7 @@
 
     <encodingDetectors>
         <encodingDetector class="iped.engine.tika.HtmlEncodingDetector"/>
-        <encodingDetector class="org.apache.tika.parser.txt.UniversalEncodingDetector"/>
+        <encodingDetector class="org.apache.tika.detect.universal.UniversalEncodingDetector"/>
         <encodingDetector class="iped.engine.tika.Icu4jEncodingDetector"/>
     </encodingDetectors>
 
