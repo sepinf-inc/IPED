@@ -7,7 +7,6 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
 import java.io.Serializable;
@@ -37,7 +36,7 @@ import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.CreationHelper;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
-import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
+import org.apache.tika.extractor.EmbeddedDocumentUtil;
 import org.apache.tika.io.TemporaryResources;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
@@ -49,6 +48,7 @@ import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
 
 import iped.parsers.standard.StandardParser;
+import iped.parsers.util.EmbeddedDocuments;
 import iped.properties.BasicProps;
 import iped.properties.ExtraProperties;
 
@@ -354,7 +354,7 @@ public class OFCParser extends AbstractParser {
     }
 
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context) throws IOException, SAXException, TikaException {
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context) throws IOException, SAXException, TikaException {
 
         TemporaryResources tmp = null;
         OFC OFC = null;
@@ -362,8 +362,7 @@ public class OFCParser extends AbstractParser {
         try {
 
             tmp = new TemporaryResources();
-            TikaInputStream tis = TikaInputStream.get(stream, tmp);
-            File file = tis.getFile();
+            File file = stream.getFile();
 
             FileInputStream inputStream = new FileInputStream(file);
             tmp.addResource(inputStream);// adds this resource to be closed when tmp is closed
@@ -393,10 +392,10 @@ public class OFCParser extends AbstractParser {
             workbook.close();
             ByteArrayInputStream is1 = new ByteArrayInputStream(bout.toByteArray());
 
-            EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class, new ParsingEmbeddedDocumentExtractor(context));
+            EmbeddedDocumentExtractor extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
 
-            if (extractor.shouldParseEmbedded(meta)) {
-                extractor.parseEmbedded(is1, handler, meta, true);
+            if (extractor.shouldParseEmbedded(meta, context)) {
+                EmbeddedDocuments.parseEmbedded(extractor, is1, handler, meta, context, true);
             }
 
         } catch (IOException | SAXException ex) {

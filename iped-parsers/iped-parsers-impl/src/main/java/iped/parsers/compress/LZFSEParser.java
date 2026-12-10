@@ -15,8 +15,9 @@ import java.util.Set;
 import org.apache.commons.io.input.CloseShieldInputStream;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
-import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
+import org.apache.tika.extractor.EmbeddedDocumentUtil;
 import org.apache.tika.io.TemporaryResources;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.mime.MediaType;
@@ -29,6 +30,7 @@ import com.github.horrorho.ragingmoose.LZFSEDecoderException;
 import com.github.horrorho.ragingmoose.LZFSEInputStream;
 
 import iped.utils.IOUtil;
+import iped.parsers.util.EmbeddedDocuments;
 
 public class LZFSEParser extends AbstractParser {
 
@@ -45,7 +47,7 @@ public class LZFSEParser extends AbstractParser {
     }
 
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context) throws IOException, SAXException, TikaException {
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context) throws IOException, SAXException, TikaException {
 
         BufferedOutputStream bos = null;
         TemporaryResources tmp = new TemporaryResources();
@@ -79,8 +81,8 @@ public class LZFSEParser extends AbstractParser {
             ByteArrayInputStream bais = new ByteArrayInputStream(data);
             InputStream subitemStream = bos == null ? bais : new SequenceInputStream(bais, new FileInputStream(tempFile));
 
-            EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class, new ParsingEmbeddedDocumentExtractor(context));
-            extractor.parseEmbedded(subitemStream, handler, subMeta, false);
+            EmbeddedDocumentExtractor extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
+            EmbeddedDocuments.parseEmbedded(extractor, subitemStream, handler, subMeta, context, false);
             
         } catch (LZFSEDecoderException e) {
             throw new TikaException("Error decoding LZFSE file", e);

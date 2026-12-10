@@ -13,10 +13,9 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
 
-import org.apache.tika.config.Field;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
-import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
+import org.apache.tika.extractor.EmbeddedDocumentUtil;
 import org.apache.tika.io.TemporaryResources;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
@@ -40,6 +39,7 @@ import com.sun.jna.ptr.PointerByReference;
 
 import iped.parsers.database.EDBParser;
 import iped.parsers.standard.StandardParser;
+import iped.parsers.util.EmbeddedDocuments;
 import iped.parsers.util.ItemInfo;
 import iped.properties.BasicProps;
 import iped.properties.ExtraProperties;
@@ -71,7 +71,6 @@ public class EdgeWebCacheParser extends AbstractParser {
 
     protected boolean extractEntries = true;
 
-    @Field
     public void setExtractEntries(boolean extractEntries) {
         this.extractEntries = extractEntries;
     }
@@ -119,7 +118,7 @@ public class EdgeWebCacheParser extends AbstractParser {
     }
 
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
 
         ItemInfo itemInfo = context.get(ItemInfo.class);
@@ -127,16 +126,14 @@ public class EdgeWebCacheParser extends AbstractParser {
         TemporaryResources tmp = new TemporaryResources();
         File webcacheFile = tmp.createTemporaryFile();
         File evidenceFile = null;
-        TikaInputStream tis = TikaInputStream.get(stream, tmp);
 
         try {
 
-            EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class,
-                    new ParsingEmbeddedDocumentExtractor(context));
+            EmbeddedDocumentExtractor extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
 
-            if (extractor.shouldParseEmbedded(metadata)) {
+            if (extractor.shouldParseEmbedded(metadata, context)) {
 
-                evidenceFile = tis.getFile();
+                evidenceFile = stream.getFile();
 
                 String filePath = evidenceFile.getAbsolutePath();
 
@@ -162,7 +159,7 @@ public class EdgeWebCacheParser extends AbstractParser {
                         parseEdgeHistory(historyHandler, historyMetadata, context, ec);
 
                         try (FileInputStream fis = new FileInputStream(webcacheFile)) {
-                            extractor.parseEmbedded(fis, handler, historyMetadata, true);
+                            EmbeddedDocuments.parseEmbedded(extractor, fis, handler, historyMetadata, context, true);
                         }
                     }
 
@@ -185,7 +182,7 @@ public class EdgeWebCacheParser extends AbstractParser {
                         metadataHistory.add((BasicProps.LENGTH), "");
                         metadataHistory.set(ExtraProperties.DECODED_DATA, Boolean.TRUE.toString());
 
-                        extractor.parseEmbedded(new EmptyInputStream(), handler, metadataHistory, true);
+                        EmbeddedDocuments.parseEmbedded(extractor, new EmptyInputStream(), handler, metadataHistory, context, true);
                     }
 
                     closeTablePointer(ec.getTablePointer(), itemInfo);
@@ -194,7 +191,7 @@ public class EdgeWebCacheParser extends AbstractParser {
                 closeFilePointer(filePointerReference, itemInfo);
             }
         } catch (Exception e) {
-            genericParser.parse(tis, handler, metadata, context);
+            genericParser.parse(stream, handler, metadata, context);
             throw new TikaException(this.getClass().getSimpleName() + " exception", e); //$NON-NLS-1$
 
         } finally {

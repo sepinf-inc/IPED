@@ -20,11 +20,9 @@ import java.util.Set;
 import java.util.TimeZone;
 import java.util.stream.Collectors;
 
-import org.apache.tika.config.Field;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
-import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
-import org.apache.tika.io.TemporaryResources;
+import org.apache.tika.extractor.EmbeddedDocumentUtil;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Message;
 import org.apache.tika.metadata.Metadata;
@@ -41,6 +39,7 @@ import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
 
 import iped.parsers.standard.StandardParser;
+import iped.parsers.util.EmbeddedDocuments;
 import iped.parsers.util.ItemInfo;
 import iped.parsers.util.Messages;
 import iped.parsers.util.MetadataUtil;
@@ -84,12 +83,10 @@ public class LibpffPSTParser extends AbstractParser {
     private SimpleDateFormat df = new SimpleDateFormat("MMM dd, yyyy HH:mm:ss", Locale.US); //$NON-NLS-1$
     private boolean deleted = false;
 
-    @Field
     public void setExtractOnlyDeleted(boolean extractOnlyDeleted) {
         this.extractOnlyDeleted = extractOnlyDeleted;
     }
 
-    @Field
     public void setExtractOnlyActive(boolean extractOnlyActive) {
         this.extractOnlyActive = extractOnlyActive;
     }
@@ -123,7 +120,7 @@ public class LibpffPSTParser extends AbstractParser {
     }
 
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
         if (SUPPORTED_TYPES.isEmpty())
             return;
@@ -133,12 +130,12 @@ public class LibpffPSTParser extends AbstractParser {
         pffParser.safeparse(stream, handler, metadata, context);
     }
 
-    public void safeparse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void safeparse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
 
         this.context = context;
         this.handler = handler;
-        extractor = context.get(EmbeddedDocumentExtractor.class, new ParsingEmbeddedDocumentExtractor(context));
+        extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
 
         String fileName = metadata.get(TikaCoreProperties.RESOURCE_NAME_KEY);
         ItemInfo itemInfo = context.get(ItemInfo.class);
@@ -151,12 +148,10 @@ public class LibpffPSTParser extends AbstractParser {
         XHTMLContentHandler xhtml = new XHTMLContentHandler(handler, metadata);
         xhtml.startDocument();
 
-        TemporaryResources tmp = new TemporaryResources();
         File tmpFile = File.createTempFile("iped", ".tmp"); //$NON-NLS-1$ //$NON-NLS-2$
         Process p = null;
         try {
-            TikaInputStream tis = TikaInputStream.get(stream, tmp);
-            File file = tis.getFile();
+            File file = stream.getFile();
 
             String extractionMode = "all"; //$NON-NLS-1$
             if (extractOnlyDeleted)
@@ -194,7 +189,6 @@ public class LibpffPSTParser extends AbstractParser {
             if (p != null)
                 p.destroyForcibly();
             tmpFile.delete();
-            tmp.close();
         }
 
         xhtml.endDocument();
@@ -266,7 +260,7 @@ public class LibpffPSTParser extends AbstractParser {
         if (deleted)
             metadata.set(ExtraProperties.DELETED, "true"); //$NON-NLS-1$
 
-        extractor.parseEmbedded(new ByteArrayInputStream(new byte[0]), handler, metadata, true);
+        EmbeddedDocuments.parseEmbedded(extractor, new ByteArrayInputStream(new byte[0]), handler, metadata, context, true);
 
         return virtualId;
     }
@@ -332,8 +326,8 @@ public class LibpffPSTParser extends AbstractParser {
         ByteArrayInputStream stream = new ByteArrayInputStream(preview.toString().getBytes(charset));
         preview = null;
 
-        if (extractor.shouldParseEmbedded(metadata))
-            extractor.parseEmbedded(stream, handler, metadata, true);
+        if (extractor.shouldParseEmbedded(metadata, context))
+            EmbeddedDocuments.parseEmbedded(extractor, stream, handler, metadata, context, true);
 
         stream.close();
 
@@ -357,7 +351,7 @@ public class LibpffPSTParser extends AbstractParser {
         }
         body = new File(file, "Message.rtf"); //$NON-NLS-1$
         if (text.isEmpty() && body.exists()) {
-            try (InputStream is = Files.newInputStream(body.toPath())) {
+            try (TikaInputStream is = TikaInputStream.get(body.toPath())) {
                 RTFParser parser = new RTFParser();
                 BodyContentHandler handler = new BodyContentHandler();
                 parser.parse(is, handler, new Metadata(), context);
@@ -595,8 +589,8 @@ public class LibpffPSTParser extends AbstractParser {
             // metadata.set(TikaCoreProperties.CREATED, file.);
             // metadata.set(TikaCoreProperties.MODIFIED, attach.getLastModificationTime());
 
-            if (extractor.shouldParseEmbedded(metadata))
-                extractor.parseEmbedded(is, handler, metadata, true);
+            if (extractor.shouldParseEmbedded(metadata, context))
+                EmbeddedDocuments.parseEmbedded(extractor, is, handler, metadata, context, true);
         }
 
         file.delete();

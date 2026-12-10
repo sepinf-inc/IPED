@@ -37,10 +37,10 @@ import javax.xml.xpath.XPathExpression;
 import javax.xml.xpath.XPathFactory;
 
 import org.apache.commons.lang3.StringUtils;
-import org.apache.tika.config.Field;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
-import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
+import org.apache.tika.extractor.EmbeddedDocumentUtil;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.mime.MediaType;
@@ -56,6 +56,7 @@ import iped.data.IItemReader;
 import iped.parsers.sqlite.SQLite3DBParser;
 import iped.parsers.standard.StandardParser;
 import iped.parsers.util.ConversationConstants;
+import iped.parsers.util.EmbeddedDocuments;
 import iped.parsers.util.HashUtils;
 import iped.parsers.util.ItemInfo;
 import iped.parsers.util.PhoneParsingConfig;
@@ -104,17 +105,14 @@ public class TelegramParser extends SQLite3DBParser {
         return enabledForUfdr;
     }
 
-    @Field
     public void setEnabledForUfdr(boolean enable) {
         enabledForUfdr = enable;
     }
 
-    @Field
     public void setExtractMessages(boolean extractMessages) {
         this.extractMessages = extractMessages;
     }
 
-    @Field
     public void setMinChatSplitSize(int minChatSplitSize) {
         this.minChatSplitSize = minChatSplitSize;
     }
@@ -141,8 +139,7 @@ public class TelegramParser extends SQLite3DBParser {
             e.setSearcher(searcher);
             e.extractContacts();
             ReportGenerator r = new ReportGenerator(searcher);
-            EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class,
-                    new ParsingEmbeddedDocumentExtractor(context));
+            EmbeddedDocumentExtractor extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
 
             if (e.getContacts() != null) {
                 for (Contact c : e.getContacts().values()) {
@@ -160,7 +157,7 @@ public class TelegramParser extends SQLite3DBParser {
                         cMetadata.set(ExtraProperties.THUMBNAIL_BASE64, Base64.getEncoder().encodeToString(c.getAvatar()));
                     }
                     ByteArrayInputStream contactStream = new ByteArrayInputStream(bytes);
-                    extractor.parseEmbedded(contactStream, handler, cMetadata, false);
+                    EmbeddedDocuments.parseEmbedded(extractor, contactStream, handler, cMetadata, context, false);
                 }
             }
 
@@ -173,12 +170,12 @@ public class TelegramParser extends SQLite3DBParser {
                 if (e.getUserAccount() != null) {
                     account = e.getUserAccount();
                 }
-                generateChat(c, account, e, searcher, handler, extractor);
+                generateChat(c, account, e, searcher, handler, extractor, context);
             }
             // gerar os chats sem mensagens
             for (Chat ch : e.getChatList()) {
                 if (ch.getMessages().isEmpty()) {
-                    generateChat(ch, account, e, searcher, handler, extractor);
+                    generateChat(ch, account, e, searcher, handler, extractor, context);
                 }
 
             }
@@ -191,7 +188,7 @@ public class TelegramParser extends SQLite3DBParser {
     }
 
     private void generateChat(Chat c, Contact account, Extractor e, IItemSearcher searcher, ContentHandler handler,
-            EmbeddedDocumentExtractor extractor) throws SAXException, IOException {
+            EmbeddedDocumentExtractor extractor, ParseContext context) throws SAXException, IOException {
         int frag = 0;
         int firstMsg = 0;
         byte[] bytes;
@@ -281,10 +278,10 @@ public class TelegramParser extends SQLite3DBParser {
             storeLinkedHashes(msgSubset, chatMetadata);
 
             ByteArrayInputStream chatStream = new ByteArrayInputStream(bytes);
-            extractor.parseEmbedded(chatStream, handler, chatMetadata, false);
+            EmbeddedDocuments.parseEmbedded(extractor, chatStream, handler, chatMetadata, context, false);
 
             if (extractMessages) {
-                extractMessages(chatName, msgSubset, account, e, c.getId(), handler, extractor);
+                extractMessages(chatName, msgSubset, account, e, c.getId(), handler, extractor, context);
             }
 
             firstMsg = nextMsg;
@@ -334,7 +331,7 @@ public class TelegramParser extends SQLite3DBParser {
     }
 
     private void extractMessages(String chatName, List<MessageMultiMedia> messages, Contact account, Extractor e,
-            long parentId, ContentHandler handler, EmbeddedDocumentExtractor extractor)
+            long parentId, ContentHandler handler, EmbeddedDocumentExtractor extractor, ParseContext context)
             throws SAXException, IOException {
         int msgCount = 0;
         for (MessageMultiMedia m : messages) {
@@ -413,7 +410,7 @@ public class TelegramParser extends SQLite3DBParser {
             }
 
             meta.set(BasicProps.LENGTH, "");
-            extractor.parseEmbedded(new EmptyInputStream(), handler, meta, false);
+            EmbeddedDocuments.parseEmbedded(extractor, new EmptyInputStream(), handler, meta, context, false);
         }
     }
 
@@ -432,8 +429,7 @@ public class TelegramParser extends SQLite3DBParser {
                 createAccountHTML(useraccount, handler, context);
             }
             ReportGenerator r = new ReportGenerator(searcher);
-            EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class,
-                    new ParsingEmbeddedDocumentExtractor(context));
+            EmbeddedDocumentExtractor extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
 
             if (e.getContacts() != null) {
                 for (Contact c : e.getContacts().values()) {
@@ -451,7 +447,7 @@ public class TelegramParser extends SQLite3DBParser {
                         cMetadata.set(ExtraProperties.THUMBNAIL_BASE64, Base64.getEncoder().encodeToString(c.getAvatar()));
                     }
                     ByteArrayInputStream contactStream = new ByteArrayInputStream(bytes);
-                    extractor.parseEmbedded(contactStream, handler, cMetadata, false);
+                    EmbeddedDocuments.parseEmbedded(extractor, contactStream, handler, cMetadata, context, false);
                 }
             }
 
@@ -460,7 +456,7 @@ public class TelegramParser extends SQLite3DBParser {
             e.extractMediaIOS();
             for (Chat c : e.getChatList()) {
                 c.getMessages().addAll(e.extractMessagesIOS(c));
-                generateChat(c, useraccount, e, searcher, handler, extractor);
+                generateChat(c, useraccount, e, searcher, handler, extractor, context);
                 c.getMessages().clear();
             }
 
@@ -561,15 +557,14 @@ public class TelegramParser extends SQLite3DBParser {
             meta.set(ExtraProperties.THUMBNAIL_BASE64, Base64.getEncoder().encodeToString(user.getAvatar()));
         }
 
-        EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class,
-                new ParsingEmbeddedDocumentExtractor(context));
+        EmbeddedDocumentExtractor extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
         ReportGenerator reportGenerator = new ReportGenerator(searcher);
         byte[] bytes = reportGenerator.genarateContactHtml(user);
         ByteArrayInputStream contactStream = new ByteArrayInputStream(bytes);
-        extractor.parseEmbedded(contactStream, handler, meta, false);
+        EmbeddedDocuments.parseEmbedded(extractor, contactStream, handler, meta, context, false);
     }
 
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
 
         IItemReader item = context.get(IItemReader.class);

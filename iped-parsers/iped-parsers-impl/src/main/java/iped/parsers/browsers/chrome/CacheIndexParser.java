@@ -10,7 +10,8 @@ import java.util.Set;
 
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
-import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
+import org.apache.tika.extractor.EmbeddedDocumentUtil;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.mime.MediaType;
@@ -25,6 +26,7 @@ import iped.data.IItemReader;
 import iped.parsers.discord.cache.CacheAddr.InputStreamNotAvailable;
 import iped.parsers.discord.cache.CacheEntry;
 import iped.parsers.discord.cache.Index;
+import iped.parsers.util.EmbeddedDocuments;
 import iped.parsers.util.MetadataUtil;
 import iped.properties.BasicProps;
 import iped.properties.ExtraProperties;
@@ -68,9 +70,9 @@ public class CacheIndexParser extends AbstractParser {
     }
 
     @Override
-    public void parse(InputStream indexFile, ContentHandler handler, Metadata metadata, ParseContext context) throws IOException, SAXException, TikaException {
+    public void parse(TikaInputStream indexFile, ContentHandler handler, Metadata metadata, ParseContext context) throws IOException, SAXException, TikaException {
 
-        EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class, new ParsingEmbeddedDocumentExtractor(context));
+        EmbeddedDocumentExtractor extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
 
         IItemSearcher searcher = context.get(IItemSearcher.class);
         IItemReader item = context.get(IItemReader.class);
@@ -131,7 +133,7 @@ public class CacheIndexParser extends AbstractParser {
                             entryMeta.set(HTTP_META_PREFIX + entry.getKey(), entry.getValue());
                         }
 
-                        extractor.parseEmbedded(is, handler, entryMeta, true);
+                        EmbeddedDocuments.parseEmbedded(extractor, is, handler, entryMeta, context, true);
 
                     } catch (Exception ex) {
                         ex.printStackTrace();

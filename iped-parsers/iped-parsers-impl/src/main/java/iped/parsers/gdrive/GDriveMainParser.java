@@ -1,11 +1,11 @@
 package iped.parsers.gdrive;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.util.Set;
 
-import org.apache.tika.config.Field;
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
+import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.mime.MediaType;
 import org.apache.tika.parser.AbstractParser;
@@ -40,7 +40,6 @@ public class GDriveMainParser extends AbstractParser {
     // Option to extract each registry as a sub item.
     private boolean extractEntries = true;
     
-    @Field
     public void setExtractEntries(boolean extractEntries) {
         this.extractEntries = extractEntries;
     }
@@ -55,23 +54,23 @@ public class GDriveMainParser extends AbstractParser {
      * Main Parser Method - Checks content type and calls appropriate parser
      */
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
     	
     	try {		
-	    	if(metadata.get(Metadata.CONTENT_TYPE).equals(GDRIVE_CLOUD_GRAPH.toString())) { 
+	    	if(metadata.get(HttpHeaders.CONTENT_TYPE).equals(GDRIVE_CLOUD_GRAPH.toString())) { 
 	    		//Parser for cloud_graph.db
 	    		GDriveCloudGraphParser gDriveCloudGraphParser = new GDriveCloudGraphParser();
 	    		gDriveCloudGraphParser.setExtractEntries(extractEntries);
 	    		gDriveCloudGraphParser.parse(stream, handler, metadata, context);
 	    	}
-	    	else if(metadata.get(Metadata.CONTENT_TYPE).equals(GDRIVE_SNAPSHOT.toString())) {
+	    	else if(metadata.get(HttpHeaders.CONTENT_TYPE).equals(GDRIVE_SNAPSHOT.toString())) {
 	    		//Parser for snapshot.db
 	    		GDriveSnapshotParser gDriveSnapshotParser = new GDriveSnapshotParser();
 	    		gDriveSnapshotParser.setExtractEntries(extractEntries);
 	    		gDriveSnapshotParser.parse(stream, handler, metadata, context);
 	    	} 
-	    	else if(metadata.get(Metadata.CONTENT_TYPE).equals(GDRIVE_ACCOUNT_INFO.toString())) {
+	    	else if(metadata.get(HttpHeaders.CONTENT_TYPE).equals(GDRIVE_ACCOUNT_INFO.toString())) {
 	    		//Using defalt SQLite parser for sync_config.db and global.db
 	    		//Create an specific parser?
 	    		sqliteParser.parse(stream, handler, metadata, context);

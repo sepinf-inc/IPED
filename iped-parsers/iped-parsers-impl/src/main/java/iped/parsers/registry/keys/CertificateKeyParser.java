@@ -8,7 +8,7 @@ import java.util.Arrays;
 
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
-import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
+import org.apache.tika.extractor.EmbeddedDocumentUtil;
 import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
@@ -19,6 +19,7 @@ import org.xml.sax.ContentHandler;
 import iped.parsers.registry.model.KeyNode;
 import iped.parsers.registry.model.KeyValue;
 import iped.parsers.standard.StandardParser;
+import iped.parsers.util.EmbeddedDocuments;
 import iped.parsers.util.EmbeddedParent;
 import iped.properties.ExtraProperties;
 
@@ -39,9 +40,8 @@ public class CertificateKeyParser extends HtmlKeyParser {
     public void parseCertificateKey(KeyNode kn, String title, boolean hasChildren, String keyPath,
             EmbeddedParent parent, ContentHandler handler, Metadata metadata, ParseContext context)
             throws TikaException {
-        EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class,
-                new ParsingEmbeddedDocumentExtractor(context));
-        if (extractor.shouldParseEmbedded(metadata)) {
+        EmbeddedDocumentExtractor extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
+        if (extractor.shouldParseEmbedded(metadata, context)) {
             try {
                 KeyValue[] kvs = kn.getValues();
                 KeyValue blob = null;
@@ -81,7 +81,7 @@ public class CertificateKeyParser extends HtmlKeyParser {
                     kmeta.set(ExtraProperties.DECODED_DATA, Boolean.TRUE.toString());
 
                     context.set(EmbeddedParent.class, parent);
-                    extractor.parseEmbedded(new ByteArrayInputStream(data), handler, kmeta, false);
+                    EmbeddedDocuments.parseEmbedded(extractor, new ByteArrayInputStream(data), handler, kmeta, context, false);
                 }
             } catch (Exception e) {
                 e.printStackTrace();

@@ -23,12 +23,11 @@ import java.io.InputStream;
 import java.nio.file.Path;
 
 import org.apache.tika.exception.TikaException;
-import org.apache.tika.io.TemporaryResources;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.parser.html.HtmlMapper;
-import org.apache.tika.parser.html.HtmlParser;
+import org.apache.tika.parser.html.JSoupParser;
 import org.apache.tika.parser.html.IdentityHtmlMapper;
 import org.apache.tika.parser.xml.DcXMLParser;
 import org.xml.sax.ContentHandler;
@@ -36,6 +35,7 @@ import org.xml.sax.SAXException;
 
 import iped.io.IStreamSource;
 import iped.parsers.standard.RawStringParser;
+import iped.parsers.util.Util;
 
 /**
  * Parser customizado para arquivos XML. Usa um parser menos restrito que o
@@ -48,38 +48,31 @@ import iped.parsers.standard.RawStringParser;
 public class XMLParser extends DcXMLParser {
 
     private static final long serialVersionUID = 1L;
-    private HtmlParser htmlParser = new HtmlParser();
+    private JSoupParser htmlParser = new JSoupParser();
     private RawStringParser rawParser = new RawStringParser();
 
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
 
         IStreamSource streamSource = context.get(IStreamSource.class);
-        TemporaryResources tmp = new TemporaryResources();
-        try {
-            TikaInputStream tis = TikaInputStream.get(stream, tmp);
-            Path path = null;
-            if (tis.hasFile() || streamSource == null) {
-                path = tis.getPath();
+        Path path = null;
+        if (stream.hasFile() || streamSource == null) {
+            path = stream.getPath();
+        }
+
+        context.set(HtmlMapper.class, IdentityHtmlMapper.INSTANCE);
+        ContentHandler xmlHandler = this.getContentHandler(handler, metadata, context);
+        htmlParser.parse(stream, xmlHandler, metadata, context);
+
+        if (path != null) {
+            try (TikaInputStream is = TikaInputStream.get(path)) {
+                rawParser.parse(is, handler, metadata, context);
             }
-
-            context.set(HtmlMapper.class, IdentityHtmlMapper.INSTANCE);
-            ContentHandler xmlHandler = this.getContentHandler(handler, metadata, context);
-            htmlParser.parse(tis, xmlHandler, metadata, context);
-
-            if (path != null) {
-                try (InputStream is = TikaInputStream.get(path)) {
-                    rawParser.parse(is, handler, metadata, context);
-                }
-            } else {
-                try (InputStream is = streamSource.getSeekableInputStream()) {
-                    rawParser.parse(is, handler, metadata, context);
-                }
+        } else {
+            try (InputStream is = streamSource.getSeekableInputStream()) {
+                Util.parse(rawParser, is, handler, metadata, context);
             }
-
-        } finally {
-            tmp.dispose();
         }
 
     }

@@ -31,8 +31,7 @@ import java.util.Set;
 
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
-import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
-import org.apache.tika.io.TemporaryResources;
+import org.apache.tika.extractor.EmbeddedDocumentUtil;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
@@ -58,6 +57,7 @@ import com.healthmarketscience.jackcess.util.OleBlob.Content;
 import com.healthmarketscience.jackcess.util.OleBlob.EmbeddedContent;
 import com.healthmarketscience.jackcess.util.OleBlob.PackageContent;
 
+import iped.parsers.util.EmbeddedDocuments;
 import iped.parsers.util.Messages;
 import iped.utils.IOUtil;
 
@@ -76,17 +76,15 @@ public class MSAccessParser extends AbstractParser {
     }
 
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
 
-        TemporaryResources tmp = new TemporaryResources();
         Database database = null;
         DatabaseBuilder builder = new DatabaseBuilder();
         builder.setReadOnly(true);
 
         try {
-            TikaInputStream tis = TikaInputStream.get(stream, tmp);
-            File file = tis.getFile();
+            File file = stream.getFile();
             builder.setFile(file);
             database = builder.open();
 
@@ -109,8 +107,7 @@ public class MSAccessParser extends AbstractParser {
             // while ((skip += stream.skip(file.length() - skip)) != file.length());
 
             DateFormat df = new SimpleDateFormat(Messages.getString("DateFormat")); //$NON-NLS-1$
-            EmbeddedDocumentExtractor embeddedParser = context.get(EmbeddedDocumentExtractor.class,
-                    new ParsingEmbeddedDocumentExtractor(context));
+            EmbeddedDocumentExtractor embeddedParser = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
 
             Set<String> tableNames = database.getTableNames();
             for (String tableName : tableNames) {
@@ -164,7 +161,7 @@ public class MSAccessParser extends AbstractParser {
                                                 ((PackageContent) content).getPrettyName());
                                     }
 
-                                    embeddedParser.parseEmbedded(blobStream, xhtml, meta, true);
+                                    EmbeddedDocuments.parseEmbedded(embeddedParser, blobStream, xhtml, meta, context, true);
 
                                 } catch (SQLException e) {
                                     // TODO Auto-generated catch block
@@ -176,8 +173,8 @@ public class MSAccessParser extends AbstractParser {
                                 }
 
                             } else if (column.getType().equals(DataType.BINARY)) {
-                                embeddedParser.parseEmbedded(new ByteArrayInputStream((byte[]) value), xhtml,
-                                        new Metadata(), true);
+                                EmbeddedDocuments.parseEmbedded(embeddedParser, new ByteArrayInputStream((byte[]) value), xhtml,
+                                        new Metadata(), context, true);
 
                             } else
                                 xhtml.characters(value.toString().trim());
@@ -197,7 +194,6 @@ public class MSAccessParser extends AbstractParser {
         } finally {
             if (database != null)
                 database.close();
-            tmp.dispose();
         }
     }
 }

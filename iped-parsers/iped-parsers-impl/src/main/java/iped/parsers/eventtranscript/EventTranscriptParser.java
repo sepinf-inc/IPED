@@ -14,10 +14,9 @@ import java.util.Collections;
 import java.util.Date;
 import java.util.Set;
 
-import org.apache.tika.config.Field;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
-import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
+import org.apache.tika.extractor.EmbeddedDocumentUtil;
 import org.apache.tika.io.TemporaryResources;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
@@ -32,6 +31,7 @@ import iped.parsers.sqlite.SQLite3DBParser;
 import iped.parsers.sqlite.SQLite3Parser;
 import iped.parsers.sqlite.detector.SQLiteContainerDetector;
 import iped.parsers.standard.StandardParser;
+import iped.parsers.util.EmbeddedDocuments;
 import iped.parsers.util.IgnoreContentHandler;
 import iped.parsers.util.MetadataUtil;
 import iped.parsers.util.ToXMLContentHandler;
@@ -116,7 +116,6 @@ public class EventTranscriptParser extends SQLite3DBParser {
         return SUPPORTED_TYPES;
     }
 
-    @Field
     public void setExtractEntries(boolean extractEntries) {
         this.extractEntries = extractEntries;
     }
@@ -125,12 +124,11 @@ public class EventTranscriptParser extends SQLite3DBParser {
      * Parses EventTranscript.db files
      */
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context) throws IOException, SAXException, TikaException {
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context) throws IOException, SAXException, TikaException {
 
-        EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class, new ParsingEmbeddedDocumentExtractor(context));
+        EmbeddedDocumentExtractor extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
 
         TemporaryResources tmp = new TemporaryResources();
-        TikaInputStream tis = TikaInputStream.get(stream, tmp);
         File browserHistoryFile = tmp.createTemporaryFile();
         File inventoryAppsFile = tmp.createTemporaryFile();
         File appInteractivityFile = tmp.createTemporaryFile();
@@ -138,12 +136,12 @@ public class EventTranscriptParser extends SQLite3DBParser {
         File censusFile = tmp.createTemporaryFile();
         File networkingFile = tmp.createTemporaryFile();
 
-        if (new SQLiteContainerDetector().detect(tis, metadata) != EVENT_TRANSCRIPT) {
+        if (new SQLiteContainerDetector().detect(stream, metadata, context) != EVENT_TRANSCRIPT) {
             sqliteParser.parse(stream, handler, metadata, context);
             return;
         }
 
-        try (Connection connection = getConnection(tis, metadata, context)) {
+        try (Connection connection = getConnection(stream, metadata, context)) {
 
             Metadata metadataHistory = new Metadata();
             try (BufferedOutputStream tmpHistoryFile = new BufferedOutputStream(new FileOutputStream(browserHistoryFile))) {
@@ -171,7 +169,7 @@ public class EventTranscriptParser extends SQLite3DBParser {
                 }
             }
             try (InputStream fis = new BufferedInputStream(new FileInputStream(browserHistoryFile))) {
-                extractor.parseEmbedded(fis, handler, metadataHistory, true);
+                EmbeddedDocuments.parseEmbedded(extractor, fis, handler, metadataHistory, context, true);
             }
             if (extractEntries) {
                 try (HistoryIterator historyEntriesIterator = new HistoryIterator(connection, DBQueries.HISTORY)) {
@@ -179,7 +177,7 @@ public class EventTranscriptParser extends SQLite3DBParser {
                     while (historyEntriesIterator.hasNext()) {
                         BrowserHistoryEntry historyEntry = historyEntriesIterator.next();
                         Metadata historySubitem = getHistoryEntryMetadata(historyEntry, ++i);
-                        extractor.parseEmbedded(new EmptyInputStream(), new IgnoreContentHandler(), historySubitem, true);
+                        EmbeddedDocuments.parseEmbedded(extractor, new EmptyInputStream(), new IgnoreContentHandler(), historySubitem, context, true);
                     }
                 }
             }
@@ -209,7 +207,7 @@ public class EventTranscriptParser extends SQLite3DBParser {
                 }
             }
             try (InputStream fis = new BufferedInputStream(new FileInputStream(inventoryAppsFile))) {
-                extractor.parseEmbedded(fis, handler, inventoryAppsMeta, true);
+                EmbeddedDocuments.parseEmbedded(extractor, fis, handler, inventoryAppsMeta, context, true);
             }
             if (extractEntries) {
                 try (InventoryAppsIterator inventoryAppsIterator = new InventoryAppsIterator(connection, DBQueries.INVENTORY_APPS)) {
@@ -217,7 +215,7 @@ public class EventTranscriptParser extends SQLite3DBParser {
                     while (inventoryAppsIterator.hasNext()) {
                         InventoryAppsEntry appInvEntry = inventoryAppsIterator.next();
                         Metadata inventorySubitem = getInventoryEntryMetadata(appInvEntry, ++i);
-                        extractor.parseEmbedded(new EmptyInputStream(), new IgnoreContentHandler(), inventorySubitem, true);
+                        EmbeddedDocuments.parseEmbedded(extractor, new EmptyInputStream(), new IgnoreContentHandler(), inventorySubitem, context, true);
                     }
                 }
             }
@@ -247,7 +245,7 @@ public class EventTranscriptParser extends SQLite3DBParser {
                 }
             }
             try (InputStream fis = new BufferedInputStream(new FileInputStream(appInteractivityFile))) {
-                extractor.parseEmbedded(fis, handler, appInteractMeta, true);
+                EmbeddedDocuments.parseEmbedded(extractor, fis, handler, appInteractMeta, context, true);
             }
             if (extractEntries) {
                 try (AppInteractivityIterator appInteractivityIterator = new AppInteractivityIterator(connection, DBQueries.APP_INTERACTIVITY)) {
@@ -255,7 +253,7 @@ public class EventTranscriptParser extends SQLite3DBParser {
                     while (appInteractivityIterator.hasNext()) {
                         AppInteractivityEntry appIntEntry = appInteractivityIterator.next();
                         Metadata appInteractSubitem = getAppInteractEntryMetadata(appIntEntry, ++i);
-                        extractor.parseEmbedded(new EmptyInputStream(), new IgnoreContentHandler(), appInteractSubitem, true);
+                        EmbeddedDocuments.parseEmbedded(extractor, new EmptyInputStream(), new IgnoreContentHandler(), appInteractSubitem, context, true);
                     }
                 }
             }
@@ -285,7 +283,7 @@ public class EventTranscriptParser extends SQLite3DBParser {
                 }
             }
             try (InputStream fis = new BufferedInputStream(new FileInputStream(devicesFile))) {
-                extractor.parseEmbedded(fis, handler, devicesMeta, true);
+                EmbeddedDocuments.parseEmbedded(extractor, fis, handler, devicesMeta, context, true);
             }
             if (extractEntries) {
                 try (DevicesIterator devicesIterator = new DevicesIterator(connection, DBQueries.DEVICES)) {
@@ -293,7 +291,7 @@ public class EventTranscriptParser extends SQLite3DBParser {
                     while (devicesIterator.hasNext()) {
                         DevicesEntry deviceEntry = devicesIterator.next();
                         Metadata deviceSubitem = getDevicesMetadata(deviceEntry, ++i);
-                        extractor.parseEmbedded(new EmptyInputStream(), new IgnoreContentHandler(), deviceSubitem, true);
+                        EmbeddedDocuments.parseEmbedded(extractor, new EmptyInputStream(), new IgnoreContentHandler(), deviceSubitem, context, true);
                     }
                 }
             }
@@ -322,7 +320,7 @@ public class EventTranscriptParser extends SQLite3DBParser {
                 }
             }
             try (InputStream fis = new BufferedInputStream(new FileInputStream(censusFile))) {
-                extractor.parseEmbedded(fis, handler, censusMeta, true);
+                EmbeddedDocuments.parseEmbedded(extractor, fis, handler, censusMeta, context, true);
             }
             if (extractEntries) {
                 try (CensusIterator censusIterator = new CensusIterator(connection, DBQueries.CENSUS)) {
@@ -330,7 +328,7 @@ public class EventTranscriptParser extends SQLite3DBParser {
                     while (censusIterator.hasNext()) {
                         CensusEntry censusEntry = censusIterator.next();
                         Metadata censusSubitem = getCensusEntryMetadata(censusEntry, ++i);
-                        extractor.parseEmbedded(new EmptyInputStream(), new IgnoreContentHandler(), censusSubitem, true);
+                        EmbeddedDocuments.parseEmbedded(extractor, new EmptyInputStream(), new IgnoreContentHandler(), censusSubitem, context, true);
                     }
                 }
             }
@@ -360,7 +358,7 @@ public class EventTranscriptParser extends SQLite3DBParser {
                 }
             }
             try (InputStream fis = new BufferedInputStream(new FileInputStream(networkingFile))) {
-                extractor.parseEmbedded(fis, handler, networkingMeta, true);
+                EmbeddedDocuments.parseEmbedded(extractor, fis, handler, networkingMeta, context, true);
             }
             if (extractEntries) {
                 try (NetworkingIterator networkingIterator = new NetworkingIterator(connection, DBQueries.NETWORKING)) {
@@ -368,7 +366,7 @@ public class EventTranscriptParser extends SQLite3DBParser {
                     while (networkingIterator.hasNext()) {
                         NetworkingEntry netEntry = networkingIterator.next();
                         Metadata networkingSubitem = getNetworkingMetadata(netEntry, ++i);
-                        extractor.parseEmbedded(new EmptyInputStream(), new IgnoreContentHandler(), networkingSubitem, true);
+                        EmbeddedDocuments.parseEmbedded(extractor, new EmptyInputStream(), new IgnoreContentHandler(), networkingSubitem, context, true);
                     }
                 }
             }

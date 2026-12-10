@@ -2,7 +2,6 @@ package iped.parsers.emule;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.text.DateFormat;
 import java.text.SimpleDateFormat;
@@ -15,7 +14,6 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.apache.tika.exception.TikaException;
-import org.apache.tika.io.TemporaryResources;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
@@ -55,55 +53,48 @@ public class EmuleCollectionParser extends AbstractParser {
     }
 
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context) throws IOException, SAXException, TikaException {
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context) throws IOException, SAXException, TikaException {
         final DateFormat df = new SimpleDateFormat(Messages.getString("KnownMetParser.DataFormat")); //$NON-NLS-1$
         df.setTimeZone(TimeZone.getTimeZone("GMT+0")); //$NON-NLS-1$
 
-        TemporaryResources tmp = new TemporaryResources();
+        long size = stream.getLength();
+        if (size > MAX_FILE_SIZE)
+            throw new TikaException("EmuleCollection is too big (" + size + " bytes): maximum supported size to parse is " + MAX_FILE_SIZE + " bytes");
+        ByteBuffer bb = ByteBuffer.wrap(stream.readAllBytes());
+        ECollection collection = null;
         try {
-            TikaInputStream tikaStream = TikaInputStream.get(stream, tmp);
-            long size = tikaStream.getLength();
-            if (size > MAX_FILE_SIZE)
-                throw new TikaException("EmuleCollection is too big (" + size + " bytes): maximum supported size to parse is " + MAX_FILE_SIZE + " bytes");
-            ByteBuffer bb = ByteBuffer.wrap(tikaStream.readAllBytes());
-            ECollection collection = null;
-            try {
-                collection = EmuleCollection.loadCollectionFile(bb);
-                List<ECollectionFile> files = collection.getFiles();
-                if (files.size() <= 0) {
-                    collection = null;
-                }
-            } catch (Exception e) {
+            collection = EmuleCollection.loadCollectionFile(bb);
+            List<ECollectionFile> files = collection.getFiles();
+            if (files.size() <= 0) {
                 collection = null;
             }
+        } catch (Exception e) {
+            collection = null;
+        }
 
-            if (collection == null) {// tries to find ed2k urls with regex
+        if (collection == null) {// tries to find ed2k urls with regex
 
-                collection = new ED2KURLCollection(metadata.get(TikaCoreProperties.RESOURCE_NAME_KEY));
-                List<ECollectionFile> files = collection.getFiles();
+            collection = new ED2KURLCollection(metadata.get(TikaCoreProperties.RESOURCE_NAME_KEY));
+            List<ECollectionFile> files = collection.getFiles();
 
-                Pattern p = Pattern.compile(ED2K_URL_REGEX);
-                Scanner sc = new Scanner(new ByteArrayInputStream(bb.array()), "UTF-8");
-                StringBuilder input = new StringBuilder();
-                while (sc.hasNextLine()) {
-                    input.append(sc.nextLine());
-                }
-
-                Matcher m = p.matcher(input);
-                while (m.find()) {
-                    files.add(new ED2KURLCollectionFile(m.group("filename"), m.group("hash"), m.group("size")));
-                }
-
-                if (files.size() <= 0) {
-                    collection = null;
-                }
-            }
-            if (collection != null) {
-                parse(collection, handler, metadata, context);
+            Pattern p = Pattern.compile(ED2K_URL_REGEX);
+            Scanner sc = new Scanner(new ByteArrayInputStream(bb.array()), "UTF-8");
+            StringBuilder input = new StringBuilder();
+            while (sc.hasNextLine()) {
+                input.append(sc.nextLine());
             }
 
-        } finally {
-            tmp.dispose();
+            Matcher m = p.matcher(input);
+            while (m.find()) {
+                files.add(new ED2KURLCollectionFile(m.group("filename"), m.group("hash"), m.group("size")));
+            }
+
+            if (files.size() <= 0) {
+                collection = null;
+            }
+        }
+        if (collection != null) {
+            parse(collection, handler, metadata, context);
         }
 
     }

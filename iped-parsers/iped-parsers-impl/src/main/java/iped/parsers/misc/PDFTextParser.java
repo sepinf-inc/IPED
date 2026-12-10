@@ -34,19 +34,19 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
 
+import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.io.MemoryUsageSetting;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException;
-import org.apache.tika.config.Field;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
-import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
-import org.apache.tika.io.TemporaryResources;
+import org.apache.tika.extractor.EmbeddedDocumentUtil;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.Office;
 import org.apache.tika.metadata.PDF;
+import org.apache.tika.metadata.Property;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.mime.MediaType;
 import org.apache.tika.parser.ParseContext;
@@ -69,6 +69,7 @@ import iped.parsers.ocr.OCRParser;
 import iped.parsers.security.SignatureMetadata;
 import iped.parsers.util.CharCountContentHandler;
 import iped.parsers.util.ComputeThumb;
+import iped.parsers.util.EmbeddedDocuments;
 import iped.parsers.util.ItemInfo;
 import iped.parsers.util.PDFToThumb;
 import iped.properties.ExtraProperties;
@@ -111,15 +112,15 @@ public class PDFTextParser extends PDFParser {
     public static final MediaType PDF_TYPE = MediaType.application("pdf"); //$NON-NLS-1$
 
     private static final Set<MediaType> SUPPORTED_TYPES = Collections.singleton(PDF_TYPE);
-    private PDFParser SortedPDFParser, PDFParser;
+    private PDFParser PDFParser;
+    private PDFParserConfig sortedConfig = new PDFParserConfig();
     private OCRParser ocrParser = new OCRParser();
     private PDFParserConfig defaultConfig = new PDFParserConfig();
 
     public PDFTextParser() {
         if (PDFParser == null) {
             PDFParser = new PDFParser();
-            SortedPDFParser = new PDFParser();
-            SortedPDFParser.setSortByPosition(true);
+            sortedConfig.setSortByPosition(true);
         }
         if (!checked.getAndSet(true)) {
             Iterator<ImageReader> readers = ImageIO.getImageReadersBySuffix("jp2"); //$NON-NLS-1$
@@ -145,7 +146,6 @@ public class PDFTextParser extends PDFParser {
         }
     }
 
-    @Field
     public void setUseIcePDF(boolean value) {
         this.useIcePDFParsing = value;
     }
@@ -153,7 +153,6 @@ public class PDFTextParser extends PDFParser {
     /**
      * Extracts digital signature metadata, see {@link PdfSignatureExtractor}.
      */
-    @Field
     public void setExtractSignatures(boolean value) {
         this.extractSignatures = value;
     }
@@ -164,7 +163,6 @@ public class PDFTextParser extends PDFParser {
      * in CategoriesToExpand.txt), since otherwise IPED would parse the subitems
      * into the PDF text.
      */
-    @Field
     public void setExtractSignatureFiles(boolean value) {
         this.extractSignatureFiles = value;
     }
@@ -176,7 +174,7 @@ public class PDFTextParser extends PDFParser {
     
 
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
 
         metadata.set(HttpHeaders.CONTENT_TYPE, "application/pdf"); //$NON-NLS-1$
@@ -186,9 +184,8 @@ public class PDFTextParser extends PDFParser {
         handler.startDocument();
         CharCountContentHandler countHandler = new CharCountContentHandler(handler);
 
-        TemporaryResources tmp = new TemporaryResources();
         try {
-            TikaInputStream tis = TikaInputStream.get(stream, tmp);
+            TikaInputStream tis = stream;
 
             File file = null;
             Exception exception = null;
@@ -210,12 +207,16 @@ public class PDFTextParser extends PDFParser {
             } else {
                 if (sortPDFChars) {
                     file = tis.getFile();
+                    // since Tika 4 the parser takes the whole configuration of the context
+                    PDFParserConfig previousConfig = context.get(PDFParserConfig.class);
+                    context.set(PDFParserConfig.class, sortedConfig);
                     try {
-                        SortedPDFParser.parse(tis, countHandler, new Metadata(), context);
+                        PDFParser.parse(tis, countHandler, new Metadata(), context);
 
                     } catch (Exception e) {
                         exception = e;
                     } finally {
+                        context.set(PDFParserConfig.class, previousConfig);
                         tis = TikaInputStream.get(file.toPath());
                     }
                 }
@@ -307,11 +308,14 @@ public class PDFTextParser extends PDFParser {
             }
 
         } finally {
-            tmp.close();
             handler.endDocument();
         }
 
     }
+
+    private static final Property[] TIKA_SIGNATURE_PROPERTIES = { TikaCoreProperties.SIGNATURE_NAME,
+            TikaCoreProperties.SIGNATURE_DATE, TikaCoreProperties.SIGNATURE_LOCATION, TikaCoreProperties.SIGNATURE_REASON,
+            TikaCoreProperties.SIGNATURE_FILTER, TikaCoreProperties.SIGNATURE_CONTACT_INFO };
 
     /**
      * Adds signature metadata. Runs on documents Tika flagged as signed and on the
@@ -327,6 +331,11 @@ public class PDFTextParser extends PDFParser {
         File pdf = file;
         try {
             boolean flagged = Boolean.parseBoolean(metadata.get(TikaCoreProperties.HAS_SIGNATURE));
+            // Tika writes these keys since version 2.5, only for the signatures listed in
+            // the AcroForm: the values of all signatures are added below
+            for (Property property : TIKA_SIGNATURE_PROPERTIES) {
+                metadata.remove(property.getName());
+            }
             boolean xfa = Boolean.parseBoolean(metadata.get(PDF.HAS_XFA));
             // Signers write /ByteRange uncompressed, to fill it in after signing. A later
             // compressed rewrite could hide it, so when Tika may have missed signatures no
@@ -358,7 +367,7 @@ public class PDFTextParser extends PDFParser {
                 }
             }
             List<SignatureInfo> signatures;
-            try (PDDocument document = PDDocument.load(pdf, MemoryUsageSetting.setupMixed(maxMainMemoryBytes))) {
+            try (PDDocument document = Loader.loadPDF(pdf, MemoryUsageSetting.setupMixed(maxMainMemoryBytes).streamCache)) {
                 signatures = new PdfSignatureExtractor().extract(document, pdf);
             }
             PdfSignatureExtractor.addMetadata(signatures, metadata);
@@ -394,7 +403,7 @@ public class PDFTextParser extends PDFParser {
             return null;
         }
         String name = metadata.get(TikaCoreProperties.RESOURCE_NAME_KEY);
-        String length = metadata.get(Metadata.CONTENT_LENGTH);
+        String length = metadata.get(HttpHeaders.CONTENT_LENGTH);
         boolean same = name != null && name.equals(item.getName()) && length != null
                 && length.equals(item.getLength().toString());
         return same ? item : null;
@@ -402,8 +411,7 @@ public class PDFTextParser extends PDFParser {
 
     private void extractSignatureFiles(List<SignatureInfo> signatures, ContentHandler handler, ParseContext context)
             throws IOException, SAXException {
-        EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class,
-                new ParsingEmbeddedDocumentExtractor(context));
+        EmbeddedDocumentExtractor extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
         // When PDFs are not expanded (the default CategoriesToExpand), IPED parses
         // embedded documents into the parent text instead of creating subitems: that
         // would add raw CMS strings to the text of every signed PDF. The signature
@@ -418,9 +426,9 @@ public class PDFTextParser extends PDFParser {
             // there is one for every signature counted on the PDF item.
             byte[] cms = PdfSignatureExtractor.cmsBytes(info);
             Metadata subitemMetadata = PdfSignatureExtractor.subitemMetadata(info);
-            if (extractor.shouldParseEmbedded(subitemMetadata)) {
+            if (extractor.shouldParseEmbedded(subitemMetadata, context)) {
                 try (InputStream in = new ByteArrayInputStream(cms)) {
-                    extractor.parseEmbedded(in, handler, subitemMetadata, false);
+                    EmbeddedDocuments.parseEmbedded(extractor, in, handler, subitemMetadata, context, false);
                 }
             }
         }

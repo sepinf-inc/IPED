@@ -2,7 +2,6 @@ package iped.parsers.gdrive;
 
 import java.io.Closeable;
 import java.io.IOException;
-import java.io.InputStream;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -13,10 +12,10 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
 
-import org.apache.tika.config.Field;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
-import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
+import org.apache.tika.extractor.EmbeddedDocumentUtil;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.mime.MediaType;
@@ -29,6 +28,7 @@ import iped.parsers.sqlite.SQLite3DBParser;
 import iped.parsers.sqlite.SQLite3Parser;
 import iped.parsers.standard.StandardParser;
 import iped.parsers.util.ChildPornHashLookup;
+import iped.parsers.util.EmbeddedDocuments;
 import iped.parsers.util.Messages;
 import iped.properties.BasicProps;
 import iped.properties.ExtraProperties;
@@ -63,7 +63,6 @@ public class GDriveSnapshotParser extends SQLite3DBParser {
         return SUPPORTED_TYPES;
     }
 
-    @Field
     public void setExtractEntries(boolean extractEntries) {
         this.extractEntries = extractEntries;
     }
@@ -72,11 +71,10 @@ public class GDriveSnapshotParser extends SQLite3DBParser {
      * Main Parser Method - Google Drive Cloud Graph - SNAPSHOT.db
      */
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
 
-        EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class,
-                new ParsingEmbeddedDocumentExtractor(context));
+        EmbeddedDocumentExtractor extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
 
         // Set Connection
         Connection connection = getConnection(stream, metadata, context);
@@ -100,7 +98,7 @@ public class GDriveSnapshotParser extends SQLite3DBParser {
                  */
                 if (extractEntries) {
                     Metadata metadataSnapshotItem = getEntryMetadata(entry, i++, hashSets);
-                    extractor.parseEmbedded(new EmptyInputStream(), handler, metadataSnapshotItem, true);
+                    EmbeddedDocuments.parseEmbedded(extractor, new EmptyInputStream(), handler, metadataSnapshotItem, context, true);
                 }
 
             }

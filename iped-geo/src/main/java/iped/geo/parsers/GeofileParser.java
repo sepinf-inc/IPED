@@ -5,7 +5,6 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.io.StringWriter;
@@ -19,9 +18,9 @@ import java.util.Set;
 import org.apache.commons.text.StringEscapeUtils;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
-import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
-import org.apache.tika.io.TemporaryResources;
+import org.apache.tika.extractor.EmbeddedDocumentUtil;
 import org.apache.tika.io.TikaInputStream;
+import org.apache.tika.metadata.Geographic;
 import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
@@ -42,6 +41,7 @@ import iped.geo.parsers.kmlstore.Folder;
 import iped.properties.BasicProps;
 import iped.properties.ExtraProperties;
 import iped.utils.DateUtil;
+import iped.parsers.util.EmbeddedDocuments;
 
 public class GeofileParser extends AbstractParser {
 
@@ -63,17 +63,15 @@ public class GeofileParser extends AbstractParser {
     }
 
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context) throws IOException, SAXException, TikaException {
-        TemporaryResources tmp = new TemporaryResources();
-        TikaInputStream tis = TikaInputStream.get(stream, tmp);
-        File file = tis.getFile();
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context) throws IOException, SAXException, TikaException {
+        File file = stream.getFile();
 
-        String resourceName = metadata.get("resourceName");
+        String resourceName = metadata.get(TikaCoreProperties.RESOURCE_NAME_KEY);
         // String ext = resourceName.substring(resourceName.lastIndexOf("."));
         String mimeType = metadata.get("Indexer-Content-Type");
 
         try {
-            EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class, new ParsingEmbeddedDocumentExtractor(context));
+            EmbeddedDocumentExtractor extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
             List<Object> featureList = FeatureListFactoryRegister.getFeatureList(mimeType).parseFeatureList(file);
 
             int cont = 1;
@@ -85,13 +83,13 @@ public class GeofileParser extends AbstractParser {
                     String name = feature.getName().getLocalPart();
                     if (name == null)
                         name = "marcador";
-                    featureParser(feature, -1, name + cont, handler, metadata, extractor);
+                    featureParser(feature, -1, name + cont, handler, metadata, extractor, context);
                     cont++;
                 }
                 if (o instanceof Folder) {
                     Folder folder = (Folder) o;
 
-                    virtualId = folderParser(folder, -1, handler, metadata, extractor, virtualId);
+                    virtualId = folderParser(folder, -1, handler, metadata, extractor, context, virtualId);
                     virtualId = recursiveFolderParse(virtualId, folder, handler, metadata, extractor, context, virtualId);
                 }
             }
@@ -114,21 +112,21 @@ public class GeofileParser extends AbstractParser {
                 if (name == null)
                     name = "Marcador";
                 String leftZeros = "0".repeat(zerosCount - Integer.toString(cont).length());
-                featureParser(feature, parentId, name + leftZeros + cont, handler, metadata, extractor);
+                featureParser(feature, parentId, name + leftZeros + cont, handler, metadata, extractor, context);
                 cont++;
             }
 
             if (o instanceof Folder) {
                 Folder subfolder = (Folder) o;
-                virtualId = folderParser(subfolder, parentId, handler, metadata, extractor, virtualId);
+                virtualId = folderParser(subfolder, parentId, handler, metadata, extractor, context, virtualId);
                 virtualId = recursiveFolderParse(virtualId, subfolder, handler, metadata, extractor, context, virtualId);
             }
         }
         return virtualId;
     }
 
-    private int folderParser(Folder folder, int parentId, ContentHandler handler, Metadata metadata, EmbeddedDocumentExtractor extractor, int virtualId) throws TikaException {
-        if (extractor.shouldParseEmbedded(metadata)) {
+    private int folderParser(Folder folder, int parentId, ContentHandler handler, Metadata metadata, EmbeddedDocumentExtractor extractor, ParseContext context, int virtualId) throws TikaException {
+        if (extractor.shouldParseEmbedded(metadata, context)) {
             try {
                 ByteArrayInputStream featureStream = new ByteArrayInputStream(folder.getName().getBytes(StandardCharsets.UTF_8));
 
@@ -163,7 +161,7 @@ public class GeofileParser extends AbstractParser {
                     }
                 }
 
-                extractor.parseEmbedded(featureStream, handler, kmeta, false);
+                EmbeddedDocuments.parseEmbedded(extractor, featureStream, handler, kmeta, context, false);
 
                 return id;
 
@@ -178,8 +176,8 @@ public class GeofileParser extends AbstractParser {
         return DateUtil.parseXsdDateTime(timestamp);
     }
 
-    private void featureParser(SimpleFeature feature, int parentId, String name, ContentHandler handler, Metadata metadata, EmbeddedDocumentExtractor extractor) throws TikaException {
-        if (extractor.shouldParseEmbedded(metadata)) {
+    private void featureParser(SimpleFeature feature, int parentId, String name, ContentHandler handler, Metadata metadata, EmbeddedDocumentExtractor extractor, ParseContext context) throws TikaException {
+        if (extractor.shouldParseEmbedded(metadata, context)) {
             try {
                 ByteArrayInputStream featureStream = new ByteArrayInputStream(generateFeatureHtml(feature));
 
@@ -226,10 +224,10 @@ public class GeofileParser extends AbstractParser {
                 }
 
                 if (alt != null) {
-                    kmeta.set(Metadata.ALTITUDE, alt);
+                    kmeta.set(Geographic.ALTITUDE, alt);
                 }
 
-                extractor.parseEmbedded(featureStream, handler, kmeta, false);
+                EmbeddedDocuments.parseEmbedded(extractor, featureStream, handler, kmeta, context, false);
             } catch (Exception e) {
                 throw new TikaException(e.getMessage(), e);
             }

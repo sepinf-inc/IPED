@@ -1,12 +1,12 @@
 package iped.parsers.mail;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.util.Collections;
 import java.util.Set;
 
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.mime.MediaType;
 import org.apache.tika.parser.ParseContext;
@@ -15,6 +15,7 @@ import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
 
 import iped.properties.ExtraProperties;
+import iped.parsers.util.EmbeddedDocuments;
 
 public class MSGParser extends OfficeParser {
 
@@ -27,7 +28,7 @@ public class MSGParser extends OfficeParser {
         return Collections.singleton(POIFSDocumentType.OUTLOOK.getType());
     }
 
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
 
         DelegatingExtractor delegate = null;
@@ -59,16 +60,16 @@ public class MSGParser extends OfficeParser {
         }
 
         @Override
-        public boolean shouldParseEmbedded(Metadata metadata) {
-            return delegate.shouldParseEmbedded(metadata);
+        public boolean shouldParseEmbedded(Metadata metadata, ParseContext context) {
+            return delegate.shouldParseEmbedded(metadata, context);
         }
 
         @Override
-        public void parseEmbedded(InputStream stream, ContentHandler handler, Metadata metadata, boolean outputHtml)
+        public void parseEmbedded(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context, boolean outputHtml)
                 throws SAXException, IOException {
 
             metadata.set(ExtraProperties.MESSAGE_IS_ATTACHMENT, Boolean.TRUE.toString());
-            delegate.parseEmbedded(stream, handler, metadata, outputHtml);
+            EmbeddedDocuments.parseEmbedded(delegate, stream, handler, metadata, context, outputHtml);
             attachCount++;
         }
 

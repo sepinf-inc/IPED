@@ -3,7 +3,6 @@ package iped.parsers.evtx;
 import java.nio.charset.StandardCharsets;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
@@ -12,10 +11,10 @@ import java.util.Iterator;
 import java.util.Map.Entry;
 import java.util.Set;
 
-import org.apache.tika.config.Field;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
-import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
+import org.apache.tika.extractor.EmbeddedDocumentUtil;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.Property;
@@ -34,6 +33,7 @@ import iped.parsers.evtx.model.EvtxParseException;
 import iped.parsers.evtx.model.EvtxRecord;
 import iped.parsers.evtx.model.EvtxRecordConsumer;
 import iped.parsers.standard.StandardParser;
+import iped.parsers.util.EmbeddedDocuments;
 import iped.parsers.util.ItemInfo;
 import iped.parsers.util.MetadataUtil;
 import iped.properties.ExtraProperties;
@@ -65,7 +65,6 @@ public class EvtxParser extends AbstractParser {
         return SUPPORTED_TYPES;
     }
 
-    @Field
     public void setGroupBy(String value) {
         if (value.trim() != "") {
             value = ";" + value;
@@ -73,7 +72,6 @@ public class EvtxParser extends AbstractParser {
         groupBy = ("Event/System/Provider@Name" + value).split(";");// always groups by Provider@Name
     }
 
-    @Field
     public void setMaxEventPerItem(Integer value) {
         this.maxEventPerItem = value;
     }
@@ -110,7 +108,7 @@ public class EvtxParser extends AbstractParser {
                 return;
             }
             try {
-                EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class, new ParsingEmbeddedDocumentExtractor(context));
+                EmbeddedDocumentExtractor extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
 
                 ProviderIDMap providerIDMap = context.get(ProviderIDMap.class);
                 if (providerIDMap == null) {
@@ -139,7 +137,7 @@ public class EvtxParser extends AbstractParser {
                     providerMetadata.set(TikaCoreProperties.TITLE, currentProvider.substring(currentProvider.lastIndexOf(":") + 1));// eventtype
                     providerMetadata.set(ExtraProperties.ITEM_VIRTUAL_ID, providerVid);
                     providerMetadata.set(EVTX_METADATA_PREFIX + "ProviderGUID", providerGUID);
-                    extractor.parseEmbedded(new EmptyInputStream(), handler, providerMetadata, false);
+                    EmbeddedDocuments.parseEmbedded(extractor, new EmptyInputStream(), handler, providerMetadata, context, false);
                 }
 
                 String groupTitle = subKey.substring(currentProvider.length() + 1);
@@ -188,9 +186,9 @@ public class EvtxParser extends AbstractParser {
                 recordMetadata.set(RECCOUNT_PROP, groupRecordCount);
                 totalRecordCount.val += groupRecordCount;
 
-                if (extractor.shouldParseEmbedded(recordMetadata)) {
+                if (extractor.shouldParseEmbedded(recordMetadata, context)) {
                     ByteArrayInputStream chatStream = new ByteArrayInputStream(content.toString().getBytes(StandardCharsets.UTF_8));
-                    extractor.parseEmbedded(chatStream, handler, recordMetadata, false);
+                    EmbeddedDocuments.parseEmbedded(extractor, chatStream, handler, recordMetadata, context, false);
                 }
             } catch (SAXException | IOException e) {
                 throw new RuntimeException(e);
@@ -200,9 +198,9 @@ public class EvtxParser extends AbstractParser {
     }
 
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context) throws IOException, SAXException, TikaException {
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context) throws IOException, SAXException, TikaException {
 
-        EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class, new ParsingEmbeddedDocumentExtractor(context));
+        EmbeddedDocumentExtractor extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
 
         String filePath = ""; //$NON-NLS-1$
         ItemInfo itemInfo = context.get(ItemInfo.class);
@@ -216,7 +214,7 @@ public class EvtxParser extends AbstractParser {
         MetadataUtil.setMetadataType(RECCOUNT_PROP.getName(), Integer.class);
         MetadataUtil.setMetadataType(RECID_PROP.getName(), Integer.class);
 
-        if (extractor.shouldParseEmbedded(metadata)) {
+        if (extractor.shouldParseEmbedded(metadata, context)) {
 
             HashMap<String, ArrayList<EvtxRecord>> subItens = new HashMap<String, ArrayList<EvtxRecord>>();
 

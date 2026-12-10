@@ -28,8 +28,7 @@ import java.util.TreeMap;
 import org.apache.tika.exception.EncryptedDocumentException;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
-import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
-import org.apache.tika.io.TemporaryResources;
+import org.apache.tika.extractor.EmbeddedDocumentUtil;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
@@ -44,6 +43,7 @@ import com.github.junrar.Archive;
 import com.github.junrar.exception.RarException;
 import com.github.junrar.rarfile.FileHeader;
 
+import iped.parsers.util.EmbeddedDocuments;
 import iped.parsers.util.Util;
 import iped.properties.ExtraProperties;
 import iped.utils.EmptyInputStream;
@@ -68,22 +68,19 @@ public class RARParser extends AbstractParser {
     }
 
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
 
         XHTMLContentHandler xhtml = new XHTMLContentHandler(handler, metadata);
         xhtml.startDocument();
 
-        EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class,
-                new ParsingEmbeddedDocumentExtractor(context));
+        EmbeddedDocumentExtractor extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
 
-        TemporaryResources tmp = new TemporaryResources();
         Archive rar = null;
         boolean entryEncrypted = false;
         try {
             TreeMap<String, FileHeader> folderMap = new TreeMap<String, FileHeader>();
-            TikaInputStream tis = TikaInputStream.get(stream, tmp);
-            rar = new Archive(tis.getFile());
+            rar = new Archive(stream.getFile());
             if (rar.isEncrypted())
                 throw new EncryptedDocumentException();
 
@@ -97,25 +94,25 @@ public class RARParser extends AbstractParser {
                  * são retornados na ordem contrária pelo junrar
                  */
                 if (header.isDirectory())
-                    folderMap.put(header.getFileNameString(), header);
+                    folderMap.put(header.getFileName(), header);
                 header = rar.nextFileHeader();
             }
             // processa os diretórios em profundidade
             for (FileHeader dirheader : folderMap.values()) {
-                String parent = Util.getParentPath(dirheader.getFileNameString());
-                parseSubitem(rar, dirheader, parent, xhtml, extractor);
+                String parent = Util.getParentPath(dirheader.getFileName());
+                parseSubitem(rar, dirheader, parent, xhtml, extractor, context);
                 if (Thread.currentThread().isInterrupted())
                     throw new InterruptedException();
             }
             folderMap.clear();
             rar.close();
             // processa os arquivos
-            rar = new Archive(tis.getFile());
+            rar = new Archive(stream.getFile());
             do {
                 header = rar.nextFileHeader();
                 if (header != null && !header.isDirectory()) {
-                    String parent = Util.getParentPath(header.getFileNameString());
-                    parseSubitem(rar, header, parent, xhtml, extractor);
+                    String parent = Util.getParentPath(header.getFileName());
+                    parseSubitem(rar, header, parent, xhtml, extractor, context);
                 }
 
             } while (header != null && !Thread.currentThread().isInterrupted());
@@ -126,7 +123,6 @@ public class RARParser extends AbstractParser {
         } finally {
             if (rar != null)
                 rar.close();
-            tmp.close();
             xhtml.endDocument();
             if (entryEncrypted)
                 throw new EncryptedDocumentException();
@@ -135,7 +131,7 @@ public class RARParser extends AbstractParser {
     }
 
     private void parseSubitem(Archive rar, FileHeader header, String parent, ContentHandler handler,
-            EmbeddedDocumentExtractor extractor) throws RarException, IOException, SAXException {
+            EmbeddedDocumentExtractor extractor, ParseContext context) throws RarException, IOException, SAXException {
         InputStream subFile = null;
         try {
             if (header.getFullUnpackSize() > 0) {
@@ -148,15 +144,15 @@ public class RARParser extends AbstractParser {
             if (header.isDirectory())
                 entrydata.set(ExtraProperties.EMBEDDED_FOLDER, "true"); //$NON-NLS-1$
             
-            entrydata.set(TikaCoreProperties.RESOURCE_NAME_KEY, header.getFileNameString().replace("\\", "/")); //$NON-NLS-1$ //$NON-NLS-2$
+            entrydata.set(TikaCoreProperties.RESOURCE_NAME_KEY, header.getFileName().replace("\\", "/")); //$NON-NLS-1$ //$NON-NLS-2$
             entrydata.set(TikaCoreProperties.CREATED, header.getCTime());
             entrydata.set(TikaCoreProperties.MODIFIED, header.getMTime());
             entrydata.set(ExtraProperties.ACCESSED, header.getATime());
-            entrydata.set(ExtraProperties.ITEM_VIRTUAL_ID, header.getFileNameString());
+            entrydata.set(ExtraProperties.ITEM_VIRTUAL_ID, header.getFileName());
             entrydata.set(ExtraProperties.PARENT_VIRTUAL_ID, parent);
             
-            if (extractor.shouldParseEmbedded(entrydata))
-                extractor.parseEmbedded(subFile, handler, entrydata, true);
+            if (extractor.shouldParseEmbedded(entrydata, context))
+                EmbeddedDocuments.parseEmbedded(extractor, subFile, handler, entrydata, context, true);
 
         } finally {
             if (subFile != null)

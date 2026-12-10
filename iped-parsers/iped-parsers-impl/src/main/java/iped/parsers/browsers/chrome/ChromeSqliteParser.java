@@ -15,7 +15,7 @@ import java.util.Set;
 
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
-import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
+import org.apache.tika.extractor.EmbeddedDocumentUtil;
 import org.apache.tika.io.TemporaryResources;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
@@ -34,6 +34,7 @@ import iped.parsers.browsers.Search;
 import iped.parsers.browsers.Visit;
 import iped.parsers.sqlite.SQLite3Parser;
 import iped.parsers.standard.StandardParser;
+import iped.parsers.util.EmbeddedDocuments;
 import iped.properties.BasicProps;
 import iped.properties.ExtraProperties;
 import iped.utils.EmptyInputStream;
@@ -89,26 +90,24 @@ public class ChromeSqliteParser extends AbstractSqliteBrowserParser {
     }
 
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
 
         TemporaryResources tmp = new TemporaryResources();
-        TikaInputStream tis = TikaInputStream.get(stream, tmp);
         File downloadsFile = tmp.createTemporaryFile();
         File historyFile = tmp.createTemporaryFile();
         File searchFile = tmp.createTemporaryFile();
 
-        try (Connection connection = getConnection(tis, metadata, context)) {
+        try (Connection connection = getConnection(stream, metadata, context)) {
 
-            EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class,
-                    new ParsingEmbeddedDocumentExtractor(context));
+            EmbeddedDocumentExtractor extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
 
             List<ResumedVisit> resumedHistory = getResumedHistory(connection, metadata, context);
             List<Visit> history = getHistory(connection, metadata, context);
             List<Download> downloads = getDownloads(connection, metadata, context);
             List<Search> searches = getSearchTerms(connection, metadata, context);
 
-            if (extractor.shouldParseEmbedded(metadata)) {
+            if (extractor.shouldParseEmbedded(metadata, context)) {
 
                 try (FileOutputStream tmpDownloadsFile = new FileOutputStream(downloadsFile)) {
 
@@ -123,7 +122,7 @@ public class ChromeSqliteParser extends AbstractSqliteBrowserParser {
                     parseChromeDownloads(downloadsHandler, downloadsMetadata, context, downloads);
 
                     try (FileInputStream fis = new FileInputStream(downloadsFile)) {
-                        extractor.parseEmbedded(fis, handler, downloadsMetadata, true);
+                        EmbeddedDocuments.parseEmbedded(extractor, fis, handler, downloadsMetadata, context, true);
                     }
                 }
 
@@ -151,7 +150,7 @@ public class ChromeSqliteParser extends AbstractSqliteBrowserParser {
                     metadataDownload.set(BasicProps.LENGTH, "");
                     metadataDownload.set(ExtraProperties.DECODED_DATA, Boolean.TRUE.toString());
 
-                    extractor.parseEmbedded(new EmptyInputStream(), handler, metadataDownload, true);
+                    EmbeddedDocuments.parseEmbedded(extractor, new EmptyInputStream(), handler, metadataDownload, context, true);
                 }
 
                 try (FileOutputStream tmpHistoryFile = new FileOutputStream(historyFile)) {
@@ -167,7 +166,7 @@ public class ChromeSqliteParser extends AbstractSqliteBrowserParser {
                     parseChromeResumedHistory(historyHandler, historyMetadata, context, resumedHistory);
 
                     try (FileInputStream fis = new FileInputStream(historyFile)) {
-                        extractor.parseEmbedded(fis, handler, historyMetadata, true);
+                        EmbeddedDocuments.parseEmbedded(extractor, fis, handler, historyMetadata, context, true);
                     }
                 }
 
@@ -191,7 +190,7 @@ public class ChromeSqliteParser extends AbstractSqliteBrowserParser {
                     metadataHistory.set(BasicProps.LENGTH, "");
                     metadataHistory.set(ExtraProperties.DECODED_DATA, Boolean.TRUE.toString());
 
-                    extractor.parseEmbedded(new EmptyInputStream(), handler, metadataHistory, true);
+                    EmbeddedDocuments.parseEmbedded(extractor, new EmptyInputStream(), handler, metadataHistory, context, true);
                 }
 
                 try (FileOutputStream tmpSearchesFile = new FileOutputStream(searchFile)) {
@@ -207,14 +206,14 @@ public class ChromeSqliteParser extends AbstractSqliteBrowserParser {
                     parseChromeSearches(searchesHandler, searchesMetadata, context, searches);
 
                     try (FileInputStream fis = new FileInputStream(searchFile)) {
-                        extractor.parseEmbedded(fis, handler, searchesMetadata, true);
+                        EmbeddedDocuments.parseEmbedded(extractor, fis, handler, searchesMetadata, context, true);
                     }
                 }
             }
 
         } catch (Exception e) {
 
-            sqliteParser.parse(tis, handler, metadata, context);
+            sqliteParser.parse(stream, handler, metadata, context);
 
             throw new TikaException("SQLite parsing exception", e); //$NON-NLS-1$
 

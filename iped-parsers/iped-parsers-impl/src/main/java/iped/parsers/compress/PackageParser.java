@@ -18,7 +18,6 @@ package iped.parsers.compress;
 
 import static org.apache.tika.metadata.HttpHeaders.CONTENT_TYPE;
 
-import java.io.BufferedInputStream;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -56,9 +55,10 @@ import org.apache.commons.io.input.CloseShieldInputStream;
 import org.apache.tika.exception.EncryptedDocumentException;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
-import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
+import org.apache.tika.extractor.EmbeddedDocumentUtil;
 import org.apache.tika.io.TemporaryResources;
 import org.apache.tika.io.TikaInputStream;
+import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.mime.MediaType;
@@ -69,6 +69,7 @@ import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
 
 import iped.io.IStreamSource;
+import iped.parsers.util.EmbeddedDocuments;
 import iped.parsers.util.Util;
 import iped.properties.ExtraProperties;
 
@@ -129,13 +130,9 @@ public class PackageParser extends AbstractParser {
         return SUPPORTED_TYPES;
     }
 
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
 
-        // Ensure that the stream supports the mark feature
-        if (!stream.markSupported()) {
-            stream = new BufferedInputStream(stream);
-        }
         stream.mark(1 << 24);
 
         TemporaryResources tmp = new TemporaryResources();
@@ -154,11 +151,9 @@ public class PackageParser extends AbstractParser {
             if (sne.getFormat().equals(ArchiveStreamFactory.SEVEN_Z)) {
                 // Rework as a file, and wrap
                 stream.reset();
-                TikaInputStream tstream = TikaInputStream.get(stream, tmp);
-
                 // Pending a fix for COMPRESS-269, this bit is a little nasty
                 try {
-                    ais = new SevenZWrapper(new SevenZFile(tstream.getFile()));
+                    ais = new SevenZWrapper(new SevenZFile(stream.getFile()));
                 } catch (PasswordRequiredException e) {
                     throw new EncryptedDocumentException(e);
                 }
@@ -173,13 +168,12 @@ public class PackageParser extends AbstractParser {
         }
 
         MediaType type = getMediaType(ais);
-        if (!type.equals(MediaType.OCTET_STREAM) && metadata.get(Metadata.CONTENT_TYPE) == null) {
+        if (!type.equals(MediaType.OCTET_STREAM) && metadata.get(HttpHeaders.CONTENT_TYPE) == null) {
             metadata.set(CONTENT_TYPE, type.toString());
         }
 
         // Use the delegate parser to parse the contained document
-        EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class,
-                new ParsingEmbeddedDocumentExtractor(context));
+        EmbeddedDocumentExtractor extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
 
         XHTMLContentHandler xhtml = new XHTMLContentHandler(handler, metadata);
         xhtml.startDocument();
@@ -255,7 +249,7 @@ public class PackageParser extends AbstractParser {
             BooleanWrapper encrypted, String encoding) throws IOException, SAXException, TikaException {
 
         try (InputStream is = getNewInputStream(new CloseShieldInputStream(stream), context);
-                ZipFile zipFile = new ZipFile(TikaInputStream.get(is, tmp).getFile(), encoding)) {
+                ZipFile zipFile = new ZipFile(TikaInputStream.get(is, tmp, null).getFile(), encoding)) {
 
             EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class);
             Enumeration<ZipArchiveEntry> entries = zipFile.getEntries();
@@ -361,20 +355,20 @@ public class PackageParser extends AbstractParser {
             return null;
         if (!parentMap.contains(parentPath)) {
             String grandParent = getParent(parentPath, parentMap, extractor, context, xhtml);
-            createParent(parentPath, grandParent, extractor, xhtml);
+            createParent(parentPath, grandParent, extractor, xhtml, context);
             parentMap.add(parentPath);
         }
         return parentPath;
     }
 
     private void createParent(String name, String parent, EmbeddedDocumentExtractor extractor,
-            XHTMLContentHandler xhtml) throws SAXException, IOException {
+            XHTMLContentHandler xhtml, ParseContext context) throws SAXException, IOException {
         Metadata entrydata = new Metadata();
         entrydata.set(TikaCoreProperties.RESOURCE_NAME_KEY, name);
         entrydata.set(ExtraProperties.EMBEDDED_FOLDER, "true"); //$NON-NLS-1$
         entrydata.set(ExtraProperties.ITEM_VIRTUAL_ID, name);
         entrydata.set(ExtraProperties.PARENT_VIRTUAL_ID, parent);
-        extractor.parseEmbedded(new ByteArrayInputStream(new byte[0]), xhtml, entrydata, true);
+        EmbeddedDocuments.parseEmbedded(extractor, new ByteArrayInputStream(new byte[0]), xhtml, entrydata, context, true);
     }
 
     private class BooleanWrapper {
@@ -388,7 +382,7 @@ public class PackageParser extends AbstractParser {
         Metadata entrydata = new Metadata();
         entrydata.set(TikaCoreProperties.MODIFIED, entry.getLastModifiedDate());
         if (entry.getSize() != -1) {
-            entrydata.set(Metadata.CONTENT_LENGTH, Long.toString(entry.getSize()));
+            entrydata.set(HttpHeaders.CONTENT_LENGTH, Long.toString(entry.getSize()));
         }
         if (name != null && name.length() > 0) {
             entrydata.set(TikaCoreProperties.RESOURCE_NAME_KEY, name);
@@ -422,13 +416,13 @@ public class PackageParser extends AbstractParser {
         entrydata.set(ExtraProperties.PARENT_VIRTUAL_ID, parent); // $NON-NLS-1$
         if (entry.isDirectory())
             entrydata.set(ExtraProperties.EMBEDDED_FOLDER, "true"); //$NON-NLS-1$
-        if (extractor.shouldParseEmbedded(entrydata)) {
+        if (extractor.shouldParseEmbedded(entrydata, context)) {
             // For detectors to work, we need a mark/reset supporting
             // InputStream, so wrap with a TikaInputStream
             TemporaryResources tmp = new TemporaryResources();
             try (InputStream is = factory.getInputStream()) {
-                TikaInputStream tis = TikaInputStream.get(is, tmp);
-                extractor.parseEmbedded(tis, xhtml, entrydata, true);
+                TikaInputStream tis = TikaInputStream.get(is, tmp, null);
+                EmbeddedDocuments.parseEmbedded(extractor, tis, xhtml, entrydata, context, true);
             } finally {
                 tmp.dispose();
             }

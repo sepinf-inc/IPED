@@ -29,7 +29,9 @@ import java.util.Set;
 
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
-import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
+import org.apache.tika.extractor.EmbeddedDocumentUtil;
+import org.apache.tika.io.TikaInputStream;
+import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.mime.MediaType;
@@ -41,8 +43,10 @@ import org.slf4j.LoggerFactory;
 import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
 
+import iped.parsers.util.EmbeddedDocuments;
 import iped.parsers.util.IgnoreContentHandler;
 import iped.parsers.util.Messages;
+import iped.parsers.util.Util;
 
 /**
  * Parser para arquivos do IncrediMail.
@@ -67,11 +71,10 @@ public class IncrediMailParser extends AbstractParser {
     }
 
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
 
-        EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class,
-                new ParsingEmbeddedDocumentExtractor(context));
+        EmbeddedDocumentExtractor extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
 
         XHTMLContentHandler xhtml = new XHTMLContentHandler(handler, metadata);
         xhtml.startDocument();
@@ -88,7 +91,7 @@ public class IncrediMailParser extends AbstractParser {
 
             // System.out.println(new Date() + "\t[AVISO]\t" +"IMM Parser - " +
             // parentPath);
-            if (extractor.shouldParseEmbedded(metadata)) {
+            if (extractor.shouldParseEmbedded(metadata, context)) {
                 String line;
                 String strBuf1 = null;
                 String strBuf2 = null;
@@ -195,8 +198,8 @@ public class IncrediMailParser extends AbstractParser {
                         Metadata mailMetadata = getMailMetadata(messageStream, count);
                         messageStream.reset();
 
-                        if (extractor.shouldParseEmbedded(mailMetadata))
-                            extractor.parseEmbedded(messageStream, xhtml, mailMetadata, true);
+                        if (extractor.shouldParseEmbedded(mailMetadata, context))
+                            EmbeddedDocuments.parseEmbedded(extractor, messageStream, xhtml, mailMetadata, context, true);
 
                     } catch (Throwable t) {
                         if (count == 1)
@@ -216,11 +219,11 @@ public class IncrediMailParser extends AbstractParser {
     private Metadata getMailMetadata(InputStream stream, int count) throws Exception {
 
         Metadata mailMetadata = new Metadata();
-        mailMetadata.set(Metadata.CONTENT_TYPE, "message/rfc822"); //$NON-NLS-1$
+        mailMetadata.set(HttpHeaders.CONTENT_TYPE, "message/rfc822"); //$NON-NLS-1$
 
         try {
             RFC822Parser parser = new RFC822Parser();
-            parser.parse(stream, new IgnoreContentHandler(), mailMetadata, new ParseContext());
+            Util.parse(parser, stream, new IgnoreContentHandler(), mailMetadata, new ParseContext());
 
         } catch (IOException | SAXException | TikaException e) {
             if (count == 1)

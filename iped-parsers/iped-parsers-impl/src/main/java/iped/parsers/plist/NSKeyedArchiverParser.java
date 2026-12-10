@@ -17,6 +17,7 @@ import java.util.Set;
 import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.metadata.Geographic;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.mime.MediaType;
@@ -36,6 +37,7 @@ import com.dd.plist.UID;
 import iped.data.IItemReader;
 import iped.parsers.plist.detector.PListDetector;
 import iped.parsers.standard.StandardParser;
+import iped.parsers.util.EmbeddedDocuments;
 import iped.properties.BasicProps;
 import iped.properties.ExtraProperties;
 import iped.utils.DateUtil;
@@ -320,7 +322,7 @@ public class NSKeyedArchiverParser extends AbstractPListParser<NSKeyedArchiverPa
             return;
         }
 
-        if (state.embeddedDocumentExtractor.shouldParseEmbedded(state.metadata)) {
+        if (state.embeddedDocumentExtractor.shouldParseEmbedded(state.metadata, state.context)) {
             try {
                 Metadata metadata = new Metadata();
                 String name = String.format("NSKeyArchiver-Location-[%s]", path);
@@ -329,10 +331,10 @@ public class NSKeyedArchiverParser extends AbstractPListParser<NSKeyedArchiverPa
                 metadata.add(StandardParser.INDEXER_CONTENT_TYPE, APPLE_LOCATION.toString());
                 metadata.set(BasicProps.LENGTH, "");
 
-                metadata.set(Metadata.LATITUDE, obj.get(CL_LOCATION_LATITUDE).toString());
-                metadata.set(Metadata.LONGITUDE, obj.get(CL_LOCATION_LONGITUDE).toString());
+                metadata.set(Geographic.LATITUDE, obj.get(CL_LOCATION_LATITUDE).toString());
+                metadata.set(Geographic.LONGITUDE, obj.get(CL_LOCATION_LONGITUDE).toString());
                 if (obj.containsKey(CL_LOCATION_ALTITUDE)) {
-                    metadata.set(Metadata.ALTITUDE, obj.get(CL_LOCATION_ALTITUDE).toString());
+                    metadata.set(Geographic.ALTITUDE, obj.get(CL_LOCATION_ALTITUDE).toString());
                 }
 
                 for (Entry<String, NSObject> entry : obj.entrySet()) {
@@ -376,7 +378,7 @@ public class NSKeyedArchiverParser extends AbstractPListParser<NSKeyedArchiverPa
                     }
                 }
 
-                state.embeddedDocumentExtractor.parseEmbedded(new EmptyInputStream(), state.xhtml, metadata, true);
+                EmbeddedDocuments.parseEmbedded(state.embeddedDocumentExtractor, new EmptyInputStream(), state.xhtml, metadata, state.context, true);
             } catch (IOException e) {
                 getLogger().warn("Error adding plist data as sub-item " + state.metadata + ">>" + path, e);
             }

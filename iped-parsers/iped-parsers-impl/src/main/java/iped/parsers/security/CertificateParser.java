@@ -23,7 +23,6 @@ import java.util.Set;
 
 
 import org.apache.tika.exception.TikaException;
-import org.apache.tika.io.TemporaryResources;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
@@ -75,11 +74,9 @@ public class CertificateParser extends AbstractParser {
     }
 
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
-        TemporaryResources tmp = new TemporaryResources();
-        TikaInputStream tis = TikaInputStream.get(stream, tmp);
-        File file = tis.getFile();
+        File file = stream.getFile();
 
         try {
             CertificateFactory cf = CertificateFactory.getInstance("X.509");
@@ -130,7 +127,7 @@ public class CertificateParser extends AbstractParser {
         } catch (Exception e) {
             throw new TikaException("Invalid or unkown certificate format.", e);
         } finally {
-            tis.close();
+            stream.close();
         }
     }
 

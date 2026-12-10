@@ -35,8 +35,9 @@ import java.util.Set;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
-import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
+import org.apache.tika.extractor.EmbeddedDocumentUtil;
 import org.apache.tika.io.TemporaryResources;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.mime.MediaType;
@@ -51,6 +52,7 @@ import org.xml.sax.SAXException;
 import iped.data.IItemReader;
 import iped.parsers.python.PythonParser;
 import iped.parsers.standard.StandardParser;
+import iped.parsers.util.EmbeddedDocuments;
 import iped.parsers.util.PhoneParsingConfig;
 import iped.properties.BasicProps;
 import iped.properties.ExtraProperties;
@@ -190,7 +192,7 @@ public class WhatsAppCryptoParser extends AbstractParser {
     }
 
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
 
         if (metadata.get(WHATSAPP_METADATA_DECRYPTION_STATUS) != null) {
@@ -340,9 +342,8 @@ public class WhatsAppCryptoParser extends AbstractParser {
     private void createDecryptedSubItem(Jep jep, IItemReader item, File decryptedFile, ContentHandler handler, Metadata metadata,
             ParseContext context) throws SAXException, IOException {
 
-        EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class,
-                new ParsingEmbeddedDocumentExtractor(context));
-        if (!extractor.shouldParseEmbedded(metadata)) {
+        EmbeddedDocumentExtractor extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
+        if (!extractor.shouldParseEmbedded(metadata, context)) {
             return;
         }
 
@@ -359,7 +360,7 @@ public class WhatsAppCryptoParser extends AbstractParser {
         }
 
         try (InputStream is = new FileInputStream(decryptedFile)) {
-            extractor.parseEmbedded(is, handler, dbMetadata, true);
+            EmbeddedDocuments.parseEmbedded(extractor, is, handler, dbMetadata, context, true);
         }
     }
 

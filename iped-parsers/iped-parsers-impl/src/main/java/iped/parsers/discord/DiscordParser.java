@@ -21,8 +21,7 @@ import javax.imageio.ImageIO;
 
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
-import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
-import org.apache.tika.io.TemporaryResources;
+import org.apache.tika.extractor.EmbeddedDocumentUtil;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
@@ -50,6 +49,8 @@ import iped.parsers.discord.json.DiscordRoot;
 import iped.parsers.discord.json.DiscordSticker;
 import iped.parsers.standard.StandardParser;
 import iped.parsers.util.ConversationConstants;
+import iped.parsers.util.EmbeddedDocuments;
+import iped.parsers.util.Util;
 import iped.properties.BasicProps;
 import iped.properties.ExtraProperties;
 import iped.search.IItemSearcher;
@@ -115,7 +116,7 @@ public class DiscordParser extends AbstractParser {
     }
 
     @Override
-    public void parse(InputStream indexFile, ContentHandler handler, Metadata metadata, ParseContext context) throws IOException, SAXException, TikaException {
+    public void parse(TikaInputStream indexFile, ContentHandler handler, Metadata metadata, ParseContext context) throws IOException, SAXException, TikaException {
         try {
         String contentType = metadata.get(HttpHeaders.CONTENT_TYPE);
         if (contentType.equals(CHAT_MIME_TYPE)) {
@@ -139,13 +140,13 @@ public class DiscordParser extends AbstractParser {
             if (cacheIndexParser == null) {
                 cacheIndexParser = new CacheIndexParser();
             }
-            cacheIndexParser.parse(indexFile, handler, metadata, context);
+            Util.parse(cacheIndexParser, indexFile, handler, metadata, context);
         }
     }
 
     public void parseDiscord(InputStream indexFile, ContentHandler handler, Metadata metadata, ParseContext context) throws IOException, SAXException, TikaException {
 
-        EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class, new ParsingEmbeddedDocumentExtractor(context));
+        EmbeddedDocumentExtractor extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
 
         IItemSearcher searcher = context.get(IItemSearcher.class);
         IItemReader item = context.get(IItemReader.class);
@@ -153,7 +154,7 @@ public class DiscordParser extends AbstractParser {
         String commonQuery = BasicProps.EVIDENCE_UUID + ":" + item.getDataSource().getUUID() + " AND " + BasicProps.PARENTID + ":" + item.getParentId() + " AND NOT " + BasicProps.LENGTH + ":0 AND "
                 + searcher.escapeQuery(CacheIndexParser.IS_CACHE_INDEX_ENTRY) + ":true";
 
-        try (InputStream is = TikaInputStream.get(indexFile, new TemporaryResources())) {
+        try (InputStream is = TikaInputStream.get(indexFile)) {
 
             InputStream jsonStream = getDecompressedStream(is);
 
@@ -235,7 +236,7 @@ public class DiscordParser extends AbstractParser {
             String id = !discordRoot.isEmpty() ? discordRoot.get(0).getId() : "unknown";
             String chatName = "DiscordChat ID (" + id + ")";
 
-            DiscordAuthor me = extractAccount(searcher, commonQuery, mapper, avatarCache, handler, extractor);
+            DiscordAuthor me = extractAccount(searcher, commonQuery, mapper, avatarCache, handler, extractor, context);
 
             if (discordRoot.isEmpty()) {
                 return;
@@ -322,9 +323,9 @@ public class DiscordParser extends AbstractParser {
             Collections.sort(discordRoot);
 
             byte[] relatorio = new DiscordHTMLReport(me).convertToHTML(discordRoot, searcher);
-            extractor.parseEmbedded(new ByteArrayInputStream(relatorio), handler, chatmetadata, false);
+            EmbeddedDocuments.parseEmbedded(extractor, new ByteArrayInputStream(relatorio), handler, chatmetadata, context, false);
 
-            extractMessages(chatName, discordRoot, me, participants, handler, extractor, chatVirtualId);
+            extractMessages(chatName, discordRoot, me, participants, handler, extractor, chatVirtualId, context);
         }
     }
 
@@ -344,7 +345,7 @@ public class DiscordParser extends AbstractParser {
         meta.add(field + ExtraProperties.CONVERSATION_SUFFIX_USERNAME, author.getFullUsername());
     }
 
-    private DiscordAuthor extractAccount(IItemSearcher searcher, String commonQuery, ObjectMapper mapper, HashMap<String, byte[]> avatarCache, ContentHandler handler, EmbeddedDocumentExtractor extractor) {
+    private DiscordAuthor extractAccount(IItemSearcher searcher, String commonQuery, ObjectMapper mapper, HashMap<String, byte[]> avatarCache, ContentHandler handler, EmbeddedDocumentExtractor extractor, ParseContext context) {
         DiscordAuthor me = null;
 
         try {
@@ -374,7 +375,7 @@ public class DiscordParser extends AbstractParser {
                                 }
                             }
                             memeta.set(StandardParser.INDEXER_CONTENT_TYPE, DISCORD_ACCOUNT.toString());
-                            extractor.parseEmbedded(new ByteArrayInputStream(mebytes), handler, memeta, false);
+                            EmbeddedDocuments.parseEmbedded(extractor, new ByteArrayInputStream(mebytes), handler, memeta, context, false);
                         } catch (Exception e) {
                             LOGGER.warn("Failed to extract internal data from Discord account:" + mei.getName());
                         }
@@ -387,7 +388,7 @@ public class DiscordParser extends AbstractParser {
         return me;
     }
 
-    private void extractMessages(String chatName, List<DiscordRoot> discordRoot, DiscordAuthor me, Collection<DiscordAuthor> participants, ContentHandler handler, EmbeddedDocumentExtractor extractor, int chatVirtualId) throws SAXException, IOException {
+    private void extractMessages(String chatName, List<DiscordRoot> discordRoot, DiscordAuthor me, Collection<DiscordAuthor> participants, ContentHandler handler, EmbeddedDocumentExtractor extractor, int chatVirtualId, ParseContext context) throws SAXException, IOException {
         int msgCount = 0;
 
         // Set metadata
@@ -449,7 +450,7 @@ public class DiscordParser extends AbstractParser {
             }
 
             meta.set(BasicProps.LENGTH, ""); //$NON-NLS-1$
-            extractor.parseEmbedded(new EmptyInputStream(), handler, meta, false);
+            EmbeddedDocuments.parseEmbedded(extractor, new EmptyInputStream(), handler, meta, context, false);
 
         }
     }

@@ -7,17 +7,23 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.Reader;
 import java.io.UnsupportedEncodingException;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
 import org.apache.tika.detect.AutoDetectReader;
+import org.apache.tika.detect.EncodingDetector;
+import org.apache.tika.detect.EncodingResult;
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TemporaryResources;
 import org.apache.tika.io.TikaInputStream;
+import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.mime.MediaType;
 import org.apache.tika.parser.ParseContext;
+import org.apache.tika.parser.Parser;
 import org.apache.tika.sax.TextContentHandler;
 import org.apache.tika.sax.ToTextContentHandler;
 import org.slf4j.Logger;
@@ -49,17 +55,21 @@ public class Util {
     }
 
     public static String getContentPreview(InputStream is, Metadata m, String mimeType) {
+        return getContentPreview(is, m, mimeType, new ParseContext());
+    }
+
+    private static String getContentPreview(InputStream is, Metadata m, String mimeType, ParseContext context) {
         LimitedContentHandler contentHandler = new LimitedContentHandler(MAX_PREVIEW_SIZE);
         TextContentHandler textHandler = new TextContentHandler(contentHandler, true);
         if (m == null)
             m = new Metadata();
         if (mimeType != null && !mimeType.isEmpty()) {
-            m.set(Metadata.CONTENT_TYPE, mimeType); // $NON-NLS-1$
+            m.set(HttpHeaders.CONTENT_TYPE, mimeType); // $NON-NLS-1$
             m.set(StandardParser.INDEXER_CONTENT_TYPE, mimeType); // $NON-NLS-1$
         }
         boolean limitReached = false;
         try {
-            getAutoParser().parse(is, textHandler, m, new ParseContext());
+            parse(getAutoParser(), is, textHandler, m, context);
 
         } catch (TikaException | IOException e) {
             e.printStackTrace();
@@ -74,6 +84,31 @@ public class Util {
         return msg;
     }
 
+    /**
+     * Parses a stream that may not be a {@link TikaInputStream}, the only kind of
+     * stream parsers take since Tika 4. The given stream is not closed and the
+     * temporary resources created to parse it are released before returning.
+     */
+    public static void parse(Parser parser, InputStream stream, ContentHandler handler, Metadata metadata,
+            ParseContext context) throws IOException, SAXException, TikaException {
+        if (stream instanceof TikaInputStream) {
+            parser.parse((TikaInputStream) stream, handler, metadata, context);
+            return;
+        }
+        try (TemporaryResources tmp = new TemporaryResources()) {
+            parser.parse(TikaInputStream.get(stream, tmp, null), handler, metadata, context);
+        }
+    }
+
+    /**
+     * Returns an {@link EncodingDetector} that always answers the given charset, to
+     * be used when the encoding of the content is already known.
+     */
+    public static EncodingDetector fixedEncodingDetector(Charset charset) {
+        List<EncodingResult> result = Collections.singletonList(new EncodingResult(charset, 1f));
+        return (input, metadata, context) -> result;
+    }
+
     public static String getContentPreview(InputStream is, String mimeType) throws IOException {
         return getContentPreview(is, null, mimeType);
     }
@@ -81,8 +116,11 @@ public class Util {
     public static String getContentPreview(String content, String mimeType) throws IOException {
         Metadata m = new Metadata();
         m.set(KNOWN_CONTENT_ENCODING, "UTF-8"); //$NON-NLS-1$
-        m.set(Metadata.CONTENT_ENCODING, "UTF-8"); //$NON-NLS-1$
-        return getContentPreview(new ByteArrayInputStream(content.getBytes("UTF-8")), m, mimeType); //$NON-NLS-1$
+        m.set(HttpHeaders.CONTENT_ENCODING, "UTF-8");
+        // the charset declared by the content, e.g. in a meta tag of HTML, is not valid anymore
+        ParseContext context = new ParseContext();
+        context.set(EncodingDetector.class, fixedEncodingDetector(StandardCharsets.UTF_8));
+        return getContentPreview(new ByteArrayInputStream(content.getBytes(StandardCharsets.UTF_8)), m, mimeType, context);
     }
 
     public static String getContentPreview(byte[] content, String mimeType) throws IOException {
@@ -168,7 +206,7 @@ public class Util {
     public static String decodeMixedCharset(byte[] data) {
         ToTextContentHandler handler = new ToTextContentHandler();
         try {
-            new RawStringParser().parse(new ByteArrayInputStream(data), handler, new Metadata(), null);
+            new RawStringParser().parse(TikaInputStream.get(data), handler, new Metadata(), null);
             return handler.toString();
 
         } catch (Exception e) {
@@ -367,7 +405,7 @@ public class Util {
             Metadata meta = new Metadata();
             MediaType mediaType = MediaType.OCTET_STREAM;
             try (TikaInputStream in = TikaInputStream.get(file.toPath(), meta)) {
-                mediaType = TikaManager.getTikaConfig().getDetector().detect(in, meta);
+                mediaType = TikaManager.getDetector().detect(in, meta, new ParseContext());
             }
 
             trueExt = getTrueExtension(origExt, mediaType);
@@ -387,7 +425,7 @@ public class Util {
         if (!mediaType.equals(MediaType.OCTET_STREAM)) {
             do {
                 boolean first = true;
-                for (String ext : TikaManager.getTikaConfig().getMimeRepository().forName(mediaType.toString()).getExtensions()) {
+                for (String ext : TikaManager.getMimeTypes().forName(mediaType.toString()).getExtensions()) {
                     if (first) {
                         trueExt = ext;
                         first = false;
@@ -399,7 +437,7 @@ public class Util {
                 }
 
             } while (trueExt.isEmpty() && !MediaType.OCTET_STREAM
-                    .equals((mediaType = TikaManager.getTikaConfig().getMediaTypeRegistry().getSupertype(mediaType))));
+                    .equals((mediaType = TikaManager.getMediaTypeRegistry().getSupertype(mediaType))));
         }
 
         if (!origExt.isEmpty() && (trueExt.isEmpty() || trueExt.equals(".txt"))) { //$NON-NLS-1$

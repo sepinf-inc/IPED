@@ -8,7 +8,6 @@ import static iped.parsers.plist.PListHelper.appendPath;
 import static iped.parsers.plist.PListHelper.getUIDInteger;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.text.ParseException;
 import java.util.Date;
 import java.util.Map.Entry;
@@ -16,12 +15,12 @@ import java.util.Map.Entry;
 import javax.xml.parsers.ParserConfigurationException;
 
 import org.apache.commons.lang3.StringUtils;
-import org.apache.tika.config.Field;
 import org.apache.tika.detect.apple.BPListDetector;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
 import org.apache.tika.extractor.EmbeddedDocumentUtil;
 import org.apache.tika.io.TikaInputStream;
+import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.mime.MediaType;
@@ -47,6 +46,7 @@ import com.dd.plist.UID;
 
 import iped.data.IItemReader;
 import iped.utils.DateUtil;
+import iped.parsers.util.EmbeddedDocuments;
 
 /**
  * Based on org.apache.tika.parser.apple.PListParser
@@ -67,7 +67,6 @@ public abstract class AbstractPListParser<T> implements Parser {
 
     protected boolean extractEntries = true;
 
-    @Field
     public void setExtractEntries(boolean value) {
         this.extractEntries = value;
     }
@@ -88,7 +87,7 @@ public abstract class AbstractPListParser<T> implements Parser {
     }
 
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
 
         EmbeddedDocumentExtractor embeddedDocumentExtractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
@@ -110,11 +109,11 @@ public abstract class AbstractPListParser<T> implements Parser {
                 throw new TikaException("problem parsing root", e);
             }
         }
-        String contentType = metadata.get(Metadata.CONTENT_TYPE);
+        String contentType = metadata.get(HttpHeaders.CONTENT_TYPE);
         if (BPListDetector.PLIST.toString().equals(contentType)) {
             if (rootObj instanceof NSDictionary) {
                 MediaType subtype = BPListDetector.detectXMLOnKeys(((NSDictionary) rootObj).keySet());
-                metadata.set(Metadata.CONTENT_TYPE, subtype.toString());
+                metadata.set(HttpHeaders.CONTENT_TYPE, subtype.toString());
             }
         }
 
@@ -168,14 +167,14 @@ public abstract class AbstractPListParser<T> implements Parser {
     }
 
     protected void extractDataAsSubItem(NSData data, String path, State state) throws SAXException {
-        if (state.embeddedDocumentExtractor.shouldParseEmbedded(state.metadata)) {
+        if (state.embeddedDocumentExtractor.shouldParseEmbedded(state.metadata, state.context)) {
             Metadata entryMetadata = new Metadata();
             String name = String.format("PList-Data-[%s].dat", path);
             entryMetadata.add(TikaCoreProperties.RESOURCE_NAME_KEY, name);
 
             try (TikaInputStream tis = TikaInputStream.get(data.bytes())) {
 
-                state.embeddedDocumentExtractor.parseEmbedded(tis, state.xhtml, entryMetadata, true);
+                EmbeddedDocuments.parseEmbedded(state.embeddedDocumentExtractor, tis, state.xhtml, entryMetadata, state.context, true);
 
             } catch (IOException e) {
                 getLogger().warn("Error adding plist data as sub-item " + state.metadata + ">>" + path, e);

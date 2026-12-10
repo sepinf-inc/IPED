@@ -3,7 +3,6 @@ package iped.parsers.misc;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.UnsupportedEncodingException;
 import java.util.Set;
 
@@ -17,8 +16,7 @@ import org.apache.poi.poifs.filesystem.Entry;
 import org.apache.poi.poifs.filesystem.POIFSFileSystem;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
-import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
-import org.apache.tika.io.TemporaryResources;
+import org.apache.tika.extractor.EmbeddedDocumentUtil;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
@@ -30,6 +28,7 @@ import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
 
 import iped.parsers.standard.RawStringParser;
+import iped.parsers.util.EmbeddedDocuments;
 import iped.utils.IOUtil;
 
 public class GenericOLEParser extends AbstractParser {
@@ -50,17 +49,14 @@ public class GenericOLEParser extends AbstractParser {
     }
 
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
 
-        EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class,
-                new ParsingEmbeddedDocumentExtractor(context));
+        EmbeddedDocumentExtractor extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
         XHTMLContentHandler xhtml = new XHTMLContentHandler(handler, metadata);
         xhtml.startDocument();
 
-        TemporaryResources tmp = new TemporaryResources();
-        TikaInputStream tis = TikaInputStream.get(stream, tmp);
-        File file = tis.getFile();
+        File file = stream.getFile();
         POIFSFileSystem poiFS = null;
         FileInputStream fis = null;
         if (file.length() <= MAX_SIZE_TO_LOAD) {
@@ -71,25 +67,24 @@ public class GenericOLEParser extends AbstractParser {
             poiFS = new POIFSFileSystem(file);
         }
         try {
-            recurseDir(poiFS.getRoot(), extractor, xhtml);
+            recurseDir(poiFS.getRoot(), extractor, xhtml, context);
 
-            rawParser.parse(tis, handler, metadata, context);
+            rawParser.parse(stream, handler, metadata, context);
 
         } finally {
             IOUtil.closeQuietly(poiFS);
             IOUtil.closeQuietly(fis);
             xhtml.endDocument();
-            tmp.close();
         }
 
     }
 
-    private void recurseDir(DirectoryEntry dir, EmbeddedDocumentExtractor extractor, XHTMLContentHandler handler) {
+    private void recurseDir(DirectoryEntry dir, EmbeddedDocumentExtractor extractor, XHTMLContentHandler handler, ParseContext context) {
         for (Entry entry : dir) {
             try {
                 if (entry instanceof DirectoryEntry) {
                     // System.out.println("dir=" + entry.getName());
-                    recurseDir((DirectoryEntry) entry, extractor, handler);
+                    recurseDir((DirectoryEntry) entry, extractor, handler, context);
                 }
                 if (entry instanceof DocumentEntry) {
                     // System.out.println("doc=" + entry.getName());
@@ -124,7 +119,7 @@ public class GenericOLEParser extends AbstractParser {
                          * POIFSViewEngine.inspectViewable(de, true, 4, " "); for(String prop : props)
                          * metadata.add("oleProp", prop); }
                          */
-                        extractor.parseEmbedded(dis, handler, metadata, true);
+                        EmbeddedDocuments.parseEmbedded(extractor, dis, handler, metadata, context, true);
                     }
                 }
             } catch (Exception e) {

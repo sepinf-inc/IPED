@@ -50,6 +50,7 @@ import org.apache.commons.io.IOUtils;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.io.TemporaryResources;
 import org.apache.tika.io.TikaInputStream;
+import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.mime.MediaType;
 import org.apache.tika.parser.AbstractParser;
@@ -334,7 +335,7 @@ public class OCRParser extends AbstractParser implements AutoCloseable {
      * as a simple XHTML document to the given SAX content handler.
      */
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
 
         if (!ENABLED)
@@ -348,11 +349,10 @@ public class OCRParser extends AbstractParser implements AutoCloseable {
         File output = null, tmpOutput = null;
         String outFileName = null;
         try {
-            TikaInputStream tikaStream = TikaInputStream.get(stream, tmp);
-            File input = tikaStream.getFile();
-            long size = tikaStream.getLength();
-            if (metadata.get(Metadata.CONTENT_LENGTH) != null)
-                size = Long.parseLong(metadata.get(Metadata.CONTENT_LENGTH));
+            File input = stream.getFile();
+            long size = stream.getLength();
+            if (metadata.get(HttpHeaders.CONTENT_LENGTH) != null)
+                size = Long.parseLong(metadata.get(HttpHeaders.CONTENT_LENGTH));
             ItemInfo itemInfo = context.get(ItemInfo.class);
             String itemPath = itemInfo.getPath();
 

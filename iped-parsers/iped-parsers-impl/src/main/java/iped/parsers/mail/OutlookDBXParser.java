@@ -1,14 +1,15 @@
 package iped.parsers.mail;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.util.Collections;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
-import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
+import org.apache.tika.extractor.EmbeddedDocumentUtil;
+import org.apache.tika.io.TikaInputStream;
+import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.mime.MediaType;
 import org.apache.tika.parser.AbstractParser;
@@ -20,6 +21,7 @@ import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
 
 import iped.parsers.standard.StandardParser;
+import iped.parsers.util.EmbeddedDocuments;
 
 public class OutlookDBXParser extends AbstractParser {
 
@@ -57,11 +59,10 @@ public class OutlookDBXParser extends AbstractParser {
     }
 
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
 
-        EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class,
-                new ParsingEmbeddedDocumentExtractor(context));
+        EmbeddedDocumentExtractor extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
         EmbeddedDocumentExtractorDecorator eded = new EmbeddedDocumentExtractorDecorator(extractor);
 
         context.set(EmbeddedDocumentExtractor.class, eded);
@@ -79,18 +80,18 @@ public class OutlookDBXParser extends AbstractParser {
         }
 
         @Override
-        public boolean shouldParseEmbedded(Metadata metadata) {
-            return extractor.shouldParseEmbedded(metadata);
+        public boolean shouldParseEmbedded(Metadata metadata, ParseContext context) {
+            return extractor.shouldParseEmbedded(metadata, context);
         }
 
         @Override
-        public void parseEmbedded(InputStream stream, ContentHandler handler, Metadata metadata, boolean outputHtml)
+        public void parseEmbedded(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context, boolean outputHtml)
                 throws SAXException, IOException {
 
-            if (metadata.get(Metadata.CONTENT_TYPE).equals("message/rfc822")) //$NON-NLS-1$
+            if (metadata.get(HttpHeaders.CONTENT_TYPE).equals("message/rfc822")) //$NON-NLS-1$
                 metadata.set(StandardParser.INDEXER_CONTENT_TYPE, "message/rfc822"); //$NON-NLS-1$
 
-            extractor.parseEmbedded(stream, handler, metadata, outputHtml);
+            EmbeddedDocuments.parseEmbedded(extractor, stream, handler, metadata, context, outputHtml);
 
         }
 
