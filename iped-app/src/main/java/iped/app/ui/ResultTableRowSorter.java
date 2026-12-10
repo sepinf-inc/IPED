@@ -101,6 +101,12 @@ public class ResultTableRowSorter extends ParallelTableRowSorter<ResultTableSort
     protected int[] sortModelIndexes(int[] modelIndexes, SortKey[] sortKeys) {
         try {
             IMultiSearchResult results = App.get().ipedResult;
+            if (modelIndexes.length > 0 && modelIndexes[modelIndexes.length - 1] >= results.getLength()) {
+                // a search replaced the results while their rows were sorted in
+                // background: leave the rows as they are, the table sorts the new
+                // results instead
+                return modelIndexes;
+            }
             List<int[]> keys = new ArrayList<>();
             List<Boolean> desc = new ArrayList<>();
             for (SortKey sortKey : sortKeys) {
