@@ -6,10 +6,8 @@ import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
 import java.util.List;
 
-import javax.xml.parsers.DocumentBuilder;
-import javax.xml.parsers.DocumentBuilderFactory;
-import javax.xml.parsers.ParserConfigurationException;
-
+import org.apache.tika.exception.TikaException;
+import org.apache.tika.utils.XMLReaderUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.w3c.dom.DOMException;
@@ -46,11 +44,8 @@ public class XMLResultSetViewerConfiguration implements ResultSetViewerConfigura
 
     private void loadViewers(File xmlFile) throws ClassNotFoundException, DOMException, InstantiationException,
             IllegalAccessException, IllegalArgumentException, InvocationTargetException, NoSuchMethodException,
-            SecurityException, ParserConfigurationException, SAXException, IOException {
-        DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
-        dbf.setNamespaceAware(false);
-        DocumentBuilder docBuilder = dbf.newDocumentBuilder();
-        doc = docBuilder.parse(xmlFile);
+            SecurityException, TikaException, SAXException, IOException {
+        doc = XMLReaderUtils.buildDOM(xmlFile.toPath());
 
         viewers = new ArrayList<ResultSetViewer>();
 

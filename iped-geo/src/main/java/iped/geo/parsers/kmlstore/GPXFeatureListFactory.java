@@ -8,7 +8,6 @@ import java.io.InputStream;
 import java.util.List;
 
 import javax.xml.parsers.DocumentBuilder;
-import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
 import javax.xml.transform.Transformer;
 import javax.xml.transform.TransformerException;
@@ -23,6 +22,7 @@ import org.xml.sax.SAXException;
 
 import iped.geo.localization.Messages;
 import iped.geo.parsers.GeofileParser;
+import iped.utils.XMLUtil;
 
 public class GPXFeatureListFactory implements FeatureListFactory {
 
@@ -44,8 +44,8 @@ public class GPXFeatureListFactory implements FeatureListFactory {
     }
 
     public static void xslTransform(File srcFile, File destFile, InputStream xslStream) throws ParserConfigurationException, FileNotFoundException, SAXException, IOException, TransformerException {
-        DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
-        DocumentBuilder builder = factory.newDocumentBuilder();
+        // gpxtokml.xsl matches the GPX elements without namespace
+        DocumentBuilder builder = XMLUtil.newNonNSDocumentBuilder();
         Document document = builder.parse(new FileInputStream(srcFile));
         TransformerFactory tFactory = TransformerFactory.newInstance();
         StreamSource stylesource = new StreamSource(xslStream);

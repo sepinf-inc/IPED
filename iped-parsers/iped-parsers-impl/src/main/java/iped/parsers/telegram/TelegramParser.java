@@ -30,7 +30,6 @@ import java.util.List;
 import java.util.Set;
 
 import javax.xml.parsers.DocumentBuilder;
-import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.xpath.XPath;
 import javax.xml.xpath.XPathConstants;
 import javax.xml.xpath.XPathExpression;
@@ -65,6 +64,7 @@ import iped.properties.BasicProps;
 import iped.properties.ExtraProperties;
 import iped.search.IItemSearcher;
 import iped.utils.EmptyInputStream;
+import iped.utils.XMLUtil;
 
 @TikaComponent(name = "iped-telegram-parser", spi = false)
 public class TelegramParser extends SQLite3DBParser {
@@ -507,8 +507,8 @@ public class TelegramParser extends SQLite3DBParser {
     }
 
     private Contact decodeAndroidAccount(InputStream stream) throws Exception {
-        DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
-        DocumentBuilder builder = factory.newDocumentBuilder();
+        // the XPath expression below has no namespaces
+        DocumentBuilder builder = XMLUtil.newNonNSDocumentBuilder();
         Document doc = builder.parse(stream);
         XPathFactory xPathfactory = XPathFactory.newInstance();
         XPath xpath = xPathfactory.newXPath();

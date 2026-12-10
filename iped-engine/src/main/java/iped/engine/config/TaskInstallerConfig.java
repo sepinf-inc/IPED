@@ -13,10 +13,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-import javax.xml.parsers.DocumentBuilder;
-import javax.xml.parsers.DocumentBuilderFactory;
-import javax.xml.parsers.ParserConfigurationException;
-
+import org.apache.tika.exception.TikaException;
+import org.apache.tika.utils.XMLReaderUtils;
 import org.w3c.dom.Document;
 import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
@@ -66,12 +64,11 @@ public class TaskInstallerConfig implements Configurable<String> {
     }
 
 	private void loadTasks(String xml, Map<String, AbstractTask> tasks) throws InstantiationException,
-			IllegalAccessException, IOException, ClassNotFoundException, ParserConfigurationException, SAXException,
+			IllegalAccessException, IOException, ClassNotFoundException, TikaException, SAXException,
 			IllegalArgumentException, InvocationTargetException, NoSuchMethodException, SecurityException {
 
-        DocumentBuilder dombuilder = DocumentBuilderFactory.newInstance().newDocumentBuilder();
-        Document dom = dombuilder.parse(new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8)));
-        NodeList list = dom.getElementsByTagName("task"); //$NON-NLS-1$
+        Document dom = XMLReaderUtils.buildDOM(new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8)));
+        NodeList list = dom.getElementsByTagName("task");
         for (int i = 0; i < list.getLength(); i++) {
             Node node = list.item(i);
             Node attr = node.getAttributes().getNamedItem("class"); //$NON-NLS-1$

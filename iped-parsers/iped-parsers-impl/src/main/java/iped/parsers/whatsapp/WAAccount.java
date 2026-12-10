@@ -5,7 +5,6 @@ import java.io.InputStream;
 import java.text.ParseException;
 
 import javax.xml.parsers.DocumentBuilder;
-import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
 import javax.xml.xpath.XPath;
 import javax.xml.xpath.XPathConstants;
@@ -21,6 +20,8 @@ import com.dd.plist.NSDictionary;
 import com.dd.plist.NSObject;
 import com.dd.plist.PropertyListFormatException;
 import com.dd.plist.PropertyListParser;
+
+import iped.utils.XMLUtil;
 
 public class WAAccount extends WAContact {
 
@@ -55,8 +56,8 @@ public class WAAccount extends WAContact {
 
     public static WAAccount getFromAndroidXml(InputStream is) throws SAXException, IOException {
         try {
-            DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
-            DocumentBuilder builder = factory.newDocumentBuilder();
+            // the XPath expressions below have no namespaces
+            DocumentBuilder builder = XMLUtil.newNonNSDocumentBuilder();
             Document doc = builder.parse(is);
 
             String id = null, name = null, status = null;

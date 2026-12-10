@@ -12,9 +12,8 @@ import javax.script.Invocable;
 import javax.script.ScriptEngine;
 import javax.script.ScriptEngineManager;
 import javax.script.ScriptException;
-import javax.xml.parsers.DocumentBuilder;
-import javax.xml.parsers.DocumentBuilderFactory;
 
+import org.apache.tika.utils.XMLReaderUtils;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
@@ -85,13 +84,7 @@ public class RegistryKeyParserManager implements RegistryKeyParserFilter {
 
     private void loadConfigFile(File f) {
         try {
-            DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
-
-            dbf.setNamespaceAware(false);
-
-            DocumentBuilder docBuilder = dbf.newDocumentBuilder();
-
-            Document doc = docBuilder.parse(f);
+            Document doc = XMLReaderUtils.buildDOM(f.toPath());
 
             Element root = doc.getDocumentElement();
 
