@@ -6,8 +6,6 @@ import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
 import java.util.List;
 
-import javax.xml.parsers.DocumentBuilder;
-import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
 
 import org.slf4j.Logger;
@@ -47,10 +45,7 @@ public class XMLResultSetViewerConfiguration implements ResultSetViewerConfigura
     private void loadViewers(File xmlFile) throws ClassNotFoundException, DOMException, InstantiationException,
             IllegalAccessException, IllegalArgumentException, InvocationTargetException, NoSuchMethodException,
             SecurityException, ParserConfigurationException, SAXException, IOException {
-        DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
-        dbf.setNamespaceAware(false);
-        DocumentBuilder docBuilder = dbf.newDocumentBuilder();
-        doc = docBuilder.parse(xmlFile);
+        doc = XMLUtil.newNonNSDocumentBuilder().parse(xmlFile);
 
         viewers = new ArrayList<ResultSetViewer>();
 
