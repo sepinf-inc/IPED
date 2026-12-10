@@ -6,3 +6,12 @@ nbactions.xml
 .pydevproject
 /.idea/
 .sdkmanrc
+.vscode/launch.json
+AGENTS.md
+build.log
+.vscode/settings.json
+.vscode/iped-eclipse-style.xml
+.vscode/tasks.json
+hs_err_pid*.log
+**/.factorypath
+/iped-readers/iped-readers-ntfs/target/
