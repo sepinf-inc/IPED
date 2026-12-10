@@ -25,19 +25,58 @@
  * with the same name, or are added to the list, and "_disabled": true removes one.
  *
  * Parsers of Tika left out on purpose:
- * - replaced by parsers of IPED: p-list-parser, rfc822-parser, mbox-parser,
- *   outlook-pst-parser, package-parser, rar-parser, tesseract-ocr-parser and the
- *   SQLite and external parsers of Tika
- * - used inside parsers of IPED: dc-xml-parser, flv-parser, executable-parser and
- *   the image parsers (jpeg, image, psd, tiff, web-p, heif, emf and wmf)
- * - the raw strings parser is used instead: source-code-parser, mat-parser and
- *   the scientific data parsers (HDF, NetCDF, GRIB)
- * - pkcs-7-parser throws exception on most files, and the font parsers
- *   (adobe-font-metric-parser, true-type-parser) crashed in the past
- * - they need external libraries or services: GDAL, pooled time series, ISA-Tab,
- *   geographic information, geo topic and journal parsers
- * - not compared yet to the parsers of IPED: jackcess-parser (MDB), dbf-parser
- * - not needed: xliff-12-parser, xlz-parser (localization files)
+ *
+ * Replaced by a parser of IPED:
+ *   p-list-parser             iped-plist-parser
+ *   rfc822-parser             iped-rfc822-parser
+ *   mbox-parser               iped-mbox-parser
+ *   outlook-pst-parser        iped-outlook-pst-parser
+ *   package-parser            iped-package-parser
+ *   rar-parser                iped-seven-zip-parser
+ *   tesseract-ocr-parser      iped-ocr-parser
+ *   SQLite3Parser             iped-sqlite3-parser
+ *   CompositeExternalParser   iped-composite-external-parser
+ *
+ * Used inside a parser of IPED:
+ *   dc-xml-parser       iped-xml-parser
+ *   flv-parser          iped-flv-parser-wrapper
+ *   executable-parser   iped-multiple-parser (EXEParser)
+ *   jpeg-parser         iped-multiple-parser, after the OCR
+ *   image-parser        iped-multiple-parser, after the OCR
+ *   psd-parser          iped-multiple-parser, after the OCR
+ *   tiff-parser         iped-multiple-parser, after the OCR
+ *   web-p-parser        iped-multiple-parser, after the OCR
+ *   heif-parser         iped-multiple-parser, after the OCR
+ *   emf-parser          iped-multiple-parser, after the OCR
+ *   wmf-parser          iped-multiple-parser, after the OCR
+ *
+ * The raw strings parser is used instead:
+ *   source-code-parser
+ *   mat-parser
+ *   HDFParser            scientific data
+ *   NetCDFParser         scientific data
+ *   GribParser           meteorological data
+ *
+ * Problems:
+ *   pkcs-7-parser              throws exception on most files
+ *   adobe-font-metric-parser   font parsers crashed in the past
+ *   true-type-parser           font parsers crashed in the past
+ *
+ * Need external libraries or services:
+ *   GDALParser                    GDAL installation, conflicts with other parsers
+ *   PooledTimeSeriesParser        non trivial libraries
+ *   ISArchiveParser               not thread-safe, relies on the local file system
+ *   GeographicInformationParser   big opengis and apache sis libraries
+ *   geo-parser                    REST services
+ *   journal-parser                REST service
+ *
+ * Not compared yet to the parser of IPED:
+ *   jackcess-parser   iped-ms-access-parser
+ *   dbf-parser        iped-xbase-parser
+ *
+ * Not needed:
+ *   xliff-12-parser   localization files
+ *   xlz-parser        localization files
  */
 {
     "parsers": [
