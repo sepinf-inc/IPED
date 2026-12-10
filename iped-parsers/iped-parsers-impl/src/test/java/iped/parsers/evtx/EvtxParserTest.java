@@ -27,7 +27,7 @@ public class EvtxParserTest extends AbstractPkgTest {
     private void parse(int maxEventPerItem) throws IOException, SAXException, TikaException {
         evtxContext = getContext(TEST_FILE);
         EvtxParser parser = new EvtxParser();
-        // same groupBy as iped-app/resources/config/conf/ParserConfig.xml
+        // same groupBy as iped-app/resources/config/conf/ParserConfig.json
         parser.setGroupBy("Event/System/EventID;Event/System/Computer");
         parser.setMaxEventPerItem(maxEventPerItem);
         ContentHandler handler = new ToTextContentHandler();

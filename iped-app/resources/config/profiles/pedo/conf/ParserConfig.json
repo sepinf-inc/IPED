@@ -1,0 +1,12 @@
+/*
+ * this config is merged with the default ParserConfig.json
+ */
+{
+    "parsers": [
+        {
+            "iped-usnjrnl-parser": {
+                "extractEntries": true
+            }
+        }
+    ]
+}

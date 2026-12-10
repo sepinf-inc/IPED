@@ -5,6 +5,7 @@ import java.io.InputStream;
 import java.nio.file.Paths;
 
 import org.apache.tika.Tika;
+import org.apache.tika.config.loader.TikaJsonConfig;
 import org.apache.tika.config.loader.TikaLoader;
 import org.apache.tika.detect.Detector;
 import org.apache.tika.detect.EncodingDetector;
@@ -14,6 +15,7 @@ import org.apache.tika.mime.MediaTypeRegistry;
 import org.apache.tika.mime.MimeTypes;
 import org.apache.tika.parser.CompositeParser;
 import org.apache.tika.parser.Parser;
+import org.apache.tika.parser.ParserDecorator;
 
 /**
  * Holds the components of Tika shared by all the application: parsers, detector
@@ -24,8 +26,8 @@ public class TikaManager {
 
     /**
      * System property with the path of the parsers configuration, a file in the
-     * format of ParserConfig.xml. Without it, the default parsers of Tika and the
-     * ones found in the classpath are used.
+     * JSON format of Tika, like ParserConfig.json. Without it, the default parsers
+     * of Tika are used.
      */
     public static final String CONFIG_SYS_PROP = "tika.config";
 
@@ -56,21 +58,12 @@ public class TikaManager {
 
         Components c = new Components();
         try {
-            TikaLoader loader = TikaLoader.loadDefault();
+            String configPath = System.getProperty(CONFIG_SYS_PROP);
+            TikaLoader loader = configPath != null ? TikaLoader.load(Paths.get(configPath)) : TikaLoader.loadDefault();
             c.mimeTypes = TikaLoader.getMimeTypes();
             c.detector = loader.loadDetectors();
-            String configPath = System.getProperty(CONFIG_SYS_PROP);
-            if (configPath != null) {
-                ParsersXmlConfig config = ParsersXmlConfig.load(Paths.get(configPath),
-                        c.mimeTypes.getMediaTypeRegistry());
-                c.parser = config.getParser();
-                c.encodingDetector = config.getEncodingDetector();
-            } else {
-                c.parser = loader.loadParsers();
-            }
-            if (c.encodingDetector == null) {
-                c.encodingDetector = loader.loadEncodingDetectors();
-            }
+            c.encodingDetector = loader.loadEncodingDetectors();
+            c.parser = loader.loadParsers();
         } catch (TikaConfigException | IOException e) {
             throw new IllegalStateException("Error loading Tika configuration", e);
         }
@@ -91,13 +84,14 @@ public class TikaManager {
     }
 
     /**
-     * Creates the parsers of a configuration in the format of ParserConfig.xml,
+     * Creates the parsers of a configuration in the format of ParserConfig.json,
      * without changing the global ones.
      * 
      * @return the composite of the parsers of the configuration
      */
     public static Parser loadParsers(InputStream parsersConfig) throws IOException, TikaConfigException {
-        return ParsersXmlConfig.load(parsersConfig, TikaLoader.getMediaTypeRegistry()).getParser();
+        TikaJsonConfig config = TikaJsonConfig.load(parsersConfig);
+        return TikaLoader.load(config, TikaManager.class.getClassLoader()).loadParsers();
     }
 
     private static Components get() {
@@ -153,6 +147,9 @@ public class TikaManager {
         boolean hasIpedParser = false;
         if (composite instanceof CompositeParser) {
             for (Parser parser : ((CompositeParser) composite).getAllComponentParsers()) {
+                while (parser instanceof ParserDecorator) {
+                    parser = ((ParserDecorator) parser).getWrappedParser();
+                }
                 if (parser.getClass().getName().startsWith("iped.parsers.")) {
                     hasIpedParser = true;
                     break;

@@ -2,44 +2,59 @@ package iped.engine.config;
 
 import java.io.File;
 import java.io.IOException;
-import java.io.StringReader;
-import java.io.StringWriter;
+import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream.Filter;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
+import java.util.Iterator;
+import java.util.Map;
 
-import javax.xml.parsers.DocumentBuilder;
-import javax.xml.parsers.DocumentBuilderFactory;
-import javax.xml.parsers.ParserConfigurationException;
-import javax.xml.transform.OutputKeys;
-import javax.xml.transform.Transformer;
-import javax.xml.transform.TransformerException;
-import javax.xml.transform.TransformerFactory;
-import javax.xml.transform.dom.DOMSource;
-import javax.xml.transform.stream.StreamResult;
+import org.apache.tika.config.loader.TikaObjectMapperFactory;
+import org.apache.tika.serialization.ComponentNameResolver;
 
-import org.w3c.dom.Document;
-import org.w3c.dom.Element;
-import org.w3c.dom.Node;
-import org.w3c.dom.NodeList;
-import org.xml.sax.InputSource;
-import org.xml.sax.SAXException;
+import com.fasterxml.jackson.core.json.JsonReadFeature;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.json.JsonMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import iped.configuration.Configurable;
 import iped.utils.SizeParser;
 
+/**
+ * Configuration of the parsers, in the JSON format of Tika. The file of a
+ * profile is merged with the default one: its parsers replace the ones with the
+ * same name or are added to the list, and its other sections replace the default
+ * ones.
+ */
 public class ParsersConfig implements Configurable<String> {
 
-    private static final long serialVersionUID = 1L;
+    private static final long serialVersionUID = 2L;
 
-    private static final String PARSER_CONFIG = "ParserConfig.xml"; //$NON-NLS-1$
+    private static final String PARSER_CONFIG = "ParserConfig.json";
 
-    public static final String PARSER_DISABLED_ATTR = "iped:disabled";
+    /**
+     * File used up to IPED 4.3. Tika 4 does not read it anymore.
+     */
+    private static final String LEGACY_PARSER_CONFIG = "ParserConfig.xml";
 
-    private String parserConfigXml;
+    private static final String PARSERS = "parsers";
+    private static final String ENCODING_DETECTORS = "encoding-detectors";
+
+    /**
+     * Key understood by IPED only: the entry is removed from the configuration.
+     * It allows a profile to turn off a parser of the default configuration.
+     */
+    public static final String PARSER_DISABLED_KEY = "_disabled";
+
+    // parameter that tells apart the entries of the same parser
+    private static final String PARSER_NAME_PARAM = "parserName";
+
+    private static final ObjectMapper MAPPER = JsonMapper.builder().enable(JsonReadFeature.ALLOW_JAVA_COMMENTS).build();
+
+    private String parserConfig;
     private transient Path tmp;
 
     @Override
@@ -47,141 +62,138 @@ public class ParsersConfig implements Configurable<String> {
         return new Filter<Path>() {
             @Override
             public boolean accept(Path entry) throws IOException {
-                return entry.endsWith(PARSER_CONFIG);
+                return entry.endsWith(PARSER_CONFIG) || entry.endsWith(LEGACY_PARSER_CONFIG);
             }
         };
     }
 
     @Override
     public void processConfig(Path resource) throws IOException {
-        if (parserConfigXml == null) {
-            parserConfigXml = new String(Files.readAllBytes(resource), StandardCharsets.UTF_8);
-            parserConfigXml = parserConfigXml.trim().replaceFirst("^([\\W]+)<", "<");
+        if (resource.endsWith(LEGACY_PARSER_CONFIG)) {
+            throw new IOException(resource + " is not supported anymore: migrate it to " + PARSER_CONFIG
+                    + ", using the one of the default profile as reference");
+        }
+        String content = new String(Files.readAllBytes(resource), StandardCharsets.UTF_8);
+        ObjectNode newConfig = read(content, resource.toString());
+        if (parserConfig == null) {
+            parserConfig = write(newConfig);
         } else {
-            DocumentBuilderFactory dbf = DocumentBuilderFactory.newDefaultInstance();
-            dbf.setNamespaceAware(false);
-            DocumentBuilder db;
-            try {
-                db = dbf.newDocumentBuilder();
-                Document currDoc = db.parse(new InputSource(new StringReader(parserConfigXml)));
-                Document newDoc = db.parse(resource.toFile());
+            ObjectNode currConfig = read(parserConfig, PARSER_CONFIG);
+            merge(currConfig, newConfig);
+            parserConfig = write(currConfig);
+        }
+        tmp = null;
+    }
 
-                Node currParsersNode = currDoc.getDocumentElement().getElementsByTagName("parsers").item(0);
-                NodeList currParsers = currParsersNode.getChildNodes();
-                NodeList newElements = newDoc.getDocumentElement().getElementsByTagName("parsers");
-                if (newElements != null && newElements.getLength() > 0) {
-                    NodeList newParsers = newElements.item(0).getChildNodes();
-                    for (int i = 0; i < newParsers.getLength(); i++) {
-                        Node newParser = newParsers.item(i);
-                        if (newParser instanceof Element) {
-                            Element newElement = (Element) newParser;
-                            if (newElement.getTagName().equals("parser")) {
-                                if (!mergeParserNode(newParser, currParsers)) {
-                                    Node newNode = currDoc.importNode(newElement, true);
-                                    currParsersNode.appendChild(newNode);
-                                }
-                            }
-                        }
-                    }
+    private static ObjectNode read(String json, String source) throws IOException {
+        // removes a possible byte order mark
+        JsonNode node = MAPPER.readTree(json.replaceFirst("^﻿", ""));
+        if (!(node instanceof ObjectNode)) {
+            throw new IOException("Invalid parsers configuration: " + source);
+        }
+        return (ObjectNode) node;
+    }
+
+    private static String write(JsonNode node) throws IOException {
+        return MAPPER.writerWithDefaultPrettyPrinter().writeValueAsString(node);
+    }
+
+    private static void merge(ObjectNode currConfig, ObjectNode newConfig) {
+        for (Map.Entry<String, JsonNode> section : newConfig.properties()) {
+            JsonNode currSection = currConfig.get(section.getKey());
+            if (section.getKey().equals(PARSERS) && currSection instanceof ArrayNode
+                    && section.getValue() instanceof ArrayNode) {
+                mergeParsers((ArrayNode) currSection, (ArrayNode) section.getValue());
+            } else {
+                currConfig.set(section.getKey(), section.getValue());
+            }
+        }
+    }
+
+    private static void mergeParsers(ArrayNode currParsers, ArrayNode newParsers) {
+        for (JsonNode newParser : newParsers) {
+            String newKey = buildParserKey(newParser);
+            boolean replaced = false;
+            for (int i = 0; i < currParsers.size() && !replaced; i++) {
+                if (newKey != null && newKey.equals(buildParserKey(currParsers.get(i)))) {
+                    currParsers.set(i, newParser);
+                    replaced = true;
                 }
-                TransformerFactory tf = TransformerFactory.newInstance();
-                Transformer transformer = tf.newTransformer();
-                transformer.setOutputProperty(OutputKeys.OMIT_XML_DECLARATION, "yes");
-                StringWriter writer = new StringWriter();
-                transformer.transform(new DOMSource(currDoc), new StreamResult(writer));
-                parserConfigXml = writer.getBuffer().toString();
-            } catch (ParserConfigurationException | SAXException | TransformerException e) {
-                throw new RuntimeException(e);
+            }
+            if (!replaced) {
+                currParsers.add(newParser);
             }
         }
     }
 
-    private static boolean mergeParserNode(Node nodeNew, NodeList nodes) {
-        String newKey = buildParserKey(nodeNew);
-        if (newKey == null) {
-            return false;
+    /**
+     * @return the name of the parser of the entry, followed by its 'parserName'
+     *         parameter if it has one
+     */
+    private static String buildParserKey(JsonNode entry) {
+        if (entry.isTextual()) {
+            return entry.asText();
         }
-        for (int i = 0; i < nodes.getLength(); i++) {
-            Node currNode = nodes.item(i);
-            String currKey = buildParserKey(currNode);
-            if (newKey.equals(currKey)) {
-                Document doc = currNode.getOwnerDocument();
-                Node importedNode = doc.importNode(nodeNew, true);
-                currNode.getParentNode().replaceChild(importedNode, currNode);
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static String buildParserKey(Node parserNode) {
-        if (parserNode.getNodeType() != Node.ELEMENT_NODE) {
+        if (!entry.isObject() || entry.size() != 1) {
             return null;
         }
-        Element parserElement = (Element) parserNode;
-        String className = parserElement.getAttribute("class");
-        String parserName = "";
-        NodeList children = parserElement.getChildNodes();
-        for (int i = 0; i < children.getLength(); i++) {
-            Node child = children.item(i);
-            if (child.getNodeType() == Node.ELEMENT_NODE && child.getNodeName().equals("params")) {
-                NodeList params = child.getChildNodes();
-                for (int j = 0; j < params.getLength(); j++) {
-                    Node param = params.item(j);
-                    if (param.getNodeType() == Node.ELEMENT_NODE && param.getNodeName().equals("param")) {
-                        Element paramElement = (Element) param;
-                        if ("parserName".equals(paramElement.getAttribute("name"))) {
-                            parserName = paramElement.getTextContent().trim();
-                            break;
-                        }
-                    }
-                }
-                break;
-            }
-        }
-        return className + (parserName.isEmpty() ? "" : ":" + parserName);
+        Map.Entry<String, JsonNode> parser = entry.properties().iterator().next();
+        JsonNode parserName = parser.getValue().get(PARSER_NAME_PARAM);
+        return parser.getKey() + (parserName != null ? ":" + parserName.asText().trim() : "");
     }
 
     @Override
     public String getConfiguration() {
-        return parserConfigXml;
+        return parserConfig;
     }
 
     @Override
     public void setConfiguration(String config) {
-        parserConfigXml = config;
+        parserConfig = config;
+        tmp = null;
     }
 
-    public String removeDisabledParsers(String parserConfigXml) {
-        String[] slices = parserConfigXml.split(PARSER_DISABLED_ATTR + "=\"true\"");
-        StringBuffer result = new StringBuffer();
-        for (int i = 0; i < slices.length; i++) {
-            String part = slices[i];
-            if (i > 0) {
-                int disabledParserEndIndex = part.indexOf(">");
-                if (disabledParserEndIndex == 0 || part.charAt(disabledParserEndIndex - 1) != '/') {
-                    disabledParserEndIndex = part.indexOf("</parser>");
-                }
-                part = part.substring(disabledParserEndIndex + 1);
+    /**
+     * @return the configuration as Tika must read it: without the entries marked
+     *         as disabled and with the size suffixes of the numeric parameters
+     *         converted
+     */
+    String getTikaConfiguration() throws IOException {
+        if (parserConfig == null) {
+            throw new IOException(PARSER_CONFIG + " not found in the configuration folders");
+        }
+        ObjectNode config = read(parserConfig, PARSER_CONFIG);
+        for (String section : new String[] { PARSERS, ENCODING_DETECTORS }) {
+            if (!(config.get(section) instanceof ArrayNode)) {
+                continue;
             }
-            if (i < slices.length - 1) {
-                int disabledParserIndex = part.lastIndexOf("<parser");
-                result.append(part.substring(0, disabledParserIndex));
-            } else {
-                result.append(part);
+            for (Iterator<JsonNode> it = config.get(section).iterator(); it.hasNext();) {
+                JsonNode entry = it.next();
+                if (!entry.isObject() || entry.size() != 1) {
+                    continue;
+                }
+                Map.Entry<String, JsonNode> component = entry.properties().iterator().next();
+                if (!(component.getValue() instanceof ObjectNode)) {
+                    continue;
+                }
+                ObjectNode params = (ObjectNode) component.getValue();
+                JsonNode disabled = params.remove(PARSER_DISABLED_KEY);
+                if (disabled != null && disabled.asBoolean()) {
+                    it.remove();
+                } else {
+                    processSizeSuffixes(component.getKey(), params);
+                }
             }
         }
-        return result.toString();
+        return write(config);
     }
 
     public synchronized File getTmpConfigFile() {
         if (tmp == null) {
             try {
-                tmp = Files.createTempFile("parser-config", ".xml");
-
-                Files.write(tmp, processSizeSuffixes(removeDisabledParsers(parserConfigXml)).getBytes(StandardCharsets.UTF_8));
+                tmp = Files.createTempFile("parser-config", ".json");
+                Files.write(tmp, getTikaConfiguration().getBytes(StandardCharsets.UTF_8));
                 tmp.toFile().deleteOnExit();
-
             } catch (IOException e) {
                 throw new RuntimeException(e);
             }
@@ -189,28 +201,47 @@ public class ParsersConfig implements Configurable<String> {
         return tmp.toFile();
     }
 
-    private static final Pattern PARAM_INT_LONG_PATTERN = Pattern.compile(
-            "(<param\\b[^>]*\\btype\\s*=\\s*[\"'](int|long)[\"'][^>]*>)\\s*([^<]+?)\\s*(</param>)",
-            Pattern.CASE_INSENSITIVE);
-
-    private String processSizeSuffixes(String xml) {
-        Matcher matcher = PARAM_INT_LONG_PATTERN.matcher(xml);
-        StringBuilder sb = new StringBuilder();
-        while (matcher.find()) {
-            String openTag = matcher.group(1);
-            String type = matcher.group(2).toLowerCase();
-            String rawValue = matcher.group(3);
-            String closeTag = matcher.group(4);
+    /**
+     * Converts the values with size suffixes, like "10M", of the parameters that
+     * have a numeric setter in the class of the component.
+     */
+    private static void processSizeSuffixes(String componentName, ObjectNode params) {
+        Class<?> clazz = null;
+        for (Map.Entry<String, JsonNode> param : params.properties()) {
+            if (!param.getValue().isTextual() || param.getKey().startsWith("_")) {
+                continue;
+            }
+            if (clazz == null) {
+                try {
+                    // loads the indexes of the registered components
+                    TikaObjectMapperFactory.getMapper();
+                    clazz = ComponentNameResolver.resolveClass(componentName, ParsersConfig.class.getClassLoader());
+                } catch (ClassNotFoundException | RuntimeException e) {
+                    // unknown component, it is reported by Tika when the file is loaded
+                    return;
+                }
+            }
+            Class<?> type = getSetterType(clazz, param.getKey());
             try {
-                String parsedValue = "int".equals(type) 
-                        ? String.valueOf(SizeParser.parseInt(rawValue))
-                        : String.valueOf(SizeParser.parseLong(rawValue));
-                matcher.appendReplacement(sb, Matcher.quoteReplacement(openTag + parsedValue + closeTag));
-            } catch (Exception e) {
+                if (type == int.class || type == Integer.class) {
+                    params.put(param.getKey(), SizeParser.parseInt(param.getValue().asText()));
+                } else if (type == long.class || type == Long.class) {
+                    params.put(param.getKey(), SizeParser.parseLong(param.getValue().asText()));
+                }
+            } catch (RuntimeException e) {
                 // If any exception happens, just leave as it is.
             }
         }
-        matcher.appendTail(sb);
-        return sb.toString();
     }
+
+    private static Class<?> getSetterType(Class<?> clazz, String param) {
+        String setter = "set" + Character.toUpperCase(param.charAt(0)) + param.substring(1);
+        for (Method method : clazz.getMethods()) {
+            if (method.getName().equals(setter) && method.getParameterCount() == 1) {
+                return method.getParameterTypes()[0];
+            }
+        }
+        return null;
+    }
+
 }
