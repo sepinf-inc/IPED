@@ -18,7 +18,6 @@ import java.awt.event.ComponentEvent;
 import java.awt.event.MouseWheelEvent;
 import java.awt.event.MouseWheelListener;
 import java.awt.image.BufferedImage;
-import java.io.InputStream;
 import java.net.URL;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
@@ -35,12 +34,12 @@ import javax.swing.JTextField;
 import javax.swing.ScrollPaneConstants;
 import javax.swing.SwingUtilities;
 
+import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.io.MemoryUsageSetting;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.rendering.PDFRenderer;
 
 import iped.io.IStreamSource;
-import iped.utils.IOUtil;
 import iped.viewers.api.AbstractViewer;
 import iped.viewers.localization.Messages;
 
@@ -56,7 +55,6 @@ public class PDFBoxViewer extends AbstractViewer {
 
     private ExecutorService executor = Executors.newCachedThreadPool();
 
-    volatile private InputStream is = null;
 
     private PDDocument document = null;
     private PDFRenderer pdfRenderer;
@@ -196,10 +194,8 @@ public class PDFBoxViewer extends AbstractViewer {
         } catch (Exception e) {
         }
 
-        IOUtil.closeQuietly(is);
 
         document = null;
-        is = null;
     }
 
     private void openContent(final IStreamSource content) {
@@ -210,8 +206,8 @@ public class PDFBoxViewer extends AbstractViewer {
                 if (content != currentContent)
                     return;
                 try {
-                    is = content.getSeekableInputStream();
-                    document = PDDocument.load(is, MemoryUsageSetting.setupMixed(100000000));
+                    // PDFBox 3 does not load from an InputStream without reading it all to memory
+                    document = Loader.loadPDF(content.getTempFile(), MemoryUsageSetting.setupMixed(100000000).streamCache);
                     // document.setResourceCache(new NoResourceCache());
                     pdfRenderer = new PDFRenderer(document);
                     pdfRenderer.setSubsamplingAllowed(true);

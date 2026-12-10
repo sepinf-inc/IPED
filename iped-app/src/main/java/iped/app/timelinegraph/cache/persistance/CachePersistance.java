@@ -30,7 +30,6 @@ import java.util.concurrent.Executors;
 
 
 import org.apache.commons.codec.digest.DigestUtils;
-import org.apache.pdfbox.io.RandomAccessBufferedFileInputStream;
 import org.jfree.data.time.TimePeriod;
 import org.roaringbitmap.RoaringBitmap;
 
@@ -410,7 +409,7 @@ public class CachePersistance {
         public CacheFileIterator(File f) {
             this.f = f;
             try {
-                dis = new DataInputStream(new RandomAccessBufferedFileInputStream(f));
+                dis = new DataInputStream(new BufferedInputStream(new FileInputStream(f)));
             } catch (FileNotFoundException e) {
                 // TODO Auto-generated catch block
                 e.printStackTrace();
