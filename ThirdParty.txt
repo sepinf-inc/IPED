@@ -184,10 +184,6 @@ SevenZipJBinding
 - Site: http://sevenzipjbind.sourceforge.net/
 - License: GNU LGPL 2.1
 
-JavaDBF
-- Site: https://github.com/albfernandez/javadbf
-- License: GNU LGPL 3
-
 DockingFrames
 - Site : http://www.docking-frames.org
 - License: GNU LGPL 2.1

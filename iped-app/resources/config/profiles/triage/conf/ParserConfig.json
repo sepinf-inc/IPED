@@ -24,6 +24,7 @@
         // Parsers of Tika
         { "apple-single-file-parser": {} },
         { "text-and-csv-parser": {} },
+        { "dbf-parser": {} },
         { "jsoup-parser": {} },
         { "i-work-package-parser": {} },
         { "i-work-13-package-parser": {} },
@@ -117,7 +118,6 @@
             }
         },
         { "iped-ms-access-parser": {} },
-        { "iped-xbase-parser": {} },
         { "iped-ofx-parser": {} },
         { "iped-ofc-parser": {} },
 

@@ -184,12 +184,6 @@
 			<version>2.20.0</version>
 		</dependency>
         <dependency>
-            <groupId>iped</groupId>
-            <artifactId>java-dbf</artifactId>
-            <version>1.0-patched</version>
-            <type>jar</type>
-        </dependency>
-        <dependency>
             <groupId>com.pff</groupId>
             <artifactId>java-libpst</artifactId>
             <version>0.9.5-20210209-p1</version>
