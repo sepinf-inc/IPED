@@ -58,6 +58,7 @@ common:w:Comments = java.lang.String
 common:xmp:CreatorTool = java.lang.String
 Manager = java.lang.Integer
 Communication:Date = java.util.Date
+Communication:editDate = java.util.Date
 Communication:Direction = java.lang.String
 Communication:From = java.lang.String
 Communication:From:id = java.lang.String
