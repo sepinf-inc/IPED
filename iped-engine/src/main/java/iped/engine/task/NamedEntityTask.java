@@ -1,7 +1,5 @@
 package iped.engine.task;
 
-import java.io.ByteArrayInputStream;
-import java.io.InputStream;
 import java.io.Reader;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
@@ -13,6 +11,8 @@ import java.util.Map;
 import java.util.Map.Entry;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import org.apache.tika.io.TikaInputStream;
+import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.mime.MediaType;
 import org.apache.tika.parser.ParseContext;
@@ -29,11 +29,11 @@ import iped.engine.data.Item;
 import iped.exception.IPEDException;
 import iped.parsers.standard.StandardParser;
 import iped.parsers.util.IgnoreContentHandler;
-import iped.utils.EmptyInputStream;
+import iped.properties.LegacyTikaKeys;
 
 public class NamedEntityTask extends AbstractTask {
 
-    public static final String NER_PREFIX = NamedEntityParser.MD_KEY_PREFIX;
+    public static final String NER_PREFIX = LegacyTikaKeys.NER_PREFIX;
 
     private static final int MAX_TEXT_LEN = 100000;
 
@@ -95,8 +95,8 @@ public class NamedEntityTask extends AbstractTask {
             NamedEntityParser nerParser = new NamedEntityParser();
             // first call to initialize
             Metadata metadata = new Metadata();
-            metadata.set(Metadata.CONTENT_TYPE, MediaType.TEXT_PLAIN.toString());
-            nerParser.parse(new EmptyInputStream(), new IgnoreContentHandler(), metadata, new ParseContext());
+            metadata.set(HttpHeaders.CONTENT_TYPE, MediaType.TEXT_PLAIN.toString());
+            nerParser.parse(TikaInputStream.get(new byte[0]), new IgnoreContentHandler(), metadata, new ParseContext());
             nerParserPerLang.put(lang, nerParser);
         }
 
@@ -165,9 +165,9 @@ public class NamedEntityTask extends AbstractTask {
                 }
 
                 Metadata metadata = new Metadata();
-                metadata.set(Metadata.CONTENT_TYPE, MediaType.TEXT_PLAIN.toString());
+                metadata.set(HttpHeaders.CONTENT_TYPE, MediaType.TEXT_PLAIN.toString());
 
-                try (InputStream is = new ByteArrayInputStream(textFrag.getBytes(StandardCharsets.UTF_8))) {
+                try (TikaInputStream is = TikaInputStream.get(textFrag.getBytes(StandardCharsets.UTF_8))) {
 
                     nerParser.parse(is, new IgnoreContentHandler(), metadata, new ParseContext());
 
@@ -175,9 +175,10 @@ public class NamedEntityTask extends AbstractTask {
                     cleanHugeResults(metadata);
                     // save results in item metadata
                     for (String key : metadata.names()) {
-                        if (key.startsWith(NER_PREFIX)) {
+                        if (key.startsWith(NamedEntityParser.MD_KEY_PREFIX)) {
+                            String itemKey = LegacyTikaKeys.of(key);
                             for (String val : metadata.getValues(key)) {
-                                evidence.getMetadata().add(key, val);
+                                evidence.getMetadata().add(itemKey, val);
                             }
                         }
                     }
@@ -190,7 +191,7 @@ public class NamedEntityTask extends AbstractTask {
     // workaround for issue #783
     private void cleanHugeResults(Metadata meta) {
         for (String key : meta.names()) {
-            if (key.startsWith(NER_PREFIX)) {
+            if (key.startsWith(NamedEntityParser.MD_KEY_PREFIX)) {
                 ArrayList<String> list = new ArrayList<>();
                 String[] vals = meta.getValues(key);
                 boolean remove = false;
@@ -204,7 +205,7 @@ public class NamedEntityTask extends AbstractTask {
                 if (remove) {
                     meta.remove(key);
                     for (String val : list) {
-                        meta.add(key, val);
+                        meta.addTrusted(key, val);
                     }
                 }
             }

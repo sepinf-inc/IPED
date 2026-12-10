@@ -56,6 +56,7 @@ import iped.parsers.vcard.VCardParser;
 import iped.parsers.whatsapp.WhatsAppParser;
 import iped.properties.BasicProps;
 import iped.properties.ExtraProperties;
+import iped.properties.LegacyTikaKeys;
 import iped.properties.MediaTypes;
 import iped.utils.IOUtil;
 
@@ -468,8 +469,8 @@ public class GraphTask extends AbstractTask {
 
         List<String> recipients = new ArrayList<>();
         recipients.addAll(Arrays.asList(metadata.getValues(ExtraProperties.COMMUNICATION_TO)));
-        recipients.addAll(Arrays.asList(metadata.getValues(Message.MESSAGE_CC)));
-        recipients.addAll(Arrays.asList(metadata.getValues(Message.MESSAGE_BCC)));
+        recipients.addAll(Arrays.asList(metadata.getValues(LegacyTikaKeys.of(Message.MESSAGE_CC))));
+        recipients.addAll(Arrays.asList(metadata.getValues(LegacyTikaKeys.of(Message.MESSAGE_BCC))));
 
         for (String recipient : recipients) {
             NodeValues nv2;

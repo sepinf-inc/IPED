@@ -17,7 +17,7 @@ public class ExtraProperties {
 
     public static final String GLOBAL_ID = "globalId"; //$NON-NLS-1$
 
-    public static final String TIKA_PARSER_USED = TikaCoreProperties.TIKA_PARSED_BY.getName();
+    public static final String TIKA_PARSER_USED = LegacyTikaKeys.of(TikaCoreProperties.TIKA_PARSED_BY);
 
     public static final String DATASOURCE_READER = "X-Reader"; //$NON-NLS-1$
 
@@ -92,9 +92,9 @@ public class ExtraProperties {
 
     public static final String MESSAGE_BODY = MESSAGE_PREFIX + "Body"; //$NON-NLS-1$
 
-    public static final String MESSAGE_IS_ATTACHMENT = Message.MESSAGE_PREFIX + "IsEmailAttachment"; //$NON-NLS-1$
+    public static final String MESSAGE_IS_ATTACHMENT = LegacyTikaKeys.MESSAGE_PREFIX + "IsEmailAttachment";
 
-    public static final Property MESSAGE_ATTACHMENT_COUNT = Property.internalInteger(Message.MESSAGE_PREFIX + "AttachmentCount"); //$NON-NLS-1$
+    public static final Property MESSAGE_ATTACHMENT_COUNT = Property.internalInteger(LegacyTikaKeys.MESSAGE_PREFIX + "AttachmentCount");
 
     public static final String CSAM_HASH_HITS = "childPornHashHits"; //$NON-NLS-1$
 
@@ -215,6 +215,8 @@ public class ExtraProperties {
     public static final String ANIMATION_FRAMES_PROP = IMAGE_META_PREFIX + "AnimationFrames";
 
     public static final List<String> COMMUNICATION_BASIC_PROPS = Arrays.asList(MESSAGE_SUBJECT, MESSAGE_BODY,
-            Message.MESSAGE_CC, Message.MESSAGE_BCC, Message.MESSAGE_RECIPIENT_ADDRESS, MESSAGE_IS_ATTACHMENT,
+            LegacyTikaKeys.of(Message.MESSAGE_CC), LegacyTikaKeys.of(Message.MESSAGE_BCC),
+            LegacyTikaKeys.of(Message.MESSAGE_RECIPIENT_ADDRESS),
+            MESSAGE_IS_ATTACHMENT,
             MESSAGE_ATTACHMENT_COUNT.getName());
 }

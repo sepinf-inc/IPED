@@ -1,12 +1,12 @@
 package iped.parsers.video;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
 
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.mime.MediaType;
@@ -17,6 +17,7 @@ import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
 
 import iped.properties.ExtraProperties;
+import iped.properties.LegacyTikaKeys;
 
 public class FLVParserWrapper extends AbstractParser {
 
@@ -33,7 +34,7 @@ public class FLVParserWrapper extends AbstractParser {
     }
 
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
 
         Set<String> prevKeys = new HashSet<String>();
@@ -54,7 +55,7 @@ public class FLVParserWrapper extends AbstractParser {
                 String[] values = metadata.getValues(key);
                 metadata.remove(key);
                 for (String val : values)
-                    metadata.add(ExtraProperties.VIDEO_META_PREFIX + key, val);
+                    metadata.add(ExtraProperties.VIDEO_META_PREFIX + LegacyTikaKeys.of(key), val);
             }
             if (e != null)
                 metadata.add(TikaCoreProperties.TIKA_META_EXCEPTION_WARNING, e.toString());
