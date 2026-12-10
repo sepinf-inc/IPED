@@ -30,7 +30,6 @@ import org.apache.poi.hsmf.datatypes.MAPIProperty;
 import org.apache.poi.hsmf.datatypes.StringChunk;
 import org.apache.poi.hsmf.datatypes.Types;
 import org.apache.poi.hsmf.exceptions.ChunkNotFoundException;
-import org.apache.tika.Tika;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.parser.html.HtmlEncodingDetector;
@@ -43,6 +42,7 @@ import org.slf4j.LoggerFactory;
 import iped.io.IStreamSource;
 import iped.parsers.util.ToXMLContentHandler;
 import iped.parsers.util.Util;
+import iped.content.TikaManager;
 import iped.properties.MediaTypes;
 import iped.utils.FileContentSource;
 import iped.utils.IOUtil;
@@ -517,8 +517,7 @@ public class MsgViewer extends HtmlViewer {
             }
         }
         if (att.getAttachData() != null) {
-            Tika tika = new Tika();
-            return tika.detect(att.getAttachData().getValue()).startsWith("image");
+            return TikaManager.getTika().detect(att.getAttachData().getValue()).startsWith("image");
         }
         return false;
     }

@@ -19,7 +19,6 @@ import java.util.Set;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 
-import org.apache.tika.Tika;
 import org.apache.tika.io.TikaInputStream;
 
 import bibliothek.extension.gui.dock.theme.eclipse.stack.EclipseTabPaneContent;
@@ -36,6 +35,7 @@ import iped.engine.config.FaceRecognitionConfig;
 import iped.engine.task.index.IndexItem;
 import iped.io.IStreamSource;
 import iped.io.URLUtil;
+import iped.content.TikaManager;
 import iped.properties.ExtraProperties;
 import iped.viewers.ATextViewer;
 import iped.viewers.AudioViewer;
@@ -77,7 +77,6 @@ public class ViewerController {
     private String contentType;
     private String viewType;
     private Set<String> highlightTerms;
-    private Tika tika;
     private boolean init;
     private boolean isFixed;
     private final Object lock = new Object();
@@ -360,11 +359,8 @@ public class ViewerController {
             return;
         if (!file.equals(viewFile)) {
             try {
-                if (tika == null) {
-                    tika = new Tika();
-                }
                 try (TikaInputStream stream = TikaInputStream.get(viewFile.getSeekableInputStream())) {
-                    viewType = tika.detect(stream);
+                    viewType = TikaManager.getTika().detect(stream);
                 }
                 return;
             } catch (IOException e) {
