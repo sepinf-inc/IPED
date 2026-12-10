@@ -1,0 +1,1903 @@
+### all steps
+Content-Type
+    [image/jpeg]
+X-TIKA:Parsed-By
+    [a.Parser]
+    [b.Parser]
+common:dc:title
+    [Sample Title]
+common:geo:alt
+    [1100]
+common:geo:locations
+    [-15.5;-47.25]
+common:meta:keyword
+    [k1]
+image:Exif Tag
+    [a]
+    [b]
+image:Height
+    [1080]
+image:Make
+    [Maker]
+image:Model
+    [Model 1]
+image:Width
+    [1920]
+image:ipedSample
+    [sample value]
+image:name
+    [sample name]
+ipedtest:key
+    [custom]
+resourceName
+    [sample.ext]
+thumbnailBase64
+    []
+ufed:ipedSample
+    [sample ufed]
+(normalized again: no changes)
+### altitude without gps
+Content-Type
+    [image/jpeg]
+common:geo:alt
+    [30]
+(normalized again: no changes)
+### basic properties
+Content-Type
+    [text/plain]
+meta:contentType
+    [text/x-other]
+meta:created
+    [2020-01-02]
+meta:name
+    [a]
+    [b]
+    [c]
+    [other case]
+meta:size
+    [10]
+meta:type
+    [type]
+notBasic
+    [value]
+(normalized again: no changes)
+### basic properties in image
+Content-Type
+    [image/jpeg]
+image:contentType
+    [text/x-other]
+image:created
+    [2020-01-02]
+image:meta:name
+    [c]
+image:name
+    [a]
+    [b]
+    [other case]
+image:notBasic
+    [value]
+image:size
+    [10]
+image:type
+    [type]
+(normalized again: no changes)
+### basic properties in message
+Content-Type
+    [message/rfc822]
+meta:contentType
+    [text/x-other]
+meta:created
+    [2020-01-02]
+meta:name
+    [a]
+    [b]
+    [c]
+    [other case]
+meta:size
+    [10]
+meta:type
+    [type]
+notBasic
+    [value]
+(normalized again: no changes)
+### common key already prefixed
+Content-Type
+    [application/pdf]
+common:dc:title
+    [Other Title]
+    [Title]
+(normalized again: no changes)
+### common keys
+Content-Type
+    [text/plain]
+common:dc:creator
+    [Creator A]
+    [Creator B]
+common:dc:description
+    [Description]
+common:dc:language
+    [pt]
+common:dc:title
+    [Title]
+common:dcterms:created
+    [2020-01-02T03:04:05Z]
+common:dcterms:modified
+    [2021-01-02T03:04:05Z]
+common:geo:alt
+    [10]
+common:geo:locations
+    [1.5;2.5]
+    [3.5;4.5]
+common:ipedSample
+    [already common]
+common:meta:keyword
+    [keyword]
+common:meta:last-author
+    [Modifier]
+common:w:Comments
+    [A comment]
+common:xmp:CreatorTool
+    [Tool]
+dc:format
+    [format]
+dc:publisher
+    [Publisher]
+(normalized again: no changes)
+### content type application/coreldraw
+Content-Type
+    [application/coreldraw]
+common:dc:title
+    [Sample Title]
+image:ipedSample
+    [sample value]
+image:name
+    [sample name]
+resourceName
+    [sample.ext]
+ufed:ipedSample
+    [sample ufed]
+(normalized again: no changes)
+### content type application/msword
+Content-Type
+    [application/msword]
+common:dc:title
+    [Sample Title]
+office:ipedSample
+    [sample value]
+office:name
+    [sample name]
+resourceName
+    [sample.ext]
+ufed:ipedSample
+    [sample ufed]
+(normalized again: no changes)
+### content type application/octet-stream
+Content-Type
+    [application/octet-stream]
+common:dc:title
+    [Sample Title]
+ipedSample
+    [sample value]
+meta:name
+    [sample name]
+resourceName
+    [sample.ext]
+ufed:ipedSample
+    [sample ufed]
+(normalized again: no changes)
+### content type application/pdf
+Content-Type
+    [application/pdf]
+common:dc:title
+    [Sample Title]
+pdf:ipedSample
+    [sample value]
+pdf:name
+    [sample name]
+resourceName
+    [sample.ext]
+ufed:ipedSample
+    [sample ufed]
+(normalized again: no changes)
+### content type application/rss+xml
+Content-Type
+    [application/rss+xml]
+common:dc:title
+    [Sample Title]
+html:ipedSample
+    [sample value]
+html:name
+    [sample name]
+resourceName
+    [sample.ext]
+ufed:ipedSample
+    [sample ufed]
+(normalized again: no changes)
+### content type application/rtf
+Content-Type
+    [application/rtf]
+common:dc:title
+    [Sample Title]
+office:ipedSample
+    [sample value]
+office:name
+    [sample name]
+resourceName
+    [sample.ext]
+ufed:ipedSample
+    [sample ufed]
+(normalized again: no changes)
+### content type application/vnd.ms-excel
+Content-Type
+    [application/vnd.ms-excel]
+common:dc:title
+    [Sample Title]
+office:ipedSample
+    [sample value]
+office:name
+    [sample name]
+resourceName
+    [sample.ext]
+ufed:ipedSample
+    [sample ufed]
+(normalized again: no changes)
+### content type application/vnd.ms-outlook
+Content-Type
+    [application/vnd.ms-outlook]
+Message-Subject
+    [Sample Title]
+common:dc:title
+    [Sample Title]
+ipedSample
+    [sample value]
+meta:name
+    [sample name]
+resourceName
+    [sample.ext]
+ufed:ipedSample
+    [sample ufed]
+(normalized again)
+Content-Type
+    [application/vnd.ms-outlook]
+Message-Subject
+    [${MetadataUtil.NoSubject}]
+common:dc:title
+    [Sample Title]
+ipedSample
+    [sample value]
+meta:name
+    [sample name]
+resourceName
+    [sample.ext]
+ufed:ipedSample
+    [sample ufed]
+### content type application/vnd.oasis.opendocument.text
+Content-Type
+    [application/vnd.oasis.opendocument.text]
+common:dc:title
+    [Sample Title]
+ipedSample
+    [sample value]
+meta:name
+    [sample name]
+resourceName
+    [sample.ext]
+ufed:ipedSample
+    [sample ufed]
+(normalized again: no changes)
+### content type application/vnd.openxmlformats-officedocument.wordprocessingml.document
+Content-Type
+    [application/vnd.openxmlformats-officedocument.wordprocessingml.document]
+common:dc:title
+    [Sample Title]
+office:ipedSample
+    [sample value]
+office:name
+    [sample name]
+resourceName
+    [sample.ext]
+ufed:ipedSample
+    [sample ufed]
+(normalized again: no changes)
+### content type application/vnd.rn-realmedia
+Content-Type
+    [application/vnd.rn-realmedia]
+common:dc:title
+    [Sample Title]
+resourceName
+    [sample.ext]
+ufed:ipedSample
+    [sample ufed]
+video:ipedSample
+    [sample value]
+video:name
+    [sample name]
+(normalized again: no changes)
+### content type application/vnd.rn-realmedia-vbr
+Content-Type
+    [application/vnd.rn-realmedia-vbr]
+common:dc:title
+    [Sample Title]
+resourceName
+    [sample.ext]
+ufed:ipedSample
+    [sample ufed]
+video:ipedSample
+    [sample value]
+video:name
+    [sample name]
+(normalized again: no changes)
+### content type application/x-ipedtest-unknown
+Content-Type
+    [application/x-ipedtest-unknown]
+common:dc:title
+    [Sample Title]
+ipedSample
+    [sample value]
+meta:name
+    [sample name]
+resourceName
+    [sample.ext]
+ufed:ipedSample
+    [sample ufed]
+(normalized again: no changes)
+### content type application/x-plist
+Content-Type
+    [application/x-plist]
+common:dc:title
+    [Sample Title]
+ipedSample
+    [sample value]
+meta:name
+    [sample name]
+resourceName
+    [sample.ext]
+ufed:ipedSample
+    [sample ufed]
+(normalized again: no changes)
+### content type application/x-tika-msoffice
+Content-Type
+    [application/x-tika-msoffice]
+common:dc:title
+    [Sample Title]
+office:ipedSample
+    [sample value]
+office:name
+    [sample name]
+resourceName
+    [sample.ext]
+ufed:ipedSample
+    [sample ufed]
+(normalized again: no changes)
+### content type application/x-tika-ooxml
+Content-Type
+    [application/x-tika-ooxml]
+common:dc:title
+    [Sample Title]
+office:ipedSample
+    [sample value]
+office:name
+    [sample name]
+resourceName
+    [sample.ext]
+ufed:ipedSample
+    [sample ufed]
+(normalized again: no changes)
+### content type application/x-ufed-email
+Content-Type
+    [application/x-ufed-email]
+common:dc:title
+    [Sample Title]
+ipedSample
+    [sample value]
+meta:name
+    [sample name]
+resourceName
+    [sample.ext]
+ufed:ipedSample
+    [sample ufed]
+(normalized again: no changes)
+### content type application/x-ufed-instantmessage
+Content-Type
+    [application/x-ufed-instantmessage]
+common:dc:title
+    [Sample Title]
+ipedSample
+    [sample value]
+meta:name
+    [sample name]
+resourceName
+    [sample.ext]
+ufed:ipedSample
+    [sample ufed]
+(normalized again: no changes)
+### content type application/x-vnd.corel.zcf.draw.document+zip
+Content-Type
+    [application/x-vnd.corel.zcf.draw.document+zip]
+common:dc:title
+    [Sample Title]
+image:ipedSample
+    [sample value]
+image:name
+    [sample name]
+resourceName
+    [sample.ext]
+ufed:ipedSample
+    [sample ufed]
+(normalized again: no changes)
+### content type application/xhtml+xml
+Content-Type
+    [application/xhtml+xml]
+common:dc:title
+    [Sample Title]
+html:ipedSample
+    [sample value]
+html:name
+    [sample name]
+resourceName
+    [sample.ext]
+ufed:ipedSample
+    [sample ufed]
+(normalized again: no changes)
+### content type application/xml
+Content-Type
+    [application/xml]
+common:dc:title
+    [Sample Title]
+html:ipedSample
+    [sample value]
+html:name
+    [sample name]
+resourceName
+    [sample.ext]
+ufed:ipedSample
+    [sample ufed]
+(normalized again: no changes)
+### content type application/zip
+Content-Type
+    [application/zip]
+common:dc:title
+    [Sample Title]
+ipedSample
+    [sample value]
+meta:name
+    [sample name]
+resourceName
+    [sample.ext]
+ufed:ipedSample
+    [sample ufed]
+(normalized again: no changes)
+### content type audio/mpeg
+Content-Type
+    [audio/mpeg]
+audio:ipedSample
+    [sample value]
+audio:name
+    [sample name]
+common:dc:title
+    [Sample Title]
+resourceName
+    [sample.ext]
+ufed:ipedSample
+    [sample ufed]
+(normalized again: no changes)
+### content type image/jpeg
+Content-Type
+    [image/jpeg]
+common:dc:title
+    [Sample Title]
+image:ipedSample
+    [sample value]
+image:name
+    [sample name]
+resourceName
+    [sample.ext]
+ufed:ipedSample
+    [sample ufed]
+(normalized again: no changes)
+### content type image/svg+xml
+Content-Type
+    [image/svg+xml]
+common:dc:title
+    [Sample Title]
+image:ipedSample
+    [sample value]
+image:name
+    [sample name]
+resourceName
+    [sample.ext]
+ufed:ipedSample
+    [sample ufed]
+(normalized again: no changes)
+### content type message/rfc822
+Content-Type
+    [message/rfc822]
+common:dc:title
+    [Sample Title]
+ipedSample
+    [sample value]
+meta:name
+    [sample name]
+resourceName
+    [sample.ext]
+ufed:ipedSample
+    [sample ufed]
+(normalized again: no changes)
+### content type message/x-emlx
+Content-Type
+    [message/x-emlx]
+common:dc:title
+    [Sample Title]
+ipedSample
+    [sample value]
+meta:name
+    [sample name]
+resourceName
+    [sample.ext]
+ufed:ipedSample
+    [sample ufed]
+(normalized again: no changes)
+### content type not a content type
+Content-Type
+    [not a content type]
+common:dc:title
+    [Sample Title]
+ipedSample
+    [sample value]
+meta:name
+    [sample name]
+resourceName
+    [sample.ext]
+ufed:ipedSample
+    [sample ufed]
+(normalized again: no changes)
+### content type text/html
+Content-Type
+    [text/html]
+common:dc:title
+    [Sample Title]
+html:ipedSample
+    [sample value]
+html:name
+    [sample name]
+resourceName
+    [sample.ext]
+ufed:ipedSample
+    [sample ufed]
+(normalized again: no changes)
+### content type text/html; charset=UTF-8
+Content-Type
+    [text/html; charset=UTF-8]
+common:dc:title
+    [Sample Title]
+html:ipedSample
+    [sample value]
+html:name
+    [sample name]
+resourceName
+    [sample.ext]
+ufed:ipedSample
+    [sample ufed]
+(normalized again: no changes)
+### content type text/plain
+Content-Type
+    [text/plain]
+common:dc:title
+    [Sample Title]
+ipedSample
+    [sample value]
+meta:name
+    [sample name]
+resourceName
+    [sample.ext]
+ufed:ipedSample
+    [sample ufed]
+(normalized again: no changes)
+### content type video/mp4
+Content-Type
+    [video/mp4]
+common:dc:title
+    [Sample Title]
+resourceName
+    [sample.ext]
+ufed:ipedSample
+    [sample ufed]
+video:ipedSample
+    [sample value]
+video:name
+    [sample name]
+(normalized again: no changes)
+### duplicate values
+Content-Type
+    [text/plain]
+allEqual
+    [x]
+caseAndSpaces
+    [ a]
+    [A]
+    [a]
+    [a ]
+duplicated
+    [a]
+    [b]
+notDuplicated
+    [a]
+    [b]
+    [c]
+numbers
+    [10]
+    [9]
+single
+    [value]
+(normalized again: no changes)
+### duplicate values of merged keys
+Content-Type
+    [image/jpeg]
+common:geo:locations
+    [1.5;2.5]
+image:Width
+    [100]
+(normalized again: no changes)
+### empty values
+Content-Type
+    [text/plain]
+notStripped
+    [ a ]
+    [b ]
+single
+    [ single ]
+someEmpty
+    [a]
+    [b]
+(normalized again: no changes)
+### gps
+Content-Type
+    [image/jpeg]
+common:geo:alt
+    [1100]
+common:geo:locations
+    [-15.5;-47.25]
+(normalized again: no changes)
+### gps NaN
+Content-Type
+    [image/jpeg]
+image:geo:lat
+    [NaN]
+image:geo:long
+    [10]
+(normalized again: no changes)
+### gps NaN longitude
+Content-Type
+    [image/jpeg]
+image:geo:lat
+    [10]
+image:geo:long
+    [NaN]
+(normalized again: no changes)
+### gps added to locations
+Content-Type
+    [image/jpeg]
+common:geo:locations
+    [1.5;2.5]
+    [9.5;9.5]
+(normalized again: no changes)
+### gps invalid latitude
+Content-Type
+    [image/jpeg]
+image:geo:lat
+    [90.5]
+image:geo:long
+    [10]
+(normalized again: no changes)
+### gps invalid longitude
+Content-Type
+    [image/jpeg]
+image:geo:lat
+    [10]
+image:geo:long
+    [180.5]
+(normalized again: no changes)
+### gps invalid negative latitude
+Content-Type
+    [image/jpeg]
+image:geo:lat
+    [-90.5]
+image:geo:long
+    [10]
+(normalized again: no changes)
+### gps invalid negative longitude
+Content-Type
+    [image/jpeg]
+image:geo:lat
+    [10]
+image:geo:long
+    [-180.5]
+(normalized again: no changes)
+### gps limits
+Content-Type
+    [image/jpeg]
+common:geo:locations
+    [-90;180]
+(normalized again: no changes)
+### gps mixed keys
+Content-Type
+    [image/jpeg]
+common:geo:locations
+    [1.5;6.5]
+(normalized again: no changes)
+### gps not a number
+Content-Type
+    [image/jpeg]
+image:geo:lat
+    [15 deg]
+image:geo:long
+    [10]
+(normalized again: no changes)
+### gps of ufed
+Content-Type
+    [application/x-ufed-instantmessage]
+common:geo:alt
+    [30]
+common:geo:locations
+    [10.5;20.5]
+(normalized again: no changes)
+### gps of ufed associated location
+Content-Type
+    [image/jpeg]
+common:geo:locations
+    [10.5;20.5]
+(normalized again: no changes)
+### gps of ufed invalid
+Content-Type
+    [image/jpeg]
+common:geo:alt
+    [30]
+ufed:Latitude
+    [abc]
+ufed:Longitude
+    [20.5]
+(normalized again: no changes)
+### gps precedence
+Content-Type
+    [image/jpeg]
+common:geo:locations
+    [1.5;2.5]
+(normalized again: no changes)
+### gps with comma
+Content-Type
+    [image/jpeg]
+common:geo:locations
+    [-15.5;47.25]
+(normalized again: no changes)
+### gps with many values
+Content-Type
+    [image/jpeg]
+common:geo:locations
+    [1.5;2.5]
+(normalized again: no changes)
+### gps without latitude
+Content-Type
+    [image/jpeg]
+ufed:Longitude
+    [20.5]
+(normalized again: no changes)
+### gps without longitude
+Content-Type
+    [image/jpeg]
+image:geo:lat
+    [-15.5]
+(normalized again: no changes)
+### gps zero
+Content-Type
+    [image/jpeg]
+image:geo:lat
+    [0.0]
+image:geo:long
+    [0]
+(normalized again: no changes)
+### gps zero latitude
+Content-Type
+    [image/jpeg]
+common:geo:locations
+    [0;10]
+(normalized again: no changes)
+### html keys
+Content-Type
+    [text/html]
+html:""
+    [d]
+html:"both"
+    [g]
+html:"open
+    [f]
+html:3D
+    [b]
+html:3Dinside
+    [h]
+html:description
+    [j]
+    [k]
+html:q
+    [e]
+html:quoted
+    [c]
+html:viewport
+    [a]
+html:x3Dmiddle
+    [i]
+(normalized again)
+Content-Type
+    [text/html]
+html:""
+    [d]
+html:"open
+    [f]
+html:3D
+    [b]
+html:both
+    [g]
+html:description
+    [j]
+    [k]
+html:inside
+    [h]
+html:q
+    [e]
+html:quoted
+    [c]
+html:viewport
+    [a]
+html:x3Dmiddle
+    [i]
+### html keys in other type
+""
+    [d]
+"3Dinside"
+    [h]
+"open
+    [f]
+"q"
+    [e]
+"quoted"
+    [c]
+3D
+    [b]
+3D"both"
+    [g]
+3Ddescription
+    [k]
+3Dviewport
+    [a]
+Content-Type
+    [text/plain]
+description
+    [j]
+x3Dmiddle
+    [i]
+(normalized again: no changes)
+### html keys in xml
+Content-Type
+    [application/rss+xml]
+html:""
+    [d]
+html:"both"
+    [g]
+html:"open
+    [f]
+html:3D
+    [b]
+html:3Dinside
+    [h]
+html:description
+    [j]
+    [k]
+html:q
+    [e]
+html:quoted
+    [c]
+html:viewport
+    [a]
+html:x3Dmiddle
+    [i]
+(normalized again)
+Content-Type
+    [application/rss+xml]
+html:""
+    [d]
+html:"open
+    [f]
+html:3D
+    [b]
+html:both
+    [g]
+html:description
+    [j]
+    [k]
+html:inside
+    [h]
+html:q
+    [e]
+html:quoted
+    [c]
+html:viewport
+    [a]
+html:x3Dmiddle
+    [i]
+### ignored keys
+Content-Type
+    [image/jpeg]
+image:File Name 2
+    [kept]
+(normalized again: no changes)
+### image dimensions in pixels
+Content-Type
+    [image/jpeg]
+image:Height
+    [1080]
+image:Width
+    [1920]
+(normalized again: no changes)
+### image dimensions in pixels in other type
+Content-Type
+    [text/plain]
+image:Width
+    [1920]
+(normalized again: no changes)
+### image dimensions in pixels with many values
+Content-Type
+    [image/jpeg]
+image:Height
+    [1080]
+image:Width
+    [1920]
+(normalized again: no changes)
+### image dimensions in pixels with text
+Content-Type
+    [image/jpeg]
+image:Height
+    [1080]
+image:Width
+    [1920]
+(normalized again: no changes)
+### image dimensions in video
+Content-Type
+    [video/mp4]
+video:Image Height
+    [600]
+video:Image Width
+    [800 pixels]
+(normalized again: no changes)
+### image dimensions with many values
+Content-Type
+    [image/jpeg]
+image:Height
+    [601]
+image:Width
+    [802]
+(normalized again: no changes)
+### image dimensions without number
+Content-Type
+    [image/jpeg]
+image:Height
+    [ pixels]
+image:Width
+    [pixels]
+(normalized again: no changes)
+### image dimensions without unit
+Content-Type
+    [image/jpeg]
+image:Height
+    [1080 px]
+image:Width
+    [1920]
+(normalized again: no changes)
+### image with other indexer content type
+Content-Type
+    [image/gif]
+Indexer-Content-Type
+    [audio/mpeg]
+common:dc:title
+    [Sample Title]
+image:ipedSample
+    [sample value]
+image:name
+    [sample name]
+resourceName
+    [sample.ext]
+ufed:ipedSample
+    [sample ufed]
+(normalized again: no changes)
+### key case first
+Content-Type
+    [text/plain]
+IpedTest-CaseKey
+    [first]
+(normalized again: no changes)
+### key case merged
+Content-Type
+    [image/jpeg]
+image:IpedTest-CaseKey
+    [a]
+    [b]
+    [first]
+(normalized again: no changes)
+### key case of renamed keys
+Content-Type
+    [image/jpeg]
+image:Height
+    [20]
+image:Make
+    [Maker]
+image:Model
+    [M1]
+image:Width
+    [10]
+(normalized again: no changes)
+### key case of renamed keys in video
+Communication:From
+    [sender]
+Content-Type
+    [video/mp4]
+common:geo:alt
+    [5]
+video:Height
+    [20]
+video:Width
+    [10]
+(normalized again: no changes)
+### key case other
+Content-Type
+    [text/plain]
+IpedTest-CaseKey
+    [lower]
+    [upper]
+(normalized again: no changes)
+### keys not prefixed in application/msword
+Communication:key
+    [11]
+Content-Length
+    [10]
+Content-Type
+    [application/msword]
+Conversation:key
+    [10]
+Indexer-Content-Type
+    [image/x-other]
+IpedDeletedEmbeddedItem
+    [true]
+Message-Subject
+    [Subject]
+X-TIKA:Parsed-By
+    [a.Parser]
+X-TIKA:ipedtest
+    [12]
+common:key
+    [9]
+ipedtest:key
+    [14]
+office:Already
+    [7]
+office:Audio:Already
+    [4]
+office:HTML:Already
+    [6]
+office:IMAGE:Upper
+    [2]
+office:IPEDTEST:upper
+    [15]
+office:image:Already
+    [1]
+office:meta:key
+    [16]
+office:p2p:key
+    [17]
+office:pdf:Already
+    [5]
+office:plain
+    [18]
+office:video:Already
+    [3]
+resourceName
+    [a.jpg]
+tk:ipedtest
+    [13]
+ufed:key
+    [8]
+url
+    [http://localhost/]
+(normalized again: no changes)
+### keys not prefixed in application/pdf
+Communication:key
+    [11]
+Content-Length
+    [10]
+Content-Type
+    [application/pdf]
+Conversation:key
+    [10]
+Indexer-Content-Type
+    [image/x-other]
+IpedDeletedEmbeddedItem
+    [true]
+Message-Subject
+    [Subject]
+X-TIKA:Parsed-By
+    [a.Parser]
+X-TIKA:ipedtest
+    [12]
+common:key
+    [9]
+ipedtest:key
+    [14]
+pdf:Already
+    [5]
+pdf:Audio:Already
+    [4]
+pdf:HTML:Already
+    [6]
+pdf:IMAGE:Upper
+    [2]
+pdf:IPEDTEST:upper
+    [15]
+pdf:image:Already
+    [1]
+pdf:meta:key
+    [16]
+pdf:office:Already
+    [7]
+pdf:p2p:key
+    [17]
+pdf:plain
+    [18]
+pdf:video:Already
+    [3]
+resourceName
+    [a.jpg]
+tk:ipedtest
+    [13]
+ufed:key
+    [8]
+url
+    [http://localhost/]
+(normalized again: no changes)
+### keys not prefixed in audio/mpeg
+Audio:Already
+    [4]
+Communication:key
+    [11]
+Content-Length
+    [10]
+Content-Type
+    [audio/mpeg]
+Conversation:key
+    [10]
+Indexer-Content-Type
+    [image/x-other]
+IpedDeletedEmbeddedItem
+    [true]
+Message-Subject
+    [Subject]
+X-TIKA:Parsed-By
+    [a.Parser]
+X-TIKA:ipedtest
+    [12]
+audio:HTML:Already
+    [6]
+audio:IMAGE:Upper
+    [2]
+audio:IPEDTEST:upper
+    [15]
+audio:image:Already
+    [1]
+audio:meta:key
+    [16]
+audio:office:Already
+    [7]
+audio:p2p:key
+    [17]
+audio:pdf:Already
+    [5]
+audio:plain
+    [18]
+audio:video:Already
+    [3]
+common:key
+    [9]
+ipedtest:key
+    [14]
+resourceName
+    [a.jpg]
+tk:ipedtest
+    [13]
+ufed:key
+    [8]
+url
+    [http://localhost/]
+(normalized again: no changes)
+### keys not prefixed in image/jpeg
+Communication:key
+    [11]
+Content-Length
+    [10]
+Content-Type
+    [image/jpeg]
+Conversation:key
+    [10]
+IMAGE:Upper
+    [2]
+Indexer-Content-Type
+    [image/x-other]
+IpedDeletedEmbeddedItem
+    [true]
+Message-Subject
+    [Subject]
+X-TIKA:Parsed-By
+    [a.Parser]
+X-TIKA:ipedtest
+    [12]
+common:key
+    [9]
+image:Already
+    [1]
+image:Audio:Already
+    [4]
+image:HTML:Already
+    [6]
+image:IPEDTEST:upper
+    [15]
+image:meta:key
+    [16]
+image:office:Already
+    [7]
+image:p2p:key
+    [17]
+image:pdf:Already
+    [5]
+image:plain
+    [18]
+image:video:Already
+    [3]
+ipedtest:key
+    [14]
+resourceName
+    [a.jpg]
+tk:ipedtest
+    [13]
+ufed:key
+    [8]
+url
+    [http://localhost/]
+(normalized again: no changes)
+### keys not prefixed in text/html
+Communication:key
+    [11]
+Content-Length
+    [10]
+Content-Type
+    [text/html]
+Conversation:key
+    [10]
+HTML:Already
+    [6]
+Indexer-Content-Type
+    [image/x-other]
+IpedDeletedEmbeddedItem
+    [true]
+Message-Subject
+    [Subject]
+X-TIKA:Parsed-By
+    [a.Parser]
+X-TIKA:ipedtest
+    [12]
+common:key
+    [9]
+html:Audio:Already
+    [4]
+html:IMAGE:Upper
+    [2]
+html:IPEDTEST:upper
+    [15]
+html:image:Already
+    [1]
+html:meta:key
+    [16]
+html:office:Already
+    [7]
+html:p2p:key
+    [17]
+html:pdf:Already
+    [5]
+html:plain
+    [18]
+html:video:Already
+    [3]
+ipedtest:key
+    [14]
+resourceName
+    [a.jpg]
+tk:ipedtest
+    [13]
+ufed:key
+    [8]
+url
+    [http://localhost/]
+(normalized again: no changes)
+### keys not prefixed in text/plain
+Audio:Already
+    [4]
+Communication:key
+    [11]
+Content-Length
+    [10]
+Content-Type
+    [text/plain]
+Conversation:key
+    [10]
+HTML:Already
+    [6]
+IMAGE:Upper
+    [2]
+IPEDTEST:upper
+    [15]
+Indexer-Content-Type
+    [image/x-other]
+IpedDeletedEmbeddedItem
+    [true]
+Message-Subject
+    [Subject]
+X-TIKA:Parsed-By
+    [a.Parser]
+X-TIKA:ipedtest
+    [12]
+common:key
+    [9]
+image:Already
+    [1]
+ipedtest:key
+    [14]
+meta:key
+    [16]
+office:Already
+    [7]
+p2p:key
+    [17]
+pdf:Already
+    [5]
+plain
+    [18]
+resourceName
+    [a.jpg]
+tk:ipedtest
+    [13]
+ufed:key
+    [8]
+url
+    [http://localhost/]
+video:Already
+    [3]
+(normalized again: no changes)
+### keys not prefixed in video/mp4
+Communication:key
+    [11]
+Content-Length
+    [10]
+Content-Type
+    [video/mp4]
+Conversation:key
+    [10]
+Indexer-Content-Type
+    [image/x-other]
+IpedDeletedEmbeddedItem
+    [true]
+Message-Subject
+    [Subject]
+X-TIKA:Parsed-By
+    [a.Parser]
+X-TIKA:ipedtest
+    [12]
+common:key
+    [9]
+ipedtest:key
+    [14]
+resourceName
+    [a.jpg]
+tk:ipedtest
+    [13]
+ufed:key
+    [8]
+url
+    [http://localhost/]
+video:Already
+    [3]
+video:Audio:Already
+    [4]
+video:HTML:Already
+    [6]
+video:IMAGE:Upper
+    [2]
+video:IPEDTEST:upper
+    [15]
+video:image:Already
+    [1]
+video:meta:key
+    [16]
+video:office:Already
+    [7]
+video:p2p:key
+    [17]
+video:pdf:Already
+    [5]
+video:plain
+    [18]
+(normalized again: no changes)
+### msg empty
+Content-Type
+    [application/vnd.ms-outlook]
+Message-Subject
+    [${MetadataUtil.NoSubject}]
+(normalized again: no changes)
+### msg tika 3 keys
+Communication:From
+    [Sender One Other Name "other@example.com"]
+Communication:To
+    [ "a@example.com"]
+    [ "b@example.com"]
+Content-Type
+    [application/vnd.ms-outlook]
+Message-Subject
+    [${MetadataUtil.NoSubject}]
+Message:Raw-Header:Received
+    [raw received]
+(normalized again: no changes)
+### msg tika 4 keys
+Communication:Date
+    [2020-01-02T03:04:05Z]
+Communication:From
+    [Sender One "sender@example.com"]
+Communication:To
+    [Name A "a@example.com"]
+    [Name B Display B]
+    [Name C]
+Content-Type
+    [application/vnd.ms-outlook]
+Message-Bcc
+    [ Display E "e@example.com"]
+    [ Display F]
+Message-Cc
+    [ "d@example.com"]
+    [c@example.com]
+Message-Recipient-Address
+    [a@example.com]
+Message-Subject
+    [The subject]
+Message:Raw-Header:Received
+    [raw received]
+Message:Raw-Header:subject
+    [raw subject]
+common:dc:title
+    [The subject]
+common:dcterms:created
+    [2020-01-02T03:04:05Z]
+ipedSample
+    [not prefixed]
+(normalized again)
+Communication:Date
+    [2020-01-02T03:04:05Z]
+Communication:From
+    [Sender One "sender@example.com"]
+Communication:To
+    [Name A "a@example.com"]
+    [Name B Display B]
+    [Name C]
+Content-Type
+    [application/vnd.ms-outlook]
+Message-Recipient-Address
+    [a@example.com]
+Message-Subject
+    [${MetadataUtil.NoSubject}]
+Message:Raw-Header:Received
+    [raw received]
+Message:Raw-Header:subject
+    [raw subject]
+common:dc:title
+    [The subject]
+common:dcterms:created
+    [2020-01-02T03:04:05Z]
+ipedSample
+    [not prefixed]
+### msg without subject and sender
+Communication:From
+    [ Only Name "only@example.com"]
+Content-Type
+    [application/vnd.ms-outlook]
+Message-Subject
+    [${MetadataUtil.NoSubject}]
+(normalized again: no changes)
+### no content type
+EXCEPTION java.lang.NullPointerException
+dc:title
+    [Sample Title]
+ipedSample
+    [sample value]
+key
+    [a]
+name
+    [sample name]
+resourceName
+    [sample.ext]
+ufed:ipedSample
+    [sample ufed]
+(normalized again: no changes)
+### not msg
+Communication:From
+    [Sender One]
+Communication:To
+    [Name A]
+    [Name B]
+Content-Type
+    [message/rfc822]
+Message-Cc
+    [Name C]
+Message:From-Email
+    [sender@example.com]
+Message:From-Name
+    [Other Name]
+Message:Raw-Header:From
+    [raw from]
+Message:To-Email
+    [a@example.com]
+Message:To-Name
+    [Name A]
+common:dc:title
+    [The subject]
+common:dcterms:created
+    [2020-01-02T03:04:05Z]
+ipedSample
+    [not prefixed]
+subject
+    [The subject]
+(normalized again: no changes)
+### null key
+Content-Type
+    [text/plain]
+common:dc:title
+    [Title]
+(normalized again: no changes)
+### only content type
+Content-Type
+    [text/plain]
+(normalized again: no changes)
+### primary key alone
+Content-Type
+    [application/pdf]
+common:meta:keyword
+    [k1]
+(normalized again: no changes)
+### removed image dimensions
+Content-Type
+    [image/jpeg]
+image:Height
+    [600]
+image:Width
+    [800]
+(normalized again: no changes)
+### renamed altitude of ufed
+Content-Type
+    [image/jpeg]
+common:geo:alt
+    [1100]
+    [30]
+common:geo:locations
+    [1.5;2.5]
+(normalized again: no changes)
+### renamed image dimensions
+Content-Type
+    [image/jpeg]
+image:Height
+    [600]
+image:Width
+    [800]
+(normalized again: no changes)
+### renamed keys already prefixed
+Content-Type
+    [text/plain]
+image:Make
+    [Maker]
+image:Width
+    [800]
+video:Height
+    [600]
+video:Width
+    [800]
+video:tiff:Make
+    [not renamed]
+(normalized again: no changes)
+### renamed keys of audio
+Content-Type
+    [audio/mpeg]
+audio:tiff:ImageLength
+    [600]
+audio:tiff:ImageWidth
+    [800]
+audio:tiff:Make
+    [Maker]
+audio:tiff:Model
+    [Model 1]
+audio:tiff:Orientation
+    [1]
+(normalized again: no changes)
+### renamed keys of image
+Content-Type
+    [image/jpeg]
+image:Height
+    [600]
+image:Make
+    [Maker]
+image:Model
+    [Model 1]
+image:Width
+    [800]
+image:tiff:Orientation
+    [1]
+(normalized again: no changes)
+### renamed keys of message
+Communication:From
+    [Sender]
+Communication:To
+    [Name A]
+    [Name B]
+Content-Type
+    [message/rfc822]
+Message-Cc
+    [Name C]
+common:geo:alt
+    [30]
+(normalized again: no changes)
+### renamed keys of message with the new keys
+Communication:From
+    [Other Sender]
+    [Sender]
+Communication:To
+    [Name C]
+    [Name A]
+    [Name B]
+Content-Type
+    [message/rfc822]
+(normalized again)
+Communication:From
+    [Other Sender]
+    [Sender]
+Communication:To
+    [Name A]
+    [Name B]
+    [Name C]
+Content-Type
+    [message/rfc822]
+### renamed keys of pdf
+Content-Type
+    [application/pdf]
+pdf:tiff:ImageLength
+    [600]
+pdf:tiff:ImageWidth
+    [800]
+pdf:tiff:Make
+    [Maker]
+pdf:tiff:Model
+    [Model 1]
+pdf:tiff:Orientation
+    [1]
+(normalized again: no changes)
+### renamed keys of video
+Content-Type
+    [video/mp4]
+video:Height
+    [600]
+video:Width
+    [800]
+video:tiff:Make
+    [Maker]
+video:tiff:Model
+    [Model 1]
+video:tiff:Orientation
+    [1]
+(normalized again: no changes)
+### secondary key alone
+Content-Type
+    [application/pdf]
+pdf:dc:subject
+    [k1]
+(normalized again: no changes)
+### secondary key with less values
+Content-Type
+    [application/pdf]
+common:meta:keyword
+    [k1]
+    [k2]
+pdf:dc:subject
+    [k1]
+(normalized again: no changes)
+### secondary key with other values
+Content-Type
+    [application/pdf]
+common:meta:keyword
+    [k1]
+    [k2]
+pdf:dc:subject
+    [k1]
+    [k3]
+(normalized again: no changes)
+### secondary key with the same values
+Content-Type
+    [application/pdf]
+common:meta:keyword
+    [k1]
+    [k2]
+(normalized again: no changes)
+### single value keys of image
+Content-Type
+    [image/jpeg]
+image:Height
+    [600]
+image:Make
+    [Maker A]
+image:Model
+    [Model C]
+image:Other
+    [a]
+    [b]
+image:Width
+    [800]
+(normalized again: no changes)
+### single value keys of video
+Content-Type
+    [video/mp4]
+video:Height
+    [600]
+video:Make
+    [Maker Z]
+video:Width
+    [800]
+video:tiff:Make
+    [Maker A]
+(normalized again: no changes)
+### thumbnail
+Content-Type
+    [image/jpeg]
+thumbnailBase64
+    [AAAA]
+(normalized again: no changes)
+### thumbnail blank
+Content-Type
+    [image/jpeg]
+(normalized again: no changes)
+### thumbnail empty
+Content-Type
+    [image/jpeg]
+thumbnailBase64
+    []
+(normalized again: no changes)
+### thumbnail empty in plain text
+Content-Type
+    [text/plain]
+thumbnailBase64
+    []
+(normalized again: no changes)
+### thumbnail empty with other value
+Content-Type
+    [image/jpeg]
+thumbnailBase64
+    []
+(normalized again: no changes)
+### thumbnail with empty second value
+Content-Type
+    [image/jpeg]
+thumbnailBase64
+    [AAAA]
+(normalized again: no changes)
+### tiff exif pages
+Content-Type
+    [image/tiff]
+image:exif:PageCount
+    [3]
+(normalized again: no changes)
+### tiff pages
+Content-Type
+    [image/tiff]
+image:tiff:NumPages
+    [3]
+(normalized again: no changes)
+### tika 3 and 4 keys
+Content-Type
+    [text/plain]
+resourceName
+    [new.txt]
+    [old.txt]
+(normalized again: no changes)
+### tika 3 keys
+Content-Type
+    [video/x-flv]
+X-TIKA:Parsed-By
+    [a.Parser]
+X-TIKA:ipedtest
+    [kept]
+embeddedRelationshipId
+    [rel1]
+resourceName
+    [video.flv]
+video:NER_PERSON
+    [Fulano]
+video:duration
+    [36.9]
+(normalized again: no changes)
+### tika 4 audio keys
+Content-Type
+    [audio/mpeg]
+audio:ipedtest
+    [audio value]
+audio:xmpDM:artist
+    [Artist]
+(normalized again: no changes)
+### tika 4 keys
+Content-Type
+    [video/x-flv]
+X-TIKA:Parsed-By
+    [a.Parser]
+    [b.Parser]
+X-TIKA:digest:SHA256
+    [00ff]
+embeddedRelationshipId
+    [rel1]
+resourceName
+    [video.flv]
+tk:ipedtest-unknown
+    [unknown]
+video:NER_PERSON
+    [Fulano]
+video:duration
+    [36.9]
+video:ipedtest
+    [html value]
+    [mp4 value]
+video:pdf:foundNonAdobeExtensionName
+    [ext]
+(normalized again: no changes)
+### video before audio
+Content-Type
+    [audio/mp4]
+Indexer-Content-Type
+    [video/mp4]
+common:dc:title
+    [Sample Title]
+resourceName
+    [sample.ext]
+ufed:ipedSample
+    [sample ufed]
+video:ipedSample
+    [sample value]
+video:name
+    [sample name]
+(normalized again: no changes)
+### video by indexer content type
+Content-Type
+    [application/octet-stream]
+Indexer-Content-Type
+    [video/x-msvideo]
+common:dc:title
+    [Sample Title]
+resourceName
+    [sample.ext]
+ufed:ipedSample
+    [sample ufed]
+video:ipedSample
+    [sample value]
+video:name
+    [sample name]
+(normalized again: no changes)
+### video dimensions in pixels
+Content-Type
+    [video/mp4]
+video:Height
+    [1080 pixels]
+video:Width
+    [1920 pixels]
+(normalized again: no changes)
