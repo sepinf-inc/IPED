@@ -27,12 +27,14 @@ import java.util.List;
 import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.io.TikaInputStream;
+import org.apache.tika.metadata.DublinCore;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.parser.html.HtmlMapper;
 import org.apache.tika.parser.html.JSoupParser;
 import org.apache.tika.parser.html.IdentityHtmlMapper;
 import org.apache.tika.parser.xml.DcXMLParser;
+import org.apache.tika.sax.ContentHandlerDecorator;
 import org.apache.tika.utils.XMLReaderUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -57,6 +59,17 @@ public class XMLParser extends DcXMLParser {
 
     private static final long serialVersionUID = 1L;
     private static final Logger LOGGER = LoggerFactory.getLogger(XMLParser.class);
+
+    /**
+     * Maximum number of Dublin Core elements read from a file. Files with many
+     * records, like OAI-PMH lists and feeds, would put all their values in the
+     * metadata of a single item.
+     */
+    static final int MAX_DUBLIN_CORE_ELEMENTS = 1000;
+
+    private static class LimitReachedException extends SAXException {
+        private static final long serialVersionUID = 1L;
+    }
     private JSoupParser htmlParser = new JSoupParser();
     private RawStringParser rawParser = new RawStringParser();
 
@@ -96,12 +109,26 @@ public class XMLParser extends DcXMLParser {
      * Reads the Dublin Core elements with a namespace aware XML parser: the HTML
      * parser used for the text does not keep the namespaces, so the handlers of
      * {@link DcXMLParser} never match its events. A malformed file keeps the
-     * elements read before the error.
+     * elements read before the error, and the reading stops after
+     * {@link #MAX_DUBLIN_CORE_ELEMENTS} elements.
      */
     private void parseDublinCore(InputStream is, Metadata metadata, ParseContext context) {
         Metadata dublinCore = new Metadata();
         try {
-            XMLReaderUtils.parseSAX(is, getContentHandler(new DefaultHandler(), dublinCore, context), context);
+            ContentHandler handler = getContentHandler(new DefaultHandler(), dublinCore, context);
+            XMLReaderUtils.parseSAX(is, new ContentHandlerDecorator(handler) {
+                private int elements;
+
+                @Override
+                public void endElement(String uri, String localName, String name) throws SAXException {
+                    super.endElement(uri, localName, name);
+                    if (DublinCore.NAMESPACE_URI_DC.equals(uri) && ++elements >= MAX_DUBLIN_CORE_ELEMENTS) {
+                        throw new LimitReachedException();
+                    }
+                }
+            }, context);
+        } catch (LimitReachedException e) {
+            LOGGER.debug("Limit of Dublin Core elements reached");
         } catch (IOException | SAXException | TikaException e) {
             LOGGER.debug("Error reading the Dublin Core elements: {}", e.toString());
         }

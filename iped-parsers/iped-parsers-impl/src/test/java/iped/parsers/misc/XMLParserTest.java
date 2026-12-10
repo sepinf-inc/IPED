@@ -105,4 +105,22 @@ public class XMLParserTest extends TestCase {
         assertNull(metadata.get(TikaCoreProperties.CREATOR));
     }
 
+    @Test
+    public void testDublinCoreElementsLimit() throws Exception {
+        // files with many records do not put all their values in a single item
+        StringBuilder xml = new StringBuilder("<list xmlns:dc=\"http://purl.org/dc/elements/1.1/\">");
+        for (int i = 0; i < XMLParser.MAX_DUBLIN_CORE_ELEMENTS + 500; i++) {
+            xml.append("<dc:subject>Subject ").append(i).append("</dc:subject>");
+        }
+        xml.append("</list>");
+        Metadata metadata = new Metadata();
+        ContentHandler handler = new BodyContentHandler(-1);
+        try (TikaInputStream stream = TikaInputStream.get(xml.toString().getBytes(StandardCharsets.UTF_8))) {
+            new XMLParser().parse(stream, handler, metadata, new ParseContext());
+        }
+        assertEquals(XMLParser.MAX_DUBLIN_CORE_ELEMENTS, metadata.getValues(TikaCoreProperties.SUBJECT).length);
+        // the text is not limited
+        assertTrue(handler.toString().contains("Subject " + (XMLParser.MAX_DUBLIN_CORE_ELEMENTS + 499)));
+    }
+
 }
