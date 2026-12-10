@@ -53,6 +53,7 @@ import org.apache.poi.util.ReplacingInputStream;
 import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
+import org.apache.tika.extractor.EmbeddedDocumentUtil;
 import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.HttpHeaders;
@@ -197,7 +198,7 @@ public class RFC822Parser extends AbstractParser {
             // retorna parser para modo recursivo
             parser.setRecurse();
 
-            EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class, embeddedParser);
+            EmbeddedDocumentExtractor extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
             IItemSearcher searcher = context.get(IItemSearcher.class);
 
             // use a different metadata object
