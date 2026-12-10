@@ -58,11 +58,22 @@
             <artifactId>bcmail-jdk18on</artifactId>
             <version>${bouncycastle.version}</version>
         </dependency>
+        <!-- encoding detectors that are not part of the standard package since Tika 4 -->
+        <dependency>
+            <groupId>org.apache.tika</groupId>
+            <artifactId>tika-encoding-detector-icu4j</artifactId>
+            <version>${tika.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.tika</groupId>
+            <artifactId>tika-encoding-detector-universal</artifactId>
+            <version>${tika.version}</version>
+        </dependency>
 		<dependency>
             <groupId>org.apache.tika</groupId>
             <artifactId>tika-parsers-standard-package</artifactId>
-            <!-- workaround while tika 2.4.2 is not released-->
-            <version>2.4.0-p1</version>
+            <version>${tika.version}</version>
+            <type>pom</type>
             <exclusions>
         		<exclusion>
           			<groupId>com.drewnoakes</groupId>
@@ -76,11 +87,6 @@
                     <groupId>xml-apis</groupId>
                     <artifactId>xml-apis</artifactId>
                 </exclusion>
-                <!-- workaround while tika 2.4.2 is not released-->
-                <exclusion>
-          			<groupId>org.apache.tika</groupId>
-    				<artifactId>tika-parser-image-module</artifactId>
-        		</exclusion>
         		<exclusion>
                     <groupId>commons-logging</groupId>
                     <artifactId>commons-logging</artifactId>
@@ -102,6 +108,12 @@
                     <artifactId>bcmail-jdk15on</artifactId>
                 </exclusion>
         	</exclusions>
+        </dependency>
+        <!-- used by IndentityHtmlParser: Tika replaced it by jsoup in version 3.0 -->
+        <dependency>
+            <groupId>org.ccil.cowan.tagsoup</groupId>
+            <artifactId>tagsoup</artifactId>
+            <version>1.2.1</version>
         </dependency>
         <dependency>
             <groupId>com.googlecode.plist</groupId>

@@ -44,9 +44,9 @@
         <tools.windows.skip>true</tools.windows.skip>
 
         <!--dependencies-->
-        <tika.version>2.4.0</tika.version><!-- SyncMetadata change done in commit b673cf4 can be reverted when version is upgraded to include solution of https://issues.apache.org/jira/browse/TIKA-4126 -->
-        <tika.core.version>2.4.0-p1</tika.core.version>
-        <pdfbox.version>2.0.27</pdfbox.version>
+        <tika.version>4.3.0</tika.version><!-- SyncMetadata change done in commit b673cf4 can be reverted when version is upgraded to include solution of https://issues.apache.org/jira/browse/TIKA-4126 -->
+        <tika.core.version>4.3.0</tika.core.version>
+        <pdfbox.version>3.0.8</pdfbox.version>
         <lucene.version>10.6.0</lucene.version>
         <sleuthkit.version>4.15.0.p3</sleuthkit.version>
         <libreoffice.version>7.2.2</libreoffice.version>

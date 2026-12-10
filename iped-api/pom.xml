@@ -21,6 +21,11 @@
             <artifactId>tika-core</artifactId>
             <version>${tika.core.version}</version>
         </dependency>
+        <dependency>
+            <groupId>org.apache.tika</groupId>
+            <artifactId>tika-serialization</artifactId>
+            <version>${tika.version}</version>
+        </dependency>
     </dependencies>
     
     <build>

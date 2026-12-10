@@ -447,6 +447,8 @@
                             <overWriteSnapshots>false</overWriteSnapshots>
                             <overWriteIfNewer>true</overWriteIfNewer>
                             <excludeScope>provided</excludeScope>
+                            <!-- tika-parsers-standard-package has no jar since Tika 4 -->
+                            <excludeTypes>pom</excludeTypes>
                         </configuration>
                     </execution>
                 </executions>
