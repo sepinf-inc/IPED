@@ -1,6 +1,7 @@
 package iped.parsers.database;
 
 import iped.utils.CharsetUtil;
+import iped.utils.ProcessUtil;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.ByteArrayInputStream;
@@ -24,6 +25,8 @@ import org.apache.tika.extractor.EmbeddedDocumentExtractor;
 import org.apache.tika.extractor.EmbeddedDocumentUtil;
 import org.apache.tika.io.TemporaryResources;
 import org.apache.tika.io.TikaInputStream;
+import org.apache.tika.utils.FileProcessResult;
+import org.apache.tika.utils.ProcessUtils;
 import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
@@ -71,10 +74,9 @@ public class EDBParser extends AbstractParser {
         synchronized (this.getClass()) {
             if (!tested)
                 try {
-                    String[] cmd = { TOOL_PATH + TOOL_NAME, "-V" }; //$NON-NLS-1$
-                    Process p = Runtime.getRuntime().exec(cmd);
-                    p.waitFor();
-                    if (p.exitValue() != 0)
+                    String[] cmd = { TOOL_PATH + TOOL_NAME, "-V" };
+                    FileProcessResult result = ProcessUtils.execute(new ProcessBuilder(cmd), ProcessUtil.CHECK_TIMEOUT_MILLIS, 0, 0);
+                    if (result.getExitValue() != 0)
                         throw new Exception();
 
                 } catch (Exception e) {

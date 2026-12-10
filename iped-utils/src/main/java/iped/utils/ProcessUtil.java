@@ -38,6 +38,22 @@ public class ProcessUtil {
     private static final int KILL_TIMEOUT_SECONDS = 10;
 
     /**
+     * Timeout of quick commands whose result is just an exit code or a small
+     * output, like the ones testing if an external tool is installed or reading its
+     * version. Not for commands processing evidence content.
+     * <p>
+     * Long on purpose: these commands end in less than a second, but a tool taken
+     * as missing is not used in the whole processing, so a slow start of a loaded
+     * machine must not be confused with a command that never ends.
+     */
+    public static final long CHECK_TIMEOUT_MILLIS = 300_000;
+
+    /**
+     * Maximum number of characters kept from the output of those quick commands.
+     */
+    public static final int CHECK_MAX_OUTPUT = 1 << 20;
+
+    /**
      * Splits a command line exactly like the deprecated
      * {@link Runtime#exec(String)} does: on whitespace (space, tab, new line,
      * carriage return and form feed), with no quoting support. Useful to replace

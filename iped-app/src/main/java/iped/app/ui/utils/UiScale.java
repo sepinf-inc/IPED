@@ -1,24 +1,24 @@
 package iped.app.ui.utils;
 
-import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardOpenOption;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.SystemUtils;
+import org.apache.tika.utils.FileProcessResult;
+import org.apache.tika.utils.ProcessUtils;
 
+import iped.utils.ProcessUtil;
 import iped.utils.UTF8Properties;
 
 public class UiScale {
@@ -84,22 +84,15 @@ public class UiScale {
 
     private static Double getXftDpi() {
         try {
-            Process process = new ProcessBuilder("xrdb", "-query").redirectErrorStream(true).start();
-            List<String> lines;
-            try (BufferedReader reader = new BufferedReader(
-                    new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
-                lines = reader.lines().collect(Collectors.toList());
-            }
-            if (!process.waitFor(XRDB_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
-                process.destroyForcibly();
+            // the output is read as UTF-8
+            FileProcessResult result = ProcessUtils.execute(new ProcessBuilder("xrdb", "-query").redirectErrorStream(true),
+                    TimeUnit.SECONDS.toMillis(XRDB_TIMEOUT_SECONDS), ProcessUtil.CHECK_MAX_OUTPUT, 0);
+            if (result.isTimeout() || Thread.currentThread().isInterrupted()) {
                 return null;
             }
-            return parseXftDpi(lines);
+            return parseXftDpi(Arrays.asList(result.getStdout().split("\n")));
         } catch (IOException e) {
             // xrdb not installed
-            return null;
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
             return null;
         }
     }

@@ -27,6 +27,8 @@ import java.util.Set;
 import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.io.TikaInputStream;
+import org.apache.tika.utils.FileProcessResult;
+import org.apache.tika.utils.ProcessUtils;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.mime.MediaType;
 import org.apache.tika.parser.AbstractParser;
@@ -39,6 +41,7 @@ import org.xml.sax.SAXException;
 
 import iped.parsers.util.Util;
 import iped.utils.IOUtil;
+import iped.utils.ProcessUtil;
 
 /**
  * Parser para históricos index.dat do Internet Explorer 9 e anteriores. Utiliza
@@ -72,11 +75,9 @@ public class IndexDatParser extends AbstractParser {
         synchronized (this.getClass()) {
             if (!tested)
                 try {
-                    String[] cmd = { TOOL_PATH + TOOL_NAME, "-V" }; //$NON-NLS-1$
-                    Process p = Runtime.getRuntime().exec(cmd);
-                    IOUtil.ignoreErrorStream(p);
-                    IOUtil.ignoreInputStream(p);
-                    if (p.waitFor() != 0)
+                    String[] cmd = { TOOL_PATH + TOOL_NAME, "-V" };
+                    FileProcessResult result = ProcessUtils.execute(new ProcessBuilder(cmd), ProcessUtil.CHECK_TIMEOUT_MILLIS, 0, 0);
+                    if (result.getExitValue() != 0)
                         throw new Exception();
 
                 } catch (Exception e) {
