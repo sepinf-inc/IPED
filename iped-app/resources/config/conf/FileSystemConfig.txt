@@ -22,7 +22,7 @@ minOrphanSizeToIgnore = -1
 # Size in bytes of the unallocated space segments. In cases where the carving of videos is important,
 # it may be useful to increase this value to minimize missing items that cross segment boundaries,
 # but processing may take longer if this value is too large.
-unallocatedFragSize = 1073741824
+unallocatedFragSize = 1G
 
 # Ignores HFS+ hard links pointing to items already processed. The hard links are added to the case,
 # but their content is not processed (indexed, expanded, carved, etc.).

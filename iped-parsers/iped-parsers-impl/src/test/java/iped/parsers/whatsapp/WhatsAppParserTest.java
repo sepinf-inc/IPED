@@ -14,6 +14,7 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Date;
 import java.util.List;
 
 import org.apache.tika.exception.TikaException;
@@ -29,6 +30,7 @@ import iped.data.IItemReader;
 import iped.parsers.standard.StandardParser;
 import iped.parsers.util.ConversationConstants;
 import iped.parsers.util.ItemInfo;
+import iped.properties.ExtraProperties;
 import iped.search.IItemSearcher;
 
 public class WhatsAppParserTest extends AbstractPkgTest {
@@ -328,5 +330,29 @@ public class WhatsAppParserTest extends AbstractPkgTest {
         assertTrue(WhatsAppParser.isBackupDatabase(dir + "msgstore.db.crypt15>>msgstore.db"));
         // a folder named like a backup does not make the main database a backup
         assertFalse(WhatsAppParser.isBackupDatabase("/extraction/msgstore-2023-10-03/data/data/com.whatsapp/databases/msgstore.db"));
+    }
+
+    @Test
+    public void testEditedMessageGetsEditMetadata() {
+        iped.parsers.whatsapp.Message m = new iped.parsers.whatsapp.Message();
+        Date editDate = new Date(1_700_000_000_000L);
+        m.setEditTimeStamp(editDate);
+        Metadata meta = new Metadata();
+
+        WhatsAppParser.addEditMetadata(meta, m);
+
+        assertEquals("true", meta.get(ExtraProperties.COMMUNICATION_IS_EDITED));
+        assertEquals(editDate, meta.getDate(ExtraProperties.COMMUNICATION_EDIT_DATE));
+    }
+
+    @Test
+    public void testNotEditedMessageHasNoEditMetadata() {
+        iped.parsers.whatsapp.Message m = new iped.parsers.whatsapp.Message();
+        Metadata meta = new Metadata();
+
+        WhatsAppParser.addEditMetadata(meta, m);
+
+        assertNull(meta.get(ExtraProperties.COMMUNICATION_IS_EDITED));
+        assertNull(meta.get(ExtraProperties.COMMUNICATION_EDIT_DATE));
     }
 }

@@ -15,11 +15,6 @@ jobs:
 
     runs-on: ubuntu-26.04
 
-    env:
-      # Latest Maven 3 release. The runner image has an older one, and the Maven repository
-      # cache saved by one Maven version is not fully reused by another.
-      MAVEN_VERSION: 3.10.1
-
     steps:
     - uses: actions/checkout@v7
 
@@ -33,13 +28,25 @@ jobs:
         # like the Maven repository below, only pushes to master save the JDK cache
         cache-read-only: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/master') }}
 
+    - name: Restore Maven
+      # the distribution downloaded by the Maven Wrapper (mvnw)
+      id: mvnw
+      uses: actions/cache/restore@v6
+      with:
+        path: ~/.m2/wrapper
+        key: maven-wrapper-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}
+
     - name: Set up Maven
-      run: |
-        url="https://repo1.maven.org/maven2/org/apache/maven/apache-maven/$MAVEN_VERSION/apache-maven-$MAVEN_VERSION-bin.tar.gz"
-        curl -fsSL --retry 3 -o "$RUNNER_TEMP/maven.tar.gz" "$url"
-        echo "$(curl -fsSL --retry 3 "$url.sha512")  $RUNNER_TEMP/maven.tar.gz" | sha512sum -c -
-        tar -xzf "$RUNNER_TEMP/maven.tar.gz" -C "$RUNNER_TEMP"
-        echo "$RUNNER_TEMP/apache-maven-$MAVEN_VERSION/bin" >> "$GITHUB_PATH"
+      # the wrapper downloads the Maven version set in .mvn/wrapper/maven-wrapper.properties, if not cached
+      run: ./mvnw -v
+
+    - name: Save Maven
+      # like the Maven repository below, only pushes to master save the cache
+      if: steps.mvnw.outputs.cache-hit != 'true' && github.event_name == 'push' && github.ref == 'refs/heads/master'
+      uses: actions/cache/save@v6
+      with:
+        path: ~/.m2/wrapper
+        key: ${{ steps.mvnw.outputs.cache-primary-key }}
 
     - name: Restore Maven repository
       # Restore and save are split so a partial repository is cached even when
@@ -116,7 +123,7 @@ jobs:
     - name: Print tool versions
       run: |
         source "$RUNNER_TEMP/venv/bin/activate"
-        java -version; mvn -v; python --version; python -c 'import importlib.metadata as m; print("jep", m.version("jep"))'
+        java -version; ./mvnw -v; python --version; python -c 'import importlib.metadata as m; print("jep", m.version("jep"))'
         pffexport -V | head -1; esedbexport -V | head -1; msiecfexport -V | head -1
         tesseract --version | head -1
 
@@ -127,7 +134,7 @@ jobs:
         # --fail-at-end: keep building the modules that do not depend on a failed one.
         # requestTimeout: give up on a remote repository that stops answering after 1 minute
         # (default 30 minutes; both names are set, as the property was renamed in Maven Resolver 2).
-        mvn -B -ntp --fail-at-end \
+        ./mvnw -B -ntp --fail-at-end \
           -Daether.connector.requestTimeout=60000 -Daether.transport.http.requestTimeout=60000 \
           package --file pom.xml
 
@@ -154,17 +161,3 @@ jobs:
         path: iped-snapshot-${{ github.sha }}.tar.gz
         # uploads the tar.gz itself, named after the file, instead of a zip with it inside
         archive: false
-
-  build-java11:
-    name: build-java11
-    runs-on: ubuntu-latest
-    steps:
-      - name: Bypass legacy check
-        run: echo "Java 11 check bypassed during migration to Java 25"
-
-  build-java14:
-    name: build-java14
-    runs-on: ubuntu-latest
-    steps:
-      - name: Bypass legacy check
-        run: echo "Java 14 check bypassed during migration to Java 25"
