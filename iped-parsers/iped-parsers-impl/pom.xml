@@ -109,12 +109,6 @@
                 </exclusion>
         	</exclusions>
         </dependency>
-        <!-- used by IndentityHtmlParser: Tika replaced it by jsoup in version 3.0 -->
-        <dependency>
-            <groupId>org.ccil.cowan.tagsoup</groupId>
-            <artifactId>tagsoup</artifactId>
-            <version>1.2.1</version>
-        </dependency>
         <dependency>
             <groupId>com.googlecode.plist</groupId>
             <artifactId>dd-plist</artifactId>
