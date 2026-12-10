@@ -246,20 +246,36 @@ public class PackageParser extends AbstractParser {
             throw new TikaException("Parsing Interrupted"); //$NON-NLS-1$
     }
 
-    private void parseZipFile(InputStream stream, XHTMLContentHandler xhtml, ParseContext context,
+    private void parseZipFile(TikaInputStream stream, XHTMLContentHandler xhtml, ParseContext context,
             TemporaryResources tmp, HashSet<String> parentMap, List<String> zipSubitemList, boolean isCarved,
             BooleanWrapper encrypted, String encoding) throws IOException, SAXException, TikaException {
+
+        if (stream.hasFile()) {
+            // the stream is already backed by a file, which is read directly without
+            // copying it and whatever the position of the stream is
+            try (ZipFile zipFile = new ZipFile(stream.getFile(), encoding)) {
+                parseZipFile(zipFile, xhtml, context, parentMap, zipSubitemList, isCarved, encrypted);
+            }
+            return;
+        }
 
         try (InputStream is = getNewInputStream(new CloseShieldInputStream(stream), context);
                 ZipFile zipFile = new ZipFile(TikaInputStream.get(is, tmp, null).getFile(), encoding)) {
 
-            EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class);
-            Enumeration<ZipArchiveEntry> entries = zipFile.getEntries();
-            while (entries.hasMoreElements()) {
-                ZipArchiveEntry zipEntry = entries.nextElement();
-                EntryInputStreamFactory factory = getEISFactory(zipFile, zipEntry);
-                handleEntry(factory, zipEntry, isCarved, encrypted, parentMap, zipSubitemList, context, extractor, xhtml);
-            }
+            parseZipFile(zipFile, xhtml, context, parentMap, zipSubitemList, isCarved, encrypted);
+        }
+    }
+
+    private void parseZipFile(ZipFile zipFile, XHTMLContentHandler xhtml, ParseContext context,
+            HashSet<String> parentMap, List<String> zipSubitemList, boolean isCarved, BooleanWrapper encrypted)
+            throws IOException, SAXException, TikaException {
+
+        EmbeddedDocumentExtractor extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
+        Enumeration<ZipArchiveEntry> entries = zipFile.getEntries();
+        while (entries.hasMoreElements()) {
+            ZipArchiveEntry zipEntry = entries.nextElement();
+            EntryInputStreamFactory factory = getEISFactory(zipFile, zipEntry);
+            handleEntry(factory, zipEntry, isCarved, encrypted, parentMap, zipSubitemList, context, extractor, xhtml);
         }
     }
 
@@ -419,14 +435,10 @@ public class PackageParser extends AbstractParser {
         if (entry.isDirectory())
             entrydata.set(ExtraProperties.EMBEDDED_FOLDER, "true"); //$NON-NLS-1$
         if (extractor.shouldParseEmbedded(entrydata, context)) {
-            // For detectors to work, we need a mark/reset supporting
-            // InputStream, so wrap with a TikaInputStream
-            TemporaryResources tmp = new TemporaryResources();
+            // the stream is wrapped with a TikaInputStream, which supports the mark/reset
+            // needed by detectors, and its temporary files are deleted at the end
             try (InputStream is = factory.getInputStream()) {
-                TikaInputStream tis = TikaInputStream.get(is, tmp, null);
-                EmbeddedDocuments.parseEmbedded(extractor, tis, xhtml, entrydata, context, true);
-            } finally {
-                tmp.dispose();
+                EmbeddedDocuments.parseEmbedded(extractor, is, xhtml, entrydata, context, true);
             }
         }
     }
