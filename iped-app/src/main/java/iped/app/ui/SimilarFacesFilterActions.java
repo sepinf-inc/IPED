@@ -4,7 +4,6 @@ import java.awt.Color;
 import java.awt.Dialog;
 import java.awt.Frame;
 import java.awt.image.BufferedImage;
-import java.io.BufferedInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
@@ -35,6 +34,7 @@ import javax.swing.filechooser.FileFilter;
 import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.mime.MediaType;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.parser.ParseContext;
 import org.xml.sax.SAXException;
 
@@ -111,7 +111,7 @@ public class SimilarFacesFilterActions {
                 newSimilarFacesRefItem.setInputStreamFactory(new FileInputStreamFactory(file.toPath()));
 
                 // populates tif orientation if rotated
-                try (BufferedInputStream bis = new BufferedInputStream(Files.newInputStream(file.toPath()))) {
+                try (TikaInputStream bis = TikaInputStream.get(file.toPath())) {
                     App.get().getAutoParser().parse(bis, new IgnoreContentHandler(),
                             newSimilarFacesRefItem.getMetadata(), new ParseContext());
                 } catch (IOException | SAXException | TikaException e2) {

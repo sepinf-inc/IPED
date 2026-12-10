@@ -27,6 +27,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.ThreadFactory;
 
 import org.apache.tika.io.TikaInputStream;
+import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.mime.MediaType;
 import org.apache.tika.parser.AutoDetectParser;
@@ -136,7 +137,7 @@ public class ParsingReader extends Reader {
         if (this.stream.hasLength()) {
             length = this.stream.getLength();
         } else {
-            String lengthStr = metadata.get(Metadata.CONTENT_LENGTH);
+            String lengthStr = metadata.get(HttpHeaders.CONTENT_LENGTH);
             if (lengthStr != null) {
                 length = Long.parseLong(lengthStr);
             }

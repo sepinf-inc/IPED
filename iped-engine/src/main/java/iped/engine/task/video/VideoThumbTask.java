@@ -47,6 +47,7 @@ import javax.imageio.stream.ImageInputStream;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.IOUtils;
 import org.apache.tika.metadata.Metadata;
+import org.apache.tika.metadata.TIFF;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.metadata.XMP;
 import org.apache.tika.metadata.XMPDM;
@@ -519,8 +520,8 @@ public class VideoThumbTask extends ThumbTask {
             metadata.set(XMPDM.DURATION.getName(), Double.toString(duration / 1000)); // $NON-NLS-1$
         Dimension d = r.getDimension();
         if (d != null) {
-            metadata.set(Metadata.IMAGE_WIDTH.getName(), Integer.toString(d.width)); // $NON-NLS-1$
-            metadata.set(Metadata.IMAGE_LENGTH.getName(), Integer.toString(d.height)); // $NON-NLS-1$
+            metadata.set(TIFF.IMAGE_WIDTH.getName(), Integer.toString(d.width)); // $NON-NLS-1$
+            metadata.set(TIFF.IMAGE_LENGTH.getName(), Integer.toString(d.height)); // $NON-NLS-1$
         }
         int rot = r.getRotation();
         if (rot > 0) {
@@ -532,7 +533,7 @@ public class VideoThumbTask extends ThumbTask {
             if ("location".equals(key)) {
                 iso6709Converter.populateLocation(metadata, meta.getValue());
             } else {
-                metadata.add(key, meta.getValue());
+                metadata.addTrusted(key, meta.getValue());
             }
         }
 

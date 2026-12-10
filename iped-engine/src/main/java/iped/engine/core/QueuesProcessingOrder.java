@@ -127,7 +127,7 @@ public class QueuesProcessingOrder {
     private static synchronized void setMediaRegistry() {
 
         if (mediaRegistry == null) {
-            mediaRegistry = TikaManager.getTikaConfig().getMediaTypeRegistry();
+            mediaRegistry = TikaManager.getMediaTypeRegistry();
         }
 
         // also install python parsers mediaType queue order
