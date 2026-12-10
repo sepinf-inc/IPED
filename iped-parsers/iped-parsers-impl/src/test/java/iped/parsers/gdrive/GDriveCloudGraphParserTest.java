@@ -1,9 +1,10 @@
 package iped.parsers.gdrive;
 
 import java.io.IOException;
-import java.io.InputStream;
 
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
+import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.sax.BodyContentHandler;
@@ -15,8 +16,8 @@ import junit.framework.TestCase;
 
 public class GDriveCloudGraphParserTest extends TestCase {
 
-    private static InputStream getStream(String name) {
-        return Thread.currentThread().getContextClassLoader().getResourceAsStream(name);
+    private static TikaInputStream getStream(String name) {
+        return TikaInputStream.get(Thread.currentThread().getContextClassLoader().getResourceAsStream(name));
     }
 
     @Test
@@ -24,11 +25,11 @@ public class GDriveCloudGraphParserTest extends TestCase {
 
         GDriveCloudGraphParser parser = new GDriveCloudGraphParser();
         Metadata metadata = new Metadata();
-        metadata.add(Metadata.CONTENT_TYPE, GDriveCloudGraphParser.GDRIVE_CLOUD_GRAPH.toString());
+        metadata.add(HttpHeaders.CONTENT_TYPE, GDriveCloudGraphParser.GDRIVE_CLOUD_GRAPH.toString());
         ContentHandler handler = new BodyContentHandler(10000000);
         ParseContext context = new ParseContext();
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_cloudGraph.db")) {
+        try (TikaInputStream stream = getStream("test-files/test_cloudGraph.db")) {
             parser.parse(stream, handler, metadata, context);
 
             String hts = handler.toString();

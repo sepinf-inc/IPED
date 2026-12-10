@@ -11,7 +11,6 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.TreeMap;
@@ -26,7 +25,10 @@ import javax.imageio.metadata.IIOMetadataNode;
 import javax.imageio.stream.ImageOutputStream;
 
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
+import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
+import org.apache.tika.metadata.TIFF;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.parser.Parser;
 import org.apache.tika.parser.image.ImageParser;
@@ -42,9 +44,9 @@ public class PngImageParserTest {
     @Test
     public void testValidPng() throws Exception {
         Metadata metadata = parse(new PngImageParser(), resource("test-files/test_lenaPng.png"));
-        assertEquals("512", metadata.get(Metadata.IMAGE_WIDTH));
-        assertEquals("512", metadata.get(Metadata.IMAGE_LENGTH));
-        assertEquals("8 8 8", metadata.get(Metadata.BITS_PER_SAMPLE));
+        assertEquals("512", metadata.get(TIFF.IMAGE_WIDTH));
+        assertEquals("512", metadata.get(TIFF.IMAGE_LENGTH));
+        assertEquals("8 8 8", metadata.get(TIFF.BITS_PER_SAMPLE));
         assertNull(metadata.get(PngImageParser.METADATA_RECOVERED));
     }
 
@@ -71,16 +73,16 @@ public class PngImageParserTest {
     public void testDamagedPngFileMetadataRecovered() throws Exception {
         Metadata metadata = parse(new PngImageParser(), resource(DAMAGED_PNG));
         assertEquals("true", metadata.get(PngImageParser.METADATA_RECOVERED));
-        assertEquals("842", metadata.get(Metadata.IMAGE_WIDTH));
-        assertEquals("244", metadata.get(Metadata.IMAGE_LENGTH));
-        assertEquals("8 8 8", metadata.get(Metadata.BITS_PER_SAMPLE));
+        assertEquals("842", metadata.get(TIFF.IMAGE_WIDTH));
+        assertEquals("244", metadata.get(TIFF.IMAGE_LENGTH));
+        assertEquals("8 8 8", metadata.get(TIFF.BITS_PER_SAMPLE));
         assertEquals("width=842, height=244, bitDepth=8, colorType=RGB, compressionMethod=deflate, "
-                + "filterMethod=adaptive, interlaceMethod=none", metadata.get("IHDR"));
-        assertEquals("pixelsPerUnitXAxis=8661, pixelsPerUnitYAxis=8661, unitSpecifier=meter", metadata.get("pHYs"));
+                + "filterMethod=adaptive, interlaceMethod=none", metadata.get("img:IHDR"));
+        assertEquals("pixelsPerUnitXAxis=8661, pixelsPerUnitYAxis=8661, unitSpecifier=meter", metadata.get("img:pHYs"));
         assertEquals("whitePointX=31270, whitePointY=32900, redX=64000, redY=33000, greenX=30000, "
-                + "greenY=60000, blueX=15000, blueY=6000", metadata.get("cHRM"));
-        assertEquals("45455", metadata.get("gAMA"));
-        assertEquals("Perceptual", metadata.get("sRGB"));
+                + "greenY=60000, blueX=15000, blueY=6000", metadata.get("img:cHRM"));
+        assertEquals("45455", metadata.get("img:gAMA"));
+        assertEquals("Perceptual", metadata.get("img:sRGB"));
     }
 
     /**
@@ -107,7 +109,7 @@ public class PngImageParserTest {
     }
 
     private static byte[] resource(String name) throws IOException {
-        try (InputStream is = PngImageParserTest.class.getClassLoader().getResourceAsStream(name)) {
+        try (TikaInputStream is = TikaInputStream.get(PngImageParserTest.class.getClassLoader().getResourceAsStream(name))) {
             assertNotNull("missing test resource " + name, is);
             return is.readAllBytes();
         }
@@ -147,9 +149,9 @@ public class PngImageParserTest {
             int phys = indexOfChunk(png, "pHYs");
             Metadata metadata = parse(new PngImageParser(), Arrays.copyOf(png, phys + 10));
             assertEquals("true", metadata.get(PngImageParser.METADATA_RECOVERED));
-            assertEquals(String.valueOf(WIDTH), metadata.get(Metadata.IMAGE_WIDTH));
-            assertEquals(String.valueOf(HEIGHT), metadata.get(Metadata.IMAGE_LENGTH));
-            assertNull(metadata.get("pHYs"));
+            assertEquals(String.valueOf(WIDTH), metadata.get(TIFF.IMAGE_WIDTH));
+            assertEquals(String.valueOf(HEIGHT), metadata.get(TIFF.IMAGE_LENGTH));
+            assertNull(metadata.get("img:pHYs"));
         }
     }
 
@@ -196,8 +198,8 @@ public class PngImageParserTest {
 
     private static Metadata parse(Parser parser, byte[] data) throws Exception {
         Metadata metadata = new Metadata();
-        metadata.set(Metadata.CONTENT_TYPE, "image/png");
-        parser.parse(new ByteArrayInputStream(data), new DefaultHandler(), metadata, new ParseContext());
+        metadata.set(HttpHeaders.CONTENT_TYPE, "image/png");
+        parser.parse(TikaInputStream.get(data), new DefaultHandler(), metadata, new ParseContext());
         return metadata;
     }
 

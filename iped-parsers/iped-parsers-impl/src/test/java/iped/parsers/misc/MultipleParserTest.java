@@ -1,10 +1,12 @@
 package iped.parsers.misc;
 
 import java.io.IOException;
-import java.io.InputStream;
 
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
+import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
+import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.parser.executable.ExecutableParser;
 import org.apache.tika.sax.BodyContentHandler;
@@ -13,13 +15,12 @@ import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
 
 import iped.parsers.standard.RawStringParser;
-import iped.properties.ExtraProperties;
 import junit.framework.TestCase;
 
 public class MultipleParserTest extends TestCase {
 
-    private static InputStream getStream(String name) {
-        return Thread.currentThread().getContextClassLoader().getResourceAsStream(name);
+    private static TikaInputStream getStream(String name) {
+        return TikaInputStream.get(Thread.currentThread().getContextClassLoader().getResourceAsStream(name));
     }
 
     @Test
@@ -37,7 +38,7 @@ public class MultipleParserTest extends TestCase {
         parser.addParser(rawParser);
         parser.addSupportedTypes(exeParser.getSupportedTypes(context));
         parser.addSupportedTypes(rawParser.getSupportedTypes(context));
-        try (InputStream stream = getStream("test-files/test_arj310.exe")) {
+        try (TikaInputStream stream = getStream("test-files/test_arj310.exe")) {
             parser.parse(stream, handler, metadata, context);
 
             String hts = handler.toString();
@@ -49,12 +50,12 @@ public class MultipleParserTest extends TestCase {
             assertTrue(hts.contains("C:\\ARJ\\ -m -b -x"));
             assertTrue(hts.contains("ARJ32 v 3.10/Win32"));
 
-            assertEquals(ExecutableParser.class.getName(), metadata.getValues(ExtraProperties.TIKA_PARSER_USED)[0]);
-            assertEquals(RawStringParser.class.getName(), metadata.getValues(ExtraProperties.TIKA_PARSER_USED)[1]);
+            assertEquals(ExecutableParser.class.getName(), metadata.getValues(TikaCoreProperties.TIKA_PARSED_BY)[0]);
+            assertEquals(RawStringParser.class.getName(), metadata.getValues(TikaCoreProperties.TIKA_PARSED_BY)[1]);
             assertEquals("Little", metadata.get("machine:endian"));
             assertEquals("Windows", metadata.get("machine:platform"));
             assertEquals("32", metadata.get("machine:architectureBits"));
-            assertEquals("application/x-msdownload", metadata.get(Metadata.CONTENT_TYPE));
+            assertEquals("application/x-msdownload", metadata.get(HttpHeaders.CONTENT_TYPE));
 
         }
 

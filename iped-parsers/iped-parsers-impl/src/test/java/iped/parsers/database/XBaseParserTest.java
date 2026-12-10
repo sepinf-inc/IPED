@@ -3,9 +3,9 @@ package iped.parsers.database;
 import static org.junit.Assert.assertTrue;
 
 import java.io.IOException;
-import java.io.InputStream;
 
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.parser.Parser;
@@ -15,8 +15,8 @@ import org.xml.sax.SAXException;
 
 public class XBaseParserTest {
 
-    private static InputStream getStream(String name) {
-        return Thread.currentThread().getContextClassLoader().getResourceAsStream(name);
+    private static TikaInputStream getStream(String name) {
+        return TikaInputStream.get(Thread.currentThread().getContextClassLoader().getResourceAsStream(name));
     }
 
     @Test
@@ -28,7 +28,7 @@ public class XBaseParserTest {
         Metadata metadata = new Metadata();
         context.set(Parser.class, parser);
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_dbf.dbf")) {
+        try (TikaInputStream stream = getStream("test-files/test_dbf.dbf")) {
             parser.parse(stream, handler, metadata, context);
 
             String hts = handler.toString();
@@ -57,7 +57,7 @@ public class XBaseParserTest {
         BodyContentHandler handler = new BodyContentHandler();
         Metadata metadata = new Metadata();
         context.set(Parser.class, parser);
-        try (InputStream stream = getStream("test-files/test_dbf.dbf")) {
+        try (TikaInputStream stream = getStream("test-files/test_dbf.dbf")) {
             parser.parse(stream, handler, metadata, context);
 
             String hts = handler.toString();

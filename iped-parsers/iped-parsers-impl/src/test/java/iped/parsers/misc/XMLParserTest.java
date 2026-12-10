@@ -1,7 +1,7 @@
 package iped.parsers.misc;
 
-import java.io.InputStream;
 
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.sax.BodyContentHandler;
@@ -12,8 +12,8 @@ import junit.framework.TestCase;
 
 public class XMLParserTest extends TestCase {
 
-    private static InputStream getStream(String name) {
-        return Thread.currentThread().getContextClassLoader().getResourceAsStream(name);
+    private static TikaInputStream getStream(String name) {
+        return TikaInputStream.get(Thread.currentThread().getContextClassLoader().getResourceAsStream(name));
     }
 
     @Test
@@ -24,7 +24,7 @@ public class XMLParserTest extends TestCase {
         ContentHandler handler = new BodyContentHandler();
         ParseContext context = new ParseContext();
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_xml.xml");) {
+        try (TikaInputStream stream = getStream("test-files/test_xml.xml");) {
             parser.parse(stream, handler, metadata, context);
 
             String hts = handler.toString();
@@ -52,7 +52,7 @@ public class XMLParserTest extends TestCase {
         XMLParser parser = new XMLParser();
         ParseContext context = new ParseContext();
         ContentHandler handler = new BodyContentHandler();
-        try (InputStream stream = getStream("test-files/test_xml.xml")) {
+        try (TikaInputStream stream = getStream("test-files/test_xml.xml")) {
             parser.parse(stream, handler, metadata, context);
             final String expected = "Archim\u00E8de et Lius \u00E0 Ch\u00E2teauneuf testing chars en \u00E9t\u00E9";
             String hts = handler.toString();

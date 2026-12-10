@@ -1,9 +1,10 @@
 package iped.parsers.database;
 
 import java.io.IOException;
-import java.io.InputStream;
 
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
+import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.parser.ParseContext;
@@ -18,8 +19,8 @@ import junit.framework.TestCase;
 
 public class MSAccessParserTest extends TestCase {
 
-    private static InputStream getStream(String name) {
-        return Thread.currentThread().getContextClassLoader().getResourceAsStream(name);
+    private static TikaInputStream getStream(String name) {
+        return TikaInputStream.get(Thread.currentThread().getContextClassLoader().getResourceAsStream(name));
     }
 
     @Test
@@ -30,7 +31,7 @@ public class MSAccessParserTest extends TestCase {
         ContentHandler handler = new DefaultHandler();
         ParseContext context = new ParseContext();
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_mdb.mdb")) {
+        try (TikaInputStream stream = getStream("test-files/test_mdb.mdb")) {
             parser.parse(stream, handler, metadata, context);
 
         }
@@ -48,11 +49,11 @@ public class MSAccessParserTest extends TestCase {
         ParseContext context = new ParseContext();
         metadata.add(TikaCoreProperties.RESOURCE_NAME_KEY, filepath);
         context.set(Parser.class, parser);
-        try (InputStream stream = getStream(filepath)) {
+        try (TikaInputStream stream = getStream(filepath)) {
             parser.parse(stream, handler, metadata, context);
             assertEquals("Arial Software", metadata.get("Company"));
             assertEquals("Arial Software", metadata.get("Author"));
-            assertEquals(MSAccessParser.ACCESS_MIME_TYPE.toString(), metadata.get(metadata.CONTENT_TYPE));
+            assertEquals(MSAccessParser.ACCESS_MIME_TYPE.toString(), metadata.get(HttpHeaders.CONTENT_TYPE));
             assertEquals("Campaign_Template", metadata.get("Title"));
 
         }
@@ -67,7 +68,7 @@ public class MSAccessParserTest extends TestCase {
         BodyContentHandler handler = new BodyContentHandler();
         ParseContext context = new ParseContext();
         context.set(Parser.class, parser);
-        try (InputStream stream = getStream(filepath)) {
+        try (TikaInputStream stream = getStream(filepath)) {
             parser.parse(stream, handler, metadata, context);
 
             String hts = handler.toString();

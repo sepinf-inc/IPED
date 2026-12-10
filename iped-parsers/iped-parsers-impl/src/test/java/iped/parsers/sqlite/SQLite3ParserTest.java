@@ -1,9 +1,9 @@
 package iped.parsers.sqlite;
 
 import java.io.IOException;
-import java.io.InputStream;
 
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Database;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.parser.ParseContext;
@@ -16,8 +16,8 @@ import junit.framework.TestCase;
 
 public class SQLite3ParserTest extends TestCase {
 
-    private static InputStream getStream(String name) {
-        return Thread.currentThread().getContextClassLoader().getResourceAsStream(name);
+    private static TikaInputStream getStream(String name) {
+        return TikaInputStream.get(Thread.currentThread().getContextClassLoader().getResourceAsStream(name));
     }
 
     @Test
@@ -27,7 +27,7 @@ public class SQLite3ParserTest extends TestCase {
         Metadata metadata = new Metadata();
         ContentHandler handler = new BodyContentHandler();
         ParseContext context = new ParseContext();
-        try (InputStream stream = getStream("test-files/test_global.db")) {
+        try (TikaInputStream stream = getStream("test-files/test_global.db")) {
             parser.parse(stream, handler, metadata, context);
 
             String hts = handler.toString();
@@ -54,7 +54,7 @@ public class SQLite3ParserTest extends TestCase {
         Metadata metadata = new Metadata();
         ContentHandler handler = new BodyContentHandler();
         ParseContext context = new ParseContext();
-        try (InputStream stream = getStream("test-files/test_activitiesCache.db")) {
+        try (TikaInputStream stream = getStream("test-files/test_activitiesCache.db")) {
             parser.parse(stream, handler, metadata, context);
             SQLite3Parser.getConnectionProperties();
             String hts = handler.toString();

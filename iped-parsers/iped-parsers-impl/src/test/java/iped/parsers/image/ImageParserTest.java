@@ -1,10 +1,12 @@
 package iped.parsers.image;
 
 import java.io.IOException;
-import java.io.InputStream;
 
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
+import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
+import org.apache.tika.metadata.TIFF;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.parser.image.ImageParser;
 import org.apache.tika.sax.BodyContentHandler;
@@ -17,8 +19,8 @@ import junit.framework.TestCase;
 
 public class ImageParserTest extends TestCase {
 
-    private static InputStream getStream(String name) {
-        return Thread.currentThread().getContextClassLoader().getResourceAsStream(name);
+    private static TikaInputStream getStream(String name) {
+        return TikaInputStream.get(Thread.currentThread().getContextClassLoader().getResourceAsStream(name));
     }
 
     @Test
@@ -28,13 +30,13 @@ public class ImageParserTest extends TestCase {
         Metadata metadata = new Metadata();
         ContentHandler handler = new BodyContentHandler();
         ParseContext context = new ParseContext();
-        metadata.set(Metadata.CONTENT_TYPE, "image/jpeg");
+        metadata.set(HttpHeaders.CONTENT_TYPE, "image/jpeg");
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_lenaJpeg.jpg")) {
+        try (TikaInputStream stream = getStream("test-files/test_lenaJpeg.jpg")) {
             parser.parse(stream, handler, metadata, context);
             // tiff
-            assertEquals("512", metadata.get(Metadata.IMAGE_LENGTH));
-            assertEquals("512", metadata.get(Metadata.IMAGE_WIDTH));
+            assertEquals("512", metadata.get(TIFF.IMAGE_LENGTH));
+            assertEquals("512", metadata.get(TIFF.IMAGE_WIDTH));
 
         }
 
@@ -47,13 +49,13 @@ public class ImageParserTest extends TestCase {
         Metadata metadata = new Metadata();
         ContentHandler handler = new DefaultHandler();
         ParseContext context = new ParseContext();
-        metadata.set(Metadata.CONTENT_TYPE, "image/png");
+        metadata.set(HttpHeaders.CONTENT_TYPE, "image/png");
         // tiff
-        try (InputStream stream = getStream("test-files/test_lenaPng.png")) {
+        try (TikaInputStream stream = getStream("test-files/test_lenaPng.png")) {
             parser.parse(stream, handler, metadata, context);
-            assertEquals("512", metadata.get(Metadata.IMAGE_LENGTH));
-            assertEquals("512", metadata.get(Metadata.IMAGE_WIDTH));
-            assertEquals("8 8 8", metadata.get(Metadata.BITS_PER_SAMPLE));
+            assertEquals("512", metadata.get(TIFF.IMAGE_LENGTH));
+            assertEquals("512", metadata.get(TIFF.IMAGE_WIDTH));
+            assertEquals("8 8 8", metadata.get(TIFF.BITS_PER_SAMPLE));
 
         }
 
@@ -66,11 +68,11 @@ public class ImageParserTest extends TestCase {
         Metadata metadata = new Metadata();
         ContentHandler handler = new BodyContentHandler();
         ParseContext context = new ParseContext();
-        metadata.set(Metadata.CONTENT_TYPE, "image/tiff");
-        try (InputStream stream = getStream("test-files/test_lenaTiff.tiff")) {
+        metadata.set(HttpHeaders.CONTENT_TYPE, "image/tiff");
+        try (TikaInputStream stream = getStream("test-files/test_lenaTiff.tiff")) {
             parser.parse(stream, handler, metadata, context);
-            assertEquals("512", metadata.get(Metadata.IMAGE_LENGTH));
-            assertEquals("512", metadata.get(Metadata.IMAGE_WIDTH));
+            assertEquals("512", metadata.get(TIFF.IMAGE_LENGTH));
+            assertEquals("512", metadata.get(TIFF.IMAGE_WIDTH));
 
         }
 
@@ -83,11 +85,11 @@ public class ImageParserTest extends TestCase {
         Metadata metadata = new Metadata();
         ContentHandler handler = new BodyContentHandler();
         ParseContext context = new ParseContext();
-        metadata.set(Metadata.CONTENT_TYPE, "image/bmp");
-        try (InputStream stream = getStream("test-files/test_lenaBmp.bmp")) {
+        metadata.set(HttpHeaders.CONTENT_TYPE, "image/bmp");
+        try (TikaInputStream stream = getStream("test-files/test_lenaBmp.bmp")) {
             parser.parse(stream, handler, metadata, context);
-            assertEquals("512", metadata.get(Metadata.IMAGE_LENGTH));
-            assertEquals("512", metadata.get(Metadata.IMAGE_WIDTH));
+            assertEquals("512", metadata.get(TIFF.IMAGE_LENGTH));
+            assertEquals("512", metadata.get(TIFF.IMAGE_WIDTH));
 
         }
     }
@@ -99,8 +101,8 @@ public class ImageParserTest extends TestCase {
         Metadata metadata = new Metadata();
         ContentHandler handler = new BodyContentHandler();
         ParseContext context = new ParseContext();
-        metadata.set(Metadata.CONTENT_TYPE, "image/jp2");
-        try (InputStream stream = getStream("test-files/test_lenaJp2.jp2")) {
+        metadata.set(HttpHeaders.CONTENT_TYPE, "image/jp2");
+        try (TikaInputStream stream = getStream("test-files/test_lenaJp2.jp2")) {
             parser.parse(stream, handler, metadata, context);
 
         }
@@ -114,11 +116,11 @@ public class ImageParserTest extends TestCase {
         Metadata metadata = new Metadata();
         ContentHandler handler = new BodyContentHandler();
         ParseContext context = new ParseContext();
-        metadata.set(Metadata.CONTENT_TYPE, "image/gif");
-        try (InputStream stream = getStream("test-files/test_horseGif.gif")) {
+        metadata.set(HttpHeaders.CONTENT_TYPE, "image/gif");
+        try (TikaInputStream stream = getStream("test-files/test_horseGif.gif")) {
             parser.parse(stream, handler, metadata, context);
-            assertEquals("342", metadata.get(Metadata.IMAGE_LENGTH));
-            assertEquals("500", metadata.get(Metadata.IMAGE_WIDTH));
+            assertEquals("342", metadata.get(TIFF.IMAGE_LENGTH));
+            assertEquals("500", metadata.get(TIFF.IMAGE_WIDTH));
 
         }
 

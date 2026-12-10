@@ -3,7 +3,6 @@ package iped.parsers.util;
 import java.io.BufferedInputStream;
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.Reader;
 import java.net.URISyntaxException;
 import java.nio.channels.FileChannel;
@@ -45,8 +44,8 @@ public abstract class BaseItemSearchContext extends TestCase {
         }
     }
 
-    protected InputStream getStream(String name) throws IOException {
-        return Files.newInputStream(getFile(name).toPath());
+    protected TikaInputStream getStream(String name) throws IOException {
+        return TikaInputStream.get(Files.newInputStream(getFile(name).toPath()));
     }
 
     protected ParseContext getContext(String testFilePath) throws IOException {

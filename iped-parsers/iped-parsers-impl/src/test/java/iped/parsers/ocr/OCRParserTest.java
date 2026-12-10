@@ -6,7 +6,6 @@ import static org.junit.Assume.assumeTrue;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Properties;
@@ -18,7 +17,9 @@ import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
+import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.sax.BodyContentHandler;
@@ -92,7 +93,7 @@ public class OCRParserTest {
 
         String hts = "";
         try (OCRParser parser = new OCRParser();
-            InputStream stream = this.getClass().getResourceAsStream("/test-files/test_OCR.png")) {
+            TikaInputStream stream = TikaInputStream.get(this.getClass().getResourceAsStream("/test-files/test_OCR.png"))) {
             assumeTrue(parser.isEnabled());
 
             parser.parse(stream, handler, metadata, context);
@@ -124,7 +125,7 @@ public class OCRParserTest {
         
         String hts = "";
         try (OCRParser parser = new OCRParser();
-            InputStream stream = this.getClass().getResourceAsStream("/test-files/test_OCR.pdf")) {
+            TikaInputStream stream = TikaInputStream.get(this.getClass().getResourceAsStream("/test-files/test_OCR.pdf"))) {
             assumeTrue(parser.isEnabled());
             
             parser.parse(stream, handler, metadata, context);
@@ -162,7 +163,7 @@ public class OCRParserTest {
         doc.addPage(page);
         try (PDPageContentStream cs = new PDPageContentStream(doc, page)) {
             cs.beginText();
-            cs.setFont(PDType1Font.HELVETICA_BOLD, 36);
+            cs.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD), 36);
             cs.newLineAtOffset(40, size.getHeight() - 60);
             cs.showText(text);
             cs.endText();
@@ -195,7 +196,7 @@ public class OCRParserTest {
 
         String hts = "";
         try (OCRParser parser = new OCRParser();
-            InputStream stream = new FileInputStream(pdf)) {
+            TikaInputStream stream = TikaInputStream.get(new FileInputStream(pdf))) {
             assumeTrue(parser.isEnabled());
 
             parser.parse(stream, handler, metadata, context);
@@ -228,7 +229,7 @@ public class OCRParserTest {
 
         String hts = "";
         try (OCRParser parser = new OCRParser();
-            InputStream stream = this.getClass().getResourceAsStream("/test-files/test_OCR.tiff")) {
+            TikaInputStream stream = TikaInputStream.get(this.getClass().getResourceAsStream("/test-files/test_OCR.tiff"))) {
             assumeTrue(parser.isEnabled());
 
             parser.parse(stream, handler, metadata, context);
@@ -272,7 +273,7 @@ public class OCRParserTest {
 
         String hts = "";
         try (OCRParser parser = new OCRParser();
-            InputStream stream = this.getClass().getResourceAsStream("/test-files/test_OCR.psd")) {
+            TikaInputStream stream = TikaInputStream.get(this.getClass().getResourceAsStream("/test-files/test_OCR.psd"))) {
             assumeTrue(parser.isEnabled());
 
             setUpImageMagick();
@@ -305,7 +306,7 @@ public class OCRParserTest {
 
         String hts = "";
         try (OCRParser parser = new OCRParser();
-            InputStream stream = this.getClass().getResourceAsStream("/test-files/test_OCR.svg")) {
+            TikaInputStream stream = TikaInputStream.get(this.getClass().getResourceAsStream("/test-files/test_OCR.svg"))) {
             assumeTrue(parser.isEnabled());
 
             setUpImageMagick();

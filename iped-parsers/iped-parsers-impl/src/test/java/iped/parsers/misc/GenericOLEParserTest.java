@@ -1,12 +1,12 @@
 package iped.parsers.misc;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.mime.MediaType;
@@ -26,8 +26,8 @@ public class GenericOLEParserTest extends AbstractPkgTest {
     protected ParseContext oleContext;
     protected EmbeddedOLEParser oletracker;
 
-    private static InputStream getStream(String name) {
-        return Thread.currentThread().getContextClassLoader().getResourceAsStream(name);
+    private static TikaInputStream getStream(String name) {
+        return TikaInputStream.get(Thread.currentThread().getContextClassLoader().getResourceAsStream(name));
     }
 
     protected void setUp() throws Exception {
@@ -46,7 +46,7 @@ public class GenericOLEParserTest extends AbstractPkgTest {
             return (new AutoDetectParser()).getSupportedTypes(context);
         }
 
-        public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+        public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
                 throws IOException, SAXException, TikaException {
 
             if (metadata.get(TikaCoreProperties.TITLE) != null)
@@ -63,7 +63,7 @@ public class GenericOLEParserTest extends AbstractPkgTest {
         ContentHandler handler = new BodyContentHandler();
         ParseContext context = new ParseContext();
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_mockDoc1.doc")) {
+        try (TikaInputStream stream = getStream("test-files/test_mockDoc1.doc")) {
             parser.parse(stream, handler, metadata, oleContext);
             String hts = handler.toString();
 

@@ -1,10 +1,8 @@
 package iped.parsers.misc;
 
-import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -22,6 +20,8 @@ import org.apache.pdfbox.pdmodel.interactive.form.PDAcroForm;
 import org.apache.pdfbox.pdmodel.interactive.form.PDXFAResource;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
 import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
+import org.apache.tika.io.TikaInputStream;
+import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.PDF;
 import org.apache.tika.metadata.TikaCoreProperties;
@@ -45,6 +45,7 @@ import iped.parsers.fork.EmbeddedDocumentParser;
 import iped.parsers.security.CertificateParser;
 import iped.parsers.security.SignatureMetadata;
 import iped.parsers.standard.StandardParser;
+import iped.parsers.util.EmbeddedDocuments;
 import iped.parsers.util.ItemInfo;
 import iped.parsers.util.MetadataUtil;
 import junit.framework.TestCase;
@@ -60,7 +61,7 @@ public class PDFTextParserSignatureTest extends TestCase {
     private static Metadata parse(String file, PDFTextParser parser, BodyContentHandler handler) throws Exception {
         Metadata metadata = new Metadata();
         metadata.set(TikaCoreProperties.RESOURCE_NAME_KEY, file);
-        try (InputStream in = Thread.currentThread().getContextClassLoader().getResourceAsStream(CORPUS + file)) {
+        try (TikaInputStream in = TikaInputStream.get(Thread.currentThread().getContextClassLoader().getResourceAsStream(CORPUS + file))) {
             parser.parse(in, handler, metadata, new ParseContext());
         }
         return metadata;
@@ -131,8 +132,8 @@ public class PDFTextParserSignatureTest extends TestCase {
 
     @Test
     public void testSignedXfaForm() throws Exception {
-        // Tika extracts XFA and returns before walking the AcroForm fields, so it does
-        // not set hasSignature on signed XFA forms
+        // Tika up to 2.x returned after extracting XFA, before walking the AcroForm
+        // fields, and did not set hasSignature on signed XFA forms
         byte[] pdf = PdfSignatureExtractorTest.createPdf(PdfSignatureExtractorTest.signatureDictionary(),
                 bytes -> PdfSignatureExtractorTest.detachedCms(bytes).getEncoded(), doc -> {
                     PDAcroForm form = new PDAcroForm(doc);
@@ -146,10 +147,9 @@ public class PDFTextParserSignatureTest extends TestCase {
                     form.setXFA(new PDXFAResource(xfa));
                 });
         Metadata metadata = new Metadata();
-        new PDFTextParser().parse(new ByteArrayInputStream(pdf), new BodyContentHandler(-1), metadata,
+        new PDFTextParser().parse(TikaInputStream.get(pdf), new BodyContentHandler(-1), metadata,
                 new ParseContext());
         assertEquals("true", metadata.get(PDF.HAS_XFA));
-        assertNull(metadata.get(TikaCoreProperties.HAS_SIGNATURE));
         assertEquals("1", metadata.get(SignatureMetadata.COUNT));
         assertEquals("valid", metadata.get(SignatureMetadata.STATUS));
     }
@@ -166,7 +166,7 @@ public class PDFTextParserSignatureTest extends TestCase {
         byte[] pdf = PdfSignatureExtractorTest.createPdf(minimal,
                 bytes -> PdfSignatureExtractorTest.detachedCms(bytes).getEncoded());
         Metadata metadata = new Metadata();
-        new PDFTextParser().parse(new ByteArrayInputStream(pdf), new BodyContentHandler(-1), metadata,
+        new PDFTextParser().parse(TikaInputStream.get(pdf), new BodyContentHandler(-1), metadata,
                 new ParseContext());
         assertEquals("true", metadata.get(TikaCoreProperties.HAS_SIGNATURE));
         assertEquals("1", metadata.get(SignatureMetadata.COUNT));
@@ -190,7 +190,7 @@ public class PDFTextParserSignatureTest extends TestCase {
             pdf = out.toByteArray();
         }
         Metadata metadata = new Metadata();
-        new PDFTextParser().parse(new ByteArrayInputStream(pdf), new BodyContentHandler(-1), metadata,
+        new PDFTextParser().parse(TikaInputStream.get(pdf), new BodyContentHandler(-1), metadata,
                 new ParseContext());
         assertEquals("true", metadata.get(PDF.HAS_XFA));
         // no /ByteRange found, but a compressed rewrite could hide it: count not asserted
@@ -204,18 +204,18 @@ public class PDFTextParserSignatureTest extends TestCase {
         ParseContext context = itemContext("A01_pades_bb_single.pdf", metadata);
         context.set(EmbeddedDocumentExtractor.class, new EmbeddedDocumentExtractor() {
             @Override
-            public boolean shouldParseEmbedded(Metadata metadata) {
+            public boolean shouldParseEmbedded(Metadata metadata, ParseContext context) {
                 return true;
             }
 
             @Override
-            public void parseEmbedded(InputStream stream, ContentHandler handler, Metadata metadata,
+            public void parseEmbedded(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context,
                     boolean outputHtml) throws IOException {
                 throw new ZipBombException("max subitem depth");
             }
         });
-        try (InputStream in = Thread.currentThread().getContextClassLoader()
-                .getResourceAsStream(CORPUS + "A01_pades_bb_single.pdf")) {
+        try (TikaInputStream in = TikaInputStream.get(Thread.currentThread().getContextClassLoader()
+                .getResourceAsStream(CORPUS + "A01_pades_bb_single.pdf"))) {
             new PDFTextParser().parse(in, new BodyContentHandler(-1), metadata, context);
             fail("expected ZipBombException");
         } catch (ZipBombException e) {
@@ -254,10 +254,10 @@ public class PDFTextParserSignatureTest extends TestCase {
         File pdf = new File(Thread.currentThread().getContextClassLoader().getResource(CORPUS + file).toURI());
         Metadata metadata = new Metadata();
         metadata.set(TikaCoreProperties.RESOURCE_NAME_KEY, file);
-        metadata.set(Metadata.CONTENT_LENGTH, Long.toString(pdf.length()));
+        metadata.set(HttpHeaders.CONTENT_LENGTH, Long.toString(pdf.length()));
         ParseContext context = new ParseContext();
         context.set(IItemReader.class, item(pdf, itemName, tempFileRequests));
-        parser.parse(new ByteArrayInputStream(Files.readAllBytes(pdf.toPath())), new BodyContentHandler(-1),
+        parser.parse(TikaInputStream.get(Files.readAllBytes(pdf.toPath())), new BodyContentHandler(-1),
                 metadata, context);
         return metadata;
     }
@@ -301,7 +301,7 @@ public class PDFTextParserSignatureTest extends TestCase {
         metadata.set(TikaCoreProperties.RESOURCE_NAME_KEY, "contrato.pdf");
         ParseContext context = new ParseContext();
         context.set(IItemReader.class, item(other, "contrato.pdf", requests));
-        new PDFTextParser().parse(new ByteArrayInputStream(Files.readAllBytes(pdf.toPath())),
+        new PDFTextParser().parse(TikaInputStream.get(Files.readAllBytes(pdf.toPath())),
                 new BodyContentHandler(-1), metadata, context);
         assertEquals(0, requests.get());
         assertEquals("valid", metadata.get(SignatureMetadata.STATUS));
@@ -376,9 +376,9 @@ public class PDFTextParserSignatureTest extends TestCase {
         }
 
         @Override
-        public void parse(InputStream stream, ContentHandler handler, Metadata md, ParseContext context)
+        public void parse(TikaInputStream stream, ContentHandler handler, Metadata md, ParseContext context)
                 throws IOException {
-            if (PdfSignatureExtractor.PKCS7_SIGNATURE.toString().equals(md.get(Metadata.CONTENT_TYPE))) {
+            if (PdfSignatureExtractor.PKCS7_SIGNATURE.toString().equals(md.get(HttpHeaders.CONTENT_TYPE))) {
                 metadata.add(md);
                 bytes.add(IOUtils.toByteArray(stream));
             }
@@ -390,7 +390,7 @@ public class PDFTextParserSignatureTest extends TestCase {
         Metadata metadata = new Metadata();
         ParseContext context = itemContext(file, metadata);
         context.set(Parser.class, capture);
-        try (InputStream in = Thread.currentThread().getContextClassLoader().getResourceAsStream(CORPUS + file)) {
+        try (TikaInputStream in = TikaInputStream.get(Thread.currentThread().getContextClassLoader().getResourceAsStream(CORPUS + file))) {
             parser.parse(in, new BodyContentHandler(-1), metadata, context);
         }
         return capture;
@@ -400,14 +400,14 @@ public class PDFTextParserSignatureTest extends TestCase {
     private static ParseContext itemContext(String file, Metadata metadata) throws Exception {
         File pdf = new File(Thread.currentThread().getContextClassLoader().getResource(CORPUS + file).toURI());
         metadata.set(TikaCoreProperties.RESOURCE_NAME_KEY, file);
-        metadata.set(Metadata.CONTENT_LENGTH, Long.toString(pdf.length()));
+        metadata.set(HttpHeaders.CONTENT_LENGTH, Long.toString(pdf.length()));
         ParseContext context = new ParseContext();
         context.set(IItemReader.class, item(pdf, file, new AtomicInteger()));
         return context;
     }
 
     private static byte[] corpusBytes(String file) throws Exception {
-        try (InputStream in = Thread.currentThread().getContextClassLoader().getResourceAsStream(CORPUS + file)) {
+        try (TikaInputStream in = TikaInputStream.get(Thread.currentThread().getContextClassLoader().getResourceAsStream(CORPUS + file))) {
             return IOUtils.toByteArray(in);
         }
     }
@@ -460,7 +460,7 @@ public class PDFTextParserSignatureTest extends TestCase {
         Metadata md = new Metadata();
         md.set(StandardParser.INDEXER_CONTENT_TYPE, PdfSignatureExtractor.PKCS7_SIGNATURE.toString());
         BodyContentHandler text = new BodyContentHandler(-1);
-        new CertificateParser().parse(new ByteArrayInputStream(p7s), text, md, new ParseContext());
+        new CertificateParser().parse(TikaInputStream.get(p7s), text, md, new ParseContext());
         // every certificate of the CMS is listed in the text
         assertTrue(text.toString().contains("CN=Alice Example (TEST)"));
         assertTrue(text.toString().contains("CN=Synthetic Test Root CA"));
@@ -506,11 +506,11 @@ public class PDFTextParserSignatureTest extends TestCase {
         try {
             Files.write(file.toPath(), pdf);
             metadata.set(TikaCoreProperties.RESOURCE_NAME_KEY, file.getName());
-            metadata.set(Metadata.CONTENT_LENGTH, Long.toString(file.length()));
+            metadata.set(HttpHeaders.CONTENT_LENGTH, Long.toString(file.length()));
             ParseContext context = new ParseContext();
             context.set(IItemReader.class, item(file, file.getName(), new AtomicInteger()));
             context.set(Parser.class, capture);
-            new PDFTextParser().parse(new ByteArrayInputStream(pdf), new BodyContentHandler(-1), metadata, context);
+            new PDFTextParser().parse(TikaInputStream.get(pdf), new BodyContentHandler(-1), metadata, context);
         } finally {
             file.delete();
         }
@@ -533,8 +533,8 @@ public class PDFTextParserSignatureTest extends TestCase {
         context.set(ItemInfo.class, new ItemInfo(0, "0", null, null, "A01_pades_bb_single.pdf", false));
         context.set(EmbeddedDocumentExtractor.class, new EmbeddedDocumentParser(context));
         BodyContentHandler text = new BodyContentHandler(-1);
-        try (InputStream in = Thread.currentThread().getContextClassLoader()
-                .getResourceAsStream(CORPUS + "A01_pades_bb_single.pdf")) {
+        try (TikaInputStream in = TikaInputStream.get(Thread.currentThread().getContextClassLoader()
+                .getResourceAsStream(CORPUS + "A01_pades_bb_single.pdf"))) {
             new PDFTextParser().parse(in, text, metadata, context);
         }
         assertTrue(capture.metadata.isEmpty());
@@ -553,21 +553,21 @@ public class PDFTextParserSignatureTest extends TestCase {
         metadata.set(TikaCoreProperties.RESOURCE_NAME_KEY, "A01_pades_bb_single.pdf");
         ParseContext context = itemContext("C01_two_signatures.pdf", new Metadata());
         context.set(Parser.class, capture);
-        EmbeddedDocumentExtractor inline = new ParsingEmbeddedDocumentExtractor(context);
+        EmbeddedDocumentExtractor inline = ParsingEmbeddedDocumentExtractor.INSTANCE;
         context.set(EmbeddedDocumentExtractor.class, new EmbeddedDocumentExtractor() {
             @Override
-            public boolean shouldParseEmbedded(Metadata md) {
-                return inline.shouldParseEmbedded(md);
+            public boolean shouldParseEmbedded(Metadata md, ParseContext context) {
+                return inline.shouldParseEmbedded(md, context);
             }
 
             @Override
-            public void parseEmbedded(InputStream stream, ContentHandler handler, Metadata md, boolean outputHtml)
+            public void parseEmbedded(TikaInputStream stream, ContentHandler handler, Metadata md, ParseContext context, boolean outputHtml)
                     throws SAXException, IOException {
-                inline.parseEmbedded(stream, handler, md, outputHtml);
+                EmbeddedDocuments.parseEmbedded(inline, stream, handler, md, context, outputHtml);
             }
         });
-        try (InputStream in = Thread.currentThread().getContextClassLoader()
-                .getResourceAsStream(CORPUS + "A01_pades_bb_single.pdf")) {
+        try (TikaInputStream in = TikaInputStream.get(Thread.currentThread().getContextClassLoader()
+                .getResourceAsStream(CORPUS + "A01_pades_bb_single.pdf"))) {
             new PDFTextParser().parse(in, new BodyContentHandler(-1), metadata, context);
         }
         assertTrue(capture.metadata.isEmpty());

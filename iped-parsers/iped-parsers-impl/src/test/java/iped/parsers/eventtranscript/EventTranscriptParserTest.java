@@ -4,12 +4,12 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.mime.MediaType;
@@ -34,8 +34,8 @@ public class EventTranscriptParserTest {
     private static ParseContext context;
     private static EmbeddedEventTranscriptParser tracker;
 
-    private static InputStream getStream(String name) {
-        return Thread.currentThread().getContextClassLoader().getResourceAsStream(name);
+    private static TikaInputStream getStream(String name) {
+        return TikaInputStream.get(Thread.currentThread().getContextClassLoader().getResourceAsStream(name));
     }
 
     @BeforeClass
@@ -49,7 +49,7 @@ public class EventTranscriptParserTest {
         parser.setExtractEntries(true);
         context.set(Parser.class, tracker);
 
-        try (InputStream stream = getStream("test-files/test_EventTranscript.db")) {
+        try (TikaInputStream stream = getStream("test-files/test_EventTranscript.db")) {
             parser.parse(stream, handler, metadata, context);
         }
     }
@@ -188,7 +188,7 @@ public class EventTranscriptParserTest {
             return (new AutoDetectParser()).getSupportedTypes(context);
         }
 
-        public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context) throws IOException, SAXException, TikaException {
+        public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context) throws IOException, SAXException, TikaException {
 
             if (metadata.get(StandardParser.INDEXER_CONTENT_TYPE).equals(EventTranscriptParser.EVENT_TRANSCRIPT_HIST_REG.toString())) {
                 pageTitles.add(metadata.get(TikaCoreProperties.TITLE));

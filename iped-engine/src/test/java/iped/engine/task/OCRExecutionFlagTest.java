@@ -9,6 +9,7 @@ import java.lang.reflect.Method;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.sax.BodyContentHandler;
@@ -95,7 +96,7 @@ public class OCRExecutionFlagTest {
         };
         BodyContentHandler handler = new BodyContentHandler();
         Metadata metadata = new Metadata();
-        parser.parse(forbidden, handler, metadata, new ParseContext());
+        parser.parse(TikaInputStream.get(forbidden), handler, metadata, new ParseContext());
         assertEquals("", handler.toString());
         assertEquals(0, metadata.names().length);
     }

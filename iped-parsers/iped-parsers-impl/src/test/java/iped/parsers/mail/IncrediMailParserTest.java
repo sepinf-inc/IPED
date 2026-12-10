@@ -1,12 +1,12 @@
 package iped.parsers.mail;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.mime.MediaType;
@@ -27,8 +27,8 @@ public class IncrediMailParserTest extends AbstractPkgTest {
     protected ParseContext context;
     protected EmbeddedOLEParser tracker;
 
-    private static InputStream getStream(String name) {
-        return Thread.currentThread().getContextClassLoader().getResourceAsStream(name);
+    private static TikaInputStream getStream(String name) {
+        return TikaInputStream.get(Thread.currentThread().getContextClassLoader().getResourceAsStream(name));
     }
 
     protected void setUp() throws Exception {
@@ -48,7 +48,7 @@ public class IncrediMailParserTest extends AbstractPkgTest {
             return (new AutoDetectParser()).getSupportedTypes(context);
         }
 
-        public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+        public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
                 throws IOException, SAXException, TikaException {
 
             if (metadata.get(TikaCoreProperties.TITLE) != null)
@@ -63,7 +63,7 @@ public class IncrediMailParserTest extends AbstractPkgTest {
         Metadata metadata = new Metadata();
         ContentHandler handler = new BodyContentHandler();
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_inBox.imm")) {
+        try (TikaInputStream stream = getStream("test-files/test_inBox.imm")) {
             parser.parse(stream, handler, metadata, context);
 
             assertEquals(373, tracker.documentfolder.size());

@@ -1,12 +1,13 @@
 package iped.parsers.skype;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.util.Arrays;
 import java.util.List;
 
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Database;
+import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.sax.BodyContentHandler;
@@ -26,10 +27,10 @@ public class SkypeParserTest extends BaseItemSearchContext {
         SkypeParser parser = new SkypeParser();
         ContentHandler handler = new BodyContentHandler();
         Metadata metadata = new Metadata();
-        metadata.add(Metadata.CONTENT_TYPE, SkypeParser.SKYPE_MIME_V12.toString());
+        metadata.add(HttpHeaders.CONTENT_TYPE, SkypeParser.SKYPE_MIME_V12.toString());
         parser.getSupportedTypes(skypeContext);
         parser.setExtractMessages(true);
-        try (InputStream stream = getStream(file)) {
+        try (TikaInputStream stream = getStream(file)) {
             parser.parse(stream, handler, metadata, skypeContext);
             String hts = handler.toString();
 
@@ -51,7 +52,7 @@ public class SkypeParserTest extends BaseItemSearchContext {
 
             List<String> databaseTableNames = Arrays.asList(metadata.getValues(Database.TABLE_NAME));
 
-            assertEquals(SkypeParser.SKYPE_MIME_V12.toString(), metadata.get(Metadata.CONTENT_TYPE));
+            assertEquals(SkypeParser.SKYPE_MIME_V12.toString(), metadata.get(HttpHeaders.CONTENT_TYPE));
             assertTrue(databaseTableNames.contains("metadata"));
             assertTrue(databaseTableNames.contains("messagesv12"));
             assertTrue(databaseTableNames.contains("alertsv12"));
@@ -72,11 +73,11 @@ public class SkypeParserTest extends BaseItemSearchContext {
         ParseContext skypeContext = getContext(file);
         SkypeParser parser = new SkypeParser();
         Metadata metadata = new Metadata();
-        metadata.add(Metadata.CONTENT_TYPE, SkypeParser.SKYPE_MIME.toString());
+        metadata.add(HttpHeaders.CONTENT_TYPE, SkypeParser.SKYPE_MIME.toString());
         ContentHandler handler = new BodyContentHandler();
         parser.getSupportedTypes(skypeContext);
         parser.setExtractMessages(true);
-        try (InputStream stream = getStream(file)) {
+        try (TikaInputStream stream = getStream(file)) {
             parser.parse(stream, handler, metadata, skypeContext);
             String hts = handler.toString();
 
@@ -98,7 +99,7 @@ public class SkypeParserTest extends BaseItemSearchContext {
 
             List<String> databaseTableNames = Arrays.asList(metadata.getValues(Database.TABLE_NAME));
 
-            assertEquals(SkypeParser.SKYPE_MIME.toString(), metadata.get(Metadata.CONTENT_TYPE));
+            assertEquals(SkypeParser.SKYPE_MIME.toString(), metadata.get(HttpHeaders.CONTENT_TYPE));
             assertTrue(databaseTableNames.contains("Videos"));
             assertTrue(databaseTableNames.contains("SMSes"));
             assertTrue(databaseTableNames.contains("ConversationViews"));

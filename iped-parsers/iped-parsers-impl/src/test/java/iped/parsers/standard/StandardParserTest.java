@@ -1,9 +1,9 @@
 package iped.parsers.standard;
 
 import java.io.IOException;
-import java.io.InputStream;
 
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.mime.MediaType;
@@ -32,8 +32,8 @@ public class StandardParserTest extends TestCase {
     private static final String PARSED_BY = ExtraProperties.TIKA_PARSER_USED;
     private static final String INDEXER_CONTENT_TYPE = StandardParser.INDEXER_CONTENT_TYPE;
 
-    private static InputStream getStream(String name) {
-        return Thread.currentThread().getContextClassLoader().getResourceAsStream(name);
+    private static TikaInputStream getStream(String name) {
+        return TikaInputStream.get(Thread.currentThread().getContextClassLoader().getResourceAsStream(name));
     }
 
     @Override
@@ -53,7 +53,7 @@ public class StandardParserTest extends TestCase {
         parser.setIgnoreStyle(true);
         parser.hasSpecificParser(metadata);
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_utf8")) {
+        try (TikaInputStream stream = getStream("test-files/test_utf8")) {
             parser.parse(stream, handler, metadata, context);
 
         }
@@ -68,7 +68,7 @@ public class StandardParserTest extends TestCase {
         ContentHandler handler = new BodyContentHandler();
         ParseContext context = new ParseContext();
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_lenaPng.png")) {
+        try (TikaInputStream stream = getStream("test-files/test_lenaPng.png")) {
             parser.parse(stream, handler, metadata, context);
 
             String hts = handler.toString();
@@ -81,7 +81,7 @@ public class StandardParserTest extends TestCase {
             assertTrue(hts.contains("image:Height: 512"));
             assertTrue(hts.contains("image:Width: 512"));
 
-            assertEquals("image/png", metadata.get(Metadata.CONTENT_TYPE));
+            assertEquals("image/png", metadata.get(HttpHeaders.CONTENT_TYPE));
             assertEquals("512", metadata.get("image:Height"));
             assertEquals("512", metadata.get("image:Width"));
             assertEquals("8 8 8", metadata.get("image:tiff:BitsPerSample"));
@@ -97,7 +97,7 @@ public class StandardParserTest extends TestCase {
         ContentHandler handler = new BodyContentHandler();
         ParseContext context = new ParseContext();
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_videoFlv.flv")) {
+        try (TikaInputStream stream = getStream("test-files/test_videoFlv.flv")) {
             parser.parse(stream, handler, metadata, context);
 
             String hts = handler.toString();
@@ -123,7 +123,7 @@ public class StandardParserTest extends TestCase {
             assertTrue(hts.contains("video:videodatarate: 195.3125"));
             assertTrue(hts.contains("video:Width: 256.0"));
 
-            assertEquals("video/x-flv", metadata.get(Metadata.CONTENT_TYPE));
+            assertEquals("video/x-flv", metadata.get(HttpHeaders.CONTENT_TYPE));
             assertEquals("144.0", metadata.get("video:Height"));
             assertEquals("256.0", metadata.get("video:Width"));
             assertEquals("29.97002997002997", metadata.get("video:framerate"));
@@ -139,7 +139,7 @@ public class StandardParserTest extends TestCase {
         ContentHandler handler = new BodyContentHandler();
         ParseContext context = new ParseContext();
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_mockDoc1.docx")) {
+        try (TikaInputStream stream = getStream("test-files/test_mockDoc1.docx")) {
             parser.parse(stream, handler, metadata, context);
 
             String hts = handler.toString();
@@ -168,7 +168,7 @@ public class StandardParserTest extends TestCase {
             assertTrue(hts.contains("office:meta:word-count: 504"));
             assertTrue(hts.contains("office:xmpTPg:NPages: 1"));
 
-            assertEquals(metadata.get(Metadata.CONTENT_TYPE),
+            assertEquals(metadata.get(HttpHeaders.CONTENT_TYPE),
                 "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
             assertEquals("2724", metadata.get("office:meta:character-count"));
             assertEquals("Guilherme Andreúce Sobreira Monteiro", metadata.get("common:dc:creator"));
@@ -184,7 +184,7 @@ public class StandardParserTest extends TestCase {
         ContentHandler handler = new BodyContentHandler();
         ParseContext context = new ParseContext();
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_utf8")) {
+        try (TikaInputStream stream = getStream("test-files/test_utf8")) {
             parser.parse(stream, handler, metadata, context);
 
             String hts = handler.toString();
@@ -197,7 +197,7 @@ public class StandardParserTest extends TestCase {
             assertTrue(hts.contains("Indexer-Content-Type: text/plain"));
             assertTrue(hts.contains(PARSED_BY + ": " + TextAndCSVParser.class.getName()));
 
-            assertEquals("text/plain; charset=UTF-8", metadata.get(Metadata.CONTENT_TYPE));
+            assertEquals("text/plain; charset=UTF-8", metadata.get(HttpHeaders.CONTENT_TYPE));
             assertEquals(TextAndCSVParser.class.getName(), metadata.get(PARSED_BY));
 
         }
@@ -212,7 +212,7 @@ public class StandardParserTest extends TestCase {
         ContentHandler handler = new BodyContentHandler();
         ParseContext context = new ParseContext();
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_mockRar4.rar")) {
+        try (TikaInputStream stream = getStream("test-files/test_mockRar4.rar")) {
             parser.parse(stream, handler, metadata, context);
 
             String hts = handler.toString();
@@ -241,7 +241,7 @@ public class StandardParserTest extends TestCase {
 
             assertEquals(SevenZipParser.RAR.toString() + "; version=4", metadata.get(INDEXER_CONTENT_TYPE));
             assertEquals(RarParser.class.getName(), metadata.get(PARSED_BY));
-            assertEquals(SevenZipParser.RAR.toString() + "; version=4", metadata.get(Metadata.CONTENT_TYPE));
+            assertEquals(SevenZipParser.RAR.toString() + "; version=4", metadata.get(HttpHeaders.CONTENT_TYPE));
 
         }
     }
@@ -254,10 +254,11 @@ public class StandardParserTest extends TestCase {
         ContentHandler handler = new BodyContentHandler();
         ParseContext context = new ParseContext();
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_pdfResumes.pdf")) {
+        try (TikaInputStream stream = getStream("test-files/test_pdfResumes.pdf")) {
             parser.parse(stream, handler, metadata, context);
 
-            String hts = handler.toString();
+            // PDFBox 3 keeps the tabs of the document
+            String hts = handler.toString().replaceAll("[ \\t]+", " ");
 
             assertTrue(hts.contains("Freshman Resume"));
             assertTrue(hts.contains("Education Massachusetts Institute of Technology (MIT) Cambridge, MA"));
@@ -270,7 +271,7 @@ public class StandardParserTest extends TestCase {
             assertTrue(hts.contains("pdf:access_permission:assemble_document: true"));
             assertTrue(hts.contains("pdf:access_permission:can_modify: true"));
             assertTrue(hts.contains("pdf:access_permission:can_print: true"));
-            assertTrue(hts.contains("pdf:access_permission:can_print_degraded: true"));
+            assertTrue(hts.contains("pdf:access_permission:can_print_faithful: true"));
             assertTrue(hts.contains("pdf:access_permission:extract_content: true"));
             assertTrue(hts.contains("pdf:access_permission:extract_for_accessibility: true"));
             assertTrue(hts.contains("pdf:access_permission:fill_in_form: true"));
@@ -291,10 +292,10 @@ public class StandardParserTest extends TestCase {
             assertTrue(hts.contains("pdf:hasXMP: true"));
             assertTrue(hts.contains("pdf:producer: Adobe PDF Library 15.0"));
             assertTrue(hts.contains("pdf:unmappedUnicodeCharsPerPage: 0"));
-            assertTrue(hts.contains("pdf:xmp:CreateDate: 2017-08-29T14:12:20Z"));
+            assertTrue(hts.contains("pdf:xmp:CreateDate: 2017-08-29T19:12:20Z"));
             assertTrue(hts.contains("common:xmp:CreatorTool: Adobe InDesign CC 2017 (Macintosh)"));
-            assertTrue(hts.contains("pdf:xmp:MetadataDate: 2017-09-12T15:12:44Z"));
-            assertTrue(hts.contains("pdf:xmp:ModifyDate: 2017-09-12T15:12:44Z"));
+            assertTrue(hts.contains("pdf:xmp:MetadataDate: 2017-09-12T19:12:44Z"));
+            assertTrue(hts.contains("pdf:xmp:ModifyDate: 2017-09-12T19:12:44Z"));
             assertTrue(hts.contains("pdf:xmpMM:DerivedFrom:DocumentID: xmp.did:f3bb53b2-ad53-4b82-8274-0773472726fc"));
             assertTrue(hts.contains("pdf:xmpMM:DerivedFrom:InstanceID: xmp.iid:367905db-1695-4b2f-853d-67618bdd58a9"));
             assertTrue(hts.contains("pdf:xmpMM:DocumentID: xmp.id:53055f1a-dc31-4555-871e-832d1d70ed0e"));
@@ -316,7 +317,7 @@ public class StandardParserTest extends TestCase {
         ContentHandler handler = new BodyContentHandler();
         ParseContext context = new ParseContext();
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_unknownFileLua")) {
+        try (TikaInputStream stream = getStream("test-files/test_unknownFileLua")) {
             parser.parse(stream, handler, metadata, context);
 
             String hts = handler.toString();
@@ -324,9 +325,10 @@ public class StandardParserTest extends TestCase {
             assertTrue(hts.contains("function"));
             assertTrue(hts.contains("OnATTACK_OBJECT_CMD (id)"));
 
-            assertEquals("text/plain; charset=EUC-KR", metadata.get(Metadata.CONTENT_TYPE));
+            // Tika 4 decodes EUC-KR with its superset windows-949
+            assertEquals("text/plain; charset=x-windows-949", metadata.get(HttpHeaders.CONTENT_TYPE));
             assertEquals(TextAndCSVParser.class.getName(), metadata.get(PARSED_BY));
-            assertEquals("EUC-KR", metadata.get(Metadata.CONTENT_ENCODING));
+            assertEquals("x-windows-949", metadata.get(HttpHeaders.CONTENT_ENCODING));
 
         }
 
@@ -341,14 +343,14 @@ public class StandardParserTest extends TestCase {
         ContentHandler handler = new BodyContentHandler();
         ParseContext context = new ParseContext();
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_unknownFile")) {
+        try (TikaInputStream stream = getStream("test-files/test_unknownFile")) {
             parser.parse(stream, handler, metadata, context);
 
             assertEquals("iped.parsers.standard.RawStringParser", metadata.get(PARSED_BY));
             // The exact value depends on the LZ4 implementation in use (native or pure
             // Java, which is used if the native library can not be loaded).
             assertEquals(0.572, Double.parseDouble(metadata.get(RawStringParser.COMPRESS_RATIO)), 0.001);
-            assertEquals(MediaType.OCTET_STREAM.toString(), metadata.get(Metadata.CONTENT_TYPE));
+            assertEquals(MediaType.OCTET_STREAM.toString(), metadata.get(HttpHeaders.CONTENT_TYPE));
 
         }
     }
@@ -361,13 +363,13 @@ public class StandardParserTest extends TestCase {
         ContentHandler handler = new BodyContentHandler();
         ParseContext context = new ParseContext();
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_cryptoDoc.docx")) {
+        try (TikaInputStream stream = getStream("test-files/test_cryptoDoc.docx")) {
             parser.parse(stream, handler, metadata, context);
 
             assertEquals(OfficeParser.class.getName(), metadata.get(PARSED_BY));
             assertEquals("application/x-tika-ooxml-protected", metadata.get(INDEXER_CONTENT_TYPE));
             assertEquals("true", metadata.get(StandardParser.ENCRYPTED_DOCUMENT));
-            assertEquals("application/x-tika-ooxml-protected", metadata.get(Metadata.CONTENT_TYPE));
+            assertEquals("application/x-tika-ooxml-protected", metadata.get(HttpHeaders.CONTENT_TYPE));
 
         }
     }

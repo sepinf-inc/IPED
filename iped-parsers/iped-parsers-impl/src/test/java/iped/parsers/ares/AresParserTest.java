@@ -1,9 +1,9 @@
 package iped.parsers.ares;
 
 import java.io.IOException;
-import java.io.InputStream;
 
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.sax.BodyContentHandler;
@@ -16,8 +16,8 @@ import junit.framework.TestCase;
 
 public class AresParserTest extends TestCase {
 
-    private static InputStream getStream(String name) {
-        return Thread.currentThread().getContextClassLoader().getResourceAsStream(name);
+    private static TikaInputStream getStream(String name) {
+        return TikaInputStream.get(Thread.currentThread().getContextClassLoader().getResourceAsStream(name));
     }
 
     @Test
@@ -28,7 +28,7 @@ public class AresParserTest extends TestCase {
         ContentHandler handler = new BodyContentHandler();
         ParseContext context = new ParseContext();
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_shareL.dat")) {
+        try (TikaInputStream stream = getStream("test-files/test_shareL.dat")) {
             parser.parse(stream, handler, metadata, context);
 
             String hts = handler.toString();
@@ -53,7 +53,7 @@ public class AresParserTest extends TestCase {
         ContentHandler handler = new BodyContentHandler();
         ParseContext context = new ParseContext();
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_shareL.dat")) {
+        try (TikaInputStream stream = getStream("test-files/test_shareL.dat")) {
             parser.parse(stream, handler, metadata, context);
 
             assertEquals("4", metadata.get(ExtraProperties.P2P_REGISTRY_COUNT));
@@ -69,7 +69,7 @@ public class AresParserTest extends TestCase {
         ContentHandler handler = new BodyContentHandler();
         ParseContext context = new ParseContext();
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_shareH.dat")) {
+        try (TikaInputStream stream = getStream("test-files/test_shareH.dat")) {
             parser.parse(stream, handler, metadata, context);
 
             String hts = handler.toString();
@@ -87,7 +87,7 @@ public class AresParserTest extends TestCase {
         ContentHandler handler = new BodyContentHandler();
         ParseContext context = new ParseContext();
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_shareH.dat")) {
+        try (TikaInputStream stream = getStream("test-files/test_shareH.dat")) {
             parser.parse(stream, handler, metadata, context);
 
             assertEquals("1", metadata.get(ExtraProperties.P2P_REGISTRY_COUNT));

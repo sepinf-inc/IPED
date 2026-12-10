@@ -1,9 +1,10 @@
 package iped.parsers.security;
 
 import java.io.IOException;
-import java.io.InputStream;
 
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
+import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.parser.ParseContext;
@@ -17,8 +18,8 @@ import junit.framework.TestCase;
 
 public class KeyStoreParserTest extends TestCase {
 
-    private static InputStream getStream(String name) {
-        return Thread.currentThread().getContextClassLoader().getResourceAsStream(name);
+    private static TikaInputStream getStream(String name) {
+        return TikaInputStream.get(Thread.currentThread().getContextClassLoader().getResourceAsStream(name));
     }
 
     @Test
@@ -30,7 +31,7 @@ public class KeyStoreParserTest extends TestCase {
         ContentHandler handler = new ToTextContentHandler();
         ParseContext context = new ParseContext();
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_serverMyRelease.keystore")) {
+        try (TikaInputStream stream = getStream("test-files/test_serverMyRelease.keystore")) {
             parser.parse(stream, handler, metadata, context);
             assertEquals(KeystoreParser.JAVA_KEYSTORE.toString(), metadata.get(StandardParser.INDEXER_CONTENT_TYPE));
             assertEquals("changeit", metadata.get(KeystoreParser.PASSWORD));
@@ -49,10 +50,10 @@ public class KeyStoreParserTest extends TestCase {
         ParseContext context = new ParseContext();
         String alias = "server certificate";
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_server.pfx")) {
+        try (TikaInputStream stream = getStream("test-files/test_server.pfx")) {
             parser.parseCertificate(alias, stream, handler, metadata, context);
             assertEquals("server certificate", metadata.get(TikaCoreProperties.TITLE));
-            assertEquals(CertificateParser.DER_MIME.toString(), metadata.get(Metadata.CONTENT_TYPE));
+            assertEquals(CertificateParser.DER_MIME.toString(), metadata.get(HttpHeaders.CONTENT_TYPE));
 
         }
     }

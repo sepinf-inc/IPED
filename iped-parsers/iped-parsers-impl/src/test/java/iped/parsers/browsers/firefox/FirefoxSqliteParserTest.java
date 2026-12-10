@@ -1,9 +1,10 @@
 package iped.parsers.browsers.firefox;
 
 import java.io.IOException;
-import java.io.InputStream;
 
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
+import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.mime.MediaType;
 import org.apache.tika.parser.ParseContext;
@@ -16,8 +17,8 @@ import iped.parsers.browsers.AbstractPkgTest;
 
 public class FirefoxSqliteParserTest extends AbstractPkgTest {
 
-    private static InputStream getStream(String name) {
-        return Thread.currentThread().getContextClassLoader().getResourceAsStream(name);
+    private static TikaInputStream getStream(String name) {
+        return TikaInputStream.get(Thread.currentThread().getContextClassLoader().getResourceAsStream(name));
     }
 
     @Test
@@ -25,12 +26,12 @@ public class FirefoxSqliteParserTest extends AbstractPkgTest {
 
         FirefoxSqliteParser parser = new FirefoxSqliteParser();
         Metadata metadata = new Metadata();
-        metadata.add(Metadata.CONTENT_TYPE, FirefoxSqliteParser.MOZ_PLACES.toString());
+        metadata.add(HttpHeaders.CONTENT_TYPE, FirefoxSqliteParser.MOZ_PLACES.toString());
         ContentHandler handler = new BodyContentHandler();
         ParseContext context = new ParseContext();
         parser.getSupportedTypes(context);
         parser.setExtractEntries(true);
-        try (InputStream stream = getStream("test-files/test_places.sqlite")) {
+        try (TikaInputStream stream = getStream("test-files/test_places.sqlite")) {
             parser.parse(stream, handler, metadata, firefoxContext);
 
             assertEquals(47, firefoxtracker.bookmarktitle.size());

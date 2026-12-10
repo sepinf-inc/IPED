@@ -2,12 +2,13 @@ package iped.parsers.misc;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.util.Base64;
 
 import javax.imageio.ImageIO;
 
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
+import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.parser.ParseContext;
@@ -23,8 +24,8 @@ import junit.framework.TestCase;
 
 public class PDFTextParserTest extends TestCase {
 
-    private static InputStream getStream(String name) {
-        return Thread.currentThread().getContextClassLoader().getResourceAsStream(name);
+    private static TikaInputStream getStream(String name) {
+        return TikaInputStream.get(Thread.currentThread().getContextClassLoader().getResourceAsStream(name));
     }
 
     @Test
@@ -35,7 +36,7 @@ public class PDFTextParserTest extends TestCase {
         ContentHandler handler = new DefaultHandler();
         ParseContext context = new ParseContext();
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_pdfProtected.pdf")) {
+        try (TikaInputStream stream = getStream("test-files/test_pdfProtected.pdf")) {
             parser.parse(stream, handler, metadata, context);
         }
 
@@ -50,7 +51,7 @@ public class PDFTextParserTest extends TestCase {
         ParseContext context = new ParseContext();
         parser.getSupportedTypes(context);
         parser.setUseIcePDF(true);
-        try (InputStream stream = getStream("test-files/test_pdfProtected.pdf")) {
+        try (TikaInputStream stream = getStream("test-files/test_pdfProtected.pdf")) {
             parser.parse(stream, handler, metadata, context);
 
             assertEquals("PScript5.dll Version 5.2", metadata.getValues(TikaCoreProperties.CREATOR)[1]);
@@ -61,8 +62,8 @@ public class PDFTextParserTest extends TestCase {
             assertEquals(
                     "Rethinking the Financial Network, Speech by Andrew G Haldane, Executive Director, Financial Stability delivered at the Financial Student Association, Amsterdam on 28 April 2009",
                     metadata.get(TikaCoreProperties.TITLE));
-            assertEquals(PDFTextParser.PDF_TYPE.toString(), metadata.get(Metadata.CONTENT_TYPE));
-            assertEquals(PDFTextParser.PDF_TYPE.toString(), metadata.get(Metadata.CONTENT_TYPE));
+            assertEquals(PDFTextParser.PDF_TYPE.toString(), metadata.get(HttpHeaders.CONTENT_TYPE));
+            assertEquals(PDFTextParser.PDF_TYPE.toString(), metadata.get(HttpHeaders.CONTENT_TYPE));
         }
 
     }
@@ -75,7 +76,7 @@ public class PDFTextParserTest extends TestCase {
         Metadata metadata = new Metadata();
         ContentHandler handler = new DefaultHandler();
         ParseContext context = new ParseContext();
-        try (InputStream stream = getStream("test-files/test_pdfProtected.pdf")) {
+        try (TikaInputStream stream = getStream("test-files/test_pdfProtected.pdf")) {
             parser.parse(stream, handler, metadata, context);
 
             assertEquals(
@@ -98,7 +99,7 @@ public class PDFTextParserTest extends TestCase {
         Metadata metadata = new Metadata();
         ContentHandler handler = new BodyContentHandler();
         ParseContext context = new ParseContext();
-        try (InputStream stream = getStream("test-files/test_pdfProtected.pdf")) {
+        try (TikaInputStream stream = getStream("test-files/test_pdfProtected.pdf")) {
             parser.parse(stream, handler, metadata, context);
 
             String hts = handler.toString();
@@ -116,7 +117,7 @@ public class PDFTextParserTest extends TestCase {
         Metadata metadata = new Metadata();
         ContentHandler handler = new DefaultHandler();
         ParseContext context = new ParseContext();
-        try (InputStream stream = getStream("test-files/test_pdfResumes.pdf")) {
+        try (TikaInputStream stream = getStream("test-files/test_pdfResumes.pdf")) {
             parser.parse(stream, handler, metadata, context);
         }
 
@@ -129,14 +130,15 @@ public class PDFTextParserTest extends TestCase {
         Metadata metadata = new Metadata();
         ContentHandler handler = new BodyContentHandler();
         ParseContext context = new ParseContext();
-        try (InputStream stream = getStream("test-files/test_pdfResumes.pdf")) {
+        try (TikaInputStream stream = getStream("test-files/test_pdfResumes.pdf")) {
             parser.parse(stream, handler, metadata, context);
 
-            String hts = handler.toString();
+            // PDFBox 3 keeps the tabs of the document
+            String hts = handler.toString().replaceAll("[ \\t]+", " ");
             assertTrue(hts.contains("Freshman Resume"));
             assertTrue(hts.contains("Leadership MIT Undergraduate Giving Campaign Cambridge"));
             assertTrue(hts.contains("Manage a $1,000 budget to put on events such as “study-breaks”"));
-            assertTrue(hts.contains("•   Managed 25 science journalists,"));
+            assertTrue(hts.contains("Managed 25 science journalists,"));
         }
     }
 
@@ -147,7 +149,7 @@ public class PDFTextParserTest extends TestCase {
         Metadata metadata = new Metadata();
         ContentHandler handler = new BodyContentHandler();
         ParseContext context = new ParseContext();
-        try (InputStream stream = getStream("test-files/test_pdfImages.pdf")) {
+        try (TikaInputStream stream = getStream("test-files/test_pdfImages.pdf")) {
             parser.parse(stream, handler, metadata, context);
         }
 
@@ -161,7 +163,7 @@ public class PDFTextParserTest extends TestCase {
         Metadata metadata = new Metadata();
         ContentHandler handler = new DefaultHandler();
         ParseContext context = new ParseContext();
-        try (InputStream stream = getStream("test-files/test_pdfImages.pdf")) {
+        try (TikaInputStream stream = getStream("test-files/test_pdfImages.pdf")) {
             parser.parse(stream, handler, metadata, context);
 
             assertEquals("g2free.lo", metadata.get(TikaCoreProperties.TITLE));
@@ -180,7 +182,7 @@ public class PDFTextParserTest extends TestCase {
         Metadata metadata = new Metadata();
         ContentHandler handler = new BodyContentHandler();
         ParseContext context = new ParseContext();
-        try (InputStream stream = getStream("test-files/test_pdfImages.pdf")) {
+        try (TikaInputStream stream = getStream("test-files/test_pdfImages.pdf")) {
             parser.parse(stream, handler, metadata, context);
 
             String hts = handler.toString();
@@ -202,7 +204,7 @@ public class PDFTextParserTest extends TestCase {
         ContentHandler handler = new BodyContentHandler();
         ParseContext context = new ParseContext();
         context.set(ComputeThumb.class, new ComputeThumb());
-        try (InputStream stream = getStream("test-files/test_pdfImages.pdf")) {
+        try (TikaInputStream stream = getStream("test-files/test_pdfImages.pdf")) {
             parser.parse(stream, handler, metadata, context);
 
             String base64Thumb = metadata.get(ExtraProperties.THUMBNAIL_BASE64);

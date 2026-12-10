@@ -4,10 +4,10 @@ package iped.parsers.mail;
 import static org.junit.Assume.assumeFalse;
 
 import java.io.IOException;
-import java.io.InputStream;
 
 import org.apache.commons.lang3.SystemUtils;
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.parser.ParseContext;
@@ -71,7 +71,7 @@ public class LibpffPSTParserTest extends AbstractPkgTest {
         metadata.set(TikaCoreProperties.RESOURCE_NAME_KEY, "test_sample.ost");
 
         if (pffexportInstalled) {
-            try (InputStream stream = this.getClass().getResourceAsStream("/test-files/test_sample.ost")) {
+            try (TikaInputStream stream = TikaInputStream.get(this.getClass().getResourceAsStream("/test-files/test_sample.ost"))) {
                 parser.parse(stream, handler, metadata, pstContext);
 
                 assertTrue(psttracker.messagebody.toString().contains("This is a test email with two attachment files"));
@@ -94,7 +94,7 @@ public class LibpffPSTParserTest extends AbstractPkgTest {
         metadata.set(TikaCoreProperties.RESOURCE_NAME_KEY, "test_sample.pst");
 
         if (pffexportInstalled) {
-            try (InputStream stream = this.getClass().getResourceAsStream("/test-files/test_sample.pst")) {
+            try (TikaInputStream stream = TikaInputStream.get(this.getClass().getResourceAsStream("/test-files/test_sample.pst"))) {
                 parser.parse(stream, handler, metadata, pstContext);
 
                 assertEquals("Sr. Guilherme Andreúce Monteiro", psttracker.username.get(0));
@@ -113,7 +113,7 @@ public class LibpffPSTParserTest extends AbstractPkgTest {
         parser.setExtractOnlyActive(true);
 
         if (pffexportInstalled) {
-            try (InputStream stream = this.getClass().getResourceAsStream("/test-files/test_sample.pst")) {
+            try (TikaInputStream stream = TikaInputStream.get(this.getClass().getResourceAsStream("/test-files/test_sample.pst"))) {
                 parser.parse(stream, handler, metadata, pstContext);
 
                 String messageSubjects = psttracker.messagesubject.toString();
@@ -128,13 +128,13 @@ public class LibpffPSTParserTest extends AbstractPkgTest {
                                 + " my mistake. Thanks for the tip!! Good. I also confu(...)"));
                 assertTrue(messageDates.contains("2021-04-26"));
                 assertTrue(messageBodies.contains("Bom dia, Guilherme! A UnB assinou o TCE/PA? At.te,"
-                        + " ELIZÃ‚NGELA RIBEIRO DE ANDRADE Fiscal do Contrato substituta NAD/SELO/DITEC/(...)"));
+                        + " ELIZÂNGELA RIBEIRO DE ANDRADE Fiscal do Contrato substituta NAD/SELO/DITEC/P(...)"));
                 assertTrue(messageDates.contains("2021-03-29"));
 
                 // attachment
                 assertTrue(messageSubjects.contains("This is a test message with attachment!!!"));
                 assertTrue(
-                        messageBodies.contains("Hi there, it’s me again. Take a look\nin this attachment. It is awesome."));
+                        messageBodies.contains("Hi there, it’s me again. Take a look\r\nin this attachment. It is awesome."));
                 assertTrue(messageDates.contains("2021-04-27"));
                 assertTrue(psttracker.attachmentname.contains("lionel-animals-to-follow-on-instagram-1568319926.jpg"));
                 assertEquals(2, psttracker.numberofattachments.stream().mapToInt(Integer::parseInt).sum());
