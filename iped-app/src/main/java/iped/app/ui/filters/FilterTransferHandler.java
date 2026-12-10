@@ -144,6 +144,7 @@ public class FilterTransferHandler extends TransferHandler {
             tree.updateUI();
 
             combinedFilterer.startSearchResult(App.get().getResults());
+            filtersPanel.recordHistory();
 
             if (filtersPanel.hasFiltersApplied()) {
                 App.get().getAppListener().updateFileListing();

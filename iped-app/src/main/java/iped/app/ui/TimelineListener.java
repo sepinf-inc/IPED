@@ -1,5 +1,7 @@
 package iped.app.ui;
 
+import iped.viewers.api.AbstractFilter;
+
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -108,7 +110,7 @@ public class TimelineListener implements IResultSetFilterer {
         return "Timeline view";
     }
 
-    class TimelineViewFilter implements IResultSetFilter {
+    public class TimelineViewFilter extends AbstractFilter implements IResultSetFilter {
         @Override
         public String toString() {
             return Messages.get("FilterValue.TimelineView");

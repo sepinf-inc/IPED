@@ -10,11 +10,12 @@ import org.apache.lucene.index.SortedNumericDocValues;
 import org.apache.lucene.index.SortedSetDocValues;
 
 import iped.app.ui.App;
+import iped.viewers.api.AbstractFilter;
 import iped.engine.task.index.IndexItem;
 import iped.properties.BasicProps;
 import iped.properties.ExtraProperties;
 
-public class MetadataSearchable {
+public class MetadataSearchable extends AbstractFilter {
     protected volatile NumericDocValues numValues;
     protected volatile SortedNumericDocValues numValuesSet;
     protected volatile SortedDocValues docValues;

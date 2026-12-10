@@ -1,5 +1,7 @@
 package iped.app.timelinegraph;
 
+import iped.viewers.api.AbstractFilter;
+
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
@@ -1084,7 +1086,7 @@ public class IpedChartsPanel extends JPanel implements ResultSetViewer, TableMod
         refreshChart(true);
     }
 
-    class ChartDateRangeFilter implements IQueryFilter {
+    class ChartDateRangeFilter extends AbstractFilter implements IQueryFilter {
         private final Date[] dates;
         private Query query;
 
@@ -1119,7 +1121,7 @@ public class IpedChartsPanel extends JPanel implements ResultSetViewer, TableMod
         }
     }
 
-    class ExcludedEventFilter implements IFilter {
+    class ExcludedEventFilter extends AbstractFilter implements IFilter {
         private final String event;
 
         ExcludedEventFilter(String event) {

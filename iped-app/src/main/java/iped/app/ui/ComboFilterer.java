@@ -1,5 +1,7 @@
 package iped.app.ui;
 
+import iped.viewers.api.AbstractFilter;
+
 import java.io.IOException;
 import java.util.Collections;
 import java.util.List;
@@ -22,7 +24,7 @@ import iped.viewers.api.IResultSetFilter;
 import iped.viewers.api.IResultSetFilterer;
 
 public class ComboFilterer implements IQueryFilterer, IResultSetFilterer {
-    public class SavedQueryFilter implements IQueryFilter {
+    public class SavedQueryFilter extends AbstractFilter implements IQueryFilter {
         private final String filterName;
         private final String filterExpression;
         private Query query;
@@ -98,7 +100,7 @@ public class ComboFilterer implements IQueryFilterer, IResultSetFilterer {
         return currentFilters;
     }
 
-    public class CheckedFilter implements IResultSetFilter, IMutableFilter {
+    public class CheckedFilter extends AbstractFilter implements IResultSetFilter, IMutableFilter {
         @Override
         public IMultiSearchResult filterResult(IMultiSearchResult src)
                 throws ParseException, QueryNodeException, IOException {

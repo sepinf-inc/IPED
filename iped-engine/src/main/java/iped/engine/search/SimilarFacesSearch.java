@@ -32,11 +32,31 @@ public class SimilarFacesSearch {
 
     private IPEDMultiSource ipedCase;
     private float[][] refSimilarityFeatures;
+    private final float filterMinDistSquared;
+    private final int filterMode;
+    private final Set<Integer> filterSelectedIdxs;
 
     public SimilarFacesSearch(IPEDSource ipedCase, IItem refImage) {
+        this(ipedCase, refImage, minDistSquared, mode, selectedIdxs);
+    }
+
+    public SimilarFacesSearch(IPEDSource ipedCase, IItem refImage, int minScore, int mode, Set<Integer> selectedIdxs) {
+        this(ipedCase, refImage, scoreToSquaredDistance(minScore), mode, selectedIdxs);
+    }
+
+    private SimilarFacesSearch(IPEDSource ipedCase, IItem refImage, float minDistanceSquared,
+            int mode, Set<Integer> selectedIdxs) {
         this.ipedCase = ipedCase instanceof IPEDMultiSource ? (IPEDMultiSource) ipedCase
                 : new IPEDMultiSource(Collections.singletonList(ipedCase));
-        this.refSimilarityFeatures = getFaceFeatures(refImage, selectedIdxs);
+        this.filterSelectedIdxs = selectedIdxs == null ? Collections.emptySet() : new java.util.HashSet<>(selectedIdxs);
+        this.refSimilarityFeatures = getFaceFeatures(refImage, filterSelectedIdxs);
+        this.filterMinDistSquared = minDistanceSquared;
+        this.filterMode = mode;
+    }
+
+    private static float scoreToSquaredDistance(int score) {
+        float distance = 1 - ((float) score / 100);
+        return distance * distance;
     }
 
     public MultiSearchResult search() throws IOException {
@@ -47,11 +67,23 @@ public class SimilarFacesSearch {
 
     public MultiSearchResult filter(MultiSearchResult result) throws IOException {
         score(result);
-        return ImageSimilarityLowScoreFilter.filter(result, squaredDistToScore(minDistSquared));
+        return ImageSimilarityLowScoreFilter.filter(result, squaredDistToScore(filterMinDistSquared));
     }
 
     public static final int getMinScore() {
         return (int) squaredDistToScore(minDistSquared);
+    }
+
+    public int getFilterMinScore() {
+        return (int) squaredDistToScore(filterMinDistSquared);
+    }
+
+    public int getFilterMode() {
+        return filterMode;
+    }
+
+    public Set<Integer> getFilterSelectedIdxs() {
+        return new java.util.HashSet<>(filterSelectedIdxs);
     }
 
     public static final void setMinScore(int minScore) {
@@ -63,8 +95,16 @@ public class SimilarFacesSearch {
         SimilarFacesSearch.mode = mode;
     }
 
+    public static int getMode() {
+        return mode;
+    }
+
     public static final void setSelectedIdxs(Set<Integer> selectedIdxs) {
         SimilarFacesSearch.selectedIdxs = selectedIdxs;
+    }
+
+    public static Set<Integer> getSelectedIdxs() {
+        return selectedIdxs == null ? Collections.emptySet() : new java.util.HashSet<>(selectedIdxs);
     }
 
     private static final float squaredDistToScore(float squaredDist) {
@@ -101,7 +141,7 @@ public class SimilarFacesSearch {
                         int luceneId = ipedCase.getLuceneId(itemId);
                         long ordinal;
                         float score = 0;
-                        Arrays.fill(distsPerFace, minDistSquared + 1);
+                        Arrays.fill(distsPerFace, filterMinDistSquared + 1);
                         try {
                             boolean hasVal = similarityFeaturesValues.advanceExact(luceneId);
                             while (hasVal && (ordinal = similarityFeaturesValues
@@ -109,7 +149,7 @@ public class SimilarFacesSearch {
                                 BytesRef bytesRef = similarityFeaturesValues.lookupOrd(ordinal);
                                 float[] currentFeatures = convToFloatVec(bytesRef.bytes);
                                 int faceIdx = -1;
-                                float minDist = minDistSquared + 1;
+                                float minDist = filterMinDistSquared + 1;
                                 for (int j = 0; j < numRefFaces; j++) {
                                     float squaredDist = distance(refSimilarityFeatures[j], currentFeatures, minDist);
                                     if (squaredDist < minDist) {
@@ -122,18 +162,18 @@ public class SimilarFacesSearch {
                                 }
                             }
                             if (numRefFaces == 1) {
-                                if (distsPerFace[0] <= minDistSquared) {
+                                if (distsPerFace[0] <= filterMinDistSquared) {
                                     score = squaredDistToScore(distsPerFace[0]);
                                 }
                             } else {
                                 // Multiple reference faces
-                                if (mode == 0) {
+                                if (filterMode == 0) {
                                     // OR mode
                                     float minDist = distsPerFace[0];
                                     for (int j = 1; j < numRefFaces; j++) {
                                         minDist = Math.min(minDist, distsPerFace[j]);
                                     }
-                                    if (minDist <= minDistSquared) {
+                                    if (minDist <= filterMinDistSquared) {
                                         score = squaredDistToScore(minDist);
                                     }
                                 } else {
@@ -141,11 +181,11 @@ public class SimilarFacesSearch {
                                     float maxDist = 0;
                                     for (int j = 0; j < numRefFaces; j++) {
                                         maxDist = Math.max(maxDist, distsPerFace[j]);
-                                        if (maxDist > minDistSquared) {
+                                        if (maxDist > filterMinDistSquared) {
                                             break;
                                         }
                                     }
-                                    if (maxDist <= minDistSquared) {
+                                    if (maxDist <= filterMinDistSquared) {
                                         score = squaredDistToScore(maxDist);
                                     }
                                 }

@@ -21,7 +21,13 @@ public class CombinedFilterTreeModel implements TreeModel {
     HashMap<IFilter, Set<DecisionNode>> filtersToNodeMap = new HashMap<IFilter, Set<DecisionNode>>();
 
     public CombinedFilterTreeModel(CombinedFilterer logicFilterer) {
-        logicFilterer.setRootNode(new OperandNode(Operand.OR, this));
+        this(logicFilterer, true);
+    }
+
+    public CombinedFilterTreeModel(CombinedFilterer logicFilterer, boolean initializeRoot) {
+        if (initializeRoot) {
+            logicFilterer.setRootNode(new OperandNode(Operand.OR, this));
+        }
         this.rootName = logicFilterer.getFilterName();
         this.filterers = new IFilterer[1];
         this.filterers[0] = logicFilterer;

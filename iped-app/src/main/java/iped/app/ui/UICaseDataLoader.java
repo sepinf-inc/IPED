@@ -214,6 +214,8 @@ public class UICaseDataLoader extends SwingWorker<Void, Integer> {
             App.get().tree.setLargeModel(true);
             App.get().tree.setCellRenderer(new TreeCellRenderer());
 
+            App.get().filtersPanel.initializeHistory();
+
             if (updateItems) {
                 ColumnsManagerUI.getInstance().dispose();
                 App.get().appletListener.updateFileListing();

@@ -1,8 +1,11 @@
 package iped.app.ui.filterdecisiontree;
 
+import iped.viewers.api.AbstractFilter;
+
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Collection;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -43,7 +46,7 @@ public class CombinedFilterer implements IResultSetFilterer, IFilterChangeListen
 
     private CombinedBitSet cbs;
 
-    class CombinedFilter implements IResultSetFilter {
+    class CombinedFilter extends AbstractFilter implements IResultSetFilter {
         OperandNode rootNode;
 
         public CombinedFilter(OperandNode rootNode2) {
@@ -84,7 +87,6 @@ public class CombinedFilterer implements IResultSetFilterer, IFilterChangeListen
         CaseSearcherFilter csf = null;
         private IFilter filter;
         RoaringBitmap[] bitsets = null;
-        private boolean isInverted = false;
         CombinedFilterer combinedFilterer;
 
         FutureBitSetResult(CombinedFilterer combinedFilterer, IFilter filter) {
@@ -116,10 +118,6 @@ public class CombinedFilterer implements IResultSetFilterer, IFilterChangeListen
             return csf.isDone();
         }
 
-        public void invert() {
-            isInverted = !isInverted;
-        }
-
         @Override
         public RoaringBitmap[] get() throws InterruptedException, ExecutionException {
             try {
@@ -141,25 +139,6 @@ public class CombinedFilterer implements IResultSetFilterer, IFilterChangeListen
                 } else {
                     lbitset = bitsets;
                 }
-                if (isInverted) {
-                    RoaringBitmap[] invBitset = new RoaringBitmap[lbitset.length];
-
-                    List<IPEDSource> cases = App.get().appCase.getAtomicSources();
-                    for (Iterator<IPEDSource> iterator = cases.iterator(); iterator.hasNext();) {
-                        IPEDSource source = iterator.next();
-                        int srcId = source.getSourceId();
-                        if (source.getLastId() > 0) {
-                            RoaringBitmap bs = getAllSetBitSet(source.getLastId() + 1);
-                            bs.xor(lbitset[srcId]);
-                            invBitset[srcId] = bs;
-                        } else {
-                            invBitset[srcId] = lbitset[srcId];
-                        }
-                    }
-
-                    lbitset = invBitset;
-                }
-
                 return lbitset;
             } catch (ParseException | QueryNodeException | IOException e) {
                 e.printStackTrace();
@@ -399,6 +378,16 @@ public class CombinedFilterer implements IResultSetFilterer, IFilterChangeListen
             if (node instanceof FilterNode) {
                 try {
                     fbitset = cachedBitSet.get(((FilterNode) node).getFilter()).get();
+                    if (node.isInverted() && fbitset != null) {
+                        RoaringBitmap[] inverted = new RoaringBitmap[fbitset.length];
+                        for (IPEDSource source : cases) {
+                            int sourceId = source.getSourceId();
+                            RoaringBitmap all = getAllSetBitSet(source.getLastId() + 1);
+                            all.andNot(fbitset[sourceId]);
+                            inverted[sourceId] = all;
+                        }
+                        fbitset = inverted;
+                    }
                 } catch (Exception e) {
                     e.printStackTrace();
                 }
@@ -551,11 +540,6 @@ public class CombinedFilterer implements IResultSetFilterer, IFilterChangeListen
         return false;
     }
 
-    public void invertPreCached(IFilter op) {
-        FutureBitSetResult fbitset = cachedBitSet.get(op);
-        fbitset.invert();
-    }
-
     @Override
     public void onFilterChange(IMutableFilter filter) {
     }
@@ -577,6 +561,21 @@ public class CombinedFilterer implements IResultSetFilterer, IFilterChangeListen
 
     public void setRootNode(OperandNode rootNode) {
         this.rootNode = rootNode;
+    }
+
+    public void replaceTree(OperandNode rootNode, Collection<IFilter> filters) {
+        invalidateCache();
+        for (FutureBitSetResult result : cachedBitSet.values()) {
+            if (result != null) {
+                result.cancel(true);
+            }
+        }
+        cachedBitSet.clear();
+        this.rootNode = rootNode;
+        for (IFilter filter : filters) {
+            preCacheFilter(filter);
+        }
+        invalidateCache();
     }
 
 }

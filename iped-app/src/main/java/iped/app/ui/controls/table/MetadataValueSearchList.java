@@ -26,12 +26,14 @@ import iped.app.ui.ResultTableModel;
 import iped.app.ui.TableHeaderFilterManager;
 import iped.app.ui.controls.IPEDSearchList;
 import iped.app.ui.controls.ResizablePopupMenu;
+import iped.engine.search.QueryBuilder;
 import iped.app.ui.popups.FieldValuePopupMenu;
 
 public class MetadataValueSearchList extends IPEDSearchList<ValueCount> {
     private static final long serialVersionUID = 7433141453098578420L;
 
     private static HashMap<String, Set<ValueCount>> lastFilteredValuesPerField = new HashMap<>();
+    private static HashMap<String, Set<String>> restoredSelectionNames = new HashMap<>();
 
     private MetadataSearch metadataSearch;
     private JPopupMenu menu = new ResizablePopupMenu();
@@ -41,6 +43,16 @@ public class MetadataValueSearchList extends IPEDSearchList<ValueCount> {
 
     public static void clearSelectedValues() {
         lastFilteredValuesPerField.clear();
+        restoredSelectionNames.clear();
+    }
+
+    public static void restoreSelectedValuesByName(java.util.Map<String, Set<String>> names) {
+        restoredSelectionNames.clear();
+        restoredSelectionNames.putAll(names);
+    }
+
+    public static void clearRestoredSelection(String field) {
+        restoredSelectionNames.remove(field);
     }
 
     public MetadataValueSearchList(String field) {
@@ -100,6 +112,13 @@ public class MetadataValueSearchList extends IPEDSearchList<ValueCount> {
             metadataSearch.setIpedResult(App.get().getResults());
 
             availableItems = metadataSearch.countValues(field);
+            Set<String> names = restoredSelectionNames.get(QueryBuilder.escape(field));
+            if (names != null) {
+                selected.clear();
+                for (ValueCount value : availableItems) {
+                    if (names.contains(value.getRawVal()) || names.contains(value.getVal())) selected.add(value);
+                }
+            }
 
             createGUI(availableItems);
 

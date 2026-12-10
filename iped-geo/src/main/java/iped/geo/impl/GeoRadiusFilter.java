@@ -1,5 +1,7 @@
 package iped.geo.impl;
 
+import iped.viewers.api.AbstractFilter;
+
 import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
@@ -14,7 +16,7 @@ import iped.viewers.api.IQueryFilter;
  * A geographic circle drawn on the Map tab. Instances retain their identity
  * when dragged into the Filters tab combination tree.
  */
-public final class GeoRadiusFilter implements IQueryFilter {
+public final class GeoRadiusFilter extends AbstractFilter implements IQueryFilter {
 
     private final String id = UUID.randomUUID().toString();
     private final double latitude;

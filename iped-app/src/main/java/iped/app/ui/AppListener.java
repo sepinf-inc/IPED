@@ -37,8 +37,13 @@ import iped.engine.search.MultiSearchResult;
 public class AppListener implements ActionListener, MouseListener {
 
     private String searchText = ""; //$NON-NLS-1$
+
     boolean clearAllFilters = false;
     private boolean updateSearchBox = false;
+
+    public void setClearAllFilters(boolean clearAllFilters) {
+        this.clearAllFilters = clearAllFilters;
+    }
 
     public void updateFileListing() {
         updateFileListing(null);
@@ -49,6 +54,10 @@ public class AppListener implements ActionListener, MouseListener {
     }
 
     public Future<MultiSearchResult> updateFileListing(Query query) {
+
+        if (App.get().getFilterManager().isRestoringState()) {
+            return null;
+        }
 
         App.get().getTextViewer().textTable.scrollRectToVisible(new Rectangle());
         App.get().hitsTable.scrollRectToVisible(new Rectangle());

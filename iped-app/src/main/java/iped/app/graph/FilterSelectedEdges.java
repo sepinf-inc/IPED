@@ -1,5 +1,7 @@
 package iped.app.graph;
 
+import iped.viewers.api.AbstractFilter;
+
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -199,9 +201,45 @@ public class FilterSelectedEdges implements IResultSetFilterer {
     public void setGraph(Graph graph) {
         this.graph = graph;
     }
+
+    public static Set<IItemId> getFilterItemIds(IFilter filter) {
+        return filter instanceof EdgeFilter ? new HashSet<>(((EdgeFilter) filter).selectedEdgesIds) : null;
+    }
+
+    public List<String[]> getSelectedEdgeState() {
+        List<String[]> state = new ArrayList<>();
+        for (Edge edge : selectedEdges) {
+            state.add(new String[] { edge.getId(), edge.getSource(), edge.getTarget(), edge.getLabel() });
+        }
+        return state;
+    }
+
+    public void restoreSelectedEdgeState(List<String[]> state) throws IOException {
+        validateSelectedEdgeState(state);
+        Set<Edge> restored = new HashSet<>();
+        for (String[] value : state) {
+            Edge edge = new Edge(value[0], value[1], value[2]);
+            edge.setLabel(value[3]);
+            restored.add(edge);
+        }
+        selectedEdges.clear();
+        selectedEdges.addAll(restored);
+        updateResults();
+    }
+
+    public void validateSelectedEdgeState(List<String[]> state) throws IOException {
+        if (!state.isEmpty() && graph == null) {
+            throw new IOException("Graph is unavailable for restoring selected edges");
+        }
+        for (String[] value : state) {
+            if (graph.getNode(value[1]) == null || graph.getNode(value[2]) == null) {
+                throw new IOException("Graph node is unavailable for a saved edge: " + value[0]);
+            }
+        }
+    }
 }
 
-class EdgeFilter implements IResultSetFilter {
+class EdgeFilter extends AbstractFilter implements IResultSetFilter {
     Set<Edge> selectedEdges = new HashSet();
     Set<IItemId> selectedEdgesIds = new HashSet();
     String name;

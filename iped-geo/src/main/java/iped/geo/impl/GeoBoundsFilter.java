@@ -1,5 +1,7 @@
 package iped.geo.impl;
 
+import iped.viewers.api.AbstractFilter;
+
 import java.util.UUID;
 
 import org.apache.lucene.document.LatLonPoint;
@@ -10,7 +12,7 @@ import org.apache.lucene.search.Query;
 import iped.properties.ExtraProperties;
 import iped.viewers.api.IQueryFilter;
 
-public final class GeoBoundsFilter implements IQueryFilter {
+public final class GeoBoundsFilter extends AbstractFilter implements IQueryFilter {
 
     private final String id = UUID.randomUUID().toString();
     private final double minLatitude;

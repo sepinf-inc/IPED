@@ -1,5 +1,7 @@
 package iped.app.ui.ai;
 
+import iped.viewers.api.AbstractFilter;
+
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -106,7 +108,7 @@ public class AIFiltersTreeListener implements TreeSelectionListener, TreeExpansi
         return selection;
     }
 
-    class AINodeQueryFilter implements IQueryFilter {
+    class AINodeQueryFilter extends AbstractFilter implements IQueryFilter {
         private final SimpleFilterNode node;
 
         AINodeQueryFilter(SimpleFilterNode node) {

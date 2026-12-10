@@ -1,5 +1,7 @@
 package iped.app.ui;
 
+import iped.viewers.api.AbstractFilter;
+
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -110,7 +112,7 @@ public class CategoryTreeListener implements TreeSelectionListener, TreeExpansio
         return selection;
     }
 
-    class CategoryQueryFilter implements IQueryFilter {
+    public class CategoryQueryFilter extends AbstractFilter implements IQueryFilter {
         private final Category category;
 
         CategoryQueryFilter(Category category) {

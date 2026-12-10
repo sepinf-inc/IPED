@@ -2,7 +2,10 @@ package iped.app.ui;
 
 import java.awt.BorderLayout;
 import java.awt.Component;
+import java.awt.Container;
 import java.awt.Cursor;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Image;
@@ -13,28 +16,44 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseMotionListener;
 import java.net.URL;
+import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Enumeration;
 import java.util.List;
 import java.util.function.Predicate;
 
+import javax.swing.BoxLayout;
 import javax.swing.DropMode;
+import javax.swing.GrayFilter;
+import javax.swing.Icon;
 import javax.swing.ImageIcon;
 import javax.swing.JCheckBox;
+import javax.swing.JButton;
+import javax.swing.JFileChooser;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
+import javax.swing.JMenuItem;
 import javax.swing.JPanel;
+import javax.swing.JOptionPane;
+import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
 import javax.swing.JTree;
+import javax.swing.JTextField;
 import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
 import javax.swing.tree.DefaultTreeCellRenderer;
 import javax.swing.tree.TreePath;
 import javax.swing.tree.TreeSelectionModel;
+import javax.swing.filechooser.FileNameExtensionFilter;
 
 import org.apache.lucene.search.Query;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import iped.app.ui.controls.CheckBoxTreeCellRenderer;
+import iped.app.ui.controls.HoverButton;
 import iped.app.ui.filterdecisiontree.CombinedFilterer;
 import iped.app.ui.filterdecisiontree.DecisionNode;
 import iped.app.ui.filterdecisiontree.FilterNode;
@@ -42,6 +61,7 @@ import iped.app.ui.filterdecisiontree.OperandNode;
 import iped.app.ui.filterdecisiontree.OperandNode.Operand;
 import iped.app.ui.filterdecisiontree.OperandPopupMenu;
 import iped.app.ui.filters.FilterTransferHandler;
+import iped.app.ui.io.FilterStateIO;
 import iped.viewers.api.ClearFilterListener;
 import iped.viewers.api.IFilter;
 import iped.viewers.api.IFilterer;
@@ -50,6 +70,11 @@ import iped.viewers.api.IQueryFilterer;
 
 public class FiltersPanel extends JPanel implements ClearFilterListener, IQueryFilterer// internal combinedfilterer wrapper to reflect on panel color
 {
+    private static final Logger LOGGER = LoggerFactory.getLogger(FiltersPanel.class);
+    private static final String FILTER_FILE_EXTENSION = ".ipedfilter";
+    private static final String HISTORY_NORMAL_ICON = "historyNormalIcon";
+    private static final String HISTORY_GRAY_ICON = "historyGrayIcon";
+    private static final String HISTORY_AVAILABLE = "historyAvailable";
     private JTree filtersTree;
     private JScrollPane filtersTreePane;
     private JTree combinedFiltererTree;
@@ -65,6 +90,9 @@ public class FiltersPanel extends JPanel implements ClearFilterListener, IQueryF
     private ImageIcon combinationIcon;
     private JCheckBox ckStructuredFilterer;
     private FiltererMenu filtererMenu;
+    private FilterStateHistory stateHistory;
+    private JButton historyBack;
+    private JButton historyForward;
 
     private volatile TreePath lastClickedPath;
 
@@ -234,12 +262,47 @@ public class FiltersPanel extends JPanel implements ClearFilterListener, IQueryF
                 App.get().getAppListener().updateFileListing();
             }
         });
-        structuredFiltererTreePanel.add(ckStructuredFilterer, BorderLayout.NORTH);
+        JPanel combinedHeader = new JPanel(new BorderLayout());
+        combinedHeader.add(ckStructuredFilterer, BorderLayout.CENTER);
+        structuredFiltererTreePanel.add(combinedHeader, BorderLayout.NORTH);
         combinedFiltererTreePane = new JScrollPane(combinedFiltererTree);
         structuredFiltererTreePanel.add(combinedFiltererTreePane, BorderLayout.CENTER);
         splitPane.setBottomComponent(structuredFiltererTreePanel);
         this.setLayout(new BorderLayout());
         this.add(splitPane, BorderLayout.CENTER);
+
+        JPanel stateButtons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 2, 2));
+        JButton saveManager = createStateButton("FiltersPanel.SaveState", false, true);
+        JButton loadManager = createStateButton("FiltersPanel.LoadState", false, false);
+        JButton saveCombined = createStateButton("FiltersPanel.SaveCombined", true, true);
+        JButton loadCombined = createStateButton("FiltersPanel.LoadCombined", true, false);
+        historyBack = createHistoryButton("FiltersPanel.HistoryBack", "prev.png");
+        historyForward = createHistoryButton("FiltersPanel.HistoryForward", "next.png");
+        updateHistoryButton(historyBack, false, "FiltersPanel.HistoryBack");
+        updateHistoryButton(historyForward, false, "FiltersPanel.HistoryForward");
+        saveManager.addActionListener(e -> chooseStateFile(true, false));
+        loadManager.addActionListener(e -> openStateFile(loadManager, false));
+        saveCombined.addActionListener(e -> chooseStateFile(true, true));
+        loadCombined.addActionListener(e -> openStateFile(loadCombined, true));
+        historyBack.addActionListener(e -> {
+            if (stateHistory != null && Boolean.TRUE.equals(historyBack.getClientProperty(HISTORY_AVAILABLE))) {
+                stateHistory.back();
+            }
+        });
+        historyForward.addActionListener(e -> {
+            if (stateHistory != null && Boolean.TRUE.equals(historyForward.getClientProperty(HISTORY_AVAILABLE))) {
+                stateHistory.forward();
+            }
+        });
+        stateButtons.add(historyBack);
+        stateButtons.add(historyForward);
+        stateButtons.add(saveManager);
+        stateButtons.add(loadManager);
+        JPanel combinedButtons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 2, 2));
+        combinedButtons.add(saveCombined);
+        combinedButtons.add(loadCombined);
+        combinedHeader.add(combinedButtons, BorderLayout.EAST);
+        this.add(stateButtons, BorderLayout.SOUTH);
 
         operandMenu = new OperandPopupMenu(combinedFiltererTree, combinedFilterer);
 
@@ -334,6 +397,59 @@ public class FiltersPanel extends JPanel implements ClearFilterListener, IQueryF
         });
     }
 
+    void initializeHistory() {
+        if (stateHistory != null) stateHistory.close();
+        stateHistory = null;
+        updateHistoryButton(historyBack, false, "FiltersPanel.HistoryBack");
+        updateHistoryButton(historyForward, false, "FiltersPanel.HistoryForward");
+        if (App.get().appCase == null || App.get().appCase.getAtomicSources().isEmpty()) return;
+        stateHistory = new FilterStateHistory(App.get().appCase.getAtomicSources().get(0),
+                filterManager, this, historyBack, historyForward);
+        SwingUtilities.invokeLater(this::recordHistory);
+    }
+
+    public void recordHistory() {
+        if (stateHistory != null) stateHistory.recordIfChanged();
+    }
+
+    void closeHistory() {
+        if (stateHistory != null) stateHistory.close();
+    }
+
+    private JButton createHistoryButton(String messageKey, String iconName) {
+        HoverButton button = new HoverButton();
+        Image image = new ImageIcon(getClass().getResource(iconName)).getImage();
+        ImageIcon normalIcon = new ImageIcon(image.getScaledInstance(18, 18, Image.SCALE_SMOOTH));
+        button.putClientProperty(HISTORY_NORMAL_ICON, normalIcon);
+        button.putClientProperty(HISTORY_GRAY_ICON,
+                new ImageIcon(GrayFilter.createDisabledImage(normalIcon.getImage())));
+        updateHistoryButton(button, false, messageKey);
+        button.setPreferredSize(new Dimension(28, 24));
+        return button;
+    }
+
+    static void updateHistoryButton(JButton button, boolean available, String messageKey) {
+        button.putClientProperty(HISTORY_AVAILABLE, available);
+        Icon icon = (Icon) button.getClientProperty(available ? HISTORY_NORMAL_ICON : HISTORY_GRAY_ICON);
+        button.setIcon(icon);
+        // Keep the button enabled so its explanatory tooltip remains available.
+        String description = Messages.get(messageKey + (available ? "" : "Unavailable"));
+        button.setToolTipText(description);
+        button.getAccessibleContext().setAccessibleName(description);
+    }
+
+    private JButton createStateButton(String messageKey, boolean combined, boolean save) {
+        HoverButton button = new HoverButton();
+        String description = Messages.get(messageKey);
+        String icon = "filter-state-" + (combined ? "combined" : "manager")
+                + "-" + (save ? "save" : "load") + ".png";
+        button.setIcon(new ImageIcon(getClass().getResource(icon)));
+        button.setToolTipText(description);
+        button.getAccessibleContext().setAccessibleName(description);
+        button.setPreferredSize(new Dimension(28, 24));
+        return button;
+    }
+
     @Override
     public void updateUI() {
         super.updateUI();
@@ -354,6 +470,183 @@ public class FiltersPanel extends JPanel implements ClearFilterListener, IQueryF
 
     public CombinedFilterer getCombinedFilterer() {
         return combinedFilterer;
+    }
+
+    private void openStateFile(JButton button, boolean combinedOnly) {
+        List<File> recentFiles = getRecentFilterFiles(combinedOnly);
+        if (recentFiles.isEmpty()) {
+            chooseStateFile(false, combinedOnly);
+            return;
+        }
+        JPopupMenu menu = new JPopupMenu();
+        JMenuItem browse = new JMenuItem(Messages.get("FiltersPanel.OpenFile"));
+        browse.addActionListener(e -> chooseStateFile(false, combinedOnly));
+        menu.add(browse);
+        menu.addSeparator();
+        for (File recentFile : recentFiles) {
+            String label = recentFile.getName();
+            try {
+                String name = FilterStateIO.readName(recentFile, combinedOnly);
+                if (name != null && !name.isEmpty()) {
+                    label = name + " (" + recentFile.getName() + ")";
+                }
+            } catch (IOException | RuntimeException e) {
+                LOGGER.debug("Could not read recent filter name from {}", recentFile, e);
+            }
+            JMenuItem item = new JMenuItem(label);
+            item.setToolTipText(recentFile.getAbsolutePath());
+            item.addActionListener(e -> loadStateFile(recentFile, combinedOnly));
+            menu.add(item);
+        }
+        menu.show(button, 0, button.getHeight());
+    }
+
+    private List<File> getRecentFilterFiles(boolean combinedOnly) {
+        try {
+            return recentFilterFiles().get(combinedOnly);
+        } catch (IOException e) {
+            LOGGER.warn("Could not read recent filter files", e);
+            return java.util.Collections.emptyList();
+        }
+    }
+
+    private void rememberRecentFilterFile(File file, boolean combinedOnly) {
+        try {
+            recentFilterFiles().remember(file, combinedOnly);
+        } catch (IOException e) {
+            LOGGER.warn("Could not save recent filter files", e);
+        }
+    }
+
+    private RecentFilterFiles recentFilterFiles() {
+        return new RecentFilterFiles(App.get().appCase.getAtomicSources().get(0));
+    }
+
+    private void chooseStateFile(boolean save, boolean combinedOnly) {
+        JTextField stateName = save ? new JTextField(20) : null;
+        JFileChooser chooser = new JFileChooser() {
+            @Override
+            public void approveSelection() {
+                if (stateName != null && stateName.getText().trim().isEmpty()) {
+                    JOptionPane.showMessageDialog(this, Messages.get("FiltersPanel.StateNameRequired"),
+                            Messages.get("FiltersPanel.StateError"), JOptionPane.WARNING_MESSAGE);
+                    stateName.requestFocusInWindow();
+                    return;
+                }
+                super.approveSelection();
+            }
+        };
+        if (save) {
+            chooser.setDialogType(JFileChooser.SAVE_DIALOG);
+        }
+        chooser.setFileFilter(save
+                ? new FileNameExtensionFilter(Messages.get("FiltersPanel.FilterFilesSave"), "ipedfilter")
+                : new FileNameExtensionFilter(Messages.get("FiltersPanel.FilterFilesLoad"), "ipedfilter", "json"));
+        if (stateName != null) {
+            if (!placeNameAboveFileName(chooser, stateName)) {
+                String name;
+                do {
+                    name = JOptionPane.showInputDialog(this, Messages.get("FiltersPanel.StateName"));
+                    if (name == null) {
+                        return;
+                    }
+                } while (name.trim().isEmpty());
+                stateName.setText(name);
+            }
+        }
+        int result = save ? chooser.showSaveDialog(this) : chooser.showOpenDialog(this);
+        if (result != JFileChooser.APPROVE_OPTION) {
+            return;
+        }
+        File file = chooser.getSelectedFile();
+        if (save && !file.getName().toLowerCase(java.util.Locale.ROOT).endsWith(FILTER_FILE_EXTENSION)) {
+            String baseName = file.getName();
+            if (baseName.toLowerCase(java.util.Locale.ROOT).endsWith(".json")) {
+                baseName = baseName.substring(0, baseName.length() - ".json".length());
+            }
+            file = new File(file.getParentFile(), baseName + FILTER_FILE_EXTENSION);
+        }
+        if (save && file.exists() && JOptionPane.showConfirmDialog(this,
+                Messages.get("FiltersPanel.Overwrite"), Messages.get("FiltersPanel.SaveState"),
+                JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) {
+            return;
+        }
+        try {
+            if (save) {
+                if (combinedOnly) {
+                    FilterStateIO.saveCombined(file, combinedFilterer, ckStructuredFilterer.isSelected(), stateName.getText());
+                } else {
+                    FilterStateIO.saveManager(file, filterManager, this, stateName.getText());
+                }
+                rememberRecentFilterFile(file, combinedOnly);
+            } else {
+                loadStateFile(file, combinedOnly);
+            }
+        } catch (IOException | RuntimeException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(), Messages.get("FiltersPanel.StateError"),
+                    JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void loadStateFile(File file, boolean combinedOnly) {
+        try {
+            if (combinedOnly) {
+                ckStructuredFilterer.setSelected(FilterStateIO.loadCombined(file, combinedFilterer, combinedFiltererTree));
+                App.get().getAppListener().updateFileListing();
+            } else {
+                FilterStateIO.loadManager(file, filterManager, this);
+            }
+            rememberRecentFilterFile(file, combinedOnly);
+        } catch (IOException | RuntimeException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(), Messages.get("FiltersPanel.StateError"),
+                    JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private boolean placeNameAboveFileName(Container container, JTextField stateName) {
+        for (Component component : container.getComponents()) {
+            if (component instanceof JLabel) {
+                JLabel fileNameLabel = (JLabel) component;
+                if (fileNameLabel.getLabelFor() instanceof JTextField
+                        && fileNameLabel.getParent() instanceof JPanel
+                        && fileNameLabel.getParent().getParent() instanceof JPanel) {
+                    JPanel fileNameRow = (JPanel) fileNameLabel.getParent();
+                    JPanel rows = (JPanel) fileNameRow.getParent();
+                    if (!(rows.getLayout() instanceof BoxLayout)) {
+                        continue;
+                    }
+                    JTextField fileNameField = (JTextField) fileNameLabel.getLabelFor();
+                    JLabel nameLabel = new JLabel(Messages.get("FiltersPanel.StateName"));
+                    nameLabel.setLabelFor(stateName);
+                    nameLabel.setHorizontalAlignment(fileNameLabel.getHorizontalAlignment());
+                    Dimension labelSize = fileNameLabel.getPreferredSize();
+                    nameLabel.setMinimumSize(labelSize);
+                    nameLabel.setPreferredSize(labelSize);
+                    nameLabel.setMaximumSize(labelSize);
+                    stateName.setColumns(fileNameField.getColumns());
+
+                    JPanel nameRow = new JPanel();
+                    nameRow.setLayout(new BoxLayout(nameRow, BoxLayout.X_AXIS));
+                    nameRow.setAlignmentX(fileNameRow.getAlignmentX());
+                    nameRow.add(nameLabel);
+                    nameRow.add(stateName);
+                    rows.add(nameRow, rows.getComponentZOrder(fileNameRow));
+                    rows.revalidate();
+                    return true;
+                }
+            }
+            if (component instanceof Container && placeNameAboveFileName((Container) component, stateName)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public void installCombinedTree(CombinedFilterTreeModel model, OperandNode root, boolean enabled,
+            java.util.Collection<IFilter> filters) {
+        combinedFilterer.replaceTree(root, filters);
+        combinedFiltererTree.setModel(model);
+        ckStructuredFilterer.setSelected(enabled);
     }
 
     public void refreshFiltersTree() {
