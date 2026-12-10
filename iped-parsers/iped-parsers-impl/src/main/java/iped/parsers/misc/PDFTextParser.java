@@ -24,6 +24,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.BitSet;
 import java.util.Base64;
 import java.util.Collections;
 import java.util.Iterator;
@@ -66,6 +67,7 @@ import iped.data.IItemReader;
 import iped.exception.ZipBombException;
 import iped.parsers.fork.EmbeddedDocumentParser;
 import iped.parsers.misc.PdfSignatureExtractor.SignatureInfo;
+import iped.parsers.ocr.OCRPages;
 import iped.parsers.ocr.OCRParser;
 import iped.parsers.security.SignatureMetadata;
 import iped.parsers.util.CharCountContentHandler;
@@ -90,13 +92,15 @@ public class PDFTextParser extends PDFParser {
 
     private static AtomicBoolean checked = new AtomicBoolean();
 
-    public static final String MAX_CHARS_TO_OCR = "pdfparser.maxCharsToOcr"; //$NON-NLS-1$
+    public static final String MAX_CHARS_TO_OCR = "pdfparser.maxCharsToOcr";
+    public static final String MAX_UNMAPPED_CHARS_TO_OCR = "pdfparser.maxUnmappedCharsToOcr";
     public static final String SORT_PDF_CHARS = "pdfparser.sortPdfChars"; //$NON-NLS-1$
     public static final String PROCESS_INLINE_IMAGES = "pdfparser.processInlineImages"; //$NON-NLS-1$
     public static final String CREATE_THUMB = "pdfparser.createThumb"; //$NON-NLS-1$
     public static final String THUMB_SIZE = "pdfparser.thumbSize"; //$NON-NLS-1$
 
-    private int maxCharsToOcr = Integer.valueOf(System.getProperty(MAX_CHARS_TO_OCR, "100")); //$NON-NLS-1$
+    private int maxCharsToOcr = Integer.valueOf(System.getProperty(MAX_CHARS_TO_OCR, "100"));
+    private float maxUnmappedCharsToOcr = Float.parseFloat(System.getProperty(MAX_UNMAPPED_CHARS_TO_OCR, "10"));
     private boolean sortPDFChars = Boolean.valueOf(System.getProperty(SORT_PDF_CHARS, "false")); //$NON-NLS-1$
     private boolean processEmbeddedImages = Boolean.valueOf(System.getProperty(PROCESS_INLINE_IMAGES, "false")); //$NON-NLS-1$
 
@@ -267,16 +271,34 @@ public class PDFTextParser extends PDFParser {
             int charCount = countHandler.getCharCount();
             metadata.set(Office.CHARACTER_COUNT, charCount);
 
-            if (ocrParser.isEnabled() && !processEmbeddedImages && charCount / numPages <= maxCharsToOcr) {
-                tis = TikaInputStream.get(file.toPath());
-                try {
-                    ocrParser.parse(tis, countHandler, metadata, context);
+            if (ocrParser.isEnabled() && !processEmbeddedImages) {
+                BitSet pages = getPagesToOcr(metadata, numPages, maxCharsToOcr, maxUnmappedCharsToOcr);
+                boolean ocr;
+                OCRPages subset = null;
+                if (pages == null) {
+                    // no counters per page: decided by the average of the document
+                    ocr = charCount / numPages <= maxCharsToOcr;
+                } else {
+                    ocr = !pages.isEmpty();
+                    if (pages.cardinality() < numPages) {
+                        subset = new OCRPages(pages);
+                    }
+                }
+                if (ocr) {
+                    LOGGER.debug("OCR of {} of {} pages of '{}'", subset == null ? numPages : subset.count(), numPages,
+                            itemInfo != null ? itemInfo.getPath() : null);
+                    tis = TikaInputStream.get(file.toPath());
+                    context.set(OCRPages.class, subset);
+                    try {
+                        ocrParser.parse(tis, countHandler, metadata, context);
 
-                } catch (Exception e) {
-                    LOGGER.warn("OCRParser error on '{}' ({} bytes)\t{}", itemInfo.getPath(), file.length(), e.toString()); //$NON-NLS-1$
-                    LOGGER.debug("", e);
-                } finally {
-                    tis.close();
+                    } catch (Exception e) {
+                        LOGGER.warn("OCRParser error on '{}' ({} bytes)\t{}", itemInfo.getPath(), file.length(), e.toString());
+                        LOGGER.debug("", e);
+                    } finally {
+                        context.set(OCRPages.class, null);
+                        tis.close();
+                    }
                 }
             }
             
@@ -313,6 +335,39 @@ public class PDFTextParser extends PDFParser {
             handler.endDocument();
         }
 
+    }
+
+    /**
+     * Selects the pages to submit to OCR with the counters Tika writes for each
+     * page, by the rule of its AUTO strategy: pages with few characters, or with
+     * many characters without unicode mapping, whose text is usually garbage.
+     * 
+     * @param maxUnmappedChars
+     *            a value below 1 is a fraction of the characters of the page
+     * @return the zero based pages, or null if the counters are not available for
+     *         all the pages (e.g. parsing error or another PDF library)
+     */
+    static BitSet getPagesToOcr(Metadata metadata, int numPages, int maxChars, float maxUnmappedChars) {
+        String[] chars = metadata.getValues(PDF.CHARACTERS_PER_PAGE);
+        String[] unmapped = metadata.getValues(PDF.UNMAPPED_UNICODE_CHARS_PER_PAGE);
+        if (chars.length == 0 || chars.length != numPages || unmapped.length != numPages) {
+            return null;
+        }
+        BitSet pages = new BitSet(numPages);
+        try {
+            for (int page = 0; page < numPages; page++) {
+                int total = Integer.parseInt(chars[page]);
+                int notMapped = Integer.parseInt(unmapped[page]);
+                boolean garbage = maxUnmappedChars < 1 ? (float) notMapped / total > maxUnmappedChars
+                        : notMapped > maxUnmappedChars;
+                if (total <= maxChars || garbage) {
+                    pages.set(page);
+                }
+            }
+        } catch (NumberFormatException e) {
+            return null;
+        }
+        return pages;
     }
 
     private static final Property[] TIKA_SIGNATURE_PROPERTIES = { TikaCoreProperties.SIGNATURE_NAME,

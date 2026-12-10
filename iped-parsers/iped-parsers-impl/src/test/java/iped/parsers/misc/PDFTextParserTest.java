@@ -1,15 +1,24 @@
 package iped.parsers.misc;
 
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.Base64;
+import java.util.BitSet;
 
 import javax.imageio.ImageIO;
 
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.font.PDType1Font;
+import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
+import org.apache.tika.metadata.PDF;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.sax.BodyContentHandler;
@@ -213,6 +222,83 @@ public class PDFTextParserTest extends TestCase {
             byte[] thumbImage = Base64.getDecoder().decode(base64Thumb);
             assertEquals(ImageIO.read(new ByteArrayInputStream(thumbImage)).getHeight(), 600);
         }
+    }
+
+    private static BitSet pages(int... pages) {
+        BitSet set = new BitSet();
+        for (int page : pages) {
+            set.set(page);
+        }
+        return set;
+    }
+
+    private static Metadata pageCounters(int[] chars, int[] unmapped) {
+        Metadata metadata = new Metadata();
+        for (int value : chars) {
+            metadata.add(PDF.CHARACTERS_PER_PAGE, value);
+        }
+        for (int value : unmapped) {
+            metadata.add(PDF.UNMAPPED_UNICODE_CHARS_PER_PAGE, value);
+        }
+        return metadata;
+    }
+
+    @Test
+    public void testPagesToOcrByCharsPerPage() {
+        Metadata metadata = pageCounters(new int[] { 2000, 0, 100, 101 }, new int[] { 0, 0, 0, 0 });
+        assertEquals(pages(1, 2), PDFTextParser.getPagesToOcr(metadata, 4, 100, 10));
+        // a text only document has no page to OCR
+        metadata = pageCounters(new int[] { 2000, 1500 }, new int[] { 0, 0 });
+        assertEquals(pages(), PDFTextParser.getPagesToOcr(metadata, 2, 100, 10));
+    }
+
+    @Test
+    public void testPagesToOcrByUnmappedChars() {
+        Metadata metadata = pageCounters(new int[] { 2000, 2000, 2000 }, new int[] { 10, 11, 300 });
+        // absolute limit
+        assertEquals(pages(1, 2), PDFTextParser.getPagesToOcr(metadata, 3, 100, 10));
+        // fraction of the characters of the page
+        assertEquals(pages(2), PDFTextParser.getPagesToOcr(metadata, 3, 100, 0.1f));
+    }
+
+    @Test
+    public void testPagesToOcrWithoutCountersOfAllPages() {
+        assertNull(PDFTextParser.getPagesToOcr(new Metadata(), 3, 100, 10));
+        Metadata metadata = pageCounters(new int[] { 2000, 0 }, new int[] { 0, 0 });
+        assertNull(PDFTextParser.getPagesToOcr(metadata, 3, 100, 10));
+    }
+
+    @Test
+    public void testPagesToOcrOfMixedPdf() throws IOException, SAXException, TikaException {
+        // page 1 with text, page 2 empty (like a scanned one), page 3 with a short text
+        ByteArrayOutputStream pdf = new ByteArrayOutputStream();
+        try (PDDocument doc = new PDDocument()) {
+            String line = "The quick brown fox jumps over the lazy dog and keeps running through the forest";
+            for (String[] lines : new String[][] { { line, line, line }, {}, { "Page 3" } }) {
+                PDPage page = new PDPage(PDRectangle.A4);
+                doc.addPage(page);
+                try (PDPageContentStream cs = new PDPageContentStream(doc, page)) {
+                    cs.beginText();
+                    cs.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 10);
+                    cs.setLeading(14);
+                    cs.newLineAtOffset(40, 780);
+                    for (String text : lines) {
+                        cs.showText(text);
+                        cs.newLine();
+                    }
+                    cs.endText();
+                }
+            }
+            doc.save(pdf);
+        }
+        Metadata metadata = new Metadata();
+        ContentHandler handler = new BodyContentHandler();
+        try (TikaInputStream stream = TikaInputStream.get(pdf.toByteArray())) {
+            new PDFTextParser().parse(stream, handler, metadata, new ParseContext());
+        }
+        assertTrue(handler.toString().contains("Page 3"));
+        assertEquals(3, metadata.getValues(PDF.CHARACTERS_PER_PAGE).length);
+        assertEquals(pages(1, 2), PDFTextParser.getPagesToOcr(metadata, 3, 100, 10));
     }
 
 }
