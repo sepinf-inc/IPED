@@ -173,14 +173,14 @@ public class ResultTableRowSorter extends ParallelTableRowSorter<ResultTableSort
         super.setSortKeys(sortKeys);
     }
 
-    class BackgroundSort extends CancelableWorker {
+    static class BackgroundSort extends CancelableWorker {
 
         ProgressDialog progressMonitor;
         List<? extends SortKey> sortKeys;
         ResultTableRowSorter sorter = new ResultTableRowSorter();
 
         // the results when the sort was requested
-        private final IMultiSearchResult results = App.get().ipedResult;
+        private IMultiSearchResult results = App.get().ipedResult;
 
         public BackgroundSort(List<? extends SortKey> sortKeys) {
             this.sortKeys = sortKeys;
@@ -236,6 +236,10 @@ public class ResultTableRowSorter extends ParallelTableRowSorter<ResultTableSort
                 App.get().resultsTable.setRowSelectionInterval(idx, idx);
             }
 
+            // the closed progress dialog can keep this task reachable for some
+            // seconds: don't keep the sorter and the results with it
+            sorter = null;
+            results = null;
         }
 
         @Override
