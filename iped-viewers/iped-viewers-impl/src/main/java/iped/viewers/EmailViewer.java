@@ -53,13 +53,13 @@ import org.apache.james.mime4j.stream.Field;
 import org.apache.james.mime4j.stream.MimeConfig;
 import org.apache.james.mime4j.util.CharsetUtil;
 import org.apache.poi.util.ReplacingInputStream;
-import org.apache.tika.Tika;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Message;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.parser.ParseContext;
 
+import iped.content.TikaManager;
 import iped.data.IItem;
 import iped.data.IItemReader;
 import iped.io.IStreamSource;
@@ -366,7 +366,7 @@ public class EmailViewer extends HtmlLinkViewer {
 
             if (isOutlookMacMail) {
                 is = TikaInputStream.get(is);
-                type = new Tika().detect(is);
+                type = TikaManager.getTika().detect(is);
             }
 
             try {
