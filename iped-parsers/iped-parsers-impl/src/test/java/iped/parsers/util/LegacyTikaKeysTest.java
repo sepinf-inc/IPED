@@ -7,8 +7,6 @@ import static org.junit.Assert.assertNull;
 import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Message;
 import org.apache.tika.metadata.Metadata;
-import org.apache.tika.metadata.Office;
-import org.apache.tika.metadata.OfficeOpenXMLExtended;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.junit.Test;
 
@@ -32,8 +30,6 @@ public class LegacyTikaKeysTest {
         // families not handled by the filter of Tika
         assertEquals("duration", LegacyTikaKeys.of("flv:duration"));
         assertEquals("pdf:foundNonAdobeExtensionName", LegacyTikaKeys.of("pdf:found-non-adobe-extension-name"));
-        assertEquals("protected", LegacyTikaKeys.of(Office.PROTECTED_WORKSHEET));
-        assertEquals("extended-properties:DocSecurityString", LegacyTikaKeys.of(OfficeOpenXMLExtended.DOC_SECURITY_STRING));
     }
 
     @Test

@@ -44,10 +44,8 @@ public class LegacyTikaKeys {
     private static final String[] UNPREFIXED_FAMILIES = { "flv:" };
 
     // keys renamed by Tika 4 that its filter does not convert
-    private static final Map<String, String> EXTRA_RENAMES = Map.of(
-            "pdf:found-non-adobe-extension-name", "pdf:foundNonAdobeExtensionName",
-            // protected worksheet of Excel files (xls, xlsx, xlsb)
-            "msoffice:excel:protected-worksheet", "protected");
+    private static final Map<String, String> EXTRA_RENAMES = Map.of("pdf:found-non-adobe-extension-name",
+            "pdf:foundNonAdobeExtensionName");
 
     private static final Map<String, String> CACHE = new ConcurrentHashMap<>();
 
