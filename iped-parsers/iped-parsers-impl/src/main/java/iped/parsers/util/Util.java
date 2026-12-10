@@ -54,11 +54,25 @@ public class Util {
         return autoParser;
     }
 
+    /**
+     * Preview of content parsed with the default parsing options. Parsers should
+     * give their context, see
+     * {@link #getContentPreview(InputStream, Metadata, String, ParseContext)}.
+     */
     public static String getContentPreview(InputStream is, Metadata m, String mimeType) {
-        return getContentPreview(is, m, mimeType, new ParseContext());
+        return parseContentPreview(is, m, mimeType, new ParseContext());
     }
 
-    private static String getContentPreview(InputStream is, Metadata m, String mimeType, ParseContext context) {
+    /**
+     * Preview of content of any type, parsed with the parsing options of the
+     * context of the parser that calls it.
+     */
+    public static String getContentPreview(InputStream is, Metadata m, String mimeType, ParseContext parentContext) {
+        return parseContentPreview(is, m, mimeType, ParsingOptions.newContext(parentContext));
+    }
+
+    private static String parseContentPreview(InputStream is, Metadata m, String mimeType, ParseContext context) {
+
         LimitedContentHandler contentHandler = new LimitedContentHandler(MAX_PREVIEW_SIZE);
         TextContentHandler textHandler = new TextContentHandler(contentHandler, true);
         if (m == null)
@@ -114,13 +128,22 @@ public class Util {
     }
 
     public static String getContentPreview(String content, String mimeType) throws IOException {
+        return getContentPreview(content, mimeType, null);
+    }
+
+    /**
+     * Preview of text content, parsed with the parsing options of the context of
+     * the parser that calls it.
+     */
+    public static String getContentPreview(String content, String mimeType, ParseContext parentContext)
+            throws IOException {
         Metadata m = new Metadata();
         m.set(KNOWN_CONTENT_ENCODING, "UTF-8"); //$NON-NLS-1$
         m.set(HttpHeaders.CONTENT_ENCODING, "UTF-8");
         // the charset declared by the content, e.g. in a meta tag of HTML, is not valid anymore
-        ParseContext context = new ParseContext();
+        ParseContext context = ParsingOptions.newContext(parentContext);
         context.set(EncodingDetector.class, fixedEncodingDetector(StandardCharsets.UTF_8));
-        return getContentPreview(new ByteArrayInputStream(content.getBytes(StandardCharsets.UTF_8)), m, mimeType, context);
+        return parseContentPreview(new ByteArrayInputStream(content.getBytes(StandardCharsets.UTF_8)), m, mimeType, context);
     }
 
     public static String getContentPreview(byte[] content, String mimeType) throws IOException {
@@ -203,10 +226,18 @@ public class Util {
         }
     }
 
-    public static String decodeMixedCharset(byte[] data) {
+    /**
+     * Extracts the strings of the data with {@link RawStringParser}.
+     *
+     * @param context
+     *            context of the parser that calls it, with the options of the
+     *            extraction
+     */
+    public static String decodeMixedCharset(byte[] data, ParseContext context) {
         ToTextContentHandler handler = new ToTextContentHandler();
         try {
-            new RawStringParser().parse(TikaInputStream.get(data), handler, new Metadata(), null);
+            new RawStringParser().parse(TikaInputStream.get(data), handler, new Metadata(),
+                    ParsingOptions.newContext(context));
             return handler.toString();
 
         } catch (Exception e) {

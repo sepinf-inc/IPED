@@ -37,6 +37,7 @@ import iped.engine.preview.PreviewRepository;
 import iped.engine.preview.PreviewRepositoryManager;
 import iped.engine.tika.EmptyEmbeddedDocumentExtractor;
 import iped.engine.util.ItemInfoFactory;
+import iped.engine.util.ParsingOptionsFactory;
 import iped.engine.util.Util;
 import iped.parsers.fork.ParsingTimeout;
 import iped.parsers.standard.StandardParser;
@@ -165,6 +166,7 @@ public class MakePreviewTask extends AbstractTask {
         context.set(IItemReader.class, evidence);
         context.set(ItemInfo.class, ItemInfoFactory.getItemInfo(evidence));
         context.set(EmbeddedDocumentExtractor.class, new EmptyEmbeddedDocumentExtractor());
+        ParsingOptionsFactory.addTo(context);
 
         ParsingTaskConfig parsingConfig = ConfigurationManager.get().findObject(ParsingTaskConfig.class);
 

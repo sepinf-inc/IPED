@@ -47,6 +47,7 @@ import org.xml.sax.SAXException;
 import iped.parsers.util.EmbeddedDocuments;
 import iped.parsers.util.IgnoreContentHandler;
 import iped.parsers.util.Messages;
+import iped.parsers.util.ParsingOptions;
 import iped.parsers.util.Util;
 
 /**
@@ -197,7 +198,7 @@ public class IncrediMailParser extends AbstractParser {
                         ByteArrayInputStream messageStream = new ByteArrayInputStream(message.toByteArray());
                         message = null;
 
-                        Metadata mailMetadata = getMailMetadata(messageStream, count);
+                        Metadata mailMetadata = getMailMetadata(messageStream, count, context);
                         messageStream.reset();
 
                         if (extractor.shouldParseEmbedded(mailMetadata, context))
@@ -218,14 +219,16 @@ public class IncrediMailParser extends AbstractParser {
 
     }
 
-    private Metadata getMailMetadata(InputStream stream, int count) throws Exception {
+    private Metadata getMailMetadata(InputStream stream, int count, ParseContext context) throws Exception {
 
         Metadata mailMetadata = new Metadata();
         mailMetadata.set(HttpHeaders.CONTENT_TYPE, "message/rfc822"); //$NON-NLS-1$
 
         try {
             RFC822Parser parser = new RFC822Parser();
-            Util.parse(parser, stream, new IgnoreContentHandler(), mailMetadata, new ParseContext());
+            // the options of the parsers are kept for the body preview
+            Util.parse(parser, stream, new IgnoreContentHandler(), mailMetadata,
+                    ParsingOptions.newContext(context));
 
         } catch (IOException | SAXException | TikaException e) {
             if (count == 1)

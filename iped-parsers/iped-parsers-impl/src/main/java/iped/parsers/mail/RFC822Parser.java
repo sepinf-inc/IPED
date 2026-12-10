@@ -265,7 +265,7 @@ public class RFC822Parser extends AbstractParser {
                         if (submd.get(Util.KNOWN_CONTENT_ENCODING) != null) {
                             previewMetadata.set(Util.KNOWN_CONTENT_ENCODING, submd.get(Util.KNOWN_CONTENT_ENCODING));
                         }
-                        String msg = Util.getContentPreview(bis, previewMetadata, type);
+                        String msg = Util.getContentPreview(bis, previewMetadata, type, context);
                         metadata.set(ExtraProperties.MESSAGE_BODY, msg);
                         bis.reset();
                         is = bis;

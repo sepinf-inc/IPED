@@ -58,6 +58,7 @@ import iped.parsers.fork.MemoryURLStreamHandlerFactory.MemoryURLStreamHandler.Me
 import iped.parsers.util.ComputeThumb;
 import iped.parsers.util.ItemInfo;
 import iped.parsers.util.OCROutputFolder;
+import iped.parsers.util.ParsingOptions;
 import iped.utils.ChildProcessArgs;
 
 class ForkClient {
@@ -343,6 +344,8 @@ class ForkClient {
             contextProxy.set(ItemInfo.class, ((ParseContext) object).get(ItemInfo.class));
             contextProxy.set(ComputeThumb.class, ((ParseContext) object).get(ComputeThumb.class));
             contextProxy.set(ParsingTimeout.class, ((ParseContext) object).get(ParsingTimeout.class));
+            // options of the parsers, read from the context in the external process too
+            ParsingOptions.copy((ParseContext) object, contextProxy);
             EmbeddedDocumentExtractor extractor = ((ParseContext) object).get(EmbeddedDocumentExtractor.class);
             if (extractor != null && !(extractor instanceof Serializable)) {
                 resources.add(new EmbeddedDocumentExtractorResource(extractor, prevHandler, (ParseContext) object));

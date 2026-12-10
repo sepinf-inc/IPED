@@ -51,6 +51,7 @@ import iped.engine.task.ImageThumbTask;
 import iped.engine.task.PythonTask;
 import iped.engine.task.index.IndexItem;
 import iped.engine.task.index.IndexItem.KnnVector;
+import iped.engine.util.ParsingOptionsFactory;
 import iped.parsers.util.IgnoreContentHandler;
 import iped.utils.FileInputStreamFactory;
 import iped.utils.ImageUtil;
@@ -112,8 +113,10 @@ public class SimilarFacesFilterActions {
 
                 // populates tif orientation if rotated
                 try (TikaInputStream bis = TikaInputStream.get(file.toPath())) {
+                    ParseContext context = new ParseContext();
+                    ParsingOptionsFactory.addTo(context);
                     App.get().getAutoParser().parse(bis, new IgnoreContentHandler(),
-                            newSimilarFacesRefItem.getMetadata(), new ParseContext());
+                            newSimilarFacesRefItem.getMetadata(), context);
                 } catch (IOException | SAXException | TikaException e2) {
                     e2.printStackTrace();
                 }

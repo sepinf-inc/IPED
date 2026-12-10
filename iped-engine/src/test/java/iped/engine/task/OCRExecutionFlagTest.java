@@ -29,7 +29,7 @@ public class OCRExecutionFlagTest {
     public void saveProperties() {
         for (String name : new String[] { "tesseract.enabled", "tesseract.path", "ocr.language",
                 "ocr.skipKnownFiles", "ocr.minFileSize", "ocr.maxFileSize", "ocr.pageSegMode",
-                "pdfToImg.resolution", "pdfToImg.pdfLib", "pdfToImg.maxMem", "pdfparser.maxCharsToOcr",
+                "pdfToImg.resolution", "pdfToImg.pdfLib", "pdfToImg.maxMem",
                 "ocr.processNonStandard", "ocr.maxConvImageSize" }) {
             saved.put(name, System.getProperty(name));
         }

@@ -92,6 +92,44 @@ public class PDFTextParserTest extends TestCase {
 
     }
 
+    private static String parseText(PDFTextOptions options) throws IOException, SAXException, TikaException {
+        ContentHandler handler = new BodyContentHandler(-1);
+        ParseContext context = new ParseContext();
+        if (options != null) {
+            context.set(PDFTextOptions.class, options);
+        }
+        try (TikaInputStream stream = getStream("test-files/test_pdfProtected.pdf")) {
+            new PDFTextParser().parse(stream, handler, new Metadata(), context);
+        }
+        return handler.toString();
+    }
+
+    private static int count(String text, String part) {
+        int count = 0;
+        for (int i = text.indexOf(part); i != -1; i = text.indexOf(part, i + 1)) {
+            count++;
+        }
+        return count;
+    }
+
+    @Test
+    public void testSortCharsOptionOfContext() throws IOException, SAXException, TikaException {
+        String title = "RETHINKING THE FINANCIAL NETWORK";
+
+        // default without options in the context: the text is extracted once
+        String text = parseText(null);
+        int titles = count(text, title);
+        assertTrue(titles > 0);
+        assertEquals(text, parseText(PDFTextOptions.DEFAULT));
+        assertEquals(text, parseText(new PDFTextOptions(false, false, 100)));
+
+        // with the option, the text sorted by position is extracted before
+        String sorted = parseText(new PDFTextOptions(true, false, 100));
+        assertEquals(2 * titles, count(sorted, title));
+        assertTrue(sorted.length() > text.length() * 3 / 2);
+        assertTrue(sorted.endsWith(text.substring(text.length() / 2)));
+    }
+
     @Test
     public void testPDFOCRTextEmbbedHandler() throws IOException, SAXException, TikaException {
 

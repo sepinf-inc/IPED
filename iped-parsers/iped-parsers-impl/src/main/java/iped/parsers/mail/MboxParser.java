@@ -48,6 +48,7 @@ import iped.parsers.standard.StandardParser;
 import iped.parsers.util.EmbeddedDocuments;
 import iped.parsers.util.IgnoreContentHandler;
 import iped.parsers.util.Messages;
+import iped.parsers.util.ParsingOptions;
 import iped.parsers.util.Util;
 import iped.properties.ExtraProperties;
 
@@ -111,7 +112,7 @@ public class MboxParser extends AbstractParser {
                         ByteArrayInputStream messageStream = new ByteArrayInputStream(message.toByteArray());
                         message = null;
 
-                        Metadata mailMetadata = getMailMetadata(messageStream, count);
+                        Metadata mailMetadata = getMailMetadata(messageStream, count, context);
                         messageStream.reset();
 
                         if (extractor.shouldParseEmbedded(mailMetadata, context))
@@ -133,14 +134,16 @@ public class MboxParser extends AbstractParser {
 
     }
 
-    private Metadata getMailMetadata(InputStream stream, int count) throws Exception {
+    private Metadata getMailMetadata(InputStream stream, int count, ParseContext context) throws Exception {
 
         Metadata mailMetadata = new Metadata();
         mailMetadata.set(HttpHeaders.CONTENT_TYPE, "message/rfc822"); //$NON-NLS-1$
 
         try {
             RFC822Parser parser = new RFC822Parser();
-            Util.parse(parser, stream, new IgnoreContentHandler(), mailMetadata, new ParseContext());
+            // the options of the parsers are kept for the body preview
+            Util.parse(parser, stream, new IgnoreContentHandler(), mailMetadata,
+                    ParsingOptions.newContext(context));
 
         } catch (Exception e) {
             if (count == 1)

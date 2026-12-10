@@ -343,7 +343,7 @@ public class LibpffPSTParser extends AbstractParser {
             text = Util.decodeUnknownCharsetSimpleThenTika(Files.readAllBytes(body.toPath())).trim();
             if(!text.isEmpty()) {
                 preview.append(text);
-                metadata.set(ExtraProperties.MESSAGE_BODY, Util.getContentPreview(text, MediaType.TEXT_HTML.toString()));
+                metadata.set(ExtraProperties.MESSAGE_BODY, Util.getContentPreview(text, MediaType.TEXT_HTML.toString(), context));
                 return;
             }
         }
@@ -363,7 +363,7 @@ public class LibpffPSTParser extends AbstractParser {
             }
         }
         if (!text.isEmpty()) {
-            metadata.set(ExtraProperties.MESSAGE_BODY, Util.getContentPreview(text, MediaType.TEXT_PLAIN.toString()));
+            metadata.set(ExtraProperties.MESSAGE_BODY, Util.getContentPreview(text, MediaType.TEXT_PLAIN.toString(), context));
             preview.append("<pre>"); //$NON-NLS-1$
             preview.append(SimpleHTMLEncoder.htmlEncode(text));
             preview.append("</pre>"); //$NON-NLS-1$

@@ -546,7 +546,7 @@ public class OutlookPSTParser extends AbstractParser {
             if (bodyHtml != null && !bodyHtml.trim().isEmpty()) {
                 preview.append(bodyHtml);
                 metadata.set(ExtraProperties.MESSAGE_BODY,
-                        Util.getContentPreview(bodyHtml, MediaType.TEXT_HTML.toString()));
+                        Util.getContentPreview(bodyHtml, MediaType.TEXT_HTML.toString(), context));
             } else {
                 String text = email.getBody();
                 if (text == null || text.trim().isEmpty()) {
@@ -566,7 +566,7 @@ public class OutlookPSTParser extends AbstractParser {
                 }
                 if (text != null && !text.trim().isEmpty()) {
                     metadata.set(ExtraProperties.MESSAGE_BODY,
-                            Util.getContentPreview(text, MediaType.TEXT_PLAIN.toString()));
+                            Util.getContentPreview(text, MediaType.TEXT_PLAIN.toString(), context));
                     text = SimpleHTMLEncoder.htmlEncode(text);
                     preview.append("<pre>"); //$NON-NLS-1$
                     preview.append(text);

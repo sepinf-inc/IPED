@@ -192,20 +192,21 @@ public class RawStringParserTest extends TestCase {
 
     private static String extract(byte[] data, String encodings, boolean filterRandomBytes)
             throws IOException, SAXException, TikaException {
-        String previous = encodings == null ? System.clearProperty(RawStringParser.ENCODINGS)
-                : System.setProperty(RawStringParser.ENCODINGS, encodings);
-        try {
-            ContentHandler handler = new BodyContentHandler(-1);
-            new RawStringParser(filterRandomBytes).parse(TikaInputStream.get(data), handler, new Metadata(),
-                    new ParseContext());
-            return handler.toString();
-        } finally {
-            if (previous == null) {
-                System.clearProperty(RawStringParser.ENCODINGS);
-            } else {
-                System.setProperty(RawStringParser.ENCODINGS, previous);
-            }
+        RawStringOptions options = encodings == null ? null
+                : new RawStringOptions(RawStringOptions.DEFAULT_MIN_STRING_SIZE, encodings);
+        return extract(data, options, filterRandomBytes);
+    }
+
+    /** Strings extracted with the given options in the context (null: no options). */
+    private static String extract(byte[] data, RawStringOptions options, boolean filterRandomBytes)
+            throws IOException, SAXException, TikaException {
+        ParseContext context = new ParseContext();
+        if (options != null) {
+            context.set(RawStringOptions.class, options);
         }
+        ContentHandler handler = new BodyContentHandler(-1);
+        new RawStringParser(filterRandomBytes).parse(TikaInputStream.get(data), handler, new Metadata(), context);
+        return handler.toString();
     }
 
     /** Binary data between strings: controls, zeros and bytes that are not text. */
@@ -485,18 +486,51 @@ public class RawStringParserTest extends TestCase {
                 + "RA4=LocalSubnet|RA6=LocalSubnet|App=%SystemRoot%/system32/svchost.exe|Svc=SSDPSRV|")
                         .getBytes(StandardCharsets.UTF_16LE));
         out.write(new byte[16]);
-        String previous = System.setProperty(RawStringParser.MIN_STRING_SIZE, "2");
-        try {
-            String text = extract(out.toByteArray(), RawStringParser.ALL);
-            assertTrue(text, text.contains("RemoteAssistance-SSDPSrv-In-TCP-Active"));
-            assertTrue(text, text.contains("Action=Allow|Active=TRUE"));
-        } finally {
-            if (previous == null) {
-                System.clearProperty(RawStringParser.MIN_STRING_SIZE);
-            } else {
-                System.setProperty(RawStringParser.MIN_STRING_SIZE, previous);
-            }
+        String text = extract(out.toByteArray(), new RawStringOptions(2, RawStringParser.ALL), false);
+        assertTrue(text, text.contains("RemoteAssistance-SSDPSrv-In-TCP-Active"));
+        assertTrue(text, text.contains("Action=Allow|Active=TRUE"));
+    }
+
+    /** Strings of 2, 4 and 6 letters between binary data. */
+    private static byte[] shortStrings() {
+        return new byte[] { 1, 2, 'a', 'b', 0, 1, 2, 'c', 'd', 'e', 'f', 0, 1, 2, 'g', 'h', 'i', 'j', 'k', 'l', 0, 1 };
+    }
+
+    @Test
+    public void testMinStringSizeOfContext() throws IOException, SAXException, TikaException {
+        for (String encodings : new String[] { RawStringParser.LATIN1, RawStringParser.ALL }) {
+            String text = extract(shortStrings(), new RawStringOptions(2, encodings), false);
+            assertTrue(text, text.contains("ab"));
+            assertTrue(text, text.contains("cdef"));
+
+            text = extract(shortStrings(), new RawStringOptions(6, encodings), false);
+            assertFalse(text, text.contains("ab"));
+            assertFalse(text, text.contains("cdef"));
+            assertTrue(text, text.contains("ghijkl"));
         }
+    }
+
+    @Test
+    public void testDefaultOptionsWithoutContextOptions() throws IOException, SAXException, TikaException {
+        // no options in the context: minimum size of 4
+        String text = extract(shortStrings(), (RawStringOptions) null, false);
+        assertFalse(text, text.contains("ab"));
+        assertTrue(text, text.contains("cdef"));
+        assertTrue(text, text.contains("ghijkl"));
+
+        // no context at all
+        ContentHandler handler = new BodyContentHandler(-1);
+        new RawStringParser().parse(TikaInputStream.get(shortStrings()), handler, new Metadata(), null);
+        assertEquals(text, handler.toString());
+
+        assertEquals(RawStringOptions.DEFAULT, RawStringOptions.get(null));
+        assertEquals(RawStringOptions.DEFAULT, RawStringOptions.get(new ParseContext()));
+        assertEquals(4, RawStringOptions.DEFAULT.getMinStringSize());
+        assertFalse(RawStringOptions.DEFAULT.isAllEncodings());
+        // the values of the configuration
+        assertTrue(new RawStringOptions(4, "ALL").isAllEncodings());
+        assertFalse(new RawStringOptions(4, RawStringParser.LATIN1).isAllEncodings());
+        assertFalse(new RawStringOptions(4, (String) null).isAllEncodings());
     }
 
     @Test

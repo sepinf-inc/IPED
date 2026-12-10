@@ -39,8 +39,8 @@ import iped.utils.RandomFilterInputStream;
 
 /**
  * Extracts strings of text from any file: binaries, unknown or corrupted files,
- * unallocated space... The encodings searched are set by the
- * {@value #ENCODINGS} system property:
+ * unallocated space... The encodings searched and the minimum size of the
+ * strings are set by the {@link RawStringOptions} of the {@link ParseContext}:
  * <ul>
  * <li>{@value #LATIN1} (default): ASCII and Latin-1 text, in single bytes
  * (windows-1252), UTF-8 and UTF-16, even mixed in the same file;</li>
@@ -56,16 +56,14 @@ public class RawStringParser extends AbstractParser {
      * @param args
      */
     public static final String COMPRESS_RATIO = "compressRatioLZ4"; //$NON-NLS-1$
-    public static final String MIN_STRING_SIZE = "minRawStringSize"; //$NON-NLS-1$
 
-    /** System property with the encodings to search: {@value #LATIN1} or {@value #ALL} */
-    public static final String ENCODINGS = "rawStrings";
+    /** Values of the option with the encodings to search. */
     public static final String LATIN1 = "latin1";
     public static final String ALL = "all";
 
     private static final Set<MediaType> SUPPORTED_TYPES = getTypes();
 
-    private int MIN_SIZE = Integer.valueOf(System.getProperty(MIN_STRING_SIZE, "4"));
+    private int MIN_SIZE = RawStringOptions.DEFAULT_MIN_STRING_SIZE;
     private int BUF_SIZE = 128 * 1024;
     private static final boolean[] isChar = getCharMap();
     private static final char[] byteToChar = getByteToCharMap();
@@ -77,6 +75,11 @@ public class RawStringParser extends AbstractParser {
 
     public RawStringParser(boolean filterRandomBytes) {
         this.filterRandomBytes = filterRandomBytes;
+    }
+
+    private RawStringParser(boolean filterRandomBytes, int minSize) {
+        this.filterRandomBytes = filterRandomBytes;
+        this.MIN_SIZE = minSize;
     }
 
     private static char[] getByteToCharMap() {
@@ -158,10 +161,12 @@ public class RawStringParser extends AbstractParser {
     @Override
     public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
-        if (ALL.equalsIgnoreCase(System.getProperty(ENCODINGS))) {
-            parseAllEncodings(stream, handler, metadata);
+        RawStringOptions options = RawStringOptions.get(context);
+        if (options.isAllEncodings()) {
+            parseAllEncodings(stream, handler, metadata, options.getMinStringSize());
         } else {
-            new RawStringParser(filterRandomBytes).safeParse(stream, handler, metadata, context);
+            new RawStringParser(filterRandomBytes, options.getMinStringSize()).safeParse(stream, handler, metadata,
+                    context);
         }
     }
 
@@ -169,7 +174,7 @@ public class RawStringParser extends AbstractParser {
      * Extracts text in any script with {@link RawStringExtractor}. Uses only
      * local state, so it does not need a new instance.
      */
-    private void parseAllEncodings(InputStream stream, ContentHandler handler, Metadata metadata)
+    private void parseAllEncodings(InputStream stream, ContentHandler handler, Metadata metadata, int minSize)
             throws IOException, SAXException {
 
         XHTMLContentHandler xhtml = new XHTMLContentHandler(handler, metadata);
@@ -178,7 +183,6 @@ public class RawStringParser extends AbstractParser {
         if (filterRandomBytes)
             stream = new RandomFilterInputStream(stream);
 
-        int minSize = Integer.valueOf(System.getProperty(MIN_STRING_SIZE, "4"));
         RawStringExtractor extractor = new RawStringExtractor(minSize, true, xhtml::characters);
         byte[] data = new byte[BUF_SIZE];
         int i = 0;

@@ -428,7 +428,7 @@ public class Win10MailParser extends AbstractParser {
         appointMetadata.set(TikaCoreProperties.RESOURCE_NAME_KEY, appointment.getEventName());
         appointMetadata.set(StandardParser.INDEXER_CONTENT_TYPE, WIN10_MAIL_APPT.toString());
         appointMetadata.set(ExtraProperties.PARENT_VIRTUAL_ID, FOLDER_VIRTUAL_ID_PREFIX + parentId);
-        appointMetadata.set(ExtraProperties.MESSAGE_BODY, Util.getContentPreview(body, MediaType.TEXT_HTML.toString()));
+        appointMetadata.set(ExtraProperties.MESSAGE_BODY, Util.getContentPreview(body, MediaType.TEXT_HTML.toString(), params.context));
         if (appointment.getBodyFound());
             appointMetadata.add("originalBodyPath", appointment.getBodyOriginalPath());
         appointMetadata.add("StoreId", "" + appointment.getStoreId());
@@ -512,7 +512,7 @@ public class Win10MailParser extends AbstractParser {
                     preview.append("<img src=\"" + imgSrc + "\"><br>");
                 } else {
                     try (InputStream is = item.getBufferedInputStream()) {
-                        String contactInfo = Util.decodeMixedCharset(is.readAllBytes());
+                        String contactInfo = Util.decodeMixedCharset(is.readAllBytes(), params.context);
                         preview.append("<br>" + contactInfo.replace("\n", "<br>") + "<br>");
                     }
                 }
@@ -559,7 +559,7 @@ public class Win10MailParser extends AbstractParser {
 
         if (item != null) {
             try (InputStream is = item.getBufferedInputStream()) {
-                apptBody = Util.decodeMixedCharset(is.readAllBytes());
+                apptBody = Util.decodeMixedCharset(is.readAllBytes(), params.context);
             }
         }
         return apptBody;
@@ -745,7 +745,7 @@ public class Win10MailParser extends AbstractParser {
                 bodyHtml = handleInlineImages(bodyHtml, emailAttachments, email, params);
                 preview.append(bodyHtml);
                 emailMetadata.set(ExtraProperties.MESSAGE_BODY,
-                        Util.getContentPreview(bodyHtml, MediaType.TEXT_HTML.toString()));
+                        Util.getContentPreview(bodyHtml, MediaType.TEXT_HTML.toString(), params.context));
             }
             preview.append("</body>");
 

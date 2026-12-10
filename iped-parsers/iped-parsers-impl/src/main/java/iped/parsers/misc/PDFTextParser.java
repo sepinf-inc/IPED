@@ -90,15 +90,8 @@ public class PDFTextParser extends PDFParser {
 
     private static AtomicBoolean checked = new AtomicBoolean();
 
-    public static final String MAX_CHARS_TO_OCR = "pdfparser.maxCharsToOcr"; //$NON-NLS-1$
-    public static final String SORT_PDF_CHARS = "pdfparser.sortPdfChars"; //$NON-NLS-1$
-    public static final String PROCESS_INLINE_IMAGES = "pdfparser.processInlineImages"; //$NON-NLS-1$
     public static final String CREATE_THUMB = "pdfparser.createThumb"; //$NON-NLS-1$
     public static final String THUMB_SIZE = "pdfparser.thumbSize"; //$NON-NLS-1$
-
-    private int maxCharsToOcr = Integer.valueOf(System.getProperty(MAX_CHARS_TO_OCR, "100")); //$NON-NLS-1$
-    private boolean sortPDFChars = Boolean.valueOf(System.getProperty(SORT_PDF_CHARS, "false")); //$NON-NLS-1$
-    private boolean processEmbeddedImages = Boolean.valueOf(System.getProperty(PROCESS_INLINE_IMAGES, "false")); //$NON-NLS-1$
 
     private boolean useIcePDFParsing = false;
     private boolean extractSignatures = true;
@@ -182,6 +175,11 @@ public class PDFTextParser extends PDFParser {
         metadata.set(HttpHeaders.CONTENT_TYPE, "application/pdf"); //$NON-NLS-1$
         
         ItemInfo itemInfo = context.get(ItemInfo.class);
+
+        PDFTextOptions options = PDFTextOptions.get(context);
+        boolean sortPDFChars = options.isSortChars();
+        boolean processEmbeddedImages = options.isProcessInlineImages();
+        int maxCharsToOcr = options.getMaxCharsToOcr();
 
         handler.startDocument();
         CharCountContentHandler countHandler = new CharCountContentHandler(handler);

@@ -85,6 +85,7 @@ import iped.engine.task.index.IndexItem;
 import iped.engine.tika.SyncMetadata;
 import iped.engine.util.ItemInfoFactory;
 import iped.engine.util.ParentInfo;
+import iped.engine.util.ParsingOptionsFactory;
 import iped.engine.util.TextCache;
 import iped.engine.util.TikaInitializer;
 import iped.engine.util.Util;
@@ -102,11 +103,9 @@ import iped.parsers.fork.EmbeddedDocumentParser.NameTitle;
 import iped.parsers.fork.ForkParser;
 import iped.parsers.mail.LibpffPSTParser;
 import iped.parsers.misc.MultipleParser;
-import iped.parsers.misc.PDFTextParser;
 import iped.parsers.ocr.OCRParser;
 import iped.parsers.python.PythonParser;
 import iped.parsers.registry.RegRipperParser;
-import iped.parsers.standard.RawStringParser;
 import iped.parsers.standard.StandardParser;
 import iped.parsers.telegram.TelegramParser;
 import iped.parsers.util.ComputeThumb;
@@ -235,6 +234,8 @@ public class ParsingTask extends ThumbTask implements EmbeddedDocumentExtractor 
         ItemInfo itemInfo = ItemInfoFactory.getItemInfo(evidence);
         context.set(ItemInfo.class, itemInfo);
         context.set(OCROutputFolder.class, new OCROutputFolder(output));
+        // options of the parsers, from the configuration
+        ParsingOptionsFactory.addTo(context);
 
         if (CarverTask.ignoreCorrupted && caseData != null && !caseData.isIpedReport()) {
             context.set(IgnoreCorruptedCarved.class, new IgnoreCorruptedCarved());
@@ -807,8 +808,9 @@ public class ParsingTask extends ThumbTask implements EmbeddedDocumentExtractor 
             LOGGER.error("Error setting XMLReaderUtils poolSize to availableProcessors", e);
         }
 
-        // most options below are set using sys props because they are also used by
-        // child external processes
+        // The options below are set using sys props because they are read when the
+        // parsers are created or by child external processes. The options read while
+        // parsing go in the ParseContext, see ParsingOptionsFactory.
 
         if (parsingConfig.isEnableExternalParsing()) {
             ForkParser.setEnabled(true);
@@ -838,10 +840,6 @@ public class ParsingTask extends ThumbTask implements EmbeddedDocumentExtractor 
         System.setProperty(StandardParser.ERROR_PARSER_PROP, String.valueOf(parsingConfig.isParseCorruptedFiles()));
         System.setProperty(StandardParser.ENTROPY_TEST_PROP,
                 String.valueOf(configurationManager.getEnableTaskProperty(EntropyTask.ENABLE_PARAM)));
-        System.setProperty(PDFTextParser.SORT_PDF_CHARS, String.valueOf(parsingConfig.isSortPDFChars()));
-        System.setProperty(PDFTextParser.PROCESS_INLINE_IMAGES, String.valueOf(parsingConfig.isProcessImagesInPDFs()));
-        System.setProperty(RawStringParser.MIN_STRING_SIZE, String.valueOf(parsingConfig.getMinRawStringSize()));
-        System.setProperty(RawStringParser.ENCODINGS, parsingConfig.getRawStrings());
         System.setProperty(PythonParser.PYTHON_PARSERS_FOLDER, appRoot + "/scripts/parsers");
 
         if (System.getProperty("os.name").toLowerCase().startsWith("windows")) {
@@ -873,7 +871,6 @@ public class ParsingTask extends ThumbTask implements EmbeddedDocumentExtractor 
             System.setProperty(PDFToImage.RESOLUTION_PROP, String.valueOf(ocrConfig.getPdfToImgResolution()));
             System.setProperty(PDFToImage.PDFLIB_PROP, ocrConfig.getPdfToImgLib());
             System.setProperty(PDFToImage.EXTERNAL_CONV_MAXMEM_PROP, ocrConfig.getExternalConvMaxMem());
-            System.setProperty(PDFTextParser.MAX_CHARS_TO_OCR, String.valueOf(ocrConfig.getMaxPdfTextSize2OCR()));
             System.setProperty(OCRParser.PROCESS_NON_STANDARD_FORMATS_PROP, ocrConfig.getProcessNonStandard());
             System.setProperty(OCRParser.MAX_CONV_IMAGE_SIZE_PROP, String.valueOf(ocrConfig.getMaxConvImageSize()));
         }
