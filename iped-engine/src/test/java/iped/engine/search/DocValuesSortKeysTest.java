@@ -506,6 +506,40 @@ public class DocValuesSortKeysTest {
     }
 
     @Test
+    public void testDenseRanksOfManyDistinctValues() {
+        Random random = new Random(13);
+        // arrays are distinct keys even when they hold the same values, like the
+        // values of multivalued fields: mostly the shared empty array or not
+        long[] empty = new long[0];
+        Comparator<long[]> byValues = Arrays::compare;
+        for (int emptyPercent : new int[] { 0, 99 }) {
+            long[][] values = new long[20_000][];
+            for (int i = 0; i < values.length; i++) {
+                values[i] = random.nextInt(100) < emptyPercent ? empty
+                        : new long[] { random.nextInt(3), random.nextInt(3) };
+            }
+            TreeSet<long[]> sorted = new TreeSet<>(byValues);
+            sorted.addAll(Arrays.asList(values));
+            int[] ranks = DocValuesSortKeys.denseRanks(values, byValues);
+            for (int i = 0; i < values.length; i++) {
+                assertEquals(sorted.headSet(values[i]).size(), ranks[i]);
+            }
+        }
+        // many distinct values, equal for the comparator in groups
+        String[] words = new String[20_000];
+        for (int i = 0; i < words.length; i++) {
+            String word = "w" + random.nextInt(300);
+            words[i] = random.nextBoolean() ? word : word.toUpperCase();
+        }
+        TreeSet<String> sorted = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        sorted.addAll(Arrays.asList(words));
+        int[] ranks = DocValuesSortKeys.denseRanks(words, String.CASE_INSENSITIVE_ORDER);
+        for (int i = 0; i < words.length; i++) {
+            assertEquals(words[i], sorted.headSet(words[i]).size(), ranks[i]);
+        }
+    }
+
+    @Test
     public void testDistinctTermsSpanSegments() throws IOException {
         // sanity check of the test data: names repeat across segments
         TreeSet<BytesRef> seen = new TreeSet<>();

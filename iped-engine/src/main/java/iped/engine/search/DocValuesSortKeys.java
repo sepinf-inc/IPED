@@ -7,8 +7,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -375,11 +377,28 @@ public class DocValuesSortKeys {
         return ranks;
     }
 
+    /** Values sampled to see if few of the values to rank are distinct. */
+    private static final int RANK_SAMPLES = 1024;
+
     /**
-     * Dense ranks of values by a comparator: equal values get equal ranks. Fast
-     * when few values are distinct, like the bookmark lists of the items.
+     * Dense ranks of values by a comparator: equal values get equal ranks. If a
+     * sample shows few distinct values, like the bookmark lists of the items, sorts
+     * each distinct value once, otherwise sorts the rows by their values, much
+     * faster for mostly distinct values, like names, and for arrays, like the
+     * values of multivalued fields, which are distinct keys even when equal.
      */
     public static <T> int[] denseRanks(T[] values, Comparator<? super T> comparator) {
+        int samples = Math.min(values.length, RANK_SAMPLES);
+        Set<T> sampled = new HashSet<>();
+        for (int i = 0; i < samples; i++) {
+            T value = values[(int) ((long) i * values.length / samples)];
+            if (value != null) {
+                sampled.add(value);
+            }
+        }
+        if (sampled.size() > RANK_SAMPLES / 16) {
+            return denseRanksOfRows(values, comparator);
+        }
         // sorts each distinct value once
         Map<T, Integer> rankOf = new ConcurrentHashMap<>();
         AtomicBoolean hasNull = new AtomicBoolean();
@@ -413,6 +432,25 @@ public class DocValuesSortKeys {
         int nr = nullRank;
         IntStream.range(0, values.length).parallel()
                 .forEach(i -> ranks[i] = values[i] == null ? nr : rankOf.get(values[i]));
+        return ranks;
+    }
+
+    /** Dense ranks of values by a comparator, sorting the rows by their values. */
+    private static <T> int[] denseRanksOfRows(T[] values, Comparator<? super T> comparator) {
+        Integer[] rows = new Integer[values.length];
+        for (int i = 0; i < rows.length; i++) {
+            rows[i] = i;
+        }
+        Arrays.parallelSort(rows, (a, b) -> comparator.compare(values[a], values[b]));
+        checkInterrupted();
+        int[] ranks = new int[values.length];
+        int rank = 0;
+        for (int i = 0; i < rows.length; i++) {
+            if (i > 0 && comparator.compare(values[rows[i - 1]], values[rows[i]]) != 0) {
+                rank++;
+            }
+            ranks[rows[i]] = rank;
+        }
         return ranks;
     }
 
