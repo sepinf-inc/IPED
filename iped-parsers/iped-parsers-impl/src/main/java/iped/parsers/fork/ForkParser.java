@@ -18,7 +18,6 @@ package iped.parsers.fork;
 
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
 import java.net.URISyntaxException;
 import java.net.URL;
 import java.nio.file.Path;
@@ -31,10 +30,7 @@ import java.util.List;
 import java.util.Queue;
 import java.util.Set;
 
-import org.apache.tika.config.Field;
 import org.apache.tika.exception.TikaException;
-import org.apache.tika.fork.ParserFactoryFactory;
-import org.apache.tika.io.TemporaryResources;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.mime.MediaType;
@@ -48,7 +44,6 @@ import org.xml.sax.SAXException;
 
 import iped.io.URLUtil;
 import iped.utils.ChildProcessArgs;
-import iped.utils.IOUtil;
 import iped.utils.JavaExecutable;
 import iped.utils.JvmFlags;
 
@@ -87,16 +82,12 @@ public class ForkParser extends AbstractParser {
 
     private final Queue<ForkClient> pool = new LinkedList<>();
 
-    @Field
     private long serverPulseMillis = 1000;
 
-    @Field
     private long serverParseTimeoutMillis = 60000;
 
-    @Field
     private long serverWaitTimeoutMillis = 60000;
 
-    @Field
     private int maxFilesProcessedPerClient = -1;
 
     public static boolean isEnabled() {
@@ -364,7 +355,7 @@ public class ForkParser extends AbstractParser {
      * @throws SAXException
      * @throws TikaException
      */
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
         if (stream == null) {
             throw new NullPointerException("null stream");
@@ -374,12 +365,10 @@ public class ForkParser extends AbstractParser {
 
         boolean alive = false;
         ForkClient client = null;
-        TemporaryResources tmp = new TemporaryResources();
         try {
             // must create temp file because of parsers that read directly from stream when
             // creating subitems (eg. rfc822parser)
-            TikaInputStream tis = TikaInputStream.get(stream, tmp);
-            tis.getFile();
+            stream.getFile();
 
             client = acquireClient();
 
@@ -390,7 +379,7 @@ public class ForkParser extends AbstractParser {
              * AbstractRecursiveParserWrapperHandler) ? handler : new
              * TeeContentHandler(handler, new MetadataContentHandler(metadata));
              */
-            t = client.callInBackground("parse", tis, handler, metadata, context);
+            t = client.callInBackground("parse", stream, handler, metadata, context);
             alive = true;
         } catch (TikaException te) {
             // Problem occurred on our side
@@ -410,7 +399,6 @@ public class ForkParser extends AbstractParser {
         } finally {
             if (client != null)
                 releaseClient(client, alive);
-            IOUtil.closeQuietly(tmp);
         }
 
         if (t instanceof IOException) {
