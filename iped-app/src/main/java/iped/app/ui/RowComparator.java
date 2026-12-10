@@ -19,6 +19,7 @@
 package iped.app.ui;
 
 import java.io.IOException;
+import java.lang.ref.WeakReference;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.concurrent.CancellationException;
@@ -73,6 +74,23 @@ public class RowComparator implements Comparator<Integer> {
     // ranks of all items by the field, loaded on first use
     private volatile DocRanks docRanks;
     private volatile boolean docRanksFailed;
+
+    // keys of all the rows of small results, read from the values of their
+    // items: sorting them again by this column, or by another one with this as
+    // the second key, doesn't read the values again until a search replaces
+    // the results
+    private volatile RowKeys rowKeys;
+
+    private static final class RowKeys {
+
+        private final WeakReference<IMultiSearchResult> results;
+        private final int[] keys;
+
+        private RowKeys(IMultiSearchResult results, int[] keys) {
+            this.results = new WeakReference<>(results);
+            this.keys = keys;
+        }
+    }
 
     public RowComparator(int col) {
         this.col = col;
@@ -139,7 +157,8 @@ public class RowComparator implements Comparator<Integer> {
 
     /**
      * Returns int keys that sort the given rows of the results like this
-     * comparator, or null if the rows must be sorted by compare().
+     * comparator, or null if the rows must be sorted by compare(). The keys must
+     * not be modified: they can be kept for the next sorts.
      */
     public int[] getSortKeys(IMultiSearchResult results, int[] rows) throws IOException {
         int n = rows.length;
@@ -183,6 +202,15 @@ public class RowComparator implements Comparator<Integer> {
         if (docValuesType == DocValuesSortKeys.Type.NONE) {
             return null;
         }
+        // all the rows of results are their model indexes, in order
+        boolean allRows = n == results.getLength();
+        RowKeys kept = rowKeys;
+        if (kept != null) {
+            if (allRows && kept.results.get() == results) {
+                return kept.keys;
+            }
+            rowKeys = null;
+        }
         int[] luceneIds = new int[n];
         IntStream.range(0, n).parallel().forEach(i -> luceneIds[i] = app.appCase.getLuceneId(results.getItem(rows[i])));
         IndexReader reader = app.appCase.getReader();
@@ -192,6 +220,9 @@ public class RowComparator implements Comparator<Integer> {
             if (ranks != null) {
                 LOGGER.info("Loading sort data of {} items for Column {} took {}ms", n, field,
                         System.currentTimeMillis() - t);
+                if (allRows) {
+                    rowKeys = new RowKeys(results, ranks);
+                }
                 return ranks;
             }
         }
