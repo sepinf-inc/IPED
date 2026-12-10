@@ -1,6 +1,5 @@
 package iped.viewers;
 
-import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.Charset;
@@ -13,6 +12,7 @@ import java.util.Arrays;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
@@ -31,9 +31,11 @@ import org.apache.poi.hsmf.datatypes.StringChunk;
 import org.apache.poi.hsmf.datatypes.Types;
 import org.apache.poi.hsmf.exceptions.ChunkNotFoundException;
 import org.apache.tika.Tika;
+import org.apache.tika.detect.EncodingResult;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.parser.ParseContext;
-import org.apache.tika.parser.html.HtmlEncodingDetector;
+import org.apache.tika.detect.html.HtmlEncodingDetector;
 import org.apache.tika.parser.microsoft.rtf.RTFParser;
 import org.bbottema.rtftohtml.RTF2HTMLConverter;
 import org.bbottema.rtftohtml.impl.RTF2HTMLConverterRFCCompliant;
@@ -536,8 +538,9 @@ public class MsgViewer extends HtmlViewer {
 
     private String fixUTF8AsWin1252(String body) throws IOException {
         byte[] win1252Bytes = body.getBytes(win1252);
-        Charset charset = detector.detect(new ByteArrayInputStream(win1252Bytes), new Metadata());
-        if (StandardCharsets.UTF_8.equals(charset)) {
+        List<EncodingResult> results = detector.detect(TikaInputStream.get(win1252Bytes), new Metadata(),
+                new ParseContext());
+        if (!results.isEmpty() && StandardCharsets.UTF_8.equals(results.get(0).getCharset())) {
             return new String(win1252Bytes, StandardCharsets.UTF_8);
         }
         return body;
@@ -566,7 +569,7 @@ public class MsgViewer extends HtmlViewer {
         try {
             RTFParser parser = new RTFParser();
             ToXMLContentHandler handler = new ToXMLContentHandler();
-            parser.parse(new ByteArrayInputStream(getRTFData(msg)), handler, new Metadata(),
+            parser.parse(TikaInputStream.get(getRTFData(msg)), handler, new Metadata(),
                     new ParseContext());
             return handler.toString();
 
