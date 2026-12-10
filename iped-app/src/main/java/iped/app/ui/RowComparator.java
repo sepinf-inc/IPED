@@ -33,6 +33,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import iped.data.IItemId;
+import iped.data.IMultiBookmarks;
 import iped.engine.search.DocValuesSortKeys;
 import iped.engine.search.DocValuesSortKeys.DocRanks;
 import iped.engine.search.TimelineResults.TimeItemId;
@@ -157,9 +158,13 @@ public class RowComparator implements Comparator<Integer> {
             return keys;
         }
         if (bookmarkCol) {
+            IMultiBookmarks bookmarks = app.appCase.getMultiBookmarks();
             String[] values = new String[n];
-            IntStream.range(0, n).parallel().forEach(i -> values[i] = Util
-                    .concatStrings(app.appCase.getMultiBookmarks().getBookmarkList(results.getItem(rows[i]))));
+            IntStream.range(0, n).parallel().forEach(i -> {
+                IItemId item = results.getItem(rows[i]);
+                // most items have no bookmark: don't build their empty lists
+                values[i] = bookmarks.hasBookmark(item) ? Util.concatStrings(bookmarks.getBookmarkList(item)) : "";
+            });
             return DocValuesSortKeys.denseRanks(values, Comparator.nullsFirst(Comparator.naturalOrder()));
         }
         if (field == null) {

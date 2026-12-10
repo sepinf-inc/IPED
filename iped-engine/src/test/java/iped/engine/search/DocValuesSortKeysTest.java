@@ -476,6 +476,33 @@ public class DocValuesSortKeysTest {
         String[] strings = { "b", null, "a", "b" };
         assertArrayEquals(new int[] { 2, 0, 1, 2 },
                 DocValuesSortKeys.denseRanks(strings, Comparator.nullsFirst(Comparator.<String>naturalOrder())));
+        // values the comparator finds equal get one rank, even if not equals()
+        String[] mixedCase = { "b", "A", "a", "B", "c" };
+        assertArrayEquals(new int[] { 1, 0, 0, 1, 2 },
+                DocValuesSortKeys.denseRanks(mixedCase, String.CASE_INSENSITIVE_ORDER));
+    }
+
+    @Test
+    public void testDenseRanksOfObjects() {
+        Comparator<String> order = Comparator.nullsLast(Comparator.<String>naturalOrder());
+        Random random = new Random(11);
+        for (int distinct : new int[] { 1, 3, 50, 100_000 }) {
+            String[] values = new String[200_000];
+            for (int i = 0; i < values.length; i++) {
+                values[i] = random.nextInt(20) == 0 ? null : "v" + random.nextInt(distinct);
+            }
+            // reference: positions of the values among the sorted distinct ones
+            TreeSet<String> sorted = new TreeSet<>(order);
+            sorted.addAll(Arrays.asList(values));
+            Map<String, Integer> position = new HashMap<>();
+            for (String value : sorted) {
+                position.put(value, position.size());
+            }
+            int[] ranks = DocValuesSortKeys.denseRanks(values, order);
+            for (int i = 0; i < values.length; i++) {
+                assertEquals("value " + values[i], (int) position.get(values[i]), ranks[i]);
+            }
+        }
     }
 
     @Test

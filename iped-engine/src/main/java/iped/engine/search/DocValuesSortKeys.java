@@ -8,7 +8,10 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CancellationException;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.IntStream;
 
 import org.apache.lucene.index.DocValuesType;
@@ -372,22 +375,44 @@ public class DocValuesSortKeys {
         return ranks;
     }
 
-    /** Dense ranks of values by a comparator: equal values get equal ranks. */
+    /**
+     * Dense ranks of values by a comparator: equal values get equal ranks. Fast
+     * when few values are distinct, like the bookmark lists of the items.
+     */
     public static <T> int[] denseRanks(T[] values, Comparator<? super T> comparator) {
-        Integer[] rows = new Integer[values.length];
-        for (int i = 0; i < rows.length; i++) {
-            rows[i] = i;
-        }
-        Arrays.parallelSort(rows, (a, b) -> comparator.compare(values[a], values[b]));
+        // sorts each distinct value once
+        Map<T, Integer> rankOf = new ConcurrentHashMap<>();
+        AtomicBoolean hasNull = new AtomicBoolean();
+        IntStream.range(0, values.length).parallel().forEach(i -> {
+            if (values[i] == null) {
+                hasNull.set(true);
+            } else {
+                rankOf.putIfAbsent(values[i], 0);
+            }
+        });
         checkInterrupted();
-        int[] ranks = new int[values.length];
-        int rank = 0;
-        for (int i = 0; i < rows.length; i++) {
-            if (i > 0 && comparator.compare(values[rows[i - 1]], values[rows[i]]) != 0) {
+        List<T> distinct = new ArrayList<>(rankOf.keySet());
+        if (hasNull.get()) {
+            distinct.add(null);
+        }
+        distinct.sort(comparator);
+        checkInterrupted();
+        int rank = 0, nullRank = 0;
+        for (int i = 0; i < distinct.size(); i++) {
+            T value = distinct.get(i);
+            if (i > 0 && comparator.compare(distinct.get(i - 1), value) != 0) {
                 rank++;
             }
-            ranks[rows[i]] = rank;
+            if (value == null) {
+                nullRank = rank;
+            } else {
+                rankOf.put(value, rank);
+            }
         }
+        int[] ranks = new int[values.length];
+        int nr = nullRank;
+        IntStream.range(0, values.length).parallel()
+                .forEach(i -> ranks[i] = values[i] == null ? nr : rankOf.get(values[i]));
         return ranks;
     }
 
