@@ -156,6 +156,7 @@ public class TelegramParser extends SQLite3DBParser {
                     cMetadata.set(ExtraProperties.USER_ACCOUNT_TYPE, TELEGRAM);
                     cMetadata.set(ExtraProperties.USER_NOTES, c.getUsername());
                     cMetadata.set(ExtraProperties.DECODED_DATA, Boolean.TRUE.toString());
+                    DecodedFields.addTo(cMetadata, c.getDecodedFields());
                     if (c.getAvatar() != null) {
                         cMetadata.set(ExtraProperties.THUMBNAIL_BASE64, Base64.getEncoder().encodeToString(c.getAvatar()));
                     }
@@ -223,6 +224,7 @@ public class TelegramParser extends SQLite3DBParser {
 
             if (c.isGroupOrChannel()) {
                 ChatGroup cg = (ChatGroup) c;
+                DecodedFields.addTo(chatMetadata, c.getC().getDecodedFields());
                 // admins are also participants, and may also be in the members set
                 Set<Long> participants = new LinkedHashSet<>(cg.getAdmins());
                 participants.addAll(cg.getMembers());
@@ -386,6 +388,7 @@ public class TelegramParser extends SQLite3DBParser {
 
             Message media = m.getMessage();
             if (media != null) {
+                DecodedFields.addTo(meta, media.getDecodedFields());
                 meta.add("mediaName", media.getMediaName());
 
                 if (media.getMediaMime() != null) {
@@ -451,6 +454,7 @@ public class TelegramParser extends SQLite3DBParser {
                     cMetadata.set(ExtraProperties.USER_ACCOUNT_TYPE, TELEGRAM);
                     cMetadata.set(ExtraProperties.USER_NOTES, c.getUsername());
                     cMetadata.set(ExtraProperties.DECODED_DATA, Boolean.TRUE.toString());
+                    DecodedFields.addTo(cMetadata, c.getDecodedFields());
                     if (c.getAvatar() != null) {
                         cMetadata.set(ExtraProperties.THUMBNAIL_BASE64, Base64.getEncoder().encodeToString(c.getAvatar()));
                     }

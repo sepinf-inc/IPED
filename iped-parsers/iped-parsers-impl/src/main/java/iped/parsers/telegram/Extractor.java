@@ -198,6 +198,7 @@ public class Extractor {
                     if (cont.getName() == null) {
                         androidDecoder.setDecoderData(dados, DecoderTelegramInterface.USER);
                         androidDecoder.getUserData(cont);
+                        cont.setDecodedFields(DecodedFields.select(androidDecoder.getAlltMetadata(), DecodedFields.USER_MAPPED));
                         if (cont.getAvatar() == null && !androidDecoder.getPhotoData().isEmpty()) {
                             searchAvatar(cont, androidDecoder.getPhotoData());
                         }
@@ -213,10 +214,12 @@ public class Extractor {
 
                     searchAvatar(cont, androidDecoder.getPhotoData());
 
-                    String chatNameToUse = StringUtils.firstNonBlank((String) androidDecoder.getAlltMetadata().get("title"), chatName);
+                    Map<String, Object> m = androidDecoder.getAlltMetadata();
+                    cont.setDecodedFields(DecodedFields.select(m, DecodedFields.CHAT_MAPPED));
+
+                    String chatNameToUse = StringUtils.firstNonBlank((String) m.get("title"), chatName);
                     ChatGroup group = new ChatGroup(chatId, cont, chatNameToUse);
 
-                    Map<String, Object> m = androidDecoder.getAlltMetadata();
                     if (Boolean.parseBoolean(String.valueOf(m.get("broadcast")))) {
                         group.setGroup(false);
                         group.setChannel(true);
@@ -447,8 +450,14 @@ public class Extractor {
                 loadForward(message);
                 loadReply(message);
                 loadStatus(message, chat);
-                loadEdit(message);
                 msgsById.put(message.getId(), message);
+            }
+            if (data != null) {
+                Map<String, Object> fields = androidDecoder.getAlltMetadata();
+                message.setDecodedFields(DecodedFields.select(fields, DecodedFields.MESSAGE_MAPPED));
+                if (msgData != null) {
+                    loadEdit(message, fields);
+                }
             }
 
             if (msgs.size() > 0 && msgs.get(msgs.size() - 1).getId() == message.getId()) {
@@ -547,8 +556,7 @@ public class Extractor {
      * Date of the last edit. The app also sets it when the message changes without being edited by the user
      * (e.g. when it gets reactions), with the edit_hide flag: these are not shown as edited by the app.
      */
-    private void loadEdit(Message message) {
-        Map<String, Object> fields = androidDecoder.getAlltMetadata();
+    private void loadEdit(Message message, Map<String, Object> fields) {
         if (Boolean.parseBoolean(String.valueOf(fields.get("edit_hide")))) {
             return;
         }
@@ -821,6 +829,7 @@ public class Extractor {
                             cont.setUsername(c.getUsername());
                             cont.setPhone(c.getPhone());
                         }
+                        cont.setDecodedFields(c.getDecodedFields());
 
                         //if (cont.getPhone() != null) {
                             //nphones++;
