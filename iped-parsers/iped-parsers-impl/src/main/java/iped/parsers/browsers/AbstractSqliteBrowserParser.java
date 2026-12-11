@@ -7,11 +7,11 @@ import iped.parsers.sqlite.SQLite3DBParser;
 public abstract class AbstractSqliteBrowserParser extends SQLite3DBParser {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
 
-    private static final String SQLITE_CLASS_NAME = "org.sqlite.JDBC"; //$NON-NLS-1$
+    private static final String SQLITE_CLASS_NAME = "org.sqlite.JDBC";
 
     protected boolean extractEntries = true;
 

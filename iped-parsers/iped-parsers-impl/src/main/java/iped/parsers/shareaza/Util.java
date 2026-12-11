@@ -1,6 +1,6 @@
 /*
  * Copyright 2015-2015, Fabio Melo Pfeifer
- * 
+ *
  * This file is part of Indexador e Processador de Evidencias Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -49,13 +49,13 @@ class Util {
     }
 
     public static String encodeInAddr(byte[] bytes) {
-        return String.format("%d.%d.%d.%d", bytes[0] & 0xff, bytes[1] & 0xff, bytes[2] & 0xff, bytes[3] & 0xff); //$NON-NLS-1$
+        return String.format("%d.%d.%d.%d", bytes[0] & 0xff, bytes[1] & 0xff, bytes[2] & 0xff, bytes[3] & 0xff);
     }
 
     public static String encodeHex(byte[] bytes) {
         StringBuilder builder = new StringBuilder(bytes.length * 2);
         for (byte b : bytes) {
-            builder.append(String.format("%02x", b & 0xff)); //$NON-NLS-1$
+            builder.append(String.format("%02x", b & 0xff));
         }
         return builder.toString();
     }
@@ -84,19 +84,19 @@ class Util {
     public static String decodeTriState(int state) {
         switch (state) {
             case 1:
-                return TRI_STATE_FALSE; //$NON-NLS-1$
+                return TRI_STATE_FALSE;
             case 2:
-                return TRI_STATE_TRUE; //$NON-NLS-1$
+                return TRI_STATE_TRUE;
             default:
         }
-        return TRI_STATE_UNKNOWN; //$NON-NLS-1$
+        return TRI_STATE_UNKNOWN;
     }
 
     // DateFormat nao é thread safe
     private static final ThreadLocal<DateFormat> threadLocal = new ThreadLocal<DateFormat>() {
         @Override
         protected DateFormat initialValue() {
-            SimpleDateFormat df = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z"); //$NON-NLS-1$
+            SimpleDateFormat df = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z");
             return df;
         }
     };

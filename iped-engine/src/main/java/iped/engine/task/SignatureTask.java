@@ -76,7 +76,7 @@ public class SignatureTask extends AbstractTask {
 
         MediaType type = evidence.getMediaType();
         if (type == null) {
-            String name = evidence.getName(); 
+            String name = evidence.getName();
             Metadata metadata = new Metadata();
             metadata.set(TikaCoreProperties.RESOURCE_NAME_KEY, name);
             try {
@@ -98,7 +98,7 @@ public class SignatureTask extends AbstractTask {
                         }
 
                     } catch (IOException e) {
-                        LOGGER.warn("{} Error detecting signature: {} ({} bytes)\t\t{}", //$NON-NLS-1$
+                        LOGGER.warn("{} Error detecting signature: {} ({} bytes)\t\t{}",
                                 Thread.currentThread().getName(), evidence.getPath(), evidence.getLength(),
                                 e.toString());
                     } finally {
@@ -119,9 +119,9 @@ public class SignatureTask extends AbstractTask {
                 String ext = evidence.getExt() != null ? evidence.getExt().toLowerCase() : "";
 
                 // If it is an encrypted Office 2007 item and has a specific extension, refine the type
-                if (type != null && type.toString().equals("application/x-tika-ooxml-protected") //$NON-NLS-1$
-                        && (ext.equals("docx") || ext.equals("xlsx") || ext.equals("pptx"))) { //$NON-NLS-1$
-                    type = MediaType.application("x-tika-ooxml-protected-" + ext); //$NON-NLS-1$
+                if (type != null && type.toString().equals("application/x-tika-ooxml-protected")
+                        && (ext.equals("docx") || ext.equals("xlsx") || ext.equals("pptx"))) {
+                    type = MediaType.application("x-tika-ooxml-protected-" + ext);
                 }
 
                 if (type == null) {
@@ -143,7 +143,7 @@ public class SignatureTask extends AbstractTask {
             } catch (Throwable e) {
                 type = MediaType.OCTET_STREAM;
 
-                LOGGER.warn("{} Error detecting signature: {} ({} bytes)\t\t{}", Thread.currentThread().getName(), //$NON-NLS-1$
+                LOGGER.warn("{} Error detecting signature: {} ({} bytes)\t\t{}", Thread.currentThread().getName(),
                         evidence.getPath(), evidence.getLength(), e.toString());
             }
         }

@@ -77,7 +77,7 @@ public class IPEDMultiSource extends IPEDSource {
         for (final File src : files) {
             Callable<IPEDSource> openCase = new Callable<IPEDSource>() {
                 public IPEDSource call() {
-                    LOGGER.info("Loading " + src.getAbsolutePath()); //$NON-NLS-1$
+                    LOGGER.info("Loading " + src.getAbsolutePath());
                     return new IPEDSource(src);
                 }
             };
@@ -104,8 +104,8 @@ public class IPEDMultiSource extends IPEDSource {
             if (bytes[0] == (byte) 0xEF && bytes[1] == (byte) 0xBB && bytes[2] == (byte) 0xBF)
                 bytes[0] = bytes[1] = bytes[2] = 0;
 
-            String content = new String(bytes, "UTF-8"); //$NON-NLS-1$
-            for (String pathStr : content.split("\n")) { //$NON-NLS-1$
+            String content = new String(bytes, "UTF-8");
+            for (String pathStr : content.split("\n")) {
                 pathStr = pathStr.trim();
                 if (pathStr.isEmpty() || pathStr.startsWith("#")) {
                     continue;
@@ -128,7 +128,7 @@ public class IPEDMultiSource extends IPEDSource {
     }
 
     private List<File> searchCasesinFolder(File folder) {
-        LOGGER.info("Searching cases in " + folder.getPath()); //$NON-NLS-1$
+        LOGGER.info("Searching cases in " + folder.getPath());
         ArrayList<File> files = new ArrayList<File>();
         File[] subFiles = folder.listFiles();
         if (subFiles != null)
@@ -183,7 +183,7 @@ public class IPEDMultiSource extends IPEDSource {
                     + "of them and combined. Reprocess older cases for best results.", analyzerVersions);
         }
 
-        LOGGER.info("Loaded " + cases.size() + " cases."); //$NON-NLS-1$ //$NON-NLS-2$
+        LOGGER.info("Loaded " + cases.size() + " cases.");
     }
 
     /**
@@ -242,14 +242,14 @@ public class IPEDMultiSource extends IPEDSource {
         for (IPEDSource iCase : cases)
             readers[i++] = iCase.reader;
 
-        LOGGER.info("Opening MultiReader..."); //$NON-NLS-1$
+        LOGGER.info("Opening MultiReader...");
 
         reader = new MultiReader(readers, false);
 
         // TODO get rid of deprecated SlowCompositeReaderWrapper
         atomicReader = SlowCompositeReaderWrapper.wrap(reader);
 
-        LOGGER.info("MultiReader opened"); //$NON-NLS-1$
+        LOGGER.info("MultiReader opened");
 
         openSearcher();
 
@@ -314,7 +314,7 @@ public class IPEDMultiSource extends IPEDSource {
 
     @Override
     final public IItem getItemByID(int id) {
-        throw new RuntimeException("Use getItemByItemId() from " + this.getClass().getSimpleName()); //$NON-NLS-1$
+        throw new RuntimeException("Use getItemByItemId() from " + this.getClass().getSimpleName());
     }
 
     final public IItem getItemByItemId(IItemId item) {
@@ -330,7 +330,7 @@ public class IPEDMultiSource extends IPEDSource {
 
     @Override
     final public int getId(int luceneId) {
-        throw new RuntimeException("Use getItemId() from " + this.getClass().getSimpleName()); //$NON-NLS-1$
+        throw new RuntimeException("Use getItemId() from " + this.getClass().getSimpleName());
     }
 
     final public IItemId getItemId(int luceneId) {
@@ -342,7 +342,7 @@ public class IPEDMultiSource extends IPEDSource {
     }
 
     final public int getLuceneId(int id) {
-        throw new RuntimeException("Use getLuceneId(ItemId) from " + this.getClass().getSimpleName()); //$NON-NLS-1$
+        throw new RuntimeException("Use getLuceneId(ItemId) from " + this.getClass().getSimpleName());
     }
 
     final public int getLuceneId(IItemId id) {
@@ -351,7 +351,7 @@ public class IPEDMultiSource extends IPEDSource {
         int baseDoc = baseDocCache.get(sourceid);
         return atomicCase.getLuceneId(id.getId()) + baseDoc;
     }
-    
+
     @SuppressWarnings("resource")
     @Override
     public IntStream getLuceneIdStream() {
@@ -371,7 +371,7 @@ public class IPEDMultiSource extends IPEDSource {
 
     @Override
     public int getLastId() {
-        throw new RuntimeException("Forbidden call from " + this.getClass().getSimpleName()); //$NON-NLS-1$
+        throw new RuntimeException("Forbidden call from " + this.getClass().getSimpleName());
     }
 
     @Override

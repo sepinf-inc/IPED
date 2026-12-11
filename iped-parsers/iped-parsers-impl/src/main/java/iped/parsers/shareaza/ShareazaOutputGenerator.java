@@ -1,6 +1,6 @@
 /*
  * Copyright 2015-2015, Fabio Melo Pfeifer
- * 
+ *
  * This file is part of Indexador e Processador de Evidencias Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -37,7 +37,7 @@ public class ShareazaOutputGenerator {
 
     public ShareazaOutputGenerator() throws UnsupportedEncodingException {
         bout = new ByteArrayOutputStream();
-        writer = new PrintWriter(new OutputStreamWriter(bout, "UTF-8")); //$NON-NLS-1$
+        writer = new PrintWriter(new OutputStreamWriter(bout, "UTF-8"));
     }
 
     public void incIdent() {
@@ -67,7 +67,7 @@ public class ShareazaOutputGenerator {
         if (ret == null) {
             StringBuilder builder = new StringBuilder();
             for (int i = 0; i < ident; i++) {
-                builder.append("  "); //$NON-NLS-1$
+                builder.append("  ");
             }
             ret = builder.toString();
             identMap.put(ident, ret);

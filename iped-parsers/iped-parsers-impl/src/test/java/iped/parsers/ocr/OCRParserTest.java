@@ -121,12 +121,12 @@ public class OCRParserTest {
         metadata.add(StandardParser.INDEXER_CONTENT_TYPE, "application/pdf");
         context.set(OCROutputFolder.class, new OCROutputFolder(new File(OCR_OUTPUT_FOLDER_NAME)));
         System.setProperty(OCRParser.LANGUAGE_PROP, "por");
-        
+
         String hts = "";
         try (OCRParser parser = new OCRParser();
             InputStream stream = this.getClass().getResourceAsStream("/test-files/test_OCR.pdf")) {
             assumeTrue(parser.isEnabled());
-            
+
             parser.parse(stream, handler, metadata, context);
             hts = handler.toString();
 
@@ -214,7 +214,7 @@ public class OCRParserTest {
         }
     }
 
-    
+
     @Test
     public void testOCRParserTIFF() throws IOException, SAXException, TikaException, SQLException {
         Metadata metadata = new Metadata();

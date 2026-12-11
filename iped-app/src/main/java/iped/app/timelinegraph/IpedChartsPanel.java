@@ -1144,5 +1144,5 @@ public class IpedChartsPanel extends JPanel implements ResultSetViewer, TableMod
     public static String[] getOrdToEventName() {
         return ordToEventName;
     }
-    
+
 }

@@ -213,7 +213,7 @@ public class ShareazaDownloadParser extends AbstractParser {
                 }
             }
 
-            // int sha1Trust = 
+            // int sha1Trust =
             readControl4Bytes(buffer);
 
             int tigerValid = readControl4Bytes(buffer);
@@ -222,7 +222,7 @@ public class ShareazaDownloadParser extends AbstractParser {
                 addLine(xhtml, "TIGER:                   " + readHashString(buffer, 24));
             }
 
-            // int tigerTrust = 
+            // int tigerTrust =
             readControl4Bytes(buffer);
 
             if (version >= 22) {
@@ -237,7 +237,7 @@ public class ShareazaDownloadParser extends AbstractParser {
                     }
                 }
 
-                // int md5Trust = 
+                // int md5Trust =
                 readControl4Bytes(buffer);
 
             }
@@ -254,7 +254,7 @@ public class ShareazaDownloadParser extends AbstractParser {
                     }
                 }
 
-                // int edonkeyTrust = 
+                // int edonkeyTrust =
                 readControl4Bytes(buffer);
             }
 
@@ -265,7 +265,7 @@ public class ShareazaDownloadParser extends AbstractParser {
                     addLine(xhtml, "BTH HASH:                " + readHashString(buffer, 20));
                 }
 
-                // int bthTrust = 
+                // int bthTrust =
                 readControl4Bytes(buffer);
 
             }
@@ -602,7 +602,7 @@ public class ShareazaDownloadParser extends AbstractParser {
 
                     if (version >= 23) {
                         sbTorrent.append("    TorrentSuccess:      " + read2Bytes(buffer) + "\n");
-                        // String torrentBlock = 
+                        // String torrentBlock =
                         readHashString(buffer, blockCount);
                         // sbTorrent.append(" TorrentBlock: " + torrentBlock +"\n");
                         sbTorrent.append("    Seeding:             " + read2Bytes(buffer) + "\n");

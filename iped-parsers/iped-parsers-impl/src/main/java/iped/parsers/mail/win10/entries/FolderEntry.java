@@ -45,7 +45,7 @@ public class FolderEntry extends AbstractEntry {
     public Date getCreateTime() {
         return this.createTime;
     }
-    
+
     public String getCreateTimeStr() {
         SimpleDateFormat format = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
         format.setTimeZone(TimeZone.getTimeZone("UTC"));

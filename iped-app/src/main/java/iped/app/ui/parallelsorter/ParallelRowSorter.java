@@ -1386,7 +1386,7 @@ public abstract class ParallelRowSorter<M, I> extends RowSorter<M> {
             modelIndex = index;
         }
     }
-    
+
     private static class RowComparator implements Comparator<Row> {
 
         private ParallelRowSorter sorter;

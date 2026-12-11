@@ -1,6 +1,6 @@
 /*
  * Copyright 2015-2015, Fabio Melo Pfeifer
- * 
+ *
  * This file is part of Indexador e Processador de Evidencias Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -53,8 +53,8 @@ import iped.search.IItemSearcher;
 public class ShareazaLibraryDatParser extends AbstractParser {
 
     private static final long serialVersionUID = -207806473837042332L;
-    public static final String LIBRARY_DAT_MIME_TYPE = "application/x-shareaza-library-dat"; //$NON-NLS-1$
-    public static final String LIBRARY_DAT_ENTRY_MIME_TYPE = "application/x-shareaza-library-dat-entry"; //$NON-NLS-1$
+    public static final String LIBRARY_DAT_MIME_TYPE = "application/x-shareaza-library-dat";
+    public static final String LIBRARY_DAT_ENTRY_MIME_TYPE = "application/x-shareaza-library-dat-entry";
     private static final Set<MediaType> SUPPORTED_TYPES = Collections.singleton(MediaType.parse(LIBRARY_DAT_MIME_TYPE));
 
     private boolean extractEntries = false;
@@ -91,35 +91,35 @@ public class ShareazaLibraryDatParser extends AbstractParser {
         XHTMLContentHandler xhtml = new XHTMLContentHandler(handler, metadata);
         xhtml.startDocument();
 
-        xhtml.startElement("head"); //$NON-NLS-1$
-        xhtml.startElement("style"); //$NON-NLS-1$
-        xhtml.characters("table {border-collapse: collapse; table-layout: fixed;} " //$NON-NLS-1$
-                + "table, td, th {border: 1px solid black; padding: 3px;}" //$NON-NLS-1$
-                + "tr.a {background-color:#AAAAEE;} " //$NON-NLS-1$
-                + "tr.b {background-color:#E7E7F0;} " //$NON-NLS-1$
-                + "tr.r {background-color:#E77770;} " //$NON-NLS-1$
-                + "td.a {word-wrap: break-word; text-align: center;} " //$NON-NLS-1$
-                + "td.b {word-wrap: break-word; text-align: left;} " //$NON-NLS-1$
-                + "td.c {word-wrap: break-word; text-align: right;}"); //$NON-NLS-1$
+        xhtml.startElement("head");
+        xhtml.startElement("style");
+        xhtml.characters("table {border-collapse: collapse; table-layout: fixed;} "
+                + "table, td, th {border: 1px solid black; padding: 3px;}"
+                + "tr.a {background-color:#AAAAEE;} "
+                + "tr.b {background-color:#E7E7F0;} "
+                + "tr.r {background-color:#E77770;} "
+                + "td.a {word-wrap: break-word; text-align: center;} "
+                + "td.b {word-wrap: break-word; text-align: left;} "
+                + "td.c {word-wrap: break-word; text-align: right;}");
 
-        xhtml.endElement("style"); //$NON-NLS-1$
-        xhtml.startElement("title"); //$NON-NLS-1$
-        xhtml.characters("Shareaza Library{1,2}.dat"); //$NON-NLS-1$
-        xhtml.endElement("title"); //$NON-NLS-1$
-        xhtml.endElement("head"); //$NON-NLS-1$
-        xhtml.startElement("body"); //$NON-NLS-1$
+        xhtml.endElement("style");
+        xhtml.startElement("title");
+        xhtml.characters("Shareaza Library{1,2}.dat");
+        xhtml.endElement("title");
+        xhtml.endElement("head");
+        xhtml.startElement("body");
         xhtml.newline();
 
         xhtml.startElement("div");
         xhtml.characters(Messages.getString("P2P.FoundInPedoHashDB"));
         xhtml.endElement("div");
 
-        xhtml.startElement("table"); //$NON-NLS-1$
-        xhtml.startElement("tr"); //$NON-NLS-1$
-        printTh(xhtml, "Path", "Name", "Albums", "Index", "Size", "Time", "Shared", "VirtualSize", "VirtualBase", "SHA1", "Tiger", //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$ //$NON-NLS-5$ //$NON-NLS-6$ //$NON-NLS-7$ //$NON-NLS-8$ //$NON-NLS-9$ //$NON-NLS-10$ //$NON-NLS-11$
-                "MD5", "ED2K", "BTH", "Verify", "URI", "MetadataAuto", "MetadataTime", "MetadataModified", "Rating", //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$ //$NON-NLS-5$ //$NON-NLS-6$ //$NON-NLS-7$ //$NON-NLS-8$ //$NON-NLS-9$
-                "Comments", "ShareTags", "HitsTotal", "UploadsTotal", "CachedPreview", "Bogus", "Found in Hash Alert Database", "Found in the Case"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$ //$NON-NLS-5$ //$NON-NLS-6$ //$NON-NLS-7$ //$NON-NLS-8$
-        xhtml.endElement("tr"); //$NON-NLS-1$
+        xhtml.startElement("table");
+        xhtml.startElement("tr");
+        printTh(xhtml, "Path", "Name", "Albums", "Index", "Size", "Time", "Shared", "VirtualSize", "VirtualBase", "SHA1", "Tiger",
+                "MD5", "ED2K", "BTH", "Verify", "URI", "MetadataAuto", "MetadataTime", "MetadataModified", "Rating",
+                "Comments", "ShareTags", "HitsTotal", "UploadsTotal", "CachedPreview", "Bogus", "Found in Hash Alert Database", "Found in the Case");
+        xhtml.endElement("tr");
 
         library.printTable(xhtml, searcher);
 
@@ -157,14 +157,14 @@ public class ShareazaLibraryDatParser extends AbstractParser {
             bme.extractEmbedded(0, context, metadata, handler, library.getLibraryFolders());
         }
 
-        xhtml.endElement("table"); //$NON-NLS-1$
+        xhtml.endElement("table");
         /*
          * xhtml.startElement("h2"); xhtml.characters("Dados completos do arquivo:");
          * xhtml.endElement("h2"); xhtml.startElement("pre"); library.write(out);
          * xhtml.characters(new String(out.getBytes(), "UTF-8"));
          * xhtml.endElement("pre");
          */
-        xhtml.endElement("body"); //$NON-NLS-1$
+        xhtml.endElement("body");
         xhtml.endDocument();
 
         int numRegistros = 0;
@@ -279,9 +279,9 @@ public class ShareazaLibraryDatParser extends AbstractParser {
 
     private void printTh(XHTMLContentHandler html, Object... thtext) throws SAXException {
         for (Object o : thtext) {
-            html.startElement("th"); //$NON-NLS-1$
+            html.startElement("th");
             html.characters(o.toString());
-            html.endElement("th"); //$NON-NLS-1$
+            html.endElement("th");
         }
     }
 }

@@ -1,6 +1,6 @@
 /*
  * Copyright 2012-2014, Luis Filipe da Cruz Nassif
- * 
+ *
  * This file is part of Indexador e Processador de Evidências Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -46,7 +46,7 @@ import iped.utils.FileInputStreamFactory;
 
 public class FolderTreeReader extends DataSourceReader {
 
-    public static final String FS_OWNER = "fileSystemOwner"; //$NON-NLS-1$
+    public static final String FS_OWNER = "fileSystemOwner";
 
     private static final Logger logger = LoggerFactory.getLogger(FolderTreeReader.class);
 

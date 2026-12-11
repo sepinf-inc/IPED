@@ -19,9 +19,9 @@ public class LocalConfig extends AbstractPropertiesConfigurable {
 
     private static final long serialVersionUID = 1L;
 
-    public static final String CONFIG_FILE = "LocalConfig.txt"; //$NON-NLS-1$
+    public static final String CONFIG_FILE = "LocalConfig.txt";
 
-    public static final String SYS_PROP_APPEND = "iped.appending"; //$NON-NLS-1$
+    public static final String SYS_PROP_APPEND = "iped.appending";
 
     /**
      * Temp folder created by the process that started this JVM, which also passed
@@ -81,10 +81,10 @@ public class LocalConfig extends AbstractPropertiesConfigurable {
             }
             if (ipedTemp.exists()) {
                 // for code that reads the property, see SYS_PROP_IPED_TEMP about createTempFile()
-                System.setProperty("java.io.tmpdir", ipedTemp.getAbsolutePath()); //$NON-NLS-1$
+                System.setProperty("java.io.tmpdir", ipedTemp.getAbsolutePath());
             }
             if (configuredTemp != null && configuredTemp.equals(ipedTemp.getParentFile())) {
-                indexTemp = new File(ipedTemp, "index"); //$NON-NLS-1$
+                indexTemp = new File(ipedTemp, "index");
             }
         }
         if (ipedTemp != null) {
@@ -145,7 +145,7 @@ public class LocalConfig extends AbstractPropertiesConfigurable {
 
     public void setIndexerTemp(File temp) {
         ipedTemp = temp;
-        indexTemp = new File(ipedTemp, "index"); //$NON-NLS-1$
+        indexTemp = new File(ipedTemp, "index");
     }
 
     public File getIndexerTemp() {

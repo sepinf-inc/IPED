@@ -38,7 +38,7 @@ public class SeekableByteChannelImpl implements SeekableByteChannel {
 
     @Override
     public int write(ByteBuffer src) throws IOException {
-        throw new IOException("Operation not supported"); //$NON-NLS-1$
+        throw new IOException("Operation not supported");
     }
 
     @Override
@@ -59,7 +59,7 @@ public class SeekableByteChannelImpl implements SeekableByteChannel {
 
     @Override
     public SeekableByteChannel truncate(long size) throws IOException {
-        throw new IOException("Operation not supported"); //$NON-NLS-1$
+        throw new IOException("Operation not supported");
     }
 
 }

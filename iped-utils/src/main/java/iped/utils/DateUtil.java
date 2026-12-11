@@ -99,7 +99,7 @@ public class DateUtil {
 
     /**
      * Thread-safe method internally synchronized
-     * 
+     *
      * @param val
      * @return
      */
@@ -125,7 +125,7 @@ public class DateUtil {
     private static final ThreadLocal<DateFormat> threadLocal = new ThreadLocal<DateFormat>() {
         @Override
         protected DateFormat initialValue() {
-            SimpleDateFormat df = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'"); //$NON-NLS-1$
+            SimpleDateFormat df = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'");
             df.setTimeZone(UTC);
             return df;
         }

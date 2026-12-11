@@ -115,9 +115,9 @@ public class AD1Extractor implements Closeable {
          * lerTamanhoInteiroDeHexReverso(vector_48,48,4); vector_dynamic = new byte
          * [(int)(name_ad1_len)]; lerBytesArquivoRelativo(arquivo, vector_dynamic, PC,
          * name_ad1_len); ad1_name = String.valueOf(vector_dynamic);
-         * 
+         *
          * vector_dynamic = null;
-         * 
+         *
          * PC += name_ad1_len;
          */
 
@@ -416,7 +416,7 @@ public class AD1Extractor implements Closeable {
     }
 
     /**
-     * 
+     *
      * @author guilherme.dutra
      * @author Luis Nassif
      */
@@ -566,7 +566,7 @@ class Chunk {
 
 class AD1ExtractorException extends IOException {
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
 

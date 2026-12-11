@@ -11,8 +11,8 @@ public class OCRConfig extends AbstractPropertiesConfigurable {
 
     private static final long serialVersionUID = 1L;
 
-    private static final String CONFIG_FILE0 = "IPEDConfig.txt"; //$NON-NLS-1$
-    public static final String CONFIG_FILE = "conf/OCRConfig.txt"; //$NON-NLS-1$
+    private static final String CONFIG_FILE0 = "IPEDConfig.txt";
+    public static final String CONFIG_FILE = "conf/OCRConfig.txt";
 
     private Boolean enableOCR;
     private boolean skipKnownFiles;
@@ -44,7 +44,7 @@ public class OCRConfig extends AbstractPropertiesConfigurable {
     public void processConfig(Path resource) throws IOException {
         UTF8Properties loaded = new UTF8Properties();
         loaded.load(resource.toFile());
-        if (resource.endsWith(CONFIG_FILE) && loaded.containsKey("enableOCR")) { //$NON-NLS-1$
+        if (resource.endsWith(CONFIG_FILE) && loaded.containsKey("enableOCR")) {
             throw new IOException("Deprecated enableOCR entry in " + resource
                     + ". Remove enableOCR from OCRConfig.txt and configure it in IPEDConfig.txt.");
         }
@@ -62,7 +62,7 @@ public class OCRConfig extends AbstractPropertiesConfigurable {
             enableOCR = false;
         }
 
-        value = properties.getProperty("OCRLanguage"); //$NON-NLS-1$
+        value = properties.getProperty("OCRLanguage");
         if (value != null && !value.trim().isEmpty()) {
             ocrLanguage = value.trim();
         }
@@ -73,17 +73,17 @@ public class OCRConfig extends AbstractPropertiesConfigurable {
         pageSegMode = properties.getIntProperty("pageSegMode", pageSegMode);
         pdfToImgResolution = properties.getIntProperty("pdfToImgResolution", pdfToImgResolution);
 
-        value = properties.getProperty("pdfToImgLib"); //$NON-NLS-1$
+        value = properties.getProperty("pdfToImgLib");
         if (value != null && !value.trim().isEmpty()) {
             pdfToImgLib = value.trim();
         }
 
-        value = properties.getProperty("externalPdfToImgConv"); //$NON-NLS-1$
+        value = properties.getProperty("externalPdfToImgConv");
         if (value != null && !value.trim().isEmpty()) {
             externalPdfToImgConv = value.trim();
         }
 
-        value = properties.getProperty("externalConvMaxMem"); //$NON-NLS-1$
+        value = properties.getProperty("externalConvMaxMem");
         if (value != null && !value.trim().isEmpty()) {
             externalConvMaxMem = value.trim();
         }

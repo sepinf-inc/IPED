@@ -1,6 +1,6 @@
 /*
  * Copyright 2015-2015, Fabio Melo Pfeifer
- * 
+ *
  * This file is part of Indexador e Processador de Evidencias Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -71,7 +71,7 @@ class QueryHit extends ShareazaEntity {
     private String nick;
 
     public QueryHit() {
-        super("QUERY HIT"); //$NON-NLS-1$
+        super("QUERY HIT");
     }
 
     @Override
@@ -101,7 +101,7 @@ class QueryHit extends ShareazaEntity {
         ed2k = ar.readHash(16);
 
         if (version >= 13) {
-            bth = ar.readHash(20, "base32"); //$NON-NLS-1$
+            bth = ar.readHash(20, "base32");
             md5 = ar.readHash(16);
         }
 
@@ -150,43 +150,43 @@ class QueryHit extends ShareazaEntity {
 
     @Override
     protected void writeImpl(ShareazaOutputGenerator f) {
-        f.out("Search ID: " + searchId); //$NON-NLS-1$
-        f.out("Protocol ID: " + protocolId); //$NON-NLS-1$
-        f.out("Client ID" + clientId); //$NON-NLS-1$
-        f.out("Address: %s:%d", address, port); //$NON-NLS-1$
-        f.out("Speed: %d (%s)", speed, sSpeed); //$NON-NLS-1$
-        f.out("Code: " + sCode); //$NON-NLS-1$
-        f.out("Push: " + push); //$NON-NLS-1$
-        f.out("Busy: " + busy); //$NON-NLS-1$
-        f.out("Stable: " + stable); //$NON-NLS-1$
-        f.out("Measured: " + measured); //$NON-NLS-1$
-        f.out("UPSlots: %d  UPQueue: %d", upslots, upqueue); //$NON-NLS-1$
-        f.out("Chat: " + chat); //$NON-NLS-1$
-        f.out("BrowseHost: " + browsehost); //$NON-NLS-1$
-        f.out("SHA1: " + sha1); //$NON-NLS-1$
-        f.out("Tiger: " + tiger); //$NON-NLS-1$
-        f.out("ED2k: " + ed2k); //$NON-NLS-1$
-        f.out("BTH: " + bth); //$NON-NLS-1$
-        f.out("MD5: " + md5); //$NON-NLS-1$
-        f.out("URL: " + url); //$NON-NLS-1$
-        f.out("Name: " + name); //$NON-NLS-1$
-        f.out("Index: " + index); //$NON-NLS-1$
-        f.out("bSize: " + bSize); //$NON-NLS-1$
-        f.out("Size: " + size); //$NON-NLS-1$
-        f.out("Hit Sources: " + hitSources); //$NON-NLS-1$
-        f.out("Partial: " + partial); //$NON-NLS-1$
-        f.out("Has Preview: " + preview); //$NON-NLS-1$
-        f.out("Preview: " + sPreview); //$NON-NLS-1$
-        f.out("Collection: " + collection); //$NON-NLS-1$
-        f.out("SchemaURI: " + schemaURI); //$NON-NLS-1$
+        f.out("Search ID: " + searchId);
+        f.out("Protocol ID: " + protocolId);
+        f.out("Client ID" + clientId);
+        f.out("Address: %s:%d", address, port);
+        f.out("Speed: %d (%s)", speed, sSpeed);
+        f.out("Code: " + sCode);
+        f.out("Push: " + push);
+        f.out("Busy: " + busy);
+        f.out("Stable: " + stable);
+        f.out("Measured: " + measured);
+        f.out("UPSlots: %d  UPQueue: %d", upslots, upqueue);
+        f.out("Chat: " + chat);
+        f.out("BrowseHost: " + browsehost);
+        f.out("SHA1: " + sha1);
+        f.out("Tiger: " + tiger);
+        f.out("ED2k: " + ed2k);
+        f.out("BTH: " + bth);
+        f.out("MD5: " + md5);
+        f.out("URL: " + url);
+        f.out("Name: " + name);
+        f.out("Index: " + index);
+        f.out("bSize: " + bSize);
+        f.out("Size: " + size);
+        f.out("Hit Sources: " + hitSources);
+        f.out("Partial: " + partial);
+        f.out("Has Preview: " + preview);
+        f.out("Preview: " + sPreview);
+        f.out("Collection: " + collection);
+        f.out("SchemaURI: " + schemaURI);
         xml.write(f);
-        f.out("Rating: " + rating); //$NON-NLS-1$
-        f.out("Comments: " + comments); //$NON-NLS-1$
-        f.out("Matched: " + matched); //$NON-NLS-1$
-        f.out("Exact Match: " + exactMatch); //$NON-NLS-1$
-        f.out("Bogus: " + bogus); //$NON-NLS-1$
-        f.out("Download: " + download); //$NON-NLS-1$
-        f.out("Nick: " + nick); //$NON-NLS-1$
+        f.out("Rating: " + rating);
+        f.out("Comments: " + comments);
+        f.out("Matched: " + matched);
+        f.out("Exact Match: " + exactMatch);
+        f.out("Bogus: " + bogus);
+        f.out("Download: " + download);
+        f.out("Nick: " + nick);
     }
 
 }

@@ -41,7 +41,7 @@ public class AppointmentEntry extends AbstractEntry {
             this.bodyFound = true;
         }
     }
-    
+
     public String getBody() {
         return this.body;
     }
@@ -161,7 +161,7 @@ public class AppointmentEntry extends AbstractEntry {
     public void setAdditionalPeople(String additionalPeople) {
         this.additionalPeople = additionalPeople;
     }
-    
+
     public String getAdditionalPeople() {
         return additionalPeople;
     }

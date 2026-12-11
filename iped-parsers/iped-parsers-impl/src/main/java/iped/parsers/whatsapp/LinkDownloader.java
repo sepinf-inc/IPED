@@ -43,7 +43,7 @@ public class LinkDownloader {
     /**
      * Signed media URLs have an expiration time (about 30 days after the message),
      * stored as seconds since epoch, in hexadecimal, in the "oe" parameter.
-     * 
+     *
      * @return the expiration time in milliseconds, or null if the URL has none.
      */
     public Long getExpirationTime() {

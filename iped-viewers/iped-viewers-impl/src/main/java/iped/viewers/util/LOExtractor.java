@@ -50,7 +50,7 @@ public class LOExtractor extends CancelableWorker<Object, Object> {
                         public void run() {
                             progressMonitor = new ProgressDialog(null, LOExtractor.this);
                             progressMonitor.setMaximum(numSubitens);
-                            progressMonitor.setNote(Messages.getString("LOExtractor.DecompressingLO")); //$NON-NLS-1$
+                            progressMonitor.setNote(Messages.getString("LOExtractor.DecompressingLO"));
                         }
                     });
                 }
@@ -73,7 +73,7 @@ public class LOExtractor extends CancelableWorker<Object, Object> {
 
                             if (progressMonitor != null) {
                                 progressMonitor.setProgress(progress);
-    
+
                                 if (progressMonitor.isCanceled())
                                     break;
                             }

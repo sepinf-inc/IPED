@@ -456,9 +456,9 @@ public class ImageUtil {
             int minFrames, int maxFrames) {
         int nRows = 0;
         int nCols = 0;
-        if (comment != null && comment.startsWith("Frames")) { //$NON-NLS-1$
-            int p1 = comment.indexOf('='); // $NON-NLS-1$
-            int p2 = comment.indexOf('x'); // $NON-NLS-1$
+        if (comment != null && comment.startsWith("Frames")) {
+            int p1 = comment.indexOf('=');
+            int p2 = comment.indexOf('x');
             if (p1 > 0 && p2 > 0) {
                 nRows = Integer.parseInt(comment.substring(p1 + 1, p2));
                 nCols = Integer.parseInt(comment.substring(p2 + 1));
@@ -617,24 +617,24 @@ public class ImageUtil {
      * Grava uma imagem JPEG e insere um comentário nos metadados da imagem.
      */
     public static void saveJpegWithMetadata(BufferedImage img, File outFile, String data, int compression) throws IOException {
-        ImageWriter writer = ImageIO.getImageWritersBySuffix("jpeg").next(); //$NON-NLS-1$
+        ImageWriter writer = ImageIO.getImageWritersBySuffix("jpeg").next();
         ImageWriteParam jpgWriteParam = writer.getDefaultWriteParam();
         jpgWriteParam.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
         jpgWriteParam.setCompressionQuality(compression / 100f);
         IIOMetadata imageMetadata = writer.getDefaultImageMetadata(new ImageTypeSpecifier(img), jpgWriteParam);
 
-        Element tree = (Element) imageMetadata.getAsTree("javax_imageio_jpeg_image_1.0"); //$NON-NLS-1$
-        NodeList comNL = tree.getElementsByTagName("com"); //$NON-NLS-1$
+        Element tree = (Element) imageMetadata.getAsTree("javax_imageio_jpeg_image_1.0");
+        NodeList comNL = tree.getElementsByTagName("com");
         IIOMetadataNode comNode;
         if (comNL.getLength() == 0) {
-            comNode = new IIOMetadataNode("com"); //$NON-NLS-1$
-            Node markerSequenceNode = tree.getElementsByTagName("markerSequence").item(0); //$NON-NLS-1$
+            comNode = new IIOMetadataNode("com");
+            Node markerSequenceNode = tree.getElementsByTagName("markerSequence").item(0);
             markerSequenceNode.insertBefore(comNode, markerSequenceNode.getFirstChild());
         } else {
             comNode = (IIOMetadataNode) comNL.item(0);
         }
-        comNode.setUserObject((data).getBytes("ISO-8859-1")); //$NON-NLS-1$
-        imageMetadata.setFromTree("javax_imageio_jpeg_image_1.0", tree); //$NON-NLS-1$
+        comNode.setUserObject((data).getBytes("ISO-8859-1"));
+        imageMetadata.setFromTree("javax_imageio_jpeg_image_1.0", tree);
 
         IIOImage iioimage = new IIOImage(img, null, imageMetadata);
         ImageOutputStream os = ImageIO.createImageOutputStream(outFile);
@@ -701,7 +701,7 @@ public class ImageUtil {
         jpgWriter.setOutput(new MemoryCacheImageOutputStream(baos));
         IIOImage outputImage = new IIOImage(img, null, null);
         jpgWriter.write(null, outputImage, jpgWriteParam);
-        jpgWriter.dispose();        
+        jpgWriter.dispose();
     }
 
     /**
@@ -842,7 +842,7 @@ public class ImageUtil {
 
     /**
      * Checks if a given byte array represents a structurally valid image.
-     * 
+     *
      * @param imageData The byte array of the image/thumbnail.
      * @return true if the image is valid and can be decoded, false otherwise.
      */

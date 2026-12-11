@@ -72,7 +72,7 @@ public class SelectImagePathWithDialog implements Runnable {
 
         @Override
         public String getDescription() {
-            return ext == null ? "*.*" : "*" + ext; //$NON-NLS-1$ //$NON-NLS-2$
+            return ext == null ? "*.*" : "*" + ext;
         }
 
     }

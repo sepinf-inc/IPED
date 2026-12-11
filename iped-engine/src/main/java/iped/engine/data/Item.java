@@ -220,7 +220,7 @@ public class Item implements IItem {
     private ISeekableInputStreamFactory inputStreamFactory;
 
     private static final int BUF_LEN = 8 * 1024 * 1024;
-    
+
     private static final int maxImageLength = 128 << 20;
 
     /**
@@ -358,7 +358,7 @@ public class Item implements IItem {
      * @return o nome das categorias do item concatenadas
      */
     public String getCategories() {
-        String names = ""; //$NON-NLS-1$
+        String names = "";
         int i = 0;
         for (String bookmark : categories) {
             names += bookmark;
@@ -422,8 +422,8 @@ public class Item implements IItem {
      * Retrieves a subset of extra attributes whose keys begin with the specified prefix.
      *
      * @param prefix The prefix string to search for at the beginning of attribute keys.
-     * @return A new {@code Map<String, Object>} containing only the key-value pairs 
-     * from {@code extraAttributes} where the key starts with {@code prefix}. 
+     * @return A new {@code Map<String, Object>} containing only the key-value pairs
+     * from {@code extraAttributes} where the key starts with {@code prefix}.
      * Returns an empty map if no matching keys are found.
      */
     public Map<String, Object> getExtraAttributesStartWith(String prefix) {
@@ -489,7 +489,7 @@ public class Item implements IItem {
 
     /**
      * Set to true if ID could be retrieved after being set to its final value.
-     * 
+     *
      * @param allowGetId
      */
     public void setAllowGetId(boolean allowGetId) {
@@ -558,7 +558,7 @@ public class Item implements IItem {
      * @return ids dos itens pai concatenados com espaço
      */
     public String getParentIdsString() {
-        StringBuilder parents = new StringBuilder(); // $NON-NLS-1$
+        StringBuilder parents = new StringBuilder();
         int i = 0;
         for (Integer id : parentIds) {
             parents.append(id);
@@ -681,8 +681,8 @@ public class Item implements IItem {
      *  1. multiple decompression of data from compressed evidences
      *  2. multiple reads from evidences in network shares
      *  3. writing small temp files in temp dir, when possible
-     *  4. decrease heavy IO calls into kernel space 
-     *  
+     *  4. decrease heavy IO calls into kernel space
+     *
      * @return true if data was cached on memory, false otherwise
      */
     public boolean cacheDataInMemory() {
@@ -734,11 +734,11 @@ public class Item implements IItem {
                         }
                     }
                     if (tmpFile == null) {
-                        String ext = ".tmp"; //$NON-NLS-1$
+                        String ext = ".tmp";
                         if (type != null && !type.toString().isEmpty()) {
-                            ext = Util.getValidFilename("." + type.toString()); //$NON-NLS-1$
+                            ext = Util.getValidFilename("." + type.toString());
                         }
-                        Path path = Files.createTempFile("iped", ext); //$NON-NLS-1$
+                        Path path = Files.createTempFile("iped", ext);
                         if (data != null) {
                             Files.write(path, data);
                         } else {
@@ -1126,8 +1126,8 @@ public class Item implements IItem {
      */
     public void setName(String name) {
         this.name = name;
-        int p = name.lastIndexOf("."); //$NON-NLS-1$
-        extension = (p < 0) ? "" : name.substring(p + 1).toLowerCase().trim(); //$NON-NLS-1$
+        int p = name.lastIndexOf(".");
+        extension = (p < 0) ? "" : name.substring(p + 1).toLowerCase().trim();
     }
 
     public void setSubitemId(Integer subitemId) {
@@ -1310,12 +1310,12 @@ public class Item implements IItem {
     @Override
     public String toString() {
         StringBuilder sb = new StringBuilder();
-        sb.append("Item: ").append(getPath()); //$NON-NLS-1$
+        sb.append("Item: ").append(getPath());
         if (type != null) {
-            sb.append(" type: ").append(type); //$NON-NLS-1$
+            sb.append(" type: ").append(type);
         }
         if (length != null) {
-            sb.append(" size: ").append(length); //$NON-NLS-1$
+            sb.append(" size: ").append(length);
         }
         return sb.toString();
     }
@@ -1342,7 +1342,7 @@ public class Item implements IItem {
 
     private void addTmpResource(Closeable c) {
         if (tmpResources == null) {
-            tmpResources = new TemporaryResources(); 
+            tmpResources = new TemporaryResources();
         }
         tmpResources.addResource(c);
     }

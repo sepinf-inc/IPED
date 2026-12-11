@@ -1,6 +1,6 @@
 /*
  * Copyright 2012-2014, Luis Filipe da Cruz Nassif
- * 
+ *
  * This file is part of Indexador e Processador de Evidências Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -122,12 +122,12 @@ public class CopyProperties extends SwingWorker<Boolean, Integer> {
         }
 
         for (int col = 0; col < fields.size(); col++) {
-            writer.write("\"" + fields.get(col).toUpperCase() + "\"" + Messages.getString("CopyProperties.CSVDelimiter")); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+            writer.write("\"" + fields.get(col).toUpperCase() + "\"" + Messages.getString("CopyProperties.CSVDelimiter"));
         }
-        writer.write("\r\n"); //$NON-NLS-1$
+        writer.write("\r\n");
 
-        SimpleDateFormat df = new SimpleDateFormat(Messages.getString("CopyProperties.CSVDateFormat")); //$NON-NLS-1$
-        df.setTimeZone(TimeZone.getTimeZone("GMT")); //$NON-NLS-1$
+        SimpleDateFormat df = new SimpleDateFormat(Messages.getString("CopyProperties.CSVDateFormat"));
+        df.setTimeZone(TimeZone.getTimeZone("GMT"));
         for (Integer docId : uniqueIds) {
             // waits while the user is asked to confirm the cancel
             progressDialog.awaitPause();
@@ -146,23 +146,23 @@ public class CopyProperties extends SwingWorker<Boolean, Integer> {
                         values[0] = Util.concatStrings(App.get().appCase.getMultiBookmarks().getBookmarkList(item));
                     }
                     if (values.length > 0 && values[0] == null)
-                        values[0] = ""; //$NON-NLS-1$
+                        values[0] = "";
 
                     if (field.equals(IndexItem.CATEGORY))
                         for (String val : values)
-                            val = val.replace("" + CategoryTokenizer.SEPARATOR, " | "); //$NON-NLS-1$ //$NON-NLS-2$
+                            val = val.replace("" + CategoryTokenizer.SEPARATOR, " | ");
 
                     if (values.length > 0 && !values[0].isEmpty() && (field.equals(IndexItem.ACCESSED) || field.equals(IndexItem.CREATED) || field.equals(IndexItem.MODIFIED) || field.equals(IndexItem.CHANGED))) {
                         values[0] = df.format(DateUtil.stringToDate(values[0]));
                     }
-                    String value = ""; //$NON-NLS-1$
+                    String value = "";
                     for (int i = 0; i < values.length; i++) {
                         if (i != 0)
-                            value += " | "; //$NON-NLS-1$
+                            value += " | ";
                         value += values[i];
                     }
 
-                    String escapedVal = value.replace("\"", "\"\"").replaceAll("\r|\n", " "); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$
+                    String escapedVal = value.replace("\"", "\"\"").replaceAll("\r|\n", " ");
                     row.append("\"" + escapedVal + "\"" + Messages.getString("CopyProperties.CSVDelimiter"));
                 }
                 row.append("\r\n");

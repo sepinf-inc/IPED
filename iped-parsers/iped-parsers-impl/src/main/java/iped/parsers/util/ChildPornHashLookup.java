@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Set;
 
 public class ChildPornHashLookup {
-    
+
     private static ArrayList<LookupProvider> lookupProviders = new ArrayList<>();
 
     public static void addLookupProvider(LookupProvider provider) {

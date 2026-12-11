@@ -57,8 +57,8 @@ public class GetResultsKMLWorker extends iped.viewers.api.CancelableWorker<KMLRe
     protected KMLResult doInBackground() throws Exception {
         KMLResult kmlResult = new KMLResult();
         try {
-            StringBuilder tourPlayList = new StringBuilder(""); //$NON-NLS-1$
-            StringBuilder kml = new StringBuilder(""); //$NON-NLS-1$
+            StringBuilder tourPlayList = new StringBuilder("");
+            StringBuilder kml = new StringBuilder("");
 
             String coluna = null;
             boolean descendingOrder = false;
@@ -70,25 +70,25 @@ public class GetResultsKMLWorker extends iped.viewers.api.CancelableWorker<KMLRe
                 descendingOrder = false;
             }
 
-            kml.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>"); //$NON-NLS-1$
-            kml.append("<kml xmlns=\"http://www.opengis.net/kml/2.2\" xmlns:gx=\"http://www.google.com/kml/ext/2.2\" >"); //$NON-NLS-1$
-            kml.append("<Document>"); //$NON-NLS-1$
-            kml.append("<name>" + Messages.getString("KMLResult.SearchResults") + "</name>"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-            kml.append("<open>1</open>"); //$NON-NLS-1$
-            kml.append("<description>" + Messages.getString("KMLResult.SearchResultsDescription") + "</description>"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-            kml.append("<Style id=\"basico\"><BalloonStyle><![CDATA[" //$NON-NLS-1$
-                    + " $[name] <br/> $[description] <br/> " + Messages.getString("KMLResult.ShowInTree") //$NON-NLS-1$ //$NON-NLS-2$
-                    + "]]>" //$NON-NLS-1$
-                    + "</BalloonStyle></Style>"); //$NON-NLS-1$
+            kml.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>");
+            kml.append("<kml xmlns=\"http://www.opengis.net/kml/2.2\" xmlns:gx=\"http://www.google.com/kml/ext/2.2\" >");
+            kml.append("<Document>");
+            kml.append("<name>" + Messages.getString("KMLResult.SearchResults") + "</name>");
+            kml.append("<open>1</open>");
+            kml.append("<description>" + Messages.getString("KMLResult.SearchResultsDescription") + "</description>");
+            kml.append("<Style id=\"basico\"><BalloonStyle><![CDATA["
+                    + " $[name] <br/> $[description] <br/> " + Messages.getString("KMLResult.ShowInTree")
+                    + "]]>"
+                    + "</BalloonStyle></Style>");
 
-            kml.append("<Folder>"); //$NON-NLS-1$
-            kml.append("<name>" + Messages.getString("KMLResult.Results") + "</name>"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+            kml.append("<Folder>");
+            kml.append("<name>" + Messages.getString("KMLResult.Results") + "</name>");
 
             IMultiSearchResult results = app.getResults();
             Document doc;
 
-            SimpleDateFormat df = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss"); //$NON-NLS-1$
-            df.setTimeZone(TimeZone.getTimeZone("GMT")); //$NON-NLS-1$
+            SimpleDateFormat df = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss");
+            df.setTimeZone(TimeZone.getTimeZone("GMT"));
 
             if (progress != null) {
                 progress.setMaximum(results.getLength());
@@ -126,7 +126,7 @@ public class GetResultsKMLWorker extends iped.viewers.api.CancelableWorker<KMLRe
                 String[] locations = doc.getValues(ExtraProperties.LOCATIONS);
 
                 if (locations != null && locations.length == 1) {
-                    String[] locs = locations[0].split(";"); //$NON-NLS-1$
+                    String[] locs = locations[0].split(";");
                     lat = locs[0].trim();
                     longit = locs[1].trim();
                     generateLocationKML(tourPlayList, kml, coluna, doc, df, row, item, lat, longit, alt, -1);
@@ -137,7 +137,7 @@ public class GetResultsKMLWorker extends iped.viewers.api.CancelableWorker<KMLRe
                     List<Integer> subitems = new ArrayList<>();
                     gpsItems.put(item, subitems);
                     for (String location : locations) {
-                        String[] locs = location.split(";"); //$NON-NLS-1$
+                        String[] locs = location.split(";");
                         lat = locs[0].trim();
                         longit = locs[1].trim();
                         generateLocationKML(tourPlayList, kml, coluna, doc, df, row, item, lat, longit, alt, ++subitem);
@@ -148,21 +148,21 @@ public class GetResultsKMLWorker extends iped.viewers.api.CancelableWorker<KMLRe
                 }
 
             }
-            kml.append("</Folder>"); //$NON-NLS-1$
+            kml.append("</Folder>");
 
-            kml.append("<gx:Tour>"); //$NON-NLS-1$
+            kml.append("<gx:Tour>");
             if (descendingOrder) {
-                kml.append("  <name>" + coluna + "-DESC</name>"); //$NON-NLS-1$ //$NON-NLS-2$
+                kml.append("  <name>" + coluna + "-DESC</name>");
             } else {
-                kml.append("  <name>" + coluna + "</name>"); //$NON-NLS-1$ //$NON-NLS-2$
+                kml.append("  <name>" + coluna + "</name>");
             }
-            kml.append("  <gx:Playlist>"); //$NON-NLS-1$
+            kml.append("  <gx:Playlist>");
             kml.append(tourPlayList);
-            kml.append("  </gx:Playlist>"); //$NON-NLS-1$
-            kml.append("</gx:Tour>"); //$NON-NLS-1$
+            kml.append("  </gx:Playlist>");
+            kml.append("</gx:Tour>");
 
-            kml.append("</Document>"); //$NON-NLS-1$
-            kml.append("</kml>"); //$NON-NLS-1$
+            kml.append("</Document>");
+            kml.append("</kml>");
 
             kmlResult.setResultKML(kml.toString(), itemsWithGPS, gpsItems);
 
@@ -188,85 +188,85 @@ public class GetResultsKMLWorker extends iped.viewers.api.CancelableWorker<KMLRe
     private void generateLocationKML(StringBuilder tourPlayList, StringBuilder outerKml, String coluna, org.apache.lucene.document.Document doc, SimpleDateFormat df, int row, IItemId item, String lat, String longit, String alt,
             int subitem) {
         if (progress != null)
-            progress.setString(Messages.getString("KMLResult.LoadingGPSData") + ": " + (++itemsWithGPS)); //$NON-NLS-1$ //$NON-NLS-2$
+            progress.setString(Messages.getString("KMLResult.LoadingGPSData") + ": " + (++itemsWithGPS));
 
         // necessário para múltiplos casos carregados, pois ids se repetem
         String gid;
         if (subitem < 0) {
-            gid = "marker_" + item.getSourceId() + "_" + item.getId(); //$NON-NLS-1$ //$NON-NLS-2$
+            gid = "marker_" + item.getSourceId() + "_" + item.getId();
         } else {
-            gid = "marker_" + item.getSourceId() + "_" + item.getId() + "_" + subitem; //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+            gid = "marker_" + item.getSourceId() + "_" + item.getId() + "_" + subitem;
         }
 
         StringBuilder kml = new StringBuilder();
-        kml.append("<Placemark>"); //$NON-NLS-1$
+        kml.append("<Placemark>");
         // kml+="<styleUrl>#basico</styleUrl>";
-        kml.append("<id>" + gid + "</id>"); //$NON-NLS-1$ //$NON-NLS-2$
-        kml.append("<name>" + htmlFormat(doc.get(BasicProps.NAME)) + "</name>"); //$NON-NLS-1$ //$NON-NLS-2$
+        kml.append("<id>" + gid + "</id>");
+        kml.append("<name>" + htmlFormat(doc.get(BasicProps.NAME)) + "</name>");
         if (!BasicProps.ID.equals(coluna))
-            kml.append("<description>" + htmlFormat(coluna) + ":" + htmlFormat(doc.get(coluna)) + "</description>"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+            kml.append("<description>" + htmlFormat(coluna) + ":" + htmlFormat(doc.get(coluna)) + "</description>");
         else
-            kml.append("<description>" + htmlFormat(coluna) + ":" + htmlFormat(gid) + "</description>"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+            kml.append("<description>" + htmlFormat(coluna) + ":" + htmlFormat(gid) + "</description>");
 
         if (alt == null) {
-            kml.append("<Point><coordinates>" + longit + "," + lat + ",0</coordinates></Point>"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+            kml.append("<Point><coordinates>" + longit + "," + lat + ",0</coordinates></Point>");
         } else {
-            kml.append("<Point><altitudemode>absolute</altitudemode><extrude>1</extrude><coordinates>" + longit + "," //$NON-NLS-1$ //$NON-NLS-2$
-                    + lat + "," + alt + "</coordinates></Point>"); //$NON-NLS-1$
+            kml.append("<Point><altitudemode>absolute</altitudemode><extrude>1</extrude><coordinates>" + longit + ","
+                    + lat + "," + alt + "</coordinates></Point>");
         }
 
-        tourPlayList.append("<gx:FlyTo>" //$NON-NLS-1$
-                + "<gx:duration>5.0</gx:duration>" //$NON-NLS-1$
-                + "<gx:flyToMode>bounce</gx:flyToMode>" //$NON-NLS-1$
-                + "<LookAt>" //$NON-NLS-1$
-                + "<longitude>" + longit + "</longitude>" //$NON-NLS-1$ //$NON-NLS-2$
-                + "<latitude>" + lat + "</latitude>" //$NON-NLS-1$ //$NON-NLS-2$
-                + "<altitude>300</altitude>" //$NON-NLS-1$
-                + "<altitudeMode>relativeToGround</altitudeMode>" //$NON-NLS-1$
-                + "</LookAt>" //$NON-NLS-1$
-                + "</gx:FlyTo>" //$NON-NLS-1$
-                + "<gx:AnimatedUpdate><gx:duration>0.0</gx:duration><Update><targetHref/><Change>" //$NON-NLS-1$
-                + " <Placemark targetId=\"" + gid + "\"><gx:balloonVisibility>1</gx:balloonVisibility></Placemark>" //$NON-NLS-1$ //$NON-NLS-2$
-                + " </Change></Update></gx:AnimatedUpdate>" //$NON-NLS-1$
-                + "<gx:Wait><gx:duration>1.0</gx:duration></gx:Wait>" //$NON-NLS-1$
-                + "<gx:AnimatedUpdate><gx:duration>0.0</gx:duration><Update><targetHref/><Change>" //$NON-NLS-1$
-                + " <Placemark targetId=\"" + gid + "\"><gx:balloonVisibility>0</gx:balloonVisibility></Placemark>" //$NON-NLS-1$ //$NON-NLS-2$
-                + " </Change></Update></gx:AnimatedUpdate>"); //$NON-NLS-1$
+        tourPlayList.append("<gx:FlyTo>"
+                + "<gx:duration>5.0</gx:duration>"
+                + "<gx:flyToMode>bounce</gx:flyToMode>"
+                + "<LookAt>"
+                + "<longitude>" + longit + "</longitude>"
+                + "<latitude>" + lat + "</latitude>"
+                + "<altitude>300</altitude>"
+                + "<altitudeMode>relativeToGround</altitudeMode>"
+                + "</LookAt>"
+                + "</gx:FlyTo>"
+                + "<gx:AnimatedUpdate><gx:duration>0.0</gx:duration><Update><targetHref/><Change>"
+                + " <Placemark targetId=\"" + gid + "\"><gx:balloonVisibility>1</gx:balloonVisibility></Placemark>"
+                + " </Change></Update></gx:AnimatedUpdate>"
+                + "<gx:Wait><gx:duration>1.0</gx:duration></gx:Wait>"
+                + "<gx:AnimatedUpdate><gx:duration>0.0</gx:duration><Update><targetHref/><Change>"
+                + " <Placemark targetId=\"" + gid + "\"><gx:balloonVisibility>0</gx:balloonVisibility></Placemark>"
+                + " </Change></Update></gx:AnimatedUpdate>");
 
-        kml.append("<ExtendedData>"); //$NON-NLS-1$
+        kml.append("<ExtendedData>");
 
         for (int j = 0; j < colunas.length; j++) {
             if (!BasicProps.ID.equals(colunas[j]))
-                kml.append("<Data name=\"" + htmlFormat(colunas[j]) + "\"><value>" + htmlFormat(doc.get(colunas[j])) //$NON-NLS-1$ //$NON-NLS-2$
-                        + "</value></Data>"); //$NON-NLS-1$
+                kml.append("<Data name=\"" + htmlFormat(colunas[j]) + "\"><value>" + htmlFormat(doc.get(colunas[j]))
+                        + "</value></Data>");
             else
-                kml.append("<Data name=\"" + BasicProps.ID + "\"><value>" + gid + "</value></Data>"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+                kml.append("<Data name=\"" + BasicProps.ID + "\"><value>" + gid + "</value></Data>");
         }
 
         boolean checked = app.getIPEDSource().getMultiBookmarks().isChecked(item);
-        kml.append("<Data name=\"checked\"><value>" + checked + "</value></Data>"); //$NON-NLS-1$ //$NON-NLS-2$
+        kml.append("<Data name=\"checked\"><value>" + checked + "</value></Data>");
 
         boolean selected = app.getResultsTable().isRowSelected(row);
-        kml.append("<Data name=\"selected\"><value>" + selected + "</value></Data>"); //$NON-NLS-1$ //$NON-NLS-2$
-        kml.append("</ExtendedData>"); //$NON-NLS-1$
+        kml.append("<Data name=\"selected\"><value>" + selected + "</value></Data>");
+        kml.append("</ExtendedData>");
 
         String dataCriacao = doc.get(BasicProps.CREATED);
         if (dataCriacao != null && !dataCriacao.isEmpty())
             try {
-                dataCriacao = df.format(DateUtil.stringToDate(dataCriacao)) + "Z"; //$NON-NLS-1$
+                dataCriacao = df.format(DateUtil.stringToDate(dataCriacao)) + "Z";
             } catch (ParseException e) {
-                dataCriacao = ""; //$NON-NLS-1$
+                dataCriacao = "";
             }
-        kml.append("<TimeSpan><begin>" + dataCriacao + "</begin></TimeSpan>"); //$NON-NLS-1$ //$NON-NLS-2$
+        kml.append("<TimeSpan><begin>" + dataCriacao + "</begin></TimeSpan>");
 
-        kml.append("</Placemark>"); //$NON-NLS-1$
+        kml.append("</Placemark>");
 
         outerKml.append(kml);
     }
 
     static public String htmlFormat(String html) {
         if (html == null) {
-            return ""; //$NON-NLS-1$
+            return "";
         }
         return SimpleHTMLEncoder.htmlEncode(html);
     }

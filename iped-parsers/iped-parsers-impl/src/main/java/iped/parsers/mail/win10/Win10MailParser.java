@@ -853,7 +853,7 @@ public class Win10MailParser extends AbstractParser {
                 // return the more restrictive query to avoid false positives
                 return new ImmutablePair<>(null, pathParentSizeQuery);
         }
-        
+
         IItemReader item = null;
         if (items.size() == 1) {
             item = items.get(0);
@@ -882,12 +882,12 @@ public class Win10MailParser extends AbstractParser {
 
     /**
      * Handle cid images, changing the src value to the attachment base64 image
-     * 
+     *
      * @param body
      *            email body to replace inline images
      * @param attachments
      *            list of email attachments
-     * 
+     *
      * @return new body that handles cid images with associated attachments
      */
     private String handleInlineImages(String body, ArrayList<AttachmentEntry> attachments, MessageEntry email, Parameters params) {

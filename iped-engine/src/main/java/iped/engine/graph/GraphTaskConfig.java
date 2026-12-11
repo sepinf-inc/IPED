@@ -8,7 +8,7 @@ import iped.engine.config.AbstractTaskConfig;
 public class GraphTaskConfig extends AbstractTaskConfig<GraphConfiguration> {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
 

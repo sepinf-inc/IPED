@@ -238,7 +238,7 @@ public class IntervalDefinitionDialog {
         c.gridx = count;
         c.gridy = pos;
         comps[count] = label;
-        footer1.add(label, c); // $NON-NLS-1$
+        footer1.add(label, c);
         count++;
 
         c.fill = GridBagConstraints.HORIZONTAL;
@@ -318,7 +318,7 @@ public class IntervalDefinitionDialog {
         LocaleConfig localeConfig = ConfigurationManager.get().findObject(LocaleConfig.class);
         locale = localeConfig.getLocale();
 
-        dialog.setTitle(Messages.getString("IntervalDefinitionDialog.Title")); //$NON-NLS-1$
+        dialog.setTitle(Messages.getString("IntervalDefinitionDialog.Title"));
         dialog.setBounds(0, 0, 500, 500);
         dialog.setLocationRelativeTo(null);
 

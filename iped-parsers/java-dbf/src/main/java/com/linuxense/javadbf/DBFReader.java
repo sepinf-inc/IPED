@@ -22,29 +22,29 @@ import java.util.GregorianCalendar;
 
 /**
  * DBFReader class can creates objects to represent DBF data.
- * 
+ *
  * This Class is used to read data from a DBF file. Meta data and records can be
  * queried against this document.
- * 
+ *
  * <p>
  * DBFReader cannot write anythng to a DBF file. For creating DBF files use
  * DBFWriter.
- * 
+ *
  * <p>
  * Fetching rocord is possible only in the forward direction and cannot
  * re-wound. In such situation, a suggested approach is to reconstruct the
  * object.
- * 
+ *
  * <p>
  * The nextRecord() method returns an array of Objects and the types of these
  * Object are as follows:
- * 
+ *
  * <table>
  * <tr>
  * <th>xBase Type</th>
  * <th>Java Type</th>
  * </tr>
- * 
+ *
  * <tr>
  * <td>C</td>
  * <td>String</td>
@@ -77,11 +77,11 @@ public class DBFReader extends DBFBase {
 
     /**
      * Initializes a DBFReader object.
-     * 
+     *
      * When this constructor returns the object will have completed reading the
      * hader (meta date) and header information can be quried there on. And it will
      * be ready to return the first row.
-     * 
+     *
      * @param InputStream
      *            where the data is read from.
      */
@@ -133,7 +133,7 @@ public class DBFReader extends DBFBase {
     /**
      * Returns the asked Field. In case of an invalid index, it returns a
      * ArrayIndexOutofboundsException.
-     * 
+     *
      * @param index
      *            . Index of the field. Index of the first field is zero.
      */
@@ -167,7 +167,7 @@ public class DBFReader extends DBFBase {
 
     /**
      * Reads the returns the next row in the DBF stream.
-     * 
+     *
      * @returns The next row as an Object array. Types of the elements these arrays
      *          follow the convention mentioned in the class description.
      */

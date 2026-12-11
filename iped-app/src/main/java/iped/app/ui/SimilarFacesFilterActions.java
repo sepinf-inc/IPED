@@ -182,7 +182,7 @@ public class SimilarFacesFilterActions {
         if (newSimilarFacesRefItem != null) {
             app.similarFacesRefItem = newSimilarFacesRefItem;
             app.similarFacesSearchFilterer.setItem(itemId, app.similarFacesRefItem);
-    
+
             List<? extends SortKey> sortKeys = app.resultsTable.getRowSorter().getSortKeys();
             if (sortKeys == null || sortKeys.isEmpty() || sortKeys.get(0).getColumn() != 2) {
                 app.similarFacesPrevSortKeys = sortKeys;
@@ -314,7 +314,7 @@ public class SimilarFacesFilterActions {
 
             progressBar = new JProgressBar(0, 1);
             progressBar.setValue(0);
-            progressBar.setString(msg); // $NON-NLS-1$
+            progressBar.setString(msg);
             progressBar.setForeground(Color.WHITE);
             progressBar.setStringPainted(true);
             progressBar.setIndeterminate(true);

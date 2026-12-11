@@ -49,10 +49,10 @@ public class ColumnsManagerUI implements ActionListener {
     protected static ColumnsManager columnsManager;
     private static ColumnsManagerUI instance;
 
-    protected JCheckBox autoManage = new JCheckBox(Messages.getString("ColumnsManager.AutoManageCols")); //$NON-NLS-1$
+    protected JCheckBox autoManage = new JCheckBox(Messages.getString("ColumnsManager.AutoManageCols"));
     protected JComboBox<Object> combo;
     protected JScrollPane scrollList;
-    protected JLabel showColsLabel = new JLabel(Messages.getString("ColumnsManager.ShowCols")); //$NON-NLS-1$
+    protected JLabel showColsLabel = new JLabel(Messages.getString("ColumnsManager.ShowCols"));
     protected HintTextField textFieldNameFilter;
     protected JDialog dialog = new JDialog(App.get());
     protected final JPanel listPanel;
@@ -78,7 +78,7 @@ public class ColumnsManagerUI implements ActionListener {
         dialog.setVisible(true);
         combo.requestFocus();
     }
-    
+
     public void setPinnedColumns(int firstColsToPin) {
         this.firstColsToPin = firstColsToPin;
     }
@@ -99,7 +99,7 @@ public class ColumnsManagerUI implements ActionListener {
 
         listPanel = new JPanel() {
             private static final long serialVersionUID = -4882872614411133375L;
-            
+
             @Override
             public void updateUI() {
                 super.updateUI();
@@ -185,7 +185,7 @@ public class ColumnsManagerUI implements ActionListener {
             return;
 
         final ProgressDialog progress = new ProgressDialog(App.get(), null, false, 100, ModalityType.TOOLKIT_MODAL);
-        progress.setNote(Messages.getString("ColumnsManager.LoadingCols")); //$NON-NLS-1$
+        progress.setNote(Messages.getString("ColumnsManager.LoadingCols"));
 
         new Thread() {
             public void run() {

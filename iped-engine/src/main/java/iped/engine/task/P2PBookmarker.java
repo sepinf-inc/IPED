@@ -95,7 +95,7 @@ public class P2PBookmarker {
         List<String> shareazaHashes = Arrays.asList(HashTask.HASH.MD5.toString(), HashTask.HASH.SHA1.toString(), HashTask.HASH.EDONKEY.toString());
         p2pPrograms.put(ShareazaLibraryDatParser.LIBRARY_DAT_MIME_TYPE,
                 new P2PProgram(shareazaHashes, "Shareaza", new Color(170, 20, 20)));
-       
+
         p2pPrograms.put(ShareazaDownloadParser.SHAREAZA_DOWNLOAD_META,
                 new P2PProgram(shareazaHashes, "Shareaza SD", new Color(170, 20, 20)));
 
@@ -112,7 +112,7 @@ public class P2PBookmarker {
         p2pPrograms.put(TelegramParser.TELEGRAM_CHAT.toString(),
                 new P2PProgram(IndexItem.HASH, "Telegram", new Color(120, 190, 250)));
 
-        p2pPrograms.put(ThreemaParser.THREEMA_CHAT.toString(), new P2PProgram(IndexItem.HASH, "Threema")); // $NON-NLS-1$
+        p2pPrograms.put(ThreemaParser.THREEMA_CHAT.toString(), new P2PProgram(IndexItem.HASH, "Threema"));
 
         List<String> torrentHashes = Arrays.asList(IndexItem.HASH, HashTask.HASH.MD5.toString(),
                 HashTask.HASH.SHA1.toString(), HashTask.HASH.EDONKEY.toString());
@@ -150,26 +150,26 @@ public class P2PBookmarker {
                 for (String item : sharedItems) {
                     if (!isHash)
                         items.append("(");
-                    items.append(item).append(" "); //$NON-NLS-1$
+                    items.append(item).append(" ");
                     if (!isHash)
                         items.append(") ");
                 }
                 StringBuilder queryBuilder = new StringBuilder();
-                queryBuilder.append(IndexItem.LENGTH + ":[3 TO *] AND ("); //$NON-NLS-1$
+                queryBuilder.append(IndexItem.LENGTH + ":[3 TO *] AND (");
                 if (isHash) {
                     for (String hash : program.hashNames) {
-                        queryBuilder.append(hash + ":("); //$NON-NLS-1$
+                        queryBuilder.append(hash + ":(");
                         queryBuilder.append(items.toString());
-                        queryBuilder.append(") "); //$NON-NLS-1$
+                        queryBuilder.append(") ");
                     }
                 } else {
                     queryBuilder.append(items.toString());
                 }
-                queryBuilder.append(")"); //$NON-NLS-1$
+                queryBuilder.append(")");
                 searcher = new IPEDSearcher(ipedSrc, queryBuilder.toString());
 
                 SearchResult result = searcher.search();
-                LOGGER.info("Items shared by " + program.appName + " found: " + result.getLength()); //$NON-NLS-1$ //$NON-NLS-2$
+                LOGGER.info("Items shared by " + program.appName + " found: " + result.getLength());
                 if (result.getLength() == 0)
                     continue;
 

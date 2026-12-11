@@ -28,9 +28,9 @@ import iped.parsers.util.MetadataUtil;
  */
 public class ImageSimilarityTask extends AbstractTask {
 
-    public static final String enableParam = "enableImageSimilarity"; //$NON-NLS-1$
+    public static final String enableParam = "enableImageSimilarity";
 
-    public static final String IMAGE_FEATURES = "imageFeatures"; //$NON-NLS-1$
+    public static final String IMAGE_FEATURES = "imageFeatures";
 
     private static boolean taskEnabled = false;
     private static final AtomicBoolean init = new AtomicBoolean(false);
@@ -63,15 +63,15 @@ public class ImageSimilarityTask extends AbstractTask {
                 taskEnabled = configurationManager.getEnableTaskProperty(enableParam);
 
                 if (!taskEnabled) {
-                    logger.info("Task disabled."); //$NON-NLS-1$
+                    logger.info("Task disabled.");
                     init.set(true);
                     return;
                 }
 
                 checkDependency(HashTask.class);
                 checkDependency(ImageThumbTask.class);
-                
-                logger.info("Task enabled."); //$NON-NLS-1$
+
+                logger.info("Task enabled.");
                 init.set(true);
             }
         }
@@ -84,11 +84,11 @@ public class ImageSimilarityTask extends AbstractTask {
         synchronized (finished) {
             if (taskEnabled && !finished.get()) {
                 finished.set(true);
-                logger.info("Total images processed: " + totalProcessed); //$NON-NLS-1$
-                logger.info("Total images not processed: " + totalFailed); //$NON-NLS-1$
+                logger.info("Total images processed: " + totalProcessed);
+                logger.info("Total images not processed: " + totalFailed);
                 long total = totalProcessed.longValue() + totalFailed.longValue();
                 if (total != 0) {
-                    logger.info("Average processing time (milliseconds/image): " + (totalTime.longValue() / total)); //$NON-NLS-1$
+                    logger.info("Average processing time (milliseconds/image): " + (totalTime.longValue() / total));
                 }
             }
         }

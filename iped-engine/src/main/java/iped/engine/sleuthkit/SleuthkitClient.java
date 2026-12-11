@@ -117,7 +117,7 @@ public class SleuthkitClient implements Comparable<SleuthkitClient> {
         if (requestTime == 0)
             return;
         if (SleuthkitServer.getByte(mbb, 0) != FLAGS.SQLITE_READ) {
-            logger.info("Waiting SleuthkitServer {} database read...", id); //$NON-NLS-1$
+            logger.info("Waiting SleuthkitServer {} database read...", id);
             return;
         }
         if (System.currentTimeMillis() / 1000 - requestTime >= TIMEOUT_SECONDS) {
@@ -231,9 +231,9 @@ public class SleuthkitClient implements Comparable<SleuthkitClient> {
     private synchronized void start() {
 
         LocalConfig localConfig = ConfigurationManager.get().findObject(LocalConfig.class);
-        String pipePath = localConfig.getIndexerTemp() + "/pipe-" + id; //$NON-NLS-1$
+        String pipePath = localConfig.getIndexerTemp() + "/pipe-" + id;
 
-        String classpath = Configuration.getInstance().appRoot + "/lib/*"; //$NON-NLS-1$
+        String classpath = Configuration.getInstance().appRoot + "/lib/*";
         PluginConfig pluginConfig = ConfigurationManager.get().findObject(PluginConfig.class);
         if (pluginConfig.getTskJarFile() != null) {
             classpath += SystemUtils.IS_OS_WINDOWS ? ";" : ":";
@@ -262,7 +262,7 @@ public class SleuthkitClient implements Comparable<SleuthkitClient> {
         try {
             int size = SleuthkitServer.MMAP_FILE_SIZE;
             pipe = new File(pipePath);
-            try (RandomAccessFile raf = new RandomAccessFile(pipePath, "rw")) { //$NON-NLS-1$
+            try (RandomAccessFile raf = new RandomAccessFile(pipePath, "rw")) {
                 raf.setLength(size);
                 fc = raf.getChannel();
                 mbb = fc.map(MapMode.READ_WRITE, 0, size);
@@ -298,7 +298,7 @@ public class SleuthkitClient implements Comparable<SleuthkitClient> {
             }
 
             if (!ok) {
-                throw new Exception("Error starting SleuthkitServer " + id); //$NON-NLS-1$
+                throw new Exception("Error starting SleuthkitServer " + id);
             }
 
             logger.info("Starting SleuthkitServer {} started.", id);
@@ -318,7 +318,7 @@ public class SleuthkitClient implements Comparable<SleuthkitClient> {
                     while ((r = is.read(b)) != -1) {
                         String msg = new String(b, 0, r, CharsetUtil.NATIVE).trim();
                         if (!msg.isEmpty())
-                            logger.info("SleuthkitServer " + id + ": " + msg); //$NON-NLS-1$ //$NON-NLS-2$
+                            logger.info("SleuthkitServer " + id + ": " + msg);
                     }
 
                 } catch (Exception e) {
@@ -348,11 +348,11 @@ public class SleuthkitClient implements Comparable<SleuthkitClient> {
             return false;
         }
         if (!ping()) {
-            logger.warn("Ping SleuthkitServer " + this.id + " failed! Restarting..."); //$NON-NLS-1$ //$NON-NLS-2$
+            logger.warn("Ping SleuthkitServer " + this.id + " failed! Restarting...");
             return false;
         }
         if (openedStreams > MAX_STREAMS && currentStreams.size() == 0) {
-            logger.info("Restarting SleuthkitServer {} to clean possible resource leaks.", id); //$NON-NLS-1$
+            logger.info("Restarting SleuthkitServer {} to clean possible resource leaks.", id);
             return false;
         }
         return true;

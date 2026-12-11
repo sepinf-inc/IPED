@@ -9,7 +9,7 @@ import iped.engine.task.regex.BasicAbstractRegexValidatorService;
 public class DogeCoinAddressValidatorService extends BasicAbstractRegexValidatorService {
 
     private static final AltcoinBase58CheckValidator validator;
-    
+
     static {
         validator = new AltcoinBase58CheckValidator();
         validator.setVersionForPrefix("D", (byte) 30);

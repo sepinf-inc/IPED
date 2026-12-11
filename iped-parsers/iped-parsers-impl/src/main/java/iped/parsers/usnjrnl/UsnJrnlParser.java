@@ -36,7 +36,7 @@ import iped.utils.IOUtil;
 
 public class UsnJrnlParser extends AbstractParser {
     /**
-	 * 
+	 *
 	 */
 	private static final long serialVersionUID = 1L;
 

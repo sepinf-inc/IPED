@@ -21,13 +21,13 @@ import iped.utils.SimpleHTMLEncoder;
 
 public class ReportGenerator {
 
-    private static final String NEW_ROW = "<TR>"; //$NON-NLS-1$
-    private static final String CLOSE_ROW = "</TR>"; //$NON-NLS-1$
+    private static final String NEW_ROW = "<TR>";
+    private static final String CLOSE_ROW = "</TR>";
 
     public static final String[] cols = { "Journal Offset", "FileName", "FilePath", "USN", "TimeStamp", "Reasons",
             "MFT Ref.", "MFT parent Ref", "File attributes", "Source Info", "Security Id" };
 
-    public final SimpleDateFormat timeFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS XXX"); //$NON-NLS-1$
+    public final SimpleDateFormat timeFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS XXX");
 
     private static final String newCol(String value, String tag) {
         StringBuilder sb = new StringBuilder();
@@ -42,26 +42,26 @@ public class ReportGenerator {
     }
 
     public void startHTMLDocument(PrintWriter out) {
-        out.println("<!DOCTYPE html>"); //$NON-NLS-1$
-        out.println("<HTML>"); //$NON-NLS-1$
-        out.println("<HEAD>"); //$NON-NLS-1$
-        out.print("<meta charset=\"UTF-8\">"); //$NON-NLS-1$
+        out.println("<!DOCTYPE html>");
+        out.println("<HTML>");
+        out.println("<HEAD>");
+        out.print("<meta charset=\"UTF-8\">");
         out.println("<style>\r\n" + "table {\r\n" + "  border-collapse: collapse;\r\n" + "  width: 100%;\r\n"
                 + "  border: 1px solid #ddd;\r\n" + "}\r\n" + "\r\n" + "th, td {\r\n" + "  text-align: left;\r\n"
                 + "  padding: 1px;\r\n" + "}\r\n" + "\r\n" + "tr:nth-child(even) {\r\n"
                 + "  background-color: #f2f2f2;\r\n" + "}\r\n" + "</style>");
-        out.println("</HEAD>"); //$NON-NLS-1$
-        out.println("<BODY>"); //$NON-NLS-1$
-        out.println("<h2>Usn Journal</h2>"); //$NON-NLS-1$
+        out.println("</HEAD>");
+        out.println("<BODY>");
+        out.println("<h2>Usn Journal</h2>");
     }
 
     public void endHTMLDocument(PrintWriter out) {
-        out.println("</BODY></HTML>"); //$NON-NLS-1$
+        out.println("</BODY></HTML>");
     }
 
     public InputStream createHTMLReport(List<UsnJrnlEntry> entries, Exception entriesReadError) {
         ByteArrayOutputStream bout = new ByteArrayOutputStream();
-        PrintWriter out = new PrintWriter(new OutputStreamWriter(bout, StandardCharsets.UTF_8)); // $NON-NLS-1$
+        PrintWriter out = new PrintWriter(new OutputStreamWriter(bout, StandardCharsets.UTF_8));
 
         startHTMLDocument(out);
 

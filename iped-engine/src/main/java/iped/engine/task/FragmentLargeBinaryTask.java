@@ -16,7 +16,7 @@ import iped.parsers.standard.StandardParser;
 /**
  * Breaks large binary files (indexed by strings) into smaller pieces to be
  * indexed.
- * 
+ *
  * @author Nassif
  *
  */
@@ -54,7 +54,7 @@ public class FragmentLargeBinaryTask extends BaseCarveTask {
 
     @Override
     protected void process(IItem evidence) throws Exception {
-        
+
         boolean hasSpecificParser = ParsingTask.hasSpecificParser(autoParser, evidence);
         boolean hadParserException = Boolean.valueOf(evidence.getMetadata().get(StandardParser.PARSER_EXCEPTION));
 
@@ -98,7 +98,7 @@ public class FragmentLargeBinaryTask extends BaseCarveTask {
     }
 
     private void addFragmentFile(IItem parentEvidence, long off, long len, int fragNum, TextCache textCache) {
-        String name = parentEvidence.getName() + "_" + fragNum; //$NON-NLS-1$
+        String name = parentEvidence.getName() + "_" + fragNum;
         Item fragFile = getOffsetFile(parentEvidence, off, len, name, parentEvidence.getMediaType());
         configureOffsetItem(parentEvidence, fragFile, off);
         fragFile.setExtension(parentEvidence.getExt());

@@ -118,8 +118,8 @@ public class ExportFileTask extends AbstractTask {
     private static Logger LOGGER = LogManager.getLogger(ExportFileTask.class);
     private final Level CONSOLE = Level.forName("MSG", 250);
 
-    public static final String EXTRACT_DIR = Messages.getString("ExportFileTask.ExportFolder"); //$NON-NLS-1$
-    private static final String SUBITEM_DIR = "subitens"; //$NON-NLS-1$
+    public static final String EXTRACT_DIR = Messages.getString("ExportFileTask.ExportFolder");
+    private static final String SUBITEM_DIR = "subitens";
 
     private static final String STORAGE_PREFIX = "storage";
     public static final String STORAGE_CON_PREFIX = "storageConnection";
@@ -398,7 +398,7 @@ public class ExportFileTask extends AbstractTask {
             extractFile(is, evidence, null);
 
         } catch (IOException e) {
-            LOGGER.warn("{} Error exporting {} \t{}", Thread.currentThread().getName(), evidence.getPath(), //$NON-NLS-1$
+            LOGGER.warn("{} Error exporting {} \t{}", Thread.currentThread().getName(), evidence.getPath(),
                     e.toString());
 
         } finally {
@@ -516,7 +516,7 @@ public class ExportFileTask extends AbstractTask {
     }
 
     private File getHashFile(String hash, String ext) {
-        String path = hash.charAt(0) + "/" + hash.charAt(1) + "/" + Util.getValidFilename(hash + ext); //$NON-NLS-1$ //$NON-NLS-2$
+        String path = hash.charAt(0) + "/" + hash.charAt(1) + "/" + Util.getValidFilename(hash + ext);
         if (extractDir == null) {
             setExtractLocation(caseData, output);
         }
@@ -559,11 +559,11 @@ public class ExportFileTask extends AbstractTask {
                         if (hashFile.exists()) {
                             changeTargetFile(evidence, hashFile);
                             if (!IOUtil.deleteFile(file)) {
-                                LOGGER.warn("{} Error deleting {}", Thread.currentThread().getName(), //$NON-NLS-1$
+                                LOGGER.warn("{} Error deleting {}", Thread.currentThread().getName(),
                                         file.getAbsolutePath());
                             }
                         } else {
-                            LOGGER.warn("{} Error renaming to hash: {}", Thread.currentThread().getName(), //$NON-NLS-1$
+                            LOGGER.warn("{} Error renaming to hash: {}", Thread.currentThread().getName(),
                                     file.getAbsolutePath());
                             e.printStackTrace();
                         }
@@ -573,7 +573,7 @@ public class ExportFileTask extends AbstractTask {
                     changeTargetFile(evidence, hashFile);
                     // exported files are read-only, see changeTargetFile()
                     if (!file.equals(hashFile) && !IOUtil.deleteFile(file)) {
-                        LOGGER.warn("{} Error Deleting {}", Thread.currentThread().getName(), file.getAbsolutePath()); //$NON-NLS-1$
+                        LOGGER.warn("{} Error Deleting {}", Thread.currentThread().getName(), file.getAbsolutePath());
                     }
                 }
             }
@@ -621,7 +621,7 @@ public class ExportFileTask extends AbstractTask {
         File outputFile = null;
         Object hashLock = new Object();
 
-        String ext = ""; //$NON-NLS-1$
+        String ext = "";
         if (evidence.getType() != null) {
             ext = evidence.getType();
         }
@@ -652,7 +652,7 @@ public class ExportFileTask extends AbstractTask {
             }
 
         } else {
-            outputFile = new File(extractDir, Util.getValidFilename("0" + counter.getAndIncrement() + ext)); //$NON-NLS-1$
+            outputFile = new File(extractDir, Util.getValidFilename("0" + counter.getAndIncrement() + ext));
         }
 
         boolean fileExists = false;
@@ -709,7 +709,7 @@ public class ExportFileTask extends AbstractTask {
                             throw exception;
 
                         if (ZipBombException.isZipBomb(parentSize, total)) {
-                            throw new ZipBombException("Potential zip bomb while extracting subitem!"); //$NON-NLS-1$
+                            throw new ZipBombException("Potential zip bomb while extracting subitem!");
                         }
 
                     }
@@ -718,9 +718,9 @@ public class ExportFileTask extends AbstractTask {
                     // corrupted subitems
                 } catch (Exception e) {
                     if (e instanceof IOException && IOUtil.isDiskFull((IOException) e))
-                        LOGGER.error("Error exporting {}\t{}", evidence.getPath(), "No space left on output disk!"); //$NON-NLS-1$ //$NON-NLS-2$
+                        LOGGER.error("Error exporting {}\t{}", evidence.getPath(), "No space left on output disk!");
                     else
-                        LOGGER.warn("Error exporting {}\t{}", evidence.getPath(), e.toString()); //$NON-NLS-1$
+                        LOGGER.warn("Error exporting {}\t{}", evidence.getPath(), e.toString());
 
                     LOGGER.debug("", e);
 

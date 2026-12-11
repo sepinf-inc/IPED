@@ -1,6 +1,6 @@
 /*
  * Copyright 2012-2014, Luis Filipe da Cruz Nassif
- * 
+ *
  * This file is part of Indexador e Processador de Evidências Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -51,17 +51,17 @@ import iped.utils.IOUtil;
  */
 public class ExportCSVTask extends AbstractTask {
 
-    private static final String ENABLE_PARAM = "exportFileProps"; //$NON-NLS-1$
+    private static final String ENABLE_PARAM = "exportFileProps";
 
-    private static final String CSV_NAME = Messages.getString("ExportCSVTask.CsvName"); //$NON-NLS-1$
+    private static final String CSV_NAME = Messages.getString("ExportCSVTask.CsvName");
     private static final String COMMIT_FILE_PATH = "iped/data/FileListCSV.commit";
     private static final String HEADER = Messages.getString("ExportCSVTask.CsvColNames");
 
     // RFC 4180: each CSV record, including the header, ends with CRLF on any OS
     private static final String LINE_BREAK = "\r\n";
-    private static final String SEPARATOR = Messages.getString("ExportCSVTask.CsvSeparator"); //$NON-NLS-1$
-    private static final String LINK_FUNCTION = Messages.getString("ExportCSVTask.LinkFunction"); //$NON-NLS-1$
-    private static final String LINK_NAME = Messages.getString("ExportCSVTask.LinkName"); //$NON-NLS-1$
+    private static final String SEPARATOR = Messages.getString("ExportCSVTask.CsvSeparator");
+    private static final String LINK_FUNCTION = Messages.getString("ExportCSVTask.LinkFunction");
+    private static final String LINK_NAME = Messages.getString("ExportCSVTask.LinkName");
     private static final int MIN_FLUSH_SIZE = 1 << 23;
 
     private static boolean exportFileProps = false;
@@ -102,106 +102,106 @@ public class ExportCSVTask extends AbstractTask {
 
         String value = evidence.getName();
         if (value == null) {
-            value = ""; //$NON-NLS-1$
+            value = "";
         }
-        list.append("\"" + escape(value) + "\""); //$NON-NLS-1$ //$NON-NLS-2$
+        list.append("\"" + escape(value) + "\"");
         list.append(SEPARATOR);
 
         if (IOUtil.hasFile(evidence)) {
             value = evidence.getIdInDataSource();
         } else {
-            value = ""; //$NON-NLS-1$
+            value = "";
         }
         if (!value.isEmpty() && caseData.containsReport() && evidence.isToAddToCase() && !evidence.isToIgnore()) {
             value = "=" + LINK_FUNCTION + "(\"" + value + "\"" + SEPARATOR + "\"" + LINK_NAME + "\")";
         }
-        list.append("\"" + escape(value) + "\""); //$NON-NLS-1$ //$NON-NLS-2$
+        list.append("\"" + escape(value) + "\"");
         list.append(SEPARATOR);
 
         Long length = evidence.getLength();
         if (length == null) {
-            value = ""; //$NON-NLS-1$
+            value = "";
         } else {
             value = length.toString();
         }
-        list.append("\"" + escape(value) + "\""); //$NON-NLS-1$ //$NON-NLS-2$
+        list.append("\"" + escape(value) + "\"");
         list.append(SEPARATOR);
 
         value = evidence.getExt();
         if (value == null) {
-            value = ""; //$NON-NLS-1$
+            value = "";
         }
-        list.append("\"" + escape(value) + "\""); //$NON-NLS-1$ //$NON-NLS-2$
+        list.append("\"" + escape(value) + "\"");
         list.append(SEPARATOR);
 
         value = Util.concatStrings(evidence.getLabels());
         if (value == null) {
-            value = ""; //$NON-NLS-1$
+            value = "";
         }
-        list.append("\"" + escape(value) + "\""); //$NON-NLS-1$ //$NON-NLS-2$
+        list.append("\"" + escape(value) + "\"");
         list.append(SEPARATOR);
 
-        value = evidence.getCategories().replace("" + CategoryTokenizer.SEPARATOR, " | "); //$NON-NLS-1$ //$NON-NLS-2$
+        value = evidence.getCategories().replace("" + CategoryTokenizer.SEPARATOR, " | ");
         if (value == null) {
-            value = ""; //$NON-NLS-1$
+            value = "";
         }
-        list.append("\"" + escape(value) + "\""); //$NON-NLS-1$ //$NON-NLS-2$
+        list.append("\"" + escape(value) + "\"");
         list.append(SEPARATOR);
 
         value = (String) evidence.getExtraAttribute(HashTask.HASH.MD5.toString());
         if (value == null) {
-            value = ""; //$NON-NLS-1$
+            value = "";
         }
-        list.append("\"" + escape(value) + "\""); //$NON-NLS-1$ //$NON-NLS-2$
+        list.append("\"" + escape(value) + "\"");
         list.append(SEPARATOR);
 
         value = (String) evidence.getExtraAttribute(HashTask.HASH.SHA1.toString());
         if (value == null) {
-            value = ""; //$NON-NLS-1$
+            value = "";
         }
-        list.append("\"" + escape(value) + "\""); //$NON-NLS-1$ //$NON-NLS-2$
+        list.append("\"" + escape(value) + "\"");
         list.append(SEPARATOR);
 
         value = Boolean.toString(evidence.isDeleted());
-        list.append("\"" + escape(value) + "\""); //$NON-NLS-1$ //$NON-NLS-2$
+        list.append("\"" + escape(value) + "\"");
         list.append(SEPARATOR);
 
         value = Boolean.toString(evidence.isCarved());
-        list.append("\"" + escape(value) + "\""); //$NON-NLS-1$ //$NON-NLS-2$
+        list.append("\"" + escape(value) + "\"");
         list.append(SEPARATOR);
 
         Date date = evidence.getAccessDate();
         if (date == null) {
-            value = ""; //$NON-NLS-1$
+            value = "";
         } else {
             value = DateUtil.dateToString(date);
         }
-        list.append("\"" + escape(value) + "\""); //$NON-NLS-1$ //$NON-NLS-2$
+        list.append("\"" + escape(value) + "\"");
         list.append(SEPARATOR);
 
         date = evidence.getModDate();
         if (date == null) {
-            value = ""; //$NON-NLS-1$
+            value = "";
         } else {
             value = DateUtil.dateToString(date);
         }
-        list.append("\"" + escape(value) + "\""); //$NON-NLS-1$ //$NON-NLS-2$
+        list.append("\"" + escape(value) + "\"");
         list.append(SEPARATOR);
 
         date = evidence.getCreationDate();
         if (date == null) {
-            value = ""; //$NON-NLS-1$
+            value = "";
         } else {
             value = DateUtil.dateToString(date);
         }
-        list.append("\"" + escape(value) + "\""); //$NON-NLS-1$ //$NON-NLS-2$
+        list.append("\"" + escape(value) + "\"");
         list.append(SEPARATOR);
 
         value = evidence.getPath();
         if (value == null) {
-            value = ""; //$NON-NLS-1$
+            value = "";
         }
-        list.append("\"" + escape(value) + "\""); //$NON-NLS-1$ //$NON-NLS-2$
+        list.append("\"" + escape(value) + "\"");
         list.append(SEPARATOR);
 
         String trackID = Util.getTrackID(evidence);
@@ -223,7 +223,7 @@ public class ExportCSVTask extends AbstractTask {
             if (c >= '\u0020' && !(c >= '\u007F' && c <= '\u009F'))
                 str.append(c);
 
-        return str.toString().replace("\"", "\"\""); //$NON-NLS-1$ //$NON-NLS-2$
+        return str.toString().replace("\"", "\"\"");
     }
 
     private static synchronized void flush(File output) throws IOException {
@@ -339,7 +339,7 @@ public class ExportCSVTask extends AbstractTask {
             Files.deleteIfExists(commitFile.toPath());
             Files.deleteIfExists(csvFile.toPath());
         }
-        
+
         tmp = new File(csvFile.getAbsolutePath() + ".tmp");
         Files.deleteIfExists(tmp.toPath());
 

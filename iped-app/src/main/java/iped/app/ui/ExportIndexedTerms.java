@@ -47,7 +47,7 @@ public class ExportIndexedTerms extends CancelableWorker<Boolean, Integer> imple
     protected Boolean doInBackground() {
 
         try {
-            BufferedWriter writer = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(file), "UTF-8")); //$NON-NLS-1$
+            BufferedWriter writer = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(file), "UTF-8"));
 
             String[] field = { IndexItem.NAME, IndexItem.CONTENT };
             long progress = 0;
@@ -59,10 +59,10 @@ public class ExportIndexedTerms extends CancelableWorker<Boolean, Integer> imple
              * atomicReader = atomicContext.reader(); Fields fields = atomicReader.fields();
              * for (String f : field) { Terms terms = fields.terms(f); total +=
              * (int)terms.size(); } } this.firePropertyChange("total", 0, total);
-             * 
+             *
              * for(AtomicReaderContext atomicContext: reader.leaves()){ AtomicReader
              * atomicReader = atomicContext.reader(); Fields fields = atomicReader.fields();
-             * 
+             *
              * for (String f : field) { Terms terms = fields.terms(f); TermsEnum termsEnum =
              * terms.iterator(null); while (termsEnum.next() != null) {
              * writer.write(termsEnum.term().utf8ToString()); writer.write("\r\n");
@@ -82,9 +82,9 @@ public class ExportIndexedTerms extends CancelableWorker<Boolean, Integer> imple
 
                 while (termsEnum.next() != null) {
                     writer.write(termsEnum.term().utf8ToString());
-                    writer.write("\r\n"); //$NON-NLS-1$
+                    writer.write("\r\n");
                     if (++progress % (1000000) == 0) {
-                        this.firePropertyChange("progress", 0, progress); //$NON-NLS-1$
+                        this.firePropertyChange("progress", 0, progress);
                         if (this.isCancelled()) {
                             break;
                         }
@@ -102,7 +102,7 @@ public class ExportIndexedTerms extends CancelableWorker<Boolean, Integer> imple
             e.printStackTrace();
         }
 
-        this.firePropertyChange("close", 0, 1); //$NON-NLS-1$
+        this.firePropertyChange("close", 0, 1);
 
         return null;
     }

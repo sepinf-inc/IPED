@@ -50,7 +50,7 @@ public class SleuthkitInputStreamFactory extends SeekableInputStreamFactory {
      * Constructor used for optimization purposes. If you use this, this factory
      * will be specific for the item content passed and can't be reused for other
      * items.
-     * 
+     *
      * @param sleuthkitCase
      * @param content
      */
@@ -87,7 +87,7 @@ public class SleuthkitInputStreamFactory extends SeekableInputStreamFactory {
 
     /**
      * Workaround for https://github.com/sepinf-inc/IPED/issues/1176
-     * 
+     *
      * @param tskDB
      * @return
      */
@@ -190,7 +190,7 @@ public class SleuthkitInputStreamFactory extends SeekableInputStreamFactory {
             logger.warn("SQLite error " + errorCode + " after " + (now - start)
                     + "s reading sleuthkit DB, trying again...");
             if (now - start > 3600)
-                throw new RuntimeException("Timeout after 1h retrying!", e); //$NON-NLS-1$
+                throw new RuntimeException("Timeout after 1h retrying!", e);
             try {
                 Thread.sleep(1000);
             } catch (InterruptedException e1) {

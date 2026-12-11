@@ -1,6 +1,6 @@
 /*
  * Copyright 2012-2014, Luis Filipe da Cruz Nassif
- * 
+ *
  * This file is part of Indexador e Processador de Evidências Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -67,8 +67,8 @@ import iped.utils.IOUtil;
 public class MSAccessParser extends AbstractParser {
 
     private static final long serialVersionUID = 3632017735942270181L;
-    private static final Set<MediaType> SUPPORTED_TYPES = Collections.singleton(MediaType.application("x-msaccess")); //$NON-NLS-1$
-    public static final String ACCESS_MIME_TYPE = "application/x-msaccess"; //$NON-NLS-1$
+    private static final Set<MediaType> SUPPORTED_TYPES = Collections.singleton(MediaType.application("x-msaccess"));
+    public static final String ACCESS_MIME_TYPE = "application/x-msaccess";
 
     @Override
     public Set<MediaType> getSupportedTypes(ParseContext arg0) {
@@ -98,17 +98,17 @@ public class MSAccessParser extends AbstractParser {
             XHTMLContentHandler xhtml = new XHTMLContentHandler(handler, metadata);
             xhtml.startDocument();
 
-            xhtml.startElement("head"); //$NON-NLS-1$
-            xhtml.startElement("style"); //$NON-NLS-1$
-            xhtml.characters("table {border-collapse: collapse;} table, td, th {border: 1px solid black;}"); //$NON-NLS-1$
-            xhtml.endElement("style"); //$NON-NLS-1$
-            xhtml.endElement("head"); //$NON-NLS-1$
+            xhtml.startElement("head");
+            xhtml.startElement("style");
+            xhtml.characters("table {border-collapse: collapse;} table, td, th {border: 1px solid black;}");
+            xhtml.endElement("style");
+            xhtml.endElement("head");
 
             // consome input para TIKA nao reclamar ????
             int skip = 0;
             // while ((skip += stream.skip(file.length() - skip)) != file.length());
 
-            DateFormat df = new SimpleDateFormat(Messages.getString("DateFormat")); //$NON-NLS-1$
+            DateFormat df = new SimpleDateFormat(Messages.getString("DateFormat"));
             EmbeddedDocumentExtractor embeddedParser = context.get(EmbeddedDocumentExtractor.class,
                     new ParsingEmbeddedDocumentExtractor(context));
 
@@ -116,33 +116,33 @@ public class MSAccessParser extends AbstractParser {
             for (String tableName : tableNames) {
 
                 Table table = database.getTable(tableName);
-                xhtml.startElement("div"); //$NON-NLS-1$
-                xhtml.startElement("b"); //$NON-NLS-1$
+                xhtml.startElement("div");
+                xhtml.startElement("b");
                 xhtml.characters(Messages.getString("MSAccessParser.Table") + " " + tableName + "\n");
-                xhtml.endElement("b"); //$NON-NLS-1$
+                xhtml.endElement("b");
                 AttributesImpl attr = new AttributesImpl();
                 // attr.addAttribute("", "border", "CDATA", "CDATA", "1");
                 // attr.addAttribute("", "border-collapse", "border-collapse", "CDATA",
                 // "collapse");
-                xhtml.startElement("table", attr); //$NON-NLS-1$
+                xhtml.startElement("table", attr);
 
-                xhtml.startElement("tr"); //$NON-NLS-1$
+                xhtml.startElement("tr");
                 for (Column col : table.getColumns()) {
-                    xhtml.startElement("td"); //$NON-NLS-1$
-                    xhtml.startElement("b"); //$NON-NLS-1$
+                    xhtml.startElement("td");
+                    xhtml.startElement("b");
                     xhtml.characters(col.getName());
-                    xhtml.endElement("b"); //$NON-NLS-1$
-                    xhtml.endElement("td"); //$NON-NLS-1$
+                    xhtml.endElement("b");
+                    xhtml.endElement("td");
                 }
-                xhtml.endElement("tr"); //$NON-NLS-1$
+                xhtml.endElement("tr");
 
                 for (Row row : table) {
-                    xhtml.startElement("tr"); //$NON-NLS-1$
+                    xhtml.startElement("tr");
                     for (Column column : table.getColumns()) {
                         String columnName = column.getName();
                         Object value = row.get(columnName);
 
-                        xhtml.startElement("td"); //$NON-NLS-1$
+                        xhtml.startElement("td");
                         if (value != null)
                             if (value instanceof Date)
                                 xhtml.characters(df.format(value));
@@ -182,15 +182,15 @@ public class MSAccessParser extends AbstractParser {
                             } else
                                 xhtml.characters(value.toString().trim());
 
-                        xhtml.endElement("td"); //$NON-NLS-1$
+                        xhtml.endElement("td");
                     }
-                    xhtml.endElement("tr"); //$NON-NLS-1$
+                    xhtml.endElement("tr");
                 }
 
-                xhtml.endElement("table"); //$NON-NLS-1$
-                xhtml.endElement("div"); //$NON-NLS-1$
-                xhtml.startElement("br"); //$NON-NLS-1$
-                xhtml.endElement("br"); //$NON-NLS-1$
+                xhtml.endElement("table");
+                xhtml.endElement("div");
+                xhtml.startElement("br");
+                xhtml.endElement("br");
             }
             xhtml.endDocument();
 

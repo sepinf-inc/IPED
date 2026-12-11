@@ -232,7 +232,7 @@ public class HashDBLookupTask extends AbstractTask {
                         }
                     }
                 }
-                //NSRL specific: set item status based on product name  
+                //NSRL specific: set item status based on product name
                 if (nsrlProductName != null) {
                     boolean modified = false;
                     boolean productFound = false;

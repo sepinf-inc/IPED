@@ -55,36 +55,36 @@ public class ReportInfo implements Serializable {
      */
     public void readAsapInfoFile(File asap) throws IOException {
         BufferedReader in = new BufferedReader(
-                new InputStreamReader(new FileInputStream(asap), Charset.forName("cp1252"))); //$NON-NLS-1$
+                new InputStreamReader(new FileInputStream(asap), Charset.forName("cp1252")));
         String str = null;
-        String subTit = ""; //$NON-NLS-1$
-        String numero = ""; //$NON-NLS-1$
-        String unidade = ""; //$NON-NLS-1$
-        String matDesc = ""; //$NON-NLS-1$
-        String matNum = ""; //$NON-NLS-1$
+        String subTit = "";
+        String numero = "";
+        String unidade = "";
+        String matDesc = "";
+        String matNum = "";
         examiners.clear();
         examinersID.clear();
         finalEvidenceDesc = null;
         // classe.clear();
         while ((str = in.readLine()) != null) {
-            String[] s = str.split("=", 2); //$NON-NLS-1$
+            String[] s = str.split("=", 2);
             if (s.length < 2) {
                 continue;
             }
             String chave = s[0];
             String valor = s[1];
-            if (chave.equalsIgnoreCase("Titulo")) { //$NON-NLS-1$
+            if (chave.equalsIgnoreCase("Titulo")) {
                 reportTitle = valor;
-            } else if (chave.equalsIgnoreCase("Subtitulo")) { //$NON-NLS-1$
+            } else if (chave.equalsIgnoreCase("Subtitulo")) {
                 subTit = valor;
-            } else if (chave.equalsIgnoreCase("Unidade")) { //$NON-NLS-1$
+            } else if (chave.equalsIgnoreCase("Unidade")) {
                 unidade = valor;
-            } else if (chave.equalsIgnoreCase("Numero")) { //$NON-NLS-1$
+            } else if (chave.equalsIgnoreCase("Numero")) {
                 numero = valor;
-            } else if (chave.equalsIgnoreCase("Data")) { //$NON-NLS-1$
+            } else if (chave.equalsIgnoreCase("Data")) {
                 reportDate = valor;
-            } else if (chave.toUpperCase().startsWith("PCF")) { //$NON-NLS-1$
-                String[] v = valor.split("\\|"); //$NON-NLS-1$
+            } else if (chave.toUpperCase().startsWith("PCF")) {
+                String[] v = valor.split("\\|");
                 if (v.length >= 1 && v[0].length() > 0) {
                     examiners.add(v[0]);
                     if (v.length >= 2) {
@@ -94,31 +94,31 @@ public class ReportInfo implements Serializable {
                         // classe.add(v[2]);
                     }
                 }
-            } else if (chave.equalsIgnoreCase("MATERIAL_DESCR")) { //$NON-NLS-1$
+            } else if (chave.equalsIgnoreCase("MATERIAL_DESCR")) {
                 matDesc = valor;
-            } else if (chave.equalsIgnoreCase("MATERIAL_NUMERO")) { //$NON-NLS-1$
+            } else if (chave.equalsIgnoreCase("MATERIAL_NUMERO")) {
                 matNum = valor;
-            } else if (chave.equalsIgnoreCase("NUMERO_IPL")) { //$NON-NLS-1$
+            } else if (chave.equalsIgnoreCase("NUMERO_IPL")) {
                 caseNumber = valor;
-            } else if (chave.equalsIgnoreCase("AUTORIDADE")) { //$NON-NLS-1$
+            } else if (chave.equalsIgnoreCase("AUTORIDADE")) {
                 requester = valor;
-            } else if (chave.equalsIgnoreCase("DOCUMENTO")) { //$NON-NLS-1$
+            } else if (chave.equalsIgnoreCase("DOCUMENTO")) {
                 requestForm = valor;
-            } else if (chave.equalsIgnoreCase("DATA_DOCUMENTO")) { //$NON-NLS-1$
+            } else if (chave.equalsIgnoreCase("DATA_DOCUMENTO")) {
                 requestDate = valor;
-            } else if (chave.equalsIgnoreCase("NUMERO_CRIMINALISTICA")) { //$NON-NLS-1$
+            } else if (chave.equalsIgnoreCase("NUMERO_CRIMINALISTICA")) {
                 labCaseNumber = valor;
-            } else if (chave.equalsIgnoreCase("DATA_CRIMINALISTICA")) { //$NON-NLS-1$
+            } else if (chave.equalsIgnoreCase("DATA_CRIMINALISTICA")) {
                 labCaseDate = valor;
             }
         }
         in.close();
 
-        reportTitle += " (" + subTit + ")"; //$NON-NLS-1$ //$NON-NLS-2$
-        reportNumber = numero + "-" + unidade; //$NON-NLS-1$
+        reportTitle += " (" + subTit + ")";
+        reportNumber = numero + "-" + unidade;
 
-        String[] evidenceDesc = matDesc.split("\\|"); //$NON-NLS-1$
-        String[] evidenceNumbers = matNum.split("\\|"); //$NON-NLS-1$
+        String[] evidenceDesc = matDesc.split("\\|");
+        String[] evidenceNumbers = matNum.split("\\|");
         if (evidenceDesc.length != evidenceNumbers.length) {
             evidenceDesc = new String[] { matDesc };
             evidenceNumbers = new String[] { matNum };
@@ -138,10 +138,10 @@ public class ReportInfo implements Serializable {
         StringBuilder mat = new StringBuilder();
         for (int i = 0; i < evidences.size(); i++) {
             if (i > 0) {
-                mat.append(EVIDENCE_DELIMITER); // $NON-NLS-1$
+                mat.append(EVIDENCE_DELIMITER);
             }
             mat.append(EVIDENCE_PREFIX).append(evidences.get(i).id).append(ID_DESC_DELIMITER)
-                    .append(evidences.get(i).desc); // $NON-NLS-1$ //$NON-NLS-2$
+                    .append(evidences.get(i).desc);
         }
         return mat.toString();
     }

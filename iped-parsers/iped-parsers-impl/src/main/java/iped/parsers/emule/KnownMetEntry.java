@@ -128,29 +128,29 @@ public class KnownMetEntry {
 
     public String toString() {
         StringBuilder builder = new StringBuilder();
-        builder.append("KnownMetEntry [acceptedRequests="); //$NON-NLS-1$
+        builder.append("KnownMetEntry [acceptedRequests=");
         builder.append(acceptedRequests);
-        builder.append(", bytesTransfered="); //$NON-NLS-1$
+        builder.append(", bytesTransfered=");
         builder.append(bytesTransfered);
-        builder.append(", fileType="); //$NON-NLS-1$
+        builder.append(", fileType=");
         builder.append(fileType);
-        builder.append(", hash="); //$NON-NLS-1$
+        builder.append(", hash=");
         builder.append(hash);
-        builder.append(", lastModified="); //$NON-NLS-1$
+        builder.append(", lastModified=");
         builder.append(lastModified);
-        builder.append(", lastPublishedKad="); //$NON-NLS-1$
+        builder.append(", lastPublishedKad=");
         builder.append(lastPublishedKad);
-        builder.append(", lastShared="); //$NON-NLS-1$
+        builder.append(", lastShared=");
         builder.append(lastShared);
-        builder.append(", fileSize="); //$NON-NLS-1$
+        builder.append(", fileSize=");
         builder.append(fileSize);
-        builder.append(", name="); //$NON-NLS-1$
+        builder.append(", name=");
         builder.append(name);
-        builder.append(", totalRequests="); //$NON-NLS-1$
+        builder.append(", totalRequests=");
         builder.append(totalRequests);
-        builder.append(", partName="); //$NON-NLS-1$
+        builder.append(", partName=");
         builder.append(partName);
-        builder.append("]"); //$NON-NLS-1$
+        builder.append("]");
         return builder.toString();
     }
 }

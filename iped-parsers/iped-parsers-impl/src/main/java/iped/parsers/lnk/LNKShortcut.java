@@ -18,7 +18,7 @@ public class LNKShortcut {
 
     private int iconIndex, showWindow, hotKey, fileAttributeFlags, dataLinkFlags, headerSize;
 
-    protected static final String DATA_NAO_SETADA = "--/--/---- --:--:--"; //$NON-NLS-1$
+    protected static final String DATA_NAO_SETADA = "--/--/---- --:--:--";
 
     private LNKLinkLocation linkLocation = null;
 
@@ -321,26 +321,26 @@ public class LNKShortcut {
     }
 
     public String getStringDataFlags() {
-        StringBuilder sb = new StringBuilder(""); //$NON-NLS-1$
+        StringBuilder sb = new StringBuilder("");
         if ((DataFlags.HasName.getFlag() & dataLinkFlags) > 0) {
             sb.append(DataFlags.HasName.name());
-            sb.append(", "); //$NON-NLS-1$
+            sb.append(", ");
         }
         if ((DataFlags.HasRelativePath.getFlag() & dataLinkFlags) > 0) {
             sb.append(DataFlags.HasRelativePath.name());
-            sb.append(", "); //$NON-NLS-1$
+            sb.append(", ");
         }
         if ((DataFlags.HasWorkingDir.getFlag() & dataLinkFlags) > 0) {
             sb.append(DataFlags.HasWorkingDir.name());
-            sb.append(", "); //$NON-NLS-1$
+            sb.append(", ");
         }
         if ((DataFlags.HasArguments.getFlag() & dataLinkFlags) > 0) {
             sb.append(DataFlags.HasArguments.name());
-            sb.append(", "); //$NON-NLS-1$
+            sb.append(", ");
         }
         if ((DataFlags.HasIconLocation.getFlag() & dataLinkFlags) > 0) {
             sb.append(DataFlags.HasIconLocation.name());
-            sb.append(", "); //$NON-NLS-1$
+            sb.append(", ");
         }
         int i;
         if ((i = sb.length()) > 0) {

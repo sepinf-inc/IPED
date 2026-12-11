@@ -306,7 +306,7 @@ public class ReportGenerator {
             out.print(Messages.getString("UfedChatParser.Edited") + " ");
         }
         if (message.getTimeStamp() != null) {
-            out.println(timeFormat.format(message.getTimeStamp())); // $NON-NLS-1$
+            out.println(timeFormat.format(message.getTimeStamp()));
         }
 
         boolean hasStatus = false;
@@ -409,7 +409,7 @@ public class ReportGenerator {
                     out.print("</div>");
 
                 } else if (contentType.startsWith("video")) {
-                    out.println(Messages.getString("UfedChatParser.VideoMessageTitle") + "<br>"); //$NON-NLS-1$
+                    out.println(Messages.getString("UfedChatParser.VideoMessageTitle") + "<br>");
                     if (thumb != null) {
                         out.print("<img class=\"thumb iped-video\" src=\"data:image/jpg;base64,");
                         out.print(Base64.encodeBase64String(thumb));
@@ -479,7 +479,7 @@ public class ReportGenerator {
         }
 
         boolean hasSubject = isNotBlank(message.getSubject());
-        
+
         if (isNotBlank(body) || hasSubject) {
             if (hasSubject)
                 out.print(format(message.getSubject()));
@@ -652,7 +652,7 @@ public class ReportGenerator {
         // when contentType is "URL", fileName may contain relevant information
         String contentType = attachment.getContentType();
         String fileName = attachment.getFilename();
-        if ("URL".equalsIgnoreCase(contentType) && isNotBlank(fileName) 
+        if ("URL".equalsIgnoreCase(contentType) && isNotBlank(fileName)
                 && !StringUtils.contains(body, fileName) && !StringUtils.contains(title, fileName)) {
             sb.append("<p>").append(format(fileName)).append("</p>");
         }

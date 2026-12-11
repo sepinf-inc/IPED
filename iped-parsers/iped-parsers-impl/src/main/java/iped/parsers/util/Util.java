@@ -35,7 +35,7 @@ import iped.utils.IOUtil;
 public class Util {
 
     private static final int MAX_PREVIEW_SIZE = 128;
-    public static final String KNOWN_CONTENT_ENCODING = "KNOWN-CONTENT-ENCODING"; //$NON-NLS-1$
+    public static final String KNOWN_CONTENT_ENCODING = "KNOWN-CONTENT-ENCODING";
 
     private static StandardParser autoParser;
 
@@ -54,8 +54,8 @@ public class Util {
         if (m == null)
             m = new Metadata();
         if (mimeType != null && !mimeType.isEmpty()) {
-            m.set(Metadata.CONTENT_TYPE, mimeType); // $NON-NLS-1$
-            m.set(StandardParser.INDEXER_CONTENT_TYPE, mimeType); // $NON-NLS-1$
+            m.set(Metadata.CONTENT_TYPE, mimeType);
+            m.set(StandardParser.INDEXER_CONTENT_TYPE, mimeType);
         }
         boolean limitReached = false;
         try {
@@ -70,7 +70,7 @@ public class Util {
         }
         String msg = contentHandler.toString().trim();
         if (limitReached)
-            msg += "(...)"; //$NON-NLS-1$
+            msg += "(...)";
         return msg;
     }
 
@@ -80,9 +80,9 @@ public class Util {
 
     public static String getContentPreview(String content, String mimeType) throws IOException {
         Metadata m = new Metadata();
-        m.set(KNOWN_CONTENT_ENCODING, "UTF-8"); //$NON-NLS-1$
-        m.set(Metadata.CONTENT_ENCODING, "UTF-8"); //$NON-NLS-1$
-        return getContentPreview(new ByteArrayInputStream(content.getBytes("UTF-8")), m, mimeType); //$NON-NLS-1$
+        m.set(KNOWN_CONTENT_ENCODING, "UTF-8");
+        m.set(Metadata.CONTENT_ENCODING, "UTF-8");
+        return getContentPreview(new ByteArrayInputStream(content.getBytes("UTF-8")), m, mimeType);
     }
 
     public static String getContentPreview(byte[] content, String mimeType) throws IOException {
@@ -190,7 +190,7 @@ public class Util {
 
             if (msg.progress == true && handler != null)
                 try {
-                    handler.characters(" ".toCharArray(), 0, 1); //$NON-NLS-1$
+                    handler.characters(" ".toCharArray(), 0, 1);
                     // System.out.println("progress");
                 } catch (SAXException e) {
                 }
@@ -231,7 +231,7 @@ public class Util {
         t.setDaemon(true);
         t.start();
     }
-    
+
     public static void logInputStream(final InputStream stream, final Logger logger) {
         Thread t = new Thread() {
             @Override
@@ -267,13 +267,13 @@ public class Util {
 
     public static String getExportPath(IItemReader item) {
         String hash = item.getHash();
-        String ext = item.getType(); // $NON-NLS-1$
+        String ext = item.getType();
         return getExportPath(hash, ext);
     }
 
     public static String getExportPath(String hash, String ext) {
         if (hash == null || hash.length() < 2)
-            return ""; //$NON-NLS-1$
+            return "";
         StringBuilder sb = new StringBuilder();
         sb.append("../../").append(hash.charAt(0)).append("/").append(hash.charAt(1)).append("/").append(hash);
         if (ext != null && !ext.isEmpty())
@@ -345,9 +345,9 @@ public class Util {
     }
 
     public static String getParentPath(String path) {
-        int i = path.lastIndexOf("\\"); //$NON-NLS-1$
+        int i = path.lastIndexOf("\\");
         if (i == -1)
-            i = path.lastIndexOf("/"); //$NON-NLS-1$
+            i = path.lastIndexOf("/");
         if (i <= 0)
             return null;
         if (i == path.length() - 1)
@@ -402,7 +402,7 @@ public class Util {
                     .equals((mediaType = TikaManager.getTikaConfig().getMediaTypeRegistry().getSupertype(mediaType))));
         }
 
-        if (!origExt.isEmpty() && (trueExt.isEmpty() || trueExt.equals(".txt"))) { //$NON-NLS-1$
+        if (!origExt.isEmpty() && (trueExt.isEmpty() || trueExt.equals(".txt"))) {
             trueExt = origExt;
         }
         return trueExt.toLowerCase();

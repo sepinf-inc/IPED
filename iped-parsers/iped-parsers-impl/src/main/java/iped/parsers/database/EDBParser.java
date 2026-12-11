@@ -43,23 +43,23 @@ import iped.utils.SimpleHTMLEncoder;
 public class EDBParser extends AbstractParser {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1938967091470933178L;
 
     public static final MediaType EDB = MediaType.application("x-edb");
 
     private static Logger LOGGER = LoggerFactory.getLogger(EDBParser.class);
-    private static Set<MediaType> SUPPORTED_TYPES = Collections.singleton(EDB); //$NON-NLS-1$
-    private static String TOOL_NAME = "esedbexport"; //$NON-NLS-1$
-    private static String OUT_SUFFIX = ".export"; //$NON-NLS-1$
+    private static Set<MediaType> SUPPORTED_TYPES = Collections.singleton(EDB);
+    private static String TOOL_NAME = "esedbexport";
+    private static String OUT_SUFFIX = ".export";
     private static boolean tested = false;
-    private static String TABLE_PREFIX = "Table"; //$NON-NLS-1$
+    private static String TABLE_PREFIX = "Table";
 
     private RawStringParser rawParser = new RawStringParser();
 
-    public static final String TOOL_PATH_PROP = TOOL_NAME + ".path"; //$NON-NLS-1$
-    private String TOOL_PATH = System.getProperty(TOOL_PATH_PROP, ""); //$NON-NLS-1$
+    public static final String TOOL_PATH_PROP = TOOL_NAME + ".path";
+    private String TOOL_PATH = System.getProperty(TOOL_PATH_PROP, "");
 
     @Override
     public Set<MediaType> getSupportedTypes(ParseContext context) {
@@ -67,14 +67,14 @@ public class EDBParser extends AbstractParser {
         synchronized (this.getClass()) {
             if (!tested)
                 try {
-                    String[] cmd = { TOOL_PATH + TOOL_NAME, "-V" }; //$NON-NLS-1$
+                    String[] cmd = { TOOL_PATH + TOOL_NAME, "-V" };
                     Process p = Runtime.getRuntime().exec(cmd);
                     p.waitFor();
                     if (p.exitValue() != 0)
                         throw new Exception();
 
                 } catch (Exception e) {
-                    LOGGER.error("Error testing esedbexport (libesedb): EDB databases will NOT be parsed!"); //$NON-NLS-1$
+                    LOGGER.error("Error testing esedbexport (libesedb): EDB databases will NOT be parsed!");
                     SUPPORTED_TYPES = Collections.EMPTY_SET;
                 }
             tested = true;
@@ -104,7 +104,7 @@ public class EDBParser extends AbstractParser {
 
             File tmpFile = tmp.createTemporaryFile();
 
-            String[] cmd = { TOOL_PATH + TOOL_NAME, "-t", tmpFile.getAbsolutePath(), file.getAbsolutePath() }; //$NON-NLS-1$
+            String[] cmd = { TOOL_PATH + TOOL_NAME, "-t", tmpFile.getAbsolutePath(), file.getAbsolutePath() };
             ProcessBuilder pb = new ProcessBuilder(cmd);
             pb.redirectErrorStream(true);
             Process p = pb.start();
@@ -115,7 +115,7 @@ public class EDBParser extends AbstractParser {
 
             } catch (InterruptedException e) {
                 p.destroyForcibly();
-                throw new TikaException(this.getClass().getSimpleName() + " interrupted", e); //$NON-NLS-1$
+                throw new TikaException(this.getClass().getSimpleName() + " interrupted", e);
             }
 
             File tmpDir = new File(tmpFile.getAbsolutePath() + OUT_SUFFIX);
@@ -124,11 +124,11 @@ public class EDBParser extends AbstractParser {
                 for (File table : tables) {
 
                     Metadata tableMetadata = new Metadata();
-                    tableMetadata.set(TikaCoreProperties.RESOURCE_NAME_KEY, TABLE_PREFIX + "-" + table.getName()); //$NON-NLS-1$
+                    tableMetadata.set(TikaCoreProperties.RESOURCE_NAME_KEY, TABLE_PREFIX + "-" + table.getName());
                     tableMetadata.set(ExtraProperties.DECODED_DATA, Boolean.TRUE.toString());
 
-                    if (metadata.get(Metadata.CONTENT_TYPE).endsWith("x-webcache")) //$NON-NLS-1$
-                        tableMetadata.set(StandardParser.INDEXER_CONTENT_TYPE, "application/x-webcache-table"); //$NON-NLS-1$
+                    if (metadata.get(Metadata.CONTENT_TYPE).endsWith("x-webcache"))
+                        tableMetadata.set(StandardParser.INDEXER_CONTENT_TYPE, "application/x-webcache-table");
 
                     if (extractor.shouldParseEmbedded(tableMetadata)) {
                         File htmlTable = processTable(table, tmp, extractor, xhtml);
@@ -144,7 +144,7 @@ public class EDBParser extends AbstractParser {
             if (e instanceof IOException && file == null)
                 throw (IOException) e;
             e.printStackTrace();
-            throw new TikaException("EDBParser error", e); //$NON-NLS-1$
+            throw new TikaException("EDBParser error", e);
 
         } finally {
             tmp.close();
@@ -156,15 +156,15 @@ public class EDBParser extends AbstractParser {
 
     private File processTable(File tabFile, TemporaryResources tmp, EmbeddedDocumentExtractor extractor,
             ContentHandler handler) throws IOException, SAXException {
-        Charset charset = Charset.forName("UTF-8"); //$NON-NLS-1$
+        Charset charset = Charset.forName("UTF-8");
         File html = tmp.createTemporaryFile();
         try (BufferedReader reader = new BufferedReader(new FileReader(tabFile, CharsetUtil.NATIVE));
                 BufferedWriter writer = new BufferedWriter(
                         new OutputStreamWriter(new FileOutputStream(html), charset));) {
-            writer.write("<html>"); //$NON-NLS-1$
-            writer.write("<!--EDB Extracted Table-->"); //$NON-NLS-1$
-            writer.write("<head>"); //$NON-NLS-1$
-            writer.write("<meta http-equiv=\"content-type\" content=\"text/html; charset=" + charset + "\" />"); //$NON-NLS-1$ //$NON-NLS-2$
+            writer.write("<html>");
+            writer.write("<!--EDB Extracted Table-->");
+            writer.write("<head>");
+            writer.write("<meta http-equiv=\"content-type\" content=\"text/html; charset=" + charset + "\" />");
 
             // Torna renderização mto mais lenta
             /*
@@ -173,31 +173,31 @@ public class EDBParser extends AbstractParser {
              * ); writer.println("</style>");
              */
 
-            writer.write("</head>"); //$NON-NLS-1$
+            writer.write("</head>");
 
-            writer.write("<body>"); //$NON-NLS-1$
-            writer.write("<table>\n"); //$NON-NLS-1$
+            writer.write("<body>");
+            writer.write("<table>\n");
 
             String line;
             int row = 0;
             boolean header = true;
             HashMap<Integer, String> colnames = new HashMap<Integer, String>();
             while ((line = reader.readLine()) != null) {
-                writer.write("<tr>"); //$NON-NLS-1$
-                String[] values = line.split("\t"); //$NON-NLS-1$
+                writer.write("<tr>");
+                String[] values = line.split("\t");
                 for (int i = 0; i < values.length; i++) {
                     String value = values[i].trim();
-                    writer.write("<td>"); //$NON-NLS-1$
+                    writer.write("<td>");
                     if (header) {
-                        writer.write("<b>"); //$NON-NLS-1$
+                        writer.write("<b>");
                         colnames.put(i, value);
                     }
 
                     if (value.length() <= 128 || !isHexBinary(value))
                         writer.write(SimpleHTMLEncoder.htmlEncode(value));
                     else {
-                        String name = TABLE_PREFIX + "_" + tabFile.getName() + "_col-" + colnames.get(i) + "_row" + row //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-                                + ".data"; //$NON-NLS-1$
+                        String name = TABLE_PREFIX + "_" + tabFile.getName() + "_col-" + colnames.get(i) + "_row" + row
+                                + ".data";
                         writer.write(SimpleHTMLEncoder.htmlEncode(name));
 
                         Metadata meta = new Metadata();
@@ -210,16 +210,16 @@ public class EDBParser extends AbstractParser {
                         }
                     }
                     if (header)
-                        writer.write("</b>"); //$NON-NLS-1$
-                    writer.write("</td>"); //$NON-NLS-1$
+                        writer.write("</b>");
+                    writer.write("</td>");
                 }
-                writer.write("</tr>\n"); //$NON-NLS-1$
+                writer.write("</tr>\n");
                 header = false;
                 row++;
             }
-            writer.write("</table>"); //$NON-NLS-1$
-            writer.write("</body>"); //$NON-NLS-1$
-            writer.write("</html>"); //$NON-NLS-1$
+            writer.write("</table>");
+            writer.write("</body>");
+            writer.write("</html>");
         }
 
         return html;

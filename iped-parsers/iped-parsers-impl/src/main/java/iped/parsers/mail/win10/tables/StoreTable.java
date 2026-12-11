@@ -178,7 +178,7 @@ public class StoreTable extends AbstractTable {
         xhtmlStore.characters(storeEntry.getCalendarServer());
         xhtmlStore.endElement("td");
 
-        xhtmlStore.endElement("tr");   
+        xhtmlStore.endElement("tr");
     }
 
     public static void endStoreEntries(XHTMLContentHandler xhtmlStore) throws SAXException {

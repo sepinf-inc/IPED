@@ -38,7 +38,7 @@ public abstract class AbstractViewer {
     protected static final String resPath = "/iped/viewers/res/";
 
     private JPanel panel;
-    
+
     private Window owner;
 
     protected int currentHit, totalHits;
@@ -54,12 +54,12 @@ public abstract class AbstractViewer {
     }
 
     public AbstractViewer(Window owner) {
-        this.owner = owner; 
+        this.owner = owner;
         panel = new JPanel();
     }
 
     public AbstractViewer(Window owner, LayoutManager layout) {
-        this.owner = owner; 
+        this.owner = owner;
         panel = new JPanel(layout);
     }
 
@@ -68,7 +68,7 @@ public abstract class AbstractViewer {
     }
 
     abstract public String getName();
-    
+
     public Window getOwner() {
         return owner;
     }
@@ -127,10 +127,10 @@ public abstract class AbstractViewer {
         // Default behavior ignores wrapping and the updater
         scrollToNextHit(forward, false, null);
     }
-    
+
     /**
      * May be overridden when hits navigation is not supported.
-     * 
+     *
      * @return -1: no support 0: default, has support, external control when there
      *         are hits 1: has support, always enable as hits control is internal in
      *         the viewer
@@ -141,7 +141,7 @@ public abstract class AbstractViewer {
 
     /**
      * May be overridden when the viewer has a tool bar (that may be hidden).
-     * 
+     *
      * @return -1 (never), 0 (currently no tool bar), 1 (has tool bar)
      */
     public int getToolbarSupported() {
@@ -219,7 +219,7 @@ public abstract class AbstractViewer {
 
         @Override
         public void lostOwnership(Clipboard arg0, Transferable arg1) {
-            LOGGER.info("Lost Clipboard Ownership"); //$NON-NLS-1$
+            LOGGER.info("Lost Clipboard Ownership");
 
         }
     }

@@ -19,13 +19,13 @@ import iped.parsers.sqlite.SQLiteUndeleteTable;
 import iped.parsers.util.ChatUtil;
 
 public abstract class WAContactsExtractorAndroid extends WAContactsExtractor {
-    
+
     private static Logger logger = LoggerFactory.getLogger(WAContactsExtractorAndroid.class);
 
-    private static final String SELECT_CONTACT_NAMES = "SELECT * FROM wa_contacts"; //$NON-NLS-1$
+    private static final String SELECT_CONTACT_NAMES = "SELECT * FROM wa_contacts";
 
     private static final String SELECT_VERIFIED_NAMES = "SELECT jid, verified_name FROM wa_vnames";
-    
+
     public WAContactsExtractorAndroid(File database, WAContactsDirectory directory, boolean recoverDeletedRecords) {
         super(database, directory, recoverDeletedRecords);
     }
@@ -34,15 +34,15 @@ public abstract class WAContactsExtractorAndroid extends WAContactsExtractor {
 
     @Override
     public void extractContactList() throws WAExtractorException {
-        
+
         SQLiteUndeleteTable undeletedContactsTable = null;
-        
+
         if (recoverDeletedRecords) {
             try {
                 SQLiteUndelete undelete = new SQLiteUndelete(databaseFile.toPath());
-                undelete.addTableToRecover("wa_contacts"); //$NON-NLS-1$
-                undelete.addRecordValidator("wa_contacts", new WAAndroidContactValidator()); //$NON-NLS-1$
-                undeletedContactsTable = undelete.undeleteData().get("wa_contacts"); //$NON-NLS-1$
+                undelete.addTableToRecover("wa_contacts");
+                undelete.addRecordValidator("wa_contacts", new WAAndroidContactValidator());
+                undeletedContactsTable = undelete.undeleteData().get("wa_contacts");
             } catch (Exception e) {
                 logger.warn("Error recovering deleted records from Android WhatsApp Contacts Database", e);
             }
@@ -51,13 +51,13 @@ public abstract class WAContactsExtractorAndroid extends WAContactsExtractor {
         try (Connection conn = getConnection()) {
             try (Statement stmt = conn.createStatement(); ResultSet rs = stmt.executeQuery(SELECT_CONTACT_NAMES)) {
                 while (rs.next()) {
-                    WAContact c = directory.getContact(getString(rs, "jid")); //$NON-NLS-1$
-                    c.setDisplayName(getString(rs, "display_name")); //$NON-NLS-1$
-                    c.setWaName(getString(rs, "wa_name")); //$NON-NLS-1$
-                    c.setNickName(getString(rs, "nickname")); //$NON-NLS-1$
-                    c.setSortName(getString(rs, "sort_name")); //$NON-NLS-1$
-                    c.setGivenName(getString(rs, "given_name")); //$NON-NLS-1$
-                    c.setStatus(getString(rs, "status")); //$NON-NLS-1$
+                    WAContact c = directory.getContact(getString(rs, "jid"));
+                    c.setDisplayName(getString(rs, "display_name"));
+                    c.setWaName(getString(rs, "wa_name"));
+                    c.setNickName(getString(rs, "nickname"));
+                    c.setSortName(getString(rs, "sort_name"));
+                    c.setGivenName(getString(rs, "given_name"));
+                    c.setStatus(getString(rs, "status"));
                 }
             }
 

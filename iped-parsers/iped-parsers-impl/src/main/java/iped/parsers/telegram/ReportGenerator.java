@@ -1,6 +1,6 @@
 /*
  * Copyright 2020-2020, João Vitor de Sá Hauck
- * 
+ *
  * This file is part of Indexador e Processador de Evidencias Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -44,8 +44,8 @@ public class ReportGenerator {
 
     private int minChatSplitSize = 6000000;
 
-    private final SimpleDateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd"); //$NON-NLS-1$
-    private final SimpleDateFormat timeFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss XXX"); //$NON-NLS-1$
+    private final SimpleDateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd");
+    private final SimpleDateFormat timeFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss XXX");
     private IItemSearcher searcher;
     private boolean firstFragment = true;
     private int currentMsg = 0;
@@ -86,20 +86,20 @@ public class ReportGenerator {
 
     public byte[] genarateContactHtml(Contact contact) {
         ByteArrayOutputStream bout = new ByteArrayOutputStream();
-        PrintWriter out = new PrintWriter(new OutputStreamWriter(bout, StandardCharsets.UTF_8)); // $NON-NLS-1$
+        PrintWriter out = new PrintWriter(new OutputStreamWriter(bout, StandardCharsets.UTF_8));
 
-        out.println("<!DOCTYPE html>\n" //$NON-NLS-1$
-                + "<html>\n" //$NON-NLS-1$
-                + "<head>\n" //$NON-NLS-1$
-                + "	<title>" + contact.getId() + "</title>\n" //$NON-NLS-1$ //$NON-NLS-2$
-                + "	<meta http-equiv=\"Content-Type\" content=\"text/html; charset=UTF-8\" />\n" //$NON-NLS-1$
-                + "</head>\n" //$NON-NLS-1$
-                + "<body>\n"); //$NON-NLS-1$
+        out.println("<!DOCTYPE html>\n"
+                + "<html>\n"
+                + "<head>\n"
+                + "	<title>" + contact.getId() + "</title>\n"
+                + "	<meta http-equiv=\"Content-Type\" content=\"text/html; charset=UTF-8\" />\n"
+                + "</head>\n"
+                + "<body>\n");
 
         if (contact.getAvatar() != null)
-            out.println("<img src=\"data:image/jpg;base64," //$NON-NLS-1$
+            out.println("<img src=\"data:image/jpg;base64,"
                     + ChatUtil.encodeBase64(contact.getAvatar())
-                    + "\" width=\"112\"/><br>"); //$NON-NLS-1$
+                    + "\" width=\"112\"/><br>");
         out.println(Messages.getString("TelegramContact.ContactID") + " " + contact.getId());
         out.println("<br>" + Messages.getString("TelegramContact.FirstName") + " " + format(contact.getName()));
         out.println("<br>" + Messages.getString("TelegramContact.LastName") + " " + format(contact.getLastName()));
@@ -110,7 +110,7 @@ public class ReportGenerator {
         } else if (contact.isChannel()) {
             out.println("<br>[" + Messages.getString("TelegramContact.Channel") + "]");
         }
-        out.println("</body>\n</html>"); //$NON-NLS-1$
+        out.println("</body>\n</html>");
 
         out.flush();
         out.close();
@@ -143,8 +143,8 @@ public class ReportGenerator {
         printMessageFileHeader(out, title, c.getC().getAvatar(), c.isGroup(), c.isChannel(), c.isDeleted());
 
         if (currentMsg > 0)
-            out.println("<div class=\"line\"><div class=\"date\">" //$NON-NLS-1$
-                    + Messages.getString("ChatReport.ChatContinuation") + "</div></div>"); //$NON-NLS-1$ //$NON-NLS-2$
+            out.println("<div class=\"line\"><div class=\"date\">"
+                    + Messages.getString("ChatReport.ChatContinuation") + "</div></div>");
 
         fragmentIds.clear();
         String lastDate = null;
@@ -158,8 +158,8 @@ public class ReportGenerator {
                     thisDate = dateFormat.format(m.getTimeStamp());
                 }
                 if (thisDate != null && (lastDate == null || !lastDate.equals(thisDate))) {
-                    out.println("<div class=\"line\"><div class=\"date\">" //$NON-NLS-1$
-                            + thisDate + "</div></div>"); //$NON-NLS-1$
+                    out.println("<div class=\"line\"><div class=\"date\">"
+                            + thisDate + "</div></div>");
                     lastDate = thisDate;
                 }
                 printMessage(out, m);
@@ -167,8 +167,8 @@ public class ReportGenerator {
 
             }
             if (currentMsg != c.getMessages().size() && bout.size() >= minChatSplitSize) {
-                out.println("<div class=\"line\"><div class=\"date\">" //$NON-NLS-1$
-                        + Messages.getString("ChatReport.ChatContinues") + "</div></div>"); //$NON-NLS-1$ //$NON-NLS-2$
+                out.println("<div class=\"line\"><div class=\"date\">"
+                        + Messages.getString("ChatReport.ChatContinues") + "</div></div>");
                 break;
             }
         }
@@ -245,7 +245,7 @@ public class ReportGenerator {
             out.println("<br>");
 
         } else {
-            out.println(getThumbTag(message, "videoImg").toString()); //$NON-NLS-1$
+            out.println(getThumbTag(message, "videoImg").toString());
         }
 
     }
@@ -353,7 +353,7 @@ public class ReportGenerator {
             out.println(div.toString());
 
         } else if (!isLink) {
-            out.println(getThumbTag(message, "imageImg").toString()); //$NON-NLS-1$
+            out.println(getThumbTag(message, "imageImg").toString());
         }
         out.println("<br>");
 
@@ -384,7 +384,7 @@ public class ReportGenerator {
             out.println(div.toString());
 
         } else {
-            out.println(getThumbTag(message, "attachImg").toString()); //$NON-NLS-1$
+            out.println(getThumbTag(message, "attachImg").toString());
         }
         out.println("<br>");
 
@@ -415,14 +415,14 @@ public class ReportGenerator {
             out.println("<div class=\"bbl\"><div class=\"aw\"><div class=\"awl\"></div></div><div class=\"incoming from\">");
         }
         if (message.isDeleted()) {
-            out.println("<span class=\"recovered\">"); //$NON-NLS-1$
+            out.println("<span class=\"recovered\">");
             out.print(format(message.getRecoveryString()));
-            out.println("</span><br>"); //$NON-NLS-1$
+            out.println("</span><br>");
         }
 
         Contact contact = message.getFrom();
         if (contact != null) {
-            out.println("<span style=\"font-family: Arial; color: #b4c74b;\">" //$NON-NLS-1$
+            out.println("<span style=\"font-family: Arial; color: #b4c74b;\">"
                     + format(contact.toString()) + "</span><br>");
         }
         if (message.isForwarded()) {
@@ -485,7 +485,7 @@ public class ReportGenerator {
             out.println(" ]</span><br>");
             info = true;
         }
-        
+
         if (message.getData() != null) {
             out.print(format(message.getData()));
             out.println("<br>");
@@ -694,11 +694,11 @@ public class ReportGenerator {
     }
 
     private static void printMessageFileFooter(PrintWriter out) {
-        out.println("	<br /><br /><br />\n" //$NON-NLS-1$
-                + "</div>\n" //$NON-NLS-1$
-                + "<div id=\"lastmsg\">&nbsp;</div>\n" //$NON-NLS-1$
-                + "</body>\n" //$NON-NLS-1$
-                + "</html>"); //$NON-NLS-1$
+        out.println("	<br /><br /><br />\n"
+                + "</div>\n"
+                + "<div id=\"lastmsg\">&nbsp;</div>\n"
+                + "</body>\n"
+                + "</html>");
     }
 
 }

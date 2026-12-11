@@ -45,7 +45,7 @@ public class ProcessUtil {
             out.close();
             return ret.toString();
         } catch (IOException e) {
-            System.err.println("Error running program '" + program + "':"); //$NON-NLS-1$ //$NON-NLS-2$
+            System.err.println("Error running program '" + program + "':");
             e.printStackTrace();
         }
         return null;

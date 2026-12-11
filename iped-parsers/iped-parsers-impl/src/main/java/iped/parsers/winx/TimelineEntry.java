@@ -2,7 +2,7 @@ package iped.parsers.winx;
 
 /**
  * Windows 10 Timeline Bean
- * 
+ *
  * @author Matheus Bichara de Assumpção <bda.matheus@gmail.com>
  */
 

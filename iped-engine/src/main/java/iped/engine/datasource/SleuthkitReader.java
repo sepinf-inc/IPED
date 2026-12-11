@@ -1,6 +1,6 @@
 /*
  * Copyright 2012-2014, Luis Filipe da Cruz Nassif
- * 
+ *
  * This file is part of Indexador e Processador de Evidências Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -108,13 +108,13 @@ public class SleuthkitReader extends DataSourceReader {
     public static final String MAX_TSK_VER_TESTED = "4.15.0";
     public static final List<String> UNTESTED_TSK_VERS = Arrays.asList("4.13.", "4.14.");
 
-    public static String DB_NAME = "sleuth.db"; //$NON-NLS-1$
+    public static String DB_NAME = "sleuth.db";
     public static MediaType UNALLOCATED_MIMETYPE = BaseCarveTask.UNALLOCATED_MIMETYPE;
-    public static final String IN_FAT_FS = "inFatFs"; //$NON-NLS-1$
+    public static final String IN_FAT_FS = "inFatFs";
 
     private static boolean tskChecked = false;
     private static boolean isTskPatched = false;
-    
+
     private static ExecutorService executor = Executors.newFixedThreadPool(1);
 
     private static ConcurrentHashMap<File, Long[]> idRangeMap = new ConcurrentHashMap<>();
@@ -179,17 +179,17 @@ public class SleuthkitReader extends DataSourceReader {
         if (file.isDirectory())
             return false;
         String name = file.getName().toLowerCase();
-        return name.endsWith(".000") //$NON-NLS-1$
-                || name.endsWith(".001") //$NON-NLS-1$
-                || name.endsWith(".e01") //$NON-NLS-1$
-                || name.endsWith(".ex01") //$NON-NLS-1$
-                || name.endsWith(".aff") //$NON-NLS-1$
-                || name.endsWith(".l01") //$NON-NLS-1$
-                || name.endsWith(".lx01") //$NON-NLS-1$
-                || name.endsWith(".dd") //$NON-NLS-1$
-                || name.endsWith(".vmdk") //$NON-NLS-1$
-                || name.endsWith(".vhd") //$NON-NLS-1$
-                || name.endsWith(".vhdx") //$NON-NLS-1$
+        return name.endsWith(".000")
+                || name.endsWith(".001")
+                || name.endsWith(".e01")
+                || name.endsWith(".ex01")
+                || name.endsWith(".aff")
+                || name.endsWith(".l01")
+                || name.endsWith(".lx01")
+                || name.endsWith(".dd")
+                || name.endsWith(".vmdk")
+                || name.endsWith(".vhd")
+                || name.endsWith(".vhdx")
                 || isPhysicalDrive(file) || (isISO9660 = isISO9660(file)) || name.equals(DB_NAME);
     }
 
@@ -222,8 +222,8 @@ public class SleuthkitReader extends DataSourceReader {
 
         FileInputStream fis = null;
         try {
-            String magicString = "CD001"; //$NON-NLS-1$
-            byte[] magic = magicString.getBytes("UTF-8"); //$NON-NLS-1$
+            String magicString = "CD001";
+            byte[] magic = magicString.getBytes("UTF-8");
             byte[] header = new byte[64 * 1024];
             fis = new FileInputStream(file);
 
@@ -274,14 +274,14 @@ public class SleuthkitReader extends DataSourceReader {
         }
 
         String tskVer = SleuthkitJNI.getVersion();
-        LOGGER.info("Sleuthkit version " + tskVer + " detected."); //$NON-NLS-1$ //$NON-NLS-2$
+        LOGGER.info("Sleuthkit version " + tskVer + " detected.");
 
         String patchSufix = "-iped-patch";
-        if (tskVer.contains(patchSufix)) { // $NON-NLS-1$
+        if (tskVer.contains(patchSufix)) {
             isTskPatched = true;
             tskVer = tskVer.substring(0, tskVer.indexOf(patchSufix));
         } else {
-            LOGGER.error("We recommend to apply the iped patch on sleuthkit, see https://github.com/sepinf-inc/IPED/wiki/Linux#the-sleuthkit"); //$NON-NLS-1$
+            LOGGER.error("We recommend to apply the iped patch on sleuthkit, see https://github.com/sepinf-inc/IPED/wiki/Linux#the-sleuthkit");
         }
 
         String[] minVerParts = MIN_TSK_VER_TESTED.split("\\.");
@@ -296,11 +296,11 @@ public class SleuthkitReader extends DataSourceReader {
         if (majorVerExpected != majorVerFound || minorVerFound < minorVerExpected)
             throw new RuntimeException("Sleuthkit version " + tskVer + " not supported. Install version " + MAX_TSK_VER_TESTED);
         if (minorVerFound > maxMinorVerTested || UNTESTED_TSK_VERS.stream().anyMatch(tskVer::startsWith))
-            LOGGER.error("Sleuthkit version " + tskVer + " not tested! It may contain incompatibilities!"); //$NON-NLS-1$ //$NON-NLS-2$
+            LOGGER.error("Sleuthkit version " + tskVer + " not tested! It may contain incompatibilities!");
 
         tskChecked = true;
     }
-    
+
     public static synchronized boolean isTSKPatched() {
         if (!tskChecked) {
             checkTSKVersion();
@@ -315,7 +315,7 @@ public class SleuthkitReader extends DataSourceReader {
 
         args = (CmdLineArgs) caseData.getCaseObject(CmdLineArgs.class.getName());
         if (args.getProfile() != null) {
-            if (args.getProfile().equals("fastmode")) //$NON-NLS-1$ //$NON-NLS-2$
+            if (args.getProfile().equals("fastmode"))
                 fastmode = true;
         }
 
@@ -430,7 +430,7 @@ public class SleuthkitReader extends DataSourceReader {
 
         }
 
-        java.util.logging.Logger.getLogger("org.sleuthkit").setLevel(java.util.logging.Level.SEVERE); //$NON-NLS-1$
+        java.util.logging.Logger.getLogger("org.sleuthkit").setLevel(java.util.logging.Level.SEVERE);
 
         if (!(listOnly && fastmode) || embeddedDisk) {
             try {
@@ -446,7 +446,7 @@ public class SleuthkitReader extends DataSourceReader {
             addImageFuture.get(image).get();
 
     }
-    
+
     /**
      * Deleting previous incomplete TSK entries is needed when resuming processing,
      * so items will get the same tskID, this is one of the requirements to
@@ -499,7 +499,7 @@ public class SleuthkitReader extends DataSourceReader {
             st.executeUpdate("DELETE FROM tsk_image_names WHERE obj_id == '" + tskID + "';");
         }
     }
-    
+
     public void read(File image) throws Exception {
         read(image, null);
     }
@@ -571,10 +571,10 @@ public class SleuthkitReader extends DataSourceReader {
                 error = error.trim();
                 if (error.isEmpty() || error.contains(ignore))
                     continue;
-                // int idx0 = error.toLowerCase().indexOf("encryption detected"); //$NON-NLS-1$
-                int idx1 = error.toLowerCase().indexOf("cannot determine file system type"); //$NON-NLS-1$
-                int idx2 = error.toLowerCase().indexOf("microsoft reserved partition"); //$NON-NLS-1$
-                String logMsg = error + " Image: " + image.getAbsolutePath(); //$NON-NLS-1$
+                // int idx0 = error.toLowerCase().indexOf("encryption detected");
+                int idx1 = error.toLowerCase().indexOf("cannot determine file system type");
+                int idx2 = error.toLowerCase().indexOf("microsoft reserved partition");
+                String logMsg = error + " Image: " + image.getAbsolutePath();
                 if (idx1 != -1 && idx2 != -1) {
                     LOGGER.warn(logMsg);
                 } else {
@@ -588,7 +588,7 @@ public class SleuthkitReader extends DataSourceReader {
             }
         }
 
-        LOGGER.info("Image decoded: {}", image.getAbsolutePath()); //$NON-NLS-1$
+        LOGGER.info("Image decoded: {}", image.getAbsolutePath());
 
         Long lastId = null;
         try {
@@ -744,7 +744,7 @@ public class SleuthkitReader extends DataSourceReader {
             LOGGER.warn(
                     "SQLite error " + errorCode + " after " + (now - start) + "s reading sleuth.db, trying again...");
             if (now - start > 3600)
-                throw new RuntimeException("Timeout after 1h retrying!", e); //$NON-NLS-1$
+                throw new RuntimeException("Timeout after 1h retrying!", e);
             Thread.sleep(1000);
         } else
             throw e;
@@ -758,12 +758,12 @@ public class SleuthkitReader extends DataSourceReader {
     }
 
     private void cacheTskParentIds(long[] ids) throws TskCoreException, SQLException {
-        StringBuilder query = new StringBuilder("SELECT obj_id, par_obj_id  FROM tsk_objects WHERE obj_id in ("); //$NON-NLS-1$
+        StringBuilder query = new StringBuilder("SELECT obj_id, par_obj_id  FROM tsk_objects WHERE obj_id in (");
         for (int i = 0; i < ids.length - 1; i++) {
             query.append(ids[i]);
-            query.append(","); //$NON-NLS-1$
+            query.append(",");
         }
-        query.append(ids[ids.length - 1] + ")"); //$NON-NLS-1$
+        query.append(ids[ids.length - 1] + ")");
         CaseDbQuery dbQuery = sleuthCase.executeQuery(query.toString());
         ResultSet rs = dbQuery.getResultSet();
         try {
@@ -814,15 +814,15 @@ public class SleuthkitReader extends DataSourceReader {
             for (long offset = 0; offset < absFile.getSize(); offset += fragSize) {
                 long len = offset + fragSize < absFile.getSize() ? fragSize : absFile.getSize() - offset;
                 Item frag = new Item();
-                String sufix = ""; //$NON-NLS-1$
+                String sufix = "";
                 if (absFile.getSize() > fragSize) {
-                    sufix = "-Frag" + fragNum++; //$NON-NLS-1$
+                    sufix = "-Frag" + fragNum++;
                     frag.setFileOffset(offset);
                 }
                 frag.setName(absFile.getName() + sufix);
                 frag.setLength(len);
                 if (len >= splitConfig.getMinItemSizeToFragment())
-                    frag.setHash(""); //$NON-NLS-1$
+                    frag.setHash("");
 
                 setPath(frag, absFile.getUniquePath() + sufix);
 
@@ -849,12 +849,12 @@ public class SleuthkitReader extends DataSourceReader {
     }
 
     private boolean isVolumeShadowCopy(AbstractFile absFile) {
-        return absFile.getName().toLowerCase().contains("{3808876b-c176-4e48-b7ae-04046e6cc752}"); //$NON-NLS-1$
+        return absFile.getName().toLowerCase().contains("{3808876b-c176-4e48-b7ae-04046e6cc752}");
     }
 
     private void setPath(IItem evidence, String path) {
         if (deviceName != null) {
-            path = path.replaceFirst("img_.+?\\/", Matcher.quoteReplacement(deviceName) + "/"); //$NON-NLS-1$ //$NON-NLS-2$
+            path = path.replaceFirst("img_.+?\\/", Matcher.quoteReplacement(deviceName) + "/");
         }
         path = inheritedPath + path;
         evidence.setPath(path);
@@ -866,11 +866,11 @@ public class SleuthkitReader extends DataSourceReader {
 
     private IItem addItem(AbstractFile absFile, Item evidence, boolean unalloc) throws Exception {
 
-        if (absFile.isDir() && (absFile.getName().equals(".") || absFile.getName().equals(".."))) { //$NON-NLS-1$ //$NON-NLS-2$
+        if (absFile.isDir() && (absFile.getName().equals(".") || absFile.getName().equals(".."))) {
             return null;
         }
 
-        if (absFile.getUniquePath().contains("/$OrphanFiles/")) { //$NON-NLS-1$
+        if (absFile.getUniquePath().contains("/$OrphanFiles/")) {
             if (absFile instanceof FsContent) {
                 FileSystem fs = ((FsContent) absFile).getFileSystem();
                 // ignore orphans greater than its FS
@@ -923,7 +923,7 @@ public class SleuthkitReader extends DataSourceReader {
 
         if (evidence.getName() == null) {
             if (absFile.isRoot() && absFile.getName().isEmpty()) {
-                evidence.setName("/"); //$NON-NLS-1$
+                evidence.setName("/");
             } else {
                 evidence.setName(absFile.getName());
             }
@@ -959,8 +959,8 @@ public class SleuthkitReader extends DataSourceReader {
         }
 
         if (absFile instanceof SlackFile && !isVolumeShadowCopy(absFile)) {
-            evidence.setMediaType(MediaType.application("x-fileslack")); //$NON-NLS-1$
-            evidence.setType("slack"); //$NON-NLS-1$
+            evidence.setMediaType(MediaType.application("x-fileslack"));
+            evidence.setType("slack");
             evidence.setDeleted(true);
         }
 
@@ -990,7 +990,7 @@ public class SleuthkitReader extends DataSourceReader {
         if (absFile.getMetaSeq() != 0) {
             evidence.setExtraAttribute(BasicProps.MFT_SEQUENCE, Long.toString(absFile.getMetaSeq()));
         }
-        
+
         long fileSystemId = getFileSystemId(absFile);
         if (fileSystemId != -1) {
             evidence.setExtraAttribute(BasicProps.FILESYSTEM_ID, Long.toString(fileSystemId));
@@ -1040,11 +1040,11 @@ public class SleuthkitReader extends DataSourceReader {
 
         if (content.getName().isEmpty()) {
             if (content instanceof VolumeSystem) {
-                evidence.setName(((VolumeSystem) content).getType().getName() + "_Partition_Table"); //$NON-NLS-1$
+                evidence.setName(((VolumeSystem) content).getType().getName() + "_Partition_Table");
 
             } else if (content instanceof FileSystem) {
                 String fsName = ((FileSystem) content).getFsType().name();
-                fsName = fsName.replace("TSK_FS_TYPE_", ""); //$NON-NLS-1$ //$NON-NLS-2$
+                fsName = fsName.replace("TSK_FS_TYPE_", "");
                 evidence.setName(fsName);
             }
 
@@ -1053,12 +1053,12 @@ public class SleuthkitReader extends DataSourceReader {
                 evidence.setName(deviceName);
             } else if (content instanceof Volume) {
                 long lenGB = content.getSize() >> 30;
-                String lenStr = lenGB + "GB"; //$NON-NLS-1$
+                String lenStr = lenGB + "GB";
                 if (lenGB == 0) {
-                    lenStr = (content.getSize() >> 20) + "MB"; //$NON-NLS-1$
+                    lenStr = (content.getSize() >> 20) + "MB";
                 }
 
-                evidence.setName(content.getName() + " [" + ((Volume) content).getDescription() + "] (" + lenStr + ")"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+                evidence.setName(content.getName() + " [" + ((Volume) content).getDescription() + "] (" + lenStr + ")");
             } else {
                 evidence.setName(content.getName());
             }
@@ -1068,7 +1068,7 @@ public class SleuthkitReader extends DataSourceReader {
         String path = content.getUniquePath();
         if (deviceName != null) {
             if (path.indexOf('/', 1) == -1) {
-                evidence.setPath(inheritedPath + "/" + deviceName); //$NON-NLS-1$
+                evidence.setPath(inheritedPath + "/" + deviceName);
             } else {
                 setPath(evidence, path);
             }
@@ -1086,7 +1086,7 @@ public class SleuthkitReader extends DataSourceReader {
         evidence.setHasChildren(content.hasChildren());
 
         // evidence.setSleuthFile(content);
-        evidence.setHash(""); //$NON-NLS-1$
+        evidence.setHash("");
         evidence.setIdInDataSource(Long.toString(content.getId()));
         // below is used to don't process images, partitions or file systems raw data
         evidence.setInputStreamFactory(new SleuthkitInputStreamFactory(sleuthCase, null));

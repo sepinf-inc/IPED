@@ -21,7 +21,7 @@ import iped.properties.ExtraProperties;
 public class EmbeddedDocumentParser implements EmbeddedDocumentExtractor, Serializable {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
 
@@ -60,18 +60,18 @@ public class EmbeddedDocumentParser implements EmbeddedDocumentExtractor, Serial
         itemInfo.incChild();
 
         String name = getNameTitle(metadata, itemInfo.getChild()).name;
-        char[] nameChars = (name + "\n\n").toCharArray(); //$NON-NLS-1$
+        char[] nameChars = (name + "\n\n").toCharArray();
 
         handler.characters(nameChars, 0, nameChars.length);
 
-        String subitemPath = itemInfo.getPath() + ">>" + name; //$NON-NLS-1$
+        String subitemPath = itemInfo.getPath() + ">>" + name;
         ParsingEmbeddedDocumentExtractor embeddedParser = new ParsingEmbeddedDocumentExtractor(context);
         try {
             embeddedParser.parseEmbedded(stream, handler, metadata, false);
 
         } catch (Exception e) {
             // do not interrupt parsing of parent doc if parsing of child doc fails
-            LOGGER.warn("{} Error while parsing subitem {}\t\t{}", Thread.currentThread().getName(), subitemPath, //$NON-NLS-1$
+            LOGGER.warn("{} Error while parsing subitem {}\t\t{}", Thread.currentThread().getName(), subitemPath,
                     e.toString());
         }
 
@@ -94,7 +94,7 @@ public class EmbeddedDocumentParser implements EmbeddedDocumentExtractor, Serial
         }
 
         if (name == null || name.isEmpty()) {
-            name = Messages.getString("EmbeddedDocumentParser.UnNamed") + child; //$NON-NLS-1$
+            name = Messages.getString("EmbeddedDocumentParser.UnNamed") + child;
         }
 
         if (name.length() > NAME_MAX_LEN) {

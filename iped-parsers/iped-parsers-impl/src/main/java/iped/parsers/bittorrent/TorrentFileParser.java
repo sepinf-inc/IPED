@@ -52,30 +52,30 @@ public class TorrentFileParser extends AbstractParser {
             + "torrentFilesFoundInCase";
 
     private static final long serialVersionUID = 3238363426940179831L;
-    private static final Set<MediaType> SUPPORTED_TYPES = Collections.singleton(MediaType.application("x-bittorrent")); //$NON-NLS-1$
-    public static final String TORRENT_FILE_MIME_TYPE = "application/x-bittorrent"; //$NON-NLS-1$
+    private static final Set<MediaType> SUPPORTED_TYPES = Collections.singleton(MediaType.application("x-bittorrent"));
+    public static final String TORRENT_FILE_MIME_TYPE = "application/x-bittorrent";
     private static final String[] header = { Messages.getString("TorrentFileDatParser.File"),
-            Messages.getString("TorrentFileDatParser.FullPath"), //$NON-NLS-1$
-            Messages.getString("TorrentFileDatParser.FileSize"), //$NON-NLS-1$
-            Messages.getString("TorrentFileDatParser.MD5"), //$NON-NLS-1$
-            Messages.getString("TorrentFileDatParser.SHA1"), //$NON-NLS-1$
-            Messages.getString("TorrentFileDatParser.ED2K"), //$NON-NLS-1$
+            Messages.getString("TorrentFileDatParser.FullPath"),
+            Messages.getString("TorrentFileDatParser.FileSize"),
+            Messages.getString("TorrentFileDatParser.MD5"),
+            Messages.getString("TorrentFileDatParser.SHA1"),
+            Messages.getString("TorrentFileDatParser.ED2K"),
             Messages.getString("TorrentFileDatParser.FileFoundInCase"),
-            Messages.getString("TorrentFileDatParser.PathInCase") 
+            Messages.getString("TorrentFileDatParser.PathInCase")
     };
     private static final String strConfirmedPieces = Messages.getString("TorrentFileDatParser.ConfirmedPieces");
     private static final String strAtOffset = Messages.getString("TorrentFileDatParser.AtOffset");
 
     private static final String strYes = Messages.getString("TorrentFileDatParser.Yes");
-    
+
     private static final String padding = "_____padding_file";
-    
+
     private static final int maxPieceLength = 1 << 26;
     private static final long minFileLength = 1 << 16;
     private static final long maxFileLength = 1L << 34;
     private static final int maxHitsCheck = 64;
     private static final int minPiecesMultiFile = 8;
-    
+
     // Length of valid hex-encoded hashes
     private static final int md5Len = 32;
     private static final int sha1Len = 40;
@@ -89,8 +89,8 @@ public class TorrentFileParser extends AbstractParser {
     @Override
     public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
-        final DateFormat df = new SimpleDateFormat(Messages.getString("TorrentFileDatParser.DateFormat")); //$NON-NLS-1$
-        df.setTimeZone(TimeZone.getTimeZone("GMT+0")); //$NON-NLS-1$
+        final DateFormat df = new SimpleDateFormat(Messages.getString("TorrentFileDatParser.DateFormat"));
+        df.setTimeZone(TimeZone.getTimeZone("GMT+0"));
 
         metadata.set(HttpHeaders.CONTENT_TYPE, TORRENT_FILE_MIME_TYPE);
 
@@ -98,7 +98,7 @@ public class TorrentFileParser extends AbstractParser {
         try {
             dict = new BencodedDict(stream, df, (context.get(IgnoreCorruptedCarved.class) == null));
         } catch (IOException e) {
-            throw new TikaException("Error parsing torrent file", e); //$NON-NLS-1$
+            throw new TikaException("Error parsing torrent file", e);
         }
 
         IItemSearcher searcher = context.get(IItemSearcher.class);
@@ -117,7 +117,7 @@ public class TorrentFileParser extends AbstractParser {
 
         XHTMLContentHandler xhtml = new XHTMLContentHandler(handler, metadata);
         xhtml.startDocument();
-        xhtml.startElement("style"); //$NON-NLS-1$
+        xhtml.startElement("style");
         xhtml.characters(
                 ".dt {border-collapse: collapse; font-family: Arial, sans-serif; margin-right: 32px; margin-bottom: 32px; } "
                         + ".rh { font-weight: bold; text-align: center; background-color:#AAAAEE; } "
@@ -129,7 +129,7 @@ public class TorrentFileParser extends AbstractParser {
                         + ".d { font-weight: bold; background-color:#AAAAEE; border: solid; border-width: thin; padding: 3px; text-align: left; vertical-align: middle; white-space: nowrap; } "
                         + ".h { min-width: 200px; font-weight: bold; border: solid; border-width: thin; padding: 3px; text-align: left; vertical-align: middle; white-space: nowrap; font-family: monospace; } "
                         + ".s { font-size: x-small; } ");
-        xhtml.endElement("style"); //$NON-NLS-1$
+        xhtml.endElement("style");
         xhtml.newline();
 
         if (dict.isIncomplete()) {
@@ -197,7 +197,7 @@ public class TorrentFileParser extends AbstractParser {
                 e.printStackTrace();
             }
         }
-        
+
         // Set infoHash metadata
         if (info.infoHash != null && !info.infoHash.isBlank()) {
             metadata.set(TORRENT_INFO_HASH, info.infoHash);
@@ -209,16 +209,16 @@ public class TorrentFileParser extends AbstractParser {
         }
 
         // Files Table
-        xhtml.startElement("table", "class", "dt"); //$NON-NLS-1$ $NON-NLS-2$ $NON-NLS-3$
-        xhtml.startElement("tr", "class", "rh"); //$NON-NLS-1$ $NON-NLS-2$ $NON-NLS-3$
+        xhtml.startElement("table", "class", "dt");
+        xhtml.startElement("tr", "class", "rh");
         for (int i = 0; i < header.length; i++) {
             if (include[i]) {
-                xhtml.startElement("td", "class", "b"); //$NON-NLS-1$ $NON-NLS-2$ $NON-NLS-3$
+                xhtml.startElement("td", "class", "b");
                 xhtml.characters(header[i]);
-                xhtml.endElement("td"); //$NON-NLS-1$
+                xhtml.endElement("td");
             }
         }
-        xhtml.endElement("tr"); //$NON-NLS-1$
+        xhtml.endElement("tr");
 
         int row = 0;
         for (int i = 0; i < files.size(); i++) {
@@ -227,7 +227,7 @@ public class TorrentFileParser extends AbstractParser {
                 // Ignore padding entries
                 continue;
             }
-            xhtml.startElement("tr", "class", row % 2 == 0 ? "ra" : "rb"); 
+            xhtml.startElement("tr", "class", row % 2 == 0 ? "ra" : "rb");
             String[] rowElements = new String[] { String.valueOf(++row), file.fullPath, Long.toString(file.length),
                     file.md5, file.sha1, file.ed2k, "", file.item == null ? "" : file.item.getPath() };
             for (int col = 0; col < rowElements.length; col++) {

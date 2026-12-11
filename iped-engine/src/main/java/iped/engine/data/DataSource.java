@@ -8,7 +8,7 @@ import iped.datasource.IDataSource;
 /**
  * Representa uma fonte de dados, como imagem de dispositivo, disco físico,
  * pasta ou relatório de outra ferramenta.
- * 
+ *
  * @author Nassif
  *
  */

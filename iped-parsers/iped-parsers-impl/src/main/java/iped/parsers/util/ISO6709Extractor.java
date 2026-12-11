@@ -24,7 +24,7 @@ import java.util.regex.Pattern;
 import org.apache.tika.metadata.Metadata;
 
 /**
- * 
+ *
  * Copied and pasted from Tika-1.28.2.
  */
 class ISO6709Extractor implements Serializable {

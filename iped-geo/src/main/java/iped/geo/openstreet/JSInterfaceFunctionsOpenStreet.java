@@ -24,7 +24,7 @@ public class JSInterfaceFunctionsOpenStreet implements JSInterfaceFunctions {
 
     public void selectMarkerBF(JSObject markers) {
         String arguments = markers.toString();
-        StringTokenizer st = new StringTokenizer(arguments, ","); //$NON-NLS-1$
+        StringTokenizer st = new StringTokenizer(arguments, ",");
         String o[] = new String[st.countTokens()];
 
         int i = 0;
@@ -40,17 +40,17 @@ public class JSInterfaceFunctionsOpenStreet implements JSInterfaceFunctions {
     }
 
     public void alert(String alert) {
-        System.out.println("App.Alert:" + alert); //$NON-NLS-1$
+        System.out.println("App.Alert:" + alert);
     }
 
     public void markerMouseClickedBF(String markerId, int button, String modfJS) {
         MarkerEventListener l = map.getMarkerEventListener();
         if (l != null) {
             int modf = 0;
-            if (modfJS.toString().contains("shift")) { //$NON-NLS-1$
+            if (modfJS.toString().contains("shift")) {
                 modf = modf | MouseEvent.SHIFT_DOWN_MASK;
             }
-            if (modfJS.toString().contains("ctrl")) { //$NON-NLS-1$
+            if (modfJS.toString().contains("ctrl")) {
                 modf = modf | MouseEvent.CTRL_DOWN_MASK;
             }
 
@@ -71,7 +71,7 @@ public class JSInterfaceFunctionsOpenStreet implements JSInterfaceFunctions {
     }
 
     public void markerMouseDblClickedBF(String markerId, int button) {
-        markerMouseClickedBF(markerId, button, ""); //$NON-NLS-1$
+        markerMouseClickedBF(markerId, button, "");
     }
 
     public void markerMousePressedBF(String markerId) {

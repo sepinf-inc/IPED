@@ -42,7 +42,7 @@ public class IPEDSearchList<E> extends JPanel {
     private class TableModel extends AbstractTableModel {
 
         /**
-         * 
+         *
          */
         private static final long serialVersionUID = 1L;
 

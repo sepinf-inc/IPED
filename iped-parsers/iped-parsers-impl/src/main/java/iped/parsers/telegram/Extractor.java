@@ -1,6 +1,6 @@
 /*
  * Copyright 2020-2020, João Vitor de Sá Hauck
- * 
+ *
  * This file is part of Indexador e Processador de Evidencias Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -348,15 +348,15 @@ public class Extractor {
         Chat chat = null;
 
         ChatGroup cg = null;
-        
+
         if (first && !msgsResultSet.next()) {
             return null;
         }
-        
+
         if (msgsResultSet.isAfterLast()) {
             return null;
         }
-        
+
 
         Map<Long, Message> msgsById = new HashMap<>();
 
@@ -652,11 +652,11 @@ public class Extractor {
                     }
                     while (rs.next()) {
                         PostBoxCoding p = new PostBoxCoding();
-    
+
                         Message message = new Message(0, chat);
-    
+
                         p.readMessage(rs.getBytes("key"), rs.getBytes("value"), message, mediaKey);
-    
+
                         setFrom(message, chat);
 
                         if (!chat.isGroupOrChannel()) {
@@ -666,11 +666,11 @@ public class Extractor {
                                 message.setToId(this.userAccount.getId());
                             }
                         }
-    
+
                         if (cg != null && message.getFrom().getId() != 0 && Math.abs(message.getFrom().getId()) != Math.abs(cg.getId())) {
                             cg.addMember(message.getFrom().getId());
                         }
-    
+
                         List<PhotoData> l = message.getNames();
                         if (l != null && !l.isEmpty()) {
                             if (l.size() > 1) {
@@ -691,7 +691,7 @@ public class Extractor {
                                 message.setMediaMime("attach");
                             }
                         }
-    
+
                         message.setFrom(getContact(message.getFrom().getId()));
                         MessageMultiMedia mmm = new MessageMultiMedia(message.getId(), chat);
                         mmm.setFrom(message.getFrom());
@@ -797,7 +797,7 @@ public class Extractor {
     private List<IItemReader> getItemsFromQuery(String query) {
         return iped.parsers.util.Util.getItems(query, searcher);
     }
-    
+
     protected void extractContacts() throws Exception {
 
         if (conn != null && hasTables("users")) {

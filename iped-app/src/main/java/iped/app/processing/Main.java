@@ -1,6 +1,6 @@
 /*
  * Copyright 2012-2014, Luis Filipe da Cruz Nassif
- * 
+ *
  * This file is part of Indexador e Processador de Evidências Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -163,7 +163,7 @@ public class Main {
         } else {
             rootPath = new File(url.toURI()).getParent();
             // test for report generation from case folder
-            if (rootPath.endsWith("iped" + File.separator + "lib")) { //$NON-NLS-1$ //$NON-NLS-2$
+            if (rootPath.endsWith("iped" + File.separator + "lib")) {
                 isReportingFromCaseDir = true;
                 rootPath = new File(url.toURI()).getParentFile().getParent();
             }
@@ -173,10 +173,10 @@ public class Main {
 
         String profile = cmdLineParams.getProfile();
         if (profile != null) {
-            configPath = new File(configPath, Configuration.PROFILES_DIR + "/" + profile).getAbsolutePath(); //$NON-NLS-1$
+            configPath = new File(configPath, Configuration.PROFILES_DIR + "/" + profile).getAbsolutePath();
         }
         if (!new File(configPath).exists())
-            throw new IPEDException("Profile not found " + configPath); //$NON-NLS-1$
+            throw new IPEDException("Profile not found " + configPath);
     }
 
     protected void startManager() {
@@ -185,20 +185,20 @@ public class Main {
             cmdLineParams.saveIntoCaseData(manager.getCaseData());
             manager.process();
 
-            UIPropertyListenerProvider.getInstance().firePropertyChange("mensagem", "", Messages.getString("Main.Finished")); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-            LOGGER.info("{} finished.", Version.APP_EXT); //$NON-NLS-1$
+            UIPropertyListenerProvider.getInstance().firePropertyChange("mensagem", "", Messages.getString("Main.Finished"));
+            LOGGER.info("{} finished.", Version.APP_EXT);
             success = true;
 
         } catch (Throwable e) {
             success = false;
             if (e instanceof IPEDException)
-                LOGGER.error("Processing Error: " + e.getMessage()); //$NON-NLS-1$
+                LOGGER.error("Processing Error: " + e.getMessage());
             else
-                LOGGER.error("Processing Error: ", e); //$NON-NLS-1$
+                LOGGER.error("Processing Error: ", e);
 
             if (e instanceof OutOfMemoryError || (e.getCause() instanceof OutOfMemoryError))
-                LOGGER.error("Processing aborted because of OutOfMemoryError. See the possible workarounds at " //$NON-NLS-1$
-                        + "https://github.com/sepinf-inc/IPED/wiki/Troubleshooting"); //$NON-NLS-1$
+                LOGGER.error("Processing aborted because of OutOfMemoryError. See the possible workarounds at "
+                        + "https://github.com/sepinf-inc/IPED/wiki/Troubleshooting");
 
         } finally {
             if (manager != null)
@@ -330,7 +330,7 @@ public class Main {
             }
 
             Configuration.getInstance().loadConfigurables(iped.configPath, true);
-            
+
             SystemOut.println(Bootstrap.SUB_PROCESS_TEMP_FOLDER + System.getProperty("java.io.tmpdir"));
 
             success = iped.execute();
@@ -340,13 +340,13 @@ public class Main {
         }
 
         if (!success) {
-            SystemOut.println("\nERROR!!!"); //$NON-NLS-1$
+            SystemOut.println("\nERROR!!!");
         } else {
-            SystemOut.println("\n" + Version.APP_EXT + " finished."); //$NON-NLS-1$ //$NON-NLS-2$
+            SystemOut.println("\n" + Version.APP_EXT + " finished.");
         }
 
         if (iped.logFile != null) {
-            SystemOut.println("Check the log at " + iped.logFile.getAbsolutePath()); //$NON-NLS-1$
+            SystemOut.println("Check the log at " + iped.logFile.getAbsolutePath());
         }
 
         if (getInstance().manager == null || !getInstance().manager.isSearchAppOpen())

@@ -22,12 +22,12 @@ import com.sun.jna.win32.StdCallLibrary;
  * Only the data of the unnamed stream is cloned. Differently from CopyFileEx,
  * used by Files.copy(Path, Path), the attributes and the alternate data streams
  * of the source are not copied.
- * 
+ *
  * The operation and its restrictions (same volume, ranges aligned to the
  * cluster size, same sparse and integrity settings in both files) are
  * described in
  * https://learn.microsoft.com/en-us/windows/win32/fileio/block-cloning
- * 
+ *
  * The values of the constants below were taken from the headers of the Windows
  * SDK named in each group. The FSCTL codes are not literals there: they are
  * built with the CTL_CODE(DeviceType, Function, Method, Access) macro of

@@ -9,12 +9,12 @@ import java.nio.file.Path;
 public class SignatureConfig extends AbstractTaskConfig<String> {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = -412134138223527641L;
 
     private static final String ENABLE_PARAM = "processFileSignatures";
-    public static final String CUSTOM_MIMES_CONFIG = "CustomSignatures.xml"; //$NON-NLS-1$
+    public static final String CUSTOM_MIMES_CONFIG = "CustomSignatures.xml";
 
     private String customSignaturesXml;
     private transient Path tmp;

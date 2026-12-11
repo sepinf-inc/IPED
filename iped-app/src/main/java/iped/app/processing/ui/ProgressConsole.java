@@ -21,7 +21,7 @@ public class ProgressConsole implements PropertyChangeListener {
 
     private static final int LOG_ITEMS_INTERVAL_MILLIS = 60000;
 
-    private final Level MSG = Level.getLevel("MSG"); //$NON-NLS-1$
+    private final Level MSG = Level.getLevel("MSG");
 
     private boolean discoverEnded;
     private Worker[] workers;
@@ -42,10 +42,10 @@ public class ProgressConsole implements PropertyChangeListener {
         } else if ("update".equals(evt.getPropertyName())) {
             update();
 
-        } else if ("mensagem".equals(evt.getPropertyName())) { //$NON-NLS-1$
+        } else if ("mensagem".equals(evt.getPropertyName())) {
             LOGGER.log(MSG, (String) evt.getNewValue());
 
-        } else if ("workers".equals(evt.getPropertyName())) { //$NON-NLS-1$
+        } else if ("workers".equals(evt.getPropertyName())) {
             workers = (Worker[]) evt.getNewValue();
         }
     }

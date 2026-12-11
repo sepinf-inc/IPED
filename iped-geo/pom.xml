@@ -4,7 +4,7 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-	<parent>
+    <parent>
         <groupId>iped</groupId>
         <artifactId>iped-parent</artifactId>
         <version>4.4.0-SNAPSHOT</version>
@@ -71,8 +71,8 @@
             <artifactId>docking-frames-common</artifactId>
             <version>${dockingframes.version}</version>
         </dependency>
-		<!-- GeoTools dependencies -->
-		<dependency>
+        <!-- GeoTools dependencies -->
+        <dependency>
             <groupId>org.geotools</groupId>
             <artifactId>gt-main</artifactId>
             <version>${geotools.version}</version>
@@ -97,7 +97,7 @@
     </dependencies>
 
     <build>
-		<plugins>
+        <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-dependency-plugin</artifactId>

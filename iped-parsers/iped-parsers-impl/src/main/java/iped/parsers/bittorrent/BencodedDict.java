@@ -59,7 +59,7 @@ public class BencodedDict {
     }
 
     public String getDate(String key) {
-        String resp = ""; //$NON-NLS-1$
+        String resp = "";
         long num = getLong(key);
         if (num != 0) {
             Date date = new Date(num * 1000);
@@ -94,7 +94,7 @@ public class BencodedDict {
     public String getString(String key) {
         Object obj = getObject(key);
         if (obj == null || !(obj instanceof ByteBuffer)) {
-            return ""; //$NON-NLS-1$
+            return "";
         }
         ByteBuffer buffer = (ByteBuffer) obj;
         return getUnknownCharsetString(buffer.array());
@@ -110,7 +110,7 @@ public class BencodedDict {
             return null;
         }
 
-        @SuppressWarnings("unchecked") //$NON-NLS-1$
+        @SuppressWarnings("unchecked")
         Map<String, Object> childDict = (Map<String, Object>) obj;
         return new BencodedDict(childDict, df);
     }
@@ -121,13 +121,13 @@ public class BencodedDict {
             return null;
         }
 
-        @SuppressWarnings("unchecked") //$NON-NLS-1$
+        @SuppressWarnings("unchecked")
         List<Object> theList = (List<Object>) obj;
         List<Object> resp = new ArrayList<>(theList.size());
 
         for (Object elem : theList) {
             if (elem instanceof Map) {
-                @SuppressWarnings("unchecked") //$NON-NLS-1$
+                @SuppressWarnings("unchecked")
                 Map<String, Object> childDict = (Map<String, Object>) elem;
                 resp.add(new BencodedDict(childDict, df));
             } else if (elem instanceof ByteBuffer) {
@@ -144,7 +144,7 @@ public class BencodedDict {
     /**
      * Returns a list of all String objects in list. Ignore elements that are not
      * Strings.
-     * 
+     *
      * @param key
      * @return
      */
@@ -165,7 +165,7 @@ public class BencodedDict {
     }
 
     public String getHexEncodedBytes(String key) {
-        String resp = ""; //$NON-NLS-1$
+        String resp = "";
 
         if (containsKey(key)) {
             Object objBuffer = getObject(key);

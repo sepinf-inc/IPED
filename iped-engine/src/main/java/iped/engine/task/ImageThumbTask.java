@@ -44,7 +44,7 @@ public class ImageThumbTask extends ThumbTask {
 
     private static final String PREVIEW_EXT = "jpg";
 
-    public static final String THUMB_TIMEOUT = "thumbTimeout"; //$NON-NLS-1$
+    public static final String THUMB_TIMEOUT = "thumbTimeout";
 
     private static final int TIMEOUT_DELTA = 5;
 
@@ -95,13 +95,13 @@ public class ImageThumbTask extends ThumbTask {
                 System.setProperty(ExternalImageConverter.magickAreaLimitProp, String.valueOf(imgThumbConfig.getMaxMPixelsInMemory()));
                 System.setProperty(ExternalImageConverter.minTimeoutProp, String.valueOf(imgThumbConfig.getMinTimeout()));
                 System.setProperty(ExternalImageConverter.timeoutPerMBProp, String.valueOf(imgThumbConfig.getTimeoutPerMB()));
-                
-                if (System.getProperty("os.name").toLowerCase().startsWith("windows")) { //$NON-NLS-1$ //$NON-NLS-2$
+
+                if (System.getProperty("os.name").toLowerCase().startsWith("windows")) {
                     System.setProperty(ExternalImageConverter.winToolPathPrefixProp,
                             Configuration.getInstance().appRoot);
                 }
 
-                File tmpDir = new File(System.getProperty("java.io.tmpdir"), "ext-conv"); //$NON-NLS-1$ //$NON-NLS-2$
+                File tmpDir = new File(System.getProperty("java.io.tmpdir"), "ext-conv");
                 tmpDir.mkdirs();
                 System.setProperty(ExternalImageConverter.tmpDirProp, tmpDir.getAbsolutePath());
                 startTmpDirCleaner(tmpDir);
@@ -118,8 +118,8 @@ public class ImageThumbTask extends ThumbTask {
         synchronized (logInit) {
             if (isEnabled() && !logInit.get()) {
                 logInit.set(true);
-                logger.info("Thumb Size: " + getThumbSize()); //$NON-NLS-1$
-                logger.info("Extract Thumb: " + imgThumbConfig.isExtractThumb()); //$NON-NLS-1$
+                logger.info("Thumb Size: " + getThumbSize());
+                logger.info("Extract Thumb: " + imgThumbConfig.isExtractThumb());
             }
         }
 
@@ -236,7 +236,7 @@ public class ImageThumbTask extends ThumbTask {
                         }
                         sb.append("\n");
                     }
-                    logger.info("ImageThumbTask detailed statistics:\n\n" + sb); //$NON-NLS-1$
+                    logger.info("ImageThumbTask detailed statistics:\n\n" + sb);
                 }
             }
         }
@@ -270,8 +270,8 @@ public class ImageThumbTask extends ThumbTask {
         } catch (TimeoutException e) {
             future.cancel(true);
             stats.incTimeouts();
-            evidence.setExtraAttribute(THUMB_TIMEOUT, "true"); //$NON-NLS-1$
-            logger.warn("Timeout creating thumb: " + evidence); //$NON-NLS-1$
+            evidence.setExtraAttribute(THUMB_TIMEOUT, "true");
+            logger.warn("Timeout creating thumb: " + evidence);
         }
 
     }
@@ -300,13 +300,13 @@ public class ImageThumbTask extends ThumbTask {
     private void createImageThumb(IItem evidence, File thumbFile) {
         try {
             if (evidence.getLength() != null && evidence.getLength().longValue() == 0) {
-                // If evidence length is zero, don't even try to create a thumb 
+                // If evidence length is zero, don't even try to create a thumb
                 saveThumb(evidence, thumbFile);
                 return;
             }
             long[] performanceStats = new long[numStats];
             BufferedImage img = null;
-            if (imgThumbConfig.isExtractThumb() && isJpeg(evidence)) { // $NON-NLS-1$
+            if (imgThumbConfig.isExtractThumb() && isJpeg(evidence)) {
                 long t = System.currentTimeMillis();
                 try (BufferedInputStream stream = evidence.getBufferedInputStream()) {
                     img = ImageMetadataUtil.getThumb(stream);
@@ -325,7 +325,7 @@ public class ImageThumbTask extends ThumbTask {
                 performanceStats[img == null ? 6 : 4]++;
                 performanceStats[img == null ? 7 : 5] += System.currentTimeMillis() - t;
             }
-            
+
             boolean isView = false;
             if (img == null) {
                 // External Conversion

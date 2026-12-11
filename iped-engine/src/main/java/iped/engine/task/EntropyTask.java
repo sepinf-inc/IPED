@@ -16,7 +16,7 @@ public class EntropyTask extends AbstractTask {
 
     public static final String COMPRESS_RATIO = RawStringParser.COMPRESS_RATIO;
 
-    public static final String ENABLE_PARAM = "entropyTest"; //$NON-NLS-1$
+    public static final String ENABLE_PARAM = "entropyTest";
 
     private byte[] buf = new byte[64 * 1024];
 
@@ -71,11 +71,11 @@ public class EntropyTask extends AbstractTask {
          * while((len = is.read(buf))!= -1){ compressor.setInput(buf, 0, len); do{
          * compressor.deflate(out); }while(!compressor.needsInput()); }
          * compressor.finish(); compressor.deflate(out);
-         * 
+         *
          * float ratio = (float)compressor.getBytesWritten()/compressor.getBytesRead();
-         * 
+         *
          * evidence.setExtraAttribute("compressRatioTask", ratio);
-         * 
+         *
          * }catch(Exception e){ //ignore }
          */
     }

@@ -84,7 +84,7 @@ public class DiscordParser extends AbstractParser {
     public static final String CALL_MIME_TYPE = "call/x-discord-call";
     public static final String ATTACH_MIME_TYPE = "message/x-discord-attachment";
 
-    public static final MediaType DISCORD_ACCOUNT = MediaType.application("x-discord-account"); //$NON-NLS-1$
+    public static final MediaType DISCORD_ACCOUNT = MediaType.application("x-discord-account");
 
     private static Logger LOGGER = LoggerFactory.getLogger(DiscordParser.class);
 
@@ -167,7 +167,7 @@ public class DiscordParser extends AbstractParser {
                 if (rootNode != null) {
                     if (rootNode.isArray()) {
                         discordRoot = mapper.convertValue(rootNode, new TypeReference<List<DiscordRoot>>() {});
-                        
+
                     } else if (rootNode.isObject()) {
                         if (rootNode.has("author") && rootNode.has("timestamp")) {
                             DiscordRoot singleMsg = mapper.convertValue(rootNode, DiscordRoot.class);
@@ -277,8 +277,8 @@ public class DiscordParser extends AbstractParser {
             for (DiscordRoot dr : discordRoot) {
                 for (DiscordSticker sticker : dr.getStickers()) {
                     try {
-                        List<IItemReader> stickerItems = searcher.search(commonQuery + " AND " 
-                                + searcher.escapeQuery(CacheIndexParser.CACHE_URL) + ":\"" + sticker.getId() + ".json\"" + " AND " 
+                        List<IItemReader> stickerItems = searcher.search(commonQuery + " AND "
+                                + searcher.escapeQuery(CacheIndexParser.CACHE_URL) + ":\"" + sticker.getId() + ".json\"" + " AND "
                                 + searcher.escapeQuery(CacheIndexParser.CACHE_URL) + ":\"discord\"");
                         for (IItemReader stickerItem : stickerItems) {
                             sticker.setMediaHash(stickerItem.getHash());
@@ -452,12 +452,12 @@ public class DiscordParser extends AbstractParser {
                 }
             }
 
-            meta.set(BasicProps.LENGTH, ""); //$NON-NLS-1$
+            meta.set(BasicProps.LENGTH, "");
             extractor.parseEmbedded(new EmptyInputStream(), handler, meta, false);
 
         }
     }
-    
+
     private InputStream getDecompressedStream(InputStream is) throws IOException {
         PushbackInputStream pb = new PushbackInputStream(is, 2);
         byte[] sig = pb.readNBytes(2);
@@ -466,12 +466,12 @@ public class DiscordParser extends AbstractParser {
         // Verify the GZIP signature (1F 8B)
         if (sig.length == 2 && sig[0] == (byte) 0x1F && sig[1] == (byte) 0x8B) {
             return new GZIPInputStream(pb);
-        } 
+        }
         // If it's not pure JSON (which always starts with '{', '[' or a space), it assumes Brotli
         else if (sig.length > 0 && sig[0] != '{' && sig[0] != '[' && sig[0] != ' ' && sig[0] != '\n' && sig[0] != '\r' && sig[0] != '\t') {
             return new BrotliInputStream(pb);
         }
-        
+
         return pb; // Returns as plain text if not compressed.
     }
 }

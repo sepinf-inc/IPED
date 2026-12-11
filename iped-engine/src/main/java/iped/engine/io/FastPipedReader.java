@@ -1,6 +1,6 @@
 /*
  * Copyright 2012-2014, Luis Filipe da Cruz Nassif
- * 
+ *
  * This file is part of Indexador e Processador de Evidências Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -140,7 +140,7 @@ public class FastPipedReader extends Reader {
 
     private void initPipe(int pipeSize) {
         if (pipeSize <= 0) {
-            throw new IllegalArgumentException("Pipe size <= 0"); //$NON-NLS-1$
+            throw new IllegalArgumentException("Pipe size <= 0");
         }
         buffer = new char[pipeSize];
     }
@@ -181,17 +181,17 @@ public class FastPipedReader extends Reader {
      */
     synchronized void receive(int c) throws IOException {
         if (!connected) {
-            throw new IOException("Pipe not connected"); //$NON-NLS-1$
+            throw new IOException("Pipe not connected");
         } else if (closedByWriter || closedByReader) {
-            throw new IOException("Pipe closed"); //$NON-NLS-1$
+            throw new IOException("Pipe closed");
         } else if (readSide != null && !readSide.isAlive()) {
-            throw new IOException("Read end dead"); //$NON-NLS-1$
+            throw new IOException("Read end dead");
         }
 
         writeSide = Thread.currentThread();
         while (in == out) {
             if ((readSide != null) && !readSide.isAlive()) {
-                throw new IOException("Pipe broken"); //$NON-NLS-1$
+                throw new IOException("Pipe broken");
             }
             /* full: kick any waiting readers */
             notifyAll();
@@ -219,11 +219,11 @@ public class FastPipedReader extends Reader {
     synchronized void receive(char cbuf[], int off, int len) throws IOException {
 
         if (!connected) {
-            throw new IOException("Pipe not connected"); //$NON-NLS-1$
+            throw new IOException("Pipe not connected");
         } else if (closedByWriter || closedByReader) {
-            throw new IOException("Pipe closed"); //$NON-NLS-1$
+            throw new IOException("Pipe closed");
         } else if (readSide != null && !readSide.isAlive()) {
-            throw new IOException("Read end dead"); //$NON-NLS-1$
+            throw new IOException("Read end dead");
         }
 
         writeSide = Thread.currentThread();
@@ -231,7 +231,7 @@ public class FastPipedReader extends Reader {
         while (--len >= 0) {
             while (in == out) {
                 if ((readSide != null) && !readSide.isAlive()) {
-                    throw new IOException("Pipe broken"); //$NON-NLS-1$
+                    throw new IOException("Pipe broken");
                 }
                 /* full: kick any waiting readers */
                 notifyAll();
@@ -293,7 +293,7 @@ public class FastPipedReader extends Reader {
             }
             if ((writeSide != null) && (!writeSide.isAlive()) && (--trials < 0)) {
                 // throw new IOException("Pipe broken");
-                System.out.println("Pipe broken, writer thread is dead?"); //$NON-NLS-1$
+                System.out.println("Pipe broken, writer thread is dead?");
                 closedByWriter = true;
             }
             /* might be a writer waiting */
@@ -346,11 +346,11 @@ public class FastPipedReader extends Reader {
     public synchronized int read(char cbuf[], int off, int len) throws IOException {
 
         if (!connected) {
-            throw new IOException("Pipe not connected"); //$NON-NLS-1$
+            throw new IOException("Pipe not connected");
         } else if (closedByReader) {
-            throw new IOException("Pipe closed"); //$NON-NLS-1$
+            throw new IOException("Pipe closed");
         } else if (writeSide != null && !writeSide.isAlive() && !closedByWriter && (in < 0)) {
-            throw new IOException("Write end dead"); //$NON-NLS-1$
+            throw new IOException("Write end dead");
         }
 
         if ((off < 0) || (off > cbuf.length) || (len < 0) || ((off + len) > cbuf.length) || ((off + len) < 0)) {
@@ -395,11 +395,11 @@ public class FastPipedReader extends Reader {
     @Override
     public synchronized boolean ready() throws IOException {
         if (!connected) {
-            throw new IOException("Pipe not connected"); //$NON-NLS-1$
+            throw new IOException("Pipe not connected");
         } else if (closedByReader) {
-            throw new IOException("Pipe closed"); //$NON-NLS-1$
+            throw new IOException("Pipe closed");
         } else if (writeSide != null && !writeSide.isAlive() && !closedByWriter && (in < 0)) {
-            throw new IOException("Write end dead"); //$NON-NLS-1$
+            throw new IOException("Write end dead");
         }
         if (in < 0) {
             return false;

@@ -3,11 +3,11 @@ package iped.parsers.util;
 public class ExportFolder {
 
     public static String getExportPath() {
-        return System.getProperty("iped.exportFolder", ""); //$NON-NLS-1$ //$NON-NLS-2$
+        return System.getProperty("iped.exportFolder", "");
     }
 
     public static void setExportPath(String exportPath) {
-        System.setProperty("iped.exportFolder", exportPath); //$NON-NLS-1$
+        System.setProperty("iped.exportFolder", exportPath);
     }
 
 }

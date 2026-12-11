@@ -45,6 +45,23 @@ Eclipse downloads the dependencies and builds the workspace, which takes a few m
 
 The generated project files keep the Java version and the dependencies of the moment they were created. After switching to a branch that uses another Java version, or after a change in the dependencies, select all the projects and run `Maven > Update Project...` (`Alt+F5`).
 
+## Formatting the `pom.xml` files
+
+The `pom.xml` files are indented with 4 spaces per level, without tabs, and their lines are not wrapped (see `.editorconfig`). The default settings of the Eclipse XML formatter are different, so set them before formatting a `pom.xml` (`Ctrl+Shift+F`). The preferences depend on the editor that opens the file.
+
+With the editor of "Eclipse IDE for Java Developers" (the `pom.xml` tab of the Maven POM editor, based on the Generic Editor), in `Window > Preferences > XML (Wild Web Developer) > Formatting`:
+
+- set `Max line width` to `0`, which disables the line wrapping;
+- set `` Split `xsi:schemaLocation` content `` to `None`;
+- check `Trim trailing whitespace` and `Insert a final newline at the end of the document`.
+
+With the XML editor of "Eclipse IDE for Enterprise Java and Web Developers", in `Window > Preferences > XML > XML Files > Editor`:
+
+1. Select `Indent using spaces` and set `Indentation size` to `4`.
+2. Set `Line width` to a value larger than the longest line (e.g. `999`).
+
+Check the diff after formatting: only the lines that were edited should change.
+
 ## Running IPED
 
 The Eclipse build only compiles the classes. To get a runnable IPED, with its libraries, configuration files and tools, build it with Maven as described in [Building](README.md#building) and use the snapshot created in the `target/release` folder.

@@ -11,7 +11,7 @@ import org.kharon.renderers.ShapeNodeRenderer;
  * This class was generated using
  * <a href="http://ebourg.github.io/flamingo-svg-transcoder/">Flamingo SVG
  * transcoder</a>.
- * 
+ *
  * Icon based on <a href="https://useiconic.com/open">Open Iconic</a>.
  */
 public class PersonNodeRenderer extends ShapeNodeRenderer {

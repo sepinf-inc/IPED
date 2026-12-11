@@ -127,9 +127,9 @@ public class CmdLineArgsImpl implements CmdLineArgs {
 
     @Parameter(names = "--downloadInternetData", description = "download Internet data to enrich evidence data processing. E.g. media files still available in WhatsApp servers and not found in the evidence")
     private boolean downloadInternetData;
-    
+
     @Parameter(names = { "-splash" }, description = "custom message to be shown in the splash screen")
-    private String splashMessage;    
+    private String splashMessage;
 
     @Parameter(names = { "--help", "-h", "/?" }, help = true, description = "display this help")
     private boolean help;
@@ -255,7 +255,7 @@ public class CmdLineArgsImpl implements CmdLineArgs {
     public String getSplashMessage() {
         return splashMessage;
     }
-    
+
     @Override
     public boolean isHelp() {
         return help;
@@ -309,7 +309,7 @@ public class CmdLineArgsImpl implements CmdLineArgs {
         public void validate(String name, String value) throws ParameterException {
             File f = new File(value);
             if (!f.exists()) {
-                throw new ParameterException("File not found: " + value); //$NON-NLS-1$
+                throw new ParameterException("File not found: " + value);
             }
         }
     }
@@ -319,7 +319,7 @@ public class CmdLineArgsImpl implements CmdLineArgs {
         public void validate(String name, String value) throws ParameterException {
             File f = new File(value);
             if (!f.exists() && !Util.isPhysicalDrive(f)) {
-                throw new ParameterException("File not found: " + value); //$NON-NLS-1$
+                throw new ParameterException("File not found: " + value);
             }
         }
     }
@@ -340,7 +340,7 @@ public class CmdLineArgsImpl implements CmdLineArgs {
      */
     public void takeArgs(String[] args) {
         JCommander jc = new JCommander(this);
-        jc.setProgramName("java -jar iped.jar [--no_arg_option] -option"); //$NON-NLS-1$
+        jc.setProgramName("java -jar iped.jar [--no_arg_option] -option");
         try {
             jc.parse(args);
             if (help)
@@ -351,7 +351,7 @@ public class CmdLineArgsImpl implements CmdLineArgs {
             checkIfAppendingToCompatibleCase();
 
         } catch (Exception e) {
-            System.out.println("Error: " + e.getMessage() + "\n"); //$NON-NLS-1$ //$NON-NLS-2$
+            System.out.println("Error: " + e.getMessage() + "\n");
             System.exit(1);
         }
     }
@@ -361,7 +361,7 @@ public class CmdLineArgsImpl implements CmdLineArgs {
 
     private void checkIfAppendingToCompatibleCase() {
         if (this.isAppendIndex()) {
-            String classpath = outputDir.getAbsolutePath() + "/iped/lib/iped-search-app.jar"; //$NON-NLS-1$
+            String classpath = outputDir.getAbsolutePath() + "/iped/lib/iped-search-app.jar";
             List<String> cmd = new ArrayList<>();
             cmd.addAll(Arrays.asList(JavaExecutable.getPath(), "-cp", classpath, Main.class.getCanonicalName(), "-h"));
 
@@ -452,7 +452,7 @@ public class CmdLineArgsImpl implements CmdLineArgs {
         Main.getInstance().dataSource = new ArrayList<File>();
 
         if ((datasources == null || datasources.isEmpty()) && evidenceToRemove == null) {
-            throw new ParameterException("parameter '-d' or '-r' required."); //$NON-NLS-1$
+            throw new ParameterException("parameter '-d' or '-r' required.");
         }
 
         if (evidenceToRemove != null) {

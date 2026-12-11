@@ -1,6 +1,6 @@
 /*
  * Copyright 2012-2014, Luis Filipe da Cruz Nassif
- * 
+ *
  * This file is part of Indexador e Processador de EvidÃªncias Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -33,8 +33,8 @@ import iped.engine.config.ConfigurationManager;
  */
 public class SetCategoryTask extends AbstractTask {
 
-    private static String FOLDER_CATEGORY = "Folders"; //$NON-NLS-1$
-    public static String SCANNED_CATEGORY = "Scanned Documents"; //$NON-NLS-1$
+    private static String FOLDER_CATEGORY = "Folders";
+    public static String SCANNED_CATEGORY = "Scanned Documents";
 
     private CategoryConfig categoryConfig;
 

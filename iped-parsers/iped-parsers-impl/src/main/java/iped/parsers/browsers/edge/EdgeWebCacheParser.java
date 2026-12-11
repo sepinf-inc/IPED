@@ -49,15 +49,15 @@ import iped.utils.TimeConverter;
 public class EdgeWebCacheParser extends AbstractParser {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
 
-    public static final MediaType EDGE_WEB_CACHE = MediaType.application("x-edge-web-cache"); //$NON-NLS-1$
+    public static final MediaType EDGE_WEB_CACHE = MediaType.application("x-edge-web-cache");
 
-    public static final MediaType EDGE_HISTORY = MediaType.application("x-edge-history"); //$NON-NLS-1$
+    public static final MediaType EDGE_HISTORY = MediaType.application("x-edge-history");
 
-    public static final MediaType EDGE_HISTORY_REG = MediaType.application("x-edge-history-registry"); //$NON-NLS-1$
+    public static final MediaType EDGE_HISTORY_REG = MediaType.application("x-edge-history-registry");
 
     private static Set<MediaType> SUPPORTED_TYPES = MediaType.set(EDGE_WEB_CACHE);
 
@@ -109,7 +109,7 @@ public class EdgeWebCacheParser extends AbstractParser {
 
     private void printError(String function, int result, PointerByReference errorPointer, ItemInfo itemInfo) {
         LOGGER.warn("Error decoding " + itemInfo.getPath() + ": Function '" + function + "'. Function result number '"
-                + result + "' Error value: " + errorPointer.getValue().getString(0)); //$NON-NLS-1$
+                + result + "' Error value: " + errorPointer.getValue().getString(0));
         esedbLibrary.libesedb_error_free(errorPointer);
     }
 
@@ -151,12 +151,12 @@ public class EdgeWebCacheParser extends AbstractParser {
 
                     try (FileOutputStream tmpHistoryFile = new FileOutputStream(webcacheFile)) {
 
-                        ToXMLContentHandler historyHandler = new ToXMLContentHandler(tmpHistoryFile, "UTF-8"); //$NON-NLS-1$
+                        ToXMLContentHandler historyHandler = new ToXMLContentHandler(tmpHistoryFile, "UTF-8");
                         Metadata historyMetadata = new Metadata();
                         historyMetadata.add(StandardParser.INDEXER_CONTENT_TYPE, EDGE_HISTORY.toString());
-                        historyMetadata.add(TikaCoreProperties.RESOURCE_NAME_KEY, "Edge History " + ec.getTableName()); // $NON-NLS-1$
+                        historyMetadata.add(TikaCoreProperties.RESOURCE_NAME_KEY, "Edge History " + ec.getTableName());
                         historyMetadata.add(ExtraProperties.ITEM_VIRTUAL_ID, String.valueOf(virtualId));
-                        historyMetadata.set(BasicProps.HASCHILD, "true"); //$NON-NLS-1$
+                        historyMetadata.set(BasicProps.HASCHILD, "true");
                         historyMetadata.set(ExtraProperties.DECODED_DATA, Boolean.TRUE.toString());
 
                         parseEdgeHistory(historyHandler, historyMetadata, context, ec);
@@ -175,7 +175,7 @@ public class EdgeWebCacheParser extends AbstractParser {
                         Metadata metadataHistory = new Metadata();
 
                         metadataHistory.add(StandardParser.INDEXER_CONTENT_TYPE, EDGE_HISTORY_REG.toString());
-                        metadataHistory.add(TikaCoreProperties.RESOURCE_NAME_KEY, "Edge History Entry " + i); //$NON-NLS-1$
+                        metadataHistory.add(TikaCoreProperties.RESOURCE_NAME_KEY, "Edge History Entry " + i);
                         metadataHistory.set(TikaCoreProperties.CREATED, ev.getCreationDate());
                         metadataHistory.set(TikaCoreProperties.MODIFIED, ev.getModifiedDate());
                         metadataHistory.set(ExtraProperties.ACCESSED, ev.getAccessedDate());
@@ -195,7 +195,7 @@ public class EdgeWebCacheParser extends AbstractParser {
             }
         } catch (Exception e) {
             genericParser.parse(tis, handler, metadata, context);
-            throw new TikaException(this.getClass().getSimpleName() + " exception", e); //$NON-NLS-1$
+            throw new TikaException(this.getClass().getSimpleName() + " exception", e);
 
         } finally {
             tmp.close();
@@ -214,68 +214,68 @@ public class EdgeWebCacheParser extends AbstractParser {
             xHandler = new XHTMLContentHandler(handler, metadata);
             xHandler.startDocument();
 
-            xHandler.startElement("head"); //$NON-NLS-1$
-            xHandler.startElement("style"); //$NON-NLS-1$
-            xHandler.characters("table {border-collapse: collapse;} table, td, th {border: 1px solid black;}"); //$NON-NLS-1$
-            xHandler.endElement("style"); //$NON-NLS-1$
-            xHandler.endElement("head"); //$NON-NLS-1$
+            xHandler.startElement("head");
+            xHandler.startElement("style");
+            xHandler.characters("table {border-collapse: collapse;} table, td, th {border: 1px solid black;}");
+            xHandler.endElement("style");
+            xHandler.endElement("head");
 
-            xHandler.startElement("h2 align=center"); //$NON-NLS-1$
-            xHandler.characters("Edge Visited Sites History"); //$NON-NLS-1$
-            xHandler.endElement("h2"); //$NON-NLS-1$
-            xHandler.startElement("br"); //$NON-NLS-1$
-            xHandler.startElement("br"); //$NON-NLS-1$
+            xHandler.startElement("h2 align=center");
+            xHandler.characters("Edge Visited Sites History");
+            xHandler.endElement("h2");
+            xHandler.startElement("br");
+            xHandler.startElement("br");
 
-            xHandler.startElement("table"); //$NON-NLS-1$
+            xHandler.startElement("table");
 
-            xHandler.startElement("tr"); //$NON-NLS-1$
+            xHandler.startElement("tr");
 
-            xHandler.startElement("th"); //$NON-NLS-1$
-            xHandler.characters(""); //$NON-NLS-1$
-            xHandler.endElement("th"); //$NON-NLS-1$
+            xHandler.startElement("th");
+            xHandler.characters("");
+            xHandler.endElement("th");
 
-            xHandler.startElement("th"); //$NON-NLS-1$
-            xHandler.characters("VISIT COUNT"); //$NON-NLS-1$
-            xHandler.endElement("th"); //$NON-NLS-1$
+            xHandler.startElement("th");
+            xHandler.characters("VISIT COUNT");
+            xHandler.endElement("th");
 
-            xHandler.startElement("th"); //$NON-NLS-1$
-            xHandler.characters("LAST VISIT DATE (UTC)"); //$NON-NLS-1$
-            xHandler.endElement("th"); //$NON-NLS-1$
+            xHandler.startElement("th");
+            xHandler.characters("LAST VISIT DATE (UTC)");
+            xHandler.endElement("th");
 
-            xHandler.startElement("th"); //$NON-NLS-1$
-            xHandler.characters("URL"); //$NON-NLS-1$
-            xHandler.endElement("th"); //$NON-NLS-1$
+            xHandler.startElement("th");
+            xHandler.characters("URL");
+            xHandler.endElement("th");
 
-            xHandler.endElement("tr"); //$NON-NLS-1$
+            xHandler.endElement("tr");
 
             int i = 1;
 
             for (EdgeVisit e : edgeHistory) {
 
-                xHandler.startElement("tr"); //$NON-NLS-1$
+                xHandler.startElement("tr");
 
-                xHandler.startElement("td"); //$NON-NLS-1$
+                xHandler.startElement("td");
                 xHandler.characters(Integer.toString(i));
-                xHandler.endElement("td"); //$NON-NLS-1$
+                xHandler.endElement("td");
 
-                xHandler.startElement("td"); //$NON-NLS-1$
+                xHandler.startElement("td");
                 xHandler.characters(Long.toString(e.getAccessCount()));
-                xHandler.endElement("td"); //$NON-NLS-1$
+                xHandler.endElement("td");
 
-                xHandler.startElement("td"); //$NON-NLS-1$
+                xHandler.startElement("td");
                 xHandler.characters(e.getAccessedDateAsString());
-                xHandler.endElement("td"); //$NON-NLS-1$
+                xHandler.endElement("td");
 
-                xHandler.startElement("td"); //$NON-NLS-1$
+                xHandler.startElement("td");
                 xHandler.characters(e.getUrl());
-                xHandler.endElement("td"); //$NON-NLS-1$
+                xHandler.endElement("td");
 
-                xHandler.endElement("tr"); //$NON-NLS-1$
+                xHandler.endElement("tr");
 
                 i++;
             }
 
-            xHandler.endElement("table"); //$NON-NLS-1$
+            xHandler.endElement("table");
 
             xHandler.endDocument();
 

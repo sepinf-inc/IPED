@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
-	<parent>
+    <parent>
         <groupId>iped</groupId>
         <artifactId>iped-parent</artifactId>
         <version>4.4.0-SNAPSHOT</version>
@@ -11,8 +11,8 @@
     <packaging>jar</packaging>
 
     <properties>
-    	<release.dir>${project.parent.build.directory}/release/iped-${project.version}</release.dir>
-    	<parent.root>${resources.dir}/../..</parent.root>
+        <release.dir>${project.parent.build.directory}/release/iped-${project.version}</release.dir>
+        <parent.root>${resources.dir}/../..</parent.root>
         <!-- Bundled Windows JRE (Liberica Full). New releases: https://github.com/bell-sw/Liberica/releases
              To upgrade, set the release <version>+<build> and the SHA-256 of
              bellsoft-jre<version>+<build>-windows-amd64-full.zip -->
@@ -42,11 +42,11 @@
             <artifactId>iped-bfac</artifactId>
             <version>${project.version}</version>
         </dependency>
-      	<dependency>
-          <groupId>com.beust</groupId>
-          <artifactId>jcommander</artifactId>
-          <version>1.72</version>
-      	</dependency>
+        <dependency>
+            <groupId>com.beust</groupId>
+            <artifactId>jcommander</artifactId>
+            <version>1.72</version>
+        </dependency>
         <dependency>
             <groupId>org.dockingframes</groupId>
             <artifactId>docking-frames-common</artifactId>
@@ -57,17 +57,17 @@
             <artifactId>kharon</artifactId>
             <version>0.1.6</version>
         </dependency>
-		<!-- https://mvnrepository.com/artifact/com.toedter/jcalendar -->
-		<dependency>
-		    <groupId>com.toedter</groupId>
-		    <artifactId>jcalendar</artifactId>
-		    <version>1.4</version>
-		</dependency>
-		<dependency>
-	  		<groupId>com.github.sepinf-inc</groupId>
-	  		<artifactId>jfreechartextensions</artifactId>
-	  		<version>5d6b903557dac49a925a7a62d5c6592bd07482c5</version>
-	  	</dependency>
+        <!-- https://mvnrepository.com/artifact/com.toedter/jcalendar -->
+        <dependency>
+            <groupId>com.toedter</groupId>
+            <artifactId>jcalendar</artifactId>
+            <version>1.4</version>
+        </dependency>
+        <dependency>
+            <groupId>com.github.sepinf-inc</groupId>
+            <artifactId>jfreechartextensions</artifactId>
+            <version>5d6b903557dac49a925a7a62d5c6592bd07482c5</version>
+        </dependency>
     </dependencies>
 
     <build>
@@ -263,7 +263,7 @@
                             </artifactItems>
                         </configuration>
                     </execution>
-                     <execution>
+                    <execution>
                         <id>copy-caffviewer</id>
                         <phase>package</phase>
                         <goals>
@@ -293,8 +293,8 @@
                             <artifactItems>
                                 <artifactItem>
                                     <groupId>edu.stanford.nlp</groupId>
-  									<artifactId>stanford-corenlp</artifactId>
-  									<version>3.8.0</version>
+                                    <artifactId>stanford-corenlp</artifactId>
+                                    <version>3.8.0</version>
                                     <type>jar</type>
                                     <overWrite>false</overWrite>
                                     <outputDirectory>${plugin.dir}</outputDirectory>
@@ -312,8 +312,8 @@
                             <artifactItems>
                                 <artifactItem>
                                     <groupId>net.sf</groupId>
-    								<artifactId>java-dbx</artifactId>
-    								<version>${java.dbx.version}</version>
+                                    <artifactId>java-dbx</artifactId>
+                                    <version>${java.dbx.version}</version>
                                     <type>jar</type>
                                     <overWrite>false</overWrite>
                                     <outputDirectory>${plugin.dir}</outputDirectory>
@@ -331,8 +331,8 @@
                             <artifactItems>
                                 <artifactItem>
                                     <groupId>com.github.sepinf-inc.telegram-decoder</groupId>
-    								<artifactId>telegram-decoder-impl</artifactId>
-    								<version>${telegram.version}</version>
+                                    <artifactId>telegram-decoder-impl</artifactId>
+                                    <version>${telegram.version}</version>
                                     <type>jar</type>
                                     <overWrite>false</overWrite>
                                     <outputDirectory>${plugin.dir}</outputDirectory>
@@ -350,8 +350,8 @@
                             <artifactItems>
                                 <artifactItem>
                                     <groupId>yahoo</groupId>
-    								<artifactId>nsfw-keras</artifactId>
-    								<version>1.0.0</version>
+                                    <artifactId>nsfw-keras</artifactId>
+                                    <version>1.0.0</version>
                                     <type>h5</type>
                                     <overWrite>false</overWrite>
                                     <outputDirectory>${release.dir}/models</outputDirectory>
@@ -677,10 +677,10 @@
                                 <resource>
                                     <directory>${parent.root}</directory>
                                     <includes>
-                						<include>LICENSE.txt</include>
-                						<include>ThirdParty.txt</include>
-                						<include>ReleaseNotes.txt</include>
-            						</includes>
+                                        <include>LICENSE.txt</include>
+                                        <include>ThirdParty.txt</include>
+                                        <include>ReleaseNotes.txt</include>
+                                    </includes>
                                 </resource>
                             </resources>
                         </configuration>

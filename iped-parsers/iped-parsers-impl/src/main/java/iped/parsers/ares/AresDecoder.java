@@ -24,20 +24,20 @@ public class AresDecoder {
             System.arraycopy(block, 0, aux, b.length, read);
             b = aux;
             if (b.length >= MAX_SIZE)
-                throw new IOException("File is too large"); //$NON-NLS-1$
+                throw new IOException("File is too large");
         }
 
         if (b.length < 23)
             return null;
 
         String signature = toStr(b, 0, 14);
-        if (signature.equals("__ARESDB1.02H_")) { //$NON-NLS-1$
+        if (signature.equals("__ARESDB1.02H_")) {
             parseShareH(b, l);
-        } else if (signature.equals("__ARESDB1.04L_")) { //$NON-NLS-1$
+        } else if (signature.equals("__ARESDB1.04L_")) {
             parseShareL(b, l);
         } else {
             System.err.println(
-                    "Incorrect Signature: no '__ARESDB1.02H_' (ShareH.dat) neighter '__ARESDB1.04L_' (ShareL.dat)."); //$NON-NLS-1$
+                    "Incorrect Signature: no '__ARESDB1.02H_' (ShareH.dat) neighter '__ARESDB1.04L_' (ShareL.dat).");
             l = null;
         }
 
@@ -202,6 +202,6 @@ public class AresDecoder {
     private static final String toStr(byte[] b, int offset, int length) {
         if (offset + length >= b.length)
             return null;
-        return new String(b, offset, length, Charset.forName("UTF-8")); //$NON-NLS-1$
+        return new String(b, offset, length, Charset.forName("UTF-8"));
     }
 }

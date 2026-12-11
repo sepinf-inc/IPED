@@ -19,7 +19,7 @@ import iped.properties.MediaTypes;
 public class CategoryConfig extends AbstractTaskConfig<String> {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
 
@@ -75,7 +75,7 @@ public class CategoryConfig extends AbstractTaskConfig<String> {
 
         } while (type != null);
 
-        return ""; //$NON-NLS-1$
+        return "";
     }
 
     @Override

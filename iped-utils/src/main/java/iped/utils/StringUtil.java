@@ -55,7 +55,7 @@ public class StringUtil {
 
     /**
      * Checks if the given bytes contain non-ASCII content that is valid UTF-8.
-     * 
+     *
      * @param partialEnd
      *            if true, an incomplete multi-byte sequence at the end is accepted
      *            (useful when checking just the beginning of a larger content).

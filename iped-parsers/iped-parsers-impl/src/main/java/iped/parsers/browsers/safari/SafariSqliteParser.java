@@ -42,25 +42,25 @@ import iped.utils.EmptyInputStream;
  * http://2016.padjo.org/tutorials/sqlite-your-browser-history/
  * https://stackoverflow.com/questions/34167003/what-format-is-the-safari-history-db-history-visits-visit-time-in
  * http://az4n6.blogspot.com/2014/07/safari-and-iphone-internet-history.html
- * 
+ *
  * @author Paulo César Herrmann Wanner <herrmann.pchw@pf.gov.br>
  */
 public class SafariSqliteParser extends AbstractSqliteBrowserParser {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
 
-    public static final MediaType SAFARI_SQLITE = MediaType.application("x-safari-sqlite"); //$NON-NLS-1$
+    public static final MediaType SAFARI_SQLITE = MediaType.application("x-safari-sqlite");
 
-    public static final MediaType SAFARI_HISTORY = MediaType.application("x-safari-history"); //$NON-NLS-1$
+    public static final MediaType SAFARI_HISTORY = MediaType.application("x-safari-history");
 
-    public static final MediaType SAFARI_HISTORY_REG = MediaType.application("x-safari-history-registry"); //$NON-NLS-1$
+    public static final MediaType SAFARI_HISTORY_REG = MediaType.application("x-safari-history-registry");
 
-    public static final MediaType SAFARI_DOWNLOADS = MediaType.application("x-safari-downloads"); //$NON-NLS-1$
+    public static final MediaType SAFARI_DOWNLOADS = MediaType.application("x-safari-downloads");
 
-    public static final MediaType SAFARI_DOWNLOADS_REG = MediaType.application("x-safari-downloads-registry"); //$NON-NLS-1$
+    public static final MediaType SAFARI_DOWNLOADS_REG = MediaType.application("x-safari-downloads-registry");
 
     private static Set<MediaType> SUPPORTED_TYPES = MediaType.set(SAFARI_SQLITE);
 
@@ -91,12 +91,12 @@ public class SafariSqliteParser extends AbstractSqliteBrowserParser {
             if (extractor.shouldParseEmbedded(metadata)) {
                 try (FileOutputStream tmpHistoryFile = new FileOutputStream(historyFile)) {
 
-                    ToXMLContentHandler historyHandler = new ToXMLContentHandler(tmpHistoryFile, "UTF-8"); //$NON-NLS-1$
+                    ToXMLContentHandler historyHandler = new ToXMLContentHandler(tmpHistoryFile, "UTF-8");
                     Metadata historyMetadata = new Metadata();
                     historyMetadata.add(StandardParser.INDEXER_CONTENT_TYPE, SAFARI_HISTORY.toString());
-                    historyMetadata.add(TikaCoreProperties.RESOURCE_NAME_KEY, "Safari History"); //$NON-NLS-1$
+                    historyMetadata.add(TikaCoreProperties.RESOURCE_NAME_KEY, "Safari History");
                     historyMetadata.add(ExtraProperties.ITEM_VIRTUAL_ID, String.valueOf(1));
-                    historyMetadata.set(BasicProps.HASCHILD, "true"); //$NON-NLS-1$
+                    historyMetadata.set(BasicProps.HASCHILD, "true");
                     historyMetadata.set(ExtraProperties.DECODED_DATA, Boolean.TRUE.toString());
 
                     parseSafariResumedHistory(historyHandler, historyMetadata, context, resumedHistory);
@@ -117,7 +117,7 @@ public class SafariSqliteParser extends AbstractSqliteBrowserParser {
                     Metadata metadataHistory = new Metadata();
 
                     metadataHistory.add(StandardParser.INDEXER_CONTENT_TYPE, SAFARI_HISTORY_REG.toString());
-                    metadataHistory.add(TikaCoreProperties.RESOURCE_NAME_KEY, "Safari History Entry " + i); //$NON-NLS-1$
+                    metadataHistory.add(TikaCoreProperties.RESOURCE_NAME_KEY, "Safari History Entry " + i);
                     metadataHistory.add(TikaCoreProperties.TITLE, h.getTitle());
                     metadataHistory.set(ExtraProperties.ACCESSED, h.getVisitDate());
                     metadataHistory.set(ExtraProperties.VISIT_DATE, h.getVisitDate());
@@ -131,7 +131,7 @@ public class SafariSqliteParser extends AbstractSqliteBrowserParser {
             }
         } catch (Exception e) {
             sqliteParser.parse(tis, handler, metadata, context);
-            throw new TikaException("SQLite parsing exception", e); //$NON-NLS-1$
+            throw new TikaException("SQLite parsing exception", e);
         } finally {
             tmp.close();
         }
@@ -148,76 +148,76 @@ public class SafariSqliteParser extends AbstractSqliteBrowserParser {
             xHandler = new XHTMLContentHandler(handler, metadata);
             xHandler.startDocument();
 
-            xHandler.startElement("head"); //$NON-NLS-1$
-            xHandler.startElement("style"); //$NON-NLS-1$
-            xHandler.characters("table {border-collapse: collapse;} table, td, th {border: 1px solid black;}"); //$NON-NLS-1$
-            xHandler.endElement("style"); //$NON-NLS-1$
-            xHandler.endElement("head"); //$NON-NLS-1$
+            xHandler.startElement("head");
+            xHandler.startElement("style");
+            xHandler.characters("table {border-collapse: collapse;} table, td, th {border: 1px solid black;}");
+            xHandler.endElement("style");
+            xHandler.endElement("head");
 
-            xHandler.startElement("h2 align=center"); //$NON-NLS-1$
-            xHandler.characters("Safari Visited Sites Resumed History"); //$NON-NLS-1$
-            xHandler.endElement("h2"); //$NON-NLS-1$
-            xHandler.startElement("br"); //$NON-NLS-1$
-            xHandler.startElement("br"); //$NON-NLS-1$
+            xHandler.startElement("h2 align=center");
+            xHandler.characters("Safari Visited Sites Resumed History");
+            xHandler.endElement("h2");
+            xHandler.startElement("br");
+            xHandler.startElement("br");
 
-            xHandler.startElement("table"); //$NON-NLS-1$
+            xHandler.startElement("table");
 
-            xHandler.startElement("tr"); //$NON-NLS-1$
+            xHandler.startElement("tr");
 
-            xHandler.startElement("th"); //$NON-NLS-1$
-            xHandler.characters(""); //$NON-NLS-1$
-            xHandler.endElement("th"); //$NON-NLS-1$
+            xHandler.startElement("th");
+            xHandler.characters("");
+            xHandler.endElement("th");
 
-            xHandler.startElement("th"); //$NON-NLS-1$
-            xHandler.characters("TITLE"); //$NON-NLS-1$
-            xHandler.endElement("th"); //$NON-NLS-1$
+            xHandler.startElement("th");
+            xHandler.characters("TITLE");
+            xHandler.endElement("th");
 
-            xHandler.startElement("th"); //$NON-NLS-1$
-            xHandler.characters("VISIT COUNT"); //$NON-NLS-1$
-            xHandler.endElement("th"); //$NON-NLS-1$
+            xHandler.startElement("th");
+            xHandler.characters("VISIT COUNT");
+            xHandler.endElement("th");
 
-            xHandler.startElement("th"); //$NON-NLS-1$
-            xHandler.characters("LAST VISIT DATE (UTC)"); //$NON-NLS-1$
-            xHandler.endElement("th"); //$NON-NLS-1$
+            xHandler.startElement("th");
+            xHandler.characters("LAST VISIT DATE (UTC)");
+            xHandler.endElement("th");
 
-            xHandler.startElement("th"); //$NON-NLS-1$
-            xHandler.characters("URL"); //$NON-NLS-1$
-            xHandler.endElement("th"); //$NON-NLS-1$
+            xHandler.startElement("th");
+            xHandler.characters("URL");
+            xHandler.endElement("th");
 
-            xHandler.endElement("tr"); //$NON-NLS-1$
+            xHandler.endElement("tr");
 
             int i = 1;
 
             for (SafariResumedVisit h : resumedHistory) {
 
-                xHandler.startElement("tr"); //$NON-NLS-1$
+                xHandler.startElement("tr");
 
-                xHandler.startElement("td"); //$NON-NLS-1$
+                xHandler.startElement("td");
                 xHandler.characters(Integer.toString(i));
-                xHandler.endElement("td"); //$NON-NLS-1$
+                xHandler.endElement("td");
 
-                xHandler.startElement("td"); //$NON-NLS-1$
+                xHandler.startElement("td");
                 xHandler.characters(h.getTitle());
-                xHandler.endElement("td"); //$NON-NLS-1$
+                xHandler.endElement("td");
 
-                xHandler.startElement("td"); //$NON-NLS-1$
+                xHandler.startElement("td");
                 xHandler.characters(Long.toString(h.getVisitCount()));
-                xHandler.endElement("td"); //$NON-NLS-1$
+                xHandler.endElement("td");
 
-                xHandler.startElement("td"); //$NON-NLS-1$
+                xHandler.startElement("td");
                 xHandler.characters(h.getLastVisitDateAsString());
-                xHandler.endElement("td"); //$NON-NLS-1$
+                xHandler.endElement("td");
 
-                xHandler.startElement("td"); //$NON-NLS-1$
+                xHandler.startElement("td");
                 xHandler.characters(h.getUrl());
-                xHandler.endElement("td"); //$NON-NLS-1$
+                xHandler.endElement("td");
 
-                xHandler.endElement("tr"); //$NON-NLS-1$
+                xHandler.endElement("tr");
 
                 i++;
             }
 
-            xHandler.endElement("table"); //$NON-NLS-1$
+            xHandler.endElement("table");
 
             xHandler.endDocument();
 
@@ -240,10 +240,10 @@ public class SafariSqliteParser extends AbstractSqliteBrowserParser {
             // 2001-01-01 00:00:00)
             // https://stackoverflow.com/questions/34167003/what-format-is-the-safari-history-db-history-visits-visit-time-in
             // java Date use epoch time in milliseconds
-            String sql = "SELECT history_items.id, title, history_items.url, history_items.visit_count, ((latest + 978307200)*1000) " //$NON-NLS-1$
-                    + "FROM history_items " //$NON-NLS-1$
-                    + "INNER JOIN (SELECT history_item, title, MAX(visit_time) AS latest FROM history_visits GROUP BY history_item) " //$NON-NLS-1$
-                    + "ON history_items.id = history_item ORDER BY history_items.visit_count DESC"; //$NON-NLS-1$
+            String sql = "SELECT history_items.id, title, history_items.url, history_items.visit_count, ((latest + 978307200)*1000) "
+                    + "FROM history_items "
+                    + "INNER JOIN (SELECT history_item, title, MAX(visit_time) AS latest FROM history_visits GROUP BY history_item) "
+                    + "ON history_items.id = history_item ORDER BY history_items.visit_count DESC";
 
             LOGGER.info("SQL Query: " + sql);
             ResultSet rs = st.executeQuery(sql);
@@ -284,11 +284,11 @@ public class SafariSqliteParser extends AbstractSqliteBrowserParser {
             // 2001-01-01 00:00:00)
             // https://stackoverflow.com/questions/34167003/what-format-is-the-safari-history-db-history-visits-visit-time-in
             // java Date use epoch time in milliseconds
-            String sql = "SELECT history_visits.id, title, ((visit_time + 978307200)*1000), url " //$NON-NLS-1$
-                    + "FROM history_visits " //$NON-NLS-1$
-                    + "INNER JOIN history_items " //$NON-NLS-1$
-                    + "ON history_items.id = history_visits.history_item " //$NON-NLS-1$
-                    + "ORDER BY visit_time"; //$NON-NLS-1$
+            String sql = "SELECT history_visits.id, title, ((visit_time + 978307200)*1000), url "
+                    + "FROM history_visits "
+                    + "INNER JOIN history_items "
+                    + "ON history_items.id = history_visits.history_item "
+                    + "ORDER BY visit_time";
             ResultSet rs = st.executeQuery(sql);
 
             while (rs.next()) {

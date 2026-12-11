@@ -1,6 +1,6 @@
 /*
  * Copyright 2015-2015, Fabio Melo Pfeifer
- * 
+ *
  * This file is part of Indexador e Processador de Evidencias Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -33,7 +33,7 @@ class XMLElement extends ShareazaEntity {
     private String value;
 
     public XMLElement() {
-        super("XMLElement"); //$NON-NLS-1$
+        super("XMLElement");
     }
 
     @Override
@@ -65,18 +65,18 @@ class XMLElement extends ShareazaEntity {
         f.incIdent();
         if (name != null && name.length() > 0) {
             if (!inXml) {
-                f.out("XML Data"); //$NON-NLS-1$
+                f.out("XML Data");
             }
             StringBuilder strElem = new StringBuilder();
-            strElem.append("<").append(name); //$NON-NLS-1$
+            strElem.append("<").append(name);
             for (XMLAttribute attr : attributes) {
-                strElem.append(" ").append(attr.getName()).append("=\"").append(attr.getValue()).append("\""); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+                strElem.append(" ").append(attr.getName()).append("=\"").append(attr.getValue()).append("\"");
             }
             if ((value == null || value.length() == 0) && elements.isEmpty()) {
-                strElem.append("/>"); //$NON-NLS-1$
+                strElem.append("/>");
                 f.out(strElem.toString());
             } else {
-                strElem.append(">"); //$NON-NLS-1$
+                strElem.append(">");
                 f.out(strElem.toString());
                 if (value != null && value.length() > 0) {
                     f.out(value);
@@ -86,7 +86,7 @@ class XMLElement extends ShareazaEntity {
                         el.write(f, true);
                     }
                 }
-                f.out("</" + name + ">"); //$NON-NLS-1$ //$NON-NLS-2$
+                f.out("</" + name + ">");
                 ;
             }
         }

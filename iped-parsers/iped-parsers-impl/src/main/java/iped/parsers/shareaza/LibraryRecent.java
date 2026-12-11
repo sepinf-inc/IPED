@@ -1,6 +1,6 @@
 /*
  * Copyright 2015-2015, Fabio Melo Pfeifer
- * 
+ *
  * This file is part of Indexador e Processador de Evidencias Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -29,7 +29,7 @@ class LibraryRecent extends ShareazaEntity {
     private long index;
 
     public LibraryRecent() {
-        super("LIBRARY RECENT"); //$NON-NLS-1$
+        super("LIBRARY RECENT");
     }
 
     @Override
@@ -40,8 +40,8 @@ class LibraryRecent extends ShareazaEntity {
 
     @Override
     protected void writeImpl(ShareazaOutputGenerator f) {
-        f.out("Time: " + time); //$NON-NLS-1$
-        f.out("Index: " + index); //$NON-NLS-1$
+        f.out("Time: " + time);
+        f.out("Index: " + index);
     }
 
 }

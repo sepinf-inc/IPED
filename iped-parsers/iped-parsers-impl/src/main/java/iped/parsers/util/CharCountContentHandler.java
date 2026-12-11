@@ -1,6 +1,6 @@
 /*
  * Copyright 2012-2014, Luis Filipe da Cruz Nassif
- * 
+ *
  * This file is part of Indexador e Processador de Evidências Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -24,7 +24,7 @@ import org.xml.sax.SAXException;
 
 /**
  * ContentHandler usado para contar o número de caracteres recebidos.
- * 
+ *
  * @author Nassif
  *
  */

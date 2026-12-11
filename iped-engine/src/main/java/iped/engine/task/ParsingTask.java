@@ -1,6 +1,6 @@
 /*
  * Copyright 2012-2014, Luis Filipe da Cruz Nassif
- * 
+ *
  * This file is part of Indexador e Processador de Evidências Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -141,12 +141,12 @@ public class ParsingTask extends ThumbTask implements EmbeddedDocumentExtractor 
 
     private static Logger LOGGER = LoggerFactory.getLogger(ParsingTask.class);
 
-    public static final String ENCRYPTED = "encrypted"; //$NON-NLS-1$
-    public static final String HAS_SUBITEM = "hasSubitem"; //$NON-NLS-1$
-    public static final String NUM_SUBITEMS = "numSubItems"; //$NON-NLS-1$
+    public static final String ENCRYPTED = "encrypted";
+    public static final String HAS_SUBITEM = "hasSubitem";
+    public static final String NUM_SUBITEMS = "numSubItems";
 
     private static final int MAX_SUBITEM_DEPTH = 100;
-    private static final String SUBITEM_DEPTH = "subitemDepth"; //$NON-NLS-1$
+    private static final String SUBITEM_DEPTH = "subitemDepth";
 
     private static final String PARENT_CONTAINER_HASH = "PARENT_CONTAINER_HASH";
 
@@ -239,7 +239,7 @@ public class ParsingTask extends ThumbTask implements EmbeddedDocumentExtractor 
         }
 
         // Tratamento p/ acentos de subitens de ZIP
-        context.set(ArchiveStreamFactory.class, new ArchiveStreamFactory("Cp850")); //$NON-NLS-1$
+        context.set(ArchiveStreamFactory.class, new ArchiveStreamFactory("Cp850"));
         // Indexa conteudo de todos os elementos de HTMLs, como script, etc
         context.set(HtmlMapper.class, IdentityHtmlMapper.INSTANCE);
 
@@ -278,7 +278,7 @@ public class ParsingTask extends ThumbTask implements EmbeddedDocumentExtractor 
             metadata.set(StandardParser.INDEXER_CONTENT_TYPE, evidence.getMediaType().toString());
         }
         if (evidence.isTimedOut()) {
-            metadata.set(StandardParser.INDEXER_TIMEOUT, "true"); //$NON-NLS-1$
+            metadata.set(StandardParser.INDEXER_TIMEOUT, "true");
         }
     }
 
@@ -369,7 +369,7 @@ public class ParsingTask extends ThumbTask implements EmbeddedDocumentExtractor 
             tis = evidence.getTikaStream();
 
         } catch (IOException e) {
-            LOGGER.warn("{} Error opening: {} {}", Thread.currentThread().getName(), evidence.getPath(), e.toString()); //$NON-NLS-1$
+            LOGGER.warn("{} Error opening: {} {}", Thread.currentThread().getName(), evidence.getPath(), e.toString());
             return;
         }
 
@@ -410,7 +410,7 @@ public class ParsingTask extends ThumbTask implements EmbeddedDocumentExtractor 
 
         } catch (IOException e) {
             if (e.toString().contains("Write end dead"))
-                LOGGER.error("{} Parsing thread ended without closing pipedWriter {} ({} bytes)", //$NON-NLS-1$
+                LOGGER.error("{} Parsing thread ended without closing pipedWriter {} ({} bytes)",
                         Thread.currentThread().getName(), evidence.getPath(), evidence.getLength());
             else
                 throw e;
@@ -430,7 +430,7 @@ public class ParsingTask extends ThumbTask implements EmbeddedDocumentExtractor 
         // Ajusta metadados:
         Metadata metadata = evidence.getMetadata();
         if (metadata.get(StandardParser.ENCRYPTED_DOCUMENT) != null) {
-            evidence.setExtraAttribute(ParsingTask.ENCRYPTED, "true"); //$NON-NLS-1$
+            evidence.setExtraAttribute(ParsingTask.ENCRYPTED, "true");
             metadata.remove(StandardParser.ENCRYPTED_DOCUMENT);
         }
 
@@ -488,7 +488,7 @@ public class ParsingTask extends ThumbTask implements EmbeddedDocumentExtractor 
         if (evidence != null && !MetadataUtil.isHtmlMediaType(evidence.getMediaType())
                 && MetadataUtil.isHtmlSubType(evidence.getMediaType())) {
             String type = subitemMeta == null ? null : subitemMeta.get(Metadata.CONTENT_TYPE);
-            if (type != null && type.startsWith("image")) //$NON-NLS-1$
+            if (type != null && type.startsWith("image"))
                 return false;
         }
         return true;
@@ -539,9 +539,9 @@ public class ParsingTask extends ThumbTask implements EmbeddedDocumentExtractor 
 
             if (parentInfo.getId() != evidence.getId()) {
                 parentPath = parentInfo.getPath();
-                subitemPath = parentPath + "/" + name; //$NON-NLS-1$
+                subitemPath = parentPath + "/" + name;
             } else {
-                subitemPath = parentPath + ">>" + name; //$NON-NLS-1$
+                subitemPath = parentPath + ">>" + name;
             }
 
             Item subItem = new Item();
@@ -552,8 +552,8 @@ public class ParsingTask extends ThumbTask implements EmbeddedDocumentExtractor 
             subItem.setExtraAttribute(IndexItem.PARENT_TRACK_ID, parentInfo.getTrackId());
             subItem.setExtraAttribute(IndexItem.CONTAINER_TRACK_ID, Util.getTrackID(evidence));
 
-            String embeddedPath = subitemPath.replace(firstParentPath + ">>", ""); //$NON-NLS-1$ //$NON-NLS-2$
-            char[] nameChars = (embeddedPath + "\n\n").toCharArray(); //$NON-NLS-1$
+            String embeddedPath = subitemPath.replace(firstParentPath + ">>", "");
+            char[] nameChars = (embeddedPath + "\n\n").toCharArray();
             handler.characters(nameChars, 0, nameChars.length);
 
             if (!extractEmbedded) {
@@ -565,7 +565,7 @@ public class ParsingTask extends ThumbTask implements EmbeddedDocumentExtractor 
                 depth = 0;
             if (++depth > MAX_SUBITEM_DEPTH) {
                 throw new ZipBombException(
-                        "Max subitem depth of " + MAX_SUBITEM_DEPTH + " reached, possible zip bomb detected."); //$NON-NLS-1$ //$NON-NLS-2$
+                        "Max subitem depth of " + MAX_SUBITEM_DEPTH + " reached, possible zip bomb detected.");
             }
             subItem.setExtraAttribute(SUBITEM_DEPTH, depth);
 
@@ -595,7 +595,7 @@ public class ParsingTask extends ThumbTask implements EmbeddedDocumentExtractor 
 
             subItem.setName(name);
             if (hasTitle) {
-                subItem.setExtension(""); //$NON-NLS-1$
+                subItem.setExtension("");
             }
 
             subItem.setParent(parentInfo);
@@ -619,7 +619,7 @@ public class ParsingTask extends ThumbTask implements EmbeddedDocumentExtractor 
                 subItem.setHasChildren(true);
 
             // indica se o conteiner tem subitens (mais específico que filhos genéricos)
-            evidence.setExtraAttribute(HAS_SUBITEM, "true"); //$NON-NLS-1$
+            evidence.setExtraAttribute(HAS_SUBITEM, "true");
 
             if (Boolean.valueOf(metadata.get(ExtraProperties.EMBEDDED_FOLDER))) {
                 subItem.setIsDir(true);
@@ -707,11 +707,11 @@ public class ParsingTask extends ThumbTask implements EmbeddedDocumentExtractor 
         } catch (SAXException e) {
             // TODO Provavelmente PipedReader foi interrompido, interrompemos
             // aqui tb, deve ser melhorado...
-            if (e.toString().contains("Error writing")) { //$NON-NLS-1$
+            if (e.toString().contains("Error writing")) {
                 Thread.currentThread().interrupt();
             }
 
-            LOGGER.warn("{} SAX error while extracting subitem {}\t\t{}", Thread.currentThread().getName(), subitemPath, //$NON-NLS-1$
+            LOGGER.warn("{} SAX error while extracting subitem {}\t\t{}", Thread.currentThread().getName(), subitemPath,
                     e.toString());
             LOGGER.debug("SAX error extracting subitem " + subitemPath, (Throwable) e);
 
@@ -719,7 +719,7 @@ public class ParsingTask extends ThumbTask implements EmbeddedDocumentExtractor 
             throw e;
 
         } catch (Exception e) {
-            LOGGER.warn("{} Error while extracting subitem {}\t\t{}", Thread.currentThread().getName(), subitemPath, //$NON-NLS-1$
+            LOGGER.warn("{} Error while extracting subitem {}\t\t{}", Thread.currentThread().getName(), subitemPath,
                     e.toString());
             LOGGER.debug("Error extracting subitem " + subitemPath, (Throwable) e);
 
@@ -834,13 +834,13 @@ public class ParsingTask extends ThumbTask implements EmbeddedDocumentExtractor 
         System.setProperty(PythonParser.PYTHON_PARSERS_FOLDER, appRoot + "/scripts/parsers");
 
         if (System.getProperty("os.name").toLowerCase().startsWith("windows")) {
-            System.setProperty(OCRParser.TOOL_PATH_PROP, appRoot + "/tools/tesseract"); //$NON-NLS-1$
-            System.setProperty(EDBParser.TOOL_PATH_PROP, appRoot + "/tools/esedbexport/"); //$NON-NLS-1$
-            System.setProperty(LibpffPSTParser.TOOL_PATH_PROP, appRoot + "/tools/pffexport/"); //$NON-NLS-1$
-            System.setProperty(IndexDatParser.TOOL_PATH_PROP, appRoot + "/tools/msiecfexport/"); //$NON-NLS-1$
+            System.setProperty(OCRParser.TOOL_PATH_PROP, appRoot + "/tools/tesseract");
+            System.setProperty(EDBParser.TOOL_PATH_PROP, appRoot + "/tools/esedbexport/");
+            System.setProperty(LibpffPSTParser.TOOL_PATH_PROP, appRoot + "/tools/pffexport/");
+            System.setProperty(IndexDatParser.TOOL_PATH_PROP, appRoot + "/tools/msiecfexport/");
         }
 
-        System.setProperty(RegRipperParser.TOOL_PATH_PROP, appRoot + "/tools/regripper/"); //$NON-NLS-1$
+        System.setProperty(RegRipperParser.TOOL_PATH_PROP, appRoot + "/tools/regripper/");
 
         OCRConfig ocrConfig = configurationManager.findObject(OCRConfig.class);
         setupOCROptions(ocrConfig);
@@ -871,7 +871,7 @@ public class ParsingTask extends ThumbTask implements EmbeddedDocumentExtractor 
     @Override
     public void finish() throws Exception {
         if (totalText != null) {
-            LOGGER.info("Total extracted text size: " + totalText.get()); //$NON-NLS-1$
+            LOGGER.info("Total extracted text size: " + totalText.get());
             WhatsAppParser.clearStaticResources();
         }
         totalText = null;

@@ -76,13 +76,13 @@ public class Chat {
     public String getTitle() {
         if (title == null) {
             if (isGroupChat()) {
-                title = "Threema Group"; //$NON-NLS-1$ //$NON-NLS-2$
+                title = "Threema Group";
                 if (getSubject() != null && !getSubject().isBlank()) {
-                    title += " - " + getSubject().strip(); //$NON-NLS-1$
+                    title += " - " + getSubject().strip();
                 }
             } else {
-                title = "Threema Chat"; //$NON-NLS-1$
-                title += " - " + contact.getFullId(); //$NON-NLS-1$
+                title = "Threema Chat";
+                title += " - " + contact.getFullId();
             }
         }
         return title;

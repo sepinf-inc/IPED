@@ -1,6 +1,6 @@
 /*
  * Copyright 2012-2014, Luis Filipe da Cruz Nassif
- * 
+ *
  * This file is part of Indexador e Processador de Evidências Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -124,21 +124,21 @@ public class IPEDSearcher implements IIPEDSearcher {
 
     public SearchResult searchFirst() throws IOException {
         if (ipedCase instanceof IPEDMultiSource)
-            throw new UnsupportedOperationException("Use multiSearch() method for IPEDMultiSource!"); //$NON-NLS-1$
+            throw new UnsupportedOperationException("Use multiSearch() method for IPEDMultiSource!");
 
         return luceneSearch().getFirstSearchResult(ipedCase);
     }
 
     public SearchResult search() throws IOException {
         if (ipedCase instanceof IPEDMultiSource)
-            throw new UnsupportedOperationException("Use multiSearch() method for IPEDMultiSource!"); //$NON-NLS-1$
+            throw new UnsupportedOperationException("Use multiSearch() method for IPEDMultiSource!");
 
         return luceneSearch().getSearchResult(ipedCase);
     }
 
     public MultiSearchResult multiSearch() throws IOException {
         if (!(ipedCase instanceof IPEDMultiSource))
-            throw new UnsupportedOperationException("Use search() method for only one IPEDSource!"); //$NON-NLS-1$
+            throw new UnsupportedOperationException("Use search() method for only one IPEDSource!");
 
         return MultiSearchResult.get((IPEDMultiSource) ipedCase, luceneSearch());
     }
@@ -182,7 +182,7 @@ public class IPEDSearcher implements IIPEDSearcher {
         } else {
             sort = new Sort(SortField.FIELD_DOC);
         }
-        
+
         int maxResults = MAX_SIZE_TO_SCORE;
         ScoreDoc[] scoreDocs = null;
         do {
@@ -198,7 +198,7 @@ public class IPEDSearcher implements IIPEDSearcher {
 
         return searchResult;
     }
-    
+
     public boolean hasDocId(int docId) {
         if (collector != null) {
             return collector.bits.get(docId);
@@ -209,7 +209,7 @@ public class IPEDSearcher implements IIPEDSearcher {
     private Query getNonTreeQuery(Query query) {
         BooleanQuery.Builder result = new BooleanQuery.Builder();
         result.add(query, Occur.MUST);
-        result.add(new TermQuery(new Term(IndexItem.TREENODE, "true")), Occur.MUST_NOT); //$NON-NLS-1$
+        result.add(new TermQuery(new Term(IndexItem.TREENODE, "true")), Occur.MUST_NOT);
         return result.build();
     }
 

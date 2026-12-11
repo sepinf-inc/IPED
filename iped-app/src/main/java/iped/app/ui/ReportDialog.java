@@ -53,57 +53,57 @@ public class ReportDialog implements ActionListener, TableModelListener {
 
     JDialog dialog = new JDialog(App.get());
     ReportInfoDialog caseInfo = new ReportInfoDialog(dialog);
-    JLabel top = new JLabel(Messages.getString("ReportDialog.ChooseLabel")); //$NON-NLS-1$
-    Object[] header = { Boolean.FALSE, Messages.getString("ReportDialog.TableHeader1"), //$NON-NLS-1$ //$NON-NLS-2$
-            Messages.getString("ReportDialog.TableHeader2") }; //$NON-NLS-1$
+    JLabel top = new JLabel(Messages.getString("ReportDialog.ChooseLabel"));
+    Object[] header = { Boolean.FALSE, Messages.getString("ReportDialog.TableHeader1"),
+            Messages.getString("ReportDialog.TableHeader2") };
     List<JCheckBox> checkboxes = new ArrayList<>();
     JPanel panel = new JPanel(new BorderLayout());
     JTable table;
     JScrollPane scrollPane;
     JTextField output = new JTextField();
     JTextField keywords = new JTextField();
-    JButton outButton = new JButton("..."); //$NON-NLS-1$
-    JButton infoButton = new JButton(Messages.getString("ReportDialog.FillInfo")); //$NON-NLS-1$
+    JButton outButton = new JButton("...");
+    JButton infoButton = new JButton(Messages.getString("ReportDialog.FillInfo"));
     JButton propertiesButton = new JButton(Messages.getString("ReportDialog.PropertiesButton"));
     JButton propertiesLabel = new JButton(Messages.getString("ReportDialog.PropertiesLabel"));
-    JButton keywordsButton = new JButton("..."); //$NON-NLS-1$
-    JButton generate = new JButton(Messages.getString("ReportDialog.Create")); //$NON-NLS-1$
-    JCheckBox noAttachs = new JCheckBox(Messages.getString("ReportDialog.NoAttachments")); //$NON-NLS-1$
-    JCheckBox noLinkedItems = new JCheckBox(Messages.getString("ReportDialog.noLinkedItems")); //$NON-NLS-1$
-    JCheckBox append = new JCheckBox(Messages.getString("ReportDialog.AddToReport")); //$NON-NLS-1$
+    JButton keywordsButton = new JButton("...");
+    JButton generate = new JButton(Messages.getString("ReportDialog.Create"));
+    JCheckBox noAttachs = new JCheckBox(Messages.getString("ReportDialog.NoAttachments"));
+    JCheckBox noLinkedItems = new JCheckBox(Messages.getString("ReportDialog.noLinkedItems"));
+    JCheckBox append = new JCheckBox(Messages.getString("ReportDialog.AddToReport"));
     JCheckBox selectAll = new JCheckBox();
 
     HashSet<String> noContent = new HashSet<>();
 
     public ReportDialog() {
 
-        dialog.setTitle(Messages.getString("ReportDialog.Title")); //$NON-NLS-1$
+        dialog.setTitle(Messages.getString("ReportDialog.Title"));
         dialog.setBounds(0, 0, 500, 500);
         dialog.setLocationRelativeTo(null);
 
         JPanel footer1 = new JPanel(new BorderLayout());
         footer1.setBorder(BorderFactory.createEmptyBorder(10, 0, 0, 0));
-        footer1.add(new JLabel(Messages.getString("ReportDialog.Output")), BorderLayout.NORTH); //$NON-NLS-1$
+        footer1.add(new JLabel(Messages.getString("ReportDialog.Output")), BorderLayout.NORTH);
         footer1.add(output, BorderLayout.CENTER);
         footer1.add(outButton, BorderLayout.EAST);
 
         JPanel footer2 = new JPanel(new BorderLayout());
         footer2.setBorder(BorderFactory.createEmptyBorder(10, 0, 0, 0));
-        footer2.add(new JLabel(Messages.getString("ReportDialog.CaseInfo")), BorderLayout.CENTER); //$NON-NLS-1$
+        footer2.add(new JLabel(Messages.getString("ReportDialog.CaseInfo")), BorderLayout.CENTER);
         JPanel bpanel = new JPanel(new BorderLayout());
         bpanel.add(infoButton, BorderLayout.WEST);
         footer2.add(bpanel, BorderLayout.SOUTH);
 
         JPanel propertiesFooter = new JPanel(new BorderLayout());
         propertiesFooter.setBorder(BorderFactory.createEmptyBorder(10, 0, 0, 0));
-        propertiesFooter.add(new JLabel(Messages.getString("ReportDialog.PropertiesLabel")), BorderLayout.CENTER); //$NON-NLS-1$
+        propertiesFooter.add(new JLabel(Messages.getString("ReportDialog.PropertiesLabel")), BorderLayout.CENTER);
         bpanel = new JPanel(new BorderLayout());
         bpanel.add(propertiesButton, BorderLayout.WEST);
         propertiesFooter.add(bpanel, BorderLayout.SOUTH);
 
         JPanel footer3 = new JPanel(new BorderLayout());
         footer3.setBorder(BorderFactory.createEmptyBorder(10, 0, 0, 0));
-        footer3.add(new JLabel(Messages.getString("ReportDialog.KeywordsFile")), BorderLayout.NORTH); //$NON-NLS-1$
+        footer3.add(new JLabel(Messages.getString("ReportDialog.KeywordsFile")), BorderLayout.NORTH);
         footer3.add(keywords, BorderLayout.CENTER);
         footer3.add(keywordsButton, BorderLayout.EAST);
 
@@ -245,7 +245,7 @@ public class ReportDialog implements ActionListener, TableModelListener {
         if (e.getSource() == infoButton) {
             caseInfo.setVisible(true);
         }
-        
+
         if (e.getSource() == propertiesButton) {
             ColumnsSelectReportUI.getInstance().setVisible();
         }
@@ -273,7 +273,7 @@ public class ReportDialog implements ActionListener, TableModelListener {
 
     private boolean isInputOK() {
         if (this.output.getText().trim().isEmpty()) {
-            JOptionPane.showMessageDialog(null, Messages.getString("ReportDialog.OutputRequired")); //$NON-NLS-1$
+            JOptionPane.showMessageDialog(null, Messages.getString("ReportDialog.OutputRequired"));
             return false;
         }
 
@@ -287,21 +287,21 @@ public class ReportDialog implements ActionListener, TableModelListener {
             caseInfo = this.caseInfo.getReportInfo().writeReportInfoFile().getAbsolutePath();
         } catch (IOException e1) {
             e1.printStackTrace();
-            JOptionPane.showMessageDialog(null, Messages.getString("ReportDialog.ReportError"), //$NON-NLS-1$
-                    Messages.getString("ReportDialog.ErrorTitle"), JOptionPane.ERROR_MESSAGE); //$NON-NLS-1$
+            JOptionPane.showMessageDialog(null, Messages.getString("ReportDialog.ReportError"),
+                    Messages.getString("ReportDialog.ErrorTitle"), JOptionPane.ERROR_MESSAGE);
             return;
         }
         String keywords = this.keywords.getText().trim();
         String output = this.output.getText().trim();
-        logger.info("Generating report to " + output); //$NON-NLS-1$
+        logger.info("Generating report to " + output);
 
         URL url = URLUtil.getURL(this.getClass());
         try {
             String classpath = new File(url.toURI()).getAbsolutePath();
-            if (!classpath.endsWith(".jar")) //$NON-NLS-1$
-                classpath = App.get().appCase.getAtomicSources().get(0).getModuleDir().getAbsolutePath() + File.separator + "lib" + File.separator + "iped-search-app.jar"; //$NON-NLS-1$ //$NON-NLS-2$
+            if (!classpath.endsWith(".jar"))
+                classpath = App.get().appCase.getAtomicSources().get(0).getModuleDir().getAbsolutePath() + File.separator + "lib" + File.separator + "iped-search-app.jar";
 
-            File input = File.createTempFile("report", ".iped"); //$NON-NLS-1$ //$NON-NLS-2$
+            File input = File.createTempFile("report", ".iped");
             App.get().appCase.getMultiBookmarks().saveState(input);
 
             List<String> cmd = new ArrayList<>();
@@ -310,26 +310,26 @@ public class ReportDialog implements ActionListener, TableModelListener {
                     "-o", output));
 
             if (!caseInfo.isEmpty())
-                cmd.addAll(Arrays.asList("-asap", caseInfo)); //$NON-NLS-1$
+                cmd.addAll(Arrays.asList("-asap", caseInfo));
 
             if (!keywords.isEmpty())
-                cmd.addAll(Arrays.asList("-l", keywords)); //$NON-NLS-1$
+                cmd.addAll(Arrays.asList("-l", keywords));
 
             if (noAttachs.isSelected())
-                cmd.add("--nopstattachs"); //$NON-NLS-1$
+                cmd.add("--nopstattachs");
 
             if (noLinkedItems.isSelected())
-                cmd.add(CmdLineArgsImpl.noLinkedItemsOption); // $NON-NLS-1$
+                cmd.add(CmdLineArgsImpl.noLinkedItemsOption);
 
             if (append.isSelected())
-                cmd.add("--append"); //$NON-NLS-1$
+                cmd.add("--append");
 
             for (String label : noContent) {
-                cmd.add("-nocontent"); //$NON-NLS-1$
+                cmd.add("-nocontent");
                 cmd.add(label);
             }
 
-            logger.info("Report command: " + cmd.toString()); //$NON-NLS-1$
+            logger.info("Report command: " + cmd.toString());
 
             ProcessBuilder pb = new ProcessBuilder(cmd);
             pb.redirectErrorStream(true);
@@ -356,10 +356,10 @@ public class ReportDialog implements ActionListener, TableModelListener {
 
                     int result = process.waitFor();
                     if (result == 0)
-                        JOptionPane.showMessageDialog(null, Messages.getString("ReportDialog.ReportFinished")); //$NON-NLS-1$
+                        JOptionPane.showMessageDialog(null, Messages.getString("ReportDialog.ReportFinished"));
                     else
-                        JOptionPane.showMessageDialog(null, Messages.getString("ReportDialog.ReportError"), //$NON-NLS-1$
-                                Messages.getString("ReportDialog.ErrorTitle"), JOptionPane.ERROR_MESSAGE); //$NON-NLS-1$
+                        JOptionPane.showMessageDialog(null, Messages.getString("ReportDialog.ReportError"),
+                                Messages.getString("ReportDialog.ErrorTitle"), JOptionPane.ERROR_MESSAGE);
 
                 } catch (Exception e) {
                     e.printStackTrace();
@@ -371,12 +371,12 @@ public class ReportDialog implements ActionListener, TableModelListener {
     private class AsapFileFilter extends FileFilter {
         @Override
         public boolean accept(File f) {
-            return f.isDirectory() || f.getName().toLowerCase().endsWith(".asap"); //$NON-NLS-1$
+            return f.isDirectory() || f.getName().toLowerCase().endsWith(".asap");
         }
 
         @Override
         public String getDescription() {
-            return "*.asap"; //$NON-NLS-1$
+            return "*.asap";
         }
     }
 

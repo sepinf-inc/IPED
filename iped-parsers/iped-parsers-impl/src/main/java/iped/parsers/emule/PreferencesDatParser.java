@@ -19,12 +19,12 @@ import iped.parsers.util.Messages;
 
 public class PreferencesDatParser extends AbstractParser {
 
-    public static final String EMULE_PREFERENCES_MIME_TYPE = "application/x-emule-preferences-dat"; //$NON-NLS-1$
+    public static final String EMULE_PREFERENCES_MIME_TYPE = "application/x-emule-preferences-dat";
     private static final Set<MediaType> SUPPORTED_TYPES = Collections
             .singleton(MediaType.parse(EMULE_PREFERENCES_MIME_TYPE));
 
-    /** 
-     * 
+    /**
+     *
      */
     private static final long serialVersionUID = 1L;
 

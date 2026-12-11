@@ -44,7 +44,7 @@ import iped.utils.EmptyInputStream;
  * https://www.forensicswiki.org/wiki/Google_Chrome
  * https://www.acquireforensics.com/blog/google-chrome-browser-forensics.html
  * http://paper.ijcsns.org/07_book/201609/20160919.pdf
- * 
+ *
  * @author Paulo César Herrmann Wanner <herrmann.pchw@pf.gov.br>
  */
 public class ChromeSqliteParser extends AbstractSqliteBrowserParser {
@@ -63,21 +63,21 @@ public class ChromeSqliteParser extends AbstractSqliteBrowserParser {
     // = downloads_url_chains.id;
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
 
-    public static final MediaType CHROME_SQLITE = MediaType.application("x-chrome-sqlite"); //$NON-NLS-1$
+    public static final MediaType CHROME_SQLITE = MediaType.application("x-chrome-sqlite");
 
-    public static final MediaType CHROME_HISTORY = MediaType.application("x-chrome-history"); //$NON-NLS-1$
+    public static final MediaType CHROME_HISTORY = MediaType.application("x-chrome-history");
 
-    public static final MediaType CHROME_HISTORY_REG = MediaType.application("x-chrome-history-registry"); //$NON-NLS-1$
+    public static final MediaType CHROME_HISTORY_REG = MediaType.application("x-chrome-history-registry");
 
-    public static final MediaType CHROME_DOWNLOADS = MediaType.application("x-chrome-downloads"); //$NON-NLS-1$
+    public static final MediaType CHROME_DOWNLOADS = MediaType.application("x-chrome-downloads");
 
-    public static final MediaType CHROME_DOWNLOADS_REG = MediaType.application("x-chrome-downloads-registry"); //$NON-NLS-1$
+    public static final MediaType CHROME_DOWNLOADS_REG = MediaType.application("x-chrome-downloads-registry");
 
-    public static final MediaType CHROME_SEARCHES = MediaType.application("x-chrome-searches"); //$NON-NLS-1$
+    public static final MediaType CHROME_SEARCHES = MediaType.application("x-chrome-searches");
 
     private static Set<MediaType> SUPPORTED_TYPES = MediaType.set(CHROME_SQLITE);
 
@@ -112,12 +112,12 @@ public class ChromeSqliteParser extends AbstractSqliteBrowserParser {
 
                 try (FileOutputStream tmpDownloadsFile = new FileOutputStream(downloadsFile)) {
 
-                    ToXMLContentHandler downloadsHandler = new ToXMLContentHandler(tmpDownloadsFile, "UTF-8"); //$NON-NLS-1$
+                    ToXMLContentHandler downloadsHandler = new ToXMLContentHandler(tmpDownloadsFile, "UTF-8");
                     Metadata downloadsMetadata = new Metadata();
                     downloadsMetadata.add(StandardParser.INDEXER_CONTENT_TYPE, CHROME_DOWNLOADS.toString());
-                    downloadsMetadata.add(TikaCoreProperties.RESOURCE_NAME_KEY, "Chrome Downloads"); //$NON-NLS-1$
+                    downloadsMetadata.add(TikaCoreProperties.RESOURCE_NAME_KEY, "Chrome Downloads");
                     downloadsMetadata.add(ExtraProperties.ITEM_VIRTUAL_ID, String.valueOf(0));
-                    downloadsMetadata.set(BasicProps.HASCHILD, "true"); //$NON-NLS-1$
+                    downloadsMetadata.set(BasicProps.HASCHILD, "true");
                     downloadsMetadata.set(ExtraProperties.DECODED_DATA, Boolean.TRUE.toString());
 
                     parseChromeDownloads(downloadsHandler, downloadsMetadata, context, downloads);
@@ -138,7 +138,7 @@ public class ChromeSqliteParser extends AbstractSqliteBrowserParser {
                     Metadata metadataDownload = new Metadata();
 
                     metadataDownload.add(StandardParser.INDEXER_CONTENT_TYPE, CHROME_DOWNLOADS_REG.toString());
-                    metadataDownload.add(TikaCoreProperties.RESOURCE_NAME_KEY, "Chrome Download Entry " + i); //$NON-NLS-1$
+                    metadataDownload.add(TikaCoreProperties.RESOURCE_NAME_KEY, "Chrome Download Entry " + i);
                     metadataDownload.add(ExtraProperties.URL, d.getUrlFromDownload());
                     metadataDownload.add(ExtraProperties.LOCAL_PATH, d.getDownloadedLocalPath());
                     metadataDownload.set(TikaCoreProperties.CREATED, d.getDownloadedDate());
@@ -156,12 +156,12 @@ public class ChromeSqliteParser extends AbstractSqliteBrowserParser {
 
                 try (FileOutputStream tmpHistoryFile = new FileOutputStream(historyFile)) {
 
-                    ToXMLContentHandler historyHandler = new ToXMLContentHandler(tmpHistoryFile, "UTF-8"); //$NON-NLS-1$
+                    ToXMLContentHandler historyHandler = new ToXMLContentHandler(tmpHistoryFile, "UTF-8");
                     Metadata historyMetadata = new Metadata();
                     historyMetadata.add(StandardParser.INDEXER_CONTENT_TYPE, CHROME_HISTORY.toString());
-                    historyMetadata.add(TikaCoreProperties.RESOURCE_NAME_KEY, "Chrome History"); //$NON-NLS-1$
+                    historyMetadata.add(TikaCoreProperties.RESOURCE_NAME_KEY, "Chrome History");
                     historyMetadata.add(ExtraProperties.ITEM_VIRTUAL_ID, String.valueOf(1));
-                    historyMetadata.set(BasicProps.HASCHILD, "true"); //$NON-NLS-1$
+                    historyMetadata.set(BasicProps.HASCHILD, "true");
                     historyMetadata.set(ExtraProperties.DECODED_DATA, Boolean.TRUE.toString());
 
                     parseChromeResumedHistory(historyHandler, historyMetadata, context, resumedHistory);
@@ -182,7 +182,7 @@ public class ChromeSqliteParser extends AbstractSqliteBrowserParser {
                     Metadata metadataHistory = new Metadata();
 
                     metadataHistory.add(StandardParser.INDEXER_CONTENT_TYPE, CHROME_HISTORY_REG.toString());
-                    metadataHistory.add(TikaCoreProperties.RESOURCE_NAME_KEY, "Chrome History Entry " + i); //$NON-NLS-1$
+                    metadataHistory.add(TikaCoreProperties.RESOURCE_NAME_KEY, "Chrome History Entry " + i);
                     metadataHistory.add(TikaCoreProperties.TITLE, h.getTitle());
                     metadataHistory.set(ExtraProperties.ACCESSED, h.getVisitDate());
                     metadataHistory.set(ExtraProperties.VISIT_DATE, h.getVisitDate());
@@ -196,12 +196,12 @@ public class ChromeSqliteParser extends AbstractSqliteBrowserParser {
 
                 try (FileOutputStream tmpSearchesFile = new FileOutputStream(searchFile)) {
 
-                    ToXMLContentHandler searchesHandler = new ToXMLContentHandler(tmpSearchesFile, "UTF-8"); //$NON-NLS-1$
+                    ToXMLContentHandler searchesHandler = new ToXMLContentHandler(tmpSearchesFile, "UTF-8");
                     Metadata searchesMetadata = new Metadata();
                     searchesMetadata.add(StandardParser.INDEXER_CONTENT_TYPE, CHROME_SEARCHES.toString());
-                    searchesMetadata.add(TikaCoreProperties.RESOURCE_NAME_KEY, "Chrome Searches"); //$NON-NLS-1$
+                    searchesMetadata.add(TikaCoreProperties.RESOURCE_NAME_KEY, "Chrome Searches");
                     searchesMetadata.add(ExtraProperties.ITEM_VIRTUAL_ID, String.valueOf(0));
-                    searchesMetadata.set(BasicProps.HASCHILD, "false"); //$NON-NLS-1$
+                    searchesMetadata.set(BasicProps.HASCHILD, "false");
                     searchesMetadata.set(ExtraProperties.DECODED_DATA, Boolean.TRUE.toString());
 
                     parseChromeSearches(searchesHandler, searchesMetadata, context, searches);
@@ -216,7 +216,7 @@ public class ChromeSqliteParser extends AbstractSqliteBrowserParser {
 
             sqliteParser.parse(tis, handler, metadata, context);
 
-            throw new TikaException("SQLite parsing exception", e); //$NON-NLS-1$
+            throw new TikaException("SQLite parsing exception", e);
 
         } finally {
             tmp.close();
@@ -233,83 +233,83 @@ public class ChromeSqliteParser extends AbstractSqliteBrowserParser {
             xHandler = new XHTMLContentHandler(handler, metadata);
             xHandler.startDocument();
 
-            xHandler.startElement("head"); //$NON-NLS-1$
-            xHandler.startElement("style"); //$NON-NLS-1$
-            xHandler.characters("table {border-collapse: collapse;} table, td, th {border: 1px solid black;}"); //$NON-NLS-1$
-            xHandler.endElement("style"); //$NON-NLS-1$
-            xHandler.endElement("head"); //$NON-NLS-1$
+            xHandler.startElement("head");
+            xHandler.startElement("style");
+            xHandler.characters("table {border-collapse: collapse;} table, td, th {border: 1px solid black;}");
+            xHandler.endElement("style");
+            xHandler.endElement("head");
 
-            xHandler.startElement("h2 align=center"); //$NON-NLS-1$
-            xHandler.characters("Chrome Downloaded Files"); //$NON-NLS-1$
-            xHandler.endElement("h2"); //$NON-NLS-1$
-            xHandler.startElement("br"); //$NON-NLS-1$
-            xHandler.startElement("br"); //$NON-NLS-1$
+            xHandler.startElement("h2 align=center");
+            xHandler.characters("Chrome Downloaded Files");
+            xHandler.endElement("h2");
+            xHandler.startElement("br");
+            xHandler.startElement("br");
 
-            xHandler.startElement("table"); //$NON-NLS-1$
+            xHandler.startElement("table");
 
-            xHandler.startElement("tr"); //$NON-NLS-1$
+            xHandler.startElement("tr");
 
-            xHandler.startElement("th"); //$NON-NLS-1$
-            xHandler.characters(""); //$NON-NLS-1$
-            xHandler.endElement("th"); //$NON-NLS-1$
+            xHandler.startElement("th");
+            xHandler.characters("");
+            xHandler.endElement("th");
 
-            xHandler.startElement("th"); //$NON-NLS-1$
-            xHandler.characters("DOWNLOAD DATE (UTC)"); //$NON-NLS-1$
-            xHandler.endElement("th"); //$NON-NLS-1$
+            xHandler.startElement("th");
+            xHandler.characters("DOWNLOAD DATE (UTC)");
+            xHandler.endElement("th");
 
-            xHandler.startElement("th"); //$NON-NLS-1$
-            xHandler.characters("DOWNLOADED FILE"); //$NON-NLS-1$
-            xHandler.endElement("th"); //$NON-NLS-1$
+            xHandler.startElement("th");
+            xHandler.characters("DOWNLOADED FILE");
+            xHandler.endElement("th");
 
-            xHandler.startElement("th"); //$NON-NLS-1$
-            xHandler.characters("RECEIVED BYTES"); //$NON-NLS-1$
-            xHandler.endElement("th"); //$NON-NLS-1$
+            xHandler.startElement("th");
+            xHandler.characters("RECEIVED BYTES");
+            xHandler.endElement("th");
 
-            xHandler.startElement("th"); //$NON-NLS-1$
-            xHandler.characters("TOTAL BYTES"); //$NON-NLS-1$
-            xHandler.endElement("th"); //$NON-NLS-1$
+            xHandler.startElement("th");
+            xHandler.characters("TOTAL BYTES");
+            xHandler.endElement("th");
 
-            xHandler.startElement("th"); //$NON-NLS-1$
-            xHandler.characters("URL"); //$NON-NLS-1$
-            xHandler.endElement("th"); //$NON-NLS-1$
+            xHandler.startElement("th");
+            xHandler.characters("URL");
+            xHandler.endElement("th");
 
-            xHandler.endElement("tr"); //$NON-NLS-1$
+            xHandler.endElement("tr");
 
             int i = 1;
 
             for (Download d : downloads) {
-                xHandler.startElement("tr"); //$NON-NLS-1$
+                xHandler.startElement("tr");
 
-                xHandler.startElement("td"); //$NON-NLS-1$
+                xHandler.startElement("td");
                 xHandler.characters(Integer.toString(i));
-                xHandler.endElement("td"); //$NON-NLS-1$
+                xHandler.endElement("td");
 
-                xHandler.startElement("td"); //$NON-NLS-1$
+                xHandler.startElement("td");
                 xHandler.characters(d.getDownloadedDateAsString());
-                xHandler.endElement("td"); //$NON-NLS-1$
+                xHandler.endElement("td");
 
-                xHandler.startElement("td"); //$NON-NLS-1$
+                xHandler.startElement("td");
                 xHandler.characters(d.getDownloadedLocalPath());
-                xHandler.endElement("td"); //$NON-NLS-1$
+                xHandler.endElement("td");
 
-                xHandler.startElement("td"); //$NON-NLS-1$
-                xHandler.characters(d.getReceivedBytes() != null ? d.getReceivedBytes().toString() : "-"); //$NON-NLS-1$
-                xHandler.endElement("td"); //$NON-NLS-1$
+                xHandler.startElement("td");
+                xHandler.characters(d.getReceivedBytes() != null ? d.getReceivedBytes().toString() : "-");
+                xHandler.endElement("td");
 
-                xHandler.startElement("td"); //$NON-NLS-1$
-                xHandler.characters(d.getTotalBytes() != null ? d.getTotalBytes().toString() : "-"); //$NON-NLS-1$
-                xHandler.endElement("td"); //$NON-NLS-1$
+                xHandler.startElement("td");
+                xHandler.characters(d.getTotalBytes() != null ? d.getTotalBytes().toString() : "-");
+                xHandler.endElement("td");
 
-                xHandler.startElement("td"); //$NON-NLS-1$
+                xHandler.startElement("td");
                 xHandler.characters(d.getUrlFromDownload());
-                xHandler.endElement("td"); //$NON-NLS-1$
+                xHandler.endElement("td");
 
-                xHandler.endElement("tr"); //$NON-NLS-1$
+                xHandler.endElement("tr");
 
                 i++;
             }
 
-            xHandler.endElement("table"); //$NON-NLS-1$
+            xHandler.endElement("table");
 
             xHandler.endDocument();
 
@@ -329,76 +329,76 @@ public class ChromeSqliteParser extends AbstractSqliteBrowserParser {
             xHandler = new XHTMLContentHandler(handler, metadata);
             xHandler.startDocument();
 
-            xHandler.startElement("head"); //$NON-NLS-1$
-            xHandler.startElement("style"); //$NON-NLS-1$
-            xHandler.characters("table {border-collapse: collapse;} table, td, th {border: 1px solid black;}"); //$NON-NLS-1$
-            xHandler.endElement("style"); //$NON-NLS-1$
-            xHandler.endElement("head"); //$NON-NLS-1$
+            xHandler.startElement("head");
+            xHandler.startElement("style");
+            xHandler.characters("table {border-collapse: collapse;} table, td, th {border: 1px solid black;}");
+            xHandler.endElement("style");
+            xHandler.endElement("head");
 
-            xHandler.startElement("h2 align=center"); //$NON-NLS-1$
-            xHandler.characters("Chrome Visited Sites Resumed History"); //$NON-NLS-1$
-            xHandler.endElement("h2"); //$NON-NLS-1$
-            xHandler.startElement("br"); //$NON-NLS-1$
-            xHandler.startElement("br"); //$NON-NLS-1$
+            xHandler.startElement("h2 align=center");
+            xHandler.characters("Chrome Visited Sites Resumed History");
+            xHandler.endElement("h2");
+            xHandler.startElement("br");
+            xHandler.startElement("br");
 
-            xHandler.startElement("table"); //$NON-NLS-1$
+            xHandler.startElement("table");
 
-            xHandler.startElement("tr"); //$NON-NLS-1$
+            xHandler.startElement("tr");
 
-            xHandler.startElement("th"); //$NON-NLS-1$
-            xHandler.characters(""); //$NON-NLS-1$
-            xHandler.endElement("th"); //$NON-NLS-1$
+            xHandler.startElement("th");
+            xHandler.characters("");
+            xHandler.endElement("th");
 
-            xHandler.startElement("th"); //$NON-NLS-1$
-            xHandler.characters("TITLE"); //$NON-NLS-1$
-            xHandler.endElement("th"); //$NON-NLS-1$
+            xHandler.startElement("th");
+            xHandler.characters("TITLE");
+            xHandler.endElement("th");
 
-            xHandler.startElement("th"); //$NON-NLS-1$
-            xHandler.characters("VISIT COUNT"); //$NON-NLS-1$
-            xHandler.endElement("th"); //$NON-NLS-1$
+            xHandler.startElement("th");
+            xHandler.characters("VISIT COUNT");
+            xHandler.endElement("th");
 
-            xHandler.startElement("th"); //$NON-NLS-1$
-            xHandler.characters("LAST VISIT DATE (UTC)"); //$NON-NLS-1$
-            xHandler.endElement("th"); //$NON-NLS-1$
+            xHandler.startElement("th");
+            xHandler.characters("LAST VISIT DATE (UTC)");
+            xHandler.endElement("th");
 
-            xHandler.startElement("th"); //$NON-NLS-1$
-            xHandler.characters("URL"); //$NON-NLS-1$
-            xHandler.endElement("th"); //$NON-NLS-1$
+            xHandler.startElement("th");
+            xHandler.characters("URL");
+            xHandler.endElement("th");
 
-            xHandler.endElement("tr"); //$NON-NLS-1$
+            xHandler.endElement("tr");
 
             int i = 1;
 
             for (ResumedVisit h : resumedHistory) {
 
-                xHandler.startElement("tr"); //$NON-NLS-1$
+                xHandler.startElement("tr");
 
-                xHandler.startElement("td"); //$NON-NLS-1$
+                xHandler.startElement("td");
                 xHandler.characters(Integer.toString(i));
-                xHandler.endElement("td"); //$NON-NLS-1$
+                xHandler.endElement("td");
 
-                xHandler.startElement("td"); //$NON-NLS-1$
+                xHandler.startElement("td");
                 xHandler.characters(h.getTitle());
-                xHandler.endElement("td"); //$NON-NLS-1$
+                xHandler.endElement("td");
 
-                xHandler.startElement("td"); //$NON-NLS-1$
+                xHandler.startElement("td");
                 xHandler.characters(Long.toString(h.getVisitCount()));
-                xHandler.endElement("td"); //$NON-NLS-1$
+                xHandler.endElement("td");
 
-                xHandler.startElement("td"); //$NON-NLS-1$
+                xHandler.startElement("td");
                 xHandler.characters(h.getLastVisitDateAsString());
-                xHandler.endElement("td"); //$NON-NLS-1$
+                xHandler.endElement("td");
 
-                xHandler.startElement("td"); //$NON-NLS-1$
+                xHandler.startElement("td");
                 xHandler.characters(h.getUrl());
-                xHandler.endElement("td"); //$NON-NLS-1$
+                xHandler.endElement("td");
 
-                xHandler.endElement("tr"); //$NON-NLS-1$
+                xHandler.endElement("tr");
 
                 i++;
             }
 
-            xHandler.endElement("table"); //$NON-NLS-1$
+            xHandler.endElement("table");
 
             xHandler.endDocument();
 
@@ -418,75 +418,75 @@ public class ChromeSqliteParser extends AbstractSqliteBrowserParser {
             xHandler = new XHTMLContentHandler(handler, metadata);
             xHandler.startDocument();
 
-            xHandler.startElement("head"); //$NON-NLS-1$
-            xHandler.startElement("style"); //$NON-NLS-1$
-            xHandler.characters("table {border-collapse: collapse;} table, td, th {border: 1px solid black;}"); //$NON-NLS-1$
-            xHandler.endElement("style"); //$NON-NLS-1$
-            xHandler.endElement("head"); //$NON-NLS-1$
+            xHandler.startElement("head");
+            xHandler.startElement("style");
+            xHandler.characters("table {border-collapse: collapse;} table, td, th {border: 1px solid black;}");
+            xHandler.endElement("style");
+            xHandler.endElement("head");
 
-            xHandler.startElement("h2 align=center"); //$NON-NLS-1$
-            xHandler.characters("Chrome Searches Terms"); //$NON-NLS-1$
-            xHandler.endElement("h2"); //$NON-NLS-1$
-            xHandler.startElement("br"); //$NON-NLS-1$
-            xHandler.startElement("br"); //$NON-NLS-1$
+            xHandler.startElement("h2 align=center");
+            xHandler.characters("Chrome Searches Terms");
+            xHandler.endElement("h2");
+            xHandler.startElement("br");
+            xHandler.startElement("br");
 
-            xHandler.startElement("table"); //$NON-NLS-1$
+            xHandler.startElement("table");
 
-            xHandler.startElement("tr"); //$NON-NLS-1$
+            xHandler.startElement("tr");
 
-            xHandler.startElement("th"); //$NON-NLS-1$
-            xHandler.characters(""); //$NON-NLS-1$
-            xHandler.endElement("th"); //$NON-NLS-1$
+            xHandler.startElement("th");
+            xHandler.characters("");
+            xHandler.endElement("th");
 
-            xHandler.startElement("th"); //$NON-NLS-1$
-            xHandler.characters("LAST SEARCH DATE (UTC)"); //$NON-NLS-1$
-            xHandler.endElement("th"); //$NON-NLS-1$
+            xHandler.startElement("th");
+            xHandler.characters("LAST SEARCH DATE (UTC)");
+            xHandler.endElement("th");
 
-            xHandler.startElement("th"); //$NON-NLS-1$
-            xHandler.characters("SEARCH TERMS"); //$NON-NLS-1$
-            xHandler.endElement("th"); //$NON-NLS-1$
+            xHandler.startElement("th");
+            xHandler.characters("SEARCH TERMS");
+            xHandler.endElement("th");
 
-            xHandler.startElement("th"); //$NON-NLS-1$
-            xHandler.characters("TITLE"); //$NON-NLS-1$
-            xHandler.endElement("th"); //$NON-NLS-1$
+            xHandler.startElement("th");
+            xHandler.characters("TITLE");
+            xHandler.endElement("th");
 
-            xHandler.startElement("th"); //$NON-NLS-1$
-            xHandler.characters("URL"); //$NON-NLS-1$
-            xHandler.endElement("th"); //$NON-NLS-1$
+            xHandler.startElement("th");
+            xHandler.characters("URL");
+            xHandler.endElement("th");
 
-            xHandler.endElement("tr"); //$NON-NLS-1$
+            xHandler.endElement("tr");
 
             int i = 1;
 
             for (Search s : searches) {
-                xHandler.startElement("tr"); //$NON-NLS-1$
+                xHandler.startElement("tr");
 
-                xHandler.startElement("td"); //$NON-NLS-1$
+                xHandler.startElement("td");
                 xHandler.characters(Integer.toString(i));
-                xHandler.endElement("td"); //$NON-NLS-1$
+                xHandler.endElement("td");
 
-                xHandler.startElement("td"); //$NON-NLS-1$
+                xHandler.startElement("td");
                 xHandler.characters(s.getLastVisitDateAsString());
-                xHandler.endElement("td"); //$NON-NLS-1$
+                xHandler.endElement("td");
 
-                xHandler.startElement("td"); //$NON-NLS-1$
+                xHandler.startElement("td");
                 xHandler.characters(s.getTerms());
-                xHandler.endElement("td"); //$NON-NLS-1$
+                xHandler.endElement("td");
 
-                xHandler.startElement("td"); //$NON-NLS-1$
+                xHandler.startElement("td");
                 xHandler.characters(s.getTitle());
-                xHandler.endElement("td"); //$NON-NLS-1$
+                xHandler.endElement("td");
 
-                xHandler.startElement("td"); //$NON-NLS-1$
+                xHandler.startElement("td");
                 xHandler.characters(s.getUrl());
-                xHandler.endElement("td"); //$NON-NLS-1$
+                xHandler.endElement("td");
 
-                xHandler.endElement("tr"); //$NON-NLS-1$
+                xHandler.endElement("tr");
 
                 i++;
             }
 
-            xHandler.endElement("table"); //$NON-NLS-1$
+            xHandler.endElement("table");
 
             xHandler.endDocument();
 
@@ -506,9 +506,9 @@ public class ChromeSqliteParser extends AbstractSqliteBrowserParser {
             // The chrome visits.visit_time is in (the number of) microseconds since January
             // 1, 1601 UTC
             // java Date use epoch time in milliseconds
-            String sql = "SELECT urls.id, urls.title, urls.url, urls.visit_count, ((urls.last_visit_time/1000)-11644473600000) " //$NON-NLS-1$
-                    + "FROM urls " //$NON-NLS-1$
-                    + "ORDER BY urls.visit_count DESC;"; //$NON-NLS-1$
+            String sql = "SELECT urls.id, urls.title, urls.url, urls.visit_count, ((urls.last_visit_time/1000)-11644473600000) "
+                    + "FROM urls "
+                    + "ORDER BY urls.visit_count DESC;";
             ResultSet rs = st.executeQuery(sql);
 
             while (rs.next()) {
@@ -532,9 +532,9 @@ public class ChromeSqliteParser extends AbstractSqliteBrowserParser {
             // The chrome visits.visit_time is in (the number of) microseconds since January
             // 1, 1601 UTC
             // java Date use epoch time in milliseconds
-            String sql = "SELECT visits.id, urls.title, ((visits.visit_time/1000)-11644473600000), urls.url " //$NON-NLS-1$
-                    + "FROM urls, visits " //$NON-NLS-1$
-                    + "WHERE urls.id = visits.url;"; //$NON-NLS-1$
+            String sql = "SELECT visits.id, urls.title, ((visits.visit_time/1000)-11644473600000), urls.url "
+                    + "FROM urls, visits "
+                    + "WHERE urls.id = visits.url;";
             ResultSet rs = st.executeQuery(sql);
 
             while (rs.next()) {
@@ -559,13 +559,13 @@ public class ChromeSqliteParser extends AbstractSqliteBrowserParser {
             // java Date use epoch time in milliseconds
             ResultSet rs = null;
             try {
-                String sql = "SELECT downloads.id, ((downloads.start_time/1000)-11644473600000), downloads_url_chains.url, downloads.current_path, downloads.received_bytes, downloads.total_bytes " //$NON-NLS-1$
-                        + "FROM downloads, downloads_url_chains WHERE downloads.id = downloads_url_chains.id;"; //$NON-NLS-1$
+                String sql = "SELECT downloads.id, ((downloads.start_time/1000)-11644473600000), downloads_url_chains.url, downloads.current_path, downloads.received_bytes, downloads.total_bytes "
+                        + "FROM downloads, downloads_url_chains WHERE downloads.id = downloads_url_chains.id;";
                 rs = st.executeQuery(sql);
             } catch (Exception e) {
                 // Old Chrome versions
-                String sql = "SELECT downloads.id, ((downloads.start_time/1000)-11644473600000), downloads.url, downloads.full_path, downloads.received_bytes, downloads.total_bytes " //$NON-NLS-1$
-                        + "FROM downloads;"; //$NON-NLS-1$
+                String sql = "SELECT downloads.id, ((downloads.start_time/1000)-11644473600000), downloads.url, downloads.full_path, downloads.received_bytes, downloads.total_bytes "
+                        + "FROM downloads;";
                 rs = st.executeQuery(sql);
             }
 
@@ -590,10 +590,10 @@ public class ChromeSqliteParser extends AbstractSqliteBrowserParser {
             // The chrome visits.visit_time is in (the number of) microseconds since January
             // 1, 1601 UTC
             // java Date use epoch time in milliseconds
-            String sql = "SELECT urls.id, ((urls.last_visit_time/1000)-11644473600000), term, urls.title, urls.url " //$NON-NLS-1$
-                    + "FROM urls, keyword_search_terms " //$NON-NLS-1$
-                    + "WHERE urls.id = keyword_search_terms.url_id " //$NON-NLS-1$
-                    + "ORDER BY urls.last_visit_time DESC;"; //$NON-NLS-1$
+            String sql = "SELECT urls.id, ((urls.last_visit_time/1000)-11644473600000), term, urls.title, urls.url "
+                    + "FROM urls, keyword_search_terms "
+                    + "WHERE urls.id = keyword_search_terms.url_id "
+                    + "ORDER BY urls.last_visit_time DESC;";
             ResultSet rs = st.executeQuery(sql);
 
             while (rs.next()) {
@@ -610,14 +610,14 @@ public class ChromeSqliteParser extends AbstractSqliteBrowserParser {
 //    public static void main(String[] args) {
 //
 //        try {
-//            String filepath = "/home/herrmann/Documents/BrowsersArtifacts/History"; //$NON-NLS-1$
+//            String filepath = "/home/herrmann/Documents/BrowsersArtifacts/History";
 //            InputStream input = new FileInputStream(filepath);
 //            ChromeSqliteParser parser = new ChromeSqliteParser();
 //            ParseContext context = new ParseContext();
-//            ToXMLContentHandler handler = new ToXMLContentHandler(new FileOutputStream("/tmp/saida.html"), "UTF-8"); //$NON-NLS-1$
+//            ToXMLContentHandler handler = new ToXMLContentHandler(new FileOutputStream("/tmp/saida.html"), "UTF-8");
 //            Metadata metadata = new Metadata();
 //            metadata.add(StandardParser.INDEXER_CONTENT_TYPE,
-//                    MediaType.application("x-chrome-sqlite").toString()); //$NON-NLS-1$
+//                    MediaType.application("x-chrome-sqlite").toString());
 //            context.set(Parser.class, parser);
 //
 //            parser.parse(input, handler, metadata, context);

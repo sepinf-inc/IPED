@@ -24,7 +24,7 @@ public class DataBlockFileHeader {
     /**
      * Creation of Data Block as defined in:
      * https://forensicswiki.xyz/wiki/index.php?title=Chrome_Disk_Cache_Format
-     * 
+     *
      * @param is
      * @throws IOException
      */

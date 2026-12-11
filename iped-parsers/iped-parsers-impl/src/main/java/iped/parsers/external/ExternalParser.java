@@ -88,7 +88,7 @@ public class ExternalParser extends AbstractParser {
          */
         LineConsumer NULL = new LineConsumer() {
             /**
-			 * 
+			 *
 			 */
 			private static final long serialVersionUID = 1L;
 
@@ -159,7 +159,7 @@ public class ExternalParser extends AbstractParser {
 
     /**
      * Whether the tool escapes a literal '\' as '\\' in its output. Enable only for
-     * tools that do it (as of 2026 sccainfo), otherwise a real '\\', 
+     * tools that do it (as of 2026 sccainfo), otherwise a real '\\',
      * as in \\SERVER\SHARE, would be collapsed.
      */
     private boolean unescapeOutput = false;

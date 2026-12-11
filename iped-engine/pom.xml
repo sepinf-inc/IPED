@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
-	<parent>
+    <parent>
         <groupId>iped</groupId>
         <artifactId>iped-parent</artifactId>
         <version>4.4.0-SNAPSHOT</version>
     </parent>
-    
+
     <artifactId>iped-engine</artifactId>
     <packaging>jar</packaging>
 
@@ -16,11 +16,11 @@
     </properties>
 
     <dependencies>
-		<dependency>
-		    <groupId>org.apache.httpcomponents</groupId>
-		    <artifactId>httpmime</artifactId>
-		    <version>4.5.13</version>
-		</dependency>
+        <dependency>
+            <groupId>org.apache.httpcomponents</groupId>
+            <artifactId>httpmime</artifactId>
+            <version>4.5.13</version>
+        </dependency>
         <dependency>
             <groupId>com.github.oshi</groupId>
             <artifactId>oshi-core</artifactId>
@@ -62,7 +62,7 @@
             <artifactId>vosk</artifactId>
             <version>0.3.32</version>
         </dependency>
-   	    <dependency>
+        <dependency>
             <groupId>com.microsoft.cognitiveservices.speech</groupId>
             <artifactId>client-sdk</artifactId>
             <version>1.19.0</version>
@@ -75,11 +75,11 @@
             <scope>provided</scope>
         </dependency>
         <dependency>
-    	    <groupId>br.dpf</groupId>
-    	    <artifactId>photodna-api</artifactId>
-    	    <version>1.0</version>
-	    </dependency>
-    	<dependency>
+            <groupId>br.dpf</groupId>
+            <artifactId>photodna-api</artifactId>
+            <version>1.0</version>
+        </dependency>
+        <dependency>
             <groupId>iped</groupId>
             <artifactId>iped-ahocorasick</artifactId>
             <version>1.1</version>
@@ -119,11 +119,11 @@
             <artifactId>iped-api</artifactId>
             <version>${project.version}</version>
         </dependency>
-    	<dependency>
-    		<groupId>dk.brics.automaton</groupId>
-    		<artifactId>automaton</artifactId>
-    		<version>1.11-8</version>
-		</dependency>
+        <dependency>
+            <groupId>dk.brics.automaton</groupId>
+            <artifactId>automaton</artifactId>
+            <version>1.11-8</version>
+        </dependency>
         <dependency>
             <groupId>org.sleuthkit</groupId>
             <artifactId>sleuthkit</artifactId>
@@ -204,7 +204,7 @@
             <groupId>com.squareup.okhttp3</groupId>
             <artifactId>okhttp</artifactId>
             <version>4.12.1</version>
-        </dependency>        
+        </dependency>
         <dependency>
             <groupId>postgresql</groupId>
             <artifactId>postgresql</artifactId>
@@ -218,65 +218,65 @@
             <type>jar</type>
         </dependency>
         <dependency>
-    		<groupId>com.github.luben</groupId>
-    		<artifactId>zstd-jni</artifactId>
-    		<!-- commons-compress 1.27 needs 1.5.x (BufferPool), same as neo4j -->
-    		<version>1.5.7-22</version>
-		</dependency>
+            <groupId>com.github.luben</groupId>
+            <artifactId>zstd-jni</artifactId>
+            <!-- commons-compress 1.27 needs 1.5.x (BufferPool), same as neo4j -->
+            <version>1.5.7-22</version>
+        </dependency>
         <dependency>
             <groupId>com.mchange</groupId>
             <artifactId>c3p0</artifactId>
             <version>0.15.1</version>
         </dependency>
         <dependency>
-  			<groupId>org.apache.pdfbox</groupId>
-  			<artifactId>pdfbox</artifactId>
-  			<version>${pdfbox.version}</version>
-  			<exclusions>
-  			    <exclusion>
+            <groupId>org.apache.pdfbox</groupId>
+            <artifactId>pdfbox</artifactId>
+            <version>${pdfbox.version}</version>
+            <exclusions>
+                <exclusion>
                     <groupId>commons-logging</groupId>
                     <artifactId>commons-logging</artifactId>
                 </exclusion>
-  			</exclusions>
-		</dependency>
-		<dependency>
-  			<groupId>org.apache.pdfbox</groupId>
-  			<artifactId>pdfbox-tools</artifactId>
-  			<version>${pdfbox.version}</version>
-		</dependency>
-		<dependency>
-  			<groupId>org.apache.pdfbox</groupId>
-  			<artifactId>xmpbox</artifactId>
-  			<version>${pdfbox.version}</version>
-  			<exclusions>
-  			    <exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.pdfbox</groupId>
+            <artifactId>pdfbox-tools</artifactId>
+            <version>${pdfbox.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.pdfbox</groupId>
+            <artifactId>xmpbox</artifactId>
+            <version>${pdfbox.version}</version>
+            <exclusions>
+                <exclusion>
                     <groupId>commons-logging</groupId>
                     <artifactId>commons-logging</artifactId>
                 </exclusion>
-  			</exclusions>
-		</dependency>
-		<dependency>
-  			<groupId>org.apache.pdfbox</groupId>
-  			<artifactId>jbig2-imageio</artifactId>
-  			<version>3.0.4</version>
-		</dependency>
+            </exclusions>
+        </dependency>
         <dependency>
-   			<groupId>com.zaxxer</groupId>
-   			<artifactId>SparseBitSet</artifactId>
-   			<version>1.1</version>
-       	</dependency>
+            <groupId>org.apache.pdfbox</groupId>
+            <artifactId>jbig2-imageio</artifactId>
+            <version>3.0.4</version>
+        </dependency>
         <dependency>
-        	<groupId>org.glassfish.jersey.containers</groupId>
-        	<artifactId>jersey-container-grizzly2-servlet</artifactId>
+            <groupId>com.zaxxer</groupId>
+            <artifactId>SparseBitSet</artifactId>
+            <version>1.1</version>
+        </dependency>
+        <dependency>
+            <groupId>org.glassfish.jersey.containers</groupId>
+            <artifactId>jersey-container-grizzly2-servlet</artifactId>
         </dependency>
         <dependency>
             <groupId>org.glassfish.jersey.inject</groupId>
             <artifactId>jersey-hk2</artifactId>
         </dependency>
         <dependency>
-    		<groupId>io.swagger</groupId>
-    		<artifactId>swagger-jersey2-jaxrs</artifactId>
-    		<version>1.6.10</version>
+            <groupId>io.swagger</groupId>
+            <artifactId>swagger-jersey2-jaxrs</artifactId>
+            <version>1.6.10</version>
             <exclusions>
                 <!-- same javax.xml.bind API as jakarta.xml.bind-api 2.3, see root pom -->
                 <exclusion>
@@ -284,11 +284,11 @@
                     <artifactId>jaxb-api</artifactId>
                 </exclusion>
             </exclusions>
-		</dependency>
-		<dependency>
-  			<groupId>org.glassfish.jersey.media</groupId>
-  			<artifactId>jersey-media-json-jackson</artifactId>
-  			<scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.glassfish.jersey.media</groupId>
+            <artifactId>jersey-media-json-jackson</artifactId>
+            <scope>runtime</scope>
             <exclusions>
                 <!-- same javax.xml.bind API as jakarta.xml.bind-api 2.3, see root pom -->
                 <exclusion>
@@ -296,8 +296,8 @@
                     <artifactId>jaxb-api</artifactId>
                 </exclusion>
             </exclusions>
-		</dependency>
-		<dependency>
+        </dependency>
+        <dependency>
             <groupId>com.googlecode.libphonenumber</groupId>
             <artifactId>libphonenumber</artifactId>
             <version>8.9.14</version>
@@ -392,12 +392,12 @@
             <artifactId>ffmpeg</artifactId>
             <version>${javacpp.ffmpeg.version}</version>
             <classifier>windows-x86_64</classifier>
-		</dependency>
+        </dependency>
         <dependency>
             <groupId>org.bytedeco</groupId>
             <artifactId>ffmpeg</artifactId>
             <version>${javacpp.ffmpeg.version}</version>
             <classifier>linux-x86_64</classifier>
         </dependency>
-     </dependencies>
+    </dependencies>
 </project>

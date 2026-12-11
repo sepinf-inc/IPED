@@ -5,7 +5,7 @@ import org.apache.lucene.analysis.util.CharTokenizer;
 /**
  * Tokenizer that returns alphanumeric and optional custom configured chars as
  * tokens. Other chars are considered text separators.
- * 
+ *
  */
 public class LetterDigitTokenizer extends CharTokenizer {
 

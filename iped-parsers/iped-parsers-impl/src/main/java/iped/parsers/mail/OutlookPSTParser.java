@@ -1,6 +1,6 @@
 /*
  * Copyright 2012-2014, Luis Filipe da Cruz Nassif
- * 
+ *
  * This file is part of Indexador e Processador de Evidências Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -86,7 +86,7 @@ import iped.utils.SimpleHTMLEncoder;
  * Parser para arquivos PST. Extrai emails, anexos, contatos, tarefas, etc. O
  * Outlook fragmenta o email em diversos objetos, então é gerado e extraído um
  * preview HTML do email.
- * 
+ *
  * @author Nassif
  *
  */
@@ -94,16 +94,16 @@ public class OutlookPSTParser extends AbstractParser {
 
     private static Logger LOGGER = LoggerFactory.getLogger(OutlookPSTParser.class);
     private static final long serialVersionUID = 5552796814190294332L;
-    public static final String OUTLOOK_MSG_MIME = "message/outlook-pst"; //$NON-NLS-1$
-    public static final String OUTLOOK_CONTACT_MIME = "application/outlook-contact"; //$NON-NLS-1$
+    public static final String OUTLOOK_MSG_MIME = "message/outlook-pst";
+    public static final String OUTLOOK_CONTACT_MIME = "application/outlook-contact";
 
-    public static Set<MediaType> SUPPORTED_TYPES = Collections.singleton(MediaType.application("vnd.ms-outlook-pst")); //$NON-NLS-1$
+    public static Set<MediaType> SUPPORTED_TYPES = Collections.singleton(MediaType.application("vnd.ms-outlook-pst"));
 
     private ParseContext context;
     private EmbeddedDocumentExtractor extractor;
     private XHTMLContentHandler xhtml;
 
-    private SimpleDateFormat df = new SimpleDateFormat(Messages.getString("OutlookPSTParser.DateFormat")); //$NON-NLS-1$
+    private SimpleDateFormat df = new SimpleDateFormat(Messages.getString("OutlookPSTParser.DateFormat"));
     private LibpffPSTParser libpffParser = new LibpffPSTParser();
     private boolean recoverDeleted = true;
     private boolean useLibpffParser = true;
@@ -167,7 +167,7 @@ public class OutlookPSTParser extends AbstractParser {
             }
 
             if (extractor.shouldParseEmbedded(metadata))
-                walkFolder(pstFile.getRootFolder(), "", -1); //$NON-NLS-1$
+                walkFolder(pstFile.getRootFolder(), "", -1);
 
             metadata.set(TikaCoreProperties.TITLE, pstFile.getMessageStore().getDisplayName());
             metadata.set("NumEmails", numEmails + "");
@@ -179,29 +179,29 @@ public class OutlookPSTParser extends AbstractParser {
             }
 
         } catch (InterruptedException e) {
-            LOGGER.error("Extraction of emails was interrupted on " + fileName + " " + e.toString()); //$NON-NLS-1$ //$NON-NLS-2$
-            throw new TikaException(this.getClass().getSimpleName() + " interrupted", e); //$NON-NLS-1$
+            LOGGER.error("Extraction of emails was interrupted on " + fileName + " " + e.toString());
+            throw new TikaException(this.getClass().getSimpleName() + " interrupted", e);
 
         } catch (Exception e) {
             if (e instanceof IOException && tmpFile == null) {
-                LOGGER.error("Tempfile creation and processing failed on " + fileName + " " + e.toString()); //$NON-NLS-1$ //$NON-NLS-2$
+                LOGGER.error("Tempfile creation and processing failed on " + fileName + " " + e.toString());
                 throw (IOException) e;
             } else if (e instanceof TikaException && e.getCause() instanceof InterruptedException)
                 throw (TikaException) e;
             else {
                 boolean throwException = false;
                 if (useLibpffParser && !libpffCalled) {
-                    LOGGER.warn("java-libpst failed, using libpff on " + fileName, e); //$NON-NLS-1$
+                    LOGGER.warn("java-libpst failed, using libpff on " + fileName, e);
                     libpffParser.setExtractOnlyDeleted(false);
                     if (!recoverDeleted)
                         libpffParser.setExtractOnlyActive(true);
                     libpffParser.parse(tis, handler, metadata, context);
                 } else {
-                    LOGGER.error("PST/OST parsing failed on {}", fileName); //$NON-NLS-1$
+                    LOGGER.error("PST/OST parsing failed on {}", fileName);
                     throwException = true;
                 }
 
-                if (e.toString().contains("Only unencrypted and compressable PST files are supported at this time")) //$NON-NLS-1$
+                if (e.toString().contains("Only unencrypted and compressable PST files are supported at this time"))
                     throw new EncryptedDocumentException(e);
 
                 if (throwException) {
@@ -237,7 +237,7 @@ public class OutlookPSTParser extends AbstractParser {
         try {
             String folderName = folder.getDisplayName();
             if (folderName != null && !folderName.isEmpty()) {
-                path += ">>" + folderName; //$NON-NLS-1$
+                path += ">>" + folderName;
                 parent = processFolder(folder, parent);
             }
 
@@ -258,7 +258,7 @@ public class OutlookPSTParser extends AbstractParser {
                     if (Thread.currentThread().isInterrupted()) {
                         // System.out.println("PSTParser interrompido. " +
                         // Thread.currentThread().getName());
-                        throw new InterruptedException("PSTParser interrupted."); //$NON-NLS-1$
+                        throw new InterruptedException("PSTParser interrupted.");
 
                     }
 
@@ -268,7 +268,7 @@ public class OutlookPSTParser extends AbstractParser {
         } catch (InterruptedException e) {
             throw e;
         } catch (Exception e) {
-            LOGGER.warn("Exception walking email folder {}\t{}", path, e.toString()); //$NON-NLS-1$
+            LOGGER.warn("Exception walking email folder {}\t{}", path, e.toString());
             // e.printStackTrace();
         }
 
@@ -283,7 +283,7 @@ public class OutlookPSTParser extends AbstractParser {
         } catch (InterruptedException e) {
             throw e;
         } catch (Exception e) {
-            LOGGER.warn("Exception recursing into subfolders of {}\t{}", path, e.toString()); //$NON-NLS-1$
+            LOGGER.warn("Exception recursing into subfolders of {}\t{}", path, e.toString());
             // e.printStackTrace();
         }
 
@@ -295,7 +295,7 @@ public class OutlookPSTParser extends AbstractParser {
         entrydata.set(TikaCoreProperties.CREATED, folder.getCreationTime());
         entrydata.set(TikaCoreProperties.MODIFIED, folder.getLastModificationTime());
         entrydata.set(Metadata.COMMENT, folder.getComment());
-        entrydata.set(ExtraProperties.EMBEDDED_FOLDER, "true"); //$NON-NLS-1$
+        entrydata.set(ExtraProperties.EMBEDDED_FOLDER, "true");
         entrydata.set(ExtraProperties.ITEM_VIRTUAL_ID, String.valueOf(folder.getDescriptorNodeId()));
         entrydata.set(ExtraProperties.PARENT_VIRTUAL_ID, String.valueOf(parent));
         extractor.parseEmbedded(new ByteArrayInputStream(new byte[0]), xhtml, entrydata, true);
@@ -306,7 +306,7 @@ public class OutlookPSTParser extends AbstractParser {
 
         parent = processEmail(email, path, parent);
         if (email.hasAttachments()) {
-            processAttachs(email, path + ">>" + email.getSubject(), parent); //$NON-NLS-1$
+            processAttachs(email, path + ">>" + email.getSubject(), parent);
         }
     }
 
@@ -333,9 +333,9 @@ public class OutlookPSTParser extends AbstractParser {
                 if (suffix == null || suffix.isEmpty())
                     suffix = contact.getSMTPAddress();
                 if (suffix != null && !suffix.isEmpty())
-                    objName += "-" + suffix; //$NON-NLS-1$
-                metadata.set(StandardParser.INDEXER_CONTENT_TYPE, OUTLOOK_CONTACT_MIME); // $NON-NLS-1$
-                metadata.set(ExtraProperties.USER_ACCOUNT_TYPE, "Outlook"); //$NON-NLS-1$
+                    objName += "-" + suffix;
+                metadata.set(StandardParser.INDEXER_CONTENT_TYPE, OUTLOOK_CONTACT_MIME);
+                metadata.set(ExtraProperties.USER_ACCOUNT_TYPE, "Outlook");
                 fillMetadata(metadata, ExtraProperties.USER_ACCOUNT, contact.getAccount());
                 fillMetadata(metadata, ExtraProperties.USER_NAME, contact.getDisplayName(), contact.getGivenName(),
                         contact.getMiddleName(), contact.getSurname(), contact.getNickname());
@@ -358,24 +358,24 @@ public class OutlookPSTParser extends AbstractParser {
                 metadata.set(StandardParser.INDEXER_CONTENT_TYPE, OUTLOOK_MSG_MIME);
 
             metadata.set(TikaCoreProperties.TITLE, objName);
-            Charset charset = Charset.forName("UTF-8"); //$NON-NLS-1$
+            Charset charset = Charset.forName("UTF-8");
 
             metadata.set(ExtraProperties.ITEM_VIRTUAL_ID, String.valueOf(obj.getDescriptorNodeId()));
             metadata.set(ExtraProperties.PARENT_VIRTUAL_ID, String.valueOf(parent));
             metadata.set(ExtraProperties.DECODED_DATA, Boolean.TRUE.toString());
 
             StringBuilder preview = new StringBuilder();
-            preview.append("<html>"); //$NON-NLS-1$
-            preview.append("<head>"); //$NON-NLS-1$
-            preview.append("<meta http-equiv=\"content-type\" content=\"text/html; charset=" + charset + "\" />"); //$NON-NLS-1$ //$NON-NLS-2$
-            preview.append("</head>"); //$NON-NLS-1$
+            preview.append("<html>");
+            preview.append("<head>");
+            preview.append("<meta http-equiv=\"content-type\" content=\"text/html; charset=" + charset + "\" />");
+            preview.append("</head>");
 
             Set<Method> methodList = new TreeSet<Method>(new MethodComarator());
             Method subject = null, body = null, bodyHtml = null;
             if (obj instanceof PSTMessage) {
-                subject = PSTMessage.class.getMethod("getSubject"); //$NON-NLS-1$
-                body = PSTMessage.class.getMethod("getBody"); //$NON-NLS-1$
-                bodyHtml = PSTMessage.class.getMethod("getBodyHTML"); //$NON-NLS-1$
+                subject = PSTMessage.class.getMethod("getSubject");
+                body = PSTMessage.class.getMethod("getBody");
+                bodyHtml = PSTMessage.class.getMethod("getBodyHTML");
                 Method[] methods = PSTMessage.class.getDeclaredMethods();
                 methodList.addAll(Arrays.asList(methods));
                 methodList.removeAll(Arrays.asList(subject, body, bodyHtml));
@@ -392,14 +392,14 @@ public class OutlookPSTParser extends AbstractParser {
             if (bodyHtml != null)
                 appendValue(obj, bodyHtml, preview);
 
-            preview.append("</html>"); //$NON-NLS-1$
+            preview.append("</html>");
             ByteArrayInputStream stream = new ByteArrayInputStream(preview.toString().getBytes(charset));
 
             if (extractor.shouldParseEmbedded(metadata))
                 extractor.parseEmbedded(stream, xhtml, metadata, true);
 
         } catch (Exception e) {
-            LOGGER.warn("Exception extracting object {}>>{}", path, obj.getDisplayName()); //$NON-NLS-1$
+            LOGGER.warn("Exception extracting object {}>>{}", path, obj.getDisplayName());
             // e.printStackTrace();
         }
 
@@ -409,11 +409,11 @@ public class OutlookPSTParser extends AbstractParser {
             throws IllegalAccessException, IllegalArgumentException, InvocationTargetException {
         if (method.getParameterTypes().length == 0) {
             String name = method.getName();
-            if (name.startsWith("get") && !name.equals("getRTFBody")) { //$NON-NLS-1$ //$NON-NLS-2$
+            if (name.startsWith("get") && !name.equals("getRTFBody")) {
                 name = name.substring(3);
                 String value = formatValue(method.invoke(obj));
                 if (value != null && !value.trim().isEmpty())
-                    preview.append(name + ": " + value + "<br>"); //$NON-NLS-1$ //$NON-NLS-2$
+                    preview.append(name + ": " + value + "<br>");
             }
         }
     }
@@ -447,61 +447,61 @@ public class OutlookPSTParser extends AbstractParser {
         }
     }
 
-    private static Pattern ignoreChars = Pattern.compile("[<>'\";]");//$NON-NLS-1$
+    private static Pattern ignoreChars = Pattern.compile("[<>'\";]");
 
     public static String formatNameAndAddress(String name, String address) {
         if (address == null)
-            address = ""; //$NON-NLS-1$
-        address = ignoreChars.matcher(address).replaceAll(" ").trim(); //$NON-NLS-1$
+            address = "";
+        address = ignoreChars.matcher(address).replaceAll(" ").trim();
         if (name == null)
             return address;
-        name = ignoreChars.matcher(name).replaceAll(" ").trim();//$NON-NLS-1$
+        name = ignoreChars.matcher(name).replaceAll(" ").trim();
         if (name.isEmpty())
             return address;
         if (address.isEmpty())
             return name;
         if (!name.contains(address)) {
-            name += " <" + address + ">"; //$NON-NLS-1$ //$NON-NLS-2$
+            name += " <" + address + ">";
         }
         return name;
     }
 
     private String processEmail(PSTMessage email, String path, String parent) {
-        String virtualId = "email-" + numEmails++; //$NON-NLS-1$
+        String virtualId = "email-" + numEmails++;
         Metadata metadata = new Metadata();
         try {
             String subject = email.getSubject();
             if (subject == null || subject.trim().isEmpty())
-                subject = Messages.getString("OutlookPSTParser.NoSubject"); //$NON-NLS-1$
+                subject = Messages.getString("OutlookPSTParser.NoSubject");
             metadata.set(ExtraProperties.MESSAGE_SUBJECT, subject);
             metadata.set(StandardParser.INDEXER_CONTENT_TYPE, OUTLOOK_MSG_MIME);
             metadata.set(ExtraProperties.DECODED_DATA, Boolean.TRUE.toString());
             metadata.set(ExtraProperties.ITEM_VIRTUAL_ID, virtualId);
             metadata.set(ExtraProperties.PARENT_VIRTUAL_ID, parent);
 
-            Charset charset = Charset.forName("UTF-8"); //$NON-NLS-1$
+            Charset charset = Charset.forName("UTF-8");
             StringBuilder preview = new StringBuilder();
-            preview.append("<html>"); //$NON-NLS-1$
-            preview.append("<!--PST Email Message Indexer Preview-->"); //$NON-NLS-1$
-            preview.append("<head>"); //$NON-NLS-1$
-            preview.append("<meta http-equiv=\"content-type\" content=\"text/html; charset=" + charset + "\" />"); //$NON-NLS-1$ //$NON-NLS-2$
-            preview.append("</head>"); //$NON-NLS-1$
+            preview.append("<html>");
+            preview.append("<!--PST Email Message Indexer Preview-->");
+            preview.append("<head>");
+            preview.append("<meta http-equiv=\"content-type\" content=\"text/html; charset=" + charset + "\" />");
+            preview.append("</head>");
             preview.append(
-                    "<body style=\"background-color:white;text-align:left;font-family:arial;color:black;font-size:14px;margin:0px;\">"); //$NON-NLS-1$
+                    "<body style=\"background-color:white;text-align:left;font-family:arial;color:black;font-size:14px;margin:0px;\">");
 
-            preview.append("<div class=\"ipedtheme\">"); //$NON-NLS-1$
-            preview.append("<b>" + Messages.getString("OutlookPSTParser.Subject") + ": " //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-                    + SimpleHTMLEncoder.htmlEncode(subject) + "</b><br>"); //$NON-NLS-1$
+            preview.append("<div class=\"ipedtheme\">");
+            preview.append("<b>" + Messages.getString("OutlookPSTParser.Subject") + ": "
+                    + SimpleHTMLEncoder.htmlEncode(subject) + "</b><br>");
 
             String from = formatNameAndAddress(email.getSenderName(), email.getSenderEmailAddress());
             if (!from.isEmpty()) {
                 metadata.set(Message.MESSAGE_FROM, from);
-                preview.append("<b>" + Messages.getString("OutlookPSTParser.From") + ":</b> " //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-                        + SimpleHTMLEncoder.htmlEncode(from) + "<br>"); //$NON-NLS-1$
+                preview.append("<b>" + Messages.getString("OutlookPSTParser.From") + ":</b> "
+                        + SimpleHTMLEncoder.htmlEncode(from) + "<br>");
             }
 
-            Object[][] recipTypes = { { PSTRecipient.MAPI_TO, Messages.getString("OutlookPSTParser.To") }, //$NON-NLS-1$
-                    { PSTRecipient.MAPI_CC, "CC:" }, { PSTRecipient.MAPI_BCC, "BCC:" } }; //$NON-NLS-1$ //$NON-NLS-2$
+            Object[][] recipTypes = { { PSTRecipient.MAPI_TO, Messages.getString("OutlookPSTParser.To") },
+                    { PSTRecipient.MAPI_CC, "CC:" }, { PSTRecipient.MAPI_BCC, "BCC:" } };
             String[] metaRecips = { Message.MESSAGE_TO, Message.MESSAGE_CC, Message.MESSAGE_BCC };
 
             for (int k = 0; k < recipTypes.length; k++) {
@@ -511,7 +511,7 @@ public class OutlookPSTParser extends AbstractParser {
                     if (recipTypes[k][0].equals(recip.getRecipientType())) {
                         String recipName = formatNameAndAddress(recip.getDisplayName(), recip.getEmailAddress());
                         if (!recipName.isEmpty()) {
-                            recipients.add(recipName); // $NON-NLS-1$
+                            recipients.add(recipName);
                         }
                         MetadataUtil.fillRecipientAddress(metadata, recip.getEmailAddress());
                     }
@@ -519,9 +519,9 @@ public class OutlookPSTParser extends AbstractParser {
                 if (recipients.size() > 0) {
                     String key = metaRecips[k];
                     recipients.stream().forEach(r -> metadata.add(key, r));
-                    preview.append("<b>" + recipTypes[k][1] + "</b> " //$NON-NLS-1$ //$NON-NLS-2$
-                            + SimpleHTMLEncoder.htmlEncode(recipients.stream().collect(Collectors.joining("; "))) //$NON-NLS-1$
-                            + "<br>"); //$NON-NLS-1$
+                    preview.append("<b>" + recipTypes[k][1] + "</b> "
+                            + SimpleHTMLEncoder.htmlEncode(recipients.stream().collect(Collectors.joining("; ")))
+                            + "<br>");
                 }
             }
 
@@ -529,21 +529,21 @@ public class OutlookPSTParser extends AbstractParser {
             if (date != null) {
                 metadata.set(ExtraProperties.MESSAGE_DATE, date);
                 preview.append(
-                        "<b>" + Messages.getString("OutlookPSTParser.Sent") + ":</b> " + df.format(date) + "<br>"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$
+                        "<b>" + Messages.getString("OutlookPSTParser.Sent") + ":</b> " + df.format(date) + "<br>");
             }
 
             List<String> attachNames = getAttachNames(email);
             if (!attachNames.isEmpty()) {
-                preview.append("<b>" + Messages.getString("OutlookPSTParser.Attachments") + " (" + attachNames.size() //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-                        + "):</b><br>"); //$NON-NLS-1$
+                preview.append("<b>" + Messages.getString("OutlookPSTParser.Attachments") + " (" + attachNames.size()
+                        + "):</b><br>");
                 for (String attach : attachNames) {
-                    preview.append(SimpleHTMLEncoder.htmlEncode(attach) + "<br>"); //$NON-NLS-1$
+                    preview.append(SimpleHTMLEncoder.htmlEncode(attach) + "<br>");
                 }
             }
             metadata.set(ExtraProperties.MESSAGE_ATTACHMENT_COUNT, email.getNumberOfAttachments());
 
-            preview.append("<hr>"); //$NON-NLS-1$
-            preview.append("</div>\n"); //$NON-NLS-1$
+            preview.append("<hr>");
+            preview.append("</div>\n");
 
             String bodyHtml = email.getBodyHTML();
             if (bodyHtml != null && !bodyHtml.trim().isEmpty()) {
@@ -571,16 +571,16 @@ public class OutlookPSTParser extends AbstractParser {
                     metadata.set(ExtraProperties.MESSAGE_BODY,
                             Util.getContentPreview(text, MediaType.TEXT_PLAIN.toString()));
                     text = SimpleHTMLEncoder.htmlEncode(text);
-                    preview.append("<pre>"); //$NON-NLS-1$
+                    preview.append("<pre>");
                     preview.append(text);
-                    preview.append("</pre>"); //$NON-NLS-1$
+                    preview.append("</pre>");
                 }
             }
 
             writeInternetHeaders(email.getTransportMessageHeaders(), preview);
 
-            preview.append("</body>"); //$NON-NLS-1$
-            preview.append("</html>"); //$NON-NLS-1$
+            preview.append("</body>");
+            preview.append("</html>");
 
             ByteArrayInputStream stream = new ByteArrayInputStream(preview.toString().getBytes(charset));
             preview = null;
@@ -589,9 +589,9 @@ public class OutlookPSTParser extends AbstractParser {
                 extractor.parseEmbedded(stream, xhtml, metadata, true);
 
             stream.close();
-            
+
             /* Issue #65 - Store all email headers as metadata */
-            String importanceMeta = Message.MESSAGE_PREFIX + "Importance"; //$NON-NLS-1$
+            String importanceMeta = Message.MESSAGE_PREFIX + "Importance";
             switch (email.getImportance()) {
                 case PSTMessage.IMPORTANCE_NORMAL:
                     metadata.add(importanceMeta, Messages.getString("OutlookPSTParser.ImportanceNormal"));
@@ -606,13 +606,13 @@ public class OutlookPSTParser extends AbstractParser {
                     metadata.add(importanceMeta, Messages.getString("OutlookPSTParser.ImportanceNormal"));
                     break;
             }
-            
+
             populateMetadataWithEmailHeaders(email, metadata);
-            
+
             /* Issue #65 - End */
 
         } catch (Exception e) {
-            LOGGER.warn("Exception extracting email: {}>>{}\t{}", path, email.getSubject(), e.toString()); //$NON-NLS-1$
+            LOGGER.warn("Exception extracting email: {}>>{}\t{}", path, email.getSubject(), e.toString());
             // e.printStackTrace();
         }
 
@@ -622,18 +622,18 @@ public class OutlookPSTParser extends AbstractParser {
     private void writeInternetHeaders(String headers, StringBuilder preview) {
         if (!headers.isEmpty()) {
             preview.append(
-                    "<div class=\"ipedtheme\" style=\"background-color:white;text-align:left;font-family:arial;color:black;font-size:12px;margin:0px;\">"); //$NON-NLS-1$
-            preview.append("<hr>"); //$NON-NLS-1$
-            preview.append("Internet Headers:<br>"); //$NON-NLS-1$
-            String[] lines = headers.split("\n"); //$NON-NLS-1$
+                    "<div class=\"ipedtheme\" style=\"background-color:white;text-align:left;font-family:arial;color:black;font-size:12px;margin:0px;\">");
+            preview.append("<hr>");
+            preview.append("Internet Headers:<br>");
+            String[] lines = headers.split("\n");
             for (String line : lines) {
                 if (!line.trim().isEmpty())
-                    preview.append(SimpleHTMLEncoder.htmlEncode(line.trim()) + "<br>"); //$NON-NLS-1$
+                    preview.append(SimpleHTMLEncoder.htmlEncode(line.trim()) + "<br>");
             }
-            preview.append("</div>"); //$NON-NLS-1$
+            preview.append("</div>");
         }
     }
-    
+
     /* Issue #65 */
     private void populateMetadataWithEmailHeaders (PSTMessage email, Metadata metadata) {
         String headers = email.getTransportMessageHeaders();
@@ -669,7 +669,7 @@ public class OutlookPSTParser extends AbstractParser {
                 if (attachedEmail != null)
                     filename = attachedEmail.getSubject();
                 if (filename.isEmpty())
-                    filename = Messages.getString("OutlookPSTParser.Attachment") + i; //$NON-NLS-1$
+                    filename = Messages.getString("OutlookPSTParser.Attachment") + i;
                 attachs.add(filename);
 
             } catch (PSTException | IOException e) {
@@ -681,7 +681,7 @@ public class OutlookPSTParser extends AbstractParser {
     private void processAttachs(PSTMessage email, String path, String parent) {
         int numberOfAttachments = email.getNumberOfAttachments();
         for (int x = 0; x < numberOfAttachments; x++) {
-            String filename = ""; //$NON-NLS-1$
+            String filename = "";
             InputStream attachStream = null;
             try {
                 PSTAttachment attach = email.getAttachment(x);
@@ -714,7 +714,7 @@ public class OutlookPSTParser extends AbstractParser {
                 }
 
             } catch (Exception e) {
-                LOGGER.warn("Exception extracting attachment {}:{}>>{}\t{}", x, path, filename, e.toString()); //$NON-NLS-1$
+                LOGGER.warn("Exception extracting attachment {}:{}>>{}\t{}", x, path, filename, e.toString());
                 // e.printStackTrace();
 
             } finally {

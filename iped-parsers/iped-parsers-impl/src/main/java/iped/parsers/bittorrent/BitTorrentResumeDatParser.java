@@ -38,23 +38,23 @@ public class BitTorrentResumeDatParser extends AbstractParser {
 
     private static final long serialVersionUID = -203319828888512196L;
     private static final Set<MediaType> SUPPORTED_TYPES = Collections
-            .singleton(MediaType.application("x-bittorrent-resume-dat")); //$NON-NLS-1$
-    public static final String RESUME_DAT_MIME_TYPE = "application/x-bittorrent-resume-dat"; //$NON-NLS-1$
+            .singleton(MediaType.application("x-bittorrent-resume-dat"));
+    public static final String RESUME_DAT_MIME_TYPE = "application/x-bittorrent-resume-dat";
     private static final String[] header = new String[] { "#",
-            Messages.getString("BitTorrentResumeDatParser.TorrentFile"), //$NON-NLS-1$
-            Messages.getString("BitTorrentResumeDatParser.RootDir"), //$NON-NLS-1$
-            Messages.getString("BitTorrentResumeDatParser.Path"), //$NON-NLS-1$
-            Messages.getString("BitTorrentResumeDatParser.InfoHash"), //$NON-NLS-1$
-            Messages.getString("BitTorrentResumeDatParser.Downloaded"), //$NON-NLS-1$
-            Messages.getString("BitTorrentResumeDatParser.Uploaded"), //$NON-NLS-1$
-            Messages.getString("BitTorrentResumeDatParser.AddedDate"), //$NON-NLS-1$
-            Messages.getString("BitTorrentResumeDatParser.CompletedDate"), //$NON-NLS-1$
-            Messages.getString("BitTorrentResumeDatParser.Time"), //$NON-NLS-1$
-            Messages.getString("BitTorrentResumeDatParser.LastSeenCompleteDate"), //$NON-NLS-1$
-            Messages.getString("BitTorrentResumeDatParser.SeedTime"), //$NON-NLS-1$
-            Messages.getString("BitTorrentResumeDatParser.RunTime"), //$NON-NLS-1$
-            Messages.getString("BitTorrentResumeDatParser.TorrentFoundInCase"), //$NON-NLS-1$
-            Messages.getString("BitTorrentResumeDatParser.FilesFoundInCase") //$NON-NLS-1$
+            Messages.getString("BitTorrentResumeDatParser.TorrentFile"),
+            Messages.getString("BitTorrentResumeDatParser.RootDir"),
+            Messages.getString("BitTorrentResumeDatParser.Path"),
+            Messages.getString("BitTorrentResumeDatParser.InfoHash"),
+            Messages.getString("BitTorrentResumeDatParser.Downloaded"),
+            Messages.getString("BitTorrentResumeDatParser.Uploaded"),
+            Messages.getString("BitTorrentResumeDatParser.AddedDate"),
+            Messages.getString("BitTorrentResumeDatParser.CompletedDate"),
+            Messages.getString("BitTorrentResumeDatParser.Time"),
+            Messages.getString("BitTorrentResumeDatParser.LastSeenCompleteDate"),
+            Messages.getString("BitTorrentResumeDatParser.SeedTime"),
+            Messages.getString("BitTorrentResumeDatParser.RunTime"),
+            Messages.getString("BitTorrentResumeDatParser.TorrentFoundInCase"),
+            Messages.getString("BitTorrentResumeDatParser.FilesFoundInCase")
     };
     private static final char[] colAlign = new char[] { 'b', 'a', 'a', 'a', 'h', 'c', 'c', 'b', 'b', 'b', 'b', 'c', 'c', 'b', 'b' };
     private static final String strYes = Messages.getString("BitTorrentResumeDatParser.Yes");
@@ -68,8 +68,8 @@ public class BitTorrentResumeDatParser extends AbstractParser {
     public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
 
-        final DateFormat df = new SimpleDateFormat(Messages.getString("BitTorrentResumeDatParser.DateFormat")); //$NON-NLS-1$
-        df.setTimeZone(TimeZone.getTimeZone("GMT+0")); //$NON-NLS-1$
+        final DateFormat df = new SimpleDateFormat(Messages.getString("BitTorrentResumeDatParser.DateFormat"));
+        df.setTimeZone(TimeZone.getTimeZone("GMT+0"));
 
         metadata.set(HttpHeaders.CONTENT_TYPE, RESUME_DAT_MIME_TYPE);
         metadata.remove(TikaCoreProperties.RESOURCE_NAME_KEY);
@@ -78,36 +78,36 @@ public class BitTorrentResumeDatParser extends AbstractParser {
 
         XHTMLContentHandler xhtml = new XHTMLContentHandler(handler, metadata);
         xhtml.startDocument();
-        xhtml.startElement("style"); //$NON-NLS-1$
-        xhtml.characters(".dt {border-collapse: collapse; font-family: Arial, sans-serif; } " //$NON-NLS-1$
-                + ".rh { font-weight: bold; text-align: center; background-color:#AAAAEE; } " //$NON-NLS-1$
-                + ".ra { vertical-align: middle; } " //$NON-NLS-1$
-                + ".rb { background-color:#E7E7F0; vertical-align: middle; } " //$NON-NLS-1$
-                + ".a { max-width: 400px; border: solid; border-width: thin; padding: 3px; text-align: left; vertical-align: middle; word-wrap: break-word; } " //$NON-NLS-1$
-                + ".b { border: solid; border-width: thin; padding: 3px; text-align: center; vertical-align: middle; word-wrap: break-word; } " //$NON-NLS-1$
-                + ".c { border: solid; border-width: thin; padding: 3px; text-align: right; vertical-align: middle; word-wrap: break-word; } " //$NON-NLS-1$
+        xhtml.startElement("style");
+        xhtml.characters(".dt {border-collapse: collapse; font-family: Arial, sans-serif; } "
+                + ".rh { font-weight: bold; text-align: center; background-color:#AAAAEE; } "
+                + ".ra { vertical-align: middle; } "
+                + ".rb { background-color:#E7E7F0; vertical-align: middle; } "
+                + ".a { max-width: 400px; border: solid; border-width: thin; padding: 3px; text-align: left; vertical-align: middle; word-wrap: break-word; } "
+                + ".b { border: solid; border-width: thin; padding: 3px; text-align: center; vertical-align: middle; word-wrap: break-word; } "
+                + ".c { border: solid; border-width: thin; padding: 3px; text-align: right; vertical-align: middle; word-wrap: break-word; } "
                 + ".h { font-weight: bold; border: solid; border-width: thin; padding: 3px; text-align: left; vertical-align: middle; white-space: nowrap; font-family: monospace; }");
-        xhtml.endElement("style"); //$NON-NLS-1$
+        xhtml.endElement("style");
         xhtml.newline();
         try {
             if (dict.isIncomplete()) {
                 xhtml.characters("* " + Messages.getString("TorrentFileDatParser.IncompleteWarning"));
                 metadata.set("incompleteTorrent", "true");
             }
-            xhtml.startElement("table", "class", "dt"); //$NON-NLS-1$ $NON-NLS-2$ $NON-NLS-3$
-            xhtml.startElement("tr", "class", "rh"); //$NON-NLS-1$ $NON-NLS-2$ $NON-NLS-3$
+            xhtml.startElement("table", "class", "dt");
+            xhtml.startElement("tr", "class", "rh");
             for (String h : header) {
-                xhtml.startElement("td", "class", "b"); //$NON-NLS-1$ $NON-NLS-2$ $NON-NLS-3$
+                xhtml.startElement("td", "class", "b");
                 xhtml.characters(h);
-                xhtml.endElement("td"); //$NON-NLS-1$
+                xhtml.endElement("td");
             }
-            xhtml.endElement("tr"); //$NON-NLS-1$
+            xhtml.endElement("tr");
 
             int numEntries = 0;
             IItemSearcher searcher = context.get(IItemSearcher.class);
             boolean a = true;
             for (String torrent : dict.keySet()) {
-                if (torrent.equals(".fileguard") || torrent.equals("rec")) { //$NON-NLS-1$ $NON-NLS-2$
+                if (torrent.equals(".fileguard") || torrent.equals("rec")) {
                     continue;
                 }
                 BencodedDict torrentDict = dict.getDict(torrent);
@@ -144,30 +144,30 @@ public class BitTorrentResumeDatParser extends AbstractParser {
                     }
                 }
 
-                xhtml.startElement("tr", "class", a ? "ra" : "rb"); //$NON-NLS-1$ $NON-NLS-2$ $NON-NLS-3$ $NON-NLS-4$
+                xhtml.startElement("tr", "class", a ? "ra" : "rb");
                 String[] rowElements = new String[] {
                         String.valueOf(++numEntries),
-                        torrent, 
-                        torrentDict.getString("rootdir"), //$NON-NLS-1$
-                        torrentDict.getString("path"), //$NON-NLS-1$
+                        torrent,
+                        torrentDict.getString("rootdir"),
+                        torrentDict.getString("path"),
                         infoHash,
-                        Long.toString(torrentDict.getLong("downloaded")), //$NON-NLS-1$
-                        Long.toString(torrentDict.getLong("uploaded")), //$NON-NLS-1$
-                        torrentDict.getDate("added_on"), //$NON-NLS-1$
-                        torrentDict.getDate("completed_on"), //$NON-NLS-1$
-                        torrentDict.getDate("time"), //$NON-NLS-1$
-                        torrentDict.getDate("last seen complete"), //$NON-NLS-1$
-                        Long.toString(torrentDict.getLong("seedtime")), //$NON-NLS-1$
-                        Long.toString(torrentDict.getLong("runtime")), //$NON-NLS-1$
+                        Long.toString(torrentDict.getLong("downloaded")),
+                        Long.toString(torrentDict.getLong("uploaded")),
+                        torrentDict.getDate("added_on"),
+                        torrentDict.getDate("completed_on"),
+                        torrentDict.getDate("time"),
+                        torrentDict.getDate("last seen complete"),
+                        Long.toString(torrentDict.getLong("seedtime")),
+                        Long.toString(torrentDict.getLong("runtime")),
                         item != null ? strYes: "",
                         filesFoundInCase > 0 ? String.valueOf(filesFoundInCase): ""
                 };
                 for (int i = 0; i < rowElements.length; i++) {
                     String c = rowElements[i];
                     char align = colAlign[i];
-                    xhtml.startElement("td", "class", String.valueOf(align)); //$NON-NLS-1$ $NON-NLS-2$
-                    if (c.equals("")) { //$NON-NLS-1$
-                        c = " "; //$NON-NLS-1$
+                    xhtml.startElement("td", "class", String.valueOf(align));
+                    if (c.equals("")) {
+                        c = " ";
                     } else if (align == 'c') {
                         try {
                             c = LocalizedFormat.format(Long.parseLong(c));
@@ -175,14 +175,14 @@ public class BitTorrentResumeDatParser extends AbstractParser {
                         }
                     }
                     xhtml.characters(c);
-                    xhtml.endElement("td"); //$NON-NLS-1$
+                    xhtml.endElement("td");
                 }
-                xhtml.endElement("tr"); //$NON-NLS-1$
+                xhtml.endElement("tr");
                 a = !a;
             }
             metadata.set(ExtraProperties.P2P_REGISTRY_COUNT, String.valueOf(numEntries));
 
-            xhtml.endElement("table"); //$NON-NLS-1$
+            xhtml.endElement("table");
         } finally {
             xhtml.endDocument();
         }

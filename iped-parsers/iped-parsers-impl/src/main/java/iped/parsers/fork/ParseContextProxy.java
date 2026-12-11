@@ -12,7 +12,7 @@ import org.apache.tika.parser.html.IdentityHtmlMapper;
 public class ParseContextProxy extends ParseContext implements ForkProxy {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
 
@@ -34,7 +34,7 @@ public class ParseContextProxy extends ParseContext implements ForkProxy {
         this.output = output;
 
         // Tratamento p/ acentos de subitens de ZIP
-        context.set(ArchiveStreamFactory.class, new ArchiveStreamFactory("Cp850")); //$NON-NLS-1$
+        context.set(ArchiveStreamFactory.class, new ArchiveStreamFactory("Cp850"));
         // Indexa conteudo de todos os elementos de HTMLs, como script, etc
         context.set(HtmlMapper.class, IdentityHtmlMapper.INSTANCE);
         // we have seen very large records in valid docs

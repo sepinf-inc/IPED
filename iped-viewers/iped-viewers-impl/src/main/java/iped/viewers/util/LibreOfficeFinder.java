@@ -24,10 +24,10 @@ public class LibreOfficeFinder {
     private static String detectedPath = null;
 
     private static File getWinLOTarget() {
-        String userHome = System.getProperty("user.home"); //$NON-NLS-1$
-        File path = new File(userHome + "/.iped/" + targetName); //$NON-NLS-1$
+        String userHome = System.getProperty("user.home");
+        File path = new File(userHome + "/.iped/" + targetName);
         if (!path.exists()) {
-            path = new File(userHome + "/AppData/Local/iped/" + targetName); //$NON-NLS-1$ //$NON-NLS-2$
+            path = new File(userHome + "/AppData/Local/iped/" + targetName);
         }
         return path;
     }
@@ -42,14 +42,14 @@ public class LibreOfficeFinder {
             if (detectedPath != null)
                 return detectedPath;
 
-            if (!System.getProperty("os.name").startsWith("Windows")) { //$NON-NLS-1$ //$NON-NLS-2$
+            if (!System.getProperty("os.name").startsWith("Windows")) {
                 try {
-                    IApplicationAssistant ass = new ApplicationAssistant(null); // $NON-NLS-1$
+                    IApplicationAssistant ass = new ApplicationAssistant(null);
                     ILazyApplicationInfo[] ila = ass.getLocalApplications();
                     if (ila.length != 0) {
-                        LOGGER.info("Detected LibreOffice {} {}", ila[0].getMajorVersion(), ila[0].getHome()); //$NON-NLS-1$
+                        LOGGER.info("Detected LibreOffice {} {}", ila[0].getMajorVersion(), ila[0].getHome());
                         if (ila[0].getMajorVersion() > 6) {
-                            LOGGER.error("LibreOffice {} not tested!", ila[0].getMajorVersion()); //$NON-NLS-1$
+                            LOGGER.error("LibreOffice {} not tested!", ila[0].getMajorVersion());
                         }
                         detectedPath = ila[0].getHome();
                     }
@@ -58,9 +58,9 @@ public class LibreOfficeFinder {
                     e1.printStackTrace();
                 }
             } else {
-                File compressedLO = new File(baseDir, libreofficeZip); // $NON-NLS-1$
+                File compressedLO = new File(baseDir, libreofficeZip);
 
-                if (winPathLO.exists() || compressedLO.exists()) { // $NON-NLS-1$ //$NON-NLS-2$
+                if (winPathLO.exists() || compressedLO.exists()) {
                     LOExtractor extractor = new LOExtractor(compressedLO, winPathLO);
                     if (extractor.decompressLO(isNogui))
                         detectedPath = winPathLO.getAbsolutePath();

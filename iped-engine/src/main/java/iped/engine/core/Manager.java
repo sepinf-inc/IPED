@@ -1,6 +1,6 @@
 /*
  * Copyright 2012-2014, Luis Filipe da Cruz Nassif
- * 
+ *
  * This file is part of Indexador e Processador de Evidências Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -215,7 +215,7 @@ public class Manager {
 
         Item.setStartID(0);
 
-        finalIndexDir = new File(output, "index"); //$NON-NLS-1$
+        finalIndexDir = new File(output, "index");
 
         if (indexDir == null) {
             indexDir = finalIndexDir;
@@ -270,7 +270,7 @@ public class Manager {
 
         int i = 1;
         for (File source : sources) {
-            LOGGER.info("Evidence " + (i++) + ": '{}'", source.getAbsolutePath()); //$NON-NLS-1$ //$NON-NLS-2$
+            LOGGER.info("Evidence " + (i++) + ": '{}'", source.getAbsolutePath());
         }
 
         PreviewRepositoryManager.configureWritable(output);
@@ -382,7 +382,7 @@ public class Manager {
     }
 
     private void shutDownSleuthkitServers() {
-        LOGGER.info("Closing Sleuthkit Servers."); //$NON-NLS-1$
+        LOGGER.info("Closing Sleuthkit Servers.");
         SleuthkitClient.shutDownServers();
     }
 
@@ -408,7 +408,7 @@ public class Manager {
             stats.previousIndexedFiles = reader.numDocs();
         }
 
-        if (new File(output, "data/containsReport.flag").exists()) { //$NON-NLS-1$
+        if (new File(output, "data/containsReport.flag").exists()) {
             caseData.setContainsReport(true);
         }
 
@@ -450,7 +450,7 @@ public class Manager {
     }
 
     private void removeEvidence(String evidenceName, EvidenceStatus status) throws Exception {
-        Level CONSOLE = Level.getLevel("MSG"); //$NON-NLS-1$
+        Level CONSOLE = Level.getLevel("MSG");
         LOGGER.log(CONSOLE, "Removing evidence '{}' from case...", evidenceName);
 
         // query evidenceUUID and tskID
@@ -528,7 +528,7 @@ public class Manager {
     }
 
     private void openIndex() throws IOException {
-        UIPropertyListenerProvider.getInstance().firePropertyChange("mensagem", "", Messages.getString("Manager.OpeningIndex")); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+        UIPropertyListenerProvider.getInstance().firePropertyChange("mensagem", "", Messages.getString("Manager.OpeningIndex"));
 
         boolean newIndex = !indexDir.exists();
         LOGGER.info((newIndex ? "Creating" : "Opening") + " index: {}", indexDir.getAbsoluteFile());
@@ -587,7 +587,7 @@ public class Manager {
             workers[k].start();
         }
 
-        UIPropertyListenerProvider.getInstance().firePropertyChange("workers", 0, workers); //$NON-NLS-1$
+        UIPropertyListenerProvider.getInstance().firePropertyChange("workers", 0, workers);
     }
 
     private void monitorProcessing() throws Exception {
@@ -597,19 +597,19 @@ public class Manager {
 
         while (someWorkerAlive) {
             if (UIPropertyListenerProvider.getInstance().isCancelled()) {
-                exception = new IPEDException("Processing canceled!"); //$NON-NLS-1$
+                exception = new IPEDException("Processing canceled!");
             }
 
             try {
                 Thread.sleep(1000);
             } catch (InterruptedException e) {
-                exception = new IPEDException("Processing canceled!"); //$NON-NLS-1$
+                exception = new IPEDException("Processing canceled!");
             }
 
             String currentDir = counter.currentDirectory();
             if (counter.isAlive() && currentDir != null && !currentDir.trim().isEmpty()) {
-                UIPropertyListenerProvider.getInstance().firePropertyChange("decodingDir", 0, //$NON-NLS-1$
-                        Messages.getString("Manager.Adding") + currentDir.trim() + "\""); //$NON-NLS-1$ //$NON-NLS-2$
+                UIPropertyListenerProvider.getInstance().firePropertyChange("decodingDir", 0,
+                        Messages.getString("Manager.Adding") + currentDir.trim() + "\"");
             }
             UIPropertyListenerProvider.getInstance().firePropertyChange("update", 0, 0);
 
@@ -637,7 +637,7 @@ public class Manager {
                 }
                 if (processingQueues.changeToNextQueue() != null) {
                     LOGGER.info(
-                            "Changed to processing queue with priority " + processingQueues.getCurrentQueuePriority()); //$NON-NLS-1$
+                            "Changed to processing queue with priority " + processingQueues.getCurrentQueuePriority());
                     caseData.putCaseObject(IItemSearcher.class.getName(),
                             new ItemSearcher(output.getParentFile(), writer));
                     processingQueues.addToCurrentQueue(queueEnd);
@@ -673,7 +673,7 @@ public class Manager {
 
                     // commit other control data
                     IndexTask.saveExtraAttributes(output);
-                    IndexItem.saveMetadataTypes(new File(output, "conf")); //$NON-NLS-1$
+                    IndexItem.saveMetadataTypes(new File(output, "conf"));
                     stats.commit();
 
                     LOGGER.info("Commiting sqlite storages...");
@@ -727,43 +727,43 @@ public class Manager {
         }
 
         if (indexConfig.isForceMerge()) {
-            UIPropertyListenerProvider.getInstance().firePropertyChange("mensagem", "", Messages.getString("Manager.Optimizing")); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-            LOGGER.info("Optimizing Index..."); //$NON-NLS-1$
+            UIPropertyListenerProvider.getInstance().firePropertyChange("mensagem", "", Messages.getString("Manager.Optimizing"));
+            LOGGER.info("Optimizing Index...");
             try {
                 writer.forceMerge(1);
             } catch (Throwable e) {
-                LOGGER.error("Error while optimizing: {}", e); //$NON-NLS-1$
+                LOGGER.error("Error while optimizing: {}", e);
             }
 
         }
 
         stats.commit();
 
-        UIPropertyListenerProvider.getInstance().firePropertyChange("mensagem", "", Messages.getString("Manager.ClosingIndex")); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-        LOGGER.info("Closing Index..."); //$NON-NLS-1$
+        UIPropertyListenerProvider.getInstance().firePropertyChange("mensagem", "", Messages.getString("Manager.ClosingIndex"));
+        LOGGER.info("Closing Index...");
         writer.close();
         writer = null;
 
         if (!indexDir.getCanonicalPath().equalsIgnoreCase(finalIndexDir.getCanonicalPath())) {
-            UIPropertyListenerProvider.getInstance().firePropertyChange("mensagem", "", Messages.getString("Manager.CopyingIndex")); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-            LOGGER.info("Moving Index..."); //$NON-NLS-1$
+            UIPropertyListenerProvider.getInstance().firePropertyChange("mensagem", "", Messages.getString("Manager.CopyingIndex"));
+            LOGGER.info("Moving Index...");
             try {
                 Files.move(indexDir.toPath(), finalIndexDir.toPath());
 
             } catch (IOException e) {
-                LOGGER.info("Move failed. Copying Index..."); //$NON-NLS-1$
+                LOGGER.info("Move failed. Copying Index...");
                 IOUtil.copyDirectory(indexDir, finalIndexDir);
             }
         }
 
         if (caseData.containsReport()) {
-            new File(output, "data/containsReport.flag").createNewFile(); //$NON-NLS-1$
+            new File(output, "data/containsReport.flag").createNewFile();
         }
 
     }
 
     private void updateImagePaths() {
-        if (args.isPortable()) { // $NON-NLS-1$
+        if (args.isPortable()) {
             IPEDSource ipedCase = new IPEDSource(output.getParentFile());
             ipedCase.updateImagePathsToRelative();
             ipedCase.close();
@@ -771,16 +771,16 @@ public class Manager {
     }
 
     public void deleteTempDir() {
-        LOGGER.info("Deleting temp folder {}", localConfig.getIndexerTemp()); //$NON-NLS-1$
+        LOGGER.info("Deleting temp folder {}", localConfig.getIndexerTemp());
         IOUtil.deleteDirectory(localConfig.getIndexerTemp());
     }
 
     private void filterKeywords() {
 
         try {
-            LOGGER.info("Filtering keywords..."); //$NON-NLS-1$
-            UIPropertyListenerProvider.getInstance().firePropertyChange("mensagem", "", //$NON-NLS-1$ //$NON-NLS-2$
-                    Messages.getString("Manager.FilteringKeywords")); //$NON-NLS-1$
+            LOGGER.info("Filtering keywords...");
+            UIPropertyListenerProvider.getInstance().firePropertyChange("mensagem", "",
+                    Messages.getString("Manager.FilteringKeywords"));
             // the keyword list given by the user may be UTF-8 or in the platform charset
             ArrayList<String> palavras = Util.loadKeywordsDetectingCharset(
                     new File(output.getAbsolutePath(), "palavras-chave.txt"));
@@ -791,7 +791,7 @@ public class Manager {
                 for (String palavra : palavras) {
                     if (Thread.interrupted()) {
                         ipedCase.close();
-                        throw new InterruptedException("Processing canceled!"); //$NON-NLS-1$
+                        throw new InterruptedException("Processing canceled!");
                     }
 
                     try {
@@ -806,15 +806,15 @@ public class Manager {
                 }
                 ipedCase.close();
 
-                Util.saveKeywords(palavrasFinais, output.getAbsolutePath() + "/palavras-chave.txt", "UTF-8"); //$NON-NLS-1$ //$NON-NLS-2$
+                Util.saveKeywords(palavrasFinais, output.getAbsolutePath() + "/palavras-chave.txt", "UTF-8");
                 int filtradas = palavras.size() - palavrasFinais.size();
-                LOGGER.info("Filtered {} keywords.", filtradas); //$NON-NLS-1$
+                LOGGER.info("Filtered {} keywords.", filtradas);
             } else {
-                LOGGER.info("No keywords to filter out."); //$NON-NLS-1$
+                LOGGER.info("No keywords to filter out.");
             }
 
         } catch (Exception e) {
-            LOGGER.error("Error filtering keywords", e); //$NON-NLS-1$
+            LOGGER.error("Error filtering keywords", e);
         }
 
     }
@@ -825,9 +825,9 @@ public class Manager {
             return;
         }
 
-        UIPropertyListenerProvider.getInstance().firePropertyChange("mensagem", "", //$NON-NLS-1$ //$NON-NLS-2$
-                Messages.getString("Manager.DeletingTreeNodes")); //$NON-NLS-1$
-        LOGGER.info("Deleting empty tree nodes"); //$NON-NLS-1$
+        UIPropertyListenerProvider.getInstance().firePropertyChange("mensagem", "",
+                Messages.getString("Manager.DeletingTreeNodes"));
+        LOGGER.info("Deleting empty tree nodes");
 
         try (IPEDSource ipedCase = new IPEDSource(output.getParentFile())) {
             IPEDSearcher searchAll = new IPEDSearcher(ipedCase, new MatchAllDocsQuery());
@@ -837,7 +837,7 @@ public class Manager {
             for (int docID : result.getLuceneIds()) {
                 String parentIds = ipedCase.storedFields().document(docID).get(IndexItem.PARENTIDs);
                 if (!parentIds.trim().isEmpty()) {
-                    for (String parentId : parentIds.trim().split(" ")) { //$NON-NLS-1$
+                    for (String parentId : parentIds.trim().split(" ")) {
                         doNotDelete[Integer.parseInt(parentId)] = true;
                     }
                 }
@@ -852,7 +852,7 @@ public class Manager {
                     endId = stats.getLastId();
                 }
                 BooleanQuery.Builder builder = new BooleanQuery.Builder()
-                        .add(new TermQuery(new Term(IndexItem.TREENODE, "true")), Occur.MUST) //$NON-NLS-1$
+                        .add(new TermQuery(new Term(IndexItem.TREENODE, "true")), Occur.MUST)
                         .add(IntPoint.newRangeQuery(IndexItem.ID, startId, endId), Occur.MUST);
                 for (int i = startId; i <= endId; i++) {
                     if (doNotDelete[i]) {
@@ -866,7 +866,7 @@ public class Manager {
             }
 
         } catch (Exception e) {
-            LOGGER.warn("Error deleting empty tree nodes", e); //$NON-NLS-1$
+            LOGGER.warn("Error deleting empty tree nodes", e);
 
         } finally {
             IOUtil.closeQuietly(writer);
@@ -877,25 +877,25 @@ public class Manager {
     private void prepareOutputFolder() throws Exception {
         if (output.exists() && !args.isAppendIndex() && !args.isContinue() && !args.isRestart()
                 && args.getEvidenceToRemove() == null) {
-            throw new IPEDException("Directory already exists: " + output.getAbsolutePath()); //$NON-NLS-1$
+            throw new IPEDException("Directory already exists: " + output.getAbsolutePath());
         }
 
         File export = new File(output.getParentFile(), ExportFileTask.EXTRACT_DIR);
         if (export.exists() && !args.isAppendIndex() && !args.isContinue() && !args.isRestart()
                 && args.getEvidenceToRemove() == null) {
-            throw new IPEDException("Directory already exists: " + export.getAbsolutePath()); //$NON-NLS-1$
+            throw new IPEDException("Directory already exists: " + export.getAbsolutePath());
         }
 
         if (!output.exists() && !output.mkdirs()) {
-            throw new IOException("Fail to create folder " + output.getAbsolutePath()); //$NON-NLS-1$
+            throw new IOException("Fail to create folder " + output.getAbsolutePath());
         }
 
         if (!args.isAppendIndex() && !args.isContinue() && !args.isRestart() && args.getEvidenceToRemove() == null) {
-            IOUtil.copyDirectory(new File(Configuration.getInstance().appRoot, "lib"), new File(output, "lib"), true); //$NON-NLS-1$ //$NON-NLS-2$
-            IOUtil.copyDirectory(new File(Configuration.getInstance().appRoot, "scripts"), new File(output, "scripts"), true); //$NON-NLS-1$ //$NON-NLS-2$
-            IOUtil.copyDirectory(new File(Configuration.getInstance().appRoot, "jre"), new File(output, "jre"), true); //$NON-NLS-1$ //$NON-NLS-2$
+            IOUtil.copyDirectory(new File(Configuration.getInstance().appRoot, "lib"), new File(output, "lib"), true);
+            IOUtil.copyDirectory(new File(Configuration.getInstance().appRoot, "scripts"), new File(output, "scripts"), true);
+            IOUtil.copyDirectory(new File(Configuration.getInstance().appRoot, "jre"), new File(output, "jre"), true);
             IOUtil.copyDirectory(new File(Configuration.getInstance().appRoot, iped.localization.Messages.BUNDLES_FOLDER),
-                    new File(output, iped.localization.Messages.BUNDLES_FOLDER), true); // $NON-NLS-1$ //$NON-NLS-2$
+                    new File(output, iped.localization.Messages.BUNDLES_FOLDER), true);
 
             // Copy tools. For now, skip copying mplayer
             File source = new File(Configuration.getInstance().appRoot, "tools");
@@ -903,7 +903,7 @@ public class Manager {
                 if (!file.getName().equals("mplayer")) {
                     File dest = new File(output, "tools/" + file.getName());
                     if (file.isDirectory()) {
-                        IOUtil.copyDirectory(file, dest); // $NON-NLS-1$ //$NON-NLS-2$
+                        IOUtil.copyDirectory(file, dest);
                     } else {
                         dest.getParentFile().mkdirs();
                         IOUtil.copyFile(file, dest);
@@ -912,12 +912,12 @@ public class Manager {
             }
 
             if (!analysisConfig.isEmbedLibreOffice()) {
-                new File(output, "tools/libreoffice.zip").delete(); //$NON-NLS-1$
+                new File(output, "tools/libreoffice.zip").delete();
             }
 
-            IOUtil.copyDirectory(new File(Configuration.getInstance().appRoot, "help"), new File(output, "help")); //$NON-NLS-1$ //$NON-NLS-2$
-            IOUtil.copyDirectory(new File(Configuration.getInstance().appRoot, "htmlreport"), //$NON-NLS-1$
-                    new File(output, "htmlreport")); //$NON-NLS-1$
+            IOUtil.copyDirectory(new File(Configuration.getInstance().appRoot, "help"), new File(output, "help"));
+            IOUtil.copyDirectory(new File(Configuration.getInstance().appRoot, "htmlreport"),
+                    new File(output, "htmlreport"));
 
             // copy default configs
             File defaultProfile = new File(Configuration.getInstance().appRoot);
@@ -940,9 +940,9 @@ public class Manager {
                 }
             }
 
-            File binDir = new File(Configuration.getInstance().appRoot, "bin"); //$NON-NLS-1$
+            File binDir = new File(Configuration.getInstance().appRoot, "bin");
             if (binDir.exists())
-                IOUtil.copyDirectory(binDir, output.getParentFile()); // $NON-NLS-1$
+                IOUtil.copyDirectory(binDir, output.getParentFile());
             else {
                 // Copy only IPED Windows executable (#1698)
                 File exe = new File(new File(Configuration.getInstance().appRoot).getParentFile(), appWinExeFileName);
@@ -953,13 +953,13 @@ public class Manager {
         }
 
         if (palavrasChave != null) {
-            IOUtil.copyFile(palavrasChave, new File(output, "palavras-chave.txt")); //$NON-NLS-1$
+            IOUtil.copyFile(palavrasChave, new File(output, "palavras-chave.txt"));
         }
 
-        File dataDir = new File(output, "data"); //$NON-NLS-1$
+        File dataDir = new File(output, "data");
         if (!dataDir.exists()) {
             if (!dataDir.mkdir()) {
-                throw new IOException("Fail to create folder " + dataDir.getAbsolutePath()); //$NON-NLS-1$
+                throw new IOException("Fail to create folder " + dataDir.getAbsolutePath());
             }
         }
 
@@ -987,7 +987,7 @@ public class Manager {
     public void setProcessingFinished(boolean isProcessingFinished) {
         this.isProcessingFinished = isProcessingFinished;
     }
-    
+
     private void setSplashMessage(File dir) throws IOException {
         String msg = args.getSplashMessage();
         if (msg != null && !msg.isBlank()) {

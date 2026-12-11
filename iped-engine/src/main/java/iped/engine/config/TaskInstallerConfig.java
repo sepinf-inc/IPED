@@ -31,11 +31,11 @@ import iped.exception.IPEDException;
 public class TaskInstallerConfig implements Configurable<String> {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
-    private static final String CONFIG_XML = "TaskInstaller.xml"; //$NON-NLS-1$
-    public static final String SCRIPT_BASE = "scripts/tasks"; //$NON-NLS-1$
+    private static final String CONFIG_XML = "TaskInstaller.xml";
+    public static final String SCRIPT_BASE = "scripts/tasks";
 
     private String xml;
 
@@ -71,15 +71,15 @@ public class TaskInstallerConfig implements Configurable<String> {
 
         DocumentBuilder dombuilder = DocumentBuilderFactory.newInstance().newDocumentBuilder();
         Document dom = dombuilder.parse(new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8)));
-        NodeList list = dom.getElementsByTagName("task"); //$NON-NLS-1$
+        NodeList list = dom.getElementsByTagName("task");
         for (int i = 0; i < list.getLength(); i++) {
             Node node = list.item(i);
-            Node attr = node.getAttributes().getNamedItem("class"); //$NON-NLS-1$
+            Node attr = node.getAttributes().getNamedItem("class");
             if (attr != null) {
                 String className = attr.getNodeValue();
                 tasks.putIfAbsent(className, (AbstractTask) Class.forName(className).getDeclaredConstructor().newInstance());
             }
-            attr = node.getAttributes().getNamedItem("script"); //$NON-NLS-1$
+            attr = node.getAttributes().getNamedItem("script");
             if (attr != null) {
                 String scriptName = attr.getNodeValue();
                 File scriptDir = new File(Configuration.getInstance().configPath, SCRIPT_BASE);
@@ -88,7 +88,7 @@ public class TaskInstallerConfig implements Configurable<String> {
                     scriptDir = new File(Configuration.getInstance().appRoot, SCRIPT_BASE);
                     script = new File(scriptDir, scriptName);
                     if (!script.exists()) {
-                        throw new IPEDException("Script File not found: " + script.getAbsolutePath()); //$NON-NLS-1$
+                        throw new IPEDException("Script File not found: " + script.getAbsolutePath());
                     }
                 }
                 tasks.putIfAbsent(scriptName, getScriptTask(script));

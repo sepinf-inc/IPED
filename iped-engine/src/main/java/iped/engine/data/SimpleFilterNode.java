@@ -221,7 +221,7 @@ public class SimpleFilterNode implements Serializable, Cloneable {
             if (name1 == null && name2 == null) return 0;
             if (name1 == null) return -1;
             if (name2 == null) return 1;
-            
+
             // Return the localized alphabetical comparison
             return collator.compare(name1, name2);
         }

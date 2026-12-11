@@ -12,7 +12,7 @@ import iped.localization.LocaleResolver;
 
 public class Messages {
 
-    private static final String BUNDLE_NAME = "iped-geo-messages"; //$NON-NLS-1$
+    private static final String BUNDLE_NAME = "iped-geo-messages";
 
     private static Logger LOGGER = LoggerFactory.getLogger(Messages.class);
 
@@ -27,11 +27,11 @@ public class Messages {
             RESOURCE_BUNDLE = iped.localization.Messages.getExternalBundle(BUNDLE_NAME, locale);
             String finalLocale = RESOURCE_BUNDLE.getLocale().toLanguageTag();
 
-            if (finalLocale.equals("und")) //$NON-NLS-1$
-                finalLocale = "en"; //$NON-NLS-1$
+            if (finalLocale.equals("und"))
+                finalLocale = "en";
             if (!locale.toLanguageTag().equals(finalLocale))
-                LOGGER.error("Bundle for Locale '" + locale.toLanguageTag() //$NON-NLS-1$
-                        + "' not found. Using bundle for " + finalLocale); //$NON-NLS-1$
+                LOGGER.error("Bundle for Locale '" + locale.toLanguageTag()
+                        + "' not found. Using bundle for " + finalLocale);
         }
         try {
             return RESOURCE_BUNDLE.getString(key);

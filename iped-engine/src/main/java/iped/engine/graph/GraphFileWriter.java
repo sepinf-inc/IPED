@@ -628,7 +628,7 @@ public class GraphFileWriter implements Closeable, Flushable {
         private Set<String> prevNodeRecords = Collections
                 .newSetFromMap(new LinkedHashMap<String, Boolean>(16, 0.75f, true) {
                     /**
-					 * 
+					 *
 					 */
 					private static final long serialVersionUID = 1L;
 

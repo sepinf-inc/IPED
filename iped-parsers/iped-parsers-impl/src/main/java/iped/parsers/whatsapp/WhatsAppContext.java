@@ -22,7 +22,7 @@ public class WhatsAppContext {
         this.setItem(item);
         this.setBackup(false);
         this.setMainDBItem(null);
-        
+
     }
 
     public boolean isMainDB() {

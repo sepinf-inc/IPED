@@ -1,6 +1,6 @@
 /*
  * Copyright 2012-2014, Luis Filipe da Cruz Nassif
- * 
+ *
  * This file is part of Indexador e Processador de Evidências Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -107,15 +107,15 @@ public class IndexItem extends BasicProps {
 
     public static final String GEO_SSDV_PREFIX = "geo_ssdv_";
 
-    public static final String IGNORE_CONTENT_REF = "ignoreContentRef"; //$NON-NLS-1$
-    public static final String ID_IN_SOURCE = "idInDataSource"; //$NON-NLS-1$
-    public static final String SOURCE_PATH = "dataSourcePath"; //$NON-NLS-1$
-    public static final String SOURCE_DECODER = "dataSourceDecoder"; //$NON-NLS-1$
+    public static final String IGNORE_CONTENT_REF = "ignoreContentRef";
+    public static final String ID_IN_SOURCE = "idInDataSource";
+    public static final String SOURCE_PATH = "dataSourcePath";
+    public static final String SOURCE_DECODER = "dataSourceDecoder";
 
     public static final String HAS_PREVIEW = "hasPreview";
     public static final String PREVIEW_EXT = "previewExt";
 
-    public static final String attrTypesFilename = "metadataTypes.txt"; //$NON-NLS-1$
+    public static final String attrTypesFilename = "metadataTypes.txt";
 
     private static final String NEW_DATASOURCE_PATH_FILE = "data/newDataSourceLocations.txt";
 
@@ -156,8 +156,8 @@ public class IndexItem extends BasicProps {
         ignoredMetadata.add(StandardParser.INDEXER_CONTENT_TYPE);
         ignoredMetadata.add(StandardParser.INDEXER_TIMEOUT);
         ignoredMetadata.add(TikaCoreProperties.CONTENT_TYPE_HINT.getName());
-        ignoredMetadata.add("File Name"); //$NON-NLS-1$
-        ignoredMetadata.add("File Size"); //$NON-NLS-1$
+        ignoredMetadata.add("File Name");
+        ignoredMetadata.add("File Size");
         // ocrCharCount is already copied to an extra attribute
         ignoredMetadata.add(OCRParser.OCR_CHAR_COUNT);
 
@@ -318,7 +318,7 @@ public class IndexItem extends BasicProps {
 
         String value = evidence.getName();
         if (value == null) {
-            value = ""; //$NON-NLS-1$
+            value = "";
         }
         Field nameField = new TextField(NAME, value, Field.Store.YES);
         doc.add(nameField);
@@ -333,7 +333,7 @@ public class IndexItem extends BasicProps {
 
         value = evidence.getType();
         if (value == null) {
-            value = ""; //$NON-NLS-1$
+            value = "";
         }
         doc.add(new Field(TYPE, value, storedTokenizedNoNormsField));
         doc.add(new SortedDocValuesField(TYPE, new BytesRef(normalize(value))));
@@ -351,7 +351,7 @@ public class IndexItem extends BasicProps {
         if (date != null) {
             value = DateUtil.dateToString(date);
         } else {
-            value = ""; //$NON-NLS-1$
+            value = "";
         }
         doc.add(new Field(CREATED, value, dateField));
         doc.add(new SortedDocValuesField(CREATED, new BytesRef(value)));
@@ -361,7 +361,7 @@ public class IndexItem extends BasicProps {
         if (date != null) {
             value = DateUtil.dateToString(date);
         } else {
-            value = ""; //$NON-NLS-1$
+            value = "";
         }
         doc.add(new Field(ACCESSED, value, dateField));
         doc.add(new SortedDocValuesField(ACCESSED, new BytesRef(value)));
@@ -371,7 +371,7 @@ public class IndexItem extends BasicProps {
         if (date != null) {
             value = DateUtil.dateToString(date);
         } else {
-            value = ""; //$NON-NLS-1$
+            value = "";
         }
         doc.add(new Field(MODIFIED, value, dateField));
         doc.add(new SortedDocValuesField(MODIFIED, new BytesRef(value)));
@@ -381,7 +381,7 @@ public class IndexItem extends BasicProps {
         if (date != null) {
             value = DateUtil.dateToString(date);
         } else {
-            value = ""; //$NON-NLS-1$
+            value = "";
         }
         doc.add(new Field(CHANGED, value, dateField));
         doc.add(new SortedDocValuesField(CHANGED, new BytesRef(value)));
@@ -389,7 +389,7 @@ public class IndexItem extends BasicProps {
 
         value = evidence.getPath();
         if (value == null) {
-            value = ""; //$NON-NLS-1$
+            value = "";
         }
         doc.add(new Field(PATH, value, storedTokenizedNoNormsField));
         if (value.length() > MAX_DOCVALUE_SIZE) {
@@ -406,7 +406,7 @@ public class IndexItem extends BasicProps {
         if (type != null) {
             value = type.toString();
         } else {
-            value = ""; //$NON-NLS-1$
+            value = "";
         }
         doc.add(new Field(CONTENTTYPE, value, storedTokenizedNoNormsField));
         doc.add(new SortedDocValuesField(CONTENTTYPE, new BytesRef(value)));

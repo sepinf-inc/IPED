@@ -39,11 +39,11 @@ import iped.properties.ExtraProperties;
 
 /*
  * Emule collections are files with collections of links to emule urls to download.
- * 
+ *
  */
 
 public class EmuleCollectionParser extends AbstractParser {
-    public static final String EMULE_COLLECTION_MIME_TYPE = "application/x-emule-collection"; //$NON-NLS-1$
+    public static final String EMULE_COLLECTION_MIME_TYPE = "application/x-emule-collection";
     private static final Set<MediaType> SUPPORTED_TYPES = Collections.singleton(MediaType.parse(EMULE_COLLECTION_MIME_TYPE));
     private static final long MAX_FILE_SIZE = 100 * 1024 * 1024;
 
@@ -56,8 +56,8 @@ public class EmuleCollectionParser extends AbstractParser {
 
     @Override
     public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context) throws IOException, SAXException, TikaException {
-        final DateFormat df = new SimpleDateFormat(Messages.getString("KnownMetParser.DataFormat")); //$NON-NLS-1$
-        df.setTimeZone(TimeZone.getTimeZone("GMT+0")); //$NON-NLS-1$
+        final DateFormat df = new SimpleDateFormat(Messages.getString("KnownMetParser.DataFormat"));
+        df.setTimeZone(TimeZone.getTimeZone("GMT+0"));
 
         TemporaryResources tmp = new TemporaryResources();
         try {
@@ -115,23 +115,23 @@ public class EmuleCollectionParser extends AbstractParser {
         XHTMLContentHandler xhtml = new XHTMLContentHandler(handler, metadata);
         xhtml.startDocument();
 
-        xhtml.startElement("style"); //$NON-NLS-1$
-        xhtml.characters(".dt {border-collapse: collapse; border-style: solid; font-family: Arial, sans-serif; width: 1800px; margin-right: 32px; margin-bottom: 32px; width: 100%;  } " //$NON-NLS-1$
-                + ".rh { font-weight: bold; text-align: center; background-color:#AAAAEE; vertical-align: middle; word-wrap: break-word;} " //$NON-NLS-1$
-                + ".ra { vertical-align: middle; } " //$NON-NLS-1$
-                + ".rb { background-color:#E7E7F0; vertical-align: middle; } " //$NON-NLS-1$
-                + ".rr { background-color:#E77770; vertical-align: middle; } " //$NON-NLS-1$
-                + ".hashtd { text-align:center; } " //$NON-NLS-1$
-                + ".sizetd { text-align:right; } " //$NON-NLS-1$
-                + "th { border-style: solid; border-width:1px; width:fit-content;}" //$NON-NLS-1$
-                + "td { border-style: solid; border-width:1px; width:fit-content;}" //$NON-NLS-1$
-                + ".nametd { word-wrap: break-word; width:70% }" //$NON-NLS-1$
-                + ".s { border: solid; border-width: thin; padding: 3px; text-align: center; vertical-align: middle; word-wrap: break-word; width: 80px; } " //$NON-NLS-1$
-                + ".e { border: solid; border-width: thin; padding: 3px; text-align: center; vertical-align: middle; word-wrap: break-word; width: 140px; font-family: monospace; } " //$NON-NLS-1$
-                + ".a { border: solid; border-width: thin; padding: 3px; text-align: center; vertical-align: middle; word-wrap: break-word; width: 110px; } " //$NON-NLS-1$
-                + ".b { border: solid; border-width: thin; padding: 3px; text-align: left; vertical-align: middle; word-wrap: break-word; word-break: break-all; width: 420px; } " //$NON-NLS-1$
-                + ".c { border: solid; border-width: thin; padding: 3px; text-align: right; vertical-align: middle; word-wrap: break-word;  width: 110px; }"); //$NON-NLS-1$
-        xhtml.endElement("style"); //$NON-NLS-1$
+        xhtml.startElement("style");
+        xhtml.characters(".dt {border-collapse: collapse; border-style: solid; font-family: Arial, sans-serif; width: 1800px; margin-right: 32px; margin-bottom: 32px; width: 100%;  } "
+                + ".rh { font-weight: bold; text-align: center; background-color:#AAAAEE; vertical-align: middle; word-wrap: break-word;} "
+                + ".ra { vertical-align: middle; } "
+                + ".rb { background-color:#E7E7F0; vertical-align: middle; } "
+                + ".rr { background-color:#E77770; vertical-align: middle; } "
+                + ".hashtd { text-align:center; } "
+                + ".sizetd { text-align:right; } "
+                + "th { border-style: solid; border-width:1px; width:fit-content;}"
+                + "td { border-style: solid; border-width:1px; width:fit-content;}"
+                + ".nametd { word-wrap: break-word; width:70% }"
+                + ".s { border: solid; border-width: thin; padding: 3px; text-align: center; vertical-align: middle; word-wrap: break-word; width: 80px; } "
+                + ".e { border: solid; border-width: thin; padding: 3px; text-align: center; vertical-align: middle; word-wrap: break-word; width: 140px; font-family: monospace; } "
+                + ".a { border: solid; border-width: thin; padding: 3px; text-align: center; vertical-align: middle; word-wrap: break-word; width: 110px; } "
+                + ".b { border: solid; border-width: thin; padding: 3px; text-align: left; vertical-align: middle; word-wrap: break-word; word-break: break-all; width: 420px; } "
+                + ".c { border: solid; border-width: thin; padding: 3px; text-align: right; vertical-align: middle; word-wrap: break-word;  width: 110px; }");
+        xhtml.endElement("style");
         xhtml.newline();
 
         xhtml.startElement("p");
@@ -140,35 +140,35 @@ public class EmuleCollectionParser extends AbstractParser {
         xhtml.newline();
 
         List<ECollectionFile> files = collection.getFiles();
-        xhtml.startElement("table", "class", "dt"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+        xhtml.startElement("table", "class", "dt");
 
-        xhtml.startElement("tr"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+        xhtml.startElement("tr");
 
         AttributesImpl attributes = new AttributesImpl();
         attributes.addAttribute("", "class", "class", "CDATA", "rh");
-        xhtml.startElement("th", attributes); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+        xhtml.startElement("th", attributes);
         xhtml.characters(Messages.getString("KnownMetParser.Seq"));
-        xhtml.endElement("th"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+        xhtml.endElement("th");
 
         attributes = new AttributesImpl();
         attributes.addAttribute("", "class", "class", "CDATA", "rh");
-        xhtml.startElement("th", attributes); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+        xhtml.startElement("th", attributes);
         xhtml.characters(Messages.getString("KnownMetParser.Name"));
-        xhtml.endElement("th"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+        xhtml.endElement("th");
 
         attributes = new AttributesImpl();
         attributes.addAttribute("", "class", "class", "CDATA", "rh");
-        xhtml.startElement("th", attributes); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+        xhtml.startElement("th", attributes);
         xhtml.characters(Messages.getString("KnownMetParser.Hash"));
-        xhtml.endElement("th"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+        xhtml.endElement("th");
 
         attributes = new AttributesImpl();
         attributes.addAttribute("", "class", "class", "CDATA", "rh");
-        xhtml.startElement("th", attributes); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+        xhtml.startElement("th", attributes);
         xhtml.characters(Messages.getString("KnownMetParser.Size"));
-        xhtml.endElement("th"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+        xhtml.endElement("th");
 
-        xhtml.endElement("tr"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+        xhtml.endElement("tr");
 
 
         int i = 0;
@@ -192,43 +192,43 @@ public class EmuleCollectionParser extends AbstractParser {
             }
             attributes = new AttributesImpl();
             attributes.addAttribute("", "class", "class", "CDATA", trClass);
-            xhtml.startElement("tr", attributes); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+            xhtml.startElement("tr", attributes);
 
-            xhtml.startElement("td"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+            xhtml.startElement("td");
             xhtml.characters(Integer.toString(i + 1));
-            xhtml.endElement("td"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+            xhtml.endElement("td");
 
             attributes = new AttributesImpl();
             attributes.addAttribute("", "class", "class", "CDATA", "nametd");
-            xhtml.startElement("td", attributes); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+            xhtml.startElement("td", attributes);
             xhtml.characters(cf.getName());
-            xhtml.endElement("td"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+            xhtml.endElement("td");
 
             attributes = new AttributesImpl();
             attributes.addAttribute("", "class", "class", "CDATA", "hashtd");
-            xhtml.startElement("td", attributes); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+            xhtml.startElement("td", attributes);
             xhtml.characters(cf.getHashStr());
             if (hashset != null && hashset.size() > 0) {
                 xhtml.newline();
                 xhtml.characters(hashset.toString());
             }
-            xhtml.endElement("td"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+            xhtml.endElement("td");
 
             attributes = new AttributesImpl();
             attributes.addAttribute("", "class", "class", "CDATA", "sizetd");
-            xhtml.startElement("td", attributes); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+            xhtml.startElement("td", attributes);
             xhtml.characters(Long.toString(cf.getSize()));
             totalSize+=cf.getSize();
-            xhtml.endElement("td"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+            xhtml.endElement("td");
 
-            xhtml.endElement("tr"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+            xhtml.endElement("tr");
             i++;
         }
         if (linkedItens != "") {
             linkedItens = linkedItens.substring(3);
             metadata.add(ExtraProperties.LINKED_ITEMS, linkedItens);
         }
-        xhtml.endElement("table"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+        xhtml.endElement("table");
         xhtml.startElement("p");
         xhtml.characters(Messages.getString("EmuleCollectionParser.CollectionTotalSize") + totalSize);
         xhtml.endElement("p");

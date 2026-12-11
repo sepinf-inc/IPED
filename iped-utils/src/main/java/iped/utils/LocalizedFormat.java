@@ -8,9 +8,9 @@ import iped.localization.LocaleResolver;
 
 public class LocalizedFormat {
     //A better description (e.g. Undefined / Indefinido) could be used, but localized
-    //strings are not accessible here, so this should be moved or use another solution. 
+    //strings are not accessible here, so this should be moved or use another solution.
     private static final String NaN = "NaN";
-    
+
     private static final ThreadLocal<NumberFormat> threadLocalNF = new ThreadLocal<NumberFormat>() {
         @Override
         protected NumberFormat initialValue() {
@@ -21,7 +21,7 @@ public class LocalizedFormat {
     public static String format(int value) {
         return threadLocalNF.get().format(value);
     }
-    
+
     public static String format(Long value) {
         return threadLocalNF.get().format(value);
     }

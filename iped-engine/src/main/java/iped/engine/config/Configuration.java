@@ -42,11 +42,11 @@ import iped.utils.net.WebKitNetworkGuard;
  */
 public class Configuration {
 
-    public static final String CONFIG_FILE = "IPEDConfig.txt"; //$NON-NLS-1$
-    public static final String LOCAL_CONFIG = "LocalConfig.txt"; //$NON-NLS-1$
-    public static final String CONF_DIR = "conf"; //$NON-NLS-1$
-    public static final String PROFILES_DIR = "profiles"; //$NON-NLS-1$
-    public static final String CASE_PROFILE_DIR = "profile"; //$NON-NLS-1$
+    public static final String CONFIG_FILE = "IPEDConfig.txt";
+    public static final String LOCAL_CONFIG = "LocalConfig.txt";
+    public static final String CONF_DIR = "conf";
+    public static final String PROFILES_DIR = "profiles";
+    public static final String CASE_PROFILE_DIR = "profile";
 
     private static final File ipedRoot = new File(System.getProperty("user.home"), ".iped/ipedRoot.txt");
 
@@ -80,7 +80,7 @@ public class Configuration {
 
     private void configureLogger(String configPath) {
         // DataSource.testConnection(configPathStr);
-        LogFactory.getFactory().setAttribute("org.apache.commons.logging.Log", NoOpLog.class.getName()); //$NON-NLS-1$
+        LogFactory.getFactory().setAttribute("org.apache.commons.logging.Log", NoOpLog.class.getName());
         logger = LoggerFactory.getLogger(Configuration.class);
     }
 
@@ -122,11 +122,11 @@ public class Configuration {
     }
 
     public void loadNativeLibs() throws IOException {
-        if (System.getProperty("os.name").toLowerCase().startsWith("windows")) { //$NON-NLS-1$ //$NON-NLS-2$
+        if (System.getProperty("os.name").toLowerCase().startsWith("windows")) {
 
-            String arch = "x86"; //$NON-NLS-1$
-            if (System.getProperty("os.arch").contains("64")) //$NON-NLS-1$ //$NON-NLS-2$
-                arch = "x64"; //$NON-NLS-1$
+            String arch = "x86";
+            if (System.getProperty("os.arch").contains("64"))
+                arch = "x64";
 
             // the DLLs the native library of sleuthkit needs (org.sleuthkit:sleuthkit-dlls)
             Util.loadNatLibs(new File(appRoot, "tools/tsk/" + arch));
@@ -160,7 +160,7 @@ public class Configuration {
         getConfiguration(configPathStr);
 
         if (loadAll) {
-            logger.info("Loading configuration from " + configPath); //$NON-NLS-1$
+            logger.info("Loading configuration from " + configPath);
         }
 
         configDirectory = new ConfigurationDirectory(Paths.get(appRoot, LOCAL_CONFIG));

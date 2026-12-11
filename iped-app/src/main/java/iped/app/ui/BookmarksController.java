@@ -15,7 +15,7 @@ import iped.viewers.bookmarks.IBookmarksController;
 
 public class BookmarksController implements IBookmarksController {
 
-    public static final String HISTORY_DIV = Messages.getString("BookmarksController.HistoryDelimiter"); //$NON-NLS-1$
+    public static final String HISTORY_DIV = Messages.getString("BookmarksController.HistoryDelimiter");
 
     private static JFileChooser fileChooser;
 
@@ -62,12 +62,12 @@ public class BookmarksController implements IBookmarksController {
         if (!text.equals(HISTORY_DIV) && !text.trim().isEmpty() && !App.get().appCase.getKeywords().contains(text)) {
             JComboBox<String> queryComboBox = App.get().queryComboBox;
             IMultiBookmarks multiBookmarks = App.get().appCase.getMultiBookmarks();
-            
+
             if (multiBookmarks.getTypedWords().isEmpty()) {
                 queryComboBox.addItem(HISTORY_DIV);
             }
             multiBookmarks.addToTypedWords(text);
-            
+
             // Remove if already present
             queryComboBox.removeItem(text);
 
@@ -96,7 +96,7 @@ public class BookmarksController implements IBookmarksController {
         SwingUtilities.invokeLater(new Runnable() {
             @Override
             public void run() {
-                App.get().checkBox.setText(LocalizedFormat.format(App.get().appCase.getMultiBookmarks().getTotalChecked()) + " / " //$NON-NLS-1$
+                App.get().checkBox.setText(LocalizedFormat.format(App.get().appCase.getMultiBookmarks().getTotalChecked()) + " / "
                         + LocalizedFormat.format(App.get().appCase.getTotalItems()));
                 App.get().checkBox.setSelected(App.get().appCase.getMultiBookmarks().getTotalChecked() > 0);
                 App.get().bookmarksListener.updateModelAndSelection();
@@ -115,13 +115,13 @@ public class BookmarksController implements IBookmarksController {
                 App.get().appCase.getMultiBookmarks().loadState(file);
                 updateUIandHistory();
                 BookmarksManager.get().updateList();
-                JOptionPane.showMessageDialog(App.get(), Messages.getString("BookmarksController.LoadSuccess"), //$NON-NLS-1$
-                        Messages.getString("BookmarksController.LoadSuccess.Title"), JOptionPane.INFORMATION_MESSAGE); //$NON-NLS-1$
+                JOptionPane.showMessageDialog(App.get(), Messages.getString("BookmarksController.LoadSuccess"),
+                        Messages.getString("BookmarksController.LoadSuccess.Title"), JOptionPane.INFORMATION_MESSAGE);
 
             } catch (Exception e1) {
                 e1.printStackTrace();
-                JOptionPane.showMessageDialog(App.get(), Messages.getString("BookmarksController.LoadError"), //$NON-NLS-1$
-                        Messages.getString("BookmarksController.LoadError.Title"), JOptionPane.ERROR_MESSAGE); //$NON-NLS-1$
+                JOptionPane.showMessageDialog(App.get(), Messages.getString("BookmarksController.LoadError"),
+                        Messages.getString("BookmarksController.LoadError.Title"), JOptionPane.ERROR_MESSAGE);
             }
         }
     }
@@ -136,7 +136,7 @@ public class BookmarksController implements IBookmarksController {
         if (App.get().appCase.getMultiBookmarks().getTypedWords().size() != 0)
             App.get().queryComboBox.addItem(HISTORY_DIV);
 
-        int insPos = App.get().queryComboBox.getItemCount(); 
+        int insPos = App.get().queryComboBox.getItemCount();
         for (String text : App.get().appCase.getMultiBookmarks().getTypedWords()) {
             App.get().queryComboBox.insertItemAt(text, insPos);
         }
@@ -153,13 +153,13 @@ public class BookmarksController implements IBookmarksController {
 
             try {
                 App.get().appCase.getMultiBookmarks().saveState(file);
-                JOptionPane.showMessageDialog(App.get(), Messages.getString("BookmarksController.SaveSuccess"), //$NON-NLS-1$
-                        Messages.getString("BookmarksController.SaveSuccess.Title"), JOptionPane.INFORMATION_MESSAGE); //$NON-NLS-1$
+                JOptionPane.showMessageDialog(App.get(), Messages.getString("BookmarksController.SaveSuccess"),
+                        Messages.getString("BookmarksController.SaveSuccess.Title"), JOptionPane.INFORMATION_MESSAGE);
 
             } catch (IOException e1) {
                 e1.printStackTrace();
-                JOptionPane.showMessageDialog(App.get(), Messages.getString("BookmarksController.SaveError"), //$NON-NLS-1$
-                        Messages.getString("BookmarksController.SaveError.Title"), JOptionPane.ERROR_MESSAGE); //$NON-NLS-1$
+                JOptionPane.showMessageDialog(App.get(), Messages.getString("BookmarksController.SaveError"),
+                        Messages.getString("BookmarksController.SaveError.Title"), JOptionPane.ERROR_MESSAGE);
             }
 
         }

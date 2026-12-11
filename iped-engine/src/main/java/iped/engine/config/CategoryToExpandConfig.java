@@ -14,7 +14,7 @@ import iped.engine.data.Category;
 public class CategoryToExpandConfig extends AbstractTaskConfig<Set<String>> {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
     public static final String CONFIG_FILE = "CategoriesToExpand.txt";
@@ -55,7 +55,7 @@ public class CategoryToExpandConfig extends AbstractTaskConfig<Set<String>> {
                 categoryConfig = ConfigurationManager.get().findObject(CategoryConfig.class);
             }
             while ((line = reader.readLine()) != null) {
-                if (line.trim().startsWith("#") || line.trim().isEmpty()) { //$NON-NLS-1$
+                if (line.trim().startsWith("#") || line.trim().isEmpty()) {
                     continue;
                 }
 
@@ -66,7 +66,7 @@ public class CategoryToExpandConfig extends AbstractTaskConfig<Set<String>> {
                     categoriesToExpand.add(cat.getName());
                     cats.addAll(cat.getChildren());
                 }
-                
+
 
             }
         }

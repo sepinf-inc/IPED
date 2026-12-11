@@ -7,7 +7,7 @@ import iped.utils.UTF8Properties;
 public class HashTaskConfig extends AbstractTaskPropertiesConfig {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
     public static final String ENABLE_PARAM = "enableHash";

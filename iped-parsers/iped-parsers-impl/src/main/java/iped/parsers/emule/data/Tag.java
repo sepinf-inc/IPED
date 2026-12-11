@@ -69,11 +69,11 @@ public class Tag {
                 t.m_pszName[length] = '\0';
             }
         }
-        
+
         t.m_nBlobSize = 0;
 
         // NOTE: It's very important that we read the *entire* packet data, even if we do
-        // not use each tag. Otherwise we will get troubles when the packets are returned in 
+        // not use each tag. Otherwise we will get troubles when the packets are returned in
         // a list - like the search results from a server.
         if (t.m_uType == TAGTYPE_STRING)
         {
@@ -152,6 +152,6 @@ public class Tag {
     public Object getValObject() {
         return m_uVal;
     }
-    
-    
+
+
 }

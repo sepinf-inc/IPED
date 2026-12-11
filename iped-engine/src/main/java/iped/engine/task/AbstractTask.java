@@ -119,7 +119,7 @@ public abstract class AbstractTask {
      * passed to the task init(...). This method could be also used by an UI to
      * query each task options. Each implementation is responsible to load/store
      * processing options from/to configuration Files, Paths or other resources.
-     * 
+     *
      * @return List of Configurable instances with task specific configurations.
      */
     public abstract List<Configurable<?>> getConfigurables();
@@ -159,7 +159,7 @@ public abstract class AbstractTask {
     protected static class ItemReEnqueuedException extends RuntimeException {
 
         /**
-         * 
+         *
          */
         private static final long serialVersionUID = 1L;
 
@@ -282,7 +282,7 @@ public abstract class AbstractTask {
                 this.process(evidence);
 
         } catch (TimeoutException e) {
-            LOGGER.warn("{} TIMEOUT processing {} ({} bytes)\t{}", worker.getName(), evidence.getPath(), //$NON-NLS-1$
+            LOGGER.warn("{} TIMEOUT processing {} ({} bytes)\t{}", worker.getName(), evidence.getPath(),
                     evidence.getLength(), e);
             stats.incTimeouts();
             evidence.setTimeOut(true);
@@ -328,12 +328,12 @@ public abstract class AbstractTask {
     public String getName() {
         return this.getClass().getSimpleName();
     }
-    
+
     /**
      * This method can be overwritten by concrete tasks to detect when the processing is interrupted
-     * by the user (e.g. closing the application window) when the tasking *is running* (i.e. it is the 
-     * active task of a worker), and release resources (e.g. stop external processes). 
-     * Default implementation does nothing. 
+     * by the user (e.g. closing the application window) when the tasking *is running* (i.e. it is the
+     * active task of a worker), and release resources (e.g. stop external processes).
+     * Default implementation does nothing.
      */
     public void interrupted() {
     }

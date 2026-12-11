@@ -77,7 +77,7 @@ import iped.properties.ExtraProperties;
  * XHTML event stream as &lt;div class="package-entry"&gt; elements that contain
  * the (optional) entry name as a &lt;h1&gt; element and the full structured
  * body content of the parsed entry.
- * 
+ *
  * @author Nassif (better handling of encrypted zips and processing of XPS and
  *         generic OOXML)
  */
@@ -87,14 +87,14 @@ public class PackageParser extends AbstractParser {
     private static final long serialVersionUID = -5331043266963888708L;
 
     private static final MediaType ZIP = MediaType.APPLICATION_ZIP;
-    private static final MediaType JAR = MediaType.application("java-archive"); //$NON-NLS-1$
-    private static final MediaType AR = MediaType.application("x-archive"); //$NON-NLS-1$
-    private static final MediaType CPIO = MediaType.application("x-cpio"); //$NON-NLS-1$
-    private static final MediaType DUMP = MediaType.application("x-tika-unix-dump"); //$NON-NLS-1$
-    private static final MediaType TAR = MediaType.application("x-tar"); //$NON-NLS-1$
-    private static final MediaType SEVENZ = MediaType.application("x-7z-compressed"); //$NON-NLS-1$
-    private static final MediaType ARJ = MediaType.application("x-arj"); //$NON-NLS-1$
-    private static final MediaType OOXML = MediaType.application("x-tika-ooxml"); //$NON-NLS-1$
+    private static final MediaType JAR = MediaType.application("java-archive");
+    private static final MediaType AR = MediaType.application("x-archive");
+    private static final MediaType CPIO = MediaType.application("x-cpio");
+    private static final MediaType DUMP = MediaType.application("x-tika-unix-dump");
+    private static final MediaType TAR = MediaType.application("x-tar");
+    private static final MediaType SEVENZ = MediaType.application("x-7z-compressed");
+    private static final MediaType ARJ = MediaType.application("x-arj");
+    private static final MediaType OOXML = MediaType.application("x-tika-ooxml");
 
     public static final Set<MediaType> SUPPORTED_TYPES = MediaType.set(ZIP, JAR, AR, CPIO, DUMP, TAR, SEVENZ, ARJ,
             OOXML);
@@ -165,11 +165,11 @@ public class PackageParser extends AbstractParser {
 
             } else {
                 tmp.close();
-                throw new TikaException("Unknown non-streaming format " + sne.getFormat(), sne); //$NON-NLS-1$
+                throw new TikaException("Unknown non-streaming format " + sne.getFormat(), sne);
             }
         } catch (ArchiveException e) {
             tmp.close();
-            throw new TikaException("Unable to unpack document stream", e); //$NON-NLS-1$
+            throw new TikaException("Unable to unpack document stream", e);
         }
 
         MediaType type = getMediaType(ais);
@@ -185,7 +185,7 @@ public class PackageParser extends AbstractParser {
         xhtml.startDocument();
 
         String nameKey = metadata.get(TikaCoreProperties.RESOURCE_NAME_KEY);
-        boolean isCarved = nameKey != null ? nameKey.startsWith("Carved") : false; //$NON-NLS-1$
+        boolean isCarved = nameKey != null ? nameKey.startsWith("Carved") : false;
         BooleanWrapper encrypted = new BooleanWrapper();
         HashSet<String> parentMap = new HashSet<>();
         ArrayList<String> zipSubitemList = new ArrayList<>();
@@ -204,13 +204,13 @@ public class PackageParser extends AbstractParser {
             if (ais instanceof ZipArchiveInputStream && zfe.getFeature() == Feature.DATA_DESCRIPTOR) {
                 parseZipFile(stream, xhtml, context, tmp, parentMap, zipSubitemList, isCarved, encrypted, encoding);
             } else
-                throw new TikaException("UnsupportedZipFeature", zfe); //$NON-NLS-1$
+                throw new TikaException("UnsupportedZipFeature", zfe);
 
         } catch (PasswordRequiredException pre) {
             throw new EncryptedDocumentException(pre);
 
         } catch (IOException e) {
-            if (e.getMessage() != null && e.getMessage().contains("Unexpected record signature")) { //$NON-NLS-1$
+            if (e.getMessage() != null && e.getMessage().contains("Unexpected record signature")) {
                 metadata.add(TikaCoreProperties.TIKA_META_EXCEPTION_WARNING, e.toString());
             } else
                 throw e;
@@ -247,7 +247,7 @@ public class PackageParser extends AbstractParser {
             }
         }
         if (Thread.currentThread().isInterrupted())
-            throw new TikaException("Parsing Interrupted"); //$NON-NLS-1$
+            throw new TikaException("Parsing Interrupted");
     }
 
     private void parseZipFile(InputStream stream, XHTMLContentHandler xhtml, ParseContext context,
@@ -337,17 +337,17 @@ public class PackageParser extends AbstractParser {
             throws TikaException, UnsupportedEncodingException {
         String name = entry.getName();
         if (name != null) {
-            if (name.endsWith("/")) //$NON-NLS-1$
+            if (name.endsWith("/"))
                 name = name.substring(0, name.length() - 1);
             if (isCarved) {
                 int MAX_LEN = 1024;
                 if (name.length() > MAX_LEN)
-                    throw new TikaException("Zip entry name too long"); //$NON-NLS-1$
+                    throw new TikaException("Zip entry name too long");
 
-                byte[] bytes = name.getBytes("windows-1252"); //$NON-NLS-1$
+                byte[] bytes = name.getBytes("windows-1252");
                 for (byte b : bytes)
                     if (b >= 0 && b < 0x20 && b != 0x09)
-                        throw new TikaException("Invalid char in zip entry"); //$NON-NLS-1$
+                        throw new TikaException("Invalid char in zip entry");
 
             }
         }
@@ -371,7 +371,7 @@ public class PackageParser extends AbstractParser {
             XHTMLContentHandler xhtml) throws SAXException, IOException {
         Metadata entrydata = new Metadata();
         entrydata.set(TikaCoreProperties.RESOURCE_NAME_KEY, name);
-        entrydata.set(ExtraProperties.EMBEDDED_FOLDER, "true"); //$NON-NLS-1$
+        entrydata.set(ExtraProperties.EMBEDDED_FOLDER, "true");
         entrydata.set(ExtraProperties.ITEM_VIRTUAL_ID, name);
         entrydata.set(ExtraProperties.PARENT_VIRTUAL_ID, parent);
         extractor.parseEmbedded(new ByteArrayInputStream(new byte[0]), xhtml, entrydata, true);
@@ -393,14 +393,14 @@ public class PackageParser extends AbstractParser {
         if (name != null && name.length() > 0) {
             entrydata.set(TikaCoreProperties.RESOURCE_NAME_KEY, name);
             entrydata.set(TikaCoreProperties.EMBEDDED_RELATIONSHIP_ID, name);
-            entrydata.set(ExtraProperties.ITEM_VIRTUAL_ID, name); // $NON-NLS-1$
+            entrydata.set(ExtraProperties.ITEM_VIRTUAL_ID, name);
         }
         if (entry instanceof ZipArchiveEntry) {
             ZipArchiveEntry zae = (ZipArchiveEntry) entry;
             if (!factory.canReadEntryData()) {
                 if (zae.getGeneralPurposeBit().usesEncryption())
                     entryEncrypted.bool = true;
-                
+
                 // do not write to the handler if UnsupportedZipFeatureException.Feature.DATA_DESCRIPTOR
                 // is met, we will catch this exception and read the zip archive once again
                 boolean usesDataDescriptor = zae.getGeneralPurposeBit().usesDataDescriptor();
@@ -419,9 +419,9 @@ public class PackageParser extends AbstractParser {
                 }
             }
         }
-        entrydata.set(ExtraProperties.PARENT_VIRTUAL_ID, parent); // $NON-NLS-1$
+        entrydata.set(ExtraProperties.PARENT_VIRTUAL_ID, parent);
         if (entry.isDirectory())
-            entrydata.set(ExtraProperties.EMBEDDED_FOLDER, "true"); //$NON-NLS-1$
+            entrydata.set(ExtraProperties.EMBEDDED_FOLDER, "true");
         if (extractor.shouldParseEmbedded(entrydata)) {
             // For detectors to work, we need a mark/reset supporting
             // InputStream, so wrap with a TikaInputStream

@@ -31,7 +31,7 @@ import iped.utils.XMLUtil;
 
 public class XMLCarverConfiguration implements CarverConfiguration, Serializable {
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
 
@@ -65,7 +65,7 @@ public class XMLCarverConfiguration implements CarverConfiguration, Serializable
                     TYPES_TO_PROCESS = new HashSet<MediaType>();
                 }
                 String line = toProcessEl.getTextContent().trim();
-                String[] types = line.split(";"); //$NON-NLS-1$ //$NON-NLS-2$
+                String[] types = line.split(";");
                 for (String type : types) {
                     TYPES_TO_PROCESS.add(MediaType.parse(type.trim()));
                 }
@@ -79,7 +79,7 @@ public class XMLCarverConfiguration implements CarverConfiguration, Serializable
                     TYPES_TO_NOT_PROCESS = new HashSet<String>();
                 }
                 String line = toNotProcessEl.getTextContent().trim();
-                String[] types = line.split(";"); //$NON-NLS-1$ //$NON-NLS-2$
+                String[] types = line.split(";");
                 for (String type : types) {
                     TYPES_TO_NOT_PROCESS.add(type.trim());
                 }

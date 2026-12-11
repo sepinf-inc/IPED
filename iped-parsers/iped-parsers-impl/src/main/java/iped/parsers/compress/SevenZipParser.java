@@ -59,15 +59,15 @@ import net.sf.sevenzipjbinding.simple.ISimpleInArchiveItem;
 public class SevenZipParser extends AbstractParser {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
 
     private static Logger LOGGER = LoggerFactory.getLogger(SevenZipParser.class);
 
-    private static final String ISO9660 = "x-iso9660-image"; //$NON-NLS-1$
-    private static final String UDF = "x-udf-image"; //$NON-NLS-1$
-    public static final MediaType RAR = MediaType.application("x-rar-compressed"); //$NON-NLS-1$
+    private static final String ISO9660 = "x-iso9660-image";
+    private static final String UDF = "x-udf-image";
+    public static final MediaType RAR = MediaType.application("x-rar-compressed");
 
     private static boolean inited = false;
 
@@ -140,8 +140,8 @@ public class SevenZipParser extends AbstractParser {
             if (mimetype.contains(ISO9660) || mimetype.contains(UDF))
                 file = RawISOConverter.convertTo2048SectorISO(file, tmp);
 
-            randomAccessFile = new RandomAccessFile(file.getAbsolutePath(), "r"); //$NON-NLS-1$
-            inArchive = SevenZip.openInArchive(null, new RandomAccessFileInStream(randomAccessFile), "password"); //$NON-NLS-1$
+            randomAccessFile = new RandomAccessFile(file.getAbsolutePath(), "r");
+            inArchive = SevenZip.openInArchive(null, new RandomAccessFileInStream(randomAccessFile), "password");
             ISimpleInArchive simpleInArchive = inArchive.getSimpleInterface();
 
             ArrayList<Integer> folderList = new ArrayList<Integer>();
@@ -178,7 +178,7 @@ public class SevenZipParser extends AbstractParser {
             inArchive.extract(files, false, extractCallback);
 
         } catch (SevenZipException e1) {
-            throw new TikaException(this.getClass().getSimpleName() + ": " + e1.getMessage(), e1); //$NON-NLS-1$
+            throw new TikaException(this.getClass().getSimpleName() + ": " + e1.getMessage(), e1);
 
         } finally {
             try {
@@ -192,7 +192,7 @@ public class SevenZipParser extends AbstractParser {
         }
 
     }
-    
+
     private void listArchiveContent(IInArchive inArchive, XHTMLContentHandler xhtml) {
         int maxNumEntries = 1 << 24;
         List<String> entries = new ArrayList<String>();
@@ -267,7 +267,7 @@ public class SevenZipParser extends AbstractParser {
         public ISequentialOutStream getStream(int index, ExtractAskMode extractAskMode) throws SevenZipException {
 
             if (Thread.currentThread().isInterrupted()) {
-                throw new SevenZipException("Thread interrupted"); //$NON-NLS-1$
+                throw new SevenZipException("Thread interrupted");
             }
 
             try {
@@ -358,10 +358,10 @@ public class SevenZipParser extends AbstractParser {
             parseMissingSubFolder(new EmptyInputStream(), parentPath, handler, extractor, fileMap);
         }
 
-        String subitemPath = ""; //$NON-NLS-1$
+        String subitemPath = "";
         try {
             final Metadata entrydata = new Metadata();
-            subitemPath = item.getPath().replace("\\", "/"); //$NON-NLS-1$ //$NON-NLS-2$
+            subitemPath = item.getPath().replace("\\", "/");
             entrydata.set(TikaCoreProperties.RESOURCE_NAME_KEY, subitemPath);
             entrydata.set(ExtraProperties.ITEM_VIRTUAL_ID, item.getPath());
             entrydata.set(ExtraProperties.PARENT_VIRTUAL_ID, parentPath);
@@ -369,14 +369,14 @@ public class SevenZipParser extends AbstractParser {
             entrydata.set(TikaCoreProperties.MODIFIED, item.getLastWriteTime());
             entrydata.set(ExtraProperties.ACCESSED, item.getLastAccessTime());
             if (item.isFolder())
-                entrydata.set(ExtraProperties.EMBEDDED_FOLDER, "true"); //$NON-NLS-1$
+                entrydata.set(ExtraProperties.EMBEDDED_FOLDER, "true");
 
             if (extractor.shouldParseEmbedded(entrydata))
                 extractor.parseEmbedded(is, handler, entrydata, true);
 
 
         } catch (SevenZipException e) {
-            LOGGER.warn("Error extracting subitem {} {}", subitemPath, e.getMessage()); //$NON-NLS-1$
+            LOGGER.warn("Error extracting subitem {} {}", subitemPath, e.getMessage());
         }
     }
 
@@ -386,7 +386,7 @@ public class SevenZipParser extends AbstractParser {
             parseMissingSubFolder(new EmptyInputStream(), parentPath, handler, extractor, fileMap);
         }
         Metadata entrydata = new Metadata();
-        String subitemPath = path.replace("\\", "/"); //$NON-NLS-1$ //$NON-NLS-2$
+        String subitemPath = path.replace("\\", "/");
         entrydata.set(TikaCoreProperties.RESOURCE_NAME_KEY, subitemPath);
         entrydata.set(ExtraProperties.ITEM_VIRTUAL_ID, path);
         entrydata.set(ExtraProperties.PARENT_VIRTUAL_ID, parentPath);

@@ -23,9 +23,9 @@ import org.apache.lucene.search.IndexSearcher;
  */
 public interface IIPEDSource extends Closeable {
 
-    String INDEX_DIR = "index"; //$NON-NLS-1$
-    String MODULE_DIR = "iped"; //$NON-NLS-1$
-    String SLEUTH_DB = "sleuth.db"; //$NON-NLS-1$
+    String INDEX_DIR = "index";
+    String MODULE_DIR = "iped";
+    String SLEUTH_DB = "sleuth.db";
 
     @Override
     void close();

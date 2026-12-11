@@ -47,7 +47,7 @@ public class DIETask extends AbstractTask {
     private static Logger logger = LoggerFactory.getLogger(DIETask.class);
 
     /**
-     * Object responsible for predicting if an image is explicit (i.e. contains nudity). 
+     * Object responsible for predicting if an image is explicit (i.e. contains nudity).
      * It uses a binary classifier that returns a double value from 0 (normal image) to 1 (explicit).
      */
     private static RandomForestPredictor predictor;
@@ -55,23 +55,23 @@ public class DIETask extends AbstractTask {
     /**
      * Field name used to store the detection result (a score from 1 to 1000, inclusive).
      */
-    public static String DIE_SCORE = "nudityScore"; //$NON-NLS-1$
+    public static String DIE_SCORE = "nudityScore";
 
     /**
      * Raw nudity prediciton score [0, 1].
      */
-    public static String DIE_RAW_SCORE = "nudityRawScore"; //$NON-NLS-1$
+    public static String DIE_RAW_SCORE = "nudityRawScore";
 
     /**
      * Field name used to store a detection "class" (a value from 1 to 5, derived
      * from the score).
      */
-    public static String DIE_CLASS = "nudityClass"; //$NON-NLS-1$
+    public static String DIE_CLASS = "nudityClass";
 
     /**
      * Path to model file relative to application folder.
      */
-    private static final String DIE_MODEL_PATH = "models/rfdie.dat"; //$NON-NLS-1$
+    private static final String DIE_MODEL_PATH = "models/rfdie.dat";
 
     /**
      * Indica se a tarefa está habilitada ou não.
@@ -89,10 +89,10 @@ public class DIETask extends AbstractTask {
     private static final AtomicBoolean finished = new AtomicBoolean(false);
 
     /**
-     * Map to store videos scores, to avoid processing duplicated videos. 
+     * Map to store videos scores, to avoid processing duplicated videos.
      */
     private static final HashMap<String, Short> videoResults = new HashMap<String, Short>();
-    
+
     // Static counters for the number of images/videos successfully processed/failed, and the total processing time.
     private static final AtomicLong totalImagesProcessed = new AtomicLong();
     private static final AtomicLong totalVideosProcessed = new AtomicLong();
@@ -101,7 +101,7 @@ public class DIETask extends AbstractTask {
     private static final AtomicLong totalImagesTime = new AtomicLong();
     private static final AtomicLong totalVideosTime = new AtomicLong();
 
-    private static final String ENABLE_PARAM = "enableLedDie"; //$NON-NLS-1$
+    private static final String ENABLE_PARAM = "enableLedDie";
 
     // do not instantiate here, makes external command adjustment fail, see #740
     private static ExternalImageConverter externalImageConverter;
@@ -132,14 +132,14 @@ public class DIETask extends AbstractTask {
             if (!init.get()) {
                 taskEnabled = configurationManager.getEnableTaskProperty(ENABLE_PARAM);
                 if (!taskEnabled) {
-                    logger.info("Task disabled."); //$NON-NLS-1$
+                    logger.info("Task disabled.");
                     init.set(true);
                     return;
                 }
 
                 File dieDat = new File(Configuration.getInstance().appRoot, DIE_MODEL_PATH);
                 if (!dieDat.exists() || !dieDat.canRead()) {
-                    String msg = "Invalid DIE database file: " + dieDat.getAbsolutePath(); //$NON-NLS-1$
+                    String msg = "Invalid DIE database file: " + dieDat.getAbsolutePath();
                     if (hasIpedDatasource()) {
                         logger.warn(msg);
                         taskEnabled = false;
@@ -152,15 +152,15 @@ public class DIETask extends AbstractTask {
                 // Instantiate detection object
                 predictor = RandomForestPredictor.load(dieDat, -1);
                 if (predictor == null)
-                    throw new IPEDException("Error loading DIE database file: " + dieDat.getAbsolutePath()); //$NON-NLS-1$
+                    throw new IPEDException("Error loading DIE database file: " + dieDat.getAbsolutePath());
 
-                logger.info("Task enabled."); //$NON-NLS-1$
-                logger.info("Model version: " + predictor.getVersion()); //$NON-NLS-1$
-                logger.info("Trees loaded: " + predictor.size()); //$NON-NLS-1$
+                logger.info("Task enabled.");
+                logger.info("Model version: " + predictor.getVersion());
+                logger.info("Trees loaded: " + predictor.size());
 
                 externalImageConverter = new ExternalImageConverter();
 
-                checkDependency(HashTask.class);                
+                checkDependency(HashTask.class);
 
                 init.set(true);
             }
@@ -179,15 +179,15 @@ public class DIETask extends AbstractTask {
                 predictor = null;
                 long totalImages = totalImagesProcessed.longValue() + totalImagesFailed.longValue();
                 if (totalImages != 0) {
-                    logger.info("Total images processed: " + totalImagesProcessed); //$NON-NLS-1$
-                    logger.info("Total images not processed: " + totalImagesFailed); //$NON-NLS-1$
-                    logger.info("Average image processing time (ms/image): " + (totalImagesTime.longValue() / totalImages)); //$NON-NLS-1$
+                    logger.info("Total images processed: " + totalImagesProcessed);
+                    logger.info("Total images not processed: " + totalImagesFailed);
+                    logger.info("Average image processing time (ms/image): " + (totalImagesTime.longValue() / totalImages));
                 }
                 long totalVideos = totalVideosProcessed.longValue() + totalVideosFailed.longValue();
                 if (totalVideos != 0) {
-                    logger.info("Total videos processed: " + totalVideosProcessed); //$NON-NLS-1$
-                    logger.info("Total videos not processed: " + totalVideosFailed); //$NON-NLS-1$
-                    logger.info("Average video processing time (ms/video): " + (totalVideosTime.longValue() / totalVideos)); //$NON-NLS-1$
+                    logger.info("Total videos processed: " + totalVideosProcessed);
+                    logger.info("Total videos not processed: " + totalVideosFailed);
+                    logger.info("Average video processing time (ms/video): " + (totalVideosTime.longValue() / totalVideos));
                 }
                 externalImageConverter.close();
                 finished.set(true);
@@ -196,7 +196,7 @@ public class DIETask extends AbstractTask {
     }
 
     /**
-     * Main task processing method. Check if the evidence should be processed (image or video) and then calls detection method itself (DIE). 
+     * Main task processing method. Check if the evidence should be processed (image or video) and then calls detection method itself (DIE).
      */
     @Override
     protected void process(IItem evidence) throws Exception {
@@ -300,7 +300,7 @@ public class DIETask extends AbstractTask {
     }
 
     /**
-     * Combine the score of each video frame into a single score. 
+     * Combine the score of each video frame into a single score.
      * It uses a weighted average, with higher weights for higher scores.
      */
     public static double videoScore(List<Double> p) {
@@ -338,14 +338,14 @@ public class DIETask extends AbstractTask {
         evidence.setExtraAttribute(DIE_CLASS, classe);
         evidence.setTempAttribute(DIE_RAW_SCORE, prediction);
     }
-    
+
     /**
      * Get an image from the evidence, possibly reusing its thumb.
      */
     private BufferedImage getBufferedImage(IItem evidence) {
         BufferedImage img = null;
         try {
-            if (extractThumb && ImageThumbTask.isJpeg(evidence)) { // $NON-NLS-1$
+            if (extractThumb && ImageThumbTask.isJpeg(evidence)) {
                 BufferedInputStream stream = evidence.getBufferedInputStream();
                 try {
                     img = ImageMetadataUtil.getThumb(stream);

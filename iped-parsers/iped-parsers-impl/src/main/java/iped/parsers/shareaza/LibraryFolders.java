@@ -1,6 +1,6 @@
 /*
  * Copyright 2015-2015, Fabio Melo Pfeifer
- * 
+ *
  * This file is part of Indexador e Processador de Evidencias Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -41,7 +41,7 @@ public class LibraryFolders extends ShareazaEntity {
     private Map<Integer, LibraryFile> indexToFile;
 
     public LibraryFolders(Map<Integer, LibraryFile> indexToFile) {
-        super("LIBRARY FOLDERS"); //$NON-NLS-1$
+        super("LIBRARY FOLDERS");
         this.indexToFile = indexToFile;
     }
 

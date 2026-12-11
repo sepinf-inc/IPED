@@ -30,19 +30,19 @@ public class UiUtil {
 
     public static String getUIEmptyHtml() {
         StringBuilder sb = new StringBuilder();
-        sb.append("<html><body style=\""); //$NON-NLS-1$
-        Color background = UIManager.getColor("Viewer.background"); //$NON-NLS-1$
+        sb.append("<html><body style=\"");
+        Color background = UIManager.getColor("Viewer.background");
         if (background != null) {
-            sb.append("background-color:").append(getHexRGB(background)).append(";"); //$NON-NLS-1$ //$NON-NLS-2$
+            sb.append("background-color:").append(getHexRGB(background)).append(";");
         }
-        sb.append("\"></body></html>"); //$NON-NLS-1$
+        sb.append("\"></body></html>");
         return sb.toString();
     }
 
     public static String getUIHtmlStyle() {
-        Color background = UIManager.getColor("Viewer.background"); //$NON-NLS-1$
-        Color foreground = UIManager.getColor("Viewer.foreground"); //$NON-NLS-1$
-        Color htmlLink = UIManager.getColor("Viewer.htmlLink"); //$NON-NLS-1$
+        Color background = UIManager.getColor("Viewer.background");
+        Color foreground = UIManager.getColor("Viewer.foreground");
+        Color htmlLink = UIManager.getColor("Viewer.htmlLink");
 
         if (background == null) {
             background = Color.white;
@@ -52,13 +52,13 @@ public class UiUtil {
         }
 
         StringBuilder sb = new StringBuilder();
-        sb.append("data:,.ipedtheme { "); //$NON-NLS-1$
-        sb.append("background-color:").append(getHexRGB(background)).append(" !important;"); //$NON-NLS-1$ //$NON-NLS-2$
-        sb.append("color:").append(getHexRGB(foreground)).append(" !important;"); //$NON-NLS-1$ //$NON-NLS-2$
-        sb.append("}"); //$NON-NLS-1$
+        sb.append("data:,.ipedtheme { ");
+        sb.append("background-color:").append(getHexRGB(background)).append(" !important;");
+        sb.append("color:").append(getHexRGB(foreground)).append(" !important;");
+        sb.append("}");
 
         if (htmlLink != null) {
-            sb.append(" .ipedtheme a:link, a:visited {color:").append(getHexRGB(htmlLink)).append(" !important;}"); //$NON-NLS-1$ //$NON-NLS-2$
+            sb.append(" .ipedtheme a:link, a:visited {color:").append(getHexRGB(htmlLink)).append(" !important;}");
         }
         return sb.toString();
     }

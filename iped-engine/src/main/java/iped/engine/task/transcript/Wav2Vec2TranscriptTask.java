@@ -45,7 +45,7 @@ public class Wav2Vec2TranscriptTask extends AbstractTranscriptTask {
     protected static volatile Level logLevel = Level.forName("MSG", 250);
 
     private static volatile AtomicBoolean init = new AtomicBoolean();
-    
+
     static class Server {
         Process process;
         BufferedReader reader;
@@ -75,7 +75,7 @@ public class Wav2Vec2TranscriptTask extends AbstractTranscriptTask {
         if (!isEnabled()) {
             return;
         }
-        
+
         String ipedRoot = System.getProperty(IConfigurationDirectory.IPED_ROOT);
         if (SystemUtils.IS_OS_WINDOWS && ipedRoot == null) {
             ipedRoot = Configuration.getInstance().appRoot;

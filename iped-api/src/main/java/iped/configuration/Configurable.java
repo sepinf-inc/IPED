@@ -23,14 +23,14 @@ public interface Configurable<T> extends Serializable {
     /**
      * Returns a filter to be used for resource lookup on the configuration
      * directory system
-     * 
+     *
      * @return the filter to be used
      */
     public DirectoryStream.Filter<Path> getResourceLookupFilter();
 
     /**
      * Process the configuration resources found after applying the lookup filter.
-     * 
+     *
      * @param resources
      *            the filtered configuration resources.
      */
@@ -43,7 +43,7 @@ public interface Configurable<T> extends Serializable {
 
     /**
      * Process a configuration resource found after applying the lookup filter.
-     * 
+     *
      * @param resource
      *            a configuration resource.
      */

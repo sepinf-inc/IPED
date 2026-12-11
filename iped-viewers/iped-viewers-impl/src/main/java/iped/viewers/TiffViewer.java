@@ -57,12 +57,12 @@ public class TiffViewer extends ImageViewer {
 
     @Override
     public String getName() {
-        return "TIFF"; //$NON-NLS-1$
+        return "TIFF";
     }
 
     @Override
     public boolean isSupportedType(String contentType) {
-        return contentType.equals("image/tiff"); //$NON-NLS-1$
+        return contentType.equals("image/tiff");
     }
 
     public TiffViewer() {
@@ -244,7 +244,7 @@ public class TiffViewer extends ImageViewer {
                     c.setVisible(numPages > 1);
                 }
                 textCurrentPage.setText(String.valueOf(currentPage));
-                labelNumPages.setText(" / " + numPages); //$NON-NLS-1$
+                labelNumPages.setText(" / " + numPages);
             }
         });
     }

@@ -44,7 +44,7 @@ import org.xml.sax.SAXException;
 
 public class CertificateParser extends AbstractParser {
     /**
-	 * 
+	 *
 	 */
 	private static final long serialVersionUID = 1L;
 	public static final MediaType PEM_MIME = MediaType.application("x-pem-file");
@@ -53,13 +53,13 @@ public class CertificateParser extends AbstractParser {
     public static final MediaType PKCS7_SIGNATURE = MediaType.application("pkcs7-signature");
     private static Set<MediaType> SUPPORTED_TYPES = null;
 
-    public static final Property NOTBEFORE = Property.internalDate("certificate:notbefore"); //$NON-NLS-1$
-    public static final Property NOTAFTER = Property.internalDate("certificate:notafter"); //$NON-NLS-1$
-    public static final String ISSUER = "certificate:issuer"; //$NON-NLS-1$
-    public static final String SUBJECT = "certificate:subject"; //$NON-NLS-1$
-    public static final Property ISSUBJECTAUTHORITY = Property.internalBoolean("certificate:subjectIsCertAuthority"); //$NON-NLS-1$
+    public static final Property NOTBEFORE = Property.internalDate("certificate:notbefore");
+    public static final Property NOTAFTER = Property.internalDate("certificate:notafter");
+    public static final String ISSUER = "certificate:issuer";
+    public static final String SUBJECT = "certificate:subject";
+    public static final Property ISSUBJECTAUTHORITY = Property.internalBoolean("certificate:subjectIsCertAuthority");
     public static final String NOALTNAMES = "This certificate has no alternative names.";
-    
+
     @Override
     public Set<MediaType> getSupportedTypes(ParseContext arg0) {
         if (SUPPORTED_TYPES == null) {

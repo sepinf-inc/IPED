@@ -67,7 +67,7 @@ public class SQLiteUndeleteTableResultSetAdapter implements ResultSet {
         }
         idx = -1;
     }
-    
+
     private String getMappedColumnName(String columnName) throws SQLException {
         String result = columnNamesMap.getOrDefault(columnName, columnName);
         if (colNamesSet.contains(result)) {
@@ -75,7 +75,7 @@ public class SQLiteUndeleteTableResultSetAdapter implements ResultSet {
         }
         throw new SQLException("Column " + columnName + " not found. no such column");
     }
-    
+
     public SqliteRow getCurrentRow() {
         return table.getTableRows().get(idx);
     }

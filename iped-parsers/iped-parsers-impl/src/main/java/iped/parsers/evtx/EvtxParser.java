@@ -40,17 +40,17 @@ import iped.properties.ExtraProperties;
 import iped.utils.EmptyInputStream;
 
 /*
- * Parser that extract event records grouped by EventID  
+ * Parser that extract event records grouped by EventID
  */
 public class EvtxParser extends AbstractParser {
     private static Logger LOGGER = LoggerFactory.getLogger(EvtxParser.class);
 
     private static final long serialVersionUID = 9091294620647570196L;
 
-    private static final MediaType EVTX_MIME_TYPE = MediaType.application("x-elf-file"); //$NON-NLS-1$
-    private static final MediaType EVTX_RECORD_MIME_TYPE = MediaType.application("x-elf-record"); //$NON-NLS-1$
+    private static final MediaType EVTX_MIME_TYPE = MediaType.application("x-elf-file");
+    private static final MediaType EVTX_RECORD_MIME_TYPE = MediaType.application("x-elf-record");
 
-    private static final Set<MediaType> SUPPORTED_TYPES = Collections.singleton(EVTX_MIME_TYPE); // $NON-NLS-1$
+    private static final Set<MediaType> SUPPORTED_TYPES = Collections.singleton(EVTX_MIME_TYPE);
 
     public static final String EVTX_METADATA_PREFIX = "WinEvt:";
 
@@ -204,7 +204,7 @@ public class EvtxParser extends AbstractParser {
 
         EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class, new ParsingEmbeddedDocumentExtractor(context));
 
-        String filePath = ""; //$NON-NLS-1$
+        String filePath = "";
         ItemInfo itemInfo = context.get(ItemInfo.class);
 
         if (itemInfo != null)

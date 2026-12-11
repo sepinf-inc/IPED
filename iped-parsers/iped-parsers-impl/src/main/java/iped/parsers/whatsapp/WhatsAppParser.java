@@ -1,6 +1,6 @@
 /*
  * Copyright 2015-2015, Fabio Melo Pfeifer
- * 
+ *
  * This file is part of Indexador e Processador de Evidencias Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -102,49 +102,49 @@ public class WhatsAppParser extends SQLite3DBParser {
 
     public static final String WHATSAPP = "WhatsApp";
 
-    public static final MediaType WA_USER_XML = MediaType.application("x-whatsapp-user-xml"); //$NON-NLS-1$
+    public static final MediaType WA_USER_XML = MediaType.application("x-whatsapp-user-xml");
 
     public static final MediaType WA_USER_PLIST = PListDetector.WA_USER_PLIST;
 
-    public static final MediaType WHATSAPP_ACCOUNT = MediaType.application("x-whatsapp-account"); //$NON-NLS-1$
+    public static final MediaType WHATSAPP_ACCOUNT = MediaType.application("x-whatsapp-account");
 
-    public static final MediaType MSG_STORE = MediaType.application("x-whatsapp-db"); //$NON-NLS-1$
+    public static final MediaType MSG_STORE = MediaType.application("x-whatsapp-db");
 
-    public static final MediaType MSG_STORE_2 = MediaType.application("x-whatsapp-db-f"); //$NON-NLS-1$
+    public static final MediaType MSG_STORE_2 = MediaType.application("x-whatsapp-db-f");
 
-    public static final MediaType WA_DB = MediaType.application("x-whatsapp-wadb"); //$NON-NLS-1$
+    public static final MediaType WA_DB = MediaType.application("x-whatsapp-wadb");
 
-    public static final MediaType CHAT_STORAGE = MediaType.application("x-whatsapp-chatstorage"); //$NON-NLS-1$
+    public static final MediaType CHAT_STORAGE = MediaType.application("x-whatsapp-chatstorage");
 
-    public static final MediaType CHAT_STORAGE_2 = MediaType.application("x-whatsapp-chatstorage-f"); //$NON-NLS-1$
+    public static final MediaType CHAT_STORAGE_2 = MediaType.application("x-whatsapp-chatstorage-f");
 
-    public static final MediaType CONTACTS_V2 = MediaType.application("x-whatsapp-contactsv2"); //$NON-NLS-1$
+    public static final MediaType CONTACTS_V2 = MediaType.application("x-whatsapp-contactsv2");
 
-    public static final MediaType WHATSAPP_CHAT = MediaType.parse("application/x-whatsapp-chat"); //$NON-NLS-1$
+    public static final MediaType WHATSAPP_CHAT = MediaType.parse("application/x-whatsapp-chat");
 
-    public static final MediaType WHATSAPP_CONTACT = MediaType.parse("contact/x-whatsapp-contact"); //$NON-NLS-1$
+    public static final MediaType WHATSAPP_CONTACT = MediaType.parse("contact/x-whatsapp-contact");
 
-    public static final MediaType WHATSAPP_MESSAGE = MediaType.parse("message/x-whatsapp-message"); //$NON-NLS-1$
+    public static final MediaType WHATSAPP_MESSAGE = MediaType.parse("message/x-whatsapp-message");
 
-    public static final MediaType WHATSAPP_ATTACHMENT = MediaType.parse("message/x-whatsapp-attachment"); //$NON-NLS-1$
+    public static final MediaType WHATSAPP_ATTACHMENT = MediaType.parse("message/x-whatsapp-attachment");
 
-    public static final MediaType WHATSAPP_CALL = MediaType.parse("call/x-whatsapp-call"); //$NON-NLS-1$
+    public static final MediaType WHATSAPP_CALL = MediaType.parse("call/x-whatsapp-call");
 
-    public static final String SHA256_ENABLED_SYSPROP = "IsSha256Enabled"; //$NON-NLS-1$
+    public static final String SHA256_ENABLED_SYSPROP = "IsSha256Enabled";
     public static final String HASH_TASK_ENABLED_SYSPROP = "IsHashTaskEnabled";
 
     public static final String DOWNLOAD_MEDIA_FILES_PROP = "downloadWhatsAppMediaProp";
 
     public static final String UNKNOWN_ACCOUNT = "unknownAccount";
 
-    // TODO: Once #2286 is merged, use some property to identify WhatsApp Status chats/messages 
+    // TODO: Once #2286 is merged, use some property to identify WhatsApp Status chats/messages
     // private static final String STATUS_PROP = ExtraProperties.COMMUNICATION_PREFIX + "isStatus";
 
     private static final AtomicBoolean hashDependenciesChecked = new AtomicBoolean();
 
     // workaround to show message type before caption (values are shown in sort
     // order)
-    private static final String MESSAGE_TYPE_PREFIX = "! "; //$NON-NLS-1$
+    private static final String MESSAGE_TYPE_PREFIX = "! ";
 
     private static final int MESSAGE_SEARCH_BATCH_SIZE = 512;
 
@@ -153,8 +153,8 @@ public class WhatsAppParser extends SQLite3DBParser {
 
     private static final List<ContentHandler> handlerToUpdate = new ArrayList<>();
 
-    private static final Pattern MSGSTORE_BKP = Pattern.compile("msgstore-\\d{4}-\\d{2}-\\d{2}"); //$NON-NLS-1$
-    private static final String MSGSTORE_CRYPTO = "msgstore.db.crypt"; //$NON-NLS-1$
+    private static final Pattern MSGSTORE_BKP = Pattern.compile("msgstore-\\d{4}-\\d{2}-\\d{2}");
+    private static final String MSGSTORE_CRYPTO = "msgstore.db.crypt";
     private static final String IS_BACKUP_FROM = "isBackupFrom";
 
     private static final Map<Integer, WhatsAppContext> dbsFound = new ConcurrentHashMap<>();
@@ -191,8 +191,8 @@ public class WhatsAppParser extends SQLite3DBParser {
             if (!Boolean.valueOf(System.getProperty(HASH_TASK_ENABLED_SYSPROP, "false"))) {
                 logger.error("HashTask is disabled. WhatsAppParser needs it to link attachments to chats!");
             }
-            if (!Boolean.valueOf(System.getProperty(SHA256_ENABLED_SYSPROP, "false"))) { //$NON-NLS-1$
-                logger.error("SHA-256 is disabled. WhatsAppParser needs it to link attachments to chats!"); //$NON-NLS-1$
+            if (!Boolean.valueOf(System.getProperty(SHA256_ENABLED_SYSPROP, "false"))) {
+                logger.error("SHA-256 is disabled. WhatsAppParser needs it to link attachments to chats!");
             }
         }
         return SUPPORTED_TYPES;
@@ -303,7 +303,7 @@ public class WhatsAppParser extends SQLite3DBParser {
             ParseContext context) throws Exception {
 
         // Expand broadcast chat, from a single chat to one per contact
-        expandBroadcastChat(chatList, contacts);        
+        expandBroadcastChat(chatList, contacts);
 
         // Check if the account owner is admin of group chats (done here to cover all
         // paths that create reports, including merged backups)
@@ -348,7 +348,7 @@ public class WhatsAppParser extends SQLite3DBParser {
 
                 String chatName = c.getTitle();
                 if (frag > 0 || nextBytes != null)
-                    chatName += "_" + frag++; //$NON-NLS-1$
+                    chatName += "_" + frag++;
 
                 chatMetadata.set("chatId", Long.toString(c.getId()));
                 chatMetadata.set(TikaCoreProperties.TITLE, chatName);
@@ -385,7 +385,7 @@ public class WhatsAppParser extends SQLite3DBParser {
                             isBroadcastList ? ConversationConstants.TYPE_BROADCAST : ConversationConstants.TYPE_ONEONONE);
                 }
 
-                // Communication:{ID, Name, Account, MessagesCount, isEmpty} 
+                // Communication:{ID, Name, Account, MessagesCount, isEmpty}
                 chatMetadata.set(ExtraProperties.CONVERSATION_ID, c.getRemote() != null ? c.getRemote().getFullId() : c.getPrintId());
                 // group and channel names are stored in the chat subject, as shown by the app
                 String conversationName = null;
@@ -489,7 +489,7 @@ public class WhatsAppParser extends SQLite3DBParser {
                 if (e instanceof TikaException)
                     throw (TikaException) e;
                 else
-                    throw new TikaException("WAExtractorException Exception", e); //$NON-NLS-1$
+                    throw new TikaException("WAExtractorException Exception", e);
 
             } finally {
                 tmp.dispose();
@@ -543,7 +543,7 @@ public class WhatsAppParser extends SQLite3DBParser {
             if (e instanceof TikaException)
                 throw (TikaException) e;
             else
-                throw new TikaException("WAExtractorException Exception", e); //$NON-NLS-1$
+                throw new TikaException("WAExtractorException Exception", e);
         }
 
     }
@@ -697,7 +697,7 @@ public class WhatsAppParser extends SQLite3DBParser {
         if (dbsSearchedFor) {
             return;
         }
-        String query = "(" + BasicProps.CONTENTTYPE + ":\"" + MSG_STORE + "\" OR " + BasicProps.CONTENTTYPE + ":\"" //$NON-NLS-1$ //$NON-NLS-2$
+        String query = "(" + BasicProps.CONTENTTYPE + ":\"" + MSG_STORE + "\" OR " + BasicProps.CONTENTTYPE + ":\""
                 + MSG_STORE_2 + "\") AND NOT " + BasicProps.LENGTH + ":0";
         List<IItemReader> result = iped.parsers.util.Util.getItems(query, searcher);
         for (IItemReader it : result) {
@@ -855,7 +855,7 @@ public class WhatsAppParser extends SQLite3DBParser {
                     if (wcontext == mainDb) {
                         // merge backup in the main chat list
                         int numMsgRecovered = cm.mergeChatList(other.getChalist());
-                        logger.info("Recovered {} messages from {}", numMsgRecovered, other.getItem().getPath()); //$NON-NLS-1$
+                        logger.info("Recovered {} messages from {}", numMsgRecovered, other.getItem().getPath());
                         mainDb.setChalist(mainDBChatList);
                         dbChatList = mainDBChatList;
                     }
@@ -878,7 +878,7 @@ public class WhatsAppParser extends SQLite3DBParser {
 
             if (!wcontext.isMainDB() && !wcontext.isBackup()) {
                 // if this is a "backup" but its main db was not found
-                logger.info("Creating separate report for {}", DB.getPath()); //$NON-NLS-1$
+                logger.info("Creating separate report for {}", DB.getPath());
             }
 
             // create report for main dbs and backups which main db was not found
@@ -891,7 +891,7 @@ public class WhatsAppParser extends SQLite3DBParser {
             if (e instanceof TikaException)
                 throw (TikaException) e;
             else
-                throw new TikaException("WAExtractorException Exception", e); //$NON-NLS-1$
+                throw new TikaException("WAExtractorException Exception", e);
         } finally {
             if (dbsFound.size() == backupsMerged.get() + dbsSearchedForAndAdded) {
                 // just merged backups left in map, clear all remaining heavy data
@@ -983,7 +983,7 @@ public class WhatsAppParser extends SQLite3DBParser {
         filePath += "/files/me.jpg";
         logger.debug("AccountAvatar path: " + filePath);
 
-        String query = BasicProps.PATH + ":\"" + searcher.escapeQuery(filePath) + "\""; //$NON-NLS-1$ //$NON-NLS-2$
+        String query = BasicProps.PATH + ":\"" + searcher.escapeQuery(filePath) + "\"";
         List<IItemReader> result = searcher.search(query);
         if (!result.isEmpty()) {
             try (InputStream is = result.get(0).getBufferedInputStream()) {
@@ -996,12 +996,12 @@ public class WhatsAppParser extends SQLite3DBParser {
         }
     }
 
-    private static final Pattern numbers = Pattern.compile("[0-9]+"); //$NON-NLS-1$
+    private static final Pattern numbers = Pattern.compile("[0-9]+");
 
     private String getInternationalPhone(String id) {
         Matcher m = numbers.matcher(id);
         if (m.matches())
-            return "+" + id; //$NON-NLS-1$
+            return "+" + id;
         else
             return null;
     }
@@ -1116,7 +1116,7 @@ public class WhatsAppParser extends SQLite3DBParser {
         for (iped.parsers.whatsapp.Message m : messages) {
 
             Metadata meta = new Metadata();
-            meta.set(TikaCoreProperties.TITLE, chatName + "_message_" + msgCount++); //$NON-NLS-1$
+            meta.set(TikaCoreProperties.TITLE, chatName + "_message_" + msgCount++);
             meta.set(StandardParser.INDEXER_CONTENT_TYPE, WHATSAPP_MESSAGE.toString());
             meta.set(ExtraProperties.PARENT_VIRTUAL_ID, Integer.toString(parentVirtualId));
             meta.set(ExtraProperties.PARENT_VIEW_POSITION, String.valueOf(m.getUniqueId()));
@@ -1150,8 +1150,8 @@ public class WhatsAppParser extends SQLite3DBParser {
             meta.set(ExtraProperties.MESSAGE_BODY, m.getData());
             meta.set(ExtraProperties.URL, m.getUrl());
 
-            meta.set("mediaName", m.getMediaName()); //$NON-NLS-1$
-            meta.set("mediaMime", m.getMediaMime()); //$NON-NLS-1$
+            meta.set("mediaName", m.getMediaName());
+            meta.set("mediaMime", m.getMediaMime());
             if (m.getMediaSize() != 0) {
                 meta.set("mediaSize", Long.toString(m.getMediaSize()));
             }
@@ -1170,16 +1170,16 @@ public class WhatsAppParser extends SQLite3DBParser {
 
             if (m.getMessageType() == MessageType.LOCATION_MESSAGE
                     || m.getMessageType() == MessageType.SHARE_LOCATION_MESSAGE) {
-                meta.set(ExtraProperties.LOCATIONS, m.getLatitude() + ";" + m.getLongitude()); //$NON-NLS-1$
+                meta.set(ExtraProperties.LOCATIONS, m.getLatitude() + ";" + m.getLongitude());
             }
 
             if (m.getMessageStatus() != null) {
-                meta.set("messageStatus", m.getMessageStatus().toString()); //$NON-NLS-1$
+                meta.set("messageStatus", m.getMessageStatus().toString());
             }
 
             if (m.isCall()) {
                 meta.set(StandardParser.INDEXER_CONTENT_TYPE, WHATSAPP_CALL.toString());
-                meta.set("duration", ReportGenerator.formatMMSS(m.getDuration())); //$NON-NLS-1$
+                meta.set("duration", ReportGenerator.formatMMSS(m.getDuration()));
             }
 
             if (meta.get(ExtraProperties.MESSAGE_BODY) == null) {
@@ -1198,7 +1198,7 @@ public class WhatsAppParser extends SQLite3DBParser {
 
                 }
             } else {
-                meta.set(BasicProps.LENGTH, ""); //$NON-NLS-1$
+                meta.set(BasicProps.LENGTH, "");
                 extractor.parseEmbedded(new EmptyInputStream(), handler, meta, false);
             }
         }
@@ -1239,7 +1239,7 @@ public class WhatsAppParser extends SQLite3DBParser {
             if (m.getMessageType() == MessageType.LOCATION_MESSAGE
                     || m.getMessageType() == MessageType.SHARE_LOCATION_MESSAGE) {
                 if (m.getLatitude() != 0.0 && m.getLongitude() != 0.0) {
-                    metadata.add(ExtraProperties.LOCATIONS, m.getLatitude() + ";" + m.getLongitude()); //$NON-NLS-1$
+                    metadata.add(ExtraProperties.LOCATIONS, m.getLatitude() + ";" + m.getLongitude());
                 }
             }
         }
@@ -1248,26 +1248,26 @@ public class WhatsAppParser extends SQLite3DBParser {
     private void getAvatar(IItemSearcher searcher, WAContact contact) {
         if (searcher != null && contact.getAvatar() == null) {
             List<IItemReader> result = searcher
-                    .search(BasicProps.NAME + ":\"" + escape(searcher, contact.getFullId()) + ".j\""); //$NON-NLS-1$ //$NON-NLS-2$
+                    .search(BasicProps.NAME + ":\"" + escape(searcher, contact.getFullId()) + ".j\"");
             if (result.isEmpty()) {
                 if (contact.getAvatarPath() != null) {
                     String avatarFileBase = contact.getAvatarPath();
-                    if (avatarFileBase.contains("/")) { //$NON-NLS-1$
-                        avatarFileBase = avatarFileBase.substring(avatarFileBase.lastIndexOf('/') + 1); // $NON-NLS-1$
+                    if (avatarFileBase.contains("/")) {
+                        avatarFileBase = avatarFileBase.substring(avatarFileBase.lastIndexOf('/') + 1);
                     }
                     avatarFileBase = escape(searcher, avatarFileBase);
                     // Try file .jpg
-                    result = searcher.search(BasicProps.NAME + ":\"" + avatarFileBase + ".jpg\""); //$NON-NLS-1$ //$NON-NLS-2$
+                    result = searcher.search(BasicProps.NAME + ":\"" + avatarFileBase + ".jpg\"");
                     if (result.isEmpty()) {
                         // Try file .thumb
-                        result = searcher.search(BasicProps.NAME + ":\"" + avatarFileBase + ".thumb\""); //$NON-NLS-1$ //$NON-NLS-2$
+                        result = searcher.search(BasicProps.NAME + ":\"" + avatarFileBase + ".thumb\"");
                     }
                 }
             }
             if (result.isEmpty()) {
                 if (contact.getId() != null && !contact.getId().isEmpty()) {
                     Iterable<IItemReader> resultIterable = searcher.searchIterable(
-                            BasicProps.NAME + ":(\"" + escape(searcher, contact.getId()) + "\" AND (jpg thumb))"); //$NON-NLS-1$ //$NON-NLS-2$
+                            BasicProps.NAME + ":(\"" + escape(searcher, contact.getId()) + "\" AND (jpg thumb))");
                     IItemReader avatar = getNewerAvatar(resultIterable, contact.getId());
                     if (avatar != null) {
                         result.add(avatar);
@@ -1307,11 +1307,11 @@ public class WhatsAppParser extends SQLite3DBParser {
         AvatarComparator comparator = new AvatarComparator();
         for (IItemReader item : avatars) {
             // filter group avatars and unrelated images
-            if (item.getName().startsWith(id) && item.getName().split("-").length < 3) { //$NON-NLS-1$
+            if (item.getName().startsWith(id) && item.getName().split("-").length < 3) {
                 String str = item.getName().substring(id.length());
-                int idx = str.indexOf("."); //$NON-NLS-1$
-                if (str.startsWith("-") && idx > 0) { //$NON-NLS-1$
-                    String t = str.substring(1, idx); // $NON-NLS-1$
+                int idx = str.indexOf(".");
+                if (str.startsWith("-") && idx > 0) {
+                    String t = str.substring(1, idx);
                     try {
                         Long time = Long.valueOf(t);
                         if (time > startTime && time < endTime) {
@@ -1322,7 +1322,7 @@ public class WhatsAppParser extends SQLite3DBParser {
                     } catch (NumberFormatException e) {
                         // ignore
                     }
-                } else if (str.equals(".thumb") || str.equals(".jpg")) { //$NON-NLS-1$ //$NON-NLS-2$
+                } else if (str.equals(".thumb") || str.equals(".jpg")) {
                     if (newerAvatar == null || comparator.compare(item, newerAvatar) > 0) {
                         newerAvatar = item;
                     }
@@ -1372,7 +1372,7 @@ public class WhatsAppParser extends SQLite3DBParser {
                 ReportGenerator reportGenerator = new ReportGenerator();
                 for (WAContact c : waExtractor.getContactsDirectory().contacts()) {
                     if (c.getFullId().equals(WAContact.waStatusBroadcast)) {
-                        // Skip status@broadcast 
+                        // Skip status@broadcast
                         continue;
                     }
                     Metadata cMetadata = new Metadata();
@@ -1410,7 +1410,7 @@ public class WhatsAppParser extends SQLite3DBParser {
 
             } catch (Exception e) {
                 sqliteParser.parse(tis, handler, metadata, context);
-                throw new TikaException("WAExtractorException Exception", e); //$NON-NLS-1$
+                throw new TikaException("WAExtractorException Exception", e);
 
             } finally {
                 tmp.dispose();
@@ -1423,11 +1423,11 @@ public class WhatsAppParser extends SQLite3DBParser {
             throws IOException, WAExtractorException, InstantiationException, IllegalAccessException,
             IllegalArgumentException, InvocationTargetException, NoSuchMethodException, SecurityException {
         if (path == null) {
-            path = ""; //$NON-NLS-1$
-        } else if (path.contains("/")) { //$NON-NLS-1$
-            path = path.substring(0, path.lastIndexOf('/')); // $NON-NLS-1$
-        } else if (path.contains("\\")) { //$NON-NLS-1$
-            path = path.substring(0, path.lastIndexOf('\\')); // $NON-NLS-1$
+            path = "";
+        } else if (path.contains("/")) {
+            path = path.substring(0, path.lastIndexOf('/'));
+        } else if (path.contains("\\")) {
+            path = path.substring(0, path.lastIndexOf('\\'));
         }
 
         WAContactsDirectory cd = contactsDirectoriesMap.get(path);
@@ -1444,9 +1444,9 @@ public class WhatsAppParser extends SQLite3DBParser {
         if (searcher == null) {
             return new WAContactsDirectory();
         }
-        String query = BasicProps.PATH + ":\"" + searcher.escapeQuery(path) + "\""; //$NON-NLS-1$ //$NON-NLS-2$
-        query += " && " + BasicProps.CONTENTTYPE + ":(\"" + WA_DB.toString() + "\" || \"" + CONTACTS_V2.toString() //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-                + "\")"; //$NON-NLS-1$
+        String query = BasicProps.PATH + ":\"" + searcher.escapeQuery(path) + "\"";
+        query += " && " + BasicProps.CONTENTTYPE + ":(\"" + WA_DB.toString() + "\" || \"" + CONTACTS_V2.toString()
+                + "\")";
         List<IItemReader> items = searcher.search(query);
         if (items.size() == 0) {
             return new WAContactsDirectory();
@@ -1651,8 +1651,8 @@ public class WhatsAppParser extends SQLite3DBParser {
                 String fileName = m.getMediaName();
                 long fileSize = m.getMediaSize();
                 if (fileName != null && !fileName.isEmpty() && fileSize > 0) {
-                    if (fileName.contains("/")) { //$NON-NLS-1$
-                        fileName = fileName.substring(fileName.lastIndexOf('/') + 1); // $NON-NLS-1$
+                    if (fileName.contains("/")) {
+                        fileName = fileName.substring(fileName.lastIndexOf('/') + 1);
                     }
                     Pair<String, Long> key = Pair.of(fileName, fileSize);
                     List<Message> messageList = fileNameAndSizeToSearchFor.get(key);
@@ -1667,15 +1667,15 @@ public class WhatsAppParser extends SQLite3DBParser {
 
         if (!hashesToSearchFor.isEmpty()) {
             StringBuilder allHashesQueryBuilder = new StringBuilder();
-            allHashesQueryBuilder.append("sha-256:("); //$NON-NLS-1$
+            allHashesQueryBuilder.append("sha-256:(");
             for (String h : hashesToSearchFor.keySet()) {
-                allHashesQueryBuilder.append(h).append(" "); //$NON-NLS-1$
+                allHashesQueryBuilder.append(h).append(" ");
             }
-            allHashesQueryBuilder.append(")"); //$NON-NLS-1$
+            allHashesQueryBuilder.append(")");
             String allHashesQuery = allHashesQueryBuilder.toString();
             List<IItemReader> result = iped.parsers.util.Util.getItems(allHashesQuery, searcher);
             for (IItemReader item : result) {
-                String hash = (String) item.getExtraAttribute("sha-256"); //$NON-NLS-1$
+                String hash = (String) item.getExtraAttribute("sha-256");
                 List<Message> messageList = hashesToSearchFor.remove(hash);
                 setItemToMessage(item, messageList, hash == null ? null : "sha-256:" + hash, true, saveItemRef);
             }
@@ -1685,13 +1685,13 @@ public class WhatsAppParser extends SQLite3DBParser {
         if (!fileNameAndSizeToSearchFor.isEmpty()) {
             StringBuilder fileNameAndSizeQueryBuilder = new StringBuilder();
             for (Pair<String, Long> key : fileNameAndSizeToSearchFor.keySet()) {
-                fileNameAndSizeQueryBuilder.append("("); //$NON-NLS-1$
-                fileNameAndSizeQueryBuilder.append(BasicProps.NAME).append(":\""); //$NON-NLS-1$
+                fileNameAndSizeQueryBuilder.append("(");
+                fileNameAndSizeQueryBuilder.append(BasicProps.NAME).append(":\"");
                 fileNameAndSizeQueryBuilder.append(searcher.escapeQuery(key.getLeft()));
-                fileNameAndSizeQueryBuilder.append("\" AND "); //$NON-NLS-1$
-                fileNameAndSizeQueryBuilder.append(BasicProps.LENGTH).append(":"); //$NON-NLS-1$
+                fileNameAndSizeQueryBuilder.append("\" AND ");
+                fileNameAndSizeQueryBuilder.append(BasicProps.LENGTH).append(":");
                 fileNameAndSizeQueryBuilder.append(key.getRight().toString());
-                fileNameAndSizeQueryBuilder.append(") "); //$NON-NLS-1$
+                fileNameAndSizeQueryBuilder.append(") ");
 
             }
 
@@ -1702,12 +1702,12 @@ public class WhatsAppParser extends SQLite3DBParser {
                         && item.getLength() > 0) {
                     String fileName = item.getName();
                     long fileSize = item.getLength();
-                    if (fileName.contains("/")) { //$NON-NLS-1$
-                        fileName = fileName.substring(fileName.lastIndexOf('/') + 1); // $NON-NLS-1$
+                    if (fileName.contains("/")) {
+                        fileName = fileName.substring(fileName.lastIndexOf('/') + 1);
                     }
                     Pair<String, Long> key = Pair.of(fileName, fileSize);
                     List<Message> messageList = fileNameAndSizeToSearchFor.get(key);
-                    String query = BasicProps.NAME + ":\"" + searcher.escapeQuery(fileName) + "\" AND " //$NON-NLS-1$ //$NON-NLS-2$
+                    String query = BasicProps.NAME + ":\"" + searcher.escapeQuery(fileName) + "\" AND "
                             + BasicProps.LENGTH + ":" + fileSize;
                     setItemToMessage(item, messageList, query, false, saveItemRef);
                 }
@@ -1735,8 +1735,8 @@ public class WhatsAppParser extends SQLite3DBParser {
                     if (linkMediasByNameAndApproxSizeFallback) {
                         String fileName = m.getMediaName();
                         if (fileName != null && !fileName.isEmpty()) {
-                            if (fileName.contains("/")) { //$NON-NLS-1$
-                                fileName = fileName.substring(fileName.lastIndexOf('/') + 1); // $NON-NLS-1$
+                            if (fileName.contains("/")) {
+                                fileName = fileName.substring(fileName.lastIndexOf('/') + 1);
                             }
                             List<Message> newMessageList = fileNamesToSearchFor.get(fileName);
                             if (newMessageList == null) {
@@ -1763,12 +1763,12 @@ public class WhatsAppParser extends SQLite3DBParser {
 
             if (!fileNamesToSearchFor.isEmpty() || !pathsToSearchFor.isEmpty()) {
                 StringBuilder fallBackQueryBuilder = new StringBuilder();
-                fallBackQueryBuilder.append(BasicProps.NAME).append(":("); //$NON-NLS-1$
+                fallBackQueryBuilder.append(BasicProps.NAME).append(":(");
                 for (String fileName : fileNamesToSearchFor.keySet()) {
                     fileName = searcher.escapeQuery(fileName);
-                    fallBackQueryBuilder.append("\"").append(fileName).append("\" "); //$NON-NLS-1$ //$NON-NLS-2$
+                    fallBackQueryBuilder.append("\"").append(fileName).append("\" ");
                 }
-                fallBackQueryBuilder.append(")"); //$NON-NLS-1$
+                fallBackQueryBuilder.append(")");
 
                 String fallBackQuery = fallBackQueryBuilder.toString();
                 List<IItemReader> result = iped.parsers.util.Util.getItems(fallBackQuery, searcher);
@@ -1777,8 +1777,8 @@ public class WhatsAppParser extends SQLite3DBParser {
                         // Match by file name and approximate file size
                         String fileName = item.getName();
                         if (fileName != null && item.getLength() != null && item.getLength() > 0) {
-                            if (fileName.contains("/")) { //$NON-NLS-1$
-                                fileName = fileName.substring(fileName.lastIndexOf('/') + 1); // $NON-NLS-1$
+                            if (fileName.contains("/")) {
+                                fileName = fileName.substring(fileName.lastIndexOf('/') + 1);
                             }
                             List<Message> messageList = fileNamesToSearchFor.get(fileName);
                             if (messageList != null) {
@@ -1912,7 +1912,7 @@ public class WhatsAppParser extends SQLite3DBParser {
     /**
      * Check it the media file is padded with zeros (check if all bytes beyond
      * mediaSize are zeros)
-     * 
+     *
      * @param item
      * @param mediaSize
      * @return

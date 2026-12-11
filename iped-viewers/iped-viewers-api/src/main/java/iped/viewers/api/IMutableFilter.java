@@ -6,7 +6,7 @@ import java.util.Iterator;
 /**
  * Interface that a filter must implements if it alters its internal state after
  * added to CombinedFilterer, so it won't cache its result.
- * 
+ *
  * @author patrick.pdb
  *
  */

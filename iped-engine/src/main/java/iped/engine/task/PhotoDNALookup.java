@@ -58,7 +58,7 @@ public class PhotoDNALookup extends AbstractTask {
     private static PhotoDNATransforms transforms;
 
     private static HashDBDataSource hashDBDataSource;
-    
+
     // Magic number used as the first bytes of cache file
     private static final int magic = 0x20260126;
 

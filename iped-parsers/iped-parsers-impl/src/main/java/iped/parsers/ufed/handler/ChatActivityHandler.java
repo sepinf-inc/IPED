@@ -23,7 +23,7 @@ public class ChatActivityHandler extends BaseModelHandler<ChatActivity> {
 
     @Override
     protected void fillMetadata(String prefix, Metadata metadata) {
-        
+
         super.fillMetadata(prefix, metadata);
 
         // ChatActivity Party

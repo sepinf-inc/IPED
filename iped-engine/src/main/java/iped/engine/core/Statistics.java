@@ -307,26 +307,26 @@ public class Statistics {
                 sb.setLength(0);
             }
         }
-        
+
         int numDocs;
         try (IndexReader reader = DirectoryReader.open(ConfiguredFSDirectory.open(indexDir))) {
             numDocs = reader.numDocs();
         }
 
         LOGGER.info("Partial commits took {} seconds", manager.partialCommitsTime.get());
-        LOGGER.info("Index internal docs: {}", numDocs); //$NON-NLS-1$
-        LOGGER.info("Text Splits: {}", getSplits()); //$NON-NLS-1$
-        LOGGER.info("Timeouts: {}", getTimeouts()); //$NON-NLS-1$
-        LOGGER.info("Parsing Exceptions: {}", StandardParser.parsingErrors); //$NON-NLS-1$
-        LOGGER.info("I/O read errors: {}", this.getIoErrors()); //$NON-NLS-1$
-        LOGGER.info("Subitems Found: {}", getSubitemsDiscovered()); //$NON-NLS-1$
-        LOGGER.info("Exported Items: {}", extracted); //$NON-NLS-1$
-        LOGGER.info("Total Carved Items: {}", BaseCarveTask.getItensCarved()); //$NON-NLS-1$
-        LOGGER.info("Carved Ignored (corrupted): {}", carvedIgnored); //$NON-NLS-1$
-        LOGGER.info("Ignored Items: {}", ignored); //$NON-NLS-1$
+        LOGGER.info("Index internal docs: {}", numDocs);
+        LOGGER.info("Text Splits: {}", getSplits());
+        LOGGER.info("Timeouts: {}", getTimeouts());
+        LOGGER.info("Parsing Exceptions: {}", StandardParser.parsingErrors);
+        LOGGER.info("I/O read errors: {}", this.getIoErrors());
+        LOGGER.info("Subitems Found: {}", getSubitemsDiscovered());
+        LOGGER.info("Exported Items: {}", extracted);
+        LOGGER.info("Total Carved Items: {}", BaseCarveTask.getItensCarved());
+        LOGGER.info("Carved Ignored (corrupted): {}", carvedIgnored);
+        LOGGER.info("Ignored Items: {}", ignored);
 
         int indexed = (numDocs - getSplits() - previousIndexedFiles) / 2;
-        LOGGER.info("Total Indexed: {}", indexed); //$NON-NLS-1$
+        LOGGER.info("Total Indexed: {}", indexed);
 
         LOGGER.info("Discovered volume: {} bytes", caseData.getDiscoveredVolume());
         LOGGER.info("Processed  volume: {} bytes", getVolume());
@@ -334,15 +334,15 @@ public class Statistics {
         long processedVolume = getVolume() / (1024 * 1024);
 
         if (activeFiles != processed) {
-            LOGGER.info("Active Items: {}", activeFiles); //$NON-NLS-1$
+            LOGGER.info("Active Items: {}", activeFiles);
         }
 
-        LOGGER.info("Total processed: {} items in {} seconds ({} MB)", processed, //$NON-NLS-1$
+        LOGGER.info("Total processed: {} items in {} seconds ({} MB)", processed,
                 ((new Date()).getTime() - start.getTime()) / 1000, processedVolume);
 
         int discovered = caseData.getDiscoveredEvidences();
         if (processed != discovered) {
-            LOGGER.error("Alert: Processed " + processed + " items of " + discovered); //$NON-NLS-1$ //$NON-NLS-2$
+            LOGGER.error("Alert: Processed " + processed + " items of " + discovered);
         }
 
         ExportByCategoriesConfig exportByCategories = ConfigurationManager.get()
@@ -351,7 +351,7 @@ public class Statistics {
 
         if (!(exportByCategories.hasCategoryToExport() || exportByKeywords.isEnabled())) {
             if (indexed != discovered - carvedIgnored - ignored) {
-                LOGGER.error("Alert: Indexed " + indexed + " items of " + (discovered - carvedIgnored - ignored)); //$NON-NLS-1$ //$NON-NLS-2$
+                LOGGER.error("Alert: Indexed " + indexed + " items of " + (discovered - carvedIgnored - ignored));
             }
         } /*
            * else if (indexed != extracted) throw new Exception("Indexados " + indexed +
@@ -359,28 +359,28 @@ public class Statistics {
            */
 
         if (this.getIoErrors() > processed * IO_ERROR_RATE_TO_WARN)
-            LOGGER.error("Warning: IO Errors happened while reading {} items from {}!", getIoErrors(), processed); //$NON-NLS-1$
+            LOGGER.error("Warning: IO Errors happened while reading {} items from {}!", getIoErrors(), processed);
     }
 
     public void printSystemInfo() throws Exception {
         LocalConfig localConfig = ConfigurationManager.get().findObject(LocalConfig.class);
-        LOGGER.info("Operating System: {}", System.getProperty("os.name")); //$NON-NLS-1$ //$NON-NLS-2$
-        LOGGER.info("Java Version: {}", System.getProperty("java.version")); //$NON-NLS-1$ //$NON-NLS-2$
+        LOGGER.info("Operating System: {}", System.getProperty("os.name"));
+        LOGGER.info("Java Version: {}", System.getProperty("java.version"));
         String warn = Util.getJavaVersionWarn();
         if (warn != null)
-            LOGGER.error(warn); // $NON-NLS-1$ //$NON-NLS-2$
+            LOGGER.error(warn);
 
         String arch = System.getProperty("os.arch");
-        LOGGER.info("Architecture: {}", arch); //$NON-NLS-1$
+        LOGGER.info("Architecture: {}", arch);
         if (!arch.contains("64")) {
             throw new IPEDException("Java 32 bits not supported anymore. Please update to a 64 bits version.");
         }
-        LOGGER.info("Current Directory: {}", System.getProperty("user.dir")); //$NON-NLS-1$ //$NON-NLS-2$
-        LOGGER.info("CPU Cores: {}", Runtime.getRuntime().availableProcessors()); //$NON-NLS-1$
-        LOGGER.info("numThreads: {}", localConfig.getNumThreads()); //$NON-NLS-1$
+        LOGGER.info("Current Directory: {}", System.getProperty("user.dir"));
+        LOGGER.info("CPU Cores: {}", Runtime.getRuntime().availableProcessors());
+        LOGGER.info("numThreads: {}", localConfig.getNumThreads());
 
         long maxMemory = Runtime.getRuntime().maxMemory() / 1000000;
-        LOGGER.info("Memory (Heap) Available: {} MB", maxMemory); //$NON-NLS-1$
+        LOGGER.info("Memory (Heap) Available: {} MB", maxMemory);
 
         for (String path : System.getProperty("java.class.path").split(";")) {
             LOGGER.info("ClassPath: {}", path);
@@ -414,11 +414,11 @@ public class Statistics {
 
         int minMemPerThread = 200;
         if (maxMemory / localConfig.getNumThreads() < minMemPerThread) {
-            String memoryAlert = Messages.getString("Statistics.LowMemory.Msg").replace("{}", //$NON-NLS-1$
+            String memoryAlert = Messages.getString("Statistics.LowMemory.Msg").replace("{}",
                     Integer.toString(minMemPerThread));
             CmdLineArgs cmdArgs = (CmdLineArgs) caseData.getCaseObject(CmdLineArgs.class.getName());
             if (!cmdArgs.isNogui()) {
-                JOptionPane.showMessageDialog(null, memoryAlert, Messages.getString("Statistics.LowMemory.Title"), //$NON-NLS-1$
+                JOptionPane.showMessageDialog(null, memoryAlert, Messages.getString("Statistics.LowMemory.Title"),
                         JOptionPane.WARNING_MESSAGE);
             }
             throw new IPEDException(memoryAlert);

@@ -17,25 +17,25 @@ public class ToCSVContentHandler extends ToTextContentHandler {
 
     @Override
     public void startElement(String uri, String localName, String qName, Attributes atts) throws SAXException {
-        if (qName.equals("table")) //$NON-NLS-1$
+        if (qName.equals("table"))
             inTable = true;
 
-        if (inTable && (qName.equals("td") || qName.equals("th"))) { //$NON-NLS-1$ //$NON-NLS-2$
+        if (inTable && (qName.equals("td") || qName.equals("th"))) {
             inCell = true;
-            super.characters("\"".toCharArray(), 0, 1); //$NON-NLS-1$
+            super.characters("\"".toCharArray(), 0, 1);
         }
     }
 
     public void endElement(String uri, String localName, String qName) throws SAXException {
-        if (qName.equals("table")) //$NON-NLS-1$
+        if (qName.equals("table"))
             inTable = false;
 
         if (inTable) {
-            if (qName.equals("tr")) { //$NON-NLS-1$
-                super.characters("\r\n".toCharArray(), 0, 2); //$NON-NLS-1$
+            if (qName.equals("tr")) {
+                super.characters("\r\n".toCharArray(), 0, 2);
 
-            } else if (qName.equals("td") || qName.equals("th")) { //$NON-NLS-1$ //$NON-NLS-2$
-                super.characters("\",".toCharArray(), 0, 2); //$NON-NLS-1$
+            } else if (qName.equals("td") || qName.equals("th")) {
+                super.characters("\",".toCharArray(), 0, 2);
                 inCell = false;
             }
         }
@@ -45,7 +45,7 @@ public class ToCSVContentHandler extends ToTextContentHandler {
     public void characters(char[] ch, int start, int length) throws SAXException {
         if (inCell) {
             String value = new String(ch, start, length);
-            value = value.trim().replace("\"", "\"\""); //$NON-NLS-1$ //$NON-NLS-2$
+            value = value.trim().replace("\"", "\"\"");
             super.characters(value.toCharArray(), 0, value.length());
         }
     }

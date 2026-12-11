@@ -247,7 +247,7 @@ public class ChatMerge {
         return -1;
     }
 
-    
+
     private int findChat(List<Chat> l, Chat key) {
         for (int i = 0; i < l.size(); i++) {
             if (l.get(i).getId() == key.getId()) {

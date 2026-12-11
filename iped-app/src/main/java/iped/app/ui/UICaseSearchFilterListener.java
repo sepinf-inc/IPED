@@ -91,7 +91,7 @@ public class UICaseSearchFilterListener implements CaseSearchFilterListener {
 
     @Override
     public void onCancel(boolean mayInterruptIfRunning) {
-        LOGGER.error(Messages.getString("UISearcher.Canceled")); //$NON-NLS-1$
+        LOGGER.error(Messages.getString("UISearcher.Canceled"));
         caseSearcherFilter.searcher.cancel();
         try {
             App.get().appCase.reopen();

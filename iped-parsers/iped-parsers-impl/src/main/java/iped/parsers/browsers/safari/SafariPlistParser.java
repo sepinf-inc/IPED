@@ -46,25 +46,25 @@ import iped.utils.EmptyInputStream;
  *
  * https://medium.com/@karaiskc/understanding-apples-binary-property-list-format-281e6da00dbd
  * https://github.com/3breadt/dd-plist
- * 
+ *
  * @author Paulo César Herrmann Wanner <herrmann.pchw@pf.gov.br>
  */
 public class SafariPlistParser extends AbstractParser {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
 
-    public static final MediaType SAFARI_PLIST = MediaType.application("x-safari-plist"); //$NON-NLS-1$
+    public static final MediaType SAFARI_PLIST = MediaType.application("x-safari-plist");
 
-    public static final MediaType SAFARI_HISTORY = MediaType.application("x-safari-history"); //$NON-NLS-1$
+    public static final MediaType SAFARI_HISTORY = MediaType.application("x-safari-history");
 
-    public static final MediaType SAFARI_HISTORY_REG = MediaType.application("x-safari-history-registry"); //$NON-NLS-1$
+    public static final MediaType SAFARI_HISTORY_REG = MediaType.application("x-safari-history-registry");
 
-    public static final MediaType SAFARI_DOWNLOADS = MediaType.application("x-safari-downloads"); //$NON-NLS-1$
+    public static final MediaType SAFARI_DOWNLOADS = MediaType.application("x-safari-downloads");
 
-    public static final MediaType SAFARI_DOWNLOADS_REG = MediaType.application("x-safari-downloads-registry"); //$NON-NLS-1$
+    public static final MediaType SAFARI_DOWNLOADS_REG = MediaType.application("x-safari-downloads-registry");
 
     private static Set<MediaType> SUPPORTED_TYPES = MediaType.set(SAFARI_PLIST);
 
@@ -107,12 +107,12 @@ public class SafariPlistParser extends AbstractParser {
 
                     try (FileOutputStream tmpHistoryFile = new FileOutputStream(historyFile)) {
 
-                        ToXMLContentHandler historyHandler = new ToXMLContentHandler(tmpHistoryFile, "UTF-8"); //$NON-NLS-1$
+                        ToXMLContentHandler historyHandler = new ToXMLContentHandler(tmpHistoryFile, "UTF-8");
                         Metadata historyMetadata = new Metadata();
                         historyMetadata.add(StandardParser.INDEXER_CONTENT_TYPE, SAFARI_HISTORY.toString());
-                        historyMetadata.add(TikaCoreProperties.RESOURCE_NAME_KEY, "Safari Plist History"); //$NON-NLS-1$
+                        historyMetadata.add(TikaCoreProperties.RESOURCE_NAME_KEY, "Safari Plist History");
                         historyMetadata.add(ExtraProperties.ITEM_VIRTUAL_ID, String.valueOf(0));
-                        historyMetadata.set(BasicProps.HASCHILD, "true"); //$NON-NLS-1$
+                        historyMetadata.set(BasicProps.HASCHILD, "true");
                         historyMetadata.set(ExtraProperties.DECODED_DATA, Boolean.TRUE.toString());
 
                         parseSafariResumedHistory(stream, historyHandler, historyMetadata, context, resumedHistory);
@@ -133,7 +133,7 @@ public class SafariPlistParser extends AbstractParser {
                         Metadata metadataHistory = new Metadata();
 
                         metadataHistory.add(StandardParser.INDEXER_CONTENT_TYPE, SAFARI_HISTORY_REG.toString());
-                        metadataHistory.add(TikaCoreProperties.RESOURCE_NAME_KEY, "Safari Plist History Entry " + i); //$NON-NLS-1$
+                        metadataHistory.add(TikaCoreProperties.RESOURCE_NAME_KEY, "Safari Plist History Entry " + i);
                         metadataHistory.add(TikaCoreProperties.TITLE, v.getTitle());
                         metadataHistory.set(ExtraProperties.ACCESSED, v.getLastVisitDate());
                         metadataHistory.set(ExtraProperties.VISIT_DATE, v.getLastVisitDate());
@@ -153,12 +153,12 @@ public class SafariPlistParser extends AbstractParser {
 
                     try (FileOutputStream tmpDownloadFile = new FileOutputStream(downloadFile)) {
 
-                        ToXMLContentHandler downloadHandler = new ToXMLContentHandler(tmpDownloadFile, "UTF-8"); //$NON-NLS-1$
+                        ToXMLContentHandler downloadHandler = new ToXMLContentHandler(tmpDownloadFile, "UTF-8");
                         Metadata downloadMetadata = new Metadata();
                         downloadMetadata.add(StandardParser.INDEXER_CONTENT_TYPE, SAFARI_DOWNLOADS.toString());
-                        downloadMetadata.add(TikaCoreProperties.RESOURCE_NAME_KEY, "Safari Plist Downloads"); //$NON-NLS-1$
+                        downloadMetadata.add(TikaCoreProperties.RESOURCE_NAME_KEY, "Safari Plist Downloads");
                         downloadMetadata.add(ExtraProperties.ITEM_VIRTUAL_ID, String.valueOf(1));
-                        downloadMetadata.set(BasicProps.HASCHILD, "true"); //$NON-NLS-1$
+                        downloadMetadata.set(BasicProps.HASCHILD, "true");
                         downloadMetadata.set(ExtraProperties.DECODED_DATA, Boolean.TRUE.toString());
 
                         parseSafariDownloads(stream, downloadHandler, downloadMetadata, context, downloads);
@@ -180,7 +180,7 @@ public class SafariPlistParser extends AbstractParser {
 
                         metadataDownload.add(StandardParser.INDEXER_CONTENT_TYPE,
                                 SAFARI_DOWNLOADS_REG.toString());
-                        metadataDownload.add(TikaCoreProperties.RESOURCE_NAME_KEY, "Safari Plist Download Entry " + i); //$NON-NLS-1$
+                        metadataDownload.add(TikaCoreProperties.RESOURCE_NAME_KEY, "Safari Plist Download Entry " + i);
                         metadataDownload.add(ExtraProperties.URL, d.getUrlFromDownload());
                         metadataDownload.add(ExtraProperties.LOCAL_PATH, d.getDownloadedLocalPath());
                         if (d.getDownloadedDate() != null)
@@ -205,12 +205,12 @@ public class SafariPlistParser extends AbstractParser {
 
                     try (FileOutputStream tmpBookmarkFile = new FileOutputStream(bookmarkFile)) {
 
-                        ToXMLContentHandler bookmarkHandler = new ToXMLContentHandler(tmpBookmarkFile, "UTF-8"); //$NON-NLS-1$
+                        ToXMLContentHandler bookmarkHandler = new ToXMLContentHandler(tmpBookmarkFile, "UTF-8");
                         Metadata bookmarkMetadata = new Metadata();
                         bookmarkMetadata.add(StandardParser.INDEXER_CONTENT_TYPE, SAFARI_DOWNLOADS.toString());
-                        bookmarkMetadata.add(TikaCoreProperties.RESOURCE_NAME_KEY, "Safari Plist Bookmarks"); //$NON-NLS-1$
+                        bookmarkMetadata.add(TikaCoreProperties.RESOURCE_NAME_KEY, "Safari Plist Bookmarks");
                         bookmarkMetadata.add(ExtraProperties.ITEM_VIRTUAL_ID, String.valueOf(2));
-                        bookmarkMetadata.set(BasicProps.HASCHILD, "true"); //$NON-NLS-1$
+                        bookmarkMetadata.set(BasicProps.HASCHILD, "true");
                         bookmarkMetadata.set(ExtraProperties.DECODED_DATA, Boolean.TRUE.toString());
 
                         parseSafariBookmarks(stream, bookmarkHandler, bookmarkMetadata, context, bookmarks);
@@ -232,7 +232,7 @@ public class SafariPlistParser extends AbstractParser {
 
                         metadataBookmark.add(StandardParser.INDEXER_CONTENT_TYPE,
                                 SAFARI_DOWNLOADS_REG.toString());
-                        metadataBookmark.add(TikaCoreProperties.RESOURCE_NAME_KEY, "Safari Plist Bookmark Entry " + i); //$NON-NLS-1$
+                        metadataBookmark.add(TikaCoreProperties.RESOURCE_NAME_KEY, "Safari Plist Bookmark Entry " + i);
                         metadataBookmark.add(TikaCoreProperties.TITLE, b.getTitle());
                         metadataBookmark.add(ExtraProperties.URL, b.getUrl());
                         metadataBookmark.add(ExtraProperties.PARENT_VIRTUAL_ID, String.valueOf(2));
@@ -244,7 +244,7 @@ public class SafariPlistParser extends AbstractParser {
                 }
             }
         } catch (Exception e) {
-            throw new TikaException("Plist parsing exception", e); //$NON-NLS-1$
+            throw new TikaException("Plist parsing exception", e);
         } finally {
             tmp.close();
         }
@@ -262,76 +262,76 @@ public class SafariPlistParser extends AbstractParser {
             xHandler = new XHTMLContentHandler(handler, metadata);
             xHandler.startDocument();
 
-            xHandler.startElement("head"); //$NON-NLS-1$
-            xHandler.startElement("style"); //$NON-NLS-1$
-            xHandler.characters("table {border-collapse: collapse;} table, td, th {border: 1px solid black;}"); //$NON-NLS-1$
-            xHandler.endElement("style"); //$NON-NLS-1$
-            xHandler.endElement("head"); //$NON-NLS-1$
+            xHandler.startElement("head");
+            xHandler.startElement("style");
+            xHandler.characters("table {border-collapse: collapse;} table, td, th {border: 1px solid black;}");
+            xHandler.endElement("style");
+            xHandler.endElement("head");
 
-            xHandler.startElement("h2 align=center"); //$NON-NLS-1$
-            xHandler.characters("Safari Visited Sites Plist History"); //$NON-NLS-1$
-            xHandler.endElement("h2"); //$NON-NLS-1$
-            xHandler.startElement("br"); //$NON-NLS-1$
-            xHandler.startElement("br"); //$NON-NLS-1$
+            xHandler.startElement("h2 align=center");
+            xHandler.characters("Safari Visited Sites Plist History");
+            xHandler.endElement("h2");
+            xHandler.startElement("br");
+            xHandler.startElement("br");
 
-            xHandler.startElement("table"); //$NON-NLS-1$
+            xHandler.startElement("table");
 
-            xHandler.startElement("tr"); //$NON-NLS-1$
+            xHandler.startElement("tr");
 
-            xHandler.startElement("th"); //$NON-NLS-1$
-            xHandler.characters(""); //$NON-NLS-1$
-            xHandler.endElement("th"); //$NON-NLS-1$
+            xHandler.startElement("th");
+            xHandler.characters("");
+            xHandler.endElement("th");
 
-            xHandler.startElement("th"); //$NON-NLS-1$
-            xHandler.characters("TITLE"); //$NON-NLS-1$
-            xHandler.endElement("th"); //$NON-NLS-1$
+            xHandler.startElement("th");
+            xHandler.characters("TITLE");
+            xHandler.endElement("th");
 
-            xHandler.startElement("th"); //$NON-NLS-1$
-            xHandler.characters("VISIT COUNT"); //$NON-NLS-1$
-            xHandler.endElement("th"); //$NON-NLS-1$
+            xHandler.startElement("th");
+            xHandler.characters("VISIT COUNT");
+            xHandler.endElement("th");
 
-            xHandler.startElement("th"); //$NON-NLS-1$
-            xHandler.characters("LAST VISIT DATE (UTC)"); //$NON-NLS-1$
-            xHandler.endElement("th"); //$NON-NLS-1$
+            xHandler.startElement("th");
+            xHandler.characters("LAST VISIT DATE (UTC)");
+            xHandler.endElement("th");
 
-            xHandler.startElement("th"); //$NON-NLS-1$
-            xHandler.characters("URL"); //$NON-NLS-1$
-            xHandler.endElement("th"); //$NON-NLS-1$
+            xHandler.startElement("th");
+            xHandler.characters("URL");
+            xHandler.endElement("th");
 
-            xHandler.endElement("tr"); //$NON-NLS-1$
+            xHandler.endElement("tr");
 
             int i = 1;
 
             for (SafariResumedVisit h : resumedHistory) {
 
-                xHandler.startElement("tr"); //$NON-NLS-1$
+                xHandler.startElement("tr");
 
-                xHandler.startElement("td"); //$NON-NLS-1$
+                xHandler.startElement("td");
                 xHandler.characters(Integer.toString(i));
-                xHandler.endElement("td"); //$NON-NLS-1$
+                xHandler.endElement("td");
 
-                xHandler.startElement("td"); //$NON-NLS-1$
+                xHandler.startElement("td");
                 xHandler.characters(h.getTitle());
-                xHandler.endElement("td"); //$NON-NLS-1$
+                xHandler.endElement("td");
 
-                xHandler.startElement("td"); //$NON-NLS-1$
+                xHandler.startElement("td");
                 xHandler.characters(Long.toString(h.getVisitCount()));
-                xHandler.endElement("td"); //$NON-NLS-1$
+                xHandler.endElement("td");
 
-                xHandler.startElement("td"); //$NON-NLS-1$
+                xHandler.startElement("td");
                 xHandler.characters(h.getLastVisitDateAsString());
-                xHandler.endElement("td"); //$NON-NLS-1$
+                xHandler.endElement("td");
 
-                xHandler.startElement("td"); //$NON-NLS-1$
+                xHandler.startElement("td");
                 xHandler.characters(h.getUrl());
-                xHandler.endElement("td"); //$NON-NLS-1$
+                xHandler.endElement("td");
 
-                xHandler.endElement("tr"); //$NON-NLS-1$
+                xHandler.endElement("tr");
 
                 i++;
             }
 
-            xHandler.endElement("table"); //$NON-NLS-1$
+            xHandler.endElement("table");
 
             xHandler.endDocument();
 
@@ -437,83 +437,83 @@ public class SafariPlistParser extends AbstractParser {
             xHandler = new XHTMLContentHandler(downloadHandler, downloadMetadata);
             xHandler.startDocument();
 
-            xHandler.startElement("head"); //$NON-NLS-1$
-            xHandler.startElement("style"); //$NON-NLS-1$
-            xHandler.characters("table {border-collapse: collapse;} table, td, th {border: 1px solid black;}"); //$NON-NLS-1$
-            xHandler.endElement("style"); //$NON-NLS-1$
-            xHandler.endElement("head"); //$NON-NLS-1$
+            xHandler.startElement("head");
+            xHandler.startElement("style");
+            xHandler.characters("table {border-collapse: collapse;} table, td, th {border: 1px solid black;}");
+            xHandler.endElement("style");
+            xHandler.endElement("head");
 
-            xHandler.startElement("h2 align=center"); //$NON-NLS-1$
-            xHandler.characters("Safari Plist Downloaded Files"); //$NON-NLS-1$
-            xHandler.endElement("h2"); //$NON-NLS-1$
-            xHandler.startElement("br"); //$NON-NLS-1$
-            xHandler.startElement("br"); //$NON-NLS-1$
+            xHandler.startElement("h2 align=center");
+            xHandler.characters("Safari Plist Downloaded Files");
+            xHandler.endElement("h2");
+            xHandler.startElement("br");
+            xHandler.startElement("br");
 
-            xHandler.startElement("table"); //$NON-NLS-1$
+            xHandler.startElement("table");
 
-            xHandler.startElement("tr"); //$NON-NLS-1$
+            xHandler.startElement("tr");
 
-            xHandler.startElement("th"); //$NON-NLS-1$
-            xHandler.characters(""); //$NON-NLS-1$
-            xHandler.endElement("th"); //$NON-NLS-1$
+            xHandler.startElement("th");
+            xHandler.characters("");
+            xHandler.endElement("th");
 
-            xHandler.startElement("th"); //$NON-NLS-1$
-            xHandler.characters("DOWNLOAD DATE (UTC)"); //$NON-NLS-1$
-            xHandler.endElement("th"); //$NON-NLS-1$
+            xHandler.startElement("th");
+            xHandler.characters("DOWNLOAD DATE (UTC)");
+            xHandler.endElement("th");
 
-            xHandler.startElement("th"); //$NON-NLS-1$
-            xHandler.characters("DOWNLOADED FILE"); //$NON-NLS-1$
-            xHandler.endElement("th"); //$NON-NLS-1$
+            xHandler.startElement("th");
+            xHandler.characters("DOWNLOADED FILE");
+            xHandler.endElement("th");
 
-            xHandler.startElement("th"); //$NON-NLS-1$
-            xHandler.characters("RECEIVED BYTES"); //$NON-NLS-1$
-            xHandler.endElement("th"); //$NON-NLS-1$
+            xHandler.startElement("th");
+            xHandler.characters("RECEIVED BYTES");
+            xHandler.endElement("th");
 
-            xHandler.startElement("th"); //$NON-NLS-1$
-            xHandler.characters("TOTAL BYTES"); //$NON-NLS-1$
-            xHandler.endElement("th"); //$NON-NLS-1$
+            xHandler.startElement("th");
+            xHandler.characters("TOTAL BYTES");
+            xHandler.endElement("th");
 
-            xHandler.startElement("th"); //$NON-NLS-1$
-            xHandler.characters("URL"); //$NON-NLS-1$
-            xHandler.endElement("th"); //$NON-NLS-1$
+            xHandler.startElement("th");
+            xHandler.characters("URL");
+            xHandler.endElement("th");
 
-            xHandler.endElement("tr"); //$NON-NLS-1$
+            xHandler.endElement("tr");
 
             int i = 1;
 
             for (Download d : downloads) {
-                xHandler.startElement("tr"); //$NON-NLS-1$
+                xHandler.startElement("tr");
 
-                xHandler.startElement("td"); //$NON-NLS-1$
+                xHandler.startElement("td");
                 xHandler.characters(Integer.toString(i));
-                xHandler.endElement("td"); //$NON-NLS-1$
+                xHandler.endElement("td");
 
-                xHandler.startElement("td"); //$NON-NLS-1$
+                xHandler.startElement("td");
                 xHandler.characters(d.getDownloadedDate() != null ? d.getDownloadedDateAsString() : "-");
-                xHandler.endElement("td"); //$NON-NLS-1$
+                xHandler.endElement("td");
 
-                xHandler.startElement("td"); //$NON-NLS-1$
+                xHandler.startElement("td");
                 xHandler.characters(d.getDownloadedLocalPath());
-                xHandler.endElement("td"); //$NON-NLS-1$
+                xHandler.endElement("td");
 
-                xHandler.startElement("td"); //$NON-NLS-1$
-                xHandler.characters(d.getReceivedBytes() != null ? d.getReceivedBytes().toString() : "-"); //$NON-NLS-1$
-                xHandler.endElement("td"); //$NON-NLS-1$
+                xHandler.startElement("td");
+                xHandler.characters(d.getReceivedBytes() != null ? d.getReceivedBytes().toString() : "-");
+                xHandler.endElement("td");
 
-                xHandler.startElement("td"); //$NON-NLS-1$
-                xHandler.characters(d.getTotalBytes() != null ? d.getTotalBytes().toString() : "-"); //$NON-NLS-1$
-                xHandler.endElement("td"); //$NON-NLS-1$
+                xHandler.startElement("td");
+                xHandler.characters(d.getTotalBytes() != null ? d.getTotalBytes().toString() : "-");
+                xHandler.endElement("td");
 
-                xHandler.startElement("td"); //$NON-NLS-1$
+                xHandler.startElement("td");
                 xHandler.characters(d.getUrlFromDownload());
-                xHandler.endElement("td"); //$NON-NLS-1$
+                xHandler.endElement("td");
 
-                xHandler.endElement("tr"); //$NON-NLS-1$
+                xHandler.endElement("tr");
 
                 i++;
             }
 
-            xHandler.endElement("table"); //$NON-NLS-1$
+            xHandler.endElement("table");
 
             xHandler.endDocument();
 
@@ -573,67 +573,67 @@ public class SafariPlistParser extends AbstractParser {
             xHandler = new XHTMLContentHandler(bookmarkHandler, bookmarkMetadata);
             xHandler.startDocument();
 
-            xHandler.startElement("head"); //$NON-NLS-1$
-            xHandler.startElement("style"); //$NON-NLS-1$
-            xHandler.characters("table {border-collapse: collapse;} table, td, th {border: 1px solid black;}"); //$NON-NLS-1$
-            xHandler.endElement("style"); //$NON-NLS-1$
-            xHandler.endElement("head"); //$NON-NLS-1$
+            xHandler.startElement("head");
+            xHandler.startElement("style");
+            xHandler.characters("table {border-collapse: collapse;} table, td, th {border: 1px solid black;}");
+            xHandler.endElement("style");
+            xHandler.endElement("head");
 
-            xHandler.startElement("h2 align=center"); //$NON-NLS-1$
-            xHandler.characters("Safari Plist Bookmarks"); //$NON-NLS-1$
-            xHandler.endElement("h2"); //$NON-NLS-1$
-            xHandler.startElement("br"); //$NON-NLS-1$
-            xHandler.startElement("br"); //$NON-NLS-1$
+            xHandler.startElement("h2 align=center");
+            xHandler.characters("Safari Plist Bookmarks");
+            xHandler.endElement("h2");
+            xHandler.startElement("br");
+            xHandler.startElement("br");
 
-            xHandler.startElement("table"); //$NON-NLS-1$
+            xHandler.startElement("table");
 
-            xHandler.startElement("tr"); //$NON-NLS-1$
+            xHandler.startElement("tr");
 
-            xHandler.startElement("th"); //$NON-NLS-1$
-            xHandler.characters(""); //$NON-NLS-1$
-            xHandler.endElement("th"); //$NON-NLS-1$
+            xHandler.startElement("th");
+            xHandler.characters("");
+            xHandler.endElement("th");
 
-            xHandler.startElement("th"); //$NON-NLS-1$
-            xHandler.characters("UUID"); //$NON-NLS-1$
-            xHandler.endElement("th"); //$NON-NLS-1$
+            xHandler.startElement("th");
+            xHandler.characters("UUID");
+            xHandler.endElement("th");
 
-            xHandler.startElement("th"); //$NON-NLS-1$
-            xHandler.characters("TITLE"); //$NON-NLS-1$
-            xHandler.endElement("th"); //$NON-NLS-1$
+            xHandler.startElement("th");
+            xHandler.characters("TITLE");
+            xHandler.endElement("th");
 
-            xHandler.startElement("th"); //$NON-NLS-1$
-            xHandler.characters("URL"); //$NON-NLS-1$
-            xHandler.endElement("th"); //$NON-NLS-1$
+            xHandler.startElement("th");
+            xHandler.characters("URL");
+            xHandler.endElement("th");
 
-            xHandler.endElement("tr"); //$NON-NLS-1$
+            xHandler.endElement("tr");
 
             int i = 1;
 
             for (SafariBookmark b : bookmarks) {
-                xHandler.startElement("tr"); //$NON-NLS-1$
+                xHandler.startElement("tr");
 
-                xHandler.startElement("td"); //$NON-NLS-1$
+                xHandler.startElement("td");
                 xHandler.characters(Integer.toString(i));
-                xHandler.endElement("td"); //$NON-NLS-1$
+                xHandler.endElement("td");
 
-                xHandler.startElement("td"); //$NON-NLS-1$
+                xHandler.startElement("td");
                 xHandler.characters(b.getUuid());
-                xHandler.endElement("td"); //$NON-NLS-1$
+                xHandler.endElement("td");
 
-                xHandler.startElement("td"); //$NON-NLS-1$
+                xHandler.startElement("td");
                 xHandler.characters(b.getTitle());
-                xHandler.endElement("td"); //$NON-NLS-1$
+                xHandler.endElement("td");
 
-                xHandler.startElement("td"); //$NON-NLS-1$
+                xHandler.startElement("td");
                 xHandler.characters(b.getUrl());
-                xHandler.endElement("td"); //$NON-NLS-1$
+                xHandler.endElement("td");
 
-                xHandler.endElement("tr"); //$NON-NLS-1$
+                xHandler.endElement("tr");
 
                 i++;
             }
 
-            xHandler.endElement("table"); //$NON-NLS-1$
+            xHandler.endElement("table");
 
             xHandler.endDocument();
 

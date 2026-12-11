@@ -18,7 +18,7 @@ import javax.swing.event.ChangeListener;
 public class SpinnerDialog extends JDialog {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
     private JSpinner spinner;
@@ -44,7 +44,7 @@ public class SpinnerDialog extends JDialog {
         spinnerPanel.add(spinner);
 
         JPanel okPanel = new JPanel();
-        button = new JButton("OK"); //$NON-NLS-1$
+        button = new JButton("OK");
         okPanel.add(button);
         okPanel.setBorder(BorderFactory.createEmptyBorder(0, 10, 20, 10));
 

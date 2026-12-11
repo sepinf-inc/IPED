@@ -10,7 +10,7 @@ import java.nio.channels.SeekableByteChannel;
 
 /**
  * Read only implementation of SeekableByteChannel over a RandomAccessFile.
- * 
+ *
  * @author Nassif
  *
  */

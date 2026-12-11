@@ -30,7 +30,7 @@ public class CADViewer extends AbstractViewer {
 
     private static Logger LOGGER = LoggerFactory.getLogger(CADViewer.class);
 
-    private static final String CAFFVIEWER_PATH = "tools/caffviewer/caffviewer.jar"; //$NON-NLS-1$
+    private static final String CAFFVIEWER_PATH = "tools/caffviewer/caffviewer.jar";
 
     private JButton openExternalViewerButton;
 
@@ -57,21 +57,21 @@ public class CADViewer extends AbstractViewer {
 
     @Override
     public String getName() {
-        return "CAD"; //$NON-NLS-1$
+        return "CAD";
     }
 
     @Override
     public boolean isSupportedType(String contentType) {
-        return contentType.equals("application/acad") //$NON-NLS-1$
-                || contentType.equals("application/x-acad") //$NON-NLS-1$
-                || contentType.equals("application/autocad_dwg") //$NON-NLS-1$
-                || contentType.equals("image/x-dwg") //$NON-NLS-1$
-                || contentType.equals("application/dwg") //$NON-NLS-1$
-                || contentType.equals("application/x-dwg") //$NON-NLS-1$
-                || contentType.equals("application/x-autocad") //$NON-NLS-1$
-                || contentType.equals("image/vnd.dwg") //$NON-NLS-1$
-                || contentType.equals("drawing/dwg"); //$NON-NLS-1$
-        // || contentType.equals("image/vnd.dxf"); //$NON-NLS-1$
+        return contentType.equals("application/acad")
+                || contentType.equals("application/x-acad")
+                || contentType.equals("application/autocad_dwg")
+                || contentType.equals("image/x-dwg")
+                || contentType.equals("application/dwg")
+                || contentType.equals("application/x-dwg")
+                || contentType.equals("application/x-autocad")
+                || contentType.equals("image/vnd.dwg")
+                || contentType.equals("drawing/dwg");
+        // || contentType.equals("image/vnd.dxf");
 
     }
 

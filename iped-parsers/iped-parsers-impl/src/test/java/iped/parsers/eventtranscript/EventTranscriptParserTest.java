@@ -64,7 +64,7 @@ public class EventTranscriptParserTest {
         assertTrue(tracker.histEventNames.contains("HJ_HistoryAddUrl") || tracker.histEventNames.contains("HJ_HistoryAddUrlEx"));
         assertTrue(tracker.pageTitles.contains("Search · \"eventtranscript.db\" \"query\""));
         assertTrue(tracker.urls.contains("https://github.com/search?q=%22eventtranscript.db%22&type=issues"));
-        
+
         assertEquals("https://slo-tech.com/forum/t743895", tracker.urls.get(12));
         assertEquals("Windows Diagnostics Data Viewer @ Slo-Tech", tracker.pageTitles.get(12));
         assertEquals("2022-08-25T17:15:39Z", tracker.visitDates.get(12));

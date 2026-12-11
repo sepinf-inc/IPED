@@ -1717,7 +1717,7 @@ public class HexViewerPlus extends AbstractViewer implements KeyListener, MouseL
         ActionMap aMap = rootPane.getActionMap();
         aMap.put("escape", new AbstractAction() {
             /**
-             * 
+             *
              */
             private static final long serialVersionUID = 1L;
 
@@ -2132,7 +2132,7 @@ public class HexViewerPlus extends AbstractViewer implements KeyListener, MouseL
         ActionMap aMap = rootPane.getActionMap();
         aMap.put("escape", new AbstractAction() {
             /**
-             * 
+             *
              */
             private static final long serialVersionUID = 1L;
 
@@ -2232,7 +2232,7 @@ public class HexViewerPlus extends AbstractViewer implements KeyListener, MouseL
         ActionMap aMap = rootPane.getActionMap();
         aMap.put("escape", new AbstractAction() {
             /**
-             * 
+             *
              */
             private static final long serialVersionUID = 1L;
 
@@ -2420,7 +2420,7 @@ public class HexViewerPlus extends AbstractViewer implements KeyListener, MouseL
         ActionMap aMap = rootPane.getActionMap();
         aMap.put("escape", new AbstractAction() {
             /**
-             * 
+             *
              */
             private static final long serialVersionUID = 1L;
 
@@ -2660,7 +2660,7 @@ public class HexViewerPlus extends AbstractViewer implements KeyListener, MouseL
         ActionMap aMap = rootPane.getActionMap();
         aMap.put("escape", new AbstractAction() {
             /**
-             * 
+             *
              */
             private static final long serialVersionUID = 1L;
 
@@ -2721,7 +2721,7 @@ class MyComboBoxEditor implements ComboBoxEditor {
 
 class HVPComboField extends JComboBox<String> {
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
     private int base = 10;
@@ -2907,7 +2907,7 @@ class HVPComboField extends JComboBox<String> {
 
 class HVPTextField extends JTextField {
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
     private int base = 10;
@@ -3195,7 +3195,7 @@ class ByteArraySeekData extends ByteArrayEditableData {
 class FilterComboBox extends JComboBox<String> {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
     private List<String> entries;
@@ -3263,7 +3263,7 @@ class FilterComboBox extends JComboBox<String> {
 class HVPSettings implements Serializable {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
 
@@ -3439,7 +3439,7 @@ class customFileFilter extends javax.swing.filechooser.FileFilter {
 class RoundButton extends JButton {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
     Shape shape;
@@ -3532,7 +3532,7 @@ class RoundButton extends JButton {
 class CursorComponent extends JComponent {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
     CodeArea codeArea;

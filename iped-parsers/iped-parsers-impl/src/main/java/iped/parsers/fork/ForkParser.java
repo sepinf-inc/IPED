@@ -200,7 +200,7 @@ public class ForkParser extends AbstractParser {
 
     /**
      * <b>EXPERT</b>
-     * 
+     *
      * @param tikaBin
      *            directory containing the tika-app.jar or similar -- full jar
      *            including tika-core and all desired parsers and dependencies
@@ -265,7 +265,7 @@ public class ForkParser extends AbstractParser {
      * Returns the command used to start the forked server process.
      * <p/>
      * Returned list is unmodifiable.
-     * 
+     *
      * @return java command line args
      */
     public List<String> getJavaCommandAsList() {
@@ -279,7 +279,7 @@ public class ForkParser extends AbstractParser {
      * is {"java", "-Xmx32m"}.
      * <p/>
      * Creates a defensive copy.
-     * 
+     *
      * @param java
      *            java command line
      */
@@ -527,7 +527,7 @@ public class ForkParser extends AbstractParser {
      * The maximum amount of time allowed for the server to wait for a new request
      * to parse a file. The server will shutdown after this amount of time, and a
      * new server will have to be started by a new client.
-     * 
+     *
      * @param serverWaitTimeoutMillis
      */
     public void setServerWaitTimeoutMillis(long serverWaitTimeoutMillis) {

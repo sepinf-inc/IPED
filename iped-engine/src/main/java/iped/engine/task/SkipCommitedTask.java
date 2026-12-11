@@ -43,7 +43,7 @@ import iped.utils.HashValue;
  * all their subitems commited are not ignored to be processed again. Redefines
  * ids and parentIds of incomming items to be equal of commited items if they
  * have same trackID.
- * 
+ *
  * @author Luis Nassif
  *
  */

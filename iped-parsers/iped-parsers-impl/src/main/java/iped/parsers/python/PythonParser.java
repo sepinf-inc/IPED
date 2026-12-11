@@ -34,7 +34,7 @@ import jep.SharedInterpreter;
 public class PythonParser extends AbstractParser {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
 
@@ -209,7 +209,7 @@ public class PythonParser extends AbstractParser {
             }
         }
 
-        // setGlobalVar(jep, "logger", LOGGER); //$NON-NLS-1$
+        // setGlobalVar(jep, "logger", LOGGER);
 
         return jep;
     }

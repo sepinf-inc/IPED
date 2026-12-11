@@ -1,6 +1,6 @@
 /*
  * Copyright 2012-2014, Luis Filipe da Cruz Nassif
- * 
+ *
  * This file is part of Indexador e Processador de Evidências Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -72,17 +72,17 @@ public class StandardParser extends CompositeParser {
 
     public static int parsingErrors = 0;
 
-    public static final String METADATA_HEADER = Messages.getString("StandardParser.MetadataTitle"); //$NON-NLS-1$
-    public static final String METADATA_FOOTER = "-----------------------------------"; //$NON-NLS-1$
+    public static final String METADATA_HEADER = Messages.getString("StandardParser.MetadataTitle");
+    public static final String METADATA_FOOTER = "-----------------------------------";
 
-    public static final String INDEXER_CONTENT_TYPE = "Indexer-Content-Type"; //$NON-NLS-1$
-    public static final String INDEXER_TIMEOUT = "Indexer-Timeout-Occurred"; //$NON-NLS-1$
-    public static final String PARSER_EXCEPTION = "parserException"; //$NON-NLS-1$
-    public static final String ENCRYPTED_DOCUMENT = "encryptedDocument"; //$NON-NLS-1$
+    public static final String INDEXER_CONTENT_TYPE = "Indexer-Content-Type";
+    public static final String INDEXER_TIMEOUT = "Indexer-Timeout-Occurred";
+    public static final String PARSER_EXCEPTION = "parserException";
+    public static final String ENCRYPTED_DOCUMENT = "encryptedDocument";
 
-    public static final String FALLBACK_PARSER_PROP = "fallbackParser"; //$NON-NLS-1$
-    public static final String ERROR_PARSER_PROP = "errorParser"; //$NON-NLS-1$
-    public static final String ENTROPY_TEST_PROP = "entropyTest"; //$NON-NLS-1$
+    public static final String FALLBACK_PARSER_PROP = "fallbackParser";
+    public static final String ERROR_PARSER_PROP = "errorParser";
+    public static final String ENTROPY_TEST_PROP = "entropyTest";
 
     private boolean fallbackParserEnabled = Boolean.valueOf(System.getProperty(FALLBACK_PARSER_PROP, "true"));
     private boolean errorParserEnabled = Boolean.valueOf(System.getProperty(ERROR_PARSER_PROP, "true"));
@@ -94,7 +94,7 @@ public class StandardParser extends CompositeParser {
     private boolean ignoreStyle = true;
     private boolean canUseForkParser = false;
     private boolean forkParserAllowed = true;
-    
+
     public StandardParser() {
         super(TikaManager.getTikaConfig().getMediaTypeRegistry(), ((CompositeParser) TikaManager.getTikaConfig().getParser()).getAllComponentParsers());
         detector = TikaManager.getTikaConfig().getDetector();
@@ -222,7 +222,7 @@ public class StandardParser extends CompositeParser {
                     contentType = detector.detect(tis, metadata).toString();
 
                 } catch (IOException e) {
-                    LOGGER.warn("{} Error detecting file type: {} ({} bytes)\t\t{}", Thread.currentThread().getName(), //$NON-NLS-1$
+                    LOGGER.warn("{} Error detecting file type: {} ({} bytes)\t\t{}", Thread.currentThread().getName(),
                             filePath, length, e.toString());
                     contentType = MediaType.OCTET_STREAM.toString();
                 }
@@ -284,28 +284,28 @@ public class StandardParser extends CompositeParser {
                                                                         */) {
                 String value;
                 if ((e instanceof EncryptedDocumentException
-                        || (value = metadata.get("pdf:encrypted")) != null && Boolean.valueOf(value)) //$NON-NLS-1$
-                        || ((value = metadata.get("Security")) != null && Integer.valueOf(value) == 1) //$NON-NLS-1$
+                        || (value = metadata.get("pdf:encrypted")) != null && Boolean.valueOf(value))
+                        || ((value = metadata.get("Security")) != null && Integer.valueOf(value) == 1)
                         // TODO melhorar detecção de arquivos openoffice cifrados
-                        || (contentType.contains("vnd.oasis.opendocument") && e.getCause() != null //$NON-NLS-1$
-                                && (e.getCause().toString().contains("only DEFLATED entries can have EXT descriptor") //$NON-NLS-1$
-                                        || e.getCause().toString().contains("MalformedByteSequenceException")))) { //$NON-NLS-1$
+                        || (contentType.contains("vnd.oasis.opendocument") && e.getCause() != null
+                                && (e.getCause().toString().contains("only DEFLATED entries can have EXT descriptor")
+                                        || e.getCause().toString().contains("MalformedByteSequenceException")))) {
 
-                    metadata.set(ENCRYPTED_DOCUMENT, "true"); //$NON-NLS-1$
+                    metadata.set(ENCRYPTED_DOCUMENT, "true");
 
                 } else if (itemInfo != null && itemInfo.isCarved() && context.get(IgnoreCorruptedCarved.class) != null)
                     throw new CorruptedCarvedException(e);
 
                 else {
                     if (e.getCause() instanceof IOException && IOUtil.isDiskFull((IOException) e.getCause()))
-                        LOGGER.error("No space on temp folder to process {} ({} bytes)", filePath, lengthStr); //$NON-NLS-1$
+                        LOGGER.error("No space on temp folder to process {} ({} bytes)", filePath, lengthStr);
 
                     incParsingErrors();
-                    metadata.set(PARSER_EXCEPTION, "true"); //$NON-NLS-1$
+                    metadata.set(PARSER_EXCEPTION, "true");
 
-                    LOGGER.warn("{} Parsing exception: {} ({} bytes)\t\t{}", Thread.currentThread().getName(), filePath, //$NON-NLS-1$
+                    LOGGER.warn("{} Parsing exception: {} ({} bytes)\t\t{}", Thread.currentThread().getName(), filePath,
                             lengthStr, e.getCause() != null ? e.getCause().toString() : e.toString());
-                    LOGGER.debug(Thread.currentThread().getName() + " Parsing exception: " + filePath, e); //$NON-NLS-1$
+                    LOGGER.debug(Thread.currentThread().getName() + " Parsing exception: " + filePath, e);
 
                     InputStream is = null;
                     if (errorParser != null)
@@ -339,7 +339,7 @@ public class StandardParser extends CompositeParser {
                 StringBuilder text = new StringBuilder();
                 for (String name : names) {
                     if (name != null && !name.equals(TikaCoreProperties.RESOURCE_NAME_KEY)
-                            && !name.equals("PLTE PLTEEntry") && !name.equals("Chroma Palette PaletteEntry") //$NON-NLS-1$ //$NON-NLS-2$
+                            && !name.equals("PLTE PLTEEntry") && !name.equals("Chroma Palette PaletteEntry")
                             && !name.equals(Metadata.CONTENT_TYPE)) {
                         text.setLength(0);
                         text.append(name).append(':');
@@ -364,7 +364,7 @@ public class StandardParser extends CompositeParser {
 
     private class NoEndBodyContentHandler extends ContentHandlerDecorator {
 
-        public static final String XHTML = "http://www.w3.org/1999/xhtml"; //$NON-NLS-1$
+        public static final String XHTML = "http://www.w3.org/1999/xhtml";
         private boolean endDocument, endFrameset, endBody, endHtml, inStyle;
 
         public NoEndBodyContentHandler(ContentHandler handler) {
@@ -374,13 +374,13 @@ public class StandardParser extends CompositeParser {
         public void newLine() throws SAXException {
             // super.startElement(XHTML, "br", "br", new AttributesImpl());
             // super.endElement(XHTML, "br", "br");
-            super.characters("\n".toCharArray(), 0, 1); //$NON-NLS-1$
+            super.characters("\n".toCharArray(), 0, 1);
         }
 
         @Override
         public void startElement(String uri, String localName, String name, org.xml.sax.Attributes atts)
                 throws SAXException {
-            if (name.equals("style")) { //$NON-NLS-1$
+            if (name.equals("style")) {
                 // Tag <style> foi aberta
                 inStyle = true;
             } else {
@@ -404,11 +404,11 @@ public class StandardParser extends CompositeParser {
             // Qualquer fechamento também volta ao estado normal, para garantir que texto
             // não será perdido.
             inStyle = false;
-            if (name.equals("frameset")) { //$NON-NLS-1$
+            if (name.equals("frameset")) {
                 endFrameset = true;
-            } else if (name.equals("body")) { //$NON-NLS-1$
+            } else if (name.equals("body")) {
                 endBody = true;
-            } else if (name.equals("html")) { //$NON-NLS-1$
+            } else if (name.equals("html")) {
                 endHtml = true;
             } else {
                 super.endElement(uri, local, name);
@@ -422,13 +422,13 @@ public class StandardParser extends CompositeParser {
 
         public void reallyEndDocument() throws SAXException {
             if (endFrameset) {
-                super.endElement(XHTML, "frameset", "frameset"); //$NON-NLS-1$ //$NON-NLS-2$
+                super.endElement(XHTML, "frameset", "frameset");
             }
             if (endBody) {
-                super.endElement(XHTML, "body", "body"); //$NON-NLS-1$ //$NON-NLS-2$
+                super.endElement(XHTML, "body", "body");
             }
             if (endHtml) {
-                super.endElement(XHTML, "html", "html"); //$NON-NLS-1$ //$NON-NLS-2$
+                super.endElement(XHTML, "html", "html");
             }
 
             super.endDocument();

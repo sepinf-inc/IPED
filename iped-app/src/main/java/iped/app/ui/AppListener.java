@@ -1,6 +1,6 @@
 /*
  * Copyright 2012-2014, Luis Filipe da Cruz Nassif
- * 
+ *
  * This file is part of Indexador e Processador de Evidências Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -36,7 +36,7 @@ import iped.engine.search.MultiSearchResult;
 
 public class AppListener implements ActionListener, MouseListener {
 
-    private String searchText = ""; //$NON-NLS-1$
+    private String searchText = "";
     boolean clearAllFilters = false;
     private boolean updateSearchBox = false;
 
@@ -64,13 +64,13 @@ public class AppListener implements ActionListener, MouseListener {
             App.get().resultSortKeys = App.get().resultsTable.getRowSorter().getSortKeys();
         }
         App.get().resultsTable.getRowSorter().setSortKeys(null);
-        App.get().hitsDock.setTitleText(Messages.getString("AppListener.NoHits")); //$NON-NLS-1$
-        App.get().subitemDock.setTitleText(Messages.getString("SubitemTableModel.Subitens")); //$NON-NLS-1$
-        App.get().duplicateDock.setTitleText(Messages.getString("DuplicatesTableModel.Duplicates")); //$NON-NLS-1$
-        App.get().parentDock.setTitleText(Messages.getString("ParentTableModel.ParentCount")); //$NON-NLS-1$
-        App.get().referencesDock.setTitleText(Messages.getString("ReferencesTab.Title")); //$NON-NLS-1$
-        App.get().referencedByDock.setTitleText(Messages.getString("ReferencedByTab.Title")); //$NON-NLS-1$
-        App.get().status.setText(" "); //$NON-NLS-1$
+        App.get().hitsDock.setTitleText(Messages.getString("AppListener.NoHits"));
+        App.get().subitemDock.setTitleText(Messages.getString("SubitemTableModel.Subitens"));
+        App.get().duplicateDock.setTitleText(Messages.getString("DuplicatesTableModel.Duplicates"));
+        App.get().parentDock.setTitleText(Messages.getString("ParentTableModel.ParentCount"));
+        App.get().referencesDock.setTitleText(Messages.getString("ReferencesTab.Title"));
+        App.get().referencedByDock.setTitleText(Messages.getString("ReferencedByTab.Title"));
+        App.get().status.setText(" ");
 
         App.get().getViewerController().clear();
 
@@ -124,8 +124,8 @@ public class AppListener implements ActionListener, MouseListener {
                 searchText = App.get().queryComboBox.getSelectedItem().toString();
                 updateSearchBox = true;
                 if (searchText.equals(BookmarksController.HISTORY_DIV) || searchText.equals(App.SEARCH_TOOL_TIP)) {
-                    searchText = ""; //$NON-NLS-1$
-                    App.get().queryComboBox.setSelectedItem(""); //$NON-NLS-1$
+                    searchText = "";
+                    App.get().queryComboBox.setSelectedItem("");
                 } else {
                     searchText = searchText.trim();
                     BookmarksController.get().addToRecentSearches(searchText);
@@ -165,8 +165,8 @@ public class AppListener implements ActionListener, MouseListener {
 
         if (evt.getSource() == App.get().checkBox) {
             if (App.get().appCase.getMultiBookmarks().getTotalChecked() > 0) {
-                int result = JOptionPane.showConfirmDialog(App.get(), Messages.getString("AppListener.UncheckAll"), //$NON-NLS-1$
-                        Messages.getString("AppListener.UncheckAll.Title"), JOptionPane.YES_NO_OPTION); //$NON-NLS-1$
+                int result = JOptionPane.showConfirmDialog(App.get(), Messages.getString("AppListener.UncheckAll"),
+                        Messages.getString("AppListener.UncheckAll.Title"), JOptionPane.YES_NO_OPTION);
                 if (result == JOptionPane.YES_OPTION) {
                     App.get().appCase.getMultiBookmarks().clearChecked();
                     App.get().sendCheckAllToResultSetViewers(false);
@@ -216,7 +216,7 @@ public class AppListener implements ActionListener, MouseListener {
         Object termo = App.get().queryComboBox.getSelectedItem();
         if (termo != null && termo.equals(App.SEARCH_TOOL_TIP) && App.get().queryComboBox.isAncestorOf((Component) evt.getSource())) {
             updateSearchBox = true;
-            App.get().queryComboBox.setSelectedItem(""); //$NON-NLS-1$
+            App.get().queryComboBox.setSelectedItem("");
         }
 
     }

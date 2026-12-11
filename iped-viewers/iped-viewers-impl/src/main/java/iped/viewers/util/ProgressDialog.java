@@ -1,6 +1,6 @@
 /*
  * Copyright 2012-2014, Luis Filipe da Cruz Nassif
- * 
+ *
  * This file is part of Indexador e Processador de Evidências Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -42,7 +42,7 @@ public class ProgressDialog implements ActionListener, Runnable, IProgressMonito
     private long millisToPopup;
     private volatile float scale = 0;
     private volatile JLabel msg;
-    private String note = Messages.getString("ProgressDialog.Searching"); //$NON-NLS-1$
+    private String note = Messages.getString("ProgressDialog.Searching");
     private volatile JProgressBar progressBar;
     private JButton button;
     private Component parent;
@@ -122,12 +122,12 @@ public class ProgressDialog implements ActionListener, Runnable, IProgressMonito
             dialog.setAlwaysOnTop(true);
         }
         dialog.setBounds(0, 0, 260 + extraWidth, 140 + length);
-        dialog.setTitle(Messages.getString("ProgressDialog.Progress")); //$NON-NLS-1$
+        dialog.setTitle(Messages.getString("ProgressDialog.Progress"));
 
         msg = new JLabel(note);
         progressBar = new JProgressBar();
         progressBar.setMaximum(100);
-        button = new JButton(Messages.getString("ProgressDialog.Cancel")); //$NON-NLS-1$
+        button = new JButton(Messages.getString("ProgressDialog.Cancel"));
 
         msg.setBounds(20, 10, 200 + extraWidth, 20 + length);
         progressBar.setBounds(20, 30 + length, 200 + extraWidth, 25);

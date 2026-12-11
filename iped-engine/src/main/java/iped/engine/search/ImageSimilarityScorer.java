@@ -158,7 +158,7 @@ public class ImageSimilarityScorer {
             }
         }
         trim(0);
-        
+
         BinaryDocValues similarityFeaturesValues = null;
         try {
             similarityFeaturesValues = ipedCase.getLeafReader()
@@ -176,7 +176,7 @@ public class ImageSimilarityScorer {
             byte[] currFeatures = bytesRef.bytes.clone();
             idToFeaturesMap.put(idx, currFeatures);
         }
-        
+
         int start = topResults.size();
         for (int i = 1; i < topResults.size(); i++) {
             int idx = topResults.get(i);

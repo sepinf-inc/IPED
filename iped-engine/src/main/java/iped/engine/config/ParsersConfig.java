@@ -35,7 +35,7 @@ public class ParsersConfig implements Configurable<String> {
 
     private static final long serialVersionUID = 1L;
 
-    private static final String PARSER_CONFIG = "ParserConfig.xml"; //$NON-NLS-1$
+    private static final String PARSER_CONFIG = "ParserConfig.xml";
 
     public static final String PARSER_DISABLED_ATTR = "iped:disabled";
 
@@ -202,7 +202,7 @@ public class ParsersConfig implements Configurable<String> {
             String rawValue = matcher.group(3);
             String closeTag = matcher.group(4);
             try {
-                String parsedValue = "int".equals(type) 
+                String parsedValue = "int".equals(type)
                         ? String.valueOf(SizeParser.parseInt(rawValue))
                         : String.valueOf(SizeParser.parseLong(rawValue));
                 matcher.appendReplacement(sb, Matcher.quoteReplacement(openTag + parsedValue + closeTag));

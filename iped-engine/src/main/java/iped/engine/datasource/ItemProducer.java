@@ -1,6 +1,6 @@
 /*
  * Copyright 2012-2014, Luis Filipe da Cruz Nassif
- * 
+ *
  * This file is part of Indexador e Processador de Evidências Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -104,13 +104,13 @@ public class ItemProducer extends Thread implements Closeable {
             for (File source : datasources) {
                 currSource = source;
                 if (Thread.interrupted()) {
-                    throw new InterruptedException(Thread.currentThread().getName() + " interrupted."); //$NON-NLS-1$
+                    throw new InterruptedException(Thread.currentThread().getName() + " interrupted.");
                 }
 
                 if (listOnly) {
-                    UIPropertyListenerProvider.getInstance().firePropertyChange("mensagem", 0, //$NON-NLS-1$
-                            Messages.getString("ItemProducer.Adding") + source.getAbsolutePath() + "'"); //$NON-NLS-1$ //$NON-NLS-2$
-                    LOGGER.info("Adding '{}'", source.getAbsolutePath()); //$NON-NLS-1$
+                    UIPropertyListenerProvider.getInstance().firePropertyChange("mensagem", 0,
+                            Messages.getString("ItemProducer.Adding") + source.getAbsolutePath() + "'");
+                    LOGGER.info("Adding '{}'", source.getAbsolutePath());
                 }
 
                 for (DataSourceReader srcReader : supportedReaders) {
@@ -131,7 +131,7 @@ public class ItemProducer extends Thread implements Closeable {
                         .getCaseObject(SkipCommitedTask.PARENTS_WITH_LOST_SUBITEMS);
                 if (parentsWithLostSubitems != null && parentsWithLostSubitems.size() > 0) {
                     try (IPEDReader reader = new IPEDReader(caseData, output, listOnly)) {
-                    	reader.read(parentsWithLostSubitems, manager);	
+                    	reader.read(parentsWithLostSubitems, manager);
                     }
                 }
 
@@ -143,7 +143,7 @@ public class ItemProducer extends Thread implements Closeable {
                 Manager.getInstance().addItemToQueue(evidence);
 
             } else {
-                LOGGER.info("Total items found: {}", caseData.getDiscoveredEvidences()); //$NON-NLS-1$
+                LOGGER.info("Total items found: {}", caseData.getDiscoveredEvidences());
             }
             UIPropertyListenerProvider.getInstance().firePropertyChange("discoverEnded", 0, 0);
 

@@ -8,7 +8,7 @@ public class ZipBombException extends IOException {
     public static final int ZIPBOMB_MIN_SIZE = 1024 * 1024 * 1024;
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
 

@@ -43,7 +43,7 @@ import iped.geo.localization.Messages;
 public class JMapOptionsPane extends JOptionPane {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
     static final String BING_URL = "http://r{s}.ortho.tiles.virtualearth.net/tiles/r{quad}.png?g=1";
@@ -394,7 +394,7 @@ public class JMapOptionsPane extends JOptionPane {
     public static File getLastTileSourceURLFile() {
         try {
             if (tileServerUrlFile == null) {
-                tileServerUrlFile = new File(userHome, "last_tileserver" + ".txt"); //$NON-NLS-1$
+                tileServerUrlFile = new File(userHome, "last_tileserver" + ".txt");
             }
             tileServerUrlFile.createNewFile();
         } catch (Exception e) {
@@ -406,7 +406,7 @@ public class JMapOptionsPane extends JOptionPane {
     public static File getLastGoogleAPIKey() {
         try {
             if (googleApiKeyFile == null) {
-                googleApiKeyFile = new File(userHome, "googleApi.key"); //$NON-NLS-1$
+                googleApiKeyFile = new File(userHome, "googleApi.key");
             }
             googleApiKeyFile.createNewFile();
         } catch (Exception e) {

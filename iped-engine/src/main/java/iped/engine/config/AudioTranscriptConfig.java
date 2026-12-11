@@ -202,7 +202,7 @@ public class AudioTranscriptConfig extends AbstractTaskPropertiesConfig {
 
     /**
      * Avoid leaking the transcription service address (host:port)
-     * 
+     *
      * @param moduleOutput
      * @throws IOException
      */

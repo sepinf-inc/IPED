@@ -79,9 +79,9 @@ public class SkypeMessage {
         if (conteudo != null) {
             int endIndex = conteudo.length();
             endIndex = endIndex < 10 ? endIndex : 10;
-            return id + "-" + autor + "-" + conteudo.substring(0, endIndex) + "..."; //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+            return id + "-" + autor + "-" + conteudo.substring(0, endIndex) + "...";
         } else {
-            return id + "-" + autor + "-"; //$NON-NLS-1$ //$NON-NLS-2$
+            return id + "-" + autor + "-";
         }
     }
 

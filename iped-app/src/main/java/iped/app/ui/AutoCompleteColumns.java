@@ -1,6 +1,6 @@
 /*
  * Copyright 2012-2016, Wladimir Luiz Caldas Leite
- * 
+ *
  * This file is part of Indexador e Processador de Evidências Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -107,7 +107,7 @@ class AutoCompleteKeyListener extends KeyAdapter {
                                     lastIdx = l.size() - 1;
                                 }
                             }
-                            editor.setText(editor.getText().substring(0, pos) + addEscape(l.get(lastIdx)) + ":"); //$NON-NLS-1$
+                            editor.setText(editor.getText().substring(0, pos) + addEscape(l.get(lastIdx)) + ":");
                             editor.setCaretPosition(editor.getText().length());
                         }
                     }

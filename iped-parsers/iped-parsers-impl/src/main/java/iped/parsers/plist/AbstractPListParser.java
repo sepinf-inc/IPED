@@ -50,7 +50,7 @@ import iped.utils.DateUtil;
 
 /**
  * Based on org.apache.tika.parser.apple.PListParser
- * 
+ *
  * @see https://github.com/apache/tika/blob/main/tika-parsers/tika-parsers-standard/tika-parsers-standard-modules/tika-parser-apple-module/src/main/java/org/apache/tika/parser/apple/PListParser.java
  */
 public abstract class AbstractPListParser<T> implements Parser {

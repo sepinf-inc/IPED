@@ -54,7 +54,7 @@ public class AttachmentTable extends AbstractTable {
             messageAttachments.add(attachment);
         }
     }
-    
+
     public ArrayList<AttachmentEntry> getAttachments() {
         return attachmentList;
     }
@@ -107,5 +107,5 @@ public class AttachmentTable extends AbstractTable {
 
         return attachment;
     }
-    
+
 }

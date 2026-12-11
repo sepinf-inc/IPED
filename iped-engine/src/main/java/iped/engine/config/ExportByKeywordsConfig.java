@@ -14,7 +14,7 @@ import iped.engine.util.Util;
 public class ExportByKeywordsConfig extends AbstractTaskConfig<List<String>> implements Externalizable {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 2L;
 
@@ -35,9 +35,9 @@ public class ExportByKeywordsConfig extends AbstractTaskConfig<List<String>> imp
     public void processTaskConfig(Path resource) throws IOException {
 
         String content = Util.readUTF8Content(resource.toFile());
-        for (String line : content.split("\n")) { //$NON-NLS-1$
+        for (String line : content.split("\n")) {
             line = line.trim();
-            if (line.startsWith("#") || line.isEmpty()) { //$NON-NLS-1$
+            if (line.startsWith("#") || line.isEmpty()) {
                 continue;
             }
             keywords.add(line);

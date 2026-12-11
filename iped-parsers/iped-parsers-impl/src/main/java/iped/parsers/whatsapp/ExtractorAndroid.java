@@ -99,7 +99,7 @@ public abstract class ExtractorAndroid extends Extractor {
         SQLiteUndeleteTable undeleteChatTable = null;
         SQLiteUndeleteTable undeleteChatListTable = null;
         SQLiteUndeleteTable undeleteJIDTable = null;
-        
+
         // control retry parsing database in case of corrupted db
         // if database is corrupted, maybe recovering deleted data can
         // retrieve partial data
@@ -110,30 +110,30 @@ public abstract class ExtractorAndroid extends Extractor {
             try {
                 warnIfLowMemoryToRecoverDeletedRecords();
                 SQLiteUndelete undelete = new SQLiteUndelete(databaseFile.toPath());
-                undelete.addTableToRecover("messages"); //$NON-NLS-1$
-                undelete.addRecordValidator("messages", new WAAndroidMessageValidator()); //$NON-NLS-1$
-                undelete.addTableToRecover("chat"); //$NON-NLS-1$
-                undelete.addRecordValidator("chat", new WAAndroidChatValidator()); //$NON-NLS-1$
-                undelete.addTableToRecover("jid"); //$NON-NLS-1$
-                undelete.addRecordValidator("jid", new WAAndroidJIDValidator()); //$NON-NLS-1$
-                undelete.addTableToRecover("chat_list"); //$NON-NLS-1$
-                undelete.addRecordValidator("chat_list", new WAAndroidChatListValidator()); //$NON-NLS-1$
+                undelete.addTableToRecover("messages");
+                undelete.addRecordValidator("messages", new WAAndroidMessageValidator());
+                undelete.addTableToRecover("chat");
+                undelete.addRecordValidator("chat", new WAAndroidChatValidator());
+                undelete.addTableToRecover("jid");
+                undelete.addRecordValidator("jid", new WAAndroidJIDValidator());
+                undelete.addTableToRecover("chat_list");
+                undelete.addRecordValidator("chat_list", new WAAndroidChatListValidator());
                 undelete.setRecoverOnlyDeletedRecords(false);
 
                 var undeleteData = undelete.undeleteData();
-                undeletedMessagesTable = undeleteData.get("messages"); //$NON-NLS-1$
-                undeleteChatTable = undeleteData.get("chat"); //$NON-NLS-1$
-                undeleteChatListTable = undeleteData.get("chat_list"); //$NON-NLS-1$
-                undeleteJIDTable = undeleteData.get("jid"); //$NON-NLS-1$
+                undeletedMessagesTable = undeleteData.get("messages");
+                undeleteChatTable = undeleteData.get("chat");
+                undeleteChatListTable = undeleteData.get("chat_list");
+                undeleteJIDTable = undeleteData.get("jid");
 
             } catch (Exception e) {
-                logger.warn("Error recovering deleted records from Android WhatsApp Database " + itemPath, e); //$NON-NLS-1$
+                logger.warn("Error recovering deleted records from Android WhatsApp Database " + itemPath, e);
             }
         }
 
         Map<String, List<SqliteRow>> undeletedMessages = undeletedMessagesTable == null ?
                 Collections.emptyMap()
-                : undeletedMessagesTable.getTableRowsGroupedByTextCol("key_remote_jid"); //$NON-NLS-1$
+                : undeletedMessagesTable.getTableRowsGroupedByTextCol("key_remote_jid");
 
         List<Chat> undeletedChats = recoverDeletedRecords ?
                 undeleteChats(undeleteChatListTable, undeleteChatTable, undeleteJIDTable, contacts)
@@ -152,16 +152,16 @@ public abstract class ExtractorAndroid extends Extractor {
                 try {
                     hasSortTimestamp = databaseHasSortTimestamp(conn);
                     hasChatView = databaseHasChatView(conn);
-                    hasThumbTable = SQLite3DBParser.containsTable("message_thumbnails", conn); //$NON-NLS-1$
-                    hasGroupParticipantsTable = SQLite3DBParser.containsTable("group_participants", conn); //$NON-NLS-1$
-                    hasGroupParticipantUserTable = SQLite3DBParser.containsTable("group_participant_user", conn); //$NON-NLS-1$
-                    hasEditVersionCol = SQLite3DBParser.checkIfColumnExists(conn, "messages", "edit_version"); //$NON-NLS-1$ //$NON-NLS-2$
-                    hasMediaCaptionCol = SQLite3DBParser.checkIfColumnExists(conn, "messages", "media_caption"); //$NON-NLS-1$ //$NON-NLS-2$
-                    hasMediaDurationCol = SQLite3DBParser.checkIfColumnExists(conn, "messages", "media_duration"); //$NON-NLS-1$ //$NON-NLS-2$
-                    hasForwardedCol = SQLite3DBParser.checkIfColumnExists(conn, "messages", "forwarded"); //$NON-NLS-1$ //$NON-NLS-2$
-                    hasQuoteCol = SQLite3DBParser.checkIfColumnExists(conn, "messages", "quoted_row_id"); 
+                    hasThumbTable = SQLite3DBParser.containsTable("message_thumbnails", conn);
+                    hasGroupParticipantsTable = SQLite3DBParser.containsTable("group_participants", conn);
+                    hasGroupParticipantUserTable = SQLite3DBParser.containsTable("group_participant_user", conn);
+                    hasEditVersionCol = SQLite3DBParser.checkIfColumnExists(conn, "messages", "edit_version");
+                    hasMediaCaptionCol = SQLite3DBParser.checkIfColumnExists(conn, "messages", "media_caption");
+                    hasMediaDurationCol = SQLite3DBParser.checkIfColumnExists(conn, "messages", "media_duration");
+                    hasForwardedCol = SQLite3DBParser.checkIfColumnExists(conn, "messages", "forwarded");
+                    hasQuoteCol = SQLite3DBParser.checkIfColumnExists(conn, "messages", "quoted_row_id");
                     if (!hasChatView) {
-                        hasSubjectCol = SQLite3DBParser.checkIfColumnExists(conn, "chat_list", "subject"); //$NON-NLS-1$ //$NON-NLS-2$
+                        hasSubjectCol = SQLite3DBParser.checkIfColumnExists(conn, "chat_list", "subject");
                     }
                 } catch (SQLException e) {
                     if (firstTry || !isSqliteCorruptException(e)) {
@@ -185,12 +185,12 @@ public abstract class ExtractorAndroid extends Extractor {
                 try (ResultSet rs = stmt.executeQuery(selectChatQuery)) {
 
                     while (rs.next()) {
-                        String contactId = rs.getString("contact"); //$NON-NLS-1$
+                        String contactId = rs.getString("contact");
                         WAContact remote = contacts.getContact(contactId);
                         Chat c = new Chat(remote);
-                        c.setId(rs.getLong("id")); //$NON-NLS-1$
-                        c.setSubject(ChatUtil.getUTF8String(rs, "subject")); //$NON-NLS-1$
-                        c.setGroupChat(contactId.endsWith("g.us")); //$NON-NLS-1$
+                        c.setId(rs.getLong("id"));
+                        c.setSubject(ChatUtil.getUTF8String(rs, "subject"));
+                        c.setGroupChat(contactId.endsWith("g.us"));
                         if (recoverDeletedRecords) {
                             activeChats.add(contactId);
                         }
@@ -210,9 +210,9 @@ public abstract class ExtractorAndroid extends Extractor {
                     if (!activeChats.contains(remoteId)) {
                         list.add(c);
                         if (firstTry && c.isDeleted()) {
-                            logger.info("Recovered deleted chat for database " //$NON-NLS-1$
-                                        + itemPath + " :" + c.getSubject() //$NON-NLS-1$
-                                        + " (" + c.getRemote().getFullId() + ")"); //$NON-NLS-1$ //$NON-NLS-2$
+                            logger.info("Recovered deleted chat for database "
+                                        + itemPath + " :" + c.getSubject()
+                                        + " (" + c.getRemote().getFullId() + ")");
                         }
                     }
                 }
@@ -237,9 +237,9 @@ public abstract class ExtractorAndroid extends Extractor {
 
                 if (recoverDeletedRecords && !firstTry) {
                     if (list.size() > 0 && undeletedMessages.size() > 0) {
-                        logger.info("Recovered deleted messages from corrupted database " + itemPath); //$NON-NLS-1$
+                        logger.info("Recovered deleted messages from corrupted database " + itemPath);
                     } else {
-                        logger.info("Was not able to recover messages from corrupted database " + itemPath); //$NON-NLS-1$
+                        logger.info("Was not able to recover messages from corrupted database " + itemPath);
                         if (parsingException != null) {
                             throw parsingException;
                         }
@@ -255,7 +255,7 @@ public abstract class ExtractorAndroid extends Extractor {
                     // try again, ignoring error and recovering deleted records
                     if (isSqliteCorruptException(ex)) {
                         tryAgain = true;
-                        logger.warn("Database " + itemPath + " is corrupt. Trying to recover data with fqlite"); //$NON-NLS-1$ //$NON-NLS-2$
+                        logger.warn("Database " + itemPath + " is corrupt. Trying to recover data with fqlite");
                     }
                 }
                 if (!tryAgain) {
@@ -271,50 +271,50 @@ public abstract class ExtractorAndroid extends Extractor {
     private List<Chat> undeleteChats(SQLiteUndeleteTable undeleteChatListTable,
             SQLiteUndeleteTable undeleteChatTable, SQLiteUndeleteTable undeleteJIDTable, WAContactsDirectory contacts) {
         List<Chat> result = new ArrayList<>();
-        
+
         if (undeleteChatListTable != null && undeleteChatListTable.getTableRows() != null && !undeleteChatListTable.getTableRows().isEmpty()) {
             // this is the case of a database with the table "chat_list"
-            
+
             for (SqliteRow row : undeleteChatListTable.getTableRows()) {
-                String contactId = row.getTextValue("key_remote_jid"); //$NON-NLS-1$
+                String contactId = row.getTextValue("key_remote_jid");
                 WAContact contact = contacts.getContact(contactId);
                 Chat c = new Chat(contact);
                 c.setId(row.getIntValue("_id"));
                 c.setDeleted(row.isDeletedRow());
-                c.setSubject(row.getTextValue("subject")); //$NON-NLS-1$
-                c.setGroupChat(contactId.endsWith("g.us")); //$NON-NLS-1$
+                c.setSubject(row.getTextValue("subject"));
+                c.setGroupChat(contactId.endsWith("g.us"));
                 result.add(c);
             }
         } else if (undeleteChatTable != null && undeleteChatTable.getTableRows() != null && !undeleteChatTable.getTableRows().isEmpty()) {
             if (undeleteJIDTable != null && undeleteJIDTable.getTableRows() != null && !undeleteJIDTable.getTableRows().isEmpty()) {
                 // this is the case of a database with the view chat_view, that joins the tables chat and jid
                 // in this case the join has to be done in java, instead of SQL
-                
-                var jid_rows = undeleteJIDTable.getTableRowsGroupedByLongCol("_id"); //$NON-NLS-1$
+
+                var jid_rows = undeleteJIDTable.getTableRowsGroupedByLongCol("_id");
                 for (SqliteRow row : undeleteChatTable.getTableRows()) {
-                    long jid_row_id = row.getIntValue("jid_row_id"); //$NON-NLS-1$
+                    long jid_row_id = row.getIntValue("jid_row_id");
                     if (jid_rows.containsKey(jid_row_id)) {
                         SqliteRow jid_row = jid_rows.get(jid_row_id).get(0);
-                        String contactId = jid_row.getTextValue("raw_string"); //$NON-NLS-1$
+                        String contactId = jid_row.getTextValue("raw_string");
                         WAContact contact = contacts.getContact(contactId);
                         Chat c = new Chat(contact);
                         c.setId(row.getIntValue("_id"));
                         c.setDeleted(true);
-                        c.setSubject(row.getTextValue("subject")); //$NON-NLS-1$
-                        c.setGroupChat(contactId.endsWith("g.us")); //$NON-NLS-1$
+                        c.setSubject(row.getTextValue("subject"));
+                        c.setGroupChat(contactId.endsWith("g.us"));
                         result.add(c);
                     }
                 }
             }
         }
-        
+
         return result;
     }
 
     private boolean databaseHasSortTimestamp(Connection conn) throws SQLException {
         boolean result = false;
         DatabaseMetaData md = conn.getMetaData();
-        try (ResultSet rs = md.getColumns(null, null, "chat_list", "sort_timestamp")) { //$NON-NLS-1$ //$NON-NLS-2$
+        try (ResultSet rs = md.getColumns(null, null, "chat_list", "sort_timestamp")) {
             if (rs.next()) {
                 result = true;
             }
@@ -325,7 +325,7 @@ public abstract class ExtractorAndroid extends Extractor {
     private boolean databaseHasChatView(Connection conn) throws SQLException {
         boolean result = false;
         DatabaseMetaData md = conn.getMetaData();
-        try (ResultSet rs = md.getColumns(null, null, "chat_view", "raw_string_jid")) { //$NON-NLS-1$ //$NON-NLS-2$
+        try (ResultSet rs = md.getColumns(null, null, "chat_view", "raw_string_jid")) {
             if (rs.next()) {
                 result = true;
             }
@@ -337,12 +337,12 @@ public abstract class ExtractorAndroid extends Extractor {
             Map<String, List<SqliteRow>> undeletedMessages, SQLiteUndeleteTable undeleteTable, boolean hasThumbTable,
             boolean hasEditVersionCol, boolean firstTry) throws SQLException {
         List<Message> messages = new ArrayList<>();
-        
+
         boolean recoverDeleted = undeleteTable != null && !undeletedMessages.isEmpty();
 
         String id = remote.getId();
         id += isGroupChat ? "@g.us" : WAContact.waSuffix;
-        
+
         Set<MessageWrapperForDuplicateRemoval> activeMessages = new HashSet<>();
         Map<Long, Message> activeMessageIds = new HashMap<>();
 
@@ -359,7 +359,7 @@ public abstract class ExtractorAndroid extends Extractor {
                 try (ResultSet rs = stmt.executeQuery()) {
                     while (rs.next()) {
                         Message m = createMessageFromDBRow(rs, remote, isGroupChat, false, hasThumbTable, hasEditVersionCol);
-                        messagesQuotes.add(m);   
+                        messagesQuotes.add(m);
                     }
                 }
             } catch (SQLException e) {
@@ -388,7 +388,7 @@ public abstract class ExtractorAndroid extends Extractor {
                     messagesMapIdQuote.put(m.getIdQuote(),m);
                     if (m.getUuid() != null && !m.getUuid().isEmpty()) {
                         messagesMapUuid.put(m.getUuid(), m);
-                    }                    
+                    }
                     messages.add(m);
                 }
             }
@@ -418,17 +418,17 @@ public abstract class ExtractorAndroid extends Extractor {
                             messagesMapIdQuote.put(m.getIdQuote(),m);
                             if (m.getUuid() != null && !m.getUuid().isEmpty()) {
                                 messagesMapUuid.put(m.getUuid(), m);
-                            }                            
+                            }
                             messages.add(m);
                         }
                     }}
                 } catch (SQLException e) {
-                    logger.warn("Error creating undeleted message", e); //$NON-NLS-1$
+                    logger.warn("Error creating undeleted message", e);
                 } catch (RuntimeException e) {
-                    logger.warn("Error creating undeleted message", e); //$NON-NLS-1$
+                    logger.warn("Error creating undeleted message", e);
                 }
             }
-    
+
             Message.sort(messages);
         }
 
@@ -460,55 +460,55 @@ public abstract class ExtractorAndroid extends Extractor {
         Message m = new Message();
         if (account != null)
             m.setLocalResource(account.getId());
-        int type = rs.getInt("messageType"); //$NON-NLS-1$
-        int status = rs.getInt("status"); //$NON-NLS-1$
-        String caption = SQLite3DBParser.getStringIfExists(rs, "mediaCaption"); //$NON-NLS-1$
+        int type = rs.getInt("messageType");
+        int status = rs.getInt("status");
+        String caption = SQLite3DBParser.getStringIfExists(rs, "mediaCaption");
         String str = null;
         try {
-            str = SQLite3DBParser.getStringIfExists(rs, "edit_version"); //$NON-NLS-1$
+            str = SQLite3DBParser.getStringIfExists(rs, "edit_version");
         } catch (IndexOutOfBoundsException ignore) {
             // ignore possible error in retrieving this field from undeleted records
         }
         Integer edit_version = str != null ? Integer.parseInt(str) : null;
-        long media_size = rs.getLong("mediaSize"); //$NON-NLS-1$
-        m.setId(rs.getLong("id")); //$NON-NLS-1$
-        String remoteResource = rs.getString("remoteResource"); //$NON-NLS-1$
+        long media_size = rs.getLong("mediaSize");
+        m.setId(rs.getLong("id"));
+        String remoteResource = rs.getString("remoteResource");
         if (remoteResource == null || remoteResource.isEmpty() || !isGroupChat) {
             remoteResource = remote.getFullId();
         }
-        m.setRemoteResource(remoteResource); // $NON-NLS-1$
-        m.setStatus(status); // $NON-NLS-1$
-        m.setData(rs.getString("data")); //$NON-NLS-1$
-        m.setFromMe(rs.getInt("fromMe") == 1); //$NON-NLS-1$
-        m.setTimeStamp(new Date(rs.getLong("timestamp"))); //$NON-NLS-1$
-        m.setUrl(rs.getString("mediaUrl")); //$NON-NLS-1$
-        m.setMediaMime(rs.getString("mediaMime")); //$NON-NLS-1$
-        m.setMediaName(rs.getString("mediaName")); //$NON-NLS-1$
-        m.setMediaCaption(caption); // $NON-NLS-1$
+        m.setRemoteResource(remoteResource);
+        m.setStatus(status);
+        m.setData(rs.getString("data"));
+        m.setFromMe(rs.getInt("fromMe") == 1);
+        m.setTimeStamp(new Date(rs.getLong("timestamp")));
+        m.setUrl(rs.getString("mediaUrl"));
+        m.setMediaMime(rs.getString("mediaMime"));
+        m.setMediaName(rs.getString("mediaName"));
+        m.setMediaCaption(caption);
         try {
-            m.setMediaHash(rs.getString("mediaHash"), true); //$NON-NLS-1$
+            m.setMediaHash(rs.getString("mediaHash"), true);
         } catch (IllegalArgumentException ignore) {
             // ignore possible failure in base64 decoding due to garbage from undeleted records
         }
         m.setMediaSize(media_size);
-        m.setLatitude(rs.getDouble("latitude")); //$NON-NLS-1$
-        m.setLongitude(rs.getDouble("longitude")); //$NON-NLS-1$
+        m.setLatitude(rs.getDouble("latitude"));
+        m.setLongitude(rs.getDouble("longitude"));
         m.setMessageType(decodeMessageType(type, status, edit_version, caption, (int) media_size));
-        m.setDuration(SQLite3DBParser.getIntIfExists(rs, "media_duration")); //$NON-NLS-1$
+        m.setDuration(SQLite3DBParser.getIntIfExists(rs, "media_duration"));
         if (m.getMessageType() == CONTACT_MESSAGE) {
             m.setVcards(Arrays.asList(new String[] { m.getData() }));
         }
         byte[] thumbData = null;
         if (hasThumbTable) {
             try {
-                thumbData = rs.getBytes("thumbData"); //$NON-NLS-1$
+                thumbData = rs.getBytes("thumbData");
             } catch (SQLException e) {
             }
         }
 
         if (thumbData == null) {
             try {
-                thumbData = rs.getBytes("rawData"); //$NON-NLS-1$
+                thumbData = rs.getBytes("rawData");
             } catch (SQLException e) {
             }
         }
@@ -634,9 +634,9 @@ public abstract class ExtractorAndroid extends Extractor {
                 break;
             case 8:
                 if (caption != null) {
-                    if (caption.equals("video")) { //$NON-NLS-1$
+                    if (caption.equals("video")) {
                         result = VIDEO_CALL;
-                    } else if (caption.equals("audio")) { //$NON-NLS-1$
+                    } else if (caption.equals("audio")) {
                         result = VOICE_CALL;
                     }
                 }
@@ -646,9 +646,9 @@ public abstract class ExtractorAndroid extends Extractor {
                 break;
             case 10:
                 if (caption != null) {
-                    if (caption.equals("video")) { //$NON-NLS-1$
+                    if (caption.equals("video")) {
                         result = MISSED_VIDEO_CALL;
-                    } else if (caption.equals("audio")) { //$NON-NLS-1$
+                    } else if (caption.equals("audio")) {
                         result = MISSED_VOICE_CALL;
                     }
                 }
@@ -694,17 +694,17 @@ public abstract class ExtractorAndroid extends Extractor {
     /**
      * ** static strings ***
      */
-    private static final String SELECT_CHAT_LIST = "SELECT _id as id,key_remote_jid AS contact," //$NON-NLS-1$
-            + " subject, creation, sort_timestamp FROM chat_list ORDER BY sort_timestamp DESC"; //$NON-NLS-1$
+    private static final String SELECT_CHAT_LIST = "SELECT _id as id,key_remote_jid AS contact,"
+            + " subject, creation, sort_timestamp FROM chat_list ORDER BY sort_timestamp DESC";
 
-    private static final String SELECT_CHAT_LIST_NO_SORTTIMESTAMP = "SELECT _id as id,key_remote_jid AS contact," //$NON-NLS-1$
-            + " subject, creation FROM chat_list ORDER BY creation DESC"; //$NON-NLS-1$
+    private static final String SELECT_CHAT_LIST_NO_SORTTIMESTAMP = "SELECT _id as id,key_remote_jid AS contact,"
+            + " subject, creation FROM chat_list ORDER BY creation DESC";
 
-    private static final String SELECT_CHAT_VIEW = "SELECT _id as id, raw_string_jid AS contact," //$NON-NLS-1$
-            + " subject, created_timestamp as creation, sort_timestamp FROM chat_view ORDER BY sort_timestamp DESC"; //$NON-NLS-1$
-    
-    private static final String SELECT_CHAT_LIST_NO_SUBJECT = "SELECT _id as id,key_remote_jid AS contact, " //$NON-NLS-1$
-            + " null as subject, 1230768000000 as creation FROM chat_list"; //$NON-NLS-1$
+    private static final String SELECT_CHAT_VIEW = "SELECT _id as id, raw_string_jid AS contact,"
+            + " subject, created_timestamp as creation, sort_timestamp FROM chat_view ORDER BY sort_timestamp DESC";
+
+    private static final String SELECT_CHAT_LIST_NO_SUBJECT = "SELECT _id as id,key_remote_jid AS contact, "
+            + " null as subject, 1230768000000 as creation FROM chat_list";
 
     private static String getMessagesQuery(boolean hasThumbTable, boolean hasEditVersion, boolean hasMediaDuration, boolean hasMediaCaption, boolean hasForwarded, boolean hasQuote) {
         String query;
@@ -755,34 +755,34 @@ public abstract class ExtractorAndroid extends Extractor {
      * mensagens 1 - ? 4 - mensagens 5 - mensagens 6 - ligacao / audio 7 - mensagens
      * 8 - audio enviado 10 - audio recebido 12 - mensagens 13 - mensagens
      */
-    private static final String SELECT_MESSAGES_NO_THUMBS_TABLE = "SELECT _id AS id, key_remote_jid " //$NON-NLS-1$
-            + "as remoteId, remote_resource AS remoteResource, status, data, " //$NON-NLS-1$
-            + "key_from_me as fromMe, timestamp, media_url as mediaUrl, " //$NON-NLS-1$
-            + "media_mime_type as mediaMime, media_size as mediaSize, media_name as mediaName, " //$NON-NLS-1$
-            + "media_wa_type as messageType, null as thumbData, latitude, longitude, " //$NON-NLS-1$
-            + "edit_version, " //$NON-NLS-1$
-            + "media_duration, " //$NON-NLS-1$
-            + "media_caption as mediaCaption, " //$NON-NLS-1$
-            + "(forwarded & 1) as forwarded, " //$NON-NLS-1$
-            + "quoted_row_id, messages.key_id, " //$NON-NLS-1$
-            + "media_hash as mediaHash, raw_data as rawData FROM " //$NON-NLS-1$
-            + "messages WHERE remoteId=? and status!=-1 ORDER BY timestamp"; //$NON-NLS-1$
+    private static final String SELECT_MESSAGES_NO_THUMBS_TABLE = "SELECT _id AS id, key_remote_jid "
+            + "as remoteId, remote_resource AS remoteResource, status, data, "
+            + "key_from_me as fromMe, timestamp, media_url as mediaUrl, "
+            + "media_mime_type as mediaMime, media_size as mediaSize, media_name as mediaName, "
+            + "media_wa_type as messageType, null as thumbData, latitude, longitude, "
+            + "edit_version, "
+            + "media_duration, "
+            + "media_caption as mediaCaption, "
+            + "(forwarded & 1) as forwarded, "
+            + "quoted_row_id, messages.key_id, "
+            + "media_hash as mediaHash, raw_data as rawData FROM "
+            + "messages WHERE remoteId=? and status!=-1 ORDER BY timestamp";
 
-    private static final String SELECT_MESSAGES_THUMBS_TABLE = "SELECT _id AS id, messages.key_remote_jid " //$NON-NLS-1$
-            + "as remoteId, remote_resource AS remoteResource, status, data, " //$NON-NLS-1$
-            + "messages.key_from_me as fromMe, messages.timestamp as timestamp, media_url as mediaUrl, " //$NON-NLS-1$
-            + "media_mime_type as mediaMime, media_size as mediaSize, media_name as mediaName, " //$NON-NLS-1$
-            + "media_wa_type as messageType, raw_data as rawData, latitude, longitude, " //$NON-NLS-1$
-            + "edit_version, " //$NON-NLS-1$
-            + "media_duration, " //$NON-NLS-1$
-            + "media_caption as mediaCaption, " //$NON-NLS-1$
-            + "(forwarded & 1) as forwarded, " //$NON-NLS-1$
-            + "quoted_row_id, messages.key_id, " //$NON-NLS-1$          
-            + "media_hash as mediaHash, thumbnail as thumbData FROM " //$NON-NLS-1$          
-            + "messages LEFT JOIN message_thumbnails ON (messages.key_id = message_thumbnails.key_id " //$NON-NLS-1$
-            + "AND messages.key_remote_jid = message_thumbnails.key_remote_jid " //$NON-NLS-1$
-            + "AND messages.key_from_me = message_thumbnails.key_from_me) " //$NON-NLS-1$
-            + "WHERE remoteId=? and status!=-1 ORDER BY timestamp"; //$NON-NLS-1$
+    private static final String SELECT_MESSAGES_THUMBS_TABLE = "SELECT _id AS id, messages.key_remote_jid "
+            + "as remoteId, remote_resource AS remoteResource, status, data, "
+            + "messages.key_from_me as fromMe, messages.timestamp as timestamp, media_url as mediaUrl, "
+            + "media_mime_type as mediaMime, media_size as mediaSize, media_name as mediaName, "
+            + "media_wa_type as messageType, raw_data as rawData, latitude, longitude, "
+            + "edit_version, "
+            + "media_duration, "
+            + "media_caption as mediaCaption, "
+            + "(forwarded & 1) as forwarded, "
+            + "quoted_row_id, messages.key_id, "
+            + "media_hash as mediaHash, thumbnail as thumbData FROM "
+            + "messages LEFT JOIN message_thumbnails ON (messages.key_id = message_thumbnails.key_id "
+            + "AND messages.key_remote_jid = message_thumbnails.key_remote_jid "
+            + "AND messages.key_from_me = message_thumbnails.key_from_me) "
+            + "WHERE remoteId=? and status!=-1 ORDER BY timestamp";
 
     // Group members are users identified by phone (server "s.whatsapp.net", type 0)
     // or, in newer databases, by LID (server "lid", type 18), mapped to the phone
@@ -816,26 +816,26 @@ public abstract class ExtractorAndroid extends Extractor {
             + "mq.edit_version, "
             + "mq.media_duration, "
             + "mq.media_caption as mediaCaption, "
-            + "null as forwarded, " //$NON-NLS-1$            
-            + "mq.quoted_row_id, mq.key_id, "         
+            + "null as forwarded, "
+            + "mq.quoted_row_id, mq.key_id, "
             + "mq.media_hash as mediaHash, mq.raw_data as rawData FROM messages_quotes mq "
             + "WHERE remoteId=? and mq.status!=-1 ORDER BY mq.timestamp";
 
-    private static final String SELECT_QUOTES_THUMBS_TABLE = "SELECT mq._id AS id, mq.key_remote_jid " //$NON-NLS-1$
-            + "as remoteId, mq.remote_resource AS remoteResource, mq.status, mq.data, " //$NON-NLS-1$
-            + "mq.key_from_me as fromMe, mq.timestamp as timestamp, mq.media_url as mediaUrl, " //$NON-NLS-1$
-            + "mq.media_mime_type as mediaMime, mq.media_size as mediaSize, mq.media_name as mediaName, " //$NON-NLS-1$
-            + "mq.media_wa_type as messageType, mq.raw_data as rawData, mq.latitude, mq.longitude, " //$NON-NLS-1$
-            + "mq.edit_version, " //$NON-NLS-1$
-            + "mq.media_duration, " //$NON-NLS-1$
-            + "mq.media_caption as mediaCaption, " //$NON-NLS-1$
-            + "null as forwarded, " //$NON-NLS-1$             
-            + "mq.quoted_row_id, mq.key_id, " //$NON-NLS-1$          
-            + "mq.media_hash as mediaHash, thumbnail as thumbData FROM messages_quotes mq " //$NON-NLS-1$         
-            + "LEFT JOIN message_thumbnails ON (mq.key_id = message_thumbnails.key_id " //$NON-NLS-1$
-            + "AND mq.key_remote_jid = message_thumbnails.key_remote_jid " //$NON-NLS-1$
-            + "AND mq.key_from_me = message_thumbnails.key_from_me) " //$NON-NLS-1$
-            + "WHERE remoteId=? and mq.status!=-1 ORDER BY mq.timestamp"; //$NON-NLS-1$
+    private static final String SELECT_QUOTES_THUMBS_TABLE = "SELECT mq._id AS id, mq.key_remote_jid "
+            + "as remoteId, mq.remote_resource AS remoteResource, mq.status, mq.data, "
+            + "mq.key_from_me as fromMe, mq.timestamp as timestamp, mq.media_url as mediaUrl, "
+            + "mq.media_mime_type as mediaMime, mq.media_size as mediaSize, mq.media_name as mediaName, "
+            + "mq.media_wa_type as messageType, mq.raw_data as rawData, mq.latitude, mq.longitude, "
+            + "mq.edit_version, "
+            + "mq.media_duration, "
+            + "mq.media_caption as mediaCaption, "
+            + "null as forwarded, "
+            + "mq.quoted_row_id, mq.key_id, "
+            + "mq.media_hash as mediaHash, thumbnail as thumbData FROM messages_quotes mq "
+            + "LEFT JOIN message_thumbnails ON (mq.key_id = message_thumbnails.key_id "
+            + "AND mq.key_remote_jid = message_thumbnails.key_remote_jid "
+            + "AND mq.key_from_me = message_thumbnails.key_from_me) "
+            + "WHERE remoteId=? and mq.status!=-1 ORDER BY mq.timestamp";
 
     private static final Map<String, String> MESSAGES_TABLE_COL_MAP = new HashMap<>();
 
@@ -886,9 +886,9 @@ public abstract class ExtractorAndroid extends Extractor {
         }
 
     }
-    
+
     private static class WAAndroidChatListValidator implements SQLiteRecordValidator {
- 
+
         @Override
         public boolean validateRecord(SqliteRow row) {
             try {
@@ -918,9 +918,9 @@ public abstract class ExtractorAndroid extends Extractor {
         }
 
     }
-    
+
     private static class WAAndroidChatValidator implements SQLiteRecordValidator {
-        
+
         @Override
         public boolean validateRecord(SqliteRow row) {
             try {
@@ -950,9 +950,9 @@ public abstract class ExtractorAndroid extends Extractor {
         }
 
     }
-    
+
     private static class WAAndroidJIDValidator implements SQLiteRecordValidator {
-        
+
         @Override
         public boolean validateRecord(SqliteRow row) {
             try {

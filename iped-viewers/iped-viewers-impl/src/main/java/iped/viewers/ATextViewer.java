@@ -32,7 +32,7 @@ import iped.viewers.util.LuceneSimpleHTMLEncoder;
 public abstract class ATextViewer extends AbstractViewer implements KeyListener {
 
     public static Font font = new Font(Font.MONOSPACED, Font.PLAIN, 11);
-    
+
     /**
      * Maximum number of text break lines to track/keep on memory.
      */
@@ -47,7 +47,7 @@ public abstract class ATextViewer extends AbstractViewer implements KeyListener 
 
     public static final String HIGHLIGHT_END_TAG = "</font>";
 
-    public static final String TEXT_ENCODING = "UTF-32BE"; //$NON-NLS-1$
+    public static final String TEXT_ENCODING = "UTF-32BE";
 
     public static final int CHAR_BYTE_COUNT = 4;
 
@@ -105,7 +105,7 @@ public abstract class ATextViewer extends AbstractViewer implements KeyListener 
 
     @Override
     public String getName() {
-        return Messages.getString("ATextViewer.TabName"); //$NON-NLS-1$
+        return Messages.getString("ATextViewer.TabName");
     }
 
     @Override
@@ -177,7 +177,7 @@ public abstract class ATextViewer extends AbstractViewer implements KeyListener 
 
         @Override
         public String getColumnName(int col) {
-            return ""; //$NON-NLS-1$
+            return "";
         }
 
         @Override
@@ -232,14 +232,14 @@ public abstract class ATextViewer extends AbstractViewer implements KeyListener 
                 } while (nread != -1 && data.hasRemaining());
 
                 data.flip();
-                String line = (new String(data.array(), TEXT_ENCODING)).replaceAll("\n", " ").replaceAll("\r", " "); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$
+                String line = (new String(data.array(), TEXT_ENCODING)).replaceAll("\n", " ").replaceAll("\r", " ");
                 // .replaceAll("\t","&#09;").replaceAll(" ","&nbsp;&nbsp; ")
 
-                return "<html><pre>" + line + "</pre></html>"; //$NON-NLS-1$ //$NON-NLS-2$
+                return "<html><pre>" + line + "</pre></html>";
 
             } catch (Exception e) {
                 // e.printStackTrace();
-                return ""; //$NON-NLS-1$
+                return "";
             }
 
         }
@@ -263,11 +263,11 @@ public abstract class ATextViewer extends AbstractViewer implements KeyListener 
             StringBuilder copy = new StringBuilder();
             for (Integer row : textTable.getSelectedRows()) {
                 String value = textViewerModel.getValueAt(row, 0).toString();
-                value = value.replaceAll("<html><pre>", "").replaceAll("</pre></html>", ""); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$
-                value = value.replaceAll(HIGHLIGHT_START_TAG, "") //$NON-NLS-1$
-                        .replaceAll(HIGHLIGHT_END_TAG, ""); //$NON-NLS-1$
+                value = value.replaceAll("<html><pre>", "").replaceAll("</pre></html>", "");
+                value = value.replaceAll(HIGHLIGHT_START_TAG, "")
+                        .replaceAll(HIGHLIGHT_END_TAG, "");
                 value = LuceneSimpleHTMLEncoder.htmlDecode(value);
-                copy.append(value + "\r\n"); //$NON-NLS-1$
+                copy.append(value + "\r\n");
             }
             StringSelection stringSelection = new StringSelection(copy.toString());
             Clipboard clipboard = Toolkit.getDefaultToolkit().getSystemClipboard();

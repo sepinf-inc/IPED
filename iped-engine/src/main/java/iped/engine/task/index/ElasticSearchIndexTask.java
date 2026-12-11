@@ -248,11 +248,11 @@ public class ElasticSearchIndexTask extends AbstractTask {
         }
 
         if (elasticConfig.isUseCustomAnalyzer()) {
-            builder.put("analysis.tokenizer.latinExtB.type", "simple_pattern") //$NON-NLS-1$ //$NON-NLS-2$
-                    .put("analysis.tokenizer.latinExtB.pattern", getLatinExtendedBPattern()) //$NON-NLS-1$ //$NON-NLS-2$
-                    .put("analysis.analyzer.default.type", "custom") //$NON-NLS-1$ //$NON-NLS-2$
-                    .put("analysis.analyzer.default.tokenizer", "latinExtB") //$NON-NLS-1$ //$NON-NLS-2$
-                    .putList("analysis.analyzer.default.filter", "lowercase", "asciifolding"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+            builder.put("analysis.tokenizer.latinExtB.type", "simple_pattern")
+                    .put("analysis.tokenizer.latinExtB.pattern", getLatinExtendedBPattern())
+                    .put("analysis.analyzer.default.type", "custom")
+                    .put("analysis.analyzer.default.tokenizer", "latinExtB")
+                    .putList("analysis.analyzer.default.filter", "lowercase", "asciifolding");
         }
 
         request.settings(builder);
@@ -282,13 +282,13 @@ public class ElasticSearchIndexTask extends AbstractTask {
                 sb.append(new String(Character.toChars(i)));
         }
         // photoDNA has 144 bytes
-        sb.append("]{1,288}"); //$NON-NLS-1$ //$NON-NLS-2$
+        sb.append("]{1,288}");
         return sb.toString();
     }
 
     private void createFieldMappings(String indexName) throws IOException {
         HashMap<String, Object> properties = new HashMap<>();
-        properties.put(BasicProps.EVIDENCE_UUID, Collections.singletonMap("type", "keyword")); //$NON-NLS-1$ //$NON-NLS-2$
+        properties.put(BasicProps.EVIDENCE_UUID, Collections.singletonMap("type", "keyword"));
         properties.put(BasicProps.ID, Collections.singletonMap("type", "keyword"));
         properties.put(BasicProps.PARENTID, Collections.singletonMap("type", "keyword"));
         properties.put(BasicProps.PARENTIDs, Collections.singletonMap("type", "keyword"));
@@ -338,7 +338,7 @@ public class ElasticSearchIndexTask extends AbstractTask {
             return;
         UIPropertyListenerProvider.getInstance().firePropertyChange("mensagem", "", "Commiting to ElasticSearch...");
         for (ElasticSearchIndexTask instance : taskInstances) {
-            LOGGER.info("Commiting Worker-" + instance.worker.id + " ElasticSearchTask..."); //$NON-NLS-1$ //$NON-NLS-2$
+            LOGGER.info("Commiting Worker-" + instance.worker.id + " ElasticSearchTask...");
             instance.onCommit.set(true);
             instance.sendBulkRequest();
         }
@@ -412,7 +412,7 @@ public class ElasticSearchIndexTask extends AbstractTask {
         if (textReader == null) {
             LOGGER.warn("Null text reader: " + item.getPath() + " ("
                     + (item.getLength() != null ? item.getLength() : "null") + " bytes)");
-            textReader = new StringReader(""); //$NON-NLS-1$
+            textReader = new StringReader("");
         }
 
         IndexTaskConfig indexConfig = ConfigurationManager.get().findObject(IndexTaskConfig.class);
@@ -536,7 +536,7 @@ public class ElasticSearchIndexTask extends AbstractTask {
                         continue;
                     }
 
-                    LOGGER.error("Elastic failure result {}: {}", path, msg); //$NON-NLS-1$
+                    LOGGER.error("Elastic failure result {}: {}", path, msg);
 
                     temp = new IOException(String.format("Elastic failure result {}: {}", path, msg));
 

@@ -70,7 +70,7 @@ public class CombinedFilterer implements IResultSetFilterer, IFilterChangeListen
      * Class that represents a future calculated bitset of a filter. When the filter
      * is added to Combined filter its bitset is calculated in background, so when
      * it is effectivelly calculated, it can be used to filter results.
-     * 
+     *
      * @author patrick.pdb
      */
     class FutureBitSetResult implements Future<RoaringBitmap[]> {

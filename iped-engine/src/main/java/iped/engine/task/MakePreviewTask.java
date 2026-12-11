@@ -110,9 +110,9 @@ public class MakePreviewTask extends AbstractTask {
             return;
         }
 
-        String ext = "html"; //$NON-NLS-1$
+        String ext = "html";
         if (isSupportedTypeCSV(mediaType)) {
-            ext = "csv"; //$NON-NLS-1$
+            ext = "csv";
         }
 
         PreviewKey key = PreviewKey.create(evidence);
@@ -132,7 +132,7 @@ public class MakePreviewTask extends AbstractTask {
             makeHtmlPreviewAndStore(evidence, mediaType, ext);
 
         } catch (Throwable e) {
-            LOGGER.warn("Error generating preview of {} ({} bytes) {}", evidence.getPath(), evidence.getLength(), //$NON-NLS-1$
+            LOGGER.warn("Error generating preview of {} ({} bytes) {}", evidence.getPath(), evidence.getLength(),
                     e.toString());
             LOGGER.debug("", e);
         } finally {
@@ -186,9 +186,9 @@ public class MakePreviewTask extends AbstractTask {
             if (mayContainLinks(mediaType)) {
                 comment = HtmlLinkViewer.PREVIEW_WITH_LINKS_HEADER;
             }
-            handler = new ToXMLContentHandlerWithComment(outputStream, "UTF-8", comment); //$NON-NLS-1$
+            handler = new ToXMLContentHandlerWithComment(outputStream, "UTF-8", comment);
         } else {
-            handler = new ToCSVContentHandler(outputStream, "UTF-8"); //$NON-NLS-1$
+            handler = new ToCSVContentHandler(outputStream, "UTF-8");
         }
         final ProgressContentHandler pch = new ProgressContentHandler(handler);
 
@@ -269,7 +269,7 @@ public class MakePreviewTask extends AbstractTask {
         public void startDocument() throws SAXException {
             super.startDocument();
             if (comment != null) {
-                this.write(comment + "\n"); //$NON-NLS-1$
+                this.write(comment + "\n");
             }
         }
     }

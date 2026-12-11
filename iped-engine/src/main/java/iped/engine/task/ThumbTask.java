@@ -18,8 +18,8 @@ public abstract class ThumbTask extends AbstractTask {
 
     public static final String THUMB_EXT = "jpg";
 
-    private static final String SELECT_THUMB = "SELECT thumb FROM thumbs WHERE id=?;"; //$NON-NLS-1$
-    private static final String INSERT_THUMB = "INSERT INTO thumbs(id, thumb) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET thumb=? WHERE thumb IS NULL;"; //$NON-NLS-1$
+    private static final String SELECT_THUMB = "SELECT thumb FROM thumbs WHERE id=?;";
+    private static final String INSERT_THUMB = "INSERT INTO thumbs(id, thumb) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET thumb=? WHERE thumb IS NULL;";
 
     protected File getThumbFile(IItem evidence) throws Exception {
         HtmlReportTaskConfig htmlReportConfig = ConfigurationManager.get().findObject(HtmlReportTaskConfig.class);

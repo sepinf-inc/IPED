@@ -18,7 +18,7 @@ import iped.parsers.sqlite.SQLite3Parser;
 /**
  * Google Drive Forensic artifacts main parser
  * This class selects the appropriate parser for the current artifact
- * 
+ *
  * @author Matheus Bichara de Assumpção <bda.matheus@gmail.com>
  */
 
@@ -28,23 +28,23 @@ public class GDriveMainParser extends AbstractParser {
 
     public static final MediaType GDRIVE_CLOUD_GRAPH = MediaType.application("x-gdrive-cloud-graph");
     public static final MediaType GDRIVE_SNAPSHOT = MediaType.application("x-gdrive-snapshot");
-    
+
     public static final MediaType GDRIVE_ACCOUNT_INFO = MediaType.application("x-gdrive-account-info");
-    
+
 
     private static final Set<MediaType> SUPPORTED_TYPES = MediaType.set(GDRIVE_CLOUD_GRAPH, GDRIVE_SNAPSHOT, GDRIVE_ACCOUNT_INFO);
 
     // Fallback parser
     private SQLite3Parser sqliteParser = new SQLite3Parser();
-    
+
     // Option to extract each registry as a sub item.
     private boolean extractEntries = true;
-    
+
     @Field
     public void setExtractEntries(boolean extractEntries) {
         this.extractEntries = extractEntries;
     }
-    
+
     @Override
     public Set<MediaType> getSupportedTypes(ParseContext context) {
         return SUPPORTED_TYPES;
@@ -57,9 +57,9 @@ public class GDriveMainParser extends AbstractParser {
     @Override
     public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
-    	
-    	try {		
-	    	if(metadata.get(Metadata.CONTENT_TYPE).equals(GDRIVE_CLOUD_GRAPH.toString())) { 
+
+    	try {
+	    	if(metadata.get(Metadata.CONTENT_TYPE).equals(GDRIVE_CLOUD_GRAPH.toString())) {
 	    		//Parser for cloud_graph.db
 	    		GDriveCloudGraphParser gDriveCloudGraphParser = new GDriveCloudGraphParser();
 	    		gDriveCloudGraphParser.setExtractEntries(extractEntries);
@@ -70,17 +70,17 @@ public class GDriveMainParser extends AbstractParser {
 	    		GDriveSnapshotParser gDriveSnapshotParser = new GDriveSnapshotParser();
 	    		gDriveSnapshotParser.setExtractEntries(extractEntries);
 	    		gDriveSnapshotParser.parse(stream, handler, metadata, context);
-	    	} 
+	    	}
 	    	else if(metadata.get(Metadata.CONTENT_TYPE).equals(GDRIVE_ACCOUNT_INFO.toString())) {
 	    		//Using defalt SQLite parser for sync_config.db and global.db
 	    		//Create an specific parser?
 	    		sqliteParser.parse(stream, handler, metadata, context);
-	    	} 
+	    	}
 	    	else {
 	    		//Fallback
-	    		sqliteParser.parse(stream, handler, metadata, context);	
+	    		sqliteParser.parse(stream, handler, metadata, context);
 	    	}
-	    	
+
 
         } catch (Exception e) {
 

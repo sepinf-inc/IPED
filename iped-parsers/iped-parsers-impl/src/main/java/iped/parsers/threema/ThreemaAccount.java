@@ -22,7 +22,7 @@ public class ThreemaAccount extends ThreemaContact {
     }
 
     public String getTitle() {
-        return "Threema Account: " + getFullId(); //$NON-NLS-1$
+        return "Threema Account: " + getFullId();
     }
 
     public static ThreemaAccount getFromIOSPlist(InputStream is) {

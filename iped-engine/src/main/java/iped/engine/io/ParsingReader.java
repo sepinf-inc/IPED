@@ -184,7 +184,7 @@ public class ParsingReader extends Reader {
 
         @Override
         public Thread newThread(Runnable r) {
-            Thread t = new Thread(r, "ParsingThread-" + i++); //$NON-NLS-1$
+            Thread t = new Thread(r, "ParsingThread-" + i++);
             t.setDaemon(true);
             return t;
         }
@@ -249,7 +249,7 @@ public class ParsingReader extends Reader {
             } catch (CorruptedCarvedException e) {
                 ItemInfo itemInfo = context.get(ItemInfo.class);
                 String filePath = itemInfo.getPath();
-                LOGGER.warn("{} Ignoring corrupted carved file '{}' ({} bytes )\t{}", Thread.currentThread().getName(), //$NON-NLS-1$
+                LOGGER.warn("{} Ignoring corrupted carved file '{}' ({} bytes )\t{}", Thread.currentThread().getName(),
                         filePath, length, e.toString());
                 throwable = e;
                 // e.printStackTrace();
@@ -257,7 +257,7 @@ public class ParsingReader extends Reader {
             } catch (OutOfMemoryError t) {
                 ItemInfo itemInfo = context.get(ItemInfo.class);
                 String filePath = itemInfo.getPath();
-                LOGGER.error("{} OutOfMemory processing '{}' ({} bytes )\t{}", Thread.currentThread().getName(), //$NON-NLS-1$
+                LOGGER.error("{} OutOfMemory processing '{}' ({} bytes )\t{}", Thread.currentThread().getName(),
                         filePath, length, t.toString());
 
             } catch (Throwable t) {
@@ -269,7 +269,7 @@ public class ParsingReader extends Reader {
                 if (!(t instanceof SAXException)) {
                     ItemInfo itemInfo = context.get(ItemInfo.class);
                     String filePath = itemInfo.getPath();
-                    LOGGER.warn("{} Error processing '{}' ({} bytes )\t{}", Thread.currentThread().getName(), filePath, //$NON-NLS-1$
+                    LOGGER.warn("{} Error processing '{}' ({} bytes )\t{}", Thread.currentThread().getName(), filePath,
                             length, t.toString());
                 }
 
@@ -322,7 +322,7 @@ public class ParsingReader extends Reader {
             if (throwable instanceof IOException) {
                 throw (IOException) throwable;
             } else {
-                throw new IOException(throwable); // $NON-NLS-1$
+                throw new IOException(throwable);
             }
         }
 

@@ -1,6 +1,6 @@
 /*
  * Copyright 2012-2014, Luis Filipe da Cruz Nassif
- * 
+ *
  * This file is part of Indexador e Processador de Evidências Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -99,19 +99,19 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
     public static final int maxBookmarkNameLength = 256;
 
     JDialog dialog = new JDialog(App.get());
-    JLabel msg = new JLabel(Messages.getString("BookmarksManager.Dataset")); //$NON-NLS-1$
+    JLabel msg = new JLabel(Messages.getString("BookmarksManager.Dataset"));
     JRadioButton highlighted = new JRadioButton();
     JRadioButton checked = new JRadioButton();
     ButtonGroup group = new ButtonGroup();
     JCheckBox duplicates = new JCheckBox();
-    JButton butAdd = new JButton(Messages.getString("BookmarksManager.Add")); //$NON-NLS-1$
-    JButton butRemove = new JButton(Messages.getString("BookmarksManager.Remove")); //$NON-NLS-1$
-    JButton butEdit = new JButton(Messages.getString("BookmarksManager.Edit")); //$NON-NLS-1$
+    JButton butAdd = new JButton(Messages.getString("BookmarksManager.Add"));
+    JButton butRemove = new JButton(Messages.getString("BookmarksManager.Remove"));
+    JButton butEdit = new JButton(Messages.getString("BookmarksManager.Edit"));
     JTextFieldLimited newBookmark = new JTextFieldLimited();
     JTextArea comments = new JTextArea();
-    JButton butNew = new JButton(Messages.getString("BookmarksManager.New")); //$NON-NLS-1$
-    JButton butUpdateComment = new JButton(Messages.getString("BookmarksManager.Update")); //$NON-NLS-1$
-    JButton butDelete = new JButton(Messages.getString("BookmarksManager.Delete")); //$NON-NLS-1$
+    JButton butNew = new JButton(Messages.getString("BookmarksManager.New"));
+    JButton butUpdateComment = new JButton(Messages.getString("BookmarksManager.Update"));
+    JButton butDelete = new JButton(Messages.getString("BookmarksManager.Delete"));
     DefaultListModel<BookmarkAndKey> listModel = new DefaultListModel<>();
     JList<BookmarkAndKey> list = new JList<>(listModel);
     JScrollPane scrollList = new JScrollPane(list);
@@ -134,34 +134,34 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
     }
 
     public static void updateCounters() {
-        instance.highlighted.setText(Messages.getString("BookmarksManager.Highlighted") + " (" //$NON-NLS-1$ //$NON-NLS-2$
-                + LocalizedFormat.format(App.get().resultsTable.getSelectedRowCount()) + ")"); //$NON-NLS-1$
-        instance.checked.setText(Messages.getString("BookmarksManager.Checked") + " (" //$NON-NLS-1$ //$NON-NLS-2$
-                + LocalizedFormat.format(App.get().appCase.getMultiBookmarks().getTotalChecked()) + ")"); //$NON-NLS-1$
+        instance.highlighted.setText(Messages.getString("BookmarksManager.Highlighted") + " ("
+                + LocalizedFormat.format(App.get().resultsTable.getSelectedRowCount()) + ")");
+        instance.checked.setText(Messages.getString("BookmarksManager.Checked") + " ("
+                + LocalizedFormat.format(App.get().appCase.getMultiBookmarks().getTotalChecked()) + ")");
     }
 
     private BookmarksManager() {
 
-        dialog.setTitle(Messages.getString("BookmarksManager.Title")); //$NON-NLS-1$
+        dialog.setTitle(Messages.getString("BookmarksManager.Title"));
         dialog.setSize(480, 480);
 
         group.add(highlighted);
         group.add(checked);
         highlighted.setSelected(true);
-        duplicates.setText(Messages.getString("BookmarksManager.AddDuplicates")); //$NON-NLS-1$
+        duplicates.setText(Messages.getString("BookmarksManager.AddDuplicates"));
         duplicates.setSelected(false);
 
         updateList();
 
         newBookmark.setLimit(maxBookmarkNameLength);
-        newBookmark.setToolTipText(Messages.getString("BookmarksManager.NewBookmark.Tip")); //$NON-NLS-1$
-        comments.setToolTipText(Messages.getString("BookmarksManager.CommentsTooltip")); //$NON-NLS-1$
-        butUpdateComment.setToolTipText(Messages.getString("BookmarksManager.UpdateTooltip")); //$NON-NLS-1$
-        butNew.setToolTipText(Messages.getString("BookmarksManager.New.Tip")); //$NON-NLS-1$
-        butAdd.setToolTipText(Messages.getString("BookmarksManager.Add.Tip")); //$NON-NLS-1$
-        butRemove.setToolTipText(Messages.getString("BookmarksManager.Remove.Tip")); //$NON-NLS-1$
-        butDelete.setToolTipText(Messages.getString("BookmarksManager.Delete.Tip")); //$NON-NLS-1$
-        butEdit.setToolTipText(Messages.getString("BookmarksManager.Edit.Tip")); //$NON-NLS-1$
+        newBookmark.setToolTipText(Messages.getString("BookmarksManager.NewBookmark.Tip"));
+        comments.setToolTipText(Messages.getString("BookmarksManager.CommentsTooltip"));
+        butUpdateComment.setToolTipText(Messages.getString("BookmarksManager.UpdateTooltip"));
+        butNew.setToolTipText(Messages.getString("BookmarksManager.New.Tip"));
+        butAdd.setToolTipText(Messages.getString("BookmarksManager.Add.Tip"));
+        butRemove.setToolTipText(Messages.getString("BookmarksManager.Remove.Tip"));
+        butDelete.setToolTipText(Messages.getString("BookmarksManager.Delete.Tip"));
+        butEdit.setToolTipText(Messages.getString("BookmarksManager.Edit.Tip"));
 
         JPanel top = new JPanel(new GridLayout(3, 2, 0, 5));
         top.add(msg);
@@ -325,7 +325,7 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
     private void includeDuplicates(ArrayList<IItemId> uniqueSelectedIds) {
 
         ProgressDialog progress = new ProgressDialog(App.get(), null);
-        progress.setNote(Messages.getString("BookmarksManager.SearchingDuplicates")); //$NON-NLS-1$
+        progress.setNote(Messages.getString("BookmarksManager.SearchingDuplicates"));
         try {
             IPEDMultiSource ipedCase = App.get().appCase;
             LeafReader reader = ipedCase.getLeafReader();
@@ -371,7 +371,7 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
 
                 SortedDocValues sdv = reader.getSortedDocValues(BasicProps.HASH);
                 int emptyDataHashOrd = getEmptyDataHashOrd(sdv);
-                int emptyValueOrd = sdv.lookupTerm(new BytesRef("")); //$NON-NLS-1$
+                int emptyValueOrd = sdv.lookupTerm(new BytesRef(""));
                 if (emptyValueOrd < 0) {
                     emptyValueOrd = -1;
                 }
@@ -478,8 +478,8 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
             bookmark(uniqueSelectedIds, bookmarks, insert, evt.getSource() == butNew);
 
         } else if (evt.getSource() == butDelete) {
-            int result = JOptionPane.showConfirmDialog(dialog, Messages.getString("BookmarksManager.ConfirmDelete"), //$NON-NLS-1$
-                    Messages.getString("BookmarksManager.ConfirmDelTitle"), JOptionPane.YES_NO_OPTION); //$NON-NLS-1$
+            int result = JOptionPane.showConfirmDialog(dialog, Messages.getString("BookmarksManager.ConfirmDelete"),
+                    Messages.getString("BookmarksManager.ConfirmDelTitle"), JOptionPane.YES_NO_OPTION);
             if (result == JOptionPane.YES_OPTION) {
                 for (int index : list.getSelectedIndices()) {
                     String bookmark = list.getModel().getElementAt(index).getName();

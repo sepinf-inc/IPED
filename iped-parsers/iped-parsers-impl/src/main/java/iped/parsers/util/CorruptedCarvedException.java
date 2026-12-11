@@ -5,7 +5,7 @@ import org.apache.tika.exception.TikaException;
 public class CorruptedCarvedException extends TikaException {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
 

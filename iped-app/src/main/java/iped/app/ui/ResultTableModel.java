@@ -1,6 +1,6 @@
 /*
  * Copyright 2012-2014, Luis Filipe da Cruz Nassif
- * 
+ *
  * This file is part of Indexador e Processador de Evidências Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -61,18 +61,18 @@ public class ResultTableModel extends AbstractTableModel implements SearchResult
     private static final List<String> basicDateFields = Arrays.asList(IndexItem.ACCESSED, IndexItem.MODIFIED, IndexItem.CREATED, IndexItem.CHANGED);
 
     private static final String lengthField = LocalizedProperties.getLocalizedField(IndexItem.LENGTH);
-    public static String BOOKMARK_COL = Messages.getString("ResultTableModel.bookmark"); //$NON-NLS-1$
-    public static String SCORE_COL = Messages.getString("ResultTableModel.score"); //$NON-NLS-1$
+    public static String BOOKMARK_COL = Messages.getString("ResultTableModel.bookmark");
+    public static String SCORE_COL = Messages.getString("ResultTableModel.score");
 
-    private SimpleDateFormat df = new SimpleDateFormat(Messages.getString("ResultTableModel.DateFormat")); //$NON-NLS-1$
-    private SimpleDateFormat fatAccessedDf = new SimpleDateFormat(Messages.getString("ResultTableModel.FATDateFormat")); //$NON-NLS-1$
-    private DecimalFormat numberFormat = LocalizedFormat.getDecimalInstance("#,###.############"); //$NON-NLS-1$
+    private SimpleDateFormat df = new SimpleDateFormat(Messages.getString("ResultTableModel.DateFormat"));
+    private SimpleDateFormat fatAccessedDf = new SimpleDateFormat(Messages.getString("ResultTableModel.FATDateFormat"));
+    private DecimalFormat numberFormat = LocalizedFormat.getDecimalInstance("#,###.############");
     private Collator collator = Collator.getInstance();
 
     public static String[] fields;
 
     private static int fixedColdWidths[] = { 55, 18 };
-    public static String[] fixedCols = { "", "" }; //$NON-NLS-1$ //$NON-NLS-2$
+    public static String[] fixedCols = { "", "" };
 
     private static String[] columnNames = {};
     private static String[] originalColumnNames = {};
@@ -128,8 +128,8 @@ public class ResultTableModel extends AbstractTableModel implements SearchResult
 
     public ResultTableModel() {
         super();
-        df.setTimeZone(TimeZone.getTimeZone("UTC")); //$NON-NLS-1$
-        fatAccessedDf.setTimeZone(TimeZone.getTimeZone("UTC")); //$NON-NLS-1$
+        df.setTimeZone(TimeZone.getTimeZone("UTC"));
+        fatAccessedDf.setTimeZone(TimeZone.getTimeZone("UTC"));
         collator.setStrength(Collator.PRIMARY);
     }
 
@@ -167,9 +167,9 @@ public class ResultTableModel extends AbstractTableModel implements SearchResult
                 if (col == -1)
                     return;
                 if (mb == -1) {
-                    App.get().resultsTable.getColumnModel().getColumn(col).setHeaderValue(columnNames[i] + " (...)"); //$NON-NLS-1$
+                    App.get().resultsTable.getColumnModel().getColumn(col).setHeaderValue(columnNames[i] + " (...)");
                 } else {
-                    App.get().resultsTable.getColumnModel().getColumn(col).setHeaderValue(columnNames[i] + " (" + LocalizedFormat.format(mb) + "MB)"); //$NON-NLS-1$ //$NON-NLS-2$
+                    App.get().resultsTable.getColumnModel().getColumn(col).setHeaderValue(columnNames[i] + " (" + LocalizedFormat.format(mb) + "MB)");
                 }
             }
         }
@@ -230,7 +230,7 @@ public class ResultTableModel extends AbstractTableModel implements SearchResult
         if (col == 1)
             return app.appCase.getMultiBookmarks().isChecked(app.ipedResult.getItem(row));
 
-        String value = ""; //$NON-NLS-1$
+        String value = "";
 
         IItemId item = App.get().ipedResult.getItem(row);
         int docId = App.get().appCase.getLuceneId(item);
@@ -240,7 +240,7 @@ public class ResultTableModel extends AbstractTableModel implements SearchResult
                 doc = app.appCase.storedFields().document(docId);
             } catch (IOException e) {
                 e.printStackTrace();
-                return Messages.getString("ResultTableModel.Error"); //$NON-NLS-1$
+                return Messages.getString("ResultTableModel.Error");
             }
         }
         lastDocRead = docId;
@@ -313,10 +313,10 @@ public class ResultTableModel extends AbstractTableModel implements SearchResult
                 sb.append(values[i]);
                 if (i != values.length - 1) {
                     if (i == 9) {
-                        sb.append(" ..."); //$NON-NLS-1$
+                        sb.append(" ...");
                         break;
                     }
-                    sb.append(" | "); //$NON-NLS-1$
+                    sb.append(" | ");
                 }
             }
 
@@ -355,7 +355,7 @@ public class ResultTableModel extends AbstractTableModel implements SearchResult
 
         } catch (Exception e) {
             e.printStackTrace();
-            return Messages.getString("ResultTableModel.Error"); //$NON-NLS-1$
+            return Messages.getString("ResultTableModel.Error");
         }
 
         return value;

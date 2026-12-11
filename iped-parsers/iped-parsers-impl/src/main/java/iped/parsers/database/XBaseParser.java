@@ -1,6 +1,6 @@
 /*
  * Copyright 2012-2014, Luis Filipe da Cruz Nassif
- * 
+ *
  * This file is part of Indexador e Processador de Evidências Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -41,8 +41,8 @@ import com.linuxense.javadbf.DBFReader;
  */
 public class XBaseParser extends AbstractParser {
 
-    private static final Set<MediaType> SUPPORTED_TYPES = Collections.singleton(MediaType.application("x-dbf")); //$NON-NLS-1$
-    public static final String DBF_MIME_TYPE = "application/x-dbf"; //$NON-NLS-1$
+    private static final Set<MediaType> SUPPORTED_TYPES = Collections.singleton(MediaType.application("x-dbf"));
+    public static final String DBF_MIME_TYPE = "application/x-dbf";
 
     private static final long serialVersionUID = 5305942120263605439L;
 
@@ -62,9 +62,9 @@ public class XBaseParser extends AbstractParser {
         DBFReader reader = new DBFReader(stream);
 
         for (int i = 0; i < reader.getFieldCount(); i++)
-            xhtml.characters(reader.getField(i).getName() + "\t"); //$NON-NLS-1$
+            xhtml.characters(reader.getField(i).getName() + "\t");
 
-        xhtml.characters("\r\n"); //$NON-NLS-1$
+        xhtml.characters("\r\n");
 
         DateFormat df = DateFormat.getDateInstance(DateFormat.MEDIUM);
 
@@ -73,13 +73,13 @@ public class XBaseParser extends AbstractParser {
             for (int i = 0; i < rowObjects.length; i++) {
                 if (rowObjects[i] != null)
                     if (Date.class.isInstance(rowObjects[i]))
-                        xhtml.characters(df.format(rowObjects[i]) + "\t"); //$NON-NLS-1$
+                        xhtml.characters(df.format(rowObjects[i]) + "\t");
                     else
-                        xhtml.characters(rowObjects[i].toString().trim() + "\t"); //$NON-NLS-1$
+                        xhtml.characters(rowObjects[i].toString().trim() + "\t");
                 else
-                    xhtml.characters("\t"); //$NON-NLS-1$
+                    xhtml.characters("\t");
             }
-            xhtml.characters("\r\n"); //$NON-NLS-1$
+            xhtml.characters("\r\n");
         }
 
         xhtml.endDocument();
@@ -89,12 +89,12 @@ public class XBaseParser extends AbstractParser {
 //    public static void main(String[] args) {
 //
 //        try {
-//            String filepath = "E:/dbfs/x 238459.DBF"; //$NON-NLS-1$
+//            String filepath = "E:/dbfs/x 238459.DBF";
 //            InputStream input = new FileInputStream(filepath);
 //            XBaseParser parser = new XBaseParser();
 //            ParseContext context = new ParseContext();
 //            BodyContentHandler handler = new BodyContentHandler(
-//                    new BufferedWriter(new FileWriter("E:/dbfs/saida.txt"))); //$NON-NLS-1$
+//                    new BufferedWriter(new FileWriter("E:/dbfs/saida.txt")));
 //            Metadata metadata = new Metadata();
 //            context.set(Parser.class, parser);
 //

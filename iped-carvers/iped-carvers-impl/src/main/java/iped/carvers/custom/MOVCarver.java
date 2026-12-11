@@ -16,8 +16,8 @@ import iped.utils.IOUtil;
 
 public class MOVCarver extends AbstractCarver {
 
-    private static final String[] mp4AtomTypes = { "ftyp", "moov", "mdat", "skip", "free", "wide", "pnot", "uuid", //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$ //$NON-NLS-5$ //$NON-NLS-6$ //$NON-NLS-7$ //$NON-NLS-8$
-            "meta", "pict", "PICT", "pdin", "junk" }; //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$ //$NON-NLS-5$
+    private static final String[] mp4AtomTypes = { "ftyp", "moov", "mdat", "skip", "free", "wide", "pnot", "uuid",
+            "meta", "pict", "PICT", "pdin", "junk" };
     private static HashSet<String> atomSet = new HashSet<String>();
 
     static {
@@ -84,7 +84,7 @@ public class MOVCarver extends AbstractCarver {
                 while (i != -1 && (off += i) < data.length)
                     i = is.read(data, off, data.length - off);
 
-                String atomType = new String(data, "windows-1252"); //$NON-NLS-1$
+                String atomType = new String(data, "windows-1252");
                 if (!atomSet.contains(atomType))
                     // EOF
                     break;

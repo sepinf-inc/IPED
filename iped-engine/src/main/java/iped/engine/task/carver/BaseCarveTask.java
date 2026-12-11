@@ -1,6 +1,6 @@
 /*
  * Copyright 2012-2016, Wladimir Leite, Luis Filipe Nassif
- * 
+ *
  * This file is part of Indexador e Processador de Evidências Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -40,10 +40,10 @@ import iped.properties.MediaTypes;
 public abstract class BaseCarveTask extends AbstractTask {
 
     public static MediaType UNALLOCATED_MIMETYPE = MediaTypes.UNALLOCATED;
-    protected static MediaType mtPageFile = MediaType.application("x-pagefile"); //$NON-NLS-1$
-    protected static MediaType mtVolumeShadow = MediaType.application("x-volume-shadow"); //$NON-NLS-1$
+    protected static MediaType mtPageFile = MediaType.application("x-pagefile");
+    protected static MediaType mtVolumeShadow = MediaType.application("x-volume-shadow");
 
-    public static final String FILE_FRAGMENT = "fileFragment"; //$NON-NLS-1$
+    public static final String FILE_FRAGMENT = "fileFragment";
     public static final String NUM_CARVED_AND_FRAGS = "numCarvedAndFrags";
     public static final String NUM_CARVED = "numCarved";
     public static final String CARVED_ID = "carvedId";
@@ -87,7 +87,7 @@ public abstract class BaseCarveTask extends AbstractTask {
     protected Item getOffsetFile(IItem parentEvidence, long off, long len, String name, MediaType mediaType) {
         Item offsetFile = new Item();
         offsetFile.setName(name);
-        offsetFile.setPath(parentEvidence.getPath() + ">>" + name); //$NON-NLS-1$
+        offsetFile.setPath(parentEvidence.getPath() + ">>" + name);
         len = Math.min(len, parentEvidence.getLength() - off);
         offsetFile.setLength(len);
         offsetFile.setSumVolume(false);
@@ -107,7 +107,7 @@ public abstract class BaseCarveTask extends AbstractTask {
     /**
      * Used to clear counters added to extra attributes of parent items, needed when
      * resuming processing, so those counters will start from zero.
-     * 
+     *
      * @param parentFile
      */
     protected void clearExtraAttributes(IItem parentFile) {

@@ -157,7 +157,7 @@ public class ConfigurationManager implements ObjectManager<Configurable<?>> {
     public void removeObject(Configurable<?> aObject) {
         loadedConfigurables.remove(aObject);
     }
-    
+
     public void saveSerializedConfig(File file) throws FileNotFoundException, IOException {
         try(FileOutputStream fos = new FileOutputStream(file);
                 ObjectOutputStream oos = new ObjectOutputStream(fos)){

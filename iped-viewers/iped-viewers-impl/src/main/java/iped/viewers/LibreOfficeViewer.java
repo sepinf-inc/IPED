@@ -96,60 +96,60 @@ public class LibreOfficeViewer extends AbstractViewer {
     private JPanel noaPanel;
     private String nativelib, pathLO;
 
-    private static String userProfileBase = "$SYSUSERCONFIG/.iped/libreoffice6/profile"; //$NON-NLS-1$
-    private static String RESTART_MSG = Messages.getString("LibreOfficeViewer.RestartingViewer"); //$NON-NLS-1$
+    private static String userProfileBase = "$SYSUSERCONFIG/.iped/libreoffice6/profile";
+    private static String RESTART_MSG = Messages.getString("LibreOfficeViewer.RestartingViewer");
     private static int XLS_LENGTH_TO_COPY = 20_000_000;
 
     @Override
     public boolean isSupportedType(String contentType) {
 
-        return contentType.startsWith("application/msword") //$NON-NLS-1$
-                || contentType.equals("application/rtf") //$NON-NLS-1$
-                || contentType.startsWith("application/vnd.ms-word") //$NON-NLS-1$
-                || contentType.startsWith("application/vnd.openxmlformats-officedocument") //$NON-NLS-1$
-                || contentType.startsWith("application/vnd.oasis.opendocument") //$NON-NLS-1$
-                || contentType.startsWith("application/vnd.sun.xml") //$NON-NLS-1$
-                || contentType.startsWith("application/vnd.stardivision") //$NON-NLS-1$
+        return contentType.startsWith("application/msword")
+                || contentType.equals("application/rtf")
+                || contentType.startsWith("application/vnd.ms-word")
+                || contentType.startsWith("application/vnd.openxmlformats-officedocument")
+                || contentType.startsWith("application/vnd.oasis.opendocument")
+                || contentType.startsWith("application/vnd.sun.xml")
+                || contentType.startsWith("application/vnd.stardivision")
                 // contentType.startsWith("application/vnd.ms-works") ||
                 // contentType.startsWith("application/x-tika-msoffice") ||
                 // || contentType.startsWith("application/x-tika-ooxml")
                 // types commented below are rendered by ImageViewer:
                 // || contentType.startsWith("image/")
-                // || contentType.equals("image/emf") //$NON-NLS-1$
-                // || contentType.equals("image/vnd.adobe.photoshop") //$NON-NLS-1$
-                // || contentType.equals("image/x-portable-bitmap") //$NON-NLS-1$
-                // || contentType.equals("image/wmf") //$NON-NLS-1$
-                // || contentType.equals("image/svg+xml") //$NON-NLS-1$
-                || contentType.startsWith("application/x-tika-ooxml-protected") //$NON-NLS-1$
-                || contentType.equals("application/vnd.visio") //$NON-NLS-1$
-                || contentType.equals("application/x-mspublisher") //$NON-NLS-1$
-                || contentType.equals("application/postscript") //$NON-NLS-1$
-                || contentType.equals("application/x-dbf") //$NON-NLS-1$
-                || contentType.equals("text/csv") //$NON-NLS-1$
-                || contentType.equals("image/x-pcx") //$NON-NLS-1$
-                || contentType.equals("image/vnd.dxf") //$NON-NLS-1$
-                || contentType.equals("image/cdr") //$NON-NLS-1$
-                || contentType.equals("application/coreldraw") //$NON-NLS-1$
-                || contentType.equals("application/x-vnd.corel.zcf.draw.document+zip") //$NON-NLS-1$
+                // || contentType.equals("image/emf")
+                // || contentType.equals("image/vnd.adobe.photoshop")
+                // || contentType.equals("image/x-portable-bitmap")
+                // || contentType.equals("image/wmf")
+                // || contentType.equals("image/svg+xml")
+                || contentType.startsWith("application/x-tika-ooxml-protected")
+                || contentType.equals("application/vnd.visio")
+                || contentType.equals("application/x-mspublisher")
+                || contentType.equals("application/postscript")
+                || contentType.equals("application/x-dbf")
+                || contentType.equals("text/csv")
+                || contentType.equals("image/x-pcx")
+                || contentType.equals("image/vnd.dxf")
+                || contentType.equals("image/cdr")
+                || contentType.equals("application/coreldraw")
+                || contentType.equals("application/x-vnd.corel.zcf.draw.document+zip")
                 || isSpreadSheet(contentType) || isPresentation(contentType);
 
     }
 
     public boolean isPresentation(String contentType) {
-        return contentType.startsWith("application/vnd.ms-powerpoint") //$NON-NLS-1$
-                || contentType.startsWith("application/vnd.openxmlformats-officedocument.presentationml"); //$NON-NLS-1$
+        return contentType.startsWith("application/vnd.ms-powerpoint")
+                || contentType.startsWith("application/vnd.openxmlformats-officedocument.presentationml");
     }
 
     public boolean isSpreadSheet(String contentType) {
-        return contentType.startsWith("application/vnd.ms-excel") //$NON-NLS-1$
-                || contentType.startsWith("application/x-tika-msworks-spreadsheet") //$NON-NLS-1$
-                || contentType.startsWith("application/vnd.openxmlformats-officedocument.spreadsheetml") //$NON-NLS-1$
-                || contentType.startsWith("application/vnd.oasis.opendocument.spreadsheet"); //$NON-NLS-1$
+        return contentType.startsWith("application/vnd.ms-excel")
+                || contentType.startsWith("application/x-tika-msworks-spreadsheet")
+                || contentType.startsWith("application/vnd.openxmlformats-officedocument.spreadsheetml")
+                || contentType.startsWith("application/vnd.oasis.opendocument.spreadsheet");
     }
 
     @Override
     public String getName() {
-        return "Office"; //$NON-NLS-1$
+        return "Office";
     }
 
     public LibreOfficeViewer(String nativelib, String pathLO) {
@@ -167,7 +167,7 @@ public class LibreOfficeViewer extends AbstractViewer {
         edtMonitor = monitorEventThreadBlocking();
 
         try {
-            blankDoc = File.createTempFile("iped", ".doc"); //$NON-NLS-1$ //$NON-NLS-2$
+            blankDoc = File.createTempFile("iped", ".doc");
             blankDoc.deleteOnExit();
             document = officeApplication.getDocumentService().constructNewHiddenDocument(IDocument.WRITER);
             document.getPersistenceService().store(blankDoc.getAbsolutePath());
@@ -205,16 +205,16 @@ public class LibreOfficeViewer extends AbstractViewer {
                 // the programs opened externally, as setting the environment variable would
                 options.add("-env:" + VCL_PLUGIN_VAR + "=gen");
             }
-            String prefix = ""; //$NON-NLS-1$
-            if (pathLO.toLowerCase().contains("libre")) { //$NON-NLS-1$
-                prefix = "-"; //$NON-NLS-1$
+            String prefix = "";
+            if (pathLO.toLowerCase().contains("libre")) {
+                prefix = "-";
             }
-            options.add(prefix + "-invisible"); //$NON-NLS-1$
-            options.add(prefix + "-nologo"); //$NON-NLS-1$
-            options.add(prefix + "-nodefault"); //$NON-NLS-1$
-            options.add(prefix + "-norestore"); //$NON-NLS-1$
-            options.add(prefix + "-nocrashreport"); //$NON-NLS-1$
-            options.add(prefix + "-nolockcheck"); //$NON-NLS-1$
+            options.add(prefix + "-invisible");
+            options.add(prefix + "-nologo");
+            options.add(prefix + "-nodefault");
+            options.add(prefix + "-norestore");
+            options.add(prefix + "-nocrashreport");
+            options.add(prefix + "-nolockcheck");
 
             configuration.put(IOfficeApplication.APPLICATION_ARGUMENTS_KEY, options.toArray(new String[0]));
 
@@ -223,7 +223,7 @@ public class LibreOfficeViewer extends AbstractViewer {
             officeApplication.activate();
             officeApplication.getDesktopService().addDocumentListener(new DocumentAdapter());
 
-            LOGGER.info("LibreOffice running."); //$NON-NLS-1$
+            LOGGER.info("LibreOffice running.");
 
         } catch (Exception e1) {
             String msg = e1.toString().toLowerCase();
@@ -264,7 +264,7 @@ public class LibreOfficeViewer extends AbstractViewer {
             SwingUtilities.invokeAndWait(new Runnable() {
                 @Override
                 public void run() {
-                    LOGGER.info("Constructing LibreOffice frame..."); //$NON-NLS-1$
+                    LOGGER.info("Constructing LibreOffice frame...");
                     if (SystemUtils.IS_OS_WINDOWS) {
                         File msvcr100 = new File(nativelib, "64bit/msvcr100.dll");
                         System.load(msvcr100.getAbsolutePath());
@@ -287,7 +287,7 @@ public class LibreOfficeViewer extends AbstractViewer {
 
                     try {
                         officeFrame = officeApplication.getDesktopService().constructNewOfficeFrame(nat);
-                        LOGGER.info("LibreOffice frame ok"); //$NON-NLS-1$
+                        LOGGER.info("LibreOffice frame ok");
 
                     } catch (DesktopException e1) {
                         e1.printStackTrace();
@@ -318,7 +318,7 @@ public class LibreOfficeViewer extends AbstractViewer {
 
     @Override
     public void loadFile(IStreamSource content, Set<String> highlightTerms) {
-        loadFile(content, "", highlightTerms); //$NON-NLS-1$
+        loadFile(content, "", highlightTerms);
     }
 
     @Override
@@ -413,7 +413,7 @@ public class LibreOfficeViewer extends AbstractViewer {
                     LOGGER.info(e.toString());
                     LOGGER.debug("", e);
 
-                    if (e.toString().contains("Document not found")) { //$NON-NLS-1$
+                    if (e.toString().contains("Document not found")) {
                         noaPanel.setVisible(false);
 
                     } else if (!restartCalled && file == lastFile) {
@@ -461,7 +461,7 @@ public class LibreOfficeViewer extends AbstractViewer {
                     }
 
                     if (blocked && lastFile != null) {
-                        LOGGER.info("UI freeze detected! Restarting viewer..."); //$NON-NLS-1$
+                        LOGGER.info("UI freeze detected! Restarting viewer...");
                         synchronized (startLOLock) {
                             restartLO();
                         }
@@ -479,14 +479,14 @@ public class LibreOfficeViewer extends AbstractViewer {
     }
 
     private void restartLO() {
-        LOGGER.info("Restarting LibreOffice..."); //$NON-NLS-1$
+        LOGGER.info("Restarting LibreOffice...");
         restartCalled = true;
 
         ProcessUtil.killProcess("soffice.bin", "--accept=pipe");
         /*
          * try { officeApplication.dispose();
          * officeApplication.getDesktopService().terminate();
-         * 
+         *
          * } catch (NOAException | OfficeApplicationException e1) {
          * e1.printStackTrace(); }
          */
@@ -508,23 +508,23 @@ public class LibreOfficeViewer extends AbstractViewer {
         startLO();
         constructLOFrame();
 
-        LOGGER.info("LibreOffice restarted."); //$NON-NLS-1$
+        LOGGER.info("LibreOffice restarted.");
     }
 
     private volatile File tempFile = null;
 
     private void preventPPSPlay() {
         String name = lastFile.getName().toLowerCase();
-        if (name.endsWith(".pps")) { //$NON-NLS-1$
-            copyToTempFile(".ppt"); //$NON-NLS-1$
-        } else if (name.endsWith(".ppsx")) { //$NON-NLS-1$
+        if (name.endsWith(".pps")) {
+            copyToTempFile(".ppt");
+        } else if (name.endsWith(".ppsx")) {
             copyToTempFile(".pptx");
             convertToPPTX();
         }
     }
 
     private void copySpreadsheetToHighlight() {
-        copyToTempFile(".tmp"); //$NON-NLS-1$
+        copyToTempFile(".tmp");
     }
 
     private void copyToTempFile(String ext) {
@@ -533,7 +533,7 @@ public class LibreOfficeViewer extends AbstractViewer {
                 if (tempFile != null) {
                     tempFile.delete();
                 }
-                tempFile = File.createTempFile("iped-", ext); //$NON-NLS-1$
+                tempFile = File.createTempFile("iped-", ext);
                 tempFile.deleteOnExit();
                 IOUtil.copyFile(lastFile, tempFile);
                 lastFile = tempFile;
@@ -676,8 +676,8 @@ public class LibreOfficeViewer extends AbstractViewer {
                         if (range != null) {
                             XPropertySet xPropertySet = UnoRuntime.queryInterface(XPropertySet.class,
                                     range.getXTextRange());
-                            xPropertySet.setPropertyValue("CharBackColor", 0xFFFF00); //$NON-NLS-1$
-                            xPropertySet.setPropertyValue("CharColor", 0x000000); //$NON-NLS-1$
+                            xPropertySet.setPropertyValue("CharBackColor", 0xFFFF00);
+                            xPropertySet.setPropertyValue("CharColor", 0x000000);
                             hits.add(range);
                             totalHits++;
                             if (totalHits == 1) {
@@ -697,14 +697,14 @@ public class LibreOfficeViewer extends AbstractViewer {
                                 spreadsheets.getByName(sheetName));
                         XProtectable protectable = UnoRuntime.queryInterface(XProtectable.class, sheet);
                         if (protectable.isProtected()) {
-                            LOGGER.info("Protected sheet: {}", sheetName); //$NON-NLS-1$
+                            LOGGER.info("Protected sheet: {}", sheetName);
                         }
                         // protectable.unprotect("");
                         XSearchable xSearchable = UnoRuntime.queryInterface(XSearchable.class, sheet);
                         XSearchDescriptor xSearchDesc = xSearchable.createSearchDescriptor();
                         xSearchDesc.setSearchString(term);
-                        xSearchDesc.setPropertyValue("SearchCaseSensitive", Boolean.FALSE); //$NON-NLS-1$
-                        xSearchDesc.setPropertyValue("SearchWords", Boolean.FALSE); //$NON-NLS-1$
+                        xSearchDesc.setPropertyValue("SearchCaseSensitive", Boolean.FALSE);
+                        xSearchDesc.setPropertyValue("SearchWords", Boolean.FALSE);
 
                         XIndexAccess xIndexAccess = xSearchable.findAll(xSearchDesc);
                         if (xIndexAccess != null) {
@@ -713,7 +713,7 @@ public class LibreOfficeViewer extends AbstractViewer {
                                 Any any = (Any) xIndexAccess.getByIndex(i);
                                 XCellRange xCellRange = UnoRuntime.queryInterface(XCellRange.class, any);
                                 XPropertySet xPropertySet = UnoRuntime.queryInterface(XPropertySet.class, xCellRange);
-                                xPropertySet.setPropertyValue("CellBackColor", 0xFFFF00); //$NON-NLS-1$
+                                xPropertySet.setPropertyValue("CellBackColor", 0xFFFF00);
 
                                 for (int ri = 0; true; ri++) {
                                     boolean riOutBound = false;
@@ -752,9 +752,9 @@ public class LibreOfficeViewer extends AbstractViewer {
                                                     // xPropertySet.getPropertySetInfo().getProperties())
                                                     // System.out.println(prop.Name
                                                     // + " " + prop.toString());
-                                                    xPropertySet.setPropertyValue("CharColor", 0xFF0000); //$NON-NLS-1$
-                                                    xPropertySet.setPropertyValue("CharWeight", FontWeight.ULTRABOLD); //$NON-NLS-1$
-                                                    xPropertySet.setPropertyValue("CharUnderline", FontUnderline.BOLD); //$NON-NLS-1$
+                                                    xPropertySet.setPropertyValue("CharColor", 0xFF0000);
+                                                    xPropertySet.setPropertyValue("CharWeight", FontWeight.ULTRABOLD);
+                                                    xPropertySet.setPropertyValue("CharUnderline", FontUnderline.BOLD);
                                                 }
                                             }
 
@@ -803,13 +803,13 @@ public class LibreOfficeViewer extends AbstractViewer {
                         }
                         XSearchDescriptor xSearchDesc = xSearchable.createSearchDescriptor();
                         xSearchDesc.setSearchString(term);
-                        xSearchDesc.setPropertyValue("SearchCaseSensitive", Boolean.FALSE); //$NON-NLS-1$
-                        xSearchDesc.setPropertyValue("SearchWords", Boolean.FALSE); //$NON-NLS-1$
-                        xSearchDesc.setPropertyValue("SearchBackwards", Boolean.FALSE); //$NON-NLS-1$
+                        xSearchDesc.setPropertyValue("SearchCaseSensitive", Boolean.FALSE);
+                        xSearchDesc.setPropertyValue("SearchWords", Boolean.FALSE);
+                        xSearchDesc.setPropertyValue("SearchBackwards", Boolean.FALSE);
 
                         XIndexAccess xIndexAccess = xSearchable.findAll(xSearchDesc);
 
-                        String preText = ""; //$NON-NLS-1$
+                        String preText = "";
                         if (xIndexAccess != null) {
                             for (int i = 0; i < xIndexAccess.getCount(); i++) {
                                 Proxy any = (Proxy) xIndexAccess.getByIndex(i);
@@ -833,9 +833,9 @@ public class LibreOfficeViewer extends AbstractViewer {
                                         XPropertySet xPropertySet = UnoRuntime.queryInterface(XPropertySet.class,
                                                 xTextCursor);
                                         if (xPropertySet != null) {
-                                            xPropertySet.setPropertyValue("CharColor", 0xFF0000); //$NON-NLS-1$
-                                            xPropertySet.setPropertyValue("CharWeight", FontWeight.ULTRABOLD); //$NON-NLS-1$
-                                            xPropertySet.setPropertyValue("CharUnderline", FontUnderline.BOLD); //$NON-NLS-1$
+                                            xPropertySet.setPropertyValue("CharColor", 0xFF0000);
+                                            xPropertySet.setPropertyValue("CharWeight", FontWeight.ULTRABOLD);
+                                            xPropertySet.setPropertyValue("CharUnderline", FontUnderline.BOLD);
                                         }
 
                                     }
@@ -863,7 +863,7 @@ public class LibreOfficeViewer extends AbstractViewer {
             }
 
         } catch (Exception e) {
-            LOGGER.info("Error/Highlight interrupted"); //$NON-NLS-1$
+            LOGGER.info("Error/Highlight interrupted");
             // e.printStackTrace();
         }
     }
@@ -930,7 +930,7 @@ public class LibreOfficeViewer extends AbstractViewer {
 
                 } catch (Exception e) {
                     // e.printStackTrace();
-                    LOGGER.info("Error scrolling to hit"); //$NON-NLS-1$
+                    LOGGER.info("Error scrolling to hit");
                 }
 
             }

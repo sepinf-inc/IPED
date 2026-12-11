@@ -29,8 +29,8 @@ import iped.search.IMultiSearchResult;
 
 public class MetadataSearch extends MetadataSearchable {
     public static final String EVENT_SEPARATOR = Pattern.quote(IndexItem.EVENT_SEPARATOR);
-    public static final String RANGE_SEPARATOR = Messages.getString("MetadataPanel.RangeSeparator"); //$NON-NLS-1$
-    public static final String MONEY_FIELD = RegexTask.REGEX_PREFIX + "MONEY"; //$NON-NLS-1$
+    public static final String RANGE_SEPARATOR = Messages.getString("MetadataPanel.RangeSeparator");
+    public static final String MONEY_FIELD = RegexTask.REGEX_PREFIX + "MONEY";
 
     volatile boolean logScale = false;
     volatile boolean noRanges = false;

@@ -53,7 +53,7 @@ import iped.utils.IOUtil;
 @SuppressWarnings("serial")
 public class SQLite3DBParser extends AbstractDBParser {
 
-    protected static final String SQLITE_CLASS_NAME = "org.sqlite.JDBC"; //$NON-NLS-1$
+    protected static final String SQLITE_CLASS_NAME = "org.sqlite.JDBC";
 
     /**
      *
@@ -125,11 +125,11 @@ public class SQLite3DBParser extends AbstractDBParser {
     private static File exportWalLog(File dbFile, ParseContext context, TemporaryResources tmp) {
         return exportRelatedFile(dbFile, "-wal", context, tmp);
     }
-    
+
     private static File exportRollbackJournal(File dbFile, ParseContext context, TemporaryResources tmp) {
         return exportRelatedFile(dbFile, "-journal", context, tmp);
     }
-    
+
     private static File exportRelatedFile(File theFile, String suffix, ParseContext context, TemporaryResources tmp) {
         IItemSearcher searcher = context.get(IItemSearcher.class);
         if (searcher != null) {
@@ -169,11 +169,11 @@ public class SQLite3DBParser extends AbstractDBParser {
     @Override
     protected String getConnectionString(InputStream stream, Metadata metadata, ParseContext context)
             throws IOException {
-        throw new RuntimeException("Not Implemented"); //$NON-NLS-1$
+        throw new RuntimeException("Not Implemented");
     }
 
     protected String getConnectionString(File dbFile) throws IOException {
-        return "jdbc:sqlite:" + dbFile.getAbsolutePath(); //$NON-NLS-1$
+        return "jdbc:sqlite:" + dbFile.getAbsolutePath();
     }
 
     @Override
@@ -189,7 +189,7 @@ public class SQLite3DBParser extends AbstractDBParser {
         Statement st = null;
         try {
             st = connection.createStatement();
-            String sql = "SELECT name FROM sqlite_master WHERE type='table'"; //$NON-NLS-1$
+            String sql = "SELECT name FROM sqlite_master WHERE type='table'";
             ResultSet rs = st.executeQuery(sql);
 
             while (rs.next()) {
@@ -237,7 +237,7 @@ public class SQLite3DBParser extends AbstractDBParser {
         }
         return result;
     }
-    
+
     public static int getIntIfExists(ResultSet rs, String col) throws SQLException {
         int colIdx;
         int result = 0;

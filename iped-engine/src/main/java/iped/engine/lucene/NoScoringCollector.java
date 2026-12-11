@@ -19,7 +19,7 @@ import iped.engine.search.LuceneSearchResult;
 /**
  * Fast collector that do not compute scores, for cases with dozens of millions
  * of items
- * 
+ *
  * @author Nassif
  *
  */

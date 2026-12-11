@@ -51,9 +51,9 @@ import iped.properties.ExtraProperties;
 
 public class RegexTask extends AbstractTask {
 
-    public static final String REGEX_PREFIX = "Regex:"; //$NON-NLS-1$
+    public static final String REGEX_PREFIX = "Regex:";
 
-    private static final String KEYWORDS_NAME = "KEYWORDS"; //$NON-NLS-1$
+    private static final String KEYWORDS_NAME = "KEYWORDS";
 
     private static final int MAX_RESULTS = 50000; // OOME protection for files with tons of hits
 
@@ -99,7 +99,7 @@ public class RegexTask extends AbstractTask {
     static class Regex implements Serializable {
 
         /**
-         * 
+         *
          */
         private static final long serialVersionUID = 1L;
 
@@ -209,7 +209,7 @@ public class RegexTask extends AbstractTask {
                     automatonList.add(regex.automaton);
                 }
                 Automaton automata = BasicOperations.union(automatonList);
-                regexFull = new Regex("FULL", automata); //$NON-NLS-1$
+                regexFull = new Regex("FULL", automata);
                 logger.info("Created the unique automaton for all regexes.");
 
                 // matching only uses the RunAutomaton, free the automata graphs
@@ -323,7 +323,7 @@ public class RegexTask extends AbstractTask {
         }
 
         processRegex(evidence, new StringReader(evidence.getName()));
-        
+
         processRegex(evidence, getExtraAttributeReader(evidence));
     }
 

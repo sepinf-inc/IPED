@@ -1,6 +1,6 @@
 /*
  * Copyright 2012-2014, Luis Filipe da Cruz Nassif
- * 
+ *
  * This file is part of Indexador e Processador de Evidências Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -52,7 +52,7 @@ import iped.utils.EmptyInputStream;
  * RAR file parser. No support for Rar5 format as of 2020-10-11 because of
  * junrar limitation. Currently this parser is disabled and SevenZipParser
  * handles RAR files.
- * 
+ *
  * @author Nassif
  *
  */
@@ -60,7 +60,7 @@ public class RARParser extends AbstractParser {
 
     private static final long serialVersionUID = 6157727985054451501L;
     private static final Set<MediaType> SUPPORTED_TYPES = Collections
-            .singleton(MediaType.application("x-rar-compressed")); //$NON-NLS-1$
+            .singleton(MediaType.application("x-rar-compressed"));
 
     @Override
     public Set<MediaType> getSupportedTypes(ParseContext arg0) {
@@ -121,7 +121,7 @@ public class RARParser extends AbstractParser {
             } while (header != null && !Thread.currentThread().isInterrupted());
 
         } catch (RarException | InterruptedException e) {
-            throw new TikaException("RARParser Exception", e); //$NON-NLS-1$
+            throw new TikaException("RARParser Exception", e);
 
         } finally {
             if (rar != null)
@@ -146,15 +146,15 @@ public class RARParser extends AbstractParser {
 
             Metadata entrydata = new Metadata();
             if (header.isDirectory())
-                entrydata.set(ExtraProperties.EMBEDDED_FOLDER, "true"); //$NON-NLS-1$
-            
-            entrydata.set(TikaCoreProperties.RESOURCE_NAME_KEY, header.getFileNameString().replace("\\", "/")); //$NON-NLS-1$ //$NON-NLS-2$
+                entrydata.set(ExtraProperties.EMBEDDED_FOLDER, "true");
+
+            entrydata.set(TikaCoreProperties.RESOURCE_NAME_KEY, header.getFileNameString().replace("\\", "/"));
             entrydata.set(TikaCoreProperties.CREATED, header.getCTime());
             entrydata.set(TikaCoreProperties.MODIFIED, header.getMTime());
             entrydata.set(ExtraProperties.ACCESSED, header.getATime());
             entrydata.set(ExtraProperties.ITEM_VIRTUAL_ID, header.getFileNameString());
             entrydata.set(ExtraProperties.PARENT_VIRTUAL_ID, parent);
-            
+
             if (extractor.shouldParseEmbedded(entrydata))
                 extractor.parseEmbedded(subFile, handler, entrydata, true);
 

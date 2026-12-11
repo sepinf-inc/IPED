@@ -37,7 +37,7 @@ public class EDBParserTest {
         }
     }
 
-    
+
     @Test
     public void testEDBParser() throws IOException, SAXException, TikaException {
         Metadata metadata = new Metadata();

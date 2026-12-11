@@ -1,6 +1,6 @@
 /*
  * Copyright 2012-2015, Luis Filipe da Cruz Nassif
- * 
+ *
  * This file is part of Indexador e Processador de Evidências Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -98,7 +98,7 @@ public abstract class DataSourceReader implements Closeable {
 
     /**
      * Lê a fonte de dados informada considerando a evidencia passada como parent.
-     * 
+     *
      * @param datasource
      *            Fonte de dados que será processada/lida.
      * @param parent

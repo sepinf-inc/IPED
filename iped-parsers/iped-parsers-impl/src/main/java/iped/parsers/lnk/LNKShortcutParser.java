@@ -1,6 +1,6 @@
 /*
  * Copyright 2015-2015, Gabriel Francisco
- * 
+ *
  * This file is part of Indexador e Processador de Evidencias Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -62,7 +62,7 @@ import iped.utils.DateUtil;
  * (Windows Shortcut File LNK)
  * https://github.com/libyal/libfwsi/blob/master/documentation/Windows%20Shell%20Item%20format.asciidoc#extension_block_0xbeef0017
  * (Windows Shell Item Format)
- * 
+ *
  * @author Gabriel
  */
 public class LNKShortcutParser extends AbstractParser {
@@ -95,8 +95,8 @@ public class LNKShortcutParser extends AbstractParser {
     public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
 
-        final DateFormat df = new SimpleDateFormat(Messages.getString("LNKShortcutParser.DateFormat")); //$NON-NLS-1$
-        df.setTimeZone(TimeZone.getTimeZone("GMT+0")); //$NON-NLS-1$
+        final DateFormat df = new SimpleDateFormat(Messages.getString("LNKShortcutParser.DateFormat"));
+        df.setTimeZone(TimeZone.getTimeZone("GMT+0"));
 
         metadata.set(HttpHeaders.CONTENT_TYPE, LNK_MEDIA_TYPE.toString());
         metadata.remove(TikaCoreProperties.RESOURCE_NAME_KEY);
@@ -104,19 +104,19 @@ public class LNKShortcutParser extends AbstractParser {
         XHTMLContentHandler xhtml = new XHTMLContentHandler(handler, metadata);
         xhtml.startDocument();
 
-        xhtml.startElement("head"); //$NON-NLS-1$
-        xhtml.startElement("style"); //$NON-NLS-1$
+        xhtml.startElement("head");
+        xhtml.startElement("style");
         xhtml.characters(
-                "table {border-collapse: collapse; font-size:11pt; font-family: arial, verdana, sans-serif; width:100%; word-break: break-all; word-wrap: break-word; align:center; } table.t {margin-bottom:20px;} td { padding: 2px; } th {background-color:#D7D7D7; border: 1px solid black; padding: 3px; text-align: left; font-weight: normal;} td.a {background-color:#FFFFFF; border: 1px solid black; text-align:left; width:240px; } td.b {background-color:#FFFFFF; border: 1px solid black; text-align:left;} td.s1 {font-size:10pt; background-color:#F2F2F2; width:170px; border: 1px solid black; text-align:left;} td.s2 {font-size:10pt; background-color:#F2F2F2; border: 1px solid black; text-align:left;}"); //$NON-NLS-1$
+                "table {border-collapse: collapse; font-size:11pt; font-family: arial, verdana, sans-serif; width:100%; word-break: break-all; word-wrap: break-word; align:center; } table.t {margin-bottom:20px;} td { padding: 2px; } th {background-color:#D7D7D7; border: 1px solid black; padding: 3px; text-align: left; font-weight: normal;} td.a {background-color:#FFFFFF; border: 1px solid black; text-align:left; width:240px; } td.b {background-color:#FFFFFF; border: 1px solid black; text-align:left;} td.s1 {font-size:10pt; background-color:#F2F2F2; width:170px; border: 1px solid black; text-align:left;} td.s2 {font-size:10pt; background-color:#F2F2F2; border: 1px solid black; text-align:left;}");
         // xhtml.characters("img.hex
         // {content:url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABYAAAAVCAMAAAB1/u6nAAAAXVBMVEX+/v4zNDV+fn62trb4+Pju7u79/f3v7+/8/Pzw8PD7+/vx8fHt7e309PTz8/P5+fny8vL6+vrs7Oz39/f29vavr6+IiIjU1NTi4uKbm5uqqqqLi4ukpKSRkZGXl5f9/FtxAAAACXBIWXMAAAsTAAALEwEAmpwYAAAAB3RJTUUH3wcIDCwkVACGvgAAAJRJREFUGNNtzNsOgyAQBNBZpfeqtIgCCv//mWVqfNE9yexMSBStCu3scODmFt7gxHj4q6I+3xUe6alISB9FwjrIMDBS1cMxrFiNGMOw9rEiOnGOYXGxI+LIr2Uctzv+T0TppOsYFhe7oPTS9wxrHwXZirUMf7JtsRn5pchYHooF000xYboo6nN4n4QJjQ/fg+AbNKofIFYRhWhhphkAAAAASUVORK5CYII=');}
         // ");
-        xhtml.characters("textarea {readonly: readonly; height: 60px; width: 100%; resize: none;}"); //$NON-NLS-1$
-        xhtml.endElement("style"); //$NON-NLS-1$
-        xhtml.endElement("head"); //$NON-NLS-1$
+        xhtml.characters("textarea {readonly: readonly; height: 60px; width: 100%; resize: none;}");
+        xhtml.endElement("style");
+        xhtml.endElement("head");
         xhtml.newline();
 
-        xhtml.startElement("body"); //$NON-NLS-1$
+        xhtml.startElement("body");
 
         try {
             LNKShortcut lnkObj = LNKParser.parseFromStream(stream);
@@ -145,9 +145,9 @@ public class LNKShortcutParser extends AbstractParser {
                 showLinkTracker(lnkObj, df, xhtml);
 
         } catch (Exception e) {
-            throw new TikaException("LNKShortcutParser Exception. " + e.toString(), e); //$NON-NLS-1$
+            throw new TikaException("LNKShortcutParser Exception. " + e.toString(), e);
         }
-        xhtml.endElement("body"); //$NON-NLS-1$
+        xhtml.endElement("body");
         xhtml.endDocument();
     }
 
@@ -268,11 +268,11 @@ public class LNKShortcutParser extends AbstractParser {
 
     /**
      * Looks up items using a relative path specified in a LNK shortcut object.
-     * 
+     *
      * <br/>
      * It constructs an absolute target path by normalizing the the parent directory
      * of {@code lnkItem}'s path combined with the LNK relative path.
-     * 
+     *
      * <br/>
      * In the end it is checked if results path exactly matches with the constructed
      * absolute path.
@@ -299,7 +299,7 @@ public class LNKShortcutParser extends AbstractParser {
      * Attempts to find the file targeted by the LNK object ({@code lnkObj}) within
      * the case. Identification primarily relies on the NTFS file reference (MFT
      * entry index and sequence number) obtained from the {@code lnkObj}.
-     * 
+     *
      * <br/>
      * A file is considered the target if its NTFS file reference matches that from
      * the {@code lnkObj}, and, additionally, the creation timestamp of the target
@@ -453,180 +453,180 @@ public class LNKShortcutParser extends AbstractParser {
     }
 
     private void showHeader(LNKShortcut lnkObj, DateFormat df, XHTMLContentHandler xhtml) throws Exception {
-        xhtml.startElement("table", "class", "t"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-        addRowHeader(xhtml, Messages.getString("LNKShortcutParser.FileHeader")); //$NON-NLS-1$
-        addRow(xhtml, Messages.getString("LNKShortcutParser.Created"), lnkObj.getCreateDate(df), "a", "b"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-        addRow(xhtml, Messages.getString("LNKShortcutParser.Accessed"), lnkObj.getAccessDate(df), "a", "b"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-        addRow(xhtml, Messages.getString("LNKShortcutParser.Modified"), lnkObj.getModifiedDate(df), "a", "b"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-        addRow(xhtml, Messages.getString("LNKShortcutParser.TargetSize"), //$NON-NLS-1$
-                String.format("%,d bytes", lnkObj.getFileSize()), "a", "b"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+        xhtml.startElement("table", "class", "t");
+        addRowHeader(xhtml, Messages.getString("LNKShortcutParser.FileHeader"));
+        addRow(xhtml, Messages.getString("LNKShortcutParser.Created"), lnkObj.getCreateDate(df), "a", "b");
+        addRow(xhtml, Messages.getString("LNKShortcutParser.Accessed"), lnkObj.getAccessDate(df), "a", "b");
+        addRow(xhtml, Messages.getString("LNKShortcutParser.Modified"), lnkObj.getModifiedDate(df), "a", "b");
+        addRow(xhtml, Messages.getString("LNKShortcutParser.TargetSize"),
+                String.format("%,d bytes", lnkObj.getFileSize()), "a", "b");
         int flAtt = lnkObj.getFileAttributeFlags();
         String strFlAtt = LNKShortcut.getFileAttributeFlagStr(flAtt);
-        addRow(xhtml, Messages.getString("LNKShortcutParser.TargetAttr"), strFlAtt + String.format(" (0x%08x)", flAtt), //$NON-NLS-1$ //$NON-NLS-2$
-                "a", "b"); //$NON-NLS-1$ //$NON-NLS-2$
+        addRow(xhtml, Messages.getString("LNKShortcutParser.TargetAttr"), strFlAtt + String.format(" (0x%08x)", flAtt),
+                "a", "b");
         int dataLnkFlags = lnkObj.getDataLinkFlags();
         String strDataFlag = LNKShortcut.getDataFlagStr(dataLnkFlags);
-        addRow(xhtml, Messages.getString("LNKShortcutParser.LinkAttr"), //$NON-NLS-1$
-                strDataFlag + String.format(" (0x%08x)", dataLnkFlags), "a", "b"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-        addRow(xhtml, Messages.getString("LNKShortcutParser.IconIndex"), String.valueOf(lnkObj.getIconIndex()), "a", //$NON-NLS-1$ //$NON-NLS-2$
-                "b"); //$NON-NLS-1$
-        addRow(xhtml, Messages.getString("LNKShortcutParser.WindowAttr"), String.valueOf(lnkObj.getShowWindow()), "a", //$NON-NLS-1$ //$NON-NLS-2$
-                "b"); //$NON-NLS-1$
-        addRow(xhtml, Messages.getString("LNKShortcutParser.HotKey"), String.valueOf(lnkObj.getHotKey()), "a", "b"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-        xhtml.endElement("table"); //$NON-NLS-1$
+        addRow(xhtml, Messages.getString("LNKShortcutParser.LinkAttr"),
+                strDataFlag + String.format(" (0x%08x)", dataLnkFlags), "a", "b");
+        addRow(xhtml, Messages.getString("LNKShortcutParser.IconIndex"), String.valueOf(lnkObj.getIconIndex()), "a",
+                "b");
+        addRow(xhtml, Messages.getString("LNKShortcutParser.WindowAttr"), String.valueOf(lnkObj.getShowWindow()), "a",
+                "b");
+        addRow(xhtml, Messages.getString("LNKShortcutParser.HotKey"), String.valueOf(lnkObj.getHotKey()), "a", "b");
+        xhtml.endElement("table");
     }
 
     private void showDataStrings(LNKShortcut lnkObj, DateFormat df, XHTMLContentHandler xhtml) throws Exception {
-        xhtml.startElement("table", "class", "t"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-        addRowHeader(xhtml, Messages.getString("LNKShortcutParser.DataStrings") + lnkObj.getStringDataFlags() + ")"); //$NON-NLS-1$//$NON-NLS-2$
-        addRow(xhtml, Messages.getString("LNKShortcutParser.Description"), lnkObj.getDescription(), "a", "b"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-        addRow(xhtml, Messages.getString("LNKShortcutParser.RelativePath"), lnkObj.getRelativePath(), "a", "b"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-        addRow(xhtml, Messages.getString("LNKShortcutParser.WorkingDir"), lnkObj.getWorkingDir(), "a", "b"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-        addRow(xhtml, Messages.getString("LNKShortcutParser.CmdLineArgs"), lnkObj.getCommandLineArgs(), "a", "b"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-        addRow(xhtml, Messages.getString("LNKShortcutParser.IconLocation"), lnkObj.getIconLocation(), "a", "b"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-        xhtml.endElement("table"); //$NON-NLS-1$
+        xhtml.startElement("table", "class", "t");
+        addRowHeader(xhtml, Messages.getString("LNKShortcutParser.DataStrings") + lnkObj.getStringDataFlags() + ")");
+        addRow(xhtml, Messages.getString("LNKShortcutParser.Description"), lnkObj.getDescription(), "a", "b");
+        addRow(xhtml, Messages.getString("LNKShortcutParser.RelativePath"), lnkObj.getRelativePath(), "a", "b");
+        addRow(xhtml, Messages.getString("LNKShortcutParser.WorkingDir"), lnkObj.getWorkingDir(), "a", "b");
+        addRow(xhtml, Messages.getString("LNKShortcutParser.CmdLineArgs"), lnkObj.getCommandLineArgs(), "a", "b");
+        addRow(xhtml, Messages.getString("LNKShortcutParser.IconLocation"), lnkObj.getIconLocation(), "a", "b");
+        xhtml.endElement("table");
     }
 
     private void showLinkTracker(LNKShortcut lnkObj, DateFormat df, XHTMLContentHandler xhtml) throws Exception {
         LNKLinkTracker lnkTracker = lnkObj.getLinkTracker();
         if (lnkTracker != null) {
-            xhtml.startElement("table", "class", "t"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-            addRowHeader(xhtml, Messages.getString("LNKShortcutParser.DistributedLinkTrackProps")); //$NON-NLS-1$
-            addRow(xhtml, Messages.getString("LNKShortcutParser.MachineId"), lnkTracker.getMachineId(), "a", "b"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-            addRow(xhtml, Messages.getString("LNKShortcutParser.DroidVolId"), lnkTracker.getDroidVolumeId(), "a", "b"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-            addRow(xhtml, Messages.getString("LNKShortcutParser.DroidFileId"), lnkTracker.getDroidFileId(), "a", "b"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-            addRow(xhtml, Messages.getString("LNKShortcutParser.BirthDroidVolId"), lnkTracker.getBirthDroidVolumeId(), //$NON-NLS-1$
-                    "a", "b"); //$NON-NLS-1$ //$NON-NLS-2$
-            addRow(xhtml, Messages.getString("LNKShortcutParser.BirthDroidFileId"), lnkTracker.getBirthDroidFileId(), //$NON-NLS-1$
-                    "a", "b"); //$NON-NLS-1$ //$NON-NLS-2$
-            xhtml.endElement("table"); //$NON-NLS-1$
+            xhtml.startElement("table", "class", "t");
+            addRowHeader(xhtml, Messages.getString("LNKShortcutParser.DistributedLinkTrackProps"));
+            addRow(xhtml, Messages.getString("LNKShortcutParser.MachineId"), lnkTracker.getMachineId(), "a", "b");
+            addRow(xhtml, Messages.getString("LNKShortcutParser.DroidVolId"), lnkTracker.getDroidVolumeId(), "a", "b");
+            addRow(xhtml, Messages.getString("LNKShortcutParser.DroidFileId"), lnkTracker.getDroidFileId(), "a", "b");
+            addRow(xhtml, Messages.getString("LNKShortcutParser.BirthDroidVolId"), lnkTracker.getBirthDroidVolumeId(),
+                    "a", "b");
+            addRow(xhtml, Messages.getString("LNKShortcutParser.BirthDroidFileId"), lnkTracker.getBirthDroidFileId(),
+                    "a", "b");
+            xhtml.endElement("table");
         }
     }
 
     private void showTargetIDList(LNKShortcut lnkObj, DateFormat df, XHTMLContentHandler xhtml) throws Exception {
-        xhtml.startElement("table", "class", "t"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-        addRowHeader(xhtml, Messages.getString("LNKShortcutParser.LinkTargetID")); //$NON-NLS-1$
+        xhtml.startElement("table", "class", "t");
+        addRowHeader(xhtml, Messages.getString("LNKShortcutParser.LinkTargetID"));
         List<LNKShellItem> lstTarget = lnkObj.getShellTargetIDList();
         for (int i = 0; i < lstTarget.size(); i++) {
             LNKShellItem lnkShell = (LNKShellItem) lstTarget.get(i);
             if (lnkShell.hasFileEntry()) {
                 LNKShellItemFileEntry fEntry = lnkShell.getFileEntry();
 
-                xhtml.startElement("tr"); //$NON-NLS-1$
-                xhtml.startElement("td", "class", "a"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+                xhtml.startElement("tr");
+                xhtml.startElement("td", "class", "a");
                 xhtml.characters(lnkShell.getName());
-                xhtml.endElement("td"); //$NON-NLS-1$
-                xhtml.startElement("td", "class", "b"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-                xhtml.startElement("table"); //$NON-NLS-1$
+                xhtml.endElement("td");
+                xhtml.startElement("td", "class", "b");
+                xhtml.startElement("table");
                 if (fEntry.isDirectory()) {
-                    addRow(xhtml, Messages.getString("LNKShortcutParser.EntryType"), //$NON-NLS-1$
-                            Messages.getString("LNKShortcutParser.Directory"), "s1", "s2"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+                    addRow(xhtml, Messages.getString("LNKShortcutParser.EntryType"),
+                            Messages.getString("LNKShortcutParser.Directory"), "s1", "s2");
                 } else if (fEntry.isFile()) {
-                    addRow(xhtml, Messages.getString("LNKShortcutParser.EntryType"), //$NON-NLS-1$
-                            Messages.getString("LNKShortcutParser.File"), "s1", "s2"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+                    addRow(xhtml, Messages.getString("LNKShortcutParser.EntryType"),
+                            Messages.getString("LNKShortcutParser.File"), "s1", "s2");
                 }
                 int flAtt = fEntry.getFileAttributeFlags();
                 String strFlAtt = LNKShortcut.getFileAttributeFlagStr(flAtt);
-                addRow(xhtml, Messages.getString("LNKShortcutParser.FileAttr"), //$NON-NLS-1$
-                        strFlAtt + String.format(" (0x%08x)", flAtt), "s1", "s2"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-                addRow(xhtml, Messages.getString("LNKShortcutParser.PrimaryName"), fEntry.getPrimaryName(), "s1", "s2"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+                addRow(xhtml, Messages.getString("LNKShortcutParser.FileAttr"),
+                        strFlAtt + String.format(" (0x%08x)", flAtt), "s1", "s2");
+                addRow(xhtml, Messages.getString("LNKShortcutParser.PrimaryName"), fEntry.getPrimaryName(), "s1", "s2");
                 if (fEntry.getFileSize() > 0) {
-                    addRow(xhtml, Messages.getString("LNKShortcutParser.Size"), //$NON-NLS-1$
-                            String.format("%,d bytes", fEntry.getFileSize()), "s1", "s2"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+                    addRow(xhtml, Messages.getString("LNKShortcutParser.Size"),
+                            String.format("%,d bytes", fEntry.getFileSize()), "s1", "s2");
                 }
-                addRow(xhtml, Messages.getString("LNKShortcutParser.LastMod"), fEntry.getModifiedDate(df), "s1", "s2"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-                addRow(xhtml, Messages.getString("LNKShortcutParser.Extensions"), fEntry.getExtensionsSig(), "s1", //$NON-NLS-1$ //$NON-NLS-2$
-                        "s2"); //$NON-NLS-1$
-                addRow(xhtml, Messages.getString("LNKShortcutParser.Created"), fEntry.getCreateDate(df), "s1", "s2"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-                addRow(xhtml, Messages.getString("LNKShortcutParser.Accessed"), fEntry.getAccessDate(df), "s1", "s2"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-                addRow(xhtml, Messages.getString("LNKShortcutParser.SecondaryName"), fEntry.getSecondaryName(), "s1", //$NON-NLS-1$ //$NON-NLS-2$
-                        "s2"); //$NON-NLS-1$
-                addRow(xhtml, Messages.getString("LNKShortcutParser.LocalizedNames"), fEntry.getLocalizedNames(), "s1", //$NON-NLS-1$ //$NON-NLS-2$
-                        "s2"); //$NON-NLS-1$
-                addRow(xhtml, Messages.getString("LNKShortcutParser.NtfsRef"), fEntry.getNtfsRef(), "s1", "s2"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-                addRow(xhtml, Messages.getString("LNKShortcutParser.UnknownData"), fEntry.getUnknown(), "s1", "s2"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+                addRow(xhtml, Messages.getString("LNKShortcutParser.LastMod"), fEntry.getModifiedDate(df), "s1", "s2");
+                addRow(xhtml, Messages.getString("LNKShortcutParser.Extensions"), fEntry.getExtensionsSig(), "s1",
+                        "s2");
+                addRow(xhtml, Messages.getString("LNKShortcutParser.Created"), fEntry.getCreateDate(df), "s1", "s2");
+                addRow(xhtml, Messages.getString("LNKShortcutParser.Accessed"), fEntry.getAccessDate(df), "s1", "s2");
+                addRow(xhtml, Messages.getString("LNKShortcutParser.SecondaryName"), fEntry.getSecondaryName(), "s1",
+                        "s2");
+                addRow(xhtml, Messages.getString("LNKShortcutParser.LocalizedNames"), fEntry.getLocalizedNames(), "s1",
+                        "s2");
+                addRow(xhtml, Messages.getString("LNKShortcutParser.NtfsRef"), fEntry.getNtfsRef(), "s1", "s2");
+                addRow(xhtml, Messages.getString("LNKShortcutParser.UnknownData"), fEntry.getUnknown(), "s1", "s2");
 
-                xhtml.endElement("table"); //$NON-NLS-1$
-                xhtml.endElement("td"); //$NON-NLS-1$
-                xhtml.endElement("tr"); //$NON-NLS-1$
+                xhtml.endElement("table");
+                xhtml.endElement("td");
+                xhtml.endElement("tr");
                 xhtml.newline();
 
             } else if (lnkShell.hasNetworkLocation()) {
                 LNKShellItemNetwork netLoc = lnkShell.getNetworkLocation();
-                xhtml.startElement("tr"); //$NON-NLS-1$
-                xhtml.startElement("td", "class", "a"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+                xhtml.startElement("tr");
+                xhtml.startElement("td", "class", "a");
                 xhtml.characters(lnkShell.getName());
-                xhtml.endElement("td"); //$NON-NLS-1$
-                xhtml.startElement("td", "class", "b"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-                xhtml.startElement("table"); //$NON-NLS-1$
+                xhtml.endElement("td");
+                xhtml.startElement("td", "class", "b");
+                xhtml.startElement("table");
 
-                addRow(xhtml, Messages.getString("LNKShortcutParser.NetItemType"), netLoc.getTypeStr(), "s1", "s2"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-                addRow(xhtml, Messages.getString("LNKShortcutParser.NetItemName"), netLoc.getLocation(), "s1", "s2"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-                addRow(xhtml, Messages.getString("LNKShortcutParser.NetDescription"), netLoc.getDescription(), "s1", //$NON-NLS-1$ //$NON-NLS-2$
-                        "s2"); //$NON-NLS-1$
-                addRow(xhtml, Messages.getString("LNKShortcutParser.NetComments"), netLoc.getComments(), "s1", "s2"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+                addRow(xhtml, Messages.getString("LNKShortcutParser.NetItemType"), netLoc.getTypeStr(), "s1", "s2");
+                addRow(xhtml, Messages.getString("LNKShortcutParser.NetItemName"), netLoc.getLocation(), "s1", "s2");
+                addRow(xhtml, Messages.getString("LNKShortcutParser.NetDescription"), netLoc.getDescription(), "s1",
+                        "s2");
+                addRow(xhtml, Messages.getString("LNKShortcutParser.NetComments"), netLoc.getComments(), "s1", "s2");
 
-                xhtml.endElement("table"); //$NON-NLS-1$
-                xhtml.endElement("td"); //$NON-NLS-1$
-                xhtml.endElement("tr"); //$NON-NLS-1$
+                xhtml.endElement("table");
+                xhtml.endElement("td");
+                xhtml.endElement("tr");
                 xhtml.newline();
             } else {
-                xhtml.startElement("tr"); //$NON-NLS-1$
-                xhtml.startElement("td", "class", "a"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+                xhtml.startElement("tr");
+                xhtml.startElement("td", "class", "a");
                 xhtml.characters(lnkShell.getName());
                 if (lnkShell.isUnparsed()) {
-                    xhtml.startElement("p", "align", "center"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-                    xhtml.characters(Messages.getString("LNKShortcutParser.DataNotDecoded")); //$NON-NLS-1$
-                    xhtml.endElement("p"); //$NON-NLS-1$
+                    xhtml.startElement("p", "align", "center");
+                    xhtml.characters(Messages.getString("LNKShortcutParser.DataNotDecoded"));
+                    xhtml.endElement("p");
                 }
-                xhtml.endElement("td"); //$NON-NLS-1$
-                xhtml.startElement("td", "class", "b"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+                xhtml.endElement("td");
+                xhtml.startElement("td", "class", "b");
                 List<String> lstTmp = lnkShell.getListValues();
                 for (int j = 0; j < lstTmp.size(); j++) {
                     if (lnkShell.isUnparsed()) {
-                        xhtml.startElement("textarea", "readonly", "readonly"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+                        xhtml.startElement("textarea", "readonly", "readonly");
                         xhtml.characters(lstTmp.get(j));
-                        xhtml.endElement("textarea"); //$NON-NLS-1$
+                        xhtml.endElement("textarea");
                     } else {
                         xhtml.characters(lstTmp.get(j));
                     }
-                    xhtml.startElement("br"); //$NON-NLS-1$
+                    xhtml.startElement("br");
                 }
-                xhtml.endElement("td"); //$NON-NLS-1$
-                xhtml.endElement("tr"); //$NON-NLS-1$
+                xhtml.endElement("td");
+                xhtml.endElement("tr");
                 xhtml.newline();
             }
         }
-        xhtml.endElement("table"); //$NON-NLS-1$
+        xhtml.endElement("table");
     }
 
     private void showLinkLocation(LNKShortcut lnkObj, DateFormat df, XHTMLContentHandler xhtml) throws Exception {
         LNKLinkLocation objItem = lnkObj.getLinkLocation();
         if (objItem != null) {
-            xhtml.startElement("table", "class", "t"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-            addRowHeader(xhtml, Messages.getString("LNKShortcutParser.LinkLocationInfo")); //$NON-NLS-1$
-            addRow(xhtml, Messages.getString("LNKShortcutParser.DriveType"), objItem.getDriveTypeStr(), "a", "b"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-            addRow(xhtml, Messages.getString("LNKShortcutParser.DriveSerial"), objItem.getDriveSerial(), "a", "b"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-            addRow(xhtml, Messages.getString("LNKShortcutParser.VolumeLabel"), objItem.getVolumeLabel(), "a", "b"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-            addRow(xhtml, Messages.getString("LNKShortcutParser.VolumeLabelUnicode"), objItem.getVolumeLabelUnicode(), //$NON-NLS-1$
-                    "a", "b"); //$NON-NLS-1$ //$NON-NLS-2$
-            addRow(xhtml, Messages.getString("LNKShortcutParser.LocalPath"), objItem.getLocalPath(), "a", "b"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-            addRow(xhtml, Messages.getString("LNKShortcutParser.CommonPath"), objItem.getCommonPath(), "a", "b"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-            addRow(xhtml, Messages.getString("LNKShortcutParser.LocalPathUnicode"), objItem.getLocalPathUnicode(), "a", //$NON-NLS-1$ //$NON-NLS-2$
-                    "b"); //$NON-NLS-1$
-            addRow(xhtml, Messages.getString("LNKShortcutParser.CommonPathUnicode"), objItem.getCommonPathUnicode(), //$NON-NLS-1$
-                    "a", "b"); //$NON-NLS-1$ //$NON-NLS-2$
-            addRow(xhtml, Messages.getString("LNKShortcutParser.NetDeviceName"), objItem.getNetDevName(), "a", "b"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-            addRow(xhtml, Messages.getString("LNKShortcutParser.NetDevNameUnicode"), objItem.getNetDevNameUnicode(), //$NON-NLS-1$
-                    "a", "b"); //$NON-NLS-1$ //$NON-NLS-2$
-            addRow(xhtml, Messages.getString("LNKShortcutParser.NetShare"), objItem.getNetShare(), "a", "b"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-            addRow(xhtml, Messages.getString("LNKShortcutParser.NetShareUnicode"), objItem.getNetShareUnicode(), "a", //$NON-NLS-1$ //$NON-NLS-2$
-                    "b"); //$NON-NLS-1$
-            addRow(xhtml, Messages.getString("LNKShortcutParser.NetProviderType"), //$NON-NLS-1$
-                    String.format(" (0x%08x)", objItem.getNetProviderType()), "a", "b"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-            addRow(xhtml, Messages.getString("LNKShortcutParser.LocationFlags"), //$NON-NLS-1$
-                    String.format(" (0x%08x)", objItem.getFlagsLocation()), "a", "b"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-            xhtml.endElement("table"); //$NON-NLS-1$
+            xhtml.startElement("table", "class", "t");
+            addRowHeader(xhtml, Messages.getString("LNKShortcutParser.LinkLocationInfo"));
+            addRow(xhtml, Messages.getString("LNKShortcutParser.DriveType"), objItem.getDriveTypeStr(), "a", "b");
+            addRow(xhtml, Messages.getString("LNKShortcutParser.DriveSerial"), objItem.getDriveSerial(), "a", "b");
+            addRow(xhtml, Messages.getString("LNKShortcutParser.VolumeLabel"), objItem.getVolumeLabel(), "a", "b");
+            addRow(xhtml, Messages.getString("LNKShortcutParser.VolumeLabelUnicode"), objItem.getVolumeLabelUnicode(),
+                    "a", "b");
+            addRow(xhtml, Messages.getString("LNKShortcutParser.LocalPath"), objItem.getLocalPath(), "a", "b");
+            addRow(xhtml, Messages.getString("LNKShortcutParser.CommonPath"), objItem.getCommonPath(), "a", "b");
+            addRow(xhtml, Messages.getString("LNKShortcutParser.LocalPathUnicode"), objItem.getLocalPathUnicode(), "a",
+                    "b");
+            addRow(xhtml, Messages.getString("LNKShortcutParser.CommonPathUnicode"), objItem.getCommonPathUnicode(),
+                    "a", "b");
+            addRow(xhtml, Messages.getString("LNKShortcutParser.NetDeviceName"), objItem.getNetDevName(), "a", "b");
+            addRow(xhtml, Messages.getString("LNKShortcutParser.NetDevNameUnicode"), objItem.getNetDevNameUnicode(),
+                    "a", "b");
+            addRow(xhtml, Messages.getString("LNKShortcutParser.NetShare"), objItem.getNetShare(), "a", "b");
+            addRow(xhtml, Messages.getString("LNKShortcutParser.NetShareUnicode"), objItem.getNetShareUnicode(), "a",
+                    "b");
+            addRow(xhtml, Messages.getString("LNKShortcutParser.NetProviderType"),
+                    String.format(" (0x%08x)", objItem.getNetProviderType()), "a", "b");
+            addRow(xhtml, Messages.getString("LNKShortcutParser.LocationFlags"),
+                    String.format(" (0x%08x)", objItem.getFlagsLocation()), "a", "b");
+            xhtml.endElement("table");
         }
     }
 
@@ -634,23 +634,23 @@ public class LNKShortcutParser extends AbstractParser {
             String classVl) throws Exception {
         if (nmStr == null || vlStr == null || classNm == null || classVl == null)
             return;
-        xhtml.startElement("tr"); //$NON-NLS-1$
-        xhtml.startElement("td", "class", classNm); //$NON-NLS-1$ //$NON-NLS-2$
+        xhtml.startElement("tr");
+        xhtml.startElement("td", "class", classNm);
         xhtml.characters(nmStr);
-        xhtml.endElement("td"); //$NON-NLS-1$
-        xhtml.startElement("td", "class", classVl); //$NON-NLS-1$ //$NON-NLS-2$
+        xhtml.endElement("td");
+        xhtml.startElement("td", "class", classVl);
         xhtml.characters(vlStr);
-        xhtml.endElement("td"); //$NON-NLS-1$
-        xhtml.endElement("tr"); //$NON-NLS-1$
+        xhtml.endElement("td");
+        xhtml.endElement("tr");
         xhtml.newline();
     }
 
     private static final void addRowHeader(XHTMLContentHandler xhtml, String nmStr) throws Exception {
-        xhtml.startElement("tr"); //$NON-NLS-1$
-        xhtml.startElement("th", "colspan", "2"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+        xhtml.startElement("tr");
+        xhtml.startElement("th", "colspan", "2");
         xhtml.characters(nmStr);
-        xhtml.endElement("th"); //$NON-NLS-1$
-        xhtml.endElement("tr"); //$NON-NLS-1$
+        xhtml.endElement("th");
+        xhtml.endElement("tr");
         xhtml.newline();
     }
 }

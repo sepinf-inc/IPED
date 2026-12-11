@@ -74,11 +74,11 @@ import iped.utils.IOUtil;
 
 /**
  * Extract OFX info to xls file
- * 
+ *
  * @author guilherme.dutra
- * 
+ *
  *         Reference: http://moneymvps.org/faq/article/8.aspx
- * 
+ *
  **/
 
 public class OFXParser extends AbstractParser {
@@ -1209,7 +1209,7 @@ public class OFXParser extends AbstractParser {
             writer = new BufferedWriter(new OutputStreamWriter(bos, cs));
             String line = null;
             while ((line = reader.readLine()) != null) {
-                // Replace non-escaped ampersands 
+                // Replace non-escaped ampersands
                 line = line.replaceAll("&(?![A-Za-z]+;|#[0-9]+;|#x[0-9a-fA-F]+;)", "&amp;");
 
                 // Replace common non-standard transaction types (see #2430)

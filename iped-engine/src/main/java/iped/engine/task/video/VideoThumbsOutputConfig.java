@@ -6,7 +6,7 @@ import iped.engine.config.VideoThumbsConfig;
 
 /*
  * Copyright 2015-2015, Wladimir Leite
- * 
+ *
  * This file is part of Indexador e Processador de Evidencias Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -87,17 +87,17 @@ public class VideoThumbsOutputConfig {
 
     public String toString() {
         StringBuilder builder = new StringBuilder();
-        builder.append("VideoThumbsOutputConfig [imageFile="); //$NON-NLS-1$
+        builder.append("VideoThumbsOutputConfig [imageFile=");
         builder.append(outFile);
-        builder.append(", thumbSize="); //$NON-NLS-1$
+        builder.append(", thumbSize=");
         builder.append(getThumbSize());
-        builder.append(", rows="); //$NON-NLS-1$
+        builder.append(", rows=");
         builder.append(rows);
-        builder.append(", columns="); //$NON-NLS-1$
+        builder.append(", columns=");
         builder.append(columns);
-        builder.append(", border="); //$NON-NLS-1$
+        builder.append(", border=");
         builder.append(border);
-        builder.append("]"); //$NON-NLS-1$
+        builder.append("]");
         return builder.toString();
     }
 }

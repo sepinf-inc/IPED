@@ -54,11 +54,11 @@ public class IndexTask extends AbstractTask {
 
     private static Logger LOGGER = LoggerFactory.getLogger(IndexTask.class);
 
-    public static final String TEXT_SIZE = "textSize"; //$NON-NLS-1$
+    public static final String TEXT_SIZE = "textSize";
     public static final String TEXT_SPLITTED = "textSplitted";
     public static final String FRAG_NUM = "fragNum";
     public static final String FRAG_PARENT_ID = "fragParentId";
-    public static final String extraAttrFilename = "extraAttributes.dat"; //$NON-NLS-1$
+    public static final String extraAttrFilename = "extraAttributes.dat";
 
     private static final AtomicBoolean finished = new AtomicBoolean();
     private static final AtomicBoolean lastIDLoaded = new AtomicBoolean();
@@ -93,7 +93,7 @@ public class IndexTask extends AbstractTask {
         }
         item.setIdInDataSource(null);
         item.setInputStreamFactory(null);
-        item.setExtraAttribute(IndexItem.TREENODE, "true"); //$NON-NLS-1$
+        item.setExtraAttribute(IndexItem.TREENODE, "true");
         item.getCategorySet().clear();
     }
 
@@ -124,7 +124,7 @@ public class IndexTask extends AbstractTask {
                     || !BaseCarveTask.UNALLOCATED_MIMETYPE.equals(evidence.getMediaType()))) {
                 textReader = evidence.getTextReader();
                 if (textReader == null) {
-                    LOGGER.warn("Null Text reader, creating a new one for {}", evidence.getPath()); //$NON-NLS-1$
+                    LOGGER.warn("Null Text reader, creating a new one for {}", evidence.getPath());
                     try {
                         TikaInputStream tis = evidence.getTikaStream();
                         Metadata metadata = getMetadata(evidence);
@@ -133,7 +133,7 @@ public class IndexTask extends AbstractTask {
                         ((ParsingReader) textReader).startBackgroundParsing();
 
                     } catch (IOException e) {
-                        LOGGER.warn("{} Error opening: {} {}", Thread.currentThread().getName(), evidence.getPath(), //$NON-NLS-1$
+                        LOGGER.warn("{} Error opening: {} {}", Thread.currentThread().getName(), evidence.getPath(),
                                 e.toString());
                     }
                 }
@@ -141,7 +141,7 @@ public class IndexTask extends AbstractTask {
         }
 
         if (textReader == null)
-            textReader = new StringReader(""); //$NON-NLS-1$
+            textReader = new StringReader("");
 
         FragmentingReader fragReader = new FragmentingReader(textReader, indexConfig.getTextSplitSize(),
                 indexConfig.getTextOverlapSize());
@@ -151,7 +151,7 @@ public class IndexTask extends AbstractTask {
         } catch (IOException e) {
             if (IOUtil.isDiskFull(e))
                 throw new IPEDException(
-                        "Not enough space for the index on " + worker.manager.getIndexTemp().getAbsolutePath()); //$NON-NLS-1$
+                        "Not enough space for the index on " + worker.manager.getIndexTemp().getAbsolutePath());
             else
                 throw e;
         } finally {
@@ -203,7 +203,7 @@ public class IndexTask extends AbstractTask {
                     if (hasMoreContentFrags) {
                         if (++numFrags > 1) {
                             stats.incSplits();
-                            LOGGER.info("{} Splitting text of {}", Thread.currentThread().getName(), item.getPath()); //$NON-NLS-1$
+                            LOGGER.info("{} Splitting text of {}", Thread.currentThread().getName(), item.getPath());
                         }
                         // child (content) document
                         Document doc = new Document();
@@ -222,7 +222,7 @@ public class IndexTask extends AbstractTask {
                         return doc;
                     }
                 }
-                
+
             };
         }
 
@@ -252,7 +252,7 @@ public class IndexTask extends AbstractTask {
 
     @Override
     public void init(ConfigurationManager configurationManager) throws Exception {
-        
+
         indexConfig = configurationManager.findObject(IndexTaskConfig.class);
 
         CmdLineArgs args = (CmdLineArgs) caseData.getCaseObject(CmdLineArgs.class.getName());
@@ -263,7 +263,7 @@ public class IndexTask extends AbstractTask {
             }
         }
 
-        IndexItem.loadMetadataTypes(new File(output, "conf")); //$NON-NLS-1$
+        IndexItem.loadMetadataTypes(new File(output, "conf"));
         loadExtraAttributes();
 
         this.autoParser = new StandardParser();
@@ -275,12 +275,12 @@ public class IndexTask extends AbstractTask {
 
         if (!finished.getAndSet(true)) {
             saveExtraAttributes(output);
-            IndexItem.saveMetadataTypes(new File(output, "conf")); //$NON-NLS-1$
+            IndexItem.saveMetadataTypes(new File(output, "conf"));
         }
     }
 
     public static void saveExtraAttributes(File output) throws IOException {
-        File extraAttributtesFile = new File(output, "data/" + extraAttrFilename); //$NON-NLS-1$
+        File extraAttributtesFile = new File(output, "data/" + extraAttrFilename);
         Set<String> extraAttr = Item.getAllExtraAttributes();
         Util.writeObject(extraAttr, extraAttributtesFile.getAbsolutePath());
         Util.fsync(extraAttributtesFile.toPath());
@@ -288,7 +288,7 @@ public class IndexTask extends AbstractTask {
 
     private void loadExtraAttributes() throws ClassNotFoundException, IOException {
 
-        File extraAttributtesFile = new File(output, "data/" + extraAttrFilename); //$NON-NLS-1$
+        File extraAttributtesFile = new File(output, "data/" + extraAttrFilename);
         if (extraAttributtesFile.exists()) {
             Set<String> extraAttributes = (Set<String>) Util.readObject(extraAttributtesFile.getAbsolutePath());
             Item.getAllExtraAttributes().addAll(extraAttributes);

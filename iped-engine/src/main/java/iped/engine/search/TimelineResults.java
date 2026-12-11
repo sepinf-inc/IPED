@@ -149,7 +149,7 @@ public class TimelineResults {
 
         /**
          * This is not thread-safe.
-         * 
+         *
          * @return
          * @throws IOException
          */
@@ -163,7 +163,7 @@ public class TimelineResults {
 
         /**
          * This is not thread-safe.
-         * 
+         *
          * @return
          * @throws IOException
          */

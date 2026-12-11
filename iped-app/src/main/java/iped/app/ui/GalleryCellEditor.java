@@ -1,6 +1,6 @@
 /*
  * Copyright 2012-2014, Luis Filipe da Cruz Nassif
- * 
+ *
  * This file is part of Indexador e Processador de Evidências Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -89,7 +89,7 @@ public class GalleryCellEditor extends AbstractCellEditor implements TableCellEd
     @Override
     public Component getTableCellEditorComponent(JTable table, Object value, boolean isSelected, int row, int col) {
 
-        table.putClientProperty("terminateEditOnFocusLost", true); //$NON-NLS-1$
+        table.putClientProperty("terminateEditOnFocusLost", true);
 
         GalleryValue cellValue = (GalleryValue) value;
         if (cellValue.id == null) {

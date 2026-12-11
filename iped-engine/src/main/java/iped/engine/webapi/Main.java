@@ -22,7 +22,7 @@ public class Main {
     /**
      * Starts Grizzly HTTP server exposing JAX-RS resources defined in this
      * application.
-     * 
+     *
      * @return Grizzly HTTP server.
      * @throws IOException
      * @throws ParseException
@@ -59,7 +59,7 @@ public class Main {
 
     /**
      * Main method.
-     * 
+     *
      * @param args
      * @throws IOException
      */

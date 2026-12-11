@@ -9,7 +9,7 @@ import java.text.MessageFormat;
 
 public class Messages {
 
-    private static final String BUNDLE_NAME = "iped-parsers-messages"; //$NON-NLS-1$
+    private static final String BUNDLE_NAME = "iped-parsers-messages";
 
     private static ResourceBundle RESOURCE_BUNDLE;
 
@@ -34,5 +34,5 @@ public class Messages {
         if (args != null)
             value = MessageFormat.format(value, args);
         return value;
-    }    
+    }
 }

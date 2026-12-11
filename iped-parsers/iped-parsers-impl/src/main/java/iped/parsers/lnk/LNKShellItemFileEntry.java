@@ -31,7 +31,7 @@ public class LNKShellItemFileEntry {
         if (extensionSigs == null)
             extensionSigs = new StringBuffer(extensionSig);
         else {
-            extensionSigs.append(", "); //$NON-NLS-1$
+            extensionSigs.append(", ");
             extensionSigs.append(extensionSig);
         }
     }
@@ -134,7 +134,7 @@ public class LNKShellItemFileEntry {
         if (localizedNames == null)
             localizedNames = new StringBuffer(localizedName);
         else {
-            localizedNames.append(", "); //$NON-NLS-1$
+            localizedNames.append(", ");
             localizedNames.append(localizedName);
         }
     }
@@ -172,7 +172,7 @@ public class LNKShellItemFileEntry {
         if (hours > 23 || minutes > 59 || seconds > 59)
             return LNKShortcut.DATA_NAO_SETADA;
 
-        Calendar calendar = new GregorianCalendar(TimeZone.getTimeZone("GMT+0")); //$NON-NLS-1$
+        Calendar calendar = new GregorianCalendar(TimeZone.getTimeZone("GMT+0"));
         calendar.set(year, month, day, hours, minutes, seconds);
 
         return df.format(calendar.getTime());

@@ -63,7 +63,7 @@ public class SkypeSqliteV12 implements SkypeStorage {
             return conn;
         } else {
             try {
-                this.conn = DriverManager.getConnection("jdbc:sqlite:" + mainDb.getAbsolutePath()); //$NON-NLS-1$
+                this.conn = DriverManager.getConnection("jdbc:sqlite:" + mainDb.getAbsolutePath());
                 return conn;
 
             } catch (SQLException ex) {
@@ -73,8 +73,8 @@ public class SkypeSqliteV12 implements SkypeStorage {
         }
     }
 
-    public static final String SELECT_SKYPENAME = "select nsp_data from internaldata where nsp_pk = 'Cpriv_prefs_v2'"; //$NON-NLS-1$
-    public static final String SELECT_ACCOUNT = "SELECT * from profilecachev8 where nsp_pk like '%%' "; //$NON-NLS-1$
+    public static final String SELECT_SKYPENAME = "select nsp_data from internaldata where nsp_pk = 'Cpriv_prefs_v2'";
+    public static final String SELECT_ACCOUNT = "SELECT * from profilecachev8 where nsp_pk like '%%' ";
 
     public void carregaSkypeName() {
         try (Statement stmt = getConnection().createStatement()) {
@@ -83,7 +83,7 @@ public class SkypeSqliteV12 implements SkypeStorage {
 
             JSONObject json = (JSONObject) jp.parse(rs.getString("nsp_data"));
             json = (JSONObject) json.get("value");
-            skypeName = (String) json.get("skypeName"); //$NON-NLS-1$
+            skypeName = (String) json.get("skypeName");
             rs.close();
 
             rs = stmt.executeQuery(SkypeSqliteV12.SELECT_ACCOUNT.replace("'%%'", "'%" + skypeName + "%'"));
@@ -94,19 +94,19 @@ public class SkypeSqliteV12 implements SkypeStorage {
 
             account = new SkypeAccount();
             account.setSkypeName(skypeName);
-            account.setId(accountContact.getId()); // $NON-NLS-1$
-            account.setAbout(accountContact.getAbout()); // $NON-NLS-1$
-            account.setMood(accountContact.getAbout()); // $NON-NLS-1$
-            account.setFullname((String) json.get("fullname")); //$NON-NLS-1$
-            account.setPhoneHome((String) json.get("phone_home")); //$NON-NLS-1$
-            account.setPhoneMobile((String) json.get("phone_mobile")); //$NON-NLS-1$
-            account.setPhoneOffice((String) json.get("phone_office")); //$NON-NLS-1$
-            account.setCity(accountContact.getCity()); // $NON-NLS-1$
-            account.setProvince((String) json.get("province")); //$NON-NLS-1$
-            account.setCountry((String) json.get("country")); //$NON-NLS-1$
+            account.setId(accountContact.getId());
+            account.setAbout(accountContact.getAbout());
+            account.setMood(accountContact.getAbout());
+            account.setFullname((String) json.get("fullname"));
+            account.setPhoneHome((String) json.get("phone_home"));
+            account.setPhoneMobile((String) json.get("phone_mobile"));
+            account.setPhoneOffice((String) json.get("phone_office"));
+            account.setCity(accountContact.getCity());
+            account.setProvince((String) json.get("province"));
+            account.setCountry((String) json.get("country"));
             account.setBirthday(accountContact.getBirthday());
             account.setAvatar(null);
-            account.setEmail(jsonStringArrayToString((JSONArray) json.get("emails"))); //$NON-NLS-1$
+            account.setEmail(jsonStringArrayToString((JSONArray) json.get("emails")));
 
         } catch (SQLException e) {
             e.printStackTrace();
@@ -149,10 +149,10 @@ public class SkypeSqliteV12 implements SkypeStorage {
         return result;
     }
 
-    public static final String SELECT_MESSAGES = " select * from messagesv12 order by nsp_i_convidcreatedtime"; //$NON-NLS-1$
+    public static final String SELECT_MESSAGES = " select * from messagesv12 order by nsp_i_convidcreatedtime";
 
-    public static final String SELECT_CONVERSATIONS = " select * from conversationsv14 "; //$NON-NLS-1$
-    public static final String SELECT_CONVERSATIONS_V13 = " select * from conversationsv13 "; //$NON-NLS-1$
+    public static final String SELECT_CONVERSATIONS = " select * from conversationsv14 ";
+    public static final String SELECT_CONVERSATIONS_V13 = " select * from conversationsv13 ";
 
     private void loadConversations() throws SkypeParserException {
         conversations = new Hashtable<String, SkypeConversation>();
@@ -171,7 +171,7 @@ public class SkypeSqliteV12 implements SkypeStorage {
                 SkypeConversation conv;
                 try {
                     conv = parseJsonConversation(convs.getString("nsp_data"));
-                    conversations.put(conv.getId(), conv); // $NON-NLS-1$
+                    conversations.put(conv.getId(), conv);
                 } catch (ClassCastException | ParseException e) {
                     System.out.print("SkypeSqliteV12: Error parsing skype conversation:" + convs.getString("nsp_pk"));
                     e.printStackTrace();
@@ -265,8 +265,8 @@ public class SkypeSqliteV12 implements SkypeStorage {
     private SkypeMessageV12 parseJsonMessage(JSONObject jsonMessage) {
         SkypeMessageV12 sm = new SkypeMessageV12();
         try {
-            sm.setId((String) jsonMessage.get("cuid")); //$NON-NLS-1$
-            sm.setAutor((String) jsonMessage.get("creator")); //$NON-NLS-1$
+            sm.setId((String) jsonMessage.get("cuid"));
+            sm.setAutor((String) jsonMessage.get("creator"));
             sm.setFromMe(((Long) jsonMessage.get("_isMyMessage")).intValue() == 1);
 
             if (!sm.getAutor().endsWith(":" + skypeName)) {
@@ -275,7 +275,7 @@ public class SkypeSqliteV12 implements SkypeStorage {
                      * if the author of the message was any other participant on a group
                      * conversation
                      */
-                    sm.setDestino((String) jsonMessage.get("conversationId")); //$NON-NLS-1$
+                    sm.setDestino((String) jsonMessage.get("conversationId"));
                 } else {
                     /*
                      * if the author of the message was the other participant on a direct
@@ -284,11 +284,11 @@ public class SkypeSqliteV12 implements SkypeStorage {
                     sm.setDestino(skypeName);
                 }
             } else {
-                sm.setDestino((String) jsonMessage.get("conversationId")); //$NON-NLS-1$
+                sm.setDestino((String) jsonMessage.get("conversationId"));
             }
 
-            sm.setConteudo((String) jsonMessage.get("content")); //$NON-NLS-1$
-            sm.setData(new Date((Long) jsonMessage.get("createdTime"))); //$NON-NLS-1$
+            sm.setConteudo((String) jsonMessage.get("content"));
+            sm.setData(new Date((Long) jsonMessage.get("createdTime")));
         } catch (ClassCastException e) {
             // ingore with the recognized values
         }
@@ -296,7 +296,7 @@ public class SkypeSqliteV12 implements SkypeStorage {
         return sm;
     }
 
-    public static final String SELECT_CONTACTS = "SELECT * from profilecachev8"; //$NON-NLS-1$
+    public static final String SELECT_CONTACTS = "SELECT * from profilecachev8";
 
     @Override
     public Collection<SkypeContact> extraiContatos() throws SkypeParserException {
@@ -327,19 +327,19 @@ public class SkypeSqliteV12 implements SkypeStorage {
         JSONObject json = (JSONObject) jp.parse(string);
 
         String mri = (String) json.get("mri");
-        c.setId(mri); // $NON-NLS-1$
+        c.setId(mri);
         String firstName = (String) json.get("firstName");
         String fullName = firstName;
         String lastName = (String) json.get("lastName");
         if (lastName != null && "".contentEquals(lastName)) {
             fullName = firstName + " " + lastName;
         }
-        c.setFullName(fullName); // $NON-NLS-1$
+        c.setFullName(fullName);
 
-        c.setSkypeName(mri.substring(mri.lastIndexOf(":") + 1)); //$NON-NLS-1$
+        c.setSkypeName(mri.substring(mri.lastIndexOf(":") + 1));
 
-        c.setCity((String) json.get("city")); //$NON-NLS-1$
-        c.setDisplayName((String) json.get("displayNameOverride")); //$NON-NLS-1$
+        c.setCity((String) json.get("city"));
+        c.setDisplayName((String) json.get("displayNameOverride"));
 
         c.setAssignedPhone(jsonPhoneArrayToString((JSONArray) json.get("phones")));
 
@@ -353,7 +353,7 @@ public class SkypeSqliteV12 implements SkypeStorage {
             System.out.print("SkypeSqliteV12: birthday parse error:" + (String) json.get("birthday"));
         }
 
-        c.setAbout((String) json.get("mood")); //$NON-NLS-1$
+        c.setAbout((String) json.get("mood"));
 
         c.setAvatar(null);
         c.setThumbUrl((String) json.get("thumbUrl"));

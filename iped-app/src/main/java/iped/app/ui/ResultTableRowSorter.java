@@ -1,6 +1,6 @@
 /*
  * Copyright 2012-2014, Luis Filipe da Cruz Nassif
- * 
+ *
  * This file is part of Indexador e Processador de Evidências Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -43,7 +43,7 @@ public class ResultTableRowSorter extends ParallelTableRowSorter<ResultTableSort
 
     private static volatile Map<Integer, RowComparator> comparatorCache = new LinkedHashMap<Integer, RowComparator>(16, 0.75f, true) {
         /**
-         * 
+         *
          */
         private static final long serialVersionUID = 1L;
 
@@ -104,7 +104,7 @@ public class ResultTableRowSorter extends ParallelTableRowSorter<ResultTableSort
         public BackgroundSort(List<? extends SortKey> sortKeys) {
             this.sortKeys = sortKeys;
             progressMonitor = new ProgressDialog(App.get(), this, true, 200, Dialog.ModalityType.APPLICATION_MODAL);
-            progressMonitor.setNote(Messages.getString("ResultTableRowSorter.Sorting")); //$NON-NLS-1$
+            progressMonitor.setNote(Messages.getString("ResultTableRowSorter.Sorting"));
         }
 
         @Override

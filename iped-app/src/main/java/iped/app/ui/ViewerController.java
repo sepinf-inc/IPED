@@ -60,7 +60,7 @@ import iped.viewers.util.LibreOfficeFinder;
 /**
  * Central controller for all viewers. To add a new viewer it should be added in
  * createViewers() method.
- * 
+ *
  * @author Wladimir
  */
 public class ViewerController {
@@ -132,7 +132,7 @@ public class ViewerController {
                             @Override
                             public void run() {
                                 String nativeLibFolder = new File(moduledir, "lib/nativeview").getAbsolutePath();
-                                officeViewer = new LibreOfficeViewer(nativeLibFolder, pathLO); // $NON-NLS-1$
+                                officeViewer = new LibreOfficeViewer(nativeLibFolder, pathLO);
                                 viewersRepository.addViewer(officeViewer);
                             }
                         });
@@ -140,7 +140,7 @@ public class ViewerController {
                     }
 
                 } catch (NotSupported32BitPlatformExcepion e) {
-                    JOptionPane.showMessageDialog(null, Messages.getString("ViewerController.OfficeViewerUnSupported")); //$NON-NLS-1$
+                    JOptionPane.showMessageDialog(null, Messages.getString("ViewerController.OfficeViewerUnSupported"));
                     viewersRepository.removeViewer(officeViewer);
                 } catch (Throwable e) {
                     // catches NoClassDefFoundError on Linux if libreoffice-java is not installed

@@ -2,7 +2,7 @@ package iped.engine.task.transcript;
 
 /**
  * Used just for backwards compatibility with old config files.
- * 
+ *
  * @author Nassif
  *
  */

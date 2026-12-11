@@ -54,10 +54,10 @@ import iped.utils.SeekableInputStreamFactory;
 
 /**
  * Task to export files to MinIO object storage service.
- * 
+ *
  * TODO: This and @ExportFileTask should extend a common abstract class, and the
  * implementation should be chosen depending on configuration.
- * 
+ *
  * @author Nassif
  *
  */

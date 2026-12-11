@@ -137,7 +137,7 @@ public class Chat {
                 }
                 if (remote != null && remote.getName() != null
                         && (getPrintId() == null || !remote.getName().strip().equals(getPrintId().strip()))) {
-                    title += " - " + remote.getName().strip(); //$NON-NLS-1$
+                    title += " - " + remote.getName().strip();
                 }
             }
             String printId = getPrintId();

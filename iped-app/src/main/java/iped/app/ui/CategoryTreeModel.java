@@ -16,7 +16,7 @@ import iped.engine.data.Category;
 
 public class CategoryTreeModel implements TreeModel {
 
-    public static String rootName = Messages.getString("CategoryTreeModel.RootName"); //$NON-NLS-1$
+    public static String rootName = Messages.getString("CategoryTreeModel.RootName");
 
     public Category root;
 

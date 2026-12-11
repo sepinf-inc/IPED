@@ -75,19 +75,19 @@ public class ThreemaParser extends SQLite3DBParser {
 
     private static final long serialVersionUID = 1L;
 
-    public static final MediaType CHAT_STORAGE = MediaType.application("x-threema-chatstorage"); //$NON-NLS-1$
+    public static final MediaType CHAT_STORAGE = MediaType.application("x-threema-chatstorage");
 
     public static final MediaType CHAT_STORAGE_F = MediaType.application("x-threema-chatstorage-f");
 
-    public static final MediaType THREEMA_CHAT = MediaType.parse("application/x-threema-chat"); //$NON-NLS-1$
+    public static final MediaType THREEMA_CHAT = MediaType.parse("application/x-threema-chat");
 
-    public static final MediaType THREEMA_MESSAGE = MediaType.parse("message/x-threema-message"); //$NON-NLS-1$
+    public static final MediaType THREEMA_MESSAGE = MediaType.parse("message/x-threema-message");
 
-    public static final MediaType THREEMA_ATTACHMENT = MediaType.parse("message/x-threema-attachment"); //$NON-NLS-1$
+    public static final MediaType THREEMA_ATTACHMENT = MediaType.parse("message/x-threema-attachment");
 
-    public static final MediaType THREEMA_CALL = MediaType.parse("call/x-threema-call"); //$NON-NLS-1$
+    public static final MediaType THREEMA_CALL = MediaType.parse("call/x-threema-call");
 
-    private static final String MESSAGE_TYPE_PREFIX = "! "; //$NON-NLS-1$
+    private static final String MESSAGE_TYPE_PREFIX = "! ";
 
     private static final int MESSAGE_SEARCH_BATCH_SIZE = 512;
 
@@ -236,7 +236,7 @@ public class ThreemaParser extends SQLite3DBParser {
                 if (e instanceof TikaException)
                     throw (TikaException) e;
                 else
-                    throw new TikaException("ThreemaParser Exception", e); //$NON-NLS-1$
+                    throw new TikaException("ThreemaParser Exception", e);
 
             }
         }
@@ -268,7 +268,7 @@ public class ThreemaParser extends SQLite3DBParser {
 
                 String chatName = c.getTitle();
                 if (frag > 0 || nextBytes != null)
-                    chatName += "_" + frag++; //$NON-NLS-1$
+                    chatName += "_" + frag++;
 
                 chatMetadata.set("chatId", Long.toString(c.getId()));
                 chatMetadata.set(TikaCoreProperties.TITLE, chatName);
@@ -372,7 +372,7 @@ public class ThreemaParser extends SQLite3DBParser {
         for (Message m : messages) {
 
             Metadata meta = new Metadata();
-            meta.set(TikaCoreProperties.TITLE, chatName + "_message_" + msgCount++); //$NON-NLS-1$
+            meta.set(TikaCoreProperties.TITLE, chatName + "_message_" + msgCount++);
             meta.set(StandardParser.INDEXER_CONTENT_TYPE, THREEMA_MESSAGE.toString());
             meta.set(ExtraProperties.PARENT_VIRTUAL_ID, Integer.toString(parentVirtualId));
             meta.set(ExtraProperties.PARENT_VIEW_POSITION, String.valueOf(m.getId()));
@@ -404,8 +404,8 @@ public class ThreemaParser extends SQLite3DBParser {
             meta.set(ExtraProperties.MESSAGE_BODY, m.getText());
             meta.set(ExtraProperties.URL, m.getUrl());
 
-            meta.set("mediaName", m.getMediaName()); //$NON-NLS-1$
-            meta.set("mediaMime", m.getMediaMime()); //$NON-NLS-1$
+            meta.set("mediaName", m.getMediaName());
+            meta.set("mediaMime", m.getMediaMime());
             if (m.getMediaSize() != 0) {
                 meta.set("mediaSize", Long.toString(m.getMediaSize()));
             }
@@ -424,22 +424,22 @@ public class ThreemaParser extends SQLite3DBParser {
             }
 
             if (m.getMessageType() == MessageType.LOCATION_MESSAGE) {
-                meta.set(ExtraProperties.LOCATIONS, m.getLatitude() + ";" + m.getLongitude()); //$NON-NLS-1$
+                meta.set(ExtraProperties.LOCATIONS, m.getLatitude() + ";" + m.getLongitude());
             }
 
             if (m.getMessageStatus() != null) {
-                meta.set("messageStatus", m.getMessageStatus().toString()); //$NON-NLS-1$
+                meta.set("messageStatus", m.getMessageStatus().toString());
             }
 
             if (m.getMessageType() == MessageType.THREEMA_CALL) {
                 meta.set(StandardParser.INDEXER_CONTENT_TYPE, THREEMA_CALL.toString());
-                meta.set("duration", m.getMediaDuration()); //$NON-NLS-1$
+                meta.set("duration", m.getMediaDuration());
             }
 
             if (meta.get(ExtraProperties.MESSAGE_BODY) == null) {
                 meta.set(ExtraProperties.MESSAGE_BODY, MESSAGE_TYPE_PREFIX + m.getMessageType().toString());
             }
-            meta.set(BasicProps.LENGTH, ""); //$NON-NLS-1$
+            meta.set(BasicProps.LENGTH, "");
             extractor.parseEmbedded(new EmptyInputStream(), handler, meta, false);
         }
     }
@@ -474,7 +474,7 @@ public class ThreemaParser extends SQLite3DBParser {
         for (Message m : messages) {
             if (m.getMessageType() == MessageType.LOCATION_MESSAGE) {
                 if (m.getLatitude() != 0.0 && m.getLongitude() != 0.0) {
-                    metadata.add(ExtraProperties.LOCATIONS, m.getLatitude() + ";" + m.getLongitude()); //$NON-NLS-1$
+                    metadata.add(ExtraProperties.LOCATIONS, m.getLatitude() + ";" + m.getLongitude());
                 }
             }
         }
@@ -607,13 +607,13 @@ public class ThreemaParser extends SQLite3DBParser {
         if (!fileNameAndSizeToSearchFor.isEmpty()) {
             StringBuilder fileNameAndSizeQueryBuilder = new StringBuilder();
             for (Pair<String, Long> key : fileNameAndSizeToSearchFor.keySet()) {
-                fileNameAndSizeQueryBuilder.append("("); //$NON-NLS-1$
-                fileNameAndSizeQueryBuilder.append(BasicProps.NAME).append(":\""); //$NON-NLS-1$
+                fileNameAndSizeQueryBuilder.append("(");
+                fileNameAndSizeQueryBuilder.append(BasicProps.NAME).append(":\"");
                 fileNameAndSizeQueryBuilder.append(searcher.escapeQuery(key.getLeft()));
-                fileNameAndSizeQueryBuilder.append("\" AND "); //$NON-NLS-1$
-                fileNameAndSizeQueryBuilder.append(BasicProps.LENGTH).append(":"); //$NON-NLS-1$
+                fileNameAndSizeQueryBuilder.append("\" AND ");
+                fileNameAndSizeQueryBuilder.append(BasicProps.LENGTH).append(":");
                 fileNameAndSizeQueryBuilder.append(key.getRight().toString());
-                fileNameAndSizeQueryBuilder.append(") "); //$NON-NLS-1$
+                fileNameAndSizeQueryBuilder.append(") ");
             }
 
             String fileNameAndSizeQuery = fileNameAndSizeQueryBuilder.toString();

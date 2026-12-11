@@ -34,7 +34,7 @@ public class PythonParserTest {
         if (SystemUtils.IS_OS_WINDOWS) {
             String targetReleasePath = userDir + "/../../target/release/";
             assumeTrue(new File(targetReleasePath).exists());
-            String ipedName = new File(targetReleasePath).listFiles()[0].getName(); 
+            String ipedName = new File(targetReleasePath).listFiles()[0].getName();
             testRoot = targetReleasePath + ipedName;
 
             System.setProperty(IConfigurationDirectory.IPED_ROOT, testRoot);

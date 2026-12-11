@@ -1,6 +1,6 @@
 /*
  * Copyright 2012-2014, Luis Filipe da Cruz Nassif
- * 
+ *
  * This file is part of Indexador e Processador de Evidências Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -48,7 +48,7 @@ import iped.properties.ExtraProperties;
 
 /**
  * Parser para arquivos MBOX.
- * 
+ *
  * @author Nassif
  *
  */
@@ -58,10 +58,10 @@ public class MboxParser extends AbstractParser {
     /** Serial version UID */
     private static final long serialVersionUID = -1762689436731160661L;
 
-    private static final Set<MediaType> SUPPORTED_TYPES = Collections.singleton(MediaType.application("mbox")); //$NON-NLS-1$
+    private static final Set<MediaType> SUPPORTED_TYPES = Collections.singleton(MediaType.application("mbox"));
 
-    public static final String MBOX_MIME_TYPE = "application/mbox"; //$NON-NLS-1$
-    public static final String MBOX_RECORD_DIVIDER = "From "; //$NON-NLS-1$
+    public static final String MBOX_MIME_TYPE = "application/mbox";
+    public static final String MBOX_RECORD_DIVIDER = "From ";
     private static int MAIL_MAX_SIZE = 50000000;
 
     @Override
@@ -79,7 +79,7 @@ public class MboxParser extends AbstractParser {
         XHTMLContentHandler xhtml = new XHTMLContentHandler(handler, metadata);
         xhtml.startDocument();
 
-        String charsetName = "windows-1252"; //$NON-NLS-1$
+        String charsetName = "windows-1252";
         InputStreamReader isr = new InputStreamReader(stream, charsetName);
         BufferedReader reader = new BufferedReader(isr, 100000);
         String name = metadata.get(TikaCoreProperties.RESOURCE_NAME_KEY);
@@ -114,9 +114,9 @@ public class MboxParser extends AbstractParser {
 
                     } catch (Throwable t) {
                         if (count == 1)
-                            throw new TikaException("MboxParser Exception", t); //$NON-NLS-1$
+                            throw new TikaException("MboxParser Exception", t);
 
-                        LOGGER.warn("Error extracting email {} from {}\t{}", count, name, t.toString()); //$NON-NLS-1$
+                        LOGGER.warn("Error extracting email {} from {}\t{}", count, name, t.toString());
                     }
 
                 }
@@ -131,7 +131,7 @@ public class MboxParser extends AbstractParser {
     private Metadata getMailMetadata(InputStream stream, int count) throws Exception {
 
         Metadata mailMetadata = new Metadata();
-        mailMetadata.set(Metadata.CONTENT_TYPE, "message/rfc822"); //$NON-NLS-1$
+        mailMetadata.set(Metadata.CONTENT_TYPE, "message/rfc822");
 
         try {
             RFC822Parser parser = new RFC822Parser();
@@ -145,11 +145,11 @@ public class MboxParser extends AbstractParser {
         String subject = mailMetadata.get(ExtraProperties.MESSAGE_SUBJECT);
 
         if (subject == null || subject.trim().isEmpty())
-            subject = Messages.getString("MboxParser.NoSubject"); //$NON-NLS-1$
+            subject = Messages.getString("MboxParser.NoSubject");
 
         Metadata finalMetadata = new Metadata();
-        finalMetadata.set(Metadata.CONTENT_TYPE, "message/rfc822"); //$NON-NLS-1$
-        finalMetadata.set(StandardParser.INDEXER_CONTENT_TYPE, "message/rfc822"); //$NON-NLS-1$
+        finalMetadata.set(Metadata.CONTENT_TYPE, "message/rfc822");
+        finalMetadata.set(StandardParser.INDEXER_CONTENT_TYPE, "message/rfc822");
         finalMetadata.set(ExtraProperties.MESSAGE_SUBJECT, subject);
         finalMetadata.set(TikaCoreProperties.CREATED, mailMetadata.getDate(TikaCoreProperties.CREATED));
 

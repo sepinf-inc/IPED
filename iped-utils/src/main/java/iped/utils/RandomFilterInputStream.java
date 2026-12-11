@@ -1,6 +1,6 @@
 /*
  * Copyright 2012-2014, Luis Filipe da Cruz Nassif
- * 
+ *
  * This file is part of Indexador e Processador de Evidências Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -166,7 +166,7 @@ public class RandomFilterInputStream extends FilterInputStream {
 
     @Override
     public void reset() throws IOException {
-        throw new IOException("Mark/Reset not supported"); //$NON-NLS-1$
+        throw new IOException("Mark/Reset not supported");
     }
 
 }

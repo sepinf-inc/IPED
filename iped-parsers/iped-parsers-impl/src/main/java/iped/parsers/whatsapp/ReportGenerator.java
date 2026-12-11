@@ -38,8 +38,8 @@ public class ReportGenerator {
 
     private int minChatSplitSize = 6000000;
 
-    private final SimpleDateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd"); //$NON-NLS-1$
-    private final SimpleDateFormat timeFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss XXX"); //$NON-NLS-1$
+    private final SimpleDateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd");
+    private final SimpleDateFormat timeFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss XXX");
     private static final String template = ChatUtil.readResourceAsString("chat-html-template.txt");
     private static final String css = ChatUtil.readResourceAsString("css/chat.css");
     private static final String js = ChatUtil.readResourceAsString("js/chat.js");
@@ -64,17 +64,17 @@ public class ReportGenerator {
 
     public byte[] generateContactHtml(WAContact contact) throws UnsupportedEncodingException {
         ByteArrayOutputStream bout = new ByteArrayOutputStream();
-        PrintWriter out = new PrintWriter(new OutputStreamWriter(bout, "UTF-8")); //$NON-NLS-1$
+        PrintWriter out = new PrintWriter(new OutputStreamWriter(bout, "UTF-8"));
 
-        out.println("<!DOCTYPE html>\n" //$NON-NLS-1$
-                + "<html>\n" //$NON-NLS-1$
-                + "<head>\n" //$NON-NLS-1$
-                + " <title>" + format(contact.getId()) + "</title>\n" //$NON-NLS-1$ //$NON-NLS-2$
-                + " <meta http-equiv=\"Content-Type\" content=\"text/html; charset=UTF-8\">\n" //$NON-NLS-1$
-                + "<style>\n" //$NON-NLS-1$
-                + "</style>\n" //$NON-NLS-1$
-                + "</head>\n" //$NON-NLS-1$
-                + "<body>\n"); //$NON-NLS-1$
+        out.println("<!DOCTYPE html>\n"
+                + "<html>\n"
+                + "<head>\n"
+                + " <title>" + format(contact.getId()) + "</title>\n"
+                + " <meta http-equiv=\"Content-Type\" content=\"text/html; charset=UTF-8\">\n"
+                + "<style>\n"
+                + "</style>\n"
+                + "</head>\n"
+                + "<body>\n");
 
         if (contact.getAvatar() != null) {
             out.println("<img src=\"data:image/jpg;base64," + ChatUtil.encodeBase64(contact.getAvatar())
@@ -104,21 +104,21 @@ public class ReportGenerator {
 
     public byte[] generateAccountHtml(WAAccount account) throws UnsupportedEncodingException {
         ByteArrayOutputStream bout = new ByteArrayOutputStream();
-        PrintWriter out = new PrintWriter(new OutputStreamWriter(bout, "UTF-8")); //$NON-NLS-1$
+        PrintWriter out = new PrintWriter(new OutputStreamWriter(bout, "UTF-8"));
 
-        out.println("<!DOCTYPE html>\n" //$NON-NLS-1$
-                + "<html>\n" //$NON-NLS-1$
-                + "<head>\n" //$NON-NLS-1$
-                + " <title>" + format(account.getId()) + "</title>\n" //$NON-NLS-1$ //$NON-NLS-2$
-                + " <meta http-equiv=\"Content-Type\" content=\"text/html; charset=UTF-8\">\n" //$NON-NLS-1$
-                + "<style>\n" //$NON-NLS-1$
-                + "</style>\n" //$NON-NLS-1$
-                + "</head>\n" //$NON-NLS-1$
-                + "<body>\n"); //$NON-NLS-1$
+        out.println("<!DOCTYPE html>\n"
+                + "<html>\n"
+                + "<head>\n"
+                + " <title>" + format(account.getId()) + "</title>\n"
+                + " <meta http-equiv=\"Content-Type\" content=\"text/html; charset=UTF-8\">\n"
+                + "<style>\n"
+                + "</style>\n"
+                + "</head>\n"
+                + "<body>\n");
 
         if (account.getAvatar() != null)
-            out.println("<img src=\"data:image/jpg;base64," + ChatUtil.encodeBase64(account.getAvatar()) //$NON-NLS-1$
-                    + "\" width=\"112\"><br>"); //$NON-NLS-1$
+            out.println("<img src=\"data:image/jpg;base64," + ChatUtil.encodeBase64(account.getAvatar())
+                    + "\" width=\"112\"><br>");
         out.println(Messages.getString("WhatsAppReport.AccountID") + " " + format(account.getId()));
         out.println("<br>" + Messages.getString("WhatsAppReport.WAName") + " " + format(account.getWaName()));
         out.println("<br>" + Messages.getString("WhatsAppReport.Status") + " " + format(account.getStatus()));
@@ -126,7 +126,7 @@ public class ReportGenerator {
             out.println("<br>" + Messages.getString("WhatsAppReport.Username") + " " + format("@" + account.getUsername()));
         }
 
-        out.println("</body>\n</html>"); //$NON-NLS-1$
+        out.println("</body>\n</html>");
 
         out.flush();
         out.close();
@@ -209,20 +209,20 @@ public class ReportGenerator {
         firstFragment = false;
 
         ByteArrayOutputStream chatBytes = new ByteArrayOutputStream();
-        PrintWriter printWriter = new PrintWriter(new OutputStreamWriter(chatBytes, StandardCharsets.UTF_8)); // $NON-NLS-1$
+        PrintWriter printWriter = new PrintWriter(new OutputStreamWriter(chatBytes, StandardCharsets.UTF_8));
 
         printMessageFile(printWriter, c.getTitle(), c.getPrintId(), c.getRemote().getAvatar(), c.isDeleted(),
                 c.isBroadcast(), () -> {
                     ByteArrayOutputStream bout = new ByteArrayOutputStream();
-            PrintWriter out = new PrintWriter(new OutputStreamWriter(bout, StandardCharsets.UTF_8)); // $NON-NLS-1$
+            PrintWriter out = new PrintWriter(new OutputStreamWriter(bout, StandardCharsets.UTF_8));
             if (c.getRecoveredFrom() != null) {
-                out.println("<div class=\"line\"><div class=\"date\">" //$NON-NLS-1$
+                out.println("<div class=\"line\"><div class=\"date\">"
                         + Messages.getString("WhatsAppReport.RecoveredFrom") + " " + format(c.getRecoveredFrom())
                         + "</div></div>");
             }
             if (currentMsg > 0)
-                out.println("<div class=\"line\"><div class=\"date\">" //$NON-NLS-1$
-                        + Messages.getString("ChatReport.ChatContinuation") + "</div></div>"); //$NON-NLS-1$ //$NON-NLS-2$
+                out.println("<div class=\"line\"><div class=\"date\">"
+                        + Messages.getString("ChatReport.ChatContinuation") + "</div></div>");
 
             String lastDate = null;
             String lastId = "1000000000";
@@ -234,15 +234,15 @@ public class ReportGenerator {
                 }
                 String thisDate = dateFormat.format(m.getTimeStamp());
                 if (lastDate == null || !lastDate.equals(thisDate)) {
-                    out.println("<div class=\"line\"><div class=\"date\">" //$NON-NLS-1$
-                            + thisDate + "</div></div>"); //$NON-NLS-1$
+                    out.println("<div class=\"line\"><div class=\"date\">"
+                            + thisDate + "</div></div>");
                     lastDate = thisDate;
                 }
                 printMessage(out, m, c.isGroupOrChannelChat(), contactsDirectory, account);
                 lastId = m.getUniqueId();
                 if (currentMsg != c.getMessages().size() && bout.size() >= minChatSplitSize) {
-                    out.println("<div class=\"line\"><div class=\"date\">" //$NON-NLS-1$
-                            + Messages.getString("ChatReport.ChatContinues") + "</div></div>"); //$NON-NLS-1$ //$NON-NLS-2$
+                    out.println("<div class=\"line\"><div class=\"date\">"
+                            + Messages.getString("ChatReport.ChatContinues") + "</div></div>");
                     break;
                 }
             }
@@ -279,7 +279,7 @@ public class ReportGenerator {
         String bubbleFromSpecial = "<div class=\"bbls\"><div class=\"aw\"><div class=\"awls\"></div></div><div class=\"specialmessage from\">";
         String bubbleToSpecial = "<div class=\"bbrs\"><div class=\"specialmessage to\">";
 
-        out.println("<div class=\"line\" id=\"" + message.getUniqueId() + "\">"); //$NON-NLS-1$
+        out.println("<div class=\"line\" id=\"" + message.getUniqueId() + "\">");
         String name = getBestContactName(message, contactsDirectory, account);
 
         switch (message.getMessageType()) {
@@ -344,16 +344,16 @@ public class ReportGenerator {
                 out.println(Messages.getString("WhatsAppReport.EphemeralSave") + "<br>");
                 break;
             case BLOCKED_CONTACT:
-                out.println("<div class=\"systemmessage\">"); //$NON-NLS-1$
-                out.println(Messages.getString("WhatsAppReport.BlockedContact") + "<br>"); //$NON-NLS-1$
+                out.println("<div class=\"systemmessage\">");
+                out.println(Messages.getString("WhatsAppReport.BlockedContact") + "<br>");
                 break;
             case UNBLOCKED_CONTACT:
-                out.println("<div class=\"systemmessage\">"); //$NON-NLS-1$
-                out.println(Messages.getString("WhatsAppReport.UnblockedContact") + "<br>"); //$NON-NLS-1$
+                out.println("<div class=\"systemmessage\">");
+                out.println(Messages.getString("WhatsAppReport.UnblockedContact") + "<br>");
                 break;
             case BUSINESS_CHAT:
-                out.println("<div class=\"systemmessage\">"); //$NON-NLS-1$
-                out.println(Messages.getString("WhatsAppReport.ChatBusiness") + "<br>"); //$NON-NLS-1$
+                out.println("<div class=\"systemmessage\">");
+                out.println(Messages.getString("WhatsAppReport.ChatBusiness") + "<br>");
                 break;
             case BUSINESS_OFFICIAL:
                 out.println("<div class=\"systemmessage\">");
@@ -368,25 +368,25 @@ public class ReportGenerator {
                 out.println(Messages.getString("WhatsAppReport.ChatStandard") + "<br>");
                 break;
             case BUSINESS_META_SECURE_SERVICE:
-                out.println("<div class=\"systemmessage\">"); //$NON-NLS-1$
-                out.println(Messages.getString("WhatsAppReport.BusinessSecureService") + "<br>"); //$NON-NLS-1$
+                out.println("<div class=\"systemmessage\">");
+                out.println(Messages.getString("WhatsAppReport.BusinessSecureService") + "<br>");
                 break;
             case BUSINESS_TO_STANDARD:
-                out.println("<div class=\"systemmessage\">"); //$NON-NLS-1$
-                out.println(Messages.getString("WhatsAppReport.BusinessToStandard") + "<br>"); //$NON-NLS-1$
+                out.println("<div class=\"systemmessage\">");
+                out.println(Messages.getString("WhatsAppReport.BusinessToStandard") + "<br>");
                 break;
             case MESSAGES_ENCRYPTED:
-                out.println("<div class=\"systemmessage\">"); //$NON-NLS-1$
+                out.println("<div class=\"systemmessage\">");
                 out.print(lockedIcon);
-                out.println(Messages.getString("WhatsAppReport.ChatEncrypted") + "<br>"); //$NON-NLS-1$
+                out.println(Messages.getString("WhatsAppReport.ChatEncrypted") + "<br>");
                 break;
             case MESSAGES_NOW_ENCRYPTED:
-                out.println("<div class=\"systemmessage\">"); //$NON-NLS-1$
+                out.println("<div class=\"systemmessage\">");
                 out.print(lockedIcon);
                 if (isGroupOrChannel) {
-                    out.println(Messages.getString("WhatsAppReport.GroupNowEncrypted") + "<br>"); //$NON-NLS-1$
+                    out.println(Messages.getString("WhatsAppReport.GroupNowEncrypted") + "<br>");
                 } else {
-                    out.println(Messages.getString("WhatsAppReport.ChatNowEncrypted") + "<br>"); //$NON-NLS-1$
+                    out.println(Messages.getString("WhatsAppReport.ChatNowEncrypted") + "<br>");
                 }
                 break;
             case CALL_MESSAGE:
@@ -413,7 +413,7 @@ public class ReportGenerator {
                         out.println("<span class=\"name_call\">" + name + "</span><br>");
                     }
                 }
-                out.println(Messages.getString("WhatsAppReport.MissedVideoCall")); //$NON-NLS-1$
+                out.println(Messages.getString("WhatsAppReport.MissedVideoCall"));
                 break;
             case MISSED_VOICE_CALL:
                 if (message.isFromMe()) {
@@ -426,7 +426,7 @@ public class ReportGenerator {
                         out.println("<span class=\"name_call\">" + name + "</span><br>");
                     }
                 }
-                out.println(Messages.getString("WhatsAppReport.MissedVoiceCall")); //$NON-NLS-1$
+                out.println(Messages.getString("WhatsAppReport.MissedVoiceCall"));
                 break;
             case REFUSED_VOICE_CALL:
                 if (message.isFromMe()) {
@@ -439,7 +439,7 @@ public class ReportGenerator {
                         out.println("<span class=\"name_call\">" + name + "</span><br>");
                     }
                 }
-                out.println(Messages.getString("WhatsAppReport.RefusedVoiceCall")); //$NON-NLS-1$
+                out.println(Messages.getString("WhatsAppReport.RefusedVoiceCall"));
                 break;
             case REFUSED_VIDEO_CALL:
                 if (message.isFromMe()) {
@@ -452,7 +452,7 @@ public class ReportGenerator {
                         out.println("<span class=\"name_call\">" + name + "</span><br>");
                     }
                 }
-                out.println(Messages.getString("WhatsAppReport.RefusedVideoCall")); //$NON-NLS-1$
+                out.println(Messages.getString("WhatsAppReport.RefusedVideoCall"));
                 break;
             case UNAVAILABLE_VOICE_CALL:
                 if (message.isFromMe()) {
@@ -465,7 +465,7 @@ public class ReportGenerator {
                         out.println("<span class=\"name_call\">" + name + "</span><br>");
                     }
                 }
-                out.println(Messages.getString("WhatsAppReport.UnavailableVoiceCall")); //$NON-NLS-1$
+                out.println(Messages.getString("WhatsAppReport.UnavailableVoiceCall"));
                 break;
             case UNAVAILABLE_VIDEO_CALL:
                 if (message.isFromMe()) {
@@ -478,7 +478,7 @@ public class ReportGenerator {
                         out.println("<span class=\"name_call\">" + name + "</span><br>");
                     }
                 }
-                out.println(Messages.getString("WhatsAppReport.UnavailableVideoCall")); //$NON-NLS-1$
+                out.println(Messages.getString("WhatsAppReport.UnavailableVideoCall"));
                 break;
             case UNKNOWN_VOICE_CALL:
                 if (message.isFromMe()) {
@@ -491,7 +491,7 @@ public class ReportGenerator {
                         out.println("<span class=\"name_call\">" + name + "</span><br>");
                     }
                 }
-                out.println(Messages.getString("WhatsAppReport.UnknownVoiceCall")); //$NON-NLS-1$
+                out.println(Messages.getString("WhatsAppReport.UnknownVoiceCall"));
                 break;
             case UNKNOWN_VIDEO_CALL:
                 if (message.isFromMe()) {
@@ -504,7 +504,7 @@ public class ReportGenerator {
                         out.println("<span class=\"name_call\">" + name + "</span><br>");
                     }
                 }
-                out.println(Messages.getString("WhatsAppReport.UnknownVideoCall")); //$NON-NLS-1$
+                out.println(Messages.getString("WhatsAppReport.UnknownVideoCall"));
                 break;
             case VIDEO_CALL:
                 if (message.isFromMe()) {
@@ -517,9 +517,9 @@ public class ReportGenerator {
                         out.println("<span class=\"name_call\">" + name + "</span><br>");
                     }
                 }
-                out.println(Messages.getString("WhatsAppReport.VideoCall")); //$NON-NLS-1$
+                out.println(Messages.getString("WhatsAppReport.VideoCall"));
                 if (message.getDuration() > 0) {
-                    out.println("<br>" + Messages.getString("WhatsAppReport.Duration") + ": " //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+                    out.println("<br>" + Messages.getString("WhatsAppReport.Duration") + ": "
                             + formatMMSS(message.getDuration()));
                 }
                 break;
@@ -534,8 +534,8 @@ public class ReportGenerator {
                         out.println("<span class=\"name_call\">" + name + "</span><br>");
                     }
                 }
-                out.println(Messages.getString("WhatsAppReport.VoiceCall") + "<br>"); //$NON-NLS-1$ //$NON-NLS-2$
-                out.println(Messages.getString("WhatsAppReport.Duration") + ": " + formatMMSS(message.getDuration())); //$NON-NLS-1$ //$NON-NLS-2$
+                out.println(Messages.getString("WhatsAppReport.VoiceCall") + "<br>");
+                out.println(Messages.getString("WhatsAppReport.Duration") + ": " + formatMMSS(message.getDuration()));
                 break;
             case GROUP_CREATED:
                 out.println("<div class=\"systemmessage\">");
@@ -665,24 +665,24 @@ public class ReportGenerator {
                 out.println();
                 break;
             case USER_LEFT_GROUP:
-                out.println("<div class=\"systemmessage\">"); //$NON-NLS-1$
+                out.println("<div class=\"systemmessage\">");
                 out.println(Messages.getString("WhatsAppReport.UserLeftGroup") + ": " + name + "<br>");
                 break;
             case GROUP_ICON_CHANGED:
-                out.println("<div class=\"systemmessage\">"); //$NON-NLS-1$
-                out.println(Messages.getString("WhatsAppReport.GroupIconChanged") + "<br>"); //$NON-NLS-1$
+                out.println("<div class=\"systemmessage\">");
+                out.println(Messages.getString("WhatsAppReport.GroupIconChanged") + "<br>");
                 break;
             case GROUP_ICON_DELETED:
-                out.println("<div class=\"systemmessage\">"); //$NON-NLS-1$
-                out.println(Messages.getString("WhatsAppReport.GroupIconDeleted") + "<br>"); //$NON-NLS-1$
+                out.println("<div class=\"systemmessage\">");
+                out.println(Messages.getString("WhatsAppReport.GroupIconDeleted") + "<br>");
                 break;
             case COMMUNITY_DESCRIPTION_CHANGED:
                 out.println("<div class=\"systemmessage\">");
                 out.println(Messages.getString("WhatsAppReport.CommunityDescriptionChanged") + "<br>");
                 break;
             case GROUP_DESCRIPTION_CHANGED:
-                out.println("<div class=\"systemmessage\">"); //$NON-NLS-1$
-                out.println(Messages.getString("WhatsAppReport.GroupDescriptionChanged") + "<br>"); //$NON-NLS-1$
+                out.println("<div class=\"systemmessage\">");
+                out.println(Messages.getString("WhatsAppReport.GroupDescriptionChanged") + "<br>");
                 break;
             case GROUP_DESCRIPTION_DELETED:
                 out.println("<div class=\"systemmessage\">");
@@ -696,12 +696,12 @@ public class ReportGenerator {
                 out.println(" \"" + format(message.getData()) + "\"<br>");
                 break;
             case SUBJECT_CHANGED:
-                out.println("<div class=\"systemmessage\">"); //$NON-NLS-1$
-                out.println(Messages.getString("WhatsAppReport.SubjectChanged") + "<br>"); //$NON-NLS-1$
+                out.println("<div class=\"systemmessage\">");
+                out.println(Messages.getString("WhatsAppReport.SubjectChanged") + "<br>");
                 break;
             case YOU_ADMIN:
-                out.println("<div class=\"systemmessage\">"); //$NON-NLS-1$
-                out.println(Messages.getString("WhatsAppReport.YouAdmin") + "<br>"); //$NON-NLS-1$
+                out.println("<div class=\"systemmessage\">");
+                out.println(Messages.getString("WhatsAppReport.YouAdmin") + "<br>");
                 break;
             case YOU_NOT_ADMIN:
                 out.println("<div class=\"systemmessage\">");
@@ -905,7 +905,7 @@ public class ReportGenerator {
                 if (message.isQuoted()) {
                     printQuote(out, message, contactsDirectory, account);
                 }
- 
+
                 switch (message.getMessageType()) {
                     case TEXT_MESSAGE:
                     case SCHEDULED_EVENT:
@@ -974,7 +974,7 @@ public class ReportGenerator {
                     case UNKNOWN_MEDIA_MESSAGE:
                         if (message.getMediaCaption() != null) {
                             out.print("<i>" + Messages.getString("WhatsAppReport.UnknownMediaMessage") + "</i><br>");
-                            out.println(format(message.getMediaCaption()) + "<br>"); //$NON-NLS-1$
+                            out.println(format(message.getMediaCaption()) + "<br>");
                         }
                         break;
                     case URL_MESSAGE:
@@ -1033,7 +1033,7 @@ public class ReportGenerator {
                         break;
                     case DELETED_MESSAGE:
                         out.println(
-                                "<i>" + deletedIcon + Messages.getString("WhatsAppReport.MessageDeleted") + "</i><br>"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+                                "<i>" + deletedIcon + Messages.getString("WhatsAppReport.MessageDeleted") + "</i><br>");
                         break;
                     case DELETED_BY_ADMIN:
                         out.print("<i>" + deletedIcon + Messages.getString("WhatsAppReport.MessageDeletedByAdmin"));
@@ -1044,11 +1044,11 @@ public class ReportGenerator {
                         out.println("</i><br>");
                         break;
                     case DELETED_BY_SENDER:
-                        out.println("<i>" + deletedIcon + Messages.getString("WhatsAppReport.MessageDeletedBySender") //$NON-NLS-1$ //$NON-NLS-2$
-                                + "</i><br>"); //$NON-NLS-1$
+                        out.println("<i>" + deletedIcon + Messages.getString("WhatsAppReport.MessageDeletedBySender")
+                                + "</i><br>");
                         break;
                     case WAITING_MESSAGE:
-                        out.println("<i>" + Messages.getString("WhatsAppReport.WaitingMessage") + "</i><br>"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+                        out.println("<i>" + Messages.getString("WhatsAppReport.WaitingMessage") + "</i><br>");
                         break;
                     case AUDIO_MESSAGE:
                     case VIEW_ONCE_AUDIO_MESSAGE:
@@ -1072,13 +1072,13 @@ public class ReportGenerator {
                                 out.println("<input class=\"check\" type=\"checkbox\" onclick=\"app.check(" + query
                                         + ",this.checked)\"" + " name=\"" + mediaItem.getHash() + "\">");
                             }
-                            out.println("<a onclick=\"app.open(" + query + ")\" "); //$NON-NLS-1$ //$NON-NLS-2$
+                            out.println("<a onclick=\"app.open(" + query + ")\" ");
 
                             if (mediaItem != null) {
                                 String href = iped.parsers.util.Util.getReportHref(mediaItem);
-                                out.println("href=\"" + format(href) + "\""); //$NON-NLS-1$ //$NON-NLS-2$
+                                out.println("href=\"" + format(href) + "\"");
                             }
-                            out.println(">"); //$NON-NLS-1$
+                            out.println(">");
                         }
 
                         thumb = message.getThumbData();
@@ -1108,14 +1108,14 @@ public class ReportGenerator {
                                 } else {
                                     out.println("<span>" + Messages.getString("WhatsAppReport.VideoMessageTitle") + "</span><br>");
                                     if (thumb != null) {
-                                        out.print("<img class=\"thumb iped-video\" src=\""); //$NON-NLS-1$
-                                        out.print("data:image/jpg;base64," + ChatUtil.encodeBase64(thumb) + "\""); //$NON-NLS-1$ //$NON-NLS-2$
+                                        out.print("<img class=\"thumb iped-video\" src=\"");
+                                        out.print("data:image/jpg;base64," + ChatUtil.encodeBase64(thumb) + "\"");
                                         out.print(" data-src1=\"" + format(exportPath) + "\"");
                                         out.print(" data-src2=\"" + format(source) + "\"");
-                                        out.println(" title=\"" + getTitle(message) + "\">"); //$NON-NLS-1$ //$NON-NLS-2$
+                                        out.println(" title=\"" + getTitle(message) + "\">");
 
                                     } else {
-                                        out.println("<div class=\"videoImg iped-video\" title=\"Video\""); //$NON-NLS-1$
+                                        out.println("<div class=\"videoImg iped-video\" title=\"Video\"");
                                         out.println(" data-src1=\"" + format(exportPath) + "\"");
                                         out.println(" data-src2=\"" + format(source) + "\" ></div>");
                                     }
@@ -1140,19 +1140,19 @@ public class ReportGenerator {
                                 }
                             } else {
                                 if (thumb != null) {
-                                    if (getTitle(message).equals("video")) //$NON-NLS-1$
-                                        out.println(Messages.getString("WhatsAppReport.Video") + ":<br>"); //$NON-NLS-1$ //$NON-NLS-2$
-                                    out.print("<img class=\"thumb\" src=\""); //$NON-NLS-1$
-                                    out.print("data:image/jpg;base64," + ChatUtil.encodeBase64(thumb) + "\""); //$NON-NLS-1$ //$NON-NLS-2$
-                                    out.println(" title=\"" + getTitle(message) + "\">"); //$NON-NLS-1$ //$NON-NLS-2$
+                                    if (getTitle(message).equals("video"))
+                                        out.println(Messages.getString("WhatsAppReport.Video") + ":<br>");
+                                    out.print("<img class=\"thumb\" src=\"");
+                                    out.print("data:image/jpg;base64," + ChatUtil.encodeBase64(thumb) + "\"");
+                                    out.println(" title=\"" + getTitle(message) + "\">");
 
                                 } else {
                                     if (message.getMessageType() == MessageType.IMAGE_MESSAGE
                                             || message.getMessageType() == MessageType.VIEW_ONCE_IMAGE_MESSAGE) {
-                                        out.println("<div class=\"imageImg\" title=\"Image\"></div>"); //$NON-NLS-1$
+                                        out.println("<div class=\"imageImg\" title=\"Image\"></div>");
                                     } else {
                                         out.print(Messages.getString("WhatsAppReport.Attachment"));
-                                        out.println("<br><div class=\"attachImg\" title=\"Doc\"></div>"); //$NON-NLS-1$
+                                        out.println("<br><div class=\"attachImg\" title=\"Doc\"></div>");
                                     }
                                 }
                                 out.println("</a>");
@@ -1175,9 +1175,9 @@ public class ReportGenerator {
                                 case GIF_MESSAGE:
                                     if (thumb != null) {
                                         out.println(Messages.getString("WhatsAppReport.Video") + ":<br>");
-                                        out.print("<img class=\"thumb\" src=\""); //$NON-NLS-1$
-                                        out.print("data:image/jpg;base64," + ChatUtil.encodeBase64(thumb) + "\""); //$NON-NLS-1$ //$NON-NLS-2$
-                                        out.print(" title=\"" + getTitle(message) + "\">"); //$NON-NLS-1$ //$NON-NLS-2$
+                                        out.print("<img class=\"thumb\" src=\"");
+                                        out.print("data:image/jpg;base64," + ChatUtil.encodeBase64(thumb) + "\"");
+                                        out.print(" title=\"" + getTitle(message) + "\">");
                                     } else {
                                         out.println("<div class=\"videoImg\" title=\"Video\">");
                                         out.print("<span class=\"duration\"> " + formatDuration(message.getDuration())
@@ -1190,24 +1190,24 @@ public class ReportGenerator {
                                 case VIEW_ONCE_IMAGE_MESSAGE:
                                 case DOC_MESSAGE:
                                     if (thumb != null) {
-                                        if (getTitle(message).equals("video")) //$NON-NLS-1$
-                                            out.println(Messages.getString("WhatsAppReport.Video") + ":<br>"); //$NON-NLS-1$ //$NON-NLS-2$
-                                        out.print("<img class=\"thumb\" src=\""); //$NON-NLS-1$
-                                        out.print("data:image/jpg;base64," + ChatUtil.encodeBase64(thumb) + "\""); //$NON-NLS-1$ //$NON-NLS-2$
-                                        out.println(" title=\"" + getTitle(message) + "\">"); //$NON-NLS-1$ //$NON-NLS-2$
+                                        if (getTitle(message).equals("video"))
+                                            out.println(Messages.getString("WhatsAppReport.Video") + ":<br>");
+                                        out.print("<img class=\"thumb\" src=\"");
+                                        out.print("data:image/jpg;base64," + ChatUtil.encodeBase64(thumb) + "\"");
+                                        out.println(" title=\"" + getTitle(message) + "\">");
 
                                     } else if (message.getMessageType() == MessageType.DOC_MESSAGE) {
                                         out.print(Messages.getString("WhatsAppReport.Attachment"));
-                                        out.println("<br><div class=\"attachImg\" title=\"Doc\"></div>"); //$NON-NLS-1$
+                                        out.println("<br><div class=\"attachImg\" title=\"Doc\"></div>");
                                     } else {
-                                        out.println("<div class=\"imageImg\" title=\"Image\"></div>"); //$NON-NLS-1$
+                                        out.println("<div class=\"imageImg\" title=\"Image\"></div>");
                                     }
                                     break;
                                 default:
                             }
 
                             if (query != null) {
-                                out.println("</a><br>"); //$NON-NLS-1$
+                                out.println("</a><br>");
                             }
                         }
                         if (thumb != null) {
@@ -1264,7 +1264,7 @@ public class ReportGenerator {
                     + format(message.getChildPornSets().toString()) + "</i></p>");
         }
 
-        out.print("<span class=\"time\">"); //$NON-NLS-1$
+        out.print("<span class=\"time\">");
 
         if (message.getMessageType() == MessageType.VIEW_ONCE_IMAGE_MESSAGE
                 || message.getMessageType() == MessageType.VIEW_ONCE_VIDEO_MESSAGE
@@ -1277,19 +1277,19 @@ public class ReportGenerator {
         if (message.isFromMe() && message.getMessageStatus() != null && !message.isSystemMessage()) {
             switch (message.getMessageStatus()) {
                 case MESSAGE_UNSENT:
-                    out.print("<div class=\"unsent\"></div>"); //$NON-NLS-1$
+                    out.print("<div class=\"unsent\"></div>");
                     hasStatus = true;
                     break;
                 case MESSAGE_SENT:
-                    out.print("<div class=\"sent\"></div>"); //$NON-NLS-1$
+                    out.print("<div class=\"sent\"></div>");
                     hasStatus = true;
                     break;
                 case MESSAGE_DELIVERED:
-                    out.print("<div class=\"delivered\"></div>"); //$NON-NLS-1$
+                    out.print("<div class=\"delivered\"></div>");
                     hasStatus = true;
                     break;
                 case MESSAGE_VIEWED:
-                    out.print("<div class=\"viewed\"></div>"); //$NON-NLS-1$
+                    out.print("<div class=\"viewed\"></div>");
                     hasStatus = true;
                     break;
             }
@@ -1301,18 +1301,18 @@ public class ReportGenerator {
                 out.print("<div class=\"edit\"></div>");
             }
         }
-        out.println("</span>"); //$NON-NLS-1$
+        out.println("</span>");
         if (message.isDeleted()) {
-            out.println("<br><span class=\"recovered\">"); //$NON-NLS-1$
-            out.println("<i>" + Messages.getString("WhatsAppReport.MessageDeletedRecovered") + "</i>"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-            out.println("<div class=\"deletedIcon\"></div>"); //$NON-NLS-1$
-            out.println("</span>"); //$NON-NLS-1$
+            out.println("<br><span class=\"recovered\">");
+            out.println("<i>" + Messages.getString("WhatsAppReport.MessageDeletedRecovered") + "</i>");
+            out.println("<div class=\"deletedIcon\"></div>");
+            out.println("</span>");
         }
 
         if (message.getRecoveredFrom() != null) {
-            out.println("<br><span class=\"recovered\">"); //$NON-NLS-1$
+            out.println("<br><span class=\"recovered\">");
             out.print(Messages.getString("WhatsAppReport.RecoveredFrom") + " " + format(message.getRecoveredFrom()));
-            out.println("</span>"); //$NON-NLS-1$
+            out.println("</span>");
 
         }
 
@@ -1325,7 +1325,7 @@ public class ReportGenerator {
         if (isFromSpecial)
             out.println("</div>");
 
-        out.println("</div></div>"); //$NON-NLS-1$
+        out.println("</div></div>");
 
         if (reactionsCount > 0) {
             out.print("<div class=\"reaction ");

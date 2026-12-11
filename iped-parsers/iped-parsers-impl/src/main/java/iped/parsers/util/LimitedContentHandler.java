@@ -66,7 +66,7 @@ public class LimitedContentHandler extends DefaultHandler {
         this.writer = new StringBuilder();
     }
 
-    private static Pattern pattern = Pattern.compile("[\\xA0\\x00\\s]+"); //$NON-NLS-1$
+    private static Pattern pattern = Pattern.compile("[\\xA0\\x00\\s]+");
 
     /**
      * Writes the given characters to the given character stream.
@@ -79,7 +79,7 @@ public class LimitedContentHandler extends DefaultHandler {
 
         if (writeCount >= writeLimit) {
             String str = writer.toString();
-            str = pattern.matcher(str).replaceAll(" "); //$NON-NLS-1$
+            str = pattern.matcher(str).replaceAll(" ");
 
             if (str.length() < writeLimit) {
                 writer = new StringBuilder();
@@ -92,11 +92,11 @@ public class LimitedContentHandler extends DefaultHandler {
                 writer.append(str.substring(0, writeLimit));
                 writeCount = writeLimit;
             }
-            throw new WriteLimitReachedException("Your document contained more than " + writeLimit //$NON-NLS-1$
-                    + " characters, and so your requested limit has been" //$NON-NLS-1$
-                    + " reached. To receive the full text of the document," //$NON-NLS-1$
-                    + " increase your limit. (Text up to the limit is" //$NON-NLS-1$
-                    + " however available).", tag); //$NON-NLS-1$
+            throw new WriteLimitReachedException("Your document contained more than " + writeLimit
+                    + " characters, and so your requested limit has been"
+                    + " reached. To receive the full text of the document,"
+                    + " increase your limit. (Text up to the limit is"
+                    + " however available).", tag);
         }
     }
 

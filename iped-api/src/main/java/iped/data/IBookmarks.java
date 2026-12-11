@@ -96,17 +96,17 @@ public interface IBookmarks extends Serializable {
     void setBookmarkColor(int bookmarkId, Color color);
 
     Color getBookmarkColor(int bookmarkId);
-    
+
     Set<Color> getUsedColors();
-    
+
     void setBookmarkKeyStroke(int bookmarkId, KeyStroke key);
 
     KeyStroke getBookmarkKeyStroke(int bookmarkId);
-    
+
     void removeBookmarkKeyStroke(int bookmarkId);
-    
+
     int getBookmarkCount(int bookmarkId);
-    
+
     void setInReport(int bookmarkId, boolean inReport);
 
     boolean isInReport(int bookmarkId);

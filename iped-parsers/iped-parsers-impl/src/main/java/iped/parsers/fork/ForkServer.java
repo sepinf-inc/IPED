@@ -72,7 +72,7 @@ class ForkServer implements Runnable {
      * for communication with the parent process. Any attempts by stray code to read
      * from standard input or write to standard output is redirected to avoid
      * interfering with the communication channel.
-     * 
+     *
      * @param args
      *            command line arguments, ignored
      * @throws Exception

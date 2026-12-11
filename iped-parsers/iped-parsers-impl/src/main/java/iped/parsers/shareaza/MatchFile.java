@@ -1,6 +1,6 @@
 /*
  * Copyright 2015-2015, Fabio Melo Pfeifer
- * 
+ *
  * This file is part of Indexador e Processador de Evidencias Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -50,7 +50,7 @@ class MatchFile extends ShareazaEntity {
     /* private byte[] time; */
 
     public MatchFile() {
-        super("MATCH FILE"); //$NON-NLS-1$
+        super("MATCH FILE");
     }
 
     @Override
@@ -66,7 +66,7 @@ class MatchFile extends ShareazaEntity {
         tiger = ar.readHash(24);
         ed2k = ar.readHash(16);
         if (version >= 13) {
-            bth = ar.readHash(20, "base32"); //$NON-NLS-1$
+            bth = ar.readHash(20, "base32");
             md5 = ar.readHash(16);
         }
 
@@ -98,27 +98,27 @@ class MatchFile extends ShareazaEntity {
 
     @Override
     protected void writeImpl(ShareazaOutputGenerator f) {
-        f.out("Size: %d (%s)", size, sSize); //$NON-NLS-1$
-        f.out("SHA1: " + sha1); //$NON-NLS-1$
-        f.out("Tiger: " + tiger); //$NON-NLS-1$
-        f.out("ED2K: " + ed2k); //$NON-NLS-1$
-        f.out("BTH: " + bth); //$NON-NLS-1$
-        f.out("MD5: " + md5); //$NON-NLS-1$
-        f.out("Busy: " + busy); //$NON-NLS-1$
-        f.out("Push: " + push); //$NON-NLS-1$
-        f.out("Stable: " + stable); //$NON-NLS-1$
-        f.out("Speed: %d (%s)", speed, sSpeed); //$NON-NLS-1$
-        f.out("Expanded: " + expanded); //$NON-NLS-1$
-        f.out("Existing: " + existing); //$NON-NLS-1$
-        f.out("Download: " + download); //$NON-NLS-1$
-        f.out("One Valid: " + onevalid); //$NON-NLS-1$
-        f.out("Preview Size: " + nPreview); //$NON-NLS-1$
-        f.out("Preview: " + preview); //$NON-NLS-1$
-        f.out("Total Hits: " + total); //$NON-NLS-1$
+        f.out("Size: %d (%s)", size, sSize);
+        f.out("SHA1: " + sha1);
+        f.out("Tiger: " + tiger);
+        f.out("ED2K: " + ed2k);
+        f.out("BTH: " + bth);
+        f.out("MD5: " + md5);
+        f.out("Busy: " + busy);
+        f.out("Push: " + push);
+        f.out("Stable: " + stable);
+        f.out("Speed: %d (%s)", speed, sSpeed);
+        f.out("Expanded: " + expanded);
+        f.out("Existing: " + existing);
+        f.out("Download: " + download);
+        f.out("One Valid: " + onevalid);
+        f.out("Preview Size: " + nPreview);
+        f.out("Preview: " + preview);
+        f.out("Total Hits: " + total);
         for (QueryHit h : hits) {
             h.write(f);
         }
-        f.out("Time: ##TODO: decode CTime struct"); //$NON-NLS-1$
+        f.out("Time: ##TODO: decode CTime struct");
     }
 
 }

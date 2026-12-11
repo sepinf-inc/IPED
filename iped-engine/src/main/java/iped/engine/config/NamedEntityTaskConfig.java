@@ -10,13 +10,13 @@ import iped.utils.UTF8Properties;
 public class NamedEntityTaskConfig extends AbstractTaskPropertiesConfig {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
 
-    public static final String CONF_FILE = "NamedEntityRecognitionConfig.txt"; //$NON-NLS-1$
+    public static final String CONF_FILE = "NamedEntityRecognitionConfig.txt";
 
-    private static final String ENABLE_PARAM = "enableNamedEntityRecogniton"; //$NON-NLS-1$
+    private static final String ENABLE_PARAM = "enableNamedEntityRecogniton";
 
     private String nerImpl;
 
@@ -61,28 +61,28 @@ public class NamedEntityTaskConfig extends AbstractTaskPropertiesConfig {
     @Override
     public void processProperties(UTF8Properties properties) {
 
-        nerImpl = properties.getProperty("NERImpl"); //$NON-NLS-1$
+        nerImpl = properties.getProperty("NERImpl");
 
         String langAndModel;
         int i = 0;
-        while ((langAndModel = properties.getProperty("langModel_" + i++)) != null) { //$NON-NLS-1$
-            String[] strs = langAndModel.split(":"); //$NON-NLS-1$
+        while ((langAndModel = properties.getProperty("langModel_" + i++)) != null) {
+            String[] strs = langAndModel.split(":");
             String lang = strs[0].trim();
             String modelPath = strs[1].trim();
             langToModelMap.put(lang, modelPath);
         }
 
-        String mimes = properties.getProperty("mimeTypesToIgnore"); //$NON-NLS-1$
-        for (String mime : mimes.split(";")) { //$NON-NLS-1$
+        String mimes = properties.getProperty("mimeTypesToIgnore");
+        for (String mime : mimes.split(";")) {
             mimeTypesToIgnore.add(mime.trim());
         }
 
-        String categories = properties.getProperty("categoriesToIgnore"); //$NON-NLS-1$
-        for (String cat : categories.split(";")) { //$NON-NLS-1$
+        String categories = properties.getProperty("categoriesToIgnore");
+        for (String cat : categories.split(";")) {
             categoriesToIgnore.add(cat.trim());
         }
 
-        minLangScore = Float.valueOf(properties.getProperty("minLangScore").trim()); //$NON-NLS-1$
+        minLangScore = Float.valueOf(properties.getProperty("minLangScore").trim());
 
     }
 

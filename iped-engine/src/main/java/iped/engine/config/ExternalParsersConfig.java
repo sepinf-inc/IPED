@@ -11,11 +11,11 @@ import iped.configuration.Configurable;
 public class ExternalParsersConfig implements Configurable<String> {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
 
-    public static final String EXTERNAL_PARSERS = "ExternalParsers.xml"; //$NON-NLS-1$
+    public static final String EXTERNAL_PARSERS = "ExternalParsers.xml";
 
     private String externalParsersXml;
     private transient Path tmp;

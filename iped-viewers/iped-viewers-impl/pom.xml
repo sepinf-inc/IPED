@@ -1,51 +1,51 @@
 <project xmlns="http://maven.apache.org/POM/4.0.0"
-	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
-	<modelVersion>4.0.0</modelVersion>
-	<parent>
-		<groupId>iped</groupId>
-		<artifactId>iped-viewers</artifactId>
-		<version>4.4.0-SNAPSHOT</version>
-	</parent>
-	<artifactId>iped-viewers-impl</artifactId>
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>iped</groupId>
+        <artifactId>iped-viewers</artifactId>
+        <version>4.4.0-SNAPSHOT</version>
+    </parent>
+    <artifactId>iped-viewers-impl</artifactId>
 
     <dependencies>
-		<dependency>
-			<groupId>iped</groupId>
-			<artifactId>iped-viewers-api</artifactId>
-			<version>${project.version}</version>
-		</dependency>
-		<dependency>
-			<groupId>iped</groupId>
-			<artifactId>iped-parsers-impl</artifactId>
-			<version>${project.version}</version>
-			<type>jar</type>
-		</dependency>
-		<dependency>
-    		<groupId>org.exbin.deltahex</groupId>
-    		<artifactId>deltahex-core</artifactId>
-    		<version>0.1.3</version>
-		</dependency>
-		<dependency>
-    		<groupId>org.exbin.deltahex</groupId>
-    		<artifactId>deltahex-delta</artifactId>
-    		<version>0.1.3</version>
-		</dependency>
-		<dependency>
-    		<groupId>org.exbin.deltahex</groupId>
-    		<artifactId>deltahex-swing</artifactId>
-    		<version>0.1.3-p3</version>
-		</dependency>
-		<dependency>
-    		<groupId>org.exbin.deltahex</groupId>
-    		<artifactId>deltahex-highlight-swing</artifactId>
-    		<version>0.1.3-p2</version>
-		</dependency>
-		<dependency>
-    		<groupId>org.exbin.utils</groupId>
-    		<artifactId>exbin-binary_data</artifactId>
-    		<version>0.1.3</version>
-		</dependency>
+        <dependency>
+            <groupId>iped</groupId>
+            <artifactId>iped-viewers-api</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>iped</groupId>
+            <artifactId>iped-parsers-impl</artifactId>
+            <version>${project.version}</version>
+            <type>jar</type>
+        </dependency>
+        <dependency>
+            <groupId>org.exbin.deltahex</groupId>
+            <artifactId>deltahex-core</artifactId>
+            <version>0.1.3</version>
+        </dependency>
+        <dependency>
+            <groupId>org.exbin.deltahex</groupId>
+            <artifactId>deltahex-delta</artifactId>
+            <version>0.1.3</version>
+        </dependency>
+        <dependency>
+            <groupId>org.exbin.deltahex</groupId>
+            <artifactId>deltahex-swing</artifactId>
+            <version>0.1.3-p3</version>
+        </dependency>
+        <dependency>
+            <groupId>org.exbin.deltahex</groupId>
+            <artifactId>deltahex-highlight-swing</artifactId>
+            <version>0.1.3-p2</version>
+        </dependency>
+        <dependency>
+            <groupId>org.exbin.utils</groupId>
+            <artifactId>exbin-binary_data</artifactId>
+            <version>0.1.3</version>
+        </dependency>
         <dependency>
             <groupId>org.apache.lucene</groupId>
             <artifactId>lucene-core</artifactId>
@@ -135,26 +135,26 @@
             <version>1.0.1</version>
         </dependency>
         <dependency>
-    		<groupId>com.twelvemonkeys.imageio</groupId>
-    		<artifactId>imageio-psd</artifactId>
-    		<version>${twelvemonkeys.version}</version>
-	  	</dependency>
+            <groupId>com.twelvemonkeys.imageio</groupId>
+            <artifactId>imageio-psd</artifactId>
+            <version>${twelvemonkeys.version}</version>
+        </dependency>
         <dependency>
-    		<groupId>com.twelvemonkeys.imageio</groupId>
-    		<artifactId>imageio-webp</artifactId>
-    		<version>${twelvemonkeys.version}</version>
-	  	</dependency>
+            <groupId>com.twelvemonkeys.imageio</groupId>
+            <artifactId>imageio-webp</artifactId>
+            <version>${twelvemonkeys.version}</version>
+        </dependency>
         <dependency>
-    		<groupId>com.twelvemonkeys.imageio</groupId>
-    		<artifactId>imageio-bmp</artifactId>
-    		<version>${twelvemonkeys.version}</version>
-	  	</dependency>
-	  	<dependency>
-	  	    <!--See https://github.com/sepinf-inc/IPED/issues/1530-->
+            <groupId>com.twelvemonkeys.imageio</groupId>
+            <artifactId>imageio-bmp</artifactId>
+            <version>${twelvemonkeys.version}</version>
+        </dependency>
+        <dependency>
+            <!--See https://github.com/sepinf-inc/IPED/issues/1530-->
             <groupId>com.twelvemonkeys.imageio</groupId>
             <artifactId>imageio-tiff</artifactId>
             <version>${twelvemonkeys.version}</version>
         </dependency>
-	</dependencies>
+    </dependencies>
 
 </project>

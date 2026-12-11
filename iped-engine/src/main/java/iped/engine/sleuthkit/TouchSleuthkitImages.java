@@ -19,7 +19,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * 
+ *
  * @author Wladimir Leite
  *
  */
@@ -34,7 +34,7 @@ public class TouchSleuthkitImages {
     public static void preOpenImagesOnSleuth(SleuthkitCase sleuthCase, boolean cacheWarmUpEnabled, int maxThreads) {
         if (sleuthCase == null)
             return;
-        LOGGER.info("Pre-opening Images on Sleuthkit"); //$NON-NLS-1$
+        LOGGER.info("Pre-opening Images on Sleuthkit");
         try {
             final Map<Long, List<String>> imgPaths = sleuthCase.getImagePaths();
             final List<Content> contents = new ArrayList<Content>(sleuthCase.getRootObjects());
@@ -103,8 +103,8 @@ public class TouchSleuthkitImages {
                                                 offset += in.readNBytes(b1, 0, b1.length);
                                             }
                                             tWarmUp = System.currentTimeMillis() - tWarmUp;
-                                            LOGGER.debug("Cache warm up for file " + img.getAbsolutePath() //$NON-NLS-1$
-                                                    + ", sections = " + sections + ", elapsed ms = " + tWarmUp); //$NON-NLS-1$ //$NON-NLS-2$
+                                            LOGGER.debug("Cache warm up for file " + img.getAbsolutePath()
+                                                    + ", sections = " + sections + ", elapsed ms = " + tWarmUp);
                                             synchronized (paths) {
                                                 totSections.addAndGet(sections);
                                             }
@@ -157,8 +157,8 @@ public class TouchSleuthkitImages {
                                         long tSleuthInit = System.currentTimeMillis();
                                         c.read(b, 0, 1);
                                         tSleuthInit = System.currentTimeMillis() - tSleuthInit;
-                                        LOGGER.info("Evidence " + c.getName() //$NON-NLS-1$
-                                                + " opened on Sleuth, elapsed time (ms) = " + tSleuthInit); //$NON-NLS-1$ //$NON-NLS-3$
+                                        LOGGER.info("Evidence " + c.getName()
+                                                + " opened on Sleuth, elapsed time (ms) = " + tSleuthInit);
                                     }
                                     Thread.sleep(100);
                                 }
@@ -174,9 +174,9 @@ public class TouchSleuthkitImages {
                         }
                     }
                     tTotalOpenOnSleuth = System.currentTimeMillis() - tTotalOpenOnSleuth;
-                    LOGGER.info("Pre-open images on Sleuth: cache warm up = enabled, total time (ms) = " //$NON-NLS-1$
-                            + tTotalOpenOnSleuth + ", evidences = " + imgPaths.size() + ", segments = " + totSegments //$NON-NLS-1$ //$NON-NLS-2$
-                            + ", sections = " + totSections.get()); //$NON-NLS-1$
+                    LOGGER.info("Pre-open images on Sleuth: cache warm up = enabled, total time (ms) = "
+                            + tTotalOpenOnSleuth + ", evidences = " + imgPaths.size() + ", segments = " + totSegments
+                            + ", sections = " + totSections.get());
                 }
             } else {
                 long tTotalOpenOnSleuth = System.currentTimeMillis();
@@ -194,15 +194,15 @@ public class TouchSleuthkitImages {
                         e.printStackTrace();
                     }
                     tSleuthInit = System.currentTimeMillis() - tSleuthInit;
-                    LOGGER.info("Evidence " + c.getName() + " opened on Sleuth, elapsed time (ms) = " + tSleuthInit); //$NON-NLS-1$ //$NON-NLS-2$
-                                                                                                                      // //$NON-NLS-3$
+                    LOGGER.info("Evidence " + c.getName() + " opened on Sleuth, elapsed time (ms) = " + tSleuthInit);
+                                                                                                                      //
                     synchronized (preOpenedEvidenceIDs) {
                         preOpenedEvidenceIDs.add(id);
                     }
                 }
                 tTotalOpenOnSleuth = System.currentTimeMillis() - tTotalOpenOnSleuth;
-                LOGGER.info("Pre-open images on Sleuth: cache warm up = disabled, total time (ms) = " //$NON-NLS-1$
-                        + tTotalOpenOnSleuth + ", evidences = " + imgPaths.size()); //$NON-NLS-1$
+                LOGGER.info("Pre-open images on Sleuth: cache warm up = disabled, total time (ms) = "
+                        + tTotalOpenOnSleuth + ", evidences = " + imgPaths.size());
             }
         } catch (Exception e) {
             e.printStackTrace();

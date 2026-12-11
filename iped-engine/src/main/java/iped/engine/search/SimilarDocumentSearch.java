@@ -55,14 +55,14 @@ public class SimilarDocumentSearch {
              * autoParser.setFallback(Configuration.fallBackParser);
              * autoParser.setErrorParser(Configuration.errorParser);
              * autoParser.setPrintMetadata(false);
-             * 
+             *
              * EvidenceFile ev = App.get().appCase.getItemByItemId(item); Metadata m = new
              * Metadata(); m.set(StandardParser.INDEXER_CONTENT_TYPE,
              * ev.getMediaType().toString());
-             * 
+             *
              * ParsingReader pr = new ParsingReader(autoParser, ev.getStream(), m, new
              * ParseContext()); pr.startBackgroundParsing();
-             * 
+             *
              * String[] keyTerms = mlt.retrieveInterestingTerms(pr, IndexItem.CONTENT);
              */
 

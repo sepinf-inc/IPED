@@ -52,7 +52,7 @@ public class VCardParser extends AbstractParser {
 
     private static final long serialVersionUID = -7436203736342471550L;
 
-    public static final MediaType VCARD_MIME = MediaType.text("x-vcard"); //$NON-NLS-1$
+    public static final MediaType VCARD_MIME = MediaType.text("x-vcard");
 
     private static final Set<MediaType> SUPPORTED_TYPES = Collections.singleton(VCARD_MIME);
 
@@ -208,13 +208,13 @@ public class VCardParser extends AbstractParser {
         public void generateVcardHtml(VCard vcard) {
             newTable();
             generatePhotos(vcard.getPhotos());
-            generatePropertyText(Messages.getString("VCardParser.FormattedName"), vcard.getFormattedNames()); //$NON-NLS-1$
-            generatePropertyName(Messages.getString("VCardParser.Name"), vcard.getStructuredNames()); //$NON-NLS-1$
-            generatePropertyTextList(Messages.getString("VCardParser.Nickname"), vcard.getNicknames()); //$NON-NLS-1$
-            generatePropertyText(Messages.getString("VCardParser.Email"), vcard.getEmails()); //$NON-NLS-1$
-            generatePropertyTelephone(Messages.getString("VCardParser.Telephone"), vcard.getTelephoneNumbers()); //$NON-NLS-1$
-            generatePropertyTextList(Messages.getString("VCardParser.Organization"), vcard.getOrganizations()); //$NON-NLS-1$
-            generatePropertyText(Messages.getString("VCardParser.Notes"), vcard.getNotes()); //$NON-NLS-1$
+            generatePropertyText(Messages.getString("VCardParser.FormattedName"), vcard.getFormattedNames());
+            generatePropertyName(Messages.getString("VCardParser.Name"), vcard.getStructuredNames());
+            generatePropertyTextList(Messages.getString("VCardParser.Nickname"), vcard.getNicknames());
+            generatePropertyText(Messages.getString("VCardParser.Email"), vcard.getEmails());
+            generatePropertyTelephone(Messages.getString("VCardParser.Telephone"), vcard.getTelephoneNumbers());
+            generatePropertyTextList(Messages.getString("VCardParser.Organization"), vcard.getOrganizations());
+            generatePropertyText(Messages.getString("VCardParser.Notes"), vcard.getNotes());
             addPropertyParsed(vcard.getFormattedNames());
             addPropertyParsed(vcard.getNicknames());
             addPropertyParsed(vcard.getEmails());
@@ -287,7 +287,7 @@ public class VCardParser extends AbstractParser {
                 if (first) {
                     first = false;
                 } else {
-                    println(";<br/>", false); //$NON-NLS-1$
+                    println(";<br/>", false);
                 }
                 if (prop.getValue() != null)
                     print(prop.getValue(), true);
@@ -306,25 +306,25 @@ public class VCardParser extends AbstractParser {
                 if (first) {
                     first = false;
                 } else {
-                    println(";<br/>", false); //$NON-NLS-1$
+                    println(";<br/>", false);
                 }
                 boolean ff = true;
                 for (String pre : name.getPrefixes()) {
                     if (ff) {
                         ff = false;
                     } else {
-                        print(" ", false); //$NON-NLS-1$
+                        print(" ", false);
                     }
                     print(pre, true);
                 }
                 if (!ff) {
-                    print(" ", false); //$NON-NLS-1$
+                    print(" ", false);
                 }
                 print(name.getGiven(), true);
-                print(" ", false); //$NON-NLS-1$
+                print(" ", false);
                 print(name.getFamily(), true);
                 for (String suf : name.getSuffixes()) {
-                    print(" ", false); //$NON-NLS-1$
+                    print(" ", false);
                     print(suf, true);
                 }
 
@@ -342,7 +342,7 @@ public class VCardParser extends AbstractParser {
                 if (first) {
                     first = false;
                 } else {
-                    println(";<br/>", false); //$NON-NLS-1$
+                    println(";<br/>", false);
                 }
                 if (prop.getText() != null)
                     print(prop.getText(), true);
@@ -360,7 +360,7 @@ public class VCardParser extends AbstractParser {
                 if (first) {
                     first = false;
                 } else {
-                    println(";<br/>\n", false); //$NON-NLS-1$
+                    println(";<br/>\n", false);
                 }
                 print(expandTextListProp(prop), true);
             }
@@ -368,12 +368,12 @@ public class VCardParser extends AbstractParser {
 
         private static String expandTextListProp(TextListProperty prop) {
             boolean first = true;
-            String result = ""; //$NON-NLS-1$
+            String result = "";
             for (String p : prop.getValues()) {
                 if (first) {
                     first = false;
                 } else {
-                    result += ";"; //$NON-NLS-1$
+                    result += ";";
                 }
                 result += p;
             }
@@ -402,16 +402,16 @@ public class VCardParser extends AbstractParser {
             if (photo == null)
                 return;
             newRow();
-            println(Messages.getString("VCardParser.Photo"), false); //$NON-NLS-1$
+            println(Messages.getString("VCardParser.Photo"), false);
             newCell();
             byte[] data = photo.getData();
             if (data != null) {
-                println("<img src=\"data:image/jpg;base64," + ChatUtil.encodeBase64(data) //$NON-NLS-1$
-                        + "\" width=\"112\"/>", false); //$NON-NLS-1$
+                println("<img src=\"data:image/jpg;base64," + ChatUtil.encodeBase64(data)
+                        + "\" width=\"112\"/>", false);
             } else {
                 String url = photo.getUrl();
                 if (url != null) {
-                    println("<img src=\"" + SimpleHTMLEncoder.htmlEncode(url) + "\" />", false); //$NON-NLS-1$ //$NON-NLS-2$
+                    println("<img src=\"" + SimpleHTMLEncoder.htmlEncode(url) + "\" />", false);
                 }
             }
         }
@@ -461,7 +461,7 @@ public class VCardParser extends AbstractParser {
             if (inTable) {
                 closeTable();
             }
-            out.println("<table class=\"tab\">"); //$NON-NLS-1$
+            out.println("<table class=\"tab\">");
             inTable = true;
         }
 
@@ -472,7 +472,7 @@ public class VCardParser extends AbstractParser {
             if (inRow) {
                 closeRow();
             }
-            out.println("<tr>"); //$NON-NLS-1$
+            out.println("<tr>");
             inRow = true;
         }
 
@@ -483,13 +483,13 @@ public class VCardParser extends AbstractParser {
             if (!inRow) {
                 newRow();
             }
-            out.println("<td class=\"cel\">"); //$NON-NLS-1$
+            out.println("<td class=\"cel\">");
             inCell = true;
         }
 
         private void closeCell() {
             if (inCell) {
-                out.println("</td>"); //$NON-NLS-1$
+                out.println("</td>");
                 inCell = false;
             }
         }
@@ -497,7 +497,7 @@ public class VCardParser extends AbstractParser {
         private void closeRow() {
             if (inRow) {
                 closeCell();
-                out.println("</tr>"); //$NON-NLS-1$
+                out.println("</tr>");
                 inRow = false;
             }
         }
@@ -505,7 +505,7 @@ public class VCardParser extends AbstractParser {
         private void closeTable() {
             if (inTable) {
                 closeRow();
-                out.println("</table>"); //$NON-NLS-1$
+                out.println("</table>");
                 inTable = false;
             }
         }
@@ -518,9 +518,9 @@ public class VCardParser extends AbstractParser {
         return IOUtils.toString(reader);
     }
 
-    public static final String HTML_STYLE = "<style>\n" //$NON-NLS-1$
-            + ".tab {display: inline-block; border-collapse: collapse; border: 1px solid black;}\n" //$NON-NLS-1$
-            + ".cel {border-colapse: colapse; border: 1px solid black; font-family: Arial, sans-serif;}\n" //$NON-NLS-1$
-            + "</style>\n"; //$NON-NLS-1$
+    public static final String HTML_STYLE = "<style>\n"
+            + ".tab {display: inline-block; border-collapse: collapse; border: 1px solid black;}\n"
+            + ".cel {border-colapse: colapse; border: 1px solid black; font-family: Arial, sans-serif;}\n"
+            + "</style>\n";
 
 }

@@ -71,11 +71,11 @@ public class HtmlViewer extends AbstractViewer {
     private static final String hitStyle = "color:#2F3603; background-color:#FDFE2D";
     private static final String selStyle = "color:#2F0201; background-color:#F79131";
 
-    private static String LARGE_FILE_MSG = "<html><body>" //$NON-NLS-1$
-            + Messages.getString("HtmlViewer.TooBigToOpen") //$NON-NLS-1$
-            + "<br><br><a href=\"\" onclick=\"app.openExternal()\">" //$NON-NLS-1$
-            + Messages.getString("HtmlViewer.OpenExternally") //$NON-NLS-1$
-            + "</a></body></html>"; //$NON-NLS-1$
+    private static String LARGE_FILE_MSG = "<html><body>"
+            + Messages.getString("HtmlViewer.TooBigToOpen")
+            + "<br><br><a href=\"\" onclick=\"app.openExternal()\">"
+            + Messages.getString("HtmlViewer.OpenExternally")
+            + "</a></body></html>";
 
     private String idToScroll;
     private String nameToScroll;
@@ -121,10 +121,10 @@ public class HtmlViewer extends AbstractViewer {
 
     @Override
     public boolean isSupportedType(String contentType) {
-        return contentType.equals("text/html") //$NON-NLS-1$
-                || contentType.equals("application/xhtml+xml") //$NON-NLS-1$
-                || contentType.equals("text/asp") //$NON-NLS-1$
-                || contentType.equals("text/aspdotnet"); //$NON-NLS-1$
+        return contentType.equals("text/html")
+                || contentType.equals("application/xhtml+xml")
+                || contentType.equals("text/asp")
+                || contentType.equals("text/aspdotnet");
 
     }
 
@@ -308,12 +308,12 @@ public class HtmlViewer extends AbstractViewer {
 
                     } catch (Throwable e) {
                         try {
-                            if (System.getProperty("os.name").startsWith("Windows")) { //$NON-NLS-1$ //$NON-NLS-2$
-                                Runtime.getRuntime().exec(new String[] { "rundll32", "SHELL32.DLL,ShellExec_RunDLL", //$NON-NLS-1$ //$NON-NLS-2$
-                                        "\"" + file.getCanonicalFile() + "\"" }); //$NON-NLS-1$ //$NON-NLS-2$
+                            if (System.getProperty("os.name").startsWith("Windows")) {
+                                Runtime.getRuntime().exec(new String[] { "rundll32", "SHELL32.DLL,ShellExec_RunDLL",
+                                        "\"" + file.getCanonicalFile() + "\"" });
                             } else {
                                 Runtime.getRuntime()
-                                        .exec(new String[] { "xdg-open", file.toURI().toURL().toString() }); //$NON-NLS-1$
+                                        .exec(new String[] { "xdg-open", file.toURI().toURL().toString() });
                             }
 
                         } catch (Exception e2) {
@@ -531,8 +531,8 @@ public class HtmlViewer extends AbstractViewer {
 
     protected void addJavascriptListener(WebEngine webEngine) {
         if (webEngine.isJavaScriptEnabled()) {
-            JSObject window = (JSObject) webEngine.executeScript("window"); //$NON-NLS-1$
-            window.setMember("app", fileHandler); //$NON-NLS-1$
+            JSObject window = (JSObject) webEngine.executeScript("window");
+            window.setMember("app", fileHandler);
         }
     }
 
@@ -809,7 +809,7 @@ public class HtmlViewer extends AbstractViewer {
 
     @Override
     public String getName() {
-        return "Html"; //$NON-NLS-1$
+        return "Html";
     }
 
     @Override
@@ -846,12 +846,12 @@ public class HtmlViewer extends AbstractViewer {
                             if (currTerm == -1) {
                                 currTerm = 0;
                             }
-                            if ((Boolean) webEngine.executeScript("window.find(\"" + queryTerms[currTerm] + "\")")) { //$NON-NLS-1$ //$NON-NLS-2$
+                            if ((Boolean) webEngine.executeScript("window.find(\"" + queryTerms[currTerm] + "\")")) {
                                 break;
                             } else {
                                 currTerm++;
                                 if (currTerm != queryTerms.length) {
-                                    webEngine.executeScript("window.getSelection().collapse(document.body,0)"); //$NON-NLS-1$
+                                    webEngine.executeScript("window.getSelection().collapse(document.body,0)");
                                 }
                             }
 
@@ -876,13 +876,13 @@ public class HtmlViewer extends AbstractViewer {
                                 currTerm = queryTerms.length - 1;
                             }
                             if ((Boolean) webEngine
-                                    .executeScript("window.find(\"" + queryTerms[currTerm] + "\", false, true)")) { //$NON-NLS-1$ //$NON-NLS-2$
+                                    .executeScript("window.find(\"" + queryTerms[currTerm] + "\", false, true)")) {
                                 break;
                             } else {
                                 currTerm--;
                                 if (currTerm != -1) {
-                                    webEngine.executeScript("window.getSelection().selectAllChildren(document)"); //$NON-NLS-1$
-                                    webEngine.executeScript("window.getSelection().collapseToEnd()"); //$NON-NLS-1$
+                                    webEngine.executeScript("window.getSelection().selectAllChildren(document)");
+                                    webEngine.executeScript("window.getSelection().collapseToEnd()");
                                 }
 
                             }

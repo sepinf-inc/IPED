@@ -11,34 +11,34 @@ import iped.utils.SimpleHTMLEncoder;
 
 /**
  * Reúne métodos auxiliares para formatação de dados.
- * 
+ *
  * @author Patrick Dalla Bernardina
  */
 public class FormatUtil {
     /** Formatador de números que utiliza separador de milhares. */
     private static final ThreadLocal<NumberFormat> numberFormat = new ThreadLocal<NumberFormat>() {
         protected NumberFormat initialValue() {
-            return LocalizedFormat.getDecimalInstance("#,##0"); //$NON-NLS-1$
+            return LocalizedFormat.getDecimalInstance("#,##0");
         }
     };
 
     /** Formatador de números decimais com até três casas decimais. */
     private static final ThreadLocal<NumberFormat> decimalFormat = new ThreadLocal<NumberFormat>() {
         protected NumberFormat initialValue() {
-            return LocalizedFormat.getDecimalInstance("0.###"); //$NON-NLS-1$
+            return LocalizedFormat.getDecimalInstance("0.###");
         }
     };
 
     /** Formatador de datas. */
     private static final ThreadLocal<DateFormat> dateFormat = new ThreadLocal<DateFormat>() {
         protected DateFormat initialValue() {
-            return new SimpleDateFormat(Messages.getString("SkypeParser.DateFormat")); //$NON-NLS-1$
+            return new SimpleDateFormat(Messages.getString("SkypeParser.DateFormat"));
         }
     };
 
     /**
      * Formata uma data no formato "dd/MM/yyyy HH:mm:ss".
-     * 
+     *
      * @param date
      *            Objeto da class Date a ser formatado.
      * @return String com a data formatada. No caso da data ser nula ou inválida
@@ -50,12 +50,12 @@ public class FormatUtil {
                 return dateFormat.get().format(date);
             } catch (Exception e) {
             }
-        return " - "; //$NON-NLS-1$
+        return " - ";
     }
 
     /**
      * Formata um número inteiro (da classe Long) no formato "1.234.567".
-     * 
+     *
      * @param number
      *            Número a ser formatado.
      * @return String com o número formatado. No caso do número ser nulo retorna uma
@@ -63,13 +63,13 @@ public class FormatUtil {
      */
     public static final String format(Long number) {
         if (number == null)
-            return " - "; //$NON-NLS-1$
+            return " - ";
         return numberFormat.get().format(number);
     }
 
     /**
      * Formata um número decimal.
-     * 
+     *
      * @param d
      *            Número a ser formatado.
      * @return String com o número formatado. No caso do número ser nulo retorna uma
@@ -77,13 +77,13 @@ public class FormatUtil {
      */
     public static final String format(Double d) {
         if ((d == null) || (d == 0))
-            return " - "; //$NON-NLS-1$
+            return " - ";
         return decimalFormat.get().format(d);
     }
 
     public static String format(String value) {
         if (value == null || value.trim().isEmpty())
-            return " - "; //$NON-NLS-1$
+            return " - ";
         else {
             // substitui caracteres do HTML por caracteres de escape
             value = SimpleHTMLEncoder.htmlEncode(value);

@@ -8,7 +8,7 @@ import java.util.StringTokenizer;
 public class KeyPathPatternMap<V> extends HashMap<String, V> {
 
     /**
-	 * 
+	 *
 	 */
 	private static final long serialVersionUID = 1L;
 

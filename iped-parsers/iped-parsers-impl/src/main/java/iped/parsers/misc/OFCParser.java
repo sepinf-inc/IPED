@@ -54,11 +54,11 @@ import iped.properties.ExtraProperties;
 
 /**
  * Extract OFC info to xls file
- * 
+ *
  * @author guilherme.dutra
- * 
+ *
  *         Reference: http://moneymvps.org/downloads/files/moneyofc.doc
- * 
+ *
  **/
 
 public class OFCParser extends AbstractParser {

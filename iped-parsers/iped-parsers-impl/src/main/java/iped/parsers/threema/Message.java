@@ -119,8 +119,8 @@ public class Message {
     }
 
     public void setMediaMime(String mediaMime) {
-        if (mediaMime != null && mediaMime.contains(";")) { //$NON-NLS-1$
-            mediaMime = mediaMime.split(";")[0]; //$NON-NLS-1$
+        if (mediaMime != null && mediaMime.contains(";")) {
+            mediaMime = mediaMime.split(";")[0];
         }
         this.mediaMime = mediaMime;
     }

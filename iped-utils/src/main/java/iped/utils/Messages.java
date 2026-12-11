@@ -7,7 +7,7 @@ import iped.localization.LocaleResolver;
 
 public class Messages {
 
-    private static final String BUNDLE_NAME = "iped-utils-messages"; //$NON-NLS-1$
+    private static final String BUNDLE_NAME = "iped-utils-messages";
 
     private static ResourceBundle RESOURCE_BUNDLE;
 

@@ -1,6 +1,6 @@
 /*
  * Copyright 2012-2014, Luis Filipe da Cruz Nassif
- * 
+ *
  * This file is part of Indexador e Processador de Evidências Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -38,7 +38,7 @@ public class TextParserListener implements PropertyChangeListener {
         // if(progressMonitor.isCanceled())
         // this.cancel(false);
 
-        if ("progress" == evt.getPropertyName()) { //$NON-NLS-1$
+        if ("progress" == evt.getPropertyName()) {
             SwingUtilities.invokeLater(new Runnable() {
                 public void run() {
                     fileParser.getProgressMonitor().setProgress((Long) evt.getNewValue());

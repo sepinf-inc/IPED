@@ -8,7 +8,7 @@ import java.util.Set;
  * COMENTÁRIO (Werneck): serve para gerenciar os objetos que são instanciados
  * dinamicamente, como plugins. Elementos estáticos devem ser instanciados via
  * DI (Guice ou Spring).
- * 
+ *
  * @param <T>
  *            the type of owned objects.
  * @author Bruno W. P. Hoelz

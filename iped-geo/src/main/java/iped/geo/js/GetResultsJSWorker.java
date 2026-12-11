@@ -177,7 +177,7 @@ public class GetResultsJSWorker extends iped.viewers.api.CancelableWorker<KMLRes
                     sem.release();
                     continue;
                 }
-                final int finalMapOrder = maporder; 
+                final int finalMapOrder = maporder;
                 maporder++;
 
                 Runnable r = new Runnable() {
@@ -191,13 +191,13 @@ public class GetResultsJSWorker extends iped.viewers.api.CancelableWorker<KMLRes
                             String[] locations = doc.getValues(ExtraProperties.LOCATIONS);
 
                             if (locations != null && locations.length == 1) {
-                                String[] locs = locations[0].split(";"); //$NON-NLS-1$
+                                String[] locs = locations[0].split(";");
                                 String lat = locs[0].trim();
                                 String longit = locs[1].trim();
 
                                 updateViewableRegion(longit, lat);
 
-                                String gid = item.getSourceId() + "_" + item.getId(); //$NON-NLS-1$ //$NON-NLS-2$
+                                String gid = item.getSourceId() + "_" + item.getId();
 
                                 gpsItems.put(item, null);
 
@@ -213,13 +213,13 @@ public class GetResultsJSWorker extends iped.viewers.api.CancelableWorker<KMLRes
                                 List<Integer> subitems = new ArrayList<>();
                                 gpsItems.put(item, subitems);
                                 for (String location : locations) {
-                                    String[] locs = location.split(";"); //$NON-NLS-1$
+                                    String[] locs = location.split(";");
                                     String lat = locs[0].trim();
                                     String longit = locs[1].trim();
 
                                     updateViewableRegion(longit, lat);
 
-                                    String gid = "marker_" + item.getSourceId() + "_" + item.getId() + "_" + subitem; //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+                                    String gid = "marker_" + item.getSourceId() + "_" + item.getId() + "_" + subitem;
 
                                     subitems.add(subitem);
 
@@ -229,7 +229,7 @@ public class GetResultsJSWorker extends iped.viewers.api.CancelableWorker<KMLRes
                             }
 
                             if (progress != null)
-                                progress.setString(Messages.getString("KMLResult.LoadingGPSData") + ": " + (itemsWithGPS)); //$NON-NLS-1$ //$NON-NLS-2$
+                                progress.setString(Messages.getString("KMLResult.LoadingGPSData") + ": " + (itemsWithGPS));
 
                         } catch (Exception e) {
                             e.printStackTrace();
@@ -299,7 +299,7 @@ public class GetResultsJSWorker extends iped.viewers.api.CancelableWorker<KMLRes
 
     static public String htmlFormat(String html) {
         if (html == null) {
-            return ""; //$NON-NLS-1$
+            return "";
         }
         return SimpleHTMLEncoder.htmlEncode(html);
     }
@@ -352,8 +352,8 @@ public class GetResultsJSWorker extends iped.viewers.api.CancelableWorker<KMLRes
 
             Map<IItemId, List<Integer>> gpsItems = new HashMap<>();
 
-            SimpleDateFormat df = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss"); //$NON-NLS-1$
-            df.setTimeZone(TimeZone.getTimeZone("GMT")); //$NON-NLS-1$
+            SimpleDateFormat df = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss");
+            df.setTimeZone(TimeZone.getTimeZone("GMT"));
 
             List<StringBuffer> gidsList = Collections.synchronizedList(new ArrayList<>());
             StringBuffer gids = null;
@@ -405,13 +405,13 @@ public class GetResultsJSWorker extends iped.viewers.api.CancelableWorker<KMLRes
                             String[] locations = doc.getValues(ExtraProperties.LOCATIONS);
 
                             if (locations != null && locations.length == 1) {
-                                String[] locs = locations[0].split(";"); //$NON-NLS-1$
+                                String[] locs = locations[0].split(";");
 
                                 // fix invalid values such as -043.2307
                                 lat = Float.valueOf(locs[0].trim()).toString();
                                 longit = Float.valueOf(locs[1].trim()).toString();
 
-                                String gid = item.getSourceId() + "_" + item.getId(); //$NON-NLS-1$ //$NON-NLS-2$
+                                String gid = item.getSourceId() + "_" + item.getId();
 
                                 boolean checked = app.getIPEDSource().getMultiBookmarks().isChecked(item);
                                 boolean selected = app.getResultsTable().isRowSelected(finalRow);
@@ -431,13 +431,13 @@ public class GetResultsJSWorker extends iped.viewers.api.CancelableWorker<KMLRes
                                 List<Integer> subitems = new ArrayList<>();
                                 gpsItems.put(item, subitems);
                                 for (String location : locations) {
-                                    String[] locs = location.split(";"); //$NON-NLS-1$
+                                    String[] locs = location.split(";");
 
                                     // fix invalid values such as -043.2307
                                     lat = Float.valueOf(locs[0].trim()).toString();
                                     longit = Float.valueOf(locs[1].trim()).toString();
 
-                                    String gid = item.getSourceId() + "_" + item.getId() + "_" + subitem; //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+                                    String gid = item.getSourceId() + "_" + item.getId() + "_" + subitem;
 
                                     boolean checked = app.getIPEDSource().getMultiBookmarks().isChecked(item);
                                     boolean selected = app.getResultsTable().isRowSelected(finalRow);

@@ -29,9 +29,9 @@ public class OutlookDBXParser extends AbstractParser {
 
     private static final AtomicBoolean logged = new AtomicBoolean();
 
-    public static final String DBX_PARSER_IMPL_SYS_PROP = "dbxParserImpl"; //$NON-NLS-1$
+    public static final String DBX_PARSER_IMPL_SYS_PROP = "dbxParserImpl";
 
-    private static final String DEFAULT_DBX_PARSER_IMPL = "dpf.sp.gpinf.indexer.parsers.OutlookDBXParserImpl"; //$NON-NLS-1$
+    private static final String DEFAULT_DBX_PARSER_IMPL = "dpf.sp.gpinf.indexer.parsers.OutlookDBXParserImpl";
 
     private Parser parserImpl;
 
@@ -45,7 +45,7 @@ public class OutlookDBXParser extends AbstractParser {
 
         } catch (Throwable e) {
             if (!logged.getAndSet(true)) {
-                String msg = "DBX parser not found, DBX mailboxes will NOT be expanded."; //$NON-NLS-1$
+                String msg = "DBX parser not found, DBX mailboxes will NOT be expanded.";
                 // are we in analysis app?
                 if (System.getProperty("iped.javaVersionChecked") != null)
                     LOGGER.info(msg);
@@ -87,8 +87,8 @@ public class OutlookDBXParser extends AbstractParser {
         public void parseEmbedded(InputStream stream, ContentHandler handler, Metadata metadata, boolean outputHtml)
                 throws SAXException, IOException {
 
-            if (metadata.get(Metadata.CONTENT_TYPE).equals("message/rfc822")) //$NON-NLS-1$
-                metadata.set(StandardParser.INDEXER_CONTENT_TYPE, "message/rfc822"); //$NON-NLS-1$
+            if (metadata.get(Metadata.CONTENT_TYPE).equals("message/rfc822"))
+                metadata.set(StandardParser.INDEXER_CONTENT_TYPE, "message/rfc822");
 
             extractor.parseEmbedded(stream, handler, metadata, outputHtml);
 

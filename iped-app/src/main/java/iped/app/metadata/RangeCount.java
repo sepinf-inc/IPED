@@ -18,7 +18,7 @@ public class RangeCount extends ValueCount {
         NumberFormat nf = LocalizedFormat.getNumberInstance();
         StringBuilder sb = new StringBuilder();
         sb.append(getVal());
-        sb.append(" ("); //$NON-NLS-1$
+        sb.append(" (");
         sb.append(nf.format(count));
         sb.append(')');
         return sb.toString();

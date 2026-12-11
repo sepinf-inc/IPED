@@ -39,15 +39,15 @@ import iped.utils.EmptyInputStream;
 
 /**
  * Parser for the Windows 10 Timeline feature (v1803/1809/1903+)
- * 
+ *
  * Timeline is like a browser history, but for the whole computer: - websites
  * visited, documents edited, images viewed, programs executed etc
- * 
+ *
  * https://cclgroupltd.com/2018/05/03/windows-10-timeline-forensic-artefacts/
- * 
+ *
  * The SQLite query to parse the "ActivitiesCache.db" file was adapted from:
  * https://github.com/kacos2000/WindowsTimeline
- * 
+ *
  * @author Matheus Bichara de Assumpção <bda.matheus@gmail.com>
  */
 
@@ -94,7 +94,7 @@ public class WinXTimelineParser extends SQLite3DBParser {
 
         EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class,
                 new ParsingEmbeddedDocumentExtractor(context));
-        
+
         try (TemporaryResources tmp = new TemporaryResources()){
 
             if (!(stream instanceof TikaInputStream)) {
@@ -150,7 +150,7 @@ public class WinXTimelineParser extends SQLite3DBParser {
 
             }
         }
-        
+
     }
 
     private Metadata getEntryMetadata(TimelineEntry entry, int i) throws ParseException {
@@ -597,7 +597,7 @@ public class WinXTimelineParser extends SQLite3DBParser {
      * https://github.com/kacos2000/WindowsTimeline/blob/master/WindowsTimeline.sql
      * Works with Windows 10 v1803/1809/1903+
      */
-    
+
     private String WINX_TIMELINE_QUERY = " SELECT " + " ActivityOperation.ETag as 'Etag', "
             + " ActivityOperation.OperationOrder as 'Order', " + " case "
             + " when ActivityOperation.ActivityType in (2,3,11,12,15)  "

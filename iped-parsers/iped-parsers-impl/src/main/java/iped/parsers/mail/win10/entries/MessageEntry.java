@@ -82,7 +82,7 @@ public class MessageEntry extends AbstractEntry {
     public void setSubject(String subject) {
         this.subject = subject;
     }
-    
+
     public String getSenderName() {
         return this.senderName;
     }
@@ -98,11 +98,11 @@ public class MessageEntry extends AbstractEntry {
     public void setSenderEmailAddress(String senderAddress) {
         this.senderEmailAddress = senderAddress;
     }
-    
+
     public Date getMsgDeliveryTime() {
         return this.msgDeliveryTime;
     }
-    
+
     public String getMsgDeliveryTimeStr() {
         SimpleDateFormat format = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
         format.setTimeZone(TimeZone.getTimeZone("UTC"));
@@ -116,7 +116,7 @@ public class MessageEntry extends AbstractEntry {
     public Date getLastModifiedTime() {
         return this.lastModifiedTime;
     }
-    
+
     public String getLastModifiedTimeStr() {
         SimpleDateFormat format = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
         format.setTimeZone(TimeZone.getTimeZone("UTC"));

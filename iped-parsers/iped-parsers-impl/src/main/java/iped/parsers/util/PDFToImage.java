@@ -1,6 +1,6 @@
 /*
  * Copyright 2012-2014, Luis Filipe da Cruz Nassif
- * 
+ *
  * This file is part of Indexador e Processador de Evidências Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -50,7 +50,7 @@ import iped.utils.JavaExecutable;
 /**
  * Classe utilitária para converter páginas de arquivos PDF para arquivos de
  * imagem.
- * 
+ *
  * @author Nassif
  *
  */
@@ -58,19 +58,19 @@ public class PDFToImage implements Closeable {
     private static Logger LOGGER = LoggerFactory.getLogger(PDFToImage.class);
 
     private static float RESOLUTION_SCALE_RATIO = 72f;
-    private static String PDFBOX = "pdfbox"; //$NON-NLS-1$
-    private static String ICEPDF = "icepdf"; //$NON-NLS-1$
-    public static String EXT = "png"; //$NON-NLS-1$
+    private static String PDFBOX = "pdfbox";
+    private static String ICEPDF = "icepdf";
+    public static String EXT = "png";
 
-    public static final String PDFLIB_PROP = "pdfToImg.pdfLib"; //$NON-NLS-1$
-    public static final String RESOLUTION_PROP = "pdfToImg.resolution"; //$NON-NLS-1$
-    public static final String EXTERNAL_CONV_PROP = "pdfToImg.externalConv"; //$NON-NLS-1$
-    public static final String EXTERNAL_CONV_MAXMEM_PROP = "pdfToImg.maxMem"; //$NON-NLS-1$
+    public static final String PDFLIB_PROP = "pdfToImg.pdfLib";
+    public static final String RESOLUTION_PROP = "pdfToImg.resolution";
+    public static final String EXTERNAL_CONV_PROP = "pdfToImg.externalConv";
+    public static final String EXTERNAL_CONV_MAXMEM_PROP = "pdfToImg.maxMem";
 
     private String PDFLIB = System.getProperty(PDFLIB_PROP, PDFBOX);
-    private int RESOLUTION = Integer.valueOf(System.getProperty(RESOLUTION_PROP, "250")); //$NON-NLS-1$
-    private boolean externalConversion = Boolean.valueOf(System.getProperty(EXTERNAL_CONV_PROP, "false")); //$NON-NLS-1$
-    private String externalConvMaxMem = System.getProperty(EXTERNAL_CONV_MAXMEM_PROP, "512M"); //$NON-NLS-1$
+    private int RESOLUTION = Integer.valueOf(System.getProperty(RESOLUTION_PROP, "250"));
+    private boolean externalConversion = Boolean.valueOf(System.getProperty(EXTERNAL_CONV_PROP, "false"));
+    private String externalConvMaxMem = System.getProperty(EXTERNAL_CONV_MAXMEM_PROP, "512M");
 
     private int numPages;
     private int IMAGETYPE = BufferedImage.TYPE_BYTE_GRAY;
@@ -84,14 +84,14 @@ public class PDFToImage implements Closeable {
     private float rotation = 0f;
 
     static {
-        String javaVer = System.getProperty("java.version"); //$NON-NLS-1$
-        if (javaVer.startsWith("1.8.0")) { //$NON-NLS-1$
-            int idx = javaVer.indexOf("_"); //$NON-NLS-1$
+        String javaVer = System.getProperty("java.version");
+        if (javaVer.startsWith("1.8.0")) {
+            int idx = javaVer.indexOf("_");
             if (idx > 0 && Integer.valueOf(javaVer.substring(idx + 1)) < 191)
-                System.setProperty("sun.java2d.cmm", "sun.java2d.cmm.kcms.KcmsServiceProvider"); //$NON-NLS-1$ //$NON-NLS-2$
+                System.setProperty("sun.java2d.cmm", "sun.java2d.cmm.kcms.KcmsServiceProvider");
         }
         // Faster rendering in some cases with a lot of images per page
-        System.setProperty("org.apache.pdfbox.rendering.UsePureJavaCMYKConversion", "true"); //$NON-NLS-1$ //$NON-NLS-2$
+        System.setProperty("org.apache.pdfbox.rendering.UsePureJavaCMYKConversion", "true");
     }
 
     public static class NoResourceCache extends DefaultResourceCache {
@@ -127,7 +127,7 @@ public class PDFToImage implements Closeable {
             if (iceDoc != null)
                 iceDoc.dispose();
 
-            throw new TikaException("Error loading PDF", e); //$NON-NLS-1$
+            throw new TikaException("Error loading PDF", e);
         }
 
     }
@@ -164,12 +164,12 @@ public class PDFToImage implements Closeable {
                     success = ImageIO.write(buffImage, EXT, output);
                 }
                 if (!success)
-                    throw new IOException("Error: no writer found for image format '" + EXT + "'"); //$NON-NLS-1$ //$NON-NLS-2$
+                    throw new IOException("Error: no writer found for image format '" + EXT + "'");
 
             } else {
                 URL url = URLUtil.getURL(this.getClass());
                 String jarDir = new File(url.toURI()).getParent();
-                String classpath = jarDir + "/*"; //$NON-NLS-1$
+                String classpath = jarDir + "/*";
                 // paths the command line would change (e.g. a file name with characters out of
                 // the ANSI code page) are encoded, see main()
                 String[] cmd = { JavaExecutable.getPath(), "-cp", classpath, "-Xmx" + externalConvMaxMem,
@@ -187,12 +187,12 @@ public class PDFToImage implements Closeable {
                     process.waitFor();
                     success = process.exitValue() == 0;
                     if (!success)
-                        throw new IOException("External PDF to IMG conversion failed."); //$NON-NLS-1$
+                        throw new IOException("External PDF to IMG conversion failed.");
 
                 } catch (InterruptedException e) {
                     process.destroyForcibly();
                     Thread.currentThread().interrupt();
-                    throw new TikaException(this.getClass().getSimpleName() + " interrupted", e); //$NON-NLS-1$
+                    throw new TikaException(this.getClass().getSimpleName() + " interrupted", e);
                 }
             }
 
@@ -200,7 +200,7 @@ public class PDFToImage implements Closeable {
             throw e;
 
         } catch (Exception e) {
-            LOGGER.warn("{} error creating image of page {} of {}: {}", Thread.currentThread().getName(), page, //$NON-NLS-1$
+            LOGGER.warn("{} error creating image of page {} of {}: {}", Thread.currentThread().getName(), page,
                     input.getAbsolutePath(), e.toString());
         }
         return success;

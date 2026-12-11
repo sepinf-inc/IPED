@@ -295,7 +295,7 @@ public interface EsedbLibrary extends Library {
      * error int libesedb_record_get_value_utf8_string(libesedb_record_t *record,
      * int value_entry, uint8_t *utf8_string, size_t utf8_string_size,
      * libesedb_error_t **error);
-     * 
+     *
      */
     int libesedb_record_get_value_utf8_string(Pointer record, int value_entry, Memory utf8_string, int utf8_string_size,
             PointerByReference error);

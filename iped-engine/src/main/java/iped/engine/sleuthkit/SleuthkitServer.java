@@ -72,7 +72,7 @@ public class SleuthkitServer {
             out = fc.map(MapMode.READ_WRITE, 0, size);
             out.load();
 
-            Configuration.getInstance().loadConfigurables(configPath); // $NON-NLS-1$
+            Configuration.getInstance().loadConfigurables(configPath);
             ConfigurationManager cm = ConfigurationManager.get();
             LocalConfig localConfig = new LocalConfig();
             localConfig.setIndexerTemp(new File(System.getProperty("java.io.tmpdir")));
@@ -83,7 +83,7 @@ public class SleuthkitServer {
             SleuthkitCase sleuthCase = SleuthkitInputStreamFactory.openSleuthkitCase(Paths.get(dbPath));
             HashMap<Long, SleuthkitInputStream> sisMap = new HashMap<>();
 
-            java.util.logging.Logger.getLogger("org.sleuthkit").setLevel(java.util.logging.Level.SEVERE); //$NON-NLS-1$
+            java.util.logging.Logger.getLogger("org.sleuthkit").setLevel(java.util.logging.Level.SEVERE);
 
             commitByte(out, 0, FLAGS.DONE);
             notify(os);
@@ -134,7 +134,7 @@ public class SleuthkitServer {
 
                 } catch (Throwable e) {
                     // e.printStackTrace(System.err);
-                    byte[] msgBytes = e.getMessage().getBytes("UTF-8"); //$NON-NLS-1$
+                    byte[] msgBytes = e.getMessage().getBytes("UTF-8");
                     out.putInt(13, msgBytes.length);
                     out.position(17);
                     out.put(msgBytes);
@@ -194,7 +194,7 @@ public class SleuthkitServer {
                 t = System.currentTimeMillis();
             long time = (System.currentTimeMillis() - t) / 1000;
             if (time >= 10)
-                throw new IOException("MemoryReadTimeout waiting SleuthkitClient!"); //$NON-NLS-1$
+                throw new IOException("MemoryReadTimeout waiting SleuthkitClient!");
             Thread.sleep(1);
         }
         return cmd;
