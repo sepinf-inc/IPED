@@ -203,6 +203,15 @@ public class MultiSearchResult implements IMultiSearchResult {
         }
     }
 
+    /**
+     * Sets the source and the bitmap of the Lucene docs of the items, computed by
+     * the caller.
+     */
+    void setIPEDSource(IIPEDSource ipedSource, RoaringBitmap docids) {
+        this.ipedSource = ipedSource;
+        this.docids = docids;
+    }
+
     public RoaringBitmap[] getCasesBitSets(IPEDMultiSource multiSource) {
         if (casesBitSet == null) {
             Integer lastSourceId = -1;
