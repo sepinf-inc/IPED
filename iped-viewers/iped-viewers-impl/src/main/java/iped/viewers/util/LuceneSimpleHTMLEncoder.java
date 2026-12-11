@@ -32,13 +32,13 @@ public class LuceneSimpleHTMLEncoder implements Encoder {
 
     public final static String htmlDecode(String html) {
         if (html == null || html.length() == 0) {
-            return ""; //$NON-NLS-1$
+            return "";
         }
 
-        String result = html.replaceAll("&quot;", "\""); //$NON-NLS-1$ //$NON-NLS-2$
-        result = result.replaceAll("&amp;", "&"); //$NON-NLS-1$ //$NON-NLS-2$
-        result = result.replaceAll("&lt;", "<"); //$NON-NLS-1$ //$NON-NLS-2$
-        result = result.replaceAll("&gt;", ">"); //$NON-NLS-1$ //$NON-NLS-2$
+        String result = html.replaceAll("&quot;", "\"");
+        result = result.replaceAll("&amp;", "&");
+        result = result.replaceAll("&lt;", "<");
+        result = result.replaceAll("&gt;", ">");
 
         return result;
 
@@ -49,7 +49,7 @@ public class LuceneSimpleHTMLEncoder implements Encoder {
      */
     public final static String htmlEncode(String plainText) {
         if (plainText == null || plainText.length() == 0) {
-            return ""; //$NON-NLS-1$
+            return "";
         }
 
         StringBuilder result = new StringBuilder(plainText.length());
@@ -63,19 +63,19 @@ public class LuceneSimpleHTMLEncoder implements Encoder {
 
             switch (ch) {
                 case '"':
-                    result.append("&quot;"); //$NON-NLS-1$
+                    result.append("&quot;");
                     break;
 
                 case '&':
-                    result.append("&amp;"); //$NON-NLS-1$
+                    result.append("&amp;");
                     break;
 
                 case '<':
-                    result.append("&lt;"); //$NON-NLS-1$
+                    result.append("&lt;");
                     break;
 
                 case '>':
-                    result.append("&gt;"); //$NON-NLS-1$
+                    result.append("&gt;");
                     break;
 
                 default: // if (ch < 128)

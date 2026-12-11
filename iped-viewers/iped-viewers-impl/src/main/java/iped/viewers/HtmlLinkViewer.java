@@ -47,11 +47,11 @@ public class HtmlLinkViewer extends HtmlViewer implements SelectionListener {
 
     private static Logger LOGGER = LoggerFactory.getLogger(HtmlLinkViewer.class);
 
-    public static final String PREVIEW_WITH_LINKS_MIME = "application/x-preview-with-links"; //$NON-NLS-1$
+    public static final String PREVIEW_WITH_LINKS_MIME = "application/x-preview-with-links";
 
-    public static final String PREVIEW_WITH_LINKS_HEADER = "<!--Preview With Links-->"; //$NON-NLS-1$
+    public static final String PREVIEW_WITH_LINKS_HEADER = "<!--Preview With Links-->";
 
-    public static final String UFED_HTML_REPORT_MIME = "application/x-ufed-html-report"; //$NON-NLS-1$
+    public static final String UFED_HTML_REPORT_MIME = "application/x-ufed-html-report";
 
     protected AttachmentSearcher attachSearcher;
     protected MessageSelector messageSelector;
@@ -219,8 +219,8 @@ public class HtmlLinkViewer extends HtmlViewer implements SelectionListener {
                     SwingUtilities.invokeAndWait(new Runnable() {
                         @Override
                         public void run() {
-                            LOGGER.info("Attachment not found by query " + luceneQuery); //$NON-NLS-1$
-                            JOptionPane.showMessageDialog(null, Messages.getString("HtmlLinkViewer.AttachNotFound")); //$NON-NLS-1$
+                            LOGGER.info("Attachment not found by query " + luceneQuery);
+                            JOptionPane.showMessageDialog(null, Messages.getString("HtmlLinkViewer.AttachNotFound"));
                         }
                     });
                 } catch (InvocationTargetException | InterruptedException e) {
@@ -254,8 +254,8 @@ public class HtmlLinkViewer extends HtmlViewer implements SelectionListener {
     }
 
     private void updateSelection() {
-        JSObject window = (JSObject) webEngine.executeScript("window"); //$NON-NLS-1$
-        window.setMember("updatedHashes", mediaHashesInView); //$NON-NLS-1$
+        JSObject window = (JSObject) webEngine.executeScript("window");
+        window.setMember("updatedHashes", mediaHashesInView);
         String script = "var x = document.getElementsByClassName(\"check\");"
                 + "for(var i = 0; i < x.length; i++) {var hash = x[i].name; if(updatedHashes.add(hash)) x[i].checked = app.isChecked(hash);}";
         webEngine.executeScript(script);

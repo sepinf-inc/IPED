@@ -47,9 +47,9 @@ import iped.viewers.localization.Messages;
 public class PDFBoxViewer extends AbstractViewer {
 
     // private final JLabel pageCounter1 = new
-    // JLabel(Messages.getString("TiffViewer.Page")); //$NON-NLS-1$
+    // JLabel(Messages.getString("TiffViewer.Page"));
     private JTextField pageCounter2 = new JTextField(3);
-    private JLabel pageCounter3 = new JLabel(" / "); //$NON-NLS-1$
+    private JLabel pageCounter3 = new JLabel(" / ");
 
     private JPanel imgPanel;
     private JScrollPane scrollPane;
@@ -74,20 +74,20 @@ public class PDFBoxViewer extends AbstractViewer {
         if (javaVer.startsWith("1.8.0")) {
             int idx = javaVer.indexOf("_");
             if (idx > 0 && Integer.valueOf(javaVer.substring(idx + 1)) < 191)
-                System.setProperty("sun.java2d.cmm", "sun.java2d.cmm.kcms.KcmsServiceProvider"); //$NON-NLS-1$ //$NON-NLS-2$
+                System.setProperty("sun.java2d.cmm", "sun.java2d.cmm.kcms.KcmsServiceProvider");
         }
         // Faster rendering in some cases with a lot of images per page
-        System.setProperty("org.apache.pdfbox.rendering.UsePureJavaCMYKConversion", "true"); //$NON-NLS-1$ //$NON-NLS-2$
+        System.setProperty("org.apache.pdfbox.rendering.UsePureJavaCMYKConversion", "true");
     }
 
     @Override
     public String getName() {
-        return "PDFBOX"; //$NON-NLS-1$
+        return "PDFBOX";
     }
 
     @Override
     public boolean isSupportedType(String contentType) {
-        return contentType.equals("application/pdf"); //$NON-NLS-1$
+        return contentType.equals("application/pdf");
     }
 
     public PDFBoxViewer() {
@@ -296,7 +296,7 @@ public class PDFBoxViewer extends AbstractViewer {
                 imgPanel.revalidate();
                 imgPanel.repaint();
                 pageCounter2.setText(String.valueOf(currentPage));
-                pageCounter3.setText(" / " + numPages); //$NON-NLS-1$
+                pageCounter3.setText(" / " + numPages);
             }
         });
     }
@@ -345,7 +345,7 @@ public class PDFBoxViewer extends AbstractViewer {
          */
         JButton start = new JButton();
         start.setBorderPainted(false);
-        URL startImage = getClass().getResource(resPath + "start.gif"); //$NON-NLS-1$
+        URL startImage = getClass().getResource(resPath + "start.gif");
         start.setIcon(new ImageIcon(startImage));
         topBar.add(start);
 
@@ -364,7 +364,7 @@ public class PDFBoxViewer extends AbstractViewer {
          */
         JButton back = new JButton();
         back.setBorderPainted(false);
-        URL backImage = getClass().getResource(resPath + "back.gif"); //$NON-NLS-1$
+        URL backImage = getClass().getResource(resPath + "back.gif");
         back.setIcon(new ImageIcon(backImage));
         topBar.add(back);
         back.addActionListener(new ActionListener() {
@@ -417,7 +417,7 @@ public class PDFBoxViewer extends AbstractViewer {
          */
         JButton forward = new JButton();
         forward.setBorderPainted(false);
-        URL fowardImage = getClass().getResource(resPath + "forward.gif"); //$NON-NLS-1$
+        URL fowardImage = getClass().getResource(resPath + "forward.gif");
         forward.setIcon(new ImageIcon(fowardImage));
         topBar.add(forward);
         forward.addActionListener(new ActionListener() {
@@ -435,7 +435,7 @@ public class PDFBoxViewer extends AbstractViewer {
          */
         JButton end = new JButton();
         end.setBorderPainted(false);
-        URL endImage = getClass().getResource(resPath + "end.gif"); //$NON-NLS-1$
+        URL endImage = getClass().getResource(resPath + "end.gif");
         end.setIcon(new ImageIcon(endImage));
         topBar.add(end);
         end.addActionListener(new ActionListener() {

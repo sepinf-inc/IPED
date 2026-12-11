@@ -219,7 +219,7 @@ public abstract class AbstractViewer {
 
         @Override
         public void lostOwnership(Clipboard arg0, Transferable arg1) {
-            LOGGER.info("Lost Clipboard Ownership"); //$NON-NLS-1$
+            LOGGER.info("Lost Clipboard Ownership");
 
         }
     }

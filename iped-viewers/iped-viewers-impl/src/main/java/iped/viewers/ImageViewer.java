@@ -148,12 +148,12 @@ public class ImageViewer extends AbstractViewer implements ActionListener {
 
     @Override
     public String getName() {
-        return "Image"; //$NON-NLS-1$
+        return "Image";
     }
 
     @Override
     public boolean isSupportedType(String contentType) {
-        return contentType.startsWith("image"); //$NON-NLS-1$
+        return contentType.startsWith("image");
     }
 
     protected void cleanState(boolean cleanRotation) {

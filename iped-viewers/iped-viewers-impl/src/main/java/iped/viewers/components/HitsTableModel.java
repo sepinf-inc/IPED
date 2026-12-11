@@ -30,7 +30,7 @@ public class HitsTableModel extends AbstractTableModel {
     private static final long serialVersionUID = 1L;
     private final ATextViewer textViewer;
 
-    private String[] columnNames = { "", Messages.getString("HitsTableModel.ContentHits") }; //$NON-NLS-1$ //$NON-NLS-2$
+    private String[] columnNames = { "", Messages.getString("HitsTableModel.ContentHits") };
 
     // The <p> is used as a workaround to avoid weird line break. As it is a JDK
     // bug, it may be removed when it is fixed there. See issue #2102.
