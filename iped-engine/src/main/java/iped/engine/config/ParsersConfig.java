@@ -236,12 +236,20 @@ public class ParsersConfig implements Configurable<String> {
 
     private static Class<?> getSetterType(Class<?> clazz, String param) {
         String setter = "set" + Character.toUpperCase(param.charAt(0)) + param.substring(1);
+        Class<?> type = null;
         for (Method method : clazz.getMethods()) {
             if (method.getName().equals(setter) && method.getParameterCount() == 1) {
-                return method.getParameterTypes()[0];
+                Class<?> paramType = method.getParameterTypes()[0];
+                // an overloaded setter may also take a String: the numeric one is preferred
+                if (paramType == int.class || paramType == Integer.class || paramType == long.class || paramType == Long.class) {
+                    return paramType;
+                }
+                if (type == null) {
+                    type = paramType;
+                }
             }
         }
-        return null;
+        return type;
     }
 
 }
