@@ -53,6 +53,7 @@ final class FilterStateHistory {
     });
     private int position = -1;
     private boolean restoring;
+    private int batchDepth;
     private String pendingWrite;
     private boolean writeScheduled;
     private boolean closed;
@@ -80,7 +81,7 @@ final class FilterStateHistory {
             SwingUtilities.invokeLater(this::recordIfChanged);
             return;
         }
-        if (restoring || manager.isRestoringState()) return;
+        if (restoring || manager.isRestoringState() || batchDepth > 0) return;
         try {
             String snapshot = FilterStateIO.snapshotManager(manager, panel);
             if (position >= 0 && snapshot.equals(entries.get(position)))
@@ -90,6 +91,16 @@ final class FilterStateHistory {
             persistAsync();
         } catch (IOException | RuntimeException e) {
             LOGGER.warn("Could not capture filter history", e);
+        }
+    }
+
+    void recordAfterBatch(Runnable action) {
+        batchDepth++;
+        try {
+            action.run();
+        } finally {
+            batchDepth--;
+            if (batchDepth == 0) recordIfChanged();
         }
     }
 

@@ -412,6 +412,11 @@ public class FiltersPanel extends JPanel implements ClearFilterListener, IQueryF
         if (stateHistory != null) stateHistory.recordIfChanged();
     }
 
+    void recordHistoryAfter(Runnable action) {
+        if (stateHistory == null) action.run();
+        else stateHistory.recordAfterBatch(action);
+    }
+
     void closeHistory() {
         if (stateHistory != null) stateHistory.close();
     }
