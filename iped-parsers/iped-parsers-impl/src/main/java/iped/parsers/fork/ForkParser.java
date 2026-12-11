@@ -35,7 +35,6 @@ import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.mime.MediaType;
 import org.apache.tika.parser.AbstractParser;
-import org.apache.tika.parser.AutoDetectParser;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.parser.Parser;
 import org.apache.tika.sax.AbstractRecursiveParserWrapperHandler;
@@ -225,14 +224,6 @@ public class ForkParser extends AbstractParser {
         this.parserFactoryFactory = null;
         this.loader = loader;
         this.parser = parser;
-    }
-
-    public ForkParser(ClassLoader loader) {
-        this(loader, new AutoDetectParser());
-    }
-
-    public ForkParser() {
-        this(ForkParser.class.getClassLoader());
     }
 
     /**
