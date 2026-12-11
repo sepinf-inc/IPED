@@ -16,8 +16,9 @@ import org.junit.BeforeClass;
 import org.junit.Test;
 
 /**
- * The e-mail signature of CustomSignatures.xml, for messages whose first header
- * is not one of those that Tika knows.
+ * The e-mail signature of CustomSignatures.xml: two known headers in a file that
+ * starts with any header, as Tika 2 did, without the false positives reported
+ * to Tika.
  */
 public class EmailSignatureTest {
 
@@ -47,6 +48,7 @@ public class EmailSignatureTest {
     public void testOtherFirstHeader() throws IOException {
         assertEquals("message/rfc822", detect("Return-Receipt-To: \"Name\" <user@example.com>\n" + HEADERS + BODY));
         assertEquals("message/rfc822", detect("Thread-Topic: test\r\n" + HEADERS.replace("\n", "\r\n") + BODY));
+        assertEquals("message/rfc822", detect("X-MS-Exchange-Organization-AuthSource: server.example.com\n" + HEADERS + BODY));
     }
 
     @Test
@@ -55,10 +57,34 @@ public class EmailSignatureTest {
     }
 
     @Test
+    public void testTwoKnownHeaders() throws IOException {
+        assertEquals("message/rfc822", detect("Disposition-Notification-To: <user@example.com>\nFrom: <user@example.com>\n"
+                + "To: <other@example.com>\n\n" + BODY));
+    }
+
+    @Test
+    public void testBomAndBlankLines() throws IOException {
+        assertEquals("message/rfc822", detect("\u00EF\u00BB\u00BFReturn-Receipt-To: <user@example.com>\r\n" + HEADERS + BODY));
+        assertEquals("message/rfc822", detect("\r\n\r\nReturn-Receipt-To: <user@example.com>\r\n" + HEADERS + BODY));
+    }
+
+    @Test
+    public void testHeadersBeyondTheFirstKilobyte() throws IOException {
+        StringBuilder received = new StringBuilder("Received: from mx.example.com (mx.example.com [10.0.0.1])\n");
+        for (int i = 0; i < 40; i++) {
+            received.append("\tby relay").append(i).append(".example.com with ESMTPS id ").append(i).append(";\n");
+        }
+        assertEquals("message/rfc822", detect(received + "From: <user@example.com>\nTo: <other@example.com>\n\nbody"));
+    }
+
+    @Test
     public void testNotEmail() throws IOException {
         assertEquals("text/html", detect(BODY));
-        assertEquals("text/plain", detect("name: x\nversion: 1\nfrom: a\nto: b\ndate: 2020\n"));
-        assertEquals("text/plain", detect("Note: meeting\nFrom: me\nTo: you\nother text\n"));
+        // false positives reported to Tika: text quoting an email (TIKA-4153), HTML (TIKA-3710) and PNG (TIKA-3771)
+        String quoted = "From: <user@example.com>\nSent: Monday\nTo: <other@example.com>\nSubject: test\n";
+        assertEquals("text/plain", detect("Some text here.\nMore text.\n-----Original Message-----\n" + quoted + "Hi\n"));
+        assertEquals("text/html", detect("<h2>Title</h2>\n" + quoted + "<p>Hi</p>\n"));
+        assertEquals("image/png", detect("\u0089PNG\r\n\u001A\n\0\0\0\rIHDR\nhttp://example.com/\nDate: Mon\nFrom: x\nServer: y\n"));
     }
 
 }

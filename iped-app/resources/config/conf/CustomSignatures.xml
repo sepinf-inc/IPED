@@ -666,23 +666,34 @@
     </mime-type>
 
     <mime-type type="message/rfc822">
-        <!-- Tika 4 requires one of the headers it knows at the start of the message: messages starting
-             with another one, like Return-Receipt-To, were detected as their body (e.g. text/html).
-             Any header at the start and three known headers in the first 1 KB, as Tika 2 did. -->
-        <magic priority="45">
-            <match value="[A-Za-z][A-Za-z0-9-]{1,40}:" type="regex" offset="0">
-                <match minShouldMatch="3">
-                    <match value="\nContent-Type:" type="string" offset="0:1024"/>
-                    <match value="\nDate:" type="string" offset="0:1024"/>
-                    <match value="\nDelivered-To:" type="string" offset="0:1024"/>
-                    <match value="\nFrom:" type="string" offset="0:1024"/>
-                    <match value="\nMessage-ID:" type="string" offset="0:1024"/>
-                    <match value="\nMIME-Version:" type="string" offset="0:1024"/>
-                    <match value="\nReceived:" type="string" offset="0:1024"/>
-                    <match value="\nReturn-Path:" type="string" offset="0:1024"/>
-                    <match value="\nSubject:" type="string" offset="0:1024"/>
-                    <match value="\nTo:" type="string" offset="0:1024"/>
-                    <match value="\nX-Mailer:" type="string" offset="0:1024"/>
+        <!-- Missing an email is worse than a false positive: the rule of Tika 2, two known headers in
+             the first bytes (8 KB here, as Tika 4 does after X- headers). Tika 4 requires one of the
+             headers it knows at the start (TIKA-4153): messages starting with another one, like
+             Return-Receipt-To, were detected as their body (e.g. text/html). Here the file must start
+             with any header, after an optional UTF-8 BOM and blank lines, which avoids the false
+             positives reported to Tika: text quoting an email (TIKA-4153), HTML (TIKA-3710), PNG (TIKA-3771). -->
+        <magic priority="50">
+            <!-- Tika decodes the escapes of the value before the regex: \s does not work, and the BOM is
+                 not seen as \xEF\xBB\xBF -->
+            <match value="(?:[^\x00-\x7F]{3})?[ \t\r\n]*[\x21-\x39\x3B-\x7E]{1,76}:" type="regex" offset="0">
+                <match minShouldMatch="2">
+                    <match value="\nDate:" type="stringignorecase" offset="0:8192"/>
+                    <match value="\nDelivered-To:" type="string" offset="0:8192"/>
+                    <match value="\nFrom:" type="stringignorecase" offset="0:8192"/>
+                    <match value="\nMessage-ID:" type="stringignorecase" offset="0:8192"/>
+                    <match value="\nMIME-Version:" type="stringignorecase" offset="0:8192"/>
+                    <match value="\nReceived:" type="stringignorecase" offset="0:8192"/>
+                    <match value="\nRelay-Version:" type="stringignorecase" offset="0:8192"/>
+                    <match value="\nReturn-Path:" type="stringignorecase" offset="0:8192"/>
+                    <match value="\nSent:" type="string" offset="0:8192"/>
+                    <match value="\nStatus:" type="string" offset="0:8192"/>
+                    <match value="\nSubject:" type="string" offset="0:8192"/>
+                    <match value="\nTo:" type="string" offset="0:8192"/>
+                    <match value="\nUser-Agent:" type="string" offset="0:8192"/>
+                    <match value="\nX-Mailer:" type="string" offset="0:8192"/>
+                    <match value="\nX-Originating-IP:" type="stringignorecase" offset="0:8192"/>
+                    <match value="\nDKIM-" type="string" offset="0:8192"/>
+                    <match value="\nARC-" type="string" offset="0:8192"/>
                 </match>
             </match>
         </magic>
