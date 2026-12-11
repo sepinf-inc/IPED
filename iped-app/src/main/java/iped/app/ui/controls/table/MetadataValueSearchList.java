@@ -28,6 +28,7 @@ import iped.app.ui.controls.IPEDSearchList;
 import iped.app.ui.controls.ResizablePopupMenu;
 import iped.engine.search.QueryBuilder;
 import iped.app.ui.popups.FieldValuePopupMenu;
+import iped.viewers.api.IFilter;
 
 public class MetadataValueSearchList extends IPEDSearchList<ValueCount> {
     private static final long serialVersionUID = 7433141453098578420L;
@@ -104,6 +105,18 @@ public class MetadataValueSearchList extends IPEDSearchList<ValueCount> {
                 }
             });
             menu.add(nonEmptyMenu);
+            IFilter activeFilter = fm.getFieldFilter(field);
+            if (activeFilter != null && !fm.getContainsEmptyFilter(field) && !fm.getContainsNonEmptyFilter(field)) {
+                JCheckBoxMenuItem activeMenu = new JCheckBoxMenuItem(activeFilter.toString(), true);
+                activeMenu.addActionListener(e -> {
+                    selected.clear();
+                    fm.removeFilter(field);
+                    menu.setVisible(false);
+                    App.get().getAppListener().updateFileListing();
+                    App.get().setDockablesColors();
+                });
+                menu.add(activeMenu);
+            }
             menu.add(new JSeparator());
 
             menu.add(this);

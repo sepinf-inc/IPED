@@ -219,6 +219,10 @@ public class TableHeaderFilterManager implements IResultSetFilterer, IQueryFilte
         return definedFilters.get(field) != null || selectedValues.get(field) != null || otherFilters.get(field) != null;
     }
 
+    public IFilter getFieldFilter(String field) {
+        return definedFilters.get(escape(field));
+    }
+
     public MetadataSearch getMetadataSearch(String field) {
         MetadataSearch result = panels.get(field);
         if (result == null) {
