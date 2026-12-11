@@ -91,7 +91,7 @@ public class ReportGenerator {
         out.println("<!DOCTYPE html>\n" //$NON-NLS-1$
                 + "<html>\n" //$NON-NLS-1$
                 + "<head>\n" //$NON-NLS-1$
-                + "	<title>" + contact.getId() + "</title>\n" //$NON-NLS-1$ //$NON-NLS-2$
+                + "	<title>" + contact.getUserId() + "</title>\n" //$NON-NLS-1$ //$NON-NLS-2$
                 + "	<meta http-equiv=\"Content-Type\" content=\"text/html; charset=UTF-8\" />\n" //$NON-NLS-1$
                 + "</head>\n" //$NON-NLS-1$
                 + "<body>\n"); //$NON-NLS-1$
@@ -100,7 +100,7 @@ public class ReportGenerator {
             out.println("<img src=\"data:image/jpg;base64," //$NON-NLS-1$
                     + ChatUtil.encodeBase64(contact.getAvatar())
                     + "\" width=\"112\"/><br>"); //$NON-NLS-1$
-        out.println(Messages.getString("TelegramContact.ContactID") + " " + contact.getId());
+        out.println(Messages.getString("TelegramContact.ContactID") + " " + contact.getUserId());
         out.println("<br>" + Messages.getString("TelegramContact.FirstName") + " " + format(contact.getName()));
         out.println("<br>" + Messages.getString("TelegramContact.LastName") + " " + format(contact.getLastName()));
         out.println("<br>" + Messages.getString("TelegramContact.Username") + " " + format(contact.getUsername()));

@@ -56,6 +56,16 @@ public class PostBoxCodingTest {
         assertNull(read(attribute(12345, EDITED, 0)).getEditDate());
     }
 
+    @Test
+    public void testPeerIdToUserId() {
+        // example from issue #3109
+        assertEquals(5789427022L, PostBoxCoding.peerIdToUserId(35854198094L));
+        // namespace 0, no high part: the user id is the peer id itself
+        assertEquals(123456789L, PostBoxCoding.peerIdToUserId(123456789L));
+        // namespace 1 (bits 32-34) must be discarded: 4418424085 = (1L << 32) + 123456789
+        assertEquals(123456789L, PostBoxCoding.peerIdToUserId(4418424085L));
+    }
+
     private static Message read(byte[]... attributes) {
         ByteBuffer key = ByteBuffer.allocate(16);
         key.putLong(20).putInt(0).putInt(SENT);

@@ -102,6 +102,16 @@ public class Extractor {
         searcher = s;
     }
 
+    /**
+     * Returns the contact of an iOS peer id, with its user id filled from the
+     * peer id, since iOS stores peer ids instead of user ids.
+     */
+    protected Contact getContactIOS(long peerId) {
+        Contact c = getContact(peerId);
+        c.setUserId(PostBoxCoding.peerIdToUserId(peerId));
+        return c;
+    }
+
     protected Contact getContact(long id) {
         if (contacts.get(id) != null) {
             return contacts.get(id);
@@ -121,7 +131,7 @@ public class Extractor {
                     PostBoxCoding p = new PostBoxCoding(rs.getBytes("value"));
                     long id = p.readAccountId();
                     if (id != 0) {
-                        this.userAccount = getContact(id);
+                        this.userAccount = getContactIOS(id);
                     }
                 }
             }
@@ -304,7 +314,7 @@ public class Extractor {
                     PostBoxCoding key = new PostBoxCoding(rs.getBytes("chatid"));
                     long chatId = key.readChatId();
 
-                    Contact c = getContact(chatId);
+                    Contact c = getContactIOS(chatId);
                     Chat cg = null;
 
                     if (c.isGroupOrChannel()) {
@@ -692,7 +702,7 @@ public class Extractor {
                             }
                         }
     
-                        message.setFrom(getContact(message.getFrom().getId()));
+                        message.setFrom(getContactIOS(message.getFrom().getId()));
                         MessageMultiMedia mmm = new MessageMultiMedia(message.getId(), chat);
                         mmm.setFrom(message.getFrom());
                         mmm.setFromMe(message.isFromMe());
@@ -856,7 +866,7 @@ public class Extractor {
                 while (rs.next()) {
                     long id = rs.getLong("key");
                     if (id != 0) {
-                        Contact c = getContact(id);
+                        Contact c = getContactIOS(id);
                         if (c.getName() == null) {
                             PostBoxCoding p = new PostBoxCoding(rs.getBytes("value"));
                             p.readContact(c);

@@ -301,7 +301,7 @@ public class TelegramParser extends SQLite3DBParser {
             return;
         }
         meta.add(field,  c.toString());
-        meta.add(field + ExtraProperties.CONVERSATION_SUFFIX_ID, Long.toString(c.getId()));
+        meta.add(field + ExtraProperties.CONVERSATION_SUFFIX_ID, Long.toString(c.getUserId()));
         meta.add(field + ExtraProperties.CONVERSATION_SUFFIX_NAME, c.getFullname());
         meta.add(field + ExtraProperties.CONVERSATION_SUFFIX_PHONE, c.getPhone());
         meta.add(field + ExtraProperties.CONVERSATION_SUFFIX_USERNAME, c.getUsername());
@@ -447,7 +447,7 @@ public class TelegramParser extends SQLite3DBParser {
                     cMetadata.set(TikaCoreProperties.TITLE, c.getTitle());
                     cMetadata.set(ExtraProperties.USER_NAME, c.getName());
                     cMetadata.set(ExtraProperties.USER_PHONE, c.getPhone());
-                    cMetadata.set(ExtraProperties.USER_ACCOUNT, c.getId() + "");
+                    cMetadata.set(ExtraProperties.USER_ACCOUNT, c.getUserId() + "");
                     cMetadata.set(ExtraProperties.USER_ACCOUNT_TYPE, TELEGRAM);
                     cMetadata.set(ExtraProperties.USER_NOTES, c.getUsername());
                     cMetadata.set(ExtraProperties.DECODED_DATA, Boolean.TRUE.toString());

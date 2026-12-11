@@ -27,6 +27,7 @@ import iped.parsers.chat.TelegramPartyStringBuilder;
 
 public class Contact implements ContactInterface {
     private long id;
+    private Long userId;
     private int groupId;
     private String name = null;
     private String lastName = null;
@@ -47,6 +48,20 @@ public class Contact implements ContactInterface {
 
     public void setId(long id) {
         this.id = id;
+    }
+
+    /**
+     * Returns the user id, if it was set, or the contact id otherwise.
+     */
+    public long getUserId() {
+        if (userId != null) {
+            return userId;
+        }
+        return id;
+    }
+
+    public void setUserId(long userId) {
+        this.userId = userId;
     }
 
     public String getTitle() {
@@ -173,7 +188,7 @@ public class Contact implements ContactInterface {
     @Override
     public String toString() {
         String str = new TelegramPartyStringBuilder()
-                .withUserId(Long.toString(getId()))
+                .withUserId(Long.toString(getUserId()))
                 .withName(getFullname())
                 .withPhoneNumber(getPhone())
                 .withUsername(getUsername())
