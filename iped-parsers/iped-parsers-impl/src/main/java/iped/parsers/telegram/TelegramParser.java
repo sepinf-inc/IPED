@@ -269,7 +269,7 @@ public class TelegramParser extends SQLite3DBParser {
             addPartyFields(chatMetadata, ExtraProperties.CONVERSATION_ACCOUNT, ownerAccount);
 
             // Communication:{ID, Name, , MessagesCount} 
-            chatMetadata.set(ExtraProperties.CONVERSATION_ID, Long.toString(c.isGroupOrChannel() ? -c.getId() :c.getId()));
+            chatMetadata.set(ExtraProperties.CONVERSATION_ID, Long.toString(c.isGroupOrChannel() ? -c.getShownId() : c.getShownId()));
             chatMetadata.set(ExtraProperties.CONVERSATION_NAME, getChatName(c));
             chatMetadata.set(ExtraProperties.CONVERSATION_MESSAGES_COUNT, messagesCount);
 
@@ -318,7 +318,7 @@ public class TelegramParser extends SQLite3DBParser {
         }
         if (c.isGroupOrChannel() && StringUtils.isBlank(c.getC().getFullname()) && StringUtils.isNotBlank(c.getName())) {
             // group/channel data not decoded, use the name stored in the chats table
-            title += " - " + c.getName() + " (ID:" + Math.abs(c.getId()) + ")";
+            title += " - " + c.getName() + " (ID:" + Math.abs(c.getShownId()) + ")";
         } else {
             title += " - " + c.getC().toString();
         }
@@ -363,7 +363,7 @@ public class TelegramParser extends SQLite3DBParser {
             if (m.getChat().isGroupOrChannel()) {
                 ChatGroup groupChat = (ChatGroup) m.getChat();
                 String to = groupChat.isGroup() ? "Group " : "Channel ";
-                to += groupChat.getName() + " (ID:" + (-groupChat.getId()) + ")";
+                to += groupChat.getName() + " (ID:" + (-groupChat.getShownId()) + ")";
                 meta.add(ExtraProperties.COMMUNICATION_TO, to);
                 meta.set(ExtraProperties.IS_GROUP_MESSAGE, Boolean.toString(true));
             } else {
