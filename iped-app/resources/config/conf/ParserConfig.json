@@ -91,12 +91,14 @@
  *   warc-parser
  *
  * Parsers of IPED that are not in the list:
- *   used inside other parsers of IPED:
- *     iped-rar-parser, iped-libpff-pst-parser, iped-cache-index-parser,
- *     iped-registry-parser, iped-gdrive-cloud-graph-parser,
- *     iped-gdrive-snapshot-parser
- *   not enabled:
- *     iped-certificate-parser, iped-keystore-parser, iped-cryptoapi-blob-parser
+ *   used inside other parsers of IPED, which set their parameters:
+ *     iped-libpff-pst-parser           iped-outlook-pst-parser (useLibpffParser)
+ *     iped-cache-index-parser          iped-discord-parser
+ *     iped-gdrive-cloud-graph-parser   iped-gdrive-main-parser (extractEntries)
+ *     iped-gdrive-snapshot-parser      iped-gdrive-main-parser (extractEntries)
+ *   not enabled, left commented in the list:
+ *     iped-registry-parser, iped-rar-parser, iped-certificate-parser,
+ *     iped-keystore-parser, iped-cryptoapi-blob-parser
  */
 {
     "parsers": [
@@ -432,6 +434,23 @@
         { "iped-geofile-parser": {} },
         { "iped-gdrive-main-parser": {} },
         { "iped-vlc-ini-parser": {} },
+
+        // Parsers of IPED that are not enabled, with their default parameters. Uncomment to use them.
+        // Windows registry hives, parsed in Java (iped-regripper-parser is the one used)
+        // {
+        //     "iped-registry-parser": {
+        //         "extractItems": false,
+        //         "keepInCaseData": false
+        //     }
+        // },
+        // RAR files, with the junrar library (they are handled by iped-seven-z-parser)
+        // { "iped-rar-parser": {} },
+        // Certificates (PEM, DER, PKCS#7)
+        // { "iped-certificate-parser": {} },
+        // Key stores (PKCS#12, Java keystore)
+        // { "iped-keystore-parser": {} },
+        // Windows CryptoAPI blobs
+        // { "iped-cryptoapi-blob-parser": {} },
 
         // Others
         { "iped-tor-tc-parser": {} },
