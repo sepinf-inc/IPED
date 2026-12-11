@@ -23,6 +23,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
 
 import dpf.ap.gpinf.interfacetelegram.MessageInterface;
 import dpf.ap.gpinf.interfacetelegram.PhotoData;
@@ -71,6 +72,7 @@ public class Message implements MessageInterface {
     private String quoteText;
     private Message quotedMessage;
     private MessageStatus status;
+    private Map<String, String> decodedFields = Collections.emptyMap();
     private Date editDate;
 
     public enum MessageStatus {
@@ -419,6 +421,15 @@ public class Message implements MessageInterface {
     }
 
     /** Status of an outgoing message, or null when unknown. */
+    /** Fields decoded by telegram-decoder that have no standard property, see {@link DecodedFields}. */
+    public Map<String, String> getDecodedFields() {
+        return decodedFields;
+    }
+
+    public void setDecodedFields(Map<String, String> decodedFields) {
+        this.decodedFields = decodedFields;
+    }
+
     public MessageStatus getStatus() {
         return status;
     }

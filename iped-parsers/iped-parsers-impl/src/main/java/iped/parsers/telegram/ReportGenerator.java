@@ -668,7 +668,7 @@ public class ReportGenerator {
 
         if (avatar != null) {
             out.println("<img src=\"data:image/jpg;base64," + ChatUtil.encodeBase64(avatar)
-                    + "\" width=\"60\" height=\"60\"/>");
+                    + "\" width=\"60\" height=\"60\" style=\"vertical-align:middle; margin-right:8px;\"/>");
 
         }
         out.println(title + "</span>");
