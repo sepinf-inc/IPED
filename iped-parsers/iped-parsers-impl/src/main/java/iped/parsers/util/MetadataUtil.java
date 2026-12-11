@@ -578,10 +578,10 @@ public class MetadataUtil {
             value = ""; //$NON-NLS-1$
         if (metadata.get(LegacyTikaKeys.of(Message.MESSAGE_FROM_NAME)) != null
                 && !value.toLowerCase().contains(metadata.get(LegacyTikaKeys.of(Message.MESSAGE_FROM_NAME)).toLowerCase()))
-            value += " " + metadata.get(LegacyTikaKeys.of(Message.MESSAGE_FROM_NAME)); //$NON-NLS-1$
+            value += " " + metadata.get(LegacyTikaKeys.of(Message.MESSAGE_FROM_NAME));
         if (metadata.get(LegacyTikaKeys.of(Message.MESSAGE_FROM_EMAIL)) != null
                 && !value.toLowerCase().contains(metadata.get(LegacyTikaKeys.of(Message.MESSAGE_FROM_EMAIL)).toLowerCase()))
-            value += " \"" + metadata.get(LegacyTikaKeys.of(Message.MESSAGE_FROM_EMAIL)) + "\""; //$NON-NLS-1$ //$NON-NLS-2$
+            value += " \"" + metadata.get(LegacyTikaKeys.of(Message.MESSAGE_FROM_EMAIL)) + "\"";
         metadata.set(LegacyTikaKeys.of(Message.MESSAGE_FROM), value);
 
         // deduplicate basic headers
@@ -811,7 +811,8 @@ public class MetadataUtil {
         for (String key : keys) {
             String[] values = metadata.getValues(key);
             for (String val : values) {
-                clone.add(key, val);
+                // the keys of Tika can only be written with the trusted API
+                clone.addTrusted(key, val);
             }
         }
         return clone;

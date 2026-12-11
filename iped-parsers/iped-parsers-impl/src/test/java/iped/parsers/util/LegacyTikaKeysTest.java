@@ -85,4 +85,32 @@ public class LegacyTikaKeysTest {
         assertEquals("mailer", metadata.get(Message.MESSAGE_RAW_HEADER_PREFIX + "X-Mailer"));
     }
 
+    @Test
+    public void testPropertiesOfIpedKeepTheirPrefix() {
+        // a transcribed audio that the parser reports as video
+        Metadata metadata = new Metadata();
+        metadata.set(HttpHeaders.CONTENT_TYPE, "video/mp4");
+        metadata.set(ExtraProperties.TRANSCRIPT_ATTR, "transcription");
+        metadata.set(ExtraProperties.CONFIDENCE_ATTR, "0.9");
+
+        MetadataUtil.normalizeMetadata(metadata);
+
+        assertEquals("transcription", metadata.get(ExtraProperties.TRANSCRIPT_ATTR));
+        assertEquals("0.9", metadata.get(ExtraProperties.CONFIDENCE_ATTR));
+    }
+
+    @Test
+    public void testCloneCopiesTheKeysOfTika() {
+        // Tika only accepts its own keys through the trusted API
+        Metadata metadata = new Metadata();
+        metadata.set(TikaCoreProperties.RESOURCE_NAME_KEY, "file.txt");
+        metadata.add(TikaCoreProperties.TIKA_PARSED_BY, "a.Parser");
+        metadata.add(TikaCoreProperties.TIKA_PARSED_BY, "b.Parser");
+
+        Metadata clone = MetadataUtil.clone(metadata);
+
+        assertEquals("file.txt", clone.get(TikaCoreProperties.RESOURCE_NAME_KEY));
+        assertArrayEquals(new String[] { "a.Parser", "b.Parser" }, clone.getValues(TikaCoreProperties.TIKA_PARSED_BY));
+    }
+
 }
