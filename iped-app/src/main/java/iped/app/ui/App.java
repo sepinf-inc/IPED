@@ -200,6 +200,7 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
     public IPEDMultiSource appCase;
 
     FilterManager filterManager;
+    private SearchFilterer searchFilterer;
 
     public JDialog dialogBar;
     JProgressBar progressBar;
@@ -841,7 +842,8 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
 
         duplicatesFilterer = new DuplicatesFilterer(this);
 
-        filterManager.addQueryFilterer(new SearchFilterer(this, queryComboBox));
+        searchFilterer = new SearchFilterer(this, queryComboBox);
+        filterManager.addQueryFilterer(searchFilterer);
         filterManager.addQueryFilterer(categoryListener);
         filterManager.addQueryFilterer(aiFiltersListener);
         filterManager.addQueryFilterer(treeListener);
@@ -1391,17 +1393,50 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
             DefaultSingleCDockable tabDock = (DefaultSingleCDockable) dockingControl.getCDockable(i);
             IQueryFilterer filterer = findQueryFilterer(tabDock.getContentPane());
             if (filterer != null) {
-                setTabColor(tabDock, !filterer.hasFiltersApplied());
+                boolean enabled = filterer == filtersPanel
+                        ? filterManager.isFiltererEnabled(filtersPanel.getCombinedFilterer())
+                        : filterManager.isFiltererEnabled(filterer);
+                setTabColor(tabDock, !enabled || !filterer.hasFiltersApplied());
             }
         }
 
-        setTabColor(categoriesTabDock, categoriesDefaultColor);
-        setTabColor(aiFiltersTabDock, aiFiltersDefaultColor);
-        setTabColor(metadataTabDock, metadataDefaultColor);
-        setTabColor(evidenceTabDock, evidenceDefaultColor);
-        setTabColor(bookmarksTabDock, bookmarksDefaultColor);
-        setTabColor(graphDock, graphDefaultColor);
-        setTabColor(tableTabDock, tableDefaultColor);
+        setTabColor(categoriesTabDock, categoriesDefaultColor || !filterManager.isFiltererEnabled(categoryListener));
+        setTabColor(aiFiltersTabDock, aiFiltersDefaultColor || !filterManager.isFiltererEnabled(aiFiltersListener));
+        setTabColor(metadataTabDock, metadataDefaultColor || !filterManager.isFiltererEnabled(metadataPanel));
+        setTabColor(evidenceTabDock, evidenceDefaultColor || !filterManager.isFiltererEnabled(treeListener));
+        setTabColor(bookmarksTabDock, bookmarksDefaultColor || !filterManager.isFiltererEnabled(bookmarksListener));
+        setTabColor(graphDock, graphDefaultColor || !filterManager.isFiltererEnabled(FilterSelectedEdges.getInstance()));
+        setTabColor(tableTabDock, tableDefaultColor || !filterManager.isFiltererEnabled(TableHeaderFilterManager.get()));
+    }
+
+    public void refreshFilterIndicators() {
+        if (filterManager == null)
+            return;
+        if (filterComboBox != null) {
+            boolean active = filterManager.isFiltererEnabled(filterManager.getComboFilterer())
+                    && filterComboBox.getSelectedIndex() > 0;
+            filterComboBox.setBackground(active ? alertColor : filterManager.defaultColor);
+        }
+        if (queryComboBox != null && searchFilterer != null) {
+            boolean active = filterManager.isFiltererEnabled(searchFilterer) && searchFilterer.hasFilters();
+            queryComboBox.setBorder(active ? BorderFactory.createLineBorder(alertColor, 2, true) : null);
+        }
+        if (filterDuplicates != null && duplicatesFilterer != null && topPanel != null) {
+            boolean active = filterManager.isFiltererEnabled(duplicatesFilterer) && filterDuplicates.isSelected();
+            filterDuplicates.setForeground(active ? alertColor : topPanel.getBackground());
+        }
+        if (similarImageFilterPanel != null)
+            similarImageFilterPanel.repaint();
+        if (similarFacesFilterPanel != null)
+            similarFacesFilterPanel.repaint();
+        if (resultsTable != null && resultsTable.getTableHeader() != null)
+            resultsTable.getTableHeader().repaint();
+        if (dockingControl != null)
+            setDockablesColors();
+    }
+
+    boolean isSimilarImagesFilterEnabled() {
+        return filterManager.isFiltererEnabled(similarImagesFilterer);
     }
 
     private IQueryFilterer findQueryFilterer(Component component) {
@@ -1812,7 +1847,7 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
     public void addQueryFilterer(IQueryFilterer filterer, boolean enabled) {
         Runnable addFilterer = () -> {
             filterManager.addQueryFilterer(filterer);
-            filterManager.setFilterEnabled(filterer, enabled);
+            filterManager.setFiltererEnabled(filterer, enabled);
             clearAllFilters.addClearListener(filterer);
             filtersPanel.refreshFiltersTree();
         };
@@ -1826,7 +1861,7 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
     @Override
     public void refreshFilterer(IFilterer filterer) {
         Runnable refresh = () -> {
-            filterManager.setFilterEnabled(filterer, filterer.hasFilters());
+            filterManager.setFiltererEnabled(filterer, filterer.hasFilters());
             if (filterer.hasFilters()) {
                 appletListener.updateFileListing();
             }

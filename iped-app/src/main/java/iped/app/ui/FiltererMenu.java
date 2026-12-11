@@ -16,6 +16,7 @@ import iped.viewers.api.IItemRef;
 import iped.viewers.api.IQuantifiableFilter;
 
 public class FiltererMenu extends JPopupMenu implements ActionListener {
+    private JMenuItem toggleMenuItem;
     private JMenuItem clearMenuitem;
     private Object selected;
     private JMenuItem gotToRefMenuItem;
@@ -26,6 +27,10 @@ public class FiltererMenu extends JPopupMenu implements ActionListener {
     private static final String REFERENCED_ITEM_NOT_IN_RS = Messages.get("FiltererMenu.ItemNotInRS");
 
     public FiltererMenu() {
+        toggleMenuItem = new JMenuItem();
+        toggleMenuItem.addActionListener(this);
+        this.add(toggleMenuItem);
+
         clearMenuitem = new JMenuItem(CLEAR_FILTERS_STR);
         clearMenuitem.addActionListener(this);
         this.add(clearMenuitem);
@@ -41,8 +46,12 @@ public class FiltererMenu extends JPopupMenu implements ActionListener {
 
     @Override
     public void actionPerformed(ActionEvent e) {
-        if (e.getSource() == clearMenuitem) {
-            ((IFilterer) selected).clearFilter();
+        if (e.getSource() == toggleMenuItem) {
+            IFilterer filterer = (IFilterer) selected;
+            FilterManager manager = App.get().getFilterManager();
+            manager.setFiltererEnabled(filterer, !manager.isFiltererEnabled(filterer));
+        } else if (e.getSource() == clearMenuitem) {
+            App.get().filtersPanel.recordHistoryAfter(() -> ((IFilterer) selected).clearFilter());
         }
 
         JTable table;
@@ -78,6 +87,12 @@ public class FiltererMenu extends JPopupMenu implements ActionListener {
 
     public void setContext(Object o) {
         this.selected = o;
+        boolean isFilterer = o instanceof IFilterer;
+        toggleMenuItem.setVisible(isFilterer);
+        if (isFilterer) {
+            boolean enabled = App.get().getFilterManager().isFiltererEnabled((IFilterer) o);
+            toggleMenuItem.setText(Messages.get(enabled ? "FiltererMenu.disableFilterer" : "FiltererMenu.enableFilterer"));
+        }
         if ((o instanceof IFilterer) && (((IFilterer) o).getDefinedFilters().size() > 0)) {
             clearMenuitem.setVisible(true);
         } else {

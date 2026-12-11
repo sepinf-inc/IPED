@@ -26,7 +26,6 @@ import java.awt.event.MouseEvent;
 import java.awt.event.MouseListener;
 import java.util.concurrent.Future;
 
-import javax.swing.BorderFactory;
 import javax.swing.JOptionPane;
 
 import org.apache.lucene.search.Query;
@@ -117,14 +116,6 @@ public class AppListener implements ActionListener, MouseListener {
         boolean updateFileList = false;
 
         if (evt.getSource() == App.get().filterComboBox && !App.get().filterManager.isUpdatingFilter()) {
-
-            int filterIndex = App.get().filterComboBox.getSelectedIndex();
-            if (filterIndex == 0 || filterIndex == -1) {
-                App.get().filterComboBox.setBackground(App.get().filterManager.defaultColor);
-            } else {
-                App.get().filterComboBox.setBackground(App.get().alertColor);
-            }
-
             updateFileList = true;
         }
 
@@ -142,22 +133,15 @@ public class AppListener implements ActionListener, MouseListener {
                 }
             }
 
-            if (!searchText.isEmpty())
-                App.get().queryComboBox.setBorder(BorderFactory.createLineBorder(App.get().alertColor, 2, true));
-            else
-                App.get().queryComboBox.setBorder(null);
-
             updateFileList = true;
         }
 
         if (evt.getSource() == App.get().filterDuplicates) {
-            if (!App.get().filterDuplicates.isSelected())
-                App.get().filterDuplicates.setForeground(App.get().topPanel.getBackground());
-            else
-                App.get().filterDuplicates.setForeground(App.get().alertColor);
-
             updateFileList = true;
         }
+
+        if (updateFileList)
+            App.get().refreshFilterIndicators();
 
         if (!clearAllFilters && updateFileList) {
             updateFileListing();

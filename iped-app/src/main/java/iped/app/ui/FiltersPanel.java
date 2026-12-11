@@ -68,7 +68,9 @@ import iped.viewers.api.IFilterer;
 import iped.viewers.api.IMiniaturizable;
 import iped.viewers.api.IQueryFilterer;
 
-public class FiltersPanel extends JPanel implements ClearFilterListener, IQueryFilterer// internal combinedfilterer wrapper to reflect on panel color
+public class FiltersPanel extends JPanel implements ClearFilterListener, IQueryFilterer// internal combinedfilterer
+                                                                                       // wrapper to reflect on panel
+                                                                                       // color
 {
     private static final Logger LOGGER = LoggerFactory.getLogger(FiltersPanel.class);
     private static final String FILTER_FILE_EXTENSION = ".ipedfilter";
@@ -127,6 +129,7 @@ public class FiltersPanel extends JPanel implements ClearFilterListener, IQueryF
                 return false;
             }
         });
+
         filtersTree.setCellRenderer(treeCellRenderer);
         filtersTree.setCellEditor(treeCellRenderer);
         filtersTree.setEditable(true);
@@ -159,7 +162,7 @@ public class FiltersPanel extends JPanel implements ClearFilterListener, IQueryF
         combinedFilterer = new CombinedFilterer();
 
         filterManager.addResultSetFilterer(combinedFilterer);
-        filterManager.setFilterEnabled(combinedFilterer, false);
+        filterManager.setFiltererEnabled(combinedFilterer, false);
 
         combinedFiltererTree = new JTree(new CombinedFilterTreeModel(combinedFilterer)) {
             private static final long serialVersionUID = 1L;
@@ -201,9 +204,11 @@ public class FiltersPanel extends JPanel implements ClearFilterListener, IQueryF
             JPanel p = new JPanel(new BorderLayout());
 
             @Override
-            public Component getTreeCellRendererComponent(JTree tree, Object value, boolean sel, boolean expanded, boolean leaf, int row, boolean hasFocus) {
+            public Component getTreeCellRendererComponent(JTree tree, Object value, boolean sel, boolean expanded,
+                    boolean leaf, int row, boolean hasFocus) {
                 p.removeAll();
-                JLabel label = (JLabel) super.getTreeCellRendererComponent(tree, value, sel, expanded, leaf, row, hasFocus);
+                JLabel label = (JLabel) super.getTreeCellRendererComponent(tree, value, sel, expanded, leaf, row,
+                        hasFocus);
                 p.setOpaque(false);
                 p.add(label, BorderLayout.CENTER);
                 if ((value instanceof CombinedFilterer)) {
@@ -223,7 +228,8 @@ public class FiltersPanel extends JPanel implements ClearFilterListener, IQueryF
                 if (value instanceof FilterNode) {
                     IFilter filter = ((FilterNode) value).getFilter();
                     if (filter instanceof IMiniaturizable) {
-                        Image newimg = ((IMiniaturizable) filter).getThumb().getScaledInstance(16, 16, java.awt.Image.SCALE_SMOOTH);
+                        Image newimg = ((IMiniaturizable) filter).getThumb().getScaledInstance(16, 16,
+                                java.awt.Image.SCALE_SMOOTH);
                         label.setIcon(new ImageIcon(newimg));
                     }
                 }
@@ -243,19 +249,20 @@ public class FiltersPanel extends JPanel implements ClearFilterListener, IQueryF
 
         JPanel structuredFiltererTreePanel = new JPanel(new BorderLayout());
         ckStructuredFilterer = new JCheckBox(combinedFilterer.getFilterName());
-        ckStructuredFilterer.setToolTipText(Messages.get(combinedFilterer.getClass().getName() + Messages.TOOLTIP_NAME_SUFFIX));
+        ckStructuredFilterer
+                .setToolTipText(Messages.get(combinedFilterer.getClass().getName() + Messages.TOOLTIP_NAME_SUFFIX));
         ckStructuredFilterer.addItemListener(new ItemListener() {
             @Override
             public void itemStateChanged(ItemEvent e) {
                 if (ckStructuredFilterer.isSelected()) {
                     ckStructuredFilterer.setBackground(CheckBoxTreeCellRenderer.ENABLED_BK_COLOR);
                     ckStructuredFilterer.setOpaque(true);
-                    filterManager.setFilterEnabled(combinedFilterer, true);
+                    filterManager.setFiltererEnabled(combinedFilterer, true);
                     ckStructuredFilterer.updateUI();
                 } else {
                     ckStructuredFilterer.setBackground(ckStructuredFilterer.getParent().getBackground());
                     ckStructuredFilterer.setOpaque(false);
-                    filterManager.setFilterEnabled(combinedFilterer, false);
+                    filterManager.setFiltererEnabled(combinedFilterer, false);
                     ckStructuredFilterer.updateUI();
                 }
                 App.get().setDockablesColors();
@@ -398,27 +405,33 @@ public class FiltersPanel extends JPanel implements ClearFilterListener, IQueryF
     }
 
     void initializeHistory() {
-        if (stateHistory != null) stateHistory.close();
+        if (stateHistory != null)
+            stateHistory.close();
         stateHistory = null;
         updateHistoryButton(historyBack, false, "FiltersPanel.HistoryBack");
         updateHistoryButton(historyForward, false, "FiltersPanel.HistoryForward");
-        if (App.get().appCase == null || App.get().appCase.getAtomicSources().isEmpty()) return;
+        if (App.get().appCase == null || App.get().appCase.getAtomicSources().isEmpty())
+            return;
         stateHistory = new FilterStateHistory(App.get().appCase.getAtomicSources().get(0),
                 filterManager, this, historyBack, historyForward);
         SwingUtilities.invokeLater(this::recordHistory);
     }
 
     public void recordHistory() {
-        if (stateHistory != null) stateHistory.recordIfChanged();
+        if (stateHistory != null)
+            stateHistory.recordIfChanged();
     }
 
     void recordHistoryAfter(Runnable action) {
-        if (stateHistory == null) action.run();
-        else stateHistory.recordAfterBatch(action);
+        if (stateHistory == null)
+            action.run();
+        else
+            stateHistory.recordAfterBatch(action);
     }
 
     void closeHistory() {
-        if (stateHistory != null) stateHistory.close();
+        if (stateHistory != null)
+            stateHistory.close();
     }
 
     private JButton createHistoryButton(String messageKey, String iconName) {
@@ -469,7 +482,7 @@ public class FiltersPanel extends JPanel implements ClearFilterListener, IQueryF
         ckStructuredFilterer.setSelected(false);
         ckStructuredFilterer.setBackground(ckStructuredFilterer.getParent().getBackground());
         ckStructuredFilterer.setOpaque(false);
-        filterManager.setFilterEnabled(combinedFilterer, false);
+        filterManager.setFiltererEnabled(combinedFilterer, false);
         ckStructuredFilterer.updateUI();
     }
 
@@ -597,8 +610,9 @@ public class FiltersPanel extends JPanel implements ClearFilterListener, IQueryF
     private void loadStateFile(File file, boolean combinedOnly) {
         try {
             if (combinedOnly) {
-                ckStructuredFilterer.setSelected(FilterStateIO.loadCombined(file, combinedFilterer, combinedFiltererTree,
-                        filterManager.getFilterStateRegistry()));
+                ckStructuredFilterer
+                        .setSelected(FilterStateIO.loadCombined(file, combinedFilterer, combinedFiltererTree,
+                                filterManager.getFilterStateRegistry()));
                 App.get().getAppListener().updateFileListing();
             } else {
                 FilterStateIO.loadManager(file, filterManager, this);

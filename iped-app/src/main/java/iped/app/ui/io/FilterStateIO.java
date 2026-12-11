@@ -209,7 +209,7 @@ public final class FilterStateIO {
             for (Map.Entry<String, IFilterer> entry : current.entrySet()) {
                 if (!savedIds.contains(entry.getKey())) {
                     entry.getValue().clearFilter();
-                    manager.setFilterEnabled(entry.getValue(), false);
+                    manager.setFiltererEnabled(entry.getValue(), false);
                 }
             }
             for (JsonElement element : owners) {
@@ -220,11 +220,11 @@ public final class FilterStateIO {
                     filters.add(decoder.filter(ref.getAsString()));
                 }
                 FiltererCodecs.load(owner, state, new LoadContext(decoder, owner, filters));
-                manager.setFilterEnabled(owner, state.get("enabled").getAsBoolean());
+                manager.setFiltererEnabled(owner, state.get("enabled").getAsBoolean());
             }
             panel.installCombinedTree(model, root, combinedEnabled, decoder.filters.values());
             panel.refreshFiltersTree();
-            App.get().setDockablesColors();
+            App.get().refreshFilterIndicators();
         } finally {
             manager.setRestoringState(false);
         }

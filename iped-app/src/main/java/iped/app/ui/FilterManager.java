@@ -449,6 +449,7 @@ public class FilterManager implements ActionListener, ListSelectionListener {
 
     public void notifyFilterChange() {
         App.get().setTableDefaultColor(!TableHeaderFilterManager.get().hasFiltersApplied());
+        App.get().refreshFilterIndicators();
         if (App.get().filtersPanel != null)
             App.get().filtersPanel.recordHistory();
     }
@@ -473,10 +474,12 @@ public class FilterManager implements ActionListener, ListSelectionListener {
         }
     }
 
-    public void setFilterEnabled(IFilterer t, boolean selected) {
+    public void setFiltererEnabled(IFilterer t, boolean selected) {
         Boolean previous = filterers.put(t, selected);
-        if (previous != null && previous != selected && App.get().filtersPanel != null) {
-            App.get().filtersPanel.recordHistory();
+        if (previous != null && previous != selected) {
+            App.get().refreshFilterIndicators();
+            if (App.get().filtersPanel != null)
+                App.get().filtersPanel.recordHistory();
         }
     }
 

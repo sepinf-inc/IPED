@@ -31,6 +31,7 @@ import javax.swing.plaf.UIResource;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.JTableHeader;
 
+import iped.app.ui.App;
 import iped.app.ui.ResultTableModel;
 import iped.app.ui.TableHeaderFilterManager;
 import iped.utils.UiUtil;
@@ -183,7 +184,8 @@ public class FilterTableHeaderRenderer extends DefaultTableCellRenderer implemen
             }
             int modelColumn = table.convertColumnIndexToModel(column);
             String field = ((ResultTableModel) table.getModel()).getColumnFieldName(modelColumn);
-            isFiltered = TableHeaderFilterManager.get().isFieldFiltered(field);
+            isFiltered = App.get().getFilterManager().isFiltererEnabled(TableHeaderFilterManager.get())
+                    && TableHeaderFilterManager.get().isFieldFiltered(field);
             hasFilterIcon = modelColumn >= 4; // Columns 0 to 3 can not be filtered
 
             setText(value == null ? "" : value.toString());
