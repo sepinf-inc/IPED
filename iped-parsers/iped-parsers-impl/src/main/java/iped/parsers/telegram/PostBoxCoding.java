@@ -289,6 +289,17 @@ public class PostBoxCoding {
         return (data & (1 << bit)) != 0;
     }
 
+    /**
+     * Converts an iOS Postbox peer id to the Telegram user id. The peer id keeps
+     * the 32 low bits of the user id in bits 0-31, the namespace in bits 32-34 and
+     * the high part of the user id from bit 35 on.
+     */
+    public static long peerIdToUserId(long peerId) {
+        long lowBits = peerId & 0xFFFFFFFFL;
+        long highBits = (peerId >>> 35) & 0xFFFFFFFFL;
+        return (highBits << 32) | lowBits;
+    }
+
     @SuppressWarnings("unused")
     private void readForwardInfo(byte forwardInfoFlags, Message m) {
         long forwardAuthorId = readInt64();
