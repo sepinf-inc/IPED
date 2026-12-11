@@ -57,11 +57,23 @@ div.contactImg {
 	background-image:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1NiA1NiIgd2lkdGg9IjU2IiBoZWlnaHQ9IjU2Ij48cmVjdCB3aWR0aD0iNTYiIGhlaWdodD0iNTYiIGZpbGw9IiNEM0VERjgiLz48Y2lyY2xlIGN4PSIyOCIgY3k9IjIzLjUiIHI9IjEyLjUiIGZpbGw9IiNBOURDRjAiLz48cGF0aCBkPSJNMjEgMjdhNyA1LjggMCAwIDAgMTQgMFoiIGZpbGw9IiNEM0VERjgiLz48cGF0aCBkPSJNMTAgNDhjMi03IDYtMTAgMTEtMTBxNyAxLjUgMTQgMGM1IDAgOSAzIDExIDEwWiIgZmlsbD0iI0E4RENGMCIvPjwvc3ZnPg==");
 }
 
-i.unsent, i.sent, i.delivered, i.viewed, i.deletedIcon, i.trashIcon, i.statusIcon, i.privacyIcon, i.privacyDeleteIcon, i.catalogIcon {
+/* Icons are background images: print them even if the "background graphics" print option is off */
+i.unsent, i.sent, i.delivered, i.viewed, i.deletedIcon, i.trashIcon, i.statusIcon, i.privacyIcon, i.privacyDeleteIcon, i.catalogIcon, i.em {
+	-webkit-print-color-adjust:exact;
+	print-color-adjust:exact;
+}
+i.unsent, i.sent, i.delivered, i.viewed {
 	display:inline-block;
 	width:16px;
 	height:15px;
 	margin:0 0 0 3px;
+}
+i.deletedIcon, i.trashIcon, i.statusIcon, i.privacyIcon, i.privacyDeleteIcon, i.catalogIcon {
+	display:inline-block;
+	width:16px;
+	height:16px;
+	vertical-align:bottom;
+	margin:0;
 }
 i.unsent {background-image:url("data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB2aWV3Qm94PSIwIDAgMTYgMTUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CjxwYXRoIGQ9Ik05Ljc1IDcuNzEzSDguMjQ0VjUuMzU5YS41LjUgMCAwIDAtLjUtLjVINy42NWEuNS41IDAgMCAwLS41LjV2Mi45NDdhLjUuNSAwIDAgMCAuNS41aC4wOTRsLjAwMy0uMDAxLjAwMy4wMDJoMmEuNS41IDAgMCAwIC41LS41di0uMDk0YS41LjUgMCAwIDAtLjUtLjV6bTAtNS4yNjNoLTMuNWMtMS44MiAwLTMuMyAxLjQ4LTMuMyAzLjN2My41YzAgMS44MiAxLjQ4IDMuMyAzLjMgMy4zaDMuNWMxLjgyIDAgMy4zLTEuNDggMy4zLTMuM3YtMy41YzAtMS44Mi0xLjQ4LTMuMy0zLjMtMy4zem0yIDYuOGEyIDIgMCAwIDEtMiAyaC0zLjVhMiAyIDAgMCAxLTItMnYtMy41YTIgMiAwIDAgMSAyLTJoMy41YTIgMiAwIDAgMSAyIDJ2My41eiIgZmlsbD0iIzg1OTQ3OSIvPgo8L3N2Zz4K");}
 i.sent {background-image:url("data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB2aWV3Qm94PSIwIDAgMTYgMTUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CjxwYXRoIGQ9Ik0xMC45MSAzLjMxNmwtLjQ3OC0uMzcyYS4zNjUuMzY1IDAgMCAwLS41MS4wNjNMNC41NjYgOS44NzlhLjMyLjMyIDAgMCAxLS40ODQuMDMzTDEuODkxIDcuNzY5YS4zNjYuMzY2IDAgMCAwLS41MTUuMDA2bC0uNDIzLjQzM2EuMzY0LjM2NCAwIDAgMCAuMDA2LjUxNGwzLjI1OCAzLjE4NWMuMTQzLjE0LjM2MS4xMjUuNDg0LS4wMzNsNi4yNzItOC4wNDhhLjM2NS4zNjUgMCAwIDAtLjA2My0uNTF6IiBmaWxsPSIjOTJBNThDIi8+Cjwvc3ZnPgo=");}
@@ -774,6 +786,7 @@ i.em.lock, i.em.del, i.em.location, i.em.fwd, i.em.vo {
 	display:inline-block;
 	width:16px;
 	height:16px;
+	margin:0 1px;
 	vertical-align:top;
 	background-size:contain;
 	background-repeat:no-repeat;
@@ -790,3 +803,14 @@ i.em.vo {
 i.em.lock {background-image:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNiAxNiIgd2lkdGg9IjE2IiBoZWlnaHQ9IjE2Ij48cGF0aCBkPSJNNC43IDcuMlY1YTMuMyAzLjMgMCAwIDEgNi42IDB2Mi4yIiBmaWxsPSJub25lIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMi40Ii8+PHBhdGggZmlsbC1ydWxlPSJldmVub2RkIiBmaWxsPSIjMDAwIiBkPSJNMy4zIDYuOGg5LjRhMS44IDEuOCAwIDAgMSAxLjggMS44djUuMWExLjggMS44IDAgMCAxLTEuOCAxLjhIMy4zYTEuOCAxLjggMCAwIDEtMS44LTEuOFY4LjZhMS44IDEuOCAwIDAgMSAxLjgtMS44ek04IDguOWExLjMgMS4zIDAgMCAwLS42NSAyLjQzVjEzLjRoMS4zdi0yLjA3QTEuMyAxLjMgMCAwIDAgOCA4Ljl6Ii8+PC9zdmc+");}
 i.em.del {background-image:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNiAxNiIgd2lkdGg9IjE2IiBoZWlnaHQ9IjE2Ij48Y2lyY2xlIGN4PSI4IiBjeT0iOCIgcj0iNi43IiBmaWxsPSJub25lIiBzdHJva2U9IiMyMjIiIHN0cm9rZS13aWR0aD0iMiIvPjxwYXRoIGQ9Ik0xMi43IDMuM0wzLjMgMTIuNyIgc3Ryb2tlPSIjMjIyIiBzdHJva2Utd2lkdGg9IjIiLz48L3N2Zz4=");}
 i.em.location {background-image:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNiAxNiIgd2lkdGg9IjE2IiBoZWlnaHQ9IjE2Ij48cGF0aCBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGZpbGw9IiMwMDAiIGQ9Ik04IDAuNGE1LjggNS44IDAgMCAwLTUuOCA1LjhjMCA0LjEgNS44IDkuNCA1LjggOS40czUuOC01LjMgNS44LTkuNEE1LjggNS44IDAgMCAwIDggMC40em0wIDguMmEyLjQgMi40IDAgMSAxIDAtNC44IDIuNCAyLjQgMCAwIDEgMCA0Ljh6Ii8+PC9zdmc+");}
+
+/* Smaller emojis and icons in quotes (fixed sizes instead of zoom, which is costlier to render) */
+.quoteMsg i.mj {
+	width:15px;
+	height:15px;
+	background-size:15px 15px;
+}
+.quoteMsg i.em {
+	width:14px;
+	height:14px;
+}
