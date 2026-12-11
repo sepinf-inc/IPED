@@ -508,13 +508,13 @@ public class ReportGenerator {
         if (message.getStatus() != null) {
             switch (message.getStatus()) {
                 case UNSENT:
-                    out.print("<div class=\"unsent\"></div>");
+                    out.print("<i class=\"unsent\"></i>");
                     break;
                 case SENT:
-                    out.print("<div class=\"sent\"></div>");
+                    out.print("<i class=\"sent\"></i>");
                     break;
                 case VIEWED:
-                    out.print("<div class=\"viewed\"></div>");
+                    out.print("<i class=\"viewed\"></i>");
                     break;
             }
         }
@@ -530,7 +530,7 @@ public class ReportGenerator {
         if (contact != null && (from == null || StringUtils.isNotBlank(contact.getFullname()))) {
             from = contact.toString();
         }
-        out.print("<img class=\"fwd\"><span class=\"fwd\">" + Messages.getString("UfedChatParser.Forwarded"));
+        out.print("<i class=\"em fwd\"></i><span class=\"fwd\">" + Messages.getString("UfedChatParser.Forwarded"));
         if (from != null) {
             out.print(" " + Messages.getString("UfedChatParser.Forwarded.From") + " " + format(from));
         }

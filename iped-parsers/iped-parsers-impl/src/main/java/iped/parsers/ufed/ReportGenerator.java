@@ -4,7 +4,6 @@ import static j2html.TagCreator.b;
 import static j2html.TagCreator.br;
 import static j2html.TagCreator.div;
 import static j2html.TagCreator.i;
-import static j2html.TagCreator.img;
 import static j2html.TagCreator.span;
 import static j2html.TagCreator.table;
 import static j2html.TagCreator.td;
@@ -103,7 +102,7 @@ public class ReportGenerator {
         lat = StringUtils.replace(lat, ",", ".");
         lon = StringUtils.replace(lon, ",", ".");
 
-        DivTag div = div(img(attrs(".location")), b(Messages.getString("UfedChatParser.Location.Title")), br());
+        DivTag div = div(i().withClasses("em", "location"), b(Messages.getString("UfedChatParser.Location.Title")), br());
 
         if (!StringUtils.isAllBlank(lat, lon)) {
             div.with(table(attrs(".contact-table"), //
@@ -283,7 +282,7 @@ public class ReportGenerator {
                 forwardedFrom = Messages.getString("UfedChatParser.Forwarded.From") + " "
                         + new PartyHandler(originalSender, message.getSource()).getTitle();
             }
-            out.println("<img class=\"fwd\"><span class=\"fwd\">" + Messages.getString("UfedChatParser.Forwarded") + " " + forwardedFrom + "</span><br/>");
+            out.println("<i class=\"em fwd\"></i><span class=\"fwd\">" + Messages.getString("UfedChatParser.Forwarded") + " " + forwardedFrom + "</span><br/>");
 
             InstantMessage forwardedMessage = message.findForwardedMessage(chat);
             if (forwardedMessage != null) {
@@ -615,7 +614,7 @@ public class ReportGenerator {
                         + "<span class=\"quoteUser\">" + format(quoteUser) + "</span>");
 
         if (quotedMessage.isForwardedMessage()) {
-            out.println(" <img class=\"fwd\">");
+            out.println(" <i class=\"em fwd\"></i>");
         }
 
         out.println("<br/>");
