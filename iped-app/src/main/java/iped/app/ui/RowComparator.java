@@ -19,39 +19,46 @@
 package iped.app.ui;
 
 import java.io.IOException;
-import java.text.Collator;
-import java.util.ArrayList;
-import java.util.Collections;
+import java.lang.ref.WeakReference;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.concurrent.CancellationException;
+import java.util.stream.IntStream;
 
 import org.apache.lucene.document.Document;
+import org.apache.lucene.index.IndexReader;
 import org.apache.lucene.index.LeafReader;
-import org.apache.lucene.index.NumericDocValues;
-import org.apache.lucene.index.SortedDocValues;
-import org.apache.lucene.index.SortedNumericDocValues;
 import org.apache.lucene.index.SortedSetDocValues;
+import org.apache.lucene.util.NumericUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import iped.data.IItemId;
-import iped.engine.localization.CategoryLocalization;
+import iped.data.IMultiBookmarks;
+import iped.engine.search.DocValuesSortKeys;
+import iped.engine.search.DocValuesSortKeys.DocRanks;
 import iped.engine.search.TimelineResults.TimeItemId;
 import iped.engine.task.index.IndexItem;
 import iped.engine.util.Util;
 import iped.properties.BasicProps;
-import iped.properties.ExtraProperties;
+import iped.search.IMultiSearchResult;
 
 public class RowComparator implements Comparator<Integer> {
 
     private static Logger LOGGER = LoggerFactory.getLogger(RowComparator.class);
+
+    /**
+     * Results with up to this fraction of the case items are sorted by the doc
+     * values of their own items, when the field ranks of all items are not
+     * loaded yet.
+     */
+    private static final int SMALL_RESULTS_FRACTION = 16;
 
     private int col;
     private boolean bookmarkCol = false;
     private boolean scoreCol = false;
 
     private volatile static LeafReader atomicReader;
-    private static boolean loadDocValues = true;
 
     private App app = App.get();
 
@@ -61,17 +68,28 @@ public class RowComparator implements Comparator<Integer> {
     private boolean isRealNumber = false;
     private boolean isTimeStamp = false;
     private boolean isTimeEvent = false;
-    private boolean isCategory = false;
 
-    private int[] localizedCategoryOrds;
+    private DocValuesSortKeys.Type docValuesType = DocValuesSortKeys.Type.NONE;
 
-    private int[] sdvOrds;
-    private long[] ndvOrds;
-    private int[][] ssdvOrds;
-    private long[][] sndvOrds;
+    // ranks of all items by the field, loaded on first use
+    private volatile DocRanks docRanks;
+    private volatile boolean docRanksFailed;
 
-    public static void setLoadDocValues(boolean load) {
-        loadDocValues = load;
+    // keys of all the rows of small results, read from the values of their
+    // items: sorting them again by this column, or by another one with this as
+    // the second key, doesn't read the values again until a search replaces
+    // the results
+    private volatile RowKeys rowKeys;
+
+    private static final class RowKeys {
+
+        private final WeakReference<IMultiSearchResult> results;
+        private final int[] keys;
+
+        private RowKeys(IMultiSearchResult results, int[] keys) {
+            this.results = new WeakReference<>(results);
+            this.keys = keys;
+        }
     }
 
     public RowComparator(int col) {
@@ -87,21 +105,12 @@ public class RowComparator implements Comparator<Integer> {
             else if (fields[col].equals(ResultTableModel.SCORE_COL))
                 scoreCol = true;
 
-            else {
-                long t = System.currentTimeMillis();
-                LOGGER.info("Loading sort data for Column {}...", fields[col]); //$NON-NLS-1$
-                loadDocValues(fields[col]);
-                t = System.currentTimeMillis() - t;
-                LOGGER.info("Loading sort data for Column {} took {}ms", fields[col], t); //$NON-NLS-1$
-            }
+            else
+                init(fields[col]);
         }
     }
 
-    public RowComparator(String indexedField) {
-        loadDocValues(indexedField);
-    }
-
-    private void loadDocValues(String indexedField) {
+    private void init(String indexedField) {
         field = indexedField;
         fieldsToLoad.add(field);
 
@@ -110,116 +119,128 @@ public class RowComparator implements Comparator<Integer> {
 
         isTimeStamp = BasicProps.TIMESTAMP.equals(field);
         isTimeEvent = BasicProps.TIME_EVENT.equals(field);
-        isCategory = BasicProps.CATEGORY.equals(field);
 
-        if (!loadDocValues)
-            return;
-
-        try {
-            atomicReader = App.get().appCase.getLeafReader();
-
-            SortedDocValues sdv = null;
-            SortedSetDocValues ssdv = null;
-            NumericDocValues ndv = null;
-            SortedNumericDocValues sndv = null;
-
-            if (IndexItem.getMetadataTypes().get(indexedField) == null || !IndexItem.getMetadataTypes().get(indexedField).equals(String.class)) {
-                ndv = atomicReader.getNumericDocValues(indexedField);
-                if (ndv == null) {
-                    sndv = atomicReader.getSortedNumericDocValues(indexedField);
-                }
-            }
-            if (ndv == null && sndv == null) {
-                String prefix = ExtraProperties.LOCATIONS.equals(field) ? IndexItem.GEO_SSDV_PREFIX : "";
-                ssdv = atomicReader.getSortedSetDocValues(prefix + indexedField);
-                if (isCategory) {
-                    localizedCategoryOrds = getLocalizedCategoryOrd(ssdv);
-                }
-            }
-            if (ndv == null && sndv == null && ssdv == null) {
-                sdv = atomicReader.getSortedDocValues(indexedField);
-            }
-
-            loadOrds(sdv, ssdv, ndv, sndv);
-
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
+        atomicReader = app.appCase.getLeafReader();
+        docValuesType = DocValuesSortKeys.getType(app.appCase.getReader(), field);
     }
 
-    private void loadOrds(SortedDocValues sdv, SortedSetDocValues ssdv, NumericDocValues ndv, SortedNumericDocValues sndv) throws IOException {
-        int maxDoc = App.get().appCase.getLeafReader().maxDoc();
-        if (sdv != null) {
-            sdvOrds = new int[maxDoc];
-            for (int i = 0; i < maxDoc; i++) {
-                if (sdv.advanceExact(i)) {
-                    sdvOrds[i] = sdv.ordValue();
-                } else {
-                    sdvOrds[i] = -1;
-                }
-            }
-        }
-        if (ndv != null) {
-            ndvOrds = new long[maxDoc];
-            for (int i = 0; i < maxDoc; i++) {
-                if (ndv.advanceExact(i)) {
-                    ndvOrds[i] = ndv.longValue();
-                } else {
-                    ndvOrds[i] = Long.MIN_VALUE;
-                }
-            }
-        }
-        if (ssdv != null) {
-            int[] empty = new int[0];
-            ssdvOrds = new int[maxDoc][];
-            for (int i = 0; i < maxDoc; i++) {
-                if (ssdv.advanceExact(i)) {
-                    ArrayList<Integer> ords = new ArrayList<>();
-                    int ord;
-                    while ((ord = (int) ssdv.nextOrd()) != SortedSetDocValues.NO_MORE_ORDS) {
-                        ords.add(ord);
+    /**
+     * Returns the ranks of all items by the field, loading them on first use,
+     * or null if they couldn't be loaded.
+     */
+    private DocRanks getDocRanks() {
+        DocRanks ranks = docRanks;
+        if (ranks == null && !docRanksFailed) {
+            synchronized (this) {
+                ranks = docRanks;
+                if (ranks == null && !docRanksFailed) {
+                    try {
+                        LOGGER.info("Loading sort data for Column {}...", field);
+                        long t = System.currentTimeMillis();
+                        ranks = DocValuesSortKeys.loadDocRanks(app.appCase.getReader(), field);
+                        LOGGER.info("Loading sort data for Column {} took {}ms", field,
+                                System.currentTimeMillis() - t);
+                    } catch (CancellationException e) {
+                        throw e;
+                    } catch (IOException | RuntimeException e) {
+                        LOGGER.error("Error loading sort data for Column " + field, e);
                     }
-                    ssdvOrds[i] = new int[ords.size()];
-                    for (int j = 0; j < ords.size(); j++) {
-                        ssdvOrds[i][j] = ords.get(j);
+                    if (ranks == null) {
+                        docRanksFailed = true;
                     }
-                } else {
-                    ssdvOrds[i] = empty;
+                    docRanks = ranks;
                 }
             }
         }
-        if (sndv != null) {
-            long[] empty = new long[0];
-            sndvOrds = new long[maxDoc][];
-            for (int i = 0; i < maxDoc; i++) {
-                if (sndv.advanceExact(i)) {
-                    sndvOrds[i] = new long[sndv.docValueCount()];
-                    for (int j = 0; j < sndv.docValueCount(); j++) {
-                        sndvOrds[i][j] = sndv.nextValue();
-                    }
-                } else {
-                    sndvOrds[i] = empty;
+        return ranks;
+    }
+
+    /**
+     * Returns the most memory this comparator can keep, in bytes: the ranks of all
+     * items and the keys of the rows of small results.
+     */
+    static long getMaxMemoryUsage() {
+        long maxDoc = App.get().appCase.getReader().maxDoc();
+        return 4 * maxDoc + 4 * (maxDoc / SMALL_RESULTS_FRACTION);
+    }
+
+    /**
+     * Returns int keys that sort the given rows of the results like this
+     * comparator, or null if the rows must be sorted by compare(). The keys must
+     * not be modified: they can be kept for the next sorts.
+     */
+    public int[] getSortKeys(IMultiSearchResult results, int[] rows) throws IOException {
+        int n = rows.length;
+        if (col == 1) {
+            int[] keys = new int[n];
+            // checked items first
+            IntStream.range(0, n).parallel().forEach(i -> keys[i] = app.appCase.getMultiBookmarks()
+                    .isChecked(results.getItem(rows[i])) ? 0 : 1);
+            return keys;
+        }
+        if (scoreCol) {
+            // same order as Float.compare()
+            int[] keys = new int[n];
+            IntStream.range(0, n).parallel()
+                    .forEach(i -> keys[i] = NumericUtils.floatToSortableInt(results.getScore(rows[i])));
+            return keys;
+        }
+        if (bookmarkCol) {
+            IMultiBookmarks bookmarks = app.appCase.getMultiBookmarks();
+            String[] values = new String[n];
+            IntStream.range(0, n).parallel().forEach(i -> {
+                IItemId item = results.getItem(rows[i]);
+                // most items have no bookmark: don't build their empty lists
+                values[i] = bookmarks.hasBookmark(item) ? Util.concatStrings(bookmarks.getBookmarkList(item)) : "";
+            });
+            return DocValuesSortKeys.denseRanks(values, Comparator.nullsFirst(Comparator.naturalOrder()));
+        }
+        if (field == null) {
+            return null;
+        }
+        if ((isTimeStamp || isTimeEvent)
+                && IntStream.of(rows).allMatch(row -> results.getItem(row) instanceof TimeItemId)) {
+            // timeline rows carry the ord of their own event
+            int[] keys = new int[n];
+            IntStream.range(0, n).parallel().forEach(i -> {
+                TimeItemId item = (TimeItemId) results.getItem(rows[i]);
+                keys[i] = isTimeStamp ? item.getTimeStampOrd() : item.getTimeEventOrd();
+            });
+            return keys;
+        }
+        if (docValuesType == DocValuesSortKeys.Type.NONE) {
+            return null;
+        }
+        // all the rows of results are their model indexes, in order
+        boolean allRows = n == results.getLength();
+        RowKeys kept = rowKeys;
+        if (kept != null) {
+            if (allRows && kept.results.get() == results) {
+                return kept.keys;
+            }
+            rowKeys = null;
+        }
+        int[] luceneIds = new int[n];
+        IntStream.range(0, n).parallel().forEach(i -> luceneIds[i] = app.appCase.getLuceneId(results.getItem(rows[i])));
+        IndexReader reader = app.appCase.getReader();
+        if (docRanks == null && n <= reader.maxDoc() / SMALL_RESULTS_FRACTION) {
+            long t = System.currentTimeMillis();
+            int[] ranks = DocValuesSortKeys.getRanks(reader, field, luceneIds);
+            if (ranks != null) {
+                LOGGER.info("Loading sort data of {} items for Column {} took {}ms", n, field,
+                        System.currentTimeMillis() - t);
+                if (allRows) {
+                    rowKeys = new RowKeys(results, ranks);
                 }
+                return ranks;
             }
         }
+        DocRanks ranks = getDocRanks();
+        return ranks == null ? null : ranks.get(luceneIds);
     }
 
     public static int[] getLocalizedCategoryOrd(SortedSetDocValues ssdv) throws IOException {
-        int[] localizedOrds = new int[(int) ssdv.getValueCount()];
-        ArrayList<String> localizedVals = new ArrayList<>();
-        for (int i = 0; i < localizedOrds.length; i++) {
-            String val = ssdv.lookupOrd(i).utf8ToString();
-            String localizedVal = CategoryLocalization.getInstance().getLocalizedCategory(val);
-            localizedVals.add(localizedVal);
-        }
-        ArrayList<String> sortedLocalizedVals = new ArrayList<>(localizedVals);
-        Collator collator = Collator.getInstance();
-        collator.setStrength(Collator.PRIMARY);
-        Collections.sort(sortedLocalizedVals, collator);
-        for (int i = 0; i < localizedOrds.length; i++) {
-            localizedOrds[i] = sortedLocalizedVals.indexOf(localizedVals.get(i));
-        }
-        return localizedOrds;
+        return DocValuesSortKeys.getLocalizedCategoryOrd(ssdv);
     }
 
     public static boolean isNewIndexReader() {
@@ -227,7 +248,8 @@ public class RowComparator implements Comparator<Integer> {
     }
 
     public boolean isStringComparator() {
-        return sdvOrds != null || ssdvOrds != null || bookmarkCol;
+        return docValuesType == DocValuesSortKeys.Type.SORTED || docValuesType == DocValuesSortKeys.Type.SORTED_SET
+                || bookmarkCol;
     }
 
     @Override
@@ -241,9 +263,6 @@ public class RowComparator implements Comparator<Integer> {
 
         IItemId itemA = app.ipedResult.getItem(a);
         IItemId itemB = app.ipedResult.getItem(b);
-
-        a = app.appCase.getLuceneId(itemA);
-        b = app.appCase.getLuceneId(itemB);
 
         if (col == 1) {
             if (app.appCase.getMultiBookmarks().isChecked(itemA) == app.appCase.getMultiBookmarks().isChecked(itemB))
@@ -265,51 +284,27 @@ public class RowComparator implements Comparator<Integer> {
             int ordA = ((TimeItemId) itemA).getTimeEventOrd();
             int ordB = ((TimeItemId) itemB).getTimeEventOrd();
             return Integer.compare(ordA, ordB);
+        }
 
-        } else if (sdvOrds != null) {
-            return sdvOrds[a] - sdvOrds[b];
+        a = app.appCase.getLuceneId(itemA);
+        b = app.appCase.getLuceneId(itemB);
 
-        } else if (ssdvOrds != null) {
-            int result, k = 0, ordA = -1, ordB = -1;
-            do {
-                ordA = k < ssdvOrds[a].length ? ssdvOrds[a][k] : -1;
-                ordB = k < ssdvOrds[b].length ? ssdvOrds[b][k] : -1;
-
-                if (isCategory) {
-                    if (ordA > -1) {
-                        ordA = localizedCategoryOrds[ordA];
-                    }
-                    if (ordB > -1) {
-                        ordB = localizedCategoryOrds[ordB];
-                    }
-                }
-                result = ordA - ordB;
-                k++;
-
-            } while (result == 0 && ordA != -1 && ordB != -1);
-
-            return result;
-
-        } else if (sndvOrds != null) {
-            int result, k = 0, countA = sndvOrds[a].length, countB = sndvOrds[b].length;
-            do {
-                long ordA = k < countA ? sndvOrds[a][k] : Long.MIN_VALUE;
-                long ordB = k < countB ? sndvOrds[b][k] : Long.MIN_VALUE;
-                result = Long.compare(ordA, ordB);
-                k++;
-
-            } while (result == 0 && (k < countA || k < countB));
-
-            return result;
-
-        } else if (ndvOrds != null) {
-            return Long.compare(ndvOrds[a], ndvOrds[b]);
+        DocRanks ranks = null;
+        if (docValuesType != DocValuesSortKeys.Type.NONE) {
+            try {
+                ranks = getDocRanks();
+            } catch (CancellationException e) {
+                throw new RuntimeException(Messages.getString("RowComparator.SortCanceled"));
+            }
+        }
+        if (ranks != null) {
+            return Integer.compare(ranks.get(a), ranks.get(b));
         }
 
         // On demand sorting if DocValues does not exist for this field (much slower)
         try {
-            Document doc1 = app.appCase.getReader().document(a, fieldsToLoad);
-            Document doc2 = app.appCase.getReader().document(b, fieldsToLoad);
+            Document doc1 = app.appCase.storedFields().document(a, fieldsToLoad);
+            Document doc2 = app.appCase.storedFields().document(b, fieldsToLoad);
 
             String v1 = doc1.get(field);
             String v2 = doc2.get(field);

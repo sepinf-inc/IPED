@@ -29,12 +29,14 @@ The analysis interface can insert highlighted evidence and metadata into a selec
 
 ## Building
 
-To build from source, you need Git, Maven and Java JDK 11 + JavaFX (e.g. Liberica OpenJDK 11 Full JDK) installed. Set JAVA_HOME environment var to your Java 11 installation folder, then run:
+To build from source, you need git and Java JDK 25 + JavaFX (e.g. Liberica OpenJDK 25 Full JDK) installed. Set JAVA_HOME environment var to your Java 25 installation folder, then run:
 ```
 git clone https://github.com/sepinf-inc/IPED.git
 cd IPED
-mvn clean install
+./mvnw clean install
 ```
+On Windows, use `mvnw.cmd clean install`. The Maven Wrapper (`mvnw`) downloads the Maven version used by the project on its first run, so Maven does not need to be installed.
+
 It will generate a snapshot version of IPED in target/release folder.
 
 <b>Attention:</b> the default master branch is the development one and is unstable. If you want to build a stable version, check out one of the release tags after the clone step.

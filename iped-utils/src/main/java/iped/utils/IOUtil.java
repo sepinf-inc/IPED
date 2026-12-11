@@ -29,11 +29,11 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InterruptedIOException;
 import java.io.OutputStream;
 import java.nio.ByteBuffer;
-import java.nio.channels.Channels;
+import java.nio.channels.ClosedByInterruptException;
 import java.nio.channels.FileChannel;
-import java.nio.channels.ReadableByteChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -42,9 +42,15 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Queue;
 import java.util.Set;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.LongConsumer;
 
 import javax.swing.JOptionPane;
+
+import org.apache.commons.lang3.SystemUtils;
 
 import org.slf4j.LoggerFactory;
 
@@ -259,6 +265,20 @@ public class IOUtil {
         return result;
     }
 
+    /**
+     * Deletes a file, also if it is read-only. Since Java 25, File.delete() fails
+     * for read-only files on Windows (JDK-8355954), where it used to clear that
+     * attribute first.
+     *
+     * @return if the file was deleted.
+     */
+    public static boolean deleteFile(File file) {
+        if (file.delete()) {
+            return true;
+        }
+        return file.exists() && file.setWritable(true) && file.delete();
+    }
+
     public static void deleteDirectory(File file) {
         try {
             deleteDirectory(file, true);
@@ -284,7 +304,8 @@ public class IOUtil {
             // also catch InvalidPathException and others
             if (System.getProperty("os.name").toLowerCase().startsWith("windows")) {
                 // see https://learn.microsoft.com/en-us/troubleshoot/windows-server/backup-and-storage/cannot-delete-file-folder-on-ntfs-file-system
-                new File("\\\\?\\" + file.getAbsolutePath()).delete();
+                // Files.delete() does not delete read-only files
+                deleteFile(new File("\\\\?\\" + file.getAbsolutePath()));
                 /*
                 String[] cmd = { "powershell.exe", "rm", "-Recurse", "-Force", "\\\"\\\\?\\" + file.getAbsolutePath() + "\\\"" };
                 try {
@@ -309,6 +330,17 @@ public class IOUtil {
     }
 
     public static void copyFile(File origem, File destino, boolean append) throws IOException {
+        if (!append) {
+            try {
+                copyFileToPath(origem.toPath(), destino.toPath());
+            } catch (ClosedByInterruptException | InterruptedIOException e) {
+                // the copy was interrupted: the incomplete file is deleted
+                if (!destino.delete()) {
+                    throw new IOException("Fail to delete " + destino.getPath());
+                }
+            }
+            return;
+        }
         InputStream in = new BufferedInputStream(new FileInputStream(origem));
         OutputStream out = new BufferedOutputStream(new FileOutputStream(destino, append));
         if (append)
@@ -333,28 +365,248 @@ public class IOUtil {
         }
     }
 
-    private static final int COPY_BUFFER_SIZE = 1 << 20;
+    // Files are read faster in larger blocks (about 5% for large files on NTFS with 8 MB instead of 1 MB), but such
+    // a buffer per thread would use too much memory with many threads. So the copy buffers are shared: created on
+    // demand, up to a limit proportional to the number of threads, and reused.
+    private static final int COPY_BUFFER_SIZE = 8 << 20;
+    private static final int THREADS_PER_COPY_BUFFER = 4;
+    private static final int MIN_COPY_BUFFERS = 2;
+    private static final Queue<ByteBuffer> POOLED_COPY_BUFFERS = new ConcurrentLinkedQueue<>();
+    private static final AtomicInteger pooledCopyBuffersCreated = new AtomicInteger();
+    private static volatile int maxPooledCopyBuffers = getMaxPooledCopyBuffers(Runtime.getRuntime().availableProcessors());
 
-    // reused by each thread, allocating a direct buffer per file is expensive when copying many small files
-    private static final ThreadLocal<ByteBuffer> COPY_BUFFER = ThreadLocal.withInitial(() -> ByteBuffer.allocateDirect(COPY_BUFFER_SIZE));
+    // used when all the pooled buffers are taken, not reused
+    private static final int TEMP_COPY_BUFFER_SIZE = 1 << 20;
 
-    public static void copyInputStreamToPath(InputStream in, Path out) throws IOException {
-        if (!(in instanceof BufferedInputStream)) {
-            // the channel below only fills the whole buffer if the stream reports available bytes
-            in = new BufferedInputStream(in, COPY_BUFFER_SIZE);
+    private static final int MIN_FILE_READ_SIZE = 1 << 16;
+
+    // Sizes of the blocks read from a stream into the copy buffer. Allocating the large one for each small file is
+    // expensive, and reading a large file in small blocks is slow if the stream is not buffered.
+    private static final int STREAM_READ_SIZE = 1 << 16;
+    private static final int LARGE_STREAM_READ_SIZE = 1 << 20;
+
+    // Size of each transfer delegated to the OS when the progress of the copy is reported. Small enough to report
+    // it often when the destination is slow, splitting the transfer in pieces of this size had no measurable cost.
+    private static final long TRANSFER_PROGRESS_SIZE = 8 << 20;
+
+    private static int getMaxPooledCopyBuffers(int numThreads) {
+        return Math.max(MIN_COPY_BUFFERS, numThreads / THREADS_PER_COPY_BUFFER);
+    }
+
+    /**
+     * Sets the number of threads that may copy files at the same time, used to
+     * limit the number of shared copy buffers. The default is the number of
+     * processors.
+     */
+    public static void setNumCopyThreads(int numThreads) {
+        maxPooledCopyBuffers = getMaxPooledCopyBuffers(numThreads);
+    }
+
+    // never waits: if all the pooled buffers are in use, returns a smaller temporary one
+    private static ByteBuffer takeCopyBuffer() {
+        ByteBuffer buffer = POOLED_COPY_BUFFERS.poll();
+        if (buffer == null) {
+            if (pooledCopyBuffersCreated.incrementAndGet() <= maxPooledCopyBuffers) {
+                try {
+                    return ByteBuffer.allocateDirect(COPY_BUFFER_SIZE);
+                } catch (OutOfMemoryError e) {
+                    // no direct memory left, use a temporary buffer
+                }
+            }
+            pooledCopyBuffersCreated.decrementAndGet();
+            return ByteBuffer.allocate(TEMP_COPY_BUFFER_SIZE);
         }
-        try (ReadableByteChannel srcChannel = Channels.newChannel(in);
+        buffer.clear();
+        return buffer;
+    }
+
+    private static void releaseCopyBuffer(ByteBuffer buffer) {
+        // only the pooled buffers are direct
+        if (buffer.isDirect()) {
+            POOLED_COPY_BUFFERS.offer(buffer);
+        }
+    }
+
+    private static void writeFully(FileChannel channel, ByteBuffer buffer) throws IOException {
+        buffer.flip();
+        while (buffer.hasRemaining()) {
+            channel.write(buffer);
+        }
+        buffer.clear();
+    }
+
+    /**
+     * Copies the stream to the destination, replacing it if it exists.
+     * 
+     * @throws InterruptedIOException
+     *             if the thread is interrupted before the end of the stream. The
+     *             destination is left incomplete.
+     */
+    public static void copyInputStreamToPath(InputStream in, Path out) throws IOException {
+        copyInputStreamToPath(in, out, null);
+    }
+
+    /**
+     * Same as {@link #copyInputStreamToPath(InputStream, Path)}, reporting the
+     * progress of the copy.
+     * 
+     * @param progress
+     *            receives the number of bytes copied so far, may be null
+     */
+    public static void copyInputStreamToPath(InputStream in, Path out, LongConsumer progress) throws IOException {
+        try (InputStream src = in;
                 FileChannel destChannel = FileChannel.open(out, StandardOpenOption.CREATE, StandardOpenOption.WRITE,
                         StandardOpenOption.TRUNCATE_EXISTING)) {
-            ByteBuffer buffer = COPY_BUFFER.get();
-            buffer.clear();
-            while (srcChannel.read(buffer) != -1 && !Thread.currentThread().isInterrupted()) {
-                buffer.flip();
-                while (buffer.hasRemaining()) {
-                    destChannel.write(buffer);
+            ByteBuffer buffer = takeCopyBuffer();
+            try {
+                // readNBytes() does not call available(), which is slow for files in the network
+                byte[] block = new byte[STREAM_READ_SIZE];
+                long copied = 0;
+                int read;
+                while ((read = src.readNBytes(block, 0, block.length)) > 0) {
+                    if (Thread.currentThread().isInterrupted()) {
+                        throw new InterruptedIOException("Copy to " + out + " interrupted");
+                    }
+                    if (buffer.remaining() < read) {
+                        writeFully(destChannel, buffer);
+                    }
+                    buffer.put(block, 0, read);
+                    if (progress != null) {
+                        progress.accept(copied += read);
+                    }
+                    if (read == STREAM_READ_SIZE && block.length == STREAM_READ_SIZE) {
+                        // not a small file
+                        block = new byte[LARGE_STREAM_READ_SIZE];
+                    }
                 }
-                buffer.clear();
+                writeFully(destChannel, buffer);
+            } finally {
+                releaseCopyBuffer(buffer);
             }
+        }
+    }
+
+    /**
+     * Copies the content of a file to the destination, replacing it if it exists.
+     * The attributes of the source file are not copied.
+     * 
+     * Except on Windows, the transfer is delegated to the OS, which allows
+     * copy-on-write clones in file systems like BTRFS and XFS when running on Java
+     * 21 or newer. On Windows the JDK would use memory mapped I/O for that, turning
+     * read errors into InternalError, so the blocks are cloned if the volume
+     * supports it (ReFS, e.g. a Dev Drive), otherwise the file is copied through a
+     * stream.
+     * 
+     * The size of the file is read when the copy starts: data appended to it
+     * later is not copied.
+     */
+    public static void copyFileToPath(Path in, Path out) throws IOException {
+        copyFileToPath(in, out, null);
+    }
+
+    /**
+     * Same as {@link #copyFileToPath(Path, Path)}, reporting the progress of the
+     * copy.
+     * 
+     * @param progress
+     *            receives the number of bytes copied so far, may be null. It is not
+     *            called when the blocks of the file are cloned on Windows, and
+     *            starts again from the beginning if the copy has to be redone
+     *            with another method.
+     */
+    public static void copyFileToPath(Path in, Path out, LongConsumer progress) throws IOException {
+        if (SystemUtils.IS_OS_WINDOWS) {
+            if (!WindowsBlockCloner.clone(in, out)) {
+                copyFileWithBuffer(in, out, progress);
+            }
+            return;
+        }
+        boolean copied = false;
+        try (FileChannel srcChannel = FileChannel.open(in, StandardOpenOption.READ);
+                FileChannel destChannel = FileChannel.open(out, StandardOpenOption.CREATE, StandardOpenOption.WRITE,
+                        StandardOpenOption.TRUNCATE_EXISTING)) {
+            long size = srcChannel.size();
+            long position = 0;
+            while (position < size) {
+                // the OS only returns after each transfer, so it is split to report the progress
+                long count = progress == null ? size - position : Math.min(size - position, TRANSFER_PROGRESS_SIZE);
+                long transferred = srcChannel.transferTo(position, count, destChannel);
+                if (transferred <= 0) {
+                    break;
+                }
+                position += transferred;
+                if (progress != null) {
+                    progress.accept(position);
+                }
+            }
+            // some virtual files (e.g. in procfs) have content but report an empty size
+            copied = size > 0 && position == size;
+
+        } catch (ClosedByInterruptException e) {
+            throw e;
+
+        } catch (IOException | InternalError e) {
+            // the transfer may be refused by the file system and the JDK may fall back to
+            // memory mapped I/O, which reports read errors as InternalError
+            LoggerFactory.getLogger(IOUtil.class).debug("Transfer of {} failed, copying with a buffer: {}", in, e.toString());
+        }
+        if (!copied) {
+            // also reached if the transfer ended before the expected size
+            copyFileWithBuffer(in, out, progress);
+        }
+    }
+
+    // reads until the end of the file, straight into the copy buffer
+    private static void copyFileWithBuffer(Path in, Path out, LongConsumer progress) throws IOException {
+        try (FileChannel srcChannel = FileChannel.open(in, StandardOpenOption.READ);
+                FileChannel destChannel = FileChannel.open(out, StandardOpenOption.CREATE, StandardOpenOption.WRITE,
+                        StandardOpenOption.TRUNCATE_EXISTING)) {
+            ByteBuffer buffer = takeCopyBuffer();
+            try {
+                // asking for much more than a small file has makes its read slower
+                int blockSize = (int) Math.clamp(srcChannel.size(), MIN_FILE_READ_SIZE, buffer.capacity());
+                buffer.limit(blockSize);
+                long copied = 0;
+                // interrupting the thread closes the channels and ends the copy with an exception
+                while (srcChannel.read(buffer) != -1) {
+                    copied += buffer.position();
+                    writeFully(destChannel, buffer);
+                    buffer.limit(blockSize);
+                    if (progress != null) {
+                        progress.accept(copied);
+                    }
+                }
+            } finally {
+                releaseCopyBuffer(buffer);
+            }
+        }
+    }
+
+    /**
+     * Copies the content of an item to the destination, replacing it if it exists.
+     * If the item is backed by a regular file, the file is copied directly, see
+     * {@link #copyFileToPath(Path, Path)}. Otherwise the item stream is copied.
+     */
+    public static void copyItemToPath(IItemReader item, Path out) throws IOException {
+        copyItemToPath(item, out, null);
+    }
+
+    /**
+     * Same as {@link #copyItemToPath(IItemReader, Path)}, reporting the progress of
+     * the copy.
+     * 
+     * @param progress
+     *            receives the number of bytes copied so far, may be null, see
+     *            {@link #copyFileToPath(Path, Path, LongConsumer)}
+     */
+    public static void copyItemToPath(IItemReader item, Path out, LongConsumer progress) throws IOException {
+        File file = hasFile(item) && item.getIdInDataSource() != null ? getFile(item) : null;
+        if (file != null && file.isFile()) {
+            copyFileToPath(file.toPath(), out, progress);
+            return;
+        }
+        try (InputStream in = item.getBufferedInputStream()) {
+            copyInputStreamToPath(in, out, progress);
         }
     }
 

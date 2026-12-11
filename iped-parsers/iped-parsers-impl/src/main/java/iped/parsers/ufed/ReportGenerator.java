@@ -48,8 +48,6 @@ import j2html.tags.specialized.TableTag;
 
 public class ReportGenerator {
 
-    private static final int MIN_MESSAGES_TO_SHOW_MODAL = 500;
-
     private final int minChatSplitSize;
 
     private final SimpleDateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd");
@@ -209,8 +207,7 @@ public class ReportGenerator {
                 .filter(Objects::nonNull)                                      // skip nulls
                 .findFirst()                                                   // get the first
                 .orElse(null);
-        boolean printModal = (chat.getMessages().size() - currentMsg) > MIN_MESSAGES_TO_SHOW_MODAL;
-        printMessageFileHeader(out, title, title, firstPhotoData, source, printModal);
+        printMessageFileHeader(out, title, title, firstPhotoData, source);
         if (currentMsg > 0) {
             out.println("<div class=\"line\"><div class=\"date\">"
                     + Messages.getString("ChatReport.ChatContinuation") + "</div></div>");
@@ -670,7 +667,7 @@ public class ReportGenerator {
     }
 
     private static void printMessageFileHeader(PrintWriter out, String chatName, String title, byte[] avatar,
-            String source, boolean printModal) {
+            String source) {
 
         String topbarClass = " class=\"other\"";
         String backImage = " style=\"background-image:url(" + ChatUtil.getImageResourceAsEmbedded("img/other-chat-back.jpg") + ")\"";
@@ -698,11 +695,10 @@ public class ReportGenerator {
                 + "<style>\n" + ChatUtil.readResourceAsString("css/chat.css")
                 + "\n</style>\n" + "<style>.check {vertical-align: top;}</style>" + "</head>\n"
                 + "<body"+ backImage +">");
-       if (printModal) {
-           out.println("<div id=\"loading-modal\">\n"
-                        + "  <div class=\"loader\">" + Messages.getString("UfedChatParser.Loading") + "</div>\n"
-                        + "</div>");
-       }
+        // the style only shows it if the page takes long to load
+        out.println("<div id=\"loading-modal\">\n"
+                + "  <div class=\"loader\">" + Messages.getString("UfedChatParser.Loading") + "</div>\n"
+                + "</div>");
        out.println("<div id=\"topbar\"" + topbarClass + ">\n"
                 + " <span class=\"left\">"
                 + " &nbsp; ");

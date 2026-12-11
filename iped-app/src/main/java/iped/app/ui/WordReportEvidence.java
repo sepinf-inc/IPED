@@ -93,14 +93,14 @@ public class WordReportEvidence {
     }
 
     private static ChatImage findOriginal(IPEDMultiSource source, IItemId chat, String hash) throws Exception {
-        String uuid = source.getSearcher().doc(source.getLuceneId(chat)).get(IndexItem.EVIDENCE_UUID);
+        String uuid = source.storedFields().document(source.getLuceneId(chat)).get(IndexItem.EVIDENCE_UUID);
         ChatImage fallback = null;
         TermQuery query = new TermQuery(new Term(IndexItem.HASH, hash.toLowerCase(Locale.ROOT)));
         for (IItemId id : new IPEDSearcher(source, query).multiSearch().getIterator()) {
             if (id.getSourceId() != chat.getSourceId()) {
                 continue;
             }
-            Document doc = source.getSearcher().doc(source.getLuceneId(id));
+            Document doc = source.storedFields().document(source.getLuceneId(id));
             if (uuid == null || !uuid.equals(doc.get(IndexItem.EVIDENCE_UUID))
                     || !MetadataUtil.isImageType(doc.get(IndexItem.CONTENTTYPE))) {
                 continue;

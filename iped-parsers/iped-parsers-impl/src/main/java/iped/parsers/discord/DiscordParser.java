@@ -397,6 +397,10 @@ public class DiscordParser extends AbstractParser {
             meta.set(TikaCoreProperties.TITLE, chatName + "_message_" + msgCount++);
             meta.set(StandardParser.INDEXER_CONTENT_TYPE, MSG_MIME_TYPE);
             meta.set(ExtraProperties.COMMUNICATION_DATE, d.getTimestamp());
+            if (d.getEditedTimestamp() != null) {
+                meta.set(ExtraProperties.COMMUNICATION_IS_EDITED, true);
+                meta.set(ExtraProperties.COMMUNICATION_EDIT_DATE, d.getEditedTimestamp());
+            }
             meta.set(ExtraProperties.MESSAGE_BODY, d.getMessageContent());
             meta.set(ExtraProperties.PARENT_VIRTUAL_ID, Integer.toString(chatVirtualId));
             meta.set(ExtraProperties.PARENT_VIEW_POSITION, String.valueOf(d.getId()));

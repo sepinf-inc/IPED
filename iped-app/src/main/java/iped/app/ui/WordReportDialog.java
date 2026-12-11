@@ -228,7 +228,7 @@ public class WordReportDialog extends JDialog {
                 return;
             }
             for (IItemId id : ids) {
-                Document doc = source.getSearcher().doc(source.getLuceneId(id));
+                Document doc = source.storedFields().document(source.getLuceneId(id));
                 ReportItem item = new ReportItem(id, null);
                 String mime = doc.get(IndexItem.CONTENTTYPE);
                 boolean isChat = WordReportEvidence.isChat(mime, doc.get(IndexItem.NAME));
@@ -420,7 +420,7 @@ public class WordReportDialog extends JDialog {
         }
         AbstractViewer viewer = preview;
         IStreamSource content = viewer == controller.getTextViewer() ? viewed : controller.getViewedContent();
-        Document doc = source.getSearcher().doc(source.getLuceneId(excerpt.id));
+        Document doc = source.storedFields().document(source.getLuceneId(excerpt.id));
         String hint = message(chat ? "OpenChatPreview" : "OpenDocumentPreview");
         if (viewed == null || viewed.getDataSource() == null || viewed.getId() != excerpt.id.getId()
                 || !viewed.getDataSource().getUUID().equals(doc.get(IndexItem.EVIDENCE_UUID))
@@ -948,7 +948,7 @@ public class WordReportDialog extends JDialog {
                     }
                 }
                 if (!exists) {
-                    Document doc = caseSource.getSearcher().doc(caseSource.getLuceneId(id));
+                    Document doc = caseSource.storedFields().document(caseSource.getLuceneId(id));
                     String mime = doc.get(IndexItem.CONTENTTYPE);
                     entry.mediaType = entry.capture != null && entry.capture.document ? 1
                             : mime == null ? 5 : WordReportEvidence.mediaType(mime);

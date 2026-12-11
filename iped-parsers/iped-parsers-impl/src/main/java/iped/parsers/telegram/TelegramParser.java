@@ -29,7 +29,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
-import javax.xml.bind.DatatypeConverter;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.xpath.XPath;
@@ -140,6 +139,7 @@ public class TelegramParser extends SQLite3DBParser {
                     .getDeclaredConstructor().newInstance();
             Extractor e = new Extractor(conn, d);
             e.setSearcher(searcher);
+            e.setLoadMessageFields(extractMessages);
             e.extractContacts();
             ReportGenerator r = new ReportGenerator(searcher);
             EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class,
@@ -157,6 +157,7 @@ public class TelegramParser extends SQLite3DBParser {
                     cMetadata.set(ExtraProperties.USER_ACCOUNT_TYPE, TELEGRAM);
                     cMetadata.set(ExtraProperties.USER_NOTES, c.getUsername());
                     cMetadata.set(ExtraProperties.DECODED_DATA, Boolean.TRUE.toString());
+                    DecodedFields.addTo(cMetadata, c.getDecodedFields());
                     if (c.getAvatar() != null) {
                         cMetadata.set(ExtraProperties.THUMBNAIL_BASE64, Base64.getEncoder().encodeToString(c.getAvatar()));
                     }
@@ -224,6 +225,7 @@ public class TelegramParser extends SQLite3DBParser {
 
             if (c.isGroupOrChannel()) {
                 ChatGroup cg = (ChatGroup) c;
+                DecodedFields.addTo(chatMetadata, c.getC().getDecodedFields());
                 // admins are also participants, and may also be in the members set
                 Set<Long> participants = new LinkedHashSet<>(cg.getAdmins());
                 participants.addAll(cg.getMembers());
@@ -270,7 +272,7 @@ public class TelegramParser extends SQLite3DBParser {
             addPartyFields(chatMetadata, ExtraProperties.CONVERSATION_ACCOUNT, ownerAccount);
 
             // Communication:{ID, Name, , MessagesCount} 
-            chatMetadata.set(ExtraProperties.CONVERSATION_ID, Long.toString(c.isGroupOrChannel() ? -c.getId() :c.getId()));
+            chatMetadata.set(ExtraProperties.CONVERSATION_ID, Long.toString(c.isGroupOrChannel() ? -c.getShownId() : c.getShownId()));
             chatMetadata.set(ExtraProperties.CONVERSATION_NAME, getChatName(c));
             chatMetadata.set(ExtraProperties.CONVERSATION_MESSAGES_COUNT, messagesCount);
 
@@ -302,7 +304,7 @@ public class TelegramParser extends SQLite3DBParser {
             return;
         }
         meta.add(field,  c.toString());
-        meta.add(field + ExtraProperties.CONVERSATION_SUFFIX_ID, Long.toString(c.getId()));
+        meta.add(field + ExtraProperties.CONVERSATION_SUFFIX_ID, Long.toString(c.getUserId()));
         meta.add(field + ExtraProperties.CONVERSATION_SUFFIX_NAME, c.getFullname());
         meta.add(field + ExtraProperties.CONVERSATION_SUFFIX_PHONE, c.getPhone());
         meta.add(field + ExtraProperties.CONVERSATION_SUFFIX_USERNAME, c.getUsername());
@@ -319,7 +321,7 @@ public class TelegramParser extends SQLite3DBParser {
         }
         if (c.isGroupOrChannel() && StringUtils.isBlank(c.getC().getFullname()) && StringUtils.isNotBlank(c.getName())) {
             // group/channel data not decoded, use the name stored in the chats table
-            title += " - " + c.getName() + " (ID:" + Math.abs(c.getId()) + ")";
+            title += " - " + c.getName() + " (ID:" + Math.abs(c.getShownId()) + ")";
         } else {
             title += " - " + c.getC().toString();
         }
@@ -351,6 +353,10 @@ public class TelegramParser extends SQLite3DBParser {
             if (m.isDeleted()) {
                 meta.set(ExtraProperties.DELETED, Boolean.toString(true));
             }
+            if (m.getEditDate() != null) {
+                meta.set(ExtraProperties.COMMUNICATION_IS_EDITED, true);
+                meta.set(ExtraProperties.COMMUNICATION_EDIT_DATE, m.getEditDate());
+            }
             String location = m.getLocation();
             if (location != null) {
                 meta.add(ExtraProperties.LOCATIONS, location);
@@ -360,7 +366,7 @@ public class TelegramParser extends SQLite3DBParser {
             if (m.getChat().isGroupOrChannel()) {
                 ChatGroup groupChat = (ChatGroup) m.getChat();
                 String to = groupChat.isGroup() ? "Group " : "Channel ";
-                to += groupChat.getName() + " (ID:" + (-groupChat.getId()) + ")";
+                to += groupChat.getName() + " (ID:" + (-groupChat.getShownId()) + ")";
                 meta.add(ExtraProperties.COMMUNICATION_TO, to);
                 meta.set(ExtraProperties.IS_GROUP_MESSAGE, Boolean.toString(true));
             } else {
@@ -383,6 +389,7 @@ public class TelegramParser extends SQLite3DBParser {
 
             Message media = m.getMessage();
             if (media != null) {
+                DecodedFields.addTo(meta, media.getDecodedFields());
                 meta.add("mediaName", media.getMediaName());
 
                 if (media.getMediaMime() != null) {
@@ -444,10 +451,11 @@ public class TelegramParser extends SQLite3DBParser {
                     cMetadata.set(TikaCoreProperties.TITLE, c.getTitle());
                     cMetadata.set(ExtraProperties.USER_NAME, c.getName());
                     cMetadata.set(ExtraProperties.USER_PHONE, c.getPhone());
-                    cMetadata.set(ExtraProperties.USER_ACCOUNT, c.getId() + "");
+                    cMetadata.set(ExtraProperties.USER_ACCOUNT, c.getUserId() + "");
                     cMetadata.set(ExtraProperties.USER_ACCOUNT_TYPE, TELEGRAM);
                     cMetadata.set(ExtraProperties.USER_NOTES, c.getUsername());
                     cMetadata.set(ExtraProperties.DECODED_DATA, Boolean.TRUE.toString());
+                    DecodedFields.addTo(cMetadata, c.getDecodedFields());
                     if (c.getAvatar() != null) {
                         cMetadata.set(ExtraProperties.THUMBNAIL_BASE64, Base64.getEncoder().encodeToString(c.getAvatar()));
                     }
@@ -522,7 +530,7 @@ public class TelegramParser extends SQLite3DBParser {
 
         if (nl.getLength() > 0) {
             Element e = (Element) nl.item(0);
-            byte[] b = DatatypeConverter.parseBase64Binary(e.getTextContent());
+            byte[] b = Base64.getMimeDecoder().decode(e.getTextContent());
             Contact user = Contact.getContactFromBytes(b, d);
             return user;
         }

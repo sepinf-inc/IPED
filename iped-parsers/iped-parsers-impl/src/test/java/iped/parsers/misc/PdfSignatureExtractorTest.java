@@ -919,7 +919,9 @@ public class PdfSignatureExtractorTest extends TestCase {
             List<SignatureInfo> sigs = (List<SignatureInfo>) result.get();
             assertEquals(1, sigs.size());
             assertEquals(Status.UNKNOWN, sigs.get(0).status);
-            assertTrue(sigs.get(0).statusDetail, sigs.get(0).statusDetail.contains("StackOverflowError"));
+            // recent BouncyCastle versions limit the nesting and fail without overflowing the stack
+            String detail = sigs.get(0).statusDetail;
+            assertTrue(detail, detail.contains("StackOverflowError") || detail.equals("unparsable CMS"));
         } finally {
             file.delete();
         }

@@ -1,5 +1,6 @@
 package iped.engine.task.video;
 
+import iped.utils.CharsetUtil;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics2D;
@@ -14,7 +15,6 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -27,6 +27,7 @@ import javax.script.ScriptEngine;
 import javax.script.ScriptEngineManager;
 import javax.script.ScriptException;
 
+import iped.utils.IOUtil;
 import iped.utils.ImageUtil;
 
 import org.bytedeco.javacpp.Loader;
@@ -97,7 +98,7 @@ public class VideoThumbsMaker {
         List<String> cmds = new ArrayList<String>(Arrays.asList(new String[] { mplayer, "-demuxer", "lavf", "-nosound", "-noautosub", //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$
                 "-noconsolecontrols", "-vo", "null", "-ao", "null", "-frames", "0", "-identify", in.getPath() })); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$ //$NON-NLS-5$ //$NON-NLS-6$ //$NON-NLS-7$ //$NON-NLS-8$
 
-        File subTmp = new File(tmp, prefix + Thread.currentThread().getId() + "_" + System.currentTimeMillis()); //$NON-NLS-1$
+        File subTmp = new File(tmp, prefix + Thread.currentThread().threadId() + "_" + System.currentTimeMillis());
         subTmp.mkdir();
         subTmp.deleteOnExit();
 
@@ -151,7 +152,7 @@ public class VideoThumbsMaker {
                         System.err.println("Using temp file = " + subTmpFile); //$NON-NLS-1$
                     }
                     try {
-                        Files.copy(inOrg.toPath(), subTmpFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                        IOUtil.copyFileToPath(inOrg.toPath(), subTmpFile.toPath());
                         in = subTmpFile;
                         cmds.set(cmds.size() - 1, in.getPath());
                         step--;
@@ -888,7 +889,7 @@ public class VideoThumbsMaker {
         public void run() {
             BufferedReader br = null;
             try {
-                br = new BufferedReader(new InputStreamReader(is), 4096);
+                br = new BufferedReader(new InputStreamReader(is, CharsetUtil.NATIVE), 4096);
                 String line = null;
                 while ((line = br.readLine()) != null) {
                     if (lineConsumer != null) {

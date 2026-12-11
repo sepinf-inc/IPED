@@ -18,7 +18,9 @@
  */
 package iped.parsers.telegram;
 
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 import dpf.ap.gpinf.interfacetelegram.ContactInterface;
 import dpf.ap.gpinf.interfacetelegram.DecoderTelegramInterface;
@@ -27,6 +29,7 @@ import iped.parsers.chat.TelegramPartyStringBuilder;
 
 public class Contact implements ContactInterface {
     private long id;
+    private Long userId;
     private int groupId;
     private String name = null;
     private String lastName = null;
@@ -36,6 +39,7 @@ public class Contact implements ContactInterface {
     private List<PhotoData> photos = null;
     private boolean isGroup;
     private boolean isChannel;
+    private Map<String, String> decodedFields = Collections.emptyMap();
 
     public Contact(long id) {
         this.id = id;
@@ -47,6 +51,20 @@ public class Contact implements ContactInterface {
 
     public void setId(long id) {
         this.id = id;
+    }
+
+    /**
+     * Returns the user id, if it was set, or the contact id otherwise.
+     */
+    public long getUserId() {
+        if (userId != null) {
+            return userId;
+        }
+        return id;
+    }
+
+    public void setUserId(long userId) {
+        this.userId = userId;
     }
 
     public String getTitle() {
@@ -119,6 +137,7 @@ public class Contact implements ContactInterface {
         Contact c = new Contact(0);
         d.getUserData(c);
         c.setPhotos(d.getPhotoData());
+        c.setDecodedFields(DecodedFields.select(d.getAlltMetadata(), DecodedFields.USER_MAPPED));
         return c;
     }
 
@@ -132,6 +151,15 @@ public class Contact implements ContactInterface {
 
     @Override
     public void setSmallName(String smallname) {
+    }
+
+    /** Fields decoded by telegram-decoder that have no standard property, see {@link DecodedFields}. */
+    public Map<String, String> getDecodedFields() {
+        return decodedFields;
+    }
+
+    public void setDecodedFields(Map<String, String> decodedFields) {
+        this.decodedFields = decodedFields;
     }
 
     public List<PhotoData> getPhotos() {
@@ -173,7 +201,7 @@ public class Contact implements ContactInterface {
     @Override
     public String toString() {
         String str = new TelegramPartyStringBuilder()
-                .withUserId(Long.toString(getId()))
+                .withUserId(Long.toString(getUserId()))
                 .withName(getFullname())
                 .withPhoneNumber(getPhone())
                 .withUsername(getUsername())

@@ -185,6 +185,11 @@ public class ProgressDialog implements ActionListener, Runnable, IProgressMonito
                     if (dialog != null) {
                         dialog.dispose();
                     }
+                    // the disposed dialog, which has this object as a listener,
+                    // stays in memory until a GC finds the Windows input method
+                    // that references it, its finalizer runs, and another GC
+                    // comes: don't keep the task, and its results, until then
+                    task = null;
                 }
             }
         });

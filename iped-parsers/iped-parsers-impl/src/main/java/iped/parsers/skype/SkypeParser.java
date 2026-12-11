@@ -246,6 +246,8 @@ public class SkypeParser extends AbstractParser {
 
                             if (sm.getDataEdicao() != null) {
                                 meta.set(TikaCoreProperties.MODIFIED, sm.getDataEdicao());
+                                meta.set(ExtraProperties.COMMUNICATION_IS_EDITED, true);
+                                meta.set(ExtraProperties.COMMUNICATION_EDIT_DATE, sm.getDataEdicao());
                             }
                             if (sm.getAnexoUri() != null && sm.getAnexoUri().getCacheFile() != null) {
                                 IItemReader item = sm.getAnexoUri().getCacheFile();
@@ -271,7 +273,7 @@ public class SkypeParser extends AbstractParser {
                     /* add file transfers */
                     Metadata tMetadata = new Metadata();
                     tMetadata.set(StandardParser.INDEXER_CONTENT_TYPE, FILETRANSFER_MIME_TYPE);
-                    String name = Messages.getString("SkypeParser.SkypeTransfer") + t.getFilename(); //$NON-NLS-1$
+                    String name = Messages.getString("SkypeParser.SkypeTransfer") + " " + t.getFilename();
                     tMetadata.set(TikaCoreProperties.TITLE, name);
                     tMetadata.set(ExtraProperties.PARENT_VIRTUAL_ID, t.getConversation().getId());
                     tMetadata.set(ExtraProperties.DECODED_DATA, Boolean.TRUE.toString());

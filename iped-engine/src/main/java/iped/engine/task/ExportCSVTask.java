@@ -42,6 +42,7 @@ import iped.engine.config.EnableTaskProperty;
 import iped.engine.localization.Messages;
 import iped.engine.lucene.analysis.CategoryTokenizer;
 import iped.engine.util.Util;
+import iped.utils.DateUtil;
 import iped.utils.HashValue;
 import iped.utils.IOUtil;
 
@@ -54,7 +55,10 @@ public class ExportCSVTask extends AbstractTask {
 
     private static final String CSV_NAME = Messages.getString("ExportCSVTask.CsvName"); //$NON-NLS-1$
     private static final String COMMIT_FILE_PATH = "iped/data/FileListCSV.commit";
-    private static final String HEADER = Messages.getString("ExportCSVTask.CsvColNames"); //$NON-NLS-1$
+    private static final String HEADER = Messages.getString("ExportCSVTask.CsvColNames");
+
+    // RFC 4180: each CSV record, including the header, ends with CRLF on any OS
+    private static final String LINE_BREAK = "\r\n";
     private static final String SEPARATOR = Messages.getString("ExportCSVTask.CsvSeparator"); //$NON-NLS-1$
     private static final String LINK_FUNCTION = Messages.getString("ExportCSVTask.LinkFunction"); //$NON-NLS-1$
     private static final String LINK_NAME = Messages.getString("ExportCSVTask.LinkName"); //$NON-NLS-1$
@@ -170,7 +174,7 @@ public class ExportCSVTask extends AbstractTask {
         if (date == null) {
             value = ""; //$NON-NLS-1$
         } else {
-            value = date.toString();
+            value = DateUtil.dateToString(date);
         }
         list.append("\"" + escape(value) + "\""); //$NON-NLS-1$ //$NON-NLS-2$
         list.append(SEPARATOR);
@@ -179,7 +183,7 @@ public class ExportCSVTask extends AbstractTask {
         if (date == null) {
             value = ""; //$NON-NLS-1$
         } else {
-            value = date.toString();
+            value = DateUtil.dateToString(date);
         }
         list.append("\"" + escape(value) + "\""); //$NON-NLS-1$ //$NON-NLS-2$
         list.append(SEPARATOR);
@@ -188,7 +192,7 @@ public class ExportCSVTask extends AbstractTask {
         if (date == null) {
             value = ""; //$NON-NLS-1$
         } else {
-            value = date.toString();
+            value = DateUtil.dateToString(date);
         }
         list.append("\"" + escape(value) + "\""); //$NON-NLS-1$ //$NON-NLS-2$
         list.append(SEPARATOR);
@@ -203,7 +207,7 @@ public class ExportCSVTask extends AbstractTask {
         String trackID = Util.getTrackID(evidence);
         list.append("\"").append(trackID).append("\"");
 
-        list.append("\r\n"); //$NON-NLS-1$
+        list.append(LINE_BREAK);
 
         synchronized (this.getClass()) {
             staticList.append(list);
@@ -238,6 +242,7 @@ public class ExportCSVTask extends AbstractTask {
             byte[] utf8bom = { (byte) 0xEF, (byte) 0xBB, (byte) 0xBF };
             os.write(utf8bom);
             writer.write(HEADER);
+            writer.write(LINE_BREAK);
         }
     }
 
@@ -299,7 +304,7 @@ public class ExportCSVTask extends AbstractTask {
                     }
                     if (header || added.add(trackID)) {
                         writer.write(line);
-                        writer.write("\r\n");
+                        writer.write(LINE_BREAK);
                     }
                     header = false;
                 }

@@ -1,5 +1,9 @@
 package iped.engine.sleuthkit;
 
+import iped.utils.CharsetUtil;
+import iped.utils.ChildProcessArgs;
+import iped.utils.JavaExecutable;
+import iped.utils.JvmFlags;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -14,6 +18,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.PriorityQueue;
 import java.util.Random;
 import java.util.Set;
@@ -40,6 +45,9 @@ public class SleuthkitClient implements Comparable<SleuthkitClient> {
 
     private static final int MAX_STREAMS = 10000;
     private static final int TIMEOUT_SECONDS = 3600;
+
+    /** failed starts in a row after which a server is given up */
+    private static final int MAX_START_ATTEMPTS = 5;
 
     private static PriorityQueue<SleuthkitClient> clientPriorityQueue = new PriorityQueue<>();
     private static Object lock = new Object();
@@ -76,6 +84,8 @@ public class SleuthkitClient implements Comparable<SleuthkitClient> {
     Random rand = new Random();
 
     private boolean serverError = false;
+    // could not be restarted: out of service, its open streams fail
+    private boolean givenUp = false;
     private int openedStreams = 0;
     private Set<SleuthkitClientInputStream> currentStreams = new HashSet<>();
     private int priority = 0;
@@ -125,10 +135,17 @@ public class SleuthkitClient implements Comparable<SleuthkitClient> {
             requestTime = 0;
     }
 
+    /**
+     * @return the client with the fewest streams, or null if no server could be
+     *         started, then the caller must read the image itself
+     */
     public static SleuthkitClient get() {
 
         synchronized (lock) {
             SleuthkitClient sc = clientPriorityQueue.poll();
+            if (sc == null) {
+                return null;
+            }
             sc.priority++;
             clientPriorityQueue.add(sc);
             return sc;
@@ -160,7 +177,9 @@ public class SleuthkitClient implements Comparable<SleuthkitClient> {
                 public void run() {
                     SleuthkitClient sc = new SleuthkitClient();
                     synchronized (lock) {
-                        clientPriorityQueue.add(sc);
+                        if (sc.process != null) {
+                            clientPriorityQueue.add(sc);
+                        }
                         clientsList.add(sc);
                     }
                 }
@@ -170,6 +189,12 @@ public class SleuthkitClient implements Comparable<SleuthkitClient> {
         }
         for (Thread t : initThreads) {
             t.join();
+        }
+        synchronized (lock) {
+            if (clientPriorityQueue.isEmpty()) {
+                logger.error("No SleuthkitServer could be started: image contents will be read by this process, "
+                        + "as with robustImageReading = false.");
+            }
         }
         Thread t = new TimeoutMonitor();
         t.setDaemon(true);
@@ -182,9 +207,25 @@ public class SleuthkitClient implements Comparable<SleuthkitClient> {
     }
 
     private SleuthkitClient() {
-        while (process == null || !isAlive(process)) {
+        startWithRetries();
+    }
+
+    /**
+     * Starts the server, trying again if it fails, up to
+     * {@link #MAX_START_ATTEMPTS} times.
+     *
+     * @return if it was started
+     */
+    private synchronized boolean startWithRetries() {
+        for (int attempt = 1; attempt <= MAX_START_ATTEMPTS; attempt++) {
             start();
+            if (process != null && isAlive(process)) {
+                return true;
+            }
         }
+        logger.error("SleuthkitServer {} failed to start {} times in a row, see the errors above.", id,
+                MAX_START_ATTEMPTS);
+        return false;
     }
 
     private synchronized void start() {
@@ -199,23 +240,26 @@ public class SleuthkitClient implements Comparable<SleuthkitClient> {
             classpath += pluginConfig.getTskJarFile().getAbsolutePath();
         }
 
-        String[] cmd = { "java", "-cp", classpath, "-Xmx128M", //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-                "-Djava.io.tmpdir=" + System.getProperty("java.io.tmpdir").replace("\"", "\\\"") + File.separator + "tsk-server-" + Math.abs(rand.nextLong()),
-                SleuthkitServer.class.getCanonicalName(), tskDb.getAbsolutePath(), // $NON-NLS-1$
-                Configuration.getInstance().appRoot, pipePath };
+        // inside the temp folder of this process, removed when it finishes
+        File serverTmpDir = new File(System.getProperty("java.io.tmpdir"), "tsk-server-" + Math.abs(rand.nextLong()));
+        serverTmpDir.mkdirs();
+
+        Map<String, String> env = new HashMap<>(newEnvVars);
+        List<String> cmdList = new ArrayList<>();
+        cmdList.add(JavaExecutable.getPath());
+        // the server loads the native library of sleuthkit and uses sun.misc.Unsafe
+        cmdList.addAll(JvmFlags.NATIVE_AND_UNSAFE_NO_JAVAFX);
+        cmdList.addAll(Arrays.asList("-cp", classpath, "-Xmx128M"));
+        // paths the command line would change, e.g. a case folder with characters
+        // out of the ANSI code page: the temp folder through the environment, the
+        // arguments encoded
+        cmdList.addAll(ChildProcessArgs.tempDirArgs(serverTmpDir.getAbsolutePath(), env));
+        cmdList.add(SleuthkitServer.class.getCanonicalName());
+        cmdList.addAll(ChildProcessArgs.encodeArgs(
+                Arrays.asList(tskDb.getAbsolutePath(), Configuration.getInstance().appRoot, pipePath)));
+        String[] cmd = cmdList.toArray(new String[0]);
 
         try {
-            logger.info("Starting SleuthkitServer " + id + ": " + Arrays.asList(cmd));
-
-            ProcessBuilder pb = new ProcessBuilder(cmd);
-            pb.environment().putAll(newEnvVars);
-            process = pb.start();
-
-            logStdErr(process.getErrorStream(), id);
-
-            is = process.getInputStream();
-            os = process.getOutputStream();
-
             int size = SleuthkitServer.MMAP_FILE_SIZE;
             pipe = new File(pipePath);
             try (RandomAccessFile raf = new RandomAccessFile(pipePath, "rw")) { //$NON-NLS-1$
@@ -228,11 +272,28 @@ public class SleuthkitClient implements Comparable<SleuthkitClient> {
                 Thread.interrupted();
                 throw e;
             }
+            // clear the state left by a previous server, the new one sets DONE or ERROR
+            SleuthkitServer.commitByte(mbb, 0, (byte) 0);
+
+            logger.info("Starting SleuthkitServer " + id + ": " + Arrays.asList(cmd));
+
+            ProcessBuilder pb = new ProcessBuilder(cmd);
+            pb.environment().putAll(env);
+            process = pb.start();
+
+            logStdErr(process.getErrorStream(), id);
+
+            is = process.getInputStream();
+            os = process.getOutputStream();
 
             is.read();
             boolean ok = false;
             while (!(ok = SleuthkitServer.getByte(mbb, 0) == FLAGS.DONE)
                     && SleuthkitServer.getByte(mbb, 0) != FLAGS.ERROR) {
+                if (!process.isAlive()) {
+                    // ended without setting ERROR, e.g. it could not open the pipe file
+                    break;
+                }
                 Thread.sleep(1);
             }
 
@@ -255,7 +316,7 @@ public class SleuthkitClient implements Comparable<SleuthkitClient> {
                 try {
                     int r = 0;
                     while ((r = is.read(b)) != -1) {
-                        String msg = new String(b, 0, r).trim();
+                        String msg = new String(b, 0, r, CharsetUtil.NATIVE).trim();
                         if (!msg.isEmpty())
                             logger.info("SleuthkitServer " + id + ": " + msg); //$NON-NLS-1$ //$NON-NLS-2$
                     }
@@ -311,10 +372,25 @@ public class SleuthkitClient implements Comparable<SleuthkitClient> {
 
     synchronized void restartServer() throws IOException {
 
+        if (givenUp) {
+            throw new IOException("SleuthkitServer " + id + " was given up");
+        }
+
         finishProcess(false);
 
-        while (process == null || !isAlive(process)) {
-            start();
+        if (!startWithRetries()) {
+            // streams still open on it skip the server when closed
+            givenUp = true;
+            serverError = true;
+            // the next requests go to the other servers, or are read by this process
+            // if none is left
+            synchronized (lock) {
+                clientPriorityQueue.remove(this);
+                if (clientPriorityQueue.isEmpty()) {
+                    logger.error("No SleuthkitServer left: image contents will be read by this process.");
+                }
+            }
+            throw new IOException("SleuthkitServer " + id + " could not be restarted");
         }
 
         openedStreams = 0;
@@ -324,7 +400,8 @@ public class SleuthkitClient implements Comparable<SleuthkitClient> {
 
     synchronized void removeStream(SleuthkitClientInputStream stream) {
         boolean removed = currentStreams.remove(stream);
-        if (removed) {
+        // a given-up server must not get new requests
+        if (removed && !givenUp) {
             synchronized (lock) {
                 clientPriorityQueue.remove(this);
                 priority--;
@@ -353,7 +430,7 @@ public class SleuthkitClient implements Comparable<SleuthkitClient> {
         fc = null;
         mbb = null;
 
-        if (deletemmapFile) {
+        if (deletemmapFile && pipe != null) {
             int tries = 10;
             do {
                 System.gc();
