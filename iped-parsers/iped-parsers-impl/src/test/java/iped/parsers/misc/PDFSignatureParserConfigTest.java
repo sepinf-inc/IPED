@@ -149,7 +149,7 @@ public class PDFSignatureParserConfigTest extends TestCase {
         assertEquals("2", metadata.get(SignatureMetadata.COUNT));
         assertEquals("valid", metadata.get(SignatureMetadata.STATUS));
         assertEquals(2, metadata.getValues(SignatureMetadata.SIGNER_NAME).length);
-        assertEquals("true", metadata.get("pdf:hasSignature"));
+        assertEquals("true", metadata.get("tk:has-signature"));
         assertEquals(2, subitems.size());
         assertEquals("Signature1.p7s", subitems.get(0).get(TikaCoreProperties.RESOURCE_NAME_KEY));
     }
@@ -184,6 +184,6 @@ public class PDFSignatureParserConfigTest extends TestCase {
         Metadata disabled = parse(config(off), "A01_pades_bb_single.pdf", new ParseContext());
         assertNull(disabled.get(SignatureMetadata.COUNT));
         // Tika still flags the document
-        assertEquals("true", disabled.get("pdf:hasSignature"));
+        assertEquals("true", disabled.get("tk:has-signature"));
     }
 }

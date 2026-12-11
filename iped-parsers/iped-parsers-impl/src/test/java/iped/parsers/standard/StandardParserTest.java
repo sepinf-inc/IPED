@@ -76,7 +76,7 @@ public class StandardParserTest extends TestCase {
             assertTrue(hts.contains("Indexer-Content-Type: image/png"));
             assertTrue(hts.contains(PARSED_BY + ": " + ImageParser.class.getName()));
             assertTrue(hts.contains(
-                    "image:IHDR: width=512, height=512, bitDepth=8, colorType=RGB, compressionMethod=deflate, filterMethod=adaptive"));
+                    "image:img:IHDR: width=512, height=512, bitDepth=8, colorType=RGB, compressionMethod=deflate, filterMethod=adaptive"));
             assertTrue(hts.contains("image:tiff:BitsPerSample: 8 8 8"));
             assertTrue(hts.contains("image:Height: 512"));
             assertTrue(hts.contains("image:Width: 512"));
@@ -104,29 +104,29 @@ public class StandardParserTest extends TestCase {
 
             assertTrue(hts.contains("Indexer-Content-Type: video/x-flv"));
             assertTrue(hts.contains(PARSED_BY + ": " +  FLVParser.class.getName()));
-            assertTrue(hts.contains("video:audiocodecid: 2.0"));
-            assertTrue(hts.contains("video:audiodatarate: 0.0"));
-            assertTrue(hts.contains("video:audiosamplerate: 44100.0"));
-            assertTrue(hts.contains("video:audiosamplesize: 16.0"));
-            assertTrue(hts.contains("video:compatible_brands: isomiso2avc1iso6mp41"));
-            assertTrue(hts.contains("video:duration: 36.931"));
-            assertTrue(hts.contains("video:encoder: Lavf58.45.100"));
-            assertTrue(hts.contains("video:filesize: 2317483.0"));
-            assertTrue(hts.contains("video:framerate: 29.97002997002997"));
-            assertTrue(hts.contains("video:hasAudio: true"));
-            assertTrue(hts.contains("video:hasVideo: true"));
-            assertTrue(hts.contains("video:Height: 144.0"));
-            assertTrue(hts.contains("video:major_brand: isom"));
-            assertTrue(hts.contains("video:minor_version: 512"));
-            assertTrue(hts.contains("video:stereo: true"));
-            assertTrue(hts.contains("video:videocodecid: 2.0"));
-            assertTrue(hts.contains("video:videodatarate: 195.3125"));
-            assertTrue(hts.contains("video:Width: 256.0"));
+            assertTrue(hts.contains("video:flv:audiocodecid: 2.0"));
+            assertTrue(hts.contains("video:flv:audiodatarate: 0.0"));
+            assertTrue(hts.contains("video:flv:audiosamplerate: 44100.0"));
+            assertTrue(hts.contains("video:flv:audiosamplesize: 16.0"));
+            assertTrue(hts.contains("video:flv:compatible_brands: isomiso2avc1iso6mp41"));
+            assertTrue(hts.contains("video:flv:duration: 36.931"));
+            assertTrue(hts.contains("video:flv:encoder: Lavf58.45.100"));
+            assertTrue(hts.contains("video:flv:filesize: 2317483.0"));
+            assertTrue(hts.contains("video:flv:framerate: 29.97002997002997"));
+            assertTrue(hts.contains("video:flv:hasAudio: true"));
+            assertTrue(hts.contains("video:flv:hasVideo: true"));
+            assertTrue(hts.contains("video:flv:height: 144.0"));
+            assertTrue(hts.contains("video:flv:major_brand: isom"));
+            assertTrue(hts.contains("video:flv:minor_version: 512"));
+            assertTrue(hts.contains("video:flv:stereo: true"));
+            assertTrue(hts.contains("video:flv:videocodecid: 2.0"));
+            assertTrue(hts.contains("video:flv:videodatarate: 195.3125"));
+            assertTrue(hts.contains("video:flv:width: 256.0"));
 
             assertEquals("video/x-flv", metadata.get(HttpHeaders.CONTENT_TYPE));
-            assertEquals("144.0", metadata.get("video:Height"));
-            assertEquals("256.0", metadata.get("video:Width"));
-            assertEquals("29.97002997002997", metadata.get("video:framerate"));
+            assertEquals("144.0", metadata.get("video:flv:height"));
+            assertEquals("256.0", metadata.get("video:flv:width"));
+            assertEquals("29.97002997002997", metadata.get("video:flv:framerate"));
 
         }
     }
@@ -158,7 +158,7 @@ public class StandardParserTest extends TestCase {
             assertTrue(hts.contains("office:cp:revision: 5"));
             assertTrue(hts.contains("office:extended-properties:AppVersion: 12.0000"));
             assertTrue(hts.contains("office:extended-properties:Application: Microsoft Office Word"));
-            assertTrue(hts.contains("office:extended-properties:DocSecurityString: None"));
+            assertTrue(hts.contains("office:extended-properties:doc-security-string: None"));
             assertTrue(hts.contains("office:extended-properties:Template: Normal.dotm"));
             assertTrue(hts.contains("office:meta:character-count: 2724"));
             assertTrue(hts.contains("office:meta:character-count-with-spaces: 3222"));
@@ -266,32 +266,32 @@ public class StandardParserTest extends TestCase {
 
             assertTrue(hts.contains("Indexer-Content-Type: application/pdf"));
             assertTrue(hts.contains(PARSED_BY + ": " + PDFParser.class.getName()));
-            assertTrue(hts.contains("pdf:PDFExtensionVersion: 1.7 Adobe Extension Level 8"));
-            assertTrue(hts.contains("pdf:PDFVersion: 1.7"));
-            assertTrue(hts.contains("pdf:access_permission:assemble_document: true"));
-            assertTrue(hts.contains("pdf:access_permission:can_modify: true"));
-            assertTrue(hts.contains("pdf:access_permission:can_print: true"));
-            assertTrue(hts.contains("pdf:access_permission:can_print_faithful: true"));
-            assertTrue(hts.contains("pdf:access_permission:extract_content: true"));
-            assertTrue(hts.contains("pdf:access_permission:extract_for_accessibility: true"));
-            assertTrue(hts.contains("pdf:access_permission:fill_in_form: true"));
-            assertTrue(hts.contains("pdf:access_permission:modify_annotations: true"));
-            assertTrue(hts.contains("pdf:charsPerPage: 2767 2772 2990 3056 3204 3614 3627 3796 3971 3988 4242 4462 4683 64"));
+            assertTrue(hts.contains("pdf:pdf-extension-version: 1.7 Adobe Extension Level 8"));
+            assertTrue(hts.contains("pdf:pdf-version: 1.7"));
+            assertTrue(hts.contains("pdf:access-permission:assemble-document: true"));
+            assertTrue(hts.contains("pdf:access-permission:can-modify: true"));
+            assertTrue(hts.contains("pdf:access-permission:can-print: true"));
+            assertTrue(hts.contains("pdf:access-permission:can-print-faithful: true"));
+            assertTrue(hts.contains("pdf:access-permission:extract-content: true"));
+            assertTrue(hts.contains("pdf:access-permission:extract-for-accessibility: true"));
+            assertTrue(hts.contains("pdf:access-permission:fill-in-form: true"));
+            assertTrue(hts.contains("pdf:access-permission:modify-annotations: true"));
+            assertTrue(hts.contains("pdf:chars-per-page: 2767 2772 2990 3056 3204 3614 3627 3796 3971 3988 4242 4462 4683 64"));
             assertTrue(hts.contains("pdf:dc:format: application/pdf; version=\"1.7 Adobe Extension Level 8\" application/pdf; version=1.7"));
             assertTrue(hts.contains("common:dc:language: en-US"));
             assertTrue(hts.contains("common:dcterms:created: 2017-08-29T19:12:20Z"));
             assertTrue(hts.contains("common:dcterms:modified: 2017-09-12T19:12:44Z"));
             assertTrue(hts.contains("pdf:docinfo:created: 2017-08-29T19:12:20Z"));
-            assertTrue(hts.contains("pdf:docinfo:creator_tool: Adobe InDesign CC 2017 (Macintosh)"));
+            assertTrue(hts.contains("pdf:docinfo:creator-tool: Adobe InDesign CC 2017 (Macintosh)"));
             assertTrue(hts.contains("pdf:docinfo:modified: 2017-09-12T19:12:44Z"));
             assertTrue(hts.contains("pdf:docinfo:producer: Adobe PDF Library 15.0"));
             assertTrue(hts.contains("pdf:docinfo:trapped: False"));
             assertTrue(hts.contains("pdf:encrypted: false"));
-            assertTrue(hts.contains("pdf:hasMarkedContent: true"));
-            assertTrue(hts.contains("pdf:hasXFA: false"));
-            assertTrue(hts.contains("pdf:hasXMP: true"));
+            assertTrue(hts.contains("pdf:has-marked-content: true"));
+            assertTrue(hts.contains("pdf:has-xfa: false"));
+            assertTrue(hts.contains("pdf:has-xmp: true"));
             assertTrue(hts.contains("pdf:producer: Adobe PDF Library 15.0"));
-            assertTrue(hts.contains("pdf:unmappedUnicodeCharsPerPage: 0"));
+            assertTrue(hts.contains("pdf:unmapped-unicode-chars-per-page: 0"));
             assertTrue(hts.contains("pdf:xmp:CreateDate: 2017-08-29T19:12:20Z"));
             assertTrue(hts.contains("common:xmp:CreatorTool: Adobe InDesign CC 2017 (Macintosh)"));
             assertTrue(hts.contains("pdf:xmp:MetadataDate: 2017-09-12T19:12:44Z"));
@@ -303,7 +303,7 @@ public class StandardParserTest extends TestCase {
 
             assertEquals("application/pdf", metadata.get(HttpHeaders.CONTENT_TYPE));
             assertEquals(PDFParser.class.getName(), metadata.get(PARSED_BY));
-            assertEquals("1.7", metadata.get("pdf:PDFVersion"));
+            assertEquals("1.7", metadata.get("pdf:pdf-version"));
 
         }
 

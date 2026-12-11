@@ -39,6 +39,7 @@ import iped.app.ui.columns.ColumnsManager.ColumnState;
 import iped.app.ui.controls.HintTextField;
 import iped.engine.util.Util;
 import iped.localization.LocalizedProperties;
+import org.apache.tika.metadata.Message;
 import iped.properties.BasicProps;
 import iped.properties.ExtraProperties;
 import iped.utils.StringUtil;
@@ -233,7 +234,7 @@ public class ColumnsManagerUI implements ActionListener {
         for (int i = newColStart; i < App.get().getResultsTable().getColumnCount(); i++) {
             TableColumn col = App.get().getResultsTable().getColumnModel().getColumn(i);
             String colName = col.getHeaderValue().toString();
-            if (colName.startsWith(ExtraProperties.MESSAGE_PREFIX)
+            if (colName.startsWith(ExtraProperties.MESSAGE_PREFIX) || colName.startsWith(Message.MESSAGE_PREFIX)
                     || colName.startsWith(ExtraProperties.COMMUNICATION_PREFIX)) {
                 App.get().getResultsTable().moveColumn(i, newPosEmail++);
                 newPosOther++;
@@ -248,7 +249,7 @@ public class ColumnsManagerUI implements ActionListener {
         for (int i = newPosOther; i <= lastOldCol; i++) {
             TableColumn col = App.get().getResultsTable().getColumnModel().getColumn(i);
             String colName = col.getHeaderValue().toString();
-            if (colName.startsWith(ExtraProperties.MESSAGE_PREFIX)
+            if (colName.startsWith(ExtraProperties.MESSAGE_PREFIX) || colName.startsWith(Message.MESSAGE_PREFIX)
                     || colName.startsWith(ExtraProperties.COMMUNICATION_PREFIX)) {
                 App.get().getResultsTable().moveColumn(i, newPosEmail++);
             }

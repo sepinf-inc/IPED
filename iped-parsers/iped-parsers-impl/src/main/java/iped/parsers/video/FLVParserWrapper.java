@@ -5,6 +5,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
 
+import org.apache.commons.lang3.StringUtils;
 import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.io.TikaInputStream;
@@ -18,7 +19,6 @@ import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
 
 import iped.properties.ExtraProperties;
-import iped.properties.LegacyTikaKeys;
 
 @TikaComponent(name = "iped-flv-parser-wrapper", spi = false)
 public class FLVParserWrapper extends AbstractParser {
@@ -27,6 +27,9 @@ public class FLVParserWrapper extends AbstractParser {
      * 
      */
     private static final long serialVersionUID = 1L;
+
+    // prefix of the keys of the Tika parser, replaced by the one of the video properties
+    private static final String FLV_PREFIX = "flv:";
 
     private FLVParser parser = new FLVParser();
 
@@ -57,7 +60,7 @@ public class FLVParserWrapper extends AbstractParser {
                 String[] values = metadata.getValues(key);
                 metadata.remove(key);
                 for (String val : values)
-                    metadata.add(ExtraProperties.VIDEO_META_PREFIX + LegacyTikaKeys.of(key), val);
+                    metadata.add(ExtraProperties.VIDEO_META_PREFIX + StringUtils.removeStart(key, FLV_PREFIX), val);
             }
             if (e != null)
                 metadata.add(TikaCoreProperties.TIKA_META_EXCEPTION_WARNING, e.toString());

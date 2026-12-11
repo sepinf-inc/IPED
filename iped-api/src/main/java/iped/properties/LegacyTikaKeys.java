@@ -1,106 +1,106 @@
 package iped.properties;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.metadata.Message;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.Property;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.metadata.filter.LegacyKeyMigrationFilter;
 
 /**
- * Tika 4 renamed most of its metadata keys, e.g. resourceName became
- * tk:resource-name and Message-From became message:from.
+ * Tika 4 renamed most of its metadata keys, e.g. X-TIKA:Parsed-By became
+ * tk:parsed-by and pdf:PDFVersion became pdf:pdf-version. The items and the
+ * index use the names of the current Tika.
  * <p>
- * Parsers work with the names of the current Tika, but IPED keeps the names
- * used before Tika 4 in the metadata of the items and in the index, so existing
- * cases, filters, scripts and translations stay valid. The names are converted
- * when the metadata of an item is normalized after parsing.
+ * The exception is the small set of keys handled by this class, which the code
+ * of IPED uses to build its own properties: the addresses of emails, the name
+ * of the resource, the id of embedded items and the named entities. They keep
+ * the names used before Tika 4 and are converted when the metadata of an item is
+ * normalized after parsing.
  */
 public class LegacyTikaKeys {
 
     /**
-     * Prefix of the internal keys of Tika, "tk:" since Tika 4.
-     */
-    public static final String TIKA_META_PREFIX = TikaCoreProperties.LEGACY_TIKA_META_PREFIX;
-
-    /**
-     * Prefix of the email keys, "message:" since Tika 4.
+     * Prefix of the email keys created by IPED. The ones of Tika use "message:".
      */
     public static final String MESSAGE_PREFIX = "Message:";
 
     /**
-     * Prefix of the named entities keys, "ner:" since Tika 4.
+     * Prefix of the named entities keys, "ner:" in Tika 4.
      */
     public static final String NER_PREFIX = "NER_";
 
-    // converts the keys of Tika 4 to the ones used before it, other keys are not changed
-    private static final LegacyKeyMigrationFilter FILTER = new LegacyKeyMigrationFilter();
+    private static final String TIKA_NER_PREFIX = "ner:";
 
-    // families of keys that had no prefix before Tika 4 and are not handled by the filter of Tika
-    private static final String[] UNPREFIXED_FAMILIES = { "flv:" };
+    private static final Property[] KEPT = { Message.MESSAGE_FROM, Message.MESSAGE_TO, Message.MESSAGE_CC,
+            Message.MESSAGE_BCC, Message.MESSAGE_FROM_NAME, Message.MESSAGE_FROM_EMAIL, Message.MESSAGE_TO_NAME,
+            Message.MESSAGE_TO_DISPLAY_NAME, Message.MESSAGE_TO_EMAIL, Message.MESSAGE_CC_NAME,
+            Message.MESSAGE_CC_DISPLAY_NAME, Message.MESSAGE_CC_EMAIL, Message.MESSAGE_BCC_NAME,
+            Message.MESSAGE_BCC_DISPLAY_NAME, Message.MESSAGE_BCC_EMAIL, TikaCoreProperties.RESOURCE_NAME_KEY,
+            TikaCoreProperties.EMBEDDED_RELATIONSHIP_ID };
 
-    // keys renamed by Tika 4 that its filter does not convert
-    private static final Map<String, String> EXTRA_RENAMES = Map.of("pdf:found-non-adobe-extension-name",
-            "pdf:foundNonAdobeExtensionName");
+    // name in Tika 4 -> name used before it
+    private static final Map<String, String> RENAMES = loadRenames();
 
-    private static final Map<String, String> CACHE = new ConcurrentHashMap<>();
+    private static Map<String, String> loadRenames() {
+        Map<String, String> renames = new HashMap<>();
+        LegacyKeyMigrationFilter filter = new LegacyKeyMigrationFilter();
+        for (Property property : KEPT) {
+            Metadata metadata = new Metadata();
+            metadata.addTrusted(property.getName(), "");
+            List<Metadata> list = new ArrayList<>(1);
+            list.add(metadata);
+            try {
+                filter.filter(list);
+            } catch (TikaException e) {
+                throw new IllegalStateException(e);
+            }
+            renames.put(property.getName(), metadata.names()[0]);
+        }
+        return renames;
+    }
 
     /**
-     * Renames the keys of the given metadata to the names used before Tika 4. Keys
-     * that already have those names and keys not created by Tika are kept.
+     * Renames the keys handled by this class to the names used before Tika 4. All
+     * the other keys are kept.
      */
     public static void restore(Metadata metadata) {
-        List<Metadata> list = new ArrayList<>(1);
-        list.add(metadata);
-        try {
-            FILTER.filter(list);
-        } catch (TikaException e) {
-            throw new IllegalStateException(e);
-        }
         for (String key : metadata.names()) {
-            String renamed = EXTRA_RENAMES.get(key);
-            if (renamed != null) {
-                rename(metadata, key, renamed);
-                continue;
-            }
-            for (String prefix : UNPREFIXED_FAMILIES) {
-                if (key.startsWith(prefix) && key.length() > prefix.length()) {
-                    rename(metadata, key, key.substring(prefix.length()));
-                    break;
+            String renamed = of(key);
+            if (!renamed.equals(key)) {
+                String[] values = metadata.getValues(key);
+                metadata.remove(key);
+                for (String value : values) {
+                    metadata.addTrusted(renamed, value);
                 }
             }
         }
     }
 
-    private static void rename(Metadata metadata, String key, String newKey) {
-        String[] values = metadata.getValues(key);
-        metadata.remove(key);
-        for (String value : values) {
-            metadata.addTrusted(newKey, value);
-        }
-    }
-
     /**
-     * @return the name that the given property had before Tika 4
+     * @return the name used by IPED for the given property of Tika
      */
     public static String of(Property property) {
         return of(property.getName());
     }
 
     /**
-     * @return the name that the given key had before Tika 4
+     * @return the name used by IPED for the given key of Tika
      */
     public static String of(String key) {
-        return CACHE.computeIfAbsent(key, k -> {
-            Metadata metadata = new Metadata();
-            metadata.addTrusted(k, "");
-            restore(metadata);
-            return metadata.names()[0];
-        });
+        String renamed = RENAMES.get(key);
+        if (renamed != null) {
+            return renamed;
+        }
+        if (key.startsWith(TIKA_NER_PREFIX)) {
+            return NER_PREFIX + key.substring(TIKA_NER_PREFIX.length());
+        }
+        return key;
     }
 
 }

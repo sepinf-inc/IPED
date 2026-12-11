@@ -392,7 +392,7 @@ public class MetadataUtil {
     public static final void normalizeMetadata(Metadata metadata) {
         // remove possible null key (#329)
         metadata.remove((String) null);
-        // Tika 4 renamed its keys, the previous ones are kept in the items and in the index
+        // the few keys of Tika 4 used to build the properties of IPED keep their previous names
         LegacyTikaKeys.restore(metadata);
         String thumb = metadata.get(ExtraProperties.THUMBNAIL_BASE64);
         removeIgnorable(metadata);
@@ -649,7 +649,6 @@ public class MetadataUtil {
                     || key.startsWith(ExtraProperties.COMMON_META_PREFIX)
                     || key.startsWith(ExtraProperties.CONVERSATION_PREFIX)
                     || key.startsWith(ExtraProperties.COMMUNICATION_PREFIX)
-                    || key.startsWith(LegacyTikaKeys.TIKA_META_PREFIX)
                     || key.startsWith(TikaCoreProperties.TIKA_META_PREFIX)) {
                 continue;
             }
