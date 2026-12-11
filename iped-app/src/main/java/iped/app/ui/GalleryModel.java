@@ -225,7 +225,7 @@ public class GalleryModel extends AbstractTableModel {
 
                     if (logRendering) {
                         String path = doc.get(IndexItem.PATH);
-                        LOGGER.info("Gallery rendering " + path); //$NON-NLS-1$
+                        LOGGER.info("Gallery rendering " + path);
                     }
 
                     final String mediaType = doc.get(IndexItem.CONTENTTYPE);
@@ -267,7 +267,7 @@ public class GalleryModel extends AbstractTableModel {
                         }
 
                         if (image == null && stream != null && imgThumbTask.getImageThumbConfig().isExtractThumb()
-                                && mediaType.equals("image/jpeg")) { //$NON-NLS-1$
+                                && mediaType.equals("image/jpeg")) {
                             image = ImageMetadataUtil.getThumb(CloseShieldInputStream.wrap(stream));
                             stream.reset();
                         }

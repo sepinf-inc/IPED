@@ -28,7 +28,7 @@ public class ValueCount {
         } catch (Exception e) {
             // LookupOrd get invalid if UI is updated when processing (IndexReader closed)
             // e.printStackTrace();
-            return Messages.getString("MetadataPanel.UpdateWarn"); //$NON-NLS-1$
+            return Messages.getString("MetadataPanel.UpdateWarn");
         }
     }
 
@@ -36,7 +36,7 @@ public class ValueCount {
     public String toString() {
         if (cachedStringValue == null) {
             NumberFormat nf = LocalizedFormat.getNumberInstance();
-            cachedStringValue = getVal() + " (" + nf.format(count) + ")"; //$NON-NLS-1$ //$NON-NLS-2$
+            cachedStringValue = getVal() + " (" + nf.format(count) + ")";
         }
         return cachedStringValue;
     }

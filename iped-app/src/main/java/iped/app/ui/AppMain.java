@@ -35,7 +35,7 @@ import iped.utils.IOUtil;
 
 public class AppMain {
 
-    private static final String appLogFileName = "IPED-SearchApp.log"; //$NON-NLS-1$
+    private static final String appLogFileName = "IPED-SearchApp.log";
     private static StartUpControlClient startUpControlClient;
 
     /**
@@ -128,7 +128,7 @@ public class AppMain {
 
     private static void checkJavaVersion() {
         try {
-            if (System.getProperty("iped.javaVersionChecked") != null) //$NON-NLS-1$
+            if (System.getProperty("iped.javaVersionChecked") != null)
                 return;
 
             SwingUtilities.invokeAndWait(new Runnable() {
@@ -136,13 +136,13 @@ public class AppMain {
                 public void run() {
                     String warn = Util.getJavaVersionWarn();
                     if (warn != null) {
-                        JOptionPane.showMessageDialog(null, warn, Messages.getString("AppMain.warn.Title"), //$NON-NLS-1$
+                        JOptionPane.showMessageDialog(null, warn, Messages.getString("AppMain.warn.Title"),
                                 JOptionPane.WARNING_MESSAGE);
                     }
                     Messages.resetLocale();
                 }
             });
-            System.setProperty("iped.javaVersionChecked", "true"); //$NON-NLS-1$
+            System.setProperty("iped.javaVersionChecked", "true");
 
         } catch (Exception e) {
             e.printStackTrace();
@@ -163,7 +163,7 @@ public class AppMain {
         libDir = detectLibDir();
         casePath = libDir.getParentFile().getParentFile();
 
-        if (!new File(casePath, "iped").exists()) //$NON-NLS-1$
+        if (!new File(casePath, "iped").exists())
             casePath = null;
     }
 
@@ -188,19 +188,19 @@ public class AppMain {
                 skipNext = false;
                 continue;
             }
-            if (args[i].equals("--nologfile")) { //$NON-NLS-1$
+            if (args[i].equals("--nologfile")) {
                 nolog = true;
-            } else if (args[i].equals("-multicases")) { //$NON-NLS-1$
+            } else if (args[i].equals("-multicases")) {
                 isMultiCase = true;
                 casesPathFile = new File(args[i + 1]).getAbsoluteFile();
                 skipNext = true;
 
                 if (!casesPathFile.exists()) {
-                    System.out.println(Messages.getString("AppMain.NoCasesFile") + args[1]); //$NON-NLS-1$
+                    System.out.println(Messages.getString("AppMain.NoCasesFile") + args[1]);
                     System.exit(1);
                 }
             } else {
-                throw new IllegalArgumentException("Unknown option " + args[i]); //$NON-NLS-1$
+                throw new IllegalArgumentException("Unknown option " + args[i]);
             }
         }
     }
@@ -278,7 +278,7 @@ public class AppMain {
             e.printStackTrace(ps);
         }
         JOptionPane.showMessageDialog(null, "Error: " + new String(baos.toByteArray(), StandardCharsets.UTF_8),
-                Messages.getString("AppLazyInitializer.errorTitle"), JOptionPane.ERROR_MESSAGE); //$NON-NLS-1$
+                Messages.getString("AppLazyInitializer.errorTitle"), JOptionPane.ERROR_MESSAGE);
     }
 
     private void copyBundledJREToHome(File casePath) {

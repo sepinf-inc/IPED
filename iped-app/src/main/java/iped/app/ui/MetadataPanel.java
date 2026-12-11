@@ -74,11 +74,11 @@ public class MetadataPanel extends JPanel implements ActionListener, ListSelecti
     private static final Logger LOGGER = LoggerFactory.getLogger(MetadataPanel.class);
 
     private static final String RES_PATH = "/" + MetadataPanel.class.getPackageName().replace('.', '/') + '/';
-    private static final String SORT_COUNT = Messages.getString("MetadataPanel.Hits"); //$NON-NLS-1$
-    private static final String SORT_ALFANUM = Messages.getString("MetadataPanel.AlphaNumeric"); //$NON-NLS-1$
-    private static final String LINEAR_SCALE = Messages.getString("MetadataPanel.Linear"); //$NON-NLS-1$
-    private static final String LOG_SCALE = Messages.getString("MetadataPanel.Log"); //$NON-NLS-1$
-    private static final String NO_RANGES = Messages.getString("MetadataPanel.NoRanges"); //$NON-NLS-1$
+    private static final String SORT_COUNT = Messages.getString("MetadataPanel.Hits");
+    private static final String SORT_ALFANUM = Messages.getString("MetadataPanel.AlphaNumeric");
+    private static final String LINEAR_SCALE = Messages.getString("MetadataPanel.Linear");
+    private static final String LOG_SCALE = Messages.getString("MetadataPanel.Log");
+    private static final String NO_RANGES = Messages.getString("MetadataPanel.NoRanges");
     private static final int MAX_TERMS_TO_HIGHLIGHT = 1024;
 
     private volatile static LeafReader reader;
@@ -86,7 +86,7 @@ public class MetadataPanel extends JPanel implements ActionListener, ListSelecti
     JList<ValueCount> list = new JList<ValueCount>();
     JScrollPane scrollList = new JScrollPane(list);
     JSlider sort = new JSlider(JSlider.HORIZONTAL, 0, 1, 0);
-    private final JLabel labelScale = new JLabel(Messages.getString("MetadataPanel.Scale")); //$NON-NLS-1$
+    private final JLabel labelScale = new JLabel(Messages.getString("MetadataPanel.Scale"));
     JComboBox<String> groups;
     JComboBox<String> props = new JComboBox<String>();
     JSlider scale = new JSlider(JSlider.HORIZONTAL, -1, 1, 0);
@@ -147,9 +147,9 @@ public class MetadataPanel extends JPanel implements ActionListener, ListSelecti
         list.addListSelectionListener(this);
 
         JPanel left = new JPanel(new GridLayout(3, 1, 1, 1));
-        left.add(new JLabel(Messages.getString("MetadataPanel.Group"))); //$NON-NLS-1$
-        left.add(new JLabel(Messages.getString("MetadataPanel.Property"))); //$NON-NLS-1$
-        left.add(new JLabel(Messages.getString("MetadataPanel.Filter"))); //$NON-NLS-1$
+        left.add(new JLabel(Messages.getString("MetadataPanel.Group")));
+        left.add(new JLabel(Messages.getString("MetadataPanel.Property")));
+        left.add(new JLabel(Messages.getString("MetadataPanel.Filter")));
 
         JPanel l3c = new JPanel(new GridLayout(1, 2, 0, 4));
         l3c.add(propsFilter);

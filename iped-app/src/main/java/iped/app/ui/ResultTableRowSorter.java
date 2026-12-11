@@ -104,7 +104,7 @@ public class ResultTableRowSorter extends ParallelTableRowSorter<ResultTableSort
         public BackgroundSort(List<? extends SortKey> sortKeys) {
             this.sortKeys = sortKeys;
             progressMonitor = new ProgressDialog(App.get(), this, true, 200, Dialog.ModalityType.APPLICATION_MODAL);
-            progressMonitor.setNote(Messages.getString("ResultTableRowSorter.Sorting")); //$NON-NLS-1$
+            progressMonitor.setNote(Messages.getString("ResultTableRowSorter.Sorting"));
         }
 
         @Override

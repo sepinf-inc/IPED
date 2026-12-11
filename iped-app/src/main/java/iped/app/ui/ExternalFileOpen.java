@@ -37,7 +37,7 @@ public class ExternalFileOpen {
                 }
                 try {
                     if (IOUtil.isToOpenExternally(item.getName(), item.getType())) {
-                        LOGGER.info("Externally Opening file " + item.getPath()); //$NON-NLS-1$
+                        LOGGER.info("Externally Opening file " + item.getPath());
                         File file = Util.getFileWithRightExt(item);
                         open(file);
                     }
@@ -92,11 +92,11 @@ public class ExternalFileOpen {
         } catch (Exception e) {
             // e.printStackTrace();
             try {
-                if (System.getProperty("os.name").startsWith("Windows")) { //$NON-NLS-1$ //$NON-NLS-2$
-                    Runtime.getRuntime().exec(new String[] { "rundll32", "SHELL32.DLL,ShellExec_RunDLL", //$NON-NLS-1$ //$NON-NLS-2$
-                            "\"" + file.getCanonicalFile() + "\"" }); //$NON-NLS-1$ //$NON-NLS-2$
+                if (System.getProperty("os.name").startsWith("Windows")) {
+                    Runtime.getRuntime().exec(new String[] { "rundll32", "SHELL32.DLL,ShellExec_RunDLL",
+                            "\"" + file.getCanonicalFile() + "\"" });
                 } else {
-                    Runtime.getRuntime().exec(new String[] { "xdg-open", file.toURI().toURL().toString() }); //$NON-NLS-1$
+                    Runtime.getRuntime().exec(new String[] { "xdg-open", file.toURI().toURL().toString() });
                 }
 
             } catch (IOException e2) {

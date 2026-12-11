@@ -107,7 +107,7 @@ class AutoCompleteKeyListener extends KeyAdapter {
                                     lastIdx = l.size() - 1;
                                 }
                             }
-                            editor.setText(editor.getText().substring(0, pos) + addEscape(l.get(lastIdx)) + ":"); //$NON-NLS-1$
+                            editor.setText(editor.getText().substring(0, pos) + addEscape(l.get(lastIdx)) + ":");
                             editor.setCaretPosition(editor.getText().length());
                         }
                     }

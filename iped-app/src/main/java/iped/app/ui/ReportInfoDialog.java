@@ -31,8 +31,8 @@ public class ReportInfoDialog extends JDialog implements ActionListener {
     private ReportInfo reportInfo = new ReportInfo();
 
     JDialog infoDialog;
-    JButton infoButton = new JButton(Messages.getString("ReportDialog.LoadButton")); //$NON-NLS-1$
-    JButton okButton = new JButton("OK"); //$NON-NLS-1$
+    JButton infoButton = new JButton(Messages.getString("ReportDialog.LoadButton"));
+    JButton okButton = new JButton("OK");
     JTextField rNumber = new JTextField();
     JTextField rDate = new JTextField();
     JTextField rTitle = new JTextField();
@@ -65,7 +65,7 @@ public class ReportInfoDialog extends JDialog implements ActionListener {
         super(owner);
 
         infoDialog = this;
-        infoDialog.setTitle(Messages.getString("ReportDialog.CaseInfo")); //$NON-NLS-1$
+        infoDialog.setTitle(Messages.getString("ReportDialog.CaseInfo"));
         infoDialog.setBounds(0, 0, 500, 550);
         infoDialog.setLocationRelativeTo(null);
 
@@ -79,47 +79,47 @@ public class ReportInfoDialog extends JDialog implements ActionListener {
         panel.add(loadFile, getGridBagConstraints(0, 0, 2, 1));
         panel.add(infoButton, getGridBagConstraints(2, 0, 1, 1));
 
-        JLabel num = new JLabel(Messages.getString("ReportDialog.ReportNum")); //$NON-NLS-1$
+        JLabel num = new JLabel(Messages.getString("ReportDialog.ReportNum"));
         panel.add(num, getGridBagConstraints(0, 1, 1, 1));
         panel.add(rNumber, getGridBagConstraints(1, 1, 2, 1));
 
-        JLabel date = new JLabel(Messages.getString("ReportDialog.ReportDate")); //$NON-NLS-1$
+        JLabel date = new JLabel(Messages.getString("ReportDialog.ReportDate"));
         panel.add(date, getGridBagConstraints(0, 2, 1, 1));
         panel.add(rDate, getGridBagConstraints(1, 2, 2, 1));
 
-        JLabel title = new JLabel(Messages.getString("ReportDialog.ReportTitle")); //$NON-NLS-1$
+        JLabel title = new JLabel(Messages.getString("ReportDialog.ReportTitle"));
         panel.add(title, getGridBagConstraints(0, 3, 1, 1));
         panel.add(rTitle, getGridBagConstraints(1, 3, 2, 1));
 
-        JLabel examiner = new JLabel(Messages.getString("ReportDialog.Examiner")); //$NON-NLS-1$
+        JLabel examiner = new JLabel(Messages.getString("ReportDialog.Examiner"));
         panel.add(examiner, getGridBagConstraints(0, 4, 1, 1));
         panel.add(rExaminer, getGridBagConstraints(1, 4, 2, 1));
 
-        JLabel ipl = new JLabel(Messages.getString("ReportDialog.Investigation")); //$NON-NLS-1$
+        JLabel ipl = new JLabel(Messages.getString("ReportDialog.Investigation"));
         panel.add(ipl, getGridBagConstraints(0, 5, 1, 1));
         panel.add(rCaseNumber, getGridBagConstraints(1, 5, 2, 1));
 
-        JLabel request = new JLabel(Messages.getString("ReportDialog.Request")); //$NON-NLS-1$
+        JLabel request = new JLabel(Messages.getString("ReportDialog.Request"));
         panel.add(request, getGridBagConstraints(0, 6, 1, 1));
         panel.add(rRequestForm, getGridBagConstraints(1, 6, 2, 1));
 
-        JLabel requestDate = new JLabel(Messages.getString("ReportDialog.RequestDate")); //$NON-NLS-1$
+        JLabel requestDate = new JLabel(Messages.getString("ReportDialog.RequestDate"));
         panel.add(requestDate, getGridBagConstraints(0, 7, 1, 1));
         panel.add(rRequestDate, getGridBagConstraints(1, 7, 2, 1));
 
-        JLabel requester = new JLabel(Messages.getString("ReportDialog.Requester")); //$NON-NLS-1$
+        JLabel requester = new JLabel(Messages.getString("ReportDialog.Requester"));
         panel.add(requester, getGridBagConstraints(0, 8, 1, 1));
         panel.add(rRequester, getGridBagConstraints(1, 8, 2, 1));
 
-        JLabel record = new JLabel(Messages.getString("ReportDialog.Record")); //$NON-NLS-1$
+        JLabel record = new JLabel(Messages.getString("ReportDialog.Record"));
         panel.add(record, getGridBagConstraints(0, 9, 1, 1));
         panel.add(rLabNumber, getGridBagConstraints(1, 9, 2, 1));
 
-        JLabel recordDate = new JLabel(Messages.getString("ReportDialog.RecordDate")); //$NON-NLS-1$
+        JLabel recordDate = new JLabel(Messages.getString("ReportDialog.RecordDate"));
         panel.add(recordDate, getGridBagConstraints(0, 10, 1, 1));
         panel.add(rLabDate, getGridBagConstraints(1, 10, 2, 1));
 
-        JLabel evidences = new JLabel(Messages.getString("ReportDialog.Evidences")); //$NON-NLS-1$
+        JLabel evidences = new JLabel(Messages.getString("ReportDialog.Evidences"));
         panel.add(evidences, getGridBagConstraints(0, 11, 1, 1));
         panel.add(rEvidences, getGridBagConstraints(1, 11, 2, 2));
         rEvidences.setLineWrap(true);
@@ -157,7 +157,7 @@ public class ReportInfoDialog extends JDialog implements ActionListener {
 
                 } catch (IOException e1) {
                     e1.printStackTrace();
-                    JOptionPane.showMessageDialog(null, "Error loading case info file: " + e1.toString()); //$NON-NLS-1$
+                    JOptionPane.showMessageDialog(null, "Error loading case info file: " + e1.toString());
                 }
             }
 
@@ -173,13 +173,13 @@ public class ReportInfoDialog extends JDialog implements ActionListener {
     private class InfoFileFilter extends FileFilter {
         @Override
         public boolean accept(File f) {
-            return f.isDirectory() || f.getName().toLowerCase().endsWith(".asap") || //$NON-NLS-1$
+            return f.isDirectory() || f.getName().toLowerCase().endsWith(".asap") ||
                     f.getName().toLowerCase().endsWith(".json");
         }
 
         @Override
         public String getDescription() {
-            return "*.json;*.asap"; //$NON-NLS-1$
+            return "*.json;*.asap";
         }
     }
 

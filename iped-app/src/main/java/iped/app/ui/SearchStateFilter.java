@@ -46,7 +46,7 @@ public class SearchStateFilter extends FileFilter implements Serializable {
 
     @Override
     public String getDescription() {
-        return Messages.getString("SearchStateFilter.BookmarksFile"); //$NON-NLS-1$
+        return Messages.getString("SearchStateFilter.BookmarksFile");
     }
 
 }

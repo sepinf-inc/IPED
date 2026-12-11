@@ -113,7 +113,7 @@ public class UICaseDataLoader extends SwingWorker<Void, Integer> {
             if (!updateItems) {
                 App.get().appGraphAnalytics.initGraphService();
 
-                LOGGER.info("Loading Columns"); //$NON-NLS-1$
+                LOGGER.info("Loading Columns");
                 App.get().resultsModel.initCols();
                 App.get().resultsTable.setRowSorter(new ResultTableRowSorter());
 
@@ -127,10 +127,10 @@ public class UICaseDataLoader extends SwingWorker<Void, Integer> {
                 FileProcessor exibirAjuda = new FileProcessor(-1, false);
                 exibirAjuda.execute();
 
-                LOGGER.info("Listing all items"); //$NON-NLS-1$
+                LOGGER.info("Listing all items");
                 UICaseSearcherFilter pesquisa = new UICaseSearcherFilter(new MatchAllDocsQuery());
                 pesquisa.execute();
-                LOGGER.info("Listing all items Finished"); //$NON-NLS-1$
+                LOGGER.info("Listing all items Finished");
             } else {
                 App.get().notifyCaseDataChanged();
             }

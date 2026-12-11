@@ -91,8 +91,8 @@ public class CaseSearcherFilter extends CancelableWorker<MultiSearchResult, Obje
             searcher.setQuery(getQueryWithUIFilter(exceptions));
 
         } catch (ParseException | QueryNodeException e) {
-            JOptionPane.showMessageDialog(App.get(), Messages.getString("UISearcher.Error.Msg") + e.getMessage(), //$NON-NLS-1$
-                    Messages.getString("UISearcher.Error.Title"), JOptionPane.ERROR_MESSAGE); //$NON-NLS-1$
+            JOptionPane.showMessageDialog(App.get(), Messages.getString("UISearcher.Error.Msg") + e.getMessage(),
+                    Messages.getString("UISearcher.Error.Title"), JOptionPane.ERROR_MESSAGE);
             // e.printStackTrace();
         }
     }
@@ -166,7 +166,7 @@ public class CaseSearcherFilter extends CancelableWorker<MultiSearchResult, Obje
 
                 Query q = searcher.getQuery();
                 // LOGGER.info("Searching for query " + (q != null ? q.toString() : queryText));
-                // //$NON-NLS-1$
+                //
 
                 if (q instanceof MatchAllDocsQuery && allItemsCache != null)
                     result = allItemsCache.get();

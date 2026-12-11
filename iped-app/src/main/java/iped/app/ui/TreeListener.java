@@ -89,10 +89,10 @@ public class TreeListener extends MouseAdapter implements TreeSelectionListener,
 
         definedFilters = null;
         if (rootSelected || selection.isEmpty()) {
-            treeQuery = new TermQuery(new Term(IndexItem.ISROOT, "true")); //$NON-NLS-1$
+            treeQuery = new TermQuery(new Term(IndexItem.ISROOT, "true"));
             recursiveTreeQuery = null;
         } else {
-            String treeQueryStr = ""; //$NON-NLS-1$
+            String treeQueryStr = "";
             BooleanQuery.Builder recursiveQueryBuilder = new BooleanQuery.Builder();
 
             for (TreePath path : selection) {
@@ -101,8 +101,8 @@ public class TreeListener extends MouseAdapter implements TreeSelectionListener,
                 String parentId = doc.get(IndexItem.ID);
 
                 String sourceUUID = doc.get(IndexItem.EVIDENCE_UUID);
-                treeQueryStr += "(" + IndexItem.PARENTID + ":" + parentId + " && " + IndexItem.EVIDENCE_UUID + ":" //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$
-                        + sourceUUID + ") "; //$NON-NLS-1$
+                treeQueryStr += "(" + IndexItem.PARENTID + ":" + parentId + " && " + IndexItem.EVIDENCE_UUID + ":"
+                        + sourceUUID + ") ";
 
                 BooleanQuery.Builder subQuery = new BooleanQuery.Builder();
                 subQuery.add(new TermQuery(new Term(IndexItem.PARENTIDs, parentId)), Occur.MUST);

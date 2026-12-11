@@ -196,7 +196,7 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
      */
     private static final long serialVersionUID = 1L;
 
-    public static final boolean triageGui = System.getProperty("enableTriageGui") != null; //$NON-NLS-1$
+    public static final boolean triageGui = System.getProperty("enableTriageGui") != null;
 
     private static Logger LOGGER;
 
@@ -288,7 +288,7 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
     final static String FILTER_NO_FILTER = "[" + Messages.getString("App.NoFilter") + "]";
     final static String FILTER_CHECKED = "[" + Messages.getString("App.Checked") + "]";
     final static String FILTER_CHATS_CHECKED_MESSAGES = "[" + Messages.getString("App.ChatsWithSelectedMessages") + "]";
-    public final static String SEARCH_TOOL_TIP = Messages.getString("App.SearchBoxTip"); //$NON-NLS-1$
+    public final static String SEARCH_TOOL_TIP = Messages.getString("App.SearchBoxTip");
 
     static int MAX_HITS = 10000;
 
@@ -385,7 +385,7 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
         }
 
         LOGGER = LoggerFactory.getLogger(App.class);
-        LOGGER.info("Starting..."); //$NON-NLS-1$
+        LOGGER.info("Starting...");
 
         // Force initialization of ImageThumbTask to load external conversion
         // configuration
@@ -509,8 +509,8 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
             return;
         }
 
-        String tab = "     "; //$NON-NLS-1$
-        this.setTitle(Version.APP_NAME + tab + "[" + Messages.getString("App.Case") + ": " + casesPathFile + "]"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$
+        String tab = "     ";
+        this.setTitle(Version.APP_NAME + tab + "[" + Messages.getString("App.Case") + ": " + casesPathFile + "]");
         this.setSize(new Dimension(800, 600));
         this.setExtendedState(Frame.MAXIMIZED_BOTH);
         this.setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
@@ -546,18 +546,18 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
         queryComboBox.setSelectedItem(SEARCH_TOOL_TIP);
         queryComboBox.setMaximumRowCount(30);
 
-        searchButton = new JButton(Messages.getString("App.Search")); //$NON-NLS-1$
-        optionsButton = new JButton(Messages.getString("App.Options")); //$NON-NLS-1$
-        updateCaseData = new JButton(Messages.getString("App.Update")); //$NON-NLS-1$
-        helpButton = new JButton(Messages.getString("App.Help")); //$NON-NLS-1$
-        exportToZip = new JButton(Messages.getString("App.ExportZip")); //$NON-NLS-1$
-        checkBox = new JCheckBox("0"); //$NON-NLS-1$
+        searchButton = new JButton(Messages.getString("App.Search"));
+        optionsButton = new JButton(Messages.getString("App.Options"));
+        updateCaseData = new JButton(Messages.getString("App.Update"));
+        helpButton = new JButton(Messages.getString("App.Help"));
+        exportToZip = new JButton(Messages.getString("App.ExportZip"));
+        checkBox = new JCheckBox("0");
 
         filterComboBox = new JComboBox<String>();
         filterComboBox.setMaximumSize(new Dimension(100, 50));
         filterComboBox.setMaximumRowCount(30);
         filterComboBox.addItem(App.FILTER_NO_FILTER);
-        filterComboBox.setToolTipText(Messages.getString("App.FilterTip")); //$NON-NLS-1$
+        filterComboBox.setToolTipText(Messages.getString("App.FilterTip"));
         filterManager = new FilterManager(filterComboBox);
 
         similarDocumentFilterer = new SimilarDocumentFilterer();
@@ -587,7 +587,7 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
         topPanel.add(clearAllFilters);
         topPanel.add(similarImageFilterPanel);
         topPanel.add(similarFacesFilterPanel);
-        topPanel.add(new JLabel(tab + Messages.getString("App.SearchLabel"))); //$NON-NLS-1$
+        topPanel.add(new JLabel(tab + Messages.getString("App.SearchLabel")));
         topPanel.add(queryComboBox);
         topPanel.add(optionsButton);
         if (processingManager != null)
@@ -610,8 +610,8 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
         FilterTableHeaderController.init(resultsTable.getTableHeader());
 
         InputMap inputMap = resultsTable.getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT);
-        inputMap.put(KeyStroke.getKeyStroke("SPACE"), "none"); //$NON-NLS-1$ //$NON-NLS-2$
-        inputMap.put(KeyStroke.getKeyStroke("ctrl SPACE"), "none"); //$NON-NLS-1$ //$NON-NLS-2$
+        inputMap.put(KeyStroke.getKeyStroke("SPACE"), "none");
+        inputMap.put(KeyStroke.getKeyStroke("ctrl SPACE"), "none");
 
         gallery = new GalleryTable(galleryModel);
         galleryScroll = new JScrollPane(gallery);
@@ -632,8 +632,8 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
         gallery.addKeyListener(keyListener);
 
         inputMap = gallery.getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT);
-        inputMap.put(KeyStroke.getKeyStroke("SPACE"), "none"); //$NON-NLS-1$ //$NON-NLS-2$
-        inputMap.put(KeyStroke.getKeyStroke("ctrl SPACE"), "none"); //$NON-NLS-1$ //$NON-NLS-2$
+        inputMap.put(KeyStroke.getKeyStroke("SPACE"), "none");
+        inputMap.put(KeyStroke.getKeyStroke("ctrl SPACE"), "none");
 
         gallery.addComponentListener(new ComponentAdapter() {
             @Override
@@ -710,7 +710,7 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
         aiFiltersPanel = new JScrollPane(aiFiltersTree);
         bookmarksPanel = new JScrollPane(bookmarksTree);
 
-        recursiveTreeList = new JCheckBox(Messages.getString("App.RecursiveListing")); //$NON-NLS-1$
+        recursiveTreeList = new JCheckBox(Messages.getString("App.RecursiveListing"));
         recursiveTreeList.setSelected(true);
 
         tree = new JTree(new Object[0]);
@@ -801,7 +801,7 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
 
         progressBar = new JProgressBar(0, 1);
         progressBar.setValue(0);
-        progressBar.setString(Messages.getString("App.Wait")); //$NON-NLS-1$
+        progressBar.setString(Messages.getString("App.Wait"));
         progressBar.setForeground(Color.WHITE);
         progressBar.setStringPainted(true);
         progressBar.setIndeterminate(true);
@@ -814,7 +814,7 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
         adjustLayout(false);
         PanelsLayout.load(dockingControl);
 
-        status = new JLabel(" "); //$NON-NLS-1$
+        status = new JLabel(" ");
 
         this.getContentPane().add(topPanel, BorderLayout.PAGE_START);
         this.getContentPane().add(status, BorderLayout.PAGE_END);
@@ -881,7 +881,7 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
 
         setupKeyboardShortcuts();
 
-        LOGGER.info("UI created"); //$NON-NLS-1$
+        LOGGER.info("UI created");
     }
 
     private void setupItemTable(HitsTable itemTable) {
@@ -955,11 +955,11 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
         queryComboBox.getComponent(0).addMouseListener(appletListener);
         new AutoCompleteColumns((JTextComponent) queryComboBox.getEditor().getEditorComponent());
 
-        Color foreground = UIManager.getColor("Viewer.foreground"); //$NON-NLS-1$
+        Color foreground = UIManager.getColor("Viewer.foreground");
         if (foreground == null)
             fontStartTag = null;
         else
-            fontStartTag = "<font color=" + UiUtil.getHexRGB(foreground) + ">"; //$NON-NLS-1$ //$NON-NLS-2$
+            fontStartTag = "<font color=" + UiUtil.getHexRGB(foreground) + ">";
 
         if (refresh) {
             if (gallery != null) {
@@ -973,24 +973,24 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
     }
 
     private void createAllDockables() {
-        categoriesTabDock = createDockable("categoriestab", Messages.getString("CategoryTreeModel.RootName"), //$NON-NLS-1$ //$NON-NLS-2$
+        categoriesTabDock = createDockable("categoriestab", Messages.getString("CategoryTreeModel.RootName"),
                 categoriesPanel);
         aiFiltersTabDock = createDockable("aifilterstab", Messages.getString("App.AIFilters"), aiFiltersPanel);
-        filtersTabDock = createDockable("filterstab", Messages.getString("App.appliedFilters"), //$NON-NLS-1$ //$NON-NLS-2$
+        filtersTabDock = createDockable("filterstab", Messages.getString("App.appliedFilters"),
                 filtersPanel);
-        metadataTabDock = createDockable("metadatatab", Messages.getString("App.Metadata"), metadataPanel); //$NON-NLS-1$ //$NON-NLS-2$
+        metadataTabDock = createDockable("metadatatab", Messages.getString("App.Metadata"), metadataPanel);
         if (evidencePanel != null) {
-            evidenceTabDock = createDockable("evidencetab", Messages.getString("TreeViewModel.RootName"), //$NON-NLS-1$ //$NON-NLS-2$
+            evidenceTabDock = createDockable("evidencetab", Messages.getString("TreeViewModel.RootName"),
                     evidencePanel);
         }
-        bookmarksTabDock = createDockable("bookmarkstab", Messages.getString("BookmarksTreeModel.RootName"), //$NON-NLS-1$ //$NON-NLS-2$
+        bookmarksTabDock = createDockable("bookmarkstab", Messages.getString("BookmarksTreeModel.RootName"),
                 bookmarksPanel);
 
-        tableTabDock = createDockable("tabletab", Messages.getString("App.Table"), resultsScroll); //$NON-NLS-1$ //$NON-NLS-2$
+        tableTabDock = createDockable("tabletab", Messages.getString("App.Table"), resultsScroll);
         tableTabDock.addAction(timelineButton);
         tableTabDock.addSeparator();
 
-        galleryTabDock = createDockable("galleryscroll", Messages.getString("App.Gallery"), galleryScroll); //$NON-NLS-1$ //$NON-NLS-2$
+        galleryTabDock = createDockable("galleryscroll", Messages.getString("App.Gallery"), galleryScroll);
 
         graphDock = createDockable("graphtab", Messages.getString("App.Links"), appGraphAnalytics);
 
@@ -1086,11 +1086,11 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
             });
         }
 
-        hitsDock = createDockable("tabbedhits", Messages.getString("App.Hits"), hitsScroll); //$NON-NLS-1$ //$NON-NLS-2$
-        subitemDock = createDockable("subitemstab", Messages.getString("SubitemTableModel.Subitens"), subItemScroll); //$NON-NLS-1$ //$NON-NLS-2$
-        parentDock = createDockable("parentitemtab", Messages.getString("ParentTableModel.ParentCount"), //$NON-NLS-1$ //$NON-NLS-2$
+        hitsDock = createDockable("tabbedhits", Messages.getString("App.Hits"), hitsScroll);
+        subitemDock = createDockable("subitemstab", Messages.getString("SubitemTableModel.Subitens"), subItemScroll);
+        parentDock = createDockable("parentitemtab", Messages.getString("ParentTableModel.ParentCount"),
                 parentItemScroll);
-        duplicateDock = createDockable("duplicatestab", Messages.getString("DuplicatesTableModel.Duplicates"), //$NON-NLS-1$ //$NON-NLS-2$
+        duplicateDock = createDockable("duplicatestab", Messages.getString("DuplicatesTableModel.Duplicates"),
                 duplicatesScroll);
         referencesDock = createDockable("referencestab", Messages.getString("ReferencesTab.Title"), referencesScroll);
         referencedByDock = createDockable("referencedbytab", Messages.getString("ReferencedByTab.Title"), referencedByScroll);
@@ -1265,7 +1265,7 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
     private ResultSetViewerConfiguration getResultSetViewerConfiguration() {
         try {
             if (resultSetViewerConfiguration == null) {
-                File xml = new File(Configuration.getInstance().appRoot + "/conf/ResultSetViewersConf.xml"); //$NON-NLS-1$
+                File xml = new File(Configuration.getInstance().appRoot + "/conf/ResultSetViewersConf.xml");
                 resultSetViewerConfiguration = new XMLResultSetViewerConfiguration(xml);
             }
             return resultSetViewerConfiguration;
@@ -2100,7 +2100,7 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
         @Override
         public void clearFilter() {
             appletListener.clearAllFilters = true;
-            queryComboBox.setSelectedItem(""); //$NON-NLS-1$
+            queryComboBox.setSelectedItem("");
             appletListener.clearAllFilters = false;
         }
 

@@ -11,8 +11,8 @@ import javax.swing.tree.TreePath;
 
 public class BookmarksTreeModel implements TreeModel {
 
-    public static final String ROOT_NAME = Messages.getString("BookmarksTreeModel.RootName"); //$NON-NLS-1$
-    public static final String NO_BOOKMARKS_NAME = Messages.getString("BookmarksTreeModel.NoBookmarks"); //$NON-NLS-1$
+    public static final String ROOT_NAME = Messages.getString("BookmarksTreeModel.RootName");
+    public static final String NO_BOOKMARKS_NAME = Messages.getString("BookmarksTreeModel.NoBookmarks");
 
     public static final BookmarkRoot ROOT = new BookmarkRoot();
     public static final NoBookmarks NO_BOOKMARKS = new NoBookmarks();

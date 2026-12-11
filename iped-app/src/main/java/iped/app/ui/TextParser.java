@@ -276,7 +276,7 @@ public class TextParser extends CancelableWorker implements ITextParser {
                     off += read;
                     totalRead += read;
                     if (cis == null)
-                        this.firePropertyChange("progress", 0, totalRead); //$NON-NLS-1$
+                        this.firePropertyChange("progress", 0, totalRead);
                 }
 
                 if (this.isCancelled()) {
@@ -363,7 +363,7 @@ public class TextParser extends CancelableWorker implements ITextParser {
 
                         // atualiza lista de hits
                         App.get().getTextViewer().getHitsModel().fireTableRowsInserted(numHits, numHits);
-                        this.firePropertyChange("hits", numHits, numHits + 1); //$NON-NLS-1$
+                        this.firePropertyChange("hits", numHits, numHits + 1);
                     }
 
                     // adiciona linha no viewer para o fragmento

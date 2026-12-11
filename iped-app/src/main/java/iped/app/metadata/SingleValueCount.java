@@ -17,7 +17,7 @@ public class SingleValueCount extends ValueCount implements Comparable<SingleVal
         NumberFormat nf = LocalizedFormat.getNumberInstance();
         StringBuilder sb = new StringBuilder();
         sb.append(nf.format(value));
-        sb.append(" ("); //$NON-NLS-1$
+        sb.append(" (");
         sb.append(nf.format(count));
         sb.append(')');
         return sb.toString();

@@ -66,121 +66,121 @@ public class MenuClass extends JPopupMenu {
     public MenuClass(IItem item) {
         super();
 
-        checkHighlighted = new JMenuItem(Messages.getString("MenuClass.CheckHighlighted")); //$NON-NLS-1$
+        checkHighlighted = new JMenuItem(Messages.getString("MenuClass.CheckHighlighted"));
         checkHighlighted.addActionListener(menuListener);
         checkHighlighted.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_SPACE, 0));
         this.add(checkHighlighted);
 
-        uncheckHighlighted = new JMenuItem(Messages.getString("MenuClass.UnCheckHighlighted")); //$NON-NLS-1$
+        uncheckHighlighted = new JMenuItem(Messages.getString("MenuClass.UnCheckHighlighted"));
         uncheckHighlighted.addActionListener(menuListener);
         uncheckHighlighted.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_SPACE, 0));
         this.add(uncheckHighlighted);
 
-        JMenu submenu = new JMenu(Messages.getString("MenuClass.CheckAdvanced")); //$NON-NLS-1$
+        JMenu submenu = new JMenu(Messages.getString("MenuClass.CheckAdvanced"));
         this.add(submenu);
 
-        checkHighlightedAndSubItems = new JMenuItem(Messages.getString("MenuClass.CheckHighlightedAndSubItems")); //$NON-NLS-1$
+        checkHighlightedAndSubItems = new JMenuItem(Messages.getString("MenuClass.CheckHighlightedAndSubItems"));
         checkHighlightedAndSubItems.addActionListener(menuListener);
         checkHighlightedAndSubItems.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_R, ActionEvent.CTRL_MASK));
         submenu.add(checkHighlightedAndSubItems);
 
-        uncheckHighlightedAndSubItems = new JMenuItem(Messages.getString("MenuClass.UncheckHighlightedAndSubItems")); //$NON-NLS-1$
+        uncheckHighlightedAndSubItems = new JMenuItem(Messages.getString("MenuClass.UncheckHighlightedAndSubItems"));
         uncheckHighlightedAndSubItems.addActionListener(menuListener);
         uncheckHighlightedAndSubItems.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_R, ActionEvent.ALT_MASK));
         submenu.add(uncheckHighlightedAndSubItems);
 
         submenu.addSeparator();
 
-        checkHighlightedAndParent = new JMenuItem(Messages.getString("MenuClass.CheckHighlightedAndParent")); //$NON-NLS-1$
+        checkHighlightedAndParent = new JMenuItem(Messages.getString("MenuClass.CheckHighlightedAndParent"));
         checkHighlightedAndParent.addActionListener(menuListener);
         checkHighlightedAndParent.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_P, ActionEvent.CTRL_MASK));
         submenu.add(checkHighlightedAndParent);
 
-        uncheckHighlightedAndParent = new JMenuItem(Messages.getString("MenuClass.UncheckHighlightedAndParent")); //$NON-NLS-1$
+        uncheckHighlightedAndParent = new JMenuItem(Messages.getString("MenuClass.UncheckHighlightedAndParent"));
         uncheckHighlightedAndParent.addActionListener(menuListener);
         uncheckHighlightedAndParent.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_P, ActionEvent.ALT_MASK));
         submenu.add(uncheckHighlightedAndParent);
 
         submenu.addSeparator();
 
-        checkHighlightedAndReferences = new JMenuItem(Messages.getString("MenuClass.CheckHighlightedAndReferences")); //$NON-NLS-1$
+        checkHighlightedAndReferences = new JMenuItem(Messages.getString("MenuClass.CheckHighlightedAndReferences"));
         checkHighlightedAndReferences.addActionListener(menuListener);
         checkHighlightedAndReferences.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_F, ActionEvent.CTRL_MASK));
         submenu.add(checkHighlightedAndReferences);
 
-        uncheckHighlightedAndReferences = new JMenuItem(Messages.getString("MenuClass.UncheckHighlightedAndReferences")); //$NON-NLS-1$
+        uncheckHighlightedAndReferences = new JMenuItem(Messages.getString("MenuClass.UncheckHighlightedAndReferences"));
         uncheckHighlightedAndReferences.addActionListener(menuListener);
         uncheckHighlightedAndReferences.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_F, ActionEvent.ALT_MASK));
         submenu.add(uncheckHighlightedAndReferences);
 
         submenu.addSeparator();
 
-        checkHighlightedAndReferencedBy = new JMenuItem(Messages.getString("MenuClass.CheckHighlightedAndReferencedBy")); //$NON-NLS-1$
+        checkHighlightedAndReferencedBy = new JMenuItem(Messages.getString("MenuClass.CheckHighlightedAndReferencedBy"));
         checkHighlightedAndReferencedBy.addActionListener(menuListener);
         checkHighlightedAndReferencedBy.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_D, ActionEvent.CTRL_MASK));
         submenu.add(checkHighlightedAndReferencedBy);
 
-        uncheckHighlightedAndReferencedBy = new JMenuItem(Messages.getString("MenuClass.UncheckHighlightedAndReferencedBy")); //$NON-NLS-1$
+        uncheckHighlightedAndReferencedBy = new JMenuItem(Messages.getString("MenuClass.UncheckHighlightedAndReferencedBy"));
         uncheckHighlightedAndReferencedBy.addActionListener(menuListener);
         uncheckHighlightedAndReferencedBy.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_D, ActionEvent.ALT_MASK));
         submenu.add(uncheckHighlightedAndReferencedBy);
 
         this.addSeparator();
 
-        loadBookmarks = new JMenuItem(Messages.getString("MenuClass.LoadBookmarks")); //$NON-NLS-1$
+        loadBookmarks = new JMenuItem(Messages.getString("MenuClass.LoadBookmarks"));
         loadBookmarks.addActionListener(menuListener);
         this.add(loadBookmarks);
 
-        saveBookmarks = new JMenuItem(Messages.getString("MenuClass.SaveBookmarks")); //$NON-NLS-1$
+        saveBookmarks = new JMenuItem(Messages.getString("MenuClass.SaveBookmarks"));
         saveBookmarks.addActionListener(menuListener);
         this.add(saveBookmarks);
 
-        manageBookmarks = new JMenuItem(Messages.getString("MenuClass.ManageBookmarks")); //$NON-NLS-1$
+        manageBookmarks = new JMenuItem(Messages.getString("MenuClass.ManageBookmarks"));
         manageBookmarks.addActionListener(menuListener);
         manageBookmarks.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_B, ActionEvent.CTRL_MASK));
         this.add(manageBookmarks);
 
-        manageFilters = new JMenuItem(Messages.getString("MenuClass.ManageFilters")); //$NON-NLS-1$
+        manageFilters = new JMenuItem(Messages.getString("MenuClass.ManageFilters"));
         manageFilters.addActionListener(menuListener);
         this.add(manageFilters);
 
-        submenu = new JMenu(Messages.getString("MenuClass.ManageColumns")); //$NON-NLS-1$
+        submenu = new JMenu(Messages.getString("MenuClass.ManageColumns"));
         this.add(submenu);
 
-        manageColumns = new JMenuItem(Messages.getString("MenuClass.ManageVisibleCols")); //$NON-NLS-1$
+        manageColumns = new JMenuItem(Messages.getString("MenuClass.ManageVisibleCols"));
         manageColumns.addActionListener(menuListener);
         submenu.add(manageColumns);
 
-        pinFirstColumns = new JMenuItem(Messages.getString("MenuClass.PinFirstCols")); //$NON-NLS-1$
+        pinFirstColumns = new JMenuItem(Messages.getString("MenuClass.PinFirstCols"));
         pinFirstColumns.addActionListener(menuListener);
         submenu.add(pinFirstColumns);
 
-        lastColLayout = new JMenuItem(Messages.getString("MenuClass.LoadLastColLayout")); //$NON-NLS-1$
+        lastColLayout = new JMenuItem(Messages.getString("MenuClass.LoadLastColLayout"));
         lastColLayout.addActionListener(menuListener);
         submenu.add(lastColLayout);
 
-        saveColLayout = new JMenuItem(Messages.getString("MenuClass.SaveColLayout")); //$NON-NLS-1$
+        saveColLayout = new JMenuItem(Messages.getString("MenuClass.SaveColLayout"));
         saveColLayout.addActionListener(menuListener);
         submenu.add(saveColLayout);
 
-        resetColLayout = new JMenuItem(Messages.getString("MenuClass.ResetColLayout")); //$NON-NLS-1$
+        resetColLayout = new JMenuItem(Messages.getString("MenuClass.ResetColLayout"));
         resetColLayout.addActionListener(menuListener);
         submenu.add(resetColLayout);
 
         this.addSeparator();
 
-        submenu = new JMenu(Messages.getString("MenuClass.ExportItens")); //$NON-NLS-1$
+        submenu = new JMenu(Messages.getString("MenuClass.ExportItens"));
         this.add(submenu);
 
-        exportHighlighted = new JMenuItem(Messages.getString("MenuClass.ExportHighlighted")); //$NON-NLS-1$
+        exportHighlighted = new JMenuItem(Messages.getString("MenuClass.ExportHighlighted"));
         exportHighlighted.addActionListener(menuListener);
         submenu.add(exportHighlighted);
 
-        exportChecked = new JMenuItem(Messages.getString("MenuClass.ExportChecked")); //$NON-NLS-1$
+        exportChecked = new JMenuItem(Messages.getString("MenuClass.ExportChecked"));
         exportChecked.addActionListener(menuListener);
         submenu.add(exportChecked);
 
-        exportCheckedToZip = new JMenuItem(Messages.getString("MenuClass.ExportCheckedToZip")); //$NON-NLS-1$
+        exportCheckedToZip = new JMenuItem(Messages.getString("MenuClass.ExportCheckedToZip"));
         exportCheckedToZip.addActionListener(menuListener);
         submenu.add(exportCheckedToZip);
 
@@ -188,60 +188,60 @@ public class MenuClass extends JPopupMenu {
 
         this.addSeparator();
 
-        copyHighlighted = new JMenuItem(Messages.getString("MenuClass.ExportProps.Highlighed")); //$NON-NLS-1$
+        copyHighlighted = new JMenuItem(Messages.getString("MenuClass.ExportProps.Highlighed"));
         copyHighlighted.addActionListener(menuListener);
         this.add(copyHighlighted);
 
-        copyChecked = new JMenuItem(Messages.getString("MenuClass.ExportProps.Checked")); //$NON-NLS-1$
+        copyChecked = new JMenuItem(Messages.getString("MenuClass.ExportProps.Checked"));
         copyChecked.addActionListener(menuListener);
         this.add(copyChecked);
 
         this.addSeparator();
 
-        importKeywords = new JMenuItem(Messages.getString("MenuClass.ImportKeywords")); //$NON-NLS-1$
+        importKeywords = new JMenuItem(Messages.getString("MenuClass.ImportKeywords"));
         importKeywords.addActionListener(menuListener);
         this.add(importKeywords);
 
-        clearSearchHistory = new JMenuItem(Messages.getString("MenuClass.ClearSearches")); //$NON-NLS-1$
+        clearSearchHistory = new JMenuItem(Messages.getString("MenuClass.ClearSearches"));
         clearSearchHistory.addActionListener(menuListener);
         this.add(clearSearchHistory);
 
-        exportTerms = new JMenuItem(Messages.getString("MenuClass.ExportIndexedWords")); //$NON-NLS-1$
+        exportTerms = new JMenuItem(Messages.getString("MenuClass.ExportIndexedWords"));
         exportTerms.addActionListener(menuListener);
         this.add(exportTerms);
 
         this.addSeparator();
 
-        toggleTimelineView = new JMenuItem(Messages.getString("App.ToggleTimelineView")); //$NON-NLS-1$
+        toggleTimelineView = new JMenuItem(Messages.getString("App.ToggleTimelineView"));
         toggleTimelineView.addActionListener(menuListener);
         this.add(toggleTimelineView);
 
-        JMenu layoutAppearance = new JMenu(Messages.getString("MenuClass.LayoutAppearance")); //$NON-NLS-1$
+        JMenu layoutAppearance = new JMenu(Messages.getString("MenuClass.LayoutAppearance"));
         this.add(layoutAppearance);
 
-        defaultLayout = new JMenuItem(Messages.getString("MenuClass.ResetLayout")); //$NON-NLS-1$
+        defaultLayout = new JMenuItem(Messages.getString("MenuClass.ResetLayout"));
         defaultLayout.addActionListener(menuListener);
         layoutAppearance.add(defaultLayout);
 
-        savePanelsLayout = new JMenuItem(Messages.getString("MenuClass.SavePanelsLayout")); //$NON-NLS-1$
+        savePanelsLayout = new JMenuItem(Messages.getString("MenuClass.SavePanelsLayout"));
         savePanelsLayout.addActionListener(menuListener);
         layoutAppearance.add(savePanelsLayout);
 
-        loadPanelsLayout = new JMenuItem(Messages.getString("MenuClass.LoadPanelsLayout")); //$NON-NLS-1$
+        loadPanelsLayout = new JMenuItem(Messages.getString("MenuClass.LoadPanelsLayout"));
         loadPanelsLayout.addActionListener(menuListener);
         layoutAppearance.add(loadPanelsLayout);
 
-        changeLayout = new JMenuItem(Messages.getString("MenuClass.ChangeLayout")); //$NON-NLS-1$
+        changeLayout = new JMenuItem(Messages.getString("MenuClass.ChangeLayout"));
         changeLayout.addActionListener(menuListener);
         layoutAppearance.add(changeLayout);
 
-        changeGalleryColCount = new JMenuItem(Messages.getString("MenuClass.ChangeGalleryColCount")); //$NON-NLS-1$
+        changeGalleryColCount = new JMenuItem(Messages.getString("MenuClass.ChangeGalleryColCount"));
         changeGalleryColCount.addActionListener(menuListener);
         layoutAppearance.add(changeGalleryColCount);
 
         List<Theme> themes = ThemeManager.getInstance().getThemes();
         if (themes.size() > 1) {
-            submenu = new JMenu(Messages.getString("MenuClass.ColorTheme")); //$NON-NLS-1$
+            submenu = new JMenu(Messages.getString("MenuClass.ColorTheme"));
             layoutAppearance.add(submenu);
             for (Theme theme : themes) {
                 JRadioButtonMenuItem themeItem = new JRadioButtonMenuItem(theme.getName(), theme.equals(ThemeManager.getInstance().getCurrentTheme()));
@@ -254,25 +254,25 @@ public class MenuClass extends JPopupMenu {
             }
         }
 
-        uiZoom = new JMenuItem(Messages.getString("MenuClass.UiZoom")); //$NON-NLS-1$
+        uiZoom = new JMenuItem(Messages.getString("MenuClass.UiZoom"));
         uiZoom.addActionListener(menuListener);
         layoutAppearance.add(uiZoom);
 
-        catIconSize = new JMenuItem(Messages.getString("MenuClass.IconSize")); //$NON-NLS-1$
+        catIconSize = new JMenuItem(Messages.getString("MenuClass.IconSize"));
         catIconSize.addActionListener(menuListener);
         layoutAppearance.add(catIconSize);
 
-        previewScreenshot = new JMenuItem(Messages.getString("MenuClass.CopyViewerImage")); //$NON-NLS-1$
+        previewScreenshot = new JMenuItem(Messages.getString("MenuClass.CopyViewerImage"));
         previewScreenshot.addActionListener(menuListener);
         this.add(previewScreenshot);
 
         this.addSeparator();
 
-        navigateToParent = new JMenuItem(Messages.getString("MenuClass.GoToParent")); //$NON-NLS-1$
+        navigateToParent = new JMenuItem(Messages.getString("MenuClass.GoToParent"));
         navigateToParent.addActionListener(menuListener);
         this.add(navigateToParent);
 
-        navigateToParentChat = new JMenuItem(Messages.getString("MenuClass.GoToChat")); //$NON-NLS-1$
+        navigateToParentChat = new JMenuItem(Messages.getString("MenuClass.GoToChat"));
         navigateToParentChat.addActionListener(menuListener);
         boolean enableGoToChat = false;
         if (item != null) {
@@ -285,49 +285,49 @@ public class MenuClass extends JPopupMenu {
 
         this.addSeparator();
 
-        similarDocs = new JMenuItem(Messages.getString("MenuClass.FindSimilarDocs")); //$NON-NLS-1$
+        similarDocs = new JMenuItem(Messages.getString("MenuClass.FindSimilarDocs"));
         similarDocs.addActionListener(menuListener);
         IndexTaskConfig indexConfig = ConfigurationManager.get().findObject(IndexTaskConfig.class);
         similarDocs.setEnabled(indexConfig.isStoreTermVectors());
         this.add(similarDocs);
 
-        submenu = new JMenu(Messages.getString("MenuClass.FindSimilarImages")); //$NON-NLS-1$
+        submenu = new JMenu(Messages.getString("MenuClass.FindSimilarImages"));
         submenu.setEnabled(SimilarImagesFilterActions.isFeatureEnabled());
         this.add(submenu);
 
-        similarImagesCurrent = new JMenuItem(Messages.getString("MenuClass.FindSimilarImages.Current")); //$NON-NLS-1$
+        similarImagesCurrent = new JMenuItem(Messages.getString("MenuClass.FindSimilarImages.Current"));
         similarImagesCurrent.addActionListener(menuListener);
         similarImagesCurrent.setEnabled(item != null && item.getExtraAttribute(ImageSimilarityTask.IMAGE_FEATURES) != null);
         submenu.add(similarImagesCurrent);
 
-        similarImagesExternal = new JMenuItem(Messages.getString("MenuClass.FindSimilarImages.External")); //$NON-NLS-1$
+        similarImagesExternal = new JMenuItem(Messages.getString("MenuClass.FindSimilarImages.External"));
         similarImagesExternal.addActionListener(menuListener);
         similarImagesExternal.setEnabled(submenu.isEnabled());
         submenu.add(similarImagesExternal);
 
-        submenu = new JMenu(Messages.getString("MenuClass.FindSimilarFaces")); //$NON-NLS-1$
+        submenu = new JMenu(Messages.getString("MenuClass.FindSimilarFaces"));
         submenu.setEnabled(SimilarFacesFilterActions.isFeatureEnabled());
         this.add(submenu);
 
-        similarFacesCurrent = new JMenuItem(Messages.getString("MenuClass.FindSimilarFaces.Current")); //$NON-NLS-1$
+        similarFacesCurrent = new JMenuItem(Messages.getString("MenuClass.FindSimilarFaces.Current"));
         similarFacesCurrent.addActionListener(menuListener);
         similarFacesCurrent.setEnabled(item != null && item.getExtraAttribute(SimilarFacesSearch.FACE_FEATURES) != null);
         submenu.add(similarFacesCurrent);
 
-        similarFacesExternal = new JMenuItem(Messages.getString("MenuClass.FindSimilarFaces.External")); //$NON-NLS-1$
+        similarFacesExternal = new JMenuItem(Messages.getString("MenuClass.FindSimilarFaces.External"));
         similarFacesExternal.addActionListener(menuListener);
         similarFacesExternal.setEnabled(submenu.isEnabled() && similarFacesExternalEnabled);
         submenu.add(similarFacesExternal);
 
         this.addSeparator();
 
-        openViewfile = new JMenuItem(Messages.getString("MenuClass.OpenViewFile")); //$NON-NLS-1$
+        openViewfile = new JMenuItem(Messages.getString("MenuClass.OpenViewFile"));
         openViewfile.addActionListener(menuListener);
         openViewfile.setEnabled(item != null && (item.getViewFile() != null || item.hasPreview()));
         this.add(openViewfile);
 
         this.addSeparator();
-        addToGraph = new JMenuItem(Messages.getString("MenuClass.AddToGraph")); //$NON-NLS-1$
+        addToGraph = new JMenuItem(Messages.getString("MenuClass.AddToGraph"));
         addToGraph.setEnabled(App.get().appGraphAnalytics.isEnabled() && item != null && item.getMetadata().get(ExtraProperties.COMMUNICATION_FROM) != null && item.getMetadata().get(ExtraProperties.COMMUNICATION_TO) != null);
         addToGraph.addActionListener(menuListener);
         this.add(addToGraph);
@@ -337,27 +337,27 @@ public class MenuClass extends JPopupMenu {
         // Only add BFAC Client menu item if enabled in config
         BFACClientConfig bfacClientConfig = ConfigurationManager.get().findObject(BFACClientConfig.class);
         if (bfacClientConfig != null && bfacClientConfig.isEnabled()) {
-            openBfacClient = new JMenuItem(Messages.getString("MenuClass.OpenBfacClient")); //$NON-NLS-1$
+            openBfacClient = new JMenuItem(Messages.getString("MenuClass.OpenBfacClient"));
             openBfacClient.addActionListener(menuListener);
             this.add(openBfacClient);
         }
 
-        createReport = new JMenuItem(Messages.getString("MenuClass.GenerateReport")); //$NON-NLS-1$
+        createReport = new JMenuItem(Messages.getString("MenuClass.GenerateReport"));
         createReport.addActionListener(menuListener);
         this.add(createReport);
 
     }
 
     public void addExportTreeMenuItems(JComponent menu) {
-        exportTree = new JMenuItem(Messages.getString("MenuClass.ExportTree")); //$NON-NLS-1$
+        exportTree = new JMenuItem(Messages.getString("MenuClass.ExportTree"));
         exportTree.addActionListener(menuListener);
         menu.add(exportTree);
 
-        exportTreeChecked = new JMenuItem(Messages.getString("MenuClass.ExportTree.Checked")); //$NON-NLS-1$
+        exportTreeChecked = new JMenuItem(Messages.getString("MenuClass.ExportTree.Checked"));
         exportTreeChecked.addActionListener(menuListener);
         menu.add(exportTreeChecked);
 
-        exportCheckedTreeToZip = new JMenuItem(Messages.getString("MenuClass.ExportTreeToZip.Checked")); //$NON-NLS-1$
+        exportCheckedTreeToZip = new JMenuItem(Messages.getString("MenuClass.ExportTreeToZip.Checked"));
         exportCheckedTreeToZip.addActionListener(menuListener);
         menu.add(exportCheckedTreeToZip);
     }

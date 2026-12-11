@@ -81,7 +81,7 @@ public class FileProcessor extends CancelableWorker<Void, Void> implements IFile
 
                 String path = doc.get(IndexItem.PATH);
                 if (path.length() > STATUS_LENGTH) {
-                    path = "..." + path.substring(path.length() - STATUS_LENGTH); //$NON-NLS-1$
+                    path = "..." + path.substring(path.length() - STATUS_LENGTH);
                 }
                 String status = path;
                 if (App.get().appCase.getAtomicSources().size() > 1) {
@@ -98,13 +98,13 @@ public class FileProcessor extends CancelableWorker<Void, Void> implements IFile
             File caseDir = App.get().appCase.getAtomicSourceBySourceId(0).getCaseDir();
             doc = new Document();
             doc.add(new StoredField(IndexItem.ID, 0));
-            doc.add(new StoredField(IndexItem.NAME, "Help")); //$NON-NLS-1$
+            doc.add(new StoredField(IndexItem.NAME, "Help"));
             doc.add(new StoredField(IndexItem.CONTENTTYPE, MediaType.TEXT_HTML.toString()));
 
             String locale = LocaleResolver.getLocaleString();
-            String helpPath = IPEDSource.MODULE_DIR + "/help/Help_" + locale + ".htm"; // $NON-NLS-1$ // $NON-NLS-2$
+            String helpPath = IPEDSource.MODULE_DIR + "/help/Help_" + locale + ".htm";
             if (!new File(caseDir, helpPath).exists()) {
-                helpPath = IPEDSource.MODULE_DIR + "/help/Help.htm"; // $NON-NLS-1$
+                helpPath = IPEDSource.MODULE_DIR + "/help/Help.htm";
             }
             doc.add(new StoredField(IndexItem.ID_IN_SOURCE, helpPath));
             doc.add(new StoredField(IndexItem.SOURCE_DECODER, FileInputStreamFactory.class.getName()));
@@ -144,7 +144,7 @@ public class FileProcessor extends CancelableWorker<Void, Void> implements IFile
 
     private void process() throws InterruptedException {
 
-        LOGGER.info("Opening " + doc.get(IndexItem.PATH)); //$NON-NLS-1$
+        LOGGER.info("Opening " + doc.get(IndexItem.PATH));
 
         // TODO usar nova API e contornar exibição da Ajuda
         IPEDSource iCase = (IPEDSource) App.get().appCase.getAtomicSource(docId);
@@ -229,7 +229,7 @@ public class FileProcessor extends CancelableWorker<Void, Void> implements IFile
                 public void run() {
                     if (visible) {
                         String prevMsg = App.get().progressBar.getString();
-                        App.get().progressBar.setString(Messages.getString("FileProcessor.OpeningEvidence")); //$NON-NLS-1$
+                        App.get().progressBar.setString(Messages.getString("FileProcessor.OpeningEvidence"));
                         App.get().dialogBar.setVisible(true);
                         App.get().progressBar.setString(prevMsg);
                     } else {

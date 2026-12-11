@@ -120,15 +120,15 @@ public class ExportFileTree extends SwingWorker<Boolean, Integer> {
     private int[] getItemsToExport(boolean allocated) {
 
         try {
-            String textQuery = "*:*"; //$NON-NLS-1$
+            String textQuery = "*:*";
             if (baseDocId != root.docId) {
                 Document doc = App.get().appCase.storedFields().document(baseDocId);
 
                 String id = doc.get(IndexItem.ID);
 
-                textQuery = IndexItem.PARENTIDs + ":" + id + " " + IndexItem.ID + ":" + id; //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+                textQuery = IndexItem.PARENTIDs + ":" + id + " " + IndexItem.ID + ":" + id;
                 String sourceUUID = doc.get(IndexItem.EVIDENCE_UUID);
-                textQuery = IndexItem.EVIDENCE_UUID + ":" + sourceUUID + " && (" + textQuery + ")"; //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+                textQuery = IndexItem.EVIDENCE_UUID + ":" + sourceUUID + " && (" + textQuery + ")";
             }
 
             String activeStr = IndexItem.SUBITEM + ":false && " + IndexItem.CARVED + ":false && " + IndexItem.DELETED + ":false -" + BaseCarveTask.FILE_FRAGMENT + ":true";
@@ -276,7 +276,7 @@ public class ExportFileTree extends SwingWorker<Boolean, Integer> {
             ZipArchiveOutputStream zaos = zip.getStream();
 
             item = App.get().appCase.getItemByLuceneID(docId);
-            String dstName = item.getName().replace("/", "-").trim(); //$NON-NLS-1$ //$NON-NLS-2$
+            String dstName = item.getName().replace("/", "-").trim();
             if (dstName.isEmpty())
                 dstName = "-";
             if (!isParent) {
@@ -289,7 +289,7 @@ public class ExportFileTree extends SwingWorker<Boolean, Integer> {
                 dst = subdir + dstName;
 
             if (item.isDir() || isParent)
-                dst += "/"; //$NON-NLS-1$
+                dst += "/";
 
             ZipArchiveEntry entry = new ZipArchiveEntry(dst);
 

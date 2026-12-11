@@ -142,14 +142,14 @@ public class ProgressFrame extends JFrame implements PropertyChangeListener, Act
         progressBar = new JProgressBar(0, 1);
         progressBar.setPreferredSize(new Dimension(600, 40));
         progressBar.setStringPainted(true);
-        progressBar.setString(Messages.getString("ProgressFrame.Starting")); //$NON-NLS-1$
+        progressBar.setString(Messages.getString("ProgressFrame.Starting"));
         progressBar.setMaximum(MAX_PROGRESS_BAR);
 
-        pause = new JButton(Messages.getString("ProgressFrame.Pause")); //$NON-NLS-1$
+        pause = new JButton(Messages.getString("ProgressFrame.Pause"));
         pause.addActionListener(this);
         pause.setEnabled(false);
 
-        openApp = new JButton(Messages.getString("ProgressFrame.OpenApp")); //$NON-NLS-1$
+        openApp = new JButton(Messages.getString("ProgressFrame.OpenApp"));
         openApp.addActionListener(this);
         openApp.setEnabled(false);
 
@@ -274,17 +274,17 @@ public class ProgressFrame extends JFrame implements PropertyChangeListener, Act
         } else if ("update".equals(evt.getPropertyName())) {
             update();
 
-        } else if ("decodingDir".equals(evt.getPropertyName())) { //$NON-NLS-1$
+        } else if ("decodingDir".equals(evt.getPropertyName())) {
             decodingDir = (String) evt.getNewValue();
 
-        } else if ("mensagem".equals(evt.getPropertyName())) { //$NON-NLS-1$
+        } else if ("mensagem".equals(evt.getPropertyName())) {
             progressBar.setString((String) evt.getNewValue());
             tasks.setText(getTaskTimes());
             itens.setText(getItemList());
             stats.setText(getStats());
             parsers.setText(getParserTimes());
 
-        } else if ("workers".equals(evt.getPropertyName())) { //$NON-NLS-1$
+        } else if ("workers".equals(evt.getPropertyName())) {
             workers = (Worker[]) evt.getNewValue();
             lastWorkerTaskItemId = new String[workers.length];
             lastWorkerTime = new long[workers.length];
@@ -685,9 +685,9 @@ public class ProgressFrame extends JFrame implements PropertyChangeListener, Act
         if (e.getSource().equals(pause) && workers != null) {
             paused = !paused;
             if (paused)
-                pause.setText(Messages.getString("ProgressFrame.Continue")); //$NON-NLS-1$
+                pause.setText(Messages.getString("ProgressFrame.Continue"));
             else
-                pause.setText(Messages.getString("ProgressFrame.Pause")); //$NON-NLS-1$
+                pause.setText(Messages.getString("ProgressFrame.Pause"));
 
             for (Worker worker : workers) {
                 synchronized (worker) {
@@ -698,10 +698,10 @@ public class ProgressFrame extends JFrame implements PropertyChangeListener, Act
 
         if (e.getSource().equals(openApp)) {
             if (!App.get().isVisible()) {
-                JOptionPane.showMessageDialog(this, Messages.getString("ProgressFrame.IncompleteProcessing")); //$NON-NLS-1$
+                JOptionPane.showMessageDialog(this, Messages.getString("ProgressFrame.IncompleteProcessing"));
                 new AppMain().start(workers[0].output.getParentFile(), workers[0].manager, null);
             } else
-                JOptionPane.showMessageDialog(this, Messages.getString("ProgressFrame.AlreadyOpen")); //$NON-NLS-1$
+                JOptionPane.showMessageDialog(this, Messages.getString("ProgressFrame.AlreadyOpen"));
         }
 
     }

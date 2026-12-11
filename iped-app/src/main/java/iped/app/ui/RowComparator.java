@@ -89,10 +89,10 @@ public class RowComparator implements Comparator<Integer> {
 
             else {
                 long t = System.currentTimeMillis();
-                LOGGER.info("Loading sort data for Column {}...", fields[col]); //$NON-NLS-1$
+                LOGGER.info("Loading sort data for Column {}...", fields[col]);
                 loadDocValues(fields[col]);
                 t = System.currentTimeMillis() - t;
-                LOGGER.info("Loading sort data for Column {} took {}ms", fields[col], t); //$NON-NLS-1$
+                LOGGER.info("Loading sort data for Column {} took {}ms", fields[col], t);
             }
         }
     }
@@ -235,7 +235,7 @@ public class RowComparator implements Comparator<Integer> {
     public final int compare(Integer a, Integer b) {
 
         if (Thread.currentThread().isInterrupted())
-            throw new RuntimeException(Messages.getString("RowComparator.SortCanceled")); //$NON-NLS-1$
+            throw new RuntimeException(Messages.getString("RowComparator.SortCanceled"));
 
         if (scoreCol)
             return Float.compare(app.ipedResult.getScore(a), app.ipedResult.getScore(b));

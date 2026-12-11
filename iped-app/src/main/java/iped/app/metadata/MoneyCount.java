@@ -5,7 +5,7 @@ import java.util.regex.Pattern;
 
 public class MoneyCount extends ValueCount implements Comparable<MoneyCount> {
 
-    private static Pattern pattern = Pattern.compile("[\\$\\s\\.\\,]"); //$NON-NLS-1$
+    private static Pattern pattern = Pattern.compile("[\\$\\s\\.\\,]");
     // String val;
     long money;
 
@@ -16,7 +16,7 @@ public class MoneyCount extends ValueCount implements Comparable<MoneyCount> {
         if (centChar == '.' || centChar == ',')
             val = val.substring(0, val.length() - 3);
         Matcher matcher = pattern.matcher(val);
-        money = Long.valueOf(matcher.replaceAll("")); //$NON-NLS-1$
+        money = Long.valueOf(matcher.replaceAll(""));
     }
 
     @Override

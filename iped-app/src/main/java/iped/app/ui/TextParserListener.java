@@ -38,7 +38,7 @@ public class TextParserListener implements PropertyChangeListener {
         // if(progressMonitor.isCanceled())
         // this.cancel(false);
 
-        if ("progress" == evt.getPropertyName()) { //$NON-NLS-1$
+        if ("progress" == evt.getPropertyName()) {
             SwingUtilities.invokeLater(new Runnable() {
                 public void run() {
                     fileParser.getProgressMonitor().setProgress((Long) evt.getNewValue());

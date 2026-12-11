@@ -61,7 +61,7 @@ public class ResultTableListener implements ListSelectionListener, MouseListener
     private static Logger logger = LoggerFactory.getLogger(ResultTableListener.class);
 
     private long lastKeyTime = -1;
-    private String lastKeyString = ""; //$NON-NLS-1$
+    private String lastKeyString = "";
     private Collator collator = Collator.getInstance();
 
     private Executor executor = Executors.newSingleThreadExecutor();
@@ -135,12 +135,12 @@ public class ResultTableListener implements ListSelectionListener, MouseListener
             if (docId != lastAppDoc && (!isMouseEvent || docId == lastTableDoc)) {
                 App.get().hitsTable.scrollRectToVisible(new Rectangle());
                 App.get().getTextViewer().textTable.scrollRectToVisible(new Rectangle());
-                App.get().hitsDock.setTitleText(Messages.getString("AppListener.NoHits")); //$NON-NLS-1$
-                App.get().subitemDock.setTitleText(Messages.getString("SubitemTableModel.Subitens")); //$NON-NLS-1$
-                App.get().duplicateDock.setTitleText(Messages.getString("DuplicatesTableModel.Duplicates")); //$NON-NLS-1$
-                App.get().parentDock.setTitleText(Messages.getString("ParentTableModel.ParentCount")); //$NON-NLS-1$
-                App.get().referencesDock.setTitleText(Messages.getString("ReferencesTab.Title")); //$NON-NLS-1$
-                App.get().referencedByDock.setTitleText(Messages.getString("ReferencedByTab.Title")); //$NON-NLS-1$
+                App.get().hitsDock.setTitleText(Messages.getString("AppListener.NoHits"));
+                App.get().subitemDock.setTitleText(Messages.getString("SubitemTableModel.Subitens"));
+                App.get().duplicateDock.setTitleText(Messages.getString("DuplicatesTableModel.Duplicates"));
+                App.get().parentDock.setTitleText(Messages.getString("ParentTableModel.ParentCount"));
+                App.get().referencesDock.setTitleText(Messages.getString("ReferencesTab.Title"));
+                App.get().referencedByDock.setTitleText(Messages.getString("ReferencedByTab.Title"));
 
                 lastTableDoc = docId;
                 FileProcessor parsingTask = new FileProcessor(docId, true);
@@ -280,7 +280,7 @@ public class ResultTableListener implements ListSelectionListener, MouseListener
 
     private ProgressDialog createProgressDialog() {
         ProgressDialog d = new ProgressDialog(App.get(), null, false, 200, Dialog.ModalityType.APPLICATION_MODAL);
-        d.setNote(Messages.getString("App.Wait")); //$NON-NLS-1$
+        d.setNote(Messages.getString("App.Wait"));
         return d;
     }
 
@@ -412,7 +412,7 @@ public class ResultTableListener implements ListSelectionListener, MouseListener
 
         long t = System.currentTimeMillis();
         if (t - lastKeyTime > 500)
-            lastKeyString = ""; //$NON-NLS-1$
+            lastKeyString = "";
 
         lastKeyTime = t;
         if (lastKeyString.length() != 1 || lastKeyString.charAt(0) != c)

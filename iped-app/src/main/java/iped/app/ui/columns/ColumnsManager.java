@@ -51,24 +51,24 @@ public class ColumnsManager implements Serializable, IColumnsManager {
     private static final File globalCols = getGlobalColsFile();
 
     public static final String[] groupNames = { Messages.getString("ColumnsManager.Basic"),
-            Messages.getString("ColumnsManager.HashDB"), Messages.getString("ColumnsManager.Advanced"), //$NON-NLS-2$ //$NON-NLS-2$
-            Messages.getString("ColumnsManager.Common"), // $NON-NLS-2$
-            Messages.getString("ColumnsManager.Communication"), Messages.getString("ColumnsManager.Audio"), //$NON-NLS-2$
-            Messages.getString("ColumnsManager.Image"), Messages.getString("ColumnsManager.Video"), //$NON-NLS-1$
-            Messages.getString("ColumnsManager.PDF"), Messages.getString("ColumnsManager.Office"), //$NON-NLS-1$ //$NON-NLS-2$
-            Messages.getString("ColumnsManager.HTML"), Messages.getString("ColumnsManager.Regex"), //$NON-NLS-1$ //$NON-NLS-2$
-            Messages.getString("ColumnsManager.Language"), Messages.getString("ColumnsManager.NamedEntity"), //$NON-NLS-1$ //$NON-NLS-2$
-            Messages.getString("ColumnsManager.PeerToPeer"), Messages.getString("ColumnsManager.UFED"), //$NON-NLS-1$ //$NON-NLS-2$
-            Messages.getString("ColumnsManager.WindowsEvt"), //$NON-NLS-1$ //$NON-NLS-2$
-            Messages.getString("ColumnsManager.Other"), Messages.getString("ColumnsManager.All") }; //$NON-NLS-1$ //$NON-NLS-2$
+            Messages.getString("ColumnsManager.HashDB"), Messages.getString("ColumnsManager.Advanced"),
+            Messages.getString("ColumnsManager.Common"),
+            Messages.getString("ColumnsManager.Communication"), Messages.getString("ColumnsManager.Audio"),
+            Messages.getString("ColumnsManager.Image"), Messages.getString("ColumnsManager.Video"),
+            Messages.getString("ColumnsManager.PDF"), Messages.getString("ColumnsManager.Office"),
+            Messages.getString("ColumnsManager.HTML"), Messages.getString("ColumnsManager.Regex"),
+            Messages.getString("ColumnsManager.Language"), Messages.getString("ColumnsManager.NamedEntity"),
+            Messages.getString("ColumnsManager.PeerToPeer"), Messages.getString("ColumnsManager.UFED"),
+            Messages.getString("ColumnsManager.WindowsEvt"),
+            Messages.getString("ColumnsManager.Other"), Messages.getString("ColumnsManager.All") };
 
     private static final File getGlobalColsFile() {
-        String name = "visibleCols"; //$NON-NLS-1$
+        String name = "visibleCols";
         String locale = LocaleResolver.getLocaleString();
-        if (locale != null && !locale.equals("pt-BR")) //$NON-NLS-1$
-            name += "-" + locale; //$NON-NLS-1$
-        name += ".dat"; //$NON-NLS-1$
-        return new File(System.getProperty("user.home") + "/.iped/" + name); //$NON-NLS-1$ //$NON-NLS-2$
+        if (locale != null && !locale.equals("pt-BR"))
+            name += "-" + locale;
+        name += ".dat";
+        return new File(System.getProperty("user.home") + "/.iped/" + name);
     }
 
 
@@ -223,7 +223,7 @@ public class ColumnsManager implements Serializable, IColumnsManager {
             }
         }
         if (!lastColsOk) {
-            LOGGER.info("Loading default columns"); //$NON-NLS-1$
+            LOGGER.info("Loading default columns");
             for (String col : defaultFields)
                 loadedFields.add(col);
             colState.visibleFields = (ArrayList<String>) loadedFields.clone();

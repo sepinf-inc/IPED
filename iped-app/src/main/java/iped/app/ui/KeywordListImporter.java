@@ -118,9 +118,9 @@ public class KeywordListImporter extends CancelableWorker {
         if (errors.size() > 0) {
             StringBuilder errorTerms = new StringBuilder();
             for (String s : errors) {
-                errorTerms.append("\n" + s); //$NON-NLS-1$
+                errorTerms.append("\n" + s);
             }
-            JOptionPane.showMessageDialog(null, Messages.getString("KeywordListImporter.SyntaxError") + errorTerms); //$NON-NLS-1$
+            JOptionPane.showMessageDialog(null, Messages.getString("KeywordListImporter.SyntaxError") + errorTerms);
         }
 
         JOptionPane.showMessageDialog(null, Messages.getString("KeywordListImporter.Msg.1") + " " + result.size() + " "

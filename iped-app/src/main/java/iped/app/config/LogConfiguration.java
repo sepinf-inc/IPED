@@ -22,7 +22,7 @@ public class LogConfiguration {
     File logFile;
     String rootPath;
     private PrintStream log, out, err;
-    private SimpleDateFormat df = new SimpleDateFormat("yyyy-MM-dd-HH-mm-ss"); //$NON-NLS-1$
+    private SimpleDateFormat df = new SimpleDateFormat("yyyy-MM-dd-HH-mm-ss");
 
     public LogConfiguration(String configPath, File log) {
         this.rootPath = configPath;
@@ -68,7 +68,7 @@ public class LogConfiguration {
     private boolean setConsoleLogFile(boolean createLogInTemp) {
         try {
             if (createLogInTemp)
-                logFile = File.createTempFile("IPED", ".log"); //$NON-NLS-1$ //$NON-NLS-2$
+                logFile = File.createTempFile("IPED", ".log");
 
             logFile.getParentFile().mkdirs();
             out = System.out;
@@ -107,14 +107,14 @@ public class LogConfiguration {
 
     public void configureLogParameters(boolean noLog) throws MalformedURLException {
 
-        System.setProperty("logFileDate", df.format(new Date())); //$NON-NLS-1$
-        System.setProperty("iped.logUser", getSanitizedUserName()); //$NON-NLS-1$
+        System.setProperty("logFileDate", df.format(new Date()));
+        System.setProperty("iped.logUser", getSanitizedUserName());
         File configFile = null;
         if (noLog)
-            configFile = new File(rootPath, "conf/Log4j2ConfigurationConsoleOnly.xml"); //$NON-NLS-1$
+            configFile = new File(rootPath, "conf/Log4j2ConfigurationConsoleOnly.xml");
         else {
-            configFile = new File(rootPath, "conf/Log4j2ConfigurationFile.xml"); //$NON-NLS-1$
-            System.setProperty("logFileNamePath", logFile.getPath()); //$NON-NLS-1$
+            configFile = new File(rootPath, "conf/Log4j2ConfigurationFile.xml");
+            System.setProperty("logFileNamePath", logFile.getPath());
         }
 
         // instala bridge para capturar logs gerados pelo java.util.logging
@@ -123,11 +123,11 @@ public class LogConfiguration {
 
         // instancia o logger
         if (configFile.exists()) {
-            System.setProperty("log4j.configurationFile", configFile.toURI().toURL().toString()); //$NON-NLS-1$
+            System.setProperty("log4j.configurationFile", configFile.toURI().toURL().toString());
             LogManager.getRootLogger();
         } else
             System.out.println(
-                    df.format(new Date()) + " Log4j2 configuration file not found: " + configFile.getAbsolutePath()); //$NON-NLS-1$
+                    df.format(new Date()) + " Log4j2 configuration file not found: " + configFile.getAbsolutePath());
 
         if (!noLog) {
             if (!setConsoleLogFile(false)) {
@@ -138,7 +138,7 @@ public class LogConfiguration {
     }
 
     private String getSanitizedUserName() {
-        return System.getProperty("user.name", "unknown_user").replaceAll("[\\t\\r\\n]", " "); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+        return System.getProperty("user.name", "unknown_user").replaceAll("[\\t\\r\\n]", " ");
     }
 
     public PrintStream getSystemOut() {

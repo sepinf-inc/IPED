@@ -42,7 +42,7 @@ public class TreeViewModel implements TreeModel {
 
     private Vector<TreeModelListener> treeModelListeners = new Vector<TreeModelListener>();
     private Node root;
-    private static String FIRST_STRING = "Texto para agilizar primeiro acesso ao método toString, chamado para todos os filhos, inclusive fora da janela de visualização da árvore"; //$NON-NLS-1$
+    private static String FIRST_STRING = "Texto para agilizar primeiro acesso ao método toString, chamado para todos os filhos, inclusive fora da janela de visualização da árvore";
 
     /*
      * private RowComparator getComparator1() { return new
@@ -121,10 +121,10 @@ public class TreeViewModel implements TreeModel {
             String parentId = doc.get(IndexItem.ID);
 
             String sourceUUID = doc.get(IndexItem.EVIDENCE_UUID);
-            String textQuery = IndexItem.PARENTID + ":" + parentId + " && " + IndexItem.EVIDENCE_UUID + ":" //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+            String textQuery = IndexItem.PARENTID + ":" + parentId + " && " + IndexItem.EVIDENCE_UUID + ":"
                     + sourceUUID;
 
-            textQuery = "(" + textQuery + ") && (" + IndexItem.ISDIR + ":true || " + IndexItem.HASCHILD + ":true)"; //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$
+            textQuery = "(" + textQuery + ") && (" + IndexItem.ISDIR + ":true || " + IndexItem.HASCHILD + ":true)";
 
             try {
                 IPEDSearcher task = new IPEDSearcher(App.get().appCase, textQuery);
@@ -145,9 +145,9 @@ public class TreeViewModel implements TreeModel {
     public TreeViewModel() {
         root = new Node(-1);
         root.doc = new Document();
-        root.doc.add(new StoredField(IndexItem.NAME, Messages.getString("TreeViewModel.RootName"))); //$NON-NLS-1$
+        root.doc.add(new StoredField(IndexItem.NAME, Messages.getString("TreeViewModel.RootName")));
         try {
-            IPEDSearcher task = new IPEDSearcher(App.get().appCase, IndexItem.ISROOT + ":true"); //$NON-NLS-1$
+            IPEDSearcher task = new IPEDSearcher(App.get().appCase, IndexItem.ISROOT + ":true");
             task.setTreeQuery(true);
             root.children = MultiSearchResult.get(task.multiSearch(), App.get().appCase);
             Integer[] array = ArrayUtils.toObject(root.children.getLuceneIds());

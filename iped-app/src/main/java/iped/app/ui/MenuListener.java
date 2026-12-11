@@ -71,7 +71,7 @@ public class MenuListener implements ActionListener {
 
     private static Logger LOGGER = LoggerFactory.getLogger(MenuListener.class);
 
-    static String CSV = ".csv"; //$NON-NLS-1$
+    static String CSV = ".csv";
     static JFileChooser fileChooserImportKeywords;
     static JCheckBox checkBookMarkList;
     static JCheckBox checkBookMarkWords;
@@ -151,7 +151,7 @@ public class MenuListener implements ActionListener {
 
         @Override
         public String getDescription() {
-            return "Comma Separated Values (" + CSV + ")"; //$NON-NLS-1$ //$NON-NLS-2$
+            return "Comma Separated Values (" + CSV + ")";
         }
 
     }
@@ -382,7 +382,7 @@ public class MenuListener implements ActionListener {
         } else if (e.getSource() == menu.similarDocs) {
             int selIdx = App.get().resultsTable.getSelectedRow();
             if (selIdx != -1) {
-                int percent = Integer.parseInt(JOptionPane.showInputDialog(Messages.getString("MenuListener.SimilarityLabel"), 70)); //$NON-NLS-1$
+                int percent = Integer.parseInt(JOptionPane.showInputDialog(Messages.getString("MenuListener.SimilarityLabel"), 70));
 
                 IItemId item = App.get().ipedResult.getItem(App.get().resultsTable.convertRowIndexToModel(selIdx));
                 App.get().similarDocumentFilterer.setPercent(percent);
@@ -396,7 +396,7 @@ public class MenuListener implements ActionListener {
             int selIdx = App.get().resultsTable.getSelectedRow();
             IItemId itemId = App.get().ipedResult.getItem(App.get().resultsTable.convertRowIndexToModel(selIdx));
             IItem item = App.get().appCase.getItemByItemId(itemId);
-            LOGGER.info("Externally Opening preview of " + item.getPath()); //$NON-NLS-1$
+            LOGGER.info("Externally Opening preview of " + item.getPath());
             if (item.getViewFile() != null) {
                 ExternalFileOpen.open(item.getViewFile());
             } else if (item.hasPreview()) {
@@ -455,7 +455,7 @@ public class MenuListener implements ActionListener {
                 int luceneId = App.get().appCase.getLuceneId(chatItemId);
                 new FileProcessor(luceneId, false).execute();
             } else {
-                JOptionPane.showMessageDialog(App.get(), Messages.getString("MenuListener.ChatNotFound")); //$NON-NLS-1$
+                JOptionPane.showMessageDialog(App.get(), Messages.getString("MenuListener.ChatNotFound"));
             }
         } else if (e.getSource() == menu.uiZoom) {
             String value = JOptionPane.showInputDialog(App.get(), Messages.getString("MenuListener.UiScaleDialog").replace("{}", UiScale.AUTO), UiScale.loadUserSetting());
@@ -532,7 +532,7 @@ public class MenuListener implements ActionListener {
         if (menu.isTreeMenu) {
             TreePath[] paths = App.get().tree.getSelectionPaths();
             if (paths == null || paths.length != 1) {
-                JOptionPane.showMessageDialog(null, Messages.getString("MenuListener.ExportTree.Warn")); //$NON-NLS-1$
+                JOptionPane.showMessageDialog(null, Messages.getString("MenuListener.ExportTree.Warn"));
                 return;
             }
             Node treeNode = (Node) paths[0].getLastPathComponent();

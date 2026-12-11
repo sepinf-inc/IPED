@@ -69,7 +69,7 @@ public class FilterManager implements ActionListener, ListSelectionListener {
     List<IResultSetFilterer> resultSetFilterers = new ArrayList<IResultSetFilterer>();
     LinkedHashMap<IFilterer, Boolean> filterers = new LinkedHashMap<IFilterer, Boolean>();
 
-    private static File userFilters = getGlobalFilterFile(); // $NON-NLS-1$ //$NON-NLS-2$
+    private static File userFilters = getGlobalFilterFile();
     private File defaultFilter;
 
     private UTF8Properties filters = new UTF8Properties();
@@ -80,12 +80,12 @@ public class FilterManager implements ActionListener, ListSelectionListener {
 
     JDialog dialog;
 
-    JLabel labFilters = new JLabel(Messages.getString("FilterManager.Filters")); //$NON-NLS-1$
-    JLabel labExpr = new JLabel(Messages.getString("FilterManager.Expresion")); //$NON-NLS-1$
+    JLabel labFilters = new JLabel(Messages.getString("FilterManager.Filters"));
+    JLabel labExpr = new JLabel(Messages.getString("FilterManager.Expresion"));
 
-    JButton butSave = new JButton(Messages.getString("FilterManager.Save")); //$NON-NLS-1$
-    JButton butNew = new JButton(Messages.getString("FilterManager.New")); //$NON-NLS-1$
-    JButton butDelete = new JButton(Messages.getString("FilterManager.Delete")); //$NON-NLS-1$
+    JButton butSave = new JButton(Messages.getString("FilterManager.Save"));
+    JButton butNew = new JButton(Messages.getString("FilterManager.New"));
+    JButton butDelete = new JButton(Messages.getString("FilterManager.Delete"));
 
     DefaultListModel<String> listModel = new DefaultListModel<String>();
     JList<String> list = new JList<String>(listModel);
@@ -97,12 +97,12 @@ public class FilterManager implements ActionListener, ListSelectionListener {
     private ComboFilterer cf;
 
     private static final File getGlobalFilterFile() {
-        String name = "ipedFilters"; //$NON-NLS-1$
+        String name = "ipedFilters";
         String locale = LocaleResolver.getLocaleString();
-        if (locale != null && !locale.equals("pt-BR")) //$NON-NLS-1$
-            name += "-" + locale; //$NON-NLS-1$
-        name += ".txt"; //$NON-NLS-1$
-        return new File(System.getProperty("user.home") + "/.iped/" + name); //$NON-NLS-1$ //$NON-NLS-2$
+        if (locale != null && !locale.equals("pt-BR"))
+            name += "-" + locale;
+        name += ".txt";
+        return new File(System.getProperty("user.home") + "/.iped/" + name);
     }
 
     private static class FilterComparator implements Comparator<String> {
@@ -119,7 +119,7 @@ public class FilterManager implements ActionListener, ListSelectionListener {
             }
 
             if (defaultFilter == null) {
-                defaultFilter = new File(App.get().appCase.getAtomicSourceBySourceId(0).getModuleDir(), "conf/DefaultFilters.txt"); //$NON-NLS-1$
+                defaultFilter = new File(App.get().appCase.getAtomicSourceBySourceId(0).getModuleDir(), "conf/DefaultFilters.txt");
             }
             filters.load(defaultFilter);
 
@@ -222,16 +222,16 @@ public class FilterManager implements ActionListener, ListSelectionListener {
     private void createDialog() {
         dialog = new JDialog(App.get());
         dialog.setLayout(null);
-        dialog.setTitle(Messages.getString("FilterManager.Title")); //$NON-NLS-1$
+        dialog.setTitle(Messages.getString("FilterManager.Title"));
         dialog.setBounds(0, 0, 680, 450);
 
         expression.setLineWrap(true);
         list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 
-        expression.setToolTipText(Messages.getString("FilterManager.Expression.Tip")); //$NON-NLS-1$
-        butNew.setToolTipText(Messages.getString("FilterManager.New.Tip")); //$NON-NLS-1$
-        butSave.setToolTipText(Messages.getString("FilterManager.Save.Tip")); //$NON-NLS-1$
-        butDelete.setToolTipText(Messages.getString("FilterManager.Del.Tip")); //$NON-NLS-1$
+        expression.setToolTipText(Messages.getString("FilterManager.Expression.Tip"));
+        butNew.setToolTipText(Messages.getString("FilterManager.New.Tip"));
+        butSave.setToolTipText(Messages.getString("FilterManager.Save.Tip"));
+        butDelete.setToolTipText(Messages.getString("FilterManager.Del.Tip"));
 
         Dimension butSize = new Dimension(85, 30);
         butNew.setPreferredSize(butSize);
@@ -293,7 +293,7 @@ public class FilterManager implements ActionListener, ListSelectionListener {
     @Override
     public void actionPerformed(ActionEvent e) {
         if (e.getSource() == butNew) {
-            String newLabel = JOptionPane.showInputDialog(dialog, Messages.getString("FilterManager.NewName"), //$NON-NLS-1$
+            String newLabel = JOptionPane.showInputDialog(dialog, Messages.getString("FilterManager.NewName"),
                     list.getSelectedValue());
             if (newLabel != null && !(newLabel = newLabel.trim()).isEmpty() && !listModel.contains(newLabel)) {
                 String filter = localizationMap.getOrDefault(newLabel, newLabel);

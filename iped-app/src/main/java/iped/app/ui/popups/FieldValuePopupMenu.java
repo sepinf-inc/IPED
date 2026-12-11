@@ -55,7 +55,7 @@ public class FieldValuePopupMenu extends JPopupMenu implements ActionListener {
     private TableHeaderFilterManager fm;
     MetadataSearchable ms = null;
 
-    private SimpleDateFormat df = new SimpleDateFormat(Messages.getString("ResultTableModel.DateFormat")); //$NON-NLS-1$
+    private SimpleDateFormat df = new SimpleDateFormat(Messages.getString("ResultTableModel.DateFormat"));
     private JMenuItem filterContains;
     private JMenuItem filterNotContains;
     private JMenuItem filterEmpty;
