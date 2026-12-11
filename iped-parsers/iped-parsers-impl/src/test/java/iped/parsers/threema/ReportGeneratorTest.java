@@ -57,7 +57,7 @@ public class ReportGeneratorTest {
     @Test
     public void testTemplateVariablesAreReplaced() {
         String html = generateHtml("Group", "text");
-        for (String key : new String[] { "id", "title", "avatar", "css", "javascript", "messages" }) {
+        for (String key : new String[] { "id", "title", "avatar", "css", "javascript", "messages", "favicon" }) {
             assertFalse(key, html.contains("${" + key + "}"));
         }
     }

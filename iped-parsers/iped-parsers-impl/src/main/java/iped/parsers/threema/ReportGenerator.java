@@ -30,6 +30,7 @@ public class ReportGenerator {
     private static final String template = Util.readResourceAsString("threema-html-template.txt");
     private static final String css = Util.readResourceAsString("css/threema.css");
     private static final String js = Util.readResourceAsString("js/threema.js");
+    private static final String favicon = Util.getImageResourceAsEmbedded("img/threema.png");
     private boolean firstFragment = true;
     private int currentMsg = 0;
     private static final String locationIcon = "<img class=\"location\"/>";
@@ -501,6 +502,8 @@ public class ReportGenerator {
                     return js;
                 case "css":
                     return css;
+                case "favicon":
+                    return favicon;
             }
             return null;
         });
