@@ -720,6 +720,36 @@ div:target {
 	font-size:small;
 }
 
+#conversation .previousVersions {
+	clear:both;
+	margin-top:6px;
+	padding-top:4px;
+	border-top:1px dashed rgba(0,0,0,0.25);
+	font-size:small;
+}
+
+#conversation .previousVersionsTitle {
+	color:#ff0000;
+	font-style:italic;
+}
+
+#conversation .previousVersion {
+	display:flex;
+	margin-top:4px;
+	padding:3px 6px;
+	border-left:3px solid #ff0000;
+	border-radius:3px;
+	background-color:rgba(0,0,0,0.06);
+	color:#404040;
+}
+
+#conversation .previousVersionNumber {
+	flex:none;
+	margin-right:6px;
+	color:#ff0000;
+	font-weight:bold;
+}
+
 #conversation .outside {
 	color:#0000ff;
 	float:left;

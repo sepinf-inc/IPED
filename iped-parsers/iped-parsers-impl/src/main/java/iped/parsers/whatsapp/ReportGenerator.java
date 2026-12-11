@@ -1301,9 +1301,20 @@ public class ReportGenerator {
                 out.print("<div class=\"edit\"></div>");
             }
         }
-        out.println("</span>"); //$NON-NLS-1$
+        out.println("</span>");
+        if (!message.getPreviousVersions().isEmpty()) {
+            // one box per version, numbered from the oldest one found
+            out.println("<div class=\"previousVersions\">");
+            out.println("<span class=\"previousVersionsTitle\">" + Messages.getString("WhatsAppReport.PreviousVersionsRecovered") + "</span>");
+            int number = 1;
+            for (String previous : message.getPreviousVersions()) {
+                out.println("<div class=\"previousVersion\"><span class=\"previousVersionNumber\">" + number++ + "</span><span>"
+                        + format(previous) + "</span></div>");
+            }
+            out.println("</div>");
+        }
         if (message.isDeleted()) {
-            out.println("<br><span class=\"recovered\">"); //$NON-NLS-1$
+            out.println("<br><span class=\"recovered\">");
             out.println("<i>" + Messages.getString("WhatsAppReport.MessageDeletedRecovered") + "</i>"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
             out.println("<div class=\"deletedIcon\"></div>"); //$NON-NLS-1$
             out.println("</span>"); //$NON-NLS-1$

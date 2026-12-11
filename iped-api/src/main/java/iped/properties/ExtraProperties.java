@@ -90,6 +90,8 @@ public class ExtraProperties {
     public static final Property COMMUNICATION_SYSTEM_MESSAGE = Property.internalBoolean(COMMUNICATION_PREFIX + "isSystemMessage");
     public static final Property COMMUNICATION_IS_EDITED = Property.internalBoolean(COMMUNICATION_PREFIX + "isEdited");
     public static final Property COMMUNICATION_EDIT_DATE = Property.internalDate(COMMUNICATION_PREFIX + "editDate");
+    // Texts of an edited message before its edits, when they can be recovered
+    public static final String COMMUNICATION_PREVIOUS_VERSIONS = COMMUNICATION_PREFIX + "previousVersions";
 
 
     public static final String MESSAGE_BODY = MESSAGE_PREFIX + "Body"; //$NON-NLS-1$

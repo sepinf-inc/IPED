@@ -91,6 +91,7 @@ public class Message implements Comparable<Message> {
     private String uiElements;
     private MessageProduct product;
     private Date editTimeStamp;
+    private List<String> previousVersions;
     private String address;
     private EventData eventData;
 
@@ -718,6 +719,20 @@ public class Message implements Comparable<Message> {
 
     public Date getEditTimeStamp() {
         return editTimeStamp;
+    }
+
+    /** Texts the message had before being edited, recovered from old copies of its record. */
+    public List<String> getPreviousVersions() {
+        return previousVersions == null ? Collections.emptyList() : previousVersions;
+    }
+
+    public void addPreviousVersion(String text) {
+        if (previousVersions == null) {
+            previousVersions = new ArrayList<>();
+        }
+        if (!previousVersions.contains(text)) {
+            previousVersions.add(text);
+        }
     }
 
     public void setEditTimeStamp(Date editTimeStamp) {
