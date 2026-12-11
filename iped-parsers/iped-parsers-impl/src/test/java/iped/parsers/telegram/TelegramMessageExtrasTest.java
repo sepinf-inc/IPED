@@ -42,6 +42,7 @@ public class TelegramMessageExtrasTest {
 
     private static final long OWNER = 10;
     private static final long FRIEND = 20;
+    private static final long STRANGER = 30;
     private static final long CUSTOM_EMOJI = 5000000000000000001L;
 
     private File dbFile;
@@ -59,7 +60,9 @@ public class TelegramMessageExtrasTest {
             st.execute("CREATE TABLE media_v4(mid INTEGER, uid INTEGER, type INTEGER, data BLOB, PRIMARY KEY(mid, uid, type))");
         }
         insert("INSERT INTO users(uid, name, data) VALUES(?, 'owner', ?)", OWNER, "id=" + OWNER + ";name=Owner;self=true");
-        insert("INSERT INTO users(uid, name, data) VALUES(?, 'friend', ?)", FRIEND, "id=" + FRIEND + ";name=Friend");
+        insert("INSERT INTO users(uid, name, data) VALUES(?, 'friend', ?)", FRIEND, "id=" + FRIEND + ";name=Friend;photo=friend_1");
+        // user with a photo, but without chat and phone
+        insert("INSERT INTO users(uid, name, data) VALUES(?, 'stranger', ?)", STRANGER, "id=" + STRANGER + ";name=Stranger;photo=stranger_1");
         try (Statement st = conn.createStatement()) {
             // the peer read the outgoing messages up to id 3
             st.execute("INSERT INTO dialogs(did, date, outbox_max) VALUES(" + FRIEND + ", 1700000000, 3)");
@@ -217,6 +220,31 @@ public class TelegramMessageExtrasTest {
     }
 
     @Test
+    public void testAvatar() throws Exception {
+        List<String> searched = new ArrayList<>();
+        Extractor e = new Extractor(conn, new FakeDecoder()) {
+            @Override
+            protected void searchAvatar(Contact contact, List<PhotoData> photos) {
+                searched.add(photos.get(0).getName());
+                contact.setAvatar(new byte[] { 1 });
+            }
+        };
+        e.extractContacts();
+
+        // the avatar is loaded with the contacts, before the contact items are created
+        assertNotNull(e.getContact(FRIEND).getAvatar());
+        // no photo
+        assertNull(e.getContact(OWNER).getAvatar());
+        // not searched: the user has no chat and is not in the contact list
+        assertNull(e.getContact(STRANGER).getAvatar());
+
+        e.extractChatList();
+        Chat chat = e.extractMessages();
+        assertNotNull(chat.getC().getAvatar());
+        assertEquals(Collections.singletonList("friend_1"), searched);
+    }
+
+    @Test
     public void testReport() throws Exception {
         Chat chat = extractChat();
         String html = new String(new ReportGenerator(null).generateNextChatHtml(chat), StandardCharsets.UTF_8);
@@ -300,7 +328,21 @@ public class TelegramMessageExtrasTest {
 
         @Override
         public List<PhotoData> getPhotoData() {
-            return Collections.emptyList();
+            String name = fields.get("photo");
+            if (name == null) {
+                return Collections.emptyList();
+            }
+            return Collections.singletonList(new PhotoData() {
+                @Override
+                public String getName() {
+                    return name;
+                }
+
+                @Override
+                public long getSize() {
+                    return 0;
+                }
+            });
         }
 
         @Override
