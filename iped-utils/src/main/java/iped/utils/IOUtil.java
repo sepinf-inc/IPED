@@ -136,21 +136,21 @@ public class IOUtil {
     public static String getValidFilename(String filename, int maxLength) {
         filename = filename.trim();
 
-        String invalidChars = "\\/:;*?\"<>|"; //$NON-NLS-1$
+        String invalidChars = "\\/:;*?\"<>|";
         char[] chars = filename.toCharArray();
         for (int i = 0; i < chars.length; i++) {
             if ((invalidChars.indexOf(chars[i]) >= 0) || (chars[i] < '\u0020')) {
-                filename = filename.replace(chars[i] + "", " "); //$NON-NLS-1$ //$NON-NLS-2$
+                filename = filename.replace(chars[i] + "", " ");
             }
         }
 
-        String[] invalidNames = { "CON", "PRN", "AUX", "NUL", //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$
-                "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9", //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$ //$NON-NLS-5$ //$NON-NLS-6$ //$NON-NLS-7$ //$NON-NLS-8$ //$NON-NLS-9$
-                "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9" }; //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$ //$NON-NLS-5$ //$NON-NLS-6$ //$NON-NLS-7$ //$NON-NLS-8$ //$NON-NLS-9$
+        String[] invalidNames = { "CON", "PRN", "AUX", "NUL",
+                "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+                "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9" };
 
         for (String name : invalidNames) {
-            if (filename.equalsIgnoreCase(name) || filename.toUpperCase().startsWith(name + ".")) { //$NON-NLS-1$
-                filename = "1" + filename; //$NON-NLS-1$
+            if (filename.equalsIgnoreCase(name) || filename.toUpperCase().startsWith(name + ".")) {
+                filename = "1" + filename;
             }
         }
 
@@ -183,11 +183,11 @@ public class IOUtil {
         String msg = e.getMessage();
         if (msg != null) {
             msg = msg.toLowerCase();
-            if (msg.startsWith("espaço insuficiente no disco") || //$NON-NLS-1$
-                    msg.startsWith("não há espaço disponível no dispositivo") || //$NON-NLS-1$
-                    msg.startsWith("there is not enough space") || //$NON-NLS-1$
-                    msg.startsWith("not enough space") || //$NON-NLS-1$
-                    msg.startsWith("no space left on")) //$NON-NLS-1$
+            if (msg.startsWith("espaço insuficiente no disco") ||
+                    msg.startsWith("não há espaço disponível no dispositivo") ||
+                    msg.startsWith("there is not enough space") ||
+                    msg.startsWith("not enough space") ||
+                    msg.startsWith("no space left on"))
                 return true;
         }
         return false;
@@ -196,7 +196,7 @@ public class IOUtil {
     public static boolean canCreateFile(File dir) {
 
         try {
-            File test = File.createTempFile("writeTest", null, dir); //$NON-NLS-1$
+            File test = File.createTempFile("writeTest", null, dir);
             test.deleteOnExit();
             test.delete();
             return true;
@@ -316,7 +316,7 @@ public class IOUtil {
             }
             if (file.exists()) {
                 if (logError) {
-                    LoggerFactory.getLogger(IOUtil.class).info("Delete failed on '" + file.getPath() + "' " + e.toString()); //$NON-NLS-1$ //$NON-NLS-2$
+                    LoggerFactory.getLogger(IOUtil.class).info("Delete failed on '" + file.getPath() + "' " + e.toString());
                 } else {
                     throw e;
                 }
@@ -354,7 +354,7 @@ public class IOUtil {
         out.close();
         if (len != -1)
             if (!destino.delete())
-                throw new IOException("Fail to delete " + destino.getPath()); //$NON-NLS-1$
+                throw new IOException("Fail to delete " + destino.getPath());
     }
 
     public static void copyInputToOutputStream(InputStream in, OutputStream out) throws IOException {
@@ -612,7 +612,7 @@ public class IOUtil {
 
     public static void copyDirectory(File source, File dest, boolean recursive) throws IOException {
         if (!dest.exists() && !dest.mkdirs()) {
-            throw new IOException("Fail to create folder " + dest.getAbsolutePath()); //$NON-NLS-1$
+            throw new IOException("Fail to create folder " + dest.getAbsolutePath());
         }
         String[] subdir = source.list();
         if (subdir == null) {

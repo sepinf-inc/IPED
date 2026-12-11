@@ -166,7 +166,7 @@ public class RandomFilterInputStream extends FilterInputStream {
 
     @Override
     public void reset() throws IOException {
-        throw new IOException("Mark/Reset not supported"); //$NON-NLS-1$
+        throw new IOException("Mark/Reset not supported");
     }
 
 }

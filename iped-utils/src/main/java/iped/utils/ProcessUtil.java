@@ -42,7 +42,7 @@ public class ProcessUtil {
 
     @Deprecated
     public static int getPidWin(int port) {
-        String[] command = { "netstat", "-on" }; //$NON-NLS-1$ //$NON-NLS-2$
+        String[] command = { "netstat", "-on" };
         try {
             Process netstat = Runtime.getRuntime().exec(command);
 
@@ -52,14 +52,14 @@ public class ProcessUtil {
             for (int n = reader.read(buffer); n != -1; n = reader.read(buffer))
                 conectionList.append(buffer, 0, n);
             reader.close();
-            String[] conections = conectionList.toString().split("\n"); //$NON-NLS-1$
+            String[] conections = conectionList.toString().split("\n");
             int portIdx = 10000;
             String pid = null;
             for (String conection : conections) {
-                int idx = conection.indexOf(":" + port); //$NON-NLS-1$
+                int idx = conection.indexOf(":" + port);
                 if (idx == -1 || idx > portIdx)
                     continue;
-                String state = "ESTABLISHED"; //$NON-NLS-1$
+                String state = "ESTABLISHED";
                 int stateIdx = conection.indexOf(state);
                 if (stateIdx == -1)
                     continue;
@@ -79,7 +79,7 @@ public class ProcessUtil {
 
     @Deprecated
     public static int getPidLinux(int port) {
-        String[] command = { "netstat", "-anp" }; //$NON-NLS-1$ //$NON-NLS-2$
+        String[] command = { "netstat", "-anp" };
         try {
             Process netstat = Runtime.getRuntime().exec(command);
 
@@ -89,11 +89,11 @@ public class ProcessUtil {
             for (int n = reader.read(buffer); n != -1; n = reader.read(buffer))
                 conectionList.append(buffer, 0, n);
             reader.close();
-            String[] conections = conectionList.toString().split("\n"); //$NON-NLS-1$
+            String[] conections = conectionList.toString().split("\n");
             String pid = null;
             for (String conection : conections) {
-                if (conection.contains(":" + port) && conection.contains("/soffice.bin")) { //$NON-NLS-1$ //$NON-NLS-2$
-                    int idx = conection.indexOf("/soffice.bin"); //$NON-NLS-1$
+                if (conection.contains(":" + port) && conection.contains("/soffice.bin")) {
+                    int idx = conection.indexOf("/soffice.bin");
                     int idx2 = idx;
                     while (Character.isDigit(conection.charAt(--idx2)))
                         ;
@@ -111,7 +111,7 @@ public class ProcessUtil {
 
     @Deprecated
     public static int getPid(int port) {
-        if (System.getProperty("os.name").startsWith("Windows")) //$NON-NLS-1$ //$NON-NLS-2$
+        if (System.getProperty("os.name").startsWith("Windows"))
             return getPidWin(port);
         else
             return getPidLinux(port);
@@ -124,16 +124,16 @@ public class ProcessUtil {
         if (pid == 0)
             return;
 
-        String[] command = { "taskkill", "/F", "/T", "/PID", Integer.toString(pid) }; //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$
-        if (System.getProperty("os.name").startsWith("Linux")) { //$NON-NLS-1$ //$NON-NLS-2$
-            String[] cmd = { "kill", "-9", Integer.toString(pid) }; //$NON-NLS-1$ //$NON-NLS-2$
+        String[] command = { "taskkill", "/F", "/T", "/PID", Integer.toString(pid) };
+        if (System.getProperty("os.name").startsWith("Linux")) {
+            String[] cmd = { "kill", "-9", Integer.toString(pid) };
             command = cmd;
         }
 
         try {
             Process killer = Runtime.getRuntime().exec(command);
             int result = killer.waitFor();
-            System.out.println("Killed pid " + pid + " exitValue: " + result); //$NON-NLS-1$ //$NON-NLS-2$
+            System.out.println("Killed pid " + pid + " exitValue: " + result);
 
         } catch (IOException e1) {
             e1.printStackTrace();
@@ -143,7 +143,7 @@ public class ProcessUtil {
     }
 
     private static int getPidWin(String name, String arg) {
-        String[] command = { "wmic", "process", "where", "caption=\"" + name + "\"", "get", //$NON-NLS-1$ //$NON-NLS-2$
+        String[] command = { "wmic", "process", "where", "caption=\"" + name + "\"", "get",
                 "name,commandline,processid" };
         try {
             Process netstat = Runtime.getRuntime().exec(command);
@@ -154,7 +154,7 @@ public class ProcessUtil {
             for (int n = reader.read(buffer); n != -1; n = reader.read(buffer))
                 conectionList.append(buffer, 0, n);
             reader.close();
-            String[] conections = conectionList.toString().split("\n"); //$NON-NLS-1$
+            String[] conections = conectionList.toString().split("\n");
             String pid = null;
             for (String conection : conections) {
                 if (conection.contains(name) && conection.contains(arg)) {
@@ -172,7 +172,7 @@ public class ProcessUtil {
     }
 
     private static int getPidLinux(String name, String arg) {
-        String[] command = { "ps", "ax" }; //$NON-NLS-1$ //$NON-NLS-2$
+        String[] command = { "ps", "ax" };
         try {
             Process netstat = Runtime.getRuntime().exec(command);
 
@@ -182,7 +182,7 @@ public class ProcessUtil {
             for (int n = reader.read(buffer); n != -1; n = reader.read(buffer))
                 conectionList.append(buffer, 0, n);
             reader.close();
-            String[] conections = conectionList.toString().split("\n"); //$NON-NLS-1$
+            String[] conections = conectionList.toString().split("\n");
             String pid = null;
             for (String conection : conections) {
                 if (conection.contains(name) && conection.contains(arg)) {
@@ -199,7 +199,7 @@ public class ProcessUtil {
     }
 
     private static int getPid(String name, String arg) {
-        if (System.getProperty("os.name").toLowerCase().startsWith("windows")) //$NON-NLS-1$ //$NON-NLS-2$
+        if (System.getProperty("os.name").toLowerCase().startsWith("windows"))
             return getPidWin(name, arg);
         else
             return getPidLinux(name, arg);
@@ -212,16 +212,16 @@ public class ProcessUtil {
             return;
         }
 
-        String[] command = { "taskkill", "/F", "/T", "/PID", Integer.toString(pid) }; //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$
-        if (!System.getProperty("os.name").startsWith("Windows")) { //$NON-NLS-1$ //$NON-NLS-2$
-            String[] cmd = { "kill", "-9", Integer.toString(pid) }; //$NON-NLS-1$ //$NON-NLS-2$
+        String[] command = { "taskkill", "/F", "/T", "/PID", Integer.toString(pid) };
+        if (!System.getProperty("os.name").startsWith("Windows")) {
+            String[] cmd = { "kill", "-9", Integer.toString(pid) };
             command = cmd;
         }
 
         try {
             Process killer = Runtime.getRuntime().exec(command);
             int result = killer.waitFor();
-            System.out.println("Killed pid " + pid + " exitValue: " + result); //$NON-NLS-1$ //$NON-NLS-2$
+            System.out.println("Killed pid " + pid + " exitValue: " + result);
 
         } catch (IOException e1) {
             e1.printStackTrace();

@@ -27,35 +27,35 @@ import org.slf4j.LoggerFactory;
 public class ExternalImageConverter implements Closeable {
     private static Logger logger = LoggerFactory.getLogger(ExternalImageConverter.class);
 
-    private static final String prefix = "extImgConv."; //$NON-NLS-1$
+    private static final String prefix = "extImgConv.";
 
-    public static final String enabledProp = prefix + "enabled"; //$NON-NLS-1$
-    public static final String useGMProp = prefix + "useGM"; //$NON-NLS-1$
-    public static final String winToolPathPrefixProp = prefix + "winToolPathPrefix"; //$NON-NLS-1$
-    public static final String lowDensityProp = prefix + "lowDensity"; //$NON-NLS-1$
-    public static final String highDensityProp = prefix + "highDensity"; //$NON-NLS-1$
-    public static final String magickAreaLimitProp = prefix + "magickAreaLimit"; //$NON-NLS-1$
-    public static final String minTimeoutProp = prefix + "minTimeout"; //$NON-NLS-1$
-    public static final String timeoutPerMBProp = prefix + "timeoutPerMB"; //$NON-NLS-1$
-    public static final String tmpDirProp = prefix + "tmpDir"; //$NON-NLS-1$
+    public static final String enabledProp = prefix + "enabled";
+    public static final String useGMProp = prefix + "useGM";
+    public static final String winToolPathPrefixProp = prefix + "winToolPathPrefix";
+    public static final String lowDensityProp = prefix + "lowDensity";
+    public static final String highDensityProp = prefix + "highDensity";
+    public static final String magickAreaLimitProp = prefix + "magickAreaLimit";
+    public static final String minTimeoutProp = prefix + "minTimeout";
+    public static final String timeoutPerMBProp = prefix + "timeoutPerMB";
+    public static final String tmpDirProp = prefix + "tmpDir";
 
-    private static final String SAMPLE_GEOMETRY = "SAMPLE_GEOMETRY"; //$NON-NLS-1$
-    private static final String RESIZE_GEOMETRY = "RESIZE_GEOMETRY"; //$NON-NLS-1$
-    private static final String THREAD = "thread"; //$NON-NLS-1$
-    private static final String NUM_THREADS = "numThreads"; //$NON-NLS-1$
-    private static final String IM_TEMP_PATH = "MAGICK_TEMPORARY_PATH"; //$NON-NLS-1$
-    private static final String GM_TEMP_PATH = "MAGICK_TMPDIR"; //$NON-NLS-1$
-    private static final String MAGICK_AREA_LIMIT = "MAGICK_AREA_LIMIT"; //$NON-NLS-1$
-    private static final String MAGICK_CONFIGURE_PATH = "MAGICK_CONFIGURE_PATH"; //$NON-NLS-1$
-    private static final String DENSITY = "DENSITY"; //$NON-NLS-1$
-    private static final String INPUT = "INPUT"; //$NON-NLS-1$
+    private static final String SAMPLE_GEOMETRY = "SAMPLE_GEOMETRY";
+    private static final String RESIZE_GEOMETRY = "RESIZE_GEOMETRY";
+    private static final String THREAD = "thread";
+    private static final String NUM_THREADS = "numThreads";
+    private static final String IM_TEMP_PATH = "MAGICK_TEMPORARY_PATH";
+    private static final String GM_TEMP_PATH = "MAGICK_TMPDIR";
+    private static final String MAGICK_AREA_LIMIT = "MAGICK_AREA_LIMIT";
+    private static final String MAGICK_CONFIGURE_PATH = "MAGICK_CONFIGURE_PATH";
+    private static final String DENSITY = "DENSITY";
+    private static final String INPUT = "INPUT";
 
     private static boolean commandAdjusted = false;
 
     private static final int sampleFactor = 2;
 
-    private static String[] CMD = { "magick", "convert", "-limit", THREAD, NUM_THREADS, "-density", DENSITY, "-sample", //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$ //$NON-NLS-5$
-            SAMPLE_GEOMETRY, "-resize", RESIZE_GEOMETRY, INPUT, "png:-" }; //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+    private static String[] CMD = { "magick", "convert", "-limit", THREAD, NUM_THREADS, "-density", DENSITY, "-sample",
+            SAMPLE_GEOMETRY, "-resize", RESIZE_GEOMETRY, INPUT, "png:-" };
 
     private final String winToolPathPrefix;
     private final String toolPath;
@@ -98,18 +98,18 @@ public class ExternalImageConverter implements Closeable {
         this.executorService = executorService;
         this.ownsExecutor = ownsExecutor;
 
-        enabled = Boolean.valueOf(System.getProperty(enabledProp, "false").trim()); //$NON-NLS-1$
-        useGM = Boolean.valueOf(System.getProperty(useGMProp, "false").trim()); //$NON-NLS-1$
-        winToolPathPrefix = System.getProperty(winToolPathPrefixProp, "").trim(); //$NON-NLS-1$
-        lowDensity = Integer.parseInt(System.getProperty(lowDensityProp, "96").trim()); //$NON-NLS-1$
-        highDensity = Integer.parseInt(System.getProperty(highDensityProp, "250").trim()); //$NON-NLS-1$
-        magickAreaLimit = System.getProperty(magickAreaLimitProp, "32").trim() + "MP"; //$NON-NLS-1$  //$NON-NLS-2$
-        minTimeout = Integer.parseInt(System.getProperty(minTimeoutProp, "20").trim()); //$NON-NLS-1$
-        timeoutPerMB = Integer.parseInt(System.getProperty(timeoutPerMBProp, "2").trim()); //$NON-NLS-1$
-        tmpDir = new File(System.getProperty(tmpDirProp, System.getProperty("java.io.tmpdir"))); //$NON-NLS-1$
-        toolPath = winToolPathPrefix.isEmpty() ? "" //$NON-NLS-1$
-                : winToolPathPrefix + File.separatorChar + "tools" //$NON-NLS-1$
-                        + File.separatorChar + (useGM ? "graphicsmagick" : "imagemagick"); //$NON-NLS-1$ //$NON-NLS-2$
+        enabled = Boolean.valueOf(System.getProperty(enabledProp, "false").trim());
+        useGM = Boolean.valueOf(System.getProperty(useGMProp, "false").trim());
+        winToolPathPrefix = System.getProperty(winToolPathPrefixProp, "").trim();
+        lowDensity = Integer.parseInt(System.getProperty(lowDensityProp, "96").trim());
+        highDensity = Integer.parseInt(System.getProperty(highDensityProp, "250").trim());
+        magickAreaLimit = System.getProperty(magickAreaLimitProp, "32").trim() + "MP";
+        minTimeout = Integer.parseInt(System.getProperty(minTimeoutProp, "20").trim());
+        timeoutPerMB = Integer.parseInt(System.getProperty(timeoutPerMBProp, "2").trim());
+        tmpDir = new File(System.getProperty(tmpDirProp, System.getProperty("java.io.tmpdir")));
+        toolPath = winToolPathPrefix.isEmpty() ? ""
+                : winToolPathPrefix + File.separatorChar + "tools"
+                        + File.separatorChar + (useGM ? "graphicsmagick" : "imagemagick");
 
         adjustCommand(toolPath, useGM);
     }
@@ -277,8 +277,8 @@ public class ExternalImageConverter implements Closeable {
         try {
             p = pb.start();
         } catch (IOException e) {
-            logger.error("Error executing " + (useGM ? "graphicsMagick" : "imageMagick") + ". " //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-                    + "Check if it is installed and if its path is configured!"); //$NON-NLS-1$
+            logger.error("Error executing " + (useGM ? "graphicsMagick" : "imageMagick") + ". "
+                    + "Check if it is installed and if its path is configured!");
             logger.warn("", e);
         }
         BufferedImage result = null;
@@ -303,7 +303,7 @@ public class ExternalImageConverter implements Closeable {
                         throw te;
                     }
                 } else {
-                    logger.warn("Timeout converting image to PNG, elapsed {} s.", timeout); //$NON-NLS-1$
+                    logger.warn("Timeout converting image to PNG, elapsed {} s.", timeout);
                 }
             } catch (ExecutionException e) {
                 throw new RuntimeException(e);
