@@ -665,6 +665,29 @@
         <glob pattern="*.imm"/>
     </mime-type>
 
+    <mime-type type="message/rfc822">
+        <!-- Tika 4 requires one of the headers it knows at the start of the message: messages starting
+             with another one, like Return-Receipt-To, were detected as their body (e.g. text/html).
+             Any header at the start and three known headers in the first 1 KB, as Tika 2 did. -->
+        <magic priority="45">
+            <match value="[A-Za-z][A-Za-z0-9-]{1,40}:" type="regex" offset="0">
+                <match minShouldMatch="3">
+                    <match value="\nContent-Type:" type="string" offset="0:1024"/>
+                    <match value="\nDate:" type="string" offset="0:1024"/>
+                    <match value="\nDelivered-To:" type="string" offset="0:1024"/>
+                    <match value="\nFrom:" type="string" offset="0:1024"/>
+                    <match value="\nMessage-ID:" type="string" offset="0:1024"/>
+                    <match value="\nMIME-Version:" type="string" offset="0:1024"/>
+                    <match value="\nReceived:" type="string" offset="0:1024"/>
+                    <match value="\nReturn-Path:" type="string" offset="0:1024"/>
+                    <match value="\nSubject:" type="string" offset="0:1024"/>
+                    <match value="\nTo:" type="string" offset="0:1024"/>
+                    <match value="\nX-Mailer:" type="string" offset="0:1024"/>
+                </match>
+            </match>
+        </magic>
+    </mime-type>
+
     <mime-type type="message/rfc822-partial">
         <sub-class-of type="message/rfc822"/>
         <glob pattern="*.partial.emlx"/>
