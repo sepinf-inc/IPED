@@ -185,7 +185,7 @@ public class StandardParser extends CompositeParser {
     public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
 
-        // the keys set before parsing do not come from the content of the item
+        // keep the names of the keys set before parsing, see MetadataUtil.normalizeMetadata
         Set<String> keysBeforeParsing = new HashSet<>(Arrays.asList(metadata.names()));
 
         // Utilizado para não terminar documento antes de escrever metadados
