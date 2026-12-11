@@ -182,7 +182,7 @@ public class MsgViewer extends HtmlViewer {
         String bcc[] = null;
 
         preview.append("<div class=\"ipedtheme\">");
-        
+
         ArrayList<Object[]> RecipientList = new ArrayList<Object[]>();
 
         try {
@@ -420,7 +420,7 @@ public class MsgViewer extends HtmlViewer {
         }
 
         preview.append("<hr>");
-        preview.append("</div>");        
+        preview.append("</div>");
 
         Set<String> inlined = new HashSet<>();
         boolean noHtml = false;

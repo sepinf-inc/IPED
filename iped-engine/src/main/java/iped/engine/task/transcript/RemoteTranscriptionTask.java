@@ -86,7 +86,7 @@ public class RemoteTranscriptionTask extends AbstractTranscriptTask {
         if (!isEnabled()) {
             return;
         }
-        
+
         if (!servers.isEmpty()) {
             return;
         }
@@ -110,7 +110,7 @@ public class RemoteTranscriptionTask extends AbstractTranscriptTask {
                 disable = true;
             }
         }
-        
+
         if (disable) {
             transcriptConfig.setEnabled(false);
             logger.warn("Remote transcription module disabled, service address not configured.");
@@ -189,7 +189,7 @@ public class RemoteTranscriptionTask extends AbstractTranscriptTask {
     /**
      * Returns a transcription server between the discovered ones using a simple
      * circular approach.
-     * 
+     *
      * @return Server instance to use
      */
     private static synchronized Server getServer() {
@@ -224,7 +224,7 @@ public class RemoteTranscriptionTask extends AbstractTranscriptTask {
                     BufferedOutputStream bos = new BufferedOutputStream(serverSocket.getOutputStream())) {
 
                 numConnectErrors.set(0);
-                
+
                 int timeoutSecs = (int) (MIN_TIMEOUT + TIMEOUT_PER_MB * tmpFile.length() / (1 << 20));
                 serverSocket.setSoTimeout(1000 * timeoutSecs);
 

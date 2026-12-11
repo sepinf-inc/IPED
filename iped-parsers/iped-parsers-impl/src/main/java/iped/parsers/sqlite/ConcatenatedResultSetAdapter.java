@@ -28,7 +28,7 @@ public class ConcatenatedResultSetAdapter implements ResultSet {
     private ResultSet delegate = null;
     private ResultSet firstRS = null;
     private ResultSet secondRS = null;
-    
+
     public ConcatenatedResultSetAdapter(ResultSet firstRS, ResultSet secondRS) {
         this.firstRS = firstRS;
         this.secondRS = secondRS;
@@ -836,5 +836,5 @@ public class ConcatenatedResultSetAdapter implements ResultSet {
     public boolean wasNull() throws SQLException {
         return delegate.wasNull();
     }
-    
+
 }

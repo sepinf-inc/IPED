@@ -7,7 +7,7 @@ import iped.parsers.sqlite.SQLite3DBParser;
 public abstract class AbstractSqliteBrowserParser extends SQLite3DBParser {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
 

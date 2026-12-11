@@ -252,7 +252,7 @@ public class EmailViewer extends HtmlLinkViewer {
             writer.write(
                     "<body style=\"background-color:white;text-align:left;font-family:arial;color:black;font-size:14px;margin:0px;\">");
             writer.write("<div class=\"ipedtheme\">");
-            
+
             String[][] names = {
                     { ExtraProperties.MESSAGE_SUBJECT, Messages.getString("EmailViewer.Subject") },
                     { Message.MESSAGE_FROM, Messages.getString("EmailViewer.From") },
@@ -466,7 +466,7 @@ public class EmailViewer extends HtmlLinkViewer {
         private boolean isMixedInAlternative() {
             if (multiParts.size() < 2) return false;
             String lastPart = multiParts.getLast().getSubType();
-            if (lastPart != null) lastPart = lastPart.toLowerCase(); 
+            if (lastPart != null) lastPart = lastPart.toLowerCase();
             return ("mixed".equals(lastPart) || "related".equals(lastPart)) && "alternative".equalsIgnoreCase(multiParts.get(multiParts.size() - 2).getSubType());
         }
 

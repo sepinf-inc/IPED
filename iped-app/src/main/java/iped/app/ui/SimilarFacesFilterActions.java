@@ -182,7 +182,7 @@ public class SimilarFacesFilterActions {
         if (newSimilarFacesRefItem != null) {
             app.similarFacesRefItem = newSimilarFacesRefItem;
             app.similarFacesSearchFilterer.setItem(itemId, app.similarFacesRefItem);
-    
+
             List<? extends SortKey> sortKeys = app.resultsTable.getRowSorter().getSortKeys();
             if (sortKeys == null || sortKeys.isEmpty() || sortKeys.get(0).getColumn() != 2) {
                 app.similarFacesPrevSortKeys = sortKeys;

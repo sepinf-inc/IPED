@@ -222,7 +222,7 @@ public class IndexTask extends AbstractTask {
                         return doc;
                     }
                 }
-                
+
             };
         }
 
@@ -252,7 +252,7 @@ public class IndexTask extends AbstractTask {
 
     @Override
     public void init(ConfigurationManager configurationManager) throws Exception {
-        
+
         indexConfig = configurationManager.findObject(IndexTaskConfig.class);
 
         CmdLineArgs args = (CmdLineArgs) caseData.getCaseObject(CmdLineArgs.class.getName());

@@ -13,7 +13,7 @@ import iped.utils.UTF8Properties;
 public class HashDBLookupConfig extends AbstractTaskConfig<Pair<Boolean, String>> {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
 

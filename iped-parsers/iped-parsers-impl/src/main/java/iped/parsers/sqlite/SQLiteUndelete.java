@@ -82,7 +82,7 @@ public class SQLiteUndelete {
         job.collectInternalRows = false;
         result = new HashMap<>();
 
-        
+
         if (job.processDB() == 0) {
             for (TableDescriptor td : job.headers.values()) {
                 if (td.columnnames != null) {
@@ -109,7 +109,7 @@ public class SQLiteUndelete {
         if (row.isDeletedRow()) {
             return true;
         }
-        
+
         if (!recoverOnlyDeletedRecords) {
             if (!tablesToRecoverOnlyDeleted.contains(tableName)) {
                 return true;

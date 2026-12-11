@@ -1,6 +1,6 @@
 /*
  * Copyright 2012-2014, Luis Filipe da Cruz Nassif
- * 
+ *
  * This file is part of Indexador e Processador de Evidências Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -64,7 +64,7 @@ public class Bookmarks implements IBookmarks {
     TreeMap<Integer, Color> bookmarkColors = new TreeMap<Integer, Color>();
     Set<Integer> reportBookmarks = new TreeSet<Integer>();
 
-    Map<Integer, Set<String>> chatsMsgs = new HashMap<Integer, Set<String>>(); 
+    Map<Integer, Set<String>> chatsMsgs = new HashMap<Integer, Set<String>>();
 
     int selectedItens = 0, totalItems, lastId;
 
@@ -353,7 +353,7 @@ public class Bookmarks implements IBookmarks {
     public KeyStroke getBookmarkKeyStroke(int bookmarkId) {
         return bookmarkKeyStrokes.get(bookmarkId);
     }
-    
+
     public synchronized void removeBookmarkKeyStroke(int bookmarkId) {
     	bookmarkKeyStrokes.remove(bookmarkId);
     }

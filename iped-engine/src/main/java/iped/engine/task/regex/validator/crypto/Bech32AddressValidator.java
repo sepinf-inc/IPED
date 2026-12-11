@@ -37,7 +37,7 @@ public class Bech32AddressValidator {
             data[i] = ((int) value[i]) >> 5;
             data[i + hrpSize + 1] = ((int) value[i]) & 31;
         }
-        
+
         for (int i = 0; i < value.length - hrpSize - 1; i++) {
             data[i + (hrpSize*2 + 1)] = charset_rev[(int) value[i + hrpSize + 1]];
         }

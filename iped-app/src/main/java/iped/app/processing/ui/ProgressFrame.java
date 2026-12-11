@@ -1,6 +1,6 @@
 /*
  * Copyright 2012-2014, Luis Filipe da Cruz Nassif
- * 
+ *
  * This file is part of Indexador e Processador de Evidências Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -202,7 +202,7 @@ public class ProgressFrame extends JFrame implements PropertyChangeListener, Act
         if (s == null) {
             return;
         }
-        // Get volume/item processed/total 
+        // Get volume/item processed/total
         int totalVolume = (int)(Statistics.get().getCaseData().getDiscoveredVolume() >>> 20); // Converted to MB
         int totalItems = Statistics.get().getCaseData().getDiscoveredEvidences();
         int processedVolume = (int)(Statistics.get().getVolume() >>> 20); // Converted to MB
@@ -222,7 +222,7 @@ public class ProgressFrame extends JFrame implements PropertyChangeListener, Act
                 progressBar.setValue(newProgressValue);
             }
         }
-        
+
         tasks.setText(getTaskTimes());
         itens.setText(getItemList());
         stats.setText(getStats());

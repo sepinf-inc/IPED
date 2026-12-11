@@ -123,5 +123,5 @@ public class ContactTable extends AbstractTable {
         }
         return childContacts;
     }
-    
+
 }

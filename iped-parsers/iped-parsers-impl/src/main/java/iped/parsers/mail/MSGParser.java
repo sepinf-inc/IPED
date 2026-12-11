@@ -19,7 +19,7 @@ import iped.properties.ExtraProperties;
 public class MSGParser extends OfficeParser {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
 

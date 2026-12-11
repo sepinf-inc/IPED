@@ -176,7 +176,7 @@ public class QRCodeTask extends AbstractTask {
                     // detection doesn't work with multiple qrcodes detection
                     // evidence.setExtraAttribute(QRCODE_TYPE, types);
                     evidence.setExtraAttribute(QRCODE_POINTS, points);
-                    
+
                     logger.info("Found {} qrcode(s) in file {} ({} bytes)", results.length, evidence.getPath(),
                             evidence.getLength());
 

@@ -21,7 +21,7 @@ import iped.properties.ExtraProperties;
 public class EmbeddedDocumentParser implements EmbeddedDocumentExtractor, Serializable {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
 

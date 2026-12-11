@@ -24,7 +24,7 @@ import iped.engine.data.ReportInfo;
 public class ReportInfoDialog extends JDialog implements ActionListener {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
 

@@ -1,6 +1,6 @@
 /*
  * Copyright 2012-2014, Luis Filipe da Cruz Nassif
- * 
+ *
  * This file is part of Indexador e Processador de Evidências Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -41,7 +41,7 @@ import iped.parsers.standard.RawStringParser;
  * Parser customizado para arquivos XML. Usa um parser menos restrito que o
  * parser padrão do Tika e tb executa o parser de strings para indexar elementos
  * e atributos.
- * 
+ *
  * @author Nassif
  *
  */

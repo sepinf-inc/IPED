@@ -42,18 +42,18 @@ import iped.utils.EmptyInputStream;
 
 /**
  * Parser for the EventTranscript.db file in Windows 10
- * 
+ *
  * Data collected:
- * 
+ *
  * Browser History through HJ_HistoryAddUrl and HJ_HistoryAddUrlEx events
- * 
+ *
  * Inventory Applications (Installed apps state)
  * https://docs.microsoft.com/en-us/windows/privacy/basic-level-windows-diagnostic-events-and-fields-1709#microsoftwindowsinventorycoreinventoryapplicationadd
  *
  * Devices (PNP and Container)
  * https://docs.microsoft.com/en-us/windows/privacy/basic-level-windows-diagnostic-events-and-fields-1709#microsoftwindowsinventorycoreinventorydevicepnpadd
  * https://docs.microsoft.com/en-us/windows/privacy/basic-level-windows-diagnostic-events-and-fields-1709#microsoftwindowsinventorycoreinventorydevicecontaineradd
- * 
+ *
  * App Interactivity
  * https://docs.microsoft.com/en-us/windows/privacy/enhanced-diagnostic-data-windows-analytics-events-and-fields#win32ktraceloggingappinteractivitysummary
  *

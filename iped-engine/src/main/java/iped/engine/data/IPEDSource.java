@@ -1,6 +1,6 @@
 /*
  * Copyright 2012-2014, Luis Filipe da Cruz Nassif
- * 
+ *
  * This file is part of Indexador e Processador de Evidências Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -340,7 +340,7 @@ public class IPEDSource implements IIPEDSource {
         for (int i = 0; i < ids.length; i++) {
             ids[i] = -1;
         }
-        
+
         parentDocs = new BitSet(ids.length);
 
         NumericDocValues ndv = atomicReader.getNumericDocValues(IndexItem.ID);
@@ -394,7 +394,7 @@ public class IPEDSource implements IIPEDSource {
          * Bits liveDocs = MultiFields.getLiveDocs(reader); for(int i = 0; i <
          * docs.length; i++) if(docs[i] > 0 && (liveDocs == null ||
          * liveDocs.get(docs[i]))) totalItens++;
-         * 
+         *
          * //inclui docId = 0 na contagem se nao for deletado if(liveDocs == null ||
          * liveDocs.get(0)) totalItens++;
          */
@@ -619,7 +619,7 @@ public class IPEDSource implements IIPEDSource {
 
     /**
      * Substitui caminhos absolutos para imagens por relativos
-     * 
+     *
      */
     public void updateImagePathsToRelative() {
         if (sleuthCase == null)
@@ -711,7 +711,7 @@ public class IPEDSource implements IIPEDSource {
 
         } catch (TskCoreException e) {
 
-            // This only happens in patched versions of TSK prior to 4.14.0, where the sleuthCase.setImagePaths 
+            // This only happens in patched versions of TSK prior to 4.14.0, where the sleuthCase.setImagePaths
             // method does not support transient image paths in read-only cases.
             // The workaround is to create a temporary copy of the Sleuthkit database in a writable location and update the image paths there.
             if (e.getCause() instanceof SQLiteException && e.getCause().getMessage().contains("SQLITE_READONLY")) {
@@ -783,7 +783,7 @@ public class IPEDSource implements IIPEDSource {
     public int getId(int luceneId) {
         return ids[luceneId];
     }
-    
+
     public IntStream getLuceneIdStream() {
     	return parentDocs.stream();
     }

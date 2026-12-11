@@ -12,7 +12,7 @@ import iped.engine.util.Util;
 public class MakePreviewConfig extends AbstractTaskConfig<List<Set<String>>> {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
 

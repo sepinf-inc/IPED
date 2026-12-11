@@ -29,7 +29,7 @@ import iped.viewers.api.IMiniaturizable;
 public class CheckBoxTreeCellRenderer extends DefaultTreeCellRenderer implements TreeCellEditor {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
 

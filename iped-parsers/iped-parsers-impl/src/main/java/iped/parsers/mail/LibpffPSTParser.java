@@ -52,11 +52,11 @@ import iped.utils.SimpleHTMLEncoder;
 public class LibpffPSTParser extends AbstractParser {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
     /**
-     * 
+     *
      */
     private static Logger LOGGER = LoggerFactory.getLogger(LibpffPSTParser.class);
     private static Set<MediaType> SUPPORTED_TYPES = Collections.singleton(MediaType.application("vnd.ms-outlook-pst"));

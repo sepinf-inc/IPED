@@ -10,7 +10,7 @@ import iped.utils.UTF8Properties;
 public class EnableTaskProperty extends AbstractPropertiesConfigurable implements EnabledInterface {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
     private String propertyName;

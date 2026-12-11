@@ -1,6 +1,6 @@
 /*
  * Copyright 2012-2014, Luis Filipe da Cruz Nassif
- * 
+ *
  * This file is part of Indexador e Processador de Evidências Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -94,7 +94,7 @@ public class StandardParser extends CompositeParser {
     private boolean ignoreStyle = true;
     private boolean canUseForkParser = false;
     private boolean forkParserAllowed = true;
-    
+
     public StandardParser() {
         super(TikaManager.getTikaConfig().getMediaTypeRegistry(), ((CompositeParser) TikaManager.getTikaConfig().getParser()).getAllComponentParsers());
         detector = TikaManager.getTikaConfig().getDetector();

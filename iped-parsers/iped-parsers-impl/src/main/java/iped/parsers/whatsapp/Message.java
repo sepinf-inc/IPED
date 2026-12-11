@@ -142,7 +142,7 @@ public class Message implements Comparable<Message> {
      * Deleted recovered messages may have the same id as an allocated message. This
      * returns a global unique id for a decoded database. Calls can also have the
      * same id, so a new info is used as id
-     * 
+     *
      * @return a unique string id
      */
     public String getUniqueId() {
@@ -546,7 +546,7 @@ public class Message implements Comparable<Message> {
     public void lookupAndAddChildPornSets(String hash) {
         childPornSets = ChildPornHashLookup.lookupHashAndMerge(hash, childPornSets);
     }
-    
+
     public IItemReader getMediaItem() {
         return mediaItem;
     }
@@ -584,7 +584,7 @@ public class Message implements Comparable<Message> {
     public List<PollOption> getPollOptions() {
         return pollOptions == null ? Collections.emptyList() : pollOptions;
     }
-    
+
     public boolean addUserAction(String user) {
         if (usersAction == null) {
             usersAction = new ArrayList<String>(1);

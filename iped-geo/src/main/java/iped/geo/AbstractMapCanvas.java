@@ -17,7 +17,7 @@ import iped.geo.localization.Messages;
 
 abstract public class AbstractMapCanvas extends Canvas {
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
     protected static final String ALLMARKERS_TAG = "allmarkers";

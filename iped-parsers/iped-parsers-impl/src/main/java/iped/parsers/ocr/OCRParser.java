@@ -1,6 +1,6 @@
 /*
  * Copyright 2012-2014, Luis Filipe da Cruz Nassif
- * 
+ *
  * This file is part of Indexador e Processador de Evidências Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -76,14 +76,14 @@ import iped.utils.ImageUtil;
  * imagem para cada página. Outra opção seria extrair as imagens do PDF, mas
  * alguns softwares de digitalização geram várias imagens por página e algumas
  * linhas de texto são cortadas pelas bordas das imagens.
- * 
+ *
  * @author Nassif
  *
  */
 public class OCRParser extends AbstractParser implements AutoCloseable {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
 
@@ -147,10 +147,10 @@ public class OCRParser extends AbstractParser implements AutoCloseable {
     private static final Set<MediaType> nonImageSupportedTypes = getNonImageSupportedTypes();
 
     private static final Map<String,Set<MediaType>> librarySupportedTypes = getLibrarySupportedTypes();
-    
+
     private static final Set<MediaType> imageSupportedTypes = new HashSet<MediaType>();
     private static final Set<MediaType> allSupportedTypes = new HashSet<MediaType>();
-    
+
     // Root folder to store ocr results
     private File outputBase;
     private String[] command;
@@ -159,7 +159,7 @@ public class OCRParser extends AbstractParser implements AutoCloseable {
     static {
         imageSupportedTypes.addAll(directSupportedTypes);
         imageSupportedTypes.addAll(nonStandardSupportedTypes);
-        
+
         allSupportedTypes.addAll(imageSupportedTypes);
         allSupportedTypes.addAll(nonImageSupportedTypes);
     }
@@ -170,7 +170,7 @@ public class OCRParser extends AbstractParser implements AutoCloseable {
 
     private static Set<MediaType> getDirectSupportedTypes() {
         HashSet<MediaType> types = new HashSet<MediaType>();
-        
+
         types.add(MediaType.image("png"));
         types.add(MediaType.image("jpeg"));
         types.add(MediaType.image("tiff"));
@@ -181,21 +181,21 @@ public class OCRParser extends AbstractParser implements AutoCloseable {
 
         return types;
     }
-    
+
     private static Set<MediaType> getNonImageSupportedTypes() {
         HashSet<MediaType> types = new HashSet<MediaType>();
         types.add(MediaType.application("pdf"));
         return types;
     }
-    
+
     private static Set<MediaType> getNonStandardSupportedTypes() {
         HashSet<MediaType> types = new HashSet<MediaType>();
-        
+
         types.add(MediaType.image("gif"));
         types.add(MediaType.image("jp2"));
         types.add(MediaType.image("jpx"));
         types.add(MediaType.image("webp"));
-        
+
         types.add(MediaType.image("aces"));
         types.add(MediaType.image("emf"));
         types.add(MediaType.image("heic"));
@@ -213,13 +213,13 @@ public class OCRParser extends AbstractParser implements AutoCloseable {
         types.add(MediaType.image("x-rgb"));
         types.add(MediaType.image("x-xbitmap"));
         types.add(MediaType.image("x-jbig2"));
-        
+
         return types;
     }
 
     private static Map<String, Set<MediaType>> getLibrarySupportedTypes() {
         Map<String, Set<MediaType>> libraryToTypes = new HashMap<String, Set<MediaType>>();
-        
+
         HashSet<MediaType> types = new HashSet<MediaType>();
         types.add(MediaType.image("gif"));
         libraryToTypes.put("libgif", types);
@@ -232,7 +232,7 @@ public class OCRParser extends AbstractParser implements AutoCloseable {
         types = new HashSet<MediaType>();
         types.add(MediaType.image("webp"));
         libraryToTypes.put("libwebp", types);
-        
+
         return libraryToTypes;
     }
 
@@ -390,7 +390,7 @@ public class OCRParser extends AbstractParser implements AutoCloseable {
                     } else if (nonStandardSupportedTypes.contains(MediaType.parse(mediaType))
                             || (mediaType.equals("image/bmp") && ImageUtil.isCompressedBMP(input))) {
                         parseNonStandard(xhtml, input, tmpOutput, mediaType, itemPath);
-                    
+
                     } else {
                         try {
                             if (mediaType.equals("image/tiff")) {
@@ -409,7 +409,7 @@ public class OCRParser extends AbstractParser implements AutoCloseable {
                             }
                         }
                     }
-                    
+
                     byte[] bytes;
                     if (tmpOutput.exists()) {
                         bytes = Files.readAllBytes(tmpOutput.toPath());
@@ -495,11 +495,11 @@ public class OCRParser extends AbstractParser implements AutoCloseable {
                     ImageReadParam params = reader.getDefaultReadParam();
                     int w0 = reader.getWidth(page);
                     int h0 = reader.getHeight(page);
-                    
+
                     int sampling = ImageUtil.getSamplingFactor(w0, h0, MAX_CONV_IMAGE_SIZE * 2);
                     int w1 = (int) Math.ceil((float) w0 / sampling);
                     int h1 = (int) Math.ceil((float) h0 / sampling);
-                    
+
                     BufferedImage image = reader.getImageTypes(page).next().createBufferedImage(w1, h1);
                     params.setDestination(image);
                     params.setSourceSubsampling(sampling, sampling, 0, 0);
@@ -510,7 +510,7 @@ public class OCRParser extends AbstractParser implements AutoCloseable {
 
                     if (image.getWidth() > MAX_CONV_IMAGE_SIZE || image.getHeight() > MAX_CONV_IMAGE_SIZE)
                         image = ImageUtil.resizeImage(image, MAX_CONV_IMAGE_SIZE, MAX_CONV_IMAGE_SIZE, BufferedImage.TYPE_3BYTE_BGR);
-                    
+
                     imageFile = File.createTempFile("iped-ocr", "." + PDFToImage.EXT);
                     ImageIO.write(image, PDFToImage.EXT, imageFile);
                     File imageText = new File(imageFile.getAbsolutePath() + ".txt");
@@ -548,11 +548,11 @@ public class OCRParser extends AbstractParser implements AutoCloseable {
 
                 if (img.getWidth() > MAX_CONV_IMAGE_SIZE || img.getHeight() > MAX_CONV_IMAGE_SIZE)
                     img = ImageUtil.resizeImage(img, MAX_CONV_IMAGE_SIZE, MAX_CONV_IMAGE_SIZE, BufferedImage.TYPE_3BYTE_BGR);
-                
+
                 imageFile = File.createTempFile("iped-ocr", "." + PDFToImage.EXT);
                 ImageIO.write(img, PDFToImage.EXT, imageFile);
 
-                if (imageFile.exists()) 
+                if (imageFile.exists())
                     parse(xhtml, imageFile, output, itemPath);
             }
         } finally {
@@ -560,7 +560,7 @@ public class OCRParser extends AbstractParser implements AutoCloseable {
                 imageFile.delete();
         }
     }
-    
+
     private void parsePDF(XHTMLContentHandler xhtml, TemporaryResources tmp, File input, File output, String itemPath)
             throws IOException, SAXException, TikaException {
 
@@ -670,7 +670,7 @@ public class OCRParser extends AbstractParser implements AutoCloseable {
     }
 
     /**
-     * 
+     *
      * @param process
      *            process
      * @param stream

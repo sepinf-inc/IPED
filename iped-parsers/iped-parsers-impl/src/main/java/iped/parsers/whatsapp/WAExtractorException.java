@@ -6,7 +6,7 @@ package iped.parsers.whatsapp;
  */
 public class WAExtractorException extends Exception {
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 8304329195364275698L;
 

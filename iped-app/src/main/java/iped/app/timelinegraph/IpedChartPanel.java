@@ -490,25 +490,25 @@ public class IpedChartPanel extends ChartPanel implements KeyListener {
          * IMultiSearchResultProvider resultsProvider =
          * ipedChartsPanel.getResultsProvider(); LeafReader reader =
          * resultsProvider.getIPEDSource().getLeafReader();
-         * 
+         *
          * TreeSet<Integer> luceneIds = new TreeSet<Integer>();
-         * 
+         *
          * int[] selected = resultsTable.getSelectedRows(); for (int i = 0; i <
          * selected.length; i++) { int rowModel =
          * resultsTable.convertRowIndexToModel(selected[i]); IItemId item =
          * resultsProvider.getResults().getItem(rowModel);
-         * 
+         *
          * int luceneId = resultsProvider.getIPEDSource().getLuceneId(item);
          * luceneIds.add(luceneId); }
-         * 
+         *
          * SortedSetDocValues timeStampValues =
          * reader.getSortedSetDocValues(BasicProps.TIMESTAMP);
-         * 
+         *
          * for (Iterator iterator = luceneIds.iterator(); iterator.hasNext();) { Integer
          * docId = (Integer) iterator.next(); boolean adv = false; try { adv =
          * timeStampValues.advanceExact(docId); }catch (IllegalArgumentException e) {
          * adv = timeStampValues.advanceExact(docId); }
-         * 
+         *
          * long ord, prevOrd = -1; while (adv && (ord = timeStampValues.nextOrd()) !=
          * SortedSetDocValues.NO_MORE_ORDS) { if (prevOrd != ord) { Date d =
          * ipedChartsPanel.getDomainAxis().ISO8601DateParse(timeStampValues.lookupOrd(
@@ -517,7 +517,7 @@ public class IpedChartPanel extends ChartPanel implements KeyListener {
          * this.getScreenDataArea(), ipedChartsPanel.combinedPlot.getDomainAxisEdge());
          * double y = this.getScreenDataArea().getMinY();
          * g2.drawLine((int)x,(int)y,(int)x,(int)y-4); } prevOrd = ord; }
-         * 
+         *
          * } }catch(Exception e) { e.printStackTrace(); }
          */
     }
@@ -1012,11 +1012,11 @@ public class IpedChartPanel extends ChartPanel implements KeyListener {
     public HashSet<String> getSelectedEvents() {
     	return selectedEvents;
     }
-    
+
     public void setSelectedEvents(HashSet<String> selectedEvents) {
     	this.selectedEvents = selectedEvents;
     }
-    
+
     @Override
     public void updateUI() {
         super.updateUI();

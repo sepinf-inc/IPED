@@ -1,6 +1,6 @@
 /*
  * Copyright 2012-2014, Luis Filipe da Cruz Nassif
- * 
+ *
  * This file is part of Indexador e Processador de Evidências Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -50,7 +50,7 @@ import iped.utils.JavaExecutable;
 /**
  * Classe utilitária para converter páginas de arquivos PDF para arquivos de
  * imagem.
- * 
+ *
  * @author Nassif
  *
  */

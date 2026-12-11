@@ -57,7 +57,7 @@ public class IndentityHtmlParser {
      * downgrading consists of dropping all namespaces (and namespaced attributes)
      * and uppercasing all element names. Used by the {@link HtmlParser} to make all
      * incoming HTML look the same.
-     * 
+     *
      * Copied from org.apache.tika.parser.html.XHTMLDowngradeHandler with some
      * adjusts: - drop HTML elements - drop BODY elements - drop HEAD elements
      */

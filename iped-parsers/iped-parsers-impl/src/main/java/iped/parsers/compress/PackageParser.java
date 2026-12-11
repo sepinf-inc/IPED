@@ -77,7 +77,7 @@ import iped.properties.ExtraProperties;
  * XHTML event stream as &lt;div class="package-entry"&gt; elements that contain
  * the (optional) entry name as a &lt;h1&gt; element and the full structured
  * body content of the parsed entry.
- * 
+ *
  * @author Nassif (better handling of encrypted zips and processing of XPS and
  *         generic OOXML)
  */
@@ -400,7 +400,7 @@ public class PackageParser extends AbstractParser {
             if (!factory.canReadEntryData()) {
                 if (zae.getGeneralPurposeBit().usesEncryption())
                     entryEncrypted.bool = true;
-                
+
                 // do not write to the handler if UnsupportedZipFeatureException.Feature.DATA_DESCRIPTOR
                 // is met, we will catch this exception and read the zip archive once again
                 boolean usesDataDescriptor = zae.getGeneralPurposeBit().usesDataDescriptor();

@@ -12,7 +12,7 @@ import iped.utils.UTF8Properties;
 public class LocaleConfig extends AbstractPropertiesConfigurable {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
     public static final String CONFIG_FILE = "LocalConfig.txt";

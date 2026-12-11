@@ -34,7 +34,7 @@ import netscape.javascript.JSObject;
 
 public class MapCanvasOpenStreet extends AbstractMapCanvas {
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
     private static final String DARK_THEME_SCRIPT = "applyDarkTheme();";
@@ -420,7 +420,7 @@ public class MapCanvasOpenStreet extends AbstractMapCanvas {
                         boolean hasCheckedMarker = false;
                         StringBuffer scriptCheck = new StringBuffer();
                         StringBuffer scriptUnCheck = new StringBuffer();
-                        
+
                         scriptCheck.append("track.checkMarcador([");
                         scriptUnCheck.append("track.checkMarcador([");
 
@@ -597,7 +597,7 @@ public class MapCanvasOpenStreet extends AbstractMapCanvas {
                     } else {
                         webEngine.executeScript("track.clearVisibleMarkers();");
                     }
-                    webEngine.executeScript("track.tourOrder='"+self.tourOrder+"';");                    
+                    webEngine.executeScript("track.tourOrder='"+self.tourOrder+"';");
                     if (gids.isEmpty()) {
                         webEngine.executeScript("doFullyLoaded();");
                     }

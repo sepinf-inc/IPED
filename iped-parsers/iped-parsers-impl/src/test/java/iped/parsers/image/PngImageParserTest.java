@@ -51,7 +51,7 @@ public class PngImageParserTest {
     /**
      * Real partially overwritten PNG (842x244 RGB, #827): metadata chunks are
      * intact, image data goes bad at row 102, garbage after IDAT, no IEND.
-     * 
+     *
      * Source: https://github.com/sepinf-inc/IPED/issues/827#issuecomment-970841663
      */
     private static final String DAMAGED_PNG = "test-files/test_damagedPng.png";

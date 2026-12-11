@@ -209,7 +209,7 @@ public class JDBCTableReader {
         // EmbeddedDocumentExtractor ex =
         // AbstractDBParser.getEmbeddedDocumentExtractor(context);
         ex.parseEmbedded(new ByteArrayInputStream(s.getBytes("UTF-8")), handler, m, false);
-        
+
         return name;
     }
 

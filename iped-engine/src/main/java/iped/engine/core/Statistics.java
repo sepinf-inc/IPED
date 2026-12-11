@@ -307,7 +307,7 @@ public class Statistics {
                 sb.setLength(0);
             }
         }
-        
+
         int numDocs;
         try (IndexReader reader = DirectoryReader.open(ConfiguredFSDirectory.open(indexDir))) {
             numDocs = reader.numDocs();

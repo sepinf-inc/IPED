@@ -23,8 +23,8 @@ public class PreferencesDatParser extends AbstractParser {
     private static final Set<MediaType> SUPPORTED_TYPES = Collections
             .singleton(MediaType.parse(EMULE_PREFERENCES_MIME_TYPE));
 
-    /** 
-     * 
+    /**
+     *
      */
     private static final long serialVersionUID = 1L;
 

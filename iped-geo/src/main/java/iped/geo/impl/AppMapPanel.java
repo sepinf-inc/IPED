@@ -45,14 +45,14 @@ import iped.viewers.api.GUIProvider;
 import iped.viewers.api.IMultiSearchResultProvider;
 import iped.utils.net.WebKitNetworkGuard;
 
-/* 
+/*
  * Classe que controla a integração da classe App com a classe MapaCanvas
  */
 
 public class AppMapPanel extends JPanel implements Consumer<Object[]> {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
     IMultiSearchResultProvider resultsProvider;

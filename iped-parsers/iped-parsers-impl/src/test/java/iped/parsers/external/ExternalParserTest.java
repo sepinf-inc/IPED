@@ -75,7 +75,7 @@ public class ExternalParserTest implements ExternalParsersConfigReaderMetKeys {
         }
 
         // add SuperFetch parser configuration to xml file
-        ExternalParserConfigGenerator superfetchConfigGenerator = createExternalParserConfig("SuperFetchParser", tmpPath + "libagdb/", 
+        ExternalParserConfigGenerator superfetchConfigGenerator = createExternalParserConfig("SuperFetchParser", tmpPath + "libagdb/",
             "agdbinfo -V", "agdbinfo ${INPUT}", "x-superfetch", 0, "ISO-8859-1");
         superfetchConfigGenerator.writeDocumentToFile(XMLFile);
 

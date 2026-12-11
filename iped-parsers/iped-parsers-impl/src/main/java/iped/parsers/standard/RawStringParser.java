@@ -1,6 +1,6 @@
 /*
  * Copyright 2012-2014, Luis Filipe da Cruz Nassif
- * 
+ *
  * This file is part of Indexador e Processador de Evidências Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -147,7 +147,7 @@ public class RawStringParser extends AbstractParser {
     /**
      * Cria nova instancia para cada parsing para evitar acesso concorrente às
      * mesmas variáveis locais no caso de parsing concorrente com mesma instancia
-     * 
+     *
      * @see org.apache.tika.parser.Parser#parse(java.io.InputStream,
      *      org.xml.sax.ContentHandler, org.apache.tika.metadata.Metadata,
      *      org.apache.tika.parser.ParseContext)

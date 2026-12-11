@@ -21,7 +21,7 @@ import iped.parsers.util.BaseItemSearchContext;
 import iped.parsers.util.Messages;
 
 public class PartMetParserTest extends BaseItemSearchContext {
-    
+
     @Test
     public void testPartMetParsing() throws IOException, SAXException, TikaException {
 

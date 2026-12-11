@@ -99,7 +99,7 @@ public class DateUtil {
 
     /**
      * Thread-safe method internally synchronized
-     * 
+     *
      * @param val
      * @return
      */

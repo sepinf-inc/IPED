@@ -34,5 +34,5 @@ public class Messages {
         if (args != null)
             value = MessageFormat.format(value, args);
         return value;
-    }    
+    }
 }

@@ -19,7 +19,7 @@ import iped.properties.MediaTypes;
 public class CategoryConfig extends AbstractTaskConfig<String> {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
 

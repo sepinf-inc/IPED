@@ -144,22 +144,22 @@ public abstract class Extractor {
         // contact id
         return account.isUnknown() ? account : contacts.getContact(account.getFullId());
     }
-    
+
     protected static boolean isSqliteCorruptException(SQLException exception) {
         if (exception.getMessage() != null && (
            exception.getMessage().contains("SQLITE_CORRUPT") ||
            exception.getMessage().contains("SQLITE_ERROR"))) {
             return true;
         }
-        
+
         var cause = exception.getCause();
         if (cause != null && (
                 exception.getMessage().contains("SQLITE_CORRUPT") ||
                 exception.getMessage().contains("SQLITE_ERROR"))) {
             return true;
         }
-        
-        
+
+
         return false;
     }
 

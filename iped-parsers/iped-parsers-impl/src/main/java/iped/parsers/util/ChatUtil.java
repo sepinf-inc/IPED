@@ -14,21 +14,21 @@ import iped.utils.IOUtil;
  */
 public class ChatUtil {
 
-    private static final String navControls = 
+    private static final String navControls =
               "    <div id=\"nav-controls\" class=\"nav-controls\">\n"
             + "        <div id=\"topbar-loading\" class=\"topbar-loading\"></div>\n"
             + "        <div id=\"nav-content\" class=\"nav-content\" style=\"display: none;\">\n"
             + "            <div class=\"nav-buttons-row\">\n"
             + "                <button id=\"btn-prev\" title=\"" + Messages.getString("ChatReport.Prev") + "\">&#9650;</button>\n"
             + "                <button id=\"btn-next\" title=\"" + Messages.getString("ChatReport.Next") + "\">&#9660;</button>\n"
-            + "             </div>\n" 
+            + "             </div>\n"
             + "             <span id=\"nav-counter\" class=\"nav-counter\">0 / 0</span>\n"
             + "             <button id=\"btn-clear\" title=\"" + Messages.getString("ChatReport.Clear") + "\">&#10005;</button>\n"
             + "        </div>\n"
             + "    </div>\n";
 
     public static String getNavControls() {
-        return navControls; 
+        return navControls;
     }
 
     public static String encodeBase64(byte[] data) {
@@ -89,7 +89,7 @@ public class ChatUtil {
         }
         return "data:image/" + type + ";base64," + readResourceAsBase64String(resource);
     }
-    
+
     public static String nullToEmpty(String s) {
         if (s == null) {
             return "";

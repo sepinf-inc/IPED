@@ -8,9 +8,9 @@ import iped.configuration.Configurable;
 import iped.configuration.EnabledInterface;
 
 public abstract class AbstractTaskConfig<T> implements Configurable<T>, EnabledInterface {
-    
+
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
     protected EnableTaskProperty enabledProp;

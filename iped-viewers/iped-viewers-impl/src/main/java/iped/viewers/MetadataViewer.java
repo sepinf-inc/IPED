@@ -57,7 +57,7 @@ public abstract class MetadataViewer extends AbstractViewer {
     private TabPane tabPane;
     private JFXPanel jfxPanel;
     private List<HtmlViewer> htmlViewers = new ArrayList<>();
-    
+
     private static final int minLenToCollapse = 128;
     private static final int collapsedSubstringLen = 32;
 
@@ -193,7 +193,7 @@ public abstract class MetadataViewer extends AbstractViewer {
     }
 
     private String generatePreview(IItemReader item, int tabIndex) {
-        Color color1 = new Color(0xD7D7D7); 
+        Color color1 = new Color(0xD7D7D7);
         Color color2 = new Color(0xF2F2F2);
         Color color3 = new Color(0xF2F2F2);
         Color background = UIManager.getColor("Viewer.background");
@@ -206,7 +206,7 @@ public abstract class MetadataViewer extends AbstractViewer {
         Color foreground = UIManager.getColor("Viewer.foreground");
         if (foreground != null && background != null)
             borderColor = UiUtil.getHexRGB(UiUtil.mix(background, foreground, 0.5));
-        
+
         StringBuilder sb = new StringBuilder();
         sb.append("<!DOCTYPE html>\n");
         sb.append("<html>\n");
@@ -224,9 +224,9 @@ public abstract class MetadataViewer extends AbstractViewer {
         sb.append("</style></head>\n");
         sb.append("<body style=\"");
 
-        if (background != null)  
+        if (background != null)
             sb.append("background-color:").append(UiUtil.getHexRGB(background)).append(";");
-        if (foreground != null)  
+        if (foreground != null)
             sb.append("color:").append(UiUtil.getHexRGB(foreground)).append(";");
         sb.append("\">\n");
 
@@ -366,7 +366,7 @@ public abstract class MetadataViewer extends AbstractViewer {
             sb.append("</td></tr>");
         }
     }
-    
+
     private void appendCollapsibleString(StringBuilder sb, String str) {
         if (str.length() >= minLenToCollapse) {
             sb.append("<details tabindex=\"-1\"><summary><b>[");

@@ -14,7 +14,7 @@ import java.io.Serializable;
 public abstract class IHashValue implements Comparable<IHashValue>, Serializable {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
 

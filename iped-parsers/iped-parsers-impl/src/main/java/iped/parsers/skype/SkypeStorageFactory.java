@@ -13,7 +13,7 @@ import iped.parsers.sqlite.SQLite3DBParser;
 
 public class SkypeStorageFactory extends SQLite3DBParser {
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
 

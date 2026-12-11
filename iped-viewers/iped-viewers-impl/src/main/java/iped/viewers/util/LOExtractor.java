@@ -73,7 +73,7 @@ public class LOExtractor extends CancelableWorker<Object, Object> {
 
                             if (progressMonitor != null) {
                                 progressMonitor.setProgress(progress);
-    
+
                                 if (progressMonitor.isCanceled())
                                     break;
                             }

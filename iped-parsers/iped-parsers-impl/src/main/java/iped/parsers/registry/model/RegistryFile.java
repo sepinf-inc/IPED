@@ -19,9 +19,9 @@ import iped.parsers.registry.keys.RegistryKeyParserFilter;
 
 /*
  * Esta biblioteca foi implementada seguindo a especificação publicada em:
- * 
+ *
  * https://github.com/msuhanov/regf/blob/master/Windows%20registry%20file%20format%20specification.md
- * 
+ *
  */
 
 public class RegistryFile {

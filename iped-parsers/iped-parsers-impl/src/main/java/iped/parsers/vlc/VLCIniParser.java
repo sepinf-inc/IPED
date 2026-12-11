@@ -20,7 +20,7 @@ import org.xml.sax.SAXException;
 public class VLCIniParser implements Parser {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
 

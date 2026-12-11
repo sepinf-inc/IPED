@@ -49,7 +49,7 @@ import iped.utils.TimeConverter;
 public class EdgeWebCacheParser extends AbstractParser {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
 

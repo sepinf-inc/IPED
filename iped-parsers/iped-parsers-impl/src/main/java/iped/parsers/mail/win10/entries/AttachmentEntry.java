@@ -72,7 +72,7 @@ public class AttachmentEntry extends AbstractEntry {
     public void setCaseItem(IItemReader item) {
         this.item = item;
 	}
-	
+
 	public String getMimeTag() {
 		return this.mimeTag;
 	}

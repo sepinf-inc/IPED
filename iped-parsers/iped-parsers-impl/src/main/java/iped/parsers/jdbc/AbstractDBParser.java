@@ -227,7 +227,7 @@ public abstract class AbstractDBParser extends AbstractParser {
      * <p>
      * Include any optimization settings, user name, password, etc.
      * <p>
-     * 
+     *
      * @param stream
      *            stream for processing
      * @param metadata
@@ -242,7 +242,7 @@ public abstract class AbstractDBParser extends AbstractParser {
 
     /**
      * JDBC class name, e.g. org.sqlite.JDBC
-     * 
+     *
      * @return jdbc class name
      */
     abstract protected String getJDBCClassName();

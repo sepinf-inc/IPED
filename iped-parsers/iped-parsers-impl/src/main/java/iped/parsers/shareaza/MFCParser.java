@@ -1,6 +1,6 @@
 /*
  * Copyright 2015-2015, Fabio Melo Pfeifer
- * 
+ *
  * This file is part of Indexador e Processador de Evidencias Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -88,7 +88,7 @@ class MFCParser {
     public String readHash(int n, String encoder) throws IOException {
         return readHash(n, encoder, true);
     }
-    
+
     public String readHash(int n, String encoder, boolean readValid) throws IOException {
         String ret = "0";
         boolean valid = readValid ? readBool() : true;

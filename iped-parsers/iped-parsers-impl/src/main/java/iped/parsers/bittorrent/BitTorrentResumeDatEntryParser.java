@@ -35,7 +35,7 @@ public class BitTorrentResumeDatEntryParser extends AbstractParser {
             .singleton(MediaType.application("x-bittorrent-resume-dat-entry"));
     public static final String RESUME_DAT_ENTRY_MIME_TYPE = "application/x-bittorrent-resume-dat-entry";
 
-    private static final String[] header = new String[] { 
+    private static final String[] header = new String[] {
             Messages.getString("BitTorrentResumeDatParser.TorrentFile"),
             Messages.getString("BitTorrentResumeDatParser.RootDir"),
             Messages.getString("BitTorrentResumeDatParser.Path"),
@@ -50,7 +50,7 @@ public class BitTorrentResumeDatEntryParser extends AbstractParser {
             Messages.getString("BitTorrentResumeDatParser.RunTime"),
             Messages.getString("BitTorrentResumeDatParser.TorrentFoundInCase"),
             Messages.getString("BitTorrentResumeDatParser.FilesFoundInCase") };
-    
+
     private static final String strYes = Messages.getString("BitTorrentResumeDatParser.Yes");
 
     @Override
@@ -134,19 +134,19 @@ public class BitTorrentResumeDatEntryParser extends AbstractParser {
                     }
                 }
 
-                String[] rowElements = new String[] { 
-                        torrent, 
+                String[] rowElements = new String[] {
+                        torrent,
                         torrentDict.getString("rootdir"),
-                        torrentDict.getString("path"), 
+                        torrentDict.getString("path"),
                         infoHash,
                         LocalizedFormat.format(torrentDict.getLong("downloaded")),
-                        LocalizedFormat.format(torrentDict.getLong("uploaded")), 
+                        LocalizedFormat.format(torrentDict.getLong("uploaded")),
                         torrentDict.getDate("added_on"),
-                        torrentDict.getDate("completed_on"), 
+                        torrentDict.getDate("completed_on"),
                         torrentDict.getDate("time"),
                         torrentDict.getDate("last seen complete"),
                         LocalizedFormat.format(torrentDict.getLong("seedtime")),
-                        LocalizedFormat.format(torrentDict.getLong("runtime")), 
+                        LocalizedFormat.format(torrentDict.getLong("runtime")),
                         item != null ? strYes : "",
                         filesFoundInCase > 0 ? String.valueOf(filesFoundInCase) : "" };
 

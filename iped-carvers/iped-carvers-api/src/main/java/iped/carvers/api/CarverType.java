@@ -11,7 +11,7 @@ import iped.carvers.api.Signature.SignatureType;
 
 public class CarverType implements Serializable {
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
 

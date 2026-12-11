@@ -179,11 +179,11 @@ public class DocThumbTask extends ThumbTask {
 
     @Override
     protected void process(IItem item) throws Exception {
-        if (!isEnabled() 
+        if (!isEnabled()
                 || !item.isToAddToCase()
                 || ((externalParsingEnabled || !docThumbsConfig.isPdfEnabled() || !isPdfType(item.getMediaType()))
                         && (!docThumbsConfig.isLoEnabled() || !isLibreOfficeType(item.getMediaType())))
-                || item.getHashValue() == null 
+                || item.getHashValue() == null
                 || item.getThumb() != null
                 || item.getExtraAttribute(BaseCarveTask.FILE_FRAGMENT) != null) {
             return;

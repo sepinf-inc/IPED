@@ -147,7 +147,7 @@ public class BitTorrentResumeDatParser extends AbstractParser {
                 xhtml.startElement("tr", "class", a ? "ra" : "rb");
                 String[] rowElements = new String[] {
                         String.valueOf(++numEntries),
-                        torrent, 
+                        torrent,
                         torrentDict.getString("rootdir"),
                         torrentDict.getString("path"),
                         infoHash,

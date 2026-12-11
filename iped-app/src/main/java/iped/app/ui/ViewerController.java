@@ -60,7 +60,7 @@ import iped.viewers.util.LibreOfficeFinder;
 /**
  * Central controller for all viewers. To add a new viewer it should be added in
  * createViewers() method.
- * 
+ *
  * @author Wladimir
  */
 public class ViewerController {

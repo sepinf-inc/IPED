@@ -221,7 +221,7 @@ public class VideoThumbsMaker {
         if (frequency < 1) {
             frequency = 1;
         }
-        
+
         if (numFramesEquation != null) {
             int newMaxThumbs = getNumFramesFromJSEquation(result.getVideoDuration() / 1000) + 1;
             if (newMaxThumbs > maxThumbs) {
@@ -238,7 +238,7 @@ public class VideoThumbsMaker {
         } else {
             targetDimension = getTargetDimension(maxSize, result.getDimension());
         }
-        
+
 
         String scale = "scale=" + targetDimension.width + ":" + targetDimension.height;
 
@@ -430,7 +430,7 @@ public class VideoThumbsMaker {
                 }
             }
         }
-        
+
         if (ignoreWaitKeyFrame == 0) {
             ignoreWaitKeyFrame = -1;
         }

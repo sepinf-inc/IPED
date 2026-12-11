@@ -3,7 +3,7 @@ package iped.exception;
 public class IPEDException extends RuntimeException {
 
     /**
-	 * 
+	 *
 	 */
 	private static final long serialVersionUID = 1L;
 

@@ -1,6 +1,6 @@
 /*
  * Copyright 2012-2014, Luis Filipe da Cruz Nassif
- * 
+ *
  * This file is part of Indexador e Processador de Evidências Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -77,7 +77,7 @@ import iped.properties.ExtraProperties;
  * Parser para arquivos PDF. Chama o parser OCR caso habilitado se o PDF tiver
  * pouco texto, provavelmente por conter imagens digitalizadas. Também permite
  * processar o PDF com e sem ordenação dos caracteres ao mesmo tempo.
- * 
+ *
  * @author Nassif
  *
  */
@@ -173,14 +173,14 @@ public class PDFTextParser extends PDFParser {
     public Set<MediaType> getSupportedTypes(ParseContext arg0) {
         return SUPPORTED_TYPES;
     }
-    
+
 
     @Override
     public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
 
         metadata.set(HttpHeaders.CONTENT_TYPE, "application/pdf");
-        
+
         ItemInfo itemInfo = context.get(ItemInfo.class);
 
         handler.startDocument();
@@ -276,7 +276,7 @@ public class PDFTextParser extends PDFParser {
                     tis.close();
                 }
             }
-            
+
             if (createThumb) {
                 byte[] thumb = null;
                 try (PDFToThumb pdfToThumb = new PDFToThumb()) {

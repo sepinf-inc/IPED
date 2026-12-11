@@ -1,6 +1,6 @@
 /*
  * Copyright 2012-2014, Luis Filipe da Cruz Nassif
- * 
+ *
  * This file is part of Indexador e Processador de Evidências Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -114,7 +114,7 @@ public class SleuthkitReader extends DataSourceReader {
 
     private static boolean tskChecked = false;
     private static boolean isTskPatched = false;
-    
+
     private static ExecutorService executor = Executors.newFixedThreadPool(1);
 
     private static ConcurrentHashMap<File, Long[]> idRangeMap = new ConcurrentHashMap<>();
@@ -300,7 +300,7 @@ public class SleuthkitReader extends DataSourceReader {
 
         tskChecked = true;
     }
-    
+
     public static synchronized boolean isTSKPatched() {
         if (!tskChecked) {
             checkTSKVersion();
@@ -446,7 +446,7 @@ public class SleuthkitReader extends DataSourceReader {
             addImageFuture.get(image).get();
 
     }
-    
+
     /**
      * Deleting previous incomplete TSK entries is needed when resuming processing,
      * so items will get the same tskID, this is one of the requirements to
@@ -499,7 +499,7 @@ public class SleuthkitReader extends DataSourceReader {
             st.executeUpdate("DELETE FROM tsk_image_names WHERE obj_id == '" + tskID + "';");
         }
     }
-    
+
     public void read(File image) throws Exception {
         read(image, null);
     }
@@ -990,7 +990,7 @@ public class SleuthkitReader extends DataSourceReader {
         if (absFile.getMetaSeq() != 0) {
             evidence.setExtraAttribute(BasicProps.MFT_SEQUENCE, Long.toString(absFile.getMetaSeq()));
         }
-        
+
         long fileSystemId = getFileSystemId(absFile);
         if (fileSystemId != -1) {
             evidence.setExtraAttribute(BasicProps.FILESYSTEM_ID, Long.toString(fileSystemId));

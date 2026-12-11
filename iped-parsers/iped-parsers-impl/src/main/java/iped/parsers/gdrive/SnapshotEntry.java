@@ -2,7 +2,7 @@ package iped.parsers.gdrive;
 
 /**
  * Google Drive Snapshot Entry bean
- * 
+ *
  * @author Matheus Bichara de Assumpção <bda.matheus@gmail.com>
  */
 
@@ -155,5 +155,5 @@ public class SnapshotEntry {
 	public void setParentVolume(String parentVolume) {
 		this.parentVolume = parentVolume;
 	}
-		
+
 }

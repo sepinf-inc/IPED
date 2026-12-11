@@ -1,6 +1,6 @@
 /*
  * Copyright 2020-2020, João Vitor de Sá Hauck
- * 
+ *
  * This file is part of Indexador e Processador de Evidencias Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -485,7 +485,7 @@ public class ReportGenerator {
             out.println(" ]</span><br>");
             info = true;
         }
-        
+
         if (message.getData() != null) {
             out.print(format(message.getData()));
             out.println("<br>");

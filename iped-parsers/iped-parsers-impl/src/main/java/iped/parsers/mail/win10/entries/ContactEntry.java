@@ -118,5 +118,5 @@ public class ContactEntry extends AbstractEntry {
         this.parentFolderId = parentFolderId;
     }
 
-    
+
 }

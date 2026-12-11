@@ -38,7 +38,7 @@ import java.util.Iterator;
  * <a href="http://portal.acm.org/citation.cfm?id=360855&dl=ACM&coll=GUIDE"
  * target="_blank">Aho-Corasick</a> algorithm is optimized to work with bytes.
  * </p>
- * 
+ *
  * <p>
  * Example usage: <code><pre>
  AhoCorasick tree = new AhoCorasick();
@@ -54,14 +54,14 @@ import java.util.Iterator;
  }
  </pre></code>
  * </p>
- * 
+ *
  * <h2>Recent changes</h2>
  * <ul>
- * 
+ *
  * <li>Per user request from Carsten Kruege, I've changed the signature of
  * State.getOutputs() and SearchResults.getOutputs() to Sets rather than Lists.
  * </li>
- * 
+ *
  * </ul>
  */
 public class AhoCorasick {

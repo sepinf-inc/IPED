@@ -68,11 +68,11 @@ public class ExternalParserConfigGenerator implements ExternalParsersConfigReade
     public void setParserName(String strName) {
         addTextContent(name, strName);
     }
-    
+
     public void setCheckCommand(String strCheckCommand) {
         addTextContent(checkCommand, strCheckCommand);
     }
-    
+
     public void setErrorCodes(int... intErrorCodes) {
         String strErrorCodes = Arrays.toString(intErrorCodes).replaceAll("\\[|\\]|\\s", "");
         addTextContent(errorCodes, strErrorCodes);

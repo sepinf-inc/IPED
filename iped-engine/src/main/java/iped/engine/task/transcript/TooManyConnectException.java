@@ -5,7 +5,7 @@ import java.net.ConnectException;
 public class TooManyConnectException extends ConnectException {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
 

@@ -19,13 +19,13 @@ import iped.parsers.sqlite.SQLiteUndeleteTable;
 import iped.parsers.util.ChatUtil;
 
 public abstract class WAContactsExtractorAndroid extends WAContactsExtractor {
-    
+
     private static Logger logger = LoggerFactory.getLogger(WAContactsExtractorAndroid.class);
 
     private static final String SELECT_CONTACT_NAMES = "SELECT * FROM wa_contacts";
 
     private static final String SELECT_VERIFIED_NAMES = "SELECT jid, verified_name FROM wa_vnames";
-    
+
     public WAContactsExtractorAndroid(File database, WAContactsDirectory directory, boolean recoverDeletedRecords) {
         super(database, directory, recoverDeletedRecords);
     }
@@ -34,9 +34,9 @@ public abstract class WAContactsExtractorAndroid extends WAContactsExtractor {
 
     @Override
     public void extractContactList() throws WAExtractorException {
-        
+
         SQLiteUndeleteTable undeletedContactsTable = null;
-        
+
         if (recoverDeletedRecords) {
             try {
                 SQLiteUndelete undelete = new SQLiteUndelete(databaseFile.toPath());

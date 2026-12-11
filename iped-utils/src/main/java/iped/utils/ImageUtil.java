@@ -701,7 +701,7 @@ public class ImageUtil {
         jpgWriter.setOutput(new MemoryCacheImageOutputStream(baos));
         IIOImage outputImage = new IIOImage(img, null, null);
         jpgWriter.write(null, outputImage, jpgWriteParam);
-        jpgWriter.dispose();        
+        jpgWriter.dispose();
     }
 
     /**
@@ -842,7 +842,7 @@ public class ImageUtil {
 
     /**
      * Checks if a given byte array represents a structurally valid image.
-     * 
+     *
      * @param imageData The byte array of the image/thumbnail.
      * @return true if the image is valid and can be decoded, false otherwise.
      */

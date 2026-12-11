@@ -1,6 +1,6 @@
 /*
  * Copyright 2012-2014, Luis Filipe da Cruz Nassif
- * 
+ *
  * This file is part of Indexador e Processador de Evidências Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -987,7 +987,7 @@ public class Manager {
     public void setProcessingFinished(boolean isProcessingFinished) {
         this.isProcessingFinished = isProcessingFinished;
     }
-    
+
     private void setSplashMessage(File dir) throws IOException {
         String msg = args.getSplashMessage();
         if (msg != null && !msg.isBlank()) {

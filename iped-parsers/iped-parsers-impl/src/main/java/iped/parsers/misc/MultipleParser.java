@@ -35,14 +35,14 @@ import iped.utils.IOUtil;
 
 /**
  * Runs a list of parsers sequentially on a file.
- * 
+ *
  * @author Nassif
  *
  */
 public class MultipleParser extends AbstractParser {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
 
@@ -89,7 +89,7 @@ public class MultipleParser extends AbstractParser {
     @Override
     public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
-        
+
         ItemInfo itemInfo = context.get(ItemInfo.class);
         IStreamSource source = context.get(IStreamSource.class);
         TemporaryResources tmp = new TemporaryResources();

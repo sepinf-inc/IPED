@@ -46,7 +46,7 @@ import iped.viewers.util.UNOLibFinder;
 /**
  * Bootstrap class to start the main application process with a custom classpath
  * with plugin jars.
- * 
+ *
  * @author Luís Nassif
  *
  */
@@ -161,13 +161,13 @@ public class Bootstrap {
                 AppMain.syncUserJreFontConfig(new File(iped.getRootPath(), "jre"),
                         new File(System.getProperty("java.home")));
             }
-            
+
             configLoaded();
-            
+
             String classpath = getDefaultClassPath(iped);
-            
+
             PluginConfig pluginConfig = ConfigurationManager.get().findObject(PluginConfig.class);
-            
+
             if (pluginConfig.getTskJarFile() != null) {
                 classpath += separator + pluginConfig.getTskJarFile().getAbsolutePath();
             }
@@ -247,7 +247,7 @@ public class Bootstrap {
 
         System.exit(exit);
     }
-    
+
     private static void cleanTempFolder() {
         if (subProcessTempFolder != null && subProcessTempFolder.isDirectory()) {
             for (File file : subProcessTempFolder.listFiles()) {
@@ -267,7 +267,7 @@ public class Bootstrap {
      */
     protected void configLoaded() {
     }
-    
+
     private static List<String> getCustomJVMArgs(){
         List<String> args = new ArrayList<>(Arrays.asList("-XX:+IgnoreUnrecognizedVMOptions",
                 "-XX:+HeapDumpOnOutOfMemoryError"));

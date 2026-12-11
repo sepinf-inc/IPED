@@ -1,6 +1,6 @@
 /*
  * Copyright 2015-2015, Wladimir Leite
- * 
+ *
  * This file is part of Indexador e Processador de Evidencias Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -54,7 +54,7 @@ import iped.utils.LocalizedFormat;
 
 /**
  * Parser for Ares Galaxy ShareH.dat e ShareL.dat files.
- * 
+ *
  * @author Wladimir
  */
 public class AresParser extends AbstractParser {

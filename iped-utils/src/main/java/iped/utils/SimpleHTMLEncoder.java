@@ -17,7 +17,7 @@ package iped.utils;
 
 /**
  * Simple implementation to escape text for HTML output
- * 
+ *
  */
 public class SimpleHTMLEncoder {
 

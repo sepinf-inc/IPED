@@ -33,7 +33,7 @@ import iped.utils.IOUtil;
 public class LZFSEParser extends AbstractParser {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
     private static final MediaType LZFSE_MIME = MediaType.application("x-lzfse");
@@ -70,7 +70,7 @@ public class LZFSEParser extends AbstractParser {
             if (bos != null) {
                 bos.close();
             }
-            
+
             Metadata subMeta = new Metadata();
             subMeta.set(TikaCoreProperties.RESOURCE_NAME_KEY, metadata.get(TikaCoreProperties.RESOURCE_NAME_KEY));
 
@@ -81,7 +81,7 @@ public class LZFSEParser extends AbstractParser {
 
             EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class, new ParsingEmbeddedDocumentExtractor(context));
             extractor.parseEmbedded(subitemStream, handler, subMeta, false);
-            
+
         } catch (LZFSEDecoderException e) {
             throw new TikaException("Error decoding LZFSE file", e);
         } finally {

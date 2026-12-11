@@ -14,14 +14,14 @@ import org.apache.tika.utils.CharsetUtils;
 
 /**
  * Copy and paste from Tika-2.4.0 with a fix for TIKA-3774.
- * 
+ *
  * @author Nassif
  *
  */
 public class Icu4jEncodingDetector extends org.apache.tika.parser.txt.Icu4jEncodingDetector {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
 

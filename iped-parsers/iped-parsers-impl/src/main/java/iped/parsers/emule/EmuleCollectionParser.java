@@ -39,7 +39,7 @@ import iped.properties.ExtraProperties;
 
 /*
  * Emule collections are files with collections of links to emule urls to download.
- * 
+ *
  */
 
 public class EmuleCollectionParser extends AbstractParser {

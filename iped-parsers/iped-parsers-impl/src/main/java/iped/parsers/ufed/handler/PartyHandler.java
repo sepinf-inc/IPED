@@ -77,7 +77,7 @@ public class PartyHandler extends BaseModelHandler<Party> {
             return;
         }
 
-        // in some cases we've seen weird identifiers like "________", "iciousContentF__t__�ȁ"��Z,", 
+        // in some cases we've seen weird identifiers like "________", "iciousContentF__t__�ȁ"��Z,",
         if (!isValidPartyIdentifier(identifier)) {
             cache.put(identifier, null);
             return;

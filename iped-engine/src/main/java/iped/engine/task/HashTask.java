@@ -1,6 +1,6 @@
 /*
  * Copyright 2012-2014, Luis Filipe da Cruz Nassif
- * 
+ *
  * This file is part of Indexador e Processador de Evidências Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -81,7 +81,7 @@ public class HashTask extends AbstractTask {
     private static final int ED2K_CHUNK_SIZE = 9500 * 1024;
     private int ed2kChunk = 0, ed2kTotal = 0;
     private final ByteArrayOutputStream ed2kOut = new ByteArrayOutputStream();
-    
+
     @Override
     public boolean isEnabled() {
         return hashConfig.isEnabled();

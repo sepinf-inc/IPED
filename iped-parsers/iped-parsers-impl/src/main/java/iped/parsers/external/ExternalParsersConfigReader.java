@@ -49,7 +49,7 @@ import org.xml.sax.SAXException;
  * run, for what, and how to process any output metadata. Typically used to
  * configure up a series of external programs (like catdoc or pdf2txt) to
  * extract text content from documents.
- * 
+ *
  * <pre>
  *  TODO XML DTD Here
  * </pre>

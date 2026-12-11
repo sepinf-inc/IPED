@@ -4,7 +4,7 @@ import java.util.List;
 
 /**
  * Interface to an object that provides filters (IFilter)
- * 
+ *
  * @author patrick.pdb
  *
  */

@@ -67,11 +67,11 @@ public class KnownMetDecoder {
         if (checkConstraints && (numTags < 0 || numTags > 1024))
             return -3;
 
-        // For some files numTags is zero (or one), but the parser will try to read at least 
-        // the first two tags, which should be the file name and its size. 
+        // For some files numTags is zero (or one), but the parser will try to read at least
+        // the first two tags, which should be the file name and its size.
         if (numTags < 2)
             numTags = 2;
-        
+
         pos += 4;
 
         for (int j = 0; j < numTags; j++) {

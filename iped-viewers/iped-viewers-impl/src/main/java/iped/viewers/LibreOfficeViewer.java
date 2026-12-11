@@ -486,7 +486,7 @@ public class LibreOfficeViewer extends AbstractViewer {
         /*
          * try { officeApplication.dispose();
          * officeApplication.getDesktopService().terminate();
-         * 
+         *
          * } catch (NOAException | OfficeApplicationException e1) {
          * e1.printStackTrace(); }
          */

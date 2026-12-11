@@ -8,7 +8,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import iped.parsers.util.ChildPornHashLookup;
 
 /***
- * 
+ *
  * @author PCF Campanini
  *
  */

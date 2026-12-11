@@ -1,6 +1,6 @@
 /*
  * Copyright 2012-2016, Wladimir Leite, Luis Filipe Nassif
- * 
+ *
  * This file is part of Indexador e Processador de Evidências Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -107,7 +107,7 @@ public abstract class BaseCarveTask extends AbstractTask {
     /**
      * Used to clear counters added to extra attributes of parent items, needed when
      * resuming processing, so those counters will start from zero.
-     * 
+     *
      * @param parentFile
      */
     protected void clearExtraAttributes(IItem parentFile) {

@@ -75,7 +75,7 @@ public class ExternalImageConverter implements Closeable {
 
     /**
      * Must be instantiated lazily, so command line adjustment will use the configured system properties.
-     * 
+     *
      */
     public ExternalImageConverter(ExecutorService executorService) {
         this(executorService, false);
@@ -83,7 +83,7 @@ public class ExternalImageConverter implements Closeable {
 
     /**
      * Must be instantiated lazily, so command line adjustment will use the configured system properties.
-     * 
+     *
      */
     public ExternalImageConverter() {
         this(Executors.newCachedThreadPool(), true);
@@ -91,7 +91,7 @@ public class ExternalImageConverter implements Closeable {
 
     /**
      * Must be instantiated lazily, so command line adjustment will use the configured system properties.
-     * 
+     *
      */
     private ExternalImageConverter(ExecutorService executorService, boolean ownsExecutor) {
         super();
@@ -287,7 +287,7 @@ public class ExternalImageConverter implements Closeable {
             ignoreErrorStream(p);
             Future<BufferedImage> resultFuture = getResultFuture(p);
             int timeout = getTotalTimeout(imageSize);
-            if (highRes) 
+            if (highRes)
                 timeout *= 2;
             try {
                 if (sendFuture != null)

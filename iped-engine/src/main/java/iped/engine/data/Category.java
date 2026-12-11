@@ -16,7 +16,7 @@ import iped.utils.LocalizedFormat;
 public class Category implements Serializable, Comparable<Category> {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
 

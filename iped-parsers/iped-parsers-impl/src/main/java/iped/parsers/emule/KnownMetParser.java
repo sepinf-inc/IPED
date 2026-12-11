@@ -1,6 +1,6 @@
 /*
  * Copyright 2015-2015, Wladimir Leite
- * 
+ *
  * This file is part of Indexador e Processador de Evidencias Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -57,7 +57,7 @@ import iped.utils.LocalizedFormat;
 /**
  * Parser para arquivos known.met do e-Mule, que armazena arquivos conhecidos,
  * com dados de compartilhamento e transmissão.
- * 
+ *
  * @author Wladimir
  */
 public class KnownMetParser extends AbstractParser {
@@ -248,7 +248,7 @@ public class KnownMetParser extends AbstractParser {
             AttributesImpl attributes = new AttributesImpl();
             attributes.addAttribute("", "class", "class", "CDATA", trClass);
             if (e != null && e.getHash() != null && !e.getHash().isEmpty()) {
-                attributes.addAttribute("", "name", "name", "CDATA", e.getHash().toUpperCase());    
+                attributes.addAttribute("", "name", "name", "CDATA", e.getHash().toUpperCase());
             }
             xhtml.startElement("tr", attributes);
             for (int j = 0; j < cells.size(); j++) {

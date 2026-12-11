@@ -44,7 +44,7 @@ import iped.utils.EmptyInputStream;
  * https://www.forensicswiki.org/wiki/Google_Chrome
  * https://www.acquireforensics.com/blog/google-chrome-browser-forensics.html
  * http://paper.ijcsns.org/07_book/201609/20160919.pdf
- * 
+ *
  * @author Paulo César Herrmann Wanner <herrmann.pchw@pf.gov.br>
  */
 public class ChromeSqliteParser extends AbstractSqliteBrowserParser {
@@ -63,7 +63,7 @@ public class ChromeSqliteParser extends AbstractSqliteBrowserParser {
     // = downloads_url_chains.id;
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
 

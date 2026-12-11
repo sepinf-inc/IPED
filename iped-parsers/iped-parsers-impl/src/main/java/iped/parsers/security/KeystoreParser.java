@@ -43,7 +43,7 @@ import iped.parsers.standard.StandardParser;
 
 public class KeystoreParser extends AbstractParser {
     /**
-	 * 
+	 *
 	 */
 	private static final long serialVersionUID = 1L;
 

@@ -18,7 +18,7 @@ import iped.parsers.sqlite.SQLiteUndeleteTable;
 import iped.parsers.util.ChatUtil;
 
 public abstract class WAContactsExtractorIOS extends WAContactsExtractor {
-    
+
     private static Logger logger = LoggerFactory.getLogger(WAContactsExtractorIOS.class);
 
     private static final String SELECT_CONTACT_NAMES = "SELECT * FROM ZWAADDRESSBOOKCONTACT WHERE ZWHATSAPPID IS NOT NULL";
@@ -35,9 +35,9 @@ public abstract class WAContactsExtractorIOS extends WAContactsExtractor {
 
     @Override
     public void extractContactList() throws WAExtractorException {
-        
+
         SQLiteUndeleteTable undeletedContactsTable = null;
-        
+
         if (recoverDeletedRecords) {
             try {
                 SQLiteUndelete undelete = new SQLiteUndelete(databaseFile.toPath());
@@ -48,7 +48,7 @@ public abstract class WAContactsExtractorIOS extends WAContactsExtractor {
                 logger.warn("Error recovering deleted records from IOS WhatsApp Contacts Database", e);
             }
         }
-        
+
         try (Connection conn = getConnection(); Statement stmt = conn.createStatement()) {
 
             ResultSet rs;
@@ -81,7 +81,7 @@ public abstract class WAContactsExtractorIOS extends WAContactsExtractor {
         } catch (SQLException ex) {
             throw new WAExtractorException(ex);
         }
-        
+
         if (undeletedContactsTable != null) {
             for (var row : undeletedContactsTable.getTableRows()) {
                 var id = row.getTextValue("ZWHATSAPPID");

@@ -95,7 +95,7 @@ public class ImageThumbTask extends ThumbTask {
                 System.setProperty(ExternalImageConverter.magickAreaLimitProp, String.valueOf(imgThumbConfig.getMaxMPixelsInMemory()));
                 System.setProperty(ExternalImageConverter.minTimeoutProp, String.valueOf(imgThumbConfig.getMinTimeout()));
                 System.setProperty(ExternalImageConverter.timeoutPerMBProp, String.valueOf(imgThumbConfig.getTimeoutPerMB()));
-                
+
                 if (System.getProperty("os.name").toLowerCase().startsWith("windows")) {
                     System.setProperty(ExternalImageConverter.winToolPathPrefixProp,
                             Configuration.getInstance().appRoot);
@@ -300,7 +300,7 @@ public class ImageThumbTask extends ThumbTask {
     private void createImageThumb(IItem evidence, File thumbFile) {
         try {
             if (evidence.getLength() != null && evidence.getLength().longValue() == 0) {
-                // If evidence length is zero, don't even try to create a thumb 
+                // If evidence length is zero, don't even try to create a thumb
                 saveThumb(evidence, thumbFile);
                 return;
             }
@@ -325,7 +325,7 @@ public class ImageThumbTask extends ThumbTask {
                 performanceStats[img == null ? 6 : 4]++;
                 performanceStats[img == null ? 7 : 5] += System.currentTimeMillis() - t;
             }
-            
+
             boolean isView = false;
             if (img == null) {
                 // External Conversion

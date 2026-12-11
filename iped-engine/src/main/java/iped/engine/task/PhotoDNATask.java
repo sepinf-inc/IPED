@@ -105,7 +105,7 @@ public class PhotoDNATask extends AbstractTask {
     private void processImage(IItem evidence) throws Exception {
         if (evidence.getExtraAttribute(PHOTO_DNA) != null)
             return;
-        
+
         byte[] thumb = evidence.getThumb();
         if (thumb == null)
             return;

@@ -479,7 +479,7 @@ public class ReportGenerator {
         }
 
         boolean hasSubject = isNotBlank(message.getSubject());
-        
+
         if (isNotBlank(body) || hasSubject) {
             if (hasSubject)
                 out.print(format(message.getSubject()));
@@ -652,7 +652,7 @@ public class ReportGenerator {
         // when contentType is "URL", fileName may contain relevant information
         String contentType = attachment.getContentType();
         String fileName = attachment.getFilename();
-        if ("URL".equalsIgnoreCase(contentType) && isNotBlank(fileName) 
+        if ("URL".equalsIgnoreCase(contentType) && isNotBlank(fileName)
                 && !StringUtils.contains(body, fileName) && !StringUtils.contains(title, fileName)) {
             sb.append("<p>").append(format(fileName)).append("</p>");
         }

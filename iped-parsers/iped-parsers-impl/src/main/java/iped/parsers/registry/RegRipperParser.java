@@ -46,7 +46,7 @@ import iped.utils.SimpleHTMLEncoder;
 public class RegRipperParser extends AbstractParser {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
 
@@ -121,7 +121,7 @@ public class RegRipperParser extends AbstractParser {
 
         XHTMLContentHandler xhtml = new XHTMLContentHandler(handler, metadata);
         xhtml.startDocument();
-        
+
         TemporaryResources tmp = new TemporaryResources();
         try {
             TikaInputStream tis = TikaInputStream.get(stream, tmp);
@@ -130,7 +130,7 @@ public class RegRipperParser extends AbstractParser {
 
             // index raw strings (important because not all keys/values are extracted by regripper)
             rawParser.parse(tis, handler, metadata, context);
-            
+
             String filename = metadata.get(TikaCoreProperties.RESOURCE_NAME_KEY);
             if (filename.matches(".*\\.LOG\\d?")) {
                 // skip parsing log files
@@ -152,12 +152,12 @@ public class RegRipperParser extends AbstractParser {
                 for (File child : directoryListing) {
                     command = new ArrayList<>(Arrays.asList(cmd));
                     command.addAll(Arrays.asList("-f", profiles + "/" + child.getName(), "-r", tempFile.getAbsolutePath()));
-                    
+
                     reportName = filename + "_" + child.getName().replace("_", "") + "_Report";
                     runCmdAndCreateReport(command, reportName, xhtml, extractor, tmp, metadata, context);
                 }
             }
-           
+
         } finally {
             xhtml.endDocument();
             tmp.close();
@@ -237,7 +237,7 @@ public class RegRipperParser extends AbstractParser {
             // ignores empty reports
             return;
         }
-        
+
         Metadata reportMetadata = new Metadata();
         reportMetadata.set(TikaCoreProperties.RESOURCE_NAME_KEY, reportName);
         reportMetadata.set(StandardParser.INDEXER_CONTENT_TYPE, "application/x-windows-registry-report");

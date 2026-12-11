@@ -351,7 +351,7 @@ public class IPEDMultiSource extends IPEDSource {
         int baseDoc = baseDocCache.get(sourceid);
         return atomicCase.getLuceneId(id.getId()) + baseDoc;
     }
-    
+
     @SuppressWarnings("resource")
     @Override
     public IntStream getLuceneIdStream() {

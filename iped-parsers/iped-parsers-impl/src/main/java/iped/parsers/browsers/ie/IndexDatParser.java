@@ -1,6 +1,6 @@
 /*
  * Copyright 2012-2016, Luis Filipe da Cruz Nassif
- * 
+ *
  * This file is part of Indexador e Processador de Evidências Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -43,14 +43,14 @@ import iped.utils.IOUtil;
 /**
  * Parser para históricos index.dat do Internet Explorer 9 e anteriores. Utiliza
  * a libmsiecf para o parsing via execução de processo auxiliar.
- * 
+ *
  * @author Nassif
  *
  */
 public class IndexDatParser extends AbstractParser {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
 

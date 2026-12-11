@@ -149,7 +149,7 @@ public abstract class AbstractCarver implements Carver {
 
         return null;
     }
-    
+
     /**
      * @return The prefix to be used in carved item name. Use a function to allow
      *         overriding.
@@ -165,7 +165,7 @@ public abstract class AbstractCarver implements Carver {
     protected String getCarvedNameSuffix() {
         return "";
     }
-    
+
     public boolean isValid(IItem parentEvidence, Hit headerOffset, long length) {
         try {
             // tenta parsear o conteudo
@@ -200,7 +200,7 @@ public abstract class AbstractCarver implements Carver {
     public void notifyHit(IItem parentEvidence, Hit hit) throws IOException {
 
         CarverType type = hit.getSignature().getCarverType();
-        
+
         // se é um cabeçalho de um carvertype sem footer
         if (hit.getSignature().isHeader() && !type.hasFooter()) {
             if (!type.hasLengthRef()) {

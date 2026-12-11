@@ -1,6 +1,6 @@
 /*
  * Copyright 2012-2014, Luis Filipe da Cruz Nassif
- * 
+ *
  * This file is part of Indexador e Processador de Evidências Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -131,7 +131,7 @@ public class ItemProducer extends Thread implements Closeable {
                         .getCaseObject(SkipCommitedTask.PARENTS_WITH_LOST_SUBITEMS);
                 if (parentsWithLostSubitems != null && parentsWithLostSubitems.size() > 0) {
                     try (IPEDReader reader = new IPEDReader(caseData, output, listOnly)) {
-                    	reader.read(parentsWithLostSubitems, manager);	
+                    	reader.read(parentsWithLostSubitems, manager);
                     }
                 }
 

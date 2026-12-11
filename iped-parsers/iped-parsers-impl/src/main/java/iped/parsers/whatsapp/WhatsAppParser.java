@@ -1,6 +1,6 @@
 /*
  * Copyright 2015-2015, Fabio Melo Pfeifer
- * 
+ *
  * This file is part of Indexador e Processador de Evidencias Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -137,7 +137,7 @@ public class WhatsAppParser extends SQLite3DBParser {
 
     public static final String UNKNOWN_ACCOUNT = "unknownAccount";
 
-    // TODO: Once #2286 is merged, use some property to identify WhatsApp Status chats/messages 
+    // TODO: Once #2286 is merged, use some property to identify WhatsApp Status chats/messages
     // private static final String STATUS_PROP = ExtraProperties.COMMUNICATION_PREFIX + "isStatus";
 
     private static final AtomicBoolean hashDependenciesChecked = new AtomicBoolean();
@@ -303,7 +303,7 @@ public class WhatsAppParser extends SQLite3DBParser {
             ParseContext context) throws Exception {
 
         // Expand broadcast chat, from a single chat to one per contact
-        expandBroadcastChat(chatList, contacts);        
+        expandBroadcastChat(chatList, contacts);
 
         // Check if the account owner is admin of group chats (done here to cover all
         // paths that create reports, including merged backups)
@@ -385,7 +385,7 @@ public class WhatsAppParser extends SQLite3DBParser {
                             isBroadcastList ? ConversationConstants.TYPE_BROADCAST : ConversationConstants.TYPE_ONEONONE);
                 }
 
-                // Communication:{ID, Name, Account, MessagesCount, isEmpty} 
+                // Communication:{ID, Name, Account, MessagesCount, isEmpty}
                 chatMetadata.set(ExtraProperties.CONVERSATION_ID, c.getRemote() != null ? c.getRemote().getFullId() : c.getPrintId());
                 // group and channel names are stored in the chat subject, as shown by the app
                 String conversationName = null;
@@ -1372,7 +1372,7 @@ public class WhatsAppParser extends SQLite3DBParser {
                 ReportGenerator reportGenerator = new ReportGenerator();
                 for (WAContact c : waExtractor.getContactsDirectory().contacts()) {
                     if (c.getFullId().equals(WAContact.waStatusBroadcast)) {
-                        // Skip status@broadcast 
+                        // Skip status@broadcast
                         continue;
                     }
                     Metadata cMetadata = new Metadata();
@@ -1912,7 +1912,7 @@ public class WhatsAppParser extends SQLite3DBParser {
     /**
      * Check it the media file is padded with zeros (check if all bytes beyond
      * mediaSize are zeros)
-     * 
+     *
      * @param item
      * @param mediaSize
      * @return

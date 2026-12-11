@@ -153,7 +153,7 @@ public class IpedTimelineDataset extends AbstractIntervalXYDataset implements Cl
     private RoaringBitmap[] unionsArray;
     private FilterManager filterManager;
     static String noBookmarksStr = BookmarksTreeModel.NO_BOOKMARKS_NAME;
-    
+
     // visible items
 
     public IpedTimelineDataset(IpedTimelineDatasetManager ipedTimelineDatasetManager, IMultiSearchResultProvider resultsProvider, String splitValue) throws Exception {
@@ -239,13 +239,13 @@ public class IpedTimelineDataset extends AbstractIntervalXYDataset implements Cl
                 App app = App.get();
                 Set<String> selectedBookmarks = app.getSelectedBookmarks();
                 IPEDMultiSource appcase = (IPEDMultiSource) app.getIPEDSource();
-                
+
                 for (int i = 0; i < threadCtsEnd; i++) {
                     CacheTimePeriodEntry ct = threadLocalCts[i];
                     for (CacheEventEntry ce : ct.getEvents()) {
                         if (ce.docIds != null) {
                             RoaringBitmap rb = RoaringBitmap.and(((MultiSearchResult) result).getDocIdBitSet(), ce.docIds);
-                            
+
                             Count count = new Count();
                             count.value = rb.getCardinality();
                             if (count.value > 0) {

@@ -3,7 +3,7 @@ package iped.parsers.registry.model;
 public class RegistryFileException extends Exception {
 
     /**
-	 * 
+	 *
 	 */
 	private static final long serialVersionUID = 1L;
 

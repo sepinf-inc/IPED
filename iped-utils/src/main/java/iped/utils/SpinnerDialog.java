@@ -18,7 +18,7 @@ import javax.swing.event.ChangeListener;
 public class SpinnerDialog extends JDialog {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
     private JSpinner spinner;

@@ -57,7 +57,7 @@ public class EmbeddedDiskProcessTask extends AbstractTask {
     private static Set<File> exportedDisks = Collections.synchronizedSet(new HashSet<>());
 
     private static AtomicBoolean embeddedDiskBeingExpanded = new AtomicBoolean();
-    
+
     private static Object lock = new Object();
 
     private static boolean enabled = true;

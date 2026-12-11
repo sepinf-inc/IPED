@@ -8,7 +8,7 @@ import java.util.Arrays;
 /**
  * Utility class for validation of Base58Checked values used in various
  * cryptocurrencies
- * 
+ *
  * @author Fabio Melo Pfeifer <pfeifer.fmp@pf.gov.br>
  *
  */

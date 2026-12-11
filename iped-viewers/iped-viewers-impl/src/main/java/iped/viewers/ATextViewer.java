@@ -32,7 +32,7 @@ import iped.viewers.util.LuceneSimpleHTMLEncoder;
 public abstract class ATextViewer extends AbstractViewer implements KeyListener {
 
     public static Font font = new Font(Font.MONOSPACED, Font.PLAIN, 11);
-    
+
     /**
      * Maximum number of text break lines to track/keep on memory.
      */

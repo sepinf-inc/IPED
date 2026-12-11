@@ -15,7 +15,7 @@ import iped.utils.UTF8Properties;
 public class PluginConfig extends AbstractPropertiesConfigurable {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
     private String relativePluginFolder;

@@ -16,7 +16,7 @@ import iped.parsers.standard.StandardParser;
 /**
  * Breaks large binary files (indexed by strings) into smaller pieces to be
  * indexed.
- * 
+ *
  * @author Nassif
  *
  */
@@ -54,7 +54,7 @@ public class FragmentLargeBinaryTask extends BaseCarveTask {
 
     @Override
     protected void process(IItem evidence) throws Exception {
-        
+
         boolean hasSpecificParser = ParsingTask.hasSpecificParser(autoParser, evidence);
         boolean hadParserException = Boolean.valueOf(evidence.getMetadata().get(StandardParser.PARSER_EXCEPTION));
 

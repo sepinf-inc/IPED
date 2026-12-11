@@ -67,7 +67,7 @@ public class AppointmentTable extends AbstractTable {
             .computeIfAbsent(parentId, k -> new ArrayList<AppointmentEntry>());
         folderAppts.add(appointment);
     }
-    
+
     public ArrayList<AppointmentEntry> getFolderAppointments(FolderEntry folder) {
         ArrayList<AppointmentEntry> childAppointments = new ArrayList<>();
         for (int folderId : folder.getAllFolderIds()) {

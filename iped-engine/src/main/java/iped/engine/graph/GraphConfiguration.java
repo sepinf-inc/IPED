@@ -26,7 +26,7 @@ import iped.engine.config.LocaleConfig;
 public class GraphConfiguration implements Serializable {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
 
@@ -262,7 +262,7 @@ public class GraphConfiguration implements Serializable {
     public static class GraphEntity implements Serializable {
 
         /**
-         * 
+         *
          */
         private static final long serialVersionUID = 1L;
 
@@ -309,7 +309,7 @@ public class GraphConfiguration implements Serializable {
     public static class GraphEntityMetadata implements Serializable {
 
         /**
-         * 
+         *
          */
         private static final long serialVersionUID = 1L;
 

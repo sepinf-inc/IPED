@@ -776,7 +776,7 @@ public class IconManager {
     public static int getIconSize() {
         return currentIconSize;
     }
-    
+
     private static int smallSize(int size) {
         return (size - 16) / 4 + 16;
     }

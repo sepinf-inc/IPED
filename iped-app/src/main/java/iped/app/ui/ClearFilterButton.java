@@ -13,7 +13,7 @@ import iped.viewers.api.ClearFilterListener;
 public class ClearFilterButton extends JButton {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
 

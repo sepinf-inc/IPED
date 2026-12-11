@@ -125,11 +125,11 @@ public class SQLite3DBParser extends AbstractDBParser {
     private static File exportWalLog(File dbFile, ParseContext context, TemporaryResources tmp) {
         return exportRelatedFile(dbFile, "-wal", context, tmp);
     }
-    
+
     private static File exportRollbackJournal(File dbFile, ParseContext context, TemporaryResources tmp) {
         return exportRelatedFile(dbFile, "-journal", context, tmp);
     }
-    
+
     private static File exportRelatedFile(File theFile, String suffix, ParseContext context, TemporaryResources tmp) {
         IItemSearcher searcher = context.get(IItemSearcher.class);
         if (searcher != null) {
@@ -237,7 +237,7 @@ public class SQLite3DBParser extends AbstractDBParser {
         }
         return result;
     }
-    
+
     public static int getIntIfExists(ResultSet rs, String col) throws SQLException {
         int colIdx;
         int result = 0;

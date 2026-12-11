@@ -1,6 +1,6 @@
 /*
  * Copyright 2020-2020, João Vitor de Sá Hauck
- * 
+ *
  * This file is part of Indexador e Processador de Evidencias Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -67,7 +67,7 @@ import iped.utils.EmptyInputStream;
 public class TelegramParser extends SQLite3DBParser {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = -2981296547291818873L;
 
@@ -268,7 +268,7 @@ public class TelegramParser extends SQLite3DBParser {
             // Communication:Account
             addPartyFields(chatMetadata, ExtraProperties.CONVERSATION_ACCOUNT, ownerAccount);
 
-            // Communication:{ID, Name, , MessagesCount} 
+            // Communication:{ID, Name, , MessagesCount}
             chatMetadata.set(ExtraProperties.CONVERSATION_ID, Long.toString(c.isGroupOrChannel() ? -c.getId() :c.getId()));
             chatMetadata.set(ExtraProperties.CONVERSATION_NAME, getChatName(c));
             chatMetadata.set(ExtraProperties.CONVERSATION_MESSAGES_COUNT, messagesCount);

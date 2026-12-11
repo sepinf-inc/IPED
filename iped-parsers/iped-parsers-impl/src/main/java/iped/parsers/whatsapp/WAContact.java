@@ -38,7 +38,7 @@ public class WAContact {
     private byte[] avatar;
 
     private String avatarPath;
-    
+
     private boolean deleted = false;
 
     /**
@@ -158,28 +158,28 @@ public class WAContact {
     public void setAvatarPath(String avatarPath) {
         this.avatarPath = avatarPath;
     }
-    
+
     public boolean isDeleted() {
         return deleted;
     }
-    
+
     public void setDeleted(boolean deleted) {
         this.deleted = deleted;
     }
 
     @Override
     public boolean equals(Object o) {
-        // If the object is compared with itself then return true 
+        // If the object is compared with itself then return true
         if (o == this) {
             return true;
         }
- 
+
         if (o == null || !(o instanceof WAContact)) {
             return false;
         }
-         
+
         WAContact c = (WAContact) o;
-         
+
 
         return this.getFullId().equals(c.getFullId());
 

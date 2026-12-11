@@ -23,7 +23,7 @@ import iped.parsers.mail.win10.Win10MailParser;
 
 public class EsedbManager {
     private static EsedbLibrary esedbLibrary;
-    private static boolean loadFailed = false;    
+    private static boolean loadFailed = false;
 
     private static Logger LOGGER = LoggerFactory.getLogger(EsedbManager.class);
 
@@ -63,7 +63,7 @@ public class EsedbManager {
     public static EsedbLibrary getEsedbLibrary() {
         return esedbLibrary;
     }
-    
+
     public static boolean loadFailed() {
         return loadFailed;
     }
@@ -156,9 +156,9 @@ public class EsedbManager {
                     errorPointer);
             if (result < 0)
                 printError("Record Get FileTime Data", result, filePath, errorPointer);
-            
+
             Date date = new Date((recordValueData.getValue() - 116444736000000000L)/10000);
-            
+
             return date;
         }
         return null;
@@ -224,7 +224,7 @@ public class EsedbManager {
                 tableNameSize.getValue(), errorPointer);
             if (result < 0)
                 EsedbManager.printError("Table Get UTF8 Name", result, filePath, errorPointer);
-    
+
             String tableName = tableNameRef.getString(0);
             LOGGER.warn("While decoding '" + filePath + "': Column '" + columnCode + "' not found in table '" + tableName + "'");
         }

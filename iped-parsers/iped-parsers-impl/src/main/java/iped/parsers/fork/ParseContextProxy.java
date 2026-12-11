@@ -12,7 +12,7 @@ import org.apache.tika.parser.html.IdentityHtmlMapper;
 public class ParseContextProxy extends ParseContext implements ForkProxy {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
 

@@ -99,7 +99,7 @@ public class RegexTask extends AbstractTask {
     static class Regex implements Serializable {
 
         /**
-         * 
+         *
          */
         private static final long serialVersionUID = 1L;
 
@@ -323,7 +323,7 @@ public class RegexTask extends AbstractTask {
         }
 
         processRegex(evidence, new StringReader(evidence.getName()));
-        
+
         processRegex(evidence, getExtraAttributeReader(evidence));
     }
 

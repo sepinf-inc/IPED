@@ -16,8 +16,8 @@ public class AltcoinBase58CheckValidator {
 
     public AltcoinBase58CheckValidator() {
     }
-    
-    
+
+
     public void setVersionForPrefix(String prefix, byte ... version) {
         Set<ByteBuffer> versions = prefixToVersionMap.get(prefix);
         if (versions == null) {
@@ -27,12 +27,12 @@ public class AltcoinBase58CheckValidator {
         versions.add(ByteBuffer.wrap(version));
         maxPrefixSize = Integer.max(maxPrefixSize, version.length);
     }
-    
+
     public boolean validate(String addr) {
         byte [] addressHeader = null;
         try {
             addressHeader = getAddressHeader(addr, maxPrefixSize);
-            
+
             for (Map.Entry<String, Set<ByteBuffer>> entry : prefixToVersionMap.entrySet()) {
                 if (addr.startsWith(entry.getKey())) {
                     for (ByteBuffer validHeaderBuffer : entry.getValue()) {
@@ -46,7 +46,7 @@ public class AltcoinBase58CheckValidator {
             }
         } catch (Exception x) {
         }
-        
+
         return false;
     }
 

@@ -34,7 +34,7 @@ public class TransmissionResumeParser extends AbstractParser {
             .singleton(MediaType.application("x-transmission-resume"));
     public static final String TRANSMISSION_RESUME_MIME_TYPE = "application/x-transmission-resume";
 
-    private static final String[] header = new String[] { 
+    private static final String[] header = new String[] {
             Messages.getString("TransmissionResumeParser.Name"),
             Messages.getString("TransmissionResumeParser.Destination"),
             Messages.getString("TransmissionResumeParser.IncompleteDir"),
@@ -145,16 +145,16 @@ public class TransmissionResumeParser extends AbstractParser {
                 }
             }
 
-            String[] rowElements = new String[] { 
-                    dict.getString("name"), 
+            String[] rowElements = new String[] {
+                    dict.getString("name"),
                     dict.getString("destination"),
                     dict.getString("incomplete-dir"),
                     infoHash,
                     LocalizedFormat.format(dict.getLong("downloaded")),
-                    LocalizedFormat.format(dict.getLong("uploaded")), 
+                    LocalizedFormat.format(dict.getLong("uploaded")),
                     dict.getDate("added-date"),
-                    dict.getDate("activity-date"), 
-                    dict.getDate("done-date"), 
+                    dict.getDate("activity-date"),
+                    dict.getDate("done-date"),
                     torrentItem != null ? strYes : "",
                     filesFoundInCase > 0 ? String.valueOf(filesFoundInCase) : ""};
 

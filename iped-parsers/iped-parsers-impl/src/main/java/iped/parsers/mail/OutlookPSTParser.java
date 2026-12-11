@@ -1,6 +1,6 @@
 /*
  * Copyright 2012-2014, Luis Filipe da Cruz Nassif
- * 
+ *
  * This file is part of Indexador e Processador de Evidências Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -86,7 +86,7 @@ import iped.utils.SimpleHTMLEncoder;
  * Parser para arquivos PST. Extrai emails, anexos, contatos, tarefas, etc. O
  * Outlook fragmenta o email em diversos objetos, então é gerado e extraído um
  * preview HTML do email.
- * 
+ *
  * @author Nassif
  *
  */
@@ -589,7 +589,7 @@ public class OutlookPSTParser extends AbstractParser {
                 extractor.parseEmbedded(stream, xhtml, metadata, true);
 
             stream.close();
-            
+
             /* Issue #65 - Store all email headers as metadata */
             String importanceMeta = Message.MESSAGE_PREFIX + "Importance";
             switch (email.getImportance()) {
@@ -606,9 +606,9 @@ public class OutlookPSTParser extends AbstractParser {
                     metadata.add(importanceMeta, Messages.getString("OutlookPSTParser.ImportanceNormal"));
                     break;
             }
-            
+
             populateMetadataWithEmailHeaders(email, metadata);
-            
+
             /* Issue #65 - End */
 
         } catch (Exception e) {
@@ -633,7 +633,7 @@ public class OutlookPSTParser extends AbstractParser {
             preview.append("</div>");
         }
     }
-    
+
     /* Issue #65 */
     private void populateMetadataWithEmailHeaders (PSTMessage email, Metadata metadata) {
         String headers = email.getTransportMessageHeaders();

@@ -231,7 +231,7 @@ public class Util {
         t.setDaemon(true);
         t.start();
     }
-    
+
     public static void logInputStream(final InputStream stream, final Logger logger) {
         Thread t = new Thread() {
             @Override

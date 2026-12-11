@@ -375,7 +375,7 @@ public abstract class AbstractTranscriptTask extends AbstractTask {
 
         if (evidence.getMetadata().get(ExtraProperties.TRANSCRIPT_ATTR) != null && evidence.getMetadata().get(ExtraProperties.CONFIDENCE_ATTR) != null)
             return;
-        
+
         String hash = evidence.getHash();
         if (hash == null || hash.isEmpty())
             return;

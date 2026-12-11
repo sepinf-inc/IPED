@@ -3,7 +3,7 @@ package iped.app.ui;
 public class SimilarFacesFilterPanel extends SimilarImagesFilterPanel {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
 

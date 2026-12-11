@@ -19,7 +19,7 @@ import org.xml.sax.SAXException;
 public class EmbeddedDocumentExtractorProxy implements EmbeddedDocumentExtractor, ForkProxy {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
 

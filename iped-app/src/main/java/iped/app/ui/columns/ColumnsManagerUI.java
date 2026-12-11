@@ -78,7 +78,7 @@ public class ColumnsManagerUI implements ActionListener {
         dialog.setVisible(true);
         combo.requestFocus();
     }
-    
+
     public void setPinnedColumns(int firstColsToPin) {
         this.firstColsToPin = firstColsToPin;
     }
@@ -99,7 +99,7 @@ public class ColumnsManagerUI implements ActionListener {
 
         listPanel = new JPanel() {
             private static final long serialVersionUID = -4882872614411133375L;
-            
+
             @Override
             public void updateUI() {
                 super.updateUI();

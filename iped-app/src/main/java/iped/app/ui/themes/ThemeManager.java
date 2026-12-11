@@ -174,7 +174,7 @@ public class ThemeManager {
     private static class TreeIconPainter implements Painter {
         private final boolean expanded;
         private final boolean selected;
-        private static final Color defaultColor = new Color(100,100,101); 
+        private static final Color defaultColor = new Color(100,100,101);
 
         public TreeIconPainter(boolean expanded, boolean selected) {
             this.expanded = expanded;

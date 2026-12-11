@@ -139,7 +139,7 @@ public class FirefoxSavedSessionParser extends AbstractParser {
                 printEmptyLine(xHandler, 2);
             }
             xHandler.endElement("table"); // End of Tabs list
-            
+
             /* -- COOKIES */
             xHandler.startElement("hr");
             xHandler.startElement("h3 align=center");
@@ -194,14 +194,14 @@ public class FirefoxSavedSessionParser extends AbstractParser {
             if(empty) {
                 printEmptyLine(xHandler, 4);
             }
-            
+
             xHandler.endElement("table");
             xHandler.endDocument();
         } catch (SAXException e) {
             throw e;
         }
     }
-    
+
     private void printEmptyLine(XHTMLContentHandler xHandler, int cols) throws SAXException {
         xHandler.startElement("tr");
         for(int i = 0; i < cols; i++) {
@@ -252,10 +252,10 @@ public class FirefoxSavedSessionParser extends AbstractParser {
             /*
              * -- Thales - After a while researching the MozLZ4 files, discovered that they
              * keep the uncompressed length on its header. This is calculated as follow:
-             * 
+             *
              * Uncompressed Length= byte[8] + byte[9]*256 + byte[10]*(256^2) +
              * byte[11]*(256^3)
-             * 
+             *
              */
             uncompressedLength = ((int) compressedFile[8] & 0xff) + (((int) compressedFile[9] & 0xff) * (1 << 8))
                     + (((int) compressedFile[10] & 0xff) * (1 << 16)) + (((int) compressedFile[11] & 0xff) * (1 << 24));

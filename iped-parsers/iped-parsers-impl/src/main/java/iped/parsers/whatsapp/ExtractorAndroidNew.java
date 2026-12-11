@@ -383,7 +383,7 @@ public abstract class ExtractorAndroidNew extends Extractor {
                 }
                 if (chatId == 0) {
                     chatId = rs.getLong("chatId");
-                }                
+                }
                 Chat c = idToChat.get(chatId);
                 if (c == null) {
                     continue;
@@ -615,7 +615,7 @@ public abstract class ExtractorAndroidNew extends Extractor {
                 int actionType = rs.getInt("actionType");
                 m.setMessageType(decodeMessageType(type, status, edit_version, caption, actionType,
                         rs.getInt("bizStateId"), rs.getInt("privacyType"),  m.getMediaMime()));
-                
+
                 if (m.getMessageType() == EPHEMERAL_SETTINGS_NOT_APPLIED || m.getMessageType() == IGNORE_MESSAGE) {
                     // Ignore these type of message, as they do nothing and are not visible in the application itself.
                     continue;
@@ -666,7 +666,7 @@ public abstract class ExtractorAndroidNew extends Extractor {
                 m.setSortId(rs.getLong("sortId"));
                 m.setUiElements(rs.getString("uiElem"));
                 m.setTitle(rs.getString("textTitle"));
-                m.setDescription(rs.getString("textDesc"));                
+                m.setDescription(rs.getString("textDesc"));
 
                 if (hasTemplateTables && m.getMessageType() == TEMPLATE_MESSAGE) {
                     extractTemplateInfo(conn, m);
@@ -1229,14 +1229,14 @@ public abstract class ExtractorAndroidNew extends Extractor {
                             result = MESSAGES_ENCRYPTED;
                         } else {
                             result = BUSINESS_META_SECURE_SERVICE;
-                        }                        
+                        }
                         break;
                     case 70:
                         result = CALL_MESSAGE;
                         break;
                     case 76:
                         result = CONTACTED_FIND_BUSINESSES;
-                        break;                        
+                        break;
                     case 75:
                     case 108:
                         result = GROUP_ADDED_TO_COMMUNITY;
@@ -1304,7 +1304,7 @@ public abstract class ExtractorAndroidNew extends Extractor {
                         break;
                     case 133:
                         result = CHANNEL_DELETED;
-                        break;                        
+                        break;
                     case 134:
                         result = CHANNEL_ADDED_PRIVACY;
                         break;
@@ -1316,7 +1316,7 @@ public abstract class ExtractorAndroidNew extends Extractor {
                         break;
                     case 147:
                         result = AI_RECEIVE_MESSAGES;
-                        break;                        
+                        break;
                     case 155:
                         result = AI_THIRD_PARTY;
                         break;
@@ -1506,7 +1506,7 @@ public abstract class ExtractorAndroidNew extends Extractor {
     private static final String SELECT_TEMPLATE = "SELECT content_text_data as content, footer_text_data as footer FROM message_template where message_row_id=?";
 
     private static final String SELECT_USERS_GROUP_ACTION = "select raw_string from message_system_chat_participant inner join jid on user_jid_row_id = jid._id where message_row_id=? order by _id";
-    
+
     private static final String SELECT_SYSTEM_NUMBER_CHANGE = "select old.raw_string as oldUser, new.raw_string as newUser from message_system_number_change left join jid old on old_jid_row_id = old._id left join jid new on new_jid_row_id = new._id where message_row_id=?";
 
     private static final String SELECT_REVOKED = "select raw_string as admin from message_revoked left join jid on admin_jid_row_id = jid._id where message_row_id=?";
@@ -1514,19 +1514,19 @@ public abstract class ExtractorAndroidNew extends Extractor {
     private static final String SELECT_ORDER = "select raw_string as seller, order_title as title,"
             + " item_count as count, currency_code as currency, total_amount_1000 as amount, message as description"
             + " from message_order left join jid on seller_jid = jid._id where message_row_id=?";
-    
+
     private static final String SELECT_PRODUCT = "select raw_string as seller, title,"
             + " currency_code as currency, amount_1000 as amount, description"
             + " from message_product left join jid on business_owner_jid = jid._id where message_row_id=?";
 
     private static final String SELECT_QUOTED_PRODUCT = "select raw_string as seller, title,"
             + " currency_code as currency, amount_1000 as amount, description"
-            + " from message_quoted_product left join jid on business_owner_jid = jid._id where message_row_id=?";    
+            + " from message_quoted_product left join jid on business_owner_jid = jid._id where message_row_id=?";
 
     private static final String SELECT_POLL_OPTION = "SELECT option_name as name, vote_total as total FROM message_poll_option where message_row_id=? order by _id";
 
     private static final String SELECT_EPHEMERAL_SETTING = "SELECT setting_duration as duration FROM message_ephemeral_setting where message_row_id=?";
-    
+
     private static final String SELECT_TEMPLATE_BUTTON = "SELECT text_data as text, extra_data as extra FROM message_template_button where message_row_id=? order by _id";
 
     private static String getSelectMessagesQuery(Connection conn) throws SQLException {
@@ -1649,7 +1649,7 @@ public abstract class ExtractorAndroidNew extends Extractor {
                 + " mq.message_type as messageType, latitude, longitude, mm.media_duration, " + captionCol
                 + " as mediaCaption, mm.file_hash as mediaHash, mm.thumbnail as thumbData, "
                 + " " + editCol + " as edit_row_id,"
-                + " " + textThumbCol + " as textThumb,"                
+                + " " + textThumbCol + " as textThumb,"
                 + " mq.key_id as uuid"
                 + " from message_quoted mq"
                 + " left join chat on mq.chat_row_id=chat._id"

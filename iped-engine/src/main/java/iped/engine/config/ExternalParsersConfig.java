@@ -11,7 +11,7 @@ import iped.configuration.Configurable;
 public class ExternalParsersConfig implements Configurable<String> {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
 

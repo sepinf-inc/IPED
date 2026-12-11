@@ -31,7 +31,7 @@ import iped.utils.XMLUtil;
 
 public class XMLCarverConfiguration implements CarverConfiguration, Serializable {
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
 

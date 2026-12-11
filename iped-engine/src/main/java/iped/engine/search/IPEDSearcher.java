@@ -1,6 +1,6 @@
 /*
  * Copyright 2012-2014, Luis Filipe da Cruz Nassif
- * 
+ *
  * This file is part of Indexador e Processador de Evidências Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -182,7 +182,7 @@ public class IPEDSearcher implements IIPEDSearcher {
         } else {
             sort = new Sort(SortField.FIELD_DOC);
         }
-        
+
         int maxResults = MAX_SIZE_TO_SCORE;
         ScoreDoc[] scoreDocs = null;
         do {
@@ -198,7 +198,7 @@ public class IPEDSearcher implements IIPEDSearcher {
 
         return searchResult;
     }
-    
+
     public boolean hasDocId(int docId) {
         if (collector != null) {
             return collector.bits.get(docId);

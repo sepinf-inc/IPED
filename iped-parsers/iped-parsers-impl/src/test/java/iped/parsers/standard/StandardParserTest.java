@@ -352,7 +352,7 @@ public class StandardParserTest extends TestCase {
 
         }
     }
-    
+
     @Test
     public void testIndexerDefaultParserParsingEncryptedDoc() throws IOException, SAXException, TikaException {
 

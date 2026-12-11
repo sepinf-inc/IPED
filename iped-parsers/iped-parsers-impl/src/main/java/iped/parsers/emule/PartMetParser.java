@@ -39,7 +39,7 @@ import iped.utils.LocalizedFormat;
  * e-Mule "part.met" files parser. These files store information about files
  * being downloaded, which in some case are not present in the main e-Mule
  * control file (known.met).
- * 
+ *
  * @author Wladimir
  */
 public class PartMetParser extends AbstractParser {
@@ -91,7 +91,7 @@ public class PartMetParser extends AbstractParser {
 
         metadata.add(ExtraProperties.SHARED_HASHES, e.getHash());
         metadata.set(ExtraProperties.P2P_REGISTRY_COUNT, String.valueOf(1));
-        
+
         IItemSearcher searcher = context.get(IItemSearcher.class);
 
         XHTMLContentHandler xhtml = new XHTMLContentHandler(handler, metadata);
@@ -132,7 +132,7 @@ public class PartMetParser extends AbstractParser {
 
         AttributesImpl attributes = new AttributesImpl();
         if (e.getHash() != null && !e.getHash().isEmpty())
-            attributes.addAttribute("", "name", "name", "CDATA", e.getHash().toUpperCase());    
+            attributes.addAttribute("", "name", "name", "CDATA", e.getHash().toUpperCase());
         xhtml.startElement("tr", attributes);
         xhtml.startElement("td", "class", "a");
         xhtml.characters(Messages.getString("KnownMetParser.Name"));
@@ -162,7 +162,7 @@ public class PartMetParser extends AbstractParser {
 
         if (hashDBHits > 0)
             metadata.set(ExtraProperties.CSAM_HASH_HITS, Integer.toString(hashDBHits));
-        
+
         xhtml.endElement("table");
         xhtml.endDocument();
     }

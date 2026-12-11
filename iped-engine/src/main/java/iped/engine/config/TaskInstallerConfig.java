@@ -31,7 +31,7 @@ import iped.exception.IPEDException;
 public class TaskInstallerConfig implements Configurable<String> {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
     private static final String CONFIG_XML = "TaskInstaller.xml";

@@ -10,7 +10,7 @@ import iped.engine.config.Configuration;
 public class CarverTaskConfig extends AbstractTaskConfig<XMLCarverConfiguration> {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
 

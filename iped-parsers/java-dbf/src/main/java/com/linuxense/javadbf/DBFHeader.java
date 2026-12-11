@@ -1,4 +1,4 @@
-/*	
+/*
  DBFHeader
  Class for reading the metadata assuming that the given
  InputStream carries DBF data.
@@ -93,9 +93,9 @@ class DBFHeader {
         }
         /*
          * System.out.println( "Number of fields: " + fieldArray.length);
-         * 
+         *
          * for( int i=0; i<fieldArray.length; i++) {
-         * 
+         *
          * System.out.println(i + " Length: " + fieldArray[i].getFieldLength());
          * //fieldArray[i].write( dataOutput); }
          */

@@ -28,7 +28,7 @@ public interface ICaseData extends Serializable {
      *
      * @param key
      *            Nome do objeto
-     * @param data 
+     * @param data
      * 			  O objeto armazenado no caso
      */
     Object addCaseObject(String key, Object data);

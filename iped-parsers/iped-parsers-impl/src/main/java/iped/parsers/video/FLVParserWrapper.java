@@ -21,7 +21,7 @@ import iped.properties.ExtraProperties;
 public class FLVParserWrapper extends AbstractParser {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
 

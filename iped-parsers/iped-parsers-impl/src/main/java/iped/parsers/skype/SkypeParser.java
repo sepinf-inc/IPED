@@ -48,7 +48,7 @@ import iped.utils.IOUtil;
 public class SkypeParser extends AbstractParser {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
 

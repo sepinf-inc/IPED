@@ -1,6 +1,6 @@
 /*
  * Copyright 2012-2014, Luis Filipe da Cruz Nassif
- * 
+ *
  * This file is part of Indexador e Processador de Evidências Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -136,7 +136,7 @@ public class CopyFiles extends SwingWorker<Boolean, Integer> {
 
     /**
      * Sums the sizes of the items, read from the index.
-     * 
+     *
      * @return the total size, -1 if it could not be read
      */
     static long getTotalSize(List<? extends IItemId> ids) {

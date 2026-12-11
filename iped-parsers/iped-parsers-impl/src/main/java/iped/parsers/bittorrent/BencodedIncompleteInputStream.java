@@ -55,7 +55,7 @@ public class BencodedIncompleteInputStream extends FilterInputStream {
      * @param useBytes controls coercion of dictionary values
      *
      * @throws NullPointerException if the {@link Charset} passed is null
-     * 
+     *
      * @since 1.3
      */
     public BencodedIncompleteInputStream(final InputStream in, final Charset charset, boolean useBytes) {
@@ -172,7 +172,7 @@ public class BencodedIncompleteInputStream extends FilterInputStream {
      *             if the end of the stream has been reached
      * @throws InvalidObjectException
      *             if the next type in the stream is not a String
-     * 
+     *
      * @since 1.3
      */
     public ByteBuffer readStringBytes() throws IOException {

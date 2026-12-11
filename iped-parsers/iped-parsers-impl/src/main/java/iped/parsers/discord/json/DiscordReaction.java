@@ -3,7 +3,7 @@ package iped.parsers.discord.json;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 /***
- * 
+ *
  * @author PCF Campanini
  *
  */

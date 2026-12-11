@@ -1,6 +1,6 @@
 /*
  * Copyright 2012-2014, Luis Filipe da Cruz Nassif
- * 
+ *
  * This file is part of Indexador e Processador de Evidências Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -68,7 +68,7 @@ public class BitmapBookmarks implements IBookmarks {
     private Set<Integer> reportBookmarks = new TreeSet<Integer>();
     TreeMap<Integer, Color> bookmarkColors = new TreeMap<Integer, Color>();
 
-    private Map<Integer, Set<String>> chatsMsgs = new HashMap<Integer, Set<String>>(); 
+    private Map<Integer, Set<String>> chatsMsgs = new HashMap<Integer, Set<String>>();
 
     private int lastId;
 
@@ -258,7 +258,7 @@ public class BitmapBookmarks implements IBookmarks {
             bookmarkId = bookmarkNames.size();
         }
         bookmarks.put(bookmarkId, new RoaringBitmap());
-        
+
         bookmarkNames.put(bookmarkId, bookmarkName);
         bookmarkComments.put(bookmarkId, null);
         bookmarkKeyStrokes.put(bookmarkId, null);
@@ -267,7 +267,7 @@ public class BitmapBookmarks implements IBookmarks {
         bookmarkColors.put(bookmarkId, null);
 
         unionAll = null;// invalidates unionAll
-        
+
         return bookmarkId;
     }
 

@@ -1,6 +1,6 @@
 /*
  * Copyright 2012-2014, Luis Filipe da Cruz Nassif
- * 
+ *
  * This file is part of Indexador e Processador de Evidências Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -25,14 +25,14 @@ import java.util.HashSet;
 /**
  * Contém informações sobre o item sendo processado, sendo configurado no
  * contexto do parsing de forma que os parsers tenham acesso a tais informações.
- * 
+ *
  * @author Nassif
  *
  */
 public class ItemInfo implements Serializable {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
 

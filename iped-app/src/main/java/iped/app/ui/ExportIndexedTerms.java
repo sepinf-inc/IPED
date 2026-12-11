@@ -59,10 +59,10 @@ public class ExportIndexedTerms extends CancelableWorker<Boolean, Integer> imple
              * atomicReader = atomicContext.reader(); Fields fields = atomicReader.fields();
              * for (String f : field) { Terms terms = fields.terms(f); total +=
              * (int)terms.size(); } } this.firePropertyChange("total", 0, total);
-             * 
+             *
              * for(AtomicReaderContext atomicContext: reader.leaves()){ AtomicReader
              * atomicReader = atomicContext.reader(); Fields fields = atomicReader.fields();
-             * 
+             *
              * for (String f : field) { Terms terms = fields.terms(f); TermsEnum termsEnum =
              * terms.iterator(null); while (termsEnum.next() != null) {
              * writer.write(termsEnum.term().utf8ToString()); writer.write("\r\n");

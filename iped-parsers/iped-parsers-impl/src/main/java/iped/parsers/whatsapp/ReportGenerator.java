@@ -905,7 +905,7 @@ public class ReportGenerator {
                 if (message.isQuoted()) {
                     printQuote(out, message, contactsDirectory, account);
                 }
- 
+
                 switch (message.getMessageType()) {
                     case TEXT_MESSAGE:
                     case SCHEDULED_EVENT:

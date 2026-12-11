@@ -220,7 +220,7 @@ public class Item implements IItem {
     private ISeekableInputStreamFactory inputStreamFactory;
 
     private static final int BUF_LEN = 8 * 1024 * 1024;
-    
+
     private static final int maxImageLength = 128 << 20;
 
     /**
@@ -422,8 +422,8 @@ public class Item implements IItem {
      * Retrieves a subset of extra attributes whose keys begin with the specified prefix.
      *
      * @param prefix The prefix string to search for at the beginning of attribute keys.
-     * @return A new {@code Map<String, Object>} containing only the key-value pairs 
-     * from {@code extraAttributes} where the key starts with {@code prefix}. 
+     * @return A new {@code Map<String, Object>} containing only the key-value pairs
+     * from {@code extraAttributes} where the key starts with {@code prefix}.
      * Returns an empty map if no matching keys are found.
      */
     public Map<String, Object> getExtraAttributesStartWith(String prefix) {
@@ -489,7 +489,7 @@ public class Item implements IItem {
 
     /**
      * Set to true if ID could be retrieved after being set to its final value.
-     * 
+     *
      * @param allowGetId
      */
     public void setAllowGetId(boolean allowGetId) {
@@ -681,8 +681,8 @@ public class Item implements IItem {
      *  1. multiple decompression of data from compressed evidences
      *  2. multiple reads from evidences in network shares
      *  3. writing small temp files in temp dir, when possible
-     *  4. decrease heavy IO calls into kernel space 
-     *  
+     *  4. decrease heavy IO calls into kernel space
+     *
      * @return true if data was cached on memory, false otherwise
      */
     public boolean cacheDataInMemory() {
@@ -1342,7 +1342,7 @@ public class Item implements IItem {
 
     private void addTmpResource(Closeable c) {
         if (tmpResources == null) {
-            tmpResources = new TemporaryResources(); 
+            tmpResources = new TemporaryResources();
         }
         tmpResources.addResource(c);
     }

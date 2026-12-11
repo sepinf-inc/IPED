@@ -14,7 +14,7 @@ import iped.engine.util.Util;
 public class ExportByKeywordsConfig extends AbstractTaskConfig<List<String>> implements Externalizable {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 2L;
 

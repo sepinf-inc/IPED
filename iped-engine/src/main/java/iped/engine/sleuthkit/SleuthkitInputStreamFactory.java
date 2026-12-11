@@ -50,7 +50,7 @@ public class SleuthkitInputStreamFactory extends SeekableInputStreamFactory {
      * Constructor used for optimization purposes. If you use this, this factory
      * will be specific for the item content passed and can't be reused for other
      * items.
-     * 
+     *
      * @param sleuthkitCase
      * @param content
      */
@@ -87,7 +87,7 @@ public class SleuthkitInputStreamFactory extends SeekableInputStreamFactory {
 
     /**
      * Workaround for https://github.com/sepinf-inc/IPED/issues/1176
-     * 
+     *
      * @param tskDB
      * @return
      */

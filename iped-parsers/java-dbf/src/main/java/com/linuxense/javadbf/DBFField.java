@@ -19,7 +19,7 @@ import java.io.IOException;
 
 /**
  * DBFField represents a field specification in an dbf file.
- * 
+ *
  * DBFField objects are either created and added to a DBFWriter object or
  * obtained from DBFReader object through getField( int) query.
  */
@@ -56,10 +56,10 @@ public class DBFField {
 
     /**
      * Creates a DBFField object from the data read from the given DataInputStream.
-     * 
+     *
      * The data in the DataInputStream object is supposed to be organised correctly
      * and the stream "pointer" is supposed to be positioned properly.
-     * 
+     *
      * @param in
      *            DataInputStream
      * @return Returns the created DBFField object.
@@ -106,7 +106,7 @@ public class DBFField {
     /**
      * Writes the content of DBFField object into the stream as per DBF format
      * specifications.
-     * 
+     *
      * @param os
      *            OutputStream
      * @throws IOException
@@ -135,7 +135,7 @@ public class DBFField {
 
     /**
      * Returns the name of the field.
-     * 
+     *
      * @return Name of the field as String.
      */
     public String getName() {
@@ -145,7 +145,7 @@ public class DBFField {
 
     /**
      * Returns the data type of the field.
-     * 
+     *
      * @return Data type as byte.
      */
     public byte getDataType() {
@@ -155,7 +155,7 @@ public class DBFField {
 
     /**
      * Returns field length.
-     * 
+     *
      * @return field length as int.
      */
     public int getFieldLength() {
@@ -166,10 +166,10 @@ public class DBFField {
     /**
      * Returns the decimal part. This is applicable only if the field type if of
      * numeric in nature.
-     * 
+     *
      * If the field is specified to hold integral values the value returned by this
      * method will be zero.
-     * 
+     *
      * @return decimal field size as int.
      */
     public int getDecimalCount() {
@@ -203,7 +203,7 @@ public class DBFField {
 
     /**
      * Sets the name of the field.
-     * 
+     *
      * @param name
      *            of the field as String.
      * @since 0.3.3.1
@@ -226,7 +226,7 @@ public class DBFField {
 
     /**
      * Sets the data type of the field.
-     * 
+     *
      * @param type
      *            of the field. One of the following:<br>
      *            C, L, N, F, D, M
@@ -254,7 +254,7 @@ public class DBFField {
     /**
      * Length of the field. This method should be called before calling
      * setDecimalCount().
-     * 
+     *
      * @param Length
      *            of the field as int.
      */
@@ -276,7 +276,7 @@ public class DBFField {
     /**
      * Sets the decimal place size of the field. Before calling this method the size
      * of the field should be set by calling setFieldLength().
-     * 
+     *
      * @param Size
      *            of the decimal field.
      */

@@ -638,7 +638,7 @@ public class UfedXmlReader extends DataSourceReader {
                 item.setPath(path);
 
                 String name = path.substring(path.lastIndexOf('/') + 1);
-                // Check if the name is not too long (see issue #2107) 
+                // Check if the name is not too long (see issue #2107)
                 updateName(item, name);
 
                 item.setParent(getParent(path));
@@ -1416,7 +1416,7 @@ public class UfedXmlReader extends DataSourceReader {
                 if (ufedId == null && ufedFileIdToLocalPath.containsKey(item.getMetadata().get(FILE_ID_ATTR))) {
                     ufedId = item.getMetadata().get(FILE_ID_ATTR);
                 }
-                
+
             }
             setContent(item, extracted_path);
             return ufedId;

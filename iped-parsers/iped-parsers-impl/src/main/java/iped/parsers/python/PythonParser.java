@@ -34,7 +34,7 @@ import jep.SharedInterpreter;
 public class PythonParser extends AbstractParser {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
 

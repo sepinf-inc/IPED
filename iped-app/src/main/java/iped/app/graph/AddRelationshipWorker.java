@@ -16,7 +16,7 @@ import iped.engine.graph.GraphServiceFactoryImpl;
 class AddRelationshipWorker extends SwingWorker<Void, Void> implements EdgeQueryListener {
 
     /**
-     * 
+     *
      */
     private final AppGraphAnalytics app;
     private Collection<Long> ids;

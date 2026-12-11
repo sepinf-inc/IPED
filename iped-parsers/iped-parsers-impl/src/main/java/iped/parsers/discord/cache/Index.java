@@ -21,13 +21,13 @@ import iped.parsers.browsers.chrome.ChromeCacheException;
 import iped.parsers.discord.cache.CacheAddr.InputStreamNotAvailable;
 
 /**
- * 
+ *
  * Class referring to the index file <br />
  * <b>Magic Number:</b> C3CA03C1 <br />
  * <b>Version:</b> 01000200
- * 
+ *
  * @author Campanini
- * 
+ *
  *
  */
 public class Index {
@@ -236,7 +236,7 @@ public class Index {
                         logger.warn("Entry in cache truncated or invalid.");
                         break;// avoid potential infinite loop
                     } catch (Exception e) {
-                        e.printStackTrace(); 
+                        e.printStackTrace();
                         break;
                     }
                 }

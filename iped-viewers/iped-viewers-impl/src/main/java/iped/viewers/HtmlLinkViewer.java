@@ -64,7 +64,7 @@ public class HtmlLinkViewer extends HtmlViewer implements SelectionListener {
     public HtmlLinkViewer(AttachmentSearcher attachSearcher) {
         this(attachSearcher, null);
     }
-    
+
     public HtmlLinkViewer(AttachmentSearcher attachSearcher, MessageSelector messageSelector) {
         this.attachSearcher = attachSearcher;
         this.messageSelector = messageSelector;
@@ -185,7 +185,7 @@ public class HtmlLinkViewer extends HtmlViewer implements SelectionListener {
             window.setMember("msgApp", messageHandler);
         }
 
-        String script = 
+        String script =
             "var lines = document.getElementsByClassName('line');" +
             "for (var i = 0; i < lines.length; i++) {" +
             "    var line = lines[i];" +

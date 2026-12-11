@@ -58,7 +58,7 @@ public class MetadataUtil {
     private static final Map<String, String> renameMap = getRenameMap();
 
     private static final Map<String, String> renameOrRemoveMap = getRenameOrRemoveMap();
-    
+
     private static final Set<String> singleValueKeys = getSingleValKeys();
 
     private static Map<String, String> metaCaseMap = getMetaCaseMap();
@@ -82,7 +82,7 @@ public class MetadataUtil {
     /**
      * Method to add a new metadata prefix. Can be called from parsers to install a
      * new meta prefix.
-     * 
+     *
      * @param metaPrefix
      */
     public static void addCustomMetadataPrefix(String metaPrefix) {
@@ -134,9 +134,9 @@ public class MetadataUtil {
             key = removePrefix(key);
             metaCaseMap.put(key.toLowerCase(), key);
         }
-        return metaCaseMap; 
+        return metaCaseMap;
     }
-    
+
     private static String removePrefix(String key) {
         // UFED prefix doesn't need to be removed because it is not added by this class
         if (key.startsWith(ExtraProperties.IMAGE_META_PREFIX))
@@ -157,7 +157,7 @@ public class MetadataUtil {
             return key.substring(ExtraProperties.COMMON_META_PREFIX.length());
         return key;
     }
-    
+
     private static Set<String> getSingleValKeys() {
         Set<String> singleValueKeys = new HashSet<>();
         singleValueKeys.add(ExtraProperties.IMAGE_META_PREFIX + "Make");
@@ -185,13 +185,13 @@ public class MetadataUtil {
     }
 
     private static Map<String, String> getRenameOrRemoveMap() {
-        // Properties here are renamed if is no value already associated with the new name, otherwise they are simply removed. 
+        // Properties here are renamed if is no value already associated with the new name, otherwise they are simply removed.
         Map<String, String> renameOrRemove = new HashMap<String, String>();
         renameOrRemove.put(ExtraProperties.IMAGE_META_PREFIX + "Image Width", ExtraProperties.IMAGE_META_PREFIX + "Width");
         renameOrRemove.put(ExtraProperties.IMAGE_META_PREFIX + "Image Height", ExtraProperties.IMAGE_META_PREFIX + "Height");
         return renameOrRemove;
     }
-    
+
     private static Set<String> getIgnorePreviewMetas() {
         ignorePreviewMetas = new HashSet<>();
         ignorePreviewMetas.add(TikaCoreProperties.RESOURCE_NAME_KEY);
@@ -811,7 +811,7 @@ public class MetadataUtil {
         }
         return clone;
     }
-    
+
     private static void renameKeys(Metadata metadata) {
         for (String oldName : renameMap.keySet()) {
             String[] values = metadata.getValues(oldName);
@@ -830,7 +830,7 @@ public class MetadataUtil {
                 String newName = renameOrRemoveMap.get(oldName);
                 String[] newValues = metadata.getValues(newName);
                 if (newValues == null || newValues.length == 0) {
-                    // Add old values only if there is no values associated with the new name 
+                    // Add old values only if there is no values associated with the new name
                     for (String val : oldValues) {
                         metadata.add(newName, val);
                     }

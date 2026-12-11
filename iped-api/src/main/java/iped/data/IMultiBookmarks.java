@@ -86,9 +86,9 @@ public interface IMultiBookmarks extends Serializable {
     void setBookmarkKeyStroke(String bookmarkName, KeyStroke key);
 
     KeyStroke getBookmarkKeyStroke(String bookmarkName);
-    
+
     void removeBookmarkKeyStroke(String bookmarkName);
-    
+
     void checkAll();
 
     void setChecked(boolean value, IItemId item);
@@ -102,7 +102,7 @@ public interface IMultiBookmarks extends Serializable {
     Color getBookmarkColor(String bookmarkName);
 
     void setBookmarkColor(String bookmarkName, Color color);
-    
+
     Set<Color> getUsedColors();
 
     boolean isInReport(String bookmark);

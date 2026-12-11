@@ -43,7 +43,7 @@ import iped.utils.SimpleHTMLEncoder;
 public class EDBParser extends AbstractParser {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1938967091470933178L;
 

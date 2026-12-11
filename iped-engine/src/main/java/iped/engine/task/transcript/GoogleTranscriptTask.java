@@ -41,7 +41,7 @@ public class GoogleTranscriptTask extends AbstractTranscriptTask {
     public static final MediaType aac = MediaType.audio("x-aac");
     public static final MediaType speex = MediaType.audio("speex");
      */
-    
+
     private static Object lock = new Object();
     private static long lastTime = 0;
 
@@ -129,20 +129,20 @@ public class GoogleTranscriptTask extends AbstractTranscriptTask {
 
             /*
              * // Sample rate in Hertz of the audio data sent int sampleRateHertz = 48000;
-             * 
+             *
              * // Encoding of audio data sent. This sample sets this explicitly. // This
              * field is optional for FLAC and WAV audio formats.
              * RecognitionConfig.AudioEncoding encoding =
              * RecognitionConfig.AudioEncoding.MP3;
-             * 
+             *
              * boolean wavOrflac = false; if(evidence.getMediaType().equals(oggopus)) {
              * //does not work... //encoding = RecognitionConfig.AudioEncoding.OGG_OPUS;
-             * 
+             *
              * }else if(evidence.getMediaType().equals(flac)) { encoding =
              * RecognitionConfig.AudioEncoding.FLAC; wavOrflac = true; }else
              * if(evidence.getMediaType().equals(wav)) { encoding =
              * RecognitionConfig.AudioEncoding.LINEAR16; wavOrflac = true; }
-             * 
+             *
              * if(!wavOrflac) { builder.setEncoding(encoding);
              * builder.setSampleRateHertz(sampleRateHertz); }
              */

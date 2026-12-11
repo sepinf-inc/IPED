@@ -95,7 +95,7 @@ public class PDFBoxViewer extends AbstractViewer {
 
         imgPanel = new JPanel() {
             /**
-			 * 
+			 *
 			 */
 			private static final long serialVersionUID = 1L;
 

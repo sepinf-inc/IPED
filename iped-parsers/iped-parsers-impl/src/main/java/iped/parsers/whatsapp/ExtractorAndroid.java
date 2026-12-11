@@ -99,7 +99,7 @@ public abstract class ExtractorAndroid extends Extractor {
         SQLiteUndeleteTable undeleteChatTable = null;
         SQLiteUndeleteTable undeleteChatListTable = null;
         SQLiteUndeleteTable undeleteJIDTable = null;
-        
+
         // control retry parsing database in case of corrupted db
         // if database is corrupted, maybe recovering deleted data can
         // retrieve partial data
@@ -159,7 +159,7 @@ public abstract class ExtractorAndroid extends Extractor {
                     hasMediaCaptionCol = SQLite3DBParser.checkIfColumnExists(conn, "messages", "media_caption");
                     hasMediaDurationCol = SQLite3DBParser.checkIfColumnExists(conn, "messages", "media_duration");
                     hasForwardedCol = SQLite3DBParser.checkIfColumnExists(conn, "messages", "forwarded");
-                    hasQuoteCol = SQLite3DBParser.checkIfColumnExists(conn, "messages", "quoted_row_id"); 
+                    hasQuoteCol = SQLite3DBParser.checkIfColumnExists(conn, "messages", "quoted_row_id");
                     if (!hasChatView) {
                         hasSubjectCol = SQLite3DBParser.checkIfColumnExists(conn, "chat_list", "subject");
                     }
@@ -271,10 +271,10 @@ public abstract class ExtractorAndroid extends Extractor {
     private List<Chat> undeleteChats(SQLiteUndeleteTable undeleteChatListTable,
             SQLiteUndeleteTable undeleteChatTable, SQLiteUndeleteTable undeleteJIDTable, WAContactsDirectory contacts) {
         List<Chat> result = new ArrayList<>();
-        
+
         if (undeleteChatListTable != null && undeleteChatListTable.getTableRows() != null && !undeleteChatListTable.getTableRows().isEmpty()) {
             // this is the case of a database with the table "chat_list"
-            
+
             for (SqliteRow row : undeleteChatListTable.getTableRows()) {
                 String contactId = row.getTextValue("key_remote_jid");
                 WAContact contact = contacts.getContact(contactId);
@@ -289,7 +289,7 @@ public abstract class ExtractorAndroid extends Extractor {
             if (undeleteJIDTable != null && undeleteJIDTable.getTableRows() != null && !undeleteJIDTable.getTableRows().isEmpty()) {
                 // this is the case of a database with the view chat_view, that joins the tables chat and jid
                 // in this case the join has to be done in java, instead of SQL
-                
+
                 var jid_rows = undeleteJIDTable.getTableRowsGroupedByLongCol("_id");
                 for (SqliteRow row : undeleteChatTable.getTableRows()) {
                     long jid_row_id = row.getIntValue("jid_row_id");
@@ -307,7 +307,7 @@ public abstract class ExtractorAndroid extends Extractor {
                 }
             }
         }
-        
+
         return result;
     }
 
@@ -337,12 +337,12 @@ public abstract class ExtractorAndroid extends Extractor {
             Map<String, List<SqliteRow>> undeletedMessages, SQLiteUndeleteTable undeleteTable, boolean hasThumbTable,
             boolean hasEditVersionCol, boolean firstTry) throws SQLException {
         List<Message> messages = new ArrayList<>();
-        
+
         boolean recoverDeleted = undeleteTable != null && !undeletedMessages.isEmpty();
 
         String id = remote.getId();
         id += isGroupChat ? "@g.us" : WAContact.waSuffix;
-        
+
         Set<MessageWrapperForDuplicateRemoval> activeMessages = new HashSet<>();
         Map<Long, Message> activeMessageIds = new HashMap<>();
 
@@ -359,7 +359,7 @@ public abstract class ExtractorAndroid extends Extractor {
                 try (ResultSet rs = stmt.executeQuery()) {
                     while (rs.next()) {
                         Message m = createMessageFromDBRow(rs, remote, isGroupChat, false, hasThumbTable, hasEditVersionCol);
-                        messagesQuotes.add(m);   
+                        messagesQuotes.add(m);
                     }
                 }
             } catch (SQLException e) {
@@ -388,7 +388,7 @@ public abstract class ExtractorAndroid extends Extractor {
                     messagesMapIdQuote.put(m.getIdQuote(),m);
                     if (m.getUuid() != null && !m.getUuid().isEmpty()) {
                         messagesMapUuid.put(m.getUuid(), m);
-                    }                    
+                    }
                     messages.add(m);
                 }
             }
@@ -418,7 +418,7 @@ public abstract class ExtractorAndroid extends Extractor {
                             messagesMapIdQuote.put(m.getIdQuote(),m);
                             if (m.getUuid() != null && !m.getUuid().isEmpty()) {
                                 messagesMapUuid.put(m.getUuid(), m);
-                            }                            
+                            }
                             messages.add(m);
                         }
                     }}
@@ -428,7 +428,7 @@ public abstract class ExtractorAndroid extends Extractor {
                     logger.warn("Error creating undeleted message", e);
                 }
             }
-    
+
             Message.sort(messages);
         }
 
@@ -702,7 +702,7 @@ public abstract class ExtractorAndroid extends Extractor {
 
     private static final String SELECT_CHAT_VIEW = "SELECT _id as id, raw_string_jid AS contact,"
             + " subject, created_timestamp as creation, sort_timestamp FROM chat_view ORDER BY sort_timestamp DESC";
-    
+
     private static final String SELECT_CHAT_LIST_NO_SUBJECT = "SELECT _id as id,key_remote_jid AS contact, "
             + " null as subject, 1230768000000 as creation FROM chat_list";
 
@@ -817,7 +817,7 @@ public abstract class ExtractorAndroid extends Extractor {
             + "mq.media_duration, "
             + "mq.media_caption as mediaCaption, "
             + "null as forwarded, "
-            + "mq.quoted_row_id, mq.key_id, "         
+            + "mq.quoted_row_id, mq.key_id, "
             + "mq.media_hash as mediaHash, mq.raw_data as rawData FROM messages_quotes mq "
             + "WHERE remoteId=? and mq.status!=-1 ORDER BY mq.timestamp";
 
@@ -886,9 +886,9 @@ public abstract class ExtractorAndroid extends Extractor {
         }
 
     }
-    
+
     private static class WAAndroidChatListValidator implements SQLiteRecordValidator {
- 
+
         @Override
         public boolean validateRecord(SqliteRow row) {
             try {
@@ -918,9 +918,9 @@ public abstract class ExtractorAndroid extends Extractor {
         }
 
     }
-    
+
     private static class WAAndroidChatValidator implements SQLiteRecordValidator {
-        
+
         @Override
         public boolean validateRecord(SqliteRow row) {
             try {
@@ -950,9 +950,9 @@ public abstract class ExtractorAndroid extends Extractor {
         }
 
     }
-    
+
     private static class WAAndroidJIDValidator implements SQLiteRecordValidator {
-        
+
         @Override
         public boolean validateRecord(SqliteRow row) {
             try {

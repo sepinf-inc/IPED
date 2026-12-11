@@ -40,7 +40,7 @@ import iped.properties.ExtraProperties;
 import iped.utils.EmptyInputStream;
 
 /*
- * Parser that extract event records grouped by EventID  
+ * Parser that extract event records grouped by EventID
  */
 public class EvtxParser extends AbstractParser {
     private static Logger LOGGER = LoggerFactory.getLogger(EvtxParser.class);

@@ -35,7 +35,7 @@ import org.apache.tika.parser.Parser;
 
 /**
  * Creates instances of ExternalParser based on XML configuration files.
- * 
+ *
  * @see ExternalParsersConfigReader
  */
 public class ExternalParsersFactory {

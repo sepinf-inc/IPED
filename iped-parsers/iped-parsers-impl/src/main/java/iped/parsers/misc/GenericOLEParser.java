@@ -35,7 +35,7 @@ import iped.utils.IOUtil;
 public class GenericOLEParser extends AbstractParser {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
     private static Set<MediaType> SUPPORTED_MIMES = MediaType.set("application/x-tika-msoffice");

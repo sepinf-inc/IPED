@@ -81,7 +81,7 @@ import iped.utils.StringUtil;
  * <p>
  * A MimeEntityConfig object can be passed in the parsing context to better
  * control the parsing process.
- * 
+ *
  * @author jnioche@digitalpebble.com
  * @author Nassif (better attachment handling and name decoding)
  */
@@ -124,7 +124,7 @@ public class RFC822Parser extends AbstractParser {
 
         parser.setContentHandler(mch);
         parser.setContentDecoding(true);
-        
+
         if (RFC822_MAC_MIME.toString().equals(metadata.get(StandardParser.INDEXER_CONTENT_TYPE))) {
             stream = new ReplacingInputStream(new ReplacingInputStream(stream, "\r\n", "\n"), "\r", "\n");
         }
@@ -277,7 +277,7 @@ public class RFC822Parser extends AbstractParser {
 
         /**
          * Header for the whole message or its parts
-         * 
+         *
          * @see http ://james.apache.org/mime4j/apidocs/org/apache/james/mime4j/parser /
          *      Field.html
          **/

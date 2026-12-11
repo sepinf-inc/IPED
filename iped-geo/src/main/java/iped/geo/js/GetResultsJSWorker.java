@@ -177,7 +177,7 @@ public class GetResultsJSWorker extends iped.viewers.api.CancelableWorker<KMLRes
                     sem.release();
                     continue;
                 }
-                final int finalMapOrder = maporder; 
+                final int finalMapOrder = maporder;
                 maporder++;
 
                 Runnable r = new Runnable() {

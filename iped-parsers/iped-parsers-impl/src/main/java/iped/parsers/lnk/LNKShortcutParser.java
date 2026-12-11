@@ -1,6 +1,6 @@
 /*
  * Copyright 2015-2015, Gabriel Francisco
- * 
+ *
  * This file is part of Indexador e Processador de Evidencias Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -62,7 +62,7 @@ import iped.utils.DateUtil;
  * (Windows Shortcut File LNK)
  * https://github.com/libyal/libfwsi/blob/master/documentation/Windows%20Shell%20Item%20format.asciidoc#extension_block_0xbeef0017
  * (Windows Shell Item Format)
- * 
+ *
  * @author Gabriel
  */
 public class LNKShortcutParser extends AbstractParser {
@@ -268,11 +268,11 @@ public class LNKShortcutParser extends AbstractParser {
 
     /**
      * Looks up items using a relative path specified in a LNK shortcut object.
-     * 
+     *
      * <br/>
      * It constructs an absolute target path by normalizing the the parent directory
      * of {@code lnkItem}'s path combined with the LNK relative path.
-     * 
+     *
      * <br/>
      * In the end it is checked if results path exactly matches with the constructed
      * absolute path.
@@ -299,7 +299,7 @@ public class LNKShortcutParser extends AbstractParser {
      * Attempts to find the file targeted by the LNK object ({@code lnkObj}) within
      * the case. Identification primarily relies on the NTFS file reference (MFT
      * entry index and sequence number) obtained from the {@code lnkObj}.
-     * 
+     *
      * <br/>
      * A file is considered the target if its NTFS file reference matches that from
      * the {@code lnkObj}, and, additionally, the creation timestamp of the target

@@ -1,6 +1,6 @@
 /*
  * Copyright 2012-2014, Luis Filipe da Cruz Nassif
- * 
+ *
  * This file is part of Indexador e Processador de Evidências Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -82,7 +82,7 @@ public class IOUtil {
     }
 
     private static ExternalOpenEnum externalOpenConfig = ExternalOpenEnum.ASK_IF_EXE;
-    
+
     public static boolean isTemporaryFile(File file) {
         if (tmpDir == null) {
             tmpDir = Paths.get(System.getProperty("java.io.tmpdir"));
@@ -437,7 +437,7 @@ public class IOUtil {
 
     /**
      * Copies the stream to the destination, replacing it if it exists.
-     * 
+     *
      * @throws InterruptedIOException
      *             if the thread is interrupted before the end of the stream. The
      *             destination is left incomplete.
@@ -449,7 +449,7 @@ public class IOUtil {
     /**
      * Same as {@link #copyInputStreamToPath(InputStream, Path)}, reporting the
      * progress of the copy.
-     * 
+     *
      * @param progress
      *            receives the number of bytes copied so far, may be null
      */
@@ -489,14 +489,14 @@ public class IOUtil {
     /**
      * Copies the content of a file to the destination, replacing it if it exists.
      * The attributes of the source file are not copied.
-     * 
+     *
      * Except on Windows, the transfer is delegated to the OS, which allows
      * copy-on-write clones in file systems like BTRFS and XFS when running on Java
      * 21 or newer. On Windows the JDK would use memory mapped I/O for that, turning
      * read errors into InternalError, so the blocks are cloned if the volume
      * supports it (ReFS, e.g. a Dev Drive), otherwise the file is copied through a
      * stream.
-     * 
+     *
      * The size of the file is read when the copy starts: data appended to it
      * later is not copied.
      */
@@ -507,7 +507,7 @@ public class IOUtil {
     /**
      * Same as {@link #copyFileToPath(Path, Path)}, reporting the progress of the
      * copy.
-     * 
+     *
      * @param progress
      *            receives the number of bytes copied so far, may be null. It is not
      *            called when the blocks of the file are cloned on Windows, and
@@ -594,7 +594,7 @@ public class IOUtil {
     /**
      * Same as {@link #copyItemToPath(IItemReader, Path)}, reporting the progress of
      * the copy.
-     * 
+     *
      * @param progress
      *            receives the number of bytes copied so far, may be null, see
      *            {@link #copyFileToPath(Path, Path, LongConsumer)}
@@ -638,7 +638,7 @@ public class IOUtil {
     /**
      * Use this method with CAUTION, it buffers all input stream data on memory and
      * could cause OOME.
-     * 
+     *
      */
     public static byte[] loadInputStream(InputStream is) throws IOException {
         ByteArrayOutputStream bos = new ByteArrayOutputStream();

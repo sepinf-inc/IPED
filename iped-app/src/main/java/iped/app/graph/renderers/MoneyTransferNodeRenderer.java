@@ -11,7 +11,7 @@ import org.kharon.renderers.ShapeNodeRenderer;
  * This class was generated using
  * <a href="http://ebourg.github.io/flamingo-svg-transcoder/">Flamingo SVG
  * transcoder</a>.
- * 
+ *
  * <div>Icons made by
  * <a href="https://www.flaticon.com/authors/gregor-cresnar" title="Gregor
  * Cresnar">Gregor Cresnar</a> from

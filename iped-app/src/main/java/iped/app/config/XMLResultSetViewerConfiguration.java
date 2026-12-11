@@ -28,7 +28,7 @@ public class XMLResultSetViewerConfiguration implements ResultSetViewerConfigura
 
     Document doc;
     List<ResultSetViewer> viewers = null;
-    private static Logger LOGGER = LoggerFactory.getLogger(XMLResultSetViewerConfiguration.class);    
+    private static Logger LOGGER = LoggerFactory.getLogger(XMLResultSetViewerConfiguration.class);
 
     public XMLResultSetViewerConfiguration(File xmlFile) throws IPEDException {
         try {

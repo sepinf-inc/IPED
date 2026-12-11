@@ -245,7 +245,7 @@ public class ReportDialog implements ActionListener, TableModelListener {
         if (e.getSource() == infoButton) {
             caseInfo.setVisible(true);
         }
-        
+
         if (e.getSource() == propertiesButton) {
             ColumnsSelectReportUI.getInstance().setVisible();
         }

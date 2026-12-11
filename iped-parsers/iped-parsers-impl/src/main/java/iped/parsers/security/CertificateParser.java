@@ -44,7 +44,7 @@ import org.xml.sax.SAXException;
 
 public class CertificateParser extends AbstractParser {
     /**
-	 * 
+	 *
 	 */
 	private static final long serialVersionUID = 1L;
 	public static final MediaType PEM_MIME = MediaType.application("x-pem-file");
@@ -59,7 +59,7 @@ public class CertificateParser extends AbstractParser {
     public static final String SUBJECT = "certificate:subject";
     public static final Property ISSUBJECTAUTHORITY = Property.internalBoolean("certificate:subjectIsCertAuthority");
     public static final String NOALTNAMES = "This certificate has no alternative names.";
-    
+
     @Override
     public Set<MediaType> getSupportedTypes(ParseContext arg0) {
         if (SUPPORTED_TYPES == null) {

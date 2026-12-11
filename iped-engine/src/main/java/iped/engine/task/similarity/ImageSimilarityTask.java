@@ -70,7 +70,7 @@ public class ImageSimilarityTask extends AbstractTask {
 
                 checkDependency(HashTask.class);
                 checkDependency(ImageThumbTask.class);
-                
+
                 logger.info("Task enabled.");
                 init.set(true);
             }

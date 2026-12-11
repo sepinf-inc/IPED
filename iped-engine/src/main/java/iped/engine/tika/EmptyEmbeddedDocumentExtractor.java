@@ -12,7 +12,7 @@ import org.xml.sax.SAXException;
 public class EmptyEmbeddedDocumentExtractor implements EmbeddedDocumentExtractor, Serializable {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
 

@@ -30,7 +30,7 @@ import iped.parsers.util.MetadataUtil;
 public class TorTcParser extends AbstractParser {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
     private static final MediaType TOR_TC_MIME = MediaType.application("x-tor-tc-fragment");

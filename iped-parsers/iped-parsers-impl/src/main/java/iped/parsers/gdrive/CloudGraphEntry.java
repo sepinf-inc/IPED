@@ -2,7 +2,7 @@ package iped.parsers.gdrive;
 
 /**
  * Google Drive CloudGraph Entry bean
- * 
+ *
  * @author Matheus Bichara de Assumpção <bda.matheus@gmail.com>
  */
 
@@ -22,7 +22,7 @@ public class CloudGraphEntry {
 	private String down_sample_status;
 	private String doc_id;
 	private String parent_doc_id;
-	
+
 	public String getParent() {
 		return parent;
 	}
@@ -108,6 +108,6 @@ public class CloudGraphEntry {
 		this.parent_doc_id = parent_doc_id;
 	}
 
-	
-	
+
+
 }

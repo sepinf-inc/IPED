@@ -46,7 +46,7 @@ public class ColumnsSelectReportUI extends ColumnsSelectUI {
     @Override
     protected void updatePanelList() {
         disableRequiredPropertiesCheckBoxes();
-        super.updatePanelList();        
+        super.updatePanelList();
     }
 
     public void disableRequiredPropertiesCheckBoxes() {

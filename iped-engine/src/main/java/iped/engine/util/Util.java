@@ -1,6 +1,6 @@
 /*
  * Copyright 2012-2014, Luis Filipe da Cruz Nassif
- * 
+ *
  * This file is part of Indexador e Processador de Evidências Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -146,11 +146,11 @@ public class Util {
         }
         return id;
     }
-    
+
     /**
      * Computes trackID and reassign the item ID if it was mapped to a different ID
      * in a previous processing, being resumed or restarted.
-     * 
+     *
      * @param item
      */
     public static void calctrackIDAndUpdateID(CaseData caseData, IItem item) {
@@ -490,7 +490,7 @@ public class Util {
 
     /**
      * Carrega bibliotecas nativas de uma pasta, tentando adivinhar a ordem correta
-     * 
+     *
      * @param libDir
      */
     public static void loadNatLibs(File libDir) {

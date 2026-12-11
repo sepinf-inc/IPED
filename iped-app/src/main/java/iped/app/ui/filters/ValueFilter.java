@@ -21,7 +21,7 @@ import iped.viewers.api.IResultSetFilter;
 /**
  * Represents a filter to check which documents have a field value matching some
  * criteria based on the provided value.
- * 
+ *
  * @author Patrick Dalla Bernardina
  */
 public abstract class ValueFilter extends MetadataSearchable implements IResultSetFilter {

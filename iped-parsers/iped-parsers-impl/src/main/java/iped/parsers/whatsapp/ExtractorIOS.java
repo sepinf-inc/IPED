@@ -162,7 +162,7 @@ public abstract class ExtractorIOS extends Extractor {
     @Override
     protected List<Chat> extractChatList() throws WAExtractorException {
         extractPushNames();
-        
+
         List<Chat> list;
 
         Map<String, SQLiteUndeleteTable> undeleteTables = null;
@@ -245,7 +245,7 @@ public abstract class ExtractorIOS extends Extractor {
                 try (ResultSet rs = stmt.executeQuery(chatListQuery)) {
                     while (rs.next()) {
                         String contactId = rs.getString("contact");
-                        String originalId = contactId; 
+                        String originalId = contactId;
                         if (contactId.endsWith(WAContact.lidSuffix)) {
                             String identifier = rs.getString("identifier");
                             if (StringUtils.isNotBlank(identifier)) {
@@ -373,7 +373,7 @@ public abstract class ExtractorIOS extends Extractor {
         } else {
             sql = isGroupChat ? SELECT_MESSAGES_GROUP_NOZTITLE : SELECT_MESSAGES_USER_NOZTITLE;
         }
-        
+
         if (!hasMessageInfoTable) {
             sql = sql.replace("LEFT JOIN ZWAMESSAGEINFO INFO ON INFO.Z_PK = ZWAMESSAGE.ZMESSAGEINFO ", "");
             sql = sql.replace("INFO.ZRECEIPTINFO", "NULL");
@@ -473,7 +473,7 @@ public abstract class ExtractorIOS extends Extractor {
                     Message messageQuote = messagesMap.get(uuidQuote);
                     if (messageQuote != null) {
                         messageQuote.setMessageQuotedType(MessageQuotedType.QUOTE_FOUND);
-                    }else {                        
+                    }else {
                         // Referenced message was deleted, so create a new message and fill with data
                         // extracted from referencing message metadata.
                         messageQuote = new Message();
@@ -810,7 +810,7 @@ public abstract class ExtractorIOS extends Extractor {
         if (hasZMOVIEDURATIONColumn) {
             m.setDuration(rs.getInt("duration"));
         }
-        
+
         switch (m.getMessageType()) {
             case TEXT_MESSAGE:
                 try {
@@ -821,7 +821,7 @@ public abstract class ExtractorIOS extends Extractor {
                     e.printStackTrace();
                 }
                 break;
-                
+
             case GROUP_CREATED:
                 String user = rs.getString("remoteResource");
                 if (user == null) {
@@ -919,7 +919,7 @@ public abstract class ExtractorIOS extends Extractor {
                 m.setDuration(duration);
                 m.setData("");
                 break;
-                
+
             case EPHEMERAL_DEFAULT:
                 m.setDuration(decodeEphemeralDuration(metadata));
                 break;
@@ -1551,7 +1551,7 @@ public abstract class ExtractorIOS extends Extractor {
         if (undeleteChatsSessions != null && !undeleteChatsSessions.getTableRows().isEmpty()) {
             for (SqliteRow row : undeleteChatsSessions.getTableRows()) {
                 String contactId = row.getTextValue("ZCONTACTJID");
-                String originalId = contactId; 
+                String originalId = contactId;
                 if (contactId.endsWith(WAContact.lidSuffix)) {
                     String identifier = row.getTextValue("ZCONTACTIDENTIFIER");
                     if (StringUtils.isNotBlank(identifier)) {
@@ -1688,7 +1688,7 @@ public abstract class ExtractorIOS extends Extractor {
                     case 22:
                         result = GROUP_DESCRIPTION_DELETED;
                         break;
-                        
+
                     case 23:
                         result = USER_JOINED_GROUP_FROM_INVITATION;
                         break;
@@ -1731,7 +1731,7 @@ public abstract class ExtractorIOS extends Extractor {
                         // DATA is {"author":"...","parent_group_name":"Community Name",...}
                         result = COMMUNITY_DEACTIVATED;
                         break;
-                        
+
                     case 42:
                         result = GROUP_CHANGED_ONLY_ADMINS_CAN_ADD;
                         break;
@@ -1751,15 +1751,15 @@ public abstract class ExtractorIOS extends Extractor {
                         break;
 
                     case 56:
-                        // new group name change, 
+                        // new group name change,
                         // DATA is {"previous_subject":"Old Name","new_subject":"New Name"}
                         result = GROUP_NAME_CHANGED;
                         break;
-                        
+
                     case 57:
                         result = COMMUNITY_DESCRIPTION_CHANGED;
                         break;
-                        
+
                     case 60:
                         result = COMMUNITY_WELCOME;
                         break;
@@ -2003,11 +2003,11 @@ public abstract class ExtractorIOS extends Extractor {
             case 55:
                 switch (gEventType) {
                     case 1:
-                        result = CHANNEL_CREATED;                        
+                        result = CHANNEL_CREATED;
                         break;
-                    
+
                     case 4:
-                        result = CHANNEL_ADDED_PRIVACY;                        
+                        result = CHANNEL_ADDED_PRIVACY;
                         break;
                 }
                 break;
@@ -2108,7 +2108,7 @@ public abstract class ExtractorIOS extends Extractor {
             + "ORDER BY ZLASTMESSAGEDATE DESC";
 
     private static final String SELECT_PUSH_NAMES = "select ZJID as jid, ZPUSHNAME as pushname from ZWAPROFILEPUSHNAME";
-    
+
     private static final String SELECT_GROUP_MEMBERS = "select CS.ZCONTACTJID as `group`, ZMEMBERJID as member, ZISADMIN as admin from ZWAGROUPMEMBER GM "
             + "inner join ZWACHATSESSION CS on GM.ZCHATSESSION=CS.Z_PK where `group`=?";
 
@@ -2144,7 +2144,7 @@ public abstract class ExtractorIOS extends Extractor {
             + "LEFT JOIN ZWAMESSAGEINFO INFO ON INFO.Z_PK = ZWAMESSAGE.ZMESSAGEINFO "
             + "LEFT JOIN ZWAGROUPMEMBER ON ZWAGROUPMEMBER.ZCHATSESSION = chatId AND ZWAGROUPMEMBER.Z_PK = ZGROUPMEMBER "
             + "ORDER BY ZSORT";
-    
+
     private static final String SELECT_MESSAGES_USER_NOZTITLE = "SELECT ZWAMESSAGE.Z_PK AS id, ZCHATSESSION "
             + "as chatId, ZFROMJID AS remoteResource, ZMESSAGESTATUS AS status, ZTEXT AS data, "
             + "ZISFROMME AS fromMe, datetime(ZMESSAGEDATE + 978307200, 'unixepoch') AS timestamp, "

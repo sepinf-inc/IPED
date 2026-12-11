@@ -1,6 +1,6 @@
 /*
  * Copyright 2015-2016, Wladimir Leite
- * 
+ *
  * This file is part of Indexador e Processador de Evidencias Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -104,7 +104,7 @@ public class HTMLReportTask extends AbstractTask {
     private static final String PROP_VALUE_PLACEHOLDER = "%PROPERTY_VALUE%";
 
     public static final File SELECTED_PROPERTIES_FILE = new File(System.getProperty("user.home"), ".iped/reportProps.dat");
-    
+
     public static final List<String> basicReportProps = Arrays.asList(BasicProps.NAME, BasicProps.PATH, BasicProps.TYPE, BasicProps.LENGTH,
         BasicProps.CREATED, BasicProps.MODIFIED, BasicProps.ACCESSED, BasicProps.DELETED, BasicProps.CARVED,
         BasicProps.HASH, IndexItem.ID_IN_SOURCE);

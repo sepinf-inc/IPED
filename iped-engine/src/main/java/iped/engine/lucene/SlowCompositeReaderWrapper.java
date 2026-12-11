@@ -183,7 +183,7 @@ public final class SlowCompositeReaderWrapper extends LeafReader {
     ensureOpen();
     return MultiDocValues.getBinaryValues(in, field); // TODO cache?
   }
-  
+
   @Override
   public SortedNumericDocValues getSortedNumericDocValues(String field) throws IOException {
     ensureOpen();
@@ -231,7 +231,7 @@ public final class SlowCompositeReaderWrapper extends LeafReader {
     starts[size] = maxDoc();
     return new MultiSortedDocValues(values, starts, map, totalCost);
   }
-  
+
   @Override
   public SortedSetDocValues getSortedSetDocValues(String field) throws IOException {
     ensureOpen();
@@ -251,7 +251,7 @@ public final class SlowCompositeReaderWrapper extends LeafReader {
         return dv;
       }
     }
-   
+
     assert map != null;
     int size = in.leaves().size();
     final SortedSetDocValues[] values = new SortedSetDocValues[size];
@@ -281,7 +281,7 @@ public final class SlowCompositeReaderWrapper extends LeafReader {
     ensureOpen();
     return MultiDocValues.getNormValues(in, field); // TODO cache?
   }
-  
+
   @Override
   public DocValuesSkipper getDocValuesSkipper(String field) throws IOException {
     ensureOpen();

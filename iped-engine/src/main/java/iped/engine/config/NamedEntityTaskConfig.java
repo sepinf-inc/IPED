@@ -10,7 +10,7 @@ import iped.utils.UTF8Properties;
 public class NamedEntityTaskConfig extends AbstractTaskPropertiesConfig {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
 

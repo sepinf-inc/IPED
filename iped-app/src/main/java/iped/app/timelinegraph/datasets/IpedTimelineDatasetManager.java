@@ -27,8 +27,8 @@ import iped.app.timelinegraph.cache.TimeStampCache;
 import iped.jfextensions.model.Minute;
 
 /*
- * Implements the method to choose timeline dataset object that represents. 
- * 
+ * Implements the method to choose timeline dataset object that represents.
+ *
  * Obs.: Currently it checks if there is an available cache. If not use a dataset with direct access to lucene resultset.
  */
 public class IpedTimelineDatasetManager {

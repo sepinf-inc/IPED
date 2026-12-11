@@ -76,7 +76,7 @@ public class SignatureTask extends AbstractTask {
 
         MediaType type = evidence.getMediaType();
         if (type == null) {
-            String name = evidence.getName(); 
+            String name = evidence.getName();
             Metadata metadata = new Metadata();
             metadata.set(TikaCoreProperties.RESOURCE_NAME_KEY, name);
             try {

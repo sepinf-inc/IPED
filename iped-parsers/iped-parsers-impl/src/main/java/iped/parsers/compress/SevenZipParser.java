@@ -59,7 +59,7 @@ import net.sf.sevenzipjbinding.simple.ISimpleInArchiveItem;
 public class SevenZipParser extends AbstractParser {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
 
@@ -192,7 +192,7 @@ public class SevenZipParser extends AbstractParser {
         }
 
     }
-    
+
     private void listArchiveContent(IInArchive inArchive, XHTMLContentHandler xhtml) {
         int maxNumEntries = 1 << 24;
         List<String> entries = new ArrayList<String>();

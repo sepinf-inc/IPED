@@ -32,7 +32,7 @@ import iped.utils.IOUtil;
 import iped.utils.SimpleHTMLEncoder;
 
 /***
- * 
+ *
  * @author PCF Campanini
  *
  */
