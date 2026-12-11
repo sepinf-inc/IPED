@@ -1097,6 +1097,19 @@ public class WhatsAppParser extends SQLite3DBParser {
         return path.contains(".w4b") || path.contains("WhatsApp Business");
     }
 
+    /**
+     * Sets the isEdited and editDate metadata if the message has an edit
+     * timestamp; otherwise adds nothing. It has package visibility, instead of
+     * private, so it can be tested directly: the test databases have no edited
+     * messages.
+     */
+    static void addEditMetadata(Metadata meta, iped.parsers.whatsapp.Message m) {
+        if (m.getEditTimeStamp() != null) {
+            meta.set(ExtraProperties.COMMUNICATION_IS_EDITED, true);
+            meta.set(ExtraProperties.COMMUNICATION_EDIT_DATE, m.getEditTimeStamp());
+        }
+    }
+
     private void extractMessages(String chatName, Chat c, List<Message> messages, WAAccount account,
             WAContactsDirectory contacts, int parentVirtualId, ContentHandler handler,
             EmbeddedDocumentExtractor extractor, Map<String, String> cache) throws SAXException, IOException {
@@ -1115,6 +1128,7 @@ public class WhatsAppParser extends SQLite3DBParser {
             if (m.isDeleted()) {
                 meta.set(ExtraProperties.DELETED, Boolean.toString(true));
             }
+            addEditMetadata(meta, m);
 
             if (m.isSystemMessage()) {
                 meta.set(ExtraProperties.COMMUNICATION_SYSTEM_MESSAGE, true);

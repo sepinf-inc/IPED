@@ -71,6 +71,7 @@ public class Message implements MessageInterface {
     private String quoteText;
     private Message quotedMessage;
     private MessageStatus status;
+    private Date editDate;
 
     public enum MessageStatus {
         UNSENT, SENT, VIEWED
@@ -424,6 +425,15 @@ public class Message implements MessageInterface {
 
     public void setStatus(MessageStatus status) {
         this.status = status;
+    }
+
+    /** Date of the last edit of the message, or null when it was not edited. */
+    public Date getEditDate() {
+        return editDate;
+    }
+
+    public void setEditDate(Date editDate) {
+        this.editDate = editDate;
     }
 }
 

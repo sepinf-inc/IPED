@@ -30,6 +30,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -73,6 +74,7 @@ public class Extractor {
     private DecoderTelegramInterface androidDecoder = null;
 
     private Contact userAccount = null;
+    private Map<Long, PostBoxCoding.ReadState> readStatesIOS;
     private LRUCache<String, IItemReader> loadDocumentCache = new LRUCache<String, IItemReader>(1024);
     private final LRUCache<Long, byte[]> customEmojiCache = new LRUCache<>(1024);
 
@@ -101,6 +103,16 @@ public class Extractor {
         searcher = s;
     }
 
+    /**
+     * Returns the contact of an iOS peer id, with its user id filled from the
+     * peer id, since iOS stores peer ids instead of user ids.
+     */
+    protected Contact getContactIOS(long peerId) {
+        Contact c = getContact(peerId);
+        c.setUserId(PostBoxCoding.peerIdToUserId(peerId));
+        return c;
+    }
+
     protected Contact getContact(long id) {
         if (contacts.get(id) != null) {
             return contacts.get(id);
@@ -120,7 +132,7 @@ public class Extractor {
                     PostBoxCoding p = new PostBoxCoding(rs.getBytes("value"));
                     long id = p.readAccountId();
                     if (id != 0) {
-                        this.userAccount = getContact(id);
+                        this.userAccount = getContactIOS(id);
                     }
                 }
             }
@@ -303,7 +315,7 @@ public class Extractor {
                     PostBoxCoding key = new PostBoxCoding(rs.getBytes("chatid"));
                     long chatId = key.readChatId();
 
-                    Contact c = getContact(chatId);
+                    Contact c = getContactIOS(chatId);
                     Chat cg = null;
 
                     if (c.isGroupOrChannel()) {
@@ -446,6 +458,7 @@ public class Extractor {
                 loadForward(message);
                 loadReply(message);
                 loadStatus(message, chat);
+                loadEdit(message);
                 msgsById.put(message.getId(), message);
             }
 
@@ -541,6 +554,25 @@ public class Extractor {
         }
     }
 
+    /**
+     * Date of the last edit. The app also sets it when the message changes without being edited by the user
+     * (e.g. when it gets reactions), with the edit_hide flag: these are not shown as edited by the app.
+     */
+    private void loadEdit(Message message) {
+        Map<String, Object> fields = androidDecoder.getAlltMetadata();
+        if (Boolean.parseBoolean(String.valueOf(fields.get("edit_hide")))) {
+            return;
+        }
+        try {
+            long editDate = Long.parseLong(String.valueOf(fields.get("edit_date")));
+            if (editDate > 0) {
+                message.setEditDate(new Date(editDate * 1000));
+            }
+        } catch (NumberFormatException e) {
+            // no edit date
+        }
+    }
+
     private void loadOutboxMax() throws SQLException {
         outboxMax = new HashMap<>();
         if (SQLite3DBParser.containsTable("dialogs", conn) && SQLite3DBParser.checkIfColumnExists(conn, "dialogs", "outbox_max")) {
@@ -629,14 +661,33 @@ public class Extractor {
                     if (chat.isGroupOrChannel()) {
                         cg = (ChatGroup) chat;
                     }
+                    PostBoxCoding.ReadState readState = getReadStatesIOS().get(chat.getId());
+                    Map<Long, Message> msgsByRef = new HashMap<>();
+                    Map<Message, Long> replies = new HashMap<>();
                     while (rs.next()) {
                         PostBoxCoding p = new PostBoxCoding();
+                        p.setContacts(this::getContactIOS);
+                        p.setAccount(userAccount);
     
                         Message message = new Message(0, chat);
     
                         p.readMessage(rs.getBytes("key"), rs.getBytes("value"), message, mediaKey);
     
                         setFrom(message, chat);
+
+                        if (p.getMessageRef() != null) {
+                            msgsByRef.put(p.getMessageRef(), message);
+                        }
+                        if (p.getReplyRef() != null && (p.getReplyPeerId() == 0 || p.getReplyPeerId() == chat.getId())) {
+                            // messages of other chats can not be searched in this one
+                            replies.put(message, p.getReplyRef());
+                        }
+                        loadStatusIOS(message, chat, p, readState);
+                        for (Reaction reaction : message.getReactions()) {
+                            if (reaction.getCustomEmojiId() != 0) {
+                                reaction.setImage(getCustomEmojiImage(reaction.getCustomEmojiId()));
+                            }
+                        }
 
                         if (!chat.isGroupOrChannel()) {
                             if (message.isFromMe()) {
@@ -671,7 +722,7 @@ public class Extractor {
                             }
                         }
     
-                        message.setFrom(getContact(message.getFrom().getId()));
+                        message.setFrom(getContactIOS(message.getFrom().getId()));
                         MessageMultiMedia mmm = new MessageMultiMedia(message.getId(), chat);
                         mmm.setFrom(message.getFrom());
                         mmm.setFromMe(message.isFromMe());
@@ -679,11 +730,53 @@ public class Extractor {
                         mmm.setMessage(message);
                         msgs.add(mmm);
                     }
+                    for (Map.Entry<Message, Long> reply : replies.entrySet()) {
+                        reply.getKey().setQuotedMessage(msgsByRef.get(reply.getValue()));
+                    }
                 }
             }
             Collections.sort(msgs, MSG_TIME_COMPARATOR);
         }
         return msgs;
+    }
+
+    /**
+     * Status of outgoing messages. Telegram has no delivered status: the message is sent (one check) or read
+     * (two checks).
+     */
+    private void loadStatusIOS(Message message, Chat chat, PostBoxCoding p, PostBoxCoding.ReadState readState) {
+        if (!message.isFromMe() || message.getType() != null || chat.isChannel()) {
+            return;
+        }
+        if (p.isUnsent()) {
+            message.setStatus(MessageStatus.UNSENT);
+            return;
+        }
+        Boolean read = p.isRead(readState);
+        if (read != null) {
+            message.setStatus(read ? MessageStatus.VIEWED : MessageStatus.SENT);
+        }
+    }
+
+    /** Read state of each chat, by its id. */
+    private Map<Long, PostBoxCoding.ReadState> getReadStatesIOS() throws SQLException {
+        if (readStatesIOS == null) {
+            readStatesIOS = new HashMap<>();
+            if (SQLite3DBParser.containsTable("t14", conn)) {
+                try (PreparedStatement stmt = conn.prepareStatement(EXTRACT_READ_STATES_SQL_IOS); ResultSet rs = stmt.executeQuery()) {
+                    while (rs.next()) {
+                        byte[] value = rs.getBytes("value");
+                        if (value != null) {
+                            PostBoxCoding.ReadState state = new PostBoxCoding(value).readReadState();
+                            if (state != null) {
+                                readStatesIOS.put(rs.getLong("key"), state);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return readStatesIOS;
     }
 
     private boolean loadDocument(Message message, List<String> names, long size) {
@@ -835,7 +928,7 @@ public class Extractor {
                 while (rs.next()) {
                     long id = rs.getLong("key");
                     if (id != 0) {
-                        Contact c = getContact(id);
+                        Contact c = getContactIOS(id);
                         if (c.getName() == null) {
                             PostBoxCoding p = new PostBoxCoding(rs.getBytes("value"));
                             p.readContact(c);
@@ -979,4 +1072,7 @@ public class Extractor {
 
     private static final String EXTRACT_CONTACTS_SQL = "SELECT * FROM users";
     private static final String EXTRACT_CONTACTS_SQL_IOS = "SELECT * FROM t2";
+
+    // MessageHistoryReadStateTable
+    private static final String EXTRACT_READ_STATES_SQL_IOS = "SELECT key, value FROM t14";
 }
