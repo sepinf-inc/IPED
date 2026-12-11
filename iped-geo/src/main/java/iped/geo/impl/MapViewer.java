@@ -174,7 +174,7 @@ public class MapViewer implements ResultSetViewer, TableModelListener, ListSelec
                 Entry<IItemId, Boolean> entry = (Entry<IItemId, Boolean>) iterator.next();
                 IItemId item = entry.getKey();
                 if (mapaPanel.hasItem(item)) {
-                    String gid = "marker_" + item.getSourceId() + "_" + item.getId(); //$NON-NLS-1$ //$NON-NLS-2$
+                    String gid = "marker_" + item.getSourceId() + "_" + item.getId();
                     checked.put(gid, entry.getValue());
                 }
             }

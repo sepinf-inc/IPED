@@ -54,7 +54,7 @@ public class KMLResult {
 
     public void saveKML() {
         if (fDialog == null)
-            fDialog = guiProvider.createFileDialog(Messages.getString("KMLResult.Save"), FileDialog.SAVE); //$NON-NLS-1$
+            fDialog = guiProvider.createFileDialog(Messages.getString("KMLResult.Save"), FileDialog.SAVE);
 
         fDialog.setVisible(true);
         if (fDialog.getFile() != null) {
@@ -78,13 +78,13 @@ public class KMLResult {
     }
 
     static public String converteCoordFormat(String coord) {
-        StringTokenizer st = new StringTokenizer(coord, "°\"'"); //$NON-NLS-1$
-        String result = ""; //$NON-NLS-1$
+        StringTokenizer st = new StringTokenizer(coord, "°\"'");
+        String result = "";
 
         int grau = Integer.parseInt(st.nextToken());
         String min = st.nextToken().trim();
         String resto = st.nextToken().trim();
-        double dec = (double) Integer.parseInt(min) * (double) 60 + Double.parseDouble(resto.replace(",", ".")); //$NON-NLS-1$ //$NON-NLS-2$
+        double dec = (double) Integer.parseInt(min) * (double) 60 + Double.parseDouble(resto.replace(",", "."));
         if (grau > 0) {
             result += Double.toString(((double) grau) + (dec / (double) 3600));
         } else {

@@ -33,7 +33,7 @@ public class AppMapSelectionListener implements MapSelectionListener {
 
         for (int i = 0; i < mapaPanel.getResultsProvider().getResults().getLength(); i++) {
             IItemId item = mapaPanel.getResultsProvider().getResults().getItem(i);
-            String gid = "marker_" + item.getSourceId() + "_" + item.getId(); //$NON-NLS-1$ //$NON-NLS-2$
+            String gid = "marker_" + item.getSourceId() + "_" + item.getId();
 
             if (Arrays.binarySearch(mids, gid) >= 0) {
                 int row = t.convertRowIndexToView(i);

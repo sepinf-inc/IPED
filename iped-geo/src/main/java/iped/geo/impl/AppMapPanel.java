@@ -308,7 +308,7 @@ public class AppMapPanel extends JPanel implements Consumer<Object[]> {
             mapaDesatualizado = false;
             this.kmlResult = null;
 
-            gpsProgressBar.setString(Messages.getString("KMLResult.LoadingGPSData") + "..."); //$NON-NLS-1$ //$NON-NLS-2$
+            gpsProgressBar.setString(Messages.getString("KMLResult.LoadingGPSData") + "...");
             gpsProgressBar.setValue(0);
             gpsProgressBar.setVisible(true);
 
@@ -385,11 +385,11 @@ public class AppMapPanel extends JPanel implements Consumer<Object[]> {
         if (kmlResult != null && kmlResult.getGPSItems().containsKey(item)) {
             List<Integer> subitems = kmlResult.getGPSItems().get(item);
             if (subitems == null) {
-                String gid = "marker_" + item.getSourceId() + "_" + item.getId(); //$NON-NLS-1$ //$NON-NLS-2$
+                String gid = "marker_" + item.getSourceId() + "_" + item.getId();
                 selecoes.put(gid, true);
             } else {
                 for (Integer subitem : subitems) {
-                    String gid = "marker_" + item.getSourceId() + "_" + item.getId() + "_" //$NON-NLS-1$ //$NON-NLS-2$
+                    String gid = "marker_" + item.getSourceId() + "_" + item.getId() + "_"
                             + subitem;
                     selecoes.put(gid, true);
                 }
@@ -438,11 +438,11 @@ public class AppMapPanel extends JPanel implements Consumer<Object[]> {
         if (kmlResult != null && kmlResult.getGPSItems().containsKey(item)) {
             List<Integer> subitems = kmlResult.getGPSItems().get(item);
             if (subitems == null) {
-                String gid = "marker_" + item.getSourceId() + "_" + item.getId(); //$NON-NLS-1$ //$NON-NLS-2$
+                String gid = "marker_" + item.getSourceId() + "_" + item.getId();
                 browserCanvas.selectCheckbox(gid, b);
             } else {
                 for (Integer subitem : subitems) {
-                    String gid = "marker_" + item.getSourceId() + "_" + item.getId() + "_" + subitem; //$NON-NLS-1$ //$NON-NLS-2$
+                    String gid = "marker_" + item.getSourceId() + "_" + item.getId() + "_" + subitem;
                     browserCanvas.selectCheckbox(gid, b);
                 }
             }
@@ -514,7 +514,7 @@ public class AppMapPanel extends JPanel implements Consumer<Object[]> {
         IMultiSearchResult results = this.getResultsProvider().getResults();
         for (int i = 0; i < results.getLength(); i++) {
             IItemId item = results.getItem(i);
-            String gid = "marker_" + item.getSourceId() + "_" + item.getId(); //$NON-NLS-1$ //$NON-NLS-2$
+            String gid = "marker_" + item.getSourceId() + "_" + item.getId();
             if (mid.equals(gid)) {
                 pos = i;
                 break;
