@@ -293,7 +293,7 @@ public class PDFTextParser extends PDFParser {
                         ocrParser.parse(tis, countHandler, metadata, context);
 
                     } catch (Exception e) {
-                        LOGGER.warn("OCRParser error on '{}' ({} bytes)\t{}", itemInfo.getPath(), file.length(), e.toString());
+                        LOGGER.warn("OCRParser error on '{}' ({} bytes)\t{}", itemInfo != null ? itemInfo.getPath() : null, file.length(), e.toString());
                         LOGGER.debug("", e);
                     } finally {
                         context.set(OCRPages.class, null);
@@ -314,7 +314,7 @@ public class PDFTextParser extends PDFParser {
                     thumb = baos.toByteArray();
                 } catch (Throwable t) {
                     thumb = new byte[0];
-                    LOGGER.warn("PDF thumb error on '{}' ({} bytes)\t{}", itemInfo.getPath(), file.length(), t.toString()); //$NON-NLS-1$
+                    LOGGER.warn("PDF thumb error on '{}' ({} bytes)\t{}", itemInfo != null ? itemInfo.getPath() : null, file.length(), t.toString());
                     LOGGER.debug("", t);
                 } finally {
                     metadata.set(ExtraProperties.THUMBNAIL_BASE64, Base64.getEncoder().encodeToString(thumb));
