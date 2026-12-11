@@ -193,6 +193,30 @@ public class TelegramMessageExtrasTest {
     }
 
     @Test
+    public void testDecodedFields() throws Exception {
+        Extractor e = new Extractor(conn, new FakeDecoder());
+        e.extractContacts();
+        e.extractChatList();
+        Chat chat = e.extractMessages();
+
+        // fields without a standard property are kept, the mapped ones and the default values are not
+        Map<String, String> fields = msg(chat, 1).getDecodedFields();
+        assertEquals("1", fields.get("reply"));
+        assertFalse(fields.containsKey("out"));
+        assertFalse(fields.containsKey("date"));
+        assertFalse(fields.containsKey("edit_date"));
+        assertFalse(fields.containsKey("edit_hide"));
+        assertEquals("true", msg(chat, 0).getDecodedFields().get("edit_hide"));
+
+        // the copy of the messages table is the one used, as it is the updated one
+        assertTrue(msg(chat, 5).getDecodedFields().containsKey("reactions"));
+
+        assertEquals("true", e.getContact(OWNER).getDecodedFields().get("self"));
+        assertFalse(e.getContact(OWNER).getDecodedFields().containsKey("id"));
+        assertFalse(e.getContact(FRIEND).getDecodedFields().containsKey("self"));
+    }
+
+    @Test
     public void testReport() throws Exception {
         Chat chat = extractChat();
         String html = new String(new ReportGenerator(null).generateNextChatHtml(chat), StandardCharsets.UTF_8);
