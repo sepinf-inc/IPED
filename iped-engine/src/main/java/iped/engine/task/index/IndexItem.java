@@ -741,7 +741,9 @@ public class IndexItem extends BasicProps {
         Object oValue = value;
         Class<?> type = typesMap.get(key);
 
-        if (type == null && MetadataUtil.isHtmlMediaType(mimetype) && !key.startsWith(ExtraProperties.UFED_META_PREFIX))
+        // unknown metadata read from HTML and XML is not indexed: corrupted carved files give many invalid
+        // keys. Other metadata of these items, like the HTTP headers of the Chrome cache, is indexed.
+        if (type == null && MetadataUtil.isHtmlMediaType(mimetype) && key.startsWith(ExtraProperties.HTML_META_PREFIX))
             return;
 
         if (type == null) {

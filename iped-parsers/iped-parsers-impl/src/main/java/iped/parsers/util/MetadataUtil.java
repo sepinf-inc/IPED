@@ -387,6 +387,15 @@ public class MetadataUtil {
     }
 
     public static final void normalizeMetadata(Metadata metadata) {
+        normalizeMetadata(metadata, Collections.emptySet());
+    }
+
+    /**
+     * @param keysBeforeParsing
+     *            keys set before the item was parsed, e.g. by the parser of its
+     *            container: they do not come from the content of the item.
+     */
+    public static final void normalizeMetadata(Metadata metadata, Set<String> keysBeforeParsing) {
         // remove possible null key (#329)
         metadata.remove(null);
         String thumb = metadata.get(ExtraProperties.THUMBNAIL_BASE64);
@@ -400,7 +409,7 @@ public class MetadataUtil {
             if (!prefixAudioMetadata(metadata)) {
                 if (!prefixImageMetadata(metadata)) {
                     if (!prefixPDFMetadata(metadata)) {
-                        prefixDocMetadata(metadata);
+                        prefixDocMetadata(metadata, keysBeforeParsing);
                     }
                 }
             }
@@ -637,9 +646,13 @@ public class MetadataUtil {
     }
 
     private static void includePrefix(Metadata metadata, String prefix) {
+        includePrefix(metadata, prefix, Collections.emptySet());
+    }
+
+    private static void includePrefix(Metadata metadata, String prefix, Set<String> keysToKeep) {
         String[] keys = metadata.names();
         outer: for (String key : keys) {
-            if (generalKeys.contains(key) || key.toLowerCase().startsWith(prefix.toLowerCase())
+            if (generalKeys.contains(key) || keysToKeep.contains(key) || key.toLowerCase().startsWith(prefix.toLowerCase())
                     || key.startsWith(ExtraProperties.UFED_META_PREFIX)
                     || key.startsWith(ExtraProperties.COMMON_META_PREFIX)
                     || key.startsWith(ExtraProperties.CONVERSATION_PREFIX)
@@ -737,7 +750,7 @@ public class MetadataUtil {
         return false;
     }
 
-    private static void prefixDocMetadata(Metadata metadata) {
+    private static void prefixDocMetadata(Metadata metadata, Set<String> keysBeforeParsing) {
         String contentType = metadata.get(Metadata.CONTENT_TYPE);
         MediaType mediaType = MediaType.parse(contentType);
 
@@ -751,7 +764,9 @@ public class MetadataUtil {
         while (mediaType != null) {
             if (isHtmlMediaType(mediaType)) {
                 cleanHtmlMeta(metadata);
-                includePrefix(metadata, ExtraProperties.HTML_META_PREFIX);
+                // only the metadata read from the HTML gets the prefix: unknown keys with it are not
+                // indexed (see IndexItem), since corrupted carved HTML gives many invalid ones
+                includePrefix(metadata, ExtraProperties.HTML_META_PREFIX, keysBeforeParsing);
                 break;
             }
             if (mediaType.toString().equals("application/x-tika-msoffice") || //$NON-NLS-1$
