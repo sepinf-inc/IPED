@@ -44,6 +44,14 @@ public class ScriptTask extends AbstractTask {
     private static IPEDSource ipedCase;
     private static int numInstances = 0;
 
+    /**
+     * Longest prototype or scope chain whose Nashorn proto filter is created
+     * before the workers start, see {@link #warmUpNashorn(ScriptEngine)}.
+     */
+    private static final int NASHORN_WARMUP_CHAIN_LENGTH = 64;
+
+    private static boolean nashornWarmedUp = false;
+
     private File scriptFile;
     private ScriptEngine engine;
     private Invocable inv;
@@ -67,12 +75,34 @@ public class ScriptTask extends AbstractTask {
             ScriptEngineManager manager = new ScriptEngineManager();
             String ext = file.getName().substring(file.getName().lastIndexOf('.') + 1);
             engine = manager.getEngineByExtension(ext);
+            warmUpNashorn(engine);
             Bindings bindings = engine.getBindings(ScriptContext.ENGINE_SCOPE);
             // bindings.put("polyglot.js.nashorn-compat", true);
             engine.eval(reader);
             inv = (Invocable) engine;
         }
 
+    }
+
+    /**
+     * Nashorn (still in 15.7) caches the method handles that walk up prototype
+     * chains in a static ArrayList shared by all engines (PROTO_FILTERS in
+     * ScriptObject), filled without synchronization the first time a property
+     * is found at each depth. Workers linking their first call sites at the
+     * same time race on it: the list gets spurious null slots and
+     * ArrayList.add can throw ArrayIndexOutOfBoundsException, which aborts the
+     * processing. Reading a property at the end of a long chain once, before
+     * the workers start, fills every depth up to that length, so the workers
+     * only read the list. As the list is static, this also protects the other
+     * Nashorn engines used by the workers (JS carvers, regex validators...).
+     */
+    private static synchronized void warmUpNashorn(ScriptEngine engine) throws ScriptException {
+        if (nashornWarmedUp || !engine.getFactory().getEngineName().contains("Nashorn")) {
+            return;
+        }
+        engine.eval("(function() { var o = { x: 0 }; for (var i = 0; i < " + NASHORN_WARMUP_CHAIN_LENGTH
+                + "; i++) { o = Object.create(o); } return o.x; })()");
+        nashornWarmedUp = true;
     }
 
     @Override
