@@ -82,7 +82,7 @@ import iped.utils.ImageUtil;
  * @author Nassif
  *
  */
-@TikaComponent(name = "iped-ocr-parser", spi = false)
+@TikaComponent(name = "iped-tesseract-ocr-parser", spi = false)
 public class OCRParser extends AbstractParser implements AutoCloseable {
 
     /**

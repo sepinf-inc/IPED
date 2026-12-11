@@ -46,7 +46,7 @@ import org.xml.sax.SAXException;
  * BLOB as embedded documents.
  *
  */
-@TikaComponent(name = "iped-sqlite3-parser", spi = false)
+@TikaComponent(name = "iped-sq-lite-3-parser", spi = false)
 public class SQLite3Parser extends AbstractParser {
     /** Serial version UID */
     private static final long serialVersionUID = -752276948656079347L;

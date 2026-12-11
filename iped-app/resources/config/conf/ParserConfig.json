@@ -24,18 +24,24 @@
  * The file of a profile is merged with this one: its entries replace the ones
  * with the same name, or are added to the list, and "_disabled": true removes one.
  *
+ * A parser of IPED that does the work of one of Tika has, when possible, the name
+ * of the original with the "iped-" prefix.
+ *
  * Parsers of Tika left out on purpose:
  *
  * Replaced by a parser of IPED:
- *   p-list-parser             iped-plist-parser
+ *   p-list-parser             iped-p-list-parser
  *   rfc822-parser             iped-rfc822-parser
  *   mbox-parser               iped-mbox-parser
  *   outlook-pst-parser        iped-outlook-pst-parser
  *   package-parser            iped-package-parser
- *   rar-parser                iped-seven-zip-parser
- *   tesseract-ocr-parser      iped-ocr-parser
- *   SQLite3Parser             iped-sqlite3-parser
- *   CompositeExternalParser   iped-composite-external-parser
+ *   seven-z-parser            iped-seven-z-parser
+ *   rar-parser                iped-seven-z-parser
+ *   unrar-parser              iped-seven-z-parser
+ *   tesseract-ocr-parser      iped-tesseract-ocr-parser
+ *   sq-lite-3-parser          iped-sq-lite-3-parser
+ *   jackcess-parser           iped-ms-access-parser (the one of Tika does not show the time of dates)
+ *   external-parser           iped-composite-external-parser
  *
  * Used inside a parser of IPED:
  *   dc-xml-parser       iped-xml-parser
@@ -70,12 +76,27 @@
  *   geo-parser                    REST services
  *   journal-parser                REST service
  *
- * Not compared yet to the parser of IPED:
- *   jackcess-parser   iped-ms-access-parser
  *
  * Not needed:
  *   xliff-12-parser   localization files
  *   xlz-parser        localization files
+ *
+ * New in Tika 4 and not evaluated yet (their files are handled by the parser
+ * of the parent type or by the raw strings parser):
+ *   active-mime-parser, blender-parser, comic-book-tar-parser, cr3-parser,
+ *   dgn-8-parser, dwg-read-parser, geo-pkg-parser, geogebra-parser, http-parser,
+ *   ico-parser, json-parser, jupyter-parser, jxl-parser, markdown-parser,
+ *   matroska-parser, mobi-parser, raw-tiff-parser, sketch-up-parser,
+ *   subtitle-parser, tmx-parser, universal-executable-parser, wacz-parser,
+ *   warc-parser
+ *
+ * Parsers of IPED that are not in the list:
+ *   used inside other parsers of IPED:
+ *     iped-rar-parser, iped-libpff-pst-parser, iped-cache-index-parser,
+ *     iped-registry-parser, iped-gdrive-cloud-graph-parser,
+ *     iped-gdrive-snapshot-parser
+ *   not enabled:
+ *     iped-certificate-parser, iped-keystore-parser, iped-cryptoapi-blob-parser
  */
 {
     "parsers": [
@@ -92,7 +113,12 @@
         { "dwg-parser": {} },
         { "epub-parser": {} },
         { "feed-parser": {} },
-        { "jsoup-parser": {} },
+        {
+            "jsoup-parser": {
+                // XML based formats, handled by iped-xml-parser as the other XML files
+                "_mime-exclude": ["application/x-ms-asx", "application/vnd.mozilla.xul+xml"]
+            }
+        },
         { "hwp-v-5-parser": {} },
         { "bpg-parser": {} },
         { "iptc-anpa-parser": {} },
@@ -149,19 +175,19 @@
         { "theora-parser": {} },
 
         // Parsers run in sequence on the same file: OCR, then the parser of the format
-        { "iped-ocr-parser": {} },
+        { "iped-tesseract-ocr-parser": {} },
         {
             "iped-multiple-parser": {
                 "_mime-include": ["image/jpeg"],
                 "parserName": "JPEGParser",
-                "parsers": ["iped-ocr-parser", "jpeg-parser"]
+                "parsers": ["iped-tesseract-ocr-parser", "jpeg-parser"]
             }
         },
         {
             "iped-multiple-parser": {
                 "_mime-include": ["image/bmp", "image/gif", "image/vnd.wap.wbmp", "image/x-jbig2"],
                 "parserName": "ImageParser",
-                "parsers": ["iped-ocr-parser", "image-parser"]
+                "parsers": ["iped-tesseract-ocr-parser", "image-parser"]
             }
         },
         {
@@ -169,56 +195,56 @@
                 "_mime-include": ["image/png"],
                 "parserName": "ImageParser",
                 // PngImageParser wraps Tika ImageParser, recovering metadata from damaged PNGs (#1522)
-                "parsers": ["iped-ocr-parser", "iped-png-image-parser"]
+                "parsers": ["iped-tesseract-ocr-parser", "iped-png-image-parser"]
             }
         },
         {
             "iped-multiple-parser": {
                 "_mime-include": ["image/webp"],
                 "parserName": "WebpParser",
-                "parsers": ["iped-ocr-parser", "web-p-parser"]
+                "parsers": ["iped-tesseract-ocr-parser", "web-p-parser"]
             }
         },
         {
             "iped-multiple-parser": {
                 "_mime-include": ["image/vnd.adobe.photoshop"],
                 "parserName": "PSDParser",
-                "parsers": ["iped-ocr-parser", "psd-parser"]
+                "parsers": ["iped-tesseract-ocr-parser", "psd-parser"]
             }
         },
         {
             "iped-multiple-parser": {
                 "_mime-include": ["image/tiff"],
                 "parserName": "TiffParser",
-                "parsers": ["iped-ocr-parser", "tiff-parser", "iped-tiff-page-parser"]
+                "parsers": ["iped-tesseract-ocr-parser", "tiff-parser", "iped-tiff-page-parser"]
             }
         },
         {
             "iped-multiple-parser": {
                 "_mime-include": ["image/heic", "image/heif", "image/heic-sequence", "image/heif-sequence"],
                 "parserName": "HeicParser",
-                "parsers": ["iped-ocr-parser", "heif-parser"]
+                "parsers": ["iped-tesseract-ocr-parser", "heif-parser"]
             }
         },
         {
             "iped-multiple-parser": {
                 "_mime-include": ["image/emf"],
                 "parserName": "EMFParser",
-                "parsers": ["iped-ocr-parser", "emf-parser"]
+                "parsers": ["iped-tesseract-ocr-parser", "emf-parser"]
             }
         },
         {
             "iped-multiple-parser": {
                 "_mime-include": ["image/wmf"],
                 "parserName": "WMFParser",
-                "parsers": ["iped-ocr-parser", "wmf-parser"]
+                "parsers": ["iped-tesseract-ocr-parser", "wmf-parser"]
             }
         },
         {
             "iped-multiple-parser": {
                 "_mime-include": ["image/svg+xml"],
                 "parserName": "SVGXMLParser",
-                "parsers": ["iped-ocr-parser", "iped-xml-parser"]
+                "parsers": ["iped-tesseract-ocr-parser", "iped-xml-parser"]
             }
         },
         {
@@ -269,7 +295,7 @@
 
         // Containers and compressed files
         { "iped-package-parser": {} },
-        { "iped-seven-zip-parser": {} },
+        { "iped-seven-z-parser": {} },
         { "iped-lzfse-parser": {} },
         { "iped-apk-parser": {} },
 
@@ -289,7 +315,7 @@
 
         // Databases and structured data
         {
-            "iped-plist-parser": {
+            "iped-p-list-parser": {
                 "extractEntries": true
             }
         },
@@ -304,7 +330,7 @@
             }
         },
         { "iped-ms-access-parser": {} },
-        { "iped-sqlite3-parser": {} },
+        { "iped-sq-lite-3-parser": {} },
         { "iped-generic-ole-parser": {} },
         { "iped-ofx-parser": {} },
         { "iped-ofc-parser": {} },

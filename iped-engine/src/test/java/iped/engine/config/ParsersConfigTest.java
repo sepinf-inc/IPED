@@ -86,7 +86,7 @@ public class ParsersConfigTest {
                 {
                     "parsers": [
                         { "iped-evtx-parser": { "maxEventPerItem": "2K" } },
-                        { "iped-multiple-parser": { "parserName": "B", "parsers": ["iped-ocr-parser"], "_mime-include": ["image/gif"] } },
+                        { "iped-multiple-parser": { "parserName": "B", "parsers": ["iped-tesseract-ocr-parser"], "_mime-include": ["image/gif"] } },
                         { "flac-parser": { "_disabled": true } },
                         { "rtf-parser": {} }
                     ]
@@ -101,7 +101,7 @@ public class ParsersConfigTest {
         assertEquals(2048, params(merged, 1).get("maxEventPerItem").asInt());
         // only the entry with the same parser name is replaced
         assertEquals("jpeg-parser", params(merged, 2).get("parsers").get(0).asText());
-        assertEquals("iped-ocr-parser", params(merged, 3).get("parsers").get(0).asText());
+        assertEquals("iped-tesseract-ocr-parser", params(merged, 3).get("parsers").get(0).asText());
         assertEquals("image/gif", params(merged, 3).get("_mime-include").get(0).asText());
         // sections not present in the profile are kept
         assertEquals(1, merged.get("encoding-detectors").size());

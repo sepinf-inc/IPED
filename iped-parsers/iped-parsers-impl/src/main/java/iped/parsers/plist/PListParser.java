@@ -15,7 +15,7 @@ import org.xml.sax.SAXException;
 
 import com.dd.plist.NSObject;
 
-@TikaComponent(name = "iped-plist-parser", spi = false)
+@TikaComponent(name = "iped-p-list-parser", spi = false)
 public class PListParser extends AbstractPListParser<Void> {
 
     private static final long serialVersionUID = 3633471688807424828L;

@@ -59,7 +59,7 @@ import net.sf.sevenzipjbinding.simple.ISimpleInArchive;
 import net.sf.sevenzipjbinding.simple.ISimpleInArchiveItem;
 
 
-@TikaComponent(name = "iped-seven-zip-parser", spi = false)
+@TikaComponent(name = "iped-seven-z-parser", spi = false)
 public class SevenZipParser extends AbstractParser {
 
     /**

@@ -16,94 +16,37 @@
  */
 
 /*
- * This file is merged with the default ParserConfig.json: its entries replace the
- * ones with the same name, or are added to the list.
+ * This file is merged with the default ParserConfig.json: only the parsers with
+ * parameters different from the default ones are listed here. An entry replaces
+ * the one with the same name, with all its parameters.
  */
 {
     "parsers": [
-        // Parsers of Tika
-        { "apple-single-file-parser": {} },
-        { "text-and-csv-parser": {} },
-        { "dbf-parser": {} },
-        { "jsoup-parser": {} },
-        { "i-work-package-parser": {} },
-        { "i-work-13-package-parser": {} },
-        { "i-work-18-package-parser": {} },
-        { "ms-owner-file-parser": {} },
         {
             "office-parser": {
                 "extractMacros": false,
                 "includeDeletedContent": true
             }
         },
-        { "old-excel-parser": {} },
-        { "tnef-parser": {} },
-        { "one-note-parser": {} },
         {
             "ooxml-parser": {
                 "extractMacros": false,
                 "includeDeletedContent": true
             }
         },
-        { "word-2006-ml-parser": {} },
-        { "word-ml-parser": {} },
-        { "spreadsheet-ml-parser": {} },
-        { "flat-open-document-parser": {} },
-        { "open-document-parser": {} },
-        { "pdf-parser": {} },
-        { "compressor-parser": {} },
-        { "rtf-parser": {} },
-        { "sas-7-bdat-parser": {} },
-        { "quattro-pro-parser": {} },
-        { "word-perfect-parser": {} },
-        { "fiction-book-parser": {} },
         {
             "empty-parser": {
-                "_mime-include": [
-                    "application/vnd.rn-realmedia",
-                    "application/java-archive",
-                    "audio/ilbc",
-                    "application/x-tika-unix-dump",
-                    "application/x-cpio"
-                ]
+                "_mime-include": ["application/vnd.rn-realmedia", "application/java-archive", "audio/ilbc", "application/x-tika-unix-dump", "application/x-cpio"]
             }
         },
-
-        // Browsers
-        { "iped-firefox-saved-session-parser": {} },
-
-        // Windows artifacts
-        {
-            "iped-usnjrnl-parser": {
-                "extractEntries": false
-            }
-        },
-        { "iped-lnk-shortcut-parser": {} },
-        { "iped-winx-timeline-parser": {} },
-        { "iped-event-transcript-parser": {} },
-
-        // Containers and compressed files
-        { "iped-package-parser": {} },
-        { "iped-seven-zip-parser": {} },
-        { "iped-lzfse-parser": {} },
-
-        // Emails and mailboxes
-        { "iped-rfc822-parser": {} },
-        { "iped-msg-parser": {} },
-        { "iped-mbox-parser": {} },
-        { "iped-incredimail-parser": {} },
         {
             "iped-outlook-pst-parser": {
                 "recoverDeleted": false,
                 "useLibpffParser": false
             }
         },
-        { "iped-outlook-dbx-parser": {} },
-        { "iped-win10-mail-parser": {} },
-
-        // Databases and structured data
         {
-            "iped-plist-parser": {
+            "iped-p-list-parser": {
                 "extractEntries": false
             }
         },
@@ -113,31 +56,17 @@
             }
         },
         {
-            "iped-xml-parser": {
-                "_mime-exclude": ["image/svg+xml"]
-            }
-        },
-        { "iped-ms-access-parser": {} },
-        { "iped-ofx-parser": {} },
-        { "iped-ofc-parser": {} },
-
-        // Chats and contacts
-        {
             "iped-telegram-parser": {
                 "extractMessages": false,
                 "enabledForUfdr": true,
                 "minChatSplitSize": 6000000
             }
         },
-        { "iped-skype-parser": {} },
-        { "iped-vcard-parser": {} },
-        { "iped-whatsapp-crypto-parser": {} },
         {
             "iped-whatsapp-parser": {
                 "extractMessages": false,
                 "mergeBackups": false,
                 "linkMediasByNameAndApproxSizeFallback": true,
-                // Set as 0 to disable long path matching fallback
                 "linkMediasByLongPathFallback": 40,
                 "downloadConnectionTimeout": 500,
                 "downloadReadTimeout": 1000,
@@ -165,46 +94,30 @@
                 "extractSharedContacts": false
             }
         },
-        { "iped-ufed-accountable-parser": {} },
-        { "iped-discord-parser": {} },
-
-        // File sharing
-        { "iped-emule-collection-parser": {} },
-        { "iped-known-met-parser": {} },
-        { "iped-part-met-parser": {} },
-        { "iped-preferences-dat-parser": {} },
-        { "iped-ares-parser": {} },
-        { "iped-shareaza-download-parser": {} },
-        { "iped-shareaza-searches-dat-parser": {} },
-        { "iped-shareaza-library-dat-parser": {} },
-        { "iped-bittorrent-resume-dat-parser": {} },
-        { "iped-bittorrent-resume-dat-entry-parser": {} },
-        { "iped-torrent-file-parser": {} },
-        { "iped-transmission-resume-parser": {} },
-
-        // Documents, media and cloud
-        { "iped-gdrive-main-parser": {} },
-        { "iped-vlc-ini-parser": {} },
-
-        // Others
-        { "iped-tor-tc-parser": {} },
+        {
+            "iped-known-met-parser": {
+                "extractEntries": false
+            }
+        },
+        {
+            "iped-part-met-parser": {
+                "extractEntries": false
+            }
+        },
+        {
+            "iped-ares-parser": {
+                "extractEntries": false
+            }
+        },
+        {
+            "iped-shareaza-library-dat-parser": {
+                "extractEntries": false
+            }
+        },
         {
             "iped-raw-string-parser": {
-                "_mime-include": [
-                    "application/skype",
-                    "application/irpf",
-                    "application/x-tika-msoffice",
-                    "application/x-nls",
-                    "application/x-edb",
-                    "application/x-sqlite3"
-                ]
+                "_mime-include": ["application/skype", "application/irpf", "application/x-tika-msoffice", "application/x-nls", "application/x-edb", "application/x-sqlite3"]
             }
         }
-    ],
-
-    "encoding-detectors": [
-        { "iped-html-encoding-detector": {} },
-        { "universal-encoding-detector": {} },
-        { "iped-icu4j-encoding-detector": {} }
     ]
 }
