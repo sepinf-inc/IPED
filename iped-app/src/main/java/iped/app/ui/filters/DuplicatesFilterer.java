@@ -5,10 +5,20 @@ import java.util.List;
 
 import iped.app.ui.App;
 import iped.viewers.api.IFilter;
+import iped.viewers.api.IFilterer;
 import iped.viewers.api.IResultSetFilter;
 import iped.viewers.api.IResultSetFilterer;
+import iped.viewers.api.io.StateCodec;
 
 public class DuplicatesFilterer implements IResultSetFilterer {
+    public static void registerStateLoadListener(StateCodec<IFilterer> codec) {
+        codec.addLoadListener((owner, state, ctx) -> {
+            DuplicatesFilterer filterer = (DuplicatesFilterer) owner;
+            boolean selected = !ctx.ownerFilters().isEmpty();
+            if (filterer.app.filterDuplicates.isSelected() != selected)
+                filterer.app.filterDuplicates.doClick();
+        });
+    }
     private final App app;
     private final IResultSetFilter duplicateFilter;
 

@@ -7,10 +7,28 @@ import iped.app.ui.App;
 import iped.app.ui.SimilarFacesFilterActions;
 import iped.data.IItem;
 import iped.data.IItemId;
+import iped.engine.search.SimilarFacesSearch;
 import iped.viewers.api.IFilter;
+import iped.viewers.api.IFilterer;
 import iped.viewers.api.IResultSetFilterer;
+import iped.viewers.api.io.StateCodec;
 
 public class SimilarFacesSearchFilterer implements IResultSetFilterer {
+    public static void registerStateLoadListener(StateCodec<IFilterer> codec) {
+        codec.addLoadListener((owner, state, ctx) -> {
+            SimilarFacesSearchFilterer filterer = (SimilarFacesSearchFilterer) owner;
+            filterer.clearFilter();
+            if (!ctx.ownerFilters().isEmpty()) {
+                SimilarFacesSearchFilter filter = (SimilarFacesSearchFilter) ctx.ownerFilters().get(0);
+                SimilarFacesSearch.setMinScore(filter.getQuantityValue());
+                SimilarFacesSearch.setMode(filter.getSavedMode());
+                SimilarFacesSearch.setSelectedIdxs(filter.getSavedSelectedIdxs());
+                filterer.app.similarFacesRefItem = filter.getItemRef();
+                filterer.restore(filter);
+                filterer.app.similarFacesFilterPanel.setCurrentItem(filter.getItemRef(), filter.getItemRefId() == null);
+            }
+        });
+    }
     private final App app;
     private SimilarFacesSearchFilter filter;
     private IItem itemRef;

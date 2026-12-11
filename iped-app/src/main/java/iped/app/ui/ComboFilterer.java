@@ -16,13 +16,27 @@ import iped.exception.QueryNodeException;
 import iped.search.IMultiSearchResult;
 import iped.viewers.api.AbstractFilter;
 import iped.viewers.api.IFilter;
+import iped.viewers.api.IFilterer;
 import iped.viewers.api.IMutableFilter;
 import iped.viewers.api.IQueryFilter;
 import iped.viewers.api.IQueryFilterer;
 import iped.viewers.api.IResultSetFilter;
 import iped.viewers.api.IResultSetFilterer;
+import iped.viewers.api.io.StateCodec;
 
 public class ComboFilterer implements IQueryFilterer, IResultSetFilterer {
+    public static void registerStateLoadListener(StateCodec<IFilterer> codec) {
+        codec.addLoadListener((owner, state, ctx) -> {
+            ComboFilterer filterer = (ComboFilterer) owner;
+            List<IFilter> filters = ctx.ownerFilters();
+            if (!filters.isEmpty() && filters.get(0) instanceof SavedQueryFilter) {
+                SavedQueryFilter saved = (SavedQueryFilter) filters.get(0);
+                filterer.fm.ensureSavedFilter(saved.toString(), saved.getFilterExpression());
+            }
+            filterer.comboFilter.setSelectedItem(filters.isEmpty() ? App.FILTER_NO_FILTER : filters.get(0).toString());
+        });
+    }
+
     public class SavedQueryFilter extends AbstractFilter implements IQueryFilter {
         private final String filterName;
         private final String filterExpression;
@@ -146,7 +160,8 @@ public class ComboFilterer implements IQueryFilterer, IResultSetFilterer {
     public Query getQuery() {
         List<IFilter> filters = getDefinedFilters();
         return filters.isEmpty() || !(filters.get(0) instanceof SavedQueryFilter)
-                ? null : ((SavedQueryFilter) filters.get(0)).getQuery();
+                ? null
+                : ((SavedQueryFilter) filters.get(0)).getQuery();
     }
 
     @Override

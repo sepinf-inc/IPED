@@ -22,6 +22,7 @@ import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
@@ -106,13 +107,36 @@ import iped.properties.BasicProps;
 import iped.utils.IconUtil;
 import iped.viewers.api.GUIProvider;
 import iped.viewers.api.IFilter;
+import iped.viewers.api.IFilterer;
 import iped.viewers.api.IMultiSearchResultProvider;
 import iped.viewers.api.IQueryFilter;
 import iped.viewers.api.IQueryFilterer;
+import iped.viewers.api.io.StateCodec;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import iped.viewers.api.ResultSetViewer;
 import iped.viewers.api.events.RowSorterTableDataChange;
 
 public class IpedChartsPanel extends JPanel implements ResultSetViewer, TableModelListener, ListSelectionListener, IQueryFilterer, ComponentListener {
+    public static void registerStateLoadListener(StateCodec<IFilterer> codec) {
+        codec.addLoadListener((owner, state, ctx) -> {
+            IpedChartsPanel chartOwner = (IpedChartsPanel) owner;
+            ArrayList<Date[]> ranges = new ArrayList<>();
+            for (JsonElement range : state.getAsJsonArray("ranges")) {
+                JsonArray pair = range.getAsJsonArray();
+                ranges.add(new Date[] { new Date(pair.get(0).getAsLong()), new Date(pair.get(1).getAsLong()) });
+            }
+            HashSet<String> events = new HashSet<>();
+            for (JsonElement event : state.getAsJsonArray("excludedEvents"))
+                events.add(event.getAsString());
+            chartOwner.getChartPanel().setDefinedFilters(ranges);
+            chartOwner.getChartPanel().setExcludedEvents(events);
+            chartOwner.setApplyFilters(state.has("applyFilters")
+                    ? state.get("applyFilters").getAsBoolean()
+                    : !ranges.isEmpty() || !events.isEmpty());
+            chartOwner.refreshChart();
+        });
+    }
     JTable resultsTable;
     IMultiSearchResultProvider resultsProvider;
     GUIProvider guiProvider;

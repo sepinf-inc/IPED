@@ -12,6 +12,9 @@ import java.util.List;
 import java.util.Set;
 
 import org.apache.commons.lang3.ArrayUtils;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import org.kharon.Edge;
 import org.kharon.Graph;
 import org.kharon.OverlappedEdges;
@@ -25,10 +28,31 @@ import iped.exception.ParseException;
 import iped.exception.QueryNodeException;
 import iped.search.IMultiSearchResult;
 import iped.viewers.api.IFilter;
+import iped.viewers.api.IFilterer;
 import iped.viewers.api.IResultSetFilter;
 import iped.viewers.api.IResultSetFilterer;
+import iped.viewers.api.io.StateCodec;
 
 public class FilterSelectedEdges implements IResultSetFilterer {
+    public static void registerStateLoadListener(StateCodec<IFilterer> codec) {
+        codec.addLoadListener((owner, state, ctx) ->
+                ((FilterSelectedEdges) owner).restoreSelectedEdgeState(edgeStates(state)));
+    }
+
+    public static List<String[]> edgeStates(JsonObject state) throws IOException {
+        JsonArray saved = state.getAsJsonArray("edges");
+        if (saved == null)
+            throw new IOException("Missing graph edge state");
+        List<String[]> edges = new ArrayList<>();
+        for (JsonElement edge : saved) {
+            JsonArray values = edge.getAsJsonArray();
+            if (values.size() != 4)
+                throw new IOException("Invalid graph edge state");
+            edges.add(new String[] { values.get(0).getAsString(), values.get(1).getAsString(),
+                    values.get(2).getAsString(), values.get(3).getAsString() });
+        }
+        return edges;
+    }
 
     private static FilterSelectedEdges INSTANCE = new FilterSelectedEdges();
 

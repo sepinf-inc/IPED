@@ -8,10 +8,19 @@ import java.util.function.Consumer;
 import org.apache.lucene.search.Query;
 
 import iped.viewers.api.IFilter;
+import iped.viewers.api.IFilterer;
 import iped.viewers.api.IQueryFilter;
 import iped.viewers.api.IQueryFilterer;
+import iped.viewers.api.io.StateCodec;
 
 public final class GeoAreaFilterer implements IQueryFilterer {
+    public static void registerStateLoadListener(StateCodec<IFilterer> codec) {
+        codec.addLoadListener((owner, state, ctx) -> {
+            owner.clearFilter();
+            for (IFilter filter : ctx.ownerFilters())
+                ((GeoAreaFilterer) owner).restoreFilter((IQueryFilter) filter);
+        });
+    }
 
     ArrayList<IQueryFilter> filters = new ArrayList<IQueryFilter>();
     private Runnable changeListener;

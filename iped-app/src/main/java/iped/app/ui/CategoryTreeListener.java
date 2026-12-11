@@ -26,10 +26,16 @@ import iped.engine.task.index.IndexItem;
 import iped.exception.ParseException;
 import iped.exception.QueryNodeException;
 import iped.viewers.api.IFilter;
+import iped.viewers.api.IFilterer;
 import iped.viewers.api.IQueryFilter;
 import iped.viewers.api.IQueryFilterer;
+import iped.viewers.api.io.StateCodec;
 
 public class CategoryTreeListener implements TreeSelectionListener, TreeExpansionListener, IQueryFilterer {
+    public static void registerStateLoadListener(StateCodec<IFilterer> codec) {
+        codec.addLoadListener((owner, state, ctx) ->
+                FilterStateTreePaths.restorePaths(App.get().categoryTree, state.getAsJsonArray("paths")));
+    }
 
     private BooleanQuery query;
     private LinkedHashSet<Category> categoryList = new LinkedHashSet<Category>();

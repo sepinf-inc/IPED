@@ -8,7 +8,6 @@ import com.google.gson.JsonObject;
 import iped.app.graph.FilterSelectedEdges;
 import iped.viewers.api.IFilterer;
 
-import static iped.app.ui.io.FiltererCodecs.*;
 
 import iped.viewers.api.io.StateCodec;
 import iped.viewers.api.io.StateLoadContext;
@@ -41,6 +40,6 @@ final class GraphEdgesFiltererCodec implements StateCodec<IFilterer>, Validating
 
     @Override
     public void validate(IFilterer owner, JsonObject state) throws IOException {
-        ((FilterSelectedEdges) owner).validateSelectedEdgeState(edgeStates(state));
+        ((FilterSelectedEdges) owner).validateSelectedEdgeState(FilterSelectedEdges.edgeStates(state));
     }
 }

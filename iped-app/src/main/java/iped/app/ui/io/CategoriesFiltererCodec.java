@@ -7,7 +7,7 @@ import com.google.gson.JsonObject;
 import iped.app.ui.App;
 import iped.viewers.api.IFilterer;
 
-import static iped.app.ui.io.FiltererCodecs.*;
+import static iped.app.ui.FilterStateTreePaths.*;
 
 import iped.viewers.api.io.StateCodec;
 import iped.viewers.api.io.StateLoadContext;

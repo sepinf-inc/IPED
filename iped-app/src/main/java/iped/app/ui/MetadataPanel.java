@@ -68,11 +68,35 @@ import iped.search.IMultiSearchResult;
 import iped.utils.IconUtil;
 import iped.utils.StringUtil;
 import iped.viewers.api.IFilter;
+import iped.viewers.api.IFilterer;
 import iped.viewers.api.IResultSetFilter;
 import iped.viewers.api.IResultSetFilterer;
+import iped.viewers.api.io.StateCodec;
+import com.google.gson.JsonElement;
 
 public class MetadataPanel extends JPanel
         implements ActionListener, ListSelectionListener, ChangeListener, IResultSetFilterer {
+    public static void registerStateLoadListener(StateCodec<IFilterer> codec) {
+        codec.addLoadListener((owner, state, ctx) -> {
+            if (!state.has("property")) {
+                owner.clearFilter();
+                return;
+            }
+            Set<String> values = new HashSet<>();
+            for (JsonElement value : state.getAsJsonArray("values"))
+                values.add(value.getAsString());
+            IResultSetFilter filter = null;
+            if (!ctx.ownerFilters().isEmpty()) {
+                IFilter saved = ctx.ownerFilters().get(0);
+                if (!(saved instanceof IResultSetFilter))
+                    throw new IOException("Invalid metadata result filter");
+                String expression = TableHeaderFilterManager.restoredValueCountExpression(saved);
+                filter = expression == null ? (IResultSetFilter) saved
+                        : TableHeaderFilterManager.restoreValueCountFilter(expression, values);
+            }
+            ((MetadataPanel) owner).restoreSelection(state.get("property").getAsString(), values, filter);
+        });
+    }
 
     private static final Logger LOGGER = LoggerFactory.getLogger(MetadataPanel.class);
 

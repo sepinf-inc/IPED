@@ -34,12 +34,47 @@ import iped.exception.QueryNodeException;
 import iped.properties.BasicProps;
 import iped.search.IMultiSearchResult;
 import iped.viewers.api.IFilter;
+import iped.viewers.api.IFilterer;
 import iped.viewers.api.IQueryFilter;
 import iped.viewers.api.IQueryFilterer;
 import iped.viewers.api.IResultSetFilter;
 import iped.viewers.api.IResultSetFilterer;
+import iped.viewers.api.io.StateCodec;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 
 public class TableHeaderFilterManager implements IResultSetFilterer, IQueryFilterer {
+    public static void registerStateLoadListener(StateCodec<IFilterer> codec) {
+        codec.addLoadListener((owner, state, ctx) -> {
+            TableHeaderFilterManager header = (TableHeaderFilterManager) owner;
+            Map<String, IFilter> restored = new HashMap<>();
+            JsonObject fields = state.getAsJsonObject("fields");
+            if (fields == null)
+                throw new IOException("Missing table-header field state");
+            for (Map.Entry<String, JsonElement> entry : fields.entrySet()) {
+                int index = 0;
+                for (JsonElement ref : state.getAsJsonArray("filters")) {
+                    if (ref.getAsString().equals(entry.getValue().getAsString())) {
+                        restored.put(entry.getKey(), ctx.ownerFilters().get(index));
+                        break;
+                    }
+                    index++;
+                }
+            }
+            header.restoreDefinedFiltersByField(restored);
+            Map<String, Set<String>> selected = new HashMap<>();
+            JsonObject selectedValues = state.getAsJsonObject("selectedValues");
+            if (selectedValues != null) {
+                for (Map.Entry<String, JsonElement> entry : selectedValues.entrySet()) {
+                    Set<String> names = new HashSet<>();
+                    for (JsonElement value : entry.getValue().getAsJsonArray())
+                        names.add(value.getAsString());
+                    selected.put(entry.getKey(), names);
+                }
+            }
+            header.restoreSelectedValueNames(selected);
+        });
+    }
 
     private static TableHeaderFilterManager singleton = new TableHeaderFilterManager();
 

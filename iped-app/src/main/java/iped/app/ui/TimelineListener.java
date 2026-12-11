@@ -20,10 +20,16 @@ import iped.exception.QueryNodeException;
 import iped.properties.BasicProps;
 import iped.search.IMultiSearchResult;
 import iped.viewers.api.IFilter;
+import iped.viewers.api.IFilterer;
 import iped.viewers.api.IResultSetFilter;
 import iped.viewers.api.IResultSetFilterer;
+import iped.viewers.api.io.StateCodec;
 
 public class TimelineListener implements IResultSetFilterer {
+    public static void registerStateLoadListener(StateCodec<IFilterer> codec) {
+        codec.addLoadListener((owner, state, ctx) ->
+                ((TimelineListener) owner).setTimelineTableView(!ctx.ownerFilters().isEmpty()));
+    }
 
     private CCheckBox timelineButton;
     private Icon defaultIcon, filteredIcon;

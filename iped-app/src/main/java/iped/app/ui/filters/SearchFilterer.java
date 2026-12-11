@@ -14,11 +14,19 @@ import iped.engine.search.QueryBuilder;
 import iped.exception.ParseException;
 import iped.exception.QueryNodeException;
 import iped.viewers.api.IFilter;
+import iped.viewers.api.IFilterer;
 import iped.viewers.api.AbstractFilter;
 import iped.viewers.api.IQueryFilter;
 import iped.viewers.api.IQueryFilterer;
+import iped.viewers.api.io.StateCodec;
 
 public class SearchFilterer implements IQueryFilterer {
+    public static void registerStateLoadListener(StateCodec<IFilterer> codec) {
+        codec.addLoadListener((owner, state, ctx) -> {
+            List<IFilter> filters = ctx.ownerFilters();
+            ((SearchFilterer) owner).queryComboBox.setSelectedItem(filters.isEmpty() ? "" : filters.get(0).toString());
+        });
+    }
 
     private final App app;
     private final JComboBox<String> queryComboBox;
