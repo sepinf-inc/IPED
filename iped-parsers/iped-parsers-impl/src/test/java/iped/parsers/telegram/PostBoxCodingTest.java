@@ -350,6 +350,47 @@ public class PostBoxCodingTest {
         }
     }
 
+    @Test
+    public void testUserIdOfForwardAuthor() throws Exception {
+        long peerId = 35854198094L;
+        File dbFile = File.createTempFile("telegram-ios", ".db");
+        try (Connection conn = DriverManager.getConnection("jdbc:sqlite:" + dbFile.getAbsolutePath())) {
+            try (Statement st = conn.createStatement()) {
+                st.execute("CREATE TABLE t7(key BLOB PRIMARY KEY, value BLOB)");
+            }
+            ByteArrayOutputStream fwd = new ByteArrayOutputStream();
+            fwd.write(1);
+            writeLong(fwd, peerId); // author, not in the contacts table
+            writeInt(fwd, SENT - 100);
+            try (PreparedStatement st = conn.prepareStatement("INSERT INTO t7(key, value) VALUES(?, ?)")) {
+                st.setBytes(1, key(0, 1, SENT));
+                st.setBytes(2, value(101, 4, fwd.toByteArray()));
+                st.executeUpdate();
+            }
+
+            Extractor e = new Extractor(conn);
+            Chat chat = new Chat(20, e.getContactIOS(20), "chat");
+            Contact author = e.extractMessagesIOS(chat).get(0).getMessage().getForwardedFrom();
+            assertEquals(peerId, author.getId());
+            assertEquals(5789427022L, author.getUserId());
+        } finally {
+            dbFile.delete();
+        }
+    }
+
+    @Test
+    public void testChatShownId() {
+        // iOS: the id of the chat is the peer id and the shown id is the user id
+        Contact contact = new Contact(35854198094L);
+        contact.setUserId(5789427022L);
+        assertEquals(5789427022L, new Chat(contact.getId(), contact, "chat").getShownId());
+        // Android: the user id is not set
+        assertEquals(30, new Chat(30, new Contact(30), "chat").getShownId());
+        assertEquals(30, new Chat(30, null, "chat").getShownId());
+        // Android group: the ids of the chat and of its contact have different signs
+        assertEquals(30, new Chat(30, new Contact(-30), "chat").getShownId());
+    }
+
     private static void insertMessage(Connection conn, int id, int flags, byte[]... attributes) throws Exception {
         try (PreparedStatement st = conn.prepareStatement("INSERT INTO t7(key, value) VALUES(?, ?)")) {
             st.setBytes(1, key(0, id, SENT + id));
