@@ -74,6 +74,7 @@ public class Extractor {
     private DecoderTelegramInterface androidDecoder = null;
 
     private Contact userAccount = null;
+    private Map<Long, PostBoxCoding.ReadState> readStatesIOS;
     private LRUCache<String, IItemReader> loadDocumentCache = new LRUCache<String, IItemReader>(1024);
     private final LRUCache<Long, byte[]> customEmojiCache = new LRUCache<>(1024);
 
@@ -650,14 +651,33 @@ public class Extractor {
                     if (chat.isGroupOrChannel()) {
                         cg = (ChatGroup) chat;
                     }
+                    PostBoxCoding.ReadState readState = getReadStatesIOS().get(chat.getId());
+                    Map<Long, Message> msgsByRef = new HashMap<>();
+                    Map<Message, Long> replies = new HashMap<>();
                     while (rs.next()) {
                         PostBoxCoding p = new PostBoxCoding();
+                        p.setContacts(this::getContact);
+                        p.setAccount(userAccount);
     
                         Message message = new Message(0, chat);
     
                         p.readMessage(rs.getBytes("key"), rs.getBytes("value"), message, mediaKey);
     
                         setFrom(message, chat);
+
+                        if (p.getMessageRef() != null) {
+                            msgsByRef.put(p.getMessageRef(), message);
+                        }
+                        if (p.getReplyRef() != null && (p.getReplyPeerId() == 0 || p.getReplyPeerId() == chat.getId())) {
+                            // messages of other chats can not be searched in this one
+                            replies.put(message, p.getReplyRef());
+                        }
+                        loadStatusIOS(message, chat, p, readState);
+                        for (Reaction reaction : message.getReactions()) {
+                            if (reaction.getCustomEmojiId() != 0) {
+                                reaction.setImage(getCustomEmojiImage(reaction.getCustomEmojiId()));
+                            }
+                        }
 
                         if (!chat.isGroupOrChannel()) {
                             if (message.isFromMe()) {
@@ -700,11 +720,53 @@ public class Extractor {
                         mmm.setMessage(message);
                         msgs.add(mmm);
                     }
+                    for (Map.Entry<Message, Long> reply : replies.entrySet()) {
+                        reply.getKey().setQuotedMessage(msgsByRef.get(reply.getValue()));
+                    }
                 }
             }
             Collections.sort(msgs, MSG_TIME_COMPARATOR);
         }
         return msgs;
+    }
+
+    /**
+     * Status of outgoing messages. Telegram has no delivered status: the message is sent (one check) or read
+     * (two checks).
+     */
+    private void loadStatusIOS(Message message, Chat chat, PostBoxCoding p, PostBoxCoding.ReadState readState) {
+        if (!message.isFromMe() || message.getType() != null || chat.isChannel()) {
+            return;
+        }
+        if (p.isUnsent()) {
+            message.setStatus(MessageStatus.UNSENT);
+            return;
+        }
+        Boolean read = p.isRead(readState);
+        if (read != null) {
+            message.setStatus(read ? MessageStatus.VIEWED : MessageStatus.SENT);
+        }
+    }
+
+    /** Read state of each chat, by its id. */
+    private Map<Long, PostBoxCoding.ReadState> getReadStatesIOS() throws SQLException {
+        if (readStatesIOS == null) {
+            readStatesIOS = new HashMap<>();
+            if (SQLite3DBParser.containsTable("t14", conn)) {
+                try (PreparedStatement stmt = conn.prepareStatement(EXTRACT_READ_STATES_SQL_IOS); ResultSet rs = stmt.executeQuery()) {
+                    while (rs.next()) {
+                        byte[] value = rs.getBytes("value");
+                        if (value != null) {
+                            PostBoxCoding.ReadState state = new PostBoxCoding(value).readReadState();
+                            if (state != null) {
+                                readStatesIOS.put(rs.getLong("key"), state);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return readStatesIOS;
     }
 
     private boolean loadDocument(Message message, List<String> names, long size) {
@@ -1000,4 +1062,7 @@ public class Extractor {
 
     private static final String EXTRACT_CONTACTS_SQL = "SELECT * FROM users";
     private static final String EXTRACT_CONTACTS_SQL_IOS = "SELECT * FROM t2";
+
+    // MessageHistoryReadStateTable
+    private static final String EXTRACT_READ_STATES_SQL_IOS = "SELECT key, value FROM t14";
 }
