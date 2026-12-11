@@ -32,9 +32,10 @@ import dpf.ap.gpinf.interfacetelegram.PhotoData;
 import dpf.ap.gpinf.interfacetelegram.ReactionData;
 import dpf.ap.gpinf.interfacetelegram.ReplyData;
 import iped.parsers.telegram.Message.MessageStatus;
+import iped.parsers.util.Messages;
 
 /**
- * Reactions, forwards, replies and status of Android messages, using a synthetic database and a decoder of a
+ * Reactions, forwards, replies, status and edit date of Android messages, using a synthetic database and a decoder of a
  * simple "key=value;key=value" blob format, so it does not depend on the TL serialization.
  */
 public class TelegramMessageExtrasTest {
@@ -64,11 +65,12 @@ public class TelegramMessageExtrasTest {
             st.execute("INSERT INTO dialogs(did, date, outbox_max) VALUES(" + FRIEND + ", 1700000000, 3)");
         }
 
-        // incoming, with reactions of both sides, a custom emoji and reactions without author
-        message(1, 0, 0, "from=" + FRIEND + ";text=first;date=1700000001"
+        // incoming, with reactions of both sides, a custom emoji and reactions without author: the app sets the
+        // edit date when a message gets reactions, with the edit_hide flag
+        message(1, 0, 0, "from=" + FRIEND + ";text=first;date=1700000001;edit_date=1700000100;edit_hide=true"
                 + ";reactions=E👍:1:" + FRIEND + ":1700000100,E👍:1:" + OWNER + ":0,C" + CUSTOM_EMOJI + ":1:" + OWNER + ":0,P:5:0:0");
-        // outgoing reply, read according to read_state
-        message(2, 1, 0, "out=true;from=" + OWNER + ";text=second;date=1700000002;reply=1");
+        // outgoing reply, read according to read_state and edited
+        message(2, 1, 0, "out=true;from=" + OWNER + ";text=second;date=1700000002;reply=1;edit_date=1700000050;edit_hide=false");
         // outgoing forward of a hidden account, read according to the dialog
         message(3, 0, 0, "out=true;from=" + OWNER + ";text=third;date=1700000003;fwdName=Hidden;fwdDate=1600000000");
         // outgoing, not read, replying only a part of a message that is not in the database
@@ -170,6 +172,24 @@ public class TelegramMessageExtrasTest {
         assertTrue(msg(chat, 5).isForwarded());
         assertEquals(OWNER, msg(chat, 5).getForwardedFrom().getId());
         assertNull(msg(chat, 5).getStatus());
+    }
+
+    @Test
+    public void testEdit() throws Exception {
+        Chat chat = extractChat();
+
+        // changed by the app, not edited by the user
+        assertNull(msg(chat, 0).getEditDate());
+        assertEquals(new Date(1700000050000L), msg(chat, 1).getEditDate());
+        assertEquals(new Date(1700000050000L), chat.getMessages().get(1).getEditDate());
+        // no edit date
+        assertNull(msg(chat, 2).getEditDate());
+
+        String html = new String(new ReportGenerator(null).generateNextChatHtml(chat), StandardCharsets.UTF_8);
+        String edited = Messages.getString("WhatsAppReport.EditedOn");
+        assertEquals(1, html.split(edited, -1).length - 1);
+        int pos = html.indexOf(edited);
+        assertTrue(pos > html.indexOf("id=\"2\"") && pos < html.indexOf("id=\"3\""));
     }
 
     @Test
