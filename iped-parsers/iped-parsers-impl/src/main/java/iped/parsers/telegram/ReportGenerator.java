@@ -499,6 +499,9 @@ public class ReportGenerator {
         }
 
         out.println("<span class=\"time\">");
+        if (message.getEditDate() != null) {
+            out.println(Messages.getString("WhatsAppReport.EditedOn") + " " + timeFormat.format(message.getEditDate()) + "<br>");
+        }
         if (message.getTimeStamp() != null) {
             out.println(timeFormat.format(message.getTimeStamp()) + " &nbsp;");
         }

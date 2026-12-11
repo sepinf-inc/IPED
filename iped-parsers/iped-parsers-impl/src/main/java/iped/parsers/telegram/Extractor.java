@@ -30,6 +30,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -446,6 +447,7 @@ public class Extractor {
                 loadForward(message);
                 loadReply(message);
                 loadStatus(message, chat);
+                loadEdit(message);
                 msgsById.put(message.getId(), message);
             }
 
@@ -538,6 +540,25 @@ public class Extractor {
                 // message ids of other chats can not be searched in this one
                 message.setReplyToId(reply.getMessageId());
             }
+        }
+    }
+
+    /**
+     * Date of the last edit. The app also sets it when the message changes without being edited by the user
+     * (e.g. when it gets reactions), with the edit_hide flag: these are not shown as edited by the app.
+     */
+    private void loadEdit(Message message) {
+        Map<String, Object> fields = androidDecoder.getAlltMetadata();
+        if (Boolean.parseBoolean(String.valueOf(fields.get("edit_hide")))) {
+            return;
+        }
+        try {
+            long editDate = Long.parseLong(String.valueOf(fields.get("edit_date")));
+            if (editDate > 0) {
+                message.setEditDate(new Date(editDate * 1000));
+            }
+        } catch (NumberFormatException e) {
+            // no edit date
         }
     }
 
