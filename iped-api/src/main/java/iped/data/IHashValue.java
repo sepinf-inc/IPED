@@ -23,7 +23,7 @@ public abstract class IHashValue implements Comparable<IHashValue>, Serializable
     public String toString() {
         StringBuilder result = new StringBuilder();
         for (byte b : getBytes()) {
-            result.append(String.format("%1$02X", b)); //$NON-NLS-1$
+            result.append(String.format("%1$02X", b));
         }
         return result.toString();
     }
