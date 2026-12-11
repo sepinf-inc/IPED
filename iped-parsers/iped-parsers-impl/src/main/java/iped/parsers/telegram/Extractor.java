@@ -78,6 +78,7 @@ public class Extractor {
     private Contact userAccount = null;
     private LRUCache<String, IItemReader> loadDocumentCache = new LRUCache<String, IItemReader>(1024);
     private final LRUCache<Long, byte[]> customEmojiCache = new LRUCache<>(1024);
+    private boolean loadMessageFields = true;
 
     // max id of the outgoing messages read by the other side, per dialog
     private Map<Long, Long> outboxMax = null;
@@ -98,6 +99,14 @@ public class Extractor {
     public Extractor(File databaseFile) throws SQLException {
         this.databaseFile = databaseFile;
         this.conn = getConnection();
+    }
+
+    /**
+     * Whether the decoded fields of the messages are kept, see {@link DecodedFields}. They are only used in the
+     * metadata of the message items, so they just waste memory when these items are not created.
+     */
+    public void setLoadMessageFields(boolean loadMessageFields) {
+        this.loadMessageFields = loadMessageFields;
     }
 
     public void setSearcher(IItemSearcher s) {
@@ -455,7 +464,9 @@ public class Extractor {
             }
             if (data != null) {
                 Map<String, Object> fields = androidDecoder.getAlltMetadata();
-                message.setDecodedFields(DecodedFields.select(fields, DecodedFields.MESSAGE_MAPPED));
+                if (loadMessageFields) {
+                    message.setDecodedFields(DecodedFields.select(fields, DecodedFields.MESSAGE_MAPPED));
+                }
                 if (msgData != null) {
                     loadEdit(message, fields);
                 }

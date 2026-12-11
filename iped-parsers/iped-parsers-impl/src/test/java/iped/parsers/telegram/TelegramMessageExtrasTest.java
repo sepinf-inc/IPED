@@ -220,6 +220,23 @@ public class TelegramMessageExtrasTest {
     }
 
     @Test
+    public void testDecodedFieldsNotLoaded() throws Exception {
+        Extractor e = new Extractor(conn, new FakeDecoder());
+        e.setLoadMessageFields(false);
+        e.extractContacts();
+        e.extractChatList();
+        Chat chat = e.extractMessages();
+
+        for (MessageMultiMedia m : chat.getMessages()) {
+            assertTrue(m.getMessage().getDecodedFields().isEmpty());
+        }
+        // the edit date, read from the same fields, is still loaded
+        assertEquals(new Date(1700000050000L), msg(chat, 1).getEditDate());
+        // the fields of the users are used in the contact items, that are always created
+        assertEquals("true", e.getContact(OWNER).getDecodedFields().get("self"));
+    }
+
+    @Test
     public void testAvatar() throws Exception {
         List<String> searched = new ArrayList<>();
         Extractor e = new Extractor(conn, new FakeDecoder()) {

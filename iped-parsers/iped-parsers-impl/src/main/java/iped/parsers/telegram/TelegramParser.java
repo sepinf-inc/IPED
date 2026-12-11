@@ -139,6 +139,7 @@ public class TelegramParser extends SQLite3DBParser {
                     .getDeclaredConstructor().newInstance();
             Extractor e = new Extractor(conn, d);
             e.setSearcher(searcher);
+            e.setLoadMessageFields(extractMessages);
             e.extractContacts();
             ReportGenerator r = new ReportGenerator(searcher);
             EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class,
