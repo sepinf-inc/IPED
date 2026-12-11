@@ -32,7 +32,6 @@ import org.apache.tika.metadata.Metadata;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.parser.html.HtmlMapper;
 import org.apache.tika.parser.html.JsoupFilter;
-import org.apache.tika.parser.html.JSoupParser;
 import org.apache.tika.parser.html.IdentityHtmlMapper;
 import org.apache.tika.parser.xml.DcXMLParser;
 import org.apache.tika.sax.ContentHandlerDecorator;
@@ -44,6 +43,7 @@ import org.xml.sax.SAXException;
 import org.xml.sax.helpers.DefaultHandler;
 
 import iped.io.IStreamSource;
+import iped.parsers.html.StreamingHtmlParser;
 import iped.parsers.standard.RawStringParser;
 import iped.parsers.util.Util;
 
@@ -71,7 +71,7 @@ public class XMLParser extends DcXMLParser {
     private static class LimitReachedException extends SAXException {
         private static final long serialVersionUID = 1L;
     }
-    private JSoupParser htmlParser = new JSoupParser();
+    private StreamingHtmlParser htmlParser = new StreamingHtmlParser();
     private RawStringParser rawParser = new RawStringParser();
 
     @Override
