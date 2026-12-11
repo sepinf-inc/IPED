@@ -41,7 +41,7 @@ public class Library extends ShareazaEntity {
     private final LibraryHistory history;
 
     public Library() {
-        super("LIBRARY"); //$NON-NLS-1$
+        super("LIBRARY");
         indexToFile = new HashMap<>();
         maps = new LibraryMaps();
         folders = new LibraryFolders(indexToFile);
@@ -61,8 +61,8 @@ public class Library extends ShareazaEntity {
 
     @Override
     protected void writeImpl(ShareazaOutputGenerator f) {
-        f.out("Version: " + version); //$NON-NLS-1$
-        f.out("Time: ##TODO: decode FILETIME struct"); //$NON-NLS-1$
+        f.out("Version: " + version);
+        f.out("Time: ##TODO: decode FILETIME struct");
         folders.write(f);
         history.write(f);
         maps.write(f);

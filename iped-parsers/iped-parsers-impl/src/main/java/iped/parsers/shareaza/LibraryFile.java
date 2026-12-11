@@ -72,7 +72,7 @@ public class LibraryFile extends ShareazaEntity {
     private boolean foundInCase;
 
     public LibraryFile(LibraryFolder parentFolder) {
-        super("LIBRARY FILE"); //$NON-NLS-1$
+        super("LIBRARY FILE");
         this.parentFolder = parentFolder;
     }
 
@@ -147,7 +147,7 @@ public class LibraryFile extends ShareazaEntity {
             ed2k = ar.readHash(16);
         }
         if (version >= 26) {
-            bth = ar.readHash(20, "base32"); //$NON-NLS-1$
+            bth = ar.readHash(20, "base32");
         }
         if (version >= 4) {
             verify = Util.decodeTriState(ar.readInt());
@@ -201,29 +201,29 @@ public class LibraryFile extends ShareazaEntity {
 
     @Override
     protected void writeImpl(ShareazaOutputGenerator f) {
-        f.out("Name: " + name); //$NON-NLS-1$
-        f.out("Index: " + index); //$NON-NLS-1$
-        f.out("Size: " + size); //$NON-NLS-1$
-        f.out("Time: " + time); //$NON-NLS-1$
-        f.out("Shared: " + getShared()); //$NON-NLS-1$
-        f.out("Virtual Size: %d, Virtual Base: %d", virtualSize, virtualBase); //$NON-NLS-1$
-        f.out("SHA1: " + sha1); //$NON-NLS-1$
-        f.out("Tiger: " + tiger); //$NON-NLS-1$
-        f.out("MD5: " + md5); //$NON-NLS-1$
-        f.out("ED2K: " + ed2k); //$NON-NLS-1$
-        f.out("BTH: " + bth); //$NON-NLS-1$
-        f.out("Verify: " + verify); //$NON-NLS-1$
-        f.out("URI: " + uri); //$NON-NLS-1$
-        f.out("Metadata Auto: %s, Metadata Time: %s, Metadata Modified: %s", "" + metadataAuto, metadataTime, //$NON-NLS-1$ //$NON-NLS-2$
-                "" + metadataModified); //$NON-NLS-1$
+        f.out("Name: " + name);
+        f.out("Index: " + index);
+        f.out("Size: " + size);
+        f.out("Time: " + time);
+        f.out("Shared: " + getShared());
+        f.out("Virtual Size: %d, Virtual Base: %d", virtualSize, virtualBase);
+        f.out("SHA1: " + sha1);
+        f.out("Tiger: " + tiger);
+        f.out("MD5: " + md5);
+        f.out("ED2K: " + ed2k);
+        f.out("BTH: " + bth);
+        f.out("Verify: " + verify);
+        f.out("URI: " + uri);
+        f.out("Metadata Auto: %s, Metadata Time: %s, Metadata Modified: %s", "" + metadataAuto, metadataTime,
+                "" + metadataModified);
         metadata.write(f);
-        f.out("Rating: " + rating); //$NON-NLS-1$
-        f.out("Comments: " + comments); //$NON-NLS-1$
-        f.out("Share Tages: " + shareTags); //$NON-NLS-1$
-        f.out("Hits Total: " + hitsTotal); //$NON-NLS-1$
-        f.out("Uploads Total: " + uploadsTotal); //$NON-NLS-1$
-        f.out("Cached Preview: " + cachedPreview); //$NON-NLS-1$
-        f.out("Bogus: " + bogus); //$NON-NLS-1$
+        f.out("Rating: " + rating);
+        f.out("Comments: " + comments);
+        f.out("Share Tages: " + shareTags);
+        f.out("Hits Total: " + hitsTotal);
+        f.out("Uploads Total: " + uploadsTotal);
+        f.out("Cached Preview: " + cachedPreview);
+        f.out("Bogus: " + bogus);
         for (SharedSource source : sharedSources) {
             source.write(f);
         }
@@ -247,13 +247,13 @@ public class LibraryFile extends ShareazaEntity {
         printTd(html, searcher, path, name, albunsForFiles.get(index), index, size, time, getShared(), virtualSize, virtualBase, sha1, tiger, md5, ed2k, bth, verify, uri, metadataAuto, metadataTime, metadataModified, rating,
                 comments, shareTags, hitsTotal, uploadsTotal, cachedPreview, bogus);
 
-        html.endElement("tr"); //$NON-NLS-1$
+        html.endElement("tr");
     }
 
     private void printTd(XHTMLContentHandler html, IItemSearcher searcher, Object... tdtext) throws SAXException {
         int col = 0;
         for (Object o : tdtext) {
-            html.startElement("td"); //$NON-NLS-1$
+            html.startElement("td");
             if (o != null) {
                 if (col == 1) {
                     IItemReader item = P2PUtil.searchItemInCase(searcher, "md5", md5);
@@ -279,17 +279,17 @@ public class LibraryFile extends ShareazaEntity {
                     html.characters(o.toString());
                 }
             }
-            html.endElement("td"); //$NON-NLS-1$
+            html.endElement("td");
             col++;
         }
-        html.startElement("td"); //$NON-NLS-1$
+        html.startElement("td");
         if (hashSetHits != null && !hashSetHits.isEmpty()) {
             html.characters(hashSetHits.toString());
         }
-        html.endElement("td"); //$NON-NLS-1$
-        html.startElement("td"); //$NON-NLS-1$
+        html.endElement("td");
+        html.startElement("td");
         html.characters(Boolean.toString(foundInCase));
-        html.endElement("td"); //$NON-NLS-1$
+        html.endElement("td");
     }
 
     public boolean isHashDBHit() {

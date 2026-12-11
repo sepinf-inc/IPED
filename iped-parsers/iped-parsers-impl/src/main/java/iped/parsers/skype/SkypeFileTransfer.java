@@ -126,10 +126,10 @@ public class SkypeFileTransfer {
 
     public String getTypeDescr() {
         if (type == 3) {
-            return Messages.getString("SkypeFileTransfer.FileOffer"); //$NON-NLS-1$
+            return Messages.getString("SkypeFileTransfer.FileOffer");
         } else {
-            return (type == 1) ? Messages.getString("SkypeFileTransfer.Download") //$NON-NLS-1$
-                    : Messages.getString("SkypeFileTransfer.FileSend"); //$NON-NLS-1$
+            return (type == 1) ? Messages.getString("SkypeFileTransfer.Download")
+                    : Messages.getString("SkypeFileTransfer.FileSend");
         }
     }
 

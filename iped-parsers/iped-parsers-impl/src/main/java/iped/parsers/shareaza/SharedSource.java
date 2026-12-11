@@ -32,7 +32,7 @@ public class SharedSource extends ShareazaEntity {
     private URI surl;
 
     public SharedSource() {
-        super("SHARED SOURCE"); //$NON-NLS-1$
+        super("SHARED SOURCE");
     }
 
     @Override
@@ -52,8 +52,8 @@ public class SharedSource extends ShareazaEntity {
 
     @Override
     protected void writeImpl(ShareazaOutputGenerator f) {
-        f.out("URL: " + url); //$NON-NLS-1$
-        f.out("Time: " + time); //$NON-NLS-1$
+        f.out("URL: " + url);
+        f.out("Time: " + time);
     }
 
     public String getUrl() {

@@ -203,7 +203,7 @@ public class TelegramParser extends SQLite3DBParser {
 
             String chatName = getChatNamePrefix(c);
             if (frag > 0 || nextMsg < c.getMessages().size())
-                chatName += "_" + frag++; //$NON-NLS-1$
+                chatName += "_" + frag++;
 
             Metadata chatMetadata = new Metadata();
             chatMetadata.set(TikaCoreProperties.TITLE, chatName);
@@ -339,7 +339,7 @@ public class TelegramParser extends SQLite3DBParser {
         int msgCount = 0;
         for (MessageMultiMedia m : messages) {
             Metadata meta = new Metadata();
-            meta.set(TikaCoreProperties.TITLE, chatName + "_message_" + msgCount++); //$NON-NLS-1$
+            meta.set(TikaCoreProperties.TITLE, chatName + "_message_" + msgCount++);
             meta.set(StandardParser.INDEXER_CONTENT_TYPE, TELEGRAM_MESSAGE.toString());
             meta.set(ExtraProperties.PARENT_VIRTUAL_ID, Long.toString(parentId));
             meta.set(ExtraProperties.PARENT_VIEW_POSITION, String.valueOf(m.getId()));
@@ -396,7 +396,7 @@ public class TelegramParser extends SQLite3DBParser {
                 }
                 if (HashUtils.isValidHash(media.getMediaHash())) {
                     meta.add(StandardParser.INDEXER_CONTENT_TYPE, TELEGRAM_ATTACHMENT.toString());
-                    meta.add(ExtraProperties.LINKED_ITEMS, BasicProps.HASH + ":" + media.getMediaHash()); //$NON-NLS-1$
+                    meta.add(ExtraProperties.LINKED_ITEMS, BasicProps.HASH + ":" + media.getMediaHash());
                     if (!media.getChildPornSets().isEmpty()) {
                         meta.add(ExtraProperties.HASHDB_STATUS, "pedo");
                         for (String set : media.getChildPornSets()) {

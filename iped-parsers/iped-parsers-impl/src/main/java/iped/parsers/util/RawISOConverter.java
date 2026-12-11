@@ -18,10 +18,10 @@ public class RawISOConverter {
 
         FileInputStream fis = null;
         try {
-            String magicISO9660Str = "CD001"; //$NON-NLS-1$
-            String magicUDFStr = "NSR0"; //$NON-NLS-1$
-            byte[] magicISO9660 = magicISO9660Str.getBytes("UTF-8"); //$NON-NLS-1$
-            byte[] magicUDF = magicUDFStr.getBytes("UTF-8"); //$NON-NLS-1$
+            String magicISO9660Str = "CD001";
+            String magicUDFStr = "NSR0";
+            byte[] magicISO9660 = magicISO9660Str.getBytes("UTF-8");
+            byte[] magicUDF = magicUDFStr.getBytes("UTF-8");
 
             byte[] header = new byte[64 * 1024];
             fis = new FileInputStream(file);

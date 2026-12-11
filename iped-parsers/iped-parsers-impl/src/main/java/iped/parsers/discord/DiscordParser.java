@@ -84,7 +84,7 @@ public class DiscordParser extends AbstractParser {
     public static final String CALL_MIME_TYPE = "call/x-discord-call";
     public static final String ATTACH_MIME_TYPE = "message/x-discord-attachment";
 
-    public static final MediaType DISCORD_ACCOUNT = MediaType.application("x-discord-account"); //$NON-NLS-1$
+    public static final MediaType DISCORD_ACCOUNT = MediaType.application("x-discord-account");
 
     private static Logger LOGGER = LoggerFactory.getLogger(DiscordParser.class);
 
@@ -452,7 +452,7 @@ public class DiscordParser extends AbstractParser {
                 }
             }
 
-            meta.set(BasicProps.LENGTH, ""); //$NON-NLS-1$
+            meta.set(BasicProps.LENGTH, "");
             extractor.parseEmbedded(new EmptyInputStream(), handler, meta, false);
 
         }

@@ -140,7 +140,7 @@ public abstract class ExtractorIOS extends Extractor {
 
     private static Logger logger = LoggerFactory.getLogger(ExtractorIOS.class);
 
-    private SimpleDateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss"); //$NON-NLS-1$
+    private SimpleDateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
 
     private boolean hasProfilePictureItemTable = false;
     private boolean hasZTitleColumn = false;
@@ -154,7 +154,7 @@ public abstract class ExtractorIOS extends Extractor {
     public ExtractorIOS(String itemPath, File databaseFile, WAContactsDirectory contacts, WAAccount account,
             boolean recoverDeletedRecords) {
         super(itemPath, databaseFile, contacts, account, recoverDeletedRecords);
-        dateFormat.setTimeZone(TimeZone.getTimeZone("GMT")); //$NON-NLS-1$
+        dateFormat.setTimeZone(TimeZone.getTimeZone("GMT"));
     }
 
     protected abstract Connection getConnection() throws SQLException;
@@ -182,21 +182,21 @@ public abstract class ExtractorIOS extends Extractor {
                 // try to recover deleted records
                 warnIfLowMemoryToRecoverDeletedRecords();
                 var undelete = new SQLiteUndelete(databaseFile.toPath());
-                undelete.addTableToRecover("ZWAMESSAGE"); //$NON-NLS-1$
-                undelete.addRecordValidator("ZWAMESSAGE", new WAIOSMessageValidator()); //$NON-NLS-1$
-                undelete.addTableToRecover("ZWAMEDIAITEM"); //$NON-NLS-1$
-                undelete.addRecordValidator("ZWAMEDIAITEM", new WAIOSMediaItemValidator()); //$NON-NLS-1$
-                undelete.addTableToRecover("ZWAGROUPMEMBER"); //$NON-NLS-1$
-                undelete.addRecordValidator("ZWAGROUPMEMBER", new WAIOSGroupMemberValidator()); //$NON-NLS-1$
-                undelete.addTableToRecover("ZWACHATSESSION"); //$NON-NLS-1$
-                undelete.addRecordValidator("ZWACHATSESSION", new WAIOSChatSessionValidator()); //$NON-NLS-1$
+                undelete.addTableToRecover("ZWAMESSAGE");
+                undelete.addRecordValidator("ZWAMESSAGE", new WAIOSMessageValidator());
+                undelete.addTableToRecover("ZWAMEDIAITEM");
+                undelete.addRecordValidator("ZWAMEDIAITEM", new WAIOSMediaItemValidator());
+                undelete.addTableToRecover("ZWAGROUPMEMBER");
+                undelete.addRecordValidator("ZWAGROUPMEMBER", new WAIOSGroupMemberValidator());
+                undelete.addTableToRecover("ZWACHATSESSION");
+                undelete.addRecordValidator("ZWACHATSESSION", new WAIOSChatSessionValidator());
                 undelete.setRecoverOnlyDeletedRecords(false);
 
                 undeleteTables = undelete.undeleteData();
-                messagesUndeletedTable = undeleteTables.get("ZWAMESSAGE"); //$NON-NLS-1$
-                mediaItemUndeletedTable = undeleteTables.get("ZWAMEDIAITEM"); //$NON-NLS-1$
-                groupMembersUndeletedTable = undeleteTables.get("ZWAGROUPMEMBER"); //$NON-NLS-1$
-                chatSessionUndeleteTable = undeleteTables.get("ZWACHATSESSION"); //$NON-NLS-1$
+                messagesUndeletedTable = undeleteTables.get("ZWAMESSAGE");
+                mediaItemUndeletedTable = undeleteTables.get("ZWAMEDIAITEM");
+                groupMembersUndeletedTable = undeleteTables.get("ZWAGROUPMEMBER");
+                chatSessionUndeleteTable = undeleteTables.get("ZWACHATSESSION");
             } catch (Exception e) {
                 logger.warn("Error recovering deleted records from iOS WhatsApp Database " + itemPath, e);
             }
@@ -289,9 +289,9 @@ public abstract class ExtractorIOS extends Extractor {
                     if (!activeChats.contains(c.getId())) {
                         list.add(c);
                         if (firstTry && c.isDeleted()) {
-                            logger.info("Recovered deleted chat for database " + itemPath //$NON-NLS-1$
-                                    + " :" + c.getSubject() + " (" //$NON-NLS-1$ //$NON-NLS-2$
-                                    + c.getRemote().getFullId() + ")"); //$NON-NLS-1$
+                            logger.info("Recovered deleted chat for database " + itemPath
+                                    + " :" + c.getSubject() + " ("
+                                    + c.getRemote().getFullId() + ")");
                         }
                     }
                 }
@@ -332,9 +332,9 @@ public abstract class ExtractorIOS extends Extractor {
 
                 if (recoverDeletedRecords && !firstTry) {
                     if (list.size() > 0 && undeletedMessages.size() > 0) {
-                        logger.info("Recovered deleted messages from corrupted database " + itemPath); //$NON-NLS-1$
+                        logger.info("Recovered deleted messages from corrupted database " + itemPath);
                     } else {
-                        logger.info("Was not able to recover messages from corrupted database " + itemPath); //$NON-NLS-1$
+                        logger.info("Was not able to recover messages from corrupted database " + itemPath);
                         if (parsingException != null) {
                             throw parsingException;
                         }
@@ -447,9 +447,9 @@ public abstract class ExtractorIOS extends Extractor {
                         }
                     }
                 } catch (SQLException e) {
-                    logger.warn("Error creating undelete message for whatsapp ios", e); //$NON-NLS-1$
+                    logger.warn("Error creating undelete message for whatsapp ios", e);
                 } catch (RuntimeException e) {
-                    logger.warn("Error creating undelete message for whatsapp ios", e); //$NON-NLS-1$
+                    logger.warn("Error creating undelete message for whatsapp ios", e);
                 }
             }
 
@@ -722,15 +722,15 @@ public abstract class ExtractorIOS extends Extractor {
         Message m = new Message();
         if (account != null)
             m.setLocalResource(account.getId());
-        m.setId(rs.getLong("id")); //$NON-NLS-1$
+        m.setId(rs.getLong("id"));
         String remoteResource = rs.getString("remoteResource");
         if (remoteResource == null || remoteResource.isEmpty() || !chat.isGroupOrChannelChat()) {
             remoteResource = chat.getRemote().getFullId();
         }
-        m.setRemoteResource(remoteResource); // $NON-NLS-1$
-        m.setStatus(rs.getInt("status")); //$NON-NLS-1$
-        m.setData(rs.getString("data")); //$NON-NLS-1$
-        m.setFromMe(rs.getInt("fromMe") == 1); //$NON-NLS-1$
+        m.setRemoteResource(remoteResource);
+        m.setStatus(rs.getInt("status"));
+        m.setData(rs.getString("data"));
+        m.setFromMe(rs.getInt("fromMe") == 1);
         m.setSortId(rs.getLong("ZSORT"));
         if (m.isFromMe()) {
             switch (m.getStatus()) {
@@ -751,25 +751,25 @@ public abstract class ExtractorIOS extends Extractor {
             }
         }
         try {
-            m.setTimeStamp(dateFormat.parse(rs.getString("timestamp"))); //$NON-NLS-1$
+            m.setTimeStamp(dateFormat.parse(rs.getString("timestamp")));
         } catch (ParseException e) {
             throw new SQLException(e);
         }
-        int gEventType = rs.getInt("gEventType"); //$NON-NLS-1$
-        int messageType = rs.getInt("messageType"); //$NON-NLS-1$
+        int gEventType = rs.getInt("gEventType");
+        int messageType = rs.getInt("messageType");
         m.setMessageType(decodeMessageType(messageType, gEventType, m.getData()));
         if (m.getMessageType() != CONTACT_MESSAGE) {
             if (m.getMessageType() != LOCATION_MESSAGE && m.getMessageType() != DELETED_BY_SENDER) {
                 m.setMediaMime(rs.getString("vCardString"));
             }
         } else {
-            String vcards = rs.getString("vCardString"); //$NON-NLS-1$
+            String vcards = rs.getString("vCardString");
             if (vcards != null) {
                 m.setVcards(Arrays.asList(vcards.split(Pattern.quote(VCARD_SEPARATOR))));
             }
         }
-        m.setMediaName(rs.getString("mediaName")); //$NON-NLS-1$
-        m.setMediaSize(rs.getLong("mediaSize")); //$NON-NLS-1$
+        m.setMediaName(rs.getString("mediaName"));
+        m.setMediaSize(rs.getLong("mediaSize"));
 
         String caption = rs.getString("mediaCaption");
         if (caption == null || caption.isBlank()) {
@@ -777,17 +777,17 @@ public abstract class ExtractorIOS extends Extractor {
         }
         m.setMediaCaption(caption);
 
-        m.setThumbpath(rs.getString("thumbpath")); //$NON-NLS-1$
-        m.setUrl(rs.getString("url")); //$NON-NLS-1$
-        m.setLatitude(rs.getDouble("latitude")); //$NON-NLS-1$
-        m.setLongitude(rs.getDouble("longitude")); //$NON-NLS-1$
+        m.setThumbpath(rs.getString("thumbpath"));
+        m.setUrl(rs.getString("url"));
+        m.setLatitude(rs.getDouble("latitude"));
+        m.setLongitude(rs.getDouble("longitude"));
         if (MEDIA_MESSAGES.contains(m.getMessageType())) {
             try {
                 m.setMediaHash(rs.getString("mediaHash"), true);
             } catch (IllegalArgumentException e) {
             } // ignore
         }
-        byte[] receiptInfo = rs.getBytes("receiptInfo"); //$NON-NLS-1$
+        byte[] receiptInfo = rs.getBytes("receiptInfo");
         m.setDeleted(false);
         if (receiptInfo != null) {
             decodeReceiptInfo(m, receiptInfo);
@@ -1363,24 +1363,24 @@ public abstract class ExtractorIOS extends Extractor {
         Message m = new Message();
         if (account != null)
             m.setLocalResource(account.getId());
-        m.setId(row.getIntValue("Z_PK")); //$NON-NLS-1$
+        m.setId(row.getIntValue("Z_PK"));
         String remoteResource = null;
         if (chat.isGroupChat()) {
-            long groupMemberID = row.getIntValue("ZGROUPMEMBER"); //$NON-NLS-1$
+            long groupMemberID = row.getIntValue("ZGROUPMEMBER");
             SqliteRow groupMemberRow = groupMembers.get(groupMemberID);
             if (groupMemberRow != null) {
-                remoteResource = groupMemberRow.getTextValue("ZMEMBERJID"); //$NON-NLS-1$
+                remoteResource = groupMemberRow.getTextValue("ZMEMBERJID");
             }
         } else {
-            remoteResource = row.getTextValue("ZFROMJID"); //$NON-NLS-1$
+            remoteResource = row.getTextValue("ZFROMJID");
         }
         if (remoteResource == null || remoteResource.isEmpty() || !chat.isGroupChat()) {
             remoteResource = chat.getRemote().getFullId();
         }
-        m.setRemoteResource(remoteResource); // $NON-NLS-1$
-        m.setStatus((int) row.getIntValue("ZMESSAGESTATUS")); //$NON-NLS-1$
-        m.setData(row.getTextValue("ZTEXT")); //$NON-NLS-1$
-        m.setFromMe(row.getIntValue("ZISFROMME") == 1); //$NON-NLS-1$
+        m.setRemoteResource(remoteResource);
+        m.setStatus((int) row.getIntValue("ZMESSAGESTATUS"));
+        m.setData(row.getTextValue("ZTEXT"));
+        m.setFromMe(row.getIntValue("ZISFROMME") == 1);
         if (m.isFromMe()) {
             switch (m.getStatus()) {
                 case 1:
@@ -1400,11 +1400,11 @@ public abstract class ExtractorIOS extends Extractor {
             }
         }
         try {
-            m.setTimeStamp(new Date((row.getIntValue("ZMESSAGEDATE") + 978307200L) * 1000)); //$NON-NLS-1$
+            m.setTimeStamp(new Date((row.getIntValue("ZMESSAGEDATE") + 978307200L) * 1000));
         } catch (RuntimeException e) {
         }
-        int gEventType = (int) row.getIntValue("ZGROUPEVENTTYPE"); //$NON-NLS-1$
-        int messageType = (int) row.getIntValue("ZMESSAGETYPE"); //$NON-NLS-1$
+        int gEventType = (int) row.getIntValue("ZGROUPEVENTTYPE");
+        int messageType = (int) row.getIntValue("ZMESSAGETYPE");
         m.setMessageType(decodeMessageType(messageType, gEventType, m.getData()));
         SqliteRow mediaItem = mediaItems.get(m.getId());
         if (mediaItem != null) {
@@ -1414,20 +1414,20 @@ public abstract class ExtractorIOS extends Extractor {
                         m.setMediaMime(mediaItem.getTextValue("ZVCARDSTRING"));
                     }
                 } else {
-                    String vcards = mediaItem.getTextValue("ZVCARDSTRING"); //$NON-NLS-1$
+                    String vcards = mediaItem.getTextValue("ZVCARDSTRING");
                     if (vcards != null) {
                         m.setVcards(Arrays.asList(vcards.split(Pattern.quote(VCARD_SEPARATOR))));
                     }
                 }
             } catch (RuntimeException e) {
             }
-            m.setMediaName(mediaItem.getTextValue("ZMEDIALOCALPATH")); //$NON-NLS-1$
-            m.setMediaSize(mediaItem.getIntValue("ZFILESIZE")); //$NON-NLS-1$
-            m.setMediaCaption(mediaItem.getTextValue("ZTITLE")); //$NON-NLS-1$
-            m.setThumbpath(mediaItem.getTextValue("ZXMPPTHUMBPATH")); //$NON-NLS-1$
-            m.setUrl(mediaItem.getTextValue("ZMEDIAURL")); //$NON-NLS-1$
-            m.setLatitude(mediaItem.getFloatValue("ZLATITUDE")); //$NON-NLS-1$
-            m.setLongitude(mediaItem.getFloatValue("ZLONGITUDE")); //$NON-NLS-1$
+            m.setMediaName(mediaItem.getTextValue("ZMEDIALOCALPATH"));
+            m.setMediaSize(mediaItem.getIntValue("ZFILESIZE"));
+            m.setMediaCaption(mediaItem.getTextValue("ZTITLE"));
+            m.setThumbpath(mediaItem.getTextValue("ZXMPPTHUMBPATH"));
+            m.setUrl(mediaItem.getTextValue("ZMEDIAURL"));
+            m.setLatitude(mediaItem.getFloatValue("ZLATITUDE"));
+            m.setLongitude(mediaItem.getFloatValue("ZLONGITUDE"));
 
             // This block must be before "if (MEDIA_MESSAGES.contains(m.getMessageType()))",
             // otherwise Media Hash won't be set. See issue #1921.
@@ -1454,7 +1454,7 @@ public abstract class ExtractorIOS extends Extractor {
 
             if (MEDIA_MESSAGES.contains(m.getMessageType())) {
                 try {
-                    m.setMediaHash(mediaItem.getTextValue("ZVCARDNAME"), true); //$NON-NLS-1$
+                    m.setMediaHash(mediaItem.getTextValue("ZVCARDNAME"), true);
                 } catch (IllegalArgumentException e) {
                 } // ignore
             }
@@ -2112,73 +2112,73 @@ public abstract class ExtractorIOS extends Extractor {
     private static final String SELECT_GROUP_MEMBERS = "select CS.ZCONTACTJID as `group`, ZMEMBERJID as member, ZISADMIN as admin from ZWAGROUPMEMBER GM "
             + "inner join ZWACHATSESSION CS on GM.ZCHATSESSION=CS.Z_PK where `group`=?";
 
-    private static final String SELECT_MESSAGES_USER = "SELECT ZWAMESSAGE.Z_PK AS id, ZCHATSESSION " //$NON-NLS-1$
-            + "as chatId, ZFROMJID AS remoteResource, ZMESSAGESTATUS AS status, ZTEXT AS data, " //$NON-NLS-1$
-            + "ZISFROMME AS fromMe, datetime(ZMESSAGEDATE + 978307200, 'unixepoch') AS timestamp, " //$NON-NLS-1$
-            + "ZVCARDSTRING as vCardString, ZFILESIZE as mediaSize, ZMEDIALOCALPATH " //$NON-NLS-1$
-            + "as mediaName, ZVCARDNAME as mediaHash, ZTITLE as mediaCaption, " //$NON-NLS-1$
-            + "ZLATITUDE as latitude, ZLONGITUDE as longitude, ZMEDIAURL as url, ZXMPPTHUMBPATH as thumbpath, " //$NON-NLS-1$
-            + "INFO.ZRECEIPTINFO as receiptInfo, " //$NON-NLS-1$
-            + "ZFLAGS as zflags, " //$NON-NLS-1$
-            + "ZWAMESSAGE.ZSTANZAID as uuid, ZWAMEDIAITEM.ZMETADATA as metadata, " //$NON-NLS-1$
+    private static final String SELECT_MESSAGES_USER = "SELECT ZWAMESSAGE.Z_PK AS id, ZCHATSESSION "
+            + "as chatId, ZFROMJID AS remoteResource, ZMESSAGESTATUS AS status, ZTEXT AS data, "
+            + "ZISFROMME AS fromMe, datetime(ZMESSAGEDATE + 978307200, 'unixepoch') AS timestamp, "
+            + "ZVCARDSTRING as vCardString, ZFILESIZE as mediaSize, ZMEDIALOCALPATH "
+            + "as mediaName, ZVCARDNAME as mediaHash, ZTITLE as mediaCaption, "
+            + "ZLATITUDE as latitude, ZLONGITUDE as longitude, ZMEDIAURL as url, ZXMPPTHUMBPATH as thumbpath, "
+            + "INFO.ZRECEIPTINFO as receiptInfo, "
+            + "ZFLAGS as zflags, "
+            + "ZWAMESSAGE.ZSTANZAID as uuid, ZWAMEDIAITEM.ZMETADATA as metadata, "
             + "ZWAMEDIAITEM.ZMOVIEDURATION as duration, "
             + "ZWAMESSAGE.ZMEDIASECTIONID as sectionId, "
-            + "ZGROUPEVENTTYPE as gEventType, ZMESSAGETYPE as messageType, ZSORT FROM ZWAMESSAGE " //$NON-NLS-1$
-            + "LEFT JOIN ZWAMEDIAITEM ON ZWAMESSAGE.Z_PK = ZWAMEDIAITEM.ZMESSAGE " //$NON-NLS-1$
-            + "LEFT JOIN ZWAMESSAGEINFO INFO ON INFO.Z_PK = ZWAMESSAGE.ZMESSAGEINFO " //$NON-NLS-1$
-            + "ORDER BY ZSORT"; //$NON-NLS-1$
+            + "ZGROUPEVENTTYPE as gEventType, ZMESSAGETYPE as messageType, ZSORT FROM ZWAMESSAGE "
+            + "LEFT JOIN ZWAMEDIAITEM ON ZWAMESSAGE.Z_PK = ZWAMEDIAITEM.ZMESSAGE "
+            + "LEFT JOIN ZWAMESSAGEINFO INFO ON INFO.Z_PK = ZWAMESSAGE.ZMESSAGEINFO "
+            + "ORDER BY ZSORT";
 
-    private static final String SELECT_MESSAGES_GROUP = "SELECT ZWAMESSAGE.Z_PK AS id, ZWAMESSAGE.ZCHATSESSION " //$NON-NLS-1$
-            + "as chatId, ZMEMBERJID AS remoteResource, ZMESSAGESTATUS AS status, ZTEXT AS data, " //$NON-NLS-1$
-            + "ZISFROMME AS fromMe, datetime(ZMESSAGEDATE + 978307200, 'unixepoch') AS timestamp, " //$NON-NLS-1$
-            + "ZVCARDSTRING as vCardString, ZFILESIZE as mediaSize, ZMEDIALOCALPATH " //$NON-NLS-1$
-            + "as mediaName, ZVCARDNAME as mediaHash, ZTITLE as mediaCaption, " //$NON-NLS-1$
-            + "ZLATITUDE as latitude, ZLONGITUDE as longitude, ZMEDIAURL as url, ZXMPPTHUMBPATH as thumbpath, " //$NON-NLS-1$
-            + "INFO.ZRECEIPTINFO as receiptInfo, " //$NON-NLS-1$
-            + "ZFLAGS as zflags, " //$NON-NLS-1$
-            + "ZWAMESSAGE.ZSTANZAID as uuid, ZWAMEDIAITEM.ZMETADATA as metadata, " //$NON-NLS-1$
+    private static final String SELECT_MESSAGES_GROUP = "SELECT ZWAMESSAGE.Z_PK AS id, ZWAMESSAGE.ZCHATSESSION "
+            + "as chatId, ZMEMBERJID AS remoteResource, ZMESSAGESTATUS AS status, ZTEXT AS data, "
+            + "ZISFROMME AS fromMe, datetime(ZMESSAGEDATE + 978307200, 'unixepoch') AS timestamp, "
+            + "ZVCARDSTRING as vCardString, ZFILESIZE as mediaSize, ZMEDIALOCALPATH "
+            + "as mediaName, ZVCARDNAME as mediaHash, ZTITLE as mediaCaption, "
+            + "ZLATITUDE as latitude, ZLONGITUDE as longitude, ZMEDIAURL as url, ZXMPPTHUMBPATH as thumbpath, "
+            + "INFO.ZRECEIPTINFO as receiptInfo, "
+            + "ZFLAGS as zflags, "
+            + "ZWAMESSAGE.ZSTANZAID as uuid, ZWAMEDIAITEM.ZMETADATA as metadata, "
             + "ZWAMEDIAITEM.ZMOVIEDURATION as duration, "
             + "ZWAMESSAGE.ZMEDIASECTIONID as sectionId, "
-            + "ZGROUPEVENTTYPE as gEventType, ZMESSAGETYPE as messageType, ZSORT FROM ZWAMESSAGE " //$NON-NLS-1$
-            + "LEFT JOIN ZWAMEDIAITEM ON ZWAMESSAGE.Z_PK = ZWAMEDIAITEM.ZMESSAGE " //$NON-NLS-1$
-            + "LEFT JOIN ZWAMESSAGEINFO INFO ON INFO.Z_PK = ZWAMESSAGE.ZMESSAGEINFO " //$NON-NLS-1$
-            + "LEFT JOIN ZWAGROUPMEMBER ON ZWAGROUPMEMBER.ZCHATSESSION = chatId AND ZWAGROUPMEMBER.Z_PK = ZGROUPMEMBER " //$NON-NLS-1$
-            + "ORDER BY ZSORT"; //$NON-NLS-1$
+            + "ZGROUPEVENTTYPE as gEventType, ZMESSAGETYPE as messageType, ZSORT FROM ZWAMESSAGE "
+            + "LEFT JOIN ZWAMEDIAITEM ON ZWAMESSAGE.Z_PK = ZWAMEDIAITEM.ZMESSAGE "
+            + "LEFT JOIN ZWAMESSAGEINFO INFO ON INFO.Z_PK = ZWAMESSAGE.ZMESSAGEINFO "
+            + "LEFT JOIN ZWAGROUPMEMBER ON ZWAGROUPMEMBER.ZCHATSESSION = chatId AND ZWAGROUPMEMBER.Z_PK = ZGROUPMEMBER "
+            + "ORDER BY ZSORT";
     
-    private static final String SELECT_MESSAGES_USER_NOZTITLE = "SELECT ZWAMESSAGE.Z_PK AS id, ZCHATSESSION " //$NON-NLS-1$
-            + "as chatId, ZFROMJID AS remoteResource, ZMESSAGESTATUS AS status, ZTEXT AS data, " //$NON-NLS-1$
-            + "ZISFROMME AS fromMe, datetime(ZMESSAGEDATE + 978307200, 'unixepoch') AS timestamp, " //$NON-NLS-1$
-            + "ZVCARDSTRING as vCardString, ZFILESIZE as mediaSize, ZMEDIALOCALPATH " //$NON-NLS-1$
-            + "as mediaName, ZVCARDNAME as mediaHash, NULL as mediaCaption, " //$NON-NLS-1$
-            + "ZLATITUDE as latitude, ZLONGITUDE as longitude, ZMEDIAURL as url, ZXMPPTHUMBPATH as thumbpath, " //$NON-NLS-1$
-            + "INFO.ZRECEIPTINFO as receiptInfo, " //$NON-NLS-1$
-            + "ZFLAGS as zflags, " //$NON-NLS-1$
-            + "ZWAMESSAGE.ZSTANZAID as uuid, ZWAMEDIAITEM.ZMETADATA as metadata, " //$NON-NLS-1$           
+    private static final String SELECT_MESSAGES_USER_NOZTITLE = "SELECT ZWAMESSAGE.Z_PK AS id, ZCHATSESSION "
+            + "as chatId, ZFROMJID AS remoteResource, ZMESSAGESTATUS AS status, ZTEXT AS data, "
+            + "ZISFROMME AS fromMe, datetime(ZMESSAGEDATE + 978307200, 'unixepoch') AS timestamp, "
+            + "ZVCARDSTRING as vCardString, ZFILESIZE as mediaSize, ZMEDIALOCALPATH "
+            + "as mediaName, ZVCARDNAME as mediaHash, NULL as mediaCaption, "
+            + "ZLATITUDE as latitude, ZLONGITUDE as longitude, ZMEDIAURL as url, ZXMPPTHUMBPATH as thumbpath, "
+            + "INFO.ZRECEIPTINFO as receiptInfo, "
+            + "ZFLAGS as zflags, "
+            + "ZWAMESSAGE.ZSTANZAID as uuid, ZWAMEDIAITEM.ZMETADATA as metadata, "
             + "ZWAMEDIAITEM.ZMOVIEDURATION as duration, "
             + "ZWAMESSAGE.ZMEDIASECTIONID as sectionId, "
-            + "ZGROUPEVENTTYPE as gEventType, ZMESSAGETYPE as messageType, ZSORT FROM ZWAMESSAGE " //$NON-NLS-1$
-            + "LEFT JOIN ZWAMEDIAITEM ON ZWAMESSAGE.Z_PK = ZWAMEDIAITEM.ZMESSAGE " //$NON-NLS-1$
-            + "LEFT JOIN ZWAMESSAGEINFO INFO ON INFO.Z_PK = ZWAMESSAGE.ZMESSAGEINFO " //$NON-NLS-1$
-            + "ORDER BY ZSORT"; //$NON-NLS-1$
+            + "ZGROUPEVENTTYPE as gEventType, ZMESSAGETYPE as messageType, ZSORT FROM ZWAMESSAGE "
+            + "LEFT JOIN ZWAMEDIAITEM ON ZWAMESSAGE.Z_PK = ZWAMEDIAITEM.ZMESSAGE "
+            + "LEFT JOIN ZWAMESSAGEINFO INFO ON INFO.Z_PK = ZWAMESSAGE.ZMESSAGEINFO "
+            + "ORDER BY ZSORT";
 
-    private static final String SELECT_MESSAGES_GROUP_NOZTITLE = "SELECT ZWAMESSAGE.Z_PK AS id, ZWAMESSAGE.ZCHATSESSION " //$NON-NLS-1$
-            + "as chatId, ZMEMBERJID AS remoteResource, ZMESSAGESTATUS AS status, ZTEXT AS data, " //$NON-NLS-1$
-            + "ZISFROMME AS fromMe, datetime(ZMESSAGEDATE + 978307200, 'unixepoch') AS timestamp, " //$NON-NLS-1$
-            + "ZVCARDSTRING as vCardString, ZFILESIZE as mediaSize, ZMEDIALOCALPATH " //$NON-NLS-1$
-            + "as mediaName, ZVCARDNAME as mediaHash, NULL as mediaCaption, " //$NON-NLS-1$
-            + "ZLATITUDE as latitude, ZLONGITUDE as longitude, ZMEDIAURL as url, ZXMPPTHUMBPATH as thumbpath, " //$NON-NLS-1$
-            + "INFO.ZRECEIPTINFO as receiptInfo, " //$NON-NLS-1$
-            + "ZFLAGS as zflags, " //$NON-NLS-1$
-            + "ZWAMESSAGE.ZSTANZAID as uuid, ZWAMEDIAITEM.ZMETADATA as metadata, " //$NON-NLS-1$          
+    private static final String SELECT_MESSAGES_GROUP_NOZTITLE = "SELECT ZWAMESSAGE.Z_PK AS id, ZWAMESSAGE.ZCHATSESSION "
+            + "as chatId, ZMEMBERJID AS remoteResource, ZMESSAGESTATUS AS status, ZTEXT AS data, "
+            + "ZISFROMME AS fromMe, datetime(ZMESSAGEDATE + 978307200, 'unixepoch') AS timestamp, "
+            + "ZVCARDSTRING as vCardString, ZFILESIZE as mediaSize, ZMEDIALOCALPATH "
+            + "as mediaName, ZVCARDNAME as mediaHash, NULL as mediaCaption, "
+            + "ZLATITUDE as latitude, ZLONGITUDE as longitude, ZMEDIAURL as url, ZXMPPTHUMBPATH as thumbpath, "
+            + "INFO.ZRECEIPTINFO as receiptInfo, "
+            + "ZFLAGS as zflags, "
+            + "ZWAMESSAGE.ZSTANZAID as uuid, ZWAMEDIAITEM.ZMETADATA as metadata, "
             + "ZWAMEDIAITEM.ZMOVIEDURATION as duration, "
             + "ZWAMESSAGE.ZMEDIASECTIONID as sectionId, "
-            + "ZGROUPEVENTTYPE as gEventType, ZMESSAGETYPE as messageType, ZSORT FROM ZWAMESSAGE " //$NON-NLS-1$
-            + "LEFT JOIN ZWAMEDIAITEM ON ZWAMESSAGE.Z_PK = ZWAMEDIAITEM.ZMESSAGE " //$NON-NLS-1$
-            + "LEFT JOIN ZWAGROUPMEMBER ON ZWAGROUPMEMBER.ZCHATSESSION = chatId AND ZWAGROUPMEMBER.Z_PK = ZGROUPMEMBER " //$NON-NLS-1$
-            + "LEFT JOIN ZWAMESSAGEINFO INFO ON INFO.Z_PK = ZWAMESSAGE.ZMESSAGEINFO " //$NON-NLS-1$
-            + "ORDER BY ZSORT"; //$NON-NLS-1$
+            + "ZGROUPEVENTTYPE as gEventType, ZMESSAGETYPE as messageType, ZSORT FROM ZWAMESSAGE "
+            + "LEFT JOIN ZWAMEDIAITEM ON ZWAMESSAGE.Z_PK = ZWAMEDIAITEM.ZMESSAGE "
+            + "LEFT JOIN ZWAGROUPMEMBER ON ZWAGROUPMEMBER.ZCHATSESSION = chatId AND ZWAGROUPMEMBER.Z_PK = ZGROUPMEMBER "
+            + "LEFT JOIN ZWAMESSAGEINFO INFO ON INFO.Z_PK = ZWAMESSAGE.ZMESSAGEINFO "
+            + "ORDER BY ZSORT";
 
-    private static final String VCARD_SEPARATOR = "_$!<VCard-Separator>!$_"; //$NON-NLS-1$
+    private static final String VCARD_SEPARATOR = "_$!<VCard-Separator>!$_";
 
     private static final Set<MessageType> MEDIA_MESSAGES = ImmutableSet.of(AUDIO_MESSAGE, VIDEO_MESSAGE, GIF_MESSAGE,
             DOC_MESSAGE, IMAGE_MESSAGE, VIEW_ONCE_AUDIO_MESSAGE, VIEW_ONCE_IMAGE_MESSAGE, VIEW_ONCE_VIDEO_MESSAGE);
@@ -2188,12 +2188,12 @@ public abstract class ExtractorIOS extends Extractor {
         @Override
         public boolean validateRecord(SqliteRow row) {
             try {
-                long chatSession = row.getIntValue("ZCHATSESSION"); //$NON-NLS-1$
+                long chatSession = row.getIntValue("ZCHATSESSION");
                 if (chatSession <= 0 || chatSession > Integer.MAX_VALUE) {
                     return false;
                 }
 
-                String remoteId = row.getTextValue("ZFROMJID"); //$NON-NLS-1$
+                String remoteId = row.getTextValue("ZFROMJID");
                 if (remoteId == null
                         || !(remoteId.endsWith(WAContact.waSuffix) || remoteId.endsWith(WAContact.waNewsletterSuffix)
                                 || remoteId.endsWith(WAContact.waStatusBroadcast)
@@ -2201,17 +2201,17 @@ public abstract class ExtractorIOS extends Extractor {
                     return false;
                 }
 
-                long fromMe = row.getIntValue("ZISFROMME"); //$NON-NLS-1$
+                long fromMe = row.getIntValue("ZISFROMME");
                 if (fromMe != 0 && fromMe != 1) {
                     return false;
                 }
 
-                long status = row.getIntValue("ZMESSAGESTATUS"); //$NON-NLS-1$
+                long status = row.getIntValue("ZMESSAGESTATUS");
                 if (status < 0 || status >= 100) {
                     return false;
                 }
 
-                long timestamp = row.getIntValue("ZMESSAGEDATE"); //$NON-NLS-1$
+                long timestamp = row.getIntValue("ZMESSAGEDATE");
                 timestamp += 978307200L;
                 if (timestamp < 1230768000L || timestamp > 2461449600L) {
                     return false;
@@ -2229,19 +2229,19 @@ public abstract class ExtractorIOS extends Extractor {
         @Override
         public boolean validateRecord(SqliteRow row) {
             try {
-                long message = row.getIntValue("ZMESSAGE"); //$NON-NLS-1$
+                long message = row.getIntValue("ZMESSAGE");
                 if (message < 0) {
                     return false;
                 }
-                row.getTextValue("ZVCARDSTRING"); //$NON-NLS-1$
-                row.getTextValue("ZMEDIALOCALPATH"); //$NON-NLS-1$
-                row.getTextValue("ZTITLE"); //$NON-NLS-1$
-                row.getIntValue("ZFILESIZE"); //$NON-NLS-1$
-                row.getTextValue("ZXMPPTHUMBPATH"); //$NON-NLS-1$
-                row.getTextValue("ZMEDIAURL"); //$NON-NLS-1$
-                row.getTextValue("ZVCARDNAME"); //$NON-NLS-1$
-                row.getFloatValue("ZLATITUDE"); //$NON-NLS-1$
-                row.getFloatValue("ZLONGITUDE"); //$NON-NLS-1$
+                row.getTextValue("ZVCARDSTRING");
+                row.getTextValue("ZMEDIALOCALPATH");
+                row.getTextValue("ZTITLE");
+                row.getIntValue("ZFILESIZE");
+                row.getTextValue("ZXMPPTHUMBPATH");
+                row.getTextValue("ZMEDIAURL");
+                row.getTextValue("ZVCARDNAME");
+                row.getFloatValue("ZLATITUDE");
+                row.getFloatValue("ZLONGITUDE");
                 return true;
             } catch (Exception e) {
             }
@@ -2254,11 +2254,11 @@ public abstract class ExtractorIOS extends Extractor {
         @Override
         public boolean validateRecord(SqliteRow row) {
             try {
-                long pk = row.getIntValue("Z_PK"); //$NON-NLS-1$
+                long pk = row.getIntValue("Z_PK");
                 if (pk <= 0) {
                     return false;
                 }
-                var memberjid = row.getTextValue("ZMEMBERJID"); //$NON-NLS-1$
+                var memberjid = row.getTextValue("ZMEMBERJID");
                 if (memberjid != null) {
                     return true;
                 }
@@ -2273,15 +2273,15 @@ public abstract class ExtractorIOS extends Extractor {
         @Override
         public boolean validateRecord(SqliteRow row) {
             try {
-                long pk = row.getIntValue("Z_PK"); //$NON-NLS-1$
+                long pk = row.getIntValue("Z_PK");
                 if (pk <= 0) {
                     return false;
                 }
-                var contactjid = row.getTextValue("ZCONTACTJID"); //$NON-NLS-1$
+                var contactjid = row.getTextValue("ZCONTACTJID");
                 if (contactjid == null) {
                     return false;
                 }
-                var partnername = row.getTextValue("ZPARTNERNAME"); //$NON-NLS-1$
+                var partnername = row.getTextValue("ZPARTNERNAME");
                 if (partnername == null) {
                     return false;
                 }

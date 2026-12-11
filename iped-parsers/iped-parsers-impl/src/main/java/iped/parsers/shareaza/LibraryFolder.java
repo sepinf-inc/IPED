@@ -44,7 +44,7 @@ public class LibraryFolder extends ShareazaEntity {
     private Map<Integer, LibraryFile> indexToFile;
 
     public LibraryFolder(LibraryFolder parentFolder, Map<Integer, LibraryFile> indexToFile) {
-        super("LIBRARY FOLDER"); //$NON-NLS-1$
+        super("LIBRARY FOLDER");
         this.parentFolder = parentFolder;
         this.indexToFile = indexToFile;
     }
@@ -105,11 +105,11 @@ public class LibraryFolder extends ShareazaEntity {
 
     @Override
     protected void writeImpl(ShareazaOutputGenerator f) {
-        f.out("Files: " + nFiles); //$NON-NLS-1$
-        f.out("Volume: " + nVolume); //$NON-NLS-1$
-        f.out("Path: " + path); //$NON-NLS-1$
-        f.out("Shared: " + getShared()); //$NON-NLS-1$
-        f.out("Expanded: " + expanded); //$NON-NLS-1$
+        f.out("Files: " + nFiles);
+        f.out("Volume: " + nVolume);
+        f.out("Path: " + path);
+        f.out("Shared: " + getShared());
+        f.out("Expanded: " + expanded);
         for (LibraryFolder folder : folders) {
             folder.write(f);
         }

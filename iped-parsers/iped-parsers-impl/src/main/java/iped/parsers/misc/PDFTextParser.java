@@ -87,15 +87,15 @@ public class PDFTextParser extends PDFParser {
 
     private static AtomicBoolean checked = new AtomicBoolean();
 
-    public static final String MAX_CHARS_TO_OCR = "pdfparser.maxCharsToOcr"; //$NON-NLS-1$
-    public static final String SORT_PDF_CHARS = "pdfparser.sortPdfChars"; //$NON-NLS-1$
-    public static final String PROCESS_INLINE_IMAGES = "pdfparser.processInlineImages"; //$NON-NLS-1$
-    public static final String CREATE_THUMB = "pdfparser.createThumb"; //$NON-NLS-1$
-    public static final String THUMB_SIZE = "pdfparser.thumbSize"; //$NON-NLS-1$
+    public static final String MAX_CHARS_TO_OCR = "pdfparser.maxCharsToOcr";
+    public static final String SORT_PDF_CHARS = "pdfparser.sortPdfChars";
+    public static final String PROCESS_INLINE_IMAGES = "pdfparser.processInlineImages";
+    public static final String CREATE_THUMB = "pdfparser.createThumb";
+    public static final String THUMB_SIZE = "pdfparser.thumbSize";
 
-    private int maxCharsToOcr = Integer.valueOf(System.getProperty(MAX_CHARS_TO_OCR, "100")); //$NON-NLS-1$
-    private boolean sortPDFChars = Boolean.valueOf(System.getProperty(SORT_PDF_CHARS, "false")); //$NON-NLS-1$
-    private boolean processEmbeddedImages = Boolean.valueOf(System.getProperty(PROCESS_INLINE_IMAGES, "false")); //$NON-NLS-1$
+    private int maxCharsToOcr = Integer.valueOf(System.getProperty(MAX_CHARS_TO_OCR, "100"));
+    private boolean sortPDFChars = Boolean.valueOf(System.getProperty(SORT_PDF_CHARS, "false"));
+    private boolean processEmbeddedImages = Boolean.valueOf(System.getProperty(PROCESS_INLINE_IMAGES, "false"));
 
     private boolean useIcePDFParsing = false;
     private boolean extractSignatures = true;
@@ -108,7 +108,7 @@ public class PDFTextParser extends PDFParser {
 
     private static final long serialVersionUID = 1L;
 
-    public static final MediaType PDF_TYPE = MediaType.application("pdf"); //$NON-NLS-1$
+    public static final MediaType PDF_TYPE = MediaType.application("pdf");
 
     private static final Set<MediaType> SUPPORTED_TYPES = Collections.singleton(PDF_TYPE);
     private PDFParser SortedPDFParser, PDFParser;
@@ -122,7 +122,7 @@ public class PDFTextParser extends PDFParser {
             SortedPDFParser.setSortByPosition(true);
         }
         if (!checked.getAndSet(true)) {
-            Iterator<ImageReader> readers = ImageIO.getImageReadersBySuffix("jp2"); //$NON-NLS-1$
+            Iterator<ImageReader> readers = ImageIO.getImageReadersBySuffix("jp2");
             ImageReader reader = null;
             while (readers.hasNext()) {
                 reader = readers.next();
@@ -179,7 +179,7 @@ public class PDFTextParser extends PDFParser {
     public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
 
-        metadata.set(HttpHeaders.CONTENT_TYPE, "application/pdf"); //$NON-NLS-1$
+        metadata.set(HttpHeaders.CONTENT_TYPE, "application/pdf");
         
         ItemInfo itemInfo = context.get(ItemInfo.class);
 
@@ -241,13 +241,13 @@ public class PDFTextParser extends PDFParser {
                         tis.close();
                 }
 
-                if (metadata.get("xmpTPg:NPages") != null) //$NON-NLS-1$
-                    numPages = Integer.parseInt(metadata.get("xmpTPg:NPages")); //$NON-NLS-1$
+                if (metadata.get("xmpTPg:NPages") != null)
+                    numPages = Integer.parseInt(metadata.get("xmpTPg:NPages"));
             }
 
             if (numPages == 0)
-                if (metadata.get(TikaCoreProperties.RESOURCE_NAME_KEY).startsWith("Carved")) //$NON-NLS-1$
-                    throw new TikaException("PDF document contains zero pages"); //$NON-NLS-1$
+                if (metadata.get(TikaCoreProperties.RESOURCE_NAME_KEY).startsWith("Carved"))
+                    throw new TikaException("PDF document contains zero pages");
                 else
                     numPages = 1;
 
@@ -270,7 +270,7 @@ public class PDFTextParser extends PDFParser {
                     ocrParser.parse(tis, countHandler, metadata, context);
 
                 } catch (Exception e) {
-                    LOGGER.warn("OCRParser error on '{}' ({} bytes)\t{}", itemInfo.getPath(), file.length(), e.toString()); //$NON-NLS-1$
+                    LOGGER.warn("OCRParser error on '{}' ({} bytes)\t{}", itemInfo.getPath(), file.length(), e.toString());
                     LOGGER.debug("", e);
                 } finally {
                     tis.close();
@@ -289,7 +289,7 @@ public class PDFTextParser extends PDFParser {
                     thumb = baos.toByteArray();
                 } catch (Throwable t) {
                     thumb = new byte[0];
-                    LOGGER.warn("PDF thumb error on '{}' ({} bytes)\t{}", itemInfo.getPath(), file.length(), t.toString()); //$NON-NLS-1$
+                    LOGGER.warn("PDF thumb error on '{}' ({} bytes)\t{}", itemInfo.getPath(), file.length(), t.toString());
                     LOGGER.debug("", t);
                 } finally {
                     metadata.set(ExtraProperties.THUMBNAIL_BASE64, Base64.getEncoder().encodeToString(thumb));
@@ -352,7 +352,7 @@ public class PDFTextParser extends PDFParser {
             if (pdf == null) {
                 pdf = item.getTempFile();
                 if (pdf == null) {
-                    LOGGER.warn("No file to read the digital signatures of '{}'", //$NON-NLS-1$
+                    LOGGER.warn("No file to read the digital signatures of '{}'",
                             itemInfo != null ? itemInfo.getPath() : null);
                     return;
                 }
@@ -377,7 +377,7 @@ public class PDFTextParser extends PDFParser {
         } catch (Exception | StackOverflowError e) {
             // StackOverflowError: deeply nested ASN.1 in /Contents, it must not skip OCR and thumbnail
             String path = itemInfo != null ? itemInfo.getPath() : null;
-            LOGGER.warn("Error extracting PDF signatures from '{}' ({} bytes)\t{}", path, //$NON-NLS-1$
+            LOGGER.warn("Error extracting PDF signatures from '{}' ({} bytes)\t{}", path,
                     pdf != null ? pdf.length() : null, e.toString());
             LOGGER.debug("", e);
         }
@@ -441,7 +441,7 @@ public class PDFTextParser extends PDFParser {
                 try {
                     PageText pageText = iceDoc.getPageText(i);
                     if (pageText != null) {
-                        char[] chars = ("\nPage " + i + "\n").toCharArray(); //$NON-NLS-1$ //$NON-NLS-2$
+                        char[] chars = ("\nPage " + i + "\n").toCharArray();
                         handler.characters(chars, 0, chars.length);
                         chars = pageText.toString().toCharArray();
                         handler.characters(chars, 0, chars.length);
@@ -486,7 +486,7 @@ public class PDFTextParser extends PDFParser {
 
         } catch (Exception e) {
             e.printStackTrace();
-            throw new TikaException("IcePDF Exception", e); //$NON-NLS-1$
+            throw new TikaException("IcePDF Exception", e);
 
         } finally {
             if (iceDoc != null)

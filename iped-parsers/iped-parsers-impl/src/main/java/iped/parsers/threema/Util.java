@@ -28,15 +28,15 @@ public class Util {
     }
 
     public static String getNameFromId(String id) {
-        if (id != null && id.contains("@")) { //$NON-NLS-1$
-            id = id.split("@")[0]; //$NON-NLS-1$
+        if (id != null && id.contains("@")) {
+            id = id.split("@")[0];
         }
         return id;
     }
 
     public static String readResourceAsString(String resource) {
         byte[] bytes = readResourceAsBytes(resource);
-        String result = ""; //$NON-NLS-1$
+        String result = "";
         if (bytes != null) {
             result = new String(bytes, StandardCharsets.UTF_8);
         }
@@ -57,7 +57,7 @@ public class Util {
 
     public static String readResourceAsBase64String(String resource) {
         byte[] bytes = readResourceAsBytes(resource);
-        String result = ""; //$NON-NLS-1$
+        String result = "";
         if (bytes != null) {
             result = encodeBase64(bytes);
         }
@@ -66,16 +66,16 @@ public class Util {
 
     public static String getImageResourceAsEmbedded(String resource) {
         String ext = resource.substring(resource.lastIndexOf('.') + 1);
-        String type = "jpg"; //$NON-NLS-1$
+        String type = "jpg";
         if (ext.length() > 0) {
             type = ext;
         }
-        return "data:image/" + type + ";base64," + readResourceAsBase64String(resource); //$NON-NLS-1$ $NON-NLS-2$
+        return "data:image/" + type + ";base64," + readResourceAsBase64String(resource);
     }
 
     public static String nullToEmpty(String s) {
         if (s == null) {
-            return ""; //$NON-NLS-1$
+            return "";
         }
         return s;
     }

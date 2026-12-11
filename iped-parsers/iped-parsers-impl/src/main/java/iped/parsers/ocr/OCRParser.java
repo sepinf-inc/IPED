@@ -89,54 +89,54 @@ public class OCRParser extends AbstractParser implements AutoCloseable {
 
     private static Logger LOGGER;
 
-    private static final String OUTPUT_REGEX = "Tesseract Open Source OCR Engine v.* with Leptonica"; //$NON-NLS-1$
+    private static final String OUTPUT_REGEX = "Tesseract Open Source OCR Engine v.* with Leptonica";
 
-    public static final String OCR_CHAR_COUNT = "ocrCharCount"; //$NON-NLS-1$
+    public static final String OCR_CHAR_COUNT = "ocrCharCount";
 
-    private static final String TOOL_NAME = "tesseract"; //$NON-NLS-1$
+    private static final String TOOL_NAME = "tesseract";
 
-    private static final String CHILD_PREFIX = "-child-"; //$NON-NLS-1$
+    private static final String CHILD_PREFIX = "-child-";
 
-    private static final String OCR_STORAGE = "ocr-results.db"; //$NON-NLS-1$
+    private static final String OCR_STORAGE = "ocr-results.db";
 
-    private static final String CREATE_TABLE = "CREATE TABLE IF NOT EXISTS ocr(id TEXT PRIMARY KEY, text TEXT);"; //$NON-NLS-1$
+    private static final String CREATE_TABLE = "CREATE TABLE IF NOT EXISTS ocr(id TEXT PRIMARY KEY, text TEXT);";
 
-    private static final String INSERT_DATA = "INSERT INTO ocr(id, text) VALUES(?,?) ON CONFLICT(id) DO NOTHING"; //$NON-NLS-1$
+    private static final String INSERT_DATA = "INSERT INTO ocr(id, text) VALUES(?,?) ON CONFLICT(id) DO NOTHING";
 
-    private static final String SELECT_EXACT = "SELECT text FROM ocr WHERE id=?;"; //$NON-NLS-1$
+    private static final String SELECT_EXACT = "SELECT text FROM ocr WHERE id=?;";
 
-    private static final String SELECT_ALL = "SELECT id, text FROM ocr WHERE id >= ? AND id < ?"; //$NON-NLS-1$
+    private static final String SELECT_ALL = "SELECT id, text FROM ocr WHERE id >= ? AND id < ?";
 
     private static final String TESSERACT_ERROR_MSG = "tesseract returned error code ";
 
-    private static final String INPUT_FILE_TOKEN = "${INPUT}"; //$NON-NLS-1$
+    private static final String INPUT_FILE_TOKEN = "${INPUT}";
 
-    private static final String OUTPUT_FILE_TOKEN = "${OUTPUT}"; //$NON-NLS-1$
+    private static final String OUTPUT_FILE_TOKEN = "${OUTPUT}";
 
-    public static final String ENABLE_PROP = TOOL_NAME + ".enabled"; //$NON-NLS-1$
-    public static final String TOOL_PATH_PROP = TOOL_NAME + ".path"; //$NON-NLS-1$
-    public static final String LANGUAGE_PROP = "ocr.language"; //$NON-NLS-1$
-    public static final String PAGE_SEGMODE_PROP = "ocr.pageSegMode"; //$NON-NLS-1$
-    public static final String SKIP_KNOWN_FILES_PROP = "ocr.skipKnownFiles"; //$NON-NLS-1$
-    public static final String MIN_SIZE_PROP = "ocr.minFileSize"; //$NON-NLS-1$
-    public static final String MAX_SIZE_PROP = "ocr.maxFileSize"; //$NON-NLS-1$
-    public static final String SUBSET_TO_OCR = "subsetToOcr"; //$NON-NLS-1$
-    public static final String SUBSET_SEPARATOR = "_#_"; //$NON-NLS-1$
-    public static final String TEXT_DIR = "text"; //$NON-NLS-1$
-    public static final String PROCESS_NON_STANDARD_FORMATS_PROP = "ocr.processNonStandard"; //$NON-NLS-1$
-    public static final String MAX_CONV_IMAGE_SIZE_PROP = "ocr.maxConvImageSize"; //$NON-NLS-1$
+    public static final String ENABLE_PROP = TOOL_NAME + ".enabled";
+    public static final String TOOL_PATH_PROP = TOOL_NAME + ".path";
+    public static final String LANGUAGE_PROP = "ocr.language";
+    public static final String PAGE_SEGMODE_PROP = "ocr.pageSegMode";
+    public static final String SKIP_KNOWN_FILES_PROP = "ocr.skipKnownFiles";
+    public static final String MIN_SIZE_PROP = "ocr.minFileSize";
+    public static final String MAX_SIZE_PROP = "ocr.maxFileSize";
+    public static final String SUBSET_TO_OCR = "subsetToOcr";
+    public static final String SUBSET_SEPARATOR = "_#_";
+    public static final String TEXT_DIR = "text";
+    public static final String PROCESS_NON_STANDARD_FORMATS_PROP = "ocr.processNonStandard";
+    public static final String MAX_CONV_IMAGE_SIZE_PROP = "ocr.maxConvImageSize";
 
-    private boolean ENABLED = Boolean.valueOf(System.getProperty(ENABLE_PROP, "false")); //$NON-NLS-1$
-    private String TOOL_PATH = System.getProperty(TOOL_PATH_PROP, ""); //$NON-NLS-1$
-    private String LANGUAGE = System.getProperty(LANGUAGE_PROP, "por"); //$NON-NLS-1$
-    private String PAGESEGMODE = System.getProperty(PAGE_SEGMODE_PROP, "1"); //$NON-NLS-1$
-    private boolean SKIP_KNOWN_FILES = Boolean.valueOf(System.getProperty(SKIP_KNOWN_FILES_PROP, "false")); //$NON-NLS-1$
+    private boolean ENABLED = Boolean.valueOf(System.getProperty(ENABLE_PROP, "false"));
+    private String TOOL_PATH = System.getProperty(TOOL_PATH_PROP, "");
+    private String LANGUAGE = System.getProperty(LANGUAGE_PROP, "por");
+    private String PAGESEGMODE = System.getProperty(PAGE_SEGMODE_PROP, "1");
+    private boolean SKIP_KNOWN_FILES = Boolean.valueOf(System.getProperty(SKIP_KNOWN_FILES_PROP, "false"));
     private long MIN_SIZE = Long.parseLong(System.getProperty(MIN_SIZE_PROP, "10000"));
     private long MAX_SIZE = Long.parseLong(System.getProperty(MAX_SIZE_PROP, "100000000"));
     private List<String> bookmarksToOCR = Arrays
-            .asList(System.getProperty(SUBSET_TO_OCR, SUBSET_SEPARATOR).split(SUBSET_SEPARATOR)); // $NON-NLS-1$;
-    private boolean PROCESS_NON_STANDARD_FORMATS = Boolean.valueOf(System.getProperty(PROCESS_NON_STANDARD_FORMATS_PROP, "true")); //$NON-NLS-1$
-    private int MAX_CONV_IMAGE_SIZE = Integer.valueOf(System.getProperty(MAX_CONV_IMAGE_SIZE_PROP, "3000")); //$NON-NLS-1$
+            .asList(System.getProperty(SUBSET_TO_OCR, SUBSET_SEPARATOR).split(SUBSET_SEPARATOR));
+    private boolean PROCESS_NON_STANDARD_FORMATS = Boolean.valueOf(System.getProperty(PROCESS_NON_STANDARD_FORMATS_PROP, "true"));
+    private int MAX_CONV_IMAGE_SIZE = Integer.valueOf(System.getProperty(MAX_CONV_IMAGE_SIZE_PROP, "3000"));
 
     private static AtomicBoolean checked = new AtomicBoolean();
 
@@ -171,47 +171,47 @@ public class OCRParser extends AbstractParser implements AutoCloseable {
     private static Set<MediaType> getDirectSupportedTypes() {
         HashSet<MediaType> types = new HashSet<MediaType>();
         
-        types.add(MediaType.image("png")); //$NON-NLS-1$
-        types.add(MediaType.image("jpeg")); //$NON-NLS-1$
-        types.add(MediaType.image("tiff")); //$NON-NLS-1$
-        types.add(MediaType.image("bmp")); //$NON-NLS-1$
-        types.add(MediaType.image("x-portable-bitmap")); //$NON-NLS-1$
-        types.add(MediaType.image("x-portable-graymap")); //$NON-NLS-1$
-        types.add(MediaType.image("x-portable-pixmap")); //$NON-NLS-1$
+        types.add(MediaType.image("png"));
+        types.add(MediaType.image("jpeg"));
+        types.add(MediaType.image("tiff"));
+        types.add(MediaType.image("bmp"));
+        types.add(MediaType.image("x-portable-bitmap"));
+        types.add(MediaType.image("x-portable-graymap"));
+        types.add(MediaType.image("x-portable-pixmap"));
 
         return types;
     }
     
     private static Set<MediaType> getNonImageSupportedTypes() {
         HashSet<MediaType> types = new HashSet<MediaType>();
-        types.add(MediaType.application("pdf")); //$NON-NLS-1$
+        types.add(MediaType.application("pdf"));
         return types;
     }
     
     private static Set<MediaType> getNonStandardSupportedTypes() {
         HashSet<MediaType> types = new HashSet<MediaType>();
         
-        types.add(MediaType.image("gif")); //$NON-NLS-1$
-        types.add(MediaType.image("jp2")); //$NON-NLS-1$
-        types.add(MediaType.image("jpx")); //$NON-NLS-1$
-        types.add(MediaType.image("webp")); //$NON-NLS-1$
+        types.add(MediaType.image("gif"));
+        types.add(MediaType.image("jp2"));
+        types.add(MediaType.image("jpx"));
+        types.add(MediaType.image("webp"));
         
-        types.add(MediaType.image("aces")); //$NON-NLS-1$
-        types.add(MediaType.image("emf")); //$NON-NLS-1$
-        types.add(MediaType.image("heic")); //$NON-NLS-1$
-        types.add(MediaType.image("heif")); //$NON-NLS-1$
-        types.add(MediaType.image("heic-sequence")); //$NON-NLS-1$
-        types.add(MediaType.image("heif-sequence")); //$NON-NLS-1$
-        types.add(MediaType.image("svg+xml")); //$NON-NLS-1$
-        types.add(MediaType.image("vnd.adobe.photoshop")); //$NON-NLS-1$
-        types.add(MediaType.image("vnd.wap.wbmp")); //$NON-NLS-1$
-        types.add(MediaType.image("vnd.zbrush.dcx")); //$NON-NLS-1$
-        types.add(MediaType.image("vnd.zbrush.pcx")); //$NON-NLS-1$
-        types.add(MediaType.image("wmf")); //$NON-NLS-1$
-        types.add(MediaType.image("x-cmu-raster")); //$NON-NLS-1$
-        types.add(MediaType.image("x-jp2-codestream")); //$NON-NLS-1$
-        types.add(MediaType.image("x-rgb")); //$NON-NLS-1$
-        types.add(MediaType.image("x-xbitmap")); //$NON-NLS-1$
+        types.add(MediaType.image("aces"));
+        types.add(MediaType.image("emf"));
+        types.add(MediaType.image("heic"));
+        types.add(MediaType.image("heif"));
+        types.add(MediaType.image("heic-sequence"));
+        types.add(MediaType.image("heif-sequence"));
+        types.add(MediaType.image("svg+xml"));
+        types.add(MediaType.image("vnd.adobe.photoshop"));
+        types.add(MediaType.image("vnd.wap.wbmp"));
+        types.add(MediaType.image("vnd.zbrush.dcx"));
+        types.add(MediaType.image("vnd.zbrush.pcx"));
+        types.add(MediaType.image("wmf"));
+        types.add(MediaType.image("x-cmu-raster"));
+        types.add(MediaType.image("x-jp2-codestream"));
+        types.add(MediaType.image("x-rgb"));
+        types.add(MediaType.image("x-xbitmap"));
         types.add(MediaType.image("x-jbig2"));
         
         return types;
@@ -221,17 +221,17 @@ public class OCRParser extends AbstractParser implements AutoCloseable {
         Map<String, Set<MediaType>> libraryToTypes = new HashMap<String, Set<MediaType>>();
         
         HashSet<MediaType> types = new HashSet<MediaType>();
-        types.add(MediaType.image("gif")); //$NON-NLS-1$
-        libraryToTypes.put("libgif", types); //$NON-NLS-1$
+        types.add(MediaType.image("gif"));
+        libraryToTypes.put("libgif", types);
 
         types = new HashSet<MediaType>();
-        types.add(MediaType.image("jp2")); //$NON-NLS-1$
-        types.add(MediaType.image("jpx")); //$NON-NLS-1$
-        libraryToTypes.put("libopenjp2", types); //$NON-NLS-1$
+        types.add(MediaType.image("jp2"));
+        types.add(MediaType.image("jpx"));
+        libraryToTypes.put("libopenjp2", types);
 
         types = new HashSet<MediaType>();
-        types.add(MediaType.image("webp")); //$NON-NLS-1$
-        libraryToTypes.put("libwebp", types); //$NON-NLS-1$
+        types.add(MediaType.image("webp"));
+        libraryToTypes.put("libwebp", types);
         
         return libraryToTypes;
     }
@@ -248,33 +248,33 @@ public class OCRParser extends AbstractParser implements AutoCloseable {
     public OCRParser() {
         String tesseractPath = TOOL_NAME;
         if (!TOOL_PATH.isEmpty())
-            tesseractPath = TOOL_PATH + "/" + TOOL_NAME; //$NON-NLS-1$ //$NON-NLS-2$
+            tesseractPath = TOOL_PATH + "/" + TOOL_NAME;
 
-        String[] cmd = { tesseractPath, INPUT_FILE_TOKEN, OUTPUT_FILE_TOKEN, "-l", LANGUAGE, "--psm", PAGESEGMODE }; //$NON-NLS-1$ //$NON-NLS-2$
+        String[] cmd = { tesseractPath, INPUT_FILE_TOKEN, OUTPUT_FILE_TOKEN, "-l", LANGUAGE, "--psm", PAGESEGMODE };
         this.command = cmd;
 
         try {
             synchronized (checked) {
                 if (ENABLED && !checked.getAndSet(true)) {
-                    List<String> info = checkVersionInfo(cmd[0], "-v"); //$NON-NLS-1$
+                    List<String> info = checkVersionInfo(cmd[0], "-v");
                     LOGGER = LoggerFactory.getLogger(OCRParser.class);
-                    LOGGER.info("Detected Tesseract " + (info.isEmpty() ? "" : info.get(0))); //$NON-NLS-1$
+                    LOGGER.info("Detected Tesseract " + (info.isEmpty() ? "" : info.get(0)));
                     if (info.size() <= 1) {
-                        LOGGER.info("No Tesseract optional image libraries detected."); //$NON-NLS-1$
+                        LOGGER.info("No Tesseract optional image libraries detected.");
                     } else {
-                        LOGGER.info("Tesseract optional image libraries: " + info.subList(1, info.size())); //$NON-NLS-1$
+                        LOGGER.info("Tesseract optional image libraries: " + info.subList(1, info.size()));
                         for (int i = 1; i < info.size(); i++) {
                             Set<MediaType> types = librarySupportedTypes.get(info.get(i));
                             directSupportedTypes.addAll(types);
                             nonStandardSupportedTypes.removeAll(types);
                         }
                     }
-                    LOGGER.info("Process non-standard image formats {}.", //$NON-NLS-1$
+                    LOGGER.info("Process non-standard image formats {}.",
                             PROCESS_NON_STANDARD_FORMATS ? "enabled" : "disabled");
                 }
             }
         } catch (IOException | InterruptedException e) {
-            throw new RuntimeException("Error running " + cmd[0], e); //$NON-NLS-1$
+            throw new RuntimeException("Error running " + cmd[0], e);
         }
     }
 
@@ -366,25 +366,25 @@ public class OCRParser extends AbstractParser implements AutoCloseable {
                     String hash = itemInfo.getHash();
                     outFileName = hash;
                     if (itemInfo.getChild() > -1) {
-                        outFileName += CHILD_PREFIX + itemInfo.getChild(); // $NON-NLS-1$
+                        outFileName += CHILD_PREFIX + itemInfo.getChild();
                     }
 
                     String ocrText = getOcrTextFromDb(outFileName, outputBase);
                     if (ocrText != null) {
-                        extractOutput(ocrText, xhtml); //$NON-NLS-1$
+                        extractOutput(ocrText, xhtml);
                         return;
                     }
 
-                    String outPath = hash.charAt(0) + "/" + hash.charAt(1); //$NON-NLS-1$
-                    output = new File(outputBase, outPath + "/" + outFileName + ".txt"); //$NON-NLS-1$ //$NON-NLS-2$
+                    String outPath = hash.charAt(0) + "/" + hash.charAt(1);
+                    output = new File(outputBase, outPath + "/" + outFileName + ".txt");
                 }
 
                 if (output == null || !output.exists()) {
 
-                    tmpOutput = new File(outputBase, "ocr-" + random.nextLong() + ".txt"); //$NON-NLS-1$ //$NON-NLS-2$
+                    tmpOutput = new File(outputBase, "ocr-" + random.nextLong() + ".txt");
 
                     String mediaType = metadata.get(StandardParser.INDEXER_CONTENT_TYPE);
-                    if (mediaType.equals("application/pdf")) { //$NON-NLS-1$
+                    if (mediaType.equals("application/pdf")) {
                         parsePDF(xhtml, tmp, input, tmpOutput, itemPath);
 
                     } else if (nonStandardSupportedTypes.contains(MediaType.parse(mediaType))
@@ -417,7 +417,7 @@ public class OCRParser extends AbstractParser implements AutoCloseable {
                         bytes = new byte[0];
                     }
 
-                    String ocrText = new String(bytes, "UTF-8").trim(); //$NON-NLS-1$
+                    String ocrText = new String(bytes, "UTF-8").trim();
                     storeOcrTextInDb(outFileName, ocrText, outputBase);
 
                 } else {
@@ -511,9 +511,9 @@ public class OCRParser extends AbstractParser implements AutoCloseable {
                     if (image.getWidth() > MAX_CONV_IMAGE_SIZE || image.getHeight() > MAX_CONV_IMAGE_SIZE)
                         image = ImageUtil.resizeImage(image, MAX_CONV_IMAGE_SIZE, MAX_CONV_IMAGE_SIZE, BufferedImage.TYPE_3BYTE_BGR);
                     
-                    imageFile = File.createTempFile("iped-ocr", "." + PDFToImage.EXT); //$NON-NLS-1$ //$NON-NLS-2$
+                    imageFile = File.createTempFile("iped-ocr", "." + PDFToImage.EXT);
                     ImageIO.write(image, PDFToImage.EXT, imageFile);
-                    File imageText = new File(imageFile.getAbsolutePath() + ".txt"); //$NON-NLS-1$
+                    File imageText = new File(imageFile.getAbsolutePath() + ".txt");
                     parse(xhtml, imageFile, imageText, itemPath);
                     if (imageText.exists()) {
                         if (outputBase != null)
@@ -549,7 +549,7 @@ public class OCRParser extends AbstractParser implements AutoCloseable {
                 if (img.getWidth() > MAX_CONV_IMAGE_SIZE || img.getHeight() > MAX_CONV_IMAGE_SIZE)
                     img = ImageUtil.resizeImage(img, MAX_CONV_IMAGE_SIZE, MAX_CONV_IMAGE_SIZE, BufferedImage.TYPE_3BYTE_BGR);
                 
-                imageFile = File.createTempFile("iped-ocr", "." + PDFToImage.EXT); //$NON-NLS-1$ //$NON-NLS-2$
+                imageFile = File.createTempFile("iped-ocr", "." + PDFToImage.EXT);
                 ImageIO.write(img, PDFToImage.EXT, imageFile);
 
                 if (imageFile.exists()) 
@@ -570,11 +570,11 @@ public class OCRParser extends AbstractParser implements AutoCloseable {
             for (int page = 0; page < pdfConverter.getNumPages(); page++) {
                 File imageFile = null;
                 try {
-                    imageFile = File.createTempFile("iped-ocr", "." + PDFToImage.EXT); //$NON-NLS-1$ //$NON-NLS-2$
+                    imageFile = File.createTempFile("iped-ocr", "." + PDFToImage.EXT);
                     boolean success = pdfConverter.convert(page, imageFile);
                     if (!success || !imageFile.exists())
                         continue;
-                    File imageText = new File(imageFile.getAbsolutePath() + ".txt"); //$NON-NLS-1$
+                    File imageText = new File(imageFile.getAbsolutePath() + ".txt");
                     parsePage(xhtml, imageFile, imageText, itemPath, page);
                     if (imageText.exists()) {
                         if (outputBase != null)
@@ -603,7 +603,7 @@ public class OCRParser extends AbstractParser implements AutoCloseable {
             parse(xhtml, input, output, itemPath);
         } catch (TikaException e) {
             if (e.toString().contains(TESSERACT_ERROR_MSG)) {
-                LOGGER.warn("Skipping OCR of page " + (page + 1) + " of " + itemPath + ": " + e.getMessage()); //$NON-NLS-1$ //$NON-NLS-2$
+                LOGGER.warn("Skipping OCR of page " + (page + 1) + " of " + itemPath + ": " + e.getMessage());
             } else {
                 throw e;
             }
@@ -629,7 +629,7 @@ public class OCRParser extends AbstractParser implements AutoCloseable {
         ProcessBuilder pb = new ProcessBuilder(cmd);
         Map<String, String> env = pb.environment();
         // try to disable OpenMP
-        env.put("OMP_THREAD_LIMIT", "1"); //$NON-NLS-1$ //$NON-NLS-2$
+        env.put("OMP_THREAD_LIMIT", "1");
 
         Process process = pb.start();
 
@@ -638,8 +638,8 @@ public class OCRParser extends AbstractParser implements AutoCloseable {
         InputStream out = process.getInputStream();
         InputStream err = process.getErrorStream();
 
-        logStream("OCR MSG", out, itemPath); //$NON-NLS-1$
-        logStream("OCR ERROR", err, itemPath); //$NON-NLS-1$
+        logStream("OCR MSG", out, itemPath);
+        logStream("OCR ERROR", err, itemPath);
 
         try {
             int status = process.waitFor();
@@ -651,7 +651,7 @@ public class OCRParser extends AbstractParser implements AutoCloseable {
             // "Interrompendo OCRParsing of " + input.getPath());
             process.destroyForcibly();
             Thread.currentThread().interrupt();
-            throw new TikaException(this.getClass().getSimpleName() + " interrupted", e); //$NON-NLS-1$
+            throw new TikaException(this.getClass().getSimpleName() + " interrupted", e);
 
         }
         if (output.exists())
@@ -661,7 +661,7 @@ public class OCRParser extends AbstractParser implements AutoCloseable {
 
     private void extractOutput(File output, XHTMLContentHandler xhtml) throws SAXException, IOException {
         byte[] bytes = Files.readAllBytes(output.toPath());
-        String ocrText = new String(bytes, "UTF-8").trim(); //$NON-NLS-1$
+        String ocrText = new String(bytes, "UTF-8").trim();
         extractOutput(ocrText, xhtml);
     }
 
@@ -706,14 +706,14 @@ public class OCRParser extends AbstractParser implements AutoCloseable {
         int result = process.waitFor();
 
         if (result != 0) {
-            throw new IOException("Returned error code " + result); //$NON-NLS-1$
+            throw new IOException("Returned error code " + result);
         }
         return extractVersion(process.getInputStream());
     }
 
     private static List<String> extractVersion(InputStream is) throws IOException {
         List<String> lines = IOUtils.readLines(is);
-        String version = lines.get(0).replace("tesseract", "").trim(); //$NON-NLS-1$ //$NON-NLS-2$
+        String version = lines.get(0).replace("tesseract", "").trim();
         if (version.startsWith("v")) {
             version = version.substring(1);
         }

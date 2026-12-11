@@ -52,8 +52,8 @@ public class RawStringParser extends AbstractParser {
     /**
      * @param args
      */
-    public static final String COMPRESS_RATIO = "compressRatioLZ4"; //$NON-NLS-1$
-    public static final String MIN_STRING_SIZE = "minRawStringSize"; //$NON-NLS-1$
+    public static final String COMPRESS_RATIO = "compressRatioLZ4";
+    public static final String MIN_STRING_SIZE = "minRawStringSize";
 
     /** System property with the encodings to search: {@value #LATIN1} or {@value #ALL} */
     public static final String ENCODINGS = "rawStrings";
@@ -82,7 +82,7 @@ public class RawStringParser extends AbstractParser {
         for (int i = Byte.MIN_VALUE; i <= Byte.MAX_VALUE; i++)
             bytes[i & 0xFF] = (byte) i;
         try {
-            char[] chars = new String(bytes, 0, bytes.length, "windows-1252").toCharArray(); //$NON-NLS-1$
+            char[] chars = new String(bytes, 0, bytes.length, "windows-1252").toCharArray();
             return chars;
 
         } catch (UnsupportedEncodingException e) {
@@ -306,8 +306,8 @@ public class RawStringParser extends AbstractParser {
 //    public static void main(String[] args) {
 //
 //        // RawStringParser.MIN_SIZE = Integer.parseInt(args[0]);
-//        String filepath = "f:/Teste/strings/unalloc-random"; //$NON-NLS-1$
-//        String outpath = "E:/strings3.txt"; //$NON-NLS-1$
+//        String filepath = "f:/Teste/strings/unalloc-random";
+//        String outpath = "E:/strings3.txt";
 //
 //        try {
 //
@@ -333,7 +333,7 @@ public class RawStringParser extends AbstractParser {
 //
 //            output.close();
 //            // System.out.println(output.toString());
-//            System.out.println(((new Date()).getTime() - start.getTime()) + " milisegundos"); //$NON-NLS-1$
+//            System.out.println(((new Date()).getTime() - start.getTime()) + " milisegundos");
 //
 //        } catch (Exception e1) {
 //            e1.printStackTrace();

@@ -48,16 +48,16 @@ public class LNKShellItemNetwork {
 
     public String getTypeStr() {
         if ((typeClass & 0Xf) == 0X01)
-            return "Domain/Workgroup name"; //$NON-NLS-1$
+            return "Domain/Workgroup name";
         else if ((typeClass & 0Xf) == 0X02)
-            return "Server UNC path"; //$NON-NLS-1$
+            return "Server UNC path";
         else if ((typeClass & 0Xf) == 0X03)
-            return "Share UNC path"; //$NON-NLS-1$
+            return "Share UNC path";
         else if ((typeClass & 0Xf) == 0X06)
-            return "Microsoft Windows Network"; //$NON-NLS-1$
+            return "Microsoft Windows Network";
         else if ((typeClass & 0Xf) == 0X07)
-            return "Entire Network"; //$NON-NLS-1$
+            return "Entire Network";
         else
-            return "Unknown"; //$NON-NLS-1$
+            return "Unknown";
     }
 }

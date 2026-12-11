@@ -45,7 +45,7 @@ public class AlbumFolder extends ShareazaEntity {
     private String bestView;
 
     public AlbumFolder() {
-        super("ALBUM FOLDER"); //$NON-NLS-1$
+        super("ALBUM FOLDER");
     }
 
     @Override
@@ -58,7 +58,7 @@ public class AlbumFolder extends ShareazaEntity {
             collSha1 = ar.readHash(20);
         }
         if (version >= 24) {
-            guid = ar.readHash(16, "guid"); //$NON-NLS-1$
+            guid = ar.readHash(16, "guid");
         }
         name = ar.readString();
         expanded = ar.readBool();
@@ -98,15 +98,15 @@ public class AlbumFolder extends ShareazaEntity {
 
     @Override
     protected void writeImpl(ShareazaOutputGenerator f) {
-        f.out("Name: " + name); //$NON-NLS-1$
-        f.out("GUID: " + guid); //$NON-NLS-1$
-        f.out("Collection SHA1: " + collSha1); //$NON-NLS-1$
-        f.out("Schema URI: " + schemaUri); //$NON-NLS-1$
-        f.out("Expanded: " + expanded); //$NON-NLS-1$
-        f.out("Auto delete: " + autoDelete); //$NON-NLS-1$
-        f.out("Best View: " + bestView); //$NON-NLS-1$
+        f.out("Name: " + name);
+        f.out("GUID: " + guid);
+        f.out("Collection SHA1: " + collSha1);
+        f.out("Schema URI: " + schemaUri);
+        f.out("Expanded: " + expanded);
+        f.out("Auto delete: " + autoDelete);
+        f.out("Best View: " + bestView);
         xml.write(f);
-        f.out("Files Indexes: " + albumFileIndexes.toString()); //$NON-NLS-1$
+        f.out("Files Indexes: " + albumFileIndexes.toString());
         for (AlbumFolder folder : albumFolders) {
             folder.write(f);
         }

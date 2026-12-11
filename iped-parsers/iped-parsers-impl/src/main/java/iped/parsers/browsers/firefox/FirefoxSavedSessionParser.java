@@ -88,30 +88,30 @@ public class FirefoxSavedSessionParser extends AbstractParser {
         try {
             xHandler.startDocument();
 
-            xHandler.startElement("head"); //$NON-NLS-1$
-            xHandler.startElement("style"); //$NON-NLS-1$
-            xHandler.characters("table {border-collapse: collapse;} table, td, th {border: 1px solid black;}"); //$NON-NLS-1$
-            xHandler.endElement("style"); //$NON-NLS-1$
-            xHandler.endElement("head"); //$NON-NLS-1$
+            xHandler.startElement("head");
+            xHandler.startElement("style");
+            xHandler.characters("table {border-collapse: collapse;} table, td, th {border: 1px solid black;}");
+            xHandler.endElement("style");
+            xHandler.endElement("head");
 
             /* TABS */
-            xHandler.startElement("h3 align=center"); //$NON-NLS-1$
-            xHandler.characters(HEADER_TABS_TABLE); // $NON-NLS-1$
-            xHandler.endElement("h3"); //$NON-NLS-1$
-            xHandler.startElement("br"); //$NON-NLS-1$
-            xHandler.startElement("br"); //$NON-NLS-1$
-            xHandler.startElement("table"); //$NON-NLS-1$
+            xHandler.startElement("h3 align=center");
+            xHandler.characters(HEADER_TABS_TABLE);
+            xHandler.endElement("h3");
+            xHandler.startElement("br");
+            xHandler.startElement("br");
+            xHandler.startElement("table");
 
-            xHandler.startElement("tr"); //$NON-NLS-1$
+            xHandler.startElement("tr");
 
-            xHandler.startElement("th"); //$NON-NLS-1$
-            xHandler.characters(HEADER_TABS_TABLE_URL); // $NON-NLS-1$
-            xHandler.endElement("th"); //$NON-NLS-1$
+            xHandler.startElement("th");
+            xHandler.characters(HEADER_TABS_TABLE_URL);
+            xHandler.endElement("th");
 
-            xHandler.startElement("th"); //$NON-NLS-1$
-            xHandler.characters(HEADER_TABS_TABLE_TITLE); // $NON-NLS-1$
-            xHandler.endElement("th"); //$NON-NLS-1$
-            xHandler.endElement("tr"); //$NON-NLS-1$
+            xHandler.startElement("th");
+            xHandler.characters(HEADER_TABS_TABLE_TITLE);
+            xHandler.endElement("th");
+            xHandler.endElement("tr");
 
             boolean empty = true;
             tabs = rootNode.findPath("tabs");
@@ -120,16 +120,16 @@ public class FirefoxSavedSessionParser extends AbstractParser {
                     JsonNode entries = tab.get("entries");
                     if (entries != null && entries.isArray()) {
                         for (JsonNode entry : entries) {
-                            xHandler.startElement("tr"); //$NON-NLS-1$
+                            xHandler.startElement("tr");
 
-                            xHandler.startElement("td"); //$NON-NLS-1$
-                            xHandler.characters(entry.get("url") != null ? entry.get("url").toString() : "-"); // $NON-NLS-1$
-                            xHandler.endElement("td"); //$NON-NLS-1$
+                            xHandler.startElement("td");
+                            xHandler.characters(entry.get("url") != null ? entry.get("url").toString() : "-");
+                            xHandler.endElement("td");
 
-                            xHandler.startElement("td"); //$NON-NLS-1$
-                            xHandler.characters(entry.get("title") != null ? entry.get("title").toString() : "-"); // $NON-NLS-1$
-                            xHandler.endElement("td"); //$NON-NLS-1$
-                            xHandler.endElement("tr"); //$NON-NLS-1$
+                            xHandler.startElement("td");
+                            xHandler.characters(entry.get("title") != null ? entry.get("title").toString() : "-");
+                            xHandler.endElement("td");
+                            xHandler.endElement("tr");
                             empty = false;
                         }
                     }
@@ -141,53 +141,53 @@ public class FirefoxSavedSessionParser extends AbstractParser {
             xHandler.endElement("table"); // End of Tabs list
             
             /* -- COOKIES */
-            xHandler.startElement("hr"); //$NON-NLS-1$
-            xHandler.startElement("h3 align=center"); //$NON-NLS-1$
-            xHandler.characters(HEADER_COOKIES_TABLE); // $NON-NLS-1$
-            xHandler.endElement("h3"); //$NON-NLS-1$
-            xHandler.startElement("br"); //$NON-NLS-1$
-            xHandler.startElement("br"); //$NON-NLS-1$
+            xHandler.startElement("hr");
+            xHandler.startElement("h3 align=center");
+            xHandler.characters(HEADER_COOKIES_TABLE);
+            xHandler.endElement("h3");
+            xHandler.startElement("br");
+            xHandler.startElement("br");
 
-            xHandler.startElement("table"); //$NON-NLS-1$
+            xHandler.startElement("table");
 
-            xHandler.startElement("tr"); //$NON-NLS-1$
+            xHandler.startElement("tr");
 
-            xHandler.startElement("th"); //$NON-NLS-1$
-            xHandler.characters(HEADER_COOKIES_TABLE_HOST); // $NON-NLS-1$
-            xHandler.endElement("th"); //$NON-NLS-1$
+            xHandler.startElement("th");
+            xHandler.characters(HEADER_COOKIES_TABLE_HOST);
+            xHandler.endElement("th");
 
-            xHandler.startElement("th"); //$NON-NLS-1$
-            xHandler.characters(HEADER_COOKIES_TABLE_PATH); // $NON-NLS-1$
-            xHandler.endElement("th"); //$NON-NLS-1$
+            xHandler.startElement("th");
+            xHandler.characters(HEADER_COOKIES_TABLE_PATH);
+            xHandler.endElement("th");
 
-            xHandler.startElement("th"); //$NON-NLS-1$
-            xHandler.characters(HEADER_COOKIES_TABLE_NAME); // $NON-NLS-1$
-            xHandler.endElement("th"); //$NON-NLS-1$
+            xHandler.startElement("th");
+            xHandler.characters(HEADER_COOKIES_TABLE_NAME);
+            xHandler.endElement("th");
 
-            xHandler.startElement("th"); //$NON-NLS-1$
-            xHandler.characters(HEADER_COOKIES_TABLE_COOKIE); // $NON-NLS-1$
-            xHandler.endElement("th"); //$NON-NLS-1$
+            xHandler.startElement("th");
+            xHandler.characters(HEADER_COOKIES_TABLE_COOKIE);
+            xHandler.endElement("th");
 
-            xHandler.endElement("tr"); //$NON-NLS-1$
+            xHandler.endElement("tr");
 
             empty = true;
             cookies = rootNode.path("cookies");
             if (cookies != null && cookies.isArray()) {
                 for (JsonNode tmp : cookies) {
-                    xHandler.startElement("tr"); //$NON-NLS-1$
-                    xHandler.startElement("td"); //$NON-NLS-1$
-                    xHandler.characters(tmp.get("host") != null ? tmp.get("host").toString() : "-"); //$NON-NLS-1$
-                    xHandler.endElement("td"); //$NON-NLS-1$
-                    xHandler.startElement("td"); //$NON-NLS-1$
-                    xHandler.characters(tmp.get("path") != null ? tmp.get("path").toString() : "-"); //$NON-NLS-1$
-                    xHandler.endElement("td"); //$NON-NLS-1$
-                    xHandler.startElement("td"); //$NON-NLS-1$
-                    xHandler.characters(tmp.get("name") != null ? tmp.get("name").toString() : "-"); //$NON-NLS-1$
-                    xHandler.endElement("td"); //$NON-NLS-1$
-                    xHandler.startElement("td"); //$NON-NLS-1$
-                    xHandler.characters(tmp.get("value") != null ? tmp.get("value").toString() : "-"); //$NON-NLS-1$
-                    xHandler.endElement("td"); //$NON-NLS-1$
-                    xHandler.endElement("tr"); //$NON-NLS-1$
+                    xHandler.startElement("tr");
+                    xHandler.startElement("td");
+                    xHandler.characters(tmp.get("host") != null ? tmp.get("host").toString() : "-");
+                    xHandler.endElement("td");
+                    xHandler.startElement("td");
+                    xHandler.characters(tmp.get("path") != null ? tmp.get("path").toString() : "-");
+                    xHandler.endElement("td");
+                    xHandler.startElement("td");
+                    xHandler.characters(tmp.get("name") != null ? tmp.get("name").toString() : "-");
+                    xHandler.endElement("td");
+                    xHandler.startElement("td");
+                    xHandler.characters(tmp.get("value") != null ? tmp.get("value").toString() : "-");
+                    xHandler.endElement("td");
+                    xHandler.endElement("tr");
                     empty = false;
                 }
             }
@@ -195,7 +195,7 @@ public class FirefoxSavedSessionParser extends AbstractParser {
                 printEmptyLine(xHandler, 4);
             }
             
-            xHandler.endElement("table"); //$NON-NLS-1$
+            xHandler.endElement("table");
             xHandler.endDocument();
         } catch (SAXException e) {
             throw e;
@@ -203,13 +203,13 @@ public class FirefoxSavedSessionParser extends AbstractParser {
     }
     
     private void printEmptyLine(XHTMLContentHandler xHandler, int cols) throws SAXException {
-        xHandler.startElement("tr"); //$NON-NLS-1$
+        xHandler.startElement("tr");
         for(int i = 0; i < cols; i++) {
-            xHandler.startElement("td"); //$NON-NLS-1$
-            xHandler.characters("-"); //$NON-NLS-1$
-            xHandler.endElement("td"); //$NON-NLS-1$
+            xHandler.startElement("td");
+            xHandler.characters("-");
+            xHandler.endElement("td");
         }
-        xHandler.endElement("tr"); //$NON-NLS-1$
+        xHandler.endElement("tr");
     }
 
     private JsonNode parseMozillaJSON(String json) throws IOException {

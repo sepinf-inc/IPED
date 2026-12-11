@@ -60,20 +60,20 @@ import iped.utils.LocalizedFormat;
 public class AresParser extends AbstractParser {
     private static final long serialVersionUID = -8593145271649456168L;
 
-    private static final Set<MediaType> SUPPORTED_TYPES = Collections.singleton(MediaType.application("x-ares-galaxy")); //$NON-NLS-1$
-    public static final String ARES_MIME_TYPE = "application/x-ares-galaxy"; //$NON-NLS-1$
-    public static final String ARES_ENTRY_MIME_TYPE = "application/x-ares-galaxy-entry"; //$NON-NLS-1$
-    public static final String[] header = new String[] { Messages.getString("AresParser.Seq"), //$NON-NLS-1$
-            Messages.getString("AresParser.Title"), Messages.getString("AresParser.Path"), //$NON-NLS-1$ //$NON-NLS-2$
-            Messages.getString("AresParser.HashSha1"), Messages.getString("AresParser.FileDate"), //$NON-NLS-1$ //$NON-NLS-2$
-            Messages.getString("AresParser.Size"), Messages.getString("AresParser.Shared"), //$NON-NLS-1$ //$NON-NLS-2$
-            Messages.getString("AresParser.Corrupted"), Messages.getString("AresParser.Artist"), //$NON-NLS-1$ //$NON-NLS-2$
-            Messages.getString("AresParser.Album"), Messages.getString("AresParser.Category"), //$NON-NLS-1$ //$NON-NLS-2$
-            Messages.getString("AresParser.URL"), Messages.getString("AresParser.Comments"), //$NON-NLS-1$ //$NON-NLS-2$
-            Messages.getString("AresParser.FoundInPedoHashDB"), Messages.getString("AresParser.FoundInCase")}; //$NON-NLS-1$ //$NON-NLS-2$
+    private static final Set<MediaType> SUPPORTED_TYPES = Collections.singleton(MediaType.application("x-ares-galaxy"));
+    public static final String ARES_MIME_TYPE = "application/x-ares-galaxy";
+    public static final String ARES_ENTRY_MIME_TYPE = "application/x-ares-galaxy-entry";
+    public static final String[] header = new String[] { Messages.getString("AresParser.Seq"),
+            Messages.getString("AresParser.Title"), Messages.getString("AresParser.Path"),
+            Messages.getString("AresParser.HashSha1"), Messages.getString("AresParser.FileDate"),
+            Messages.getString("AresParser.Size"), Messages.getString("AresParser.Shared"),
+            Messages.getString("AresParser.Corrupted"), Messages.getString("AresParser.Artist"),
+            Messages.getString("AresParser.Album"), Messages.getString("AresParser.Category"),
+            Messages.getString("AresParser.URL"), Messages.getString("AresParser.Comments"),
+            Messages.getString("AresParser.FoundInPedoHashDB"), Messages.getString("AresParser.FoundInCase")};
 
-    public static final String strYes = Messages.getString("AresParser.Yes"); //$NON-NLS-1$
-    public static final String strNo = Messages.getString("AresParser.No"); //$NON-NLS-1$
+    public static final String strYes = Messages.getString("AresParser.Yes");
+    public static final String strNo = Messages.getString("AresParser.No");
 
     private boolean extractEntries = false;
 
@@ -90,9 +90,9 @@ public class AresParser extends AbstractParser {
     @Override
     public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
-        final DecimalFormat nf = LocalizedFormat.getDecimalInstance("#,##0"); //$NON-NLS-1$
-        final DateFormat df = new SimpleDateFormat(Messages.getString("AresParser.DateFormat")); //$NON-NLS-1$
-        df.setTimeZone(TimeZone.getTimeZone("GMT+0")); //$NON-NLS-1$
+        final DecimalFormat nf = LocalizedFormat.getDecimalInstance("#,##0");
+        final DateFormat df = new SimpleDateFormat(Messages.getString("AresParser.DateFormat"));
+        df.setTimeZone(TimeZone.getTimeZone("GMT+0"));
 
         BeanMetadataExtraction bme = null;
 
@@ -123,20 +123,20 @@ public class AresParser extends AbstractParser {
         XHTMLContentHandler xhtml = new XHTMLContentHandler(handler, metadata);
         xhtml.startDocument();
 
-        xhtml.startElement("style"); //$NON-NLS-1$
+        xhtml.startElement("style");
         xhtml.characters(
-                ".dt { border-collapse: collapse; font-family: Arial, sans-serif; width: 2400px; margin-right: 32px; margin-bottom: 32px; } " //$NON-NLS-1$
-                        + ".rh { font-weight: bold; text-align: center; background-color:#AAAAEE; } " //$NON-NLS-1$
-                        + ".ra { vertical-align: middle; } " //$NON-NLS-1$
-                        + ".rb { background-color:#E7E7F0; vertical-align: middle; } " //$NON-NLS-1$
-                        + ".rr { background-color:#E77770; vertical-align: middle; } " //$NON-NLS-1$
-                        + ".s { border: solid; border-width: thin; padding: 3px; text-align: center; vertical-align: middle; word-wrap: break-word; width: 80px; } " //$NON-NLS-1$
-                        + ".e { border: solid; border-width: thin; padding: 3px; text-align: center; vertical-align: middle; word-wrap: break-word; width: 150px; font-family: monospace; } " //$NON-NLS-1$
-                        + ".a { border: solid; border-width: thin; padding: 3px; text-align: center; vertical-align: middle; word-wrap: break-word; width: 110px; } " //$NON-NLS-1$
-                        + ".b { border: solid; border-width: thin; padding: 3px; text-align: left; vertical-align: middle; word-wrap: break-word; word-break: break-all; width: 450px; } " //$NON-NLS-1$
-                        + ".z { border: solid; border-width: thin; padding: 3px; text-align: left; vertical-align: middle; word-wrap: break-word; word-break: break-all; width: 160px; } " //$NON-NLS-1$
-                        + ".c { border: solid; border-width: thin; padding: 3px; text-align: right; vertical-align: middle; word-wrap: break-word;  width: 110px; } "); //$NON-NLS-1$
-        xhtml.endElement("style"); //$NON-NLS-1$
+                ".dt { border-collapse: collapse; font-family: Arial, sans-serif; width: 2400px; margin-right: 32px; margin-bottom: 32px; } "
+                        + ".rh { font-weight: bold; text-align: center; background-color:#AAAAEE; } "
+                        + ".ra { vertical-align: middle; } "
+                        + ".rb { background-color:#E7E7F0; vertical-align: middle; } "
+                        + ".rr { background-color:#E77770; vertical-align: middle; } "
+                        + ".s { border: solid; border-width: thin; padding: 3px; text-align: center; vertical-align: middle; word-wrap: break-word; width: 80px; } "
+                        + ".e { border: solid; border-width: thin; padding: 3px; text-align: center; vertical-align: middle; word-wrap: break-word; width: 150px; font-family: monospace; } "
+                        + ".a { border: solid; border-width: thin; padding: 3px; text-align: center; vertical-align: middle; word-wrap: break-word; width: 110px; } "
+                        + ".b { border: solid; border-width: thin; padding: 3px; text-align: left; vertical-align: middle; word-wrap: break-word; word-break: break-all; width: 450px; } "
+                        + ".z { border: solid; border-width: thin; padding: 3px; text-align: left; vertical-align: middle; word-wrap: break-word; word-break: break-all; width: 160px; } "
+                        + ".c { border: solid; border-width: thin; padding: 3px; text-align: right; vertical-align: middle; word-wrap: break-word;  width: 110px; } ");
+        xhtml.endElement("style");
         xhtml.newline();
 
         xhtml.startElement("p");
@@ -144,7 +144,7 @@ public class AresParser extends AbstractParser {
         xhtml.endElement("p");
         xhtml.newline();
 
-        xhtml.startElement("table", "class", "dt"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+        xhtml.startElement("table", "class", "dt");
         int cont = 1;
         List<String> cells = new ArrayList<String>();
 
@@ -182,23 +182,23 @@ public class AresParser extends AbstractParser {
 
         int hashAlertHits = 0;
         String[] colClass = new String[header.length];
-        Arrays.fill(colClass, "a"); //$NON-NLS-1$        
-        colClass[0] = "s"; //$NON-NLS-1$
+        Arrays.fill(colClass, "a");
+        colClass[0] = "s";
 
         for (int i = -1; i < l.size(); i++) {
             cells.clear();
-            String trClass = ""; //$NON-NLS-1$
+            String trClass = "";
             AresEntry e = null;
             if (i == -1) {
                 for (int j = 0; j < header.length; j++) {
                     cells.add(header[j]);
                 }
-                trClass = "rh"; //$NON-NLS-1$
+                trClass = "rh";
             } else {
                 if (i % 2 == 0)
-                    trClass = "ra"; //$NON-NLS-1$
+                    trClass = "ra";
                 else
-                    trClass = "rb"; //$NON-NLS-1$
+                    trClass = "rb";
                 e = l.get(i);
                 cells.add(String.valueOf(cont++));
                 cells.add(e.getTitle());
@@ -209,12 +209,12 @@ public class AresParser extends AbstractParser {
                 List<String> hashSets = ChildPornHashLookup.lookupHash("sha-1", hash);
                 if (!hashSets.isEmpty()) {
                     hashAlertHits++;
-                    trClass = "rr"; //$NON-NLS-1$
+                    trClass = "rr";
                     e.setFoundInHashDB(hashSets.toString());
                 }
-                cells.add(hash.substring(0, hash.length() / 2) + " " + hash.substring(hash.length() / 2)); //$NON-NLS-1$
-                cells.add(e.getDate() == null ? "-" : df.format(e.getDate())); //$NON-NLS-1$
-                cells.add(e.getFileSize() == 0 ? "-" : nf.format(e.getFileSize())); //$NON-NLS-1$
+                cells.add(hash.substring(0, hash.length() / 2) + " " + hash.substring(hash.length() / 2));
+                cells.add(e.getDate() == null ? "-" : df.format(e.getDate()));
+                cells.add(e.getFileSize() == 0 ? "-" : nf.format(e.getFileSize()));
                 cells.add(e.isShared() ? strYes : strNo);
                 cells.add(e.isCorrupted() ?  strYes : strNo);
                 cells.add(e.getArtist());
@@ -222,9 +222,9 @@ public class AresParser extends AbstractParser {
                 cells.add(e.getCategory());
                 cells.add(e.getUrl());
                 cells.add(e.getComment());
-                cells.add(!hashSets.isEmpty() ? hashSets.toString() : ""); // $NON-NLS-1$
-                cells.add(" "); //$NON-NLS-1$
-                colClass[1] = colClass[2] = "b"; //$NON-NLS-1$
+                cells.add(!hashSets.isEmpty() ? hashSets.toString() : "");
+                cells.add(" ");
+                colClass[1] = colClass[2] = "b";
                 colClass[3] = "e";
                 colClass[5] = "c";
                 Arrays.fill(colClass, 8, 13, "z");
@@ -242,12 +242,12 @@ public class AresParser extends AbstractParser {
             xhtml.startElement("tr", attributes);
             for (int j = 0; j < cells.size(); j++) {
                 if (present[j]) {
-                    xhtml.startElement("td", "class", colClass[j]); //$NON-NLS-1$ //$NON-NLS-2$
+                    xhtml.startElement("td", "class", colClass[j]);
                     if (i < 0 || i >= l.size())
-                        xhtml.startElement("b"); //$NON-NLS-1$
+                        xhtml.startElement("b");
                     String s = cells.get(j);
                     if (s == null || s.isEmpty())
-                        s = " "; //$NON-NLS-1$
+                        s = " ";
                     if (j != 1 || e == null)
                         xhtml.characters(s);
                     else {
@@ -262,11 +262,11 @@ public class AresParser extends AbstractParser {
                     }
 
                     if (i < 0 || i >= l.size())
-                        xhtml.endElement("b"); //$NON-NLS-1$
-                    xhtml.endElement("td"); //$NON-NLS-1$
+                        xhtml.endElement("b");
+                    xhtml.endElement("td");
                 }
             }
-            xhtml.endElement("tr"); //$NON-NLS-1$
+            xhtml.endElement("tr");
             xhtml.newline();
 
         }
@@ -274,7 +274,7 @@ public class AresParser extends AbstractParser {
         if (hashAlertHits > 0)
             metadata.set(ExtraProperties.CSAM_HASH_HITS, Integer.toString(hashAlertHits));
 
-        xhtml.endElement("table"); //$NON-NLS-1$
+        xhtml.endElement("table");
         xhtml.endDocument();
     }
 

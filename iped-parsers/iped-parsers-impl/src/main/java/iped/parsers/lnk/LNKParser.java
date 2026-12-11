@@ -20,7 +20,7 @@ public class LNKParser {
                 read = stream.read(block, len, MAX_SIZE - len);
             }
             if (len == MAX_SIZE && read != -1)
-                throw new IOException("File is larger than expected"); //$NON-NLS-1$
+                throw new IOException("File is larger than expected");
 
             byte[] b = new byte[len];
             System.arraycopy(block, 0, b, 0, len);
@@ -62,7 +62,7 @@ public class LNKParser {
         int sizeHeader = toInt(b, 0);
         if (sizeHeader != 0X4c) {
             // erro no arquivo de atalho
-            throw new Exception("Header size (" + sizeHeader + ") unsupported."); //$NON-NLS-1$ //$NON-NLS-2$
+            throw new Exception("Header size (" + sizeHeader + ") unsupported.");
         }
         lnkObj.setHeaderSize(sizeHeader);
 
@@ -91,7 +91,7 @@ public class LNKParser {
         int posBlock = 78;
         if (sizeBlock + posBlock > b.length) {
             // erro no arquivo de atalho
-            throw new Exception("TargetID list size exceeds lnk size"); //$NON-NLS-1$
+            throw new Exception("TargetID list size exceeds lnk size");
         }
 
         int endBlock = 78 + sizeBlock;
@@ -114,7 +114,7 @@ public class LNKParser {
             if (btInt == 0X1F) {
                 // CLSID_ShellDesktop - Root folder shell item
                 String guidStr = toGUID(b, posBlock + 4);
-                nmItem = "Root Folder Shell - CLSID"; //$NON-NLS-1$
+                nmItem = "Root Folder Shell - CLSID";
                 vlItem = guidStr;
             } else if ((btInt & 0X70) == 0X20) {
                 // 0x20 – 0x2f : CLSID_MyComputer - Volume shell item
@@ -122,12 +122,12 @@ public class LNKParser {
                 if ((btInt & 0X01) == 1) {
                     // has name
                     String hexStr = toStr(b, posBlock + 3, sizeItem - 3, (byte) 0X00);
-                    nmItem = "Volume Shell - \'Has Name\'"; //$NON-NLS-1$
+                    nmItem = "Volume Shell - \'Has Name\'";
                     vlItem = hexStr;
                 } else if ((btInt == 0X2e) && sizeItem > 20) {
                     // delegate shell item - nao ficou claro na documentação se este item pode estar
                     // aí
-                    nmItem = "Volume Shell - Delegate CLSID"; //$NON-NLS-1$
+                    nmItem = "Volume Shell - Delegate CLSID";
 
                     int posTmp = posBlock + 4; // tamanho (2), tipo (1) e unknown (1)
                     int delegSize = toSmall(b, posTmp);
@@ -141,11 +141,11 @@ public class LNKParser {
                 } else {
                     if (sizeItem == 20) {
                         String hexStr = toGUID(b, posBlock + 4);
-                        nmItem = "Volume Shell - CLSID"; //$NON-NLS-1$
+                        nmItem = "Volume Shell - CLSID";
                         vlItem = hexStr;
                     } else {
                         String hexStr = toHex(b, posBlock + 3, sizeItem - 3);
-                        nmItem = "Volume Shell - Unparsed"; //$NON-NLS-1$
+                        nmItem = "Volume Shell - Unparsed";
                         vlItem = hexStr;
                         unparsed = true;
                     }
@@ -162,10 +162,10 @@ public class LNKParser {
                 int flAtt = toSmall(b, posTmp);
                 posTmp += 2;
                 int fimNome = findEndStr(b, posTmp, sizeItem - 14, hasUnicode);
-                String pName = ""; //$NON-NLS-1$
+                String pName = "";
                 if (fimNome > 0) {
                     if (hasUnicode) {
-                        pName = toStr(b, posTmp, fimNome, "UTF-16LE"); //$NON-NLS-1$
+                        pName = toStr(b, posTmp, fimNome, "UTF-16LE");
                         fimNome++; // tem um byte zero adicional no final da string pois é 16-bit aligned
                     } else {
                         pName = toStr(b, posTmp, fimNome);
@@ -181,7 +181,7 @@ public class LNKParser {
                 posTmp += 4;
                 String hexSig = toHex(b, posTmp, 4);
 
-                if ("0400efbe".equals(hexSig)) { //$NON-NLS-1$
+                if ("0400efbe".equals(hexSig)) {
                     parseExtensionBlock(b, posTmp, objItem);
                     // if (!fEntry.hasClassID()) {
                     // possiveis outras extensoes 0xbeef0005, 0xbeef0006 and 0xbeef001a
@@ -196,7 +196,7 @@ public class LNKParser {
                 }
 
                 String hexStr = toHex(b, posBlock + 3, sizeItem - 3);
-                nmItem = "File Entry Shell"; //$NON-NLS-1$
+                nmItem = "File Entry Shell";
                 vlItem = hexStr;
 
             } else if ((btInt & 0X70) == 0X40) {
@@ -219,7 +219,7 @@ public class LNKParser {
                 }
                 if ((netFlags & 0X80) == 0X80) {
                     // has description
-                    String strDesc = toStr(b, posBlock + offSet, sizeItem - offSet, (byte) 0X00, "ISO8859_1"); //$NON-NLS-1$
+                    String strDesc = toStr(b, posBlock + offSet, sizeItem - offSet, (byte) 0X00, "ISO8859_1");
                     if (strDesc != null) {
                         netLoc.setDescription(strDesc);
                         offSet += strDesc.length() + 1;
@@ -227,20 +227,20 @@ public class LNKParser {
                 }
                 if ((netFlags & 0X40) == 0X40) {
                     // has comments
-                    String strComm = toStr(b, posBlock + offSet, sizeItem - offSet, (byte) 0X00, "ISO8859_1"); //$NON-NLS-1$
+                    String strComm = toStr(b, posBlock + offSet, sizeItem - offSet, (byte) 0X00, "ISO8859_1");
                     netLoc.setComments(strComm);
                 }
                 objItem.setNetworkLocation(netLoc);
 
                 String hexStr = toHex(b, posBlock + 3, sizeItem - 3);
-                nmItem = "Network Location Shell"; //$NON-NLS-1$
+                nmItem = "Network Location Shell";
                 vlItem = hexStr;
 
             } else if (btInt == 0X52) {
                 // Compressed folder shell item
                 // TODO
                 String hexStr = toHex(b, posBlock + 3, sizeItem - 3);
-                nmItem = "Compressed Folder Shell - Unparsed"; //$NON-NLS-1$
+                nmItem = "Compressed Folder Shell - Unparsed";
                 vlItem = hexStr;
                 unparsed = true;
 
@@ -270,11 +270,11 @@ public class LNKParser {
                             int fimStr = findEndStr(b, posBlock + offSet, sizeItem - offSet, unicode);
                             String sName;
                             if (unicode) {
-                                sName = toStr(b, posBlock + offSet, fimStr, "UTF-16LE"); //$NON-NLS-1$
+                                sName = toStr(b, posBlock + offSet, fimStr, "UTF-16LE");
                             } else {
                                 sName = toStr(b, posBlock + offSet, fimStr);
                             }
-                            if (sName != null && !sName.trim().equals("")) //$NON-NLS-1$
+                            if (sName != null && !sName.trim().equals(""))
                                 objItem.addValue(sName);
                         }
                         offSet += sizeStr;
@@ -286,7 +286,7 @@ public class LNKParser {
                 int fimStr = findEndStr(b, posBlock + offSet, sizeItem - offSet, unicode);
                 String uName;
                 if (unicode) {
-                    uName = toStr(b, posBlock + offSet, fimStr, "UTF-16LE"); //$NON-NLS-1$
+                    uName = toStr(b, posBlock + offSet, fimStr, "UTF-16LE");
                     fimStr++; // tem um byte zero adicional no final da string pois é 16-bit aligned
                 } else {
                     uName = toStr(b, posBlock + offSet, fimStr);
@@ -297,14 +297,14 @@ public class LNKParser {
                 // Possível Extension block 0xbeef0014 - Parser não efetuado para o bloco
                 offSet += (fimStr + 1);
 
-                nmItem = "URL Shell"; //$NON-NLS-1$
+                nmItem = "URL Shell";
                 vlItem = uName;
 
             } else if (btInt == 0X74) {
                 // UsersFilesFolder descrição desconhecida, mas procurando extensão 0xbeef0004
-                nmItem = "Unknown Shell - Data (0x74)"; //$NON-NLS-1$
+                nmItem = "Unknown Shell - Data (0x74)";
                 String hexStr = toHex(b, posBlock + 3, sizeItem - 3);
-                int posExt = hexStr.indexOf("0400efbe"); //$NON-NLS-1$
+                int posExt = hexStr.indexOf("0400efbe");
                 if (posExt > 0) {
                     posExt = posBlock + 3 + (posExt / 2);
                     parseExtensionBlock(b, posExt, objItem);
@@ -314,7 +314,7 @@ public class LNKParser {
                 // outro tipo de item
                 String hexStr = toHex(b, posBlock + 3, sizeItem - 3); // tamanho do item inclui o proprio tamanho do
                                                                       // item (2 bytes) e o tipo do item (1 byte)
-                nmItem = "Unknown Shell - Unparsed (0x" + tipStr + ")"; //$NON-NLS-1$ //$NON-NLS-2$
+                nmItem = "Unknown Shell - Unparsed (0x" + tipStr + ")";
                 vlItem = hexStr;
                 unparsed = true;
             }
@@ -334,10 +334,10 @@ public class LNKParser {
         offtmp += 4;
         int sizeHeader = toInt(b, offtmp);
         if (sizeBlock + offset > b.length)
-            throw new Exception("LinkLocation section size (" + sizeBlock + ") exceeds lnk size (" + b.length + ")."); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+            throw new Exception("LinkLocation section size (" + sizeBlock + ") exceeds lnk size (" + b.length + ").");
 
         if (sizeHeader < 28)
-            throw new Exception("LinkLocation section header size (" + sizeHeader + ") unsupported."); //$NON-NLS-1$ //$NON-NLS-2$
+            throw new Exception("LinkLocation section header size (" + sizeHeader + ") unsupported.");
 
         LNKLinkLocation objItem = new LNKLinkLocation();
 
@@ -354,8 +354,8 @@ public class LNKParser {
                 iniVol += offset;
                 int sizeTmp = toInt(b, iniVol);
                 if (sizeTmp > sizeBlock)
-                    throw new Exception("LinkLocation Volume Information size (" + sizeTmp + ") exceeds section size (" //$NON-NLS-1$ //$NON-NLS-2$
-                            + sizeBlock + ")."); //$NON-NLS-1$
+                    throw new Exception("LinkLocation Volume Information size (" + sizeTmp + ") exceeds section size ("
+                            + sizeBlock + ").");
                 objItem.setDriveType(toInt(b, iniVol + 4));
                 objItem.setDriveSerial(toHexLE(b, iniVol + 8, 4));
                 int offVolLabel = toInt(b, iniVol + 12);
@@ -364,11 +364,11 @@ public class LNKParser {
                     // lendo o volume label em unicode
                     int fimStr = findEndStr(b, iniVol + offVolLabelUni, sizeTmp - 20, true);
                     if (fimStr > 0) {
-                        String uName = toStr(b, iniVol + offVolLabelUni, fimStr, "UTF-16LE"); //$NON-NLS-1$
+                        String uName = toStr(b, iniVol + offVolLabelUni, fimStr, "UTF-16LE");
                         objItem.setVolumeLabelUnicode(uName);
                     }
                 }
-                String strTmp = toStr(b, iniVol + offVolLabel, sizeTmp - 16, (byte) 0X00, "ISO8859_1"); //$NON-NLS-1$
+                String strTmp = toStr(b, iniVol + offVolLabel, sizeTmp - 16, (byte) 0X00, "ISO8859_1");
                 if (strTmp != null) {
                     objItem.setVolumeLabel(strTmp);
                 }
@@ -377,7 +377,7 @@ public class LNKParser {
             // Local Path
             offtmp += 4;
             int iniLocPath = toInt(b, offtmp); // offset to local path
-            String strTmp = toStr(b, offset + iniLocPath, sizeBlock - iniLocPath, (byte) 0X00, "ISO8859_1"); //$NON-NLS-1$
+            String strTmp = toStr(b, offset + iniLocPath, sizeBlock - iniLocPath, (byte) 0X00, "ISO8859_1");
             if (strTmp != null) {
                 objItem.setLocalPath(strTmp);
             }
@@ -392,14 +392,14 @@ public class LNKParser {
             iniNet += offset;
             int sizeTmp = toInt(b, iniNet);
             if (sizeTmp > sizeBlock)
-                throw new Exception("LinkLocation Network Share Information size (" + sizeTmp //$NON-NLS-1$
-                        + ") exceeds section size (" + sizeBlock + ")."); //$NON-NLS-1$ //$NON-NLS-2$
+                throw new Exception("LinkLocation Network Share Information size (" + sizeTmp
+                        + ") exceeds section size (" + sizeBlock + ").");
 
             int netFlags = toInt(b, iniNet + 4);
 
             int offNetShare = toInt(b, iniNet + 8);
             if (offNetShare < sizeTmp) {
-                String strTmp = toStr(b, iniNet + offNetShare, sizeTmp - 20, (byte) 0X00, "ISO8859_1"); //$NON-NLS-1$
+                String strTmp = toStr(b, iniNet + offNetShare, sizeTmp - 20, (byte) 0X00, "ISO8859_1");
                 if (strTmp != null) {
                     objItem.setNetShare(strTmp);
                 }
@@ -409,7 +409,7 @@ public class LNKParser {
                                                          // data
                 int offNetDevice = toInt(b, iniNet + 12);
                 if (offNetDevice < sizeTmp) {
-                    String strTmp = toStr(b, iniNet + offNetDevice, sizeTmp - 21, (byte) 0X00, "ISO8859_1"); //$NON-NLS-1$
+                    String strTmp = toStr(b, iniNet + offNetDevice, sizeTmp - 21, (byte) 0X00, "ISO8859_1");
                     if (strTmp != null) {
                         objItem.setNetDevName(strTmp);
                     }
@@ -428,7 +428,7 @@ public class LNKParser {
                     // lendo o share name em unicode
                     int fimStr = findEndStr(b, iniNet + offNetShare, sizeTmp - 28, true);
                     if (fimStr > 0) {
-                        String uName = toStr(b, iniNet + offNetShare, fimStr, "UTF-16LE"); //$NON-NLS-1$
+                        String uName = toStr(b, iniNet + offNetShare, fimStr, "UTF-16LE");
                         objItem.setNetShareUnicode(uName);
                     }
                 }
@@ -439,7 +439,7 @@ public class LNKParser {
                     // lendo o device name em unicode
                     int fimStr = findEndStr(b, iniNet + offNetDevice, sizeTmp - 28, true);
                     if (fimStr > 0) {
-                        String uName = toStr(b, iniNet + offNetDevice, fimStr, "UTF-16LE"); //$NON-NLS-1$
+                        String uName = toStr(b, iniNet + offNetDevice, fimStr, "UTF-16LE");
                         objItem.setNetDevNameUnicode(uName);
                     }
                 }
@@ -449,7 +449,7 @@ public class LNKParser {
         // Common Path
         offtmp += 4;
         int iniCom = toInt(b, offtmp); // offset to Common Path
-        String strTmp = toStr(b, offset + iniCom, sizeBlock - iniCom, (byte) 0X00, "ISO8859_1"); //$NON-NLS-1$
+        String strTmp = toStr(b, offset + iniCom, sizeBlock - iniCom, (byte) 0X00, "ISO8859_1");
         if (strTmp != null) {
             objItem.setCommonPath(strTmp);
         }
@@ -464,7 +464,7 @@ public class LNKParser {
                 int iniLocPath = toInt(b, offtmp); // offset to Unicode local path
                 int fimStr = findEndStr(b, offset + iniLocPath, sizeBlock - iniLocPath, true);
                 if (fimStr > 0) {
-                    String uName = toStr(b, offset + iniLocPath, fimStr, "UTF-16LE"); //$NON-NLS-1$
+                    String uName = toStr(b, offset + iniLocPath, fimStr, "UTF-16LE");
                     objItem.setLocalPathUnicode(uName);
                 }
             }
@@ -476,7 +476,7 @@ public class LNKParser {
             iniCom = toInt(b, offtmp); // offset to Unicode common path
             int fimStr = findEndStr(b, offset + iniCom, sizeBlock - iniCom, true);
             if (fimStr > 0) {
-                String uName = toStr(b, offset + iniCom, fimStr, "UTF-16LE"); //$NON-NLS-1$
+                String uName = toStr(b, offset + iniCom, fimStr, "UTF-16LE");
                 objItem.setCommonPathUnicode(uName);
             }
         }
@@ -561,12 +561,12 @@ public class LNKParser {
         if (hexStr == null)
             return offtmp;
 
-        int posExt = hexStr.indexOf("60000000030000a058000000"); // tamanho da secao (96), assinatura e //$NON-NLS-1$
+        int posExt = hexStr.indexOf("60000000030000a058000000"); // tamanho da secao (96), assinatura e
                                                                  // tamanho dos dados (88) - distributed link tracker
                                                                  // properties
         while (posExt > 0) {
             offtmp = parseLinkTrackerProperties(b, offset + (posExt / 2), lnkObj);
-            posExt = hexStr.indexOf("60000000030000a058000000", offset + posExt + 12); //$NON-NLS-1$
+            posExt = hexStr.indexOf("60000000030000a058000000", offset + posExt + 12);
         }
 
         return offtmp;
@@ -579,7 +579,7 @@ public class LNKParser {
         String hexSig = toHex(b, offtmp + 4, 4);
         int sizeTmp = toInt(b, offtmp + 8);
         int verBlock = toInt(b, offtmp + 12);
-        if (sizeBlock != 96 || hexSig == null || !(hexSig.equals("030000a0")) || sizeTmp != 88 || verBlock != 0) //$NON-NLS-1$
+        if (sizeBlock != 96 || hexSig == null || !(hexSig.equals("030000a0")) || sizeTmp != 88 || verBlock != 0)
             return offtmp; // bloco incorreto
 
         LNKLinkTracker lnkTracker = new LNKLinkTracker();
@@ -587,7 +587,7 @@ public class LNKParser {
 
         // Machine identifier string - ASCII string terminated by an end-of-string
         // character - Unused bytes are set to 0
-        String strName = toStr(b, offtmp, 16, (byte) 0X00, "ISO8859_1"); //$NON-NLS-1$
+        String strName = toStr(b, offtmp, 16, (byte) 0X00, "ISO8859_1");
         lnkTracker.setMachineId(strName);
 
         // Droid volume identifier (GUID)
@@ -616,12 +616,12 @@ public class LNKParser {
         int verExt = toSmall(b, posSig - 2); // 3: Win XP or 2003; 7: Win Vista (SP0); 8: Win 2008, 7, 8.0; 9: Win 8.1,
                                              // 10
         String hexSig = toHex(b, posSig, 4);
-        if (hexSig.equals("0400efbe")) { //$NON-NLS-1$
+        if (hexSig.equals("0400efbe")) {
 
             LNKShellItemFileEntry fEntry = objItem.getFileEntry();
 
             // extension block 0xbeef0004
-            fEntry.addExtensionSig("0xbeef0004 (ver " + verExt + ")"); //$NON-NLS-1$ //$NON-NLS-2$
+            fEntry.addExtensionSig("0xbeef0004 (ver " + verExt + ")");
             int posTmp = posSig + 4;
 
             // creation date: FAT date time em UTC
@@ -643,7 +643,7 @@ public class LNKParser {
                     fEntry.setIndMft(indMft);
                     fEntry.setSeqMft(seqNum);
                     fEntry.setNtfsRef(
-                            "MFT Entry Idx " + String.valueOf(indMft) + " - Seq.Numb. " + String.valueOf(seqNum)); //$NON-NLS-1$ //$NON-NLS-2$
+                            "MFT Entry Idx " + String.valueOf(indMft) + " - Seq.Numb. " + String.valueOf(seqNum));
                 }
                 posTmp += 16; // 8(NTFS file reference) + 8(unknown)
             }
@@ -662,9 +662,9 @@ public class LNKParser {
 
             if (verExt >= 3) {
                 int fimNomeSec = findEndStr(b, posTmp, sizeExt - (posTmp - posSig), true);
-                String pNameSec = ""; //$NON-NLS-1$
+                String pNameSec = "";
                 if (fimNomeSec >= 0) {
-                    pNameSec = toStr(b, posTmp, fimNomeSec, "UTF-16LE"); //$NON-NLS-1$
+                    pNameSec = toStr(b, posTmp, fimNomeSec, "UTF-16LE");
                 }
                 fEntry.setSecondaryName(pNameSec);
                 posTmp += (fimNomeSec + 2);
@@ -756,11 +756,11 @@ public class LNKParser {
     private static final String toStr(byte[] b, int offset, int length) {
         if (offset + length > b.length || offset < 0 || length < 0)
             return null;
-        return new String(b, offset, length, Charset.forName("UTF-8")); //$NON-NLS-1$
+        return new String(b, offset, length, Charset.forName("UTF-8"));
     }
 
     private static final String toStr(byte[] b, int offset, int maxlength, byte delim) {
-        return toStr(b, offset, maxlength, delim, "UTF-8"); // "ISO8859_1" "UTF-8" //$NON-NLS-1$
+        return toStr(b, offset, maxlength, delim, "UTF-8"); // "ISO8859_1" "UTF-8"
     }
 
     private static final String toStr(byte[] b, int offset, int maxlength, byte delim, String charSet) {
@@ -782,7 +782,7 @@ public class LNKParser {
         for (i = 0; i < maxlength; i += 2)
             if (b[offset + i] == 0X00 && b[offset + i + 1] == 0X00)
                 break;
-        return new String(b, offset, i, Charset.forName("UTF-16LE")); //$NON-NLS-1$
+        return new String(b, offset, i, Charset.forName("UTF-16LE"));
     }
 
     private static final String toStr(byte[] b, int offset, int length, String charSet) {
@@ -795,9 +795,9 @@ public class LNKParser {
         String charSet;
         if (utf16) {
             length = length * 2;
-            charSet = "UTF-16LE"; //$NON-NLS-1$
+            charSet = "UTF-16LE";
         } else {
-            charSet = "ISO8859_1"; //$NON-NLS-1$
+            charSet = "ISO8859_1";
         }
         if (offset + length >= b.length || length < 0)
             return null;
@@ -834,28 +834,28 @@ public class LNKParser {
                 sb.append('0');
             sb.append(s);
         }
-        sb.append("-"); //$NON-NLS-1$
+        sb.append("-");
         for (int i = 5; i > 3; i--) {
             String s = Integer.toHexString(b[offset + i] & 0XFF);
             if (s.length() == 1)
                 sb.append('0');
             sb.append(s);
         }
-        sb.append("-"); //$NON-NLS-1$
+        sb.append("-");
         for (int i = 7; i > 5; i--) {
             String s = Integer.toHexString(b[offset + i] & 0XFF);
             if (s.length() == 1)
                 sb.append('0');
             sb.append(s);
         }
-        sb.append("-"); //$NON-NLS-1$
+        sb.append("-");
         for (int i = 8; i < 10; i++) {
             String s = Integer.toHexString(b[offset + i] & 0XFF);
             if (s.length() == 1)
                 sb.append('0');
             sb.append(s);
         }
-        sb.append("-"); //$NON-NLS-1$
+        sb.append("-");
         for (int i = 10; i < 16; i++) {
             String s = Integer.toHexString(b[offset + i] & 0XFF);
             if (s.length() == 1)

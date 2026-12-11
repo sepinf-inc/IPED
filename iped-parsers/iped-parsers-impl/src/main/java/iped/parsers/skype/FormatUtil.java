@@ -18,21 +18,21 @@ public class FormatUtil {
     /** Formatador de números que utiliza separador de milhares. */
     private static final ThreadLocal<NumberFormat> numberFormat = new ThreadLocal<NumberFormat>() {
         protected NumberFormat initialValue() {
-            return LocalizedFormat.getDecimalInstance("#,##0"); //$NON-NLS-1$
+            return LocalizedFormat.getDecimalInstance("#,##0");
         }
     };
 
     /** Formatador de números decimais com até três casas decimais. */
     private static final ThreadLocal<NumberFormat> decimalFormat = new ThreadLocal<NumberFormat>() {
         protected NumberFormat initialValue() {
-            return LocalizedFormat.getDecimalInstance("0.###"); //$NON-NLS-1$
+            return LocalizedFormat.getDecimalInstance("0.###");
         }
     };
 
     /** Formatador de datas. */
     private static final ThreadLocal<DateFormat> dateFormat = new ThreadLocal<DateFormat>() {
         protected DateFormat initialValue() {
-            return new SimpleDateFormat(Messages.getString("SkypeParser.DateFormat")); //$NON-NLS-1$
+            return new SimpleDateFormat(Messages.getString("SkypeParser.DateFormat"));
         }
     };
 
@@ -50,7 +50,7 @@ public class FormatUtil {
                 return dateFormat.get().format(date);
             } catch (Exception e) {
             }
-        return " - "; //$NON-NLS-1$
+        return " - ";
     }
 
     /**
@@ -63,7 +63,7 @@ public class FormatUtil {
      */
     public static final String format(Long number) {
         if (number == null)
-            return " - "; //$NON-NLS-1$
+            return " - ";
         return numberFormat.get().format(number);
     }
 
@@ -77,13 +77,13 @@ public class FormatUtil {
      */
     public static final String format(Double d) {
         if ((d == null) || (d == 0))
-            return " - "; //$NON-NLS-1$
+            return " - ";
         return decimalFormat.get().format(d);
     }
 
     public static String format(String value) {
         if (value == null || value.trim().isEmpty())
-            return " - "; //$NON-NLS-1$
+            return " - ";
         else {
             // substitui caracteres do HTML por caracteres de escape
             value = SimpleHTMLEncoder.htmlEncode(value);

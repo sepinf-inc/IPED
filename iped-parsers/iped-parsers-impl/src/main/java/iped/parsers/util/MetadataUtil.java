@@ -349,9 +349,9 @@ public class MetadataUtil {
 
     private static Set<String> getIgnoreKeys() {
         Set<String> ignoredMetadata = new HashSet<String>();
-        ignoredMetadata.add("File Name"); //$NON-NLS-1$
-        ignoredMetadata.add("File Modified Date"); //$NON-NLS-1$
-        ignoredMetadata.add("File Size"); //$NON-NLS-1$
+        ignoredMetadata.add("File Name");
+        ignoredMetadata.add("File Modified Date");
+        ignoredMetadata.add("File Size");
         ignoredMetadata.add(ExtraProperties.ITEM_VIRTUAL_ID);
         ignoredMetadata.add(ExtraProperties.PARENT_VIRTUAL_ID);
         ignoredMetadata.add(BasicProps.HASCHILD);
@@ -562,7 +562,7 @@ public class MetadataUtil {
 
         String subject = metadata.get(TikaCoreProperties.TITLE);
         if (subject == null || subject.isEmpty())
-            subject = Messages.getString("MetadataUtil.NoSubject"); //$NON-NLS-1$
+            subject = Messages.getString("MetadataUtil.NoSubject");
         metadata.set(ExtraProperties.MESSAGE_SUBJECT, subject);
 
         if (metadata.get(TikaCoreProperties.CREATED) != null)
@@ -570,17 +570,17 @@ public class MetadataUtil {
 
         String value = metadata.get(Message.MESSAGE_FROM);
         if (value == null)
-            value = ""; //$NON-NLS-1$
+            value = "";
         if (metadata.get(Message.MESSAGE_FROM_NAME) != null
                 && !value.toLowerCase().contains(metadata.get(Message.MESSAGE_FROM_NAME).toLowerCase()))
-            value += " " + metadata.get(Message.MESSAGE_FROM_NAME); //$NON-NLS-1$
+            value += " " + metadata.get(Message.MESSAGE_FROM_NAME);
         if (metadata.get(Message.MESSAGE_FROM_EMAIL) != null
                 && !value.toLowerCase().contains(metadata.get(Message.MESSAGE_FROM_EMAIL).toLowerCase()))
-            value += " \"" + metadata.get(Message.MESSAGE_FROM_EMAIL) + "\""; //$NON-NLS-1$ //$NON-NLS-2$
+            value += " \"" + metadata.get(Message.MESSAGE_FROM_EMAIL) + "\"";
         metadata.set(Message.MESSAGE_FROM, value);
 
         // deduplicate basic headers
-        metadata.remove("subject"); //$NON-NLS-1$
+        metadata.remove("subject");
         for (String meta : BASIC_MAIL_HEADERS) {
             metadata.remove(Message.MESSAGE_RAW_HEADER_PREFIX + meta);
         }
@@ -615,10 +615,10 @@ public class MetadataUtil {
                 value = recipientNames[i].trim();
             if (i < recipientsDisplay.length && recipientsDisplay[i] != null
                     && !value.toLowerCase().contains(recipientsDisplay[i].toLowerCase().trim()))
-                value += " " + recipientsDisplay[i].trim(); //$NON-NLS-1$
+                value += " " + recipientsDisplay[i].trim();
             if (i < recipientsEmails.length && recipientsEmails[i] != null
                     && !value.toLowerCase().contains(recipientsEmails[i].toLowerCase().trim()))
-                value += " \"" + recipientsEmails[i].trim() + "\""; //$NON-NLS-1$ //$NON-NLS-2$
+                value += " \"" + recipientsEmails[i].trim() + "\"";
             metadata.add(destMeta, value);
         }
     }
@@ -741,7 +741,7 @@ public class MetadataUtil {
         String contentType = metadata.get(Metadata.CONTENT_TYPE);
         MediaType mediaType = MediaType.parse(contentType);
 
-        if (contentType.startsWith("message") || //$NON-NLS-1$
+        if (contentType.startsWith("message") ||
                 MediaTypes.OUTLOOK_MSG.toString().equals(contentType) ||
                 MediaTypes.UFED_EMAIL_MIME.toString().equals(contentType) ||
                 MediaTypes.UFED_MESSAGE_MIME.toString().equals(contentType) ||
@@ -754,9 +754,9 @@ public class MetadataUtil {
                 includePrefix(metadata, ExtraProperties.HTML_META_PREFIX);
                 break;
             }
-            if (mediaType.toString().equals("application/x-tika-msoffice") || //$NON-NLS-1$
-                    mediaType.toString().equals("application/x-tika-ooxml") || //$NON-NLS-1$
-                    mediaType.toString().equals("application/rtf") //$NON-NLS-1$
+            if (mediaType.toString().equals("application/x-tika-msoffice") ||
+                    mediaType.toString().equals("application/x-tika-ooxml") ||
+                    mediaType.toString().equals("application/rtf")
             ) {
                 includePrefix(metadata, ExtraProperties.OFFICE_META_PREFIX);
                 break;
@@ -769,9 +769,9 @@ public class MetadataUtil {
         String[] keys = metadata.names();
         for (String key : keys) {
             String newKey = null;
-            if (key.startsWith("3D")) //$NON-NLS-1$
+            if (key.startsWith("3D"))
                 newKey = key.substring(2);
-            if (key.startsWith("\"") && key.endsWith("\"") && key.length() > 2) //$NON-NLS-1$ //$NON-NLS-2$
+            if (key.startsWith("\"") && key.endsWith("\"") && key.length() > 2)
                 newKey = key.substring(1, key.length() - 1);
             if (newKey != null && !newKey.isEmpty()) {
                 String[] values = metadata.getValues(key);
@@ -784,8 +784,8 @@ public class MetadataUtil {
 
     public static final boolean isHtmlMediaType(MediaType mediaType) {
         return mediaType != null && (mediaType.getBaseType().equals(MediaType.TEXT_HTML)
-                || mediaType.getBaseType().equals(MediaType.application("xhtml+xml")) || //$NON-NLS-1$
-                mediaType.getBaseType().equals(MediaType.application("xml"))); //$NON-NLS-1$
+                || mediaType.getBaseType().equals(MediaType.application("xhtml+xml")) ||
+                mediaType.getBaseType().equals(MediaType.application("xml")));
     }
 
     public static final boolean isHtmlSubType(MediaType mediaType) {

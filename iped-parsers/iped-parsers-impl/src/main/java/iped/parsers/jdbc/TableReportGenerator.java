@@ -66,12 +66,12 @@ public class TableReportGenerator {
             cols = tableReader.getHeaders().size();
 
             out.print("<html>");
-            out.print("<head>"); //$NON-NLS-1$
+            out.print("<head>");
             out.print("<meta http-equiv=\"Content-Type\" content=\"text/html; charset=UTF-8\" />");
-            out.print("<style>"); //$NON-NLS-1$
-            out.print("table {border-collapse: collapse;} table, td, th {border: 1px solid black;}"); //$NON-NLS-1$
-            out.print("</style>"); //$NON-NLS-1$
-            out.print("</head>"); //$NON-NLS-1$
+            out.print("<style>");
+            out.print("table {border-collapse: collapse;} table, td, th {border: 1px solid black;}");
+            out.print("</style>");
+            out.print("</head>");
 
             out.print("<body>");
             out.print("<b>");
@@ -80,11 +80,11 @@ public class TableReportGenerator {
 
             out.print("<table name=\"" + tableReader.getTableName() + "\" >");
             out.print("<thead>");
-            out.print("<tr>"); //$NON-NLS-1$
+            out.print("<tr>");
             for (String header : tableReader.getHeaders()) {
                 out.print(newCol(header, "th"));
             }
-            out.print("</tr>"); //$NON-NLS-1$
+            out.print("</tr>");
 
             out.print("</thead>");
 

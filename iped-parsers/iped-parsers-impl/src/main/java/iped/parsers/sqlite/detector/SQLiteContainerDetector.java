@@ -47,9 +47,9 @@ public class SQLiteContainerDetector implements Detector {
      */
     private static final long serialVersionUID = 1L;
 
-    private static final MediaType SQLITE_MIME = MediaType.application("x-sqlite3"); //$NON-NLS-1$
+    private static final MediaType SQLITE_MIME = MediaType.application("x-sqlite3");
 
-    private static final String headerStr = "SQLite format 3\0"; //$NON-NLS-1$
+    private static final String headerStr = "SQLite format 3\0";
 
     private static byte[] header;
 
@@ -57,7 +57,7 @@ public class SQLiteContainerDetector implements Detector {
 
     static {
         try {
-            header = headerStr.getBytes("UTF-8"); //$NON-NLS-1$
+            header = headerStr.getBytes("UTF-8");
             SQLiteConfig config = new SQLiteConfig();
             config.setReadOnly(true);
             config.setOpenMode(SQLiteOpenMode.MAIN_DB);
@@ -102,10 +102,10 @@ public class SQLiteContainerDetector implements Detector {
     }
 
     private MediaType detectSQLiteFormat(File file) {
-        try (Connection conn = DriverManager.getConnection("jdbc:sqlite:" + file.getAbsolutePath(), //$NON-NLS-1$
+        try (Connection conn = DriverManager.getConnection("jdbc:sqlite:" + file.getAbsolutePath(),
                 sqliteConnectionProperties); Statement st = conn.createStatement();) {
             Set<String> tableNames = new HashSet<String>();
-            String sql = "SELECT name FROM sqlite_master WHERE type='table'"; //$NON-NLS-1$
+            String sql = "SELECT name FROM sqlite_master WHERE type='table'";
             ResultSet rs = st.executeQuery(sql);
             while (rs.next())
                 tableNames.add(rs.getString(1));
@@ -119,19 +119,19 @@ public class SQLiteContainerDetector implements Detector {
 
     private MediaType detectTableNames(Connection conn, Set<String> tableNames) throws SQLException {
 
-        if (tableNames.contains("messagesv12") && //$NON-NLS-1$
-                tableNames.contains("profilecachev8") && //$NON-NLS-1$
-                (tableNames.contains("conversationsv14") || tableNames.contains("conversationsv13")) && //$NON-NLS-1$
-                tableNames.contains("internaldata")) //$NON-NLS-1$
+        if (tableNames.contains("messagesv12") &&
+                tableNames.contains("profilecachev8") &&
+                (tableNames.contains("conversationsv14") || tableNames.contains("conversationsv13")) &&
+                tableNames.contains("internaldata"))
             return SkypeParser.SKYPE_MIME_V12;
 
-        if (tableNames.contains("Messages") && //$NON-NLS-1$
-                tableNames.contains("Participants") && //$NON-NLS-1$
-                tableNames.contains("Contacts") && //$NON-NLS-1$
-                tableNames.contains("Transfers") && //$NON-NLS-1$
-                tableNames.contains("Conversations") && //$NON-NLS-1$
-                tableNames.contains("Chats") && //$NON-NLS-1$
-                tableNames.contains("Calls")) //$NON-NLS-1$
+        if (tableNames.contains("Messages") &&
+                tableNames.contains("Participants") &&
+                tableNames.contains("Contacts") &&
+                tableNames.contains("Transfers") &&
+                tableNames.contains("Conversations") &&
+                tableNames.contains("Chats") &&
+                tableNames.contains("Calls"))
             return SkypeParser.SKYPE_MIME;
 
         if ((tableNames.contains("chat_list") || tableNames.contains("chat")) &&
@@ -141,33 +141,33 @@ public class SQLiteContainerDetector implements Detector {
                 tableNames.contains("sqlite_sequence"))
             return WhatsAppParser.MSG_STORE;
 
-        if (tableNames.contains("wa_contacts") && //$NON-NLS-1$
-                tableNames.contains("wa_contact_capabilities") && //$NON-NLS-1$
-                tableNames.contains("sqlite_sequence")) //$NON-NLS-1$
+        if (tableNames.contains("wa_contacts") &&
+                tableNames.contains("wa_contact_capabilities") &&
+                tableNames.contains("sqlite_sequence"))
             return WhatsAppParser.WA_DB;
 
-        if (tableNames.contains("ZWACHATSESSION") && //$NON-NLS-1$
-                tableNames.contains("ZWAMESSAGE") && //$NON-NLS-1$
-                tableNames.contains("ZWAMEDIAITEM") && //$NON-NLS-1$
-                tableNames.contains("ZWAGROUPMEMBER")) //$NON-NLS-1$
+        if (tableNames.contains("ZWACHATSESSION") &&
+                tableNames.contains("ZWAMESSAGE") &&
+                tableNames.contains("ZWAMEDIAITEM") &&
+                tableNames.contains("ZWAGROUPMEMBER"))
             return WhatsAppParser.CHAT_STORAGE;
 
-        if (tableNames.contains("ZWAADDRESSBOOKCONTACT") || //$NON-NLS-1$
-                (tableNames.contains("ZWACONTACT") && tableNames.contains("ZWAPHONE"))) //$NON-NLS-1$ //$NON-NLS-2$
+        if (tableNames.contains("ZWAADDRESSBOOKCONTACT") ||
+                (tableNames.contains("ZWACONTACT") && tableNames.contains("ZWAPHONE")))
             return WhatsAppParser.CONTACTS_V2;
 
-        if (tableNames.contains("moz_places") && //$NON-NLS-1$
-                tableNames.contains("moz_bookmarks")) //$NON-NLS-1$
+        if (tableNames.contains("moz_places") &&
+                tableNames.contains("moz_bookmarks"))
             return FirefoxSqliteParser.MOZ_PLACES;
 
-        if (tableNames.contains("history_items") && //$NON-NLS-1$
-                tableNames.contains("history_visits")) //$NON-NLS-1$
+        if (tableNames.contains("history_items") &&
+                tableNames.contains("history_visits"))
             return SafariSqliteParser.SAFARI_SQLITE;
 
-        if (tableNames.contains("downloads") && //$NON-NLS-1$
-                tableNames.contains("urls") && //$NON-NLS-1$
-                tableNames.contains("visits") && //$NON-NLS-1$
-                tableNames.contains("downloads_url_chains")) //$NON-NLS-1$
+        if (tableNames.contains("downloads") &&
+                tableNames.contains("urls") &&
+                tableNames.contains("visits") &&
+                tableNames.contains("downloads_url_chains"))
             return ChromeSqliteParser.CHROME_SQLITE;
 
         if (tableNames.contains("Activity") && tableNames.contains("Activity_PackageId") && tableNames.contains("ActivityOperation"))

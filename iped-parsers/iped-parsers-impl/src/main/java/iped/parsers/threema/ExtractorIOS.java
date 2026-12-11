@@ -71,9 +71,8 @@ public abstract class ExtractorIOS extends Extractor {
 
     public ExtractorIOS(TemporaryResources tmp, String itemPath, File databaseFile, ThreemaAccount account, boolean recoverDeletedRecords) {
         super(tmp, itemPath, databaseFile, account, recoverDeletedRecords);
-        // $NON-NLS-1$
         SimpleDateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
-        dateFormat.setTimeZone(TimeZone.getTimeZone("GMT")); //$NON-NLS-1$
+        dateFormat.setTimeZone(TimeZone.getTimeZone("GMT"));
     }
 
     @Override
@@ -148,11 +147,11 @@ public abstract class ExtractorIOS extends Extractor {
     private Message createMessageFromDB(ResultSet rs, Chat chat) throws SQLException {
         Message m = new Message();
 
-        m.setId(rs.getLong("MESSAGE_ID")); //$NON-NLS-1$
-        m.setFromMe(rs.getInt("IS_FROM_ME") == 1); //$NON-NLS-1$
+        m.setId(rs.getLong("MESSAGE_ID"));
+        m.setFromMe(rs.getInt("IS_FROM_ME") == 1);
 
         if (!chat.isGroupChat()) {
-            m.setRemoteResource(chat.getSubject()); // $NON-NLS-1$
+            m.setRemoteResource(chat.getSubject());
         } else if (!m.isFromMe()) {
             ThreemaContact contact = new ThreemaContact(rs.getString("CONTACT_FIRSTNAME"), rs.getString("CONTACT_LASTNAME"), rs.getString("CONTACT_NICKNAME"), rs.getString("CONTACT_IDENTITY"), null);
             m.setRemoteResource(contact.getFullId());
@@ -167,8 +166,8 @@ public abstract class ExtractorIOS extends Extractor {
         else
             m.setMessageStatus(MessageStatus.MESSAGE_SENT);
 
-        m.setText(rs.getString("MESSAGE_TEXT")); //$NON-NLS-1$
-        m.setTimeStamp(new Date((rs.getInt("SEND_DATE") + 978307200L) * 1000)); //$NON-NLS-1$
+        m.setText(rs.getString("MESSAGE_TEXT"));
+        m.setTimeStamp(new Date((rs.getInt("SEND_DATE") + 978307200L) * 1000));
         m.setMediaMime(rs.getString("FILE_MIMETYPE"));
 
         int messageType = rs.getInt("MESSAGE_TYPE");
@@ -262,8 +261,8 @@ public abstract class ExtractorIOS extends Extractor {
             }
         }
 
-        m.setMediaName(rs.getString("FILE_NAME")); //$NON-NLS-1$
-        m.setMediaSize(rs.getLong("FILE_SIZE")); //$NON-NLS-1$
+        m.setMediaName(rs.getString("FILE_NAME"));
+        m.setMediaSize(rs.getLong("FILE_SIZE"));
 
         byte[] data = rs.getBytes("FILE_DATA");
         if (data != null) {
@@ -279,9 +278,9 @@ public abstract class ExtractorIOS extends Extractor {
                 }
             }
         }
-        m.setThumbnail(rs.getBytes("THUMBNAIL_DATA")); //$NON-NLS-1$
-        m.setLatitude(rs.getDouble("LATITUDE")); //$NON-NLS-1$
-        m.setLongitude(rs.getDouble("LONGITUDE")); //$NON-NLS-1$
+        m.setThumbnail(rs.getBytes("THUMBNAIL_DATA"));
+        m.setLatitude(rs.getDouble("LATITUDE"));
+        m.setLongitude(rs.getDouble("LONGITUDE"));
 
         if (rs.getString("MESSAGE_JSON") != null) {
             try {
@@ -323,25 +322,25 @@ public abstract class ExtractorIOS extends Extractor {
     /**
      * ** static strings ***
      */
-    private static final String SELECT_CHAT_LIST = "SELECT " + "ZCONVERSATION.Z_PK as CHAT_ID," //$NON-NLS-2$
-            + "ZCONVERSATION.ZGROUPID as GROUP_ID, ZCONVERSATION.ZGROUPNAME as GROUP_NAME, ZGROUPIMAGE.ZDATA as GROUP_IMAGE, ZMESSAGE.ZDATE as LASTMESSAGE, ZCONVERSATION.ZGROUPMYIDENTITY as GROUP_MY_IDENTITY, " //$NON-NLS-1$
+    private static final String SELECT_CHAT_LIST = "SELECT " + "ZCONVERSATION.Z_PK as CHAT_ID,"
+            + "ZCONVERSATION.ZGROUPID as GROUP_ID, ZCONVERSATION.ZGROUPNAME as GROUP_NAME, ZGROUPIMAGE.ZDATA as GROUP_IMAGE, ZMESSAGE.ZDATE as LASTMESSAGE, ZCONVERSATION.ZGROUPMYIDENTITY as GROUP_MY_IDENTITY, "
             + "ZCONTACT.Z_PK as CONTACT_ID, ZCONTACT.ZFIRSTNAME as CONTACT_FIRSTNAME, ZCONTACT.ZLASTNAME as CONTACT_LASTNAME, ZCONTACT.ZPUBLICNICKNAME as CONTACT_NICKNAME, ZCONTACTIMAGE.ZDATA as CONTACT_IMAGE, ZCONTACT.ZIDENTITY as CONTACT_IDENTITY "
             + "FROM ZCONVERSATION " + "LEFT JOIN ZCONTACT ON ZCONVERSATION.ZCONTACT = ZCONTACT.Z_PK " + "LEFT JOIN ZMESSAGE ON ZCONVERSATION.ZLASTMESSAGE = ZMESSAGE.Z_PK "
-            + "LEFT JOIN ZIMAGEDATA AS ZCONTACTIMAGE ON ZCONTACT.ZCONTACTIMAGE = ZCONTACTIMAGE.Z_PK " + "LEFT JOIN ZIMAGEDATA AS ZGROUPIMAGE ON ZCONVERSATION.ZGROUPIMAGE = ZGROUPIMAGE.Z_PK " + "ORDER BY ZMESSAGE.ZDATE DESC"; //$NON-NLS-3$
+            + "LEFT JOIN ZIMAGEDATA AS ZCONTACTIMAGE ON ZCONTACT.ZCONTACTIMAGE = ZCONTACTIMAGE.Z_PK " + "LEFT JOIN ZIMAGEDATA AS ZGROUPIMAGE ON ZCONVERSATION.ZGROUPIMAGE = ZGROUPIMAGE.Z_PK " + "ORDER BY ZMESSAGE.ZDATE DESC";
 
-    private static final String SELECT_MESSAGES = "SELECT " //$NON-NLS-1$
-            + "ZMESSAGE.Z_PK as MESSAGE_ID, ZMESSAGE.ZTEXT as MESSAGE_TEXT, ZMESSAGE.ZISOWN as IS_FROM_ME, ZMESSAGE.ZREAD as IS_READ, ZMESSAGE.ZDELIVERED as IS_DELIVERED, " //$NON-NLS-1$
-            + "ZMESSAGE.ZSENDFAILED as SEND_FAILED, ZMESSAGE.ZSENDER as SENDER_ID, ZMESSAGE.ZDATE as SEND_DATE, " //$NON-NLS-1$
+    private static final String SELECT_MESSAGES = "SELECT "
+            + "ZMESSAGE.Z_PK as MESSAGE_ID, ZMESSAGE.ZTEXT as MESSAGE_TEXT, ZMESSAGE.ZISOWN as IS_FROM_ME, ZMESSAGE.ZREAD as IS_READ, ZMESSAGE.ZDELIVERED as IS_DELIVERED, "
+            + "ZMESSAGE.ZSENDFAILED as SEND_FAILED, ZMESSAGE.ZSENDER as SENDER_ID, ZMESSAGE.ZDATE as SEND_DATE, "
             + "ZCONTACT.ZFIRSTNAME as CONTACT_FIRSTNAME, ZCONTACT.ZLASTNAME as CONTACT_LASTNAME, ZCONTACT.ZPUBLICNICKNAME as CONTACT_NICKNAME, ZCONTACT.ZIDENTITY as CONTACT_IDENTITY, "
-            + "ZMESSAGE.ZDELIVERYDATE as DELIVERY_DATE, ZMESSAGE.ZREADDATE as READ_DATE, ZMESSAGE.ZLATITUDE as LATITUDE, ZMESSAGE.ZLONGITUDE as LONGITUDE, " //$NON-NLS-1$
-            + "ZMESSAGE.ZFILENAME as FILE_NAME, ZMESSAGE.ZFILESIZE as FILE_SIZE, ZMESSAGE.ZJSON as FILE_JSON, ZMESSAGE.ZMIMETYPE as FILE_MIMETYPE, ZMESSAGE.ZTYPE as FILE_TYPE, " //$NON-NLS-1$
-            + "ZIMAGEDATA.ZDATA as THUMBNAIL_DATA, ZFILEDATA.ZDATA as FILE_DATA, ZMESSAGE.ZJSON as MESSAGE_JSON, ZMESSAGE.ZARG as MESSAGE_ARGS, ZMESSAGE.ZTYPE1 as MESSAGE_TYPE " //$NON-NLS-1$
-            + "FROM ZMESSAGE " //$NON-NLS-1$
-            + "LEFT JOIN ZIMAGEDATA on ZMESSAGE.ZTHUMBNAIL = ZIMAGEDATA.Z_PK " //$NON-NLS-1$
-            + "LEFT JOIN ZFILEDATA on ZMESSAGE.ZDATA = ZFILEDATA.Z_PK " //$NON-NLS-1$
-            + "LEFT JOIN ZCONTACT on ZMESSAGE.ZSENDER = ZCONTACT.Z_PK " + "WHERE ZMESSAGE.ZCONVERSATION = ?"; //$NON-NLS-2$
+            + "ZMESSAGE.ZDELIVERYDATE as DELIVERY_DATE, ZMESSAGE.ZREADDATE as READ_DATE, ZMESSAGE.ZLATITUDE as LATITUDE, ZMESSAGE.ZLONGITUDE as LONGITUDE, "
+            + "ZMESSAGE.ZFILENAME as FILE_NAME, ZMESSAGE.ZFILESIZE as FILE_SIZE, ZMESSAGE.ZJSON as FILE_JSON, ZMESSAGE.ZMIMETYPE as FILE_MIMETYPE, ZMESSAGE.ZTYPE as FILE_TYPE, "
+            + "ZIMAGEDATA.ZDATA as THUMBNAIL_DATA, ZFILEDATA.ZDATA as FILE_DATA, ZMESSAGE.ZJSON as MESSAGE_JSON, ZMESSAGE.ZARG as MESSAGE_ARGS, ZMESSAGE.ZTYPE1 as MESSAGE_TYPE "
+            + "FROM ZMESSAGE "
+            + "LEFT JOIN ZIMAGEDATA on ZMESSAGE.ZTHUMBNAIL = ZIMAGEDATA.Z_PK "
+            + "LEFT JOIN ZFILEDATA on ZMESSAGE.ZDATA = ZFILEDATA.Z_PK "
+            + "LEFT JOIN ZCONTACT on ZMESSAGE.ZSENDER = ZCONTACT.Z_PK " + "WHERE ZMESSAGE.ZCONVERSATION = ?";
 
-    private static final String SELECT_GROUP_MEMBERS = "SELECT " //$NON-NLS-1$
+    private static final String SELECT_GROUP_MEMBERS = "SELECT "
             + "ZCONTACT.Z_PK as CONTACT_ID, ZCONTACT.ZFIRSTNAME as CONTACT_FIRSTNAME, ZCONTACT.ZLASTNAME as CONTACT_LASTNAME, ZCONTACT.ZPUBLICNICKNAME as CONTACT_NICKNAME, ZIMAGEDATA.ZDATA as CONTACT_IMAGE, ZCONTACT.ZIDENTITY as CONTACT_IDENTITY "
             + "FROM ZMESSAGE " + "INNER JOIN ZCONTACT on ZCONTACT.Z_PK = ZMESSAGE.ZSENDER " + "LEFT JOIN ZIMAGEDATA on ZIMAGEDATA.Z_PK = ZCONTACT.ZCONTACTIMAGE " + "WHERE ZMESSAGE.ZCONVERSATION = ?";
 

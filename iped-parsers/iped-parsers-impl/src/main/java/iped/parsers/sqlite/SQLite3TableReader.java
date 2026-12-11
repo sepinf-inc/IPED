@@ -52,13 +52,13 @@ import iped.utils.TimeConverter;
  */
 class SQLite3TableReader extends JDBCTableReader {
 
-    DateFormat df = new SimpleDateFormat(Messages.getString("SQLite3TableReader.DateFormat"), Locale.ROOT); //$NON-NLS-1$
+    DateFormat df = new SimpleDateFormat(Messages.getString("SQLite3TableReader.DateFormat"), Locale.ROOT);
 
     private boolean dateGuessed = false;
 
     public SQLite3TableReader(Connection connection, String tableName, ParseContext context) {
         super(connection, tableName, context);
-        df.setTimeZone(TimeZone.getTimeZone("UTC")); //$NON-NLS-1$
+        df.setTimeZone(TimeZone.getTimeZone("UTC"));
     }
 
     /**
@@ -192,7 +192,7 @@ class SQLite3TableReader extends JDBCTableReader {
         // stored as a column of type Integer, but the columnTypeName is TIMESTAMP, and
         // the
         // value is a string representing a Long.
-        if (rsmd.getColumnTypeName(col).equals("TIMESTAMP")) { //$NON-NLS-1$
+        if (rsmd.getColumnTypeName(col).equals("TIMESTAMP")) {
             text = parseDateFromLongString(rs.getString(col));
 
         } else {

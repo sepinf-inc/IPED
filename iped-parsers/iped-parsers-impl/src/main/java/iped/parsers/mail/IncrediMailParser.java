@@ -56,9 +56,9 @@ public class IncrediMailParser extends AbstractParser {
     /** Serial version UID */
     private static final long serialVersionUID = -1762689436731160661L;
 
-    private static final Set<MediaType> SUPPORTED_TYPES = Collections.singleton(MediaType.application("x-incredimail")); //$NON-NLS-1$
+    private static final Set<MediaType> SUPPORTED_TYPES = Collections.singleton(MediaType.application("x-incredimail"));
 
-    public static final String IMM_MIME_TYPE = "application/x-incredimail"; //$NON-NLS-1$
+    public static final String IMM_MIME_TYPE = "application/x-incredimail";
     private static int MAIL_MAX_SIZE = 50000000;
 
     @Override
@@ -78,7 +78,7 @@ public class IncrediMailParser extends AbstractParser {
 
         String name = metadata.get(TikaCoreProperties.RESOURCE_NAME_KEY);
 
-        String charsetName = "windows-1252"; //$NON-NLS-1$
+        String charsetName = "windows-1252";
         InputStreamReader isr = new InputStreamReader(stream, charsetName);
         BufferedReader reader = new BufferedReader(isr, 100000);
 
@@ -115,7 +115,7 @@ public class IncrediMailParser extends AbstractParser {
                         do {
 
                             String line2 = null;
-                            if (line.startsWith("--") && line.endsWith("--")) { //$NON-NLS-1$ //$NON-NLS-2$
+                            if (line.startsWith("--") && line.endsWith("--")) {
                                 // verificando se e uma quebra de mensagem do
                                 // IncrediMail
                                 // assumindo que as quebras de mensagens sao
@@ -130,10 +130,10 @@ public class IncrediMailParser extends AbstractParser {
                                 line2 = reader.readLine();
                                 if (line2 != null) {
                                     String tmpStr = line2.toLowerCase();
-                                    if (tmpStr.startsWith("return-path:") || tmpStr.startsWith("mime-version:") //$NON-NLS-1$ //$NON-NLS-2$
-                                            || tmpStr.startsWith("delivered-to:") || tmpStr.startsWith("message-Id") //$NON-NLS-1$ //$NON-NLS-2$
-                                            || tmpStr.startsWith("subject:") || tmpStr.startsWith("from:") //$NON-NLS-1$ //$NON-NLS-2$
-                                            || tmpStr.startsWith("x-store-info:")) { //$NON-NLS-1$
+                                    if (tmpStr.startsWith("return-path:") || tmpStr.startsWith("mime-version:")
+                                            || tmpStr.startsWith("delivered-to:") || tmpStr.startsWith("message-Id")
+                                            || tmpStr.startsWith("subject:") || tmpStr.startsWith("from:")
+                                            || tmpStr.startsWith("x-store-info:")) {
 
                                         // eh uma nova mensagem
                                         strBuf1 = line;
@@ -143,7 +143,7 @@ public class IncrediMailParser extends AbstractParser {
                                     }
                                 }
 
-                            } else if (line.trim().startsWith("</html>")) { //$NON-NLS-1$
+                            } else if (line.trim().startsWith("</html>")) {
                                 // algumas mensagens foram identificadas apenas
                                 // comecando com o Return-Path
                                 // precedido por uma linha contendo apenas o
@@ -153,14 +153,14 @@ public class IncrediMailParser extends AbstractParser {
                                 line2 = reader.readLine();
                                 // System.out.println(new Date() + "\t[AVISO]\t"
                                 // +"IMM Parser - Apos html: " + line2);
-                                if (line2 != null && line2.equals("")) //$NON-NLS-1$
+                                if (line2 != null && line2.equals(""))
                                     line2 = reader.readLine(); // pulando uma
                                                                // quebra
                                                                // adicional
                                 if (line2 != null) {
                                     String tmpStr = line2.trim().toLowerCase();
 
-                                    if (tmpStr.startsWith("return-path:")) { //$NON-NLS-1$
+                                    if (tmpStr.startsWith("return-path:")) {
                                         // eh uma nova mensagem
                                         message.write(line.getBytes(charsetName));
                                         message.write(0x0A);
@@ -200,9 +200,9 @@ public class IncrediMailParser extends AbstractParser {
 
                     } catch (Throwable t) {
                         if (count == 1)
-                            throw new TikaException("IncrediMailParser Exception", t); //$NON-NLS-1$
+                            throw new TikaException("IncrediMailParser Exception", t);
 
-                        LOGGER.warn("Fail to extract email {} from {}\t{}", count, name, t.toString()); //$NON-NLS-1$
+                        LOGGER.warn("Fail to extract email {} from {}\t{}", count, name, t.toString());
                     }
                 }
             }
@@ -216,7 +216,7 @@ public class IncrediMailParser extends AbstractParser {
     private Metadata getMailMetadata(InputStream stream, int count) throws Exception {
 
         Metadata mailMetadata = new Metadata();
-        mailMetadata.set(Metadata.CONTENT_TYPE, "message/rfc822"); //$NON-NLS-1$
+        mailMetadata.set(Metadata.CONTENT_TYPE, "message/rfc822");
 
         try {
             RFC822Parser parser = new RFC822Parser();
@@ -229,7 +229,7 @@ public class IncrediMailParser extends AbstractParser {
 
         String subject = mailMetadata.get(TikaCoreProperties.TITLE);
         if (subject == null || subject.trim().isEmpty())
-            subject = Messages.getString("IncrediMailParser.NoSubject"); //$NON-NLS-1$
+            subject = Messages.getString("IncrediMailParser.NoSubject");
         mailMetadata.set(TikaCoreProperties.TITLE, subject);
 
         return mailMetadata;

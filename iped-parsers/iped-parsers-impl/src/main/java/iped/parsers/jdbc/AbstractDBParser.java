@@ -114,11 +114,11 @@ public abstract class AbstractDBParser extends AbstractParser {
             xHandler = new XHTMLContentHandler(handler, metadata);
             xHandler.startDocument();
 
-            xHandler.startElement("head"); //$NON-NLS-1$
-            xHandler.startElement("style"); //$NON-NLS-1$
-            xHandler.characters("table {border-collapse: collapse;} table, td, th {border: 1px solid black;}"); //$NON-NLS-1$
-            xHandler.endElement("style"); //$NON-NLS-1$
-            xHandler.endElement("head"); //$NON-NLS-1$
+            xHandler.startElement("head");
+            xHandler.startElement("style");
+            xHandler.characters("table {border-collapse: collapse;} table, td, th {border: 1px solid black;}");
+            xHandler.endElement("style");
+            xHandler.endElement("head");
 
             xHandler.startElement("table");
             xHandler.startElement("theader");
@@ -162,7 +162,7 @@ public abstract class AbstractDBParser extends AbstractParser {
                 reader.closeReader();
             }
         } catch (SQLException e) {
-            throw new TikaException("SQLite parsing exception", e); //$NON-NLS-1$
+            throw new TikaException("SQLite parsing exception", e);
 
         } finally {
             if (xHandler != null)

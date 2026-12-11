@@ -48,7 +48,7 @@ public class ThreemaContact {
     }
 
     public String getTitle() {
-        return "Threema Contact: " + nickName; //$NON-NLS-1$
+        return "Threema Contact: " + nickName;
     }
 
     public byte[] getAvatar() {
@@ -66,7 +66,7 @@ public class ThreemaContact {
         else if (deviceID != null && !deviceID.isBlank())
             return nickName + " (" + deviceID + ")";
 
-        return ""; //$NON-NLS-1$
+        return "";
     }
 
     public boolean isDeleted() {

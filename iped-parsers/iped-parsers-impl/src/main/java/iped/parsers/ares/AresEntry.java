@@ -165,41 +165,41 @@ public class AresEntry {
 
     public String toString() {
         StringBuilder builder = new StringBuilder();
-        builder.append("AresEntry [hash="); //$NON-NLS-1$
+        builder.append("AresEntry [hash=");
         builder.append(hash);
-        builder.append(", title="); //$NON-NLS-1$
+        builder.append(", title=");
         builder.append(title);
-        builder.append(", artist="); //$NON-NLS-1$
+        builder.append(", artist=");
         builder.append(artist);
-        builder.append(", album="); //$NON-NLS-1$
+        builder.append(", album=");
         builder.append(album);
-        builder.append(", category="); //$NON-NLS-1$
+        builder.append(", category=");
         builder.append(category);
-        builder.append(", year="); //$NON-NLS-1$
+        builder.append(", year=");
         builder.append(year);
-        builder.append(", language="); //$NON-NLS-1$
+        builder.append(", language=");
         builder.append(language);
-        builder.append(", url="); //$NON-NLS-1$
+        builder.append(", url=");
         builder.append(url);
-        builder.append(", comment="); //$NON-NLS-1$
+        builder.append(", comment=");
         builder.append(comment);
-        builder.append(", path="); //$NON-NLS-1$
+        builder.append(", path=");
         builder.append(path);
-        builder.append(", vdInfo="); //$NON-NLS-1$
+        builder.append(", vdInfo=");
         builder.append(vdInfo);
-        builder.append(", hashOfPHash="); //$NON-NLS-1$
+        builder.append(", hashOfPHash=");
         builder.append(hashOfPHash);
-        builder.append(", mimeType="); //$NON-NLS-1$
+        builder.append(", mimeType=");
         builder.append(mimeType);
-        builder.append(", fileSize="); //$NON-NLS-1$
+        builder.append(", fileSize=");
         builder.append(fileSize);
-        builder.append(", date="); //$NON-NLS-1$
+        builder.append(", date=");
         builder.append(date);
-        builder.append(", shared="); //$NON-NLS-1$
+        builder.append(", shared=");
         builder.append(shared);
-        builder.append(", corrupted="); //$NON-NLS-1$
+        builder.append(", corrupted=");
         builder.append(corrupted);
-        builder.append("]"); //$NON-NLS-1$
+        builder.append("]");
         return builder.toString();
     }
 }

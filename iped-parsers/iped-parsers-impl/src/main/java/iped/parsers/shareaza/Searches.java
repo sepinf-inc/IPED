@@ -30,7 +30,7 @@ class Searches extends ShareazaEntity {
     private final List<SearchWnd> searchWindows = new ArrayList<>();
 
     public Searches() {
-        super("SEARCHES"); //$NON-NLS-1$
+        super("SEARCHES");
     }
 
     @Override

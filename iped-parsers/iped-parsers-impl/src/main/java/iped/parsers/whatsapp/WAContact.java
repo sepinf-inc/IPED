@@ -133,7 +133,7 @@ public class WAContact {
     }
 
     public String getTitle() {
-        return "WhatsApp Contact: " + getName(); //$NON-NLS-1$
+        return "WhatsApp Contact: " + getName();
     }
 
     public byte[] getAvatar() {
@@ -148,7 +148,7 @@ public class WAContact {
         if (id == null || id.isBlank()) {
             return "";
         }
-        return id.strip() + (!suffix.isBlank() ? "@" + suffix.strip() : ""); //$NON-NLS-1$
+        return id.strip() + (!suffix.isBlank() ? "@" + suffix.strip() : "");
     }
 
     public String getAvatarPath() {

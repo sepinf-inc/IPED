@@ -29,7 +29,7 @@ class XMLAttribute extends ShareazaEntity {
     private String value;
 
     public XMLAttribute() {
-        super("XMLAttribute"); //$NON-NLS-1$
+        super("XMLAttribute");
     }
 
     public String getName() {

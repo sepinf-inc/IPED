@@ -70,7 +70,7 @@ public class RegistryKeyParserManager implements RegistryKeyParserFilter {
             }
         });
         ScriptEngineManager manager = new ScriptEngineManager();
-        this.engine = manager.getEngineByExtension("js"); // $NON-NLS-1$
+        this.engine = manager.getEngineByExtension("js");
         if (files != null) {
             for (int i = 0; i < files.length; i++) {
                 try (InputStreamReader reader = new InputStreamReader(new FileInputStream(files[i]), "UTF-8")) {

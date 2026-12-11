@@ -41,7 +41,7 @@ public class LibraryFolders extends ShareazaEntity {
     private Map<Integer, LibraryFile> indexToFile;
 
     public LibraryFolders(Map<Integer, LibraryFile> indexToFile) {
-        super("LIBRARY FOLDERS"); //$NON-NLS-1$
+        super("LIBRARY FOLDERS");
         this.indexToFile = indexToFile;
     }
 

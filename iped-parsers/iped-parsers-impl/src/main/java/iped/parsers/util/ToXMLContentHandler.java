@@ -58,9 +58,9 @@ public class ToXMLContentHandler extends ToTextContentHandler {
             } else if (parent != null) {
                 return parent.getPrefix(uri);
             } else if (uri == null || uri.length() == 0) {
-                return ""; //$NON-NLS-1$
+                return "";
             } else {
-                return ""; //$NON-NLS-1$
+                return "";
                 // throw new SAXException("Namespace " + uri + " not declared");
             }
         }
@@ -68,7 +68,7 @@ public class ToXMLContentHandler extends ToTextContentHandler {
         public String getQName(String uri, String localName) throws SAXException {
             String prefix = getPrefix(uri);
             if (prefix.length() > 0) {
-                return prefix + ":" + localName; //$NON-NLS-1$
+                return prefix + ":" + localName;
             } else {
                 return localName;
             }
@@ -118,9 +118,9 @@ public class ToXMLContentHandler extends ToTextContentHandler {
     @Override
     public void startDocument() throws SAXException {
         if (encoding != null) {
-            write("<?xml version=\"1.0\" encoding=\""); //$NON-NLS-1$
+            write("<?xml version=\"1.0\" encoding=\"");
             write(encoding);
-            write("\"?>\n"); //$NON-NLS-1$
+            write("\"?>\n");
         }
 
         currentElement = null;
@@ -171,7 +171,7 @@ public class ToXMLContentHandler extends ToTextContentHandler {
 
         for (Map.Entry<String, String> entry : namespaces.entrySet()) {
             write(' ');
-            write("xmlns"); //$NON-NLS-1$
+            write("xmlns");
             String prefix = entry.getValue();
             if (prefix.length() > 0) {
                 write(':');
@@ -191,10 +191,10 @@ public class ToXMLContentHandler extends ToTextContentHandler {
     @Override
     public void endElement(String uri, String localName, String qName) throws SAXException {
         if (inStartElement) {
-            write(" />"); //$NON-NLS-1$
+            write(" />");
             inStartElement = false;
         } else {
-            write("</"); //$NON-NLS-1$
+            write("</");
             write(qName);
             write('>');
         }
@@ -290,13 +290,13 @@ public class ToXMLContentHandler extends ToTextContentHandler {
         int pos = from;
         while (pos < to) {
             if (ch[pos] == '<') {
-                from = pos = writeCharsAndEntity(ch, from, pos, "lt"); //$NON-NLS-1$
+                from = pos = writeCharsAndEntity(ch, from, pos, "lt");
             } else if (ch[pos] == '>') {
-                from = pos = writeCharsAndEntity(ch, from, pos, "gt"); //$NON-NLS-1$
+                from = pos = writeCharsAndEntity(ch, from, pos, "gt");
             } else if (ch[pos] == '&') {
-                from = pos = writeCharsAndEntity(ch, from, pos, "amp"); //$NON-NLS-1$
+                from = pos = writeCharsAndEntity(ch, from, pos, "amp");
             } else if (attribute && ch[pos] == '"') {
-                from = pos = writeCharsAndEntity(ch, from, pos, "quot"); //$NON-NLS-1$
+                from = pos = writeCharsAndEntity(ch, from, pos, "quot");
             } else {
                 pos++;
             }

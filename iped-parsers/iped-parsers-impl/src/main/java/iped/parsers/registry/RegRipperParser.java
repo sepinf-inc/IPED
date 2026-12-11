@@ -59,14 +59,14 @@ public class RegRipperParser extends AbstractParser {
 
     private static Set<MediaType> SUPPORTED_TYPES = null;
     private static String[] cmd;
-    private static String TOOL_NAME = "rip"; //$NON-NLS-1$
+    private static String TOOL_NAME = "rip";
     private static boolean tested = false;
-    private static Charset charset = Charset.forName("UTF-8"); //$NON-NLS-1$
+    private static Charset charset = Charset.forName("UTF-8");
 
     private RawStringParser rawParser = new RawStringParser();
 
-    public static final String TOOL_PATH_PROP = TOOL_NAME + ".path"; //$NON-NLS-1$
-    private String TOOL_PATH = System.getProperty(TOOL_PATH_PROP, ""); //$NON-NLS-1$
+    public static final String TOOL_PATH_PROP = TOOL_NAME + ".path";
+    private String TOOL_PATH = System.getProperty(TOOL_PATH_PROP, "");
 
     @Override
     public Set<MediaType> getSupportedTypes(ParseContext context) {
@@ -77,8 +77,8 @@ public class RegRipperParser extends AbstractParser {
             if (!tested) {
                 try {
                     cmd = new String[] { TOOL_PATH + TOOL_NAME };
-                    if (!System.getProperty("os.name").toLowerCase().startsWith("windows")) //$NON-NLS-1$ //$NON-NLS-2$
-                        cmd = new String[] { "perl", "-I", ".", TOOL_NAME + ".pl" }; //$NON-NLS-1$ //$NON-NLS-2$
+                    if (!System.getProperty("os.name").toLowerCase().startsWith("windows"))
+                        cmd = new String[] { "perl", "-I", ".", TOOL_NAME + ".pl" };
 
                     ProcessBuilder pb = new ProcessBuilder(cmd);
                     if (!TOOL_PATH.isEmpty()) {
@@ -89,15 +89,15 @@ public class RegRipperParser extends AbstractParser {
                     if (p.exitValue() != 0)
                         throw new Exception("Rip exit value = " + p.exitValue());
 
-                    SUPPORTED_TYPES = Collections.singleton(MediaType.application("x-windows-registry")); //$NON-NLS-1$
+                    SUPPORTED_TYPES = Collections.singleton(MediaType.application("x-windows-registry"));
 
                 } catch (Exception e) {
                     StringBuilder sb = new StringBuilder();
                     for (String s : cmd)
                         sb.append(s).append(" ");
-                    String msg = "Error testing rip (RegRipper): registry reports will NOT be created." //$NON-NLS-1$
-                            + " Command line: " + sb.toString() //$NON-NLS-1$
-                            + " Check if perl module 'Parse::Win32Registry' is installed."; //$NON-NLS-1$
+                    String msg = "Error testing rip (RegRipper): registry reports will NOT be created."
+                            + " Command line: " + sb.toString()
+                            + " Check if perl module 'Parse::Win32Registry' is installed.";
                     // are we in analysis app?
                     if (System.getProperty("iped.javaVersionChecked") != null)
                         LOGGER.warn(msg);
@@ -226,7 +226,7 @@ public class RegRipperParser extends AbstractParser {
 
         } catch (InterruptedException e) {
             p.destroyForcibly();
-            throw new TikaException(this.getClass().getSimpleName() + " interrupted", e); //$NON-NLS-1$
+            throw new TikaException(this.getClass().getSimpleName() + " interrupted", e);
 
         } finally {
             os.close();
@@ -240,7 +240,7 @@ public class RegRipperParser extends AbstractParser {
         
         Metadata reportMetadata = new Metadata();
         reportMetadata.set(TikaCoreProperties.RESOURCE_NAME_KEY, reportName);
-        reportMetadata.set(StandardParser.INDEXER_CONTENT_TYPE, "application/x-windows-registry-report"); //$NON-NLS-1$
+        reportMetadata.set(StandardParser.INDEXER_CONTENT_TYPE, "application/x-windows-registry-report");
         reportMetadata.set(ExtraProperties.DECODED_DATA, Boolean.TRUE.toString());
 
         if (reportName.contains("SYSTEM_OS")) {
@@ -281,16 +281,16 @@ public class RegRipperParser extends AbstractParser {
         }
         File html = tmp.createTemporaryFile();
         try (OutputStreamWriter writer = new OutputStreamWriter(new FileOutputStream(html), charset);) {
-            writer.write("<html>"); //$NON-NLS-1$
-            writer.write("<head>"); //$NON-NLS-1$
-            writer.write("<meta http-equiv=\"content-type\" content=\"text/html; charset=" + charset + "\" />"); //$NON-NLS-1$ //$NON-NLS-2$
-            writer.write("</head>"); //$NON-NLS-1$
-            writer.write("<body>"); //$NON-NLS-1$
-            writer.write("<pre>"); //$NON-NLS-1$
+            writer.write("<html>");
+            writer.write("<head>");
+            writer.write("<meta http-equiv=\"content-type\" content=\"text/html; charset=" + charset + "\" />");
+            writer.write("</head>");
+            writer.write("<body>");
+            writer.write("<pre>");
             writer.write(SimpleHTMLEncoder.htmlEncode(content.strip()));
-            writer.write("</pre>"); //$NON-NLS-1$
-            writer.write("</body>"); //$NON-NLS-1$
-            writer.write("</html>"); //$NON-NLS-1$
+            writer.write("</pre>");
+            writer.write("</body>");
+            writer.write("</html>");
         }
 
         return html;
@@ -331,7 +331,7 @@ public class RegRipperParser extends AbstractParser {
 
             if (msg.progress == true && handler != null)
                 try {
-                    handler.characters(" ".toCharArray(), 0, 1); //$NON-NLS-1$
+                    handler.characters(" ".toCharArray(), 0, 1);
                     // System.out.println("progress");
                 } catch (SAXException e) {
                 }

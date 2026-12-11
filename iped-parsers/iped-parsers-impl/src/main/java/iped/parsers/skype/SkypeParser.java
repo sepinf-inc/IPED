@@ -52,9 +52,9 @@ public class SkypeParser extends AbstractParser {
      */
     private static final long serialVersionUID = 1L;
 
-    public static final String SKYPE = "Skype"; //$NON-NLS-1$
-    public static final MediaType SKYPE_MIME = MediaType.application("sqlite-skype"); //$NON-NLS-1$
-    public static final MediaType SKYPE_MIME_V12 = MediaType.application("sqlite-skype-v12"); //$NON-NLS-1$
+    public static final String SKYPE = "Skype";
+    public static final MediaType SKYPE_MIME = MediaType.application("sqlite-skype");
+    public static final MediaType SKYPE_MIME_V12 = MediaType.application("sqlite-skype-v12");
     private static final Set<MediaType> SUPPORTED_TYPES = new HashSet<MediaType>();
 
     static {
@@ -69,12 +69,12 @@ public class SkypeParser extends AbstractParser {
         return SUPPORTED_TYPES;
     }
 
-    public static final String CONTACT_MIME_TYPE = "contact/x-skype-contact"; //$NON-NLS-1$
-    public static final String ACCOUNT_MIME_TYPE = "contact/x-skype-account"; //$NON-NLS-1$
-    public static final String MESSAGE_MIME_TYPE = "message/x-skype-message"; //$NON-NLS-1$
-    public static final String ATTACHMENT_MIME_TYPE = "message/x-skype-attachment"; //$NON-NLS-1$
-    public static final String FILETRANSFER_MIME_TYPE = "message/x-skype-filetransfer"; //$NON-NLS-1$
-    public static final String CONVERSATION_MIME_TYPE = "application/x-skype-conversation"; //$NON-NLS-1$
+    public static final String CONTACT_MIME_TYPE = "contact/x-skype-contact";
+    public static final String ACCOUNT_MIME_TYPE = "contact/x-skype-account";
+    public static final String MESSAGE_MIME_TYPE = "message/x-skype-message";
+    public static final String ATTACHMENT_MIME_TYPE = "message/x-skype-attachment";
+    public static final String FILETRANSFER_MIME_TYPE = "message/x-skype-filetransfer";
+    public static final String CONVERSATION_MIME_TYPE = "application/x-skype-conversation";
 
     private boolean extractMessages = true;
 
@@ -94,7 +94,7 @@ public class SkypeParser extends AbstractParser {
 
         IItemSearcher searcher = context.get(IItemSearcher.class);
 
-        String filePath = ""; //$NON-NLS-1$
+        String filePath = "";
         ItemInfo itemInfo = context.get(ItemInfo.class);
         if (itemInfo != null)
             filePath = itemInfo.getPath();
@@ -252,7 +252,7 @@ public class SkypeParser extends AbstractParser {
                             if (sm.getAnexoUri() != null && sm.getAnexoUri().getCacheFile() != null) {
                                 IItemReader item = sm.getAnexoUri().getCacheFile();
                                 String referenceQuery = BasicProps.HASH + ":" + item.getHash();
-                                meta.set(ExtraProperties.LINKED_ITEMS, referenceQuery); // $NON-NLS-1$
+                                meta.set(ExtraProperties.LINKED_ITEMS, referenceQuery);
                                 meta.set(StandardParser.INDEXER_CONTENT_TYPE, ATTACHMENT_MIME_TYPE);
                                 List<String> hashSets = ChildPornHashLookup.lookupHash(item.getHash());
                                 if (!hashSets.isEmpty()) {
@@ -362,7 +362,7 @@ public class SkypeParser extends AbstractParser {
             }
 
         } catch (Exception e) {
-            throw new TikaException("SkypeParserException Exception", e); //$NON-NLS-1$
+            throw new TikaException("SkypeParserException Exception", e);
 
         } finally {
             IOUtil.closeQuietly(sqlite);
@@ -390,9 +390,9 @@ public class SkypeParser extends AbstractParser {
         SkypeUser contact = contactMap.get(skypeName);
         if (contact != null && contact.getSkypeName() != null
                 && !contact.getSkypeName().equals(contact.getBestName())) {
-            return contact.getBestName() + " (" + contact.getSkypeName() + ")"; //$NON-NLS-1$ //$NON-NLS-2$
+            return contact.getBestName() + " (" + contact.getSkypeName() + ")";
         } else if (contact != null && !skypeName.equals(contact.getBestName())) {
-            return contact.getBestName() + " (" + skypeName + ")"; //$NON-NLS-1$ //$NON-NLS-2$
+            return contact.getBestName() + " (" + skypeName + ")";
         } else {
             return skypeName;
         }
@@ -413,19 +413,19 @@ public class SkypeParser extends AbstractParser {
     }
 
     private String getItemQuery(SkypeFileTransfer c, IItemSearcher searcher) {
-        String sizeQuery = BasicProps.LENGTH + ":" + c.getFileSize(); //$NON-NLS-1$
+        String sizeQuery = BasicProps.LENGTH + ":" + c.getFileSize();
         if (c.getFilePath() != null && !c.getFilePath().trim().isEmpty()) {
-            String path = c.getFilePath().replace("\\", "/"); //$NON-NLS-1$ //$NON-NLS-2$
+            String path = c.getFilePath().replace("\\", "/");
             if (path.indexOf(':') == 1)
                 path = path.substring(3);
             if (searcher != null)
                 path = searcher.escapeQuery(path);
-            String query = sizeQuery + " && " + BasicProps.PATH + ":\"" + path + "\""; //$NON-NLS-1$//$NON-NLS-2$ //$NON-NLS-3$
+            String query = sizeQuery + " && " + BasicProps.PATH + ":\"" + path + "\"";
             if (!searcher.search(query).isEmpty())
                 return query;
         }
         String name = searcher != null ? searcher.escapeQuery(c.getFilename()) : c.getFilename();
-        return sizeQuery + " && " + BasicProps.NAME + ":\"" + name + "\""; //$NON-NLS-1$//$NON-NLS-2$ //$NON-NLS-3$
+        return sizeQuery + " && " + BasicProps.NAME + ":\"" + name + "\"";
     }
 
     private IItemReader getItem(String query, IItemSearcher searcher) {

@@ -79,12 +79,12 @@ public class DiscordHTMLReport {
             out.println("<HEAD>");
             out.println(" <meta http-equiv=\"Content-Type\" content=\"text/html; charset=UTF-8\" />\n");
             out.println("<style>" + CSS + "</style>");
-            out.println("<script>"); //$NON-NLS-1$
+            out.println("<script>");
             out.println(ChatUtil.readResourceAsString("js/chat.js"));
-            out.println("</script>"); //$NON-NLS-1$
+            out.println("</script>");
             // out.println("<script
             // src=\"https://unpkg.com/@lottiefiles/lottie-player@latest/dist/lottie-player.js\"
-            // crossorigin=\"\"></script>"); //$NON-NLS-1$
+            // crossorigin=\"\"></script>");
             out.println("<script>\n" + lottiejs + "\n</script>");
 
             out.println("</HEAD>");
@@ -237,7 +237,7 @@ public class DiscordHTMLReport {
                         byte[] thumb = item.getThumb();
                         String href = iped.parsers.util.Util.getReportHref(item);
 
-                        out.println("       <a onclick=\"app.open('hash:" + att.getMediaHash() + "')\" href=\"" + format(href) + "\">"); //$NON-NLS-1$ //$NON-NLS-2$
+                        out.println("       <a onclick=\"app.open('hash:" + att.getMediaHash() + "')\" href=\"" + format(href) + "\">");
                         out.println("       " + format(att.getFilename()) + "<BR/>");
 
                         if (!item.getMediaType().toString().startsWith("video/") && !item.getMediaType().toString().startsWith("audio/")) {
@@ -251,15 +251,15 @@ public class DiscordHTMLReport {
                         }
 
                         if (item.getMediaType().toString().startsWith("audio/")) {
-                            out.println("<div class=\"audioImg iped-audio\" " //$NON-NLS-1$
-                                    + " title=\"Audio\" " + "data-src1=\"" + format(exportPath) + "\" " + "data-src2=\"" //$NON-NLS-4$
+                            out.println("<div class=\"audioImg iped-audio\" "
+                                    + " title=\"Audio\" " + "data-src1=\"" + format(exportPath) + "\" " + "data-src2=\""
                                     + format(source) + "\"></div>");
                         }
                         if (item.getMediaType().toString().startsWith("video/")) {
                             if (thumb != null) {
                                 out.println("<img class=\"thumb iped-video\" src=\"" + "data:image/jpg;base64," + ChatUtil.encodeBase64(thumb) + "\"" + " data-src1=\"" + format(exportPath) + "\"" + " data-src2=\""
-                                        + format(source) + "\"" //$NON-NLS-1$
-                                        + " title=\"" + att.getFilename() //$NON-NLS-1$
+                                        + format(source) + "\""
+                                        + " title=\"" + att.getFilename()
                                         + "\"/>");
                             } else {
                                 out.println("<div class=\"videoImg iped-video\" title=\"Video\"" + " data-src1=\"" + format(exportPath) + "\"" + " data-src2=\"" + format(source) + "\"></div>");
@@ -338,7 +338,7 @@ public class DiscordHTMLReport {
 
     private static final String format(String s) {
         if (s == null || s.trim().isEmpty())
-            return ""; //$NON-NLS-1$
+            return "";
         else
             return SimpleHTMLEncoder.htmlEncode(s.trim());
 

@@ -50,11 +50,11 @@ public class KeystoreParser extends AbstractParser {
 	public static final MediaType PKCS12_MIME = MediaType.application("x-pkcs12");
     public static final MediaType JAVA_KEYSTORE = MediaType.application("x-java-keystore");
     private static final Set<MediaType> SUPPORTED_TYPES = new HashSet<>(Arrays.asList(PKCS12_MIME, JAVA_KEYSTORE));
-    public static final Property PRIVATEKEY = Property.internalText("certificate:privatekey"); //$NON-NLS-1$
+    public static final Property PRIVATEKEY = Property.internalText("certificate:privatekey");
 
     static String DEFAULT_JKS_KEYSTORE_PASSWORD = "changeit";
     static List<String> passwordList = null;
-    public static final Property PASSWORD = Property.internalText("keystore:password"); //$NON-NLS-1$
+    public static final Property PASSWORD = Property.internalText("keystore:password");
 
     @Override
     public Set<MediaType> getSupportedTypes(ParseContext arg0) {

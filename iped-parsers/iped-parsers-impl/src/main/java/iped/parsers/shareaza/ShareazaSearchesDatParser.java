@@ -43,8 +43,8 @@ public class ShareazaSearchesDatParser extends AbstractParser {
 
     private static final long serialVersionUID = -6775874100144141162L;
     private static final Set<MediaType> SUPPORTED_TYPES = Collections
-            .singleton(MediaType.application("x-shareaza-searches-dat")); //$NON-NLS-1$
-    public static final String SEARCH_DAT_MIME_TYPE = "application/x-shareaza-searches-dat"; //$NON-NLS-1$
+            .singleton(MediaType.application("x-shareaza-searches-dat"));
+    public static final String SEARCH_DAT_MIME_TYPE = "application/x-shareaza-searches-dat";
 
     @Override
     public Set<MediaType> getSupportedTypes(ParseContext arg0) {
@@ -66,19 +66,19 @@ public class ShareazaSearchesDatParser extends AbstractParser {
         XHTMLContentHandler xhtml = new XHTMLContentHandler(handler, metadata);
         xhtml.startDocument();
 
-        xhtml.startElement("head"); //$NON-NLS-1$
-        xhtml.startElement("title"); //$NON-NLS-1$
-        xhtml.characters("Shareaza Search.dat"); //$NON-NLS-1$
-        xhtml.endElement("title"); //$NON-NLS-1$
-        xhtml.endElement("head"); //$NON-NLS-1$
+        xhtml.startElement("head");
+        xhtml.startElement("title");
+        xhtml.characters("Shareaza Search.dat");
+        xhtml.endElement("title");
+        xhtml.endElement("head");
         xhtml.newline();
 
-        xhtml.startElement("body"); //$NON-NLS-1$
-        xhtml.startElement("pre"); //$NON-NLS-1$
+        xhtml.startElement("body");
+        xhtml.startElement("pre");
         searches.write(out);
-        xhtml.characters(new String(out.getBytes(), "UTF-8")); //$NON-NLS-1$
-        xhtml.endElement("pre"); //$NON-NLS-1$
-        xhtml.endElement("body"); //$NON-NLS-1$
+        xhtml.characters(new String(out.getBytes(), "UTF-8"));
+        xhtml.endElement("pre");
+        xhtml.endElement("body");
         xhtml.endDocument();
 
     }

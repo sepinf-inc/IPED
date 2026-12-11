@@ -35,7 +35,7 @@ class LibraryMaps extends ShareazaEntity {
     private long pathMapCount;
 
     public LibraryMaps() {
-        super("LIBRARY MAPS"); //$NON-NLS-1$
+        super("LIBRARY MAPS");
     }
 
     @Override
@@ -62,10 +62,10 @@ class LibraryMaps extends ShareazaEntity {
 
     @Override
     protected void writeImpl(ShareazaOutputGenerator f) {
-        f.out("Next Index: " + nextIndex); //$NON-NLS-1$
-        f.out("Index Map Count: " + indexMapCount); //$NON-NLS-1$
-        f.out("Name Map Count: " + nameMapCount); //$NON-NLS-1$
-        f.out("Path Map Count: " + pathMapCount); //$NON-NLS-1$
+        f.out("Next Index: " + nextIndex);
+        f.out("Index Map Count: " + indexMapCount);
+        f.out("Name Map Count: " + nameMapCount);
+        f.out("Path Map Count: " + pathMapCount);
         for (LibraryFile file : libraryFiles) {
             file.write(f);
         }

@@ -177,11 +177,11 @@ public abstract class ExtractorAndroidNew extends Extractor {
             try (ResultSet rs = stmt.executeQuery(SELECT_CHATS)) {
 
                 while (rs.next()) {
-                    String contactId = rs.getString("contact"); //$NON-NLS-1$
+                    String contactId = rs.getString("contact");
                     WAContact remote = contacts.getContact(contactId);
                     Chat c = new Chat(remote);
                     c.setId(rs.getLong("id"));
-                    c.setSubject(ChatUtil.getUTF8String(rs, "subject")); //$NON-NLS-1$
+                    c.setSubject(ChatUtil.getUTF8String(rs, "subject"));
                     if (contactId.endsWith(WAContact.waGroupSuffix)) {
                         c.setGroupChat(true);
                     } else if (contactId.endsWith(WAContact.waNewsletterSuffix)) {
@@ -571,8 +571,8 @@ public abstract class ExtractorAndroidNew extends Extractor {
                 Message m = new Message();
                 if (account != null)
                     m.setLocalResource(account.getId());
-                int type = rs.getInt("messageType"); //$NON-NLS-1$
-                int status = rs.getInt("status"); //$NON-NLS-1$
+                int type = rs.getInt("messageType");
+                int status = rs.getInt("status");
                 Integer edit_version;
                 try {
                     edit_version = Integer.parseInt(SQLite3DBParser.getStringIfExists(rs, "edit_version"));
@@ -580,9 +580,9 @@ public abstract class ExtractorAndroidNew extends Extractor {
                     edit_version = null;
                 }
 
-                long media_size = rs.getLong("mediaSize"); //$NON-NLS-1$
+                long media_size = rs.getLong("mediaSize");
 
-                m.setId(rs.getLong("id")); //$NON-NLS-1$
+                m.setId(rs.getLong("id"));
                 String remoteResource = rs.getString("remoteResource");
                 if (remoteResource == null || remoteResource.isEmpty() || (!c.isGroupOrChannelChat() && !c.isBroadcast())) {
                     remoteResource = c.getRemote().getFullId();
@@ -594,23 +594,23 @@ public abstract class ExtractorAndroidNew extends Extractor {
                         remoteResource = id;
                     }
                 }
-                m.setRemoteResource(remoteResource); // $NON-NLS-1$
-                m.setStatus(status); // $NON-NLS-1$
-                m.setData(ChatUtil.getUTF8String(rs, "text_data")); //$NON-NLS-1$
-                String caption = rs.getString("mediaCaption"); //$NON-NLS-1$
+                m.setRemoteResource(remoteResource);
+                m.setStatus(status);
+                m.setData(ChatUtil.getUTF8String(rs, "text_data"));
+                String caption = rs.getString("mediaCaption");
                 if (caption == null || caption.isBlank()) {
                     caption = m.getData();
                 }
-                m.setFromMe(rs.getInt("fromMe") == 1 && type != 7); //$NON-NLS-1$
-                m.setTimeStamp(new Date(rs.getLong("timestamp"))); //$NON-NLS-1$
-                m.setUrl(rs.getString("mediaUrl")); //$NON-NLS-1$
-                m.setMediaMime(rs.getString("mediaMime")); //$NON-NLS-1$
-                m.setMediaName(rs.getString("mediaName")); //$NON-NLS-1$
-                m.setMediaCaption(caption); // $NON-NLS-1$
-                m.setMediaHash(rs.getString("mediaHash"), true); //$NON-NLS-1$
+                m.setFromMe(rs.getInt("fromMe") == 1 && type != 7);
+                m.setTimeStamp(new Date(rs.getLong("timestamp")));
+                m.setUrl(rs.getString("mediaUrl"));
+                m.setMediaMime(rs.getString("mediaMime"));
+                m.setMediaName(rs.getString("mediaName"));
+                m.setMediaCaption(caption);
+                m.setMediaHash(rs.getString("mediaHash"), true);
                 m.setMediaSize(media_size);
-                m.setLatitude(rs.getDouble("latitude")); //$NON-NLS-1$
-                m.setLongitude(rs.getDouble("longitude")); //$NON-NLS-1$
+                m.setLatitude(rs.getDouble("latitude"));
+                m.setLongitude(rs.getDouble("longitude"));
 
                 int actionType = rs.getInt("actionType");
                 m.setMessageType(decodeMessageType(type, status, edit_version, caption, actionType,
@@ -630,7 +630,7 @@ public abstract class ExtractorAndroidNew extends Extractor {
                     }
                 }
 
-                m.setDuration(rs.getInt("media_duration")); //$NON-NLS-1$
+                m.setDuration(rs.getInt("media_duration"));
                 if (m.getMessageType() == CONTACT_MESSAGE) {
                     m.setVcards(Arrays.asList(new String[] { ChatUtil.getUTF8String(rs, "vcard") }));
                 }
@@ -910,7 +910,7 @@ public abstract class ExtractorAndroidNew extends Extractor {
             }
         }
         if (recovered > 0) {
-            logger.info("Recovered " + recovered + " deleted messages from database " + itemPath); //$NON-NLS-2$
+            logger.info("Recovered " + recovered + " deleted messages from database " + itemPath);
         }
         if (withoutChat > 0) {
             logger.info(withoutChat + " recovered deleted messages ignored (chat not found) in database " + itemPath);
@@ -1045,27 +1045,27 @@ public abstract class ExtractorAndroidNew extends Extractor {
                 Message m = new Message();
                 if (account != null)
                     m.setLocalResource(account.getId());
-                int type = rs.getInt("messageType"); //$NON-NLS-1$
-                long media_size = rs.getLong("mediaSize"); //$NON-NLS-1$
+                int type = rs.getInt("messageType");
+                long media_size = rs.getLong("mediaSize");
 
-                m.setId(rs.getLong("id")); //$NON-NLS-1$
-                m.setRemoteResource(rs.getString("remoteResource")); // $NON-NLS-1$
-                m.setData(ChatUtil.getUTF8String(rs, "text_data")); //$NON-NLS-1$
-                String caption = rs.getString("mediaCaption"); //$NON-NLS-1$
+                m.setId(rs.getLong("id"));
+                m.setRemoteResource(rs.getString("remoteResource"));
+                m.setData(ChatUtil.getUTF8String(rs, "text_data"));
+                String caption = rs.getString("mediaCaption");
                 if (caption == null || caption.isBlank()) {
                     caption = m.getData();
                 }
-                m.setFromMe(rs.getInt("fromMe") == 1); //$NON-NLS-1$
-                m.setTimeStamp(new Date(rs.getLong("timestamp"))); //$NON-NLS-1$
-                m.setUrl(rs.getString("mediaUrl")); //$NON-NLS-1$
-                m.setMediaMime(rs.getString("mediaMime")); //$NON-NLS-1$
-                m.setMediaName(rs.getString("mediaName")); //$NON-NLS-1$
-                m.setMediaHash(rs.getString("mediaHash"), true); //$NON-NLS-1$
+                m.setFromMe(rs.getInt("fromMe") == 1);
+                m.setTimeStamp(new Date(rs.getLong("timestamp")));
+                m.setUrl(rs.getString("mediaUrl"));
+                m.setMediaMime(rs.getString("mediaMime"));
+                m.setMediaName(rs.getString("mediaName"));
+                m.setMediaHash(rs.getString("mediaHash"), true);
                 m.setMediaSize(media_size);
-                m.setLatitude(rs.getDouble("latitude")); //$NON-NLS-1$
-                m.setLongitude(rs.getDouble("longitude")); //$NON-NLS-1$
+                m.setLatitude(rs.getDouble("latitude"));
+                m.setLongitude(rs.getDouble("longitude"));
                 m.setMessageType(decodeMessageType(type, -1, -1, caption, -1, -1, -1, m.getMediaMime()));
-                m.setDuration(rs.getInt("media_duration")); //$NON-NLS-1$
+                m.setDuration(rs.getInt("media_duration"));
                 if (m.getMessageType() == CONTACT_MESSAGE) {
                     m.setVcards(Arrays.asList(new String[] { ChatUtil.getUTF8String(rs, "vcard") }));
                 }
@@ -1349,9 +1349,9 @@ public abstract class ExtractorAndroidNew extends Extractor {
             case 8:
                 result = CALL_MESSAGE;
                 if (caption != null) {
-                    if (caption.equals("video")) { //$NON-NLS-1$
+                    if (caption.equals("video")) {
                         result = VIDEO_CALL;
-                    } else if (caption.equals("audio")) { //$NON-NLS-1$
+                    } else if (caption.equals("audio")) {
                         result = VOICE_CALL;
                     }
                 }
@@ -1362,9 +1362,9 @@ public abstract class ExtractorAndroidNew extends Extractor {
             case 10:
                 result = CALL_MESSAGE;
                 if (caption != null) {
-                    if (caption.equals("video")) { //$NON-NLS-1$
+                    if (caption.equals("video")) {
                         result = MISSED_VIDEO_CALL;
-                    } else if (caption.equals("audio")) { //$NON-NLS-1$
+                    } else if (caption.equals("audio")) {
                         result = MISSED_VOICE_CALL;
                     }
                 }

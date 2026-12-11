@@ -21,11 +21,11 @@ public abstract class WAContactsExtractorIOS extends WAContactsExtractor {
     
     private static Logger logger = LoggerFactory.getLogger(WAContactsExtractorIOS.class);
 
-    private static final String SELECT_CONTACT_NAMES = "SELECT * FROM ZWAADDRESSBOOKCONTACT WHERE ZWHATSAPPID IS NOT NULL"; //$NON-NLS-1$
+    private static final String SELECT_CONTACT_NAMES = "SELECT * FROM ZWAADDRESSBOOKCONTACT WHERE ZWHATSAPPID IS NOT NULL";
 
-    private static final String SELECT_CONTACT_NAMES_1 = "SELECT * FROM ZWAPHONE " //$NON-NLS-1$
-            + "LEFT JOIN ZWACONTACT ON ZWAPHONE.ZCONTACT = ZWACONTACT.Z_PK " //$NON-NLS-1$
-            + "LEFT JOIN ZWASTATUS ON ZWAPHONE.Z_PK = ZWASTATUS.ZPHONE"; //$NON-NLS-1$
+    private static final String SELECT_CONTACT_NAMES_1 = "SELECT * FROM ZWAPHONE "
+            + "LEFT JOIN ZWACONTACT ON ZWAPHONE.ZCONTACT = ZWACONTACT.Z_PK "
+            + "LEFT JOIN ZWASTATUS ON ZWAPHONE.Z_PK = ZWASTATUS.ZPHONE";
 
     public WAContactsExtractorIOS(File database, WAContactsDirectory directory, boolean recoverDeletedRecords) {
         super(database, directory, recoverDeletedRecords);
@@ -41,9 +41,9 @@ public abstract class WAContactsExtractorIOS extends WAContactsExtractor {
         if (recoverDeletedRecords) {
             try {
                 SQLiteUndelete undelete = new SQLiteUndelete(databaseFile.toPath());
-                undelete.addTableToRecover("ZWAADDRESSBOOKCONTACT"); //$NON-NLS-1$
-                undelete.addRecordValidator("ZWAADDRESSBOOKCONTACT", new WAIOSContactValidator()); //$NON-NLS-1$
-                undeletedContactsTable = undelete.undeleteData().get("ZWAADDRESSBOOKCONTACT"); //$NON-NLS-1$
+                undelete.addTableToRecover("ZWAADDRESSBOOKCONTACT");
+                undelete.addRecordValidator("ZWAADDRESSBOOKCONTACT", new WAIOSContactValidator());
+                undeletedContactsTable = undelete.undeleteData().get("ZWAADDRESSBOOKCONTACT");
             } catch (Exception e) {
                 logger.warn("Error recovering deleted records from IOS WhatsApp Contacts Database", e);
             }
@@ -65,16 +65,16 @@ public abstract class WAContactsExtractorIOS extends WAContactsExtractor {
                     id += WAContact.waSuffix;
                 }
                 WAContact c = directory.getContact(id);
-                c.setWaName(getString(rs, "ZHIGHLIGHTEDNAME")); //$NON-NLS-1$
-                c.setDisplayName(getString(rs, "ZFULLNAME")); //$NON-NLS-1$
-                c.setNickName(getString(rs, "ZNICKNAME")); //$NON-NLS-1$
-                String given_name = getString(rs, "ZGIVENNAME"); //$NON-NLS-1$
+                c.setWaName(getString(rs, "ZHIGHLIGHTEDNAME"));
+                c.setDisplayName(getString(rs, "ZFULLNAME"));
+                c.setNickName(getString(rs, "ZNICKNAME"));
+                String given_name = getString(rs, "ZGIVENNAME");
                 if (given_name == null)
-                    given_name = getString(rs, "ZFIRSTNAME"); //$NON-NLS-1$
+                    given_name = getString(rs, "ZFIRSTNAME");
                 c.setGivenName(given_name);
-                String status = getString(rs, "ZABOUTTEXT"); //$NON-NLS-1$
+                String status = getString(rs, "ZABOUTTEXT");
                 if (status == null)
-                    status = getString(rs, "ZTEXT"); //$NON-NLS-1$
+                    status = getString(rs, "ZTEXT");
                 c.setStatus(status);
             }
 

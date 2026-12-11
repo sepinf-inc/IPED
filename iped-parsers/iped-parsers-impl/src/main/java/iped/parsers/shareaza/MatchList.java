@@ -47,14 +47,14 @@ class MatchList extends ShareazaEntity {
     private int nFiles;
 
     public MatchList() {
-        super("MATCH LIST"); //$NON-NLS-1$
+        super("MATCH LIST");
     }
 
     @Override
     public void read(MFCParser ar) throws IOException {
         int version = ar.readInt();
         if (version < 8) {
-            throw new IOException("Unsupported version"); //$NON-NLS-1$
+            throw new IOException("Unsupported version");
         }
         sFilter = ar.readString();
         filterBusy = ar.readBool();
@@ -93,17 +93,17 @@ class MatchList extends ShareazaEntity {
 
     @Override
     protected void writeImpl(ShareazaOutputGenerator f) {
-        f.out("Filter String: " + sFilter); //$NON-NLS-1$
-        f.out("Filter .. Busy: %s, Push: %s, Unstable: %s, Reject: %s, Local: %s, Bogus: %s", //$NON-NLS-1$
-                "" + filterBusy, "" + filterPush, "" + filterUnstable, //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-                "" + filterReject, "" + filterLocal, "" + filterBogus); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-        f.out("Filter .. DRM: %s, Adult: %s, Suspicious: %s, RegExp: %s", //$NON-NLS-1$
-                "" + filterDRM, "" + filterAdult, "" + filterSuspicious, "" + bRegExp); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$
-        f.out("Filter .. Min Size: %d, Max Size: %d", filterMinSize, filterMaxSize); //$NON-NLS-1$
-        f.out("Filter Sources: %d", filterSources); //$NON-NLS-1$
-        f.out("Sort Column: %d", sortColumn); //$NON-NLS-1$
-        f.out("Sort Dir: " + sortDir); //$NON-NLS-1$
-        f.out("Files: %d", nFiles); //$NON-NLS-1$
+        f.out("Filter String: " + sFilter);
+        f.out("Filter .. Busy: %s, Push: %s, Unstable: %s, Reject: %s, Local: %s, Bogus: %s",
+                "" + filterBusy, "" + filterPush, "" + filterUnstable,
+                "" + filterReject, "" + filterLocal, "" + filterBogus);
+        f.out("Filter .. DRM: %s, Adult: %s, Suspicious: %s, RegExp: %s",
+                "" + filterDRM, "" + filterAdult, "" + filterSuspicious, "" + bRegExp);
+        f.out("Filter .. Min Size: %d, Max Size: %d", filterMinSize, filterMaxSize);
+        f.out("Filter Sources: %d", filterSources);
+        f.out("Sort Column: %d", sortColumn);
+        f.out("Sort Dir: " + sortDir);
+        f.out("Files: %d", nFiles);
         for (MatchFile file : files) {
             file.write(f);
         }

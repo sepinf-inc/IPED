@@ -35,7 +35,7 @@ class ManagedSearch extends ShareazaEntity {
     private final QuerySearch querySearch = new QuerySearch();
 
     public ManagedSearch() {
-        super("MANAGED SEARCH"); //$NON-NLS-1$
+        super("MANAGED SEARCH");
     }
 
     @Override
@@ -59,13 +59,13 @@ class ManagedSearch extends ShareazaEntity {
 
     @Override
     protected void writeImpl(ShareazaOutputGenerator f) {
-        f.out("Allow G2: " + allowG2); //$NON-NLS-1$
-        f.out("Allow G1: " + allowG1); //$NON-NLS-1$
-        f.out("Allow ED2K: " + allowED2K); //$NON-NLS-1$
-        f.out("Allow DC: " + allowDC); //$NON-NLS-1$
-        f.out("Priority: %d", priority); //$NON-NLS-1$
-        f.out("Active: " + active); //$NON-NLS-1$
-        f.out("Receive: " + receive); //$NON-NLS-1$
+        f.out("Allow G2: " + allowG2);
+        f.out("Allow G1: " + allowG1);
+        f.out("Allow ED2K: " + allowED2K);
+        f.out("Allow DC: " + allowDC);
+        f.out("Priority: %d", priority);
+        f.out("Active: " + active);
+        f.out("Receive: " + receive);
         querySearch.write(f);
     }
 

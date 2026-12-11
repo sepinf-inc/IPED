@@ -24,9 +24,9 @@ public class CryptoAPIBlobParser extends AbstractParser {
     private static final long serialVersionUID = 1L;
 	public static final MediaType CAPI_MIME = MediaType.application("crypto-api-file");
     private static Set<MediaType> SUPPORTED_TYPES = Collections.singleton(CAPI_MIME);
-    public static final String ALIAS = "capi:alias"; //$NON-NLS-1$
-    public static final Property HASPRIVATEKEY = Property.internalBoolean("capi:hasPrivateKey"); //$NON-NLS-1$
-    public static final Property HASPUBLICKEY = Property.internalBoolean("capi:hasPublicKey"); //$NON-NLS-1$
+    public static final String ALIAS = "capi:alias";
+    public static final Property HASPRIVATEKEY = Property.internalBoolean("capi:hasPrivateKey");
+    public static final Property HASPUBLICKEY = Property.internalBoolean("capi:hasPublicKey");
 
     @Override
     public Set<MediaType> getSupportedTypes(ParseContext context) {

@@ -48,10 +48,10 @@ public class LNKShellItem {
 
     public String getStrValues() {
         if (listValues.size() == 0)
-            return ""; //$NON-NLS-1$
+            return "";
         StringBuffer sb = new StringBuffer(listValues.get(0));
         for (int i = 1; i < listValues.size(); i++) {
-            sb.append(", " + listValues.get(i)); //$NON-NLS-1$
+            sb.append(", " + listValues.get(i));
         }
         return sb.toString();
     }

@@ -89,7 +89,7 @@ public class JDBCTableReader {
             results = getTableData();
         }
         if (Thread.currentThread().isInterrupted())
-            throw new InterruptedIOException("Parsing interrupted"); //$NON-NLS-1$
+            throw new InterruptedIOException("Parsing interrupted");
         try {
             if (results == null || !results.next()) {
                 return false;
@@ -99,16 +99,16 @@ public class JDBCTableReader {
         }
         try {
             ResultSetMetaData meta = results.getMetaData();
-            handler.startElement(XHTMLContentHandler.XHTML, "tr", "tr", EMPTY_ATTRIBUTES); //$NON-NLS-1$ //$NON-NLS-2$
+            handler.startElement(XHTMLContentHandler.XHTML, "tr", "tr", EMPTY_ATTRIBUTES);
             for (int i = 1; i <= meta.getColumnCount(); i++) {
-                handler.startElement(XHTMLContentHandler.XHTML, "td", "td", EMPTY_ATTRIBUTES); //$NON-NLS-1$ //$NON-NLS-2$
+                handler.startElement(XHTMLContentHandler.XHTML, "td", "td", EMPTY_ATTRIBUTES);
                 handleCell(meta, i, handler, context);
-                handler.endElement(XHTMLContentHandler.XHTML, "td", "td"); //$NON-NLS-1$ //$NON-NLS-2$
+                handler.endElement(XHTMLContentHandler.XHTML, "td", "td");
             }
-            handler.endElement(XHTMLContentHandler.XHTML, "tr", "tr"); //$NON-NLS-1$ //$NON-NLS-2$
+            handler.endElement(XHTMLContentHandler.XHTML, "tr", "tr");
 
         } catch (Exception e2) {
-            LOGGER.warn("Error reading sqlite row {} from table {}", rows, tableName); //$NON-NLS-1$
+            LOGGER.warn("Error reading sqlite row {} from table {}", rows, tableName);
         }
         rows++;
         return true;
@@ -195,20 +195,20 @@ public class JDBCTableReader {
         Metadata m = new Metadata();
         m.set(Database.TABLE_NAME, tableName);
         m.set(Database.COLUMN_NAME, columnName);
-        m.set(Database.PREFIX + "ROW_NUM", Integer.toString(rowNum)); //$NON-NLS-1$
-        m.set(Database.PREFIX + "IS_CLOB", "true"); //$NON-NLS-1$ //$NON-NLS-2$
-        m.set(Database.PREFIX + "CLOB_LENGTH", Long.toString(clob.length())); //$NON-NLS-1$
-        m.set(Database.PREFIX + "IS_CLOB_TRUNCATED", Boolean.toString(truncated)); //$NON-NLS-1$
-        m.set(Metadata.CONTENT_TYPE, "text/plain; charset=UTF-8"); //$NON-NLS-1$
+        m.set(Database.PREFIX + "ROW_NUM", Integer.toString(rowNum));
+        m.set(Database.PREFIX + "IS_CLOB", "true");
+        m.set(Database.PREFIX + "CLOB_LENGTH", Long.toString(clob.length()));
+        m.set(Database.PREFIX + "IS_CLOB_TRUNCATED", Boolean.toString(truncated));
+        m.set(Metadata.CONTENT_TYPE, "text/plain; charset=UTF-8");
         m.set(Metadata.CONTENT_LENGTH, Integer.toString(readSize));
         // just in case something screwy is going on with the column name
-        String name = FilenameUtils.normalize(FilenameUtils.getName(columnName + "_" + rowNum + ".txt")); //$NON-NLS-1$ //$NON-NLS-2$
+        String name = FilenameUtils.normalize(FilenameUtils.getName(columnName + "_" + rowNum + ".txt"));
         m.set(TikaCoreProperties.RESOURCE_NAME_KEY, name);
         // is there a more efficient way to go from a Reader to an InputStream?
         String s = clob.getSubString(0, readSize);
         // EmbeddedDocumentExtractor ex =
         // AbstractDBParser.getEmbeddedDocumentExtractor(context);
-        ex.parseEmbedded(new ByteArrayInputStream(s.getBytes("UTF-8")), handler, m, false); //$NON-NLS-1$
+        ex.parseEmbedded(new ByteArrayInputStream(s.getBytes("UTF-8")), handler, m, false);
         
         return name;
     }
@@ -245,7 +245,7 @@ public class JDBCTableReader {
                 int MIN_SIZE = 32;
                 if (is.getLength() > MIN_SIZE) {
                     if (context.get(Parser.class) != null || !(ex instanceof ParsingEmbeddedDocumentExtractor)) {
-                        String name = tableName + "_" + columnName + "_" + rowNum + ".data"; //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+                        String name = tableName + "_" + columnName + "_" + rowNum + ".data";
                         m.set(TikaCoreProperties.RESOURCE_NAME_KEY, name);
                         ex.parseEmbedded(is, handler, m, false);
                     }
@@ -295,7 +295,7 @@ public class JDBCTableReader {
     protected ResultSet getTableData() {
 
         ResultSet results;
-        String sql = "SELECT * from " + tableName; //$NON-NLS-1$
+        String sql = "SELECT * from " + tableName;
         try {
             Statement st = connection.createStatement();
             results = st.executeQuery(sql);

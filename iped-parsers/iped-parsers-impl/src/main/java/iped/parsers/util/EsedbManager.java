@@ -166,7 +166,7 @@ public class EsedbManager {
 
     public static void printError(String function, int result, String path, PointerByReference errorPointer) {
         LOGGER.warn("Error decoding " + path + ": Function '" + function + "'. Function result number '"
-                + result + "' Error value: " + errorPointer.getValue().getString(0)); //$NON-NLS-1$
+                + result + "' Error value: " + errorPointer.getValue().getString(0));
         esedbLibrary.libesedb_error_free(errorPointer);
     }
 

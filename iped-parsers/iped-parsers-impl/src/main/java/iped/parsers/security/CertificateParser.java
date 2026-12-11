@@ -53,11 +53,11 @@ public class CertificateParser extends AbstractParser {
     public static final MediaType PKCS7_SIGNATURE = MediaType.application("pkcs7-signature");
     private static Set<MediaType> SUPPORTED_TYPES = null;
 
-    public static final Property NOTBEFORE = Property.internalDate("certificate:notbefore"); //$NON-NLS-1$
-    public static final Property NOTAFTER = Property.internalDate("certificate:notafter"); //$NON-NLS-1$
-    public static final String ISSUER = "certificate:issuer"; //$NON-NLS-1$
-    public static final String SUBJECT = "certificate:subject"; //$NON-NLS-1$
-    public static final Property ISSUBJECTAUTHORITY = Property.internalBoolean("certificate:subjectIsCertAuthority"); //$NON-NLS-1$
+    public static final Property NOTBEFORE = Property.internalDate("certificate:notbefore");
+    public static final Property NOTAFTER = Property.internalDate("certificate:notafter");
+    public static final String ISSUER = "certificate:issuer";
+    public static final String SUBJECT = "certificate:subject";
+    public static final Property ISSUBJECTAUTHORITY = Property.internalBoolean("certificate:subjectIsCertAuthority");
     public static final String NOALTNAMES = "This certificate has no alternative names.";
     
     @Override

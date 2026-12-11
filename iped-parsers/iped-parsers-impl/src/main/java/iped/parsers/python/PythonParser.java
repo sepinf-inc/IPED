@@ -209,7 +209,7 @@ public class PythonParser extends AbstractParser {
             }
         }
 
-        // setGlobalVar(jep, "logger", LOGGER); //$NON-NLS-1$
+        // setGlobalVar(jep, "logger", LOGGER);
 
         return jep;
     }

@@ -78,7 +78,7 @@ class MFCParser {
     }
 
     public String readHash(int n) throws IOException {
-        return readHash(n, "hex"); //$NON-NLS-1$
+        return readHash(n, "hex");
     }
 
     public String readEpochDateTime() throws IOException {
@@ -90,24 +90,24 @@ class MFCParser {
     }
     
     public String readHash(int n, String encoder, boolean readValid) throws IOException {
-        String ret = "0"; //$NON-NLS-1$
+        String ret = "0";
         boolean valid = readValid ? readBool() : true;
         if (valid) {
             byte[] bytes = readBytes(n);
             switch (encoder) {
-                case "base32": //$NON-NLS-1$
+                case "base32":
                     ret = Util.encodeBase32(bytes);
                     break;
 
-                case "base64": //$NON-NLS-1$
+                case "base64":
                     ret = Util.encodeBase64(bytes);
                     break;
 
-                case "guid": //$NON-NLS-1$
+                case "guid":
                     ret = Util.encodeGUID(bytes);
                     break;
 
-                case "hex": //$NON-NLS-1$
+                case "hex":
                 default:
                     ret = Util.encodeHex(bytes);
                     break;
@@ -161,12 +161,12 @@ class MFCParser {
         int len = r[0];
         boolean isUnicode = r[1] == 1;
 
-        String ret = ""; //$NON-NLS-1$
+        String ret = "";
         if (len > 0) {
             if (isUnicode) {
-                ret = new String(readBytes(len * 2), "UTF-16LE"); //$NON-NLS-1$
+                ret = new String(readBytes(len * 2), "UTF-16LE");
             } else {
-                ret = new String(readBytes(len), "UTF-8"); //$NON-NLS-1$
+                ret = new String(readBytes(len), "UTF-8");
             }
         }
         return ret;

@@ -29,7 +29,7 @@ class BaseMatchSearch extends ShareazaEntity {
     private final MatchList matchList = new MatchList();
 
     public BaseMatchSearch() {
-        super("BASE MATCH SEARCH"); //$NON-NLS-1$
+        super("BASE MATCH SEARCH");
     }
 
     @Override
@@ -40,7 +40,7 @@ class BaseMatchSearch extends ShareazaEntity {
 
     @Override
     protected void writeImpl(ShareazaOutputGenerator f) {
-        f.out("Schema: " + schema); //$NON-NLS-1$
+        f.out("Schema: " + schema);
         matchList.write(f);
     }
 

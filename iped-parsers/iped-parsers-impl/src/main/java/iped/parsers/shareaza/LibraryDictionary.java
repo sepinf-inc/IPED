@@ -28,7 +28,7 @@ class LibraryDictionary extends ShareazaEntity {
     private long wordsCount;
 
     public LibraryDictionary() {
-        super("LIBRARY DICTIONARY"); //$NON-NLS-1$
+        super("LIBRARY DICTIONARY");
     }
 
     @Override
@@ -40,7 +40,7 @@ class LibraryDictionary extends ShareazaEntity {
 
     @Override
     protected void writeImpl(ShareazaOutputGenerator f) {
-        f.out("Words Count: %d", wordsCount); //$NON-NLS-1$
+        f.out("Words Count: %d", wordsCount);
     }
 
 }

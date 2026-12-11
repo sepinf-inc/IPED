@@ -56,12 +56,12 @@ public class IndexDatParser extends AbstractParser {
 
     private static Logger LOGGER = LoggerFactory.getLogger(IndexDatParser.class);
 
-    private static Set<MediaType> SUPPORTED_TYPES = Collections.singleton(MediaType.application("x-msie-cache")); //$NON-NLS-1$
-    private static final String TOOL_NAME = "msiecfexport"; //$NON-NLS-1$
+    private static Set<MediaType> SUPPORTED_TYPES = Collections.singleton(MediaType.application("x-msie-cache"));
+    private static final String TOOL_NAME = "msiecfexport";
     private static boolean tested = false;
 
-    public static final String TOOL_PATH_PROP = TOOL_NAME + ".path"; //$NON-NLS-1$
-    private String TOOL_PATH = System.getProperty(TOOL_PATH_PROP, ""); //$NON-NLS-1$
+    public static final String TOOL_PATH_PROP = TOOL_NAME + ".path";
+    private String TOOL_PATH = System.getProperty(TOOL_PATH_PROP, "");
 
     @Override
     public Set<MediaType> getSupportedTypes(ParseContext context) {
@@ -71,7 +71,7 @@ public class IndexDatParser extends AbstractParser {
         synchronized (this.getClass()) {
             if (!tested)
                 try {
-                    String[] cmd = { TOOL_PATH + TOOL_NAME, "-V" }; //$NON-NLS-1$
+                    String[] cmd = { TOOL_PATH + TOOL_NAME, "-V" };
                     Process p = Runtime.getRuntime().exec(cmd);
                     IOUtil.ignoreErrorStream(p);
                     IOUtil.ignoreInputStream(p);
@@ -79,7 +79,7 @@ public class IndexDatParser extends AbstractParser {
                         throw new Exception();
 
                 } catch (Exception e) {
-                    LOGGER.error("Error testing msiecfexport (libmsiecf): index.dat files will NOT be parsed"); //$NON-NLS-1$
+                    LOGGER.error("Error testing msiecfexport (libmsiecf): index.dat files will NOT be parsed");
                     SUPPORTED_TYPES = Collections.emptySet();
                 }
             tested = true;
@@ -94,7 +94,7 @@ public class IndexDatParser extends AbstractParser {
 
         XHTMLContentHandler xhtml = new XHTMLContentHandler(handler, metadata);
         xhtml.startDocument();
-        xhtml.startElement("pre"); //$NON-NLS-1$
+        xhtml.startElement("pre");
 
         TemporaryResources tmp = new TemporaryResources();
         Process p = null;
@@ -103,7 +103,7 @@ public class IndexDatParser extends AbstractParser {
             TikaInputStream tis = TikaInputStream.get(stream, tmp);
             File file = tis.getFile();
 
-            String[] cmd = { TOOL_PATH + TOOL_NAME, "-m", "all", file.getAbsolutePath() }; //$NON-NLS-1$ //$NON-NLS-2$
+            String[] cmd = { TOOL_PATH + TOOL_NAME, "-m", "all", file.getAbsolutePath() };
             ProcessBuilder pb = new ProcessBuilder(cmd);
             p = pb.start();
             IOUtil.ignoreErrorStream(p);
@@ -137,10 +137,10 @@ public class IndexDatParser extends AbstractParser {
             }
 
             if (p.waitFor() != 0)
-                throw new TikaException(TOOL_NAME + " terminated with error code " + p.exitValue()); //$NON-NLS-1$
+                throw new TikaException(TOOL_NAME + " terminated with error code " + p.exitValue());
 
         } catch (InterruptedException e) {
-            throw new TikaException(this.getClass().getSimpleName() + " interrupted", e); //$NON-NLS-1$
+            throw new TikaException(this.getClass().getSimpleName() + " interrupted", e);
 
         } finally {
             if (p != null)
@@ -149,7 +149,7 @@ public class IndexDatParser extends AbstractParser {
                 readThread.interrupt();
             tmp.close();
 
-            xhtml.endElement("pre"); //$NON-NLS-1$
+            xhtml.endElement("pre");
             xhtml.endDocument();
         }
 

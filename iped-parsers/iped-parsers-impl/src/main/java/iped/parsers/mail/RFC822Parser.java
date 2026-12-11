@@ -100,8 +100,8 @@ public class RFC822Parser extends AbstractParser {
 
     private static Set<MediaType> getTypes() {
         HashSet<MediaType> supportedTypes = new HashSet<MediaType>();
-        supportedTypes.add(MediaType.parse("message/rfc822")); //$NON-NLS-1$
-        supportedTypes.add(MediaType.parse("message/x-emlx")); //$NON-NLS-1$
+        supportedTypes.add(MediaType.parse("message/rfc822"));
+        supportedTypes.add(MediaType.parse("message/x-emlx"));
         return supportedTypes;
     }
 
@@ -135,7 +135,7 @@ public class RFC822Parser extends AbstractParser {
 
         } catch (IOException e) {
             tstream.throwIfCauseOf(e);
-            throw new TikaException("Failed to parse an email message", e); //$NON-NLS-1$
+            throw new TikaException("Failed to parse an email message", e);
 
         } catch (MimeException e) {
             // Unwrap the exception in case it was not thrown by mime4j
@@ -145,7 +145,7 @@ public class RFC822Parser extends AbstractParser {
             } else if (cause instanceof SAXException) {
                 throw (SAXException) cause;
             } else {
-                throw new TikaException("Failed to parse an email message", e); //$NON-NLS-1$
+                throw new TikaException("Failed to parse an email message", e);
             }
         } finally {
             metadata.set(ExtraProperties.MESSAGE_ATTACHMENT_COUNT, mch.attachmentCount);
@@ -215,7 +215,7 @@ public class RFC822Parser extends AbstractParser {
 
             if (isAttach) {
                 if (attachName == null) {
-                    attachName = Messages.getString("RFC822Parser.UnNamed"); //$NON-NLS-1$
+                    attachName = Messages.getString("RFC822Parser.UnNamed");
                 }
                 submd.set(TikaCoreProperties.RESOURCE_NAME_KEY, attachName);
             }
@@ -295,7 +295,7 @@ public class RFC822Parser extends AbstractParser {
             try {
                 String fieldname = field.getName();
                 ParsedField parsedField = LenientFieldParser.getParser().parse(field, DecodeMonitor.SILENT);
-                if (fieldname.equalsIgnoreCase("From")) { //$NON-NLS-1$
+                if (fieldname.equalsIgnoreCase("From")) {
                     MailboxListField fromField = (MailboxListField) parsedField;
                     MailboxList mailboxList = fromField.getMailboxList();
                     if (fromField.isValidField() && mailboxList != null) {
@@ -305,56 +305,56 @@ public class RFC822Parser extends AbstractParser {
                             metadata.add(TikaCoreProperties.CREATOR, from);
                         }
                     } else {
-                        String from = stripOutFieldPrefix(field, "From:"); //$NON-NLS-1$
-                        if (from.startsWith("<")) { //$NON-NLS-1$
+                        String from = stripOutFieldPrefix(field, "From:");
+                        if (from.startsWith("<")) {
                             from = from.substring(1);
                         }
-                        if (from.endsWith(">")) { //$NON-NLS-1$
+                        if (from.endsWith(">")) {
                             from = from.substring(0, from.length() - 1);
                         }
                         from = StringUtil.decodeIfUtf8(from);
                         metadata.add(Message.MESSAGE_FROM, from);
                         metadata.add(TikaCoreProperties.CREATOR, from);
                     }
-                } else if (fieldname.equalsIgnoreCase("Subject")) { //$NON-NLS-1$
+                } else if (fieldname.equalsIgnoreCase("Subject")) {
                     String subject = StringUtil.decodeIfUtf8(((UnstructuredField) parsedField).getValue());
                     metadata.set(TikaCoreProperties.TITLE, subject);
                     metadata.set(ExtraProperties.MESSAGE_SUBJECT, subject);
 
-                } else if (fieldname.equalsIgnoreCase("To")) { //$NON-NLS-1$
-                    processAddressList(metadata, parsedField, "To:", Message.MESSAGE_TO); //$NON-NLS-1$
-                } else if (fieldname.equalsIgnoreCase("CC")) { //$NON-NLS-1$
-                    processAddressList(metadata, parsedField, "Cc:", Message.MESSAGE_CC); //$NON-NLS-1$
-                } else if (fieldname.equalsIgnoreCase("BCC")) { //$NON-NLS-1$
-                    processAddressList(metadata, parsedField, "Bcc:", Message.MESSAGE_BCC); //$NON-NLS-1$
-                } else if (fieldname.equalsIgnoreCase("Date")) { //$NON-NLS-1$
+                } else if (fieldname.equalsIgnoreCase("To")) {
+                    processAddressList(metadata, parsedField, "To:", Message.MESSAGE_TO);
+                } else if (fieldname.equalsIgnoreCase("CC")) {
+                    processAddressList(metadata, parsedField, "Cc:", Message.MESSAGE_CC);
+                } else if (fieldname.equalsIgnoreCase("BCC")) {
+                    processAddressList(metadata, parsedField, "Bcc:", Message.MESSAGE_BCC);
+                } else if (fieldname.equalsIgnoreCase("Date")) {
                     DateTimeField dateField = (DateTimeField) parsedField;
                     if (metadata.get(ExtraProperties.MESSAGE_DATE) == null)
                         metadata.set(ExtraProperties.MESSAGE_DATE, dateField.getDate());
 
-                } else if (fieldname.equalsIgnoreCase("Content-Type")) { //$NON-NLS-1$
+                } else if (fieldname.equalsIgnoreCase("Content-Type")) {
                     ContentTypeField ctField = (ContentTypeField) parsedField;
                     if (attachName == null)
-                        attachName = ctField.getParameter("name"); //$NON-NLS-1$
+                        attachName = ctField.getParameter("name");
 
                     if (attachName == null)
-                        attachName = getRFC2231Value("name", ctField.getParameters()); //$NON-NLS-1$
+                        attachName = getRFC2231Value("name", ctField.getParameters());
 
-                    if (ctField.isMimeType("message/rfc822")) { //$NON-NLS-1$
+                    if (ctField.isMimeType("message/rfc822")) {
                         // configura parser para não interpretar emails anexos
                         parser.setFlat();
                         if (attachName == null)
-                            attachName = Messages.getString("RFC822Parser.AttachedEmail"); //$NON-NLS-1$
+                            attachName = Messages.getString("RFC822Parser.AttachedEmail");
 
                     }
 
-                } else if (fieldname.equalsIgnoreCase("Content-Disposition")) { //$NON-NLS-1$
+                } else if (fieldname.equalsIgnoreCase("Content-Disposition")) {
                     ContentDispositionField ctField = (ContentDispositionField) parsedField;
                     isAttach = ctField.isAttachment();
                     if (isAttach || ctField.isInline()) {
                         String fileName = ctField.getFilename();
                         if (fileName == null)
-                            fileName = getRFC2231Value("filename", ctField.getParameters()); //$NON-NLS-1$
+                            fileName = getRFC2231Value("filename", ctField.getParameters());
                         if (attachName == null)
                             attachName = fileName;
 
@@ -397,24 +397,24 @@ public class RFC822Parser extends AbstractParser {
 
         private String getRFC2231Value(String paramName, Map<String, String> params) {
             TreeMap<Integer, String> paramFrags = new TreeMap<Integer, String>();
-            String charset = "windows-1252"; //$NON-NLS-1$
+            String charset = "windows-1252";
             String[] keys = params.keySet().toArray(new String[0]);
             Arrays.sort(keys);
             for (String key : keys)
-                if (key.startsWith(paramName + "*")) { //$NON-NLS-1$
+                if (key.startsWith(paramName + "*")) {
                     String value = params.get(key);
-                    if (key.indexOf("*") == key.length() - 1) { //$NON-NLS-1$
-                        charset = value.substring(0, value.indexOf("'")); //$NON-NLS-1$
-                        value = value.substring(value.lastIndexOf("'") + 1); //$NON-NLS-1$
+                    if (key.indexOf("*") == key.length() - 1) {
+                        charset = value.substring(0, value.indexOf("'"));
+                        value = value.substring(value.lastIndexOf("'") + 1);
                         paramFrags.put(0, decodeRFC2231Bytes(value, charset));
                         break;
                     } else {
-                        int frag = Integer.valueOf(key.split("\\*")[1]); //$NON-NLS-1$
-                        if (frag == 0 && key.endsWith("*")) { //$NON-NLS-1$
-                            charset = value.substring(0, value.indexOf("'")); //$NON-NLS-1$
-                            value = value.substring(value.lastIndexOf("'") + 1); //$NON-NLS-1$
+                        int frag = Integer.valueOf(key.split("\\*")[1]);
+                        if (frag == 0 && key.endsWith("*")) {
+                            charset = value.substring(0, value.indexOf("'"));
+                            value = value.substring(value.lastIndexOf("'") + 1);
                         }
-                        if (key.endsWith("*")) //$NON-NLS-1$
+                        if (key.endsWith("*"))
                             paramFrags.put(frag, decodeRFC2231Bytes(value, charset));
                         else
                             paramFrags.put(frag, value);
@@ -424,7 +424,7 @@ public class RFC822Parser extends AbstractParser {
             if (paramFrags.size() == 0)
                 return null;
 
-            String value = ""; //$NON-NLS-1$
+            String value = "";
             for (String frag : paramFrags.values())
                 value += frag;
 
@@ -459,7 +459,7 @@ public class RFC822Parser extends AbstractParser {
                 }
             } else {
                 String to = stripOutFieldPrefix(field, addressListType);
-                for (String eachTo : to.split(",")) { //$NON-NLS-1$
+                for (String eachTo : to.split(",")) {
                     String recipient = StringUtil.decodeIfUtf8(eachTo.trim());
                     metadata.add(metadataField, recipient);
                     MetadataUtil.fillRecipientAddress(metadata, recipient);
@@ -473,7 +473,7 @@ public class RFC822Parser extends AbstractParser {
                 String name = mailbox.getName();
                 if (name != null && name.length() > 0) {
                     name = DecoderUtil.decodeEncodedWords(name, DecodeMonitor.SILENT);
-                    return name + " <" + mailbox.getAddress() + ">"; //$NON-NLS-1$ //$NON-NLS-2$
+                    return name + " <" + mailbox.getAddress() + ">";
                 } else {
                     // return mailbox.getAddress();
                     return DecoderUtil.decodeEncodedWords(mailbox.getAddress(), DecodeMonitor.SILENT);

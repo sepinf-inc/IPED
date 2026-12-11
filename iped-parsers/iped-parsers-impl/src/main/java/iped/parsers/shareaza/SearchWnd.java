@@ -31,7 +31,7 @@ class SearchWnd extends ShareazaEntity {
     private final BaseMatchSearch baseMatchSearch = new BaseMatchSearch();
 
     public SearchWnd() {
-        super("SEARCH WINDOW"); //$NON-NLS-1$
+        super("SEARCH WINDOW");
     }
 
     @Override

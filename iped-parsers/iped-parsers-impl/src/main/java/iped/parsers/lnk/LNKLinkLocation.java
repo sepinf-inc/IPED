@@ -13,7 +13,7 @@ public class LNKLinkLocation {
 
     public void setDriveSerial(String driveSerial) {
         if (driveSerial != null)
-            this.driveSerial = "0x" + driveSerial; //$NON-NLS-1$
+            this.driveSerial = "0x" + driveSerial;
         else
             this.driveSerial = null;
     }
@@ -133,19 +133,19 @@ public class LNKLinkLocation {
     public String getDriveTypeStr() {
         switch (driveType) {
             case 1:
-                return "DRIVE_NO_ROOT_DIR"; //$NON-NLS-1$
+                return "DRIVE_NO_ROOT_DIR";
             case 2:
-                return "DRIVE_REMOVABLE"; //$NON-NLS-1$
+                return "DRIVE_REMOVABLE";
             case 3:
-                return "DRIVE_FIXED"; //$NON-NLS-1$
+                return "DRIVE_FIXED";
             case 4:
-                return "DRIVE_REMOTE"; //$NON-NLS-1$
+                return "DRIVE_REMOTE";
             case 5:
-                return "DRIVE_CDROM"; //$NON-NLS-1$
+                return "DRIVE_CDROM";
             case 6:
-                return "DRIVE_RAMDISK"; //$NON-NLS-1$
+                return "DRIVE_RAMDISK";
             default:
-                return "DRIVE_UNKNOWN"; //$NON-NLS-1$
+                return "DRIVE_UNKNOWN";
         }
     }
 }
