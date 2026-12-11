@@ -25,8 +25,8 @@ public class JSCarver extends DefaultCarver {
     public JSCarver(File scriptFile)
             throws UnsupportedEncodingException, FileNotFoundException, IOException, ScriptException {
         ScriptEngineManager manager = new ScriptEngineManager();
-        String ext = scriptFile.getName().substring(scriptFile.getName().lastIndexOf('.') + 1); // $NON-NLS-1$
-        this.engine = manager.getEngineByExtension(ext); // $NON-NLS-1$
+        String ext = scriptFile.getName().substring(scriptFile.getName().lastIndexOf('.') + 1);
+        this.engine = manager.getEngineByExtension(ext);
         try (InputStreamReader reader = new InputStreamReader(new FileInputStream(scriptFile), "UTF-8")) {
             engine.eval(reader);
         }

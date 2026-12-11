@@ -42,7 +42,7 @@ public class DefaultCarver extends AbstractCarver {
                 }
             }
 
-            if (header.getSignature().getCarverType().getName().startsWith("RIFF")) { //$NON-NLS-1$
+            if (header.getSignature().getCarverType().getName().startsWith("RIFF")) {
                 length += 8;
             }
 
