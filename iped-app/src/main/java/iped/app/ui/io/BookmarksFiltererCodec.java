@@ -31,7 +31,6 @@ final class BookmarksFiltererCodec implements StateCodec<IFilterer>, ValidatingF
     @Override
     public IFilterer load(JsonObject state, StateLoadContext ctx) throws IOException {
         IFilterer owner = ctx.owner();
-        restorePaths(App.get().bookmarksTree, state.getAsJsonArray("paths"));
         return owner;
     }
 

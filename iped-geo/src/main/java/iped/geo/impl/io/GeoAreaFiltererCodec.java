@@ -26,10 +26,6 @@ public final class GeoAreaFiltererCodec implements StateCodec<IFilterer> {
     @Override
     public IFilterer load(JsonObject state, StateLoadContext ctx) throws IOException {
         IFilterer owner = ctx.owner();
-        owner.clearFilter();
-        for (IFilter filter : ctx.ownerFilters()) {
-            ((GeoAreaFilterer) owner).restoreFilter((IQueryFilter) filter);
-        }
         return owner;
     }
 }

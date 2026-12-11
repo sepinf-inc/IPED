@@ -36,7 +36,6 @@ final class GraphEdgesFiltererCodec implements StateCodec<IFilterer>, Validating
     @Override
     public IFilterer load(JsonObject state, StateLoadContext ctx) throws IOException {
         IFilterer owner = ctx.owner();
-        ((FilterSelectedEdges) owner).restoreSelectedEdgeState(edgeStates(state));
         return owner;
     }
 

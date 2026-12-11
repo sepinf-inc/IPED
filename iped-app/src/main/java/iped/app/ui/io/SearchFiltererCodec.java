@@ -28,8 +28,6 @@ final class SearchFiltererCodec implements StateCodec<IFilterer> {
     @Override
     public IFilterer load(JsonObject state, StateLoadContext ctx) throws IOException {
         IFilterer owner = ctx.owner();
-        List<IFilter> filters = ctx.ownerFilters();
-        App.get().queryComboBox.setSelectedItem(filters.isEmpty() ? "" : filters.get(0).toString());
         return owner;
     }
 }

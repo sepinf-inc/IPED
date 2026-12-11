@@ -28,14 +28,6 @@ final class SimilarImagesFiltererCodec implements StateCodec<IFilterer> {
     @Override
     public IFilterer load(JsonObject state, StateLoadContext ctx) throws IOException {
         IFilterer owner = ctx.owner();
-        owner.clearFilter();
-        if (!ctx.ownerFilters().isEmpty()) {
-            SimilarImageFilter filter = (SimilarImageFilter) ctx.ownerFilters().get(0);
-            App.get().setSimilarImagesQueryRefItem(filter.getItemRefId(), filter.getItemRef());
-            ((SimilarImagesQueryFilterer) owner).restore(filter);
-            App.get().similarImageFilterPanel.setCurrentItem(filter.getItemRef(), filter.getItemRefId() == null);
-            App.get().similarImageFilterPanel.setVisible(filter.getItemRef() != null);
-        }
         return owner;
     }
 }

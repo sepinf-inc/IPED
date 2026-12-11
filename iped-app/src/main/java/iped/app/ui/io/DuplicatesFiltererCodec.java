@@ -26,8 +26,6 @@ final class DuplicatesFiltererCodec implements StateCodec<IFilterer> {
     @Override
     public IFilterer load(JsonObject state, StateLoadContext ctx) throws IOException {
         IFilterer owner = ctx.owner();
-        boolean selected = !ctx.ownerFilters().isEmpty();
-        if (App.get().filterDuplicates.isSelected() != selected) App.get().filterDuplicates.doClick();
         return owner;
     }
 }

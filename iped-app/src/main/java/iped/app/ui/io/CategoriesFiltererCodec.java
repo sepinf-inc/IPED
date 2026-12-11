@@ -29,7 +29,6 @@ final class CategoriesFiltererCodec implements StateCodec<IFilterer>, Validating
     @Override
     public IFilterer load(JsonObject state, StateLoadContext ctx) throws IOException {
         IFilterer owner = ctx.owner();
-        restorePaths(App.get().categoryTree, state.getAsJsonArray("paths"));
         return owner;
     }
 

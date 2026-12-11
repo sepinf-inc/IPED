@@ -29,16 +29,6 @@ final class SimilarFacesFiltererCodec implements StateCodec<IFilterer> {
     @Override
     public IFilterer load(JsonObject state, StateLoadContext ctx) throws IOException {
         IFilterer owner = ctx.owner();
-        owner.clearFilter();
-        if (!ctx.ownerFilters().isEmpty()) {
-            SimilarFacesSearchFilter filter = (SimilarFacesSearchFilter) ctx.ownerFilters().get(0);
-            SimilarFacesSearch.setMinScore(filter.getQuantityValue());
-            SimilarFacesSearch.setMode(filter.getSavedMode());
-            SimilarFacesSearch.setSelectedIdxs(filter.getSavedSelectedIdxs());
-            App.get().similarFacesRefItem = filter.getItemRef();
-            ((SimilarFacesSearchFilterer) owner).restore(filter);
-            App.get().similarFacesFilterPanel.setCurrentItem(filter.getItemRef(), filter.getItemRefId() == null);
-        }
         return owner;
     }
 }

@@ -46,19 +46,6 @@ final class TimelineChartFiltererCodec implements StateCodec<IFilterer> {
     @Override
     public IFilterer load(JsonObject state, StateLoadContext ctx) throws IOException {
         IFilterer owner = ctx.owner();
-        IpedChartsPanel chartOwner = (IpedChartsPanel) owner;
-        ArrayList<Date[]> ranges = new ArrayList<>();
-        for (JsonElement range : state.getAsJsonArray("ranges")) {
-            JsonArray pair = range.getAsJsonArray();
-            ranges.add(new Date[] { new Date(pair.get(0).getAsLong()), new Date(pair.get(1).getAsLong()) });
-        }
-        HashSet<String> events = new HashSet<>();
-        for (JsonElement event : state.getAsJsonArray("excludedEvents")) events.add(event.getAsString());
-        chartOwner.getChartPanel().setDefinedFilters(ranges);
-        chartOwner.getChartPanel().setExcludedEvents(events);
-        chartOwner.setApplyFilters(state.has("applyFilters")
-                ? state.get("applyFilters").getAsBoolean() : !ranges.isEmpty() || !events.isEmpty());
-        chartOwner.refreshChart();
         return owner;
     }
 }

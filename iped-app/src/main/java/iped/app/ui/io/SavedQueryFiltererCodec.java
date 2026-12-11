@@ -29,13 +29,6 @@ final class SavedQueryFiltererCodec implements StateCodec<IFilterer> {
     @Override
     public IFilterer load(JsonObject state, StateLoadContext ctx) throws IOException {
         IFilterer owner = ctx.owner();
-        List<IFilter> filters = ctx.ownerFilters();
-        App app = App.get();
-        if (!filters.isEmpty() && filters.get(0) instanceof ComboFilterer.SavedQueryFilter) {
-            ComboFilterer.SavedQueryFilter saved = (ComboFilterer.SavedQueryFilter) filters.get(0);
-            app.getFilterManager().ensureSavedFilter(saved.toString(), saved.getFilterExpression());
-        }
-        app.filterComboBox.setSelectedItem(filters.isEmpty() ? App.FILTER_NO_FILTER : filters.get(0).toString());
         return owner;
     }
 }

@@ -26,7 +26,6 @@ final class TimelineFiltererCodec implements StateCodec<IFilterer> {
     @Override
     public IFilterer load(JsonObject state, StateLoadContext ctx) throws IOException {
         IFilterer owner = ctx.owner();
-        ((TimelineListener) owner).setTimelineTableView(!ctx.ownerFilters().isEmpty());
         return owner;
     }
 }

@@ -29,7 +29,6 @@ final class AiFiltererCodec implements StateCodec<IFilterer>, ValidatingFilterer
     @Override
     public IFilterer load(JsonObject state, StateLoadContext ctx) throws IOException {
         IFilterer owner = ctx.owner();
-        restorePaths(App.get().aiFiltersTree, state.getAsJsonArray("paths"));
         return owner;
     }
 

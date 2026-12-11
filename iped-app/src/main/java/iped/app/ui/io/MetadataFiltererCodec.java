@@ -39,23 +39,6 @@ final class MetadataFiltererCodec implements StateCodec<IFilterer> {
     @Override
     public IFilterer load(JsonObject state, StateLoadContext ctx) throws IOException {
         IFilterer owner = ctx.owner();
-        if (state.has("property")) {
-            Set<String> values = new HashSet<>();
-            for (JsonElement value : state.getAsJsonArray("values")) values.add(value.getAsString());
-            IResultSetFilter filter = null;
-            if (!ctx.ownerFilters().isEmpty()) {
-                IFilter saved = ctx.ownerFilters().get(0);
-                if (!(saved instanceof IResultSetFilter)) {
-                    throw new IOException("Invalid metadata result filter");
-                }
-                String expression = TableHeaderFilterManager.restoredValueCountExpression(saved);
-                filter = expression == null ? (IResultSetFilter) saved
-                        : TableHeaderFilterManager.restoreValueCountFilter(expression, values);
-            }
-            ((MetadataPanel) owner).restoreSelection(FilterStateIO.string(state, "property"), values, filter);
-        } else {
-            owner.clearFilter();
-        }
         return owner;
     }
 }

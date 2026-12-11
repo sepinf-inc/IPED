@@ -3,18 +3,10 @@ package iped.app.ui.io;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
-
-import org.apache.lucene.index.Term;
-import org.apache.lucene.search.BooleanClause;
-import org.apache.lucene.search.BooleanQuery;
-import org.apache.lucene.search.Query;
-import org.apache.lucene.search.TermQuery;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -39,10 +31,7 @@ import iped.app.ui.filters.QueryFilter;
 import iped.app.ui.filters.SearchFilterer;
 import iped.app.ui.filters.StartsWithFilter;
 import iped.data.IItemId;
-import iped.engine.data.ItemId;
 import iped.engine.search.QueryBuilder;
-import iped.engine.search.SimilarFacesSearch;
-import iped.engine.task.similarity.ImageSimilarityTask;
 import iped.geo.impl.GeoBoundsFilter;
 import iped.geo.impl.GeoRadiusFilter;
 import iped.geo.impl.io.GeoBoundsCodec;
@@ -50,7 +39,6 @@ import iped.geo.impl.io.GeoRadiusCodec;
 import iped.viewers.api.IFilter;
 import iped.viewers.api.AbstractFilter;
 import iped.viewers.api.io.StateCodec;
-import iped.viewers.api.IItemRef;
 import iped.viewers.api.IQueryFilter;
 import iped.viewers.api.IResultSetFilter;
 import iped.search.IMultiSearchResult;
@@ -83,21 +71,30 @@ final class FilterCodecs {
         register(SimilarFacesSearchFilter.class, new SimilarFacesCodec());
         register(SimilarDocumentFilter.class, new SimilarDocumentCodec());
         register(filter -> FilterSelectedEdges.getFilterItemIds(filter) != null, new GraphEdgesCodec());
-        register(filter -> filter.getClass().getName().equals("iped.app.timelinegraph.IpedChartsPanel$ExcludedEventFilter"), new ChartExcludedEventCodec());
-        register(filter -> filter.getClass().getName().equals("iped.app.timelinegraph.IpedChartsPanel$ChartDateRangeFilter"), new ChartDateRangeCodec());
+        register(
+                filter -> filter.getClass().getName()
+                        .equals("iped.app.timelinegraph.IpedChartsPanel$ExcludedEventFilter"),
+                new ChartExcludedEventCodec());
+        register(
+                filter -> filter.getClass().getName()
+                        .equals("iped.app.timelinegraph.IpedChartsPanel$ChartDateRangeFilter"),
+                new ChartDateRangeCodec());
         register(filter -> filter instanceof IQueryFilter, new QueryExpressionCodec());
     }
 
-    private FilterCodecs() {}
+    private FilterCodecs() {
+    }
 
     static void validateDefinitions(JsonObject definitions) throws IOException {
-        if (definitions == null) throw new IOException("Missing filter definitions");
+        if (definitions == null)
+            throw new IOException("Missing filter definitions");
         Set<String> available = App.get().appCase.getMultiBookmarks().getBookmarkSet();
         for (Map.Entry<String, JsonElement> entry : definitions.entrySet()) {
             JsonObject state = entry.getValue().getAsJsonObject();
             if ("bookmark.named".equals(string(state, "type"))) {
                 JsonArray names = state.getAsJsonArray("names");
-                if (names == null) throw new IOException("Missing bookmark names");
+                if (names == null)
+                    throw new IOException("Missing bookmark names");
                 for (JsonElement name : names) {
                     if (!available.contains(name.getAsString())) {
                         throw new IOException("Bookmark does not exist in this case: " + name.getAsString());
@@ -125,8 +122,9 @@ final class FilterCodecs {
     static IFilter load(JsonObject state, LoadContext context) throws IOException {
         String type = string(state, "type");
         StateCodec<?> codec = DECODERS.get(type);
-        if (codec == null) throw new IOException("Unsupported filter type ID: " + type);
-        return (IFilter) codec.load(state, context);
+        if (codec == null)
+            throw new IOException("Unsupported filter type ID: " + type);
+        return (IFilter) codec.loadAndNotify(state, context);
     }
 
     static QueryFilter parseQuery(String expression, String error) throws IOException {
@@ -137,9 +135,17 @@ final class FilterCodecs {
         }
     }
 
-    static String string(JsonObject object, String name) throws IOException { return FilterStateIO.string(object, name); }
-    static int integer(JsonObject object, String name) throws IOException { return FilterStateIO.integer(object, name); }
-    static double number(JsonObject object, String name) throws IOException { return FilterStateIO.number(object, name); }
+    static String string(JsonObject object, String name) throws IOException {
+        return FilterStateIO.string(object, name);
+    }
+
+    static int integer(JsonObject object, String name) throws IOException {
+        return FilterStateIO.integer(object, name);
+    }
+
+    static double number(JsonObject object, String name) throws IOException {
+        return FilterStateIO.number(object, name);
+    }
 
     private static <T extends IFilter> void register(Class<T> type, StateCodec<T> codec) {
         register(type::isInstance, codec);
@@ -156,27 +162,48 @@ final class FilterCodecs {
     private static final class Entry<T extends IFilter> {
         final Predicate<IFilter> matches;
         final StateCodec<T> codec;
-        Entry(Predicate<IFilter> matches, StateCodec<T> codec) { this.matches = matches; this.codec = codec; }
+
+        Entry(Predicate<IFilter> matches, StateCodec<T> codec) {
+            this.matches = matches;
+            this.codec = codec;
+        }
+
         @SuppressWarnings("unchecked")
-        JsonObject save(IFilter filter, SaveContext context) throws IOException { return codec.save((T) filter, context); }
+        JsonObject save(IFilter filter, SaveContext context) throws IOException {
+            return codec.save((T) filter, context);
+        }
     }
 
     static final class SavedItemSetFilter extends AbstractFilter implements IResultSetFilter {
         private final String title;
         private final Set<IItemId> ids;
-        SavedItemSetFilter(String title, Set<IItemId> ids) { this.title = title; this.ids = ids; }
-        @Override public IMultiSearchResult filterResult(IMultiSearchResult src) {
+
+        SavedItemSetFilter(String title, Set<IItemId> ids) {
+            this.title = title;
+            this.ids = ids;
+        }
+
+        @Override
+        public IMultiSearchResult filterResult(IMultiSearchResult src) {
             List<IItemId> selected = new ArrayList<>();
             List<Float> scores = new ArrayList<>();
             int index = 0;
             for (IItemId id : src.getIterator()) {
-                if (ids.contains(id)) { selected.add(id); scores.add(src.getScore(index)); }
+                if (ids.contains(id)) {
+                    selected.add(id);
+                    scores.add(src.getScore(index));
+                }
                 index++;
             }
             float[] values = new float[scores.size()];
-            for (int i = 0; i < values.length; i++) values[i] = scores.get(i);
+            for (int i = 0; i < values.length; i++)
+                values[i] = scores.get(i);
             return new MultiSearchResult(selected.toArray(new IItemId[0]), values);
         }
-        @Override public String toString() { return title; }
+
+        @Override
+        public String toString() {
+            return title;
+        }
     }
 }

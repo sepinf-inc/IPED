@@ -30,8 +30,6 @@ final class EvidenceFiltererCodec implements StateCodec<IFilterer>, ValidatingFi
     @Override
     public IFilterer load(JsonObject state, StateLoadContext ctx) throws IOException {
         IFilterer owner = ctx.owner();
-        App.get().recursiveTreeList.setSelected(state.get("recursive").getAsBoolean());
-        restorePaths(App.get().tree, state.getAsJsonArray("paths"));
         return owner;
     }
 
