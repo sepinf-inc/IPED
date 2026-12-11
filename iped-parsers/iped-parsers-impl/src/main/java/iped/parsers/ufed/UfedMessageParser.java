@@ -3,12 +3,10 @@ package iped.parsers.ufed;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.util.Arrays;
+import java.util.Iterator;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.stream.Collectors;
 
-import org.apache.commons.lang3.StringUtils;
 import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
@@ -30,6 +28,7 @@ import com.google.gson.ExclusionStrategy;
 import com.google.gson.FieldAttributes;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonElement;
 
 import iped.data.IItem;
 import iped.data.IItemReader;
@@ -181,14 +180,7 @@ public class UfedMessageParser extends AbstractParser {
 
         if (json == null) {
 
-            // serialize to JSON
-            json = gson.toJson(message);
-
-            // remove empty objects
-            json = Arrays
-                    .stream(json.split("\n")) //
-                    .filter(line -> !StringUtils.endsWithAny(line, ": {}", ": {},")) //
-                    .collect(Collectors.joining("\n"));
+            json = toJson(message);
         }
 
         // render
@@ -197,6 +189,38 @@ public class UfedMessageParser extends AbstractParser {
         if (item instanceof IItem) {
             // to be reused by MakePreviewTask
             ((IItem) item).setTempAttribute(JSON_TEMP_ATTR, json);
+        }
+    }
+
+    /**
+     * Serializes the message to JSON, without the properties that are empty
+     * objects.
+     */
+    String toJson(InstantMessage message) {
+        // They are removed from the tree and not from the printed lines, which left
+        // a trailing comma when the removed line was the last one of its object. The
+        // tree is built only once: checking each object while it is written, in a
+        // type adapter, serializes the nested ones several times.
+        JsonElement tree = gson.toJsonTree(message);
+        removeEmptyObjects(tree);
+        return gson.toJson(tree);
+    }
+
+    private static void removeEmptyObjects(JsonElement element) {
+        if (element.isJsonArray()) {
+            for (JsonElement child : element.getAsJsonArray()) {
+                removeEmptyObjects(child);
+            }
+        } else if (element.isJsonObject()) {
+            Iterator<JsonElement> children = element.getAsJsonObject().asMap().values().iterator();
+            while (children.hasNext()) {
+                JsonElement child = children.next();
+                // children first: an object left with no properties is removed too
+                removeEmptyObjects(child);
+                if (child.isJsonObject() && child.getAsJsonObject().isEmpty()) {
+                    children.remove();
+                }
+            }
         }
     }
 
