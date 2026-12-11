@@ -36,13 +36,18 @@ import java.util.Map;
 
 import org.apache.commons.codec.binary.Hex;
 import org.apache.commons.io.FileUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import dpf.ap.gpinf.interfacetelegram.DecoderTelegramInterface;
+import dpf.ap.gpinf.interfacetelegram.ForwardData;
 import dpf.ap.gpinf.interfacetelegram.PhotoData;
+import dpf.ap.gpinf.interfacetelegram.ReactionData;
+import dpf.ap.gpinf.interfacetelegram.ReplyData;
 import iped.data.IItemReader;
 import iped.parsers.sqlite.SQLite3DBParser;
+import iped.parsers.telegram.Message.MessageStatus;
 import iped.parsers.util.LRUCache;
 import iped.parsers.util.Messages;
 import iped.properties.BasicProps;
@@ -69,6 +74,11 @@ public class Extractor {
 
     private Contact userAccount = null;
     private LRUCache<String, IItemReader> loadDocumentCache = new LRUCache<String, IItemReader>(1024);
+    private final LRUCache<Long, byte[]> customEmojiCache = new LRUCache<>(1024);
+
+    // max id of the outgoing messages read by the other side, per dialog
+    private Map<Long, Long> outboxMax = null;
+    private boolean hasMsgStatus = false;
 
     public Extractor() {
     }
@@ -202,10 +212,11 @@ public class Extractor {
 
                     searchAvatar(cont, androidDecoder.getPhotoData());
 
-                    ChatGroup group = new ChatGroup(chatId, cont, chatName);
+                    String chatNameToUse = StringUtils.firstNonBlank((String) androidDecoder.getAlltMetadata().get("title"), chatName);
+                    ChatGroup group = new ChatGroup(chatId, cont, chatNameToUse);
 
                     Map<String, Object> m = androidDecoder.getAlltMetadata();
-                    if ("true".equals(m.get("broadcast"))) {
+                    if (Boolean.parseBoolean(String.valueOf(m.get("broadcast")))) {
                         group.setGroup(false);
                         group.setChannel(true);
                     }
@@ -218,7 +229,24 @@ public class Extractor {
                     }
                     addAdmins(conn, group);
 
+                    // "creator" and "admin_rights" refer to the account owner (current user)
+                    if (Boolean.parseBoolean(String.valueOf(m.get("creator"))) || m.get("admin_rights") != null) {
+                        group.setOwnerAdmin(true);
+                    }
+                    // only if the group data was decoded
+                    if (m.get("left") != null && !Boolean.parseBoolean(String.valueOf(m.get("left"))) && !Boolean.parseBoolean(String.valueOf(m.get("kicked")))) {
+                        group.setOwnerMember(true);
+                    }
+
                     int participantsCount = getParticipantsCount(conn, group);
+                    if (participantsCount <= 0 && m.get("participants_count") != null) {
+                        // e.g. basic groups, which have the count only in the group data
+                        try {
+                            participantsCount = Integer.parseInt(m.get("participants_count").toString());
+                        } catch (NumberFormatException e) {
+                            // ignore
+                        }
+                    }
                     group.setParticipantsCount(participantsCount);
                 }
                 if (cg != null) {
@@ -310,6 +338,7 @@ public class Extractor {
                 return null;
             }
             this.msgsResultSet = conn.prepareStatement(SQL).executeQuery();
+            loadOutboxMax();
             first = true;
         }
 
@@ -328,8 +357,11 @@ public class Extractor {
         }
         
 
+        Map<Long, Message> msgsById = new HashMap<>();
+
         do {
             byte[] data = msgsResultSet.getBytes("data");
+            byte[] msgData = data;
             long mid = data == null ? msgsResultSet.getLong("mdmid") : msgsResultSet.getLong("mid");
             if (chat == null) {
                 long chatId = msgsResultSet.getLong("uid");
@@ -377,7 +409,7 @@ public class Extractor {
             }
             setFrom(message, chat);
 
-            if (cg != null && message.getFrom().getId() != 0) {
+            if (cg != null && message.getFrom().getId() != 0 && Math.abs(message.getFrom().getId()) != Math.abs(cg.getId())) {
                 cg.addMember(message.getFrom().getId());
             }
 
@@ -404,6 +436,19 @@ public class Extractor {
                 }
                 message.setType(msg_decoded);
             }
+
+            if (msgData != null) {
+                if (msgData != data) {
+                    // the copy in the media table is not updated when the message gets reactions
+                    androidDecoder.setDecoderData(msgData, DecoderTelegramInterface.MESSAGE);
+                }
+                loadReactions(message);
+                loadForward(message);
+                loadReply(message);
+                loadStatus(message, chat);
+                msgsById.put(message.getId(), message);
+            }
+
             if (msgs.size() > 0 && msgs.get(msgs.size() - 1).getId() == message.getId()) {
                 logger.debug("Message with mid {} is part of a media group, adding to the last MessageMultiMedia", mid);
                 MessageMultiMedia last = msgs.get(msgs.size() - 1);
@@ -422,9 +467,112 @@ public class Extractor {
 
         } while (msgsResultSet.next());
 
+        for (MessageMultiMedia mmm : msgs) {
+            Message message = mmm.getMessage();
+            if (message != null && message.getReplyToId() != 0) {
+                message.setQuotedMessage(msgsById.get(message.getReplyToId()));
+            }
+        }
+
         Collections.sort(msgs, MSG_TIME_COMPARATOR);
         chat.setMessages(msgs);
         return chat;
+    }
+
+    private void loadReactions(Message message) {
+        for (ReactionData r : androidDecoder.getReactions()) {
+            Contact from = null;
+            if (r.getPeerId() != 0) {
+                from = getContact(r.getPeerId());
+            } else if (r.isFromMe()) {
+                from = userAccount;
+            }
+            Reaction reaction = new Reaction(r.getEmoji(), r.getCustomEmojiId(), r.isPaid(), r.getCount(), from, r.getDate());
+            if (r.getCustomEmojiId() != 0) {
+                reaction.setImage(getCustomEmojiImage(r.getCustomEmojiId()));
+            }
+            message.addReaction(reaction);
+        }
+    }
+
+    /**
+     * Custom emojis have no Unicode equivalent: looks for the image of its document in the app cache.
+     */
+    private byte[] getCustomEmojiImage(long documentId) {
+        if (searcher == null) {
+            return null;
+        }
+        if (customEmojiCache.containsKey(documentId)) {
+            return customEmojiCache.get(documentId);
+        }
+        byte[] image = null;
+        long length = -1;
+        for (IItemReader item : getItemsFromQuery(getQuery(Long.toString(documentId), 0))) {
+            if (item.getThumb() != null && item.getLength() != null && item.getLength() > length) {
+                image = item.getThumb();
+                length = item.getLength();
+            }
+        }
+        customEmojiCache.put(documentId, image);
+        return image;
+    }
+
+    private void loadForward(Message message) {
+        ForwardData fwd = androidDecoder.getForward();
+        if (fwd != null) {
+            message.setForwarded(true);
+            if (fwd.getFromId() != 0) {
+                message.setForwardedFrom(getContact(fwd.getFromId()));
+            }
+            message.setForwardedFromName(StringUtils.firstNonBlank(fwd.getFromName(), fwd.getPostAuthor()));
+            message.setForwardedDate(fwd.getDate());
+        }
+    }
+
+    private void loadReply(Message message) {
+        ReplyData reply = androidDecoder.getReply();
+        if (reply != null) {
+            message.setReply(true);
+            message.setQuoteText(reply.getQuoteText());
+            if (reply.getPeerId() == 0 || reply.getPeerId() == message.getChat().getId()) {
+                // message ids of other chats can not be searched in this one
+                message.setReplyToId(reply.getMessageId());
+            }
+        }
+    }
+
+    private void loadOutboxMax() throws SQLException {
+        outboxMax = new HashMap<>();
+        if (SQLite3DBParser.containsTable("dialogs", conn) && SQLite3DBParser.checkIfColumnExists(conn, "dialogs", "outbox_max")) {
+            try (PreparedStatement stmt = conn.prepareStatement("SELECT did, outbox_max FROM dialogs")) {
+                ResultSet rs = stmt.executeQuery();
+                while (rs.next()) {
+                    outboxMax.put(rs.getLong("did"), rs.getLong("outbox_max"));
+                }
+            }
+        }
+    }
+
+    /**
+     * Status of outgoing messages. Telegram has no delivered status: the message is sent (one check) or read
+     * (two checks).
+     */
+    private void loadStatus(Message message, Chat chat) throws SQLException {
+        if (!hasMsgStatus || !message.isFromMe() || message.getType() != null || chat.isChannel()) {
+            return;
+        }
+        int sendState = msgsResultSet.getInt("send_state");
+        if (sendState == SEND_STATE_SENDING || sendState == SEND_STATE_ERROR) {
+            message.setStatus(MessageStatus.UNSENT);
+            return;
+        }
+        boolean read = (msgsResultSet.getInt("read_state") & READ_STATE_READ) != 0;
+        if (!read && message.getId() > 0) {
+            // ids assigned by the server are positive (e.g. negative in secret chats)
+            Long max = outboxMax.get(chat.getId());
+            read = max != null && message.getId() <= max;
+        }
+        message.setStatus(read ? MessageStatus.VIEWED : MessageStatus.SENT);
     }
 
     public void extractMediaIOS() throws SQLException {
@@ -498,7 +646,7 @@ public class Extractor {
                             }
                         }
     
-                        if (cg != null && message.getFrom().getId() != 0) {
+                        if (cg != null && message.getFrom().getId() != 0 && Math.abs(message.getFrom().getId()) != Math.abs(cg.getId())) {
                             cg.addMember(message.getFrom().getId());
                         }
     
@@ -666,6 +814,10 @@ public class Extractor {
                                 e.printStackTrace();
                             }
                         }
+
+                        if (Boolean.parseBoolean(String.valueOf(androidDecoder.getAlltMetadata().get("self")))) {
+                            userAccount = c;
+                        }
                     }
                 }
             }
@@ -784,12 +936,21 @@ public class Extractor {
         String tmessage = findTableVersion("messages", 5);
         String tmedia = findTableVersion("media", 5);
 
-        return "SELECT * FROM (SELECT m.uid, m.mid, m.data, md.data as mediaData, md.mid as mdmid " + "FROM " + tmessage
+        hasMsgStatus = SQLite3DBParser.checkIfColumnExists(conn, tmessage, "read_state")
+                && SQLite3DBParser.checkIfColumnExists(conn, tmessage, "send_state");
+        String status = hasMsgStatus ? ", m.read_state, m.send_state " : " ";
+
+        return "SELECT * FROM (SELECT m.uid, m.mid, m.data, md.data as mediaData, md.mid as mdmid" + status + "FROM " + tmessage
                 + " m  LEFT JOIN " + tmedia + " md ON (md.mid=m.mid AND m.uid=md.uid)" + "UNION ALL "
-                + "SELECT md.uid,m.mid as mid, m.data as data, md.data as mediaData, md.mid as mdmid " + "FROM "
+                + "SELECT md.uid,m.mid as mid, m.data as data, md.data as mediaData, md.mid as mdmid" + status + "FROM "
                 + tmessage + " m " + "RIGHT JOIN " + tmedia + " md ON (md.mid=m.mid AND m.uid=md.uid) "
                 + "WHERE m.mid IS NULL) ORDER BY uid,IFNULL(mid,mdmid)";
     }
+
+    // values of messages.send_state and bit of messages.read_state
+    private static final int SEND_STATE_SENDING = 1;
+    private static final int SEND_STATE_ERROR = 2;
+    private static final int READ_STATE_READ = 1;
 
     private static final String EXTRACT_USERACCOUNT_SQL_IOS = "SELECT t0.value FROM T0 where key=2";
 
@@ -800,11 +961,11 @@ public class Extractor {
             + "           from dialogs d LEFT join users u on u.uid=d.did  WHERE d.did NOT IN (SELECT -uid FROM chats) "
             + "            order by date desc";
 
-    private static final String MEMBERS_CHATS_SQL = "SELECT * from channel_users_v2 where did=?";
+    private static final String MEMBERS_CHATS_SQL = "SELECT * from channel_users_v2 where did=? AND uid > 0";
 
     private static final String SELECT_CHATS_SETTINGS = "SELECT participants_count FROM chat_settings_v2 WHERE uid=?";
 
-    private static final String SELECT_CHANNEL_ADMINS = "SELECT uid FROM channel_admins_v3 WHERE did=?";
+    private static final String SELECT_CHANNEL_ADMINS = "SELECT uid FROM channel_admins_v3 WHERE did=? AND uid > 0";
 
     private static final String CHATS_SQL_IOS = "select substr(key,16,8) as chatid, false as deleted from t9 "
             + "UNION SELECT  substr(t7.key,1,8) as chatid, true as deleted from t7  "

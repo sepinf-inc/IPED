@@ -22,6 +22,11 @@ import iped.geo.impl.GeoBoundsFilter;
 import iped.geo.impl.GeoRadiusFilter;
 import iped.utils.UiUtil;
 import iped.viewers.api.IQueryFilter;
+import iped.geo.googlemaps.GoogleTileURLStreamHandlerProvider;
+import iped.geo.impl.JMapOptionsPane;
+import iped.utils.JFXPanelErrorFilter;
+import iped.utils.UiUtil;
+import iped.viewers.util.WebViewFontFallback;
 import javafx.application.Platform;
 import javafx.beans.value.ChangeListener;
 import javafx.beans.value.ObservableValue;
@@ -37,7 +42,7 @@ import netscape.javascript.JSObject;
 
 public class MapCanvasOpenStreet extends AbstractMapCanvas {
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
     private static final String DARK_THEME_SCRIPT = "applyDarkTheme();";
@@ -54,12 +59,15 @@ public class MapCanvasOpenStreet extends AbstractMapCanvas {
 
     String url;
     String lastGoogleApiKey = null;
+    /** if the current page loads Google Maps scripts, only added in Google mode */
+    volatile boolean googleScriptsLoaded = false;
     private boolean htmlloaded;
     private Semaphore sem;
     private String themeScript = MapCanvasOpenStreet.LIGHT_THEME_SCRIPT;;
 
     public MapCanvasOpenStreet() {
         this.jfxPanel = new JFXPanel();
+        JFXPanelErrorFilter.install();
 
         this.url = JMapOptionsPane.getSavedTilesSourceURL();
         if (url != null) {
@@ -71,6 +79,7 @@ public class MapCanvasOpenStreet extends AbstractMapCanvas {
 
         Platform.runLater(new Runnable() {
             public void run() {
+                WebViewFontFallback.install();
                 browser = new WebView();
                 jfxPanel.setScene(new Scene(browser));
 
@@ -85,7 +94,8 @@ public class MapCanvasOpenStreet extends AbstractMapCanvas {
                         final int y = (int) Math.ceil(dragStartY - e.getY());
 
                         try {
-                            webEngine.executeScript("map.panBy({x:" + x + ", y:" + y + "},{duration: 1,easeLinearity: 1,noMoveStart: true,animate: false})");
+                            webEngine.executeScript("map.panBy({x:" + x + ", y:" + y
+                                    + "},{duration: 1,easeLinearity: 1,noMoveStart: true,animate: false})");
                         } catch (Exception e1) {
                             e1.printStackTrace();
                         }
@@ -244,7 +254,7 @@ public class MapCanvasOpenStreet extends AbstractMapCanvas {
     }
 
     public String getMainHtml() throws IOException {
-        if(this.url == null) {
+        if (this.url == null) {
             setUrl(JMapOptionsPane.getSavedTilesSourceURL());
         }
 
@@ -265,9 +275,20 @@ public class MapCanvasOpenStreet extends AbstractMapCanvas {
         html = html.replace("{{leafletgeometryutil}}", leafletgeometryutil);
         html = html.replace("{{leafletarrowheads}}", leafletarrowheads);
 
-        String apikey = JMapOptionsPane.getGoogleAPIKey();
-        html = html.replace("{{googlemaps_scripts}}", "<script id=\"mapsapi\" src=\"https://maps.googleapis.com/maps/api/js?key=" + apikey + "\" async defer></script>\n"
-                + "<script src=\"https://unpkg.com/leaflet.gridlayer.googlemutant@latest/dist/Leaflet.GoogleMutant.js\"></script>");
+        // Google scripts are only loaded in Google mode, so other tile servers don't
+        // make requests to Google (they are blocked by WebKitNetworkGuard)
+        googleScriptsLoaded = JMapOptionsPane.isGoogleMapsUrl(url);
+        if (googleScriptsLoaded) {
+            String apikey = JMapOptionsPane.getGoogleAPIKey();
+            // GoogleMutant 0.15.0 is the last version compatible with Leaflet 1.x
+            html = html.replace("{{googlemaps_scripts}}", "<script>"
+                    + GoogleTileURLStreamHandlerProvider.getImageSrcRewriteScript() + "</script>\n"
+                    + "<script id=\"mapsapi\" src=\"https://maps.googleapis.com/maps/api/js?key=" + apikey
+                    + "\" async defer></script>\n"
+                    + "<script src=\"https://unpkg.com/leaflet.gridlayer.googlemutant@0.15.0/dist/Leaflet.GoogleMutant.js\"></script>");
+        } else {
+            html = html.replace("{{googlemaps_scripts}}", "");
+        }
 
         html = html.replace("{{tilelayer_script}}", "setTileServerUrl('" + url + "');");
 
@@ -303,10 +324,14 @@ public class MapCanvasOpenStreet extends AbstractMapCanvas {
                     .encodeToString(IOUtils.toByteArray(getClass().getResourceAsStream("marcador_marcado.png"))); //$NON-NLS-1$
 
             kml = kml.replace("\n", "").replace("\r", "");
-            kml = kml.replace("<Document>", "<Document><Style id=\"item\"><IconStyle><Icon><href>{{icone_base64}}</href></Icon></IconStyle></Style>");
-            kml = kml.replace("<Document>", "<Document><Style id=\"itemSelecionado\"><IconStyle><Icon><href>{{b64_selecionado}}</href></Icon></IconStyle></Style>");
-            kml = kml.replace("<Document>", "<Document><Style id=\"itemSelecionadoMarcado\"><IconStyle><Icon><href>{{b64_selecionado_m}}</href></Icon></IconStyle></Style>");
-            kml = kml.replace("<Document>", "<Document><Style id=\"itemMarcado\"><IconStyle><Icon><href>{{b64_marcado}}</href></Icon></IconStyle></Style>");
+            kml = kml.replace("<Document>",
+                    "<Document><Style id=\"item\"><IconStyle><Icon><href>{{icone_base64}}</href></Icon></IconStyle></Style>");
+            kml = kml.replace("<Document>",
+                    "<Document><Style id=\"itemSelecionado\"><IconStyle><Icon><href>{{b64_selecionado}}</href></Icon></IconStyle></Style>");
+            kml = kml.replace("<Document>",
+                    "<Document><Style id=\"itemSelecionadoMarcado\"><IconStyle><Icon><href>{{b64_selecionado_m}}</href></Icon></IconStyle></Style>");
+            kml = kml.replace("<Document>",
+                    "<Document><Style id=\"itemMarcado\"><IconStyle><Icon><href>{{b64_marcado}}</href></Icon></IconStyle></Style>");
             kml = kml.replace("{{icone_base64}}", b64_normal);
             kml = kml.replace("{{b64_selecionado}}", b64_selecionado);
             kml = kml.replace("{{b64_selecionado_m}}", b64_selecionado_m);
@@ -355,7 +380,8 @@ public class MapCanvasOpenStreet extends AbstractMapCanvas {
     public void clearSelectedAreaFilterOverlay() {
         Platform.runLater(() -> {
             if (webEngine != null) {
-                webEngine.executeScript("if (typeof track !== 'undefined' && track) track.clearSelectedAreaFilterOverlay();");
+                webEngine.executeScript(
+                        "if (typeof track !== 'undefined' && track) track.clearSelectedAreaFilterOverlay();");
             }
         });
     }
@@ -451,14 +477,13 @@ public class MapCanvasOpenStreet extends AbstractMapCanvas {
             final HashMap<String, Boolean> selecoesAfazerCopy = checkMapToApply;
             self.checkMapToApply = null;
 
-
             Runnable checkMarkers = new Runnable() {
                 public void run() {
                     try {
                         boolean hasCheckedMarker = false;
                         StringBuffer scriptCheck = new StringBuffer();
                         StringBuffer scriptUnCheck = new StringBuffer();
-                        
+
                         scriptCheck.append("track.checkMarcador([");
                         scriptUnCheck.append("track.checkMarcador([");
 
@@ -521,7 +546,8 @@ public class MapCanvasOpenStreet extends AbstractMapCanvas {
         boolean updateTheme = false;
         Color bgColor = UIManager.getLookAndFeelDefaults().getColor("Viewer.background");
 
-        // Dark theme disabled for now until it is optimized, see https://github.com/sepinf-inc/IPED/issues/1443
+        // Dark theme disabled for now until it is optimized, see
+        // https://github.com/sepinf-inc/IPED/issues/1443
         if (bgColor != null && themeScript.equals(MapCanvasOpenStreet.LIGHT_THEME_SCRIPT)) {
             // themeScript = MapCanvasOpenStreet.DARK_THEME_SCRIPT;
             // updateTheme = true;
@@ -583,7 +609,8 @@ public class MapCanvasOpenStreet extends AbstractMapCanvas {
         Platform.runLater(new Runnable() {
             public void run() {
                 try {
-                    webEngine.executeScript("asyncCreatePaths();track.setAllRange('" + minlongit + "','" + minlat + "','" + maxlongit + "','" + maxlat + "');");
+                    webEngine.executeScript("asyncCreatePaths();track.setAllRange('" + minlongit + "','" + minlat
+                            + "','" + maxlongit + "','" + maxlat + "');");
                 } catch (Exception e) {
                     e.printStackTrace();
                 } finally {
@@ -596,8 +623,12 @@ public class MapCanvasOpenStreet extends AbstractMapCanvas {
     @Override
     public boolean setTileServerUrl(String url) {
         setUrl(url);
-        if (url.contains("googleapis") && url.contains("key") && !url.substring(url.indexOf("key=")).equals(lastGoogleApiKey)) {
+        if (url.contains("googleapis") && url.contains("key")
+                && !url.substring(url.indexOf("key=")).equals(lastGoogleApiKey)) {
             lastGoogleApiKey = url.substring(url.indexOf("key="));
+            return true;
+        } else if (JMapOptionsPane.isGoogleMapsUrl(url) && !googleScriptsLoaded) {
+            // current page has no Google scripts, reload it
             return true;
         } else {
             if (isLoaded()) {
@@ -632,7 +663,7 @@ public class MapCanvasOpenStreet extends AbstractMapCanvas {
                     } else {
                         webEngine.executeScript("track.clearVisibleMarkers();");
                     }
-                    webEngine.executeScript("track.tourOrder='"+self.tourOrder+"';");                    
+                    webEngine.executeScript("track.tourOrder='" + self.tourOrder + "';");
                     if (gids.isEmpty()) {
                         webEngine.executeScript("doFullyLoaded();");
                     }
@@ -675,7 +706,8 @@ public class MapCanvasOpenStreet extends AbstractMapCanvas {
                 try {
                     if (gids.size() > 0) {
                         for (int i = 0; i < gids.size(); i++) {
-                            webEngine.executeScript("try{track.drawPolyline(" + gids.get(i).toString() + ");}catch(e){alert(e);}");
+                            webEngine.executeScript(
+                                    "try{track.drawPolyline(" + gids.get(i).toString() + ");}catch(e){alert(e);}");
                         }
                     }
                 } catch (Exception e) {
@@ -693,7 +725,8 @@ public class MapCanvasOpenStreet extends AbstractMapCanvas {
             public void run() {
                 try {
                     if (jsonFeature != null && jsonFeature.length() > 3) {
-                        webEngine.executeScript("try{track.hideLastFeature();track.drawFeature(" + jsonFeature + ");}catch(e){alert(e);}");
+                        webEngine.executeScript("try{track.hideLastFeature();track.drawFeature(" + jsonFeature
+                                + ");}catch(e){alert(e);}");
                     } else {
                         webEngine.executeScript("try{track.hideLastFeature();}catch(e){alert(e);}");
                     }
@@ -718,7 +751,8 @@ public class MapCanvasOpenStreet extends AbstractMapCanvas {
                         }
 
                         if (str.length() > 3) {
-                            webEngine.executeScript("try{track.hideLastFeature();+" + str.toString() + "}catch(e){alert(e);}");
+                            webEngine.executeScript(
+                                    "try{track.hideLastFeature();+" + str.toString() + "}catch(e){alert(e);}");
                         } else {
                             webEngine.executeScript("try{track.hideLastFeature();}catch(e){alert(e);}");
                         }

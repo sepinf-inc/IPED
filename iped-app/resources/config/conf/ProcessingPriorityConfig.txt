@@ -5,6 +5,5 @@ randomOrder = true
 # Maximum processing queue size (number of items). The default value is "auto", which sets the queue
 # size based on the maximum Java heap size. Explicit values should be set carefully: a queue that's 
 # too small will slow down processing, and a setting that's too large will waste memory. Typical 
-# values range from 100,000 to 1,000,000.
+# values range from 100K to 1M.
 maxQueueSize = auto
-   

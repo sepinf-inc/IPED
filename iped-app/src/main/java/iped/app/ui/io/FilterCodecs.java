@@ -68,6 +68,7 @@ final class FilterCodecs {
         register(NoBookMarkFilter.class, new NoBookmarkCodec());
         register(DuplicateFilter.class, new DuplicateCodec());
         register(ComboFilterer.CheckedFilter.class, new CheckedCodec());
+        register(ComboFilterer.ChatsSelMessagesFilter.class, new ChatsSelectedMessagesCodec());
         register(ComboFilterer.SavedQueryFilter.class, new SavedQueryCodec());
         register(filter -> filter instanceof SearchFilterer.SearchQueryFilter, new SearchQueryCodec());
         register(filter -> filter instanceof TableHeaderFilterManager.HeaderQueryFilter, new TableHeaderQueryCodec());

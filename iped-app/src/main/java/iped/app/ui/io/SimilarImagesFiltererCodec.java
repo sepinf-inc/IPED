@@ -34,6 +34,7 @@ final class SimilarImagesFiltererCodec implements StateCodec<IFilterer> {
             App.get().setSimilarImagesQueryRefItem(filter.getItemRefId(), filter.getItemRef());
             ((SimilarImagesQueryFilterer) owner).restore(filter);
             App.get().similarImageFilterPanel.setCurrentItem(filter.getItemRef(), filter.getItemRefId() == null);
+            App.get().similarImageFilterPanel.setVisible(filter.getItemRef() != null);
         }
         return owner;
     }

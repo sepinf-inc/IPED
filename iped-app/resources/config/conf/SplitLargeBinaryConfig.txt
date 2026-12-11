@@ -1,8 +1,8 @@
-# Minimum binary or unknown file size in bytes to be split in smaller fragments. 
-minItemSizeToFragment = 104857600
+# Minimum binary or unknown file size in bytes to be split into smaller fragments. 
+minItemSizeToFragment = 100M
 
 # Fragment split size in bytes.
-itemFragmentSize = 10485760
+itemFragmentSize = 10M
 
 # Overlap in bytes between split fragments.
-fragmentOverlapSize = 1024
+fragmentOverlapSize = 1K

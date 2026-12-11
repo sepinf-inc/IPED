@@ -84,6 +84,8 @@ public class ResultTableListener implements ListSelectionListener, MouseListener
             App.get().setEnableGallerySimSearchButton(false);
             App.get().setLastSelectedDoc(-1);
             lastTableDoc = -1;
+            // No item is selected anymore, so do not keep the last one in the viewers
+            App.get().getViewerController().clear();
             return;
         }
 
@@ -334,7 +336,7 @@ public class ResultTableListener implements ListSelectionListener, MouseListener
                     int selectedIndex = App.get().resultsTable.convertRowIndexToModel(selectedRows[i]);
                     IItemId selectedItemId = App.get().ipedResult.getItem(selectedIndex);
                     final int selectedDocId = App.get().appCase.getLuceneId(selectedItemId);
-                    Document selectedDoc = App.get().appCase.getSearcher().doc(selectedDocId);
+                    Document selectedDoc = App.get().appCase.storedFields().document(selectedDocId);
                     Query query = tableModel.createQuery(selectedDoc);
                     if (query != null) {
                         IPEDSearcher task = new IPEDSearcher(App.get().appCase, query);

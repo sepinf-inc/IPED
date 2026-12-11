@@ -21,7 +21,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Paths;
-import java.nio.file.StandardCopyOption;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -154,8 +153,8 @@ public class SQLite3DBParser extends AbstractDBParser {
                     }
                     if (relatedItem != null) {
                         File relatedFileTemp = new File(theFile.getAbsolutePath() + suffix);
-                        try (InputStream in = relatedItem.getBufferedInputStream()) {
-                            Files.copy(in, relatedFileTemp.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                        try {
+                            IOUtil.copyItemToPath(relatedItem, relatedFileTemp.toPath());
                         } catch (IOException e) {
                             e.printStackTrace();
                         }

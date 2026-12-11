@@ -1,6 +1,6 @@
 ﻿﻿########################################################################
-# Minimal configuration for fastest processing on triage scenarios.
-# Do not change the options, or the processing will became slower.
+# Minimal configuration for the fastest processing in triage scenarios.
+# Do not change the options, or processing will become slower.
 ########################################################################
 
 enableHash = false
@@ -9,6 +9,8 @@ enableHashDBLookup = false
 enablePhotoDNALookup = false
 enableLedDie = false
 enableYahooNSFWDetection = false
+enableCSAMDetector = false
+enableQRCode = false
 ignoreDuplicates = false
 exportFileProps = false
 processFileSignatures = false
@@ -22,6 +24,9 @@ enableNamedEntityRecogniton = false
 enableGraphGeneration = false
 entropyTest = false
 indexFileContents = false
+enableIndexToElasticSearch = false
+enableMinIO = false
+enableOCR = false
 enableAudioTranscription = false
 enableCarving = false
 enableLedCarving = false
@@ -34,3 +39,4 @@ enableSearchHardwareWallets = false
 enableVideoThumbs = false
 enableDocThumbs = false
 enableHTMLReport = false
+enableRemoteImageClassifier = false

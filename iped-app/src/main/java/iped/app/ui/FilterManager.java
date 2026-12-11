@@ -18,9 +18,9 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
-import java.util.concurrent.atomic.AtomicLong;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 
 import javax.swing.BorderFactory;
@@ -38,6 +38,7 @@ import javax.swing.ListSelectionModel;
 import javax.swing.event.ListSelectionEvent;
 import javax.swing.event.ListSelectionListener;
 
+import org.apache.lucene.search.Query;
 import org.roaringbitmap.RoaringBitmap;
 
 import iped.data.IItemId;
@@ -46,13 +47,16 @@ import iped.engine.config.ConfigurationManager;
 import iped.engine.config.FaceRecognitionConfig;
 import iped.engine.data.IPEDMultiSource;
 import iped.engine.search.MultiSearchResult;
+import iped.engine.search.QueryBuilder;
 import iped.exception.ParseException;
 import iped.exception.QueryNodeException;
 import iped.localization.LocaleResolver;
 import iped.properties.ExtraProperties;
+import iped.search.IMultiSearchResult;
 import iped.utils.UTF8Properties;
 import iped.viewers.api.IFilter;
 import iped.viewers.api.IFilterer;
+import iped.viewers.api.IMutableFilter;
 import iped.viewers.api.IQueryFilterer;
 import iped.viewers.api.IResultSetFilter;
 import iped.viewers.api.IResultSetFilterer;
@@ -180,6 +184,7 @@ public class FilterManager implements ActionListener, ListSelectionListener {
         comboFilter.removeAllItems();
         comboFilter.addItem(App.FILTER_NO_FILTER);
         comboFilter.addItem(App.FILTER_CHECKED);
+        comboFilter.addItem(App.FILTER_CHATS_CHECKED_MESSAGES);
 
         List<String> filternames = filters.keySet().stream().map(i -> (String) i).collect(Collectors.toList());
         Collections.sort(filternames, new FilterComparator());
@@ -197,7 +202,7 @@ public class FilterManager implements ActionListener, ListSelectionListener {
 
         if (prevSelected != null) {
             if (prevSelected == App.FILTER_NO_FILTER || prevSelected == App.FILTER_CHECKED
-                    || filters.containsKey(prevSelected)) {
+                    || prevSelected == App.FILTER_CHATS_CHECKED_MESSAGES || filters.containsKey(prevSelected)) {
                 comboFilter.setSelectedItem(prevSelected);
             } else {
                 comboFilter.setSelectedIndex(1);

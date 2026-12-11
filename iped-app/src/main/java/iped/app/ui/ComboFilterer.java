@@ -1,7 +1,5 @@
 package iped.app.ui;
 
-import iped.viewers.api.AbstractFilter;
-
 import java.io.IOException;
 import java.util.Collections;
 import java.util.List;
@@ -16,6 +14,7 @@ import iped.engine.search.QueryBuilder;
 import iped.exception.ParseException;
 import iped.exception.QueryNodeException;
 import iped.search.IMultiSearchResult;
+import iped.viewers.api.AbstractFilter;
 import iped.viewers.api.IFilter;
 import iped.viewers.api.IMutableFilter;
 import iped.viewers.api.IQueryFilter;
@@ -66,6 +65,7 @@ public class ComboFilterer implements IQueryFilterer, IResultSetFilterer {
     private String currentFilterName;
     private String currentFilterExpression;
     private CheckedFilter checkedFilter = new CheckedFilter();
+    private ChatsSelMessagesFilter chatsFilter = new ChatsSelMessagesFilter();
     private List<IFilter> currentFilters = Collections.emptyList();
 
     public ComboFilterer(FilterManager fm, JComboBox<String> comboFilter) {
@@ -78,7 +78,8 @@ public class ComboFilterer implements IQueryFilterer, IResultSetFilterer {
         Object appCase = App.get().appCase;
         String filterName = comboFilter.getSelectedIndex() == -1 ? null : (String) comboFilter.getSelectedItem();
         boolean savedQuery = filterName != null && !App.FILTER_NO_FILTER.equals(filterName)
-                && !App.FILTER_CHECKED.equals(filterName);
+                && !App.FILTER_CHECKED.equals(filterName)
+                && !App.FILTER_CHATS_CHECKED_MESSAGES.equals(filterName);
         String filterExpression = savedQuery ? fm.getFilterExpression(filterName) : null;
         if (currentCase == appCase && Objects.equals(currentFilterName, filterName)
                 && Objects.equals(currentFilterExpression, filterExpression)) {
@@ -86,6 +87,7 @@ public class ComboFilterer implements IQueryFilterer, IResultSetFilterer {
         }
         if (currentCase != appCase) {
             checkedFilter = new CheckedFilter();
+            chatsFilter = new ChatsSelMessagesFilter();
         }
         currentCase = appCase;
         currentFilterName = filterName;
@@ -94,6 +96,8 @@ public class ComboFilterer implements IQueryFilterer, IResultSetFilterer {
             currentFilters = Collections.singletonList(new SavedQueryFilter(filterName, filterExpression));
         } else if (App.FILTER_CHECKED.equals(filterName)) {
             currentFilters = Collections.singletonList(checkedFilter);
+        } else if (App.FILTER_CHATS_CHECKED_MESSAGES.equals(filterName)) {
+            currentFilters = Collections.singletonList(chatsFilter);
         } else {
             currentFilters = Collections.emptyList();
         }
@@ -112,9 +116,22 @@ public class ComboFilterer implements IQueryFilterer, IResultSetFilterer {
         }
     }
 
+    public class ChatsSelMessagesFilter extends AbstractFilter implements IResultSetFilter, IMutableFilter {
+        @Override
+        public IMultiSearchResult filterResult(IMultiSearchResult src)
+                throws ParseException, QueryNodeException, IOException {
+            return (MultiSearchResult) App.get().appCase.getMultiBookmarks().filterChatsWithSelectedMessages(src);
+        }
+
+        public String toString() {
+            return App.FILTER_CHATS_CHECKED_MESSAGES;
+        }
+    }
+
     @Override
     public IFilter getFilter() {
-        if (comboFilter.getSelectedIndex() != -1 && App.FILTER_CHECKED.equals(comboFilter.getSelectedItem())) {
+        if (comboFilter.getSelectedIndex() != -1 && (App.FILTER_CHECKED.equals(comboFilter.getSelectedItem())
+                || App.FILTER_CHATS_CHECKED_MESSAGES.equals(comboFilter.getSelectedItem()))) {
             return getDefinedFilters().get(0);
         }
         return null;

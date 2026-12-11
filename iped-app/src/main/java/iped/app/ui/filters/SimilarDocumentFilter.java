@@ -1,7 +1,5 @@
 package iped.app.ui.filters;
 
-import iped.viewers.api.AbstractFilter;
-
 import org.apache.lucene.search.Query;
 
 import iped.app.ui.App;
@@ -9,6 +7,7 @@ import iped.app.ui.Messages;
 import iped.data.IItem;
 import iped.data.IItemId;
 import iped.engine.search.SimilarDocumentSearch;
+import iped.viewers.api.AbstractFilter;
 import iped.viewers.api.IItemRef;
 import iped.viewers.api.IQuantifiableFilter;
 import iped.viewers.api.IQueryFilter;

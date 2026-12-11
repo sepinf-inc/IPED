@@ -1,10 +1,16 @@
 package iped.app.ui;
 
+import java.nio.charset.StandardCharsets;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.IOException;
 import java.io.PrintStream;
 import java.net.URISyntaxException;
 import java.net.URL;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
+import java.util.Arrays;
+import java.util.Collections;
 
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
@@ -13,6 +19,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import iped.app.bootstrap.Bootstrap;
+import iped.app.bootstrap.UnicodeArgs;
 import iped.app.config.LogConfiguration;
 import iped.app.ui.splash.StartUpControlClient;
 import iped.app.ui.utils.UiScale;
@@ -23,6 +30,7 @@ import iped.engine.config.ConfigurationManager;
 import iped.engine.core.Manager;
 import iped.engine.util.Util;
 import iped.io.URLUtil;
+import iped.utils.ChildProcessArgs;
 import iped.utils.IOUtil;
 
 public class AppMain {
@@ -30,9 +38,57 @@ public class AppMain {
     private static final String appLogFileName = "IPED-SearchApp.log"; //$NON-NLS-1$
     private static StartUpControlClient startUpControlClient;
 
-    private static final String BUNDLED_JRE_VERSION = "11.0.13";
+    /**
+     * Folder in user home where the bundled JRE is copied on Windows, named after
+     * its version and build, like ".iped/jre-25.0.5.1+5". It must match the JRE
+     * search path of iped.exe and IPED-SearchApp.exe (see bundled.jre.release in
+     * iped-app/pom.xml).
+     *
+     * @param runtimeVersion
+     *            the java.runtime.version of the JRE, like "25.0.5.1+5-LTS"
+     */
+    public static String getHomeJreFolder(String runtimeVersion) {
+        return ".iped/jre-" + getJreRelease(runtimeVersion);
+    }
 
-    public static final String HOME_JRE_FOLDER = ".iped/jre-" + BUNDLED_JRE_VERSION;
+    /**
+     * @return the version and build of a runtime version, without the optional
+     *         information after the build: "25.0.5.1+5" for "25.0.5.1+5-LTS"
+     */
+    static String getJreRelease(String runtimeVersion) {
+        int plus = runtimeVersion.indexOf('+');
+        if (plus == -1) {
+            return runtimeVersion;
+        }
+        int end = plus + 1;
+        while (end < runtimeVersion.length() && Character.isDigit(runtimeVersion.charAt(end))) {
+            end++;
+        }
+        return runtimeVersion.substring(0, end);
+    }
+
+    /**
+     * @return JAVA_RUNTIME_VERSION from the release file of the JRE, or null if not
+     *         found
+     */
+    private static String getJreVersion(File jreHome) {
+        try {
+            for (String line : Files.readAllLines(new File(jreHome, "release").toPath(), StandardCharsets.UTF_8)) {
+                if (line.startsWith("JAVA_RUNTIME_VERSION=")) {
+                    return line.substring("JAVA_RUNTIME_VERSION=".length()).replace("\"", "").trim();
+                }
+            }
+        } catch (IOException e) {
+            LoggerFactory.getLogger(AppMain.class).warn("Could not read bundled JRE version: {}", e.toString());
+        }
+        return null;
+    }
+
+    /**
+     * Font configuration shipped in the bundled JRE, adding fonts present in
+     * Windows 10/11 to the fallback list, so Swing displays all scripts.
+     */
+    private static final String FONT_CONFIG_FILE = "lib/fontconfig.properties";
 
     File casePath;
 
@@ -45,6 +101,11 @@ public class AppMain {
     File libDir;
 
     public static void main(String[] args) {
+        // BootstrapUI passes arguments and properties with characters the launcher would lose encoded
+        Bootstrap.decodeChildSystemProperties();
+        args = UnicodeArgs.recoverWindowsArgs(args, Collections.singleton(AppMain.class.getName()));
+        args = ChildProcessArgs.decodeArgs(args);
+
         // Start up control client should be is created as soon as possible
         // and only when main is called (not when AppMain is instantiated directly).
         startUpControlClient = new StartUpControlClient();
@@ -213,10 +274,10 @@ public class AppMain {
 
     private static void showError(Exception e) {
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
-        try (PrintStream ps = new PrintStream(baos, true)) {
+        try (PrintStream ps = new PrintStream(baos, true, StandardCharsets.UTF_8)) {
             e.printStackTrace(ps);
         }
-        JOptionPane.showMessageDialog(null, "Error: " + new String(baos.toByteArray()), // $NON-NLS-1$
+        JOptionPane.showMessageDialog(null, "Error: " + new String(baos.toByteArray(), StandardCharsets.UTF_8),
                 Messages.getString("AppLazyInitializer.errorTitle"), JOptionPane.ERROR_MESSAGE); //$NON-NLS-1$
     }
 
@@ -251,10 +312,17 @@ public class AppMain {
             return;
         }
 
+        String jreVersion = getJreVersion(bundledJrePath);
+        if (jreVersion == null || jreVersion.isEmpty()) {
+            return;
+        }
+
         // Check if JRE is already present in user home
-        File userJrePath = new File(userHome, HOME_JRE_FOLDER);
+        File userJrePath = new File(userHome, getHomeJreFolder(jreVersion));
         File userJava = new File(userJrePath, "bin/java.exe");
         if (userJava != null && userJava.exists()) {
+            // copies made by older versions lack the font fallback configuration
+            syncJreFile(bundledJrePath, userJrePath, FONT_CONFIG_FILE);
             return;
         }
 
@@ -262,7 +330,7 @@ public class AppMain {
         Thread thread = new Thread() {
             public void run() {
                 try {
-                    File userTmpJrePath = new File(userHome, HOME_JRE_FOLDER + "-tmp");
+                    File userTmpJrePath = new File(userHome, getHomeJreFolder(jreVersion) + "-tmp");
                     if (userTmpJrePath.exists()) {
                         IOUtil.deleteDirectory(userTmpJrePath, false);
                     }
@@ -279,5 +347,51 @@ public class AppMain {
         };
         thread.setDaemon(true);
         thread.start();
+    }
+
+    /**
+     * Updates the font configuration of the JRE copy in the user home when this JVM
+     * runs from it. iped.exe and IPED-SearchApp.exe prefer that copy to the bundled
+     * JRE, and a copy made by an older version lacks the font fallback list. A JVM
+     * reads that file when it first uses a font, so the update at the end of
+     * start() only takes effect in the next session: Bootstrap calls this before it
+     * draws on the splash screen and starts the child JVM.
+     */
+    public static void syncUserJreFontConfig(File bundledJrePath, File javaHome) {
+        try {
+            if (!new File(bundledJrePath, FONT_CONFIG_FILE).isFile()) {
+                return;
+            }
+            String jreVersion = getJreVersion(bundledJrePath);
+            if (jreVersion == null || jreVersion.isEmpty()) {
+                return;
+            }
+            // the same folder copyBundledJREToHome() creates and the launchers look for
+            File userJrePath = new File(System.getProperty("user.home"), getHomeJreFolder(jreVersion));
+            if (userJrePath.isDirectory() && javaHome.isDirectory()
+                    && Files.isSameFile(userJrePath.toPath(), javaHome.toPath())) {
+                syncJreFile(bundledJrePath, userJrePath, FONT_CONFIG_FILE);
+            }
+        } catch (Exception e) {
+            LoggerFactory.getLogger(AppMain.class).warn("Could not check the user JRE copy: {}", e.toString());
+        }
+    }
+
+    /**
+     * Copies a file from the bundled JRE to the user JRE copy if missing or
+     * different.
+     */
+    private static void syncJreFile(File bundledJrePath, File userJrePath, String relativePath) {
+        try {
+            File source = new File(bundledJrePath, relativePath);
+            File target = new File(userJrePath, relativePath);
+            if (source.isFile() && (!target.isFile()
+                    || !Arrays.equals(Files.readAllBytes(source.toPath()), Files.readAllBytes(target.toPath())))) {
+                Files.copy(source.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch (Exception e) {
+            LoggerFactory.getLogger(AppMain.class).warn("Could not update {} in user JRE copy: {}", relativePath,
+                    e.toString());
+        }
     }
 }

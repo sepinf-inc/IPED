@@ -47,11 +47,11 @@ public class TextParserListener implements PropertyChangeListener {
 
         }
 
-        if ("hits".equals(evt.getPropertyName())) { //$NON-NLS-1$
+        if ("hits".equals(evt.getPropertyName())) {
             SwingUtilities.invokeLater(new Runnable() {
                 public void run() {
-                    fileParser.getProgressMonitor().setNote(Messages.getString("TextParserListener.Found") //$NON-NLS-1$
-                            + evt.getNewValue() + Messages.getString("TextParserListener.hits")); //$NON-NLS-1$
+                    fileParser.getProgressMonitor().setNote(Messages.getString("TextParserListener.Found") + " "
+                            + evt.getNewValue() + " " + Messages.getString("TextParserListener.hits"));
                 }
             });
 
@@ -62,7 +62,7 @@ public class TextParserListener implements PropertyChangeListener {
                 } catch (Exception e) {
                 }
 
-            App.get().hitsDock.setTitleText(LocalizedFormat.format(fileParser.getHits().size()) + Messages.getString("TextParserListener.hits")); //$NON-NLS-1$
+            App.get().hitsDock.setTitleText(LocalizedFormat.format(fileParser.getHits().size()) + " " + Messages.getString("TextParserListener.hits"));
 
         }
 
