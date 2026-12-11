@@ -31,6 +31,7 @@ import org.apache.tika.metadata.DublinCore;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.parser.html.HtmlMapper;
+import org.apache.tika.parser.html.JsoupFilter;
 import org.apache.tika.parser.html.JSoupParser;
 import org.apache.tika.parser.html.IdentityHtmlMapper;
 import org.apache.tika.parser.xml.DcXMLParser;
@@ -85,7 +86,14 @@ public class XMLParser extends DcXMLParser {
 
         context.set(HtmlMapper.class, IdentityHtmlMapper.INSTANCE);
         ContentHandler xmlHandler = this.getContentHandler(handler, metadata, context);
-        htmlParser.parse(stream, xmlHandler, metadata, context);
+        // the elements of an XML file are not the head of an HTML page
+        JsoupFilter htmlFilter = context.get(JsoupFilter.class);
+        context.set(JsoupFilter.class, null);
+        try {
+            htmlParser.parse(stream, xmlHandler, metadata, context);
+        } finally {
+            context.set(JsoupFilter.class, htmlFilter);
+        }
 
         if (path != null) {
             try (TikaInputStream is = TikaInputStream.get(path)) {

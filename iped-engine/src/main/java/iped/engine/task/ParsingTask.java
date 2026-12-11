@@ -49,6 +49,7 @@ import org.apache.tika.parser.EmptyParser;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.parser.Parser;
 import org.apache.tika.parser.html.HtmlMapper;
+import org.apache.tika.parser.html.JsoupFilter;
 import org.apache.tika.parser.html.IdentityHtmlMapper;
 import org.apache.tika.utils.XMLReaderUtils;
 import org.slf4j.Logger;
@@ -92,6 +93,7 @@ import iped.exception.IPEDException;
 import iped.exception.ZipBombException;
 import iped.io.IStreamSource;
 import iped.parsers.browsers.ie.IndexDatParser;
+import iped.parsers.util.HtmlHeadFilter;
 import iped.parsers.compress.PackageParser;
 import iped.parsers.compress.SevenZipParser;
 import iped.parsers.database.EDBParser;
@@ -244,6 +246,8 @@ public class ParsingTask extends ThumbTask implements EmbeddedDocumentExtractor 
         context.set(ArchiveStreamFactory.class, new ArchiveStreamFactory("Cp850")); //$NON-NLS-1$
         // Indexa conteudo de todos os elementos de HTMLs, como script, etc
         context.set(HtmlMapper.class, IdentityHtmlMapper.INSTANCE);
+        // reads the title and the meta tags of HTML that has something before the markup
+        context.set(JsoupFilter.class, HtmlHeadFilter.INSTANCE);
         // parsers created by other parsers also use the configured encoding detector
         context.set(EncodingDetector.class, TikaManager.getEncodingDetector());
 
