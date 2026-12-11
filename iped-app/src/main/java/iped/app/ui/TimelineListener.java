@@ -62,13 +62,28 @@ public class TimelineListener implements IResultSetFilterer {
             timelineButton.setIcon(defaultIcon);
             ColumnsManagerUI.getInstance().moveTimelineColumns(14);
         }
-        updateSortingColumn();
+        List<? extends SortKey> sortKeys = getNewSortKeys();
         if (updateResults) {
+            // The search saves the sort keys, replaces the results and sorts the
+            // new ones by the saved keys in background: give it the new keys
+            // instead of sorting the old results by them in the event thread,
+            // which took seconds in big cases and was wasted (#1079).
+            List<? extends SortKey> savedKeys = App.get().resultSortKeys;
             App.get().appletListener.updateFileListing();
+            if (sortKeys != null) {
+                // the keys it saves when the table is sorted by them
+                App.get().resultSortKeys = !sortKeys.isEmpty() || savedKeys == null ? sortKeys : savedKeys;
+            }
+        } else if (sortKeys != null) {
+            ((ResultTableRowSorter) App.get().resultsTable.getRowSorter()).setSortKeysSuper(sortKeys);
         }
     }
 
-    private void updateSortingColumn() {
+    /**
+     * Returns the sort keys of the timeline view when it is turned on, the ones it
+     * replaced when it is turned off, or null to keep the current ones.
+     */
+    private List<? extends SortKey> getNewSortKeys() {
         int timeStampColIdx = -1;
         for (int i = 0; i < App.get().resultsTable.getModel().getColumnCount(); i++) {
             String colName = App.get().resultsTable.getModel().getColumnName(i);
@@ -77,7 +92,7 @@ public class TimelineListener implements IResultSetFilterer {
             }
         }
         if (timeStampColIdx == -1) {
-            return;
+            return null;
         }
         List<? extends SortKey> sortKeys = App.get().resultsTable.getRowSorter().getSortKeys();
         if (timelineViewEnabled) {
@@ -85,14 +100,16 @@ public class TimelineListener implements IResultSetFilterer {
                 timelinePrevSortKeys = sortKeys;
                 ArrayList<RowSorter.SortKey> sortScore = new ArrayList<RowSorter.SortKey>();
                 sortScore.add(new RowSorter.SortKey(timeStampColIdx, SortOrder.ASCENDING));
-                ((ResultTableRowSorter) App.get().resultsTable.getRowSorter()).setSortKeysSuper(sortScore);
+                return sortScore;
             }
         } else if (timelinePrevSortKeys != null) {
-            if (sortKeys != null && !sortKeys.isEmpty() && sortKeys.get(0).getColumn() == timeStampColIdx) {
-                ((ResultTableRowSorter) App.get().resultsTable.getRowSorter()).setSortKeysSuper(timelinePrevSortKeys);
-            }
+            List<? extends SortKey> prevSortKeys = timelinePrevSortKeys;
             timelinePrevSortKeys = null;
+            if (sortKeys != null && !sortKeys.isEmpty() && sortKeys.get(0).getColumn() == timeStampColIdx) {
+                return prevSortKeys;
+            }
         }
+        return null;
     }
 
     @Override
