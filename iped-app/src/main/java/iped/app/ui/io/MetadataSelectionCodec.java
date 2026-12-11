@@ -11,7 +11,7 @@ import iped.viewers.api.io.StateCodec;
 import iped.viewers.api.io.StateLoadContext;
 import iped.viewers.api.io.StateSaveContext;
 
-final class MetadataSelectionCodec implements StateCodec<MetadataPanel.MetadataSelectionFilter> {
+public final class MetadataSelectionCodec implements StateCodec<MetadataPanel.MetadataSelectionFilter> {
     @Override
     public String typeId() {
         return "metadata.selection";

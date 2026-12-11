@@ -11,7 +11,7 @@ import iped.viewers.api.io.StateCodec;
 import iped.viewers.api.io.StateLoadContext;
 import iped.viewers.api.io.StateSaveContext;
 
-final class TimelineViewCodec implements StateCodec<TimelineListener.TimelineViewFilter> {
+public final class TimelineViewCodec implements StateCodec<TimelineListener.TimelineViewFilter> {
     @Override
     public String typeId() {
         return "timeline.view";

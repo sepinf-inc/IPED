@@ -12,80 +12,28 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
-import iped.app.graph.FilterSelectedEdges;
-import iped.app.metadata.ValueCountQueryFilter;
 import iped.app.ui.App;
-import iped.app.ui.BookMarkFilter;
-import iped.app.ui.CategoryTreeListener;
-import iped.app.ui.ComboFilterer;
-import iped.app.ui.MetadataPanel;
-import iped.app.ui.NoBookMarkFilter;
-import iped.app.ui.TableHeaderFilterManager;
-import iped.app.ui.TimelineListener;
-import iped.app.ui.filters.EqualsFilter;
-import iped.app.ui.filters.DuplicateFilter;
-import iped.app.ui.filters.SimilarDocumentFilter;
-import iped.app.ui.filters.SimilarFacesSearchFilter;
-import iped.app.ui.filters.SimilarImageFilter;
 import iped.app.ui.filters.QueryFilter;
-import iped.app.ui.filters.SearchFilterer;
-import iped.app.ui.filters.StartsWithFilter;
 import iped.data.IItemId;
 import iped.engine.search.QueryBuilder;
-import iped.geo.impl.GeoBoundsFilter;
-import iped.geo.impl.GeoRadiusFilter;
-import iped.geo.impl.io.GeoBoundsCodec;
-import iped.geo.impl.io.GeoRadiusCodec;
 import iped.viewers.api.IFilter;
 import iped.viewers.api.AbstractFilter;
 import iped.viewers.api.io.StateCodec;
-import iped.viewers.api.IQueryFilter;
+import iped.viewers.api.io.StateLoadContext;
+import iped.viewers.api.io.StateSaveContext;
 import iped.viewers.api.IResultSetFilter;
 import iped.search.IMultiSearchResult;
 import iped.engine.search.MultiSearchResult;
 
 /** The stable JSON IDs and codecs for individual filter definitions. */
-final class FilterCodecs {
-    private static final List<Entry<?>> ENCODERS = new ArrayList<>();
-    private static final Map<String, StateCodec<?>> DECODERS = new HashMap<>();
+public final class FilterStateRegistry {
+    private final List<Entry<?>> encoders = new ArrayList<>();
+    private final Map<String, StateCodec<?>> decoders = new HashMap<>();
 
-    static {
-        register(GeoRadiusFilter.class, new GeoRadiusCodec());
-        register(GeoBoundsFilter.class, new GeoBoundsCodec());
-        register(BookMarkFilter.class, new NamedBookmarkCodec());
-        register(NoBookMarkFilter.class, new NoBookmarkCodec());
-        register(DuplicateFilter.class, new DuplicateCodec());
-        register(ComboFilterer.CheckedFilter.class, new CheckedCodec());
-        register(ComboFilterer.ChatsSelMessagesFilter.class, new ChatsSelectedMessagesCodec());
-        register(ComboFilterer.SavedQueryFilter.class, new SavedQueryCodec());
-        register(filter -> filter instanceof SearchFilterer.SearchQueryFilter, new SearchQueryCodec());
-        register(filter -> filter instanceof TableHeaderFilterManager.HeaderQueryFilter, new TableHeaderQueryCodec());
-        register(filter -> filter instanceof CategoryTreeListener.CategoryQueryFilter, new CategoryNameCodec());
-        register(filter -> filter instanceof ValueCountQueryFilter
-                || TableHeaderFilterManager.restoredValueCountExpression(filter) != null, new ValueCountCodec());
-        register(TimelineListener.TimelineViewFilter.class, new TimelineViewCodec());
-        register(MetadataPanel.MetadataSelectionFilter.class, new MetadataSelectionCodec());
-        register(EqualsFilter.class, new EqualsCodec());
-        register(StartsWithFilter.class, new StartsWithCodec());
-        register(SimilarImageFilter.class, new SimilarImageCodec());
-        register(SimilarFacesSearchFilter.class, new SimilarFacesCodec());
-        register(SimilarDocumentFilter.class, new SimilarDocumentCodec());
-        register(filter -> FilterSelectedEdges.getFilterItemIds(filter) != null, new GraphEdgesCodec());
-        register(
-                filter -> filter.getClass().getName()
-                        .equals("iped.app.timelinegraph.IpedChartsPanel$ExcludedEventFilter"),
-                new ChartExcludedEventCodec());
-        register(
-                filter -> filter.getClass().getName()
-                        .equals("iped.app.timelinegraph.IpedChartsPanel$ChartDateRangeFilter"),
-                new ChartDateRangeCodec());
-        register(filter -> filter instanceof IQueryFilter, new QueryExpressionCodec());
+    public FilterStateRegistry() {
     }
 
-    private FilterCodecs() {
-    }
-
-    static void validateDefinitions(JsonObject definitions) throws IOException {
+    public void validateDefinitions(JsonObject definitions) throws IOException {
         if (definitions == null)
             throw new IOException("Missing filter definitions");
         Set<String> available = App.get().appCase.getMultiBookmarks().getBookmarkSet();
@@ -104,8 +52,8 @@ final class FilterCodecs {
         }
     }
 
-    static JsonObject save(IFilter filter, SaveContext context) throws IOException {
-        for (Entry<?> entry : ENCODERS) {
+    public JsonObject save(IFilter filter, StateSaveContext context) throws IOException {
+        for (Entry<?> entry : encoders) {
             if (entry.matches.test(filter)) {
                 JsonObject content = entry.save(filter, context);
                 JsonObject state = new JsonObject();
@@ -119,9 +67,9 @@ final class FilterCodecs {
         throw new IOException("Filter type has no JSON codec: " + filter.getClass().getName());
     }
 
-    static IFilter load(JsonObject state, LoadContext context) throws IOException {
+    public IFilter load(JsonObject state, StateLoadContext context) throws IOException {
         String type = string(state, "type");
-        StateCodec<?> codec = DECODERS.get(type);
+        StateCodec<?> codec = decoders.get(type);
         if (codec == null)
             throw new IOException("Unsupported filter type ID: " + type);
         return (IFilter) codec.loadAndNotify(state, context);
@@ -147,16 +95,16 @@ final class FilterCodecs {
         return FilterStateIO.number(object, name);
     }
 
-    private static <T extends IFilter> void register(Class<T> type, StateCodec<T> codec) {
+    public <T extends IFilter> void register(Class<T> type, StateCodec<T> codec) {
         register(type::isInstance, codec);
     }
 
-    private static <T extends IFilter> void register(Predicate<IFilter> matches, StateCodec<T> codec) {
-        if (DECODERS.containsKey(codec.typeId())) {
+    public <T extends IFilter> void register(Predicate<IFilter> matches, StateCodec<T> codec) {
+        if (decoders.containsKey(codec.typeId())) {
             throw new IllegalArgumentException("Duplicate filter state type ID: " + codec.typeId());
         }
-        ENCODERS.add(new Entry<>(matches, codec));
-        DECODERS.put(codec.typeId(), codec);
+        encoders.add(new Entry<>(matches, codec));
+        decoders.put(codec.typeId(), codec);
     }
 
     private static final class Entry<T extends IFilter> {
@@ -169,7 +117,7 @@ final class FilterCodecs {
         }
 
         @SuppressWarnings("unchecked")
-        JsonObject save(IFilter filter, SaveContext context) throws IOException {
+        JsonObject save(IFilter filter, StateSaveContext context) throws IOException {
             return codec.save((T) filter, context);
         }
     }

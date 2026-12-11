@@ -10,7 +10,7 @@ import iped.viewers.api.io.StateCodec;
 import iped.viewers.api.io.StateLoadContext;
 import iped.viewers.api.io.StateSaveContext;
 
-final class NoBookmarkCodec implements StateCodec<NoBookMarkFilter> {
+public final class NoBookmarkCodec implements StateCodec<NoBookMarkFilter> {
     @Override
     public String typeId() {
         return "bookmark.none";

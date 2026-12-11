@@ -15,7 +15,7 @@ import iped.viewers.api.io.StateCodec;
 import iped.viewers.api.io.StateLoadContext;
 import iped.viewers.api.io.StateSaveContext;
 
-final class NamedBookmarkCodec implements StateCodec<BookMarkFilter> {
+public final class NamedBookmarkCodec implements StateCodec<BookMarkFilter> {
     @Override
     public String typeId() {
         return "bookmark.named";

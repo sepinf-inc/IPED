@@ -38,30 +38,101 @@ import javax.swing.ListSelectionModel;
 import javax.swing.event.ListSelectionEvent;
 import javax.swing.event.ListSelectionListener;
 
-import org.apache.lucene.search.Query;
 import org.roaringbitmap.RoaringBitmap;
 
+import iped.app.graph.FilterSelectedEdges;
+import iped.app.metadata.ValueCountQueryFilter;
+import iped.app.ui.filters.DuplicateFilter;
+import iped.app.ui.filters.EqualsFilter;
+import iped.app.ui.filters.SearchFilterer;
+import iped.app.ui.filters.SimilarDocumentFilter;
+import iped.app.ui.filters.SimilarFacesSearchFilter;
+import iped.app.ui.filters.SimilarImageFilter;
+import iped.app.ui.filters.StartsWithFilter;
+import iped.app.ui.io.CategoryNameCodec;
+import iped.app.ui.io.ChartDateRangeCodec;
+import iped.app.ui.io.ChartExcludedEventCodec;
+import iped.app.ui.io.ChatsSelectedMessagesCodec;
+import iped.app.ui.io.CheckedCodec;
+import iped.app.ui.io.DuplicateCodec;
+import iped.app.ui.io.EqualsCodec;
+import iped.app.ui.io.FilterStateRegistry;
+import iped.app.ui.io.GraphEdgesCodec;
+import iped.app.ui.io.MetadataSelectionCodec;
+import iped.app.ui.io.NamedBookmarkCodec;
+import iped.app.ui.io.NoBookmarkCodec;
+import iped.app.ui.io.QueryExpressionCodec;
+import iped.app.ui.io.SavedQueryCodec;
+import iped.app.ui.io.SearchQueryCodec;
+import iped.app.ui.io.SimilarDocumentCodec;
+import iped.app.ui.io.SimilarFacesCodec;
+import iped.app.ui.io.SimilarImageCodec;
+import iped.app.ui.io.StartsWithCodec;
+import iped.app.ui.io.TableHeaderQueryCodec;
+import iped.app.ui.io.TimelineViewCodec;
+import iped.app.ui.io.ValueCountCodec;
 import iped.data.IItemId;
 import iped.engine.config.AgeEstimationConfig;
 import iped.engine.config.ConfigurationManager;
 import iped.engine.config.FaceRecognitionConfig;
 import iped.engine.data.IPEDMultiSource;
 import iped.engine.search.MultiSearchResult;
-import iped.engine.search.QueryBuilder;
 import iped.exception.ParseException;
 import iped.exception.QueryNodeException;
+import iped.geo.impl.GeoBoundsFilter;
+import iped.geo.impl.GeoRadiusFilter;
+import iped.geo.impl.io.GeoBoundsCodec;
+import iped.geo.impl.io.GeoRadiusCodec;
 import iped.localization.LocaleResolver;
 import iped.properties.ExtraProperties;
-import iped.search.IMultiSearchResult;
 import iped.utils.UTF8Properties;
 import iped.viewers.api.IFilter;
 import iped.viewers.api.IFilterer;
-import iped.viewers.api.IMutableFilter;
+import iped.viewers.api.IQueryFilter;
 import iped.viewers.api.IQueryFilterer;
 import iped.viewers.api.IResultSetFilter;
 import iped.viewers.api.IResultSetFilterer;
 
 public class FilterManager implements ActionListener, ListSelectionListener {
+    private final FilterStateRegistry filterStateRegistry = createFilterStateRegistry();
+
+    public FilterStateRegistry getFilterStateRegistry() {
+        return filterStateRegistry;
+    }
+
+    public static FilterStateRegistry createFilterStateRegistry() {
+        FilterStateRegistry registry = new FilterStateRegistry();
+        registry.register(GeoRadiusFilter.class, new GeoRadiusCodec());
+        registry.register(GeoBoundsFilter.class, new GeoBoundsCodec());
+        registry.register(BookMarkFilter.class, new NamedBookmarkCodec());
+        registry.register(NoBookMarkFilter.class, new NoBookmarkCodec());
+        registry.register(DuplicateFilter.class, new DuplicateCodec());
+        registry.register(ComboFilterer.CheckedFilter.class, new CheckedCodec());
+        registry.register(ComboFilterer.ChatsSelMessagesFilter.class, new ChatsSelectedMessagesCodec());
+        registry.register(ComboFilterer.SavedQueryFilter.class, new SavedQueryCodec());
+        registry.register(filter -> filter instanceof SearchFilterer.SearchQueryFilter, new SearchQueryCodec());
+        registry.register(filter -> filter instanceof TableHeaderFilterManager.HeaderQueryFilter,
+                new TableHeaderQueryCodec());
+        registry.register(filter -> filter instanceof CategoryTreeListener.CategoryQueryFilter,
+                new CategoryNameCodec());
+        registry.register(filter -> filter instanceof ValueCountQueryFilter
+                || TableHeaderFilterManager.restoredValueCountExpression(filter) != null, new ValueCountCodec());
+        registry.register(TimelineListener.TimelineViewFilter.class, new TimelineViewCodec());
+        registry.register(MetadataPanel.MetadataSelectionFilter.class, new MetadataSelectionCodec());
+        registry.register(EqualsFilter.class, new EqualsCodec());
+        registry.register(StartsWithFilter.class, new StartsWithCodec());
+        registry.register(SimilarImageFilter.class, new SimilarImageCodec());
+        registry.register(SimilarFacesSearchFilter.class, new SimilarFacesCodec());
+        registry.register(SimilarDocumentFilter.class, new SimilarDocumentCodec());
+        registry.register(filter -> FilterSelectedEdges.getFilterItemIds(filter) != null, new GraphEdgesCodec());
+        registry.register(filter -> filter.getClass().getName()
+                .equals("iped.app.timelinegraph.IpedChartsPanel$ExcludedEventFilter"), new ChartExcludedEventCodec());
+        registry.register(filter -> filter.getClass().getName()
+                .equals("iped.app.timelinegraph.IpedChartsPanel$ChartDateRangeFilter"), new ChartDateRangeCodec());
+        registry.register(filter -> filter instanceof IQueryFilter, new QueryExpressionCodec());
+        return registry;
+    }
+
     HashMap<IFilter, RoaringBitmap[]> cachedFilterBitsets = new HashMap<IFilter, RoaringBitmap[]>();
     boolean useCachedBitmaps = false;
     private boolean restoringState;

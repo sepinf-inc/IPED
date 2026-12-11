@@ -42,7 +42,8 @@ public class FilterStateIOTest {
 
         Path file = Files.createTempFile("iped-combined-filter-", ".ipedfilter");
         try {
-            FilterStateIO.saveCombined(file.toFile(), combined, true, "Case review filters");
+            FilterStateIO.saveCombined(file.toFile(), combined, true, "Case review filters",
+                    FilterManager.createFilterStateRegistry());
             JsonObject saved;
             try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
                 saved = JsonParser.parseReader(reader).getAsJsonObject();

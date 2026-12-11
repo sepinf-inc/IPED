@@ -11,7 +11,7 @@ import iped.viewers.api.io.StateCodec;
 import iped.viewers.api.io.StateLoadContext;
 import iped.viewers.api.io.StateSaveContext;
 
-final class SimilarImageCodec implements StateCodec<SimilarImageFilter> {
+public final class SimilarImageCodec implements StateCodec<SimilarImageFilter> {
     @Override
     public String typeId() {
         return "similar.image";

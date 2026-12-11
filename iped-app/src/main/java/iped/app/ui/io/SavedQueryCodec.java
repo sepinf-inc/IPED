@@ -7,13 +7,13 @@ import com.google.gson.JsonObject;
 import iped.app.ui.App;
 import iped.app.ui.ComboFilterer;
 
-import static iped.app.ui.io.FilterCodecs.*;
+import static iped.app.ui.io.FilterStateRegistry.*;
 
 import iped.viewers.api.io.StateCodec;
 import iped.viewers.api.io.StateLoadContext;
 import iped.viewers.api.io.StateSaveContext;
 
-final class SavedQueryCodec implements StateCodec<ComboFilterer.SavedQueryFilter> {
+public final class SavedQueryCodec implements StateCodec<ComboFilterer.SavedQueryFilter> {
     @Override
     public String typeId() {
         return "saved.query";

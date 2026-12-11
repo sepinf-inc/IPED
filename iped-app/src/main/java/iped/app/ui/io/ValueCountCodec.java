@@ -8,13 +8,13 @@ import iped.app.metadata.ValueCountQueryFilter;
 import iped.app.ui.TableHeaderFilterManager;
 import iped.viewers.api.IFilter;
 
-import static iped.app.ui.io.FilterCodecs.*;
+import static iped.app.ui.io.FilterStateRegistry.*;
 
 import iped.viewers.api.io.StateCodec;
 import iped.viewers.api.io.StateLoadContext;
 import iped.viewers.api.io.StateSaveContext;
 
-final class ValueCountCodec implements StateCodec<IFilter> {
+public final class ValueCountCodec implements StateCodec<IFilter> {
     @Override
     public String typeId() {
         return "metadata.value-count";

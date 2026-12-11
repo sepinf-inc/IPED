@@ -574,7 +574,8 @@ public class FiltersPanel extends JPanel implements ClearFilterListener, IQueryF
         try {
             if (save) {
                 if (combinedOnly) {
-                    FilterStateIO.saveCombined(file, combinedFilterer, ckStructuredFilterer.isSelected(), stateName.getText());
+                    FilterStateIO.saveCombined(file, combinedFilterer, ckStructuredFilterer.isSelected(),
+                            stateName.getText(), filterManager.getFilterStateRegistry());
                 } else {
                     FilterStateIO.saveManager(file, filterManager, this, stateName.getText());
                 }
@@ -591,7 +592,8 @@ public class FiltersPanel extends JPanel implements ClearFilterListener, IQueryF
     private void loadStateFile(File file, boolean combinedOnly) {
         try {
             if (combinedOnly) {
-                ckStructuredFilterer.setSelected(FilterStateIO.loadCombined(file, combinedFilterer, combinedFiltererTree));
+                ckStructuredFilterer.setSelected(FilterStateIO.loadCombined(file, combinedFilterer, combinedFiltererTree,
+                        filterManager.getFilterStateRegistry()));
                 App.get().getAppListener().updateFileListing();
             } else {
                 FilterStateIO.loadManager(file, filterManager, this);

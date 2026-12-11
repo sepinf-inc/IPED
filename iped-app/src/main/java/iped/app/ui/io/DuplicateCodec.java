@@ -10,7 +10,7 @@ import iped.viewers.api.io.StateCodec;
 import iped.viewers.api.io.StateLoadContext;
 import iped.viewers.api.io.StateSaveContext;
 
-final class DuplicateCodec implements StateCodec<DuplicateFilter> {
+public final class DuplicateCodec implements StateCodec<DuplicateFilter> {
     @Override
     public String typeId() {
         return "duplicates";

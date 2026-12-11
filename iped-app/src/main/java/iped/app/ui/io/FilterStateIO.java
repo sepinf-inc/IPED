@@ -56,9 +56,9 @@ public final class FilterStateIO {
     private FilterStateIO() {
     }
 
-    public static void saveCombined(File file, CombinedFilterer combined, boolean enabled, String displayName)
-            throws IOException {
-        Encoder encoder = new Encoder();
+    public static void saveCombined(File file, CombinedFilterer combined, boolean enabled, String displayName,
+            FilterStateRegistry registry) throws IOException {
+        Encoder encoder = new Encoder(registry);
         JsonObject document = new JsonObject();
         document.addProperty("format", "iped-filter-state");
         document.addProperty("version", VERSION);
@@ -81,7 +81,7 @@ public final class FilterStateIO {
 
     private static JsonObject managerDocument(FilterManager manager, FiltersPanel panel, String displayName)
             throws IOException {
-        Encoder encoder = new Encoder();
+        Encoder encoder = new Encoder(manager.getFilterStateRegistry());
         JsonObject document = new JsonObject();
         document.addProperty("format", "iped-filter-state");
         document.addProperty("version", VERSION);
@@ -166,9 +166,9 @@ public final class FilterStateIO {
 
         boolean combinedEnabled = document.get("combinedEnabled").getAsBoolean();
 
-        FilterCodecs.validateDefinitions(document.getAsJsonObject("filters"));
+        manager.getFilterStateRegistry().validateDefinitions(document.getAsJsonObject("filters"));
 
-        Decoder decoder = new Decoder(document.getAsJsonObject("filters"));
+        Decoder decoder = new Decoder(document.getAsJsonObject("filters"), manager.getFilterStateRegistry());
         CombinedFilterTreeModel model = new CombinedFilterTreeModel(panel.getCombinedFilterer(), false);
 
         OperandNode root = decoder.operand(document.getAsJsonObject("tree"), model);
@@ -256,14 +256,14 @@ public final class FilterStateIO {
         return name == null || name.isJsonNull() ? null : name.getAsString().trim();
     }
 
-    public static boolean loadCombined(File file, CombinedFilterer combined, javax.swing.JTree tree)
-            throws IOException {
+    public static boolean loadCombined(File file, CombinedFilterer combined, javax.swing.JTree tree,
+            FilterStateRegistry registry) throws IOException {
         JsonObject document = read(file, "combined");
         if (!document.has("enabled"))
             throw new IOException("Missing combined-filter enabled state");
         boolean enabled = document.get("enabled").getAsBoolean();
-        FilterCodecs.validateDefinitions(document.getAsJsonObject("filters"));
-        Decoder decoder = new Decoder(document.getAsJsonObject("filters"));
+        registry.validateDefinitions(document.getAsJsonObject("filters"));
+        Decoder decoder = new Decoder(document.getAsJsonObject("filters"), registry);
         CombinedFilterTreeModel model = new CombinedFilterTreeModel(combined, false);
         OperandNode root = decoder.operand(document.getAsJsonObject("tree"), model);
         combined.replaceTree(root, decoder.filters.values());
@@ -296,8 +296,13 @@ public final class FilterStateIO {
     }
 
     static final class Encoder {
+        final FilterStateRegistry registry;
         final IdentityHashMap<IFilter, String> ids = new IdentityHashMap<>();
         final JsonObject definitions = new JsonObject();
+
+        Encoder(FilterStateRegistry registry) {
+            this.registry = registry;
+        }
 
         String filterId(IFilter filter) throws IOException {
             String id = ids.get(filter);
@@ -330,7 +335,7 @@ public final class FilterStateIO {
         }
 
         private JsonObject encode(IFilter filter) throws IOException {
-            return FilterCodecs.save(filter, new SaveContext(this));
+            return registry.save(filter, new SaveContext(this));
         }
 
         void itemReference(JsonObject state, IItemRef reference, String vectorName) throws IOException {
@@ -413,14 +418,16 @@ public final class FilterStateIO {
     }
 
     static final class Decoder {
+        final FilterStateRegistry registry;
         final JsonObject definitions;
         final Map<String, IFilter> filters = new HashMap<>();
 
-        Decoder(JsonObject definitions) throws IOException {
+        Decoder(JsonObject definitions, FilterStateRegistry registry) throws IOException {
             if (definitions == null) {
                 throw new IOException("Missing filter definitions");
             }
             this.definitions = definitions;
+            this.registry = registry;
         }
 
         OperandNode operand(JsonObject state, CombinedFilterTreeModel model) throws IOException {
@@ -462,7 +469,7 @@ public final class FilterStateIO {
             if (state == null) {
                 throw new IOException("Missing filter definition: " + id);
             }
-            IFilter restored = FilterCodecs.load(state, new LoadContext(this));
+            IFilter restored = registry.load(state, new LoadContext(this));
             filters.put(id, restored);
             return restored;
         }

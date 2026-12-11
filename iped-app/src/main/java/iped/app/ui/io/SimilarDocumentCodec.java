@@ -1,6 +1,6 @@
 package iped.app.ui.io;
 
-import static iped.app.ui.io.FilterCodecs.integer;
+import static iped.app.ui.io.FilterStateRegistry.integer;
 
 import java.io.IOException;
 
@@ -19,7 +19,7 @@ import iped.viewers.api.io.StateCodec;
 import iped.viewers.api.io.StateLoadContext;
 import iped.viewers.api.io.StateSaveContext;
 
-final class SimilarDocumentCodec implements StateCodec<SimilarDocumentFilter> {
+public final class SimilarDocumentCodec implements StateCodec<SimilarDocumentFilter> {
     @Override
     public String typeId() {
         return "similar.document";

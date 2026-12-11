@@ -9,13 +9,13 @@ import iped.app.ui.filters.QueryFilter;
 import iped.engine.search.QueryBuilder;
 import iped.viewers.api.IFilter;
 
-import static iped.app.ui.io.FilterCodecs.*;
+import static iped.app.ui.io.FilterStateRegistry.*;
 
 import iped.viewers.api.io.StateCodec;
 import iped.viewers.api.io.StateLoadContext;
 import iped.viewers.api.io.StateSaveContext;
 
-final class CategoryNameCodec implements StateCodec<IFilter> {
+public final class CategoryNameCodec implements StateCodec<IFilter> {
     @Override
     public String typeId() {
         return "category.name";

@@ -6,13 +6,13 @@ import com.google.gson.JsonObject;
 
 import iped.app.ui.filters.EqualsFilter;
 
-import static iped.app.ui.io.FilterCodecs.*;
+import static iped.app.ui.io.FilterStateRegistry.*;
 
 import iped.viewers.api.io.StateCodec;
 import iped.viewers.api.io.StateLoadContext;
 import iped.viewers.api.io.StateSaveContext;
 
-final class EqualsCodec implements StateCodec<EqualsFilter> {
+public final class EqualsCodec implements StateCodec<EqualsFilter> {
     @Override
     public String typeId() {
         return "value.equals";

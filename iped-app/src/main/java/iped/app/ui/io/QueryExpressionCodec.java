@@ -11,13 +11,13 @@ import iped.engine.search.QueryBuilder;
 import iped.viewers.api.IFilter;
 import iped.viewers.api.IQueryFilter;
 
-import static iped.app.ui.io.FilterCodecs.*;
+import static iped.app.ui.io.FilterStateRegistry.*;
 
 import iped.viewers.api.io.StateCodec;
 import iped.viewers.api.io.StateLoadContext;
 import iped.viewers.api.io.StateSaveContext;
 
-final class QueryExpressionCodec implements StateCodec<IFilter> {
+public final class QueryExpressionCodec implements StateCodec<IFilter> {
     @Override
     public String typeId() {
         return "query.expression";

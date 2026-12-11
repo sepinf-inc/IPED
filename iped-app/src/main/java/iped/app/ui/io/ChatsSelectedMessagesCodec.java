@@ -10,7 +10,7 @@ import iped.viewers.api.io.StateCodec;
 import iped.viewers.api.io.StateLoadContext;
 import iped.viewers.api.io.StateSaveContext;
 
-final class ChatsSelectedMessagesCodec implements StateCodec<ComboFilterer.ChatsSelMessagesFilter> {
+public final class ChatsSelectedMessagesCodec implements StateCodec<ComboFilterer.ChatsSelMessagesFilter> {
     @Override
     public String typeId() {
         return "chats.selected-messages";

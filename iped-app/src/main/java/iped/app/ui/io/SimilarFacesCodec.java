@@ -11,13 +11,13 @@ import com.google.gson.JsonObject;
 import iped.app.ui.filters.SimilarFacesSearchFilter;
 import iped.engine.search.SimilarFacesSearch;
 
-import static iped.app.ui.io.FilterCodecs.*;
+import static iped.app.ui.io.FilterStateRegistry.*;
 
 import iped.viewers.api.io.StateCodec;
 import iped.viewers.api.io.StateLoadContext;
 import iped.viewers.api.io.StateSaveContext;
 
-final class SimilarFacesCodec implements StateCodec<SimilarFacesSearchFilter> {
+public final class SimilarFacesCodec implements StateCodec<SimilarFacesSearchFilter> {
     @Override
     public String typeId() {
         return "similar.faces";
