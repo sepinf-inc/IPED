@@ -2,6 +2,8 @@ package iped.engine.config;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -115,6 +117,63 @@ public class ParsersConfigTest {
         assertNull(parsers.get(MediaType.image("bmp")));
         assertNull(parsers.get(MediaType.audio("x-flac")));
         assertTrue(unwrap(parsers.get(MediaType.application("x-elf-file"))) instanceof EvtxParser);
+    }
+
+    @Test
+    public void testParametersOfProfileAreMergedWithDefault() throws Exception {
+        ParsersConfig config = new ParsersConfig();
+        config.processConfig(write("default", "ParserConfig.json", """
+                {
+                    "parsers": [
+                        { "iped-evtx-parser": { "maxEventPerItem": 100, "groupBy": "a", "_mime-include": ["application/x-elf-file"] } },
+                        { "iped-multiple-parser": { "parserName": "A", "parsers": ["jpeg-parser"], "_mime-include": ["image/jpeg"] } },
+                        { "flac-parser": {} }
+                    ]
+                }
+                """));
+        config.processConfig(write("profile", "ParserConfig.json", """
+                {
+                    "parsers": [
+                        { "iped-evtx-parser": { "groupBy": "b", "_mime-include": null } },
+                        { "iped-multiple-parser": { "parserName": "A", "_mime-include": ["image/gif", "image/png"] } },
+                        { "flac-parser": { "_disabled": true } }
+                    ]
+                }
+                """));
+        // a second profile, as the one of the case over the one of the installation
+        config.processConfig(write("case", "ParserConfig.json", """
+                {
+                    "parsers": [
+                        { "iped-evtx-parser": { "maxEventPerItem": "1K" } },
+                        { "flac-parser": { "_disabled": false } }
+                    ]
+                }
+                """));
+
+        JsonNode merged = new ObjectMapper().readTree(config.getTikaConfiguration());
+        assertEquals(List.of("iped-evtx-parser", "iped-multiple-parser:A", "flac-parser"), parserKeys(merged));
+
+        // the parameters not listed in the profiles are kept, the others are replaced
+        JsonNode evtx = params(merged, 0);
+        assertEquals(1024, evtx.get("maxEventPerItem").asInt());
+        assertEquals("b", evtx.get("groupBy").asText());
+        // a null value removes the parameter
+        assertFalse(evtx.has("_mime-include"));
+
+        // a list is replaced, not appended
+        JsonNode multiple = params(merged, 1);
+        assertEquals("jpeg-parser", multiple.get("parsers").get(0).asText());
+        assertEquals(2, multiple.get("_mime-include").size());
+        assertEquals("image/gif", multiple.get("_mime-include").get(0).asText());
+
+        // the key of IPED is not passed to Tika
+        assertFalse(params(merged, 2).has(ParsersConfig.PARSER_DISABLED_KEY));
+
+        Parser parser = TikaManager.loadParsers(Files.newInputStream(config.getTmpConfigFile().toPath()));
+        var parsers = ((CompositeParser) parser).getParsers();
+        assertTrue(unwrap(parsers.get(MediaType.image("gif"))) instanceof MultipleParser);
+        assertNull(parsers.get(MediaType.image("jpeg")));
+        assertNotNull(parsers.get(MediaType.audio("x-flac")));
     }
 
     @Test

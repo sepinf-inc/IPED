@@ -21,8 +21,14 @@
  * types handled by a parser. When two parsers support the same type, the last
  * one in the list is used.
  *
- * The file of a profile is merged with this one: its entries replace the ones
- * with the same name, or are added to the list, and "_disabled": true removes one.
+ * The file of a profile is merged with this one, so it only needs what differs:
+ *   - the parameters of a parser listed there are added to the ones of the entry
+ *     with the same name here (and the same "parserName", if it has one), or
+ *     replace them. The other parameters and the other parsers are kept.
+ *   - a parameter with the null value is removed from the entry.
+ *   - a parser that is not here is added to the end of the list.
+ *   - "_disabled": true removes the parser.
+ *   - the other sections, like "encoding-detectors", replace the ones here.
  *
  * A parser of IPED that does the work of one of Tika has, when possible, the name
  * of the original with the "iped-" prefix.

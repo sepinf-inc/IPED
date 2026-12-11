@@ -25,9 +25,10 @@ import iped.utils.SizeParser;
 
 /**
  * Configuration of the parsers, in the JSON format of Tika. The file of a
- * profile is merged with the default one: its parsers replace the ones with the
- * same name or are added to the list, and its other sections replace the default
- * ones.
+ * profile is merged with the default one: the parameters of its parsers are
+ * added to the ones of the parser with the same name, or replace them, a parser
+ * that is not in the default file is added to the list, and its other sections
+ * replace the default ones.
  */
 public class ParsersConfig implements Configurable<String> {
 
@@ -116,7 +117,7 @@ public class ParsersConfig implements Configurable<String> {
             boolean replaced = false;
             for (int i = 0; i < currParsers.size() && !replaced; i++) {
                 if (newKey != null && newKey.equals(buildParserKey(currParsers.get(i)))) {
-                    currParsers.set(i, newParser);
+                    currParsers.set(i, mergeParameters(currParsers.get(i), newParser));
                     replaced = true;
                 }
             }
@@ -124,6 +125,35 @@ public class ParsersConfig implements Configurable<String> {
                 currParsers.add(newParser);
             }
         }
+    }
+
+    /**
+     * Merges the parameters of two entries of the same parser: the ones of the new
+     * entry are added to the current ones or replace them, and a null value removes
+     * the parameter.
+     */
+    private static JsonNode mergeParameters(JsonNode currParser, JsonNode newParser) {
+        if (!currParser.isObject() || !newParser.isObject()) {
+            // an entry that is only the name of the parser has no parameters
+            return newParser;
+        }
+        String name = newParser.fieldNames().next();
+        JsonNode currParams = currParser.get(name);
+        JsonNode newParams = newParser.get(name);
+        if (!(currParams instanceof ObjectNode) || !(newParams instanceof ObjectNode)) {
+            return newParser;
+        }
+        ObjectNode merged = ((ObjectNode) currParams).deepCopy();
+        for (Map.Entry<String, JsonNode> param : newParams.properties()) {
+            if (param.getValue().isNull()) {
+                merged.remove(param.getKey());
+            } else {
+                merged.set(param.getKey(), param.getValue());
+            }
+        }
+        ObjectNode entry = MAPPER.createObjectNode();
+        entry.set(name, merged);
+        return entry;
     }
 
     /**
