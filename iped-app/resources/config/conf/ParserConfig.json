@@ -46,7 +46,7 @@
  *   unrar-parser              iped-seven-z-parser
  *   tesseract-ocr-parser      iped-tesseract-ocr-parser
  *   sq-lite-3-parser          iped-sq-lite-3-parser
- *   jackcess-parser           iped-ms-access-parser (the one of Tika does not show the time of dates)
+ *   jackcess-parser           iped-jackcess-parser (the one of Tika, with the time of the dates)
  *   external-parser           iped-composite-external-parser
  *
  * Used inside a parser of IPED:
@@ -337,7 +337,7 @@
                 "_mime-exclude": ["image/svg+xml"]
             }
         },
-        { "iped-ms-access-parser": {} },
+        { "iped-jackcess-parser": {} },
         { "iped-sq-lite-3-parser": {} },
         { "iped-generic-ole-parser": {} },
         { "iped-ofx-parser": {} },
