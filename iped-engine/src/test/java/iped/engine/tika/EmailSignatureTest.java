@@ -78,6 +78,24 @@ public class EmailSignatureTest {
     }
 
     @Test
+    public void testXhtmlBody() throws IOException {
+        // long headers, like the ones of iCloud, put the XHTML body in the first 8 KB, where the XHTML signature looks
+        StringBuilder longHeader = new StringBuilder("X-ICL-Info: ");
+        for (int i = 0; i < 50; i++) {
+            longHeader.append("\r\n\tAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA");
+        }
+        String xhtml = "<!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"x.dtd\">\r\n"
+                + "<html xmlns=\"http://www.w3.org/1999/xhtml\"><body><p>Hello</p></body></html>\r\n";
+        assertEquals("message/rfc822", detect("Return-path: <user@example.com>\r\nReceived: from mx.example.com\r\n"
+                + longHeader + "\r\n" + HEADERS.replace("\n", "\r\n") + xhtml));
+        assertEquals("multipart/related", detect("MIME-Version: 1.0\r\nContent-Type: multipart/related; boundary=\"b\"\r\n"
+                + "Subject: page\r\nDate: Mon, 1 Mar 2010 10:00:00 -0300\r\n\r\n--b\r\nContent-Type: text/html\r\n\r\n" + xhtml));
+        // XHTML documents keep their type
+        assertEquals("application/xhtml+xml", detect("<html xmlns=\"http://www.w3.org/1999/xhtml\"><body><p>Hello</p></body></html>"));
+        assertEquals("application/xhtml+xml", detect(xhtml));
+    }
+
+    @Test
     public void testNotEmail() throws IOException {
         assertEquals("text/html", detect(BODY));
         // false positives reported to Tika: text quoting an email (TIKA-4153), HTML (TIKA-3710) and PNG (TIKA-3771)
