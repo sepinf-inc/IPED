@@ -221,7 +221,7 @@ public class IncrediMailParser extends AbstractParser {
     private Metadata getMailMetadata(InputStream stream, int count) throws Exception {
 
         Metadata mailMetadata = new Metadata();
-        mailMetadata.set(HttpHeaders.CONTENT_TYPE, "message/rfc822"); //$NON-NLS-1$
+        mailMetadata.set(HttpHeaders.CONTENT_TYPE, "message/rfc822");
 
         try {
             RFC822Parser parser = new RFC822Parser();

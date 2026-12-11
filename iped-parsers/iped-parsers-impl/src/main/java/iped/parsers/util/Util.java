@@ -64,7 +64,7 @@ public class Util {
         if (m == null)
             m = new Metadata();
         if (mimeType != null && !mimeType.isEmpty()) {
-            m.set(HttpHeaders.CONTENT_TYPE, mimeType); // $NON-NLS-1$
+            m.set(HttpHeaders.CONTENT_TYPE, mimeType);
             m.set(StandardParser.INDEXER_CONTENT_TYPE, mimeType); // $NON-NLS-1$
         }
         boolean limitReached = false;

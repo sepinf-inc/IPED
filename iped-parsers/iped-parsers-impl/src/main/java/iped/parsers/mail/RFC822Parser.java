@@ -326,11 +326,11 @@ public class RFC822Parser extends AbstractParser {
                     metadata.set(ExtraProperties.MESSAGE_SUBJECT, subject);
 
                 } else if (fieldname.equalsIgnoreCase("To")) { //$NON-NLS-1$
-                    processAddressList(metadata, parsedField, "To:", Message.MESSAGE_TO.getName()); //$NON-NLS-1$
+                    processAddressList(metadata, parsedField, "To:", Message.MESSAGE_TO.getName());
                 } else if (fieldname.equalsIgnoreCase("CC")) { //$NON-NLS-1$
-                    processAddressList(metadata, parsedField, "Cc:", Message.MESSAGE_CC.getName()); //$NON-NLS-1$
+                    processAddressList(metadata, parsedField, "Cc:", Message.MESSAGE_CC.getName());
                 } else if (fieldname.equalsIgnoreCase("BCC")) { //$NON-NLS-1$
-                    processAddressList(metadata, parsedField, "Bcc:", Message.MESSAGE_BCC.getName()); //$NON-NLS-1$
+                    processAddressList(metadata, parsedField, "Bcc:", Message.MESSAGE_BCC.getName());
                 } else if (fieldname.equalsIgnoreCase("Date")) { //$NON-NLS-1$
                     DateTimeField dateField = (DateTimeField) parsedField;
                     if (metadata.get(ExtraProperties.MESSAGE_DATE) == null)

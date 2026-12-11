@@ -520,8 +520,8 @@ public class VideoThumbTask extends ThumbTask {
             metadata.set(XMPDM.DURATION.getName(), Double.toString(duration / 1000)); // $NON-NLS-1$
         Dimension d = r.getDimension();
         if (d != null) {
-            metadata.set(TIFF.IMAGE_WIDTH.getName(), Integer.toString(d.width)); // $NON-NLS-1$
-            metadata.set(TIFF.IMAGE_LENGTH.getName(), Integer.toString(d.height)); // $NON-NLS-1$
+            metadata.set(TIFF.IMAGE_WIDTH.getName(), Integer.toString(d.width));
+            metadata.set(TIFF.IMAGE_LENGTH.getName(), Integer.toString(d.height));
         }
         int rot = r.getRotation();
         if (rot > 0) {

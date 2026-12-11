@@ -198,7 +198,7 @@ public class JDBCTableReader {
         m.set(Database.PREFIX + "IS_CLOB", "true"); //$NON-NLS-1$ //$NON-NLS-2$
         m.set(Database.PREFIX + "CLOB_LENGTH", Long.toString(clob.length())); //$NON-NLS-1$
         m.set(Database.PREFIX + "IS_CLOB_TRUNCATED", Boolean.toString(truncated)); //$NON-NLS-1$
-        m.set(HttpHeaders.CONTENT_TYPE, "text/plain; charset=UTF-8"); //$NON-NLS-1$
+        m.set(HttpHeaders.CONTENT_TYPE, "text/plain; charset=UTF-8");
         m.set(HttpHeaders.CONTENT_LENGTH, Integer.toString(readSize));
         // just in case something screwy is going on with the column name
         String name = FilenameUtils.normalize(FilenameUtils.getName(columnName + "_" + rowNum + ".txt")); //$NON-NLS-1$ //$NON-NLS-2$
@@ -207,7 +207,7 @@ public class JDBCTableReader {
         String s = clob.getSubString(0, readSize);
         // EmbeddedDocumentExtractor ex =
         // AbstractDBParser.getEmbeddedDocumentExtractor(context);
-        EmbeddedDocuments.parseEmbedded(ex, new ByteArrayInputStream(s.getBytes("UTF-8")), handler, m, context, false); //$NON-NLS-1$
+        EmbeddedDocuments.parseEmbedded(ex, new ByteArrayInputStream(s.getBytes("UTF-8")), handler, m, context, false);
         
         return name;
     }

@@ -129,7 +129,7 @@ public class EDBParser extends AbstractParser {
                     tableMetadata.set(TikaCoreProperties.RESOURCE_NAME_KEY, TABLE_PREFIX + "-" + table.getName()); //$NON-NLS-1$
                     tableMetadata.set(ExtraProperties.DECODED_DATA, Boolean.TRUE.toString());
 
-                    if (metadata.get(HttpHeaders.CONTENT_TYPE).endsWith("x-webcache")) //$NON-NLS-1$
+                    if (metadata.get(HttpHeaders.CONTENT_TYPE).endsWith("x-webcache"))
                         tableMetadata.set(StandardParser.INDEXER_CONTENT_TYPE, "application/x-webcache-table"); //$NON-NLS-1$
 
                     if (extractor.shouldParseEmbedded(tableMetadata, context)) {

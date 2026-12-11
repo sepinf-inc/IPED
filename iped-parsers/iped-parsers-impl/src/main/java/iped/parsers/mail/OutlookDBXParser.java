@@ -90,7 +90,7 @@ public class OutlookDBXParser extends AbstractParser {
         public void parseEmbedded(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context, boolean outputHtml)
                 throws SAXException, IOException {
 
-            if (metadata.get(HttpHeaders.CONTENT_TYPE).equals("message/rfc822")) //$NON-NLS-1$
+            if (metadata.get(HttpHeaders.CONTENT_TYPE).equals("message/rfc822"))
                 metadata.set(StandardParser.INDEXER_CONTENT_TYPE, "message/rfc822"); //$NON-NLS-1$
 
             EmbeddedDocuments.parseEmbedded(extractor, stream, handler, metadata, context, outputHtml);

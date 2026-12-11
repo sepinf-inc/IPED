@@ -136,7 +136,7 @@ public class MboxParser extends AbstractParser {
     private Metadata getMailMetadata(InputStream stream, int count) throws Exception {
 
         Metadata mailMetadata = new Metadata();
-        mailMetadata.set(HttpHeaders.CONTENT_TYPE, "message/rfc822"); //$NON-NLS-1$
+        mailMetadata.set(HttpHeaders.CONTENT_TYPE, "message/rfc822");
 
         try {
             RFC822Parser parser = new RFC822Parser();
@@ -153,7 +153,7 @@ public class MboxParser extends AbstractParser {
             subject = Messages.getString("MboxParser.NoSubject"); //$NON-NLS-1$
 
         Metadata finalMetadata = new Metadata();
-        finalMetadata.set(HttpHeaders.CONTENT_TYPE, "message/rfc822"); //$NON-NLS-1$
+        finalMetadata.set(HttpHeaders.CONTENT_TYPE, "message/rfc822");
         finalMetadata.set(StandardParser.INDEXER_CONTENT_TYPE, "message/rfc822"); //$NON-NLS-1$
         finalMetadata.set(ExtraProperties.MESSAGE_SUBJECT, subject);
         finalMetadata.set(TikaCoreProperties.CREATED, mailMetadata.getDate(TikaCoreProperties.CREATED));
