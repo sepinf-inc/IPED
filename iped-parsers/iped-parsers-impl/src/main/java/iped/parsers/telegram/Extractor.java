@@ -666,7 +666,7 @@ public class Extractor {
                     Map<Message, Long> replies = new HashMap<>();
                     while (rs.next()) {
                         PostBoxCoding p = new PostBoxCoding();
-                        p.setContacts(this::getContact);
+                        p.setContacts(this::getContactIOS);
                         p.setAccount(userAccount);
     
                         Message message = new Message(0, chat);
