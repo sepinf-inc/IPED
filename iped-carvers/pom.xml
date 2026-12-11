@@ -4,7 +4,7 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-	<parent>
+    <parent>
         <groupId>iped</groupId>
         <artifactId>iped-parent</artifactId>
         <version>4.4.0-SNAPSHOT</version>
@@ -14,7 +14,7 @@
     <packaging>pom</packaging>
 
     <modules>
-		<module>iped-ahocorasick</module>
+        <module>iped-ahocorasick</module>
         <module>iped-carvers-api</module>
         <module>iped-carvers-impl</module>
     </modules>
@@ -38,7 +38,7 @@
 
     <build>
         <plugins>
-        	<plugin>
+            <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-source-plugin</artifactId>
                 <executions>

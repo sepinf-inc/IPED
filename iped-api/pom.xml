@@ -6,10 +6,10 @@
         <artifactId>iped-parent</artifactId>
         <version>4.4.0-SNAPSHOT</version>
     </parent>
-    
+
     <artifactId>iped-api</artifactId>
     <packaging>jar</packaging>
-    
+
     <dependencies>
         <dependency>
             <groupId>org.apache.lucene</groupId>
@@ -22,10 +22,10 @@
             <version>${tika.core.version}</version>
         </dependency>
     </dependencies>
-    
+
     <build>
-    	<plugins>
-    		<plugin>
+        <plugins>
+            <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-source-plugin</artifactId>
                 <executions>
@@ -37,6 +37,6 @@
                     </execution>
                 </executions>
             </plugin>
-    	</plugins>
+        </plugins>
     </build>
 </project>

@@ -75,22 +75,22 @@
     </properties>
 
     <repositories>
-    	<repository>
+        <repository>
             <id>central</id>
             <name>Maven Repository Switchboard</name>
             <layout>default</layout>
             <url>https://repo1.maven.org/maven2</url>
         </repository>
         <repository>
-        	<id>mvn-repo</id>
-        	<url>https://gitlab.com/api/v4/projects/16064308/packages/maven</url>
-        	<releases>
-            	<enabled>true</enabled>
-        	</releases>
-        	<snapshots>
-            	<enabled>true</enabled>
-        	</snapshots>
-    	</repository>
+            <id>mvn-repo</id>
+            <url>https://gitlab.com/api/v4/projects/16064308/packages/maven</url>
+            <releases>
+                <enabled>true</enabled>
+            </releases>
+            <snapshots>
+                <enabled>true</enabled>
+            </snapshots>
+        </repository>
         <repository>
             <id>jitpack.io</id>
             <url>https://jitpack.io</url>

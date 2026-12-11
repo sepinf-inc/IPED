@@ -6,18 +6,18 @@
         <artifactId>iped-parent</artifactId>
         <version>4.4.0-SNAPSHOT</version>
     </parent>
-    
+
     <artifactId>iped-parsers</artifactId>
     <packaging>pom</packaging>
-    
+
     <modules>
         <module>java-dbf</module>
         <module>iped-parsers-impl</module>
     </modules>
-    
+
     <build>
-    	<plugins>
-    		<plugin>
+        <plugins>
+            <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-source-plugin</artifactId>
                 <executions>
@@ -29,9 +29,9 @@
                     </execution>
                 </executions>
             </plugin>
-    	</plugins>
+        </plugins>
     </build>
-    
+
     <reporting>
         <plugins>
             <plugin>

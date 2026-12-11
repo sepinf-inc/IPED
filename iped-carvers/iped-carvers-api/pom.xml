@@ -25,9 +25,9 @@
             <scope>provided</scope>
         </dependency>
         <dependency>
-        	<groupId>org.apache.tika</groupId>
-        	<artifactId>tika-core</artifactId>
-        	<version>${tika.core.version}</version>
+            <groupId>org.apache.tika</groupId>
+            <artifactId>tika-core</artifactId>
+            <version>${tika.core.version}</version>
         </dependency>
         <dependency>
             <groupId>com.dampcake</groupId>
@@ -35,9 +35,9 @@
             <version>${bencode.version}</version>
         </dependency>
         <dependency>
-        	<groupId>iped</groupId>
-        	<artifactId>iped-ahocorasick</artifactId>
-        	<version>1.1</version>
+            <groupId>iped</groupId>
+            <artifactId>iped-ahocorasick</artifactId>
+            <version>1.1</version>
         </dependency>
 
     </dependencies>
