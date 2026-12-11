@@ -1,9 +1,9 @@
 package iped.parsers.winx;
 
 import java.io.IOException;
-import java.io.InputStream;
 
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.sax.BodyContentHandler;
@@ -15,8 +15,8 @@ import junit.framework.TestCase;
 
 public class WinXTimelineParserTest extends TestCase {
 
-    private static InputStream getStream(String name) {
-        return Thread.currentThread().getContextClassLoader().getResourceAsStream(name);
+    private static TikaInputStream getStream(String name) {
+        return TikaInputStream.get(Thread.currentThread().getContextClassLoader().getResourceAsStream(name));
     }
 
     @Test
@@ -28,7 +28,7 @@ public class WinXTimelineParserTest extends TestCase {
         ParseContext context = new ParseContext();
         parser.setExtractEntries(true);
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_activitiesCache.db")) {
+        try (TikaInputStream stream = getStream("test-files/test_activitiesCache.db")) {
             parser.parse(stream, handler, metadata, context);
             String hts = handler.toString();
 

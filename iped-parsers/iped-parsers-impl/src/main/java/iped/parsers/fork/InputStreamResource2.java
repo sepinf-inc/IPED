@@ -21,7 +21,6 @@ import java.io.DataOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 
-import org.apache.tika.fork.ForkResource;
 
 class InputStreamResource2 implements ForkResource {
 

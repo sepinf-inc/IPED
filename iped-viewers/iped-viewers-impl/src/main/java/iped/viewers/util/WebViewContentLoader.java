@@ -5,7 +5,6 @@ import java.io.ByteArrayInputStream;
 import java.io.Closeable;
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
 import java.io.StringReader;
@@ -16,10 +15,14 @@ import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Base64;
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import org.apache.tika.detect.EncodingResult;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
+import org.apache.tika.parser.ParseContext;
 import org.apache.tika.parser.html.charsetdetector.StandardHtmlEncodingDetector;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -254,7 +257,7 @@ public class WebViewContentLoader {
         }
 
         ChunkReader(byte[] html, int chunkSize) throws IOException {
-            Charset charset = detectCharset(new ByteArrayInputStream(html));
+            Charset charset = detectCharset(TikaInputStream.get(html));
             reader = new InputStreamReader(new ByteArrayInputStream(html), charset);
             buf = new char[chunkSize];
         }
@@ -327,22 +330,42 @@ public class WebViewContentLoader {
      * tags), then the default one.
      */
     static Charset detectCharset(File html) throws IOException {
-        try (InputStream is = new BufferedInputStream(Files.newInputStream(html.toPath()))) {
+        try (TikaInputStream is = TikaInputStream.get(html.toPath())) {
             return detectCharset(is);
         }
     }
 
-    /** @param is stream supporting mark, it is reset after the detection. */
-    private static Charset detectCharset(InputStream is) throws IOException {
+    /** @param is the stream, it is reset after the detection. */
+    private static Charset detectCharset(TikaInputStream is) throws IOException {
         is.mark(XML_DECLARATION_MAX_SIZE);
         byte[] head = is.readNBytes(XML_DECLARATION_MAX_SIZE);
         is.reset();
-        Charset charset = getXmlDeclarationCharset(head);
+        Charset charset = getByteOrderMarkCharset(head);
         if (charset == null) {
-            // byte order mark and meta tags
-            charset = new StandardHtmlEncodingDetector().detect(is, new Metadata());
+            charset = getXmlDeclarationCharset(head);
+        }
+        if (charset == null) {
+            // meta tags
+            List<EncodingResult> results = new StandardHtmlEncodingDetector().detect(is, new Metadata(),
+                    new ParseContext());
+            charset = results.isEmpty() ? null : results.get(0).getCharset();
         }
         return charset != null ? charset : DEFAULT_CHARSET;
+    }
+
+    /**
+     * @return the encoding of the byte order mark, not checked by the detector of
+     *         Tika since version 4, or null if there is none.
+     */
+    private static Charset getByteOrderMarkCharset(byte[] head) {
+        if (startsWith(head, 0xEF, 0xBB, 0xBF)) {
+            return StandardCharsets.UTF_8;
+        } else if (startsWith(head, 0xFE, 0xFF)) {
+            return StandardCharsets.UTF_16BE;
+        } else if (startsWith(head, 0xFF, 0xFE)) {
+            return StandardCharsets.UTF_16LE;
+        }
+        return null;
     }
 
     /**

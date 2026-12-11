@@ -2,14 +2,13 @@ package iped.parsers.registry;
 
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Set;
 import java.util.TimeZone;
 
-import org.apache.tika.config.Field;
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
@@ -31,6 +30,7 @@ import iped.parsers.util.EmbeddedItem;
 import iped.parsers.util.EmbeddedParent;
 import iped.parsers.util.ItemInfo;
 
+@TikaComponent(name = "iped-registry-parser", spi = false)
 public class RegistryParser extends AbstractParser {
 
     private static final long serialVersionUID = 1L;
@@ -49,18 +49,16 @@ public class RegistryParser extends AbstractParser {
         return SUPPORTED_TYPES;
     }
 
-    @Field
     public void setExtractItems(boolean extractItems) {
         this.extractItems = extractItems;
     }
 
-    @Field
     public void setKeepInCaseData(boolean keepInCaseData) {
         this.keepInCaseData = keepInCaseData;
     }
 
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context) throws IOException, SAXException, TikaException {
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context) throws IOException, SAXException, TikaException {
         /* filtra os itens a serem parseados */
         String nome = metadata.get(TikaCoreProperties.RESOURCE_NAME_KEY).toUpperCase();
         try {
@@ -76,7 +74,7 @@ public class RegistryParser extends AbstractParser {
             if (!(caminho.contains("system32/config") || caminho.contains("users") || caminho.contains("settings")))
                 return;
 
-            File dbFile = TikaInputStream.get(stream).getFile();
+            File dbFile = stream.getFile();
 
             RegistryFile rf = new RegistryFile(dbFile);
             rf.load(RegistryKeyParserManager.getRegistryKeyParserManager());

@@ -24,7 +24,6 @@ import java.io.NotSerializableException;
 import java.io.ObjectOutputStream;
 import java.io.Serializable;
 
-import org.apache.tika.fork.ForkProxy;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.sax.ContentHandlerFactory;
@@ -74,9 +73,6 @@ class RecursiveMetadataContentHandlerProxy extends RecursiveParserWrapperHandler
 
     @Override
     public void endDocument(ContentHandler contentHandler, Metadata metadata) throws SAXException {
-        if (hasHitMaximumEmbeddedResources()) {
-            metadata.set(EMBEDDED_RESOURCE_LIMIT_REACHED, "true");
-        }
         proxyBackToClient(MAIN_DOCUMENT, contentHandler, metadata);
     }
 

@@ -1,8 +1,6 @@
 package iped.parsers.misc;
 
 import java.io.IOException;
-import java.io.InputStream;
-import java.lang.reflect.InvocationTargetException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -11,16 +9,17 @@ import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 
-import org.apache.tika.config.Field;
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
-import org.apache.tika.io.TemporaryResources;
 import org.apache.tika.io.TikaInputStream;
+import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.mime.MediaType;
 import org.apache.tika.parser.AbstractParser;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.parser.Parser;
+import org.apache.tika.serialization.ComponentNameResolver;
 import org.apache.tika.sax.EmbeddedContentHandler;
 import org.apache.tika.utils.ParserUtils;
 import org.slf4j.Logger;
@@ -39,6 +38,7 @@ import iped.utils.IOUtil;
  * @author Nassif
  *
  */
+@TikaComponent(name = "iped-multiple-parser", spi = false)
 public class MultipleParser extends AbstractParser {
 
     /**
@@ -52,10 +52,8 @@ public class MultipleParser extends AbstractParser {
 
     private Set<MediaType> supportedTypes = new HashSet<>();
 
-    @Field
     private boolean stopAfterSomeParserWorks = false;
 
-    @Field
     private String parserName = MultipleParser.class.getSimpleName();
 
     public String getParserName() {
@@ -75,29 +73,44 @@ public class MultipleParser extends AbstractParser {
         supportedTypes.addAll(mimes);
     }
 
-    @Field
-    public void setParsers(String value) throws InstantiationException, IllegalAccessException, ClassNotFoundException,
-            IllegalArgumentException, InvocationTargetException, NoSuchMethodException, SecurityException {
-        String[] parsers = value.split(";");
-        for (String p : parsers) {
-            if (!(p = p.trim()).isEmpty()) {
-                this.parsers.add((Parser) Class.forName(p).getDeclaredConstructor().newInstance());
+    public void setParserName(String parserName) {
+        this.parserName = parserName;
+    }
+
+    public void setStopAfterSomeParserWorks(boolean stopAfterSomeParserWorks) {
+        this.stopAfterSomeParserWorks = stopAfterSomeParserWorks;
+    }
+
+    /**
+     * @param names
+     *            the parsers to run, in order. Each one is the name of a registered
+     *            component, as used in the parsers configuration, or a class name.
+     */
+    public void setParsers(List<String> names) throws ReflectiveOperationException {
+        for (String name : names) {
+            if (!(name = name.trim()).isEmpty()) {
+                Class<?> clazz;
+                if (ComponentNameResolver.hasComponent(name)) {
+                    clazz = ComponentNameResolver.resolveClass(name, MultipleParser.class.getClassLoader());
+                } else {
+                    clazz = Class.forName(name);
+                }
+                this.parsers.add((Parser) clazz.getDeclaredConstructor().newInstance());
             }
         }
     }
 
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
         
         ItemInfo itemInfo = context.get(ItemInfo.class);
         IStreamSource source = context.get(IStreamSource.class);
-        TemporaryResources tmp = new TemporaryResources();
         TikaException tikaException = null;
         EmbeddedContentHandler embeddedHandler = new EmbeddedContentHandler(handler);
         embeddedHandler.startDocument();
         try {
-            TikaInputStream tis = TikaInputStream.get(stream, tmp);
+            TikaInputStream tis = stream;
             boolean firstTis = true;
             Path tempPath = null;
             for (Parser parser : parsers) {
@@ -145,7 +158,6 @@ public class MultipleParser extends AbstractParser {
 
         } finally {
             embeddedHandler.endDocument();
-            tmp.close();
             if (tikaException != null) {
                 throw tikaException;
             }
@@ -155,8 +167,8 @@ public class MultipleParser extends AbstractParser {
     private Metadata getNewMetadata(Metadata metadata) {
         Metadata newMetadata = new Metadata();
         newMetadata.set(TikaCoreProperties.RESOURCE_NAME_KEY, metadata.get(TikaCoreProperties.RESOURCE_NAME_KEY));
-        newMetadata.set(Metadata.CONTENT_LENGTH, metadata.get(Metadata.CONTENT_LENGTH));
-        newMetadata.set(Metadata.CONTENT_TYPE, metadata.get(Metadata.CONTENT_TYPE));
+        newMetadata.set(HttpHeaders.CONTENT_LENGTH, metadata.get(HttpHeaders.CONTENT_LENGTH));
+        newMetadata.set(HttpHeaders.CONTENT_TYPE, metadata.get(HttpHeaders.CONTENT_TYPE));
         newMetadata.set(StandardParser.INDEXER_CONTENT_TYPE,
                 metadata.get(StandardParser.INDEXER_CONTENT_TYPE));
         return metadata;
@@ -167,7 +179,7 @@ public class MultipleParser extends AbstractParser {
             Set<String> oldValues = new TreeSet<>(Arrays.asList(metadata.getValues(name)));
             for (String newVal : newMetadata.getValues(name)) {
                 if (!oldValues.contains(newVal)) {
-                    metadata.add(name, newVal);
+                    metadata.addTrusted(name, newVal);
                 }
             }
         }

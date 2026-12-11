@@ -1,9 +1,9 @@
 package iped.parsers.evtx;
 
 import java.io.IOException;
-import java.io.InputStream;
 
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.sax.ToTextContentHandler;
@@ -27,11 +27,11 @@ public class EvtxParserTest extends AbstractPkgTest {
     private void parse(int maxEventPerItem) throws IOException, SAXException, TikaException {
         evtxContext = getContext(TEST_FILE);
         EvtxParser parser = new EvtxParser();
-        // same groupBy as iped-app/resources/config/conf/ParserConfig.xml
+        // same groupBy as iped-app/resources/config/conf/ParserConfig.json
         parser.setGroupBy("Event/System/EventID;Event/System/Computer");
         parser.setMaxEventPerItem(maxEventPerItem);
         ContentHandler handler = new ToTextContentHandler();
-        try (InputStream stream = getStream(TEST_FILE)) {
+        try (TikaInputStream stream = getStream(TEST_FILE)) {
             parser.parse(stream, handler, new Metadata(), evtxContext);
         }
     }

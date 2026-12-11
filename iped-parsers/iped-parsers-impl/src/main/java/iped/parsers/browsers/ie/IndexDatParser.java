@@ -24,8 +24,8 @@ import java.io.InputStream;
 import java.util.Collections;
 import java.util.Set;
 
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
-import org.apache.tika.io.TemporaryResources;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.mime.MediaType;
@@ -47,6 +47,7 @@ import iped.utils.IOUtil;
  * @author Nassif
  *
  */
+@TikaComponent(name = "iped-index-dat-parser", spi = false)
 public class IndexDatParser extends AbstractParser {
 
     /**
@@ -89,19 +90,17 @@ public class IndexDatParser extends AbstractParser {
     }
 
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
 
         XHTMLContentHandler xhtml = new XHTMLContentHandler(handler, metadata);
         xhtml.startDocument();
         xhtml.startElement("pre"); //$NON-NLS-1$
 
-        TemporaryResources tmp = new TemporaryResources();
         Process p = null;
         Thread readThread = null;
         try {
-            TikaInputStream tis = TikaInputStream.get(stream, tmp);
-            File file = tis.getFile();
+            File file = stream.getFile();
 
             String[] cmd = { TOOL_PATH + TOOL_NAME, "-m", "all", file.getAbsolutePath() }; //$NON-NLS-1$ //$NON-NLS-2$
             ProcessBuilder pb = new ProcessBuilder(cmd);
@@ -147,7 +146,6 @@ public class IndexDatParser extends AbstractParser {
                 p.destroyForcibly();
             if (readThread != null)
                 readThread.interrupt();
-            tmp.close();
 
             xhtml.endElement("pre"); //$NON-NLS-1$
             xhtml.endDocument();

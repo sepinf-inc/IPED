@@ -17,12 +17,13 @@ package iped.parsers.sqlite;
  * limitations under the License.
  */
 import java.io.IOException;
-import java.io.InputStream;
 import java.util.Collections;
 import java.util.Properties;
 import java.util.Set;
 
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.mime.MediaType;
 import org.apache.tika.parser.AbstractParser;
@@ -45,6 +46,7 @@ import org.xml.sax.SAXException;
  * BLOB as embedded documents.
  *
  */
+@TikaComponent(name = "iped-sq-lite-3-parser", spi = false)
 public class SQLite3Parser extends AbstractParser {
     /** Serial version UID */
     private static final long serialVersionUID = -752276948656079347L;
@@ -75,7 +77,7 @@ public class SQLite3Parser extends AbstractParser {
     }
 
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
         SQLite3DBParser p = new SQLite3DBParser();
         p.parse(stream, handler, metadata, context);

@@ -1,9 +1,10 @@
 package iped.parsers.shareaza;
 
 import java.io.IOException;
-import java.io.InputStream;
 
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
+import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.sax.ToTextContentHandler;
@@ -16,8 +17,8 @@ import junit.framework.TestCase;
 
 public class ShareazaLibraryDatParserTest extends TestCase {
 
-    private static InputStream getStream(String name) {
-        return Thread.currentThread().getContextClassLoader().getResourceAsStream(name);
+    private static TikaInputStream getStream(String name) {
+        return TikaInputStream.get(Thread.currentThread().getContextClassLoader().getResourceAsStream(name));
     }
 
     @Test
@@ -28,7 +29,7 @@ public class ShareazaLibraryDatParserTest extends TestCase {
         ContentHandler handler = new ToTextContentHandler();
         ParseContext context = new ParseContext();
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_shareazaLibrary1.dat")) {
+        try (TikaInputStream stream = getStream("test-files/test_shareazaLibrary1.dat")) {
             parser.parse(stream, handler, metadata, context);
 
             String hts = handler.toString();
@@ -37,7 +38,7 @@ public class ShareazaLibraryDatParserTest extends TestCase {
             String[] contenttype;
             sharedhashes = metadata.getValues(ExtraProperties.SHARED_HASHES);
             p2pregistrycount = metadata.getValues(ExtraProperties.P2P_REGISTRY_COUNT);
-            contenttype = metadata.getValues(Metadata.CONTENT_TYPE);
+            contenttype = metadata.getValues(HttpHeaders.CONTENT_TYPE);
 
             assertTrue(hts.contains("Cosmos Laundromat.torrent"));
             assertTrue(hts.contains("Termo-de-compromisso-de-estgio-nao-obrigatorio-2.odt"));
@@ -63,7 +64,7 @@ public class ShareazaLibraryDatParserTest extends TestCase {
         ContentHandler handler = new ToTextContentHandler();
         ParseContext context = new ParseContext();
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_shareazaLibrary2.dat")) {
+        try (TikaInputStream stream = getStream("test-files/test_shareazaLibrary2.dat")) {
             parser.parse(stream, handler, metadata, context);
 
             String hts = handler.toString();
@@ -72,7 +73,7 @@ public class ShareazaLibraryDatParserTest extends TestCase {
             String[] contenttype;
             sharedhashes = metadata.getValues(ExtraProperties.SHARED_HASHES);
             p2pregistrycount = metadata.getValues(ExtraProperties.P2P_REGISTRY_COUNT);
-            contenttype = metadata.getValues(Metadata.CONTENT_TYPE);
+            contenttype = metadata.getValues(HttpHeaders.CONTENT_TYPE);
 
             assertTrue(hts.contains("High and Dry.mp3"));
             assertTrue(hts.contains("abacaxihortela.png"));

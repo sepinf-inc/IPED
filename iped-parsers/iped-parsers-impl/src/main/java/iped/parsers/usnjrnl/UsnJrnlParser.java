@@ -10,11 +10,12 @@ import java.util.List;
 import java.util.Set;
 
 import org.apache.commons.io.IOUtils;
-import org.apache.tika.config.Field;
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
-import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
+import org.apache.tika.extractor.EmbeddedDocumentUtil;
 import org.apache.tika.io.TemporaryResources;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.mime.MediaType;
@@ -27,6 +28,7 @@ import org.xml.sax.helpers.DefaultHandler;
 import iped.data.IItemReader;
 import iped.io.SeekableInputStream;
 import iped.parsers.standard.StandardParser;
+import iped.parsers.util.EmbeddedDocuments;
 import iped.parsers.util.MetadataUtil;
 import iped.properties.BasicProps;
 import iped.properties.ExtraProperties;
@@ -34,6 +36,7 @@ import iped.search.IItemSearcher;
 import iped.utils.EmptyInputStream;
 import iped.utils.IOUtil;
 
+@TikaComponent(name = "iped-usnjrnl-parser", spi = false)
 public class UsnJrnlParser extends AbstractParser {
     /**
 	 * 
@@ -67,7 +70,6 @@ public class UsnJrnlParser extends AbstractParser {
         return SUPPORTED_TYPES;
     }
 
-    @Field
     public void setExtractEntries(boolean extractEntries) {
         this.extractEntries = extractEntries;
     }
@@ -145,8 +147,7 @@ public class UsnJrnlParser extends AbstractParser {
             Exception entriesReadError)
             throws SAXException, IOException {
         ReportGenerator rg = new ReportGenerator();
-        EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class,
-                new ParsingEmbeddedDocumentExtractor(context));
+        EmbeddedDocumentExtractor extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
 
         Metadata cMetadata = new Metadata();
         String name = "USN Journal Report";
@@ -165,7 +166,7 @@ public class UsnJrnlParser extends AbstractParser {
 
             cMetadata.set(ExtraProperties.DECODED_DATA, Boolean.TRUE.toString());
             cMetadata.set(TikaCoreProperties.TITLE, name);
-            extractor.parseEmbedded(is, handler, cMetadata, false);
+            EmbeddedDocuments.parseEmbedded(extractor, is, handler, cMetadata, context, false);
 
         } finally {
             IOUtil.closeQuietly(is);
@@ -177,7 +178,7 @@ public class UsnJrnlParser extends AbstractParser {
         if (extractEntries) {
             DefaultHandler dfh = new DefaultHandler();
             for (UsnJrnlEntry entry : entries) {
-                extractor = context.get(EmbeddedDocumentExtractor.class, new ParsingEmbeddedDocumentExtractor(context));
+                extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
                 Metadata metadataItem = new Metadata();
                 metadataItem.set(StandardParser.INDEXER_CONTENT_TYPE, USNJRNL_REGISTRY.toString());
                 metadataItem.set(TikaCoreProperties.TITLE, "USN journal Entry " + entry.getUSN());
@@ -204,7 +205,7 @@ public class UsnJrnlParser extends AbstractParser {
                 }
                 metadataItem.set(props[9], Long.toString(entry.getSourceInformation()));
                 metadataItem.set(props[10], Long.toString(entry.getSecurityId()));
-                extractor.parseEmbedded(new EmptyInputStream(), dfh, metadataItem, false);
+                EmbeddedDocuments.parseEmbedded(extractor, new EmptyInputStream(), dfh, metadataItem, context, false);
 
             }
         }
@@ -234,7 +235,7 @@ public class UsnJrnlParser extends AbstractParser {
     }
 
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
 
         ArrayList<UsnJrnlEntry> entries = new ArrayList<>();

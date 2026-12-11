@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
+import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.bouncycastle.asn1.x500.X500Name;
 import org.bouncycastle.asn1.x500.style.BCStyle;
@@ -138,7 +139,7 @@ public class PdfSignatureCorpusTest extends TestCase {
         check.eq("file_size", value(doc.get("file_size")).asLong(), file.length());
         boolean expectedLoads = value(doc.get("loads")).asBoolean();
         List<SignatureInfo> sigs;
-        try (PDDocument document = PDDocument.load(file)) {
+        try (PDDocument document = Loader.loadPDF(file)) {
             sigs = new PdfSignatureExtractor().extract(document, file);
         } catch (IOException e) {
             check.eq("loads", expectedLoads, false);

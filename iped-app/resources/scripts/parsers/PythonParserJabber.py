@@ -6,18 +6,17 @@ For more info about general parser api, see https://github.com/sepinf-inc/IPED/w
 '''
 
 from org.apache.tika.sax import XHTMLContentHandler
-from org.apache.tika.io import TikaInputStream
-from org.apache.tika.io import TemporaryResources
 from org.apache.tika.metadata import Metadata, Message, TikaCoreProperties
 from org.apache.tika.exception import TikaException
 from org.apache.tika.extractor import EmbeddedDocumentExtractor
 from org.apache.tika.sax import EmbeddedContentHandler
-from org.apache.tika.parser.html import HtmlParser
+from org.apache.tika.parser.html import JSoupParser
 from iped.properties import ExtraProperties
 from iped.properties import BasicProps
 from iped.parsers.standard import StandardParser
 from iped.utils import EmptyInputStream
 from iped.parsers.util import ChatUtil
+from iped.parsers.util import EmbeddedDocuments
 from iped.parsers.util import IndentityHtmlParser
 from org.apache.commons.codec.binary import StringUtils
 from java.io import ByteArrayInputStream
@@ -99,26 +98,22 @@ class PythonParserJabber:
         xhtml = XHTMLContentHandler(handler, metadata);
         xhtml.startDocument()
         
-        # uncomment if used below
-        tmpResources = TemporaryResources()
         try:
             r'''
-            Read file contents from the stream using the java.io.InputStream API.
-            Do not hold too much data in memory. If you neUtil.readResourceAsString("chat-html-template.txt")ed, you can spool to file
-            using the following code to create a temp file with the contents:
-            
-            from org.apache.tika.io import TikaInputStream
-            tis = TikaInputStream.get(stream, tmpResources)
-            tmpFilePath = tis.getFile().getAbsolutePath()
+            The stream is an org.apache.tika.io.TikaInputStream: read the file contents
+            from it using the java.io.InputStream API. Do not hold too much data in memory.
+            If you need a file, the stream spools its contents to a temp file, deleted
+            after parsing (no copy is done if the item already is a file):
+
+            tmpFilePath = stream.getFile().getAbsolutePath()
             '''
 
             extractor = context.get(EmbeddedDocumentExtractor)
-            tis = TikaInputStream.get(stream, tmpResources)
-            tmpFilePath = tis.getFile().getAbsolutePath()
+            tmpFilePath = stream.getFile().getAbsolutePath()
             origFileName = metadata.get(TikaCoreProperties.RESOURCE_NAME_KEY)
             
             # extract text from html chat to be indexed, searched for regexes and so on...
-            HtmlParser().parse(tis, EmbeddedContentHandler(xhtml), metadata, context)
+            JSoupParser().parse(stream, EmbeddedContentHandler(xhtml), metadata, context)
 
             soup_list = [BeautifulSoup(x,"html.parser") for x in open(tmpFilePath,'rb').readlines()]
             body = soup_list[0].find("body")
@@ -239,7 +234,7 @@ class PythonParserJabber:
                 meta.set(ExtraProperties.MESSAGE_DATE,iped_date)
                 meta.set(ExtraProperties.MESSAGE_BODY,iped_text)
                 meta.set(StandardParser.INDEXER_CONTENT_TYPE, self.instant_message_mime)
-                extractor.parseEmbedded(EmptyInputStream(), handler, meta, False)
+                EmbeddedDocuments.parseEmbedded(extractor, EmptyInputStream(), handler, meta, context, False)
 
                 #new_messages_list.append({"sender":iped_sender, "receiver":iped_receiver, "date":iped_date, "msg":iped_text, "direction":iped_direction})
                 msg_num += 1
@@ -286,6 +281,5 @@ class PythonParserJabber:
         finally:
 
             xhtml.endDocument()
-#            if tmpResources is used above you must close itEmbeddedDocumentExtractor.class
-            tmpResources.close()
+
                    

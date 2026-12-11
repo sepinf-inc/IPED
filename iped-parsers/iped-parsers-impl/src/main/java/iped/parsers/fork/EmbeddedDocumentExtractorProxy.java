@@ -10,9 +10,9 @@ import java.util.List;
 
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
-import org.apache.tika.fork.ForkProxy;
-import org.apache.tika.fork.ForkResource;
 import org.apache.tika.metadata.Metadata;
+import org.apache.tika.parser.ParseContext;
+import org.apache.tika.io.TikaInputStream;
 import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
 
@@ -46,12 +46,12 @@ public class EmbeddedDocumentExtractorProxy implements EmbeddedDocumentExtractor
     }
 
     @Override
-    public boolean shouldParseEmbedded(Metadata metadata) {
+    public boolean shouldParseEmbedded(Metadata metadata, ParseContext context) {
         return true;
     }
 
     @Override
-    public void parseEmbedded(InputStream stream, ContentHandler handler, Metadata metadata, boolean outputHtml)
+    public void parseEmbedded(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context, boolean outputHtml)
             throws SAXException, IOException {
 
         // System.err.println(count++);

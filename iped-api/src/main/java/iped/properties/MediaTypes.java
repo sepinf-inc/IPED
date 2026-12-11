@@ -39,7 +39,7 @@ public class MediaTypes {
     public static final String UFED_MIME_PREFIX = "x-ufed-"; //$NON-NLS-1$
 
     public static MediaTypeRegistry getMediaTypeRegistry() {
-        return TikaManager.getTikaConfig().getMediaTypeRegistry();
+        return TikaManager.getMediaTypeRegistry();
     }
 
     public static MediaType normalize(MediaType type) {

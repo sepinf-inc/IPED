@@ -1,0 +1,14 @@
+/*
+ * This file is merged with the default ParserConfig.json: only the parameters
+ * different from the default ones are listed here. The other parameters of a
+ * parser and the parsers that are not listed keep their default configuration.
+ */
+{
+    "parsers": [
+        {
+            "iped-usnjrnl-parser": {
+                "extractEntries": true
+            }
+        }
+    ]
+}

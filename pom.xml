@@ -44,9 +44,9 @@
         <tools.windows.skip>true</tools.windows.skip>
 
         <!--dependencies-->
-        <tika.version>2.4.0</tika.version><!-- SyncMetadata change done in commit b673cf4 can be reverted when version is upgraded to include solution of https://issues.apache.org/jira/browse/TIKA-4126 -->
-        <tika.core.version>2.4.0-p1</tika.core.version>
-        <pdfbox.version>2.0.27</pdfbox.version>
+        <tika.version>4.3.0</tika.version><!-- SyncMetadata change done in commit b673cf4 can be reverted when version is upgraded to include solution of https://issues.apache.org/jira/browse/TIKA-4126 -->
+        <tika.core.version>4.3.0</tika.core.version>
+        <pdfbox.version>3.0.8</pdfbox.version>
         <lucene.version>10.6.0</lucene.version>
         <sleuthkit.version>4.15.0.p3</sleuthkit.version>
         <libreoffice.version>7.2.2</libreoffice.version>
@@ -57,7 +57,7 @@
         <icepdf.version>8.0.0</icepdf.version>
         <bouncycastle.version>1.87</bouncycastle.version>
         <jna.version>5.19.1</jna.version>
-        <java.dbx.version>1.1-p6</java.dbx.version>
+        <java.dbx.version>52d88ba062</java.dbx.version><!-- commit of sepinf-inc/java-dbx built by JitPack: change to the tag 1.1-p8 when it is created -->
         <xerial.sqlite.version>3.51.3.0</xerial.sqlite.version>
         <dockingframes.version>1.1.2</dockingframes.version>
         <telegram.version>1.1.0</telegram.version>
@@ -66,6 +66,8 @@
         <!-- aligned with neo4j, which fails with mixed versions -->
         <jackson.version>2.22.3</jackson.version>
         <netty.version>4.2.19.Final</netty.version>
+        <!-- the version of Tika: nashorn-core brings an older one, which the class file parser of Tika does not run with -->
+        <asm.version>9.11.1</asm.version>
         <jersey.version>2.48</jersey.version>
         <!-- last JAXB versions with the javax.xml.bind package -->
         <jaxb.api.version>2.3.3</jaxb.api.version>
@@ -123,6 +125,13 @@
                 <groupId>io.netty</groupId>
                 <artifactId>netty-bom</artifactId>
                 <version>${netty.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>org.ow2.asm</groupId>
+                <artifactId>asm-bom</artifactId>
+                <version>${asm.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
@@ -244,6 +253,14 @@
                     <version>3.16.0</version>
                     <configuration>
                         <showDeprecation>true</showDeprecation>
+                        <!-- registers the classes annotated with @TikaComponent, so they can be named in ParserConfig.json -->
+                        <annotationProcessorPaths>
+                            <path>
+                                <groupId>org.apache.tika</groupId>
+                                <artifactId>tika-annotation-processor</artifactId>
+                                <version>${tika.version}</version>
+                            </path>
+                        </annotationProcessorPaths>
                     </configuration>
                 </plugin>
                 <plugin>

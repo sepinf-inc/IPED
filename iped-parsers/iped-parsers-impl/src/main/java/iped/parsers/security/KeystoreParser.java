@@ -23,11 +23,11 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
 
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.EncryptedDocumentException;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
-import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
-import org.apache.tika.io.TemporaryResources;
+import org.apache.tika.extractor.EmbeddedDocumentUtil;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
@@ -40,7 +40,9 @@ import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
 
 import iped.parsers.standard.StandardParser;
+import iped.parsers.util.EmbeddedDocuments;
 
+@TikaComponent(name = "iped-keystore-parser", spi = false)
 public class KeystoreParser extends AbstractParser {
     /**
 	 * 
@@ -70,11 +72,9 @@ public class KeystoreParser extends AbstractParser {
     }
 
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
-        TemporaryResources tmp = new TemporaryResources();
-        TikaInputStream tis = TikaInputStream.get(stream, tmp);
-        File file = tis.getFile();
+        File file = stream.getFile();
 
         try {
             String mimeType = metadata.get("Indexer-Content-Type");
@@ -113,9 +113,8 @@ public class KeystoreParser extends AbstractParser {
                 throw new EncryptedDocumentException("Documento encriptado com senha diferente das senhas tentadas.");
             }
 
-            EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class,
-                    new ParsingEmbeddedDocumentExtractor(context));
-            if (extractor.shouldParseEmbedded(metadata)) {
+            EmbeddedDocumentExtractor extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
+            if (extractor.shouldParseEmbedded(metadata, context)) {
                 Enumeration<String> e = p12.aliases();
                 while (e.hasMoreElements()) {
                     String alias = (String) e.nextElement();
@@ -155,14 +154,13 @@ public class KeystoreParser extends AbstractParser {
 
     public void parseCertificate(String alias, InputStream certStream, ContentHandler handler, Metadata kmeta,
             ParseContext context) throws IOException, SAXException, TikaException {
-        EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class,
-                new ParsingEmbeddedDocumentExtractor(context));
+        EmbeddedDocumentExtractor extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
         try {
             kmeta.set(HttpHeaders.CONTENT_TYPE, MediaType.application("pkix-cert").toString());
             kmeta.set(StandardParser.INDEXER_CONTENT_TYPE, MediaType.application("pkix-cert").toString());
             kmeta.add(TikaCoreProperties.TITLE, alias);
 
-            extractor.parseEmbedded(certStream, handler, kmeta, false);
+            EmbeddedDocuments.parseEmbedded(extractor, certStream, handler, kmeta, context, false);
         } catch (Exception e) {
             throw new IOException(e);
         }
@@ -170,9 +168,8 @@ public class KeystoreParser extends AbstractParser {
 
     public void parsePKCS7(String alias, InputStream certStream, ContentHandler handler, Metadata metadata,
             ParseContext context) throws IOException, SAXException, TikaException {
-        EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class,
-                new ParsingEmbeddedDocumentExtractor(context));
-        if (extractor.shouldParseEmbedded(metadata)) {
+        EmbeddedDocumentExtractor extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
+        if (extractor.shouldParseEmbedded(metadata, context)) {
             try {
                 Metadata kmeta = new Metadata();
                 kmeta.set(HttpHeaders.CONTENT_TYPE, MediaType.application("pkcs7-signature").toString());
@@ -180,7 +177,7 @@ public class KeystoreParser extends AbstractParser {
                         MediaType.application("pkcs7-signature").toString());
                 kmeta.add(TikaCoreProperties.TITLE, alias);
 
-                extractor.parseEmbedded(certStream, handler, kmeta, false);
+                EmbeddedDocuments.parseEmbedded(extractor, certStream, handler, kmeta, context, false);
             } catch (Exception e) {
                 throw new IOException(e);
             }

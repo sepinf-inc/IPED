@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.TimeZone;
 import java.util.concurrent.atomic.AtomicReference;
 
+import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.cos.COSArray;
 import org.apache.pdfbox.cos.COSDictionary;
 import org.apache.pdfbox.cos.COSName;
@@ -118,7 +119,7 @@ public class PdfSignatureExtractorTest extends TestCase {
     }
 
     private static List<SignatureInfo> extract(File file) throws IOException {
-        try (PDDocument doc = PDDocument.load(file)) {
+        try (PDDocument doc = Loader.loadPDF(file)) {
             return new PdfSignatureExtractor().extract(doc, file);
         }
     }
@@ -158,7 +159,7 @@ public class PdfSignatureExtractorTest extends TestCase {
                 setup.prepare(doc);
                 doc.save(unsigned);
             }
-            try (PDDocument doc = PDDocument.load(unsigned)) {
+            try (PDDocument doc = Loader.loadPDF(unsigned)) {
                 doc.addSignature(signature);
                 ByteArrayOutputStream baos = new ByteArrayOutputStream();
                 ExternalSigningSupport externalSigning = doc.saveIncrementalForExternalSigning(baos);
@@ -615,7 +616,7 @@ public class PdfSignatureExtractorTest extends TestCase {
     public void testSignatureFieldOutOfTheAcroForm() throws Exception {
         // a document rewritten after signing: the field stays on the page, the form is gone
         byte[] rewritten;
-        try (PDDocument doc = PDDocument.load(createSignedPdf())) {
+        try (PDDocument doc = Loader.loadPDF(createSignedPdf())) {
             COSDictionary field = doc.getDocumentCatalog().getAcroForm(null).getFields().get(0).getCOSObject();
             COSArray annotations = new COSArray();
             annotations.add(field);
@@ -625,7 +626,7 @@ public class PdfSignatureExtractorTest extends TestCase {
             doc.save(out);
             rewritten = out.toByteArray();
         }
-        try (PDDocument doc = PDDocument.load(rewritten)) {
+        try (PDDocument doc = Loader.loadPDF(rewritten)) {
             assertNull(doc.getDocumentCatalog().getAcroForm(null));
         }
         List<SignatureInfo> sigs = extractBytes(rewritten);
@@ -644,7 +645,7 @@ public class PdfSignatureExtractorTest extends TestCase {
         String blank = m.group(1).replaceAll(".", " ");
         byte[] rewritten = (pdf.substring(0, m.start(1)) + blank + pdf.substring(m.end(1)))
                 .getBytes(StandardCharsets.ISO_8859_1);
-        try (PDDocument doc = PDDocument.load(rewritten)) {
+        try (PDDocument doc = Loader.loadPDF(rewritten)) {
             assertTrue(doc.getSignatureDictionaries().isEmpty());
         }
         List<SignatureInfo> sigs = extractBytes(rewritten);
@@ -690,7 +691,7 @@ public class PdfSignatureExtractorTest extends TestCase {
     @Test
     public void testFieldsSharingOneSignatureAreOneSignature() throws Exception {
         byte[] shared;
-        try (PDDocument doc = PDDocument.load(createSignedPdf())) {
+        try (PDDocument doc = Loader.loadPDF(createSignedPdf())) {
             PDAcroForm form = doc.getDocumentCatalog().getAcroForm(null);
             PDSignatureField first = (PDSignatureField) form.getFields().get(0);
             PDSignatureField second = new PDSignatureField(form);

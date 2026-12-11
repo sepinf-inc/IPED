@@ -468,8 +468,8 @@ public class GraphTask extends AbstractTask {
 
         List<String> recipients = new ArrayList<>();
         recipients.addAll(Arrays.asList(metadata.getValues(ExtraProperties.COMMUNICATION_TO)));
-        recipients.addAll(Arrays.asList(metadata.getValues(Message.MESSAGE_CC)));
-        recipients.addAll(Arrays.asList(metadata.getValues(Message.MESSAGE_BCC)));
+        recipients.addAll(Arrays.asList(metadata.getValues(Message.MESSAGE_CC.getName())));
+        recipients.addAll(Arrays.asList(metadata.getValues(Message.MESSAGE_BCC.getName())));
 
         for (String recipient : recipients) {
             NodeValues nv2;

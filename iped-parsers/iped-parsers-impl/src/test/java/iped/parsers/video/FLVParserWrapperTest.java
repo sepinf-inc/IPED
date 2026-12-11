@@ -1,9 +1,9 @@
 package iped.parsers.video;
 
 import java.io.IOException;
-import java.io.InputStream;
 
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.sax.BodyContentHandler;
@@ -15,8 +15,8 @@ import junit.framework.TestCase;
 
 public class FLVParserWrapperTest extends TestCase {
 
-    private static InputStream getStream(String name) {
-        return Thread.currentThread().getContextClassLoader().getResourceAsStream(name);
+    private static TikaInputStream getStream(String name) {
+        return TikaInputStream.get(Thread.currentThread().getContextClassLoader().getResourceAsStream(name));
     }
 
     @Test
@@ -27,7 +27,7 @@ public class FLVParserWrapperTest extends TestCase {
         ContentHandler handler = new BodyContentHandler();
         ParseContext context = new ParseContext();
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_videoFlv.flv")) {
+        try (TikaInputStream stream = getStream("test-files/test_videoFlv.flv")) {
             parser.parse(stream, handler, metadata, context);
 
         }
@@ -42,7 +42,7 @@ public class FLVParserWrapperTest extends TestCase {
         ContentHandler handler = new BodyContentHandler();
         ParseContext context = new ParseContext();
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_videoFlv.flv")) {
+        try (TikaInputStream stream = getStream("test-files/test_videoFlv.flv")) {
             parser.parse(stream, handler, metadata, context);
 
             assertEquals("2.0", metadata.get("video:videocodecid"));

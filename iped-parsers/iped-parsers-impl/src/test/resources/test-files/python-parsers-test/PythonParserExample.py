@@ -5,9 +5,7 @@ Save your parser in 'parsers' folder. The class name must be equal to the script
 For more info about general parser api, see https://github.com/sepinf-inc/IPED/wiki/Contributing
 '''
 
-from org.apache.tika.io import TemporaryResources
 from org.apache.tika.parser.csv import TextAndCSVParser
-from org.apache.tika.io import TikaInputStream
 
 
 class PythonParserExample:
@@ -29,7 +27,7 @@ class PythonParserExample:
          Parses each item found in case of the supported types.
          
          Parameters:
-            stream: java.io.InputStream
+            stream: org.apache.tika.io.TikaInputStream
                 the raw (binary) content of the file
             handler: org.xml.sax.ContentHandler
                 the content handler where you should output parsed content
@@ -48,24 +46,16 @@ class PythonParserExample:
         '''
 
         txtParser = TextAndCSVParser()
-        tmpResources = TemporaryResources()
 
-        try:
-            '''
-            Read file contents from the stream using the java.io.InputStream API.
-            Do not hold too much data in memory. If you need, you can spool to file
-            using the following code to create a temp file with the contents:
-            
-            from org.apache.tika.io import TikaInputStream
-            tis = TikaInputStream.get(stream, tmpResources)
-            tmpFilePath = tis.getFile().getAbsolutePath()
-            '''
-            tis = TikaInputStream.get(stream, tmpResources)
-            txtParser.parse(tis, handler, metadata, context)
+        '''
+        The stream is an org.apache.tika.io.TikaInputStream: read the file contents
+        from it using the java.io.InputStream API. Do not hold too much data in memory.
+        If you need a file, the stream spools its contents to a temp file, deleted
+        after parsing (no copy is done if the item already is a file):
 
-            # populate parsed metadata to be shown as new item properties 
-            metadata.add("propertyNameExample", "propertyValueExample")
-            
-        finally:
-            # if tmpResources is used above you must close it
-            tmpResources.close()
+        tmpFilePath = stream.getFile().getAbsolutePath()
+        '''
+        txtParser.parse(stream, handler, metadata, context)
+
+        # populate parsed metadata to be shown as new item properties 
+        metadata.add("propertyNameExample", "propertyValueExample")

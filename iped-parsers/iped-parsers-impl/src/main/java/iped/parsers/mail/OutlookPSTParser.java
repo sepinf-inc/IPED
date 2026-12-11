@@ -40,13 +40,13 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import org.apache.commons.codec.binary.Hex;
-import org.apache.tika.config.Field;
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.EncryptedDocumentException;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
-import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
-import org.apache.tika.io.TemporaryResources;
+import org.apache.tika.extractor.EmbeddedDocumentUtil;
 import org.apache.tika.io.TikaInputStream;
+import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Message;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
@@ -74,6 +74,7 @@ import com.pff.PSTTimeZone;
 
 import com.pff.PSTConversationIndex;
 import iped.parsers.standard.StandardParser;
+import iped.parsers.util.EmbeddedDocuments;
 import iped.parsers.util.ItemInfo;
 import iped.parsers.util.Messages;
 import iped.parsers.util.MetadataUtil;
@@ -90,6 +91,7 @@ import iped.utils.SimpleHTMLEncoder;
  * @author Nassif
  *
  */
+@TikaComponent(name = "iped-outlook-pst-parser", spi = false)
 public class OutlookPSTParser extends AbstractParser {
 
     private static Logger LOGGER = LoggerFactory.getLogger(OutlookPSTParser.class);
@@ -115,18 +117,16 @@ public class OutlookPSTParser extends AbstractParser {
         return SUPPORTED_TYPES;
     }
 
-    @Field
     public void setRecoverDeleted(boolean value) {
         this.recoverDeleted = value;
     }
 
-    @Field
     public void setUseLibpffParser(boolean value) {
         this.useLibpffParser = value;
     }
 
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
 
         OutlookPSTParser pstParser = new OutlookPSTParser();
@@ -135,11 +135,11 @@ public class OutlookPSTParser extends AbstractParser {
         pstParser.safeParse(stream, handler, metadata, context);
     }
 
-    private void safeParse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    private void safeParse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
 
         this.context = context;
-        extractor = context.get(EmbeddedDocumentExtractor.class, new ParsingEmbeddedDocumentExtractor(context));
+        extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
 
         String fileName = metadata.get(TikaCoreProperties.RESOURCE_NAME_KEY);
         ItemInfo itemInfo = context.get(ItemInfo.class);
@@ -149,14 +149,11 @@ public class OutlookPSTParser extends AbstractParser {
         xhtml = new XHTMLContentHandler(handler, metadata);
         xhtml.startDocument();
 
-        TemporaryResources tmp = new TemporaryResources();
-        TikaInputStream tis = null;
         File tmpFile = null;
         PSTFile pstFile = null;
         boolean libpffCalled = false;
         try {
-            tis = TikaInputStream.get(stream, tmp);
-            tmpFile = tis.getFile();
+            tmpFile = stream.getFile();
 
             pstFile = new PSTFile(tmpFile);
             pstFile.setAutoCharsetDetector(new TikaAutoCharsetDetector());
@@ -166,7 +163,7 @@ public class OutlookPSTParser extends AbstractParser {
                         + " see https://github.com/rjohnsondev/java-libpst/issues/60");
             }
 
-            if (extractor.shouldParseEmbedded(metadata))
+            if (extractor.shouldParseEmbedded(metadata, context))
                 walkFolder(pstFile.getRootFolder(), "", -1); //$NON-NLS-1$
 
             metadata.set(TikaCoreProperties.TITLE, pstFile.getMessageStore().getDisplayName());
@@ -175,7 +172,7 @@ public class OutlookPSTParser extends AbstractParser {
             if (recoverDeleted) {
                 libpffParser.setExtractOnlyDeleted(true);
                 libpffCalled = true;
-                libpffParser.parse(tis, handler, metadata, context);
+                libpffParser.parse(stream, handler, metadata, context);
             }
 
         } catch (InterruptedException e) {
@@ -195,7 +192,7 @@ public class OutlookPSTParser extends AbstractParser {
                     libpffParser.setExtractOnlyDeleted(false);
                     if (!recoverDeleted)
                         libpffParser.setExtractOnlyActive(true);
-                    libpffParser.parse(tis, handler, metadata, context);
+                    libpffParser.parse(stream, handler, metadata, context);
                 } else {
                     LOGGER.error("PST/OST parsing failed on {}", fileName); //$NON-NLS-1$
                     throwException = true;
@@ -216,7 +213,6 @@ public class OutlookPSTParser extends AbstractParser {
         } finally {
             if (pstFile != null && pstFile.getFileHandle() != null)
                 pstFile.getFileHandle().close();
-            tmp.close();
         }
 
         xhtml.endDocument();
@@ -294,11 +290,11 @@ public class OutlookPSTParser extends AbstractParser {
         entrydata.set(TikaCoreProperties.TITLE, folder.getDisplayName());
         entrydata.set(TikaCoreProperties.CREATED, folder.getCreationTime());
         entrydata.set(TikaCoreProperties.MODIFIED, folder.getLastModificationTime());
-        entrydata.set(Metadata.COMMENT, folder.getComment());
+        entrydata.set("comment", folder.getComment());
         entrydata.set(ExtraProperties.EMBEDDED_FOLDER, "true"); //$NON-NLS-1$
         entrydata.set(ExtraProperties.ITEM_VIRTUAL_ID, String.valueOf(folder.getDescriptorNodeId()));
         entrydata.set(ExtraProperties.PARENT_VIRTUAL_ID, String.valueOf(parent));
-        extractor.parseEmbedded(new ByteArrayInputStream(new byte[0]), xhtml, entrydata, true);
+        EmbeddedDocuments.parseEmbedded(extractor, new ByteArrayInputStream(new byte[0]), xhtml, entrydata, context, true);
         return folder.getDescriptorNodeId();
     }
 
@@ -395,8 +391,8 @@ public class OutlookPSTParser extends AbstractParser {
             preview.append("</html>"); //$NON-NLS-1$
             ByteArrayInputStream stream = new ByteArrayInputStream(preview.toString().getBytes(charset));
 
-            if (extractor.shouldParseEmbedded(metadata))
-                extractor.parseEmbedded(stream, xhtml, metadata, true);
+            if (extractor.shouldParseEmbedded(metadata, context))
+                EmbeddedDocuments.parseEmbedded(extractor, stream, xhtml, metadata, context, true);
 
         } catch (Exception e) {
             LOGGER.warn("Exception extracting object {}>>{}", path, obj.getDisplayName()); //$NON-NLS-1$
@@ -502,7 +498,7 @@ public class OutlookPSTParser extends AbstractParser {
 
             Object[][] recipTypes = { { PSTRecipient.MAPI_TO, Messages.getString("OutlookPSTParser.To") }, //$NON-NLS-1$
                     { PSTRecipient.MAPI_CC, "CC:" }, { PSTRecipient.MAPI_BCC, "BCC:" } }; //$NON-NLS-1$ //$NON-NLS-2$
-            String[] metaRecips = { Message.MESSAGE_TO, Message.MESSAGE_CC, Message.MESSAGE_BCC };
+            String[] metaRecips = { Message.MESSAGE_TO.getName(), Message.MESSAGE_CC.getName(), Message.MESSAGE_BCC.getName() };
 
             for (int k = 0; k < recipTypes.length; k++) {
                 List<String> recipients = new ArrayList<>();
@@ -558,7 +554,7 @@ public class OutlookPSTParser extends AbstractParser {
                         try {
                             RTFParser parser = new RTFParser();
                             BodyContentHandler handler = new BodyContentHandler();
-                            parser.parse(new ByteArrayInputStream(text.getBytes("UTF-8")), handler, new Metadata(),
+                            parser.parse(TikaInputStream.get(text.getBytes("UTF-8")), handler, new Metadata(),
                                     context);
                             text = handler.toString();
 
@@ -585,13 +581,13 @@ public class OutlookPSTParser extends AbstractParser {
             ByteArrayInputStream stream = new ByteArrayInputStream(preview.toString().getBytes(charset));
             preview = null;
 
-            if (extractor.shouldParseEmbedded(metadata))
-                extractor.parseEmbedded(stream, xhtml, metadata, true);
+            if (extractor.shouldParseEmbedded(metadata, context))
+                EmbeddedDocuments.parseEmbedded(extractor, stream, xhtml, metadata, context, true);
 
             stream.close();
             
             /* Issue #65 - Store all email headers as metadata */
-            String importanceMeta = Message.MESSAGE_PREFIX + "Importance"; //$NON-NLS-1$
+            String importanceMeta = Message.MESSAGE_PREFIX + "Importance";
             switch (email.getImportance()) {
                 case PSTMessage.IMPORTANCE_NORMAL:
                     metadata.add(importanceMeta, Messages.getString("OutlookPSTParser.ImportanceNormal"));
@@ -703,14 +699,14 @@ public class OutlookPSTParser extends AbstractParser {
                     // metadata.set(TikaCoreProperties.MODIFIED,
                     // attach.getLastModificationTime());
                     // metadata.set(ExtraProperties.EMBEDDED_PATH, path);
-                    metadata.set(Metadata.CONTENT_TYPE, attach.getMimeTag());
+                    metadata.set(HttpHeaders.CONTENT_TYPE, attach.getMimeTag());
                     metadata.set(ExtraProperties.MESSAGE_IS_ATTACHMENT, Boolean.TRUE.toString());
 
                     metadata.set(ExtraProperties.ITEM_VIRTUAL_ID, parent + "_attach" + x);
                     metadata.set(ExtraProperties.PARENT_VIRTUAL_ID, parent);
 
-                    if (extractor.shouldParseEmbedded(metadata))
-                        extractor.parseEmbedded(attachStream, xhtml, metadata, true);
+                    if (extractor.shouldParseEmbedded(metadata, context))
+                        EmbeddedDocuments.parseEmbedded(extractor, attachStream, xhtml, metadata, context, true);
                 }
 
             } catch (Exception e) {

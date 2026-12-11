@@ -1,9 +1,10 @@
 package iped.parsers.gdrive;
 
 import java.io.IOException;
-import java.io.InputStream;
 
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
+import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.mime.MediaType;
 import org.apache.tika.parser.ParseContext;
@@ -16,8 +17,8 @@ import junit.framework.TestCase;
 
 public class GDriveSnapshotParserTest extends TestCase {
 
-    private static InputStream getStream(String name) {
-        return Thread.currentThread().getContextClassLoader().getResourceAsStream(name);
+    private static TikaInputStream getStream(String name) {
+        return TikaInputStream.get(Thread.currentThread().getContextClassLoader().getResourceAsStream(name));
     }
 
     @Test
@@ -25,12 +26,12 @@ public class GDriveSnapshotParserTest extends TestCase {
 
         GDriveSnapshotParser parser = new GDriveSnapshotParser();
         Metadata metadata = new Metadata();
-        metadata.add(Metadata.CONTENT_TYPE, GDriveSnapshotParser.GDRIVE_SNAPSHOT.toString());
+        metadata.add(HttpHeaders.CONTENT_TYPE, GDriveSnapshotParser.GDRIVE_SNAPSHOT.toString());
         ContentHandler handler = new BodyContentHandler(100000000);
         ParseContext context = new ParseContext();
         parser.getSupportedTypes(context);
         parser.setExtractEntries(true);
-        try (InputStream stream = getStream("test-files/test_snapshot.db")) {
+        try (TikaInputStream stream = getStream("test-files/test_snapshot.db")) {
             parser.parse(stream, handler, metadata, context);
 
             String hts = handler.toString();

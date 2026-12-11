@@ -50,6 +50,7 @@ import org.apache.james.mime4j.stream.Field;
 import org.apache.james.mime4j.stream.MimeConfig;
 import org.apache.james.mime4j.util.CharsetUtil;
 import org.apache.poi.util.ReplacingInputStream;
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
 import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
@@ -67,6 +68,7 @@ import org.xml.sax.SAXException;
 
 import iped.data.IItemReader;
 import iped.parsers.standard.StandardParser;
+import iped.parsers.util.EmbeddedDocuments;
 import iped.parsers.util.Messages;
 import iped.parsers.util.MetadataUtil;
 import iped.parsers.util.Util;
@@ -85,6 +87,7 @@ import iped.utils.StringUtil;
  * @author jnioche@digitalpebble.com
  * @author Nassif (better attachment handling and name decoding)
  */
+@TikaComponent(name = "iped-rfc822-parser", spi = false)
 public class RFC822Parser extends AbstractParser {
 
     /** Serial version UID */
@@ -111,7 +114,7 @@ public class RFC822Parser extends AbstractParser {
     }
 
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
         // Get the mime4j configuration, or use a default one
         MimeConfig config = new MimeConfig.Builder().setMaxLineLen(100000).setMaxHeaderLen(100000).build();
@@ -125,11 +128,12 @@ public class RFC822Parser extends AbstractParser {
         parser.setContentHandler(mch);
         parser.setContentDecoding(true);
         
+        TikaInputStream tstream = stream;
         if (RFC822_MAC_MIME.toString().equals(metadata.get(StandardParser.INDEXER_CONTENT_TYPE))) {
-            stream = new ReplacingInputStream(new ReplacingInputStream(stream, "\r\n", "\n"), "\r", "\n");
+            tstream = TikaInputStream.get(
+                    new ReplacingInputStream(new ReplacingInputStream(stream, "\r\n", "\n"), "\r", "\n"));
         }
 
-        TikaInputStream tstream = TikaInputStream.get(stream);
         try {
             parser.parse(tstream);
 
@@ -179,7 +183,7 @@ public class RFC822Parser extends AbstractParser {
             this.context = context;
             this.metadata = metadata;
             this.strictParsing = strictParsing;
-            this.embeddedParser = new ParsingEmbeddedDocumentExtractor(context);
+            this.embeddedParser = ParsingEmbeddedDocumentExtractor.INSTANCE;
 
             IItemReader item = context.get(IItemReader.class);
             if (item != null) {
@@ -222,7 +226,7 @@ public class RFC822Parser extends AbstractParser {
 
             try {
                 if (isAttach) {
-                    if (extractor.shouldParseEmbedded(submd)) {
+                    if (extractor.shouldParseEmbedded(submd, context)) {
                         attachmentCount++;
 
                         BufferedInputStream bis = new BufferedInputStream(is);
@@ -230,7 +234,7 @@ public class RFC822Parser extends AbstractParser {
                         if (!partialEmlx || bis.read() != -1) {
                             bis.reset();
                             submd.set(ExtraProperties.MESSAGE_IS_ATTACHMENT, Boolean.TRUE.toString());
-                            extractor.parseEmbedded(bis, handler, submd, true);
+                            EmbeddedDocuments.parseEmbedded(extractor, bis, handler, submd, context, true);
                             return;
                         }
 
@@ -266,7 +270,7 @@ public class RFC822Parser extends AbstractParser {
                         is = bis;
                     }
                     submd.set(StandardParser.INDEXER_CONTENT_TYPE, type);
-                    embeddedParser.parseEmbedded(is, handler, submd, false);
+                    EmbeddedDocuments.parseEmbedded(embeddedParser, is, handler, submd, context, false);
                 }
 
             } catch (SAXException e) {
@@ -322,11 +326,11 @@ public class RFC822Parser extends AbstractParser {
                     metadata.set(ExtraProperties.MESSAGE_SUBJECT, subject);
 
                 } else if (fieldname.equalsIgnoreCase("To")) { //$NON-NLS-1$
-                    processAddressList(metadata, parsedField, "To:", Message.MESSAGE_TO); //$NON-NLS-1$
+                    processAddressList(metadata, parsedField, "To:", Message.MESSAGE_TO.getName());
                 } else if (fieldname.equalsIgnoreCase("CC")) { //$NON-NLS-1$
-                    processAddressList(metadata, parsedField, "Cc:", Message.MESSAGE_CC); //$NON-NLS-1$
+                    processAddressList(metadata, parsedField, "Cc:", Message.MESSAGE_CC.getName());
                 } else if (fieldname.equalsIgnoreCase("BCC")) { //$NON-NLS-1$
-                    processAddressList(metadata, parsedField, "Bcc:", Message.MESSAGE_BCC); //$NON-NLS-1$
+                    processAddressList(metadata, parsedField, "Bcc:", Message.MESSAGE_BCC.getName());
                 } else if (fieldname.equalsIgnoreCase("Date")) { //$NON-NLS-1$
                     DateTimeField dateField = (DateTimeField) parsedField;
                     if (metadata.get(ExtraProperties.MESSAGE_DATE) == null)
@@ -367,7 +371,7 @@ public class RFC822Parser extends AbstractParser {
                     } else {
                         value = DecoderUtil.decodeEncodedWords(field.getBody(), DecodeMonitor.SILENT);
                     }
-                    metadata.add(Metadata.MESSAGE_RAW_HEADER_PREFIX + parsedField.getName(), value);
+                    metadata.add(Message.MESSAGE_RAW_HEADER_PREFIX + parsedField.getName(), value);
                 }
             } catch (RuntimeException me) {
                 if (strictParsing) {

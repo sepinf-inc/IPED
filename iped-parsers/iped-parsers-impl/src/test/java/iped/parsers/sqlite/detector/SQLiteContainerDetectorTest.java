@@ -1,12 +1,12 @@
 package iped.parsers.sqlite.detector;
 
 import java.io.IOException;
-import java.io.InputStream;
 
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.mime.MediaType;
+import org.apache.tika.parser.ParseContext;
 import org.junit.Test;
 import org.xml.sax.SAXException;
 
@@ -20,8 +20,8 @@ import junit.framework.TestCase;
 
 public class SQLiteContainerDetectorTest extends TestCase {
 
-    private static InputStream getStream(String name) {
-        return Thread.currentThread().getContextClassLoader().getResourceAsStream(name);
+    private static TikaInputStream getStream(String name) {
+        return TikaInputStream.get(Thread.currentThread().getContextClassLoader().getResourceAsStream(name));
     }
 
     @Test
@@ -29,9 +29,9 @@ public class SQLiteContainerDetectorTest extends TestCase {
 
         SQLiteContainerDetector detector = new SQLiteContainerDetector();
         Metadata metadata = new Metadata();
-        try (InputStream stream = getStream("test-files/test_global.db")) {
+        try (TikaInputStream stream = getStream("test-files/test_global.db")) {
             TikaInputStream tis = TikaInputStream.get(stream);
-            MediaType assertion = detector.detect(tis, metadata);
+            MediaType assertion = detector.detect(tis, metadata, new ParseContext());
             assertEquals(assertion.toString(), GDriveMainParser.GDRIVE_ACCOUNT_INFO.toString());
 
         }
@@ -42,9 +42,9 @@ public class SQLiteContainerDetectorTest extends TestCase {
 
         SQLiteContainerDetector detector = new SQLiteContainerDetector();
         Metadata metadata = new Metadata();
-        try (InputStream stream = getStream("test-files/test_activitiesCache.db")) {
+        try (TikaInputStream stream = getStream("test-files/test_activitiesCache.db")) {
             TikaInputStream tis = TikaInputStream.get(stream);
-            MediaType assertion = detector.detect(tis, metadata);
+            MediaType assertion = detector.detect(tis, metadata, new ParseContext());
             assertEquals(assertion.toString(), WinXTimelineParser.WIN10_TIMELINE.toString());
 
         }
@@ -55,10 +55,10 @@ public class SQLiteContainerDetectorTest extends TestCase {
 
         SQLiteContainerDetector detector = new SQLiteContainerDetector();
         Metadata metadata = new Metadata();
-        try (InputStream stream = getStream("test-files/test_skypeMain.db")) {
+        try (TikaInputStream stream = getStream("test-files/test_skypeMain.db")) {
 
             TikaInputStream tis = TikaInputStream.get(stream);
-            MediaType assertion = detector.detect(tis, metadata);
+            MediaType assertion = detector.detect(tis, metadata, new ParseContext());
             assertEquals(assertion.toString(), SkypeParser.SKYPE_MIME.toString());
 
         }
@@ -69,10 +69,10 @@ public class SQLiteContainerDetectorTest extends TestCase {
 
         SQLiteContainerDetector detector = new SQLiteContainerDetector();
         Metadata metadata = new Metadata();
-        try (InputStream stream = getStream("test-files/test_skypeS4lStreeguil1.db")) {
+        try (TikaInputStream stream = getStream("test-files/test_skypeS4lStreeguil1.db")) {
 
             TikaInputStream tis = TikaInputStream.get(stream);
-            MediaType assertion = detector.detect(tis, metadata);
+            MediaType assertion = detector.detect(tis, metadata, new ParseContext());
             assertEquals(assertion.toString(), SkypeParser.SKYPE_MIME_V12.toString());
 
         }
@@ -83,9 +83,9 @@ public class SQLiteContainerDetectorTest extends TestCase {
 
         SQLiteContainerDetector detector = new SQLiteContainerDetector();
         Metadata metadata = new Metadata();
-        try (InputStream stream = getStream("test-files/test_cloudGraph.db")) {
+        try (TikaInputStream stream = getStream("test-files/test_cloudGraph.db")) {
             TikaInputStream tis = TikaInputStream.get(stream);
-            MediaType assertion = detector.detect(tis, metadata);
+            MediaType assertion = detector.detect(tis, metadata, new ParseContext());
             assertEquals(assertion.toString(), GDriveCloudGraphParser.GDRIVE_CLOUD_GRAPH.toString());
 
         }
@@ -96,9 +96,9 @@ public class SQLiteContainerDetectorTest extends TestCase {
 
         SQLiteContainerDetector detector = new SQLiteContainerDetector();
         Metadata metadata = new Metadata();
-        try (InputStream stream = getStream("test-files/test_historyChrome")) {
+        try (TikaInputStream stream = getStream("test-files/test_historyChrome")) {
             TikaInputStream tis = TikaInputStream.get(stream);
-            MediaType assertion = detector.detect(tis, metadata);
+            MediaType assertion = detector.detect(tis, metadata, new ParseContext());
             assertEquals(assertion.toString(), ChromeSqliteParser.CHROME_SQLITE.toString());
 
         }
@@ -109,9 +109,9 @@ public class SQLiteContainerDetectorTest extends TestCase {
 
         SQLiteContainerDetector detector = new SQLiteContainerDetector();
         Metadata metadata = new Metadata();
-        try (InputStream stream = getStream("test-files/test_snapshot.db")) {
+        try (TikaInputStream stream = getStream("test-files/test_snapshot.db")) {
             TikaInputStream tis = TikaInputStream.get(stream);
-            MediaType assertion = detector.detect(tis, metadata);
+            MediaType assertion = detector.detect(tis, metadata, new ParseContext());
             assertEquals(assertion.toString(), GDriveMainParser.GDRIVE_SNAPSHOT.toString());
         }
     }
@@ -121,9 +121,9 @@ public class SQLiteContainerDetectorTest extends TestCase {
 
         SQLiteContainerDetector detector = new SQLiteContainerDetector();
         Metadata metadata = new Metadata();
-        try (InputStream stream = getStream("test-files/test_whatsAppMsgStore.db")) {
+        try (TikaInputStream stream = getStream("test-files/test_whatsAppMsgStore.db")) {
             TikaInputStream tis = TikaInputStream.get(stream);
-            MediaType assertion = detector.detect(tis, metadata);
+            MediaType assertion = detector.detect(tis, metadata, new ParseContext());
             assertEquals(assertion.toString(), WhatsAppParser.MSG_STORE.toString());
         }
     }

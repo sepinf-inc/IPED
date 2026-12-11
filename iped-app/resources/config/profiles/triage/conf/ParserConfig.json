@@ -1,0 +1,112 @@
+/*
+ * Licensed to the Apache Software Foundation (ASF) under one or more
+ * contributor license agreements.  See the NOTICE file distributed with
+ * this work for additional information regarding copyright ownership.
+ * The ASF licenses this file to You under the Apache License, Version 2.0
+ * (the "License"); you may not use this file except in compliance with
+ * the License.  You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+/*
+ * This file is merged with the default ParserConfig.json: only the parameters
+ * different from the default ones are listed here. The other parameters of a
+ * parser and the parsers that are not listed keep their default configuration.
+ */
+{
+    "parsers": [
+        {
+            "office-parser": {
+                "extractMacros": false
+            }
+        },
+        {
+            "ooxml-parser": {
+                "extractMacros": false
+            }
+        },
+        {
+            "empty-parser": {
+                "_mime-include": ["application/vnd.rn-realmedia", "application/java-archive", "audio/ilbc", "application/x-tika-unix-dump", "application/x-cpio"]
+            }
+        },
+        {
+            "iped-outlook-pst-parser": {
+                "recoverDeleted": false,
+                "useLibpffParser": false
+            }
+        },
+        {
+            "iped-p-list-parser": {
+                "extractEntries": false
+            }
+        },
+        {
+            "iped-nskeyed-archiver-parser": {
+                "extractEntries": false
+            }
+        },
+        {
+            "iped-telegram-parser": {
+                "extractMessages": false
+            }
+        },
+        {
+            "iped-whatsapp-parser": {
+                "extractMessages": false,
+                "mergeBackups": false
+            }
+        },
+        {
+            "iped-threema-parser": {
+                "extractMessages": false
+            }
+        },
+        {
+            "iped-ufed-chat-parser": {
+                "extractMessages": false,
+                "ignoreEmptyChats": true,
+                "extractActivityLogs": false
+            }
+        },
+        {
+            "iped-ufed-message-parser": {
+                "extractActivityLogs": false,
+                "extractAttachments": false,
+                "extractSharedContacts": false
+            }
+        },
+        {
+            "iped-known-met-parser": {
+                "extractEntries": false
+            }
+        },
+        {
+            "iped-part-met-parser": {
+                "extractEntries": false
+            }
+        },
+        {
+            "iped-ares-parser": {
+                "extractEntries": false
+            }
+        },
+        {
+            "iped-shareaza-library-dat-parser": {
+                "extractEntries": false
+            }
+        },
+        {
+            "iped-raw-string-parser": {
+                "_mime-include": ["application/skype", "application/irpf", "application/x-tika-msoffice", "application/x-nls", "application/x-edb", "application/x-sqlite3"]
+            }
+        }
+    ]
+}

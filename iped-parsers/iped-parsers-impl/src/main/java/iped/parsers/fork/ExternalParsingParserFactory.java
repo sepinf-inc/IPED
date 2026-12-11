@@ -1,10 +1,9 @@
 package iped.parsers.fork;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.util.Map;
 
-import org.apache.tika.config.TikaConfig;
+import org.apache.tika.detect.EncodingDetector;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
 import org.apache.tika.io.TikaInputStream;
@@ -12,7 +11,6 @@ import org.apache.tika.metadata.Metadata;
 import org.apache.tika.parser.CompositeParser;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.parser.Parser;
-import org.apache.tika.parser.ParserFactory;
 import org.apache.tika.sax.ContentHandlerDecorator;
 import org.xml.sax.Attributes;
 import org.xml.sax.ContentHandler;
@@ -21,7 +19,6 @@ import org.xml.sax.helpers.AttributesImpl;
 
 import iped.content.TikaManager;
 import iped.parsers.standard.StandardParser;
-import iped.utils.IOUtil;
 
 public class ExternalParsingParserFactory extends ParserFactory {
 
@@ -33,32 +30,25 @@ public class ExternalParsingParserFactory extends ParserFactory {
     public Parser build() throws IOException, SAXException, TikaException {
 
         // This runs in the external parsing process, which receives the system
-        // properties of the main process, so TikaConfig can be initialized here
+        // properties of the main process, so Tika can be initialized here
         TikaManager.initializeTikaConfig();
-        TikaConfig tikaConfig = TikaManager.getTikaConfig();
         final StandardParser recursiveParser = new StandardParser();
 
-        CompositeParser c = new CompositeParser(tikaConfig.getMediaTypeRegistry(),
-                ((CompositeParser) tikaConfig.getParser()).getAllComponentParsers()) {
+        CompositeParser c = new CompositeParser(TikaManager.getMediaTypeRegistry(),
+                ((CompositeParser) TikaManager.getParser()).getAllComponentParsers()) {
             private static final long serialVersionUID = 1L;
 
             @Override
-            public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+            public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
                     throws IOException, SAXException, TikaException {
 
                 context.set(Parser.class, recursiveParser);
+                // as in the main process, see ParsingTask
+                context.set(EncodingDetector.class, TikaManager.getEncodingDetector());
                 EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class);
                 if (extractor instanceof EmbeddedDocumentParser) {
                     ((EmbeddedDocumentParser) extractor).setContext(context);
                 }
-                TikaInputStream tis = null;
-                if (stream instanceof InputStreamProxy2) {
-                    // do not create more temp files
-                    tis = ((InputStreamProxy2) stream).getTikaInputStream();
-                    if (tis != null)
-                        stream = tis;
-                }
-
                 MetadataFilterContentHandler metadataHandler = new MetadataFilterContentHandler(handler, metadata);
                 try {
                     super.parse(stream, metadataHandler, metadata, context);
@@ -67,8 +57,6 @@ public class ExternalParsingParserFactory extends ParserFactory {
                     // emit metadata at end to write ALL metadata to handler with ForkParser
                     // including metadata populated at end of parsing
                     metadataHandler.emitMetadata();
-
-                    IOUtil.closeQuietly(tis);
                 }
             }
         };

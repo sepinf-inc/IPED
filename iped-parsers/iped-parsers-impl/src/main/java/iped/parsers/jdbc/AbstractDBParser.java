@@ -26,8 +26,9 @@ import java.util.Set;
 
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
-import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
+import org.apache.tika.extractor.EmbeddedDocumentUtil;
 import org.apache.tika.io.TemporaryResources;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Database;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
@@ -39,6 +40,7 @@ import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
 
 import iped.parsers.standard.StandardParser;
+import iped.parsers.util.EmbeddedDocuments;
 import iped.properties.ExtraProperties;
 
 /**
@@ -71,8 +73,7 @@ public abstract class AbstractDBParser extends AbstractParser {
         TemporaryResources tmp = new TemporaryResources();
         boolean hasNext = true;
         do {
-            EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class,
-                    new ParsingEmbeddedDocumentExtractor(context));
+            EmbeddedDocumentExtractor extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
             Metadata tableM = new Metadata();
             try (InputStream is = trg.createHtmlReport(HTML_MAX_ROWS, handler, context, tmp)) {
                 ++table_fragment;
@@ -88,7 +89,7 @@ public abstract class AbstractDBParser extends AbstractParser {
                 tableM.set(Database.ROW_COUNT, Integer.toString(trg.getRows()));
                 tableM.set(ExtraProperties.DECODED_DATA, Boolean.TRUE.toString());
 
-                extractor.parseEmbedded(is, handler, tableM, false);
+                EmbeddedDocuments.parseEmbedded(extractor, is, handler, tableM, context, false);
             }
 
         } while (hasNext);
@@ -100,7 +101,7 @@ public abstract class AbstractDBParser extends AbstractParser {
 
 
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
         connection = getConnection(stream, metadata, context);
         XHTMLContentHandler xHandler = null;
@@ -176,7 +177,7 @@ public abstract class AbstractDBParser extends AbstractParser {
     }
 
     protected static EmbeddedDocumentExtractor getEmbeddedDocumentExtractor(ParseContext context) {
-        return context.get(EmbeddedDocumentExtractor.class, new ParsingEmbeddedDocumentExtractor(context));
+        return EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
     }
 
     /**

@@ -1,0 +1,481 @@
+/*
+ * Licensed to the Apache Software Foundation (ASF) under one or more
+ * contributor license agreements.  See the NOTICE file distributed with
+ * this work for additional information regarding copyright ownership.
+ * The ASF licenses this file to You under the Apache License, Version 2.0
+ * (the "License"); you may not use this file except in compliance with
+ * the License.  You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+/*
+ * Parsers used by IPED, in the JSON format of Tika 4. Each entry is the name of a
+ * component and its parameters. "_mime-include" and "_mime-exclude" restrict the
+ * types handled by a parser. When two parsers support the same type, the last
+ * one in the list is used.
+ *
+ * The file of a profile is merged with this one, so it only needs what differs:
+ *   - the parameters of a parser listed there are added to the ones of the entry
+ *     with the same name here (and the same "parserName", if it has one), or
+ *     replace them. The other parameters and the other parsers are kept.
+ *   - a parameter with the null value is removed from the entry.
+ *   - a parser that is not here is added to the end of the list.
+ *   - "_disabled": true removes the parser.
+ *   - the other sections, like "encoding-detectors", replace the ones here.
+ *
+ * A parser of IPED that does the work of one of Tika has, when possible, the name
+ * of the original with the "iped-" prefix.
+ *
+ * Parsers of Tika left out on purpose:
+ *
+ * Replaced by a parser of IPED:
+ *   p-list-parser             iped-p-list-parser
+ *   rfc822-parser             iped-rfc822-parser
+ *   mbox-parser               iped-mbox-parser
+ *   outlook-pst-parser        iped-outlook-pst-parser
+ *   package-parser            iped-package-parser
+ *   seven-z-parser            iped-seven-z-parser
+ *   rar-parser                iped-seven-z-parser
+ *   unrar-parser              iped-seven-z-parser
+ *   tesseract-ocr-parser      iped-tesseract-ocr-parser
+ *   sq-lite-3-parser          iped-sq-lite-3-parser
+ *   jackcess-parser           iped-jackcess-parser (the one of Tika, with the time of the dates)
+ *   dbf-parser                iped-dbf-parser (the one of Tika, with the code page of the file)
+ *   jsoup-parser              iped-html-parser (the one of Tika, reading large documents as a stream)
+ *   external-parser           iped-composite-external-parser
+ *
+ * Used inside a parser of IPED:
+ *   dc-xml-parser       iped-xml-parser
+ *   flv-parser          iped-flv-parser-wrapper
+ *   executable-parser   iped-multiple-parser (EXEParser)
+ *   jpeg-parser         iped-multiple-parser, after the OCR
+ *   image-parser        iped-multiple-parser, after the OCR
+ *   psd-parser          iped-multiple-parser, after the OCR
+ *   tiff-parser         iped-multiple-parser, after the OCR
+ *   web-p-parser        iped-multiple-parser, after the OCR
+ *   heif-parser         iped-multiple-parser, after the OCR
+ *   emf-parser          iped-multiple-parser, after the OCR
+ *   wmf-parser          iped-multiple-parser, after the OCR
+ *
+ * The raw strings parser is used instead:
+ *   source-code-parser
+ *   mat-parser
+ *   HDFParser            scientific data
+ *   NetCDFParser         scientific data
+ *   GribParser           meteorological data
+ *
+ * Problems:
+ *   pkcs-7-parser              throws exception on most files
+ *   adobe-font-metric-parser   font parsers crashed in the past
+ *   true-type-parser           font parsers crashed in the past
+ *
+ * Need external libraries or services:
+ *   GDALParser                    GDAL installation, conflicts with other parsers
+ *   PooledTimeSeriesParser        non trivial libraries
+ *   ISArchiveParser               not thread-safe, relies on the local file system
+ *   GeographicInformationParser   big opengis and apache sis libraries
+ *   geo-parser                    REST services
+ *   journal-parser                REST service
+ *
+ *
+ * Not needed:
+ *   xliff-12-parser   localization files
+ *   xlz-parser        localization files
+ *
+ * New in Tika 4 and not evaluated yet (their files are handled by the parser
+ * of the parent type or by the raw strings parser):
+ *   active-mime-parser, blender-parser, comic-book-tar-parser, cr3-parser,
+ *   dgn-8-parser, dwg-read-parser, geo-pkg-parser, geogebra-parser, http-parser,
+ *   ico-parser, json-parser, jupyter-parser, jxl-parser, markdown-parser,
+ *   matroska-parser, mobi-parser, raw-tiff-parser, sketch-up-parser,
+ *   subtitle-parser, tmx-parser, universal-executable-parser, wacz-parser,
+ *   warc-parser
+ *
+ * Parsers of IPED that are not in the list:
+ *   used inside other parsers of IPED, which set their parameters:
+ *     iped-libpff-pst-parser           iped-outlook-pst-parser (useLibpffParser)
+ *     iped-cache-index-parser          iped-discord-parser
+ *     iped-gdrive-cloud-graph-parser   iped-gdrive-main-parser (extractEntries)
+ *     iped-gdrive-snapshot-parser      iped-gdrive-main-parser (extractEntries)
+ *   not enabled, left commented in the list:
+ *     iped-registry-parser, iped-rar-parser, iped-certificate-parser,
+ *     iped-keystore-parser, iped-cryptoapi-blob-parser
+ */
+{
+    "parsers": [
+        // External command line parsers: the first ones, so any other parser has priority over them
+        { "iped-composite-external-parser": {} },
+
+        // Parsers of Tika
+        { "apple-single-file-parser": {} },
+        { "class-parser": {} },
+        { "audio-parser": {} },
+        { "midi-parser": {} },
+        { "tsd-parser": {} },
+        { "text-and-csv-parser": {} },
+        { "dwg-parser": {} },
+        { "epub-parser": {} },
+        { "feed-parser": {} },
+        {
+            "iped-html-parser": {
+                // XML based formats, handled by iped-xml-parser as the other XML files
+                "_mime-exclude": ["application/x-ms-asx", "application/vnd.mozilla.xul+xml"],
+                // documents larger than this are read as a stream, with only their text and title:
+                // the whole document in memory takes many times its size
+                "maxDomSize": "20M"
+            }
+        },
+        { "hwp-v-5-parser": {} },
+        { "bpg-parser": {} },
+        { "iptc-anpa-parser": {} },
+        { "i-work-package-parser": {} },
+        { "i-work-13-package-parser": {} },
+        { "i-work-18-package-parser": {} },
+        { "ms-owner-file-parser": {} },
+        {
+            "office-parser": {
+                "extractMacros": true,
+                "includeDeletedContent": true
+            }
+        },
+        { "old-excel-parser": {} },
+        { "tnef-parser": {} },
+        { "one-note-parser": {} },
+        {
+            "ooxml-parser": {
+                "extractMacros": true,
+                "includeDeletedContent": true
+            }
+        },
+        { "word-2006-ml-parser": {} },
+        { "word-ml-parser": {} },
+        { "spreadsheet-ml-parser": {} },
+        { "mif-parser": {} },
+        { "mp3-parser": {} },
+        { "mp4-parser": {} },
+        { "flat-open-document-parser": {} },
+        { "open-document-parser": {} },
+        { "pdf-parser": {} },
+        { "compressor-parser": {} },
+        { "rtf-parser": {} },
+        { "sas-7-bdat-parser": {} },
+        { "quattro-pro-parser": {} },
+        { "word-perfect-parser": {} },
+        { "dif-parser": {} },
+        { "iped-dbf-parser": {} },
+        { "fiction-book-parser": {} },
+        { "chm-parser": {} },
+        { "idml-parser": {} },
+        { "icns-parser": {} },
+        { "prt-parser": {} },
+        {
+            "empty-parser": {
+                "_mime-include": ["application/vnd.rn-realmedia", "application/java-archive", "audio/ilbc"]
+            }
+        },
+        { "flac-parser": {} },
+        { "ogg-parser": {} },
+        { "vorbis-parser": {} },
+        { "opus-parser": {} },
+        { "speex-parser": {} },
+        { "theora-parser": {} },
+
+        // Parsers run in sequence on the same file: OCR, then the parser of the format
+        { "iped-tesseract-ocr-parser": {} },
+        {
+            "iped-multiple-parser": {
+                "_mime-include": ["image/jpeg"],
+                "parserName": "JPEGParser",
+                "parsers": ["iped-tesseract-ocr-parser", "jpeg-parser"]
+            }
+        },
+        {
+            "iped-multiple-parser": {
+                "_mime-include": ["image/bmp", "image/gif", "image/vnd.wap.wbmp", "image/x-jbig2"],
+                "parserName": "ImageParser",
+                "parsers": ["iped-tesseract-ocr-parser", "image-parser"]
+            }
+        },
+        {
+            "iped-multiple-parser": {
+                "_mime-include": ["image/png"],
+                "parserName": "ImageParser",
+                // PngImageParser wraps Tika ImageParser, recovering metadata from damaged PNGs (#1522)
+                "parsers": ["iped-tesseract-ocr-parser", "iped-png-image-parser"]
+            }
+        },
+        {
+            "iped-multiple-parser": {
+                "_mime-include": ["image/webp"],
+                "parserName": "WebpParser",
+                "parsers": ["iped-tesseract-ocr-parser", "web-p-parser"]
+            }
+        },
+        {
+            "iped-multiple-parser": {
+                "_mime-include": ["image/vnd.adobe.photoshop"],
+                "parserName": "PSDParser",
+                "parsers": ["iped-tesseract-ocr-parser", "psd-parser"]
+            }
+        },
+        {
+            "iped-multiple-parser": {
+                "_mime-include": ["image/tiff"],
+                "parserName": "TiffParser",
+                "parsers": ["iped-tesseract-ocr-parser", "tiff-parser", "iped-tiff-page-parser"]
+            }
+        },
+        {
+            "iped-multiple-parser": {
+                "_mime-include": ["image/heic", "image/heif", "image/heic-sequence", "image/heif-sequence"],
+                "parserName": "HeicParser",
+                "parsers": ["iped-tesseract-ocr-parser", "heif-parser"]
+            }
+        },
+        {
+            "iped-multiple-parser": {
+                "_mime-include": ["image/emf"],
+                "parserName": "EMFParser",
+                "parsers": ["iped-tesseract-ocr-parser", "emf-parser"]
+            }
+        },
+        {
+            "iped-multiple-parser": {
+                "_mime-include": ["image/wmf"],
+                "parserName": "WMFParser",
+                "parsers": ["iped-tesseract-ocr-parser", "wmf-parser"]
+            }
+        },
+        {
+            "iped-multiple-parser": {
+                "_mime-include": ["image/svg+xml"],
+                "parserName": "SVGXMLParser",
+                "parsers": ["iped-tesseract-ocr-parser", "iped-xml-parser"]
+            }
+        },
+        {
+            "iped-multiple-parser": {
+                "_mime-include": [
+                    "application/x-msdownload",
+                    "application/x-elf",
+                    "application/x-object",
+                    "application/x-executable",
+                    "application/x-sharedlib",
+                    "application/x-coredump"
+                ],
+                "parserName": "EXEParser",
+                "parsers": ["executable-parser", "iped-raw-string-parser"]
+            }
+        },
+
+        // Browsers
+        {
+            "iped-firefox-sqlite-parser": {
+                "extractEntries": true
+            }
+        },
+        { "iped-chrome-sqlite-parser": {} },
+        { "iped-edge-web-cache-parser": {} },
+        { "iped-safari-sqlite-parser": {} },
+        { "iped-safari-plist-parser": {} },
+        { "iped-index-dat-parser": {} },
+        { "iped-firefox-saved-session-parser": {} },
+
+        // Windows artifacts
+        {
+            "iped-evtx-parser": {
+                "groupBy": "Event/System/EventID;Event/System/Computer",
+                "maxEventPerItem": 100
+            }
+        },
+        { "iped-edb-parser": {} },
+        { "iped-regripper-parser": {} },
+        {
+            "iped-usnjrnl-parser": {
+                "extractEntries": false
+            }
+        },
+        { "iped-lnk-shortcut-parser": {} },
+        { "iped-winx-timeline-parser": {} },
+        { "iped-event-transcript-parser": {} },
+
+        // Containers and compressed files
+        { "iped-package-parser": {} },
+        { "iped-seven-z-parser": {} },
+        { "iped-lzfse-parser": {} },
+        { "iped-apk-parser": {} },
+
+        // Emails and mailboxes
+        { "iped-rfc822-parser": {} },
+        { "iped-msg-parser": {} },
+        { "iped-mbox-parser": {} },
+        { "iped-incredimail-parser": {} },
+        {
+            "iped-outlook-pst-parser": {
+                "recoverDeleted": true,
+                "useLibpffParser": true
+            }
+        },
+        { "iped-outlook-dbx-parser": {} },
+        { "iped-win10-mail-parser": {} },
+
+        // Databases and structured data
+        {
+            "iped-p-list-parser": {
+                "extractEntries": true
+            }
+        },
+        {
+            "iped-nskeyed-archiver-parser": {
+                "extractEntries": true
+            }
+        },
+        {
+            "iped-xml-parser": {
+                "_mime-exclude": ["image/svg+xml"]
+            }
+        },
+        { "iped-jackcess-parser": {} },
+        { "iped-sq-lite-3-parser": {} },
+        { "iped-generic-ole-parser": {} },
+        { "iped-ofx-parser": {} },
+        { "iped-ofc-parser": {} },
+
+        // Chats and contacts
+        {
+            "iped-telegram-parser": {
+                "extractMessages": true,
+                "enabledForUfdr": true,
+                "minChatSplitSize": 6000000
+            }
+        },
+        { "iped-skype-parser": {} },
+        { "iped-vcard-parser": {} },
+        { "iped-whatsapp-crypto-parser": {} },
+        {
+            "iped-whatsapp-parser": {
+                "extractMessages": true,
+                "mergeBackups": true,
+                "linkMediasByNameAndApproxSizeFallback": true,
+                // Set as 0 to disable long path matching fallback
+                "linkMediasByLongPathFallback": 40,
+                "downloadConnectionTimeout": 500,
+                "downloadReadTimeout": 1000,
+                "recoverDeletedRecords": true,
+                // Also recover deleted records from backups (msgstore-yyyy-mm-dd.db, msgstore.db.crypt*).
+                // It needs several times the size of each database in memory.
+                "recoverDeletedRecordsFromBackups": false,
+                "minChatSplitSize": 6000000
+            }
+        },
+        {
+            "iped-threema-parser": {
+                "extractMessages": true,
+                "extractMediasAsFiles": false
+            }
+        },
+        {
+            "iped-ufed-chat-parser": {
+                "minChatSplitSize": 6000000,
+                "extractMessages": true,
+                "ignoreEmptyChats": false,
+                "extractActivityLogs": true
+            }
+        },
+        {
+            "iped-ufed-message-parser": {
+                "extractActivityLogs": true,
+                "extractAttachments": true,
+                "extractSharedContacts": true
+            }
+        },
+        { "iped-ufed-accountable-parser": {} },
+        { "iped-ufed-email-parser": {} },
+        { "iped-discord-parser": {} },
+
+        // File sharing
+        { "iped-emule-collection-parser": {} },
+        {
+            "iped-known-met-parser": {
+                "extractEntries": true
+            }
+        },
+        {
+            "iped-part-met-parser": {
+                "extractEntries": true
+            }
+        },
+        { "iped-preferences-dat-parser": {} },
+        {
+            "iped-ares-parser": {
+                "extractEntries": true
+            }
+        },
+        { "iped-shareaza-download-parser": {} },
+        { "iped-shareaza-searches-dat-parser": {} },
+        {
+            "iped-shareaza-library-dat-parser": {
+                "extractEntries": true
+            }
+        },
+        { "iped-bittorrent-resume-dat-parser": {} },
+        { "iped-bittorrent-resume-dat-entry-parser": {} },
+        { "iped-bittorrent-generic-dat-parser": {} },
+        { "iped-torrent-file-parser": {} },
+        { "iped-transmission-resume-parser": {} },
+
+        // Documents, media and cloud
+        {
+            "iped-pdf-text-parser": {
+                // extracts signer, certificate, signing time and a cryptographic status (no chain or revocation check) of digital signatures
+                "extractSignatures": true,
+                // also extracts each signature as a .p7s subitem with its own fields
+                "extractSignatureFiles": true
+            }
+        },
+        { "iped-flv-parser-wrapper": {} },
+        { "iped-empty-video-parser": {} },
+        { "iped-geofile-parser": {} },
+        { "iped-gdrive-main-parser": {} },
+        { "iped-vlc-ini-parser": {} },
+
+        // Parsers of IPED that are not enabled, with their default parameters. Uncomment to use them.
+        // Windows registry hives, parsed in Java (iped-regripper-parser is the one used)
+        // {
+        //     "iped-registry-parser": {
+        //         "extractItems": false,
+        //         "keepInCaseData": false
+        //     }
+        // },
+        // RAR files, with the junrar library (they are handled by iped-seven-z-parser)
+        // { "iped-rar-parser": {} },
+        // Certificates (PEM, DER, PKCS#7)
+        // { "iped-certificate-parser": {} },
+        // Key stores (PKCS#12, Java keystore)
+        // { "iped-keystore-parser": {} },
+        // Windows CryptoAPI blobs
+        // { "iped-cryptoapi-blob-parser": {} },
+
+        // Others
+        { "iped-tor-tc-parser": {} },
+        {
+            "iped-raw-string-parser": {
+                "_mime-include": ["application/skype", "application/irpf", "application/x-nls"]
+            }
+        },
+        { "iped-python-parser": {} }
+    ],
+
+    "encoding-detectors": [
+        { "iped-html-encoding-detector": {} },
+        { "universal-encoding-detector": {} },
+        { "iped-icu4j-encoding-detector": {} }
+    ]
+}

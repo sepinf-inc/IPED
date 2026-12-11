@@ -1,10 +1,11 @@
 package iped.parsers.gdrive;
 
 import java.io.IOException;
-import java.io.InputStream;
 
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Database;
+import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.sax.BodyContentHandler;
@@ -16,8 +17,8 @@ import junit.framework.TestCase;
 
 public class GDriveMainParserTest extends TestCase {
 
-    private static InputStream getStream(String name) {
-        return Thread.currentThread().getContextClassLoader().getResourceAsStream(name);
+    private static TikaInputStream getStream(String name) {
+        return TikaInputStream.get(Thread.currentThread().getContextClassLoader().getResourceAsStream(name));
     }
 
     @Test
@@ -29,8 +30,8 @@ public class GDriveMainParserTest extends TestCase {
         ParseContext context = new ParseContext();
         parser.getSupportedTypes(context);
         parser.setExtractEntries(true);
-        metadata.add(Metadata.CONTENT_TYPE, GDriveMainParser.GDRIVE_CLOUD_GRAPH.toString());
-        try (InputStream stream = getStream("test-files/test_cloudGraph.db")) {
+        metadata.add(HttpHeaders.CONTENT_TYPE, GDriveMainParser.GDRIVE_CLOUD_GRAPH.toString());
+        try (TikaInputStream stream = getStream("test-files/test_cloudGraph.db")) {
             parser.parse(stream, handler, metadata, context);
 
             String hts = handler.toString();
@@ -41,7 +42,7 @@ public class GDriveMainParserTest extends TestCase {
             assertTrue(hts.contains("testRFC822-multipart"));
             assertTrue(hts.contains("Md5Checker.exe"));
 
-            assertEquals(GDriveMainParser.GDRIVE_CLOUD_GRAPH.toString(), metadata.get(Metadata.CONTENT_TYPE));
+            assertEquals(GDriveMainParser.GDRIVE_CLOUD_GRAPH.toString(), metadata.get(HttpHeaders.CONTENT_TYPE));
 
         }
 
@@ -54,9 +55,9 @@ public class GDriveMainParserTest extends TestCase {
         Metadata metadata = new Metadata();
         ContentHandler handler = new BodyContentHandler(100000000);
         ParseContext context = new ParseContext();
-        metadata.add(Metadata.CONTENT_TYPE, GDriveMainParser.GDRIVE_SNAPSHOT.toString());
+        metadata.add(HttpHeaders.CONTENT_TYPE, GDriveMainParser.GDRIVE_SNAPSHOT.toString());
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_snapshot.db")) {
+        try (TikaInputStream stream = getStream("test-files/test_snapshot.db")) {
             parser.parse(stream, handler, metadata, context);
 
             String hts = handler.toString();
@@ -67,7 +68,7 @@ public class GDriveMainParserTest extends TestCase {
             assertTrue(hts.contains("mockrar5.rar"));
             assertTrue(hts.contains("a4tosticker9.png"));
 
-            assertEquals(GDriveMainParser.GDRIVE_SNAPSHOT.toString(), metadata.get(Metadata.CONTENT_TYPE));
+            assertEquals(GDriveMainParser.GDRIVE_SNAPSHOT.toString(), metadata.get(HttpHeaders.CONTENT_TYPE));
 
         }
 
@@ -80,9 +81,9 @@ public class GDriveMainParserTest extends TestCase {
         Metadata metadata = new Metadata();
         ContentHandler handler = new BodyContentHandler(100000000);
         ParseContext context = new ParseContext();
-        metadata.add(Metadata.CONTENT_TYPE, GDriveMainParser.GDRIVE_ACCOUNT_INFO.toString());
+        metadata.add(HttpHeaders.CONTENT_TYPE, GDriveMainParser.GDRIVE_ACCOUNT_INFO.toString());
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_global.db")) {
+        try (TikaInputStream stream = getStream("test-files/test_global.db")) {
             parser.parse(stream, handler, metadata, context);
 
             String hts = handler.toString();
@@ -95,7 +96,7 @@ public class GDriveMainParserTest extends TestCase {
             assertTrue(hts.contains("3"));
             assertEquals("username_mapping", metadata.getValues(Database.TABLE_NAME)[0]);
             assertEquals("global_preferences", metadata.getValues(Database.TABLE_NAME)[1]);
-            assertEquals(GDriveMainParser.GDRIVE_ACCOUNT_INFO.toString(), metadata.get(Metadata.CONTENT_TYPE));
+            assertEquals(GDriveMainParser.GDRIVE_ACCOUNT_INFO.toString(), metadata.get(HttpHeaders.CONTENT_TYPE));
 
         }
     }
@@ -107,9 +108,9 @@ public class GDriveMainParserTest extends TestCase {
         Metadata metadata = new Metadata();
         ContentHandler handler = new BodyContentHandler(100000000);
         ParseContext context = new ParseContext();
-        metadata.add(Metadata.CONTENT_TYPE, GDriveMainParser.GDRIVE_ACCOUNT_INFO.toString());
+        metadata.add(HttpHeaders.CONTENT_TYPE, GDriveMainParser.GDRIVE_ACCOUNT_INFO.toString());
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_syncConfig.db")) {
+        try (TikaInputStream stream = getStream("test-files/test_syncConfig.db")) {
             parser.parse(stream, handler, metadata, context);
 
             String hts = handler.toString();
@@ -118,7 +119,7 @@ public class GDriveMainParserTest extends TestCase {
             assertTrue(hts.contains("3"));
             assertTrue(hts.contains("41"));
             assertEquals("data", metadata.get(Database.TABLE_NAME));
-            assertEquals(GDriveMainParser.GDRIVE_ACCOUNT_INFO.toString(), metadata.get(Metadata.CONTENT_TYPE));
+            assertEquals(GDriveMainParser.GDRIVE_ACCOUNT_INFO.toString(), metadata.get(HttpHeaders.CONTENT_TYPE));
 
         }
     }

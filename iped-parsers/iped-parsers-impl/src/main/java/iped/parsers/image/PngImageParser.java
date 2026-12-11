@@ -6,9 +6,12 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.Set;
 
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.mime.MediaType;
 import org.apache.tika.parser.AbstractParser;
@@ -18,6 +21,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
+import iped.parsers.util.Util;
 
 /**
  * Extracts PNG metadata with Tika's {@link ImageParser}, recovering it from
@@ -31,6 +35,7 @@ import org.xml.sax.SAXException;
  * Metadata chunks after the image data are lost, as with the former
  * png-reader plugin (#827), which this parser replaces (#1522).
  */
+@TikaComponent(name = "iped-png-image-parser", spi = false)
 public class PngImageParser extends AbstractParser {
 
     private static final long serialVersionUID = 1L;
@@ -67,21 +72,28 @@ public class PngImageParser extends AbstractParser {
     }
 
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
 
         Buffer prefix = new Buffer();
         int metadataEnd = readChunksBeforeImageData(stream, prefix);
+        Set<String> previousKeys = new HashSet<>(Arrays.asList(metadata.names()));
 
         try {
-            imageParser.parse(prefix.followedBy(stream), handler, metadata, context);
+            Util.parse(imageParser, prefix.followedBy(stream), handler, metadata, context);
 
         } catch (TikaException | RuntimeException e) {
             if (metadataEnd < 0) {
                 throw e;
             }
+            // the failed attempt may have added values, which would be duplicated
+            for (String key : metadata.names()) {
+                if (!previousKeys.contains(key)) {
+                    metadata.remove(key);
+                }
+            }
             try {
-                imageParser.parse(prefix.metadataOnlyPng(metadataEnd), handler, metadata, context);
+                Util.parse(imageParser, prefix.metadataOnlyPng(metadataEnd), handler, metadata, context);
             } catch (TikaException | RuntimeException e2) {
                 e.addSuppressed(e2);
                 throw e;

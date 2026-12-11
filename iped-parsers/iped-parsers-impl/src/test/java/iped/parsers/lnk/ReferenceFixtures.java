@@ -9,6 +9,7 @@ import java.nio.file.*;
 import java.util.*;
 import java.util.concurrent.ConcurrentSkipListMap;
 import java.util.function.Supplier;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.sax.ToXMLContentHandler;
@@ -247,7 +248,7 @@ final class ReferenceFixtures {
         Item target = new Item(1, "/evidence/volume/demo/target.txt"); target.parent = 10;
         searcher.route(pathQuery("/demo/target.txt"), target);
         Metadata metadata = new Metadata(); ToXMLContentHandler handler = new ToXMLContentHandler();
-        parser.parse(new ByteArrayInputStream(syntheticLnk()), handler, metadata, context(searcher, shortcut()));
+        parser.parse(TikaInputStream.get(syntheticLnk()), handler, metadata, context(searcher, shortcut()));
         assertEquals("true", metadata.get(LNKShortcutParser.LNK_METADATA_TARGET_REFERENCED));
         assertEquals("FullLocalPath", metadata.get(LNKShortcutParser.LNK_METADATA_TARGET_REF_STRATEGY));
         assertEquals(BasicProps.TRACK_ID + ":track-1", metadata.get(ExtraProperties.LINKED_ITEMS));

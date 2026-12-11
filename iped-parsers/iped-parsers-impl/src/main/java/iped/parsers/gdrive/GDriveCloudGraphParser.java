@@ -2,7 +2,6 @@ package iped.parsers.gdrive;
 
 import java.io.Closeable;
 import java.io.IOException;
-import java.io.InputStream;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -16,10 +15,11 @@ import java.util.List;
 import java.util.Set;
 import java.util.TimeZone;
 
-import org.apache.tika.config.Field;
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
-import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
+import org.apache.tika.extractor.EmbeddedDocumentUtil;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.mime.MediaType;
@@ -32,6 +32,7 @@ import iped.parsers.sqlite.SQLite3DBParser;
 import iped.parsers.sqlite.SQLite3Parser;
 import iped.parsers.standard.StandardParser;
 import iped.parsers.util.ChildPornHashLookup;
+import iped.parsers.util.EmbeddedDocuments;
 import iped.parsers.util.Messages;
 import iped.properties.BasicProps;
 import iped.properties.ExtraProperties;
@@ -45,6 +46,7 @@ import iped.utils.EmptyInputStream;
  * @author Matheus Bichara de Assumpção <bda.matheus@gmail.com>
  */
 
+@TikaComponent(name = "iped-gdrive-cloud-graph-parser", spi = false)
 public class GDriveCloudGraphParser extends SQLite3DBParser {
 
     private static final long serialVersionUID = 1L;
@@ -66,7 +68,6 @@ public class GDriveCloudGraphParser extends SQLite3DBParser {
         return SUPPORTED_TYPES;
     }
 
-    @Field
     public void setExtractEntries(boolean extractEntries) {
         this.extractEntries = extractEntries;
     }
@@ -85,11 +86,10 @@ public class GDriveCloudGraphParser extends SQLite3DBParser {
      * Main Parser Method - Google Drive Cloud Graph - cloud_graph.db
      */
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
 
-        EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class,
-                new ParsingEmbeddedDocumentExtractor(context));
+        EmbeddedDocumentExtractor extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
 
         // Set Connection
         Connection connection = getConnection(stream, metadata, context);
@@ -111,7 +111,7 @@ public class GDriveCloudGraphParser extends SQLite3DBParser {
                  */
                 if (extractEntries) {
                     Metadata metadataCloudGraphItem = getEntryMetadata(entry, i++, hashSets);
-                    extractor.parseEmbedded(new EmptyInputStream(), handler, metadataCloudGraphItem, true);
+                    EmbeddedDocuments.parseEmbedded(extractor, new EmptyInputStream(), handler, metadataCloudGraphItem, context, true);
                 }
 
             }

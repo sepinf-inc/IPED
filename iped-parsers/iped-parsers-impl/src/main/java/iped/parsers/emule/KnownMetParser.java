@@ -19,7 +19,6 @@
 package iped.parsers.emule;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.text.DateFormat;
 import java.text.DecimalFormat;
 import java.text.NumberFormat;
@@ -31,8 +30,9 @@ import java.util.List;
 import java.util.Set;
 import java.util.TimeZone;
 
-import org.apache.tika.config.Field;
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
@@ -60,6 +60,7 @@ import iped.utils.LocalizedFormat;
  * 
  * @author Wladimir
  */
+@TikaComponent(name = "iped-known-met-parser", spi = false)
 public class KnownMetParser extends AbstractParser {
     private static final long serialVersionUID = 5039027273156031902L;
 
@@ -103,7 +104,6 @@ public class KnownMetParser extends AbstractParser {
 
     private boolean extractEntries = false;
 
-    @Field
     public void setExtractEntries(boolean value) {
         this.extractEntries = value;
     }
@@ -114,7 +114,7 @@ public class KnownMetParser extends AbstractParser {
     }
 
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
         final DecimalFormat nf = LocalizedFormat.getDecimalInstance("#,##0"); //$NON-NLS-1$
         final DateFormat df = new SimpleDateFormat(Messages.getString("KnownMetParser.DataFormat")); //$NON-NLS-1$

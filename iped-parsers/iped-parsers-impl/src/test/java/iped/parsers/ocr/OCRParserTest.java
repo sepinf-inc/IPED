@@ -1,13 +1,15 @@
 package iped.parsers.ocr;
 
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.sql.SQLException;
+import java.util.BitSet;
 import java.util.List;
 import java.util.Properties;
 
@@ -18,7 +20,9 @@ import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
+import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.sax.BodyContentHandler;
@@ -32,6 +36,7 @@ import org.slf4j.LoggerFactory;
 import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
 
+import iped.parsers.misc.PDFTextParser;
 import iped.parsers.standard.StandardParser;
 import iped.parsers.util.ItemInfo;
 import iped.parsers.util.OCROutputFolder;
@@ -92,7 +97,7 @@ public class OCRParserTest {
 
         String hts = "";
         try (OCRParser parser = new OCRParser();
-            InputStream stream = this.getClass().getResourceAsStream("/test-files/test_OCR.png")) {
+            TikaInputStream stream = TikaInputStream.get(this.getClass().getResourceAsStream("/test-files/test_OCR.png"))) {
             assumeTrue(parser.isEnabled());
 
             parser.parse(stream, handler, metadata, context);
@@ -124,7 +129,7 @@ public class OCRParserTest {
         
         String hts = "";
         try (OCRParser parser = new OCRParser();
-            InputStream stream = this.getClass().getResourceAsStream("/test-files/test_OCR.pdf")) {
+            TikaInputStream stream = TikaInputStream.get(this.getClass().getResourceAsStream("/test-files/test_OCR.pdf"))) {
             assumeTrue(parser.isEnabled());
             
             parser.parse(stream, handler, metadata, context);
@@ -162,7 +167,7 @@ public class OCRParserTest {
         doc.addPage(page);
         try (PDPageContentStream cs = new PDPageContentStream(doc, page)) {
             cs.beginText();
-            cs.setFont(PDType1Font.HELVETICA_BOLD, 36);
+            cs.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD), 36);
             cs.newLineAtOffset(40, size.getHeight() - 60);
             cs.showText(text);
             cs.endText();
@@ -195,7 +200,7 @@ public class OCRParserTest {
 
         String hts = "";
         try (OCRParser parser = new OCRParser();
-            InputStream stream = new FileInputStream(pdf)) {
+            TikaInputStream stream = TikaInputStream.get(new FileInputStream(pdf))) {
             assumeTrue(parser.isEnabled());
 
             parser.parse(stream, handler, metadata, context);
@@ -228,7 +233,7 @@ public class OCRParserTest {
 
         String hts = "";
         try (OCRParser parser = new OCRParser();
-            InputStream stream = this.getClass().getResourceAsStream("/test-files/test_OCR.tiff")) {
+            TikaInputStream stream = TikaInputStream.get(this.getClass().getResourceAsStream("/test-files/test_OCR.tiff"))) {
             assumeTrue(parser.isEnabled());
 
             parser.parse(stream, handler, metadata, context);
@@ -272,7 +277,7 @@ public class OCRParserTest {
 
         String hts = "";
         try (OCRParser parser = new OCRParser();
-            InputStream stream = this.getClass().getResourceAsStream("/test-files/test_OCR.psd")) {
+            TikaInputStream stream = TikaInputStream.get(this.getClass().getResourceAsStream("/test-files/test_OCR.psd"))) {
             assumeTrue(parser.isEnabled());
 
             setUpImageMagick();
@@ -305,7 +310,7 @@ public class OCRParserTest {
 
         String hts = "";
         try (OCRParser parser = new OCRParser();
-            InputStream stream = this.getClass().getResourceAsStream("/test-files/test_OCR.svg")) {
+            TikaInputStream stream = TikaInputStream.get(this.getClass().getResourceAsStream("/test-files/test_OCR.svg"))) {
             assumeTrue(parser.isEnabled());
 
             setUpImageMagick();
@@ -361,6 +366,130 @@ public class OCRParserTest {
             return false;
         }
         return true;
+    }
+
+    private ParseContext pdfContext(Metadata metadata) {
+        ParseContext context = new ParseContext();
+        ItemInfo itemInfo = new ItemInfo(0, testName.getMethodName(), null, null, testName.getMethodName(), false);
+        context.set(ItemInfo.class, itemInfo);
+        metadata.add(StandardParser.INDEXER_CONTENT_TYPE, "application/pdf");
+        context.set(OCROutputFolder.class, new OCROutputFolder(new File(OCR_OUTPUT_FOLDER_NAME)));
+        System.setProperty(OCRParser.LANGUAGE_PROP, "eng");
+        // generated pdfs are smaller than the default ocr.minFileSize
+        System.setProperty(OCRParser.MIN_SIZE_PROP, "0");
+        return context;
+    }
+
+    private static int count(String text, String word) {
+        return text.split(word, -1).length - 1;
+    }
+
+    @Test
+    public void testOCRParserPDFOnlySelectedPages() throws IOException, SAXException, TikaException, SQLException {
+        File pdf = File.createTempFile("iped-ocr-pages", ".pdf");
+        try (PDDocument doc = new PDDocument()) {
+            addTextPage(doc, PDRectangle.LETTER, "FIRST PAGE TEXT");
+            addTextPage(doc, PDRectangle.LETTER, "SECOND PAGE TEXT");
+            addTextPage(doc, PDRectangle.LETTER, "THIRD PAGE TEXT");
+            doc.save(pdf);
+        }
+        // the parser reads its options when it is created
+        pdfContext(new Metadata());
+        try (OCRParser parser = new OCRParser()) {
+            assumeTrue(parser.isEnabled());
+
+            BitSet pages = new BitSet();
+            pages.set(0);
+            pages.set(2);
+            Metadata metadata = new Metadata();
+            ParseContext context = pdfContext(metadata);
+            context.set(OCRPages.class, new OCRPages(pages));
+            ContentHandler handler = new BodyContentHandler();
+            try (TikaInputStream stream = TikaInputStream.get(pdf.toPath())) {
+                parser.parse(stream, handler, metadata, context);
+            }
+            String text = handler.toString();
+            assertTrue(text, text.contains("FIRST PAGE TEXT"));
+            assertFalse(text, text.contains("SECOND PAGE TEXT"));
+            assertTrue(text, text.contains("THIRD PAGE TEXT"));
+
+            // the stored result of some pages is not used for another set of pages
+            pages.clear();
+            pages.set(1);
+            metadata = new Metadata();
+            context = pdfContext(metadata);
+            context.set(OCRPages.class, new OCRPages(pages));
+            handler = new BodyContentHandler();
+            try (TikaInputStream stream = TikaInputStream.get(pdf.toPath())) {
+                parser.parse(stream, handler, metadata, context);
+            }
+            text = handler.toString();
+            assertFalse(text, text.contains("FIRST PAGE TEXT"));
+            assertTrue(text, text.contains("SECOND PAGE TEXT"));
+
+            // nor for the whole document
+            metadata = new Metadata();
+            context = pdfContext(metadata);
+            handler = new BodyContentHandler();
+            try (TikaInputStream stream = TikaInputStream.get(pdf.toPath())) {
+                parser.parse(stream, handler, metadata, context);
+            }
+            text = handler.toString();
+            assertTrue(text, text.contains("FIRST PAGE TEXT"));
+            assertTrue(text, text.contains("SECOND PAGE TEXT"));
+            assertTrue(text, text.contains("THIRD PAGE TEXT"));
+
+        } finally {
+            System.clearProperty(OCRParser.MIN_SIZE_PROP);
+            pdf.delete();
+            FileUtils.deleteDirectory(new File(OCR_OUTPUT_FOLDER_NAME));
+        }
+    }
+
+    @Test
+    public void testPDFWithTextAndFewCharsPages() throws IOException, SAXException, TikaException, SQLException {
+        // page 1 has more characters than the limit, pages 2 and 3 have less
+        String filler = " and many more words to stay above the limit of characters of a page with text";
+        File pdf = File.createTempFile("iped-ocr-mixed", ".pdf");
+        try (PDDocument doc = new PDDocument()) {
+            PDPage page = new PDPage(PDRectangle.LETTER);
+            doc.addPage(page);
+            try (PDPageContentStream cs = new PDPageContentStream(doc, page)) {
+                cs.beginText();
+                cs.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 9);
+                cs.setLeading(12);
+                cs.newLineAtOffset(40, 700);
+                cs.showText("ALPHA" + filler);
+                cs.newLine();
+                cs.showText(filler);
+                cs.endText();
+            }
+            addTextPage(doc, PDRectangle.LETTER, "BRAVO");
+            addTextPage(doc, PDRectangle.LETTER, "CHARLIE");
+            doc.save(pdf);
+        }
+        Metadata metadata = new Metadata();
+        ParseContext context = pdfContext(metadata);
+        try (OCRParser enabled = new OCRParser()) {
+            assumeTrue(enabled.isEnabled());
+
+            ContentHandler handler = new BodyContentHandler();
+            try (TikaInputStream stream = TikaInputStream.get(pdf.toPath())) {
+                new PDFTextParser().parse(stream, handler, metadata, context);
+            }
+            String text = handler.toString();
+            // the page with text is not submitted to OCR: its text appears once
+            assertEquals(text, 1, count(text, "ALPHA"));
+            // the other ones have the text of the PDF and the one of the OCR
+            assertEquals(text, 2, count(text, "BRAVO"));
+            assertEquals(text, 2, count(text, "CHARLIE"));
+            assertTrue(Integer.parseInt(metadata.get(OCRParser.OCR_CHAR_COUNT)) > 0);
+
+        } finally {
+            System.clearProperty(OCRParser.MIN_SIZE_PROP);
+            pdf.delete();
+            FileUtils.deleteDirectory(new File(OCR_OUTPUT_FOLDER_NAME));
+        }
     }
 
 }

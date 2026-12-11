@@ -85,7 +85,7 @@ import javax.swing.event.ChangeListener;
 import javax.swing.filechooser.FileView;
 
 import org.apache.commons.compress.utils.SeekableInMemoryByteChannel;
-import org.apache.tika.metadata.Metadata;
+import org.apache.tika.metadata.HttpHeaders;
 import org.exbin.deltahex.CaretMovedListener;
 import org.exbin.deltahex.CaretPosition;
 import org.exbin.deltahex.CodeAreaLineNumberLength;
@@ -579,7 +579,7 @@ public class HexViewerPlus extends AbstractViewer implements KeyListener, MouseL
     private void selectCharset(IStreamSource content) {
         Charset charset = preferredCharset;
         if (content instanceof IItem) {
-            String encoding = ((IItem) content).getMetadata().get(Metadata.CONTENT_ENCODING);
+            String encoding = ((IItem) content).getMetadata().get(HttpHeaders.CONTENT_ENCODING);
             if (encoding != null) {
                 try {
                     Charset detected = Charset.forName(encoding.trim());

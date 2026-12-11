@@ -1,7 +1,6 @@
 package iped.parsers.bittorrent;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.text.DateFormat;
 import java.text.SimpleDateFormat;
 import java.util.Collections;
@@ -9,7 +8,9 @@ import java.util.Set;
 import java.util.TimeZone;
 
 import org.apache.commons.codec.binary.Hex;
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
@@ -34,6 +35,7 @@ import iped.utils.LocalizedFormat;
  *
  * @author Fabio Melo Pfeifer <pfeifer.fmp@pf.gov.br>
  */
+@TikaComponent(name = "iped-bittorrent-resume-dat-parser", spi = false)
 public class BitTorrentResumeDatParser extends AbstractParser {
 
     private static final long serialVersionUID = -203319828888512196L;
@@ -65,7 +67,7 @@ public class BitTorrentResumeDatParser extends AbstractParser {
     }
 
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
 
         final DateFormat df = new SimpleDateFormat(Messages.getString("BitTorrentResumeDatParser.DateFormat")); //$NON-NLS-1$

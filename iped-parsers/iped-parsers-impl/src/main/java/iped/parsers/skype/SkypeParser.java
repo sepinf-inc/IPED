@@ -2,7 +2,6 @@ package iped.parsers.skype;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.util.Base64;
 import java.util.Collection;
 import java.util.HashMap;
@@ -12,11 +11,10 @@ import java.util.Map;
 import java.util.Set;
 
 import org.apache.commons.lang3.StringUtils;
-import org.apache.tika.config.Field;
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
-import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
-import org.apache.tika.io.TemporaryResources;
+import org.apache.tika.extractor.EmbeddedDocumentUtil;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
@@ -32,6 +30,7 @@ import iped.parsers.sqlite.SQLite3Parser;
 import iped.parsers.standard.StandardParser;
 import iped.parsers.util.ChildPornHashLookup;
 import iped.parsers.util.ConversationConstants;
+import iped.parsers.util.EmbeddedDocuments;
 import iped.parsers.util.ItemInfo;
 import iped.parsers.util.Messages;
 import iped.properties.BasicProps;
@@ -45,6 +44,7 @@ import iped.utils.IOUtil;
  *
  * @author Patrick Dalla Bernardina patrick.pdb@pf.gov.br
  */
+@TikaComponent(name = "iped-skype-parser", spi = false)
 public class SkypeParser extends AbstractParser {
 
     /**
@@ -78,18 +78,15 @@ public class SkypeParser extends AbstractParser {
 
     private boolean extractMessages = true;
 
-    @Field
     public void setExtractMessages(boolean extractMessages) {
         this.extractMessages = extractMessages;
     }
 
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
 
-        EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class,
-                new ParsingEmbeddedDocumentExtractor(context));
-        TemporaryResources tmp = new TemporaryResources();
+        EmbeddedDocumentExtractor extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
         SkypeStorage sqlite = null;
 
         IItemSearcher searcher = context.get(IItemSearcher.class);
@@ -99,14 +96,13 @@ public class SkypeParser extends AbstractParser {
         if (itemInfo != null)
             filePath = itemInfo.getPath();
 
-        final TikaInputStream tis = TikaInputStream.get(stream, tmp);
         try {
             // call here instead of catch clause because calls, videos and other info are
             // not parsed currently
-            sqliteParser.parse(tis, handler, metadata, context);
+            sqliteParser.parse(stream, handler, metadata, context);
 
-            if (extractor.shouldParseEmbedded(metadata)) {
-                sqlite = new SkypeStorageFactory().createFromMediaType(tis, metadata, context, filePath);
+            if (extractor.shouldParseEmbedded(metadata, context)) {
+                sqlite = new SkypeStorageFactory().createFromMediaType(stream, metadata, context, filePath);
 
                 if (searcher != null)
                     sqlite.searchMediaCache(searcher);
@@ -142,9 +138,9 @@ public class SkypeParser extends AbstractParser {
                         cMetadata.set(ExtraProperties.THUMBNAIL_BASE64, Base64.getEncoder().encodeToString(c.getAvatar()));
                     }
 
-                    if (extractor.shouldParseEmbedded(cMetadata)) {
+                    if (extractor.shouldParseEmbedded(cMetadata, context)) {
                         ByteArrayInputStream chatStream = new ByteArrayInputStream(r.generateSkypeContactHtml(c));
-                        extractor.parseEmbedded(chatStream, handler, cMetadata, false);
+                        EmbeddedDocuments.parseEmbedded(extractor, chatStream, handler, cMetadata, context, false);
                     }
                 }
 
@@ -209,10 +205,10 @@ public class SkypeParser extends AbstractParser {
 
                     storeSharedHashes(conv, chatMetadata);
 
-                    if (extractor.shouldParseEmbedded(chatMetadata)) {
+                    if (extractor.shouldParseEmbedded(chatMetadata, context)) {
                         ByteArrayInputStream chatStream = new ByteArrayInputStream(
                                 r.generateSkypeConversationHtml(conv));
-                        extractor.parseEmbedded(chatStream, handler, chatMetadata, false);
+                        EmbeddedDocuments.parseEmbedded(extractor, chatStream, handler, chatMetadata, context, false);
                     }
 
                     int msgNum = 0;
@@ -263,7 +259,7 @@ public class SkypeParser extends AbstractParser {
                                 }
                             }
 
-                            extractor.parseEmbedded(new EmptyInputStream(), handler, meta, false);
+                            EmbeddedDocuments.parseEmbedded(extractor, new EmptyInputStream(), handler, meta, context, false);
                         }
                 }
 
@@ -317,10 +313,10 @@ public class SkypeParser extends AbstractParser {
                         }
                     }
 
-                    if (extractor.shouldParseEmbedded(tMetadata)) {
+                    if (extractor.shouldParseEmbedded(tMetadata, context)) {
                         ByteArrayInputStream chatStream = new ByteArrayInputStream(
                                 r.generateSkypeTransferenciaHtml(t, searcher));
-                        extractor.parseEmbedded(chatStream, handler, tMetadata, false);
+                        EmbeddedDocuments.parseEmbedded(extractor, chatStream, handler, tMetadata, context, false);
                     }
                 }
 
@@ -353,10 +349,10 @@ public class SkypeParser extends AbstractParser {
                     meta.set(ExtraProperties.THUMBNAIL_BASE64, Base64.getEncoder().encodeToString(account.getAvatar()));
                 }
 
-                if (extractor.shouldParseEmbedded(meta)) {
+                if (extractor.shouldParseEmbedded(meta, context)) {
                     ByteArrayInputStream chatStream = new ByteArrayInputStream(
                             r.generateSkypeAccountHtml(account, contatos.size(), transfers.size(), msgCount));
-                    extractor.parseEmbedded(chatStream, handler, meta, false);
+                    EmbeddedDocuments.parseEmbedded(extractor, chatStream, handler, meta, context, false);
                 }
 
             }
@@ -366,7 +362,6 @@ public class SkypeParser extends AbstractParser {
 
         } finally {
             IOUtil.closeQuietly(sqlite);
-            tmp.dispose();
         }
 
     }

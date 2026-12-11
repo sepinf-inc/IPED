@@ -18,11 +18,13 @@ import java.util.Set;
 
 import org.apache.commons.codec.DecoderException;
 import org.apache.commons.codec.binary.Hex;
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
-import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
+import org.apache.tika.extractor.EmbeddedDocumentUtil;
 import org.apache.tika.io.TemporaryResources;
 import org.apache.tika.io.TikaInputStream;
+import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.mime.MediaType;
@@ -36,10 +38,12 @@ import org.xml.sax.SAXException;
 
 import iped.parsers.standard.RawStringParser;
 import iped.parsers.standard.StandardParser;
+import iped.parsers.util.EmbeddedDocuments;
 import iped.parsers.util.Util;
 import iped.properties.ExtraProperties;
 import iped.utils.SimpleHTMLEncoder;
 
+@TikaComponent(name = "iped-edb-parser", spi = false)
 public class EDBParser extends AbstractParser {
 
     /**
@@ -84,11 +88,10 @@ public class EDBParser extends AbstractParser {
     }
 
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
 
-        EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class,
-                new ParsingEmbeddedDocumentExtractor(context));
+        EmbeddedDocumentExtractor extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
 
         XHTMLContentHandler xhtml = new XHTMLContentHandler(handler, metadata);
         xhtml.startDocument();
@@ -96,11 +99,10 @@ public class EDBParser extends AbstractParser {
         TemporaryResources tmp = new TemporaryResources();
         File file = null;
         try {
-            TikaInputStream tis = TikaInputStream.get(stream, tmp);
-            file = tis.getFile();
+            file = stream.getFile();
 
             // indexa strings brutas como garantia, caso expansão seja incompleta
-            rawParser.parse(tis, handler, metadata, context);
+            rawParser.parse(stream, handler, metadata, context);
 
             File tmpFile = tmp.createTemporaryFile();
 
@@ -127,13 +129,13 @@ public class EDBParser extends AbstractParser {
                     tableMetadata.set(TikaCoreProperties.RESOURCE_NAME_KEY, TABLE_PREFIX + "-" + table.getName()); //$NON-NLS-1$
                     tableMetadata.set(ExtraProperties.DECODED_DATA, Boolean.TRUE.toString());
 
-                    if (metadata.get(Metadata.CONTENT_TYPE).endsWith("x-webcache")) //$NON-NLS-1$
+                    if (metadata.get(HttpHeaders.CONTENT_TYPE).endsWith("x-webcache"))
                         tableMetadata.set(StandardParser.INDEXER_CONTENT_TYPE, "application/x-webcache-table"); //$NON-NLS-1$
 
-                    if (extractor.shouldParseEmbedded(tableMetadata)) {
-                        File htmlTable = processTable(table, tmp, extractor, xhtml);
+                    if (extractor.shouldParseEmbedded(tableMetadata, context)) {
+                        File htmlTable = processTable(table, tmp, extractor, xhtml, context);
                         try (InputStream is = new FileInputStream(htmlTable)) {
-                            extractor.parseEmbedded(is, xhtml, tableMetadata, true);
+                            EmbeddedDocuments.parseEmbedded(extractor, is, xhtml, tableMetadata, context, true);
                         }
                     }
                     table.delete();
@@ -155,7 +157,7 @@ public class EDBParser extends AbstractParser {
     }
 
     private File processTable(File tabFile, TemporaryResources tmp, EmbeddedDocumentExtractor extractor,
-            ContentHandler handler) throws IOException, SAXException {
+            ContentHandler handler, ParseContext context) throws IOException, SAXException {
         Charset charset = Charset.forName("UTF-8"); //$NON-NLS-1$
         File html = tmp.createTemporaryFile();
         try (BufferedReader reader = new BufferedReader(new FileReader(tabFile, CharsetUtil.NATIVE));
@@ -203,7 +205,7 @@ public class EDBParser extends AbstractParser {
                         Metadata meta = new Metadata();
                         meta.set(TikaCoreProperties.RESOURCE_NAME_KEY, name);
                         try (InputStream is = new ByteArrayInputStream(Hex.decodeHex(value.toCharArray()))) {
-                            extractor.parseEmbedded(is, handler, meta, true);
+                            EmbeddedDocuments.parseEmbedded(extractor, is, handler, meta, context, true);
 
                         } catch (DecoderException e) {
                             e.printStackTrace();
