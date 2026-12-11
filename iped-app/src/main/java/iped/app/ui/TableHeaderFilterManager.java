@@ -285,6 +285,11 @@ public class TableHeaderFilterManager implements IResultSetFilterer, IQueryFilte
         addQueryFilter(field, field + ":[" + value + " TO *]");
     }
 
+    public void addDateRangeFilter(String field, String start, String end) {
+        field = escape(field);
+        addQueryFilter(field, field + ":[" + escape(start) + " TO " + escape(end) + "]");
+    }
+
     @Override
     public List<IFilter> getDefinedFilters() {
         ArrayList<IFilter> list = new ArrayList<>();
