@@ -127,9 +127,9 @@
             "iped-html-parser": {
                 // XML based formats, handled by iped-xml-parser as the other XML files
                 "_mime-exclude": ["application/x-ms-asx", "application/vnd.mozilla.xul+xml"],
-                // documents larger than this (bytes) are read as a stream, with only their text and title:
+                // documents larger than this are read as a stream, with only their text and title:
                 // the whole document in memory takes many times its size
-                "maxDomSize": 20971520
+                "maxDomSize": "20M"
             }
         },
         { "hwp-v-5-parser": {} },

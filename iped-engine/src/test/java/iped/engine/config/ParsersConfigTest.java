@@ -27,6 +27,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import iped.content.TikaManager;
 import iped.parsers.evtx.EvtxParser;
+import iped.parsers.html.StreamingHtmlParser;
 import iped.parsers.misc.MultipleParser;
 
 public class ParsersConfigTest {
@@ -184,6 +185,20 @@ public class ParsersConfigTest {
                 """));
         JsonNode merged = new ObjectMapper().readTree(config.getTikaConfiguration());
         assertEquals("10M", params(merged, 0).get("groupBy").asText());
+    }
+
+    @Test
+    public void testSizeSuffixOfLongParameter() throws Exception {
+        ParsersConfig config = new ParsersConfig();
+        config.processConfig(write("default", "ParserConfig.json", """
+                { "parsers": [ { "iped-html-parser": { "maxDomSize": "20M" } } ] }
+                """));
+        JsonNode merged = new ObjectMapper().readTree(config.getTikaConfiguration());
+        assertEquals(20L << 20, params(merged, 0).get("maxDomSize").asLong());
+
+        Parser parser = TikaManager.loadParsers(Files.newInputStream(config.getTmpConfigFile().toPath()));
+        Parser html = unwrap(((CompositeParser) parser).getParsers().get(MediaType.text("html")));
+        assertEquals(20L << 20, ((StreamingHtmlParser) html).getMaxDomSize());
     }
 
     @Test
