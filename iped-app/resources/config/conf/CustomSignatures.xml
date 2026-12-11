@@ -159,12 +159,21 @@
     </mime-type>
 
     <mime-type type="application/x-firefox-mozlz40">
-    	<magic priority="50">
+        <!-- priority above the one of application/x-mozlz4, the type Tika 4 has for the same signature -->
+    	<magic priority="60">
     		<match value="\x6D\x6F\x7A\x4C\x7A\x34\x30" type="string" offset="0"/>
     	</magic>
     </mime-type>
 
     <mime-type type="application/x-firefox-savedsession">
+        <!-- Detected by content: the name is not enough since Tika 4, whose own type for *.jsonlz4 has
+             precedence over the patterns below. The start of the JSON is stored uncompressed. -->
+        <magic priority="70">
+            <match value="mozLz40\x00" type="string" offset="0">
+                <match value="{&quot;version&quot;:[&quot;ses" type="string" offset="12:20"/>
+                <match value="{&quot;windows&quot;:[" type="string" offset="12:20"/>
+            </match>
+        </magic>
         <glob pattern="recovery*.jsonlz4*"/>
         <glob pattern="previous*.jsonlz4*"/>
         <glob pattern="upgrade*.jsonlz4*"/>

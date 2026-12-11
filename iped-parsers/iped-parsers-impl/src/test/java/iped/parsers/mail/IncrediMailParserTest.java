@@ -2,6 +2,8 @@ package iped.parsers.mail;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -20,6 +22,7 @@ import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
 
 import iped.content.TikaManager;
+import iped.parsers.standard.StandardParser;
 import iped.parsers.util.AbstractPkgTest;
 
 public class IncrediMailParserTest extends AbstractPkgTest {
@@ -43,6 +46,7 @@ public class IncrediMailParserTest extends AbstractPkgTest {
     protected static class EmbeddedOLEParser extends AbstractParser {
 
         protected List<String> documentfolder = new ArrayList<String>();
+        protected Set<String> contentTypes = new HashSet<String>();
 
         public Set<MediaType> getSupportedTypes(ParseContext context) {
             return (new AutoDetectParser()).getSupportedTypes(context);
@@ -53,6 +57,7 @@ public class IncrediMailParserTest extends AbstractPkgTest {
 
             if (metadata.get(TikaCoreProperties.TITLE) != null)
                 documentfolder.add(metadata.get(TikaCoreProperties.TITLE));
+            contentTypes.add(metadata.get(StandardParser.INDEXER_CONTENT_TYPE));
         }
     }
 
@@ -67,6 +72,8 @@ public class IncrediMailParserTest extends AbstractPkgTest {
             parser.parse(stream, handler, metadata, context);
 
             assertEquals(373, tracker.documentfolder.size());
+            // the type is declared: a message that starts with the end of the previous one is not detected as email
+            assertEquals(Collections.singleton("message/rfc822"), tracker.contentTypes);
             assertEquals("Welcome to IncrediMail!", tracker.documentfolder.get(0));
             assertEquals("Bem-vindo ao Outlook Express 6", tracker.documentfolder.get(1));
             assertEquals("2 items from your Steam wishlist are on sale!", tracker.documentfolder.get(2));

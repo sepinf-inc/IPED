@@ -44,6 +44,7 @@ import org.slf4j.LoggerFactory;
 import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
 
+import iped.parsers.standard.StandardParser;
 import iped.parsers.util.EmbeddedDocuments;
 import iped.parsers.util.IgnoreContentHandler;
 import iped.parsers.util.Messages;
@@ -236,6 +237,10 @@ public class IncrediMailParser extends AbstractParser {
         if (subject == null || subject.trim().isEmpty())
             subject = Messages.getString("IncrediMailParser.NoSubject"); //$NON-NLS-1$
         mailMetadata.set(TikaCoreProperties.TITLE, subject);
+
+        // The message may start with the end of the previous one, e.g. its last MIME
+        // boundary, and Tika 4 only detects an email by a header in its first bytes
+        mailMetadata.set(StandardParser.INDEXER_CONTENT_TYPE, "message/rfc822");
 
         return mailMetadata;
     }
