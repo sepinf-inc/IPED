@@ -47,6 +47,7 @@
  *   tesseract-ocr-parser      iped-tesseract-ocr-parser
  *   sq-lite-3-parser          iped-sq-lite-3-parser
  *   jackcess-parser           iped-jackcess-parser (the one of Tika, with the time of the dates)
+ *   dbf-parser                iped-dbf-parser (the one of Tika, with the code page of the file)
  *   external-parser           iped-composite-external-parser
  *
  * Used inside a parser of IPED:
@@ -164,7 +165,7 @@
         { "quattro-pro-parser": {} },
         { "word-perfect-parser": {} },
         { "dif-parser": {} },
-        { "dbf-parser": {} },
+        { "iped-dbf-parser": {} },
         { "fiction-book-parser": {} },
         { "chm-parser": {} },
         { "idml-parser": {} },
