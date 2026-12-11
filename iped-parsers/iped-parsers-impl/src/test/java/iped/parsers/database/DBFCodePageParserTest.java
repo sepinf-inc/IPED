@@ -1,5 +1,6 @@
 package iped.parsers.database;
 
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
@@ -16,6 +17,7 @@ import org.apache.tika.exception.TikaException;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.parser.ParseContext;
+import org.apache.tika.parser.dbf.DBFParser;
 import org.apache.tika.sax.BodyContentHandler;
 import org.junit.Test;
 
@@ -137,6 +139,23 @@ public class DBFCodePageParserTest {
             assertTrue(value, text.contains(value));
         }
         assertTrue(text.contains("Archimède et Lius à Châteauneu"));
+    }
+
+    @Test
+    public void testRecordStartingWithZero() throws Exception {
+        // a zero inside a record is not changed
+        String[][] rows = { { "a\0b", "plain text of the first row" }, { "coração", "plain text of the second row" } };
+        byte[] dbf = dbf(0x03, new int[] { 20, 40 }, 0, CP1252, rows);
+        try (TikaInputStream stream = TikaInputStream.get(dbf)) {
+            new DBFParser().parse(stream, new BodyContentHandler(-1), new Metadata(), new ParseContext());
+            fail("the parser of Tika now reads these records: the replacement may be removed");
+        } catch (TikaException _) {
+            // expected
+        }
+        String text = parse(dbf);
+        assertFalse(text, text.contains("a b"));
+        assertTrue(text, text.contains("coração"));
+        assertTrue(text, text.contains("plain text of the second row"));
     }
 
     @Test

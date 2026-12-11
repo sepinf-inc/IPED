@@ -1,7 +1,10 @@
 package iped.parsers.database;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.UnsupportedEncodingException;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.charset.Charset;
 
 import org.apache.poi.util.CodePageUtil;
@@ -21,6 +24,9 @@ import iped.parsers.util.Util;
  * The DBF parser of Tika, reading the text in the code page written in the
  * header of the file. Tika ignores it and guesses the charset from the first
  * rows, which is still done when the header has no code page.
+ * <p>
+ * A record that starts with a zero, and not with a space, is also read: Tika
+ * stops with an error when it finds one.
  */
 @TikaComponent(name = "iped-dbf-parser", spi = false)
 public class DBFCodePageParser extends DBFParser {
@@ -28,6 +34,9 @@ public class DBFCodePageParser extends DBFParser {
     private static final long serialVersionUID = 1L;
 
     private static final int HEADER_SIZE = 32;
+    private static final int NUM_RECORDS_OFFSET = 4;
+    private static final int HEADER_LENGTH_OFFSET = 8;
+    private static final int RECORD_LENGTH_OFFSET = 10;
     private static final int LANGUAGE_DRIVER_OFFSET = 29;
 
     // DOS code pages, which have no constant in CodePageUtil
@@ -44,19 +53,56 @@ public class DBFCodePageParser extends DBFParser {
             throws IOException, SAXException, TikaException {
 
         byte[] header = new byte[HEADER_SIZE];
-        Charset charset = stream.peek(header) == HEADER_SIZE ? getCharset(header[LANGUAGE_DRIVER_OFFSET] & 0xFF) : null;
-        if (charset == null) {
+        if (stream.peek(header) < HEADER_SIZE) {
             super.parse(stream, handler, metadata, context);
             return;
         }
         // Tika asks the charset to the detector of the context
+        Charset charset = getCharset(header[LANGUAGE_DRIVER_OFFSET] & 0xFF);
         EncodingDetector contextDetector = context.get(EncodingDetector.class);
-        context.set(EncodingDetector.class, Util.fixedEncodingDetector(charset));
-        try {
-            super.parse(stream, handler, metadata, context);
+        if (charset != null) {
+            context.set(EncodingDetector.class, Util.fixedEncodingDetector(charset));
+        }
+        try (TikaInputStream file = TikaInputStream.get(spaceAsRecordMark(stream, header))) {
+            super.parse(file, handler, metadata, context);
         } finally {
             context.set(EncodingDetector.class, contextDetector);
         }
+    }
+
+    /** Reads the file giving a space as the first byte of the records that start with a zero. */
+    private static InputStream spaceAsRecordMark(InputStream file, byte[] header) {
+        ByteBuffer fields = ByteBuffer.wrap(header).order(ByteOrder.LITTLE_ENDIAN);
+        long numRecords = Integer.toUnsignedLong(fields.getInt(NUM_RECORDS_OFFSET));
+        int headerLength = Short.toUnsignedInt(fields.getShort(HEADER_LENGTH_OFFSET));
+        int recordLength = Short.toUnsignedInt(fields.getShort(RECORD_LENGTH_OFFSET));
+        long end = headerLength + numRecords * recordLength;
+        return new InputStream() {
+            private long pos;
+
+            @Override
+            public int read(byte[] buffer, int offset, int length) throws IOException {
+                int read = file.read(buffer, offset, length);
+                if (read > 0 && pos < end) {
+                    // the starts of record in the bytes read
+                    long start = pos <= headerLength ? headerLength : pos + Math.floorMod(headerLength - pos, recordLength);
+                    for (; start < Math.min(pos + read, end); start += recordLength) {
+                        int index = offset + (int) (start - pos);
+                        if (buffer[index] == 0) {
+                            buffer[index] = ' ';
+                        }
+                    }
+                }
+                pos += Math.max(read, 0);
+                return read;
+            }
+
+            @Override
+            public int read() throws IOException {
+                byte[] buffer = new byte[1];
+                return read(buffer, 0, 1) < 0 ? -1 : buffer[0] & 0xFF;
+            }
+        };
     }
 
     private static Charset getCharset(int languageDriver) {
