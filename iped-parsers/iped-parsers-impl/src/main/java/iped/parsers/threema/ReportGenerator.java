@@ -8,7 +8,6 @@ import iped.utils.EmojiUtil;
 import iped.utils.SimpleHTMLEncoder;
 import iped.parsers.threema.Message.MessageType;
 import org.apache.commons.text.StringSubstitutor;
-import org.apache.commons.text.lookup.StringLookupFactory;
 
 import java.io.ByteArrayOutputStream;
 import java.io.OutputStreamWriter;
@@ -503,8 +502,10 @@ public class ReportGenerator {
                 case "css":
                     return css;
             }
-            return StringLookupFactory.INSTANCE.interpolatorStringLookup().lookup(key);
+            return null;
         });
+        // the values have data of the evidence (messages, title...): never replace variables in them
+        interpolator.setDisableSubstitutionInValues(true);
         out.println(interpolator.replace(template));
     }
 }
