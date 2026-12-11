@@ -349,7 +349,7 @@ public class VideoThumbTask extends ThumbTask {
                     VideoProcessResult r = processedVideos.get(evidence.getHash());
                     evidence.setExtraAttribute(HAS_THUMB, r.isSuccess());
                     if (r.isSuccess()) {
-                        saveMetadata(r, evidence.getMetadata());
+                        saveMetadata(r, evidence);
                         evidence.setHasPreview(true);
                         evidence.setPreviewExt(PREVIEW_EXT);
                         File thumbFile = getThumbFile(evidence);
@@ -440,7 +440,7 @@ public class VideoThumbTask extends ThumbTask {
             // Atualiza atributo HasThumb do item
             evidence.setExtraAttribute(HAS_THUMB, r.isSuccess());
             if (r.isSuccess()) {
-                saveMetadata(r, evidence.getMetadata());
+                saveMetadata(r, evidence);
                 evidence.setHasPreview(true);
                 evidence.setPreviewExt(PREVIEW_EXT);
             }
@@ -501,7 +501,8 @@ public class VideoThumbTask extends ThumbTask {
         }
     }
 
-    private void saveMetadata(VideoProcessResult r, Metadata metadata) {
+    private void saveMetadata(VideoProcessResult r, IItem evidence) {
+        Metadata metadata = new Metadata();
         long bitrate = r.getBitRate();
         if (bitrate != -1)
             metadata.set("bitrate", Long.toString(bitrate)); //$NON-NLS-1$
@@ -535,7 +536,10 @@ public class VideoThumbTask extends ThumbTask {
                 metadata.add(key, meta.getValue());
             }
         }
-
+        // this task runs before ParsingTask, which adds the type prefix only to the keys read by the
+        // parser (the keys already in the item may come from its container). So give these keys now
+        // the names that the parsing would give them, e.g. "bitrate" becomes "video:bitrate".
+        MetadataUtil.addContentMetadata(metadata, evidence.getMediaType().toString(), evidence.getMetadata());
     }
 
     private void generateSubitems(IItem item, VideoThumbsOutputConfig config, List<File> frames, Dimension dimension)

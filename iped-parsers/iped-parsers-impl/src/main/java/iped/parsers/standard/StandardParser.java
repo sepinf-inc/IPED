@@ -22,7 +22,9 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 
 import org.apache.tika.detect.Detector;
 import org.apache.tika.exception.EncryptedDocumentException;
@@ -183,6 +185,9 @@ public class StandardParser extends CompositeParser {
     public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
 
+        // keep the names of the keys set before parsing, see MetadataUtil.normalizeMetadata
+        Set<String> keysBeforeParsing = new HashSet<>(Arrays.asList(metadata.names()));
+
         // Utilizado para não terminar documento antes de escrever metadados
         NoEndBodyContentHandler noEndHandler = new NoEndBodyContentHandler(handler);
 
@@ -326,7 +331,7 @@ public class StandardParser extends CompositeParser {
             }
 
         } finally {
-            MetadataUtil.normalizeMetadata(metadata);
+            MetadataUtil.normalizeMetadata(metadata, keysBeforeParsing);
 
             if (printMetadata) {
                 // Escreve metadados ao final do texto

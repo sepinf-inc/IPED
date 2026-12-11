@@ -386,7 +386,49 @@ public class MetadataUtil {
         }
     }
 
+    /**
+     * Normalizes metadata whose keys were all read from the content of the item.
+     */
     public static final void normalizeMetadata(Metadata metadata) {
+        normalizeMetadata(metadata, Collections.emptySet());
+    }
+
+    /**
+     * Adds to the metadata of an item the metadata that a task read from its
+     * content before parsing, with the names that the parsing would give to them,
+     * since the parsing keeps the names of the keys set before it.
+     *
+     * @param contentMetadata
+     *            metadata read from the content of the item, normalized in place
+     * @param contentType
+     *            the media type of the item
+     * @param itemMetadata
+     *            the metadata of the item, whose keys with the same names are
+     *            replaced
+     */
+    public static void addContentMetadata(Metadata contentMetadata, String contentType, Metadata itemMetadata) {
+        contentMetadata.set(Metadata.CONTENT_TYPE, contentType);
+        normalizeMetadata(contentMetadata);
+        contentMetadata.remove(Metadata.CONTENT_TYPE);
+        for (String key : contentMetadata.names()) {
+            itemMetadata.remove(key);
+            for (String val : contentMetadata.getValues(key)) {
+                itemMetadata.add(key, val);
+            }
+        }
+    }
+
+    /**
+     * Normalizes the metadata of an item after parsing it.
+     *
+     * @param keysBeforeParsing
+     *            keys set before the item was parsed, e.g. by the parser of its
+     *            container: they keep their names, only the keys read by the
+     *            parsing from the content of the item get the prefix of its type.
+     *            A task that reads metadata from the content before parsing
+     *            should add it with {@link #addContentMetadata}.
+     */
+    public static final void normalizeMetadata(Metadata metadata, Set<String> keysBeforeParsing) {
         // remove possible null key (#329)
         metadata.remove(null);
         String thumb = metadata.get(ExtraProperties.THUMBNAIL_BASE64);
@@ -396,14 +438,16 @@ public class MetadataUtil {
         normalizeGPSMeta(metadata);
         normalizeCase(metadata);
         prefixCommonMetadata(metadata);
-        if (!prefixVideoMetadata(metadata)) {
-            if (!prefixAudioMetadata(metadata)) {
-                if (!prefixImageMetadata(metadata)) {
-                    if (!prefixPDFMetadata(metadata)) {
-                        prefixDocMetadata(metadata);
-                    }
-                }
-            }
+        // normalizeCase may have changed the case of the keys set before parsing
+        Set<String> keysToKeep = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        keysToKeep.addAll(keysBeforeParsing);
+        // the first type that matches the item gives the prefix
+        boolean prefixed = prefixVideoMetadata(metadata, keysToKeep)
+                || prefixAudioMetadata(metadata, keysToKeep)
+                || prefixImageMetadata(metadata, keysToKeep)
+                || prefixPDFMetadata(metadata, keysToKeep);
+        if (!prefixed) {
+            prefixDocMetadata(metadata, keysToKeep);
         }
         prefixBasicMetadata(metadata);
         removeDuplicateValues(metadata);
@@ -636,27 +680,35 @@ public class MetadataUtil {
         }
     }
 
-    private static void includePrefix(Metadata metadata, String prefix) {
-        String[] keys = metadata.names();
-        outer: for (String key : keys) {
-            if (generalKeys.contains(key) || key.toLowerCase().startsWith(prefix.toLowerCase())
-                    || key.startsWith(ExtraProperties.UFED_META_PREFIX)
-                    || key.startsWith(ExtraProperties.COMMON_META_PREFIX)
-                    || key.startsWith(ExtraProperties.CONVERSATION_PREFIX)
-                    || key.startsWith(ExtraProperties.COMMUNICATION_PREFIX)
-                    || key.startsWith(TikaCoreProperties.TIKA_META_PREFIX)) {
-                continue;
+    private static void includePrefix(Metadata metadata, String prefix, Set<String> keysBeforeParsing) {
+        for (String key : metadata.names()) {
+            if (!keepsItsName(key, prefix, keysBeforeParsing)) {
+                String[] values = metadata.getValues(key);
+                metadata.remove(key);
+                for (String val : values)
+                    metadata.add(prefix + key, val);
             }
-            for (String customPrefix : customMetadataPrefixes) {
-                if (key.startsWith(customPrefix)) {
-                    continue outer;
-                }
-            }
-            String[] values = metadata.getValues(key);
-            metadata.remove(key);
-            for (String val : values)
-                metadata.add(prefix + key, val);
         }
+    }
+
+    /**
+     * Whether a key does not get the prefix of the type of the item.
+     */
+    private static boolean keepsItsName(String key, String prefix, Set<String> keysBeforeParsing) {
+        return generalKeys.contains(key)
+                // set before parsing, e.g. by the parser of the container or by the data source
+                || keysBeforeParsing.contains(key)
+                || key.toLowerCase().startsWith(prefix.toLowerCase())
+                // set by prefixCommonMetadata, or by Tika for any type
+                || key.startsWith(ExtraProperties.COMMON_META_PREFIX)
+                || key.startsWith(TikaCoreProperties.TIKA_META_PREFIX)
+                // UFED and chat keys, also set by parsers on the item they parse, like the "ufed:"
+                // keys of UfedChatParser on UFED chats, which would get the "html:" prefix
+                || key.startsWith(ExtraProperties.UFED_META_PREFIX)
+                || key.startsWith(ExtraProperties.CONVERSATION_PREFIX)
+                || key.startsWith(ExtraProperties.COMMUNICATION_PREFIX)
+                // set by parsers for any type, see addCustomMetadataPrefix
+                || customMetadataPrefixes.stream().anyMatch(key::startsWith);
     }
 
     private static void prefixCommonMetadata(Metadata metadata) {
@@ -671,17 +723,17 @@ public class MetadataUtil {
         }
     }
 
-    private static boolean prefixAudioMetadata(Metadata metadata) {
+    private static boolean prefixAudioMetadata(Metadata metadata, Set<String> keysBeforeParsing) {
         if (metadata.get(Metadata.CONTENT_TYPE).startsWith("audio")) {
-            includePrefix(metadata, ExtraProperties.AUDIO_META_PREFIX);
+            includePrefix(metadata, ExtraProperties.AUDIO_META_PREFIX, keysBeforeParsing);
             return true;
         }
         return false;
     }
 
-    private static boolean prefixImageMetadata(Metadata metadata) {
+    private static boolean prefixImageMetadata(Metadata metadata, Set<String> keysBeforeParsing) {
         if (isImageType(metadata.get(Metadata.CONTENT_TYPE))) {
-            includePrefix(metadata, ExtraProperties.IMAGE_META_PREFIX);
+            includePrefix(metadata, ExtraProperties.IMAGE_META_PREFIX, keysBeforeParsing);
             return true;
         }
         return false;
@@ -720,24 +772,24 @@ public class MetadataUtil {
                 : mediaType.startsWith("video/") || mediaType.startsWith("application/vnd.rn-realmedia");
     }
 
-    private static boolean prefixVideoMetadata(Metadata metadata) {
+    private static boolean prefixVideoMetadata(Metadata metadata, Set<String> keysBeforeParsing) {
         if (isVideoType(metadata.get(Metadata.CONTENT_TYPE))
                 || isVideoType(metadata.get(StandardParser.INDEXER_CONTENT_TYPE))) {
-            includePrefix(metadata, ExtraProperties.VIDEO_META_PREFIX);
+            includePrefix(metadata, ExtraProperties.VIDEO_META_PREFIX, keysBeforeParsing);
             return true;
         }
         return false;
     }
 
-    private static boolean prefixPDFMetadata(Metadata metadata) {
+    private static boolean prefixPDFMetadata(Metadata metadata, Set<String> keysBeforeParsing) {
         if (metadata.get(Metadata.CONTENT_TYPE).equals("application/pdf")) {
-            includePrefix(metadata, ExtraProperties.PDF_META_PREFIX);
+            includePrefix(metadata, ExtraProperties.PDF_META_PREFIX, keysBeforeParsing);
             return true;
         }
         return false;
     }
 
-    private static void prefixDocMetadata(Metadata metadata) {
+    private static void prefixDocMetadata(Metadata metadata, Set<String> keysBeforeParsing) {
         String contentType = metadata.get(Metadata.CONTENT_TYPE);
         MediaType mediaType = MediaType.parse(contentType);
 
@@ -751,14 +803,17 @@ public class MetadataUtil {
         while (mediaType != null) {
             if (isHtmlMediaType(mediaType)) {
                 cleanHtmlMeta(metadata);
-                includePrefix(metadata, ExtraProperties.HTML_META_PREFIX);
+                // keys read from the HTML or XML get the "html:" prefix. IndexItem indexes only the
+                // "html:" keys with a known type (see getMetadataTypes), since corrupted carved files
+                // give many invalid keys
+                includePrefix(metadata, ExtraProperties.HTML_META_PREFIX, keysBeforeParsing);
                 break;
             }
             if (mediaType.toString().equals("application/x-tika-msoffice") || //$NON-NLS-1$
                     mediaType.toString().equals("application/x-tika-ooxml") || //$NON-NLS-1$
                     mediaType.toString().equals("application/rtf") //$NON-NLS-1$
             ) {
-                includePrefix(metadata, ExtraProperties.OFFICE_META_PREFIX);
+                includePrefix(metadata, ExtraProperties.OFFICE_META_PREFIX, keysBeforeParsing);
                 break;
             }
             mediaType = MediaTypes.getParentType(mediaType);
