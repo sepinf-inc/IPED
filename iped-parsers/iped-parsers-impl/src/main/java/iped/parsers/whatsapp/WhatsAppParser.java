@@ -1117,6 +1117,9 @@ public class WhatsAppParser extends SQLite3DBParser {
             meta.set(ExtraProperties.COMMUNICATION_IS_EDITED, true);
             meta.set(ExtraProperties.COMMUNICATION_EDIT_DATE, m.getEditTimeStamp());
         }
+        for (String previous : m.getPreviousVersions()) {
+            meta.add(ExtraProperties.COMMUNICATION_PREVIOUS_VERSIONS, previous);
+        }
     }
 
     private void extractMessages(String chatName, Chat c, List<Message> messages, WAAccount account,
