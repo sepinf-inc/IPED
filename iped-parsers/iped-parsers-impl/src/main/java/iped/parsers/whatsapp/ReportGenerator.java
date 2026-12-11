@@ -238,7 +238,14 @@ public class ReportGenerator {
                             + thisDate + "</div></div>"); //$NON-NLS-1$
                     lastDate = thisDate;
                 }
-                fragFromId.put(m.getId(), frag);
+                // Calls and recovered deleted messages may reuse the id of a message
+                if (m.getCallId() == null) {
+                    if (m.isDeleted()) {
+                        fragFromId.putIfAbsent(m.getId(), frag);
+                    } else {
+                        fragFromId.put(m.getId(), frag);
+                    }
+                }
                 printMessage(out, m, c.isGroupOrChannelChat(), contactsDirectory, account, fragFromId);
                 if (currentMsg != c.getMessages().size() && bout.size() >= minChatSplitSize) {
                     out.println("<div class=\"line\"><div class=\"date\">" //$NON-NLS-1$
@@ -1027,7 +1034,7 @@ public class ReportGenerator {
                         break;
                     case DELETED_MESSAGE:
                         out.println(
-                                "<i>" + delIcon + Messages.getString("WhatsAppReport.MessageDeleted") + "</i><br>"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+                                "<i>" + delIcon + Messages.getString("WhatsAppReport.MessageDeleted") + "</i><br>");
                         break;
                     case DELETED_BY_ADMIN:
                         out.print("<i>" + delIcon + Messages.getString("WhatsAppReport.MessageDeletedByAdmin"));
@@ -1038,8 +1045,8 @@ public class ReportGenerator {
                         out.println("</i><br>");
                         break;
                     case DELETED_BY_SENDER:
-                        out.println("<i>" + delIcon + Messages.getString("WhatsAppReport.MessageDeletedBySender") //$NON-NLS-1$ //$NON-NLS-2$
-                                + "</i><br>"); //$NON-NLS-1$
+                        out.println("<i>" + delIcon + Messages.getString("WhatsAppReport.MessageDeletedBySender")
+                                + "</i><br>");
                         break;
                     case WAITING_MESSAGE:
                         out.println("<i>" + Messages.getString("WhatsAppReport.WaitingMessage") + "</i><br>"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
