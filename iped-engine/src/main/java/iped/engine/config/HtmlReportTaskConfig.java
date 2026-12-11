@@ -5,9 +5,6 @@ import iped.utils.UTF8Properties;
 
 public class HtmlReportTaskConfig extends AbstractTaskPropertiesConfig {
 
-    /**
-     * 
-     */
     private static final long serialVersionUID = 1L;
 
     private static final String CONFIG_FILE = "HTMLReportConfig.txt"; //$NON-NLS-1$
@@ -116,51 +113,16 @@ public class HtmlReportTaskConfig extends AbstractTaskPropertiesConfig {
 
     @Override
     public void processProperties(UTF8Properties properties) {
-        
-        String value = properties.getProperty("ItemsPerPage"); //$NON-NLS-1$
-        if (value != null) {
-            itemsPerPage = Integer.parseInt(value.trim());
-        }
 
-        value = properties.getProperty("ThumbsPerPage"); //$NON-NLS-1$
-        if (value != null) {
-            thumbsPerPage = Integer.parseInt(value.trim());
-        }
-
-        value = properties.getProperty("ThumbSize"); //$NON-NLS-1$
-        if (value != null) {
-            thumbSize = Integer.parseInt(value.trim());
-        }
-
-        value = properties.getProperty("EnableImageThumbs"); //$NON-NLS-1$
-        if (value != null) {
-            imageThumbsEnabled = Boolean.valueOf(value.trim());
-        }
-
-        value = properties.getProperty("EnableVideoThumbs"); //$NON-NLS-1$
-        if (value != null) {
-            videoThumbsEnabled = Boolean.valueOf(value.trim());
-        }
-
-        value = properties.getProperty("FramesPerStripe"); //$NON-NLS-1$
-        if (value != null) {
-            framesPerStripe = Integer.parseInt(value.trim());
-        }
-
-        value = properties.getProperty("VideoStripeWidth"); //$NON-NLS-1$
-        if (value != null) {
-            videoStripeWidth = Integer.parseInt(value.trim());
-        }
-
-        value = properties.getProperty("EnableCategoriesList"); //$NON-NLS-1$
-        if (value != null) {
-            categoriesListEnabled = Boolean.valueOf(value.trim());
-        }
-
-        value = properties.getProperty("EnableThumbsGallery"); //$NON-NLS-1$
-        if (value != null) {
-            thumbsPageEnabled = Boolean.valueOf(value.trim());
-        }
+        itemsPerPage = properties.getIntProperty("ItemsPerPage", itemsPerPage);
+        thumbsPerPage = properties.getIntProperty("ThumbsPerPage", thumbsPerPage);
+        thumbSize = properties.getIntProperty("ThumbSize", thumbSize);
+        imageThumbsEnabled = properties.getBooleanProperty("EnableImageThumbs", imageThumbsEnabled);
+        videoThumbsEnabled = properties.getBooleanProperty("EnableVideoThumbs", videoThumbsEnabled);
+        framesPerStripe = properties.getIntProperty("FramesPerStripe", framesPerStripe);
+        videoStripeWidth = properties.getIntProperty("VideoStripeWidth", videoStripeWidth);
+        categoriesListEnabled = properties.getBooleanProperty("EnableCategoriesList", categoriesListEnabled);
+        thumbsPageEnabled = properties.getBooleanProperty("EnableThumbsGallery", thumbsPageEnabled);
 
         info = new ReportInfo();
         info.reportHeader = properties.getProperty("Header"); //$NON-NLS-1$

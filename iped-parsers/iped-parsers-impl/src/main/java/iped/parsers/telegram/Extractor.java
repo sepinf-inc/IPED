@@ -30,6 +30,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -41,9 +42,13 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import dpf.ap.gpinf.interfacetelegram.DecoderTelegramInterface;
+import dpf.ap.gpinf.interfacetelegram.ForwardData;
 import dpf.ap.gpinf.interfacetelegram.PhotoData;
+import dpf.ap.gpinf.interfacetelegram.ReactionData;
+import dpf.ap.gpinf.interfacetelegram.ReplyData;
 import iped.data.IItemReader;
 import iped.parsers.sqlite.SQLite3DBParser;
+import iped.parsers.telegram.Message.MessageStatus;
 import iped.parsers.util.LRUCache;
 import iped.parsers.util.Messages;
 import iped.properties.BasicProps;
@@ -69,7 +74,13 @@ public class Extractor {
     private DecoderTelegramInterface androidDecoder = null;
 
     private Contact userAccount = null;
+    private Map<Long, PostBoxCoding.ReadState> readStatesIOS;
     private LRUCache<String, IItemReader> loadDocumentCache = new LRUCache<String, IItemReader>(1024);
+    private final LRUCache<Long, byte[]> customEmojiCache = new LRUCache<>(1024);
+
+    // max id of the outgoing messages read by the other side, per dialog
+    private Map<Long, Long> outboxMax = null;
+    private boolean hasMsgStatus = false;
 
     public Extractor() {
     }
@@ -329,6 +340,7 @@ public class Extractor {
                 return null;
             }
             this.msgsResultSet = conn.prepareStatement(SQL).executeQuery();
+            loadOutboxMax();
             first = true;
         }
 
@@ -347,8 +359,11 @@ public class Extractor {
         }
         
 
+        Map<Long, Message> msgsById = new HashMap<>();
+
         do {
             byte[] data = msgsResultSet.getBytes("data");
+            byte[] msgData = data;
             long mid = data == null ? msgsResultSet.getLong("mdmid") : msgsResultSet.getLong("mid");
             if (chat == null) {
                 long chatId = msgsResultSet.getLong("uid");
@@ -423,6 +438,20 @@ public class Extractor {
                 }
                 message.setType(msg_decoded);
             }
+
+            if (msgData != null) {
+                if (msgData != data) {
+                    // the copy in the media table is not updated when the message gets reactions
+                    androidDecoder.setDecoderData(msgData, DecoderTelegramInterface.MESSAGE);
+                }
+                loadReactions(message);
+                loadForward(message);
+                loadReply(message);
+                loadStatus(message, chat);
+                loadEdit(message);
+                msgsById.put(message.getId(), message);
+            }
+
             if (msgs.size() > 0 && msgs.get(msgs.size() - 1).getId() == message.getId()) {
                 logger.debug("Message with mid {} is part of a media group, adding to the last MessageMultiMedia", mid);
                 MessageMultiMedia last = msgs.get(msgs.size() - 1);
@@ -441,9 +470,131 @@ public class Extractor {
 
         } while (msgsResultSet.next());
 
+        for (MessageMultiMedia mmm : msgs) {
+            Message message = mmm.getMessage();
+            if (message != null && message.getReplyToId() != 0) {
+                message.setQuotedMessage(msgsById.get(message.getReplyToId()));
+            }
+        }
+
         Collections.sort(msgs, MSG_TIME_COMPARATOR);
         chat.setMessages(msgs);
         return chat;
+    }
+
+    private void loadReactions(Message message) {
+        for (ReactionData r : androidDecoder.getReactions()) {
+            Contact from = null;
+            if (r.getPeerId() != 0) {
+                from = getContact(r.getPeerId());
+            } else if (r.isFromMe()) {
+                from = userAccount;
+            }
+            Reaction reaction = new Reaction(r.getEmoji(), r.getCustomEmojiId(), r.isPaid(), r.getCount(), from, r.getDate());
+            if (r.getCustomEmojiId() != 0) {
+                reaction.setImage(getCustomEmojiImage(r.getCustomEmojiId()));
+            }
+            message.addReaction(reaction);
+        }
+    }
+
+    /**
+     * Custom emojis have no Unicode equivalent: looks for the image of its document in the app cache.
+     */
+    private byte[] getCustomEmojiImage(long documentId) {
+        if (searcher == null) {
+            return null;
+        }
+        if (customEmojiCache.containsKey(documentId)) {
+            return customEmojiCache.get(documentId);
+        }
+        byte[] image = null;
+        long length = -1;
+        for (IItemReader item : getItemsFromQuery(getQuery(Long.toString(documentId), 0))) {
+            if (item.getThumb() != null && item.getLength() != null && item.getLength() > length) {
+                image = item.getThumb();
+                length = item.getLength();
+            }
+        }
+        customEmojiCache.put(documentId, image);
+        return image;
+    }
+
+    private void loadForward(Message message) {
+        ForwardData fwd = androidDecoder.getForward();
+        if (fwd != null) {
+            message.setForwarded(true);
+            if (fwd.getFromId() != 0) {
+                message.setForwardedFrom(getContact(fwd.getFromId()));
+            }
+            message.setForwardedFromName(StringUtils.firstNonBlank(fwd.getFromName(), fwd.getPostAuthor()));
+            message.setForwardedDate(fwd.getDate());
+        }
+    }
+
+    private void loadReply(Message message) {
+        ReplyData reply = androidDecoder.getReply();
+        if (reply != null) {
+            message.setReply(true);
+            message.setQuoteText(reply.getQuoteText());
+            if (reply.getPeerId() == 0 || reply.getPeerId() == message.getChat().getId()) {
+                // message ids of other chats can not be searched in this one
+                message.setReplyToId(reply.getMessageId());
+            }
+        }
+    }
+
+    /**
+     * Date of the last edit. The app also sets it when the message changes without being edited by the user
+     * (e.g. when it gets reactions), with the edit_hide flag: these are not shown as edited by the app.
+     */
+    private void loadEdit(Message message) {
+        Map<String, Object> fields = androidDecoder.getAlltMetadata();
+        if (Boolean.parseBoolean(String.valueOf(fields.get("edit_hide")))) {
+            return;
+        }
+        try {
+            long editDate = Long.parseLong(String.valueOf(fields.get("edit_date")));
+            if (editDate > 0) {
+                message.setEditDate(new Date(editDate * 1000));
+            }
+        } catch (NumberFormatException e) {
+            // no edit date
+        }
+    }
+
+    private void loadOutboxMax() throws SQLException {
+        outboxMax = new HashMap<>();
+        if (SQLite3DBParser.containsTable("dialogs", conn) && SQLite3DBParser.checkIfColumnExists(conn, "dialogs", "outbox_max")) {
+            try (PreparedStatement stmt = conn.prepareStatement("SELECT did, outbox_max FROM dialogs")) {
+                ResultSet rs = stmt.executeQuery();
+                while (rs.next()) {
+                    outboxMax.put(rs.getLong("did"), rs.getLong("outbox_max"));
+                }
+            }
+        }
+    }
+
+    /**
+     * Status of outgoing messages. Telegram has no delivered status: the message is sent (one check) or read
+     * (two checks).
+     */
+    private void loadStatus(Message message, Chat chat) throws SQLException {
+        if (!hasMsgStatus || !message.isFromMe() || message.getType() != null || chat.isChannel()) {
+            return;
+        }
+        int sendState = msgsResultSet.getInt("send_state");
+        if (sendState == SEND_STATE_SENDING || sendState == SEND_STATE_ERROR) {
+            message.setStatus(MessageStatus.UNSENT);
+            return;
+        }
+        boolean read = (msgsResultSet.getInt("read_state") & READ_STATE_READ) != 0;
+        if (!read && message.getId() > 0) {
+            // ids assigned by the server are positive (e.g. negative in secret chats)
+            Long max = outboxMax.get(chat.getId());
+            read = max != null && message.getId() <= max;
+        }
+        message.setStatus(read ? MessageStatus.VIEWED : MessageStatus.SENT);
     }
 
     public void extractMediaIOS() throws SQLException {
@@ -500,14 +651,33 @@ public class Extractor {
                     if (chat.isGroupOrChannel()) {
                         cg = (ChatGroup) chat;
                     }
+                    PostBoxCoding.ReadState readState = getReadStatesIOS().get(chat.getId());
+                    Map<Long, Message> msgsByRef = new HashMap<>();
+                    Map<Message, Long> replies = new HashMap<>();
                     while (rs.next()) {
                         PostBoxCoding p = new PostBoxCoding();
+                        p.setContacts(this::getContact);
+                        p.setAccount(userAccount);
     
                         Message message = new Message(0, chat);
     
                         p.readMessage(rs.getBytes("key"), rs.getBytes("value"), message, mediaKey);
     
                         setFrom(message, chat);
+
+                        if (p.getMessageRef() != null) {
+                            msgsByRef.put(p.getMessageRef(), message);
+                        }
+                        if (p.getReplyRef() != null && (p.getReplyPeerId() == 0 || p.getReplyPeerId() == chat.getId())) {
+                            // messages of other chats can not be searched in this one
+                            replies.put(message, p.getReplyRef());
+                        }
+                        loadStatusIOS(message, chat, p, readState);
+                        for (Reaction reaction : message.getReactions()) {
+                            if (reaction.getCustomEmojiId() != 0) {
+                                reaction.setImage(getCustomEmojiImage(reaction.getCustomEmojiId()));
+                            }
+                        }
 
                         if (!chat.isGroupOrChannel()) {
                             if (message.isFromMe()) {
@@ -550,11 +720,53 @@ public class Extractor {
                         mmm.setMessage(message);
                         msgs.add(mmm);
                     }
+                    for (Map.Entry<Message, Long> reply : replies.entrySet()) {
+                        reply.getKey().setQuotedMessage(msgsByRef.get(reply.getValue()));
+                    }
                 }
             }
             Collections.sort(msgs, MSG_TIME_COMPARATOR);
         }
         return msgs;
+    }
+
+    /**
+     * Status of outgoing messages. Telegram has no delivered status: the message is sent (one check) or read
+     * (two checks).
+     */
+    private void loadStatusIOS(Message message, Chat chat, PostBoxCoding p, PostBoxCoding.ReadState readState) {
+        if (!message.isFromMe() || message.getType() != null || chat.isChannel()) {
+            return;
+        }
+        if (p.isUnsent()) {
+            message.setStatus(MessageStatus.UNSENT);
+            return;
+        }
+        Boolean read = p.isRead(readState);
+        if (read != null) {
+            message.setStatus(read ? MessageStatus.VIEWED : MessageStatus.SENT);
+        }
+    }
+
+    /** Read state of each chat, by its id. */
+    private Map<Long, PostBoxCoding.ReadState> getReadStatesIOS() throws SQLException {
+        if (readStatesIOS == null) {
+            readStatesIOS = new HashMap<>();
+            if (SQLite3DBParser.containsTable("t14", conn)) {
+                try (PreparedStatement stmt = conn.prepareStatement(EXTRACT_READ_STATES_SQL_IOS); ResultSet rs = stmt.executeQuery()) {
+                    while (rs.next()) {
+                        byte[] value = rs.getBytes("value");
+                        if (value != null) {
+                            PostBoxCoding.ReadState state = new PostBoxCoding(value).readReadState();
+                            if (state != null) {
+                                readStatesIOS.put(rs.getLong("key"), state);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return readStatesIOS;
     }
 
     private boolean loadDocument(Message message, List<String> names, long size) {
@@ -807,12 +1019,21 @@ public class Extractor {
         String tmessage = findTableVersion("messages", 5);
         String tmedia = findTableVersion("media", 5);
 
-        return "SELECT * FROM (SELECT m.uid, m.mid, m.data, md.data as mediaData, md.mid as mdmid " + "FROM " + tmessage
+        hasMsgStatus = SQLite3DBParser.checkIfColumnExists(conn, tmessage, "read_state")
+                && SQLite3DBParser.checkIfColumnExists(conn, tmessage, "send_state");
+        String status = hasMsgStatus ? ", m.read_state, m.send_state " : " ";
+
+        return "SELECT * FROM (SELECT m.uid, m.mid, m.data, md.data as mediaData, md.mid as mdmid" + status + "FROM " + tmessage
                 + " m  LEFT JOIN " + tmedia + " md ON (md.mid=m.mid AND m.uid=md.uid)" + "UNION ALL "
-                + "SELECT md.uid,m.mid as mid, m.data as data, md.data as mediaData, md.mid as mdmid " + "FROM "
+                + "SELECT md.uid,m.mid as mid, m.data as data, md.data as mediaData, md.mid as mdmid" + status + "FROM "
                 + tmessage + " m " + "RIGHT JOIN " + tmedia + " md ON (md.mid=m.mid AND m.uid=md.uid) "
                 + "WHERE m.mid IS NULL) ORDER BY uid,IFNULL(mid,mdmid)";
     }
+
+    // values of messages.send_state and bit of messages.read_state
+    private static final int SEND_STATE_SENDING = 1;
+    private static final int SEND_STATE_ERROR = 2;
+    private static final int READ_STATE_READ = 1;
 
     private static final String EXTRACT_USERACCOUNT_SQL_IOS = "SELECT t0.value FROM T0 where key=2";
 
@@ -841,4 +1062,7 @@ public class Extractor {
 
     private static final String EXTRACT_CONTACTS_SQL = "SELECT * FROM users";
     private static final String EXTRACT_CONTACTS_SQL_IOS = "SELECT * FROM t2";
+
+    // MessageHistoryReadStateTable
+    private static final String EXTRACT_READ_STATES_SQL_IOS = "SELECT key, value FROM t14";
 }

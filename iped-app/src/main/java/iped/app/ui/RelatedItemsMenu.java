@@ -112,7 +112,7 @@ public class RelatedItemsMenu extends JPopupMenu implements ActionListener {
             setChecked(e.getSource() == checkHighlighted);
 
         } else if (e.getSource() == exportHighlighted) {
-            File dir = MenuListener.chooseExportFolder();
+            File dir = ExportDestinationChooser.chooseFolder();
             if (dir != null) {
                 new CopyFiles(dir, highlightedIds).execute();
             }

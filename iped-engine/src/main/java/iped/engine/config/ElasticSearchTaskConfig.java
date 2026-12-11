@@ -4,9 +4,6 @@ import iped.utils.UTF8Properties;
 
 public class ElasticSearchTaskConfig extends AbstractTaskPropertiesConfig {
 
-    /**
-     * 
-     */
     private static final long serialVersionUID = 1L;
 
     private static final String CONF_FILE_NAME = "ElasticSearchConfig.txt";
@@ -114,26 +111,23 @@ public class ElasticSearchTaskConfig extends AbstractTaskPropertiesConfig {
     public void processProperties(UTF8Properties props) {
 
         host = props.getProperty(HOST_KEY).trim();
-        port = Integer.valueOf(props.getProperty(PORT_KEY).trim());
+        port = props.getIntProperty(PORT_KEY);
         protocol = props.getProperty(PROTOCOL_KEY);
-        max_fields = Integer.valueOf(props.getProperty(MAX_FIELDS_KEY).trim());
-        min_bulk_size = Integer.valueOf(props.getProperty(MIN_BULK_SIZE_KEY).trim());
-        min_bulk_items = Integer.valueOf(props.getProperty(MIN_BULK_ITEMS_KEY).trim());
-        connect_timeout = Integer.valueOf(props.getProperty(CONNECT_TIMEOUT_KEY).trim());
-        timeout_millis = Integer.valueOf(props.getProperty(TIMEOUT_MILLIS_KEY).trim());
-        max_async_requests = Integer.valueOf(props.getProperty(MAX_ASYNC_REQUESTS_KEY).trim());
-        index_shards = Integer.valueOf(props.getProperty(INDEX_SHARDS_KEY).trim());
-        index_replicas = Integer.valueOf(props.getProperty(INDEX_REPLICAS_KEY).trim());
+        max_fields = props.getIntProperty(MAX_FIELDS_KEY);
+        min_bulk_size = props.getIntProperty(MIN_BULK_SIZE_KEY);
+        min_bulk_items = props.getIntProperty(MIN_BULK_ITEMS_KEY);
+        connect_timeout = props.getIntProperty(CONNECT_TIMEOUT_KEY);
+        timeout_millis = props.getIntProperty(TIMEOUT_MILLIS_KEY);
+        max_async_requests = props.getIntProperty(MAX_ASYNC_REQUESTS_KEY);
+        index_shards = props.getIntProperty(INDEX_SHARDS_KEY);
+        index_replicas = props.getIntProperty(INDEX_REPLICAS_KEY);
         index_policy = props.getProperty(INDEX_POLICY_KEY);
         index_policy = index_policy == null ? "" : index_policy.trim();
-        useCustomAnalyzer = Boolean.valueOf(props.getProperty(CUSTOM_ANALYZER_KEY).trim());
-        validateSSL = Boolean.valueOf(props.getProperty(VALIDATE_SSL).trim());
-        String value = props.getProperty(TERM_VECTOR);
-        if (value != null) {
-            termVector = Boolean.valueOf(value.trim());
-        }
+        useCustomAnalyzer = props.getBooleanProperty(CUSTOM_ANALYZER_KEY);
+        validateSSL = props.getBooleanProperty(VALIDATE_SSL);
+        termVector = props.getBooleanProperty(TERM_VECTOR, termVector);
 
-        retries = Integer.parseInt(properties.getProperty(RETRIES, Integer.toString(DEFAULT_RETRIES)).trim());
+        retries = properties.getIntProperty(RETRIES, DEFAULT_RETRIES);
 
     }
 

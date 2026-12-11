@@ -18,28 +18,22 @@
  */
 package iped.app.ui;
 
-import java.io.BufferedOutputStream;
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.lang.reflect.InvocationTargetException;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 
-import javax.swing.JFileChooser;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
+import javax.swing.SwingWorker;
 
 import org.apache.commons.compress.archivers.zip.ZipArchiveEntry;
 import org.apache.commons.compress.archivers.zip.ZipArchiveOutputStream;
 import org.apache.lucene.document.Document;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
-import com.google.common.hash.Hashing;
-import com.google.common.hash.HashingOutputStream;
 
 import iped.app.ui.TreeViewModel.Node;
 import iped.data.IIPEDSource;
@@ -52,11 +46,8 @@ import iped.engine.task.index.IndexItem;
 import iped.engine.util.Util;
 import iped.search.IIPEDSearcher;
 import iped.search.IMultiSearchResult;
-import iped.utils.IOUtil;
-import iped.viewers.api.CancelableWorker;
-import iped.viewers.util.ProgressDialog;
 
-public class ExportFileTree extends CancelableWorker {
+public class ExportFileTree extends SwingWorker<Boolean, Integer> {
 
     private static Logger LOGGER = LoggerFactory.getLogger(ExportFileTree.class);
 
@@ -65,14 +56,19 @@ public class ExportFileTree extends CancelableWorker {
     File baseDir;
     private volatile boolean error = false;
 
-    int total, progress = 0;
-    ProgressDialog progressDialog;
+    private final CopyProgressDialog progressDialog;
+    // steps of the export to a folder
+    private final FolderExport folderExport;
 
     HashMap<Integer, Object> parentCache = new HashMap<Integer, Object>();
 
-    ZipArchiveOutputStream zaos;
-    HashingOutputStream hos;
-    byte[] buf = new byte[8 * 1024 * 1024];
+    // the ZIP file being written, and the same when it was written to the end
+    private ZipExport zip;
+    private volatile ZipExport result;
+    // error that ended the export to ZIP, shown when the progress window is closed
+    private volatile IOException failure;
+    // set by the first of the two: the cancel or the end of the ZIP file
+    private final AtomicBoolean ended = new AtomicBoolean();
 
     static Node root = (Node) App.get().tree.getModel().getRoot();
 
@@ -85,6 +81,40 @@ public class ExportFileTree extends CancelableWorker {
         this.baseDocId = baseDocId;
         this.onlyChecked = onlyChecked;
         this.toZip = toZip;
+
+        // the number of files is set when the items to export are known
+        String title = toZip ? "MenuClass.ExportTreeToZip.Checked" : onlyChecked ? "MenuClass.ExportTree.Checked" : "MenuClass.ExportTree";
+        progressDialog = new CopyProgressDialog(App.get(), Messages.getString(title), 0, Messages.getString("ExportFiles.Copying"),
+                Messages.getString("ExportFiles.of"), Messages.getString(toZip ? "ExportToZIP.ConfirmCancel" : "ExportFiles.ConfirmCancel"),
+                this::cancelExport);
+        if (toZip) {
+            progressDialog.setDestination(baseDir.getName(), baseDir.getAbsoluteFile().getParentFile());
+        } else {
+            progressDialog.setDestination(null, baseDir);
+        }
+        folderExport = new FolderExport(progressDialog, Messages.getString(title), baseDir);
+    }
+
+    private void cancelExport() {
+        // too late if the ZIP file was already written to the end: its result is shown
+        if (ended.compareAndSet(false, true)) {
+            cancel(false);
+            // the copy of a file to the folder stops at once
+            folderExport.interruptCopy();
+        }
+    }
+
+    // a folder is counted as a file without content
+    private void startFile(IItem item, String name) {
+        progressDialog.startFile(name, item.isDir() ? 0 : item.getLength() != null ? item.getLength() : -1);
+    }
+
+    private void endFile(boolean started) {
+        if (!started) {
+            // the item could not be read
+            progressDialog.startFile("", 0);
+        }
+        progressDialog.endFile();
     }
 
     private int[] getItemsToExport(boolean allocated) {
@@ -191,40 +221,45 @@ public class ExportFileTree extends CancelableWorker {
 
         File dst = null;
         IItem item = null;
+        boolean started = false;
         try {
             item = App.get().appCase.getItemByLuceneID(docId);
 
             String dstName = Util.getValidFilename(Util.getNameWithTrueExt(item));
             dst = new File((File) subdir, dstName);
+            if (!isParent) {
+                startFile(item, dstName);
+                started = true;
+            }
 
             if (item.isDir() || isParent) {
                 if (!dst.isDirectory()) {
                     dst = getExistingOrNewDir(dst);
                     Files.createDirectories(dst.toPath());
                 }
-            } else {
-                LOGGER.info("Exporting file " + item.getPath()); //$NON-NLS-1$
-
-                try (InputStream in = item.getBufferedInputStream()) {
-                    dst = getNonExistingFile(dst);
-                    IOUtil.copyInputStreamToPath(in, dst.toPath());
+                if (item.getModDate() != null) {
+                    dst.setLastModified(item.getModDate().getTime());
                 }
-            }
+            } else {
+                LOGGER.info("Exporting file " + item.getPath());
 
-            if (item.getModDate() != null)
-                dst.setLastModified(item.getModDate().getTime());
+                dst = getNonExistingFile(dst);
+                // false if the export was cancelled: the loop of the items ends
+                folderExport.copyItem(item, dst, this::isCancelled);
+            }
 
         } catch (Exception e1) {
             e1.printStackTrace();
+            // the export goes on, and its result tells that something was not exported
+            folderExport.countFailure();
 
         } finally {
-            item.dispose();
+            if (item != null)
+                item.dispose();
         }
 
         if (!isParent) {
-            progressDialog.setProgress(++progress);
-            progressDialog.setNote(Messages.getString("ExportFileTree.Copied") + " " + progress + " "
-                    + Messages.getString("ExportFileTree.from") + " " + total);
+            endFile(started);
         }
         return dst;
     }
@@ -233,17 +268,21 @@ public class ExportFileTree extends CancelableWorker {
 
         String dst = null;
         IItem item = null;
+        boolean started = false;
         try {
-            if (zaos == null) {
-                BufferedOutputStream bos = new BufferedOutputStream(new FileOutputStream(baseDir));
-                hos = new HashingOutputStream(Hashing.md5(), bos);
-                zaos = new ZipArchiveOutputStream(hos);
+            if (zip == null) {
+                zip = new ZipExport(baseDir, progressDialog);
             }
+            ZipArchiveOutputStream zaos = zip.getStream();
 
             item = App.get().appCase.getItemByLuceneID(docId);
             String dstName = item.getName().replace("/", "-").trim(); //$NON-NLS-1$ //$NON-NLS-2$
             if (dstName.isEmpty())
-                dstName = "-"; //$NON-NLS-1$
+                dstName = "-";
+            if (!isParent) {
+                startFile(item, dstName);
+                started = true;
+            }
 
             dst = dstName;
             if (subdir != baseDir)
@@ -262,27 +301,16 @@ public class ExportFileTree extends CancelableWorker {
             zaos.putArchiveEntry(entry);
 
             if (!item.isDir() && !isParent) {
-                LOGGER.info("Exporting file " + item.getPath()); //$NON-NLS-1$
-                try (InputStream in = item.getBufferedInputStream()) {
-                    int len = 0;
-                    while ((len = in.read(buf)) != -1 && !this.isCancelled())
-                        try {
-                            zaos.write(buf, 0, len);
-                        } catch (IOException e) {
-                            showErrorMessage(e);
-                            e.printStackTrace();
-                            error = true;
-                            return null;
-                        }
-
-                } catch (IOException e) {
-                    e.printStackTrace();
+                LOGGER.info("Exporting file " + item.getPath());
+                if (!zip.writeContent(item, this::isCancelled)) {
+                    // the entry is incomplete: closing it would fail
+                    return null;
                 }
             }
             zaos.closeArchiveEntry();
 
         } catch (IOException e1) {
-            showErrorMessage(e1);
+            failure = e1;
             error = true;
             e1.printStackTrace();
 
@@ -291,37 +319,22 @@ public class ExportFileTree extends CancelableWorker {
                 item.dispose();
         }
         if (!isParent) {
-            progressDialog.setProgress(++progress);
-            progressDialog.setNote(Messages.getString("ExportFileTree.Copied") + " " + progress + " "
-                    + Messages.getString("ExportFileTree.from") + " " + total);
+            endFile(started);
         }
         return dst;
     }
 
-    public static void showErrorMessage(final Exception e) {
-        try {
-            SwingUtilities.invokeAndWait(new Runnable() {
-                @Override
-                public void run() {
-                    JOptionPane.showMessageDialog(App.get(),
-                            Messages.getString("ExportFileTree.ExportError") + "\n" + e.getMessage(), "Error",
-                            JOptionPane.ERROR_MESSAGE);
-                }
-            });
-        } catch (InvocationTargetException | InterruptedException e2) {
-            e2.printStackTrace();
-        }
-    }
-
-    @Override
-    public boolean doCancel(boolean mayInterrupt) {
-        return cancel(false);
+    /**
+     * Shows the error that ended an export. Must be called in the event dispatch
+     * thread.
+     */
+    static void showError(Throwable e) {
+        JOptionPane.showMessageDialog(App.get(), Messages.getString("ExportFileTree.ExportError") + "\n" + e.getMessage(), Messages.getString("Error"),
+                JOptionPane.ERROR_MESSAGE);
     }
 
     @Override
     protected Boolean doInBackground() throws Exception {
-
-        progressDialog = new ProgressDialog(App.get(), this);
 
         ArrayList<Integer> docIds = new ArrayList<Integer>();
         for (int docId : getItemsToExport(true))
@@ -329,21 +342,45 @@ public class ExportFileTree extends CancelableWorker {
         for (int docId : getItemsToExport(false))
             docIds.add(docId);
 
-        total = docIds.size();
-        progressDialog.setMaximum(total);
+        if (!docIds.isEmpty()) {
+            progressDialog.setNumFiles(docIds.size());
+            SwingUtilities.invokeLater(progressDialog::start);
+            progressDialog.setTotalSize(CopyFiles.getTotalSize(docIds.stream().mapToInt(Integer::intValue).toArray()));
+        }
 
+        folderExport.start();
+        boolean complete = false;
         try {
             for (int docId : docIds) {
                 exportItem(docId);
-                if (progressDialog.isCanceled() || error) {
+                if (this.isCancelled() || error) {
                     break;
                 }
             }
+            if (!toZip) {
+                // also when the export was cancelled, to show what was exported
+                folderExport.showResult(this.isCancelled());
+
+            } else if (zip != null && !this.isCancelled() && !error) {
+                zip.finish();
+                if (ended.compareAndSet(false, true)) {
+                    // the export can not be cancelled anymore
+                    zip.commit();
+                    complete = true;
+                    result = zip;
+                }
+            }
+
+        } catch (IOException e) {
+            // the end of the ZIP file could not be written, or it could not get its name
+            e.printStackTrace();
+            failure = e;
 
         } finally {
-            progressDialog.close();
-            if (zaos != null)
-                zaos.close();
+            if (zip != null && !complete) {
+                // the export was cancelled or failed
+                zip.discard();
+            }
         }
 
         return null;
@@ -351,87 +388,37 @@ public class ExportFileTree extends CancelableWorker {
 
     @Override
     protected void done() {
-        if (hos != null && !error) {
-            String hash = hos.hash().toString().toUpperCase();
-            LOGGER.info("MD5 of " + baseDir.getAbsolutePath() + ": " + hash); //$NON-NLS-1$ //$NON-NLS-2$
-            appendHashSuffixIfTriageMode(hash, baseDir);
-            HashDialog dialog = new HashDialog(hash, baseDir.getAbsolutePath());
-            dialog.setVisible(true);
+        // when the export is cancelled, this runs before the end of doInBackground()
+        progressDialog.close();
+        if (failure != null) {
+            showError(failure);
+        } else if (result != null) {
+            result.showResult();
         }
     }
 
-    public static void appendHashSuffixIfTriageMode(String hash, File file) {
+    /**
+     * In the triage mode, adds the hash to the name of the exported ZIP file.
+     *
+     * @return the file, with its new name if it was renamed
+     */
+    public static File appendHashSuffixIfTriageMode(String hash, File file) {
         if (!App.triageGui)
-            return;
+            return file;
         String ext = ".zip";
-        int idx = file.getAbsolutePath().lastIndexOf(ext);
-        File newFile = new File(file.getAbsolutePath().substring(0, idx) + "_MD5_" + hash + ext);
-        file.renameTo(newFile);
+        String path = file.getAbsolutePath();
+        if (path.toLowerCase().endsWith(ext)) {
+            path = path.substring(0, path.length() - ext.length());
+        }
+        File newFile = new File(path + "_MD5_" + hash + ext);
+        return file.renameTo(newFile) ? newFile : file;
     }
 
     public static void saveFile(int baseDocId, boolean onlyChecked, boolean toZip) {
         try {
-            // JFileChooser fileChooser = new JFileChooser();
-            // [Triage] Patch para o caso de o arquivo selecionado já existir. Na versão
-            // original, ele era sobrescrito silenciosamente.
-            JFileChooser fileChooser = new JFileChooser() {
-                /**
-                 * 
-                 */
-                private static final long serialVersionUID = 1L;
-
-                @Override
-                public void approveSelection() {
-                    File f = getSelectedFile();
-                    if (f.exists() && f.isFile() && getDialogType() == SAVE_DIALOG) {
-                        int result = JOptionPane.showConfirmDialog(this, Messages.getString("ExportToZIP.FileAlreadyExistsMessageText"), Messages.getString("ExportToZIP.FileAlreadyExistsMessageTitle"), JOptionPane.YES_NO_CANCEL_OPTION);
-                        switch (result) {
-                            case JOptionPane.YES_OPTION:
-                                super.approveSelection();
-                                return;
-                            case JOptionPane.NO_OPTION:
-                                return;
-                            case JOptionPane.CLOSED_OPTION:
-                                return;
-                            case JOptionPane.CANCEL_OPTION:
-                                cancelSelection();
-                                return;
-                        }
-                    }
-                    super.approveSelection();
-                }
-            };
-
-            File moduleDir = App.get().appCase.getAtomicSourceBySourceId(0).getModuleDir();
-            fileChooser.setCurrentDirectory(moduleDir.getParentFile());
-
-            /*
-             * [Triage] Se existe o diretório padrão de dados exportados, como o
-             * /home/caine/DADOS_EXPORTADOS, abre como padrão nesse diretório
-             */
-            File dirDadosExportados = new File(Messages.getString("ExportToZIP.DefaultPath"));
-            if (dirDadosExportados.exists()) {
-                fileChooser.setCurrentDirectory(dirDadosExportados);
-            }
-
-            fileChooser.setFileFilter(null);
-            if (toZip) {
-                fileChooser.setFileSelectionMode(JFileChooser.FILES_ONLY);
-                // int randInt = (int)(Math.random() * ((1000 - 0) + 1));
-                // fileChooser.setSelectedFile(new
-                // File(Messages.getString("ExportToZIP.DefaultName").substring(0,
-                // Messages.getString("ExportToZIP.DefaultName").length() - 4)+"_"+ randInt +
-                // ".zip"));
-                fileChooser.setSelectedFile(new File(Messages.getString("ExportToZIP.DefaultName")));
-            } else
-                fileChooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
-
-            if (fileChooser.showSaveDialog(App.get()) == JFileChooser.APPROVE_OPTION) {
-                File baseDir = fileChooser.getSelectedFile();
-                if (toZip && !baseDir.getName().toLowerCase().endsWith(".zip")) //$NON-NLS-1$
-                    baseDir = new File(baseDir.getAbsolutePath() + ".zip"); //$NON-NLS-1$
-
-                LOGGER.info("Exporting files to " + baseDir.getAbsolutePath()); //$NON-NLS-1$
+            File baseDir = toZip ? ExportDestinationChooser.chooseZipFile() : ExportDestinationChooser.chooseFolder();
+            if (baseDir != null) {
+                LOGGER.info("Exporting files to " + baseDir.getAbsolutePath());
                 (new ExportFileTree(baseDir, baseDocId, onlyChecked, toZip)).execute();
             }
         } catch (Exception e) {
