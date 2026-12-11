@@ -202,7 +202,7 @@ public class ReportGenerator {
     }
 
     public byte[] generateNextChatHtml(Chat c, WAContactsDirectory contactsDirectory, WAAccount account, int frag,
-            Map<Long, Integer> fragFromId) {
+            Map<String, Integer> fragFromId) {
 
         if ((!firstFragment && currentMsg == 0) || (currentMsg > 0 && currentMsg == c.getMessages().size()))
             return null;
@@ -238,14 +238,8 @@ public class ReportGenerator {
                             + thisDate + "</div></div>"); //$NON-NLS-1$
                     lastDate = thisDate;
                 }
-                // Calls and recovered deleted messages may reuse the id of a message
-                if (m.getCallId() == null) {
-                    if (m.isDeleted()) {
-                        fragFromId.putIfAbsent(m.getId(), frag);
-                    } else {
-                        fragFromId.put(m.getId(), frag);
-                    }
-                }
+                // the unique id, as calls and recovered deleted messages may reuse the id of a message
+                fragFromId.put(m.getUniqueId(), frag);
                 printMessage(out, m, c.isGroupOrChannelChat(), contactsDirectory, account, fragFromId);
                 if (currentMsg != c.getMessages().size() && bout.size() >= minChatSplitSize) {
                     out.println("<div class=\"line\"><div class=\"date\">" //$NON-NLS-1$
@@ -269,7 +263,7 @@ public class ReportGenerator {
     }
 
     private synchronized void printMessage(PrintWriter out, Message message, boolean isGroupOrChannel,
-            WAContactsDirectory contactsDirectory, WAAccount account, Map<Long, Integer> fragFromId) {
+            WAContactsDirectory contactsDirectory, WAAccount account, Map<String, Integer> fragFromId) {
 
         boolean isFrom = false;
         boolean isTo = false;
@@ -1413,17 +1407,19 @@ public class ReportGenerator {
     }
 
     private void printQuote(PrintWriter out, Message message, WAContactsDirectory contactsDirectory,
-            WAAccount account, Map<Long, Integer> fragFromId) {
+            WAAccount account, Map<String, Integer> fragFromId) {
         String quoteClass = "quoteBlock " + (message.isFromMe() ? "quoteTo" : "quoteFrom");
         Message messageQuote = message.getMessageQuote();
 
         if (messageQuote != null) {
-            Integer frag = fragFromId.get(messageQuote.getId());
+            // the quoted message is the one printed in the chat, when found: use its anchor
+            String quoteId = messageQuote.getUniqueId();
+            Integer frag = fragFromId.get(quoteId);
             if (frag == null) {
                 frag = -1;
             }
             String quoteData = messageQuote.getData();
-            String quoteClick = "onclick=\"goToAnchorId(" + messageQuote.getId() + "," + frag + ");\"";
+            String quoteClick = "onclick=\"goToAnchorId('" + quoteId + "'," + frag + ");\"";
             String quoteIcon = "";
             String quoteDuration = formatDuration(messageQuote.getDuration());
             String quoteUser = getBestContactName(messageQuote, contactsDirectory, account);

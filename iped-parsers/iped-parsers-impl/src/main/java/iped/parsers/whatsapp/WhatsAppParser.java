@@ -329,7 +329,7 @@ public class WhatsAppParser extends SQLite3DBParser {
             ReportGenerator reportGenerator = new ReportGenerator();
             reportGenerator.setMinChatSplitSize(this.minChatSplitSize);
             int histFragCount = 0;
-            Map<Long, Integer> fragFromId = new HashMap<>();
+            Map<String, Integer> fragFromId = new HashMap<>();
             byte[] bytes = reportGenerator.generateNextChatHtml(c, contacts, account, histFragCount, fragFromId);
             while (bytes != null) {
                 histFragCount++;
