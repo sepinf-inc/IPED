@@ -87,7 +87,6 @@ import iped.parsers.util.MetadataUtil;
 import iped.parsers.util.PhoneParsingConfig;
 import iped.parsers.whatsapp.WhatsAppParser;
 import iped.properties.ExtraProperties;
-import iped.properties.LegacyTikaKeys;
 import iped.properties.MediaTypes;
 import iped.utils.FileInputStreamFactory;
 import iped.utils.IOUtil;
@@ -985,9 +984,9 @@ public class UfedXmlReader extends DataSourceReader {
                             else if ("To".equalsIgnoreCase(role)) //$NON-NLS-1$
                                 parentItem.getMetadata().add(ExtraProperties.COMMUNICATION_TO, value);
                             else if ("Cc".equalsIgnoreCase(role)) //$NON-NLS-1$
-                                parentItem.getMetadata().add(LegacyTikaKeys.of(Message.MESSAGE_CC), value);
+                                parentItem.getMetadata().add(Message.MESSAGE_CC.getName(), value);
                             else if ("Bcc".equalsIgnoreCase(role)) //$NON-NLS-1$
-                                parentItem.getMetadata().add(LegacyTikaKeys.of(Message.MESSAGE_BCC), value);
+                                parentItem.getMetadata().add(Message.MESSAGE_BCC.getName(), value);
                             else
                                 parentItem.getMetadata().add(ExtraProperties.UFED_META_PREFIX + role, value);
                         }

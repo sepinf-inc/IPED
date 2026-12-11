@@ -54,7 +54,7 @@ public class PDFSignatureParserConfigTest extends TestCase {
 
     /** IPED parsers that declare application/pdf, in the distributed order OCRParser comes first */
     private static final Set<String> IPED_PDF_PARSERS = new HashSet<>(
-            Arrays.asList("iped-ocr-parser", "iped-pdf-text-parser"));
+            Arrays.asList("iped-tesseract-ocr-parser", "iped-pdf-text-parser"));
 
     private static final ObjectMapper MAPPER = JsonMapper.builder().enable(JsonReadFeature.ALLOW_JAVA_COMMENTS).build();
 
@@ -149,7 +149,7 @@ public class PDFSignatureParserConfigTest extends TestCase {
         assertEquals("2", metadata.get(SignatureMetadata.COUNT));
         assertEquals("valid", metadata.get(SignatureMetadata.STATUS));
         assertEquals(2, metadata.getValues(SignatureMetadata.SIGNER_NAME).length);
-        assertEquals("true", metadata.get("tk:has-signature"));
+        assertEquals("true", metadata.get("pdf:tk:has-signature"));
         assertEquals(2, subitems.size());
         assertEquals("Signature1.p7s", subitems.get(0).get(TikaCoreProperties.RESOURCE_NAME_KEY));
     }
@@ -184,6 +184,6 @@ public class PDFSignatureParserConfigTest extends TestCase {
         Metadata disabled = parse(config(off), "A01_pades_bb_single.pdf", new ParseContext());
         assertNull(disabled.get(SignatureMetadata.COUNT));
         // Tika still flags the document
-        assertEquals("true", disabled.get("tk:has-signature"));
+        assertEquals("true", disabled.get("pdf:tk:has-signature"));
     }
 }

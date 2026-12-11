@@ -83,7 +83,6 @@ import iped.parsers.util.ToXMLContentHandler;
 import iped.parsers.util.Util;
 import iped.properties.BasicProps;
 import iped.properties.ExtraProperties;
-import iped.properties.LegacyTikaKeys;
 import iped.search.IItemSearcher;
 import iped.utils.EmptyInputStream;
 import iped.utils.IOUtil;
@@ -637,10 +636,10 @@ public class Win10MailParser extends AbstractParser {
         emailMetadata.set(ExtraProperties.DECODED_DATA, Boolean.TRUE.toString());
         emailMetadata.set(ExtraProperties.ITEM_VIRTUAL_ID, virtualId);
         emailMetadata.set(ExtraProperties.PARENT_VIRTUAL_ID, FOLDER_VIRTUAL_ID_PREFIX + parentId);
-        emailMetadata.add(LegacyTikaKeys.MESSAGE_PREFIX + "StoreId", Long.toString(email.getStoreId()));
-        emailMetadata.add(LegacyTikaKeys.MESSAGE_PREFIX + "ConversationId", Long.toString(email.getConversationId()));
+        emailMetadata.add(Message.MESSAGE_PREFIX + "StoreId", Long.toString(email.getStoreId()));
+        emailMetadata.add(Message.MESSAGE_PREFIX + "ConversationId", Long.toString(email.getConversationId()));
         if (email.getBodyFound())
-            emailMetadata.add(LegacyTikaKeys.MESSAGE_PREFIX + "OriginalBodyPath", email.getBodyOriginalPath());
+            emailMetadata.add(Message.MESSAGE_PREFIX + "OriginalBodyPath", email.getBodyOriginalPath());
 
         try {
             Charset charset = Charset.forName("UTF-8");
@@ -786,9 +785,9 @@ public class Win10MailParser extends AbstractParser {
             attachMetadata.set(ExtraProperties.PARENT_VIRTUAL_ID, parentId);
             attachMetadata.set(ExtraProperties.MESSAGE_IS_ATTACHMENT, Boolean.TRUE.toString());
             attachMetadata.set(ExtraProperties.LINKED_ITEMS, attachment.getCaseQuery());
-            attachMetadata.set(LegacyTikaKeys.MESSAGE_PREFIX + "AttachmentMime", attachment.getMimeTag());
-            attachMetadata.set(LegacyTikaKeys.MESSAGE_PREFIX + "AttachmentCid", attachment.getAttachCID());
-            attachMetadata.set(LegacyTikaKeys.MESSAGE_PREFIX + "AttachmentSize", Long.toString(attachment.getAttachSize()));
+            attachMetadata.set(Message.MESSAGE_PREFIX + "AttachmentMime", attachment.getMimeTag());
+            attachMetadata.set(Message.MESSAGE_PREFIX + "AttachmentCid", attachment.getAttachCID());
+            attachMetadata.set(Message.MESSAGE_PREFIX + "AttachmentSize", Long.toString(attachment.getAttachSize()));
 
             if (params.extractor.shouldParseEmbedded(attachMetadata, params.context)) {
                 params.xhtml.characters("\t");

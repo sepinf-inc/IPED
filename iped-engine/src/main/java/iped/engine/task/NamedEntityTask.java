@@ -29,11 +29,10 @@ import iped.engine.data.Item;
 import iped.exception.IPEDException;
 import iped.parsers.standard.StandardParser;
 import iped.parsers.util.IgnoreContentHandler;
-import iped.properties.LegacyTikaKeys;
 
 public class NamedEntityTask extends AbstractTask {
 
-    public static final String NER_PREFIX = LegacyTikaKeys.NER_PREFIX;
+    public static final String NER_PREFIX = "NER_";
 
     private static final int MAX_TEXT_LEN = 100000;
 
@@ -176,7 +175,8 @@ public class NamedEntityTask extends AbstractTask {
                     // save results in item metadata
                     for (String key : metadata.names()) {
                         if (key.startsWith(NamedEntityParser.MD_KEY_PREFIX)) {
-                            String itemKey = LegacyTikaKeys.of(key);
+                            // the properties of the item keep the prefix of IPED
+                            String itemKey = NER_PREFIX + key.substring(NamedEntityParser.MD_KEY_PREFIX.length());
                             for (String val : metadata.getValues(key)) {
                                 evidence.getMetadata().add(itemKey, val);
                             }

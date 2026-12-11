@@ -80,7 +80,6 @@ import iped.parsers.util.Messages;
 import iped.parsers.util.MetadataUtil;
 import iped.parsers.util.Util;
 import iped.properties.ExtraProperties;
-import iped.properties.LegacyTikaKeys;
 import iped.utils.DateUtil;
 import iped.utils.SimpleHTMLEncoder;
 
@@ -588,7 +587,7 @@ public class OutlookPSTParser extends AbstractParser {
             stream.close();
             
             /* Issue #65 - Store all email headers as metadata */
-            String importanceMeta = LegacyTikaKeys.MESSAGE_PREFIX + "Importance";
+            String importanceMeta = Message.MESSAGE_PREFIX + "Importance";
             switch (email.getImportance()) {
                 case PSTMessage.IMPORTANCE_NORMAL:
                     metadata.add(importanceMeta, Messages.getString("OutlookPSTParser.ImportanceNormal"));

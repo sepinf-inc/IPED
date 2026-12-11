@@ -93,7 +93,6 @@ import iped.parsers.standard.StandardParser;
 import iped.parsers.util.MetadataUtil;
 import iped.properties.BasicProps;
 import iped.properties.ExtraProperties;
-import iped.properties.LegacyTikaKeys;
 import iped.utils.DateUtil;
 import iped.utils.FileInputStreamFactory;
 import iped.utils.IOUtil;
@@ -154,12 +153,9 @@ public class IndexItem extends BasicProps {
 
         ignoredMetadata.add(HttpHeaders.CONTENT_TYPE.getName());
         ignoredMetadata.add(HttpHeaders.CONTENT_LENGTH.getName());
-        ignoredMetadata.add(LegacyTikaKeys.of(TikaCoreProperties.RESOURCE_NAME_KEY));
-        // name used by Tika 4, kept in items whose metadata was not normalized
         ignoredMetadata.add(TikaCoreProperties.RESOURCE_NAME_KEY.getName());
         ignoredMetadata.add(StandardParser.INDEXER_CONTENT_TYPE);
         ignoredMetadata.add(StandardParser.INDEXER_TIMEOUT);
-        ignoredMetadata.add(LegacyTikaKeys.of(TikaCoreProperties.CONTENT_TYPE_HINT));
         ignoredMetadata.add(TikaCoreProperties.CONTENT_TYPE_HINT.getName());
         ignoredMetadata.add("File Name"); //$NON-NLS-1$
         ignoredMetadata.add("File Size"); //$NON-NLS-1$

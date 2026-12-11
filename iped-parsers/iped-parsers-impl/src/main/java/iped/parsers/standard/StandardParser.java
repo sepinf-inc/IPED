@@ -55,7 +55,6 @@ import iped.parsers.util.ItemInfo;
 import iped.parsers.util.Messages;
 import iped.parsers.util.MetadataUtil;
 import iped.parsers.util.Util;
-import iped.properties.LegacyTikaKeys;
 import iped.properties.MediaTypes;
 import iped.utils.IOUtil;
 
@@ -338,7 +337,7 @@ public class StandardParser extends CompositeParser {
                 Arrays.sort(names);
                 StringBuilder text = new StringBuilder();
                 for (String name : names) {
-                    if (name != null && !name.equals(LegacyTikaKeys.of(TikaCoreProperties.RESOURCE_NAME_KEY))
+                    if (name != null && !name.equals(TikaCoreProperties.RESOURCE_NAME_KEY.getName())
                             && !name.equals("PLTE PLTEEntry") && !name.equals("Chroma Palette PaletteEntry") //$NON-NLS-1$ //$NON-NLS-2$
                             && !name.equals(HttpHeaders.CONTENT_TYPE.getName())) {
                         text.setLength(0);

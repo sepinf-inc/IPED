@@ -102,7 +102,7 @@ public class PDFTextParserSignatureTest extends TestCase {
         assertEquals("1", metadata.get(SignatureMetadata.COUNT));
         assertEquals("valid", metadata.get(SignatureMetadata.STATUS));
         assertNull(metadata.get("pdf:" + SignatureMetadata.COUNT));
-        assertEquals("true", metadata.get("tk:has-signature"));
+        assertEquals("true", metadata.get("pdf:tk:has-signature"));
     }
 
     @Test
