@@ -79,6 +79,9 @@
  */
 {
     "parsers": [
+        // External command line parsers: the first ones, so any other parser has priority over them
+        { "iped-composite-external-parser": {} },
+
         // Parsers of Tika
         { "apple-single-file-parser": {} },
         { "class-parser": {} },
@@ -405,7 +408,6 @@
         { "iped-vlc-ini-parser": {} },
 
         // Others
-        { "iped-composite-external-parser": {} },
         { "iped-tor-tc-parser": {} },
         {
             "iped-raw-string-parser": {
