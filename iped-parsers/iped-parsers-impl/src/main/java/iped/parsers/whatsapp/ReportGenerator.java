@@ -1303,12 +1303,15 @@ public class ReportGenerator {
         }
         out.println("</span>");
         if (!message.getPreviousVersions().isEmpty()) {
-            out.println("<br><span class=\"recovered\">");
-            out.println("<i>" + Messages.getString("WhatsAppReport.PreviousVersionsRecovered") + "</i>");
+            // one box per version, numbered from the oldest one found
+            out.println("<div class=\"previousVersions\">");
+            out.println("<span class=\"previousVersionsTitle\">" + Messages.getString("WhatsAppReport.PreviousVersionsRecovered") + "</span>");
+            int number = 1;
             for (String previous : message.getPreviousVersions()) {
-                out.println("<br>" + format(previous));
+                out.println("<div class=\"previousVersion\"><span class=\"previousVersionNumber\">" + number++ + "</span><span>"
+                        + format(previous) + "</span></div>");
             }
-            out.println("</span>");
+            out.println("</div>");
         }
         if (message.isDeleted()) {
             out.println("<br><span class=\"recovered\">");
