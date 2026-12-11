@@ -242,6 +242,8 @@ public class SkypeParser extends AbstractParser {
 
                             if (sm.getDataEdicao() != null) {
                                 meta.set(TikaCoreProperties.MODIFIED, sm.getDataEdicao());
+                                meta.set(ExtraProperties.COMMUNICATION_IS_EDITED, true);
+                                meta.set(ExtraProperties.COMMUNICATION_EDIT_DATE, sm.getDataEdicao());
                             }
                             if (sm.getAnexoUri() != null && sm.getAnexoUri().getCacheFile() != null) {
                                 IItemReader item = sm.getAnexoUri().getCacheFile();

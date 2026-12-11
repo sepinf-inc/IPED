@@ -349,6 +349,10 @@ public class TelegramParser extends SQLite3DBParser {
             if (m.isDeleted()) {
                 meta.set(ExtraProperties.DELETED, Boolean.toString(true));
             }
+            if (m.getEditDate() != null) {
+                meta.set(ExtraProperties.COMMUNICATION_IS_EDITED, true);
+                meta.set(ExtraProperties.COMMUNICATION_EDIT_DATE, m.getEditDate());
+            }
             String location = m.getLocation();
             if (location != null) {
                 meta.add(ExtraProperties.LOCATIONS, location);

@@ -32,6 +32,7 @@ import java.util.Objects;
 import java.util.Set;
 
 import org.apache.commons.codec.binary.Hex;
+import org.apache.commons.codec.digest.MurmurHash3;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -61,6 +62,13 @@ public class PostBoxCoding {
     private static final int tBytesArray = 13;
 
     private static final int minTimestamp = 631152000;
+
+    // Objects are identified by the hash of their class name in Telegram source code.
+    // Reference:
+    // https://github.com/TelegramMessenger/Telegram-iOS/blob/master/submodules/MurMurHash32/Sources/MurMurHash32.m
+    private static final int typeHashSeed = -137723950;
+
+    private static final int editedMessageAttributeHash = typeHash("EditedMessageAttribute");
 
     private byte[] data;
 
@@ -147,6 +155,11 @@ public class PostBoxCoding {
         String str = new String(data, offset, len, StandardCharsets.UTF_8);
         offset += len;
         return str;
+    }
+
+    static int typeHash(String typeName) {
+        byte[] bytes = typeName.getBytes(StandardCharsets.UTF_8);
+        return MurmurHash3.hash32x86(bytes, 0, bytes.length, typeHashSeed);
     }
 
     private static boolean testbit(int data, int bit) {
@@ -300,6 +313,33 @@ public class PostBoxCoding {
             byte[] thumb = decodeThumb(itd);
             if (m.getThumb() == null || thumb.length > m.getThumb().length) {
                 m.setThumb(thumb);
+            }
+        }
+    }
+
+    private static void readAttributes(Message m, List<byte[]> attrs) {
+        // Reference:
+        // https://github.com/TelegramMessenger/Telegram-iOS/blob/master/submodules/TelegramCore/Sources/SyncCore/SyncCore_EditedMessageAttribute.swift
+        for (byte[] b : attrs) {
+            // Each attribute is a root object: key "_", object type and the type hash
+            if (b.length < 11 || b[0] != 1 || b[1] != '_' || b[2] != tObject) {
+                continue;
+            }
+            PostBoxCoding coding = new PostBoxCoding(b);
+            coding.offset = 3;
+            if (coding.readInt32() != editedMessageAttributeHash) {
+                continue;
+            }
+            coding.offset = 0;
+            PostBoxObject attr = coding.readPostBoxObject(true).getPostBoxObject("_");
+            if (attr == null) {
+                continue;
+            }
+            // Hidden edits are changes not made by the user (e.g. reactions)
+            boolean hidden = attr.getInteger("h") != 0;
+            int date = attr.getInteger("d");
+            if (!hidden && date > 0) {
+                m.setEditDate(Date.from(Instant.ofEpochSecond(date)));
             }
         }
     }
@@ -542,6 +582,7 @@ public class PostBoxCoding {
             m.setData(txt);
 
             List<byte[]> attrs = readArray();
+            readAttributes(m, attrs);
             List<byte[]> embeddedMedia = readArray();
             List<byte[]> referenceMedia = readArray(12);
 
