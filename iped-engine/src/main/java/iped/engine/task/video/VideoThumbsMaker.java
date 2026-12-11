@@ -43,7 +43,7 @@ public class VideoThumbsMaker {
 
     private static final boolean isWindows = System.getProperty("os.name").toLowerCase().startsWith("windows");
 
-    private String mplayer = "mplayer.exe"; //$NON-NLS-1$
+    private String mplayer = "mplayer.exe";
     private static final String ffmpeg = Loader.load(org.bytedeco.ffmpeg.ffmpeg.class);
     private static final String ffprobe = Loader.load(org.bytedeco.ffmpeg.ffprobe.class);
     private Boolean videoThumbsOriginalDimension = false;
@@ -56,7 +56,7 @@ public class VideoThumbsMaker {
     private int timeoutFirstCall = 300000;
     private boolean verbose = false;
     private boolean firstCall = true;
-    private static final String prefix = "_vtm"; //$NON-NLS-1$
+    private static final String prefix = "_vtm";
     private int ignoreWaitKeyFrame;
     private static final int maxLines = 20000;
     // Windows limits a command line to 32,767 characters
@@ -75,10 +75,10 @@ public class VideoThumbsMaker {
         }
         String info = res.output;
         if (info != null) {
-            if (info.indexOf("\n") > 0) { //$NON-NLS-1$
-                info = info.substring(0, info.indexOf("\n")); //$NON-NLS-1$
+            if (info.indexOf("\n") > 0) {
+                info = info.substring(0, info.indexOf("\n"));
             }
-            if (info.indexOf("MPlayer") < 0) { //$NON-NLS-1$
+            if (info.indexOf("MPlayer") < 0) {
                 return null;
             }
         }
@@ -95,8 +95,8 @@ public class VideoThumbsMaker {
         long start = System.currentTimeMillis();
 
         File in = inOrg;
-        List<String> cmds = new ArrayList<String>(Arrays.asList(new String[] { mplayer, "-demuxer", "lavf", "-nosound", "-noautosub", //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$
-                "-noconsolecontrols", "-vo", "null", "-ao", "null", "-frames", "0", "-identify", in.getPath() })); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$ //$NON-NLS-5$ //$NON-NLS-6$ //$NON-NLS-7$ //$NON-NLS-8$
+        List<String> cmds = new ArrayList<String>(Arrays.asList(new String[] { mplayer, "-demuxer", "lavf", "-nosound", "-noautosub",
+                "-noconsolecontrols", "-vo", "null", "-ao", "null", "-frames", "0", "-identify", in.getPath() }));
 
         File subTmp = new File(tmp, prefix + Thread.currentThread().threadId() + "_" + System.currentTimeMillis());
         subTmp.mkdir();
@@ -110,7 +110,7 @@ public class VideoThumbsMaker {
         String videoStream = null;
         for (int step = numFrames <= 0 ? 0 : 1; step <= 1; step++) {
             if (step == 1) {
-                int pos = cmds.indexOf("-demuxer"); //$NON-NLS-1$
+                int pos = cmds.indexOf("-demuxer");
                 if (pos < 0) {
                     continue;
                 }
@@ -123,12 +123,12 @@ public class VideoThumbsMaker {
             }
 
             String info = res.output;
-            if (step == 0 && info != null && info.indexOf("File not found") >= 0 && !fixed) { //$NON-NLS-1$
+            if (step == 0 && info != null && info.indexOf("File not found") >= 0 && !fixed) {
                 fixed = true;
                 String shortName = getShortName(inOrg);
                 if (shortName != null) {
                     if (verbose) {
-                        System.err.println("Using short name = " + shortName); //$NON-NLS-1$
+                        System.err.println("Using short name = " + shortName);
                     }
                     in = new File(inOrg.getParentFile(), shortName);
                     cmds.set(cmds.size() - 1, in.getPath());
@@ -138,7 +138,7 @@ public class VideoThumbsMaker {
                 lnk = makeLink(inOrg, subTmp);
                 if (lnk != null) {
                     if (verbose) {
-                        System.err.println("Using link = " + lnk); //$NON-NLS-1$
+                        System.err.println("Using link = " + lnk);
                     }
                     in = lnk;
                     cmds.set(cmds.size() - 1, in.getPath());
@@ -149,7 +149,7 @@ public class VideoThumbsMaker {
                     subTmpFile = File.createTempFile("_temp_video_", ".tmp", subTmp);
                     subTmpFile.deleteOnExit();
                     if (verbose) {
-                        System.err.println("Using temp file = " + subTmpFile); //$NON-NLS-1$
+                        System.err.println("Using temp file = " + subTmpFile);
                     }
                     try {
                         IOUtil.copyFileToPath(inOrg.toPath(), subTmpFile.toPath());
@@ -159,7 +159,7 @@ public class VideoThumbsMaker {
                         continue;
                     } catch (IOException e) {
                         if (verbose) {
-                            System.err.println("Error copying to temp a file with long path: " + inOrg.toPath()); //$NON-NLS-1$
+                            System.err.println("Error copying to temp a file with long path: " + inOrg.toPath());
                             e.printStackTrace();
                         }
                     }
@@ -202,7 +202,7 @@ public class VideoThumbsMaker {
         }
 
         if (verbose) {
-            System.err.println("DURATION: " + result.getVideoDuration()); //$NON-NLS-1$
+            System.err.println("DURATION: " + result.getVideoDuration());
         }
 
         int maxThumbs = 0;
@@ -240,30 +240,30 @@ public class VideoThumbsMaker {
         }
         
 
-        String scale = "scale=" + targetDimension.width + ":" + targetDimension.height; //$NON-NLS-1$ //$NON-NLS-2$
+        String scale = "scale=" + targetDimension.width + ":" + targetDimension.height;
 
         cmds = new ArrayList<String>();
         cmds.add(mplayer);
         if (numFrames <= 0) {
-            cmds.add("-demuxer"); //$NON-NLS-1$
-            cmds.add("lavf"); //$NON-NLS-1$
+            cmds.add("-demuxer");
+            cmds.add("lavf");
         }
-        cmds.add("-speed"); //$NON-NLS-1$
-        cmds.add("100"); //$NON-NLS-1$
-        cmds.add("-dr"); //$NON-NLS-1$
-        cmds.add("-nosound"); //$NON-NLS-1$
-        cmds.add("-noconsolecontrols"); //$NON-NLS-1$
-        cmds.add("-noautosub"); //$NON-NLS-1$
-        cmds.add("-noaspect"); //$NON-NLS-1$
-        cmds.add("-sws"); //$NON-NLS-1$
-        cmds.add("1"); //$NON-NLS-1$
+        cmds.add("-speed");
+        cmds.add("100");
+        cmds.add("-dr");
+        cmds.add("-nosound");
+        cmds.add("-noconsolecontrols");
+        cmds.add("-noautosub");
+        cmds.add("-noaspect");
+        cmds.add("-sws");
+        cmds.add("1");
         if (ignoreWaitKeyFrame != 1 && numFrames <= 0) {
-            cmds.add("-lavdopts"); //$NON-NLS-1$
-            cmds.add("wait_keyframe"); //$NON-NLS-1$
+            cmds.add("-lavdopts");
+            cmds.add("wait_keyframe");
         }
 
         if (videoStream != null) {
-            cmds.add("-vid"); //$NON-NLS-1$
+            cmds.add("-vid");
             cmds.add(videoStream);
         }
 
@@ -272,17 +272,17 @@ public class VideoThumbsMaker {
         String rot = null;
         boolean transposed = false;
         if (result.getRotation() == 90) {
-            rot = "rotate=1"; //$NON-NLS-1$
+            rot = "rotate=1";
             transposed = true;
         } else if (result.getRotation() == 180) {
-            rot = "flip,mirror"; //$NON-NLS-1$
+            rot = "flip,mirror";
         } else if (result.getRotation() == 270) {
             transposed = true;
-            rot = "rotate=2"; //$NON-NLS-1$
+            rot = "rotate=2";
         }
 
         cmds.addAll(
-                Arrays.asList(new String[] { "-ao", "null", "-ss", "1", "-sstep", String.valueOf(frequency), "-frames", //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$ //$NON-NLS-5$ //$NON-NLS-6$
+                Arrays.asList(new String[] { "-ao", "null", "-ss", "1", "-sstep", String.valueOf(frequency), "-frames",
                         String.valueOf(maxThumbs + 1), in.getPath() }));
 
         cmds.addAll(vfOptions(scale, rot));
@@ -291,11 +291,11 @@ public class VideoThumbsMaker {
         int initialStep = frequency > 1 ? 0 : 1;
         for (int step = initialStep; step <= 3; step++) {
             if (step == 1) {
-                int pos = cmds.indexOf("-sstep"); //$NON-NLS-1$
+                int pos = cmds.indexOf("-sstep");
                 if (pos >= 0) {
                     cmds.remove(pos + 1);
                     cmds.remove(pos);
-                    pos = cmds.indexOf("-ss"); //$NON-NLS-1$
+                    pos = cmds.indexOf("-ss");
                     cmds.remove(pos + 1);
                     cmds.remove(pos);
                     int frameStep = 0;
@@ -310,7 +310,7 @@ public class VideoThumbsMaker {
                     } else if (frameStep > 600) {
                         frameStep = 600;
                     }
-                    frameStepStr = "framestep=" + frameStep; //$NON-NLS-1$
+                    frameStepStr = "framestep=" + frameStep;
                     pos = cmds.indexOf("-vf");
                     if (pos > 0) {
                         cmds.remove(pos + 1);
@@ -319,7 +319,7 @@ public class VideoThumbsMaker {
                     cmds.addAll(vfOptions(frameStepStr, scale, rot));
                 }
             } else if (step == 2) {
-                int pos = cmds.indexOf("-vid"); //$NON-NLS-1$
+                int pos = cmds.indexOf("-vid");
                 if (pos < 0) {
                     continue;
                 }
@@ -328,16 +328,16 @@ public class VideoThumbsMaker {
                 cmds.remove(pos);
 
             } else if (step == 3) {
-                int pos = cmds.indexOf("-demuxer"); //$NON-NLS-1$
+                int pos = cmds.indexOf("-demuxer");
                 if (pos < 0) {
                     continue;
                 }
                 cmds.remove(pos + 1);
                 cmds.remove(pos);
-                cmds.add(pos, "-forceidx"); //$NON-NLS-1$
+                cmds.add(pos, "-forceidx");
 
                 frameStepStr = null;
-                pos = cmds.indexOf("-vf"); //$NON-NLS-1$
+                pos = cmds.indexOf("-vf");
                 if (pos > 0) {
                     cmds.remove(pos + 1);
                     cmds.remove(pos);
@@ -353,26 +353,26 @@ public class VideoThumbsMaker {
             }
             files = subTmp.listFiles(new FileFilter() {
                 public boolean accept(File pathname) {
-                    return pathname.getName().toLowerCase().endsWith(".jpg"); //$NON-NLS-1$
+                    return pathname.getName().toLowerCase().endsWith(".jpg");
                 }
             });
             String ret = res.output;
             if (ret != null) {
                 if (ignoreWaitKeyFrame == 0 && step == initialStep) {
                     String rlc = ret.toLowerCase();
-                    if ((rlc.indexOf("unknown") >= 0 || rlc.indexOf("suboption") >= 0 || rlc.indexOf("error") >= 0) //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-                            && (rlc.indexOf("lavdopts") >= 0 || rlc.indexOf("wait_keyframe") >= 0)) { //$NON-NLS-1$ //$NON-NLS-2$
+                    if ((rlc.indexOf("unknown") >= 0 || rlc.indexOf("suboption") >= 0 || rlc.indexOf("error") >= 0)
+                            && (rlc.indexOf("lavdopts") >= 0 || rlc.indexOf("wait_keyframe") >= 0)) {
                         step = initialStep - 1;
                         ignoreWaitKeyFrame = 1;
-                        int pos = cmds.indexOf("-lavdopts"); //$NON-NLS-1$
+                        int pos = cmds.indexOf("-lavdopts");
                         cmds.remove(pos + 1);
                         cmds.remove(pos);
-                        System.err.println(">>>>> OPTION '-lavdopts wait_keyframe' DISABLED."); //$NON-NLS-1$
+                        System.err.println(">>>>> OPTION '-lavdopts wait_keyframe' DISABLED.");
                         continue;
                     }
                 }
-                if (files.length >= maxThumbs - 2 && ((ret.indexOf("Error while decoding frame") < 0 //$NON-NLS-1$
-                        && ret.indexOf("first frame is no keyframe") < 0) || (step > 0))) { //$NON-NLS-1$
+                if (files.length >= maxThumbs - 2 && ((ret.indexOf("Error while decoding frame") < 0
+                        && ret.indexOf("first frame is no keyframe") < 0) || (step > 0))) {
                     break;
                 }
             }
@@ -639,9 +639,9 @@ public class VideoThumbsMaker {
         try {
             String ext = getExtensao(in.getName());
             if (ext == null) {
-                ext = ""; //$NON-NLS-1$
+                ext = "";
             }
-            File lnk = new File(dir, "vtc" + System.currentTimeMillis() + ext); //$NON-NLS-1$
+            File lnk = new File(dir, "vtc" + System.currentTimeMillis() + ext);
             lnk.deleteOnExit();
             Path link = Files.createSymbolicLink(lnk.toPath(), in.toPath());
             return link.toFile();
@@ -654,16 +654,16 @@ public class VideoThumbsMaker {
         if (!isWindows) {
             return null;
         }
-        String[] cdir = new String[] { "cmd", "/c", "dir", "/x", in.getPath() }; //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$
+        String[] cdir = new String[] { "cmd", "/c", "dir", "/x", in.getPath() };
         ExecResult res = run(cdir, 1000, null);
         String sdir = res.output;
         if (sdir != null && res.exitCode == 0) {
             String ext = getExtensao(in.getName());
             if (ext != null) {
-                String[] lines = sdir.split("\n"); //$NON-NLS-1$
+                String[] lines = sdir.split("\n");
                 for (String line : lines) {
                     if (line.endsWith(ext)) {
-                        String[] s = line.split(" +"); //$NON-NLS-1$
+                        String[] s = line.split(" +");
                         if (s.length > 4) {
                             String shortName = s[3];
                             if (shortName.indexOf('~') > 0) {
@@ -744,12 +744,12 @@ public class VideoThumbsMaker {
      */
     private final ExecResult run(String[] cmds, int timeout, File currDir, Consumer<String> lineConsumer) {
         if (verbose) {
-            System.err.print("CMD = "); //$NON-NLS-1$
+            System.err.print("CMD = ");
             for (int i = 0; i < cmds.length; i++) {
-                System.err.print(cmds[i] + " "); //$NON-NLS-1$
+                System.err.print(cmds[i] + " ");
             }
             System.err.println();
-            System.err.print("TIMEOUT = " + timeout); //$NON-NLS-1$
+            System.err.print("TIMEOUT = " + timeout);
             System.err.println();
         }
 
@@ -786,7 +786,7 @@ public class VideoThumbsMaker {
 
         } catch (Exception e) {
             if (verbose) {
-                System.err.print("Error running program '"); //$NON-NLS-1$
+                System.err.print("Error running program '");
                 e.printStackTrace();
             }
             if (!isTimeout && process != null && process.isAlive()) {
@@ -815,7 +815,7 @@ public class VideoThumbsMaker {
     private int getNumFramesFromJSEquation(long duration) {
         if (scriptEngine == null) {
             ScriptEngineManager manager = new ScriptEngineManager();
-            scriptEngine = manager.getEngineByExtension("js"); // $NON-NLS-1$
+            scriptEngine = manager.getEngineByExtension("js");
         }
         scriptEngine.put("duration", duration);
         try {

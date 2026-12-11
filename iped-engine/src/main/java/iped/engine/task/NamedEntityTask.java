@@ -67,9 +67,9 @@ public class NamedEntityTask extends AbstractTask {
         if (!nerConfig.isEnabled())
             return;
 
-        if (nerConfig.getNerImpl().contains("CoreNLPNERecogniser")) { //$NON-NLS-1$
+        if (nerConfig.getNerImpl().contains("CoreNLPNERecogniser")) {
             try {
-                Class.forName("edu.stanford.nlp.ie.crf.CRFClassifier"); //$NON-NLS-1$
+                Class.forName("edu.stanford.nlp.ie.crf.CRFClassifier");
 
             } catch (ClassNotFoundException e) {
                 LOGGER.error("StanfordCoreNLP not found. Did you put the jar in 'plugins' folder?");
@@ -84,7 +84,7 @@ public class NamedEntityTask extends AbstractTask {
             String lang = entry.getKey();
             String modelPath = entry.getValue();
 
-            URL modelResource = this.getClass().getResource("/" + modelPath); //$NON-NLS-1$
+            URL modelResource = this.getClass().getResource("/" + modelPath);
             if (modelResource == null) {
                 LOGGER.error(modelPath + " not found. Did you put the model in 'plugins' folder?");
                 nerConfig.setEnabled(false);
@@ -129,18 +129,18 @@ public class NamedEntityTask extends AbstractTask {
                 return;
 
         NamedEntityParser nerParser = null;
-        Float langScore = (Float) evidence.getExtraAttribute("language:detected_score_1"); //$NON-NLS-1$
-        String lang = (String) evidence.getExtraAttribute("language:detected_1"); //$NON-NLS-1$
+        Float langScore = (Float) evidence.getExtraAttribute("language:detected_score_1");
+        String lang = (String) evidence.getExtraAttribute("language:detected_1");
         if (langScore != null && langScore >= nerConfig.getMinLangScore())
             nerParser = nerParserPerLang.get(lang);
         if (nerParser == null) {
-            langScore = (Float) evidence.getExtraAttribute("language:detected_score_2"); //$NON-NLS-1$
-            lang = (String) evidence.getExtraAttribute("language:detected_2"); //$NON-NLS-1$
+            langScore = (Float) evidence.getExtraAttribute("language:detected_score_2");
+            lang = (String) evidence.getExtraAttribute("language:detected_2");
             if (langScore != null && langScore >= nerConfig.getMinLangScore())
                 nerParser = nerParserPerLang.get(lang);
         }
         if (nerParser == null) {
-            nerParser = nerParserPerLang.get("default"); //$NON-NLS-1$
+            nerParser = nerParserPerLang.get("default");
             if (nerParser == null) {
                 throw new IPEDException(
                         "No 'default' NER language model configured in " + NamedEntityTaskConfig.CONF_FILE);

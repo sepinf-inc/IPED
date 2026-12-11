@@ -61,8 +61,8 @@ public class MakePreviewConfig extends AbstractTaskConfig<List<Set<String>>> {
     public void processTaskConfig(Path resource) throws IOException {
 
         String content = Util.readUTF8Content(resource.toFile());
-        for (String line : content.split("\n")) { //$NON-NLS-1$
-            if (line.trim().startsWith("#") || line.trim().isEmpty()) { //$NON-NLS-1$
+        for (String line : content.split("\n")) {
+            if (line.trim().startsWith("#") || line.trim().isEmpty()) {
                 continue;
             }
             if (line.startsWith(SUPPORTED_KEY) || line.startsWith(SUPPORTED_LINKS_KEY))

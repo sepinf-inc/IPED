@@ -120,7 +120,7 @@ public class CarverTask extends BaseCarveTask {
             findSig(tis);
 
         } catch (Exception t) {
-            LOGGER.warn("{} Error carving on {} {}", Thread.currentThread().getName(), evidence.getPath(), //$NON-NLS-1$
+            LOGGER.warn("{} Error carving on {} {}", Thread.currentThread().getName(), evidence.getPath(),
                     t.toString());
             t.printStackTrace();
 
@@ -192,7 +192,7 @@ public class CarverTask extends BaseCarveTask {
                     try {
                         carver.notifyHit(this.evidence, hit);
                     } catch (Exception e) {
-                        LOGGER.warn("{} Skipping unexpected error carving on hit {} {} - CarverClass {}", //$NON-NLS-1$
+                        LOGGER.warn("{} Skipping unexpected error carving on hit {} {} - CarverClass {}",
                                 Thread.currentThread().getName(), evidence.getPath(), hit.getOffset(),
                                 carver.getClass().getName());
                         e.printStackTrace();
@@ -223,7 +223,7 @@ public class CarverTask extends BaseCarveTask {
         enableCarving = ctConfig.isEnabled();
 
         if (carverTypes == null && enableCarving && !fsConfig.isToAddUnallocated())
-            LOGGER.error("addUnallocated is disabled, so carving will NOT be done in unallocated space!"); //$NON-NLS-1$
+            LOGGER.error("addUnallocated is disabled, so carving will NOT be done in unallocated space!");
 
         carvedItemListener = getCarvedItemListener();
 

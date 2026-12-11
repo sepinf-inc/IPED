@@ -30,7 +30,7 @@ public class ParseUtil {
                     Integer.parseInt(strDateTime.substring(11, 13)), Integer.parseInt(strDateTime.substring(14, 16)),
                     Integer.parseInt(strDateTime.substring(17, 19)));
         } catch (Exception ex) {
-            throw new DateFormatException("Invalid date format: " + strDateTime + ".\nExpected: DD/MM/YYYY HH:MI:SS."); //$NON-NLS-1$ //$NON-NLS-2$
+            throw new DateFormatException("Invalid date format: " + strDateTime + ".\nExpected: DD/MM/YYYY HH:MI:SS.");
         }
         return calendar.getTime();
     }
@@ -60,7 +60,7 @@ public class ParseUtil {
             return Long.parseLong(new String(c, 0, pos));
         } catch (NumberFormatException nfe) {
             throw new NumberFormatException(
-                    "Invalid number: " + strNumber + "\n.Only dots are permited as thousand separator."); //$NON-NLS-1$ //$NON-NLS-2$
+                    "Invalid number: " + strNumber + "\n.Only dots are permited as thousand separator.");
         }
     }
 }

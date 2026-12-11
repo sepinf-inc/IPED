@@ -96,12 +96,12 @@ public class IPEDSource implements IIPEDSource {
 
     private static Logger LOGGER = LoggerFactory.getLogger(IPEDSource.class);
 
-    public static final String MODULE_DIR = "iped"; //$NON-NLS-1$
-    public static final String INDEX_DIR = "index"; //$NON-NLS-1$
-    public static final String DATA_DIR = "data"; //$NON-NLS-1$
-    public static final String LIB_DIR = "lib"; //$NON-NLS-1$
-    public static final String SLEUTH_DB = "sleuth.db"; //$NON-NLS-1$
-    public static final String PREV_TEMP_INFO_PATH = DATA_DIR + "/prevTempDir.txt"; //$NON-NLS-1$
+    public static final String MODULE_DIR = "iped";
+    public static final String INDEX_DIR = "index";
+    public static final String DATA_DIR = "data";
+    public static final String LIB_DIR = "lib";
+    public static final String SLEUTH_DB = "sleuth.db";
+    public static final String PREV_TEMP_INFO_PATH = DATA_DIR + "/prevTempDir.txt";
 
     // key in acquisition tool settings; the password for decrypting an image
     // @see: org.sleuthkit.datamodel.SleuthkitCase.IMAGE_PASSWORD_KEY
@@ -200,7 +200,7 @@ public class IPEDSource implements IIPEDSource {
                 throw new RuntimeException(e);
             }
             if (!index.exists()) {
-                throw new RuntimeException("Index not found: " + defaultIndex.getAbsolutePath()); //$NON-NLS-1$
+                throw new RuntimeException("Index not found: " + defaultIndex.getAbsolutePath());
             }
         }
 
@@ -209,7 +209,7 @@ public class IPEDSource implements IIPEDSource {
         try {
             Configuration.getInstance().loadConfigurables(moduleDir.getAbsolutePath(), true);
 
-            isReport = new File(moduleDir, "data/containsReport.flag").exists(); //$NON-NLS-1$
+            isReport = new File(moduleDir, "data/containsReport.flag").exists();
 
             Path sleuthFile = casePath.toPath().resolve(SLEUTH_DB);
             if (Files.exists(sleuthFile)) {
@@ -250,9 +250,9 @@ public class IPEDSource implements IIPEDSource {
 
             loadKeywords();
 
-            IndexItem.loadMetadataTypes(new File(moduleDir, "conf")); //$NON-NLS-1$
+            IndexItem.loadMetadataTypes(new File(moduleDir, "conf"));
 
-            File extraAttrFile = new File(moduleDir, "data/" + IndexTask.extraAttrFilename); //$NON-NLS-1$
+            File extraAttrFile = new File(moduleDir, "data/" + IndexTask.extraAttrFilename);
             if (extraAttrFile.exists()) {
                 extraAttributes = (Set<String>) Util.readObject(extraAttrFile.getAbsolutePath());
                 Item.getAllExtraAttributes().addAll(extraAttributes);
@@ -335,7 +335,7 @@ public class IPEDSource implements IIPEDSource {
 
     public void populateLuceneIdToIdMap() throws IOException {
 
-        LOGGER.info("Creating LuceneId to ID mapping..."); //$NON-NLS-1$
+        LOGGER.info("Creating LuceneId to ID mapping...");
         ids = new int[reader.maxDoc()];
         for (int i = 0; i < ids.length; i++) {
             ids[i] = -1;
@@ -400,7 +400,7 @@ public class IPEDSource implements IIPEDSource {
          */
 
         // ignora tree nodes
-        IPEDSearcher pesquisa = new IPEDSearcher(this, ""); //$NON-NLS-1$
+        IPEDSearcher pesquisa = new IPEDSearcher(this, "");
         pesquisa.setNoScoring(true);
         try {
             totalItens = pesquisa.search().getLength();
@@ -526,7 +526,7 @@ public class IPEDSource implements IIPEDSource {
     private void loadKeywords() {
         ArrayList<String> words;
         try {
-            words = Util.loadKeywords(moduleDir.getAbsolutePath() + "/palavras-chave.txt", "UTF-8"); //$NON-NLS-1$//$NON-NLS-2$
+            words = Util.loadKeywords(moduleDir.getAbsolutePath() + "/palavras-chave.txt", "UTF-8");
         } catch (IOException e) {
             words = new ArrayList<String>();
         }
@@ -535,7 +535,7 @@ public class IPEDSource implements IIPEDSource {
     }
 
     private void openIndex(File index, IndexWriter iw) throws IOException {
-        LOGGER.info("Opening index " + index.getAbsolutePath()); //$NON-NLS-1$
+        LOGGER.info("Opening index " + index.getAbsolutePath());
 
         if (iw == null) {
             Directory directory = ConfiguredFSDirectory.open(index);
@@ -549,7 +549,7 @@ public class IPEDSource implements IIPEDSource {
 
         openSearcher();
 
-        LOGGER.info("Index opened"); //$NON-NLS-1$
+        LOGGER.info("Index opened");
     }
 
     protected void openSearcher() {
@@ -625,7 +625,7 @@ public class IPEDSource implements IIPEDSource {
         if (sleuthCase == null)
             return;
         try {
-            File sleuthFile = new File(sleuthCase.getDbDirPath() + "/" + SLEUTH_DB); //$NON-NLS-1$
+            File sleuthFile = new File(sleuthCase.getDbDirPath() + "/" + SLEUTH_DB);
             Map<Long, List<String>> imgPaths = sleuthCase.getImagePaths();
             for (Long id : imgPaths.keySet()) {
                 List<String> paths = imgPaths.get(id);
@@ -645,7 +645,7 @@ public class IPEDSource implements IIPEDSource {
                     sleuthCase.setImagePaths(id, newPaths);
             }
         } catch (Exception e) {
-            LOGGER.error("Error converting image references to relative paths"); //$NON-NLS-1$
+            LOGGER.error("Error converting image references to relative paths");
         }
     }
 
@@ -675,7 +675,7 @@ public class IPEDSource implements IIPEDSource {
                         File baseFile = sleuthFile;
                         while ((baseFile = baseFile.getParentFile()) != null) {
                             File file = new File(path);
-                            String relPath = ""; //$NON-NLS-1$
+                            String relPath = "";
                             do {
                                 relPath = File.separator + file.getName() + relPath;
                                 newPath = baseFile.getAbsolutePath() + relPath;

@@ -21,9 +21,9 @@ public class RegexTaskConfig extends AbstractTaskConfig<Pair<Boolean, List<iped.
 
     private static final long serialVersionUID = 2L;
 
-    private static final String CONFIG_FILE = "RegexConfig.txt"; //$NON-NLS-1$
-    private static final String ENABLE_PARAM = "enableRegexSearch"; //$NON-NLS-1$
-    private static final String FORMAT_MATCHES = "formatRegexMatches"; //$NON-NLS-1$
+    private static final String CONFIG_FILE = "RegexConfig.txt";
+    private static final String ENABLE_PARAM = "enableRegexSearch";
+    private static final String FORMAT_MATCHES = "formatRegexMatches";
 
     private boolean formatRegexMatches;
     private List<RegexEntry> regexList = new ArrayList<>();
@@ -78,16 +78,16 @@ public class RegexTaskConfig extends AbstractTaskConfig<Pair<Boolean, List<iped.
     }
 
     public static final String replace(String s) {
-        return s.replace("\\t", "\t") //$NON-NLS-1$ //$NON-NLS-2$
-                .replace("\\r", "\r") //$NON-NLS-1$ //$NON-NLS-2$
-                .replace("\\n", "\n") //$NON-NLS-1$ //$NON-NLS-2$
-                .replace("\\f", "\f") //$NON-NLS-1$ //$NON-NLS-2$
-                .replace("\\s", "[ \t\r\n\f]") //$NON-NLS-1$ //$NON-NLS-2$
-                .replace("\\S", "[^ \t\r\n\f]") //$NON-NLS-1$ //$NON-NLS-2$
-                .replace("\\d", "[0-9]") //$NON-NLS-1$ //$NON-NLS-2$
+        return s.replace("\\t", "\t")
+                .replace("\\r", "\r")
+                .replace("\\n", "\n")
+                .replace("\\f", "\f")
+                .replace("\\s", "[ \t\r\n\f]")
+                .replace("\\S", "[^ \t\r\n\f]")
+                .replace("\\d", "[0-9]")
                 .replace("\\D", "[^0-9]")
-                .replace("\\w", "[0-9a-zA-Z_]") //$NON-NLS-1$ //$NON-NLS-2$
-                .replace("\\W", "[^0-9a-zA-Z_]"); //$NON-NLS-1$ //$NON-NLS-2$
+                .replace("\\w", "[0-9a-zA-Z_]")
+                .replace("\\W", "[^0-9a-zA-Z_]");
     }
 
     private void replaceWordBoundaries(RegexEntry entry) {
@@ -126,9 +126,9 @@ public class RegexTaskConfig extends AbstractTaskConfig<Pair<Boolean, List<iped.
     public void processTaskConfig(Path resource) throws IOException {
 
         String content = Util.readUTF8Content(resource.toFile());
-        for (String line : content.split("\n")) { //$NON-NLS-1$
+        for (String line : content.split("\n")) {
             line = line.trim();
-            if (line.startsWith("#") || line.isEmpty()) //$NON-NLS-1$
+            if (line.startsWith("#") || line.isEmpty())
                 continue;
             else {
                 String[] values = line.split("=", 2);
@@ -141,7 +141,7 @@ public class RegexTaskConfig extends AbstractTaskConfig<Pair<Boolean, List<iped.
                     formatRegexMatches = Boolean.valueOf(values[1].trim());
                     continue;
                 }
-                String[] params = name.split(","); //$NON-NLS-1$
+                String[] params = name.split(",");
                 RegexEntry entry = new RegexEntry();
                 entry.regexName = params[0].trim();
                 entry.ignoreCase = params.length > 1 ? Boolean.valueOf(params[1].trim()) : true;

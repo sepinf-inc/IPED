@@ -104,13 +104,13 @@ public class ItemProducer extends Thread implements Closeable {
             for (File source : datasources) {
                 currSource = source;
                 if (Thread.interrupted()) {
-                    throw new InterruptedException(Thread.currentThread().getName() + " interrupted."); //$NON-NLS-1$
+                    throw new InterruptedException(Thread.currentThread().getName() + " interrupted.");
                 }
 
                 if (listOnly) {
-                    UIPropertyListenerProvider.getInstance().firePropertyChange("mensagem", 0, //$NON-NLS-1$
-                            Messages.getString("ItemProducer.Adding") + source.getAbsolutePath() + "'"); //$NON-NLS-1$ //$NON-NLS-2$
-                    LOGGER.info("Adding '{}'", source.getAbsolutePath()); //$NON-NLS-1$
+                    UIPropertyListenerProvider.getInstance().firePropertyChange("mensagem", 0,
+                            Messages.getString("ItemProducer.Adding") + source.getAbsolutePath() + "'");
+                    LOGGER.info("Adding '{}'", source.getAbsolutePath());
                 }
 
                 for (DataSourceReader srcReader : supportedReaders) {
@@ -143,7 +143,7 @@ public class ItemProducer extends Thread implements Closeable {
                 Manager.getInstance().addItemToQueue(evidence);
 
             } else {
-                LOGGER.info("Total items found: {}", caseData.getDiscoveredEvidences()); //$NON-NLS-1$
+                LOGGER.info("Total items found: {}", caseData.getDiscoveredEvidences());
             }
             UIPropertyListenerProvider.getInstance().firePropertyChange("discoverEnded", 0, 0);
 

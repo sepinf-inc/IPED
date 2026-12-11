@@ -52,7 +52,7 @@ public class Worker extends Thread {
 
     private static Logger LOGGER = LoggerFactory.getLogger(Worker.class);
 
-    private static String workerNamePrefix = "Worker-"; //$NON-NLS-1$
+    private static String workerNamePrefix = "Worker-";
 
     private static final long MIN_WAIT_TIME_TO_SEND_QUEUE_END = 1000;
     private static volatile long lastItemProcessingTime = 0;
@@ -92,7 +92,7 @@ public class Worker extends Thread {
     }
 
     public Worker(int k, CaseData caseData, IndexWriter writer, File output, Manager manager) throws Exception {
-        super(new ThreadGroup(workerNamePrefix + k), workerNamePrefix + k); // $NON-NLS-1$
+        super(new ThreadGroup(workerNamePrefix + k), workerNamePrefix + k);
         id = k;
         this.caseData = caseData;
         this.writer = writer;
@@ -102,7 +102,7 @@ public class Worker extends Thread {
         baseFilePath = output.getParentFile().getAbsolutePath();
 
         if (k == 0) {
-            LOGGER.info("Starting Tika"); //$NON-NLS-1$
+            LOGGER.info("Starting Tika");
         }
 
         TaskInstaller taskInstaller = new TaskInstaller();
@@ -187,7 +187,7 @@ public class Worker extends Thread {
 
         try {
 
-            LOGGER.debug("{} Processing {} ({} bytes)", getName(), evidence.getPath(), evidence.getLength()); //$NON-NLS-1$
+            LOGGER.debug("{} Processing {} ({} bytes)", getName(), evidence.getPath(), evidence.getLength());
 
             firstTask.processAndSendToNextTask(evidence);
 
@@ -197,8 +197,8 @@ public class Worker extends Thread {
                 if (t instanceof IPEDException)
                     exception = (IPEDException) t;
                 else {
-                    exception = new Exception(this.getName() + " Error while processing " + evidence.getPath() + " (" //$NON-NLS-1$ //$NON-NLS-2$
-                            + evidence.getLength() + "bytes)"); //$NON-NLS-1$
+                    exception = new Exception(this.getName() + " Error while processing " + evidence.getPath() + " ("
+                            + evidence.getLength() + "bytes)");
                     exception.initCause(t);
                 }
             }
@@ -248,7 +248,7 @@ public class Worker extends Thread {
     @Override
     public void run() {
 
-        LOGGER.info("{} started.", getName()); //$NON-NLS-1$
+        LOGGER.info("{} started.", getName());
 
         while (!this.isInterrupted() && exception == null) {
 
@@ -328,12 +328,12 @@ public class Worker extends Thread {
         }
 
         if (evidence == null) {
-            LOGGER.info("{} finished.", getName()); //$NON-NLS-1$
+            LOGGER.info("{} finished.", getName());
         } else {
             AbstractTask task = runningTask;
             if (task != null)
                 task.interrupted();
-            LOGGER.info("{} interrupted on {} ({} bytes)", getName(), evidence.getPath(), evidence.getLength()); //$NON-NLS-1$
+            LOGGER.info("{} interrupted on {} ({} bytes)", getName(), evidence.getPath(), evidence.getLength());
         }
         // no-op if finishTasks() already did it
         closeJep();

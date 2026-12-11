@@ -98,7 +98,7 @@ public class FragmentLargeBinaryTask extends BaseCarveTask {
     }
 
     private void addFragmentFile(IItem parentEvidence, long off, long len, int fragNum, TextCache textCache) {
-        String name = parentEvidence.getName() + "_" + fragNum; //$NON-NLS-1$
+        String name = parentEvidence.getName() + "_" + fragNum;
         Item fragFile = getOffsetFile(parentEvidence, off, len, name, parentEvidence.getMediaType());
         configureOffsetItem(parentEvidence, fragFile, off);
         fragFile.setExtension(parentEvidence.getExt());

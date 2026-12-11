@@ -14,7 +14,7 @@ public class AnalysisConfig extends AbstractPropertiesConfigurable {
 
     private static final long serialVersionUID = 1L;
 
-    public static final String CONFIG_FILE = "AnalysisConfig.txt"; //$NON-NLS-1$
+    public static final String CONFIG_FILE = "AnalysisConfig.txt";
 
     private boolean embedLibreOffice = true;
     private int searchThreads = 1;
@@ -49,7 +49,7 @@ public class AnalysisConfig extends AbstractPropertiesConfigurable {
         openImagesCacheWarmUpEnabled = properties.getBooleanProperty("openImagesCacheWarmUpEnabled", openImagesCacheWarmUpEnabled);
         openImagesCacheWarmUpThreads = properties.getIntProperty("openImagesCacheWarmUpThreads", openImagesCacheWarmUpThreads);
 
-        String value = properties.getProperty("openWithDoubleClick"); //$NON-NLS-1$
+        String value = properties.getProperty("openWithDoubleClick");
         if (value != null && !value.trim().isEmpty()) {
             value = value.trim();
             if (ExternalOpenEnum.ALWAYS.toString().equalsIgnoreCase(value))

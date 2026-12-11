@@ -68,7 +68,7 @@ public class ScriptValidatorService implements RegexValidatorService {
     private Invocable loadScript(ScriptEngineManager manager, File file)
             throws IOException, ScriptException, UnsupportedEncodingException, NoSuchMethodException {
 
-        try (InputStreamReader reader = new InputStreamReader(new FileInputStream(file), "UTF-8")) { //$NON-NLS-1$
+        try (InputStreamReader reader = new InputStreamReader(new FileInputStream(file), "UTF-8")) {
 
             String ext = file.getName().substring(file.getName().lastIndexOf('.') + 1);
             ScriptEngine engine = manager.getEngineByExtension(ext);

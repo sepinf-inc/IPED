@@ -71,7 +71,7 @@ public class AD1DataSourceReader extends DataSourceReader {
         rootItem.setHasChildren(true);
         rootItem.setLength(root.length());
         rootItem.setSumVolume(false);
-        rootItem.setHash(""); //$NON-NLS-1$
+        rootItem.setHash("");
         rootItem.setIdInDataSource("");
 
         Manager.getInstance().addItemToQueue(rootItem);

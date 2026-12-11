@@ -106,7 +106,7 @@ public class PythonTask extends AbstractTask {
     }
 
     private void setGlobalVar(Jep jep, String name, Object obj) throws JepException {
-        jep.set(name, obj); // $NON-NLS-1$
+        jep.set(name, obj);
         globals.add(name);
     }
 
@@ -233,8 +233,8 @@ public class PythonTask extends AbstractTask {
 
         if (isEnabled) {
             IPEDSearcher searcher = new IPEDSearcher(ipedCase);
-            setModuleVar(getJep(), moduleName, "ipedCase", ipedCase); //$NON-NLS-1$
-            setModuleVar(getJep(), moduleName, "searcher", searcher); //$NON-NLS-1$
+            setModuleVar(getJep(), moduleName, "ipedCase", ipedCase);
+            setModuleVar(getJep(), moduleName, "searcher", searcher);
 
             callPythonModuleFunction(getJep(), "finish");
         }

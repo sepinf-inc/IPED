@@ -135,7 +135,7 @@ public class HTMLReportTask extends AbstractTask {
     /**
      * Tag para registros sem marcador
      */
-    private static final String NO_LABEL_NAME = Messages.getString("HTMLReportTask.NoBookmarks"); //$NON-NLS-1$
+    private static final String NO_LABEL_NAME = Messages.getString("HTMLReportTask.NoBookmarks");
 
     /**
      * Mapa de marcadores para seus comentários
@@ -151,7 +151,7 @@ public class HTMLReportTask extends AbstractTask {
     /**
      * Nome da subpasta destino dos os arquivos do relatório.
      */
-    public static String reportSubFolderName = Messages.getString("HTMLReportTask.ReportSubFolder"); //$NON-NLS-1$
+    public static String reportSubFolderName = Messages.getString("HTMLReportTask.ReportSubFolder");
 
     /**
      * Subpasta com a maior parte dos arquivos HTML e arquivos auxiliares. Static
@@ -237,9 +237,9 @@ public class HTMLReportTask extends AbstractTask {
 
         if (!init.get()) {
             if (htmlReportConfig.isEnabled()) {
-                logger.info("Task enabled."); //$NON-NLS-1$
+                logger.info("Task enabled.");
             } else {
-                logger.info("Task disabled."); //$NON-NLS-1$
+                logger.info("Task disabled.");
                 init.set(true);
                 return;
             }
@@ -254,16 +254,16 @@ public class HTMLReportTask extends AbstractTask {
             if (args != null) {
                 File infoFile = args.getAsap();
                 if (infoFile != null) {
-                    logger.info("Processing case info file: " + infoFile.getAbsolutePath()); //$NON-NLS-1$
+                    logger.info("Processing case info file: " + infoFile.getAbsolutePath());
                     if (!infoFile.exists()) {
-                        throw new RuntimeException("File not found: " + infoFile.getAbsolutePath()); //$NON-NLS-1$
+                        throw new RuntimeException("File not found: " + infoFile.getAbsolutePath());
                     }
                     try {
-                        if (infoFile.getName().endsWith(".asap")) //$NON-NLS-1$
+                        if (infoFile.getName().endsWith(".asap"))
                             info.readAsapInfoFile(infoFile);
-                        else if (infoFile.getName().endsWith(".json")) //$NON-NLS-1$
+                        else if (infoFile.getName().endsWith(".json"))
                             info.readJsonInfoFile(infoFile);
-                        else if (infoFile.getName().endsWith(".report")) { //$NON-NLS-1$
+                        else if (infoFile.getName().endsWith(".report")) {
                             ReportInfo ri = ReportInfo.readReportInfoFile(infoFile);
                             ri.reportHeader = info.reportHeader;
                             info = ri;
@@ -272,7 +272,7 @@ public class HTMLReportTask extends AbstractTask {
                     } catch (Exception e) {
                         e.printStackTrace();
                         init.set(true);
-                        throw new RuntimeException("Error loading case info file: " + infoFile.getAbsolutePath()); //$NON-NLS-1$
+                        throw new RuntimeException("Error loading case info file: " + infoFile.getAbsolutePath());
                     }
                 }
             }
@@ -295,34 +295,34 @@ public class HTMLReportTask extends AbstractTask {
 
         if (isEnabled() && caseData.containsReport() && info != null) {
 
-            String reportRoot = Messages.getString("HTMLReportTask.ReportFileName"); //$NON-NLS-1$
+            String reportRoot = Messages.getString("HTMLReportTask.ReportFileName");
             if (new File(reportSubFolder.getParentFile(), reportRoot).exists()) {
-                logger.error("Html report already exists, report update not implemented yet!"); //$NON-NLS-1$
+                logger.error("Html report already exists, report update not implemented yet!");
                 return;
             }
 
-            UIPropertyListenerProvider.getInstance().firePropertyChange("mensagem", "", //$NON-NLS-1$ //$NON-NLS-2$
-                    Messages.getString("HTMLReportTask.MakingHtmlReport")); //$NON-NLS-1$
+            UIPropertyListenerProvider.getInstance().firePropertyChange("mensagem", "",
+                    Messages.getString("HTMLReportTask.MakingHtmlReport"));
 
             // Pasta com arquivos HTML formatado que são utilizados como entrada.
             String codePath = Configuration.getInstance().appRoot;
-            String reportRootModel = "relatorio.htm"; //$NON-NLS-1$
-            File templatesFolder = new File(new File(codePath), "htmlreport"); //$NON-NLS-1$
+            String reportRootModel = "relatorio.htm";
+            File templatesFolder = new File(new File(codePath), "htmlreport");
             if (!new File(templatesFolder, reportRootModel).exists()) {
                 LocaleConfig localeConf = ConfigurationManager.get().findObject(LocaleConfig.class);
-                templatesFolder = new File(new File(codePath), "htmlreport/" + localeConf.getLocale().toLanguageTag()); //$NON-NLS-1$
+                templatesFolder = new File(new File(codePath), "htmlreport/" + localeConf.getLocale().toLanguageTag());
             }
 
             logger.info("Selected report properties: " + selectedProperties.toString());
-            logger.info("Report folder: " + reportSubFolder.getAbsolutePath()); //$NON-NLS-1$
-            logger.info("Template folder: " + templatesFolder.getAbsolutePath()); //$NON-NLS-1$
+            logger.info("Report folder: " + reportSubFolder.getAbsolutePath());
+            logger.info("Template folder: " + templatesFolder.getAbsolutePath());
             if (!templatesFolder.exists()) {
-                throw new FileNotFoundException("Template folder not found!"); //$NON-NLS-1$
+                throw new FileNotFoundException("Template folder not found!");
             }
 
-            File templateSubFolder = new File(templatesFolder, "modelos"); //$NON-NLS-1$
+            File templateSubFolder = new File(templatesFolder, "modelos");
             if (!templateSubFolder.exists())
-                templateSubFolder = new File(templatesFolder, "templates"); //$NON-NLS-1$
+                templateSubFolder = new File(templatesFolder, "templates");
 
             long t = System.currentTimeMillis();
 
@@ -337,28 +337,28 @@ public class HTMLReportTask extends AbstractTask {
             if (!entriesByLabel.isEmpty() && !entriesNoLabel.isEmpty())
                 entriesByLabel.put(NO_LABEL_NAME, entriesNoLabel);
 
-            modeloPerito = EncodedFile.readFile(new File(templateSubFolder, "perito.html"), StandardCharsets.UTF_8).content; //$NON-NLS-1$//$NON-NLS-2$
+            modeloPerito = EncodedFile.readFile(new File(templateSubFolder, "perito.html"), StandardCharsets.UTF_8).content;
             processBookmarks(templateSubFolder);
             if (htmlReportConfig.isThumbsPageEnabled() && !imageThumbsByLabel.isEmpty()) {
                 createThumbsPage();
             }
-            processCaseInfo(new File(templatesFolder, "caseinformation.htm"), //$NON-NLS-1$
-                    new File(reportSubFolder, "caseinformation.htm")); //$NON-NLS-1$
-            processContents(new File(templatesFolder, "contents.htm"), new File(reportSubFolder, "contents.htm")); //$NON-NLS-1$ //$NON-NLS-2$
+            processCaseInfo(new File(templatesFolder, "caseinformation.htm"),
+                    new File(reportSubFolder, "caseinformation.htm"));
+            processContents(new File(templatesFolder, "contents.htm"), new File(reportSubFolder, "contents.htm"));
 
             File reportRootModelFile = new File(templatesFolder, reportRootModel);
             if (!reportRootModelFile.exists())
-                reportRootModelFile = new File(templatesFolder, "report.htm"); //$NON-NLS-1$
+                reportRootModelFile = new File(templatesFolder, "report.htm");
             Files.copy(reportRootModelFile.toPath(), new File(reportSubFolder.getParentFile(), reportRoot).toPath());
 
-            File help = new File(templatesFolder, "ajuda.htm"); //$NON-NLS-1$
+            File help = new File(templatesFolder, "ajuda.htm");
             if (help.exists())
                 copyFile(help, reportSubFolder);
 
-            copyFiles(new File(templatesFolder, "res"), new File(reportSubFolder, "res")); //$NON-NLS-1$ //$NON-NLS-2$
+            copyFiles(new File(templatesFolder, "res"), new File(reportSubFolder, "res"));
 
             t = (System.currentTimeMillis() - t + 500) / 1000;
-            logger.info("Report creation time (seconds): " + t); //$NON-NLS-1$
+            logger.info("Report creation time (seconds): " + t);
 
             externalImageConverter.close();
         }
@@ -406,7 +406,7 @@ public class HTMLReportTask extends AbstractTask {
                 .collect(Collectors.toSet());
         reg.category = categories.stream().collect(Collectors.joining(" | "));
 
-        String[] labels = new String[] { "" }; //$NON-NLS-1$
+        String[] labels = new String[] { "" };
         if (!evidence.getLabels().isEmpty())
             labels = evidence.getLabels().toArray(new String[0]);
         synchronized (init) {
@@ -478,19 +478,19 @@ public class HTMLReportTask extends AbstractTask {
     }
 
     private void processCaseInfo(File src, File target) throws Exception {
-        EncodedFile arq = EncodedFile.readFile(src, StandardCharsets.UTF_8); //$NON-NLS-1$
-        replace(arq.content, "%REPORT%", info.reportNumber); //$NON-NLS-1$
-        replace(arq.content, "%REPORT_DATE%", info.reportDate); //$NON-NLS-1$
-        replace(arq.content, "%EXAMINERS%", formatPeritos()); //$NON-NLS-1$
-        replace(arq.content, "%HEADER%", info.reportHeader); //$NON-NLS-1$
-        replace(arq.content, "%TITLE%", info.reportTitle); //$NON-NLS-1$
-        replace(arq.content, "%INVESTIGATION%", info.caseNumber); //$NON-NLS-1$
-        replace(arq.content, "%REQUEST_DOC%", info.requestForm); //$NON-NLS-1$
-        replace(arq.content, "%REQUEST_DATE%", info.requestDate); //$NON-NLS-1$
-        replace(arq.content, "%REQUESTER%", info.requester); //$NON-NLS-1$
-        replace(arq.content, "%RECORD%", info.labCaseNumber); //$NON-NLS-1$
-        replace(arq.content, "%RECORD_DATE%", info.labCaseDate); //$NON-NLS-1$
-        replace(arq.content, "%EVIDENCE%", info.getEvidenceDescHtml()); //$NON-NLS-1$
+        EncodedFile arq = EncodedFile.readFile(src, StandardCharsets.UTF_8);
+        replace(arq.content, "%REPORT%", info.reportNumber);
+        replace(arq.content, "%REPORT_DATE%", info.reportDate);
+        replace(arq.content, "%EXAMINERS%", formatPeritos());
+        replace(arq.content, "%HEADER%", info.reportHeader);
+        replace(arq.content, "%TITLE%", info.reportTitle);
+        replace(arq.content, "%INVESTIGATION%", info.caseNumber);
+        replace(arq.content, "%REQUEST_DOC%", info.requestForm);
+        replace(arq.content, "%REQUEST_DATE%", info.requestDate);
+        replace(arq.content, "%REQUESTER%", info.requester);
+        replace(arq.content, "%RECORD%", info.labCaseNumber);
+        replace(arq.content, "%RECORD_DATE%", info.labCaseDate);
+        replace(arq.content, "%EVIDENCE%", info.getEvidenceDescHtml());
         arq.file = target;
         arq.write();
     }
@@ -499,14 +499,14 @@ public class HTMLReportTask extends AbstractTask {
         StringBuilder ret = new StringBuilder();
         for (int i = 0; i < info.examiners.size(); i++) {
             if (i > 0) {
-                ret.append("<br><br>\n"); //$NON-NLS-1$
+                ret.append("<br><br>\n");
             }
             StringBuilder s = new StringBuilder();
             s.append(modeloPerito);
-            replace(s, "%EXAMINER%", info.examiners.get(i)); //$NON-NLS-1$
+            replace(s, "%EXAMINER%", info.examiners.get(i));
             // replace(s, "%CLASSE%", info.classe.size() > i ?
-            // formatClass(info.classe.get(i)) : ""); //$NON-NLS-2$
-            replace(s, "%EXAMINER_ID%", info.examinersID.size() > i ? info.examinersID.get(i) : ""); //$NON-NLS-1$//$NON-NLS-2$
+            // formatClass(info.classe.get(i)) : "");
+            replace(s, "%EXAMINER_ID%", info.examinersID.size() > i ? info.examinersID.get(i) : "");
             ret.append(s);
         }
         return ret.toString();
@@ -516,9 +516,9 @@ public class HTMLReportTask extends AbstractTask {
         if (str != null && str.length() == 1) {
             char c = str.charAt(0);
             if (c >= '1' && c <= '3') {
-                str = c + "a Classe"; //$NON-NLS-1$
+                str = c + "a Classe";
             } else if (Character.toUpperCase(c) == 'E') {
-                str = "Classe Especial"; //$NON-NLS-1$
+                str = "Classe Especial";
             }
         }
         return str;
@@ -529,41 +529,41 @@ public class HTMLReportTask extends AbstractTask {
 
         int idx = 1;
         if (!entriesByLabel.isEmpty()) {
-            sb.append("<p>\n"); //$NON-NLS-1$
-            sb.append("\t<span class=\"SmallText1\">" + Messages.getString("HTMLReportTask.Bookmarks") + "</span>\n"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+            sb.append("<p>\n");
+            sb.append("\t<span class=\"SmallText1\">" + Messages.getString("HTMLReportTask.Bookmarks") + "</span>\n");
             for (String marcador : entriesByLabel.keySet()) {
-                sb.append("\t\t<br />&nbsp;&nbsp;&nbsp;&nbsp;<a href=\"arq"); //$NON-NLS-1$
-                sb.append(String.format("%06d", idx)); //$NON-NLS-1$
-                sb.append("(1).html\" target=\"ReportPage\" class=\"MenuText\">"); //$NON-NLS-1$
+                sb.append("\t\t<br />&nbsp;&nbsp;&nbsp;&nbsp;<a href=\"arq");
+                sb.append(String.format("%06d", idx));
+                sb.append("(1).html\" target=\"ReportPage\" class=\"MenuText\">");
                 sb.append(marcador);
-                sb.append("</a>\n"); //$NON-NLS-1$
+                sb.append("</a>\n");
                 idx++;
             }
-            sb.append("</p>\n"); //$NON-NLS-1$
+            sb.append("</p>\n");
         }
 
         if (htmlReportConfig.isCategoriesListEnabled() && !entriesByCategory.isEmpty()) {
-            sb.append("<p>\n"); //$NON-NLS-1$
-            sb.append("\t<span class=\"SmallText1\">" + Messages.getString("HTMLReportTask.Categories") + "</span>\n"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+            sb.append("<p>\n");
+            sb.append("\t<span class=\"SmallText1\">" + Messages.getString("HTMLReportTask.Categories") + "</span>\n");
             for (String categoria : entriesByCategory.keySet()) {
-                sb.append("\t\t<br />&nbsp;&nbsp;&nbsp;&nbsp;<a href=\"arq"); //$NON-NLS-1$
-                sb.append(String.format("%06d", idx)); //$NON-NLS-1$
-                sb.append("(1).html\" target=\"ReportPage\" class=\"MenuText\">"); //$NON-NLS-1$
+                sb.append("\t\t<br />&nbsp;&nbsp;&nbsp;&nbsp;<a href=\"arq");
+                sb.append(String.format("%06d", idx));
+                sb.append("(1).html\" target=\"ReportPage\" class=\"MenuText\">");
                 sb.append(categoria);
-                sb.append("</a>\n"); //$NON-NLS-1$
+                sb.append("</a>\n");
                 idx++;
             }
-            sb.append("</p>"); //$NON-NLS-1$
+            sb.append("</p>");
         }
 
         if (htmlReportConfig.isThumbsPageEnabled() && !imageThumbsByLabel.isEmpty()) {
-            sb.append("<p>\n"); //$NON-NLS-1$
-            sb.append("<b><a href=\"thumbs_001.htm\" class=\"SmallText2\" target=\"ReportPage\">"); //$NON-NLS-1$
-            sb.append(Messages.getString("HTMLReportTask.GalleryLink") + "</a></b></p>\n"); //$NON-NLS-1$ //$NON-NLS-2$
+            sb.append("<p>\n");
+            sb.append("<b><a href=\"thumbs_001.htm\" class=\"SmallText2\" target=\"ReportPage\">");
+            sb.append(Messages.getString("HTMLReportTask.GalleryLink") + "</a></b></p>\n");
         }
 
-        EncodedFile arq = EncodedFile.readFile(src, StandardCharsets.UTF_8); //$NON-NLS-1$
-        replace(arq.content, "%BOOKMARKS%", sb.toString()); //$NON-NLS-1$
+        EncodedFile arq = EncodedFile.readFile(src, StandardCharsets.UTF_8);
+        replace(arq.content, "%BOOKMARKS%", sb.toString());
 
         arq.file = target;
         arq.write();
@@ -571,12 +571,12 @@ public class HTMLReportTask extends AbstractTask {
 
     private void processBookmarks(File templatesFolder) throws Exception {
         sortRegs();
-        StringBuilder modelo = EncodedFile.readFile(new File(templatesFolder, "arq.html"), StandardCharsets.UTF_8).content; //$NON-NLS-1$//$NON-NLS-2$
-        replace(modelo, "%THUMBSIZE%", String.valueOf(htmlReportConfig.getThumbSize())); //$NON-NLS-1$
-        StringBuilder item = EncodedFile.readFile(new File(templatesFolder, "item.html"), StandardCharsets.UTF_8).content; //$NON-NLS-1$//$NON-NLS-2$
+        StringBuilder modelo = EncodedFile.readFile(new File(templatesFolder, "arq.html"), StandardCharsets.UTF_8).content;
+        replace(modelo, "%THUMBSIZE%", String.valueOf(htmlReportConfig.getThumbSize()));
+        StringBuilder item = EncodedFile.readFile(new File(templatesFolder, "item.html"), StandardCharsets.UTF_8).content;
         int idx = 1;
         for (String marcador : entriesByLabel.keySet()) {
-            String id = String.format("arq%06d", idx); //$NON-NLS-1$
+            String id = String.format("arq%06d", idx);
             List<ReportEntry> regs = entriesByLabel.get(marcador);
             processaBookmark(marcador, id, modelo, item, true, regs);
             idx++;
@@ -590,7 +590,7 @@ public class HTMLReportTask extends AbstractTask {
         }
         if (htmlReportConfig.isCategoriesListEnabled()) {
             for (String categoria : entriesByCategory.keySet()) {
-                String id = String.format("arq%06d", idx); //$NON-NLS-1$
+                String id = String.format("arq%06d", idx);
                 List<ReportEntry> regs = entriesByCategory.get(categoria);
                 processaBookmark(categoria, id, modelo, item, false, regs);
                 idx++;
@@ -659,8 +659,8 @@ public class HTMLReportTask extends AbstractTask {
             final int idx = i;
             (threads[i] = new Thread() {
                 public void run() {
-                    DateFormat dateFormat = new SimpleDateFormat(Messages.getString("HTMLReportTask.Dateformat")); //$NON-NLS-1$
-                    NumberFormat longFormat = LocalizedFormat.getDecimalInstance("#,##0"); //$NON-NLS-1$
+                    DateFormat dateFormat = new SimpleDateFormat(Messages.getString("HTMLReportTask.Dateformat"));
+                    NumberFormat longFormat = LocalizedFormat.getDecimalInstance("#,##0");
                     for (int page = 1; page <= numPages; page++) {
                         if (page % numThreads != idx)
                             continue;
@@ -686,7 +686,7 @@ public class HTMLReportTask extends AbstractTask {
     }
 
     private String getPageId(String id, int page) {
-        return id + "(" + page + ").html"; //$NON-NLS-1$ //$NON-NLS-2$
+        return id + "(" + page + ").html";
     }
 
     private void createBookmarkPage(DateFormat dateFormat, NumberFormat longFormat, String name, String id,
@@ -742,22 +742,22 @@ public class HTMLReportTask extends AbstractTask {
             if (reg.isImage && htmlReportConfig.isImageThumbsEnabled() && reg.hash != null) {
                 File thumbFile = getImageThumbFile(reg.hash);
                 if (thumbFile.exists() && thumbFile.length() > 0) {
-                    it.append("<table width=\"100%\"><tr><td>"); //$NON-NLS-1$
+                    it.append("<table width=\"100%\"><tr><td>");
 
                     StringBuilder img = new StringBuilder();
                     if (reg.export != null) {
-                        img.append("<a href=\""); //$NON-NLS-1$
-                        img.append("../").append(reg.export); //$NON-NLS-1$
-                        img.append("\">"); //$NON-NLS-1$
+                        img.append("<a href=\"");
+                        img.append("../").append(reg.export);
+                        img.append("\">");
                     }
-                    img.append("<img src=\""); //$NON-NLS-1$
+                    img.append("<img src=\"");
                     img.append(getRelativePath(thumbFile, reportSubFolder));
-                    img.append("\" class=\"thumb\" />"); //$NON-NLS-1$
+                    img.append("\" class=\"thumb\" />");
                     if (reg.export != null) {
-                        img.append("</a>"); //$NON-NLS-1$
+                        img.append("</a>");
                     }
                     it.append(img);
-                    it.append("</td></tr></table>\n"); //$NON-NLS-1$
+                    it.append("</td></tr></table>\n");
                     if (isLabel || entriesByLabel.isEmpty()) {
                         reg.img = img.toString();
                     }
@@ -768,30 +768,30 @@ public class HTMLReportTask extends AbstractTask {
                 if (stripeFile.exists()) {
                     Dimension dim = ImageUtil.getImageFileDimension(stripeFile);
                     it.append(
-                            "<div class=\"row\"><span class=\"bkmkColLeft bkmkValue labelBorderless clrBkgrnd\" width=\"100%\" border=\"1\">" //$NON-NLS-1$
-                                    + Messages.getString("HTMLReportTask.VideoThumbs") //$NON-NLS-1$
-                                    + "</span><span class=\"bkmkColRight bkmkValue\"><a href=\""); //$NON-NLS-1$
+                            "<div class=\"row\"><span class=\"bkmkColLeft bkmkValue labelBorderless clrBkgrnd\" width=\"100%\" border=\"1\">"
+                                    + Messages.getString("HTMLReportTask.VideoThumbs")
+                                    + "</span><span class=\"bkmkColRight bkmkValue\"><a href=\"");
                     it.append(getRelativePath(videoThumbsFile, reportSubFolder));
-                    it.append("\"><img src=\""); //$NON-NLS-1$
-                    it.append(getRelativePath(stripeFile, reportSubFolder)).append("\""); //$NON-NLS-1$
+                    it.append("\"><img src=\"");
+                    it.append(getRelativePath(stripeFile, reportSubFolder)).append("\"");
                     if (dim != null) {
-                        it.append(" width=\"").append(dim.width).append("\""); //$NON-NLS-1$ //$NON-NLS-2$
-                        it.append(" height=\"").append(dim.height).append("\""); //$NON-NLS-1$ //$NON-NLS-2$
+                        it.append(" width=\"").append(dim.width).append("\"");
+                        it.append(" height=\"").append(dim.height).append("\"");
                     }
-                    it.append(">"); //$NON-NLS-1$
-                    it.append("</a></span></div><div class=\"row\">&nbsp;</div>\n"); //$NON-NLS-1$
+                    it.append(">");
+                    it.append("</a></span></div><div class=\"row\">&nbsp;</div>\n");
                 }
             } else if (!reg.isVideo && reg.hash != null) {
                 File view = Util.findFileFromHash(new File(this.output, PreviewConstants.VIEW_FOLDER_NAME), reg.hash);
                 if (view != null) {
                     it.append(
-                            "<div class=\"row\"><span class=\"bkmkColLeft bkmkValue labelBorderless clrBkgrnd\" width=\"100%\" border=\"1\">" //$NON-NLS-1$
-                                    + Messages.getString("HTMLReportTask.PreviewReport") //$NON-NLS-1$
-                                    + "</span><span class=\"bkmkColRight bkmkValue\"><a href=\""); //$NON-NLS-1$
+                            "<div class=\"row\"><span class=\"bkmkColLeft bkmkValue labelBorderless clrBkgrnd\" width=\"100%\" border=\"1\">"
+                                    + Messages.getString("HTMLReportTask.PreviewReport")
+                                    + "</span><span class=\"bkmkColRight bkmkValue\"><a href=\"");
                     it.append(getRelativePath(view, reportSubFolder));
-                    it.append("\">"); //$NON-NLS-1$
+                    it.append("\">");
                     it.append(view.getName());
-                    it.append("</a></span></div>\n"); //$NON-NLS-1$
+                    it.append("</a></span></div>\n");
                 }
             }
 
@@ -799,35 +799,35 @@ public class HTMLReportTask extends AbstractTask {
         }
 
         StringBuilder p = new StringBuilder();
-        p.append("<table width=\"100%\">\n"); //$NON-NLS-1$
+        p.append("<table width=\"100%\">\n");
         p.append("<tr><td>" + Messages.getString("HTMLReportTask.Page") + " %PAG%" + " "
                 + Messages.getString("HTMLReportTask.of") + " " + "%TOTPAG%</td>");
-        replace(p, "%PAG%", String.valueOf(pag)); //$NON-NLS-1$
-        replace(p, "%TOTPAG%", String.valueOf(totPags)); //$NON-NLS-1$
+        replace(p, "%PAG%", String.valueOf(pag));
+        replace(p, "%TOTPAG%", String.valueOf(totPags));
         if (totPags > 1) {
             if (pag > 1) {
-                p.append("<td><a href=\"").append(getPageId(id, 1)) //$NON-NLS-1$
-                        .append("\">&lt;&lt;&lt;&lt;" + Messages.getString("HTMLReportTask.FirstPage") + "</a></td>\n"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-                p.append("<td><a href=\"").append(getPageId(id, pag - 1)) //$NON-NLS-1$
-                        .append("\">&lt;&lt;" + Messages.getString("HTMLReportTask.PrevPage") + "</a></td>\n"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+                p.append("<td><a href=\"").append(getPageId(id, 1))
+                        .append("\">&lt;&lt;&lt;&lt;" + Messages.getString("HTMLReportTask.FirstPage") + "</a></td>\n");
+                p.append("<td><a href=\"").append(getPageId(id, pag - 1))
+                        .append("\">&lt;&lt;" + Messages.getString("HTMLReportTask.PrevPage") + "</a></td>\n");
             }
             if (pag < totPags) {
-                p.append("<td><a href=\"").append(getPageId(id, pag + 1)) //$NON-NLS-1$
-                        .append("\">" + Messages.getString("HTMLReportTask.NextPage") + "&gt;&gt;</a></td>\n"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-                p.append("<td><a href=\"").append(getPageId(id, totPags)) //$NON-NLS-1$
-                        .append("\">" + Messages.getString("HTMLReportTask.LastPage") + "&gt;&gt;&gt;&gt;</a></td>\n"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+                p.append("<td><a href=\"").append(getPageId(id, pag + 1))
+                        .append("\">" + Messages.getString("HTMLReportTask.NextPage") + "&gt;&gt;</a></td>\n");
+                p.append("<td><a href=\"").append(getPageId(id, totPags))
+                        .append("\">" + Messages.getString("HTMLReportTask.LastPage") + "&gt;&gt;&gt;&gt;</a></td>\n");
             }
         }
-        p.append("</tr></table>\n"); //$NON-NLS-1$
+        p.append("</tr></table>\n");
 
-        replace(sb, "%CATEGORY%", (isLabel ? Messages.getString("HTMLReportTask.Bookmark") //$NON-NLS-1$ //$NON-NLS-2$
-                : Messages.getString("HTMLReportTask.Category")) + ": " + name); //$NON-NLS-1$ //$NON-NLS-2$
-        replace(sb, "%COMMENTS%", getComments(name)); //$NON-NLS-1$
-        replace(sb, "%TOTALCOUNT%", String.valueOf(totRegs)); //$NON-NLS-1$
-        replace(sb, "%ITEMS%", items.toString()); //$NON-NLS-1$
-        replace(sb, "%PAGS%", p.toString()); //$NON-NLS-1$
+        replace(sb, "%CATEGORY%", (isLabel ? Messages.getString("HTMLReportTask.Bookmark")
+                : Messages.getString("HTMLReportTask.Category")) + ": " + name);
+        replace(sb, "%COMMENTS%", getComments(name));
+        replace(sb, "%TOTALCOUNT%", String.valueOf(totRegs));
+        replace(sb, "%ITEMS%", items.toString());
+        replace(sb, "%PAGS%", p.toString());
 
-        EncodedFile ef = new EncodedFile(sb, Charset.forName("utf-8"), arq); //$NON-NLS-1$
+        EncodedFile ef = new EncodedFile(sb, Charset.forName("utf-8"), arq);
         ef.write();
     }
 
@@ -847,7 +847,7 @@ public class HTMLReportTask extends AbstractTask {
     private String getComments(String bookmark) {
         String comments = labelcomments.get(bookmark);
         if (comments == null || comments.trim().isEmpty())
-            comments = "-"; //$NON-NLS-1$
+            comments = "-";
         return comments;
     }
 
@@ -891,7 +891,7 @@ public class HTMLReportTask extends AbstractTask {
                 return;
             }
             BufferedImage img = null;
-            if (extractThumb && ImageThumbTask.isJpeg(evidence)) { // $NON-NLS-1$
+            if (extractThumb && ImageThumbTask.isJpeg(evidence)) {
                 BufferedInputStream stream = evidence.getBufferedInputStream();
                 try {
                     img = ImageMetadataUtil.getThumb(stream);
@@ -917,7 +917,7 @@ public class HTMLReportTask extends AbstractTask {
                     img = resizeThumb(img);
                 }
                 img = ImageUtil.getCenteredImage(img, thumbSize, thumbSize);
-                ImageIO.write(img, "jpeg", thumbFile); //$NON-NLS-1$
+                ImageIO.write(img, "jpeg", thumbFile);
             }
         } catch (Exception e) {
             e.printStackTrace();
@@ -941,7 +941,7 @@ public class HTMLReportTask extends AbstractTask {
             String comment = (String) read[1];
             int nRows = 1;
             int nCols = 1;
-            if (comment != null && comment.startsWith("Frames")) { //$NON-NLS-1$
+            if (comment != null && comment.startsWith("Frames")) {
                 int p1 = comment.indexOf('=');
                 int p2 = comment.indexOf('x');
                 if (p1 > 0 && p2 > 0) {
@@ -982,7 +982,7 @@ public class HTMLReportTask extends AbstractTask {
             }
             g2.dispose();
 
-            ImageIO.write(stripe, "jpeg", out); //$NON-NLS-1$
+            ImageIO.write(stripe, "jpeg", out);
         } catch (Exception e) {
             e.printStackTrace();
         }
@@ -1005,7 +1005,7 @@ public class HTMLReportTask extends AbstractTask {
     private static void replace(StringBuilder sb, String a, String b) {
         int pos = 0;
         while ((pos = sb.indexOf(a, pos)) >= 0) {
-            String rep = b == null ? "-" : b; //$NON-NLS-1$
+            String rep = b == null ? "-" : b;
             sb.replace(pos, pos + a.length(), rep);
             pos += rep.length();
         }
@@ -1020,11 +1020,11 @@ public class HTMLReportTask extends AbstractTask {
     }
 
     private static String formatDate(Date date, DateFormat dateFormat) {
-        return date == null ? "-" : dateFormat.format(date); //$NON-NLS-1$
+        return date == null ? "-" : dateFormat.format(date);
     }
 
     private static String formatNumber(Long val, NumberFormat longFormat) {
-        return val == null ? "-" : longFormat.format(val); //$NON-NLS-1$
+        return val == null ? "-" : longFormat.format(val);
     }
 
     /**
@@ -1050,7 +1050,7 @@ public class HTMLReportTask extends AbstractTask {
             for (String s : l) {
                 n++;
                 sb.append(s);
-                sb.append("\n"); //$NON-NLS-1$
+                sb.append("\n");
                 if (n >= thumbsPerPage) {
                     addPageControl(page, np, sb);
                     writeThumbsPage(sb, new File(reportSubFolder, pageName(page)));
@@ -1075,49 +1075,49 @@ public class HTMLReportTask extends AbstractTask {
                 .append(" ").append(Messages.getString("HTMLReportTask.of")).append(" ").append(np).append("</td>");
 
         if (page > 1) {
-            sp.append("<td><a href=\"").append(pageName(1)) //$NON-NLS-1$
-                    .append("\">&lt;&lt;&lt;&lt;" + Messages.getString("HTMLReportTask.FirstPage") + "</a></td>\n"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-            sp.append("<td><a href=\"").append(pageName(page - 1)) //$NON-NLS-1$
-                    .append("\">&lt;&lt;" + Messages.getString("HTMLReportTask.PrevPage") + "</a></td>\n"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+            sp.append("<td><a href=\"").append(pageName(1))
+                    .append("\">&lt;&lt;&lt;&lt;" + Messages.getString("HTMLReportTask.FirstPage") + "</a></td>\n");
+            sp.append("<td><a href=\"").append(pageName(page - 1))
+                    .append("\">&lt;&lt;" + Messages.getString("HTMLReportTask.PrevPage") + "</a></td>\n");
         }
         if (page < np) {
-            sp.append("<td><a href=\"").append(pageName(page + 1)) //$NON-NLS-1$
-                    .append("\">" + Messages.getString("HTMLReportTask.NextPage") + "&gt;&gt;</a></td>\n"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-            sp.append("<td><a href=\"").append(pageName(np)) //$NON-NLS-1$
-                    .append("\">" + Messages.getString("HTMLReportTask.LastPage") + "&gt;&gt;&gt;&gt;</a></td>\n"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+            sp.append("<td><a href=\"").append(pageName(page + 1))
+                    .append("\">" + Messages.getString("HTMLReportTask.NextPage") + "&gt;&gt;</a></td>\n");
+            sp.append("<td><a href=\"").append(pageName(np))
+                    .append("\">" + Messages.getString("HTMLReportTask.LastPage") + "&gt;&gt;&gt;&gt;</a></td>\n");
         }
 
-        sp.append("</tr></table>\n"); //$NON-NLS-1$
+        sp.append("</tr></table>\n");
 
         sb.insert(0, sp.toString());
         sb.append(sp.toString());
     }
 
     private String pageName(int page) {
-        return "thumbs_" + (page / 100) + "" + (page % 100 / 10) + "" + page % 10 + ".htm"; //$NON-NLS-1$//$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$
+        return "thumbs_" + (page / 100) + "" + (page % 100 / 10) + "" + page % 10 + ".htm";
     }
 
     private void addBookmarkTitle(StringBuilder sb, String bookmark, int size, boolean isLabel) {
-        sb.append("<table width=\"100%\"><tr><th class=\"columnHead\" colspan=\"1\" style=\"font-size:16px\">"); //$NON-NLS-1$
+        sb.append("<table width=\"100%\"><tr><th class=\"columnHead\" colspan=\"1\" style=\"font-size:16px\">");
         if (isLabel) {
-            sb.append(Messages.getString("HTMLReportTask.Bookmark") + ": "); //$NON-NLS-1$ //$NON-NLS-2$
+            sb.append(Messages.getString("HTMLReportTask.Bookmark") + ": ");
         } else {
-            sb.append(Messages.getString("HTMLReportTask.Category") + ": "); //$NON-NLS-1$ //$NON-NLS-2$
+            sb.append(Messages.getString("HTMLReportTask.Category") + ": ");
         }
         sb.append(bookmark);
-        sb.append("</th></tr><tr><td class=\"clrBkgrnd\"><span style=\"font-weight:bold\">" //$NON-NLS-1$
-                + Messages.getString("HTMLReportTask.FileCount") + ": </span>"); //$NON-NLS-1$ //$NON-NLS-2$
+        sb.append("</th></tr><tr><td class=\"clrBkgrnd\"><span style=\"font-weight:bold\">"
+                + Messages.getString("HTMLReportTask.FileCount") + ": </span>");
         sb.append(size);
-        sb.append("</td></tr></table>"); //$NON-NLS-1$
+        sb.append("</td></tr></table>");
     }
 
     private void writeThumbsPage(StringBuilder sb, File f) {
-        String header = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><html xmlns=\"http://www.w3.org/1999/xhtml\"><head><meta http-equiv=\"Content-Type\" content=\"text/html; charset=UTF-8\"/><link rel=\"stylesheet\" type=\"text/css\" href=\"res/common.css\"/><link rel=\"stylesheet\" type=\"text/css\" href=\"res/bookmarks.css\"/><title>" //$NON-NLS-1$
-                + Messages.getString("HTMLReportTask.GalleryTitle") //$NON-NLS-1$
-                + "</title><style>\n.thumb {width:auto; height:auto; max-width:112px; max-height:112px;}\n</style></head><body>\n<p><img border=\"0\" src=\"res/header.gif\"/>\n\n"; //$NON-NLS-1$
+        String header = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><html xmlns=\"http://www.w3.org/1999/xhtml\"><head><meta http-equiv=\"Content-Type\" content=\"text/html; charset=UTF-8\"/><link rel=\"stylesheet\" type=\"text/css\" href=\"res/common.css\"/><link rel=\"stylesheet\" type=\"text/css\" href=\"res/bookmarks.css\"/><title>"
+                + Messages.getString("HTMLReportTask.GalleryTitle")
+                + "</title><style>\n.thumb {width:auto; height:auto; max-width:112px; max-height:112px;}\n</style></head><body>\n<p><img border=\"0\" src=\"res/header.gif\"/>\n\n";
         sb.insert(0, header);
-        sb.append("\n<p><img border=\"0\" src=\"res/header.gif\"/></p></body></html>"); //$NON-NLS-1$
-        EncodedFile ef = new EncodedFile(sb, Charset.forName("UTF-8"), f); //$NON-NLS-1$
+        sb.append("\n<p><img border=\"0\" src=\"res/header.gif\"/></p></body></html>");
+        EncodedFile ef = new EncodedFile(sb, Charset.forName("UTF-8"), f);
         try {
             ef.write();
         } catch (Exception e) {
@@ -1182,8 +1182,8 @@ class EncodedFile {
  */
 class CustomComparator implements Comparator<String> {
     private final char[] map = new char[Character.MAX_VALUE + 1];
-    private static final String[] mappings = new String[] { "A", "ÁÀÂÃÄáàâãä", "E", "ÉÈÊËéèêë", "I", "ÍÌÎÏíìîï", "O", //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$ //$NON-NLS-5$ //$NON-NLS-6$ //$NON-NLS-7$
-            "ÓÒÕÔÖóòõôö", "U", "ÚÙÜÛúùüû", "C", "Çç", "N", "Ññ" }; //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$ //$NON-NLS-5$ //$NON-NLS-6$ //$NON-NLS-7$
+    private static final String[] mappings = new String[] { "A", "ÁÀÂÃÄáàâãä", "E", "ÉÈÊËéèêë", "I", "ÍÌÎÏíìîï", "O",
+            "ÓÒÕÔÖóòõôö", "U", "ÚÙÜÛúùüû", "C", "Çç", "N", "Ññ" };
 
     public CustomComparator() {
         for (int i = 0; i < mappings.length; i += 2) {

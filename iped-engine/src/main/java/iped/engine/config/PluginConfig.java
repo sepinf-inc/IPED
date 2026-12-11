@@ -21,7 +21,7 @@ public class PluginConfig extends AbstractPropertiesConfigurable {
     private String relativePluginFolder;
     private String tskJarPath;
 
-    public static final String LOCAL_CONFIG = "LocalConfig.txt"; //$NON-NLS-1$
+    public static final String LOCAL_CONFIG = "LocalConfig.txt";
 
     public static final DirectoryStream.Filter<Path> filter = new Filter<Path>() {
         @Override
@@ -63,19 +63,19 @@ public class PluginConfig extends AbstractPropertiesConfigurable {
     @Override
     public void processProperties(UTF8Properties properties) {
 
-        String value = properties.getProperty("pluginFolder"); //$NON-NLS-1$
+        String value = properties.getProperty("pluginFolder");
         if (value != null) {
             relativePluginFolder = value.trim();
         }
 
-        tskJarPath = properties.getProperty("tskJarPath"); //$NON-NLS-1$
+        tskJarPath = properties.getProperty("tskJarPath");
         if (tskJarPath != null && !tskJarPath.isEmpty())
             tskJarPath = tskJarPath.trim();
         else if (!SystemUtils.IS_OS_WINDOWS) {
-            throw new IPEDException("You must set tskJarPath on LocalConfig.txt!"); //$NON-NLS-1$
+            throw new IPEDException("You must set tskJarPath on LocalConfig.txt!");
         }
         if (!SystemUtils.IS_OS_WINDOWS && !new File(tskJarPath).exists()) {
-            throw new IPEDException("File not found " + tskJarPath + ". Set tskJarPath on LocalConfig.txt!"); //$NON-NLS-1$ //$NON-NLS-2$
+            throw new IPEDException("File not found " + tskJarPath + ". Set tskJarPath on LocalConfig.txt!");
         }
     }
 

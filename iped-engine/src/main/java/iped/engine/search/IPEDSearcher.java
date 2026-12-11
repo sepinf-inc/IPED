@@ -124,21 +124,21 @@ public class IPEDSearcher implements IIPEDSearcher {
 
     public SearchResult searchFirst() throws IOException {
         if (ipedCase instanceof IPEDMultiSource)
-            throw new UnsupportedOperationException("Use multiSearch() method for IPEDMultiSource!"); //$NON-NLS-1$
+            throw new UnsupportedOperationException("Use multiSearch() method for IPEDMultiSource!");
 
         return luceneSearch().getFirstSearchResult(ipedCase);
     }
 
     public SearchResult search() throws IOException {
         if (ipedCase instanceof IPEDMultiSource)
-            throw new UnsupportedOperationException("Use multiSearch() method for IPEDMultiSource!"); //$NON-NLS-1$
+            throw new UnsupportedOperationException("Use multiSearch() method for IPEDMultiSource!");
 
         return luceneSearch().getSearchResult(ipedCase);
     }
 
     public MultiSearchResult multiSearch() throws IOException {
         if (!(ipedCase instanceof IPEDMultiSource))
-            throw new UnsupportedOperationException("Use search() method for only one IPEDSource!"); //$NON-NLS-1$
+            throw new UnsupportedOperationException("Use search() method for only one IPEDSource!");
 
         return MultiSearchResult.get((IPEDMultiSource) ipedCase, luceneSearch());
     }
@@ -209,7 +209,7 @@ public class IPEDSearcher implements IIPEDSearcher {
     private Query getNonTreeQuery(Query query) {
         BooleanQuery.Builder result = new BooleanQuery.Builder();
         result.add(query, Occur.MUST);
-        result.add(new TermQuery(new Term(IndexItem.TREENODE, "true")), Occur.MUST_NOT); //$NON-NLS-1$
+        result.add(new TermQuery(new Term(IndexItem.TREENODE, "true")), Occur.MUST_NOT);
         return result.build();
     }
 

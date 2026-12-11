@@ -358,7 +358,7 @@ public class Item implements IItem {
      * @return o nome das categorias do item concatenadas
      */
     public String getCategories() {
-        String names = ""; //$NON-NLS-1$
+        String names = "";
         int i = 0;
         for (String bookmark : categories) {
             names += bookmark;
@@ -558,7 +558,7 @@ public class Item implements IItem {
      * @return ids dos itens pai concatenados com espaço
      */
     public String getParentIdsString() {
-        StringBuilder parents = new StringBuilder(); // $NON-NLS-1$
+        StringBuilder parents = new StringBuilder();
         int i = 0;
         for (Integer id : parentIds) {
             parents.append(id);
@@ -734,11 +734,11 @@ public class Item implements IItem {
                         }
                     }
                     if (tmpFile == null) {
-                        String ext = ".tmp"; //$NON-NLS-1$
+                        String ext = ".tmp";
                         if (type != null && !type.toString().isEmpty()) {
-                            ext = Util.getValidFilename("." + type.toString()); //$NON-NLS-1$
+                            ext = Util.getValidFilename("." + type.toString());
                         }
-                        Path path = Files.createTempFile("iped", ext); //$NON-NLS-1$
+                        Path path = Files.createTempFile("iped", ext);
                         if (data != null) {
                             Files.write(path, data);
                         } else {
@@ -1126,8 +1126,8 @@ public class Item implements IItem {
      */
     public void setName(String name) {
         this.name = name;
-        int p = name.lastIndexOf("."); //$NON-NLS-1$
-        extension = (p < 0) ? "" : name.substring(p + 1).toLowerCase().trim(); //$NON-NLS-1$
+        int p = name.lastIndexOf(".");
+        extension = (p < 0) ? "" : name.substring(p + 1).toLowerCase().trim();
     }
 
     public void setSubitemId(Integer subitemId) {
@@ -1310,12 +1310,12 @@ public class Item implements IItem {
     @Override
     public String toString() {
         StringBuilder sb = new StringBuilder();
-        sb.append("Item: ").append(getPath()); //$NON-NLS-1$
+        sb.append("Item: ").append(getPath());
         if (type != null) {
-            sb.append(" type: ").append(type); //$NON-NLS-1$
+            sb.append(" type: ").append(type);
         }
         if (length != null) {
-            sb.append(" size: ").append(length); //$NON-NLS-1$
+            sb.append(" size: ").append(length);
         }
         return sb.toString();
     }

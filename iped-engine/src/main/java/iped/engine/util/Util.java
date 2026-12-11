@@ -100,13 +100,13 @@ public class Util {
         Integer version = Runtime.version().feature();
 
         if (version < MIN_JAVA_VER) {
-            return Messages.getString("JavaVersion.Error").replace("{}", MIN_JAVA_VER.toString()); //$NON-NLS-1$
+            return Messages.getString("JavaVersion.Error").replace("{}", MIN_JAVA_VER.toString());
         }
         if (version > MAX_JAVA_VER) {
-            return Messages.getString("JavaVersion.Warn").replace("{}", version.toString()); //$NON-NLS-1$
+            return Messages.getString("JavaVersion.Warn").replace("{}", version.toString());
         }
         if (!System.getProperty("os.arch").contains("64"))
-            return Messages.getString("JavaVersion.Arch"); //$NON-NLS-1$
+            return Messages.getString("JavaVersion.Arch");
 
         return null;
     }
@@ -243,13 +243,13 @@ public class Util {
         if (bytes[0] == (byte) 0xEF && bytes[1] == (byte) 0xBB && bytes[2] == (byte) 0xBF) {
             bytes[0] = bytes[1] = bytes[2] = 0;
         }
-        String content = new String(bytes, "UTF-8"); //$NON-NLS-1$
+        String content = new String(bytes, "UTF-8");
         return content;
     }
 
     public static boolean isPhysicalDrive(File file) {
-        return file.getName().toLowerCase().startsWith("physicaldrive") //$NON-NLS-1$
-                || file.getAbsolutePath().toLowerCase().startsWith("/dev/"); //$NON-NLS-1$
+        return file.getName().toLowerCase().startsWith("physicaldrive")
+                || file.getAbsolutePath().toLowerCase().startsWith("/dev/");
     }
 
     public static Path getResolvedFile(String prefix, String suffix) {
@@ -330,10 +330,10 @@ public class Util {
     public static String concat(String filename, int num) {
         int extIndex = filename.lastIndexOf('.');
         if (extIndex == -1) {
-            return filename + " (" + num + ")"; //$NON-NLS-1$ //$NON-NLS-2$
+            return filename + " (" + num + ")";
         } else {
             String ext = filename.substring(extIndex);
-            return filename.substring(0, filename.length() - ext.length()) + " (" + num + ")" + ext; //$NON-NLS-1$ //$NON-NLS-2$
+            return filename.substring(0, filename.length() - ext.length()) + " (" + num + ")" + ext;
         }
     }
 
@@ -357,8 +357,8 @@ public class Util {
                 changeEncoding(subFile);
             }
         } else {
-            Reader reader = new BufferedReader(new InputStreamReader(new FileInputStream(file), "windows-1252")); //$NON-NLS-1$
-            String contents = ""; //$NON-NLS-1$
+            Reader reader = new BufferedReader(new InputStreamReader(new FileInputStream(file), "windows-1252"));
+            String contents = "";
             char[] buf = new char[(int) file.length()];
             int count;
             while ((count = reader.read(buf)) != -1) {
@@ -366,7 +366,7 @@ public class Util {
             }
 
             reader.close();
-            BufferedWriter writer = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(file), "UTF-8")); //$NON-NLS-1$
+            BufferedWriter writer = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(file), "UTF-8"));
             writer.write(contents);
             writer.close();
         }
@@ -455,7 +455,7 @@ public class Util {
         file.createNewFile();
         BufferedWriter writer = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(file), encoding));
         for (int i = 0; i < keywords.size(); i++) {
-            writer.write(keywords.get(i) + "\r\n"); //$NON-NLS-1$
+            writer.write(keywords.get(i) + "\r\n");
         }
         writer.close();
     }
@@ -483,7 +483,7 @@ public class Util {
         file.createNewFile();
         BufferedWriter writer = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(file), encoding));
         for (String keyword : keywords) {
-            writer.write(keyword + "\r\n"); //$NON-NLS-1$
+            writer.write(keyword + "\r\n");
         }
         writer.close();
     }
@@ -495,10 +495,10 @@ public class Util {
      */
     public static void loadNatLibs(File libDir) {
 
-        if (System.getProperty("os.name").startsWith("Windows")) { //$NON-NLS-1$ //$NON-NLS-2$
+        if (System.getProperty("os.name").startsWith("Windows")) {
             LinkedList<File> libList = new LinkedList<File>();
             for (File file : libDir.listFiles())
-                if (file.getName().endsWith(".dll")) //$NON-NLS-1$
+                if (file.getName().endsWith(".dll"))
                     libList.addFirst(file);
 
             int fail = 0;
@@ -560,7 +560,7 @@ public class Util {
             return null;
         }
         hash = hash.toUpperCase();
-        File hashDir = new File(baseDir, hash.charAt(0) + "/" + hash.charAt(1)); //$NON-NLS-1$
+        File hashDir = new File(baseDir, hash.charAt(0) + "/" + hash.charAt(1));
         if (hashDir.exists()) {
             for (File file : hashDir.listFiles()) {
                 if (file.getName().startsWith(hash)) {

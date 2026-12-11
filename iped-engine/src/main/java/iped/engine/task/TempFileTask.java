@@ -86,7 +86,7 @@ public class TempFileTask extends AbstractTask {
                     }
                 }
             } catch (IOException e) {
-                LOGGER.warn("{} Error creating temp file {} {}", Thread.currentThread().getName(), evidence.getPath(), //$NON-NLS-1$
+                LOGGER.warn("{} Error creating temp file {} {}", Thread.currentThread().getName(), evidence.getPath(),
                         e.toString());
             }
         }

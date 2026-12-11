@@ -15,7 +15,7 @@ public class LocaleConfig extends AbstractPropertiesConfigurable {
      * 
      */
     private static final long serialVersionUID = 1L;
-    public static final String CONFIG_FILE = "LocalConfig.txt"; //$NON-NLS-1$
+    public static final String CONFIG_FILE = "LocalConfig.txt";
     private static final String HOST_COUNTRY = "hostCountryCode";
 
     public static final DirectoryStream.Filter<Path> filter = new Filter<Path>() {
@@ -30,7 +30,7 @@ public class LocaleConfig extends AbstractPropertiesConfigurable {
         if (country == null) {
             System.setProperty(HOST_COUNTRY, Locale.getDefault().getCountry());
         }
-        Locale.setDefault(Locale.forLanguageTag("en")); //$NON-NLS-1$
+        Locale.setDefault(Locale.forLanguageTag("en"));
     }
 
     public static String getHostCountry() {
@@ -49,7 +49,7 @@ public class LocaleConfig extends AbstractPropertiesConfigurable {
 
         String value;
 
-        value = properties.getProperty("locale"); //$NON-NLS-1$
+        value = properties.getProperty("locale");
         if (value != null && !value.trim().isEmpty())
             locale = Locale.forLanguageTag(value.trim());
 

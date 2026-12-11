@@ -190,7 +190,7 @@ public class SleuthkitInputStreamFactory extends SeekableInputStreamFactory {
             logger.warn("SQLite error " + errorCode + " after " + (now - start)
                     + "s reading sleuthkit DB, trying again...");
             if (now - start > 3600)
-                throw new RuntimeException("Timeout after 1h retrying!", e); //$NON-NLS-1$
+                throw new RuntimeException("Timeout after 1h retrying!", e);
             try {
                 Thread.sleep(1000);
             } catch (InterruptedException e1) {

@@ -166,18 +166,18 @@ public class VideoProcessResult implements Closeable {
     }
 
     private void getClipInfos(String info) throws Exception {
-        String nameKey = "ID_CLIP_INFO_NAME"; //$NON-NLS-1$
-        String valueKey = "ID_CLIP_INFO_VALUE"; //$NON-NLS-1$
+        String nameKey = "ID_CLIP_INFO_NAME";
+        String valueKey = "ID_CLIP_INFO_VALUE";
         int i = 0;
         while (true) {
-            String s1 = nameKey + i + "="; //$NON-NLS-1$
+            String s1 = nameKey + i + "=";
             int p1 = info.indexOf(s1);
             if (p1 == -1)
                 break;
             int p2 = info.indexOf('\n', p1);
             String name = info.substring(p1 + s1.length(), p2).trim();
 
-            s1 = valueKey + i + "="; //$NON-NLS-1$
+            s1 = valueKey + i + "=";
             p1 = info.indexOf(s1);
             if (p1 == -1)
                 break;
@@ -258,7 +258,7 @@ public class VideoProcessResult implements Closeable {
     }
 
     private String getStringInfo(String info, String s1) throws Exception {
-        s1 += "="; //$NON-NLS-1$
+        s1 += "=";
         int p1 = info.indexOf(s1);
         if (p1 < 0) {
             return null;

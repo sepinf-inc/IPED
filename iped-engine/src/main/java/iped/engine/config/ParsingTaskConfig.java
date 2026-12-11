@@ -60,7 +60,7 @@ public class ParsingTaskConfig extends AbstractTaskPropertiesConfig {
             numExternalParsers = Math.max((int) Math.ceil((float) Runtime.getRuntime().availableProcessors() / div), 2);
         }
 
-        value = properties.getProperty("externalParsingMaxMem"); //$NON-NLS-1$
+        value = properties.getProperty("externalParsingMaxMem");
         if (value != null) {
             externalParsingMaxMem = value.trim();
         }

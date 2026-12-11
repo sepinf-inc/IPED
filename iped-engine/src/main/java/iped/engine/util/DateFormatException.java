@@ -22,7 +22,7 @@ public class DateFormatException extends Exception {
      *            mensagem explicativa da causa da exceção
      */
     public DateFormatException(String msg) {
-        super(DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM).format(new Date()) + "\t[WARN]\t" //$NON-NLS-1$
+        super(DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM).format(new Date()) + "\t[WARN]\t"
                 + msg);
     }
 }

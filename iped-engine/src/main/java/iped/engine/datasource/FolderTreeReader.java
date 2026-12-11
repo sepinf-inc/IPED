@@ -46,7 +46,7 @@ import iped.utils.FileInputStreamFactory;
 
 public class FolderTreeReader extends DataSourceReader {
 
-    public static final String FS_OWNER = "fileSystemOwner"; //$NON-NLS-1$
+    public static final String FS_OWNER = "fileSystemOwner";
 
     private static final Logger logger = LoggerFactory.getLogger(FolderTreeReader.class);
 

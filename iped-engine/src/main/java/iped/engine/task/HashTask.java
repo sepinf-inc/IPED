@@ -167,7 +167,7 @@ public class HashTask extends AbstractTask {
                 evidence.setExtraAttribute("ioError", "true");
                 stats.incIoErrors();
             }
-            LOGGER.warn("{} Error computing hash {}\t{}", Thread.currentThread().getName(), evidence.getPath(), //$NON-NLS-1$
+            LOGGER.warn("{} Error computing hash {}\t{}", Thread.currentThread().getName(), evidence.getPath(),
                     e.toString());
         }
     }

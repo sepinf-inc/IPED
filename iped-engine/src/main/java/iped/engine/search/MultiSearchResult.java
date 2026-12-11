@@ -81,7 +81,7 @@ public class MultiSearchResult implements IMultiSearchResult {
 
         @Override
         public void remove() {
-            throw new UnsupportedOperationException("Remove not allowed"); //$NON-NLS-1$
+            throw new UnsupportedOperationException("Remove not allowed");
         }
 
         public int getPos() {

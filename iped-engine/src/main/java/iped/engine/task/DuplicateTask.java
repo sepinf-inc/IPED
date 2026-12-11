@@ -26,9 +26,9 @@ import iped.utils.HashValue;
  */
 public class DuplicateTask extends AbstractTask {
 
-    public static String HASH_MAP = HashTask.class.getSimpleName() + "HashMap"; //$NON-NLS-1$
+    public static String HASH_MAP = HashTask.class.getSimpleName() + "HashMap";
 
-    private static final String ENABLE_PARAM = "ignoreDuplicates"; //$NON-NLS-1$
+    private static final String ENABLE_PARAM = "ignoreDuplicates";
 
     private static final String TASK_EXECUTED = DuplicateTask.class.getName() + "_EXECUTED";
 

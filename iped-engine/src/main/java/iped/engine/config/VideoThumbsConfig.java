@@ -174,9 +174,9 @@ public class VideoThumbsConfig extends AbstractTaskPropertiesConfig {
     public void processProperties(UTF8Properties properties) {
 
         // Layout
-        String value = properties.getProperty(LAYOUT); // $NON-NLS-1$
+        String value = properties.getProperty(LAYOUT);
         if (value != null) {
-            String[] vals = value.trim().split(","); //$NON-NLS-1$
+            String[] vals = value.trim().split(",");
             if (vals.length == 3) {
                 size = SizeParser.parseInt(vals[0]);
                 columns = SizeParser.parseInt(vals[1]);
@@ -194,9 +194,9 @@ public class VideoThumbsConfig extends AbstractTaskPropertiesConfig {
         videoThumbsSubitems = properties.getBooleanProperty(THUMBS_SUBITEMS, videoThumbsSubitems);
 
         // Timeouts
-        value = properties.getProperty(TIMEOUTS); // $NON-NLS-1$
+        value = properties.getProperty(TIMEOUTS);
         if (value != null) {
-            String[] vals = value.trim().split(","); //$NON-NLS-1$
+            String[] vals = value.trim().split(",");
             if (vals.length == 3) {
                 timeoutFirst = 1000 * SizeParser.parseInt(vals[0]);
                 timeoutInfo = 1000 * SizeParser.parseInt(vals[1]);
@@ -205,9 +205,9 @@ public class VideoThumbsConfig extends AbstractTaskPropertiesConfig {
         }
 
         // Gallery Thumbs Configuration
-        value = properties.getProperty(GALLERY_THUMBS); // $NON-NLS-1$
+        value = properties.getProperty(GALLERY_THUMBS);
         if (value != null) {
-            String[] vals = value.trim().split(","); //$NON-NLS-1$
+            String[] vals = value.trim().split(",");
             if (vals.length == 3) {
                 galleryThumbSize = SizeParser.parseInt(vals[0]);
                 galleryMinThumbs = SizeParser.parseInt(vals[1]);

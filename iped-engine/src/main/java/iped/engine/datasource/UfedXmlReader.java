@@ -97,9 +97,9 @@ public class UfedXmlReader extends DataSourceReader {
 
     private static Logger LOGGER = LogManager.getLogger(UfedXmlReader.class);
 
-    private final Level CONSOLE = Level.getLevel("MSG"); //$NON-NLS-1$
+    private final Level CONSOLE = Level.getLevel("MSG");
 
-    private static final String[] HEADER_STRINGS = { "project id", "extractionType", "sourceExtractions" }; //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+    private static final String[] HEADER_STRINGS = { "project id", "extractionType", "sourceExtractions" };
     private static final byte[] UFDR_PROTECTION_NO_PASSWORD_REPORT_XML_INITIAL_BYTES = new byte[] { 0x2D, 0x06, 0x52, 0x6D };
     private static final int UFDR_REPORT_XML_INITIAL_BYTES_TO_READ = 1024;
 
@@ -107,15 +107,15 @@ public class UfedXmlReader extends DataSourceReader {
     private static final String XML_REPORT_EXTENSION = "xml";
 
 
-    private static final String AVATAR_PATH_META = ExtraProperties.UFED_META_PREFIX + "contactphoto_extracted_path"; //$NON-NLS-1$
-    private static final String ATTACH_PATH_META = ExtraProperties.UFED_META_PREFIX + "attachment_extracted_path"; //$NON-NLS-1$
+    private static final String AVATAR_PATH_META = ExtraProperties.UFED_META_PREFIX + "contactphoto_extracted_path";
+    private static final String ATTACH_PATH_META = ExtraProperties.UFED_META_PREFIX + "attachment_extracted_path";
 
-    private static final String MEDIA_CLASSES_PROPERTY = ExtraProperties.UFED_META_PREFIX + "mediaClasses"; //$NON-NLS-1$
-    private static final String MEDIA_CLASSES_SCORE_PREFIX = ExtraProperties.UFED_META_PREFIX + "mediaClassScore:"; //$NON-NLS-1$
+    private static final String MEDIA_CLASSES_PROPERTY = ExtraProperties.UFED_META_PREFIX + "mediaClasses";
+    private static final String MEDIA_CLASSES_SCORE_PREFIX = ExtraProperties.UFED_META_PREFIX + "mediaClassScore:";
     private static final float MEDIA_CLASSES_THRESHOLD = 50.0f;
     private static final double MISSING_FRAME_SCORE = 49.99f;
 
-    public static final String UFED_ID = ExtraProperties.UFED_META_PREFIX + "id"; //$NON-NLS-1$
+    public static final String UFED_ID = ExtraProperties.UFED_META_PREFIX + "id";
     public static final String UFED_MIME_PREFIX = MediaTypes.UFED_MIME_PREFIX;
     public static final String UFED_EMAIL_MIME = MediaTypes.UFED_EMAIL_MIME.toString();
     public static final String UFED_CONTACTPHOTO_MIME = UFED_MIME_PREFIX + "contactphoto";
@@ -124,8 +124,8 @@ public class UfedXmlReader extends DataSourceReader {
 
     private static final String EMPTY_EXTRACTION_STR = "-";
 
-    private static final String FILE_ID_ATTR = ExtraProperties.UFED_META_PREFIX + "file_id"; //$NON-NLS-1$
-    private static final String LOCAL_PATH_META = ExtraProperties.UFED_META_PREFIX + "local_path"; //$NON-NLS-1$
+    private static final String FILE_ID_ATTR = ExtraProperties.UFED_META_PREFIX + "file_id";
+    private static final String LOCAL_PATH_META = ExtraProperties.UFED_META_PREFIX + "local_path";
 
     public static final String META_PHONE_OWNER = ExtraProperties.UFED_META_PREFIX + "phoneOwner";
     public static final String META_FROM_OWNER = ExtraProperties.UFED_META_PREFIX + "fromOwner";
@@ -340,11 +340,11 @@ public class UfedXmlReader extends DataSourceReader {
             supportedApps.remove(TelegramParser.TELEGRAM);
         }
 
-        if (parsingConfig.getPhoneParsersToUse().equalsIgnoreCase("internal")) { //$NON-NLS-1$
+        if (parsingConfig.getPhoneParsersToUse().equalsIgnoreCase("internal")) {
             UfedChatParser.setSupportedTypes(Collections.singleton(UfedChatParser.UFED_CHAT_MIME));
             ignoreSupportedChats = true;
 
-        } else if (parsingConfig.getPhoneParsersToUse().equalsIgnoreCase("external")) { //$NON-NLS-1$
+        } else if (parsingConfig.getPhoneParsersToUse().equalsIgnoreCase("external")) {
             PhoneParsingConfig.enableExternalPhoneParsersOnly();
         }
     }
@@ -367,7 +367,7 @@ public class UfedXmlReader extends DataSourceReader {
             rootItem.setSumVolume(false);
         }
         // rootItem.setLength(0L);
-        rootItem.setHash(""); //$NON-NLS-1$
+        rootItem.setHash("");
 
         if (parent != null) {
             rootItem.setName(root.getName());
@@ -392,13 +392,13 @@ public class UfedXmlReader extends DataSourceReader {
             return;
 
         decodedFolder = new Item();
-        decodedFolder.setName("_DecodedData"); //$NON-NLS-1$
+        decodedFolder.setName("_DecodedData");
         decodedFolder.setParent(rootItem);
         decodedFolder.setIdInDataSource("");
-        decodedFolder.setPath(rootItem.getPath() + "/" + decodedFolder.getName()); //$NON-NLS-1$
+        decodedFolder.setPath(rootItem.getPath() + "/" + decodedFolder.getName());
         decodedFolder.setIsDir(true);
         decodedFolder.setHasChildren(true);
-        decodedFolder.setHash(""); //$NON-NLS-1$
+        decodedFolder.setHash("");
         decodedFolder.setExtraAttribute(ExtraProperties.DATASOURCE_READER, UfedXmlReader.class.getSimpleName());
 
         pathToParent.put(decodedFolder.getPath(), decodedFolder);
@@ -431,12 +431,12 @@ public class UfedXmlReader extends DataSourceReader {
 
         HashMap<String, String> extractionInfoMap = new HashMap<String, String>();
 
-        DateFormat df1 = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX"); //$NON-NLS-1$
-        DateFormat df2 = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS"); //$NON-NLS-1$
-        DateFormat df3 = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX"); //$NON-NLS-1$
-        DateFormat df4 = new SimpleDateFormat("dd-MMM-yy hh:mm:ss XXX"); //$NON-NLS-1$
-        DateFormat df5 = new SimpleDateFormat("dd-MMM-yy hh:mm:ss  XXX"); //$NON-NLS-1$
-        DateFormat df6 = new SimpleDateFormat("dd/MM/yyyy hh:mm:ss XXX"); //$NON-NLS-1$
+        DateFormat df1 = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX");
+        DateFormat df2 = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS");
+        DateFormat df3 = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX");
+        DateFormat df4 = new SimpleDateFormat("dd-MMM-yy hh:mm:ss XXX");
+        DateFormat df5 = new SimpleDateFormat("dd-MMM-yy hh:mm:ss  XXX");
+        DateFormat df6 = new SimpleDateFormat("dd/MM/yyyy hh:mm:ss XXX");
 
         DateFormat[] dfs = { df1, df2, df3, df4, df5, df6 };
 
@@ -469,41 +469,41 @@ public class UfedXmlReader extends DataSourceReader {
             }
         }
 
-        HashSet<String> ignoreAttrs = new HashSet<>(Arrays.asList("type", //$NON-NLS-1$
-                "path", //$NON-NLS-1$
-                "size", //$NON-NLS-1$
-                "deleted", //$NON-NLS-1$
+        HashSet<String> ignoreAttrs = new HashSet<>(Arrays.asList("type",
+                "path",
+                "size",
+                "deleted",
                 "deleted_state",
                 "dedup_hash"
         ));
 
-        HashSet<String> ignoreNameAttrs = new HashSet<>(Arrays.asList("Tags", //$NON-NLS-1$
-                "CreationTime", //$NON-NLS-1$
-                "ModifyTime", //$NON-NLS-1$
-                "AccessTime", //$NON-NLS-1$
-                "CoreFileSystemFileSystemNodeCreationTime", //$NON-NLS-1$
-                "CoreFileSystemFileSystemNodeModifyTime", //$NON-NLS-1$
-                "CoreFileSystemFileSystemNodeLastAccessTime", //$NON-NLS-1$
+        HashSet<String> ignoreNameAttrs = new HashSet<>(Arrays.asList("Tags",
+                "CreationTime",
+                "ModifyTime",
+                "AccessTime",
+                "CoreFileSystemFileSystemNodeCreationTime",
+                "CoreFileSystemFileSystemNodeModifyTime",
+                "CoreFileSystemFileSystemNodeLastAccessTime",
                 "UserMapping",
                 "source"
         ));
 
-        HashSet<String> mergeInParentNode = new HashSet<>(Arrays.asList("Party", //$NON-NLS-1$
-                "PhoneNumber", //$NON-NLS-1$
-                "EmailAddress", //$NON-NLS-1$
-                "Coordinate", //$NON-NLS-1$
-                "Organization", //$NON-NLS-1$
-                "UserID", //$NON-NLS-1$
-                "ContactPhoto", //$NON-NLS-1$
-                "ForwardedMessageData", //$NON-NLS-1$
-                "ReplyMessageData", //$NON-NLS-1$
-                "StreetAddress", //$NON-NLS-1$
-                "ContactEntry", //$NON-NLS-1$
-                "KeyValueModel", //$NON-NLS-1$
-                "MessageLabel", //$NON-NLS-1$
-                "ProfilePicture", //$NON-NLS-1$
-                "WebAddress", //$NON-NLS-1$
-                "Reaction", //$NON-NLS-1$
+        HashSet<String> mergeInParentNode = new HashSet<>(Arrays.asList("Party",
+                "PhoneNumber",
+                "EmailAddress",
+                "Coordinate",
+                "Organization",
+                "UserID",
+                "ContactPhoto",
+                "ForwardedMessageData",
+                "ReplyMessageData",
+                "StreetAddress",
+                "ContactEntry",
+                "KeyValueModel",
+                "MessageLabel",
+                "ProfilePicture",
+                "WebAddress",
+                "Reaction",
                 "Price",
                 "QuotedMessageData"
         ));
@@ -522,9 +522,9 @@ public class UfedXmlReader extends DataSourceReader {
         public void startDocument() throws SAXException {
             // TODO remover timezone da exibição? obter da linha de comando?
             for (DateFormat df : dfs) {
-                df.setTimeZone(TimeZone.getTimeZone("GMT")); //$NON-NLS-1$
+                df.setTimeZone(TimeZone.getTimeZone("GMT"));
             }
-            out.setTimeZone(TimeZone.getTimeZone("GMT")); //$NON-NLS-1$
+            out.setTimeZone(TimeZone.getTimeZone("GMT"));
         }
 
         private Date parseDate(String value) throws ParseException {
@@ -574,7 +574,7 @@ public class UfedXmlReader extends DataSourceReader {
             parent.setHasChildren(true);
             parent.setIsDir(true);
             // parent.setLength(0L);
-            parent.setHash(""); //$NON-NLS-1$
+            parent.setHash("");
             parent.setIdInDataSource("");
             parent.setParent(getParent(parentPath));
             parent.setExtraAttribute(ExtraProperties.DATASOURCE_READER, UfedXmlReader.class.getSimpleName());
@@ -611,13 +611,13 @@ public class UfedXmlReader extends DataSourceReader {
             if (!listOnly)
                 elements.add(qName);
 
-            if (qName.equals("extractionInfo")) { //$NON-NLS-1$
-                String id = atts.getValue("id"); //$NON-NLS-1$
-                String name = atts.getValue("name"); //$NON-NLS-1$
+            if (qName.equals("extractionInfo")) {
+                String id = atts.getValue("id");
+                String name = atts.getValue("name");
                 extractionInfoMap.put(id, name);
 
-            } else if (qName.equals("file")) { //$NON-NLS-1$
-                String len = atts.getValue("size"); //$NON-NLS-1$
+            } else if (qName.equals("file")) {
+                String len = atts.getValue("size");
                 Long size = null;
                 if (len != null)
                     size = Long.valueOf(len.trim());
@@ -633,8 +633,8 @@ public class UfedXmlReader extends DataSourceReader {
                 item.setExtraAttribute(ExtraProperties.DATASOURCE_READER, UfedXmlReader.class.getSimpleName());
                 item.setLength(size);
 
-                String fs = "/" + atts.getValue("fs"); //$NON-NLS-1$ //$NON-NLS-2$
-                String path = rootItem.getName() + fs + atts.getValue("path"); //$NON-NLS-1$
+                String fs = "/" + atts.getValue("fs");
+                String path = rootItem.getName() + fs + atts.getValue("path");
                 item.setPath(path);
 
                 String name = path.substring(path.lastIndexOf('/') + 1);
@@ -643,15 +643,15 @@ public class UfedXmlReader extends DataSourceReader {
 
                 item.setParent(getParent(path));
 
-                boolean deleted = "deleted".equalsIgnoreCase(atts.getValue("deleted")); //$NON-NLS-1$ //$NON-NLS-2$
+                boolean deleted = "deleted".equalsIgnoreCase(atts.getValue("deleted"));
                 item.setDeleted(deleted);
 
                 fillCommonMeta(item, atts);
                 itemSeq.push(item);
 
-            } else if (qName.equals("model")) { //$NON-NLS-1$
+            } else if (qName.equals("model")) {
                 XmlNode prevNode = nodeSeq.get(nodeSeq.size() - 2);
-                if (prevNode.element.equals("modelType")) { //$NON-NLS-1$
+                if (prevNode.element.equals("modelType")) {
                     if (listOnly) {
                         caseData.incDiscoveredEvidences(1);
                         return;
@@ -660,9 +660,9 @@ public class UfedXmlReader extends DataSourceReader {
                     Item item = createModelItem(atts);
                     itemSeq.push(item);
 
-                } else if (prevNode.element.equals("modelField") || prevNode.element.equals("multiModelField")) { //$NON-NLS-1$ //$NON-NLS-2$
+                } else if (prevNode.element.equals("modelField") || prevNode.element.equals("multiModelField")) {
 
-                    String type = atts.getValue("type"); //$NON-NLS-1$
+                    String type = atts.getValue("type");
                     if (listOnly) {
                         if (!mergeInParentNode.contains(type))
                             caseData.incDiscoveredEvidences(1);
@@ -673,22 +673,22 @@ public class UfedXmlReader extends DataSourceReader {
                     item.setExtraAttribute(ExtraProperties.DATASOURCE_READER, UfedXmlReader.class.getSimpleName());
                     IItem parent = itemSeq.get(itemSeq.size() - 1);
 
-                    String name = type + "_" + atts.getValue("id"); //$NON-NLS-1$ //$NON-NLS-2$
-                    String prevNameAtt = prevNode.atts.get("name"); //$NON-NLS-1$
-                    if ("Location".equals(type) && ("FromPoint".equals(prevNameAtt) || "ToPoint".equals(prevNameAtt))) //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-                        name = prevNameAtt + "_" + name; //$NON-NLS-1$
+                    String name = type + "_" + atts.getValue("id");
+                    String prevNameAtt = prevNode.atts.get("name");
+                    if ("Location".equals(type) && ("FromPoint".equals(prevNameAtt) || "ToPoint".equals(prevNameAtt)))
+                        name = prevNameAtt + "_" + name;
                     item.setName(name);
-                    item.setPath(parent.getPath() + "/" + name); //$NON-NLS-1$
+                    item.setPath(parent.getPath() + "/" + name);
                     item.setMediaType(MediaType.application(UFED_MIME_PREFIX + type));
                     item.setInputStreamFactory(new MetadataInputStreamFactory(item.getMetadata()));
-                    item.setHash(""); //$NON-NLS-1$
+                    item.setHash("");
 
                     Util.calctrackIDAndUpdateID((CaseData) caseData, parent);
                     item.setParent(parent);
                     if (!mergeInParentNode.contains(type))
                         parent.setHasChildren(true);
 
-                    boolean deleted = "deleted".equalsIgnoreCase(atts.getValue("deleted_state")); //$NON-NLS-1$ //$NON-NLS-2$
+                    boolean deleted = "deleted".equalsIgnoreCase(atts.getValue("deleted_state"));
                     item.setDeleted(deleted);
 
                     fillCommonMeta(item, atts);
@@ -722,10 +722,10 @@ public class UfedXmlReader extends DataSourceReader {
         }
 
         private void fillCommonMeta(IItem item, Attributes atts) {
-            if ("StreetAddress".equals(atts.getValue("type"))) //$NON-NLS-1$ //$NON-NLS-2$
+            if ("StreetAddress".equals(atts.getValue("type")))
                 return;
-            String extractionName = extractionInfoMap.get(atts.getValue("extractionId")); //$NON-NLS-1$
-            item.getMetadata().add(ExtraProperties.UFED_META_PREFIX + "extractionName", extractionName); //$NON-NLS-1$
+            String extractionName = extractionInfoMap.get(atts.getValue("extractionId"));
+            item.getMetadata().add(ExtraProperties.UFED_META_PREFIX + "extractionName", extractionName);
 
             for (int i = 0; i < atts.getLength(); i++) {
                 String attName = atts.getQName(i);
@@ -750,7 +750,7 @@ public class UfedXmlReader extends DataSourceReader {
             XmlNode currentNode = nodeSeq.pop();
 
             for (XmlNode node : nodeSeq) {
-                if (node.element.equals("entityBookmarks")) { //$NON-NLS-1$
+                if (node.element.equals("entityBookmarks")) {
                     // currently there is no support for bookmarks
                     return;
                 }
@@ -759,7 +759,7 @@ public class UfedXmlReader extends DataSourceReader {
             if (listOnly)
                 return;
 
-            String nameAttr = currentNode.atts.get("name"); //$NON-NLS-1$
+            String nameAttr = currentNode.atts.get("name");
             Item item = null;
             if (!itemSeq.empty())
                 item = itemSeq.peek();
@@ -800,11 +800,11 @@ public class UfedXmlReader extends DataSourceReader {
                     }
                 }
 
-            } else if (qName.equals("item")) { //$NON-NLS-1$
-                if ("Tags".equals(nameAttr) && "Configuration".equals(chars.toString())) { //$NON-NLS-1$ //$NON-NLS-2$
+            } else if (qName.equals("item")) {
+                if ("Tags".equals(nameAttr) && "Configuration".equals(chars.toString())) {
                     item.setCategory(chars.toString());
 
-                } else if ("Local Path".equals(nameAttr)) { //$NON-NLS-1$
+                } else if ("Local Path".equals(nameAttr)) {
                     String normalizedPath = normalizePaths(chars.toString());
                     setContent(item, normalizedPath);
 
@@ -818,19 +818,19 @@ public class UfedXmlReader extends DataSourceReader {
                         parseIphoneSimSwitch(item);
                     }
 
-                } else if (!ignoreNameAttrs.contains(nameAttr) && !nameAttr.toLowerCase().startsWith("exif")) //$NON-NLS-1$
+                } else if (!ignoreNameAttrs.contains(nameAttr) && !nameAttr.toLowerCase().startsWith("exif"))
                     if (item != null && !chars.toString().trim().isEmpty())
                         item.getMetadata().add(ExtraProperties.UFED_META_PREFIX + nameAttr, chars.toString().trim());
 
-            } else if (qName.equals("timestamp")) { //$NON-NLS-1$
+            } else if (qName.equals("timestamp")) {
                 try {
                     String value = chars.toString().trim();
                     if (!value.isEmpty()) {
-                        if (nameAttr.equals("CreationTime")) //$NON-NLS-1$
+                        if (nameAttr.equals("CreationTime"))
                             item.setCreationDate(parseDate(value));
-                        else if (nameAttr.equals("ModifyTime")) //$NON-NLS-1$
+                        else if (nameAttr.equals("ModifyTime"))
                             item.setModificationDate(parseDate(value));
-                        else if (nameAttr.equals("AccessTime")) //$NON-NLS-1$
+                        else if (nameAttr.equals("AccessTime"))
                             item.setAccessDate(parseDate(value));
                         else
                             item.getMetadata().add(ExtraProperties.UFED_META_PREFIX + nameAttr, value);
@@ -839,14 +839,14 @@ public class UfedXmlReader extends DataSourceReader {
                 } catch (ParseException e) {
                     throw new SAXException(e);
                 }
-            } else if (qName.equals("value")) { //$NON-NLS-1$
-                if (parentNode.element.equals("field") || parentNode.element.equals("multiField")) { //$NON-NLS-1$ //$NON-NLS-2$
-                    String parentNameAttr = parentNode.atts.get("name"); //$NON-NLS-1$
+            } else if (qName.equals("value")) {
+                if (parentNode.element.equals("field") || parentNode.element.equals("multiField")) {
+                    String parentNameAttr = parentNode.atts.get("name");
                     if (!ignoreNameAttrs.contains(parentNameAttr)) {
                         String meta = ExtraProperties.UFED_META_PREFIX + parentNameAttr;
-                        String type = currentNode.atts.get("type"); //$NON-NLS-1$
+                        String type = currentNode.atts.get("type");
                         String value = chars.toString().trim();
-                        if (type.equals("TimeStamp") && !value.isEmpty()) //$NON-NLS-1$
+                        if (type.equals("TimeStamp") && !value.isEmpty())
                             try {
                                 item.getMetadata().add(meta, out.format(parseDate(value)));
                             } catch (ParseException e) {
@@ -872,16 +872,16 @@ public class UfedXmlReader extends DataSourceReader {
                         }
                     }
                 }
-            } else if (qName.equals("targetid") && parentNode.element.equals("jumptargets")) { //$NON-NLS-1$ //$NON-NLS-2$
+            } else if (qName.equals("targetid") && parentNode.element.equals("jumptargets")) {
                 item.getMetadata().add(ExtraProperties.UFED_JUMP_TARGETS, chars.toString().trim());
 
             } else if (qName.equals("ownerid") && parentNode.element.equals("sourcemodels")) {
                 item.getMetadata().add(ExtraProperties.UFED_SOURCE_MODELS, chars.toString().trim());
 
-            } else if (qName.equals("taggedFiles")) { //$NON-NLS-1$
+            } else if (qName.equals("taggedFiles")) {
                 md5ToLocalPath.clear();
 
-            } else if (qName.equals("file")) { //$NON-NLS-1$
+            } else if (qName.equals("file")) {
                 itemSeq.pop();
 
                 // See https://github.com/sepinf-inc/IPED/issues/2299
@@ -934,109 +934,109 @@ public class UfedXmlReader extends DataSourceReader {
                     }
                 }
 
-            } else if (qName.equals("model") && ( //$NON-NLS-1$
-                    parentNode.element.equals("modelType") || //$NON-NLS-1$
-                    parentNode.element.equals("modelField") || //$NON-NLS-1$
-                    parentNode.element.equals("multiModelField"))) { //$NON-NLS-1$
+            } else if (qName.equals("model") && (
+                    parentNode.element.equals("modelType") ||
+                    parentNode.element.equals("modelField") ||
+                    parentNode.element.equals("multiModelField"))) {
 
                 itemSeq.pop();
-                String type = currentNode.atts.get("type"); //$NON-NLS-1$
-                if ("Attachment".equals(type)) { //$NON-NLS-1$
+                String type = currentNode.atts.get("type");
+                if ("Attachment".equals(type)) {
                     handleAttachment(item);
                 }
-                if ("Call".equals(type) || "SMS".equals(type) //$NON-NLS-4$
-                        || "MMS".equals(type)) { //$NON-NLS-1$
-                    String date = item.getMetadata().get(ExtraProperties.UFED_META_PREFIX + "TimeStamp"); //$NON-NLS-1$
-                    item.getMetadata().remove(ExtraProperties.UFED_META_PREFIX + "TimeStamp"); //$NON-NLS-1$
+                if ("Call".equals(type) || "SMS".equals(type)
+                        || "MMS".equals(type)) {
+                    String date = item.getMetadata().get(ExtraProperties.UFED_META_PREFIX + "TimeStamp");
+                    item.getMetadata().remove(ExtraProperties.UFED_META_PREFIX + "TimeStamp");
                     item.getMetadata().set(ExtraProperties.COMMUNICATION_DATE, date);
 
-                    String subject = item.getMetadata().get(ExtraProperties.UFED_META_PREFIX + "Subject"); //$NON-NLS-1$
-                    item.getMetadata().remove(ExtraProperties.UFED_META_PREFIX + "Subject"); //$NON-NLS-1$
+                    String subject = item.getMetadata().get(ExtraProperties.UFED_META_PREFIX + "Subject");
+                    item.getMetadata().remove(ExtraProperties.UFED_META_PREFIX + "Subject");
                     item.getMetadata().set(ExtraProperties.MESSAGE_SUBJECT, subject);
 
-                    String body = item.getMetadata().get(ExtraProperties.UFED_META_PREFIX + "Body"); //$NON-NLS-1$
-                    item.getMetadata().remove(ExtraProperties.UFED_META_PREFIX + "Body"); //$NON-NLS-1$
+                    String body = item.getMetadata().get(ExtraProperties.UFED_META_PREFIX + "Body");
+                    item.getMetadata().remove(ExtraProperties.UFED_META_PREFIX + "Body");
                     if (body == null) {
-                        body = item.getMetadata().get(ExtraProperties.UFED_META_PREFIX + "Snippet"); //$NON-NLS-1$
-                        item.getMetadata().remove(ExtraProperties.UFED_META_PREFIX + "Snippet"); //$NON-NLS-1$
+                        body = item.getMetadata().get(ExtraProperties.UFED_META_PREFIX + "Snippet");
+                        item.getMetadata().remove(ExtraProperties.UFED_META_PREFIX + "Snippet");
                     }
                     item.getMetadata().set(ExtraProperties.MESSAGE_BODY, body);
                 }
                 if (mergeInParentNode.contains(type) && !itemSeq.empty()) {
                     IItem parentItem = itemSeq.peek();
-                    if ("Party".equals(type)) { //$NON-NLS-1$
-                        String role = item.getMetadata().get(ExtraProperties.UFED_META_PREFIX + "Role"); //$NON-NLS-1$
-                        String parentNameAttr = parentNode.atts.get("name"); //$NON-NLS-1$
-                        if (role == null || role.equals("General")) //$NON-NLS-1$
+                    if ("Party".equals(type)) {
+                        String role = item.getMetadata().get(ExtraProperties.UFED_META_PREFIX + "Role");
+                        String parentNameAttr = parentNode.atts.get("name");
+                        if (role == null || role.equals("General"))
                             role = parentNameAttr;
-                        if (role.equals("To") && (parentNameAttr.equals("Bcc") || parentNameAttr.equals("Cc"))) //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+                        if (role.equals("To") && (parentNameAttr.equals("Bcc") || parentNameAttr.equals("Cc")))
                             role = parentNameAttr;
-                        if (role.equals("Parties")) //$NON-NLS-1$
-                            role = "Participants"; //$NON-NLS-1$
+                        if (role.equals("Parties"))
+                            role = "Participants";
 
-                        String identifier = item.getMetadata().get(ExtraProperties.UFED_META_PREFIX + "Identifier"); //$NON-NLS-1$
-                        String name = item.getMetadata().get(ExtraProperties.UFED_META_PREFIX + "Name"); //$NON-NLS-1$
+                        String identifier = item.getMetadata().get(ExtraProperties.UFED_META_PREFIX + "Identifier");
+                        String name = item.getMetadata().get(ExtraProperties.UFED_META_PREFIX + "Name");
                         String value = name == null || name.equals(identifier) ? identifier
-                                : identifier == null ? name : name + "(" + identifier + ")"; //$NON-NLS-1$ //$NON-NLS-2$
+                                : identifier == null ? name : name + "(" + identifier + ")";
                         if (value != null) {
-                            if ("From".equalsIgnoreCase(role)) //$NON-NLS-1$
+                            if ("From".equalsIgnoreCase(role))
                                 parentItem.getMetadata().add(ExtraProperties.COMMUNICATION_FROM, value);
-                            else if ("To".equalsIgnoreCase(role)) //$NON-NLS-1$
+                            else if ("To".equalsIgnoreCase(role))
                                 parentItem.getMetadata().add(ExtraProperties.COMMUNICATION_TO, value);
-                            else if ("Cc".equalsIgnoreCase(role)) //$NON-NLS-1$
+                            else if ("Cc".equalsIgnoreCase(role))
                                 parentItem.getMetadata().add(Message.MESSAGE_CC, value);
-                            else if ("Bcc".equalsIgnoreCase(role)) //$NON-NLS-1$
+                            else if ("Bcc".equalsIgnoreCase(role))
                                 parentItem.getMetadata().add(Message.MESSAGE_BCC, value);
                             else
                                 parentItem.getMetadata().add(ExtraProperties.UFED_META_PREFIX + role, value);
                         }
                         boolean isOwner = Boolean
-                                .valueOf(item.getMetadata().get(ExtraProperties.UFED_META_PREFIX + "IsPhoneOwner")); //$NON-NLS-1$
-                        if (value != null && isOwner) { // $NON-NLS-1$
+                                .valueOf(item.getMetadata().get(ExtraProperties.UFED_META_PREFIX + "IsPhoneOwner"));
+                        if (value != null && isOwner) {
                             ownerParties.add(value);
                             if (parentItem.getMediaType().toString().contains("chat"))
                                 parentItem.getMetadata().add(META_PHONE_OWNER, value);
                         }
-                        if (isOwner && "From".equals(role)) //$NON-NLS-1$
+                        if (isOwner && "From".equals(role))
                             parentItem.getMetadata().add(META_FROM_OWNER, Boolean.TRUE.toString());
 
-                    } else if ("PhoneNumber".equals(type) || "EmailAddress".equals(type)) { //$NON-NLS-1$ //$NON-NLS-2$
-                        String category = item.getMetadata().get(ExtraProperties.UFED_META_PREFIX + "Category"); //$NON-NLS-1$
-                        String value = item.getMetadata().get(ExtraProperties.UFED_META_PREFIX + "Value"); //$NON-NLS-1$
+                    } else if ("PhoneNumber".equals(type) || "EmailAddress".equals(type)) {
+                        String category = item.getMetadata().get(ExtraProperties.UFED_META_PREFIX + "Category");
+                        String value = item.getMetadata().get(ExtraProperties.UFED_META_PREFIX + "Value");
                         if (value != null && !value.trim().isEmpty()) {
                             if (category != null)
-                                value += " (" + category + ")"; //$NON-NLS-1$ //$NON-NLS-2$
+                                value += " (" + category + ")";
                             parentItem.getMetadata().add(ExtraProperties.UFED_META_PREFIX + type, value);
                         }
 
-                    } else if ("Coordinate".equals(type)) { //$NON-NLS-1$
-                        String lat = ExtraProperties.UFED_META_PREFIX + "Latitude"; //$NON-NLS-1$
-                        String lon = ExtraProperties.UFED_META_PREFIX + "Longitude"; //$NON-NLS-1$
+                    } else if ("Coordinate".equals(type)) {
+                        String lat = ExtraProperties.UFED_META_PREFIX + "Latitude";
+                        String lon = ExtraProperties.UFED_META_PREFIX + "Longitude";
                         parentItem.getMetadata().set(lat, item.getMetadata().get(lat));
                         parentItem.getMetadata().set(lon, item.getMetadata().get(lon));
                         parentItem.getMetadata().set(ExtraProperties.UFED_COORDINATE_ID, item.getMetadata().get(ExtraProperties.UFED_ID));
 
-                    } else if ("Organization".equals(type)) { //$NON-NLS-1$
-                        String value = item.getMetadata().get(ExtraProperties.UFED_META_PREFIX + "Name"); //$NON-NLS-1$
+                    } else if ("Organization".equals(type)) {
+                        String value = item.getMetadata().get(ExtraProperties.UFED_META_PREFIX + "Name");
                         if (value != null) {
-                            String position = item.getMetadata().get(ExtraProperties.UFED_META_PREFIX + "Position"); //$NON-NLS-1$
+                            String position = item.getMetadata().get(ExtraProperties.UFED_META_PREFIX + "Position");
                             if (position != null)
-                                value += " (" + position + ")"; //$NON-NLS-1$ //$NON-NLS-2$
+                                value += " (" + position + ")";
                             parentItem.getMetadata().add(ExtraProperties.UFED_META_PREFIX + type, value);
                         }
-                    } else if ("UserID".equals(type)) { //$NON-NLS-1$
-                        String value = item.getMetadata().get(ExtraProperties.UFED_META_PREFIX + "Value"); //$NON-NLS-1$
+                    } else if ("UserID".equals(type)) {
+                        String value = item.getMetadata().get(ExtraProperties.UFED_META_PREFIX + "Value");
                         if (value != null) {
                             parentItem.getMetadata().add(ExtraProperties.UFED_META_PREFIX + type, value);
                         }
 
-                    } else if ("ContactPhoto".equals(type)) { //$NON-NLS-1$
+                    } else if ("ContactPhoto".equals(type)) {
                         String avatarPath = item.getMetadata().get(AVATAR_PATH_META);
                         if (avatarPath != null) {
                             avatarPath = normalizePaths(avatarPath);
                             parentItem.getMetadata().add(AVATAR_PATH_META, avatarPath);
                         }
-                    } else if ("StreetAddress".equals(type)) { //$NON-NLS-1$
+                    } else if ("StreetAddress".equals(type)) {
                         for (String meta : item.getMetadata().names()) {
                             if (meta.equals(ExtraProperties.UFED_META_PREFIX + "id"))
                                 continue;
@@ -1243,7 +1243,7 @@ public class UfedXmlReader extends DataSourceReader {
                 }
                 try (Connection conn = DriverManager.getConnection("jdbc:sqlite:" + file.getAbsolutePath());
                         Statement st = conn.createStatement()) {
-                    String sql = "SELECT subscriber_mdn, last_update_time FROM subscriber_info"; //$NON-NLS-1$
+                    String sql = "SELECT subscriber_mdn, last_update_time FROM subscriber_info";
                     ResultSet rs = st.executeQuery(sql);
                     while (rs.next()) {
                         String msisdn = rs.getString(1);
@@ -1397,7 +1397,7 @@ public class UfedXmlReader extends DataSourceReader {
         }
 
         private String handleAttachment(Item item) {
-            String name = item.getMetadata().get(ExtraProperties.UFED_META_PREFIX + "Filename"); //$NON-NLS-1$
+            String name = item.getMetadata().get(ExtraProperties.UFED_META_PREFIX + "Filename");
             if (name != null)
                 updateName(item, name);
             String extracted_path = item.getMetadata().get(ATTACH_PATH_META);

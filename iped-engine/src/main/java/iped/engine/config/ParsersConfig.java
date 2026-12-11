@@ -35,7 +35,7 @@ public class ParsersConfig implements Configurable<String> {
 
     private static final long serialVersionUID = 1L;
 
-    private static final String PARSER_CONFIG = "ParserConfig.xml"; //$NON-NLS-1$
+    private static final String PARSER_CONFIG = "ParserConfig.xml";
 
     public static final String PARSER_DISABLED_ATTR = "iped:disabled";
 

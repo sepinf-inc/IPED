@@ -7,7 +7,7 @@ public class HtmlReportTaskConfig extends AbstractTaskPropertiesConfig {
 
     private static final long serialVersionUID = 1L;
 
-    private static final String CONFIG_FILE = "HTMLReportConfig.txt"; //$NON-NLS-1$
+    private static final String CONFIG_FILE = "HTMLReportConfig.txt";
 
     /**
      * Flag de controle se a geração de miniaturas de imagem está habilitada.
@@ -125,19 +125,19 @@ public class HtmlReportTaskConfig extends AbstractTaskPropertiesConfig {
         thumbsPageEnabled = properties.getBooleanProperty("EnableThumbsGallery", thumbsPageEnabled);
 
         info = new ReportInfo();
-        info.reportHeader = properties.getProperty("Header"); //$NON-NLS-1$
-        info.reportDate = properties.getProperty("ReportDate"); //$NON-NLS-1$
-        info.requestDate = properties.getProperty("RequestDate"); //$NON-NLS-1$
-        info.labCaseDate = properties.getProperty("RecordDate"); //$NON-NLS-1$
-        info.requestForm = properties.getProperty("RequestDoc"); //$NON-NLS-1$
-        info.caseNumber = properties.getProperty("Investigation"); //$NON-NLS-1$
-        info.reportNumber = properties.getProperty("Report"); //$NON-NLS-1$
-        info.fillEvidenceFromText(properties.getProperty("Material")); //$NON-NLS-1$
-        info.examinersID.add(properties.getProperty("ExaminerID")); //$NON-NLS-1$
-        info.examiners.add(properties.getProperty("Examiner")); //$NON-NLS-1$
-        info.labCaseNumber = properties.getProperty("Record"); //$NON-NLS-1$
-        info.requester = properties.getProperty("Requester"); //$NON-NLS-1$
-        info.reportTitle = properties.getProperty("Title"); //$NON-NLS-1$
+        info.reportHeader = properties.getProperty("Header");
+        info.reportDate = properties.getProperty("ReportDate");
+        info.requestDate = properties.getProperty("RequestDate");
+        info.labCaseDate = properties.getProperty("RecordDate");
+        info.requestForm = properties.getProperty("RequestDoc");
+        info.caseNumber = properties.getProperty("Investigation");
+        info.reportNumber = properties.getProperty("Report");
+        info.fillEvidenceFromText(properties.getProperty("Material"));
+        info.examinersID.add(properties.getProperty("ExaminerID"));
+        info.examiners.add(properties.getProperty("Examiner"));
+        info.labCaseNumber = properties.getProperty("Record");
+        info.requester = properties.getProperty("Requester");
+        info.reportTitle = properties.getProperty("Title");
 
     }
 

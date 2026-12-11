@@ -108,9 +108,9 @@ public class Category implements Serializable, Comparable<Category> {
             return name;
         String name = CategoryLocalization.getInstance().getLocalizedCategory(this.name);
         if (numItems == -1) {
-            return name + " (...)"; //$NON-NLS-1$
+            return name + " (...)";
         } else {
-            return name + " (" + LocalizedFormat.format(numItems) + ")"; //$NON-NLS-1$ //$NON-NLS-2$
+            return name + " (" + LocalizedFormat.format(numItems) + ")";
         }
     }
 

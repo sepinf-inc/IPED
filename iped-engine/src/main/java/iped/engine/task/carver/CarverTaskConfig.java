@@ -14,10 +14,10 @@ public class CarverTaskConfig extends AbstractTaskConfig<XMLCarverConfiguration>
      */
     private static final long serialVersionUID = 1L;
 
-    public static final String ENABLE_PARAM = "enableCarving"; //$NON-NLS-1$
-    public static final String GLOBAL_CARVER_CONFIG = "CarverConfig.xml"; //$NON-NLS-1$
-    public static final String CARVER_CONFIG_PREFIX = "carver-"; //$NON-NLS-1$
-    public static final String CARVER_CONFIG_SUFFIX = ".xml"; //$NON-NLS-1$
+    public static final String ENABLE_PARAM = "enableCarving";
+    public static final String GLOBAL_CARVER_CONFIG = "CarverConfig.xml";
+    public static final String CARVER_CONFIG_PREFIX = "carver-";
+    public static final String CARVER_CONFIG_SUFFIX = ".xml";
 
     private XMLCarverConfiguration carverConfiguration = new XMLCarverConfiguration();
 

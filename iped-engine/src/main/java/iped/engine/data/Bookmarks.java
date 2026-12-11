@@ -51,8 +51,8 @@ public class Bookmarks implements IBookmarks {
 
     private static Logger LOGGER = LoggerFactory.getLogger(Bookmarks.class);
 
-    public static String EXT = "." + Version.APP_EXT.toLowerCase(); //$NON-NLS-1$
-    public static String STATEFILENAME = "bookmarks" + EXT; //$NON-NLS-1$
+    public static String EXT = "." + Version.APP_EXT.toLowerCase();
+    public static String STATEFILENAME = "bookmarks" + EXT;
 
     static int bookmarkBits = Byte.SIZE;
 
@@ -93,7 +93,7 @@ public class Bookmarks implements IBookmarks {
         this.lastId = lastId;
         selected = new boolean[lastId + 1];
         bookmarks = new ArrayList<byte[]>();
-        indexDir = new File(modulePath, "index"); //$NON-NLS-1$
+        indexDir = new File(modulePath, "index");
         stateFile = new File(modulePath, STATEFILENAME);
         updateCookie();
         try {
@@ -104,10 +104,10 @@ public class Bookmarks implements IBookmarks {
 
     public synchronized void updateCookie() {
         long date = indexDir.lastModified();
-        String tempdir = System.getProperty("java.io.basetmpdir"); //$NON-NLS-1$
+        String tempdir = System.getProperty("java.io.basetmpdir");
         if (tempdir == null)
-            tempdir = System.getProperty("java.io.tmpdir"); //$NON-NLS-1$
-        cookie = new File(tempdir, "indexer" + date + EXT); //$NON-NLS-1$
+            tempdir = System.getProperty("java.io.tmpdir");
+        cookie = new File(tempdir, "indexer" + date + EXT);
     }
 
     public int getLastId() {
@@ -465,7 +465,7 @@ public class Bookmarks implements IBookmarks {
 
     @Override
     public void saveState(File file, boolean synchronous) throws IOException {
-        LOGGER.info("Saving state sync={} to file {}", synchronous, file.getAbsolutePath()); //$NON-NLS-1$
+        LOGGER.info("Saving state sync={} to file {}", synchronous, file.getAbsolutePath());
         if (synchronous) {
             synchronized (this) {
                 Util.writeObject(this, file.getAbsolutePath());
@@ -523,7 +523,7 @@ public class Bookmarks implements IBookmarks {
     }
 
     public static Bookmarks load(File file) throws ClassNotFoundException, IOException {
-        LOGGER.info("Loading state from file " + file.getAbsolutePath()); //$NON-NLS-1$
+        LOGGER.info("Loading state from file " + file.getAbsolutePath());
         return (Bookmarks) Util.readObject(file.getAbsolutePath());
     }
 

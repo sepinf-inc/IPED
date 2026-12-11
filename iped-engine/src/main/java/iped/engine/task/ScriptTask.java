@@ -62,7 +62,7 @@ public class ScriptTask extends AbstractTask {
     public void loadScript(File file)
             throws IOException, ScriptException, UnsupportedEncodingException, NoSuchMethodException {
 
-        try (InputStreamReader reader = new InputStreamReader(new FileInputStream(file), "UTF-8")) { //$NON-NLS-1$
+        try (InputStreamReader reader = new InputStreamReader(new FileInputStream(file), "UTF-8")) {
 
             ScriptEngineManager manager = new ScriptEngineManager();
             String ext = file.getName().substring(file.getName().lastIndexOf('.') + 1);
@@ -89,14 +89,14 @@ public class ScriptTask extends AbstractTask {
     @Override
     public void init(ConfigurationManager configurationManager) throws Exception {
 
-        engine.put("caseData", this.caseData); //$NON-NLS-1$
-        engine.put("moduleDir", this.output); //$NON-NLS-1$
-        engine.put("worker", this.worker); //$NON-NLS-1$
-        engine.put("stats", this.stats); //$NON-NLS-1$
+        engine.put("caseData", this.caseData);
+        engine.put("moduleDir", this.output);
+        engine.put("worker", this.worker);
+        engine.put("stats", this.stats);
 
-        scriptName = (String) inv.invokeFunction("getName"); //$NON-NLS-1$
+        scriptName = (String) inv.invokeFunction("getName");
 
-        inv.invokeFunction("init", configurationManager); //$NON-NLS-1$
+        inv.invokeFunction("init", configurationManager);
 
         numInstances++;
     }
@@ -110,10 +110,10 @@ public class ScriptTask extends AbstractTask {
         try {
             IPEDSearcher searcher = new IPEDSearcher(ipedCase);
 
-            engine.put("ipedCase", ipedCase); //$NON-NLS-1$
-            engine.put("searcher", searcher); //$NON-NLS-1$
+            engine.put("ipedCase", ipedCase);
+            engine.put("searcher", searcher);
 
-            inv.invokeFunction("finish"); //$NON-NLS-1$
+            inv.invokeFunction("finish");
 
         } finally {
             // remove references to heavy objects
@@ -125,7 +125,7 @@ public class ScriptTask extends AbstractTask {
 
     @Override
     public void process(IItem e) throws Exception {
-        inv.invokeFunction("process", e); //$NON-NLS-1$
+        inv.invokeFunction("process", e);
     }
 
     @Override

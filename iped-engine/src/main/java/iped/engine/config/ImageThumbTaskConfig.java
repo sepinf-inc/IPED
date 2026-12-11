@@ -10,9 +10,9 @@ public class ImageThumbTaskConfig extends AbstractTaskPropertiesConfig {
 
     private static final long serialVersionUID = 1L;
 
-    private static final String ENABLE_PROP = "enableImageThumbs"; //$NON-NLS-1$
+    private static final String ENABLE_PROP = "enableImageThumbs";
 
-    private static final String CONFIG_FILE = "ImageThumbsConfig.txt"; //$NON-NLS-1$
+    private static final String CONFIG_FILE = "ImageThumbsConfig.txt";
 
     public static final int DEFAULT_THUMB_SIZE = 256;
 

@@ -44,7 +44,7 @@ public class SleuthkitClientInputStream extends SeekableInputStream {
     public int read(byte b[], int off, int len) throws IOException {
 
         if (closed) {
-            throw new IOException("Stream is closed!"); //$NON-NLS-1$
+            throw new IOException("Stream is closed!");
         }
 
         int read = readIn(b, off, len);
@@ -103,7 +103,7 @@ public class SleuthkitClientInputStream extends SeekableInputStream {
         try {
             int b = client.is.read();
             if (b == -1)
-                throw new IOException(getServerId() + " pipe closed!"); //$NON-NLS-1$
+                throw new IOException(getServerId() + " pipe closed!");
 
         } catch (IOException e) {
             client.setServerError(true);
@@ -122,12 +122,12 @@ public class SleuthkitClientInputStream extends SeekableInputStream {
                     time = System.currentTimeMillis();
                 }
                 Thread.sleep(1);
-                LOGGER.warn("Waiting " + getServerId() + " memory write..."); //$NON-NLS-1$
+                LOGGER.warn("Waiting " + getServerId() + " memory write...");
 
                 if (System.currentTimeMillis() - time >= TIMEOUT) {
                     client.setServerError(true);
-                    LOGGER.error("MemoryReadTimeout waiting " + getServerId() + ": " + path); //$NON-NLS-1$
-                    throw new IOException("MemoryReadTimeout waiting " + getServerId() + ": " + path); //$NON-NLS-1$
+                    LOGGER.error("MemoryReadTimeout waiting " + getServerId() + ": " + path);
+                    throw new IOException("MemoryReadTimeout waiting " + getServerId() + ": " + path);
                 }
 
             } catch (InterruptedException e) {
@@ -141,7 +141,7 @@ public class SleuthkitClientInputStream extends SeekableInputStream {
             client.mbb.position(17);
             client.mbb.get(b);
             try {
-                throw new IOException(getServerId() + " error: " + new String(b, "UTF-8")); //$NON-NLS-1$ //$NON-NLS-2$
+                throw new IOException(getServerId() + " error: " + new String(b, "UTF-8"));
             } catch (UnsupportedEncodingException e) {
             }
         }
@@ -160,14 +160,14 @@ public class SleuthkitClientInputStream extends SeekableInputStream {
     }
 
     private String getCrashMsg() {
-        return "Possible " + getServerId() + " crash reading " + path; //$NON-NLS-1$
+        return "Possible " + getServerId() + " crash reading " + path;
     }
 
     @Override
     public void seek(long pos) throws IOException {
 
         if (closed) {
-            throw new IOException("Stream is closed!"); //$NON-NLS-1$
+            throw new IOException("Stream is closed!");
         }
 
         long dif = pos - position;
@@ -206,7 +206,7 @@ public class SleuthkitClientInputStream extends SeekableInputStream {
             return size;
 
         if (closed) {
-            throw new IOException("Stream is closed!"); //$NON-NLS-1$
+            throw new IOException("Stream is closed!");
         }
 
         synchronized (client) {
@@ -228,7 +228,7 @@ public class SleuthkitClientInputStream extends SeekableInputStream {
     public int read() throws IOException {
 
         if (closed) {
-            throw new IOException("Stream is closed!"); //$NON-NLS-1$
+            throw new IOException("Stream is closed!");
         }
 
         byte[] b = new byte[1];

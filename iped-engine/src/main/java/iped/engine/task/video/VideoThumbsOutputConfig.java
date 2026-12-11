@@ -87,17 +87,17 @@ public class VideoThumbsOutputConfig {
 
     public String toString() {
         StringBuilder builder = new StringBuilder();
-        builder.append("VideoThumbsOutputConfig [imageFile="); //$NON-NLS-1$
+        builder.append("VideoThumbsOutputConfig [imageFile=");
         builder.append(outFile);
-        builder.append(", thumbSize="); //$NON-NLS-1$
+        builder.append(", thumbSize=");
         builder.append(getThumbSize());
-        builder.append(", rows="); //$NON-NLS-1$
+        builder.append(", rows=");
         builder.append(rows);
-        builder.append(", columns="); //$NON-NLS-1$
+        builder.append(", columns=");
         builder.append(columns);
-        builder.append(", border="); //$NON-NLS-1$
+        builder.append(", border=");
         builder.append(border);
-        builder.append("]"); //$NON-NLS-1$
+        builder.append("]");
         return builder.toString();
     }
 }

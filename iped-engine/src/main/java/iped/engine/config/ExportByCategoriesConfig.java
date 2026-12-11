@@ -13,7 +13,7 @@ public class ExportByCategoriesConfig extends AbstractTaskConfig<Set<String>> {
      * 
      */
     private static final long serialVersionUID = 1L;
-    public static final String CONFIG_FILE = "CategoriesToExport.txt"; //$NON-NLS-1$
+    public static final String CONFIG_FILE = "CategoriesToExport.txt";
     public static final String ENABLE_PARAM = "enableAutomaticExportFiles";
     
     private Set<String> categoriesToExport = new HashSet<String>();
@@ -54,8 +54,8 @@ public class ExportByCategoriesConfig extends AbstractTaskConfig<Set<String>> {
     @Override
     public void processTaskConfig(Path resource) throws IOException {
         List<String> lines = Files.readAllLines(resource);
-        for (String line : lines) { // $NON-NLS-1$
-            if (line.trim().startsWith("#") || line.trim().isEmpty()) { //$NON-NLS-1$
+        for (String line : lines) {
+            if (line.trim().startsWith("#") || line.trim().isEmpty()) {
                 continue;
             }
             categoriesToExport.add(line.trim());

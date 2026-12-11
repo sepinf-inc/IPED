@@ -43,7 +43,7 @@ public class QRCodeTask extends AbstractTask {
      */
     private static final AtomicBoolean finished = new AtomicBoolean(false);
 
-    private static final String ENABLE_PARAM = "enableQRCode"; //$NON-NLS-1$
+    private static final String ENABLE_PARAM = "enableQRCode";
 
     private static final String QRCODE_TEXT = "QRCodeText";
     private static final String QRCODE_HEX = "QRCodeHex";
@@ -83,9 +83,9 @@ public class QRCodeTask extends AbstractTask {
                 taskEnabled = configurationManager.getEnableTaskProperty(ENABLE_PARAM);
                 hints.put(DecodeHintType.TRY_HARDER, Boolean.TRUE);
                 if (!taskEnabled) {
-                    logger.info("Task disabled."); //$NON-NLS-1$
+                    logger.info("Task disabled.");
                 } else {
-                    logger.info("Task enabled."); //$NON-NLS-1$
+                    logger.info("Task enabled.");
                 }
             }
 
@@ -99,10 +99,10 @@ public class QRCodeTask extends AbstractTask {
             if (!finished.getAndSet(true)) {
                 long totalImages = totalImagesProcessed.longValue() + totalImagesFailed.longValue();
                 if (totalImages != 0) {
-                    logger.info("Total images processed: " + totalImagesProcessed); //$NON-NLS-1$
-                    logger.info("Total images not processed: " + totalImagesFailed); //$NON-NLS-1$
-                    logger.info("QRCodes Found: " + totalQRCodesFound.longValue()); //$NON-NLS-1$
-                    logger.info("Average image processing time (ms/image): " + (totalTime.longValue() / totalImages)); //$NON-NLS-1$
+                    logger.info("Total images processed: " + totalImagesProcessed);
+                    logger.info("Total images not processed: " + totalImagesFailed);
+                    logger.info("QRCodes Found: " + totalQRCodesFound.longValue());
+                    logger.info("Average image processing time (ms/image): " + (totalTime.longValue() / totalImages));
                 }
             }
 
@@ -113,7 +113,7 @@ public class QRCodeTask extends AbstractTask {
     public static String getHex(byte[] bytes) {
         StringBuilder result = new StringBuilder();
         for (byte b : bytes) {
-            result.append(String.format("%1$02X", b)); //$NON-NLS-1$
+            result.append(String.format("%1$02X", b));
         }
         return result.toString();
     }

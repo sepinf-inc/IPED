@@ -18,7 +18,7 @@ import iped.engine.sleuthkit.SleuthkitInputStreamFactory;
 
 public class IgnoreHardLinkTask extends AbstractTask {
 
-    public static final String IGNORE_HARDLINK_ATTR = "ignoredHardLink"; //$NON-NLS-1$
+    public static final String IGNORE_HARDLINK_ATTR = "ignoredHardLink";
 
     private static Map<Long, Map<HardLink, String>> fileSystemOrigMap = new HashMap<Long, Map<HardLink, String>>();
     private static Map<Long, Map<HardLink, String>> fileSystemSlackMap = new HashMap<Long, Map<HardLink, String>>();
@@ -74,7 +74,7 @@ public class IgnoreHardLinkTask extends AbstractTask {
             long metaAddr = fsContent.getMetaAddr();
             HardLink hardLink;
             // Testa se é AlternateDataStream ou ResourceFork
-            if (!evidence.getName().contains(":")) { //$NON-NLS-1$
+            if (!evidence.getName().contains(":")) {
                 hardLink = new HardLink(metaAddr);
             } else {
                 hardLink = new DetailedHardLink(metaAddr, evidence.getLength(), evidence.getName());
@@ -105,7 +105,7 @@ public class IgnoreHardLinkTask extends AbstractTask {
 
             if (ignore) {
                 evidence.setInputStreamFactory(new SleuthkitInputStreamFactory(factory.getSleuthkitCase(), null));
-                evidence.setExtraAttribute(IGNORE_HARDLINK_ATTR, "true"); //$NON-NLS-1$
+                evidence.setExtraAttribute(IGNORE_HARDLINK_ATTR, "true");
             }
 
         }

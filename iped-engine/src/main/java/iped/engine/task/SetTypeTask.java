@@ -20,7 +20,7 @@ import iped.properties.ExtraProperties;
  */
 public class SetTypeTask extends AbstractTask {
 
-    public static final String EXT_MISMATCH = "extMismatch"; //$NON-NLS-1$
+    public static final String EXT_MISMATCH = "extMismatch";
 
     @Override
     public void process(IItem evidence) throws Exception {

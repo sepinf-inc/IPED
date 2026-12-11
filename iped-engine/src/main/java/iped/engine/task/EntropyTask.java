@@ -16,7 +16,7 @@ public class EntropyTask extends AbstractTask {
 
     public static final String COMPRESS_RATIO = RawStringParser.COMPRESS_RATIO;
 
-    public static final String ENABLE_PARAM = "entropyTest"; //$NON-NLS-1$
+    public static final String ENABLE_PARAM = "entropyTest";
 
     private byte[] buf = new byte[64 * 1024];
 

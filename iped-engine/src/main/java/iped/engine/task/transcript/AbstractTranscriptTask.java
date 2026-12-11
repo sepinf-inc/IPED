@@ -52,13 +52,13 @@ public abstract class AbstractTranscriptTask extends AbstractTask {
 
     protected static final MediaType wav = MediaType.audio("vnd.wave");
 
-    private static final String TEXT_STORAGE = "text/transcriptions.db"; //$NON-NLS-1$
+    private static final String TEXT_STORAGE = "text/transcriptions.db";
 
-    private static final String CREATE_TABLE = "CREATE TABLE IF NOT EXISTS transcriptions(id TEXT PRIMARY KEY, text TEXT, score REAL);"; //$NON-NLS-1$
+    private static final String CREATE_TABLE = "CREATE TABLE IF NOT EXISTS transcriptions(id TEXT PRIMARY KEY, text TEXT, score REAL);";
 
-    private static final String INSERT_DATA = "INSERT INTO transcriptions(id, text, score) VALUES(?,?,?) ON CONFLICT(id) DO NOTHING"; //$NON-NLS-1$
+    private static final String INSERT_DATA = "INSERT INTO transcriptions(id, text, score) VALUES(?,?,?) ON CONFLICT(id) DO NOTHING";
 
-    private static final String SELECT_EXACT = "SELECT text, score FROM transcriptions WHERE id=?;"; //$NON-NLS-1$
+    private static final String SELECT_EXACT = "SELECT text, score FROM transcriptions WHERE id=?;";
 
     protected static final int TIMEOUT_PER_MB = 100;
 

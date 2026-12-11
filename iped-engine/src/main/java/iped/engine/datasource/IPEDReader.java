@@ -128,7 +128,7 @@ public class IPEDReader extends DataSourceReader {
 
     public void read(File file) throws Exception {
 
-        Logger.getLogger("org.sleuthkit").setLevel(Level.SEVERE); //$NON-NLS-1$
+        Logger.getLogger("org.sleuthkit").setLevel(Level.SEVERE);
 
         caseData.setContainsReport(true);
         caseData.setIpedReport(true);
@@ -299,7 +299,7 @@ public class IPEDReader extends DataSourceReader {
             Document doc = storedFields.document(docID, fieldsToLoad);
             String parentIds = doc.get(IndexItem.PARENTIDs);
             if (!parentIds.trim().isEmpty())
-                for (String parentId : parentIds.trim().split(" ")) { //$NON-NLS-1$
+                for (String parentId : parentIds.trim().split(" ")) {
                     isParentToAdd[Integer.parseInt(parentId)] = true;
                 }
             isInResult[Integer.parseInt(doc.get(IndexItem.ID))] = true;
@@ -394,7 +394,7 @@ public class IPEDReader extends DataSourceReader {
         long t = System.currentTimeMillis();
         int[] luceneIds = result.getLuceneIds();
         Arrays.sort(luceneIds);
-        String queryText = ExtraProperties.LINKED_ITEMS + ":*"; //$NON-NLS-1$
+        String queryText = ExtraProperties.LINKED_ITEMS + ":*";
         IIPEDSearcher searcher = new IPEDSearcher(ipedCase, queryText);
         try {
             SearchResult itemsWithLinks = searcher.search();
@@ -408,10 +408,10 @@ public class IPEDReader extends DataSourceReader {
                 Document doc = ipedCase.storedFields().document(luceneId);
                 String[] items = doc.getValues(ExtraProperties.LINKED_ITEMS);
                 if (items.length > 0) {
-                    LOGGER.debug("Linked items to '" + doc.get(IndexItem.NAME) + "' found: " + items.length); //$NON-NLS-1$
+                    LOGGER.debug("Linked items to '" + doc.get(IndexItem.NAME) + "' found: " + items.length);
                 }
                 for (String item : items) {
-                    query.append("(").append(item).append(") "); //$NON-NLS-1$
+                    query.append("(").append(item).append(") ");
                     numItems++;
                 }
                 if (numItems >= 500) {
@@ -434,9 +434,9 @@ public class IPEDReader extends DataSourceReader {
 
     private void insertLinkedItemsBatch(StringBuilder query) throws Exception {
         StringBuilder queryBuilder = new StringBuilder();
-        queryBuilder.append(IndexItem.LENGTH + ":[3 TO *] AND ("); //$NON-NLS-1$
+        queryBuilder.append(IndexItem.LENGTH + ":[3 TO *] AND (");
         queryBuilder.append(query.toString());
-        queryBuilder.append(")"); //$NON-NLS-1$
+        queryBuilder.append(")");
         IIPEDSearcher searcher = new IPEDSearcher(ipedCase, queryBuilder.toString());
 
         LuceneSearchResult linkedItems = LuceneSearchResult.get(ipedCase, searcher.search());
@@ -528,7 +528,7 @@ public class IPEDReader extends DataSourceReader {
 
             value = doc.get(IndexItem.PARENTIDs);
             ArrayList<Integer> parents = new ArrayList<Integer>();
-            for (String parent : value.split(" ")) { //$NON-NLS-1$
+            for (String parent : value.split(" ")) {
                 if (!parent.isEmpty()) {
                     id = getId(parent);
                     parents.add(id);
@@ -576,11 +576,11 @@ public class IPEDReader extends DataSourceReader {
 
             String path = doc.get(IndexItem.PATH);
             if (deviceName != null) {
-                int idx = path.indexOf("/", 1); //$NON-NLS-1$
+                int idx = path.indexOf("/", 1);
                 if (idx == -1)
-                    path = "/" + deviceName; //$NON-NLS-1$
+                    path = "/" + deviceName;
                 else
-                    path = "/" + deviceName + path.substring(idx); //$NON-NLS-1$
+                    path = "/" + deviceName + path.substring(idx);
             }
             evidence.setPath(path);
 
@@ -628,7 +628,7 @@ public class IPEDReader extends DataSourceReader {
                     }
                 }
             } else {
-                evidence.setExtraAttribute(IndexItem.TREENODE, "true"); //$NON-NLS-1$
+                evidence.setExtraAttribute(IndexItem.TREENODE, "true");
                 evidence.setAddToCase(false);
             }
 
@@ -680,7 +680,7 @@ public class IPEDReader extends DataSourceReader {
 
             value = doc.get(ParsingTask.HAS_SUBITEM);
             if (value != null)
-                evidence.setExtraAttribute(ParsingTask.HAS_SUBITEM, "true"); //$NON-NLS-1$
+                evidence.setExtraAttribute(ParsingTask.HAS_SUBITEM, "true");
 
             value = doc.get(IndexItem.OFFSET);
             if (value != null) {
