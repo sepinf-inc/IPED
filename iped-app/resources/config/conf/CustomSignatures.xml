@@ -1767,6 +1767,18 @@
     	<sub-class-of type="application/x-lnk"/>
     </mime-type>
 
+    <!-- OneNote package, a CAB file of the other OneNote files. Tika gives it application/onenote; format=package,
+         whose base type, the one IPED keeps, goes to OneNoteParser, which does not read CAB files. Tika's type
+         becomes a subtype of the new one, so that the new one can take over its glob. -->
+    <mime-type type="application/onenote; format=package">
+        <sub-class-of type="application/x-onenote-package"/>
+    </mime-type>
+    <mime-type type="application/x-onenote-package">
+        <_comment>OneNote Package</_comment>
+        <glob pattern="*.onepkg"/>
+        <sub-class-of type="application/vnd.ms-cab-compressed"/>
+    </mime-type>
+
     <!-- Enable "magic-only" to force signature detection, ignoring pre-defined extension based detection -->
     <mime-type type="audio/speex" magic-only="true"/>
 

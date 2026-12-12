@@ -147,7 +147,17 @@
         },
         { "old-excel-parser": {} },
         { "tnef-parser": {} },
-        { "one-note-parser": {} },
+        {
+            "one-note-parser": {
+                // IPED keeps only the base type, without the format parameter of the Tika types
+                // (.onepkg files get their own type in CustomSignatures.xml)
+                "_mime-include": ["application/onenote"],
+                // earlier versions of each page
+                "includePageHistory": true,
+                // pages the section still stores but no longer shows, e.g. in the recycle bin
+                "includeDeletedContent": true
+            }
+        },
         {
             "ooxml-parser": {
                 "extractMacros": true,
