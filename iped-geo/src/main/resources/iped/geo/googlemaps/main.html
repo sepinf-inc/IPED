@@ -57,6 +57,12 @@
 			center: new google.maps.LatLng(0,0)
 			}
         map = new google.maps.Map(document.getElementById("map_canvas"), myOptions);
+		map.addListener('mousemove', function (event) {
+			if (event.latLng) {
+				updateCursorCoordinates(event.latLng.lat(), event.latLng.lng());
+			}
+		});
+		map.getDiv().addEventListener('mouseleave', clearCursorCoordinates);
 	 	gxml = new GeoXmlIped("gxml", map, kmlUrl, {
 			sidebarid:"the_side_bar",
 			publishdirectory:"",

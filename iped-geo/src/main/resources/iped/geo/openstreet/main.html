@@ -107,7 +107,7 @@
 			z-index: 800;
 		}
 		.leaflet-popup{
-            opacity: 0.8;
+	            opacity: 1;
         }
 
 		.area-selection-menu {
@@ -115,6 +115,16 @@
 			flex-direction: column;
 			gap: 4px;
 			min-width: 190px;
+		}
+		.area-selection-menu label {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 8px;
+		}
+		.area-selection-menu input {
+			box-sizing: border-box;
+			width: 100px;
 		}
 
 		.area-selection-menu button {
@@ -130,11 +140,20 @@
 		.area-selection-menu button:focus {
 			background: #e7f0ff;
 		}
+		.area-selection-distance {
+			position: absolute;
+			z-index: 1000;
+			pointer-events: none;
+			padding: 3px 6px;
+			border: 1px solid #2563eb;
+			border-radius: 3px;
+			background: white;
+			color: #1f2937;
+			white-space: nowrap;
+		}
 
 		.leaflet-area-filter-mask {
 			position: absolute;
-			inset: 0;
-			z-index: 450;
 			pointer-events: none;
 			background-color: rgba(30, 95, 255, 0.2);
 			-webkit-backdrop-filter: blur(2px);
@@ -207,6 +226,10 @@
 
 	
 	        map = new L.IPEDMap('map_canvas', { center: new L.LatLng(58.4, 43.0), zoom: 11, boxZoom:true });
+			map.on('mousemove', function (event) {
+				updateCursorCoordinates(event.latlng.lat, event.latlng.lng);
+			});
+			map.getContainer().addEventListener('mouseleave', clearCursorCoordinates);
 
             var kml = '';
             track = new L.KML();

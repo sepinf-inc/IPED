@@ -66,10 +66,29 @@ L.control.tilesSrcSelect = function(img, opts) {
 }
 
 
+function areaCirclePoints(center, radiusMeters) {
+	var points = [];
+	var angularDistance = radiusMeters / 6371000;
+	var latitude = center.lat * Math.PI / 180;
+	var longitude = center.lng * Math.PI / 180;
+	for (var i = 0; i < 128; i++) {
+		var bearing = 2 * Math.PI * i / 128;
+		var pointLatitude = Math.asin(Math.sin(latitude) * Math.cos(angularDistance)
+			+ Math.cos(latitude) * Math.sin(angularDistance) * Math.cos(bearing));
+		var pointLongitude = longitude + Math.atan2(
+			Math.sin(bearing) * Math.sin(angularDistance) * Math.cos(latitude),
+			Math.cos(angularDistance) - Math.sin(latitude) * Math.sin(pointLatitude));
+		points.push(L.latLng(pointLatitude * 180 / Math.PI, pointLongitude * 180 / Math.PI));
+	}
+	return points;
+}
+
 L.IPEDMap = L.Map.extend({
 	boxSelect: null,
 	initialize:function(id, options){
 		L.Map.prototype.initialize.apply(this, [id, options]);
+		this.createPane('areaFilterPane');
+		this.getPane('areaFilterPane').style.zIndex = 650;
 		this._areaFilterOverlays = {};
 		this.boxSelect = new BoxSelect(this, this._processBoxSelect.bind(this));
 		this.on('move zoom resize', this._updateAreaFilterOverlays, this);
@@ -85,15 +104,60 @@ L.IPEDMap = L.Map.extend({
 				map.containerPointToLatLng(boxselect._point));
 		} else {
 			center = map.containerPointToLatLng(boxselect._startPoint);
-			var edge = map.containerPointToLatLng([
-				boxselect._startPoint.x + boxselect.distance,
-				boxselect._startPoint.y
-			]);
-			radiusMeters = center.distanceTo(edge);
+			radiusMeters = center.distanceTo(map.containerPointToLatLng(boxselect._point));
 		}
 
 		var menu = document.createElement('div');
 		menu.className = 'area-selection-menu';
+		var fields = {};
+		function addField(key, value) {
+			var label = document.createElement('label');
+			label.textContent = window.app.getAreaMenuTextBF(key);
+			var input = document.createElement('input');
+			input.type = 'text';
+			input.value = value;
+			label.appendChild(input);
+			menu.appendChild(label);
+			fields[key] = input;
+		}
+		if (bounds) {
+			addField('southLatitude', bounds.getSouth().toFixed(6));
+			addField('westLongitude', bounds.getWest().toFixed(6));
+			addField('northLatitude', bounds.getNorth().toFixed(6));
+			addField('eastLongitude', bounds.getEast().toFixed(6));
+		} else {
+			addField('centerLatitude', center.lat.toFixed(6));
+			addField('centerLongitude', center.lng.toFixed(6));
+			addField('distanceMeters', radiusMeters.toFixed(2));
+		}
+		function readField(key, min, max) {
+			var value = Number(fields[key].value.trim().replace(',', '.'));
+			if (!isFinite(value) || fields[key].value.trim() === '' || value < min || value > max) {
+				fields[key].focus();
+				throw new Error(window.app.getAreaMenuTextBF('invalidAreaValue'));
+			}
+			return value;
+		}
+		function editedArea() {
+			if (bounds) {
+				var south = readField('southLatitude', -90, 90);
+				var west = readField('westLongitude', -180, 180);
+				var north = readField('northLatitude', -90, 90);
+				var east = readField('eastLongitude', -180, 180);
+				if (south >= north || west >= east) {
+					throw new Error(window.app.getAreaMenuTextBF('invalidAreaValue'));
+				}
+				return { bounds: L.latLngBounds([south, west], [north, east]) };
+			}
+			var latitude = readField('centerLatitude', -90, 90);
+			var longitude = readField('centerLongitude', -180, 180);
+			var distance = readField('distanceMeters', 0, Infinity);
+			if (distance <= 0) {
+				fields.distanceMeters.focus();
+				throw new Error(window.app.getAreaMenuTextBF('invalidAreaValue'));
+			}
+			return { center: L.latLng(latitude, longitude), radiusMeters: distance };
+		}
 		var actions = [
 			['select', window.app.getAreaMenuTextBF('selectItemsInArea'), false],
 			['mark', window.app.getAreaMenuTextBF('markItemsInArea'), false],
@@ -111,37 +175,43 @@ L.IPEDMap = L.Map.extend({
 
             L.DomEvent.on(button, 'click', L.DomEvent.stop);
 			L.DomEvent.on(button, 'click', function () {
+                var area;
+                try {
+                    area = editedArea();
+                } catch (e) {
+                    alert(e.message);
+                    return;
+                }
                 menu.popup.selectedAction = action;
 
                 if (menu.popup.selectedAction[0] === 'select') {
 					if (boxselect.type === 'box') {
-						track.selecionaMarcadorBounds(bounds);
+						track.selecionaMarcadorBounds(area.bounds);
 					} else {
-						track.selecionaMarcadorCircle(boxselect._startPoint, boxselect.distance);
+						track.selecionaMarcadorCircle(area.center, area.radiusMeters);
 					}
 				} else if (menu.popup.selectedAction[0] === 'mark') {
 					if (boxselect.type === 'box') {
-						track.marcarMarcadorBounds(bounds);
+						track.marcarMarcadorBounds(area.bounds);
 					} else {
-						track.marcarMarcadorCircle(boxselect._startPoint, boxselect.distance);
+						track.marcarMarcadorCircle(area.center, area.radiusMeters);
 					}
 				} else if (menu.popup.selectedAction[0] === 'filter') {
                     try{
                         if (boxselect.type === 'box') {
                             window.app.createBoundsAreaFilterBF(
-                                bounds.getSouth(), bounds.getWest(), bounds.getNorth(), bounds.getEast());
-                            const area = L.rectangle(bounds, {
+                                area.bounds.getSouth(), area.bounds.getWest(), area.bounds.getNorth(), area.bounds.getEast());
+                            const rectangle = L.rectangle(area.bounds, {
                                 color: "#2563eb",
                                 weight: 2,
                                 fill: false
                             }).addTo(map);
 
-                            menu.popup.filterMask = track.shadeOutside(map, area);
+                            menu.popup.filterMask = track.shadeOutside(map, rectangle);
                         } else {
-                            window.app.createRadiusAreaFilterBF(center.lat, center.lng, radiusMeters);
+                            window.app.createRadiusAreaFilterBF(area.center.lat, area.center.lng, area.radiusMeters);
 
-                            const circle = L.circle([center.lat, center.lng], {
-                                radius: radiusMeters,  // meters
+                            const circle = L.polygon(areaCirclePoints(area.center, area.radiusMeters), {
                                 fill: false
                             }).addTo(map);
 
@@ -162,8 +232,13 @@ L.IPEDMap = L.Map.extend({
 		L.DomEvent.disableClickPropagation(menu);
 
         menu.popup.on('remove', function () {
-            if (boxselect._box && boxselect._box.parentNode) {
-                L.DomUtil.remove(boxselect._box);
+            if (boxselect._rectangle) {
+                map.removeLayer(boxselect._rectangle);
+                boxselect._rectangle = null;
+            }
+            if (boxselect._circle) {
+                map.removeLayer(boxselect._circle);
+                boxselect._circle = null;
             }
 
             if (menu.popup.selectedAction
@@ -182,7 +257,7 @@ L.IPEDMap = L.Map.extend({
 	setAreaFilterOverlay: function (id, shape, first, second, third, fourth, radiusMeters, visible) {
 		var overlay = this._areaFilterOverlays[id];
 		if (!overlay) {
-			overlay = L.DomUtil.create('div', 'leaflet-area-filter-mask', this.getContainer());
+			overlay = L.DomUtil.create('div', 'leaflet-area-filter-mask', this.getPane('areaFilterPane'));
 			overlay.style.display = 'none';
 			overlay._shape = shape;
 			overlay._coordinates = [first, second, third, fourth];
@@ -207,6 +282,9 @@ L.IPEDMap = L.Map.extend({
 		var size = this.getSize();
 		var width = Math.max(1, Math.ceil(size.x));
 		var height = Math.max(1, Math.ceil(size.y));
+		overlay.style.width = width + 'px';
+		overlay.style.height = height + 'px';
+		L.DomUtil.setPosition(overlay, this.containerPointToLayerPoint([0, 0]));
 		var path = 'M0 0 H' + width + ' V' + height + ' H0 Z ';
 		if (overlay._shape === 'bounds') {
 			var coords = overlay._coordinates;
@@ -217,21 +295,9 @@ L.IPEDMap = L.Map.extend({
 		} else {
 			var center = L.latLng(overlay._coordinates[0], overlay._coordinates[1]);
 			var radius = overlay._radiusMeters;
-			var earthRadius = 6378137;
-			var angularDistance = radius / earthRadius;
-			var latitude = center.lat * Math.PI / 180;
-			var longitude = center.lng * Math.PI / 180;
-			for (var i = 0; i <= 64; i++) {
-				var bearing = 2 * Math.PI * i / 64;
-				var pointLatitude = Math.asin(Math.sin(latitude) * Math.cos(angularDistance)
-					+ Math.cos(latitude) * Math.sin(angularDistance) * Math.cos(bearing));
-				var pointLongitude = longitude + Math.atan2(
-					Math.sin(bearing) * Math.sin(angularDistance) * Math.cos(latitude),
-					Math.cos(angularDistance) - Math.sin(latitude) * Math.sin(pointLatitude));
-				var point = this.latLngToContainerPoint([
-					pointLatitude * 180 / Math.PI,
-					pointLongitude * 180 / Math.PI
-				]);
+			var points = areaCirclePoints(center, radius);
+			for (var i = 0; i <= points.length; i++) {
+				var point = this.latLngToContainerPoint(points[i % points.length]);
 				path += (i === 0 ? 'M' : ' L') + point.x + ' ' + point.y;
 			}
 			path += ' Z';
@@ -336,49 +402,60 @@ BoxSelect = L.Handler.extend({
 			if (!this._moved) {
 				this._moved = true;
 
-				this._box = L.DomUtil.create('div', 'leaflet-zoom-box', this._container);
-				if(this.type=='circle'){
-					var att = document.createAttribute("style");
-					att.value='border-radius: 50%;';
-					this._box.setAttributeNode(att);
-				}
 			}
 
 			this._point = this._map.mouseEventToContainerPoint(e);
 
 
 			if(this.type=='box'){
-				var bounds = new L.Bounds(this._point, this._startPoint),
-			    	size = bounds.getSize();
-
-				L.DomUtil.setPosition(this._box, bounds.min);
-
-				this._box.style.width  = size.x + 'px';
-				this._box.style.height = size.y + 'px';
+				var bounds = L.latLngBounds(
+					this._map.containerPointToLatLng(this._startPoint),
+					this._map.containerPointToLatLng(this._point));
+				if (this._rectangle) {
+					this._rectangle.setBounds(bounds);
+				} else {
+					this._rectangle = L.rectangle(bounds, { color: '#38f', weight: 2, fill: false, interactive: false }).addTo(this._map);
+				}
 			}else{
-				var bounds = new L.Bounds(this._point, this._startPoint),
-			    	size = bounds.getSize();
-
-				this.distance = Math.sqrt(Math.pow(size.x,2)+Math.pow(size.y,2));
-
-				bounds = new L.Bounds([this._startPoint.x-this.distance, this._startPoint.y-this.distance ], [this._startPoint.x+this.distance, this._startPoint.y+this.distance ]);
-
-				L.DomUtil.setPosition(this._box, bounds.min);
-
-				this._box.style.width  = this.distance*2 + 'px';
-				this._box.style.height = this.distance*2 + 'px';
+				var center = this._map.containerPointToLatLng(this._startPoint);
+				var radiusMeters = center.distanceTo(this._map.containerPointToLatLng(this._point));
+				var points = areaCirclePoints(center, radiusMeters);
+				if (this._circle) {
+					this._circle.setLatLngs(points);
+				} else {
+					this._circle = L.polygon(points, { color: '#38f', weight: 2, fill: false, interactive: false }).addTo(this._map);
+				}
+				if (!this._distanceLabel) {
+					this._distanceLabel = L.DomUtil.create('div', 'area-selection-distance', this._container);
+				}
+				this._distanceLabel.textContent = window.app.getAreaMenuTextBF('distanceMeters') + ': ' + radiusMeters.toFixed(2);
+				var mapSize = this._map.getSize();
+				var labelX = this._point.x + 12;
+				var labelY = this._point.y + 12;
+				if (labelX + this._distanceLabel.offsetWidth > mapSize.x) {
+					labelX = this._point.x - this._distanceLabel.offsetWidth - 12;
+				}
+				if (labelY + this._distanceLabel.offsetHeight > mapSize.y) {
+					labelY = this._point.y - this._distanceLabel.offsetHeight - 12;
+				}
+				L.DomUtil.setPosition(this._distanceLabel, L.point(labelX, labelY));
 			}
 		}
 	},
 
 	_finish: function (keepSelection) {
 		if (this._moved) {
-			if (this._box) {
-				if (keepSelection) {
-					this._box.style.pointerEvents = 'none';
-				} else if (this._box.parentNode) {
-					L.DomUtil.remove(this._box);
-				}
+			if (this._rectangle && !keepSelection) {
+				this._map.removeLayer(this._rectangle);
+				this._rectangle = null;
+			}
+			if (this._circle && !keepSelection) {
+				this._map.removeLayer(this._circle);
+				this._circle = null;
+			}
+			if (this._distanceLabel) {
+				L.DomUtil.remove(this._distanceLabel);
+				this._distanceLabel = null;
 			}
 			L.DomUtil.removeClass(this._container, 'leaflet-crosshair');
 		}
@@ -489,17 +566,12 @@ L.KML = L.MarkerClusterGroup.extend({
 		}
 		this.checkMarcador(mids, 'true', true);
 	},
-	selecionaMarcadorCircle: function (p,distance){
+	selecionaMarcadorCircle: function (center, distanceMeters){
 		mids=[];
     	for (var ind in this.markers){
 			var m = this.markers[ind];
 
-			var bounds = new L.Bounds(p, this._map.latLngToContainerPoint(m.getLatLng())),
-		    	size = bounds.getSize();
-
-			mdistance = Math.sqrt(Math.pow(size.x,2)+Math.pow(size.y,2));
-
-			if(mdistance < distance){
+			if (center.distanceTo(m.getLatLng()) < distanceMeters) {
    				mids.push(m.id);
 				m.selected='true';
 				m.atualizaIcone();
@@ -507,14 +579,11 @@ L.KML = L.MarkerClusterGroup.extend({
     	}
 		window.app.selectMarkerBF(mids);
 	},
-	marcarMarcadorCircle: function (p, distance) {
+	marcarMarcadorCircle: function (center, distanceMeters) {
 		var mids = [];
 		for (var ind in this.markers) {
 			var marker = this.markers[ind];
-			var bounds = new L.Bounds(p, this._map.latLngToContainerPoint(marker.getLatLng()));
-			var size = bounds.getSize();
-			var markerDistance = Math.sqrt(Math.pow(size.x, 2) + Math.pow(size.y, 2));
-			if (markerDistance < distance) {
+			if (center.distanceTo(marker.getLatLng()) < distanceMeters) {
 				mids.push(marker.id);
 			}
 		}
@@ -872,11 +941,9 @@ L.KML = L.MarkerClusterGroup.extend({
         }
     },
     shadeOutside: function (map, area) {
-        const overlay = L.DomUtil.create("div", "");
+        const overlay = L.DomUtil.create("div", "", map.getPane('areaFilterPane'));
         Object.assign(overlay.style, {
             position: "absolute",
-            inset: "0",
-            zIndex: "650",
             pointerEvents: "none",
             background: "rgba(255, 255, 255, 0.65)",
             backdropFilter: "blur(10px)"
@@ -884,28 +951,18 @@ L.KML = L.MarkerClusterGroup.extend({
 
         function update() {
             const { x: width, y: height } = map.getSize();
+            overlay.style.width = width + 'px';
+            overlay.style.height = height + 'px';
+            L.DomUtil.setPosition(overlay, map.containerPointToLayerPoint([0, 0]));
             const viewport = `M 0 0 H ${width} V ${height} H 0 Z`;
             let hole;
 
-            if (area instanceof L.Circle) {
-                const bounds = area.getBounds();
-                const sw = map.latLngToContainerPoint(bounds.getSouthWest());
-                const ne = map.latLngToContainerPoint(bounds.getNorthEast());
-                const rx = Math.max(0.5, Math.abs(ne.x - sw.x) / 2);
-                const ry = Math.max(0.5, Math.abs(sw.y - ne.y) / 2);
-                const cy = (sw.y + ne.y) / 2;
-
-                hole = `M ${sw.x} ${cy}
-                        A ${rx} ${ry} 0 0 1 ${ne.x} ${cy}
-                        A ${rx} ${ry} 0 0 1 ${sw.x} ${cy} Z`;
-            } else {
-                const vertices = area.getLatLngs()[0];
-                const points = vertices.map(latLng => {
-                    const { x, y } = map.latLngToContainerPoint(latLng);
-                    return `${x} ${y}`;
-                });
-                hole = `M ${points.join(" L ")} Z`;
-            }
+            const vertices = area.getLatLngs()[0];
+            const points = vertices.map(latLng => {
+                const { x, y } = map.latLngToContainerPoint(latLng);
+                return `${x} ${y}`;
+            });
+            hole = `M ${points.join(" L ")} Z`;
 
             const path = `${viewport} ${hole}`.replace(/\s+/g, " ").trim();
             overlay.style.clipPath = `path(evenodd, "${path}")`;
@@ -913,7 +970,6 @@ L.KML = L.MarkerClusterGroup.extend({
         }
 
         update();
-        map.getContainer().appendChild(overlay);
         map.on("move zoom zoomend resize", update);
         area.on("move", update);
 
