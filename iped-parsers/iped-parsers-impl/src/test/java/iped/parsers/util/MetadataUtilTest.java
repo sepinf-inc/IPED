@@ -28,6 +28,25 @@ public class MetadataUtilTest {
     }
 
     @Test
+    public void testFileSystemTagsOfImagesAreRemoved() {
+        // Tika 4 writes the file-system tags of metadata-extractor, which describe the temp file it read
+        Metadata metadata = new Metadata();
+        metadata.set(HttpHeaders.CONTENT_TYPE, "image/jpeg");
+        metadata.addTrusted("img:File Name", "apache-tika-123.tmp");
+        metadata.addTrusted("img:File Size", "1024 bytes");
+        metadata.addTrusted("img:File Modified Date", "Fri Dec 11 09:29:51 -03:00 2026");
+        metadata.addTrusted("File Name", "apache-tika-123.tmp");
+        metadata.addTrusted("img:Image Width", "1024 pixels");
+
+        MetadataUtil.normalizeMetadata(metadata);
+
+        for (String name : metadata.names()) {
+            assertTrue(name, !name.contains("File Name") && !name.contains("File Size") && !name.contains("File Modified Date"));
+        }
+        assertEquals("1024 pixels", metadata.get(ExtraProperties.IMAGE_META_PREFIX + "img:Image Width"));
+    }
+
+    @Test
     public void testNormalizedMetadata() {
         Metadata metadata = new Metadata();
         metadata.set(HttpHeaders.CONTENT_TYPE, "video/x-flv");

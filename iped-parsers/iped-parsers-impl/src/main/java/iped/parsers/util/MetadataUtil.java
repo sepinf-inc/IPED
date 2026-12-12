@@ -32,6 +32,7 @@ import org.apache.tika.metadata.Property;
 import org.apache.tika.metadata.TIFF;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.mime.MediaType;
+import org.apache.tika.parser.image.ImageMetadataExtractor;
 
 import iped.data.IItem;
 import iped.parsers.image.TiffPageParser;
@@ -359,9 +360,12 @@ public class MetadataUtil {
 
     private static Set<String> getIgnoreKeys() {
         Set<String> ignoredMetadata = new HashSet<String>();
-        ignoredMetadata.add("File Name"); //$NON-NLS-1$
-        ignoredMetadata.add("File Modified Date"); //$NON-NLS-1$
-        ignoredMetadata.add("File Size"); //$NON-NLS-1$
+        // file-system tags of metadata-extractor: they describe the temp file read by the parser, not the item.
+        // Tika 4 writes them with the prefix of the unknown image tags when it reads the image from a file
+        for (String key : Arrays.asList("File Name", "File Modified Date", "File Size")) {
+            ignoredMetadata.add(key);
+            ignoredMetadata.add(ImageMetadataExtractor.UNKNOWN_IMG_NS + key);
+        }
         ignoredMetadata.add(ExtraProperties.ITEM_VIRTUAL_ID);
         ignoredMetadata.add(ExtraProperties.PARENT_VIRTUAL_ID);
         ignoredMetadata.add(BasicProps.HASCHILD);
