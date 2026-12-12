@@ -142,7 +142,9 @@
         {
             "office-parser": {
                 "extractMacros": true,
-                "includeDeletedContent": true
+                // text of tracked changes: deleted, and moved from another place
+                "includeDeletedContent": true,
+                "includeMoveFromContent": true
             }
         },
         { "old-excel-parser": {} },
@@ -161,7 +163,9 @@
         {
             "ooxml-parser": {
                 "extractMacros": true,
-                "includeDeletedContent": true
+                // text of tracked changes: deleted, and moved from another place
+                "includeDeletedContent": true,
+                "includeMoveFromContent": true
             }
         },
         { "word-2006-ml-parser": {} },
