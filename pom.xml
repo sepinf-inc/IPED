@@ -73,6 +73,8 @@
         <!-- the version of Tika: nashorn-core brings an older one, which the class file parser of Tika does not run with -->
         <asm.version>9.11.1</asm.version>
         <jersey.version>2.48</jersey.version>
+        <!-- the version of cxf, a Tika dependency -->
+        <jakarta.ws.rs.version>4.0.0</jakarta.ws.rs.version>
         <!-- last JAXB versions with the javax.xml.bind package -->
         <jaxb.api.version>2.3.3</jaxb.api.version>
         <jaxb.runtime.version>2.3.9</jaxb.runtime.version>
@@ -145,6 +147,14 @@
                 <version>${jersey.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
+            </dependency>
+            <!-- Up to 2.x this artifact has the javax.ws.rs package, used by Jersey 2 (the web API and neo4j), and
+                 from 3.0 on the jakarta.ws.rs package, used by cxf. Both are needed and only one version of an
+                 artifact is used, so this is the new one and javax.ws.rs comes from javax.ws.rs-api (iped-engine). -->
+            <dependency>
+                <groupId>jakarta.ws.rs</groupId>
+                <artifactId>jakarta.ws.rs-api</artifactId>
+                <version>${jakarta.ws.rs.version}</version>
             </dependency>
             <!-- lucene modules used only by opensearch, kept in the same version of the others -->
             <dependency>
