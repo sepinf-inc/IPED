@@ -47,9 +47,9 @@
         <tika.version>4.3.0</tika.version><!-- SyncMetadata change done in commit b673cf4 can be reverted when version is upgraded to include solution of https://issues.apache.org/jira/browse/TIKA-4126 -->
         <tika.core.version>4.3.0</tika.core.version>
         <pdfbox.version>3.0.8</pdfbox.version>
-        <!-- the pdfbox jar of pdfbox.version with a patch, built by builds/pdfbox of iped-maven: it parses pages
-             with several content streams as fast as pages with one (PR #3189). Drop it when PDFBox has the fix -->
-        <pdfbox.patched.version>3.0.8-p1</pdfbox.patched.version>
+        <!-- the pdfbox and pdfbox-io jars of pdfbox.version with a patch, built by builds/pdfbox of iped-maven: they
+             parse page contents about as fast as PDFBox 2 (PR #3189). Drop them when PDFBox has the fixes -->
+        <pdfbox.patched.version>3.0.8-p2</pdfbox.patched.version>
         <lucene.version>10.6.0</lucene.version>
         <sleuthkit.version>4.15.0.p3</sleuthkit.version>
         <libreoffice.version>7.2.2</libreoffice.version>
@@ -186,10 +186,15 @@
                 <artifactId>commons-lang3</artifactId>
                 <version>${commons.lang3.version}</version>
             </dependency>
-            <!-- the patched pdfbox jar, also for the modules that get pdfbox from Tika -->
+            <!-- the patched pdfbox jars, also for the modules that get them from Tika or fontbox -->
             <dependency>
                 <groupId>org.apache.pdfbox</groupId>
                 <artifactId>pdfbox</artifactId>
+                <version>${pdfbox.patched.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.pdfbox</groupId>
+                <artifactId>pdfbox-io</artifactId>
                 <version>${pdfbox.patched.version}</version>
             </dependency>
             <!-- version asked by commons-jexl3, instead of the older one of ofx4j and httpclient -->
