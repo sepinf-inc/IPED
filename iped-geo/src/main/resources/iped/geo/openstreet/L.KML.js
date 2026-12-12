@@ -68,6 +68,7 @@ L.control.tilesSrcSelect = function(img, opts) {
 
 function areaCirclePoints(center, radiusMeters) {
 	var points = [];
+	var previousLongitude;
 	var angularDistance = radiusMeters / 6371000;
 	var latitude = center.lat * Math.PI / 180;
 	var longitude = center.lng * Math.PI / 180;
@@ -78,9 +79,76 @@ function areaCirclePoints(center, radiusMeters) {
 		var pointLongitude = longitude + Math.atan2(
 			Math.sin(bearing) * Math.sin(angularDistance) * Math.cos(latitude),
 			Math.cos(angularDistance) - Math.sin(latitude) * Math.sin(pointLatitude));
-		points.push(L.latLng(pointLatitude * 180 / Math.PI, pointLongitude * 180 / Math.PI));
+		var longitudeDegrees = pointLongitude * 180 / Math.PI;
+		while (previousLongitude !== undefined && longitudeDegrees - previousLongitude > 180) {
+			longitudeDegrees -= 360;
+		}
+		while (previousLongitude !== undefined && longitudeDegrees - previousLongitude < -180) {
+			longitudeDegrees += 360;
+		}
+		previousLongitude = longitudeDegrees;
+		points.push(L.latLng(pointLatitude * 180 / Math.PI, longitudeDegrees));
 	}
 	return points;
+}
+
+function areaCirclePole(center, radiusMeters) {
+	var northDistance = (90 - center.lat) * Math.PI / 180 * 6371000;
+	var southDistance = (90 + center.lat) * Math.PI / 180 * 6371000;
+	if (radiusMeters >= northDistance) return 'north';
+	if (radiusMeters >= southDistance) return 'south';
+	return null;
+}
+
+function areaCircleShiftedCopies(points, center, map) {
+	var world = Math.round((map.getCenter().lng - center.lng) / 360);
+	var copies = [];
+	for (var shift = world - 1; shift <= world + 1; shift++) {
+		copies.push(points.map(function (point) {
+			return L.latLng(point.lat, point.lng + shift * 360);
+		}));
+	}
+	return copies;
+}
+
+function areaCircleBoundaryPoints(center, radiusMeters) {
+	var points = areaCirclePoints(center, radiusMeters);
+	var first = points[0];
+	var last = points[points.length - 1];
+	var closingLongitude = first.lng + 360 * Math.round((last.lng - first.lng) / 360);
+	points.push(L.latLng(first.lat, closingLongitude));
+	return points;
+}
+
+function areaCircleCopies(center, radiusMeters, map, forMask) {
+	var points = areaCircleBoundaryPoints(center, radiusMeters);
+	var pole = areaCirclePole(center, radiusMeters);
+	if (forMask && pole) {
+		var capLatitude = pole === 'north' ? 85.0511287798 : -85.0511287798;
+		points.push(L.latLng(capLatitude, points[points.length - 1].lng));
+		points.push(L.latLng(capLatitude, points[0].lng));
+	}
+	return areaCircleShiftedCopies(points, center, map);
+}
+
+function areaCircleOutsideCopies(center, radiusMeters, map) {
+	var pole = areaCirclePole(center, radiusMeters);
+	if (!pole) return null;
+	var points = areaCircleBoundaryPoints(center, radiusMeters);
+	var oppositeLatitude = pole === 'north' ? -85.0511287798 : 85.0511287798;
+	points.push(L.latLng(oppositeLatitude, points[points.length - 1].lng));
+	points.push(L.latLng(oppositeLatitude, points[0].lng));
+	return areaCircleShiftedCopies(points, center, map);
+}
+
+function areaCircleLayer(center, radiusMeters, map, options) {
+	var layers = areaCircleCopies(center, radiusMeters, map).map(function (points) {
+		return L.polyline(points, options);
+	});
+	var group = L.featureGroup(layers);
+	group._circleCenter = center;
+	group._circleRadius = radiusMeters;
+	return group;
 }
 
 L.IPEDMap = L.Map.extend({
@@ -118,6 +186,16 @@ L.IPEDMap = L.Map.extend({
 			input.value = value;
 			label.appendChild(input);
 			menu.appendChild(label);
+			var error = document.createElement('div');
+			error.className = 'area-selection-error';
+			error.setAttribute('role', 'alert');
+			menu.appendChild(error);
+			input.addEventListener('input', function () {
+				error.textContent = '';
+				input.removeAttribute('aria-invalid');
+				menu.popup.update();
+			});
+			input._areaError = error;
 			fields[key] = input;
 		}
 		if (bounds) {
@@ -130,11 +208,17 @@ L.IPEDMap = L.Map.extend({
 			addField('centerLongitude', center.lng.toFixed(6));
 			addField('distanceMeters', radiusMeters.toFixed(2));
 		}
+		function showFieldError(key) {
+			fields[key]._areaError.textContent = window.app.getAreaMenuTextBF('invalidAreaValue');
+			fields[key].setAttribute('aria-invalid', 'true');
+			menu.popup.update();
+			fields[key].focus();
+			throw new Error('Invalid area value');
+		}
 		function readField(key, min, max) {
 			var value = Number(fields[key].value.trim().replace(',', '.'));
 			if (!isFinite(value) || fields[key].value.trim() === '' || value < min || value > max) {
-				fields[key].focus();
-				throw new Error(window.app.getAreaMenuTextBF('invalidAreaValue'));
+				showFieldError(key);
 			}
 			return value;
 		}
@@ -144,17 +228,19 @@ L.IPEDMap = L.Map.extend({
 				var west = readField('westLongitude', -180, 180);
 				var north = readField('northLatitude', -90, 90);
 				var east = readField('eastLongitude', -180, 180);
-				if (south >= north || west >= east) {
-					throw new Error(window.app.getAreaMenuTextBF('invalidAreaValue'));
+				if (south >= north) {
+					showFieldError('northLatitude');
+				}
+				if (west >= east) {
+					showFieldError('eastLongitude');
 				}
 				return { bounds: L.latLngBounds([south, west], [north, east]) };
 			}
 			var latitude = readField('centerLatitude', -90, 90);
 			var longitude = readField('centerLongitude', -180, 180);
-			var distance = readField('distanceMeters', 0, Infinity);
+			var distance = readField('distanceMeters', 0, 20000000);
 			if (distance <= 0) {
-				fields.distanceMeters.focus();
-				throw new Error(window.app.getAreaMenuTextBF('invalidAreaValue'));
+				showFieldError('distanceMeters');
 			}
 			return { center: L.latLng(latitude, longitude), radiusMeters: distance };
 		}
@@ -177,9 +263,12 @@ L.IPEDMap = L.Map.extend({
 			L.DomEvent.on(button, 'click', function () {
                 var area;
                 try {
+					Object.keys(fields).forEach(function (key) {
+						fields[key]._areaError.textContent = '';
+						fields[key].removeAttribute('aria-invalid');
+					});
                     area = editedArea();
                 } catch (e) {
-                    alert(e.message);
                     return;
                 }
                 menu.popup.selectedAction = action;
@@ -211,7 +300,7 @@ L.IPEDMap = L.Map.extend({
                         } else {
                             window.app.createRadiusAreaFilterBF(area.center.lat, area.center.lng, area.radiusMeters);
 
-                            const circle = L.polygon(areaCirclePoints(area.center, area.radiusMeters), {
+                            const circle = areaCircleLayer(area.center, area.radiusMeters, map, {
                                 fill: false
                             }).addTo(map);
 
@@ -268,7 +357,32 @@ L.IPEDMap = L.Map.extend({
 		overlay._coordinates = [first, second, third, fourth];
 		overlay._radiusMeters = radiusMeters;
 		overlay.style.display = visible ? 'block' : 'none';
+		if (overlay._outline) {
+			this.removeLayer(overlay._outline);
+			overlay._outline = null;
+		}
+		if (visible) {
+			var area = shape === 'bounds'
+				? L.rectangle([[first, second], [third, fourth]], { color: '#2563eb', weight: 2, fill: false, interactive: false })
+				: areaCircleLayer(L.latLng(first, second), radiusMeters, this, { color: '#2563eb', weight: 2, fill: false, interactive: false });
+			overlay._outline = area.addTo(this);
+			overlay._outlineWorld = Math.round((this.getCenter().lng - second) / 360);
+			if (typeof track !== 'undefined' && track && track.markersCount() === 0) {
+				this.fitBounds(shape === 'bounds' ? area.getBounds()
+					: L.latLngBounds(areaCircleCopies(L.latLng(first, second), radiusMeters, this, true)[1]));
+			}
+		}
 		this._updateAreaFilterOverlay(overlay);
+	},
+	hideAreaFilterOverlay: function (id) {
+		var overlay = this._areaFilterOverlays[id];
+		if (overlay) {
+			overlay.style.display = 'none';
+			if (overlay._outline) {
+				this.removeLayer(overlay._outline);
+				overlay._outline = null;
+			}
+		}
 	},
 	_updateAreaFilterOverlays: function () {
 		for (var id in this._areaFilterOverlays) {
@@ -286,6 +400,7 @@ L.IPEDMap = L.Map.extend({
 		overlay.style.height = height + 'px';
 		L.DomUtil.setPosition(overlay, this.containerPointToLayerPoint([0, 0]));
 		var path = 'M0 0 H' + width + ' V' + height + ' H0 Z ';
+		var fillRule = 'evenodd';
 		if (overlay._shape === 'bounds') {
 			var coords = overlay._coordinates;
 			var northWest = this.latLngToContainerPoint([coords[2], coords[1]]);
@@ -295,16 +410,32 @@ L.IPEDMap = L.Map.extend({
 		} else {
 			var center = L.latLng(overlay._coordinates[0], overlay._coordinates[1]);
 			var radius = overlay._radiusMeters;
-			var points = areaCirclePoints(center, radius);
-			for (var i = 0; i <= points.length; i++) {
-				var point = this.latLngToContainerPoint(points[i % points.length]);
-				path += (i === 0 ? 'M' : ' L') + point.x + ' ' + point.y;
+			var world = Math.round((this.getCenter().lng - center.lng) / 360);
+			if (overlay._outline && overlay._outlineWorld !== world) {
+				var outlineCopies = areaCircleCopies(center, radius, this);
+				overlay._outline.getLayers().forEach(function (layer, index) {
+					layer.setLatLngs(outlineCopies[index]);
+				});
+				overlay._outlineWorld = world;
 			}
-			path += ' Z';
+			var outsideCopies = areaCircleOutsideCopies(center, radius, this);
+			var copies = outsideCopies || areaCircleCopies(center, radius, this, true);
+			if (outsideCopies) {
+				path = '';
+				fillRule = 'nonzero';
+			}
+			for (var copy = 0; copy < copies.length; copy++) {
+				var points = copies[copy];
+				for (var i = 0; i < points.length; i++) {
+					var point = this.latLngToContainerPoint(points[i]);
+					path += (i === 0 ? 'M' : ' L') + point.x + ' ' + point.y;
+				}
+				path += ' Z ';
+			}
 		}
 		var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height
 			+ '" viewBox="0 0 ' + width + ' ' + height + '"><path d="' + path
-			+ '" fill="white" fill-rule="evenodd"/></svg>';
+			+ '" fill="white" fill-rule="' + fillRule + '"/></svg>';
 		var mask = 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")';
 		overlay.style.webkitMaskImage = mask;
 		overlay.style.maskImage = mask;
@@ -419,11 +550,14 @@ BoxSelect = L.Handler.extend({
 			}else{
 				var center = this._map.containerPointToLatLng(this._startPoint);
 				var radiusMeters = center.distanceTo(this._map.containerPointToLatLng(this._point));
-				var points = areaCirclePoints(center, radiusMeters);
 				if (this._circle) {
-					this._circle.setLatLngs(points);
+					var copies = areaCircleCopies(center, radiusMeters, this._map);
+					this._circle.getLayers().forEach(function (layer, index) {
+						layer.setLatLngs(copies[index]);
+					});
 				} else {
-					this._circle = L.polygon(points, { color: '#38f', weight: 2, fill: false, interactive: false }).addTo(this._map);
+					this._circle = areaCircleLayer(center, radiusMeters, this._map,
+						{ color: '#38f', weight: 2, fill: false, interactive: false }).addTo(this._map);
 				}
 				if (!this._distanceLabel) {
 					this._distanceLabel = L.DomUtil.create('div', 'area-selection-distance', this._container);
@@ -957,15 +1091,22 @@ L.KML = L.MarkerClusterGroup.extend({
             const viewport = `M 0 0 H ${width} V ${height} H 0 Z`;
             let hole;
 
-            const vertices = area.getLatLngs()[0];
-            const points = vertices.map(latLng => {
-                const { x, y } = map.latLngToContainerPoint(latLng);
-                return `${x} ${y}`;
-            });
-            hole = `M ${points.join(" L ")} Z`;
+            const outsideRings = area._circleCenter
+                ? areaCircleOutsideCopies(area._circleCenter, area._circleRadius, map)
+                : null;
+            const rings = outsideRings || (area._circleCenter
+                ? areaCircleCopies(area._circleCenter, area._circleRadius, map, true)
+                : [area.getLatLngs()[0]]);
+            hole = rings.map(vertices => {
+                const points = vertices.map(latLng => {
+                    const { x, y } = map.latLngToContainerPoint(latLng);
+                    return `${x} ${y}`;
+                });
+                return `M ${points.join(" L ")} Z`;
+            }).join(' ');
 
-            const path = `${viewport} ${hole}`.replace(/\s+/g, " ").trim();
-            overlay.style.clipPath = `path(evenodd, "${path}")`;
+            const path = `${outsideRings ? '' : viewport} ${hole}`.replace(/\s+/g, " ").trim();
+            overlay.style.clipPath = outsideRings ? `path("${path}")` : `path(evenodd, "${path}")`;
 
         }
 

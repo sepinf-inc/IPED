@@ -126,6 +126,14 @@
 			box-sizing: border-box;
 			width: 100px;
 		}
+		.area-selection-menu input[aria-invalid="true"] {
+			border-color: #b91c1c;
+		}
+		.area-selection-error:not(:empty) {
+			color: #b91c1c;
+			font-size: 85%;
+			max-width: 220px;
+		}
 
 		.area-selection-menu button {
 			background: transparent;
@@ -257,7 +265,9 @@
         document.getElementById('resultsinfo').innerHTML = track.markersCount(); 
 
         const bounds = track.getBounds();
-        map.fitBounds(bounds);
+		if (bounds.isValid()) {
+			map.fitBounds(bounds);
+		}
     }
 
     var lastLeadMarker = null;

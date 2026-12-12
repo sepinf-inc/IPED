@@ -388,7 +388,9 @@ public class MapCanvasOpenStreet extends AbstractMapCanvas {
 
     public void setAreaFilterOverlay(String id, IQueryFilter filter, boolean visible) {
         String script;
-        if (filter instanceof GeoBoundsFilter) {
+        if (filter == null && !visible) {
+            script = "map.hideAreaFilterOverlay('" + id + "');";
+        } else if (filter instanceof GeoBoundsFilter) {
             GeoBoundsFilter bounds = (GeoBoundsFilter) filter;
             script = "map.setAreaFilterOverlay('" + id + "','bounds',"
                     + bounds.getMinLatitude() + "," + bounds.getMinLongitude() + ","

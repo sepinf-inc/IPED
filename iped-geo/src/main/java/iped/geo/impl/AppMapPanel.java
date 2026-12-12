@@ -132,6 +132,7 @@ public class AppMapPanel extends JPanel implements Consumer<Object[]>, IQueryFil
             }
             if (!filterer.hasFilters() && browserCanvas instanceof MapCanvasOpenStreet) {
                 ((MapCanvasOpenStreet) browserCanvas).clearSelectedAreaFilterOverlay();
+                ((MapCanvasOpenStreet) browserCanvas).setAreaFilterOverlay("selected-area", null, false);
             }
             guiProvider.refreshFilterer(filterer);
         });
@@ -584,6 +585,7 @@ public class AppMapPanel extends JPanel implements Consumer<Object[]>, IQueryFil
         }
 
         SwingUtilities.invokeLater(() -> {
+            ((MapCanvasOpenStreet) browserCanvas).setAreaFilterOverlay("selected-area", filter, true);
             filterer.addFilter(filter);
         });
     }
