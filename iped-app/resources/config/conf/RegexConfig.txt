@@ -18,6 +18,11 @@
 # However, regex results may not be highlighted in the content preview.
 formatRegexMatches = false
 
+# If enabled (default), matches of regexes with ignoreCase = true are converted to lowercase,
+# so the same value with different cases (e.g. Foo@x.com and foo@x.com) becomes a single hit.
+# If disabled, matches keep their original case and each case variation becomes a different hit.
+convertMatchesToLowerCase = true
+
 # Register REGEX below:
 
 EMAIL = [0-9a-z][0-9a-z\+\.\_\%\-]{1,64}\@[0-9a-z\-]{2,64}(\.[0-9a-z\-]{2,25}){1,3}
