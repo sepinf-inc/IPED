@@ -171,6 +171,15 @@
                 <groupId>jakarta.xml.bind</groupId>
                 <artifactId>jakarta.xml.bind-api</artifactId>
                 <version>${jaxb.api.version}</version>
+                <exclusions>
+                    <!-- Its javax.activation classes also come in com.sun.activation:jakarta.activation, which
+                         jaxb-runtime brings. Its 1.2.2 version would replace the 2.x one, with the
+                         jakarta.activation package, needed by angus-activation (used by cxf, a Tika dependency). -->
+                    <exclusion>
+                        <groupId>jakarta.activation</groupId>
+                        <artifactId>jakarta.activation-api</artifactId>
+                    </exclusion>
+                </exclusions>
             </dependency>
             <dependency>
                 <groupId>org.glassfish.jaxb</groupId>
