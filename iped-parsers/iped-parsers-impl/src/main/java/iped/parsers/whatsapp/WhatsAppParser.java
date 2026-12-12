@@ -79,6 +79,7 @@ import iped.parsers.sqlite.SQLite3Parser;
 import iped.parsers.standard.StandardParser;
 import iped.parsers.util.ConversationConstants;
 import iped.parsers.util.ItemInfo;
+import iped.parsers.util.MetadataUtil;
 import iped.parsers.util.PhoneParsingConfig;
 import iped.parsers.vcard.VCardParser;
 import iped.parsers.whatsapp.LinkDownloader.URLnotFound;
@@ -452,7 +453,7 @@ public class WhatsAppParser extends SQLite3DBParser {
 
         chatMetadata.add(field + ExtraProperties.CONVERSATION_SUFFIX_ID, member.getFullId());
         chatMetadata.add(field + ExtraProperties.CONVERSATION_SUFFIX_NAME, member.getName());
-        chatMetadata.add(field + ExtraProperties.CONVERSATION_SUFFIX_PHONE, phoneNumber);
+        MetadataUtil.addPhoneNumber(chatMetadata, field + ExtraProperties.CONVERSATION_SUFFIX_PHONE, phoneNumber);
         chatMetadata.add(field + ExtraProperties.CONVERSATION_SUFFIX_USERNAME, member.getUsername());
     }
 
@@ -929,7 +930,7 @@ public class WhatsAppParser extends SQLite3DBParser {
         meta.set(StandardParser.INDEXER_CONTENT_TYPE, WHATSAPP_ACCOUNT.toString());
         meta.set(TikaCoreProperties.TITLE, account.getTitle());
         meta.set(ExtraProperties.USER_NAME, account.getName());
-        meta.set(ExtraProperties.USER_PHONE, getInternationalPhone(account.getId()));
+        MetadataUtil.addPhoneNumber(meta, ExtraProperties.USER_PHONE, getInternationalPhone(account.getId()));
         meta.set(ExtraProperties.USER_ACCOUNT, account.getFullId());
         meta.set(ExtraProperties.USER_ACCOUNT_TYPE, WHATSAPP);
         meta.set(ExtraProperties.USER_NOTES, account.getStatus());
@@ -1379,7 +1380,7 @@ public class WhatsAppParser extends SQLite3DBParser {
                     cMetadata.set(StandardParser.INDEXER_CONTENT_TYPE, WHATSAPP_CONTACT.toString());
                     cMetadata.set(TikaCoreProperties.TITLE, c.getTitle());
                     cMetadata.set(ExtraProperties.USER_NAME, c.getName());
-                    cMetadata.set(ExtraProperties.USER_PHONE, getInternationalPhone(c.getId()));
+                    MetadataUtil.addPhoneNumber(cMetadata, ExtraProperties.USER_PHONE, getInternationalPhone(c.getId()));
                     cMetadata.set(ExtraProperties.USER_ACCOUNT, c.getFullId());
                     cMetadata.set(ExtraProperties.USER_ACCOUNT_TYPE, WHATSAPP);
                     cMetadata.set(ExtraProperties.CONTACT_OF_ACCOUNT, account.getFullId());
