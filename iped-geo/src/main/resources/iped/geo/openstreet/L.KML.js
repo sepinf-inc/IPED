@@ -161,22 +161,38 @@ L.IPEDMap = L.Map.extend({
 		this.boxSelect = new BoxSelect(this, this._processBoxSelect.bind(this));
 		this.on('move zoom resize', this._updateAreaFilterOverlays, this);
 	},
-    _processBoxSelect: function (boxselect) {
+	openAreaSelection: function (type) {
+		this._openAreaMenu(type, null);
+	},
+	_processBoxSelect: function (boxselect) {
+		this._openAreaMenu(boxselect.type, boxselect);
+	},
+	_openAreaMenu: function (type, boxselect) {
 		var map = this;
 		var bounds = null;
 		var center = null;
 		var radiusMeters = 0;
-		if (boxselect.type === 'box') {
+		if (boxselect && type === 'box') {
 			bounds = new L.LatLngBounds(
 				map.containerPointToLatLng(boxselect._startPoint),
 				map.containerPointToLatLng(boxselect._point));
-		} else {
+		} else if (boxselect) {
 			center = map.containerPointToLatLng(boxselect._startPoint);
 			radiusMeters = center.distanceTo(map.containerPointToLatLng(boxselect._point));
 		}
 
 		var menu = document.createElement('div');
 		menu.className = 'area-selection-menu';
+		function centerAreaPopup() {
+			if (!menu.popup || !menu.popup.getElement()) return;
+			menu.popup.update();
+			var mapRect = map.getContainer().getBoundingClientRect();
+			var popupRect = menu.popup.getElement().getBoundingClientRect();
+			var horizontal = mapRect.left + mapRect.width / 2 - popupRect.left - popupRect.width / 2;
+			var vertical = mapRect.top + mapRect.height / 2 - popupRect.top - popupRect.height / 2;
+			menu.popup.options.offset = L.point(menu.popup.options.offset).add(L.point(horizontal, vertical));
+			menu.popup.update();
+		}
 		var fields = {};
 		function addField(key, value) {
 			var label = document.createElement('label');
@@ -193,25 +209,24 @@ L.IPEDMap = L.Map.extend({
 			input.addEventListener('input', function () {
 				error.textContent = '';
 				input.removeAttribute('aria-invalid');
-				menu.popup.update();
 			});
 			input._areaError = error;
 			fields[key] = input;
 		}
-		if (bounds) {
-			addField('southLatitude', bounds.getSouth().toFixed(6));
-			addField('westLongitude', bounds.getWest().toFixed(6));
-			addField('northLatitude', bounds.getNorth().toFixed(6));
-			addField('eastLongitude', bounds.getEast().toFixed(6));
+		if (type === 'box') {
+			addField('southLatitude', bounds ? bounds.getSouth().toFixed(6) : '');
+			addField('westLongitude', bounds ? bounds.getWest().toFixed(6) : '');
+			addField('northLatitude', bounds ? bounds.getNorth().toFixed(6) : '');
+			addField('eastLongitude', bounds ? bounds.getEast().toFixed(6) : '');
 		} else {
-			addField('centerLatitude', center.lat.toFixed(6));
-			addField('centerLongitude', center.lng.toFixed(6));
-			addField('distanceMeters', radiusMeters.toFixed(2));
+			addField('centerLatitude', center ? center.lat.toFixed(6) : '');
+			addField('centerLongitude', center ? center.lng.toFixed(6) : '');
+			addField('distanceMeters', center ? radiusMeters.toFixed(2) : '');
 		}
 		function showFieldError(key) {
 			fields[key]._areaError.textContent = window.app.getAreaMenuTextBF('invalidAreaValue');
 			fields[key].setAttribute('aria-invalid', 'true');
-			menu.popup.update();
+			centerAreaPopup();
 			fields[key].focus();
 			throw new Error('Invalid area value');
 		}
@@ -223,7 +238,7 @@ L.IPEDMap = L.Map.extend({
 			return value;
 		}
 		function editedArea() {
-			if (bounds) {
+			if (type === 'box') {
 				var south = readField('southLatitude', -90, 90);
 				var west = readField('westLongitude', -180, 180);
 				var north = readField('northLatitude', -90, 90);
@@ -244,6 +259,28 @@ L.IPEDMap = L.Map.extend({
 			}
 			return { center: L.latLng(latitude, longitude), radiusMeters: distance };
 		}
+		menu.popup = L.popup({ closeButton: true, autoClose: true, autoPan: false,
+			className: 'area-selection-popup' })
+			.setLatLng(map.getCenter())
+			.setContent(menu);
+		var drawButton = document.createElement('button');
+		drawButton.type = 'button';
+		drawButton.className = 'area-selection-draw-button';
+		drawButton.title = window.app.getAreaMenuTextBF('selectOnMap');
+		drawButton.setAttribute('aria-label', drawButton.title);
+		drawButton.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">'
+			+ '<path d="M3 3h7M14 3h7v7M21 14v7h-7M10 21H3v-7M3 10V3M12 7v10M7 12h10"'
+			+ ' fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>';
+		var drawText = document.createElement('span');
+		drawText.textContent = drawButton.title;
+		drawButton.appendChild(drawText);
+		L.DomEvent.on(drawButton, 'click', L.DomEvent.stop);
+		L.DomEvent.on(drawButton, 'click', function () {
+			map.closePopup();
+			map.boxSelect.setType(type);
+			map.boxSelect.enable();
+		});
+		menu.appendChild(drawButton);
 		var actions = [
 			['select', window.app.getAreaMenuTextBF('selectItemsInArea'), false],
 			['mark', window.app.getAreaMenuTextBF('markItemsInArea'), false],
@@ -254,10 +291,6 @@ L.IPEDMap = L.Map.extend({
 			var button = document.createElement('button');
 			button.type = 'button';
 			button.textContent = action[1];
-
-            menu.popup = L.popup({ closeButton: true, autoClose: true })
-                .setLatLng(map.containerPointToLatLng(boxselect._point))
-                .setContent(menu);
 
             L.DomEvent.on(button, 'click', L.DomEvent.stop);
 			L.DomEvent.on(button, 'click', function () {
@@ -274,20 +307,22 @@ L.IPEDMap = L.Map.extend({
                 menu.popup.selectedAction = action;
 
                 if (menu.popup.selectedAction[0] === 'select') {
-					if (boxselect.type === 'box') {
+					if (type === 'box') {
 						track.selecionaMarcadorBounds(area.bounds);
 					} else {
 						track.selecionaMarcadorCircle(area.center, area.radiusMeters);
 					}
+					map.closePopup();
 				} else if (menu.popup.selectedAction[0] === 'mark') {
-					if (boxselect.type === 'box') {
+					if (type === 'box') {
 						track.marcarMarcadorBounds(area.bounds);
 					} else {
 						track.marcarMarcadorCircle(area.center, area.radiusMeters);
 					}
+					map.closePopup();
 				} else if (menu.popup.selectedAction[0] === 'filter') {
                     try{
-                        if (boxselect.type === 'box') {
+                        if (type === 'box') {
                             window.app.createBoundsAreaFilterBF(
                                 area.bounds.getSouth(), area.bounds.getWest(), area.bounds.getNorth(), area.bounds.getEast());
                             const rectangle = L.rectangle(area.bounds, {
@@ -319,13 +354,27 @@ L.IPEDMap = L.Map.extend({
 		});
 
 		L.DomEvent.disableClickPropagation(menu);
+		function cancelAreaPopup(event) {
+			if (event.key === 'Escape' || event.keyCode === 27) {
+				L.DomEvent.stop(event);
+				map.closePopup();
+			}
+		}
+		L.DomEvent.on(document, 'keydown', cancelAreaPopup);
+		function recenterAreaPopup() {
+			menu.popup.setLatLng(map.getCenter());
+			centerAreaPopup();
+		}
+		map.on('moveend resize', recenterAreaPopup);
 
         menu.popup.on('remove', function () {
-            if (boxselect._rectangle) {
+			L.DomEvent.off(document, 'keydown', cancelAreaPopup);
+			map.off('moveend resize', recenterAreaPopup);
+            if (boxselect && boxselect._rectangle) {
                 map.removeLayer(boxselect._rectangle);
                 boxselect._rectangle = null;
             }
-            if (boxselect._circle) {
+            if (boxselect && boxselect._circle) {
                 map.removeLayer(boxselect._circle);
                 boxselect._circle = null;
             }
@@ -342,6 +391,7 @@ L.IPEDMap = L.Map.extend({
 		});
 
 		menu.popup.openOn(map);
+		centerAreaPopup();
     },
 	setAreaFilterOverlay: function (id, shape, first, second, third, fourth, radiusMeters, visible) {
 		var overlay = this._areaFilterOverlays[id];
@@ -445,12 +495,10 @@ L.IPEDMap = L.Map.extend({
 		return (obj.dragging && obj.dragging.moved()) || (this.boxZoom && this.boxZoom.moved()) || (this.boxSelect && this.boxSelect.moved());
 	},
 	activateAreaDrag:function(){
-		this.boxSelect.setType('box');
-		this.boxSelect.enable();
+		this.openAreaSelection('box');
 	},
 	activateRadiusDrag:function(){
-		this.boxSelect.setType('circle');
-		this.boxSelect.enable();
+		this.openAreaSelection('circle');
 	},
 	panBy:function(offset, options){
 		if(!this.boxSelect._enabled){
@@ -481,10 +529,13 @@ BoxSelect = L.Handler.extend({
 		L.DomUtil.disableImageDrag();
 		L.DomUtil.addClass(this._container, 'leaflet-crosshair');
 		L.DomEvent.on(this._container, 'click', this._onClick, this);
+		L.DomEvent.on(document, 'keydown', this._onKeyDown, this);
 	},
 
 	removeHooks: function () {
 		L.DomEvent.off(this._container, 'click', this._onClick, this);
+		L.DomEvent.off(document, 'keydown', this._onKeyDown, this);
+		L.DomUtil.removeClass(this._container, 'leaflet-crosshair');
 	},
 
 	moved: function () {
@@ -523,8 +574,7 @@ BoxSelect = L.Handler.extend({
 			L.DomEvent.on(document, {
 				contextmenu: L.DomEvent.stop,
 				mousemove: this._onMouseMove,
-				mouseup: this._onMouseUp,
-				keydown: this._onKeyDown
+				mouseup: this._onMouseUp
 			}, this);
 		}
 	},
@@ -600,8 +650,7 @@ BoxSelect = L.Handler.extend({
 		L.DomEvent.off(document, {
 			contextmenu: L.DomEvent.stop,
 			mousemove: this._onMouseMove,
-			mouseup: this._onMouseUp,
-			keydown: this._onKeyDown
+			mouseup: this._onMouseUp
 		}, this);
 
 		this.disable();
@@ -621,7 +670,8 @@ BoxSelect = L.Handler.extend({
 	},
 
 	_onKeyDown: function (e) {
-		if (e.keyCode === 27) {
+		if (e.key === 'Escape' || e.keyCode === 27) {
+			L.DomEvent.stop(e);
 			this.moving = false;
 			this._finish();
 			this._clearDeferredResetState();

@@ -109,6 +109,9 @@
 		.leaflet-popup{
 	            opacity: 1;
         }
+		.area-selection-popup .leaflet-popup-tip-container {
+			display: none;
+		}
 
 		.area-selection-menu {
 			display: flex;
@@ -142,6 +145,16 @@
 			padding: 6px 8px;
 			text-align: left;
 			white-space: nowrap;
+		}
+		.area-selection-menu .area-selection-draw-button {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			border-bottom: 1px solid #d1d5db;
+			color: #1d4ed8;
+		}
+		.area-selection-draw-button svg {
+			flex: none;
 		}
 
 		.area-selection-menu button:hover,
