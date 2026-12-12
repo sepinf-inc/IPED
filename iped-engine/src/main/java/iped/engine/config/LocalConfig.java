@@ -12,6 +12,7 @@ import java.util.Random;
 
 import org.slf4j.Logger;
 
+import iped.engine.data.IPEDSource;
 import iped.utils.IOUtil;
 import iped.utils.UTF8Properties;
 
@@ -112,6 +113,9 @@ public class LocalConfig extends AbstractPropertiesConfigurable {
      * can not be created.
      */
     public static File getConfiguredTemp(UTF8Properties properties, Logger logger) {
+        if (IPEDSource.isReadOnlyView()) {
+            return null;
+        }
         String value = properties.getProperty(IPED_TEMP);
         if (value == null || value.trim().equalsIgnoreCase(DEFAULT_VAL)) {
             return null;

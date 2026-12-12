@@ -37,6 +37,7 @@ import iped.engine.config.Configuration;
 import iped.engine.config.ConfigurationManager;
 import iped.engine.config.LocalConfig;
 import iped.engine.config.PluginConfig;
+import iped.engine.data.IPEDSource;
 import iped.engine.util.Util;
 import iped.utils.IOUtil;
 import iped.utils.UTF8Properties;
@@ -94,6 +95,10 @@ public class Bootstrap {
 
         // on Windows, characters outside the ANSI code page were replaced by '?' before reaching main()
         args = UnicodeArgs.recoverWindowsArgs(args, Arrays.asList(getClass().getName(), Bootstrap.class.getName()));
+
+        if (this instanceof BootstrapUI && Arrays.asList(args).contains("-readonly")) {
+            IPEDSource.enableReadOnlyView();
+        }
 
         List<String> heapArgs = new ArrayList<>();
         List<String> finalArgs = new ArrayList<>();
