@@ -365,8 +365,9 @@ public class RegexTask extends AbstractTask {
                 for (Regex regex : regexList) {
                     if (regex.pattern.run(fullHit)) {
                         String hit = fullHit.substring(regex.prefix, fullHit.length() - regex.sufix);
-                        if (regex.ignoreCases)
+                        if (regex.ignoreCases && regexConfig.isConvertMatchesToLowerCase()) {
                             hit = hit.toLowerCase();
+                        }
                         if (regexValidator.validate(regex, hit)) {
                             if (regexConfig.isFormatRegexMatches()) {
                                 hit = regexValidator.format(regex, hit);
