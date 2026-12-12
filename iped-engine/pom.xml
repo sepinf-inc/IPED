@@ -231,7 +231,7 @@
         <dependency>
   			<groupId>org.apache.pdfbox</groupId>
   			<artifactId>pdfbox</artifactId>
-  			<version>${pdfbox.version}</version>
+  			<version>${pdfbox.patched.version}</version>
   			<exclusions>
   			    <exclusion>
                     <groupId>commons-logging</groupId>
