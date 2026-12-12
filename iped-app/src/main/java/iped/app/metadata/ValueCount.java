@@ -32,6 +32,14 @@ public class ValueCount {
         }
     }
 
+    public String getRawVal() {
+        try {
+            return lo.lookupOrd(ord);
+        } catch (Exception e) {
+            return getVal();
+        }
+    }
+
     @Override
     public String toString() {
         if (cachedStringValue == null) {

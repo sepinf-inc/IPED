@@ -20,6 +20,7 @@ import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 
 import javax.swing.BorderFactory;
@@ -37,37 +38,121 @@ import javax.swing.ListSelectionModel;
 import javax.swing.event.ListSelectionEvent;
 import javax.swing.event.ListSelectionListener;
 
-import org.apache.lucene.search.Query;
 import org.roaringbitmap.RoaringBitmap;
 
+import iped.app.graph.FilterSelectedEdges;
+import iped.app.metadata.ValueCountQueryFilter;
+import iped.app.ui.filters.DuplicateFilter;
+import iped.app.ui.filters.EqualsFilter;
+import iped.app.ui.filters.SearchFilterer;
+import iped.app.ui.filters.SimilarDocumentFilter;
+import iped.app.ui.filters.SimilarFacesSearchFilter;
+import iped.app.ui.filters.SimilarImageFilter;
+import iped.app.ui.filters.StartsWithFilter;
+import iped.app.ui.io.CategoryNameCodec;
+import iped.app.ui.io.ChartDateRangeCodec;
+import iped.app.ui.io.ChartExcludedEventCodec;
+import iped.app.ui.io.ChatsSelectedMessagesCodec;
+import iped.app.ui.io.CheckedCodec;
+import iped.app.ui.io.DuplicateCodec;
+import iped.app.ui.io.EqualsCodec;
+import iped.app.ui.io.FilterStateRegistry;
+import iped.app.ui.io.GraphEdgesCodec;
+import iped.app.ui.io.MetadataSelectionCodec;
+import iped.app.ui.io.NamedBookmarkCodec;
+import iped.app.ui.io.NoBookmarkCodec;
+import iped.app.ui.io.QueryExpressionCodec;
+import iped.app.ui.io.SavedQueryCodec;
+import iped.app.ui.io.SearchQueryCodec;
+import iped.app.ui.io.SimilarDocumentCodec;
+import iped.app.ui.io.SimilarFacesCodec;
+import iped.app.ui.io.SimilarImageCodec;
+import iped.app.ui.io.StartsWithCodec;
+import iped.app.ui.io.TableHeaderQueryCodec;
+import iped.app.ui.io.TimelineViewCodec;
+import iped.app.ui.io.ValueCountCodec;
 import iped.data.IItemId;
 import iped.engine.config.AgeEstimationConfig;
 import iped.engine.config.ConfigurationManager;
 import iped.engine.config.FaceRecognitionConfig;
 import iped.engine.data.IPEDMultiSource;
 import iped.engine.search.MultiSearchResult;
-import iped.engine.search.QueryBuilder;
 import iped.exception.ParseException;
 import iped.exception.QueryNodeException;
+import iped.geo.impl.GeoBoundsFilter;
+import iped.geo.impl.GeoRadiusFilter;
+import iped.geo.impl.io.GeoBoundsCodec;
+import iped.geo.impl.io.GeoRadiusCodec;
 import iped.localization.LocaleResolver;
 import iped.properties.ExtraProperties;
-import iped.search.IMultiSearchResult;
 import iped.utils.UTF8Properties;
 import iped.viewers.api.IFilter;
 import iped.viewers.api.IFilterer;
-import iped.viewers.api.IMutableFilter;
 import iped.viewers.api.IQueryFilter;
 import iped.viewers.api.IQueryFilterer;
 import iped.viewers.api.IResultSetFilter;
 import iped.viewers.api.IResultSetFilterer;
 
 public class FilterManager implements ActionListener, ListSelectionListener {
+    private final FilterStateRegistry filterStateRegistry = createFilterStateRegistry();
+
+    public FilterStateRegistry getFilterStateRegistry() {
+        return filterStateRegistry;
+    }
+
+    public static FilterStateRegistry createFilterStateRegistry() {
+        FilterStateRegistry registry = new FilterStateRegistry();
+        registry.register(GeoRadiusFilter.class, new GeoRadiusCodec());
+        registry.register(GeoBoundsFilter.class, new GeoBoundsCodec());
+        registry.register(BookMarkFilter.class, new NamedBookmarkCodec());
+        registry.register(NoBookMarkFilter.class, new NoBookmarkCodec());
+        registry.register(DuplicateFilter.class, new DuplicateCodec());
+        registry.register(ComboFilterer.CheckedFilter.class, new CheckedCodec());
+        registry.register(ComboFilterer.ChatsSelMessagesFilter.class, new ChatsSelectedMessagesCodec());
+        registry.register(ComboFilterer.SavedQueryFilter.class, new SavedQueryCodec());
+        registry.register(filter -> filter instanceof SearchFilterer.SearchQueryFilter, new SearchQueryCodec());
+        registry.register(filter -> filter instanceof TableHeaderFilterManager.HeaderQueryFilter,
+                new TableHeaderQueryCodec());
+        registry.register(filter -> filter instanceof CategoryTreeListener.CategoryQueryFilter,
+                new CategoryNameCodec());
+        registry.register(filter -> filter instanceof ValueCountQueryFilter
+                || TableHeaderFilterManager.restoredValueCountExpression(filter) != null, new ValueCountCodec());
+        registry.register(TimelineListener.TimelineViewFilter.class, new TimelineViewCodec());
+        registry.register(MetadataPanel.MetadataSelectionFilter.class, new MetadataSelectionCodec());
+        registry.register(EqualsFilter.class, new EqualsCodec());
+        registry.register(StartsWithFilter.class, new StartsWithCodec());
+        registry.register(SimilarImageFilter.class, new SimilarImageCodec());
+        registry.register(SimilarFacesSearchFilter.class, new SimilarFacesCodec());
+        registry.register(SimilarDocumentFilter.class, new SimilarDocumentCodec());
+        registry.register(filter -> FilterSelectedEdges.getFilterItemIds(filter) != null, new GraphEdgesCodec());
+        registry.register(filter -> filter.getClass().getName()
+                .equals("iped.app.timelinegraph.IpedChartsPanel$ExcludedEventFilter"), new ChartExcludedEventCodec());
+        registry.register(filter -> filter.getClass().getName()
+                .equals("iped.app.timelinegraph.IpedChartsPanel$ChartDateRangeFilter"), new ChartDateRangeCodec());
+        registry.register(filter -> filter instanceof IQueryFilter, new QueryExpressionCodec());
+        return registry;
+    }
+
     HashMap<IFilter, RoaringBitmap[]> cachedFilterBitsets = new HashMap<IFilter, RoaringBitmap[]>();
     boolean useCachedBitmaps = false;
+    private boolean restoringState;
+
+    boolean isRestoringState() {
+        return restoringState;
+    }
+
+    public void setRestoringState(boolean restoringState) {
+        this.restoringState = restoringState;
+        if (restoringState) {
+            cachedFilterBitsets.clear();
+        }
+    }
 
     List<IQueryFilterer> queryFilterers = new ArrayList<IQueryFilterer>();
     List<IResultSetFilterer> resultSetFilterers = new ArrayList<IResultSetFilterer>();
     LinkedHashMap<IFilterer, Boolean> filterers = new LinkedHashMap<IFilterer, Boolean>();
+
+    private static AtomicLong filterCounter = new AtomicLong(0);
 
     private static File userFilters = getGlobalFilterFile(); // $NON-NLS-1$ //$NON-NLS-2$
     private File defaultFilter;
@@ -119,7 +204,8 @@ public class FilterManager implements ActionListener, ListSelectionListener {
             }
 
             if (defaultFilter == null) {
-                defaultFilter = new File(App.get().appCase.getAtomicSourceBySourceId(0).getModuleDir(), "conf/DefaultFilters.txt"); //$NON-NLS-1$
+                defaultFilter = new File(App.get().appCase.getAtomicSourceBySourceId(0).getModuleDir(),
+                        "conf/DefaultFilters.txt"); //$NON-NLS-1$
             }
             filters.load(defaultFilter);
 
@@ -140,8 +226,10 @@ public class FilterManager implements ActionListener, ListSelectionListener {
             }
 
             // register filters to skip the exhibition in comboFilter
-            registerSkipComboFilterCondition("Files with Faces", FaceRecognitionConfig.enableParam, ExtraProperties.FACE_COUNT);
-            registerSkipComboFilterCondition("Files with Child Faces", AgeEstimationConfig.enableParam, ExtraProperties.FACE_AGE_LABELS);
+            registerSkipComboFilterCondition("Files with Faces", FaceRecognitionConfig.enableParam,
+                    ExtraProperties.FACE_COUNT);
+            registerSkipComboFilterCondition("Files with Child Faces", AgeEstimationConfig.enableParam,
+                    ExtraProperties.FACE_AGE_LABELS);
 
         } catch (IOException e) {
             e.printStackTrace();
@@ -149,7 +237,8 @@ public class FilterManager implements ActionListener, ListSelectionListener {
         updateFilter();
     }
 
-    private void registerSkipComboFilterCondition(String filterName, String enablePropertyName, String indexedFieldName) {
+    private void registerSkipComboFilterCondition(String filterName, String enablePropertyName,
+            String indexedFieldName) {
         boolean propertyEnabled = Optional
                 .ofNullable(ConfigurationManager.get().getEnableTaskConfigurable(enablePropertyName))
                 .map(e -> e.isEnabled())
@@ -349,8 +438,20 @@ public class FilterManager implements ActionListener, ListSelectionListener {
         return filterers.keySet();
     }
 
+    public ComboFilterer getComboFilterer() {
+        return cf;
+    }
+
+    public void ensureSavedFilter(String name, String expression) {
+        filters.put(localizationMap.getOrDefault(name, name), expression);
+        updateFilter();
+    }
+
     public void notifyFilterChange() {
         App.get().setTableDefaultColor(!TableHeaderFilterManager.get().hasFiltersApplied());
+        App.get().refreshFilterIndicators();
+        if (App.get().filtersPanel != null)
+            App.get().filtersPanel.recordHistory();
     }
 
     public boolean isFiltererEnabled(IFilterer t) {
@@ -373,8 +474,13 @@ public class FilterManager implements ActionListener, ListSelectionListener {
         }
     }
 
-    public void setFilterEnabled(IFilterer t, boolean selected) {
-        filterers.put(t, selected);
+    public void setFiltererEnabled(IFilterer t, boolean selected) {
+        Boolean previous = filterers.put(t, selected);
+        if (previous != null && previous != selected) {
+            App.get().refreshFilterIndicators();
+            if (App.get().filtersPanel != null)
+                App.get().filtersPanel.recordHistory();
+        }
     }
 
     public MultiSearchResult applyExcludeFilter(RoaringBitmap[] resultBitSet, MultiSearchResult input) {
@@ -442,119 +548,5 @@ public class FilterManager implements ActionListener, ListSelectionListener {
             return null;
         }
         return cachedFilterBitsets.get(rsFilter);
-    }
-}
-
-class ComboFilterer implements IQueryFilterer, IResultSetFilterer {
-    private JComboBox<String> comboFilter;
-    FilterManager fm;
-
-    public ComboFilterer(FilterManager fm, JComboBox<String> comboFilter) {
-        this.comboFilter = comboFilter;
-        this.fm = fm;
-    }
-
-    @Override
-    public List<IFilter> getDefinedFilters() {
-        List<IFilter> result = new ArrayList<IFilter>();
-        if (comboFilter.getSelectedIndex() != -1 && !App.FILTER_NO_FILTER.equals(comboFilter.getSelectedItem())) {
-            if (!App.FILTER_CHECKED.equals(comboFilter.getSelectedItem())
-                    && !App.FILTER_CHATS_CHECKED_MESSAGES.equals(comboFilter.getSelectedItem())) {
-                result.add(new IQueryFilter() {
-                    String filterName = (String) comboFilter.getSelectedItem();
-                    String filterExpression = fm.getFilterExpression((String) comboFilter.getSelectedItem());
-                    private Query query;
-
-                    @Override
-                    public Query getQuery() {
-                        if (query == null) {
-                            try {
-                                query = new QueryBuilder(App.get().appCase).getQuery(filterExpression);
-                            } catch (ParseException | QueryNodeException e) {
-                                // TODO Auto-generated catch block
-                                e.printStackTrace();
-                            }
-                        }
-                        return query;
-                    }
-
-                    @Override
-                    public String toString() {
-                        return filterName;
-                    }
-                });
-            } else {
-                result.add(getFilter());
-            }
-        }
-        return result;
-    }
-
-    class CheckedFilter implements IResultSetFilter, IMutableFilter {
-        @Override
-        public IMultiSearchResult filterResult(IMultiSearchResult src) throws ParseException, QueryNodeException, IOException {
-            return (MultiSearchResult) App.get().appCase.getMultiBookmarks().filterChecked(src);
-        }
-
-        public String toString() {
-            return App.FILTER_CHECKED;
-        }
-    }
-
-    class ChatsSelMessagesFilter implements IResultSetFilter, IMutableFilter {
-        @Override
-        public IMultiSearchResult filterResult(IMultiSearchResult src) throws ParseException, QueryNodeException, IOException {
-            return (MultiSearchResult) App.get().appCase.getMultiBookmarks().filterChatsWithSelectedMessages(src);
-        }
-
-        public String toString() {
-            return App.FILTER_CHATS_CHECKED_MESSAGES;
-        }
-    }
-
-    @Override
-    public IFilter getFilter() {
-        if (App.FILTER_CHECKED.equals(comboFilter.getSelectedItem())) {
-            return new CheckedFilter();
-        }
-        if (App.FILTER_CHATS_CHECKED_MESSAGES.equals(comboFilter.getSelectedItem())) {
-            return new ChatsSelMessagesFilter();
-        }
-        return null;
-    }
-
-    @Override
-    public boolean hasFiltersApplied() {
-        return comboFilter.getSelectedIndex() != -1;
-    }
-
-    @Override
-    public Query getQuery() {
-        if (comboFilter.getSelectedIndex() == -1 || App.FILTER_NO_FILTER.equals(comboFilter.getSelectedItem())
-                || App.FILTER_CHECKED.equals(comboFilter.getSelectedItem())
-                || App.FILTER_CHATS_CHECKED_MESSAGES.equals(comboFilter.getSelectedItem())) {
-            return null;
-        }
-
-        Query result = null;
-        try {
-            result = new QueryBuilder(App.get().appCase).getQuery(fm.getFilterExpression((String) comboFilter.getSelectedItem()));
-        } catch (ParseException | QueryNodeException e) {
-            e.printStackTrace();
-        }
-
-        return result;
-    }
-
-    @Override
-    public boolean hasFilters() {
-        return comboFilter.getSelectedIndex() != -1 && !App.FILTER_NO_FILTER.equals(comboFilter.getSelectedItem());
-    }
-
-    @Override
-    public void clearFilter() {
-        App.get().appletListener.clearAllFilters = true;
-        App.get().filterComboBox.setSelectedIndex(0);
-        App.get().appletListener.clearAllFilters = false;
     }
 }

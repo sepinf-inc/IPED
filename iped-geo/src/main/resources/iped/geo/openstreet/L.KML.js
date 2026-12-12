@@ -1,9 +1,9 @@
 /*
 	Copyright (c) 2021, Patrick Dalla Bernardina - MIT licence
-	
-	This work was almost all based on code downloaded in 30/07/2021 from https://github.com/windycom/leaflet-kml/blob/master/L.KML.js 
+
+	This work was almost all based on code downloaded in 30/07/2021 from https://github.com/windycom/leaflet-kml/blob/master/L.KML.js
 	which has the Copyright (c) 2011-2015, Pavel Shramov, Bruno Bergot - MIT licence
-	 
+
 */
 
 
@@ -42,7 +42,7 @@ L.TileLayer = L.TileLayer.include({
 			}
 
 			result=L.Util.template(this._url, L.Util.extend(data, this.options));
-			return result; 
+			return result;
 		}
 	}
 });
@@ -53,9 +53,9 @@ L.Control.TilesSrcSelect = L.Control.extend({
         return this.img;
 	},
 	OnRemove: function(map){
-		
+
 	}
-	
+
 });
 
 
@@ -66,23 +66,439 @@ L.control.tilesSrcSelect = function(img, opts) {
 }
 
 
+function areaCirclePoints(center, radiusMeters) {
+	var points = [];
+	var previousLongitude;
+	var angularDistance = radiusMeters / 6371000;
+	var latitude = center.lat * Math.PI / 180;
+	var longitude = center.lng * Math.PI / 180;
+	for (var i = 0; i < 128; i++) {
+		var bearing = 2 * Math.PI * i / 128;
+		var pointLatitude = Math.asin(Math.sin(latitude) * Math.cos(angularDistance)
+			+ Math.cos(latitude) * Math.sin(angularDistance) * Math.cos(bearing));
+		var pointLongitude = longitude + Math.atan2(
+			Math.sin(bearing) * Math.sin(angularDistance) * Math.cos(latitude),
+			Math.cos(angularDistance) - Math.sin(latitude) * Math.sin(pointLatitude));
+		var longitudeDegrees = pointLongitude * 180 / Math.PI;
+		while (previousLongitude !== undefined && longitudeDegrees - previousLongitude > 180) {
+			longitudeDegrees -= 360;
+		}
+		while (previousLongitude !== undefined && longitudeDegrees - previousLongitude < -180) {
+			longitudeDegrees += 360;
+		}
+		previousLongitude = longitudeDegrees;
+		points.push(L.latLng(pointLatitude * 180 / Math.PI, longitudeDegrees));
+	}
+	return points;
+}
+
+function areaCirclePole(center, radiusMeters) {
+	var northDistance = (90 - center.lat) * Math.PI / 180 * 6371000;
+	var southDistance = (90 + center.lat) * Math.PI / 180 * 6371000;
+	if (radiusMeters >= northDistance) return 'north';
+	if (radiusMeters >= southDistance) return 'south';
+	return null;
+}
+
+function areaCircleShiftedCopies(points, center, map) {
+	var world = Math.round((map.getCenter().lng - center.lng) / 360);
+	var copies = [];
+	for (var shift = world - 1; shift <= world + 1; shift++) {
+		copies.push(points.map(function (point) {
+			return L.latLng(point.lat, point.lng + shift * 360);
+		}));
+	}
+	return copies;
+}
+
+function areaCircleBoundaryPoints(center, radiusMeters) {
+	var points = areaCirclePoints(center, radiusMeters);
+	var first = points[0];
+	var last = points[points.length - 1];
+	var closingLongitude = first.lng + 360 * Math.round((last.lng - first.lng) / 360);
+	points.push(L.latLng(first.lat, closingLongitude));
+	return points;
+}
+
+function areaCircleCopies(center, radiusMeters, map, forMask) {
+	var points = areaCircleBoundaryPoints(center, radiusMeters);
+	var pole = areaCirclePole(center, radiusMeters);
+	if (forMask && pole) {
+		var capLatitude = pole === 'north' ? 85.0511287798 : -85.0511287798;
+		points.push(L.latLng(capLatitude, points[points.length - 1].lng));
+		points.push(L.latLng(capLatitude, points[0].lng));
+	}
+	return areaCircleShiftedCopies(points, center, map);
+}
+
+function areaCircleOutsideCopies(center, radiusMeters, map) {
+	var pole = areaCirclePole(center, radiusMeters);
+	if (!pole) return null;
+	var points = areaCircleBoundaryPoints(center, radiusMeters);
+	var oppositeLatitude = pole === 'north' ? -85.0511287798 : 85.0511287798;
+	points.push(L.latLng(oppositeLatitude, points[points.length - 1].lng));
+	points.push(L.latLng(oppositeLatitude, points[0].lng));
+	return areaCircleShiftedCopies(points, center, map);
+}
+
+function areaCircleLayer(center, radiusMeters, map, options) {
+	var layers = areaCircleCopies(center, radiusMeters, map).map(function (points) {
+		return L.polyline(points, options);
+	});
+	var group = L.featureGroup(layers);
+	group._circleCenter = center;
+	group._circleRadius = radiusMeters;
+	return group;
+}
+
 L.IPEDMap = L.Map.extend({
 	boxSelect: null,
 	initialize:function(id, options){
 		L.Map.prototype.initialize.apply(this, [id, options]);
-		this.boxSelect = new BoxSelect(this);
+		this.createPane('areaFilterPane');
+		this.getPane('areaFilterPane').style.zIndex = 650;
+		this._areaFilterOverlays = {};
+		this.boxSelect = new BoxSelect(this, this._processBoxSelect.bind(this));
+		this.on('move zoom resize', this._updateAreaFilterOverlays, this);
+	},
+	openAreaSelection: function (type) {
+		this._openAreaMenu(type, null);
+	},
+	_processBoxSelect: function (boxselect) {
+		this._openAreaMenu(boxselect.type, boxselect);
+	},
+	_openAreaMenu: function (type, boxselect) {
+		var map = this;
+		var bounds = null;
+		var center = null;
+		var radiusMeters = 0;
+		if (boxselect && type === 'box') {
+			bounds = new L.LatLngBounds(
+				map.containerPointToLatLng(boxselect._startPoint),
+				map.containerPointToLatLng(boxselect._point));
+		} else if (boxselect) {
+			center = map.containerPointToLatLng(boxselect._startPoint);
+			radiusMeters = center.distanceTo(map.containerPointToLatLng(boxselect._point));
+		}
+
+		var menu = document.createElement('div');
+		menu.className = 'area-selection-menu';
+		function centerAreaPopup() {
+			if (!menu.popup || !menu.popup.getElement()) return;
+			menu.popup.update();
+			var mapRect = map.getContainer().getBoundingClientRect();
+			var popupRect = menu.popup.getElement().getBoundingClientRect();
+			var horizontal = mapRect.left + mapRect.width / 2 - popupRect.left - popupRect.width / 2;
+			var vertical = mapRect.top + mapRect.height / 2 - popupRect.top - popupRect.height / 2;
+			menu.popup.options.offset = L.point(menu.popup.options.offset).add(L.point(horizontal, vertical));
+			menu.popup.update();
+		}
+		var fields = {};
+		function addField(key, value) {
+			var label = document.createElement('label');
+			label.textContent = window.app.getAreaMenuTextBF(key);
+			var input = document.createElement('input');
+			input.type = 'text';
+			input.value = value;
+			label.appendChild(input);
+			menu.appendChild(label);
+			var error = document.createElement('div');
+			error.className = 'area-selection-error';
+			error.setAttribute('role', 'alert');
+			menu.appendChild(error);
+			input.addEventListener('input', function () {
+				error.textContent = '';
+				input.removeAttribute('aria-invalid');
+			});
+			input._areaError = error;
+			fields[key] = input;
+		}
+		if (type === 'box') {
+			addField('southLatitude', bounds ? bounds.getSouth().toFixed(6) : '');
+			addField('westLongitude', bounds ? bounds.getWest().toFixed(6) : '');
+			addField('northLatitude', bounds ? bounds.getNorth().toFixed(6) : '');
+			addField('eastLongitude', bounds ? bounds.getEast().toFixed(6) : '');
+		} else {
+			addField('centerLatitude', center ? center.lat.toFixed(6) : '');
+			addField('centerLongitude', center ? center.lng.toFixed(6) : '');
+			addField('distanceMeters', center ? radiusMeters.toFixed(2) : '');
+		}
+		function showFieldError(key) {
+			fields[key]._areaError.textContent = window.app.getAreaMenuTextBF('invalidAreaValue');
+			fields[key].setAttribute('aria-invalid', 'true');
+			centerAreaPopup();
+			fields[key].focus();
+			throw new Error('Invalid area value');
+		}
+		function readField(key, min, max) {
+			var value = Number(fields[key].value.trim().replace(',', '.'));
+			if (!isFinite(value) || fields[key].value.trim() === '' || value < min || value > max) {
+				showFieldError(key);
+			}
+			return value;
+		}
+		function editedArea() {
+			if (type === 'box') {
+				var south = readField('southLatitude', -90, 90);
+				var west = readField('westLongitude', -180, 180);
+				var north = readField('northLatitude', -90, 90);
+				var east = readField('eastLongitude', -180, 180);
+				if (south >= north) {
+					showFieldError('northLatitude');
+				}
+				if (west >= east) {
+					showFieldError('eastLongitude');
+				}
+				return { bounds: L.latLngBounds([south, west], [north, east]) };
+			}
+			var latitude = readField('centerLatitude', -90, 90);
+			var longitude = readField('centerLongitude', -180, 180);
+			var distance = readField('distanceMeters', 0, 20000000);
+			if (distance <= 0) {
+				showFieldError('distanceMeters');
+			}
+			return { center: L.latLng(latitude, longitude), radiusMeters: distance };
+		}
+		menu.popup = L.popup({ closeButton: true, autoClose: true, autoPan: false,
+			className: 'area-selection-popup' })
+			.setLatLng(map.getCenter())
+			.setContent(menu);
+		var drawButton = document.createElement('button');
+		drawButton.type = 'button';
+		drawButton.className = 'area-selection-draw-button';
+		drawButton.title = window.app.getAreaMenuTextBF('selectOnMap');
+		drawButton.setAttribute('aria-label', drawButton.title);
+		drawButton.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">'
+			+ '<path d="M3 3h7M14 3h7v7M21 14v7h-7M10 21H3v-7M3 10V3M12 7v10M7 12h10"'
+			+ ' fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>';
+		var drawText = document.createElement('span');
+		drawText.textContent = drawButton.title;
+		drawButton.appendChild(drawText);
+		L.DomEvent.on(drawButton, 'click', L.DomEvent.stop);
+		L.DomEvent.on(drawButton, 'click', function () {
+			map.closePopup();
+			map.boxSelect.setType(type);
+			map.boxSelect.enable();
+		});
+		menu.appendChild(drawButton);
+		var actions = [
+			['select', window.app.getAreaMenuTextBF('selectItemsInArea'), false],
+			['mark', window.app.getAreaMenuTextBF('markItemsInArea'), false],
+			['filter', window.app.getAreaMenuTextBF('createAreaFilter'), false]
+		];
+
+        actions.forEach(function (action) {
+			var button = document.createElement('button');
+			button.type = 'button';
+			button.textContent = action[1];
+
+            L.DomEvent.on(button, 'click', L.DomEvent.stop);
+			L.DomEvent.on(button, 'click', function () {
+                var area;
+                try {
+					Object.keys(fields).forEach(function (key) {
+						fields[key]._areaError.textContent = '';
+						fields[key].removeAttribute('aria-invalid');
+					});
+                    area = editedArea();
+                } catch (e) {
+                    return;
+                }
+                menu.popup.selectedAction = action;
+
+                if (menu.popup.selectedAction[0] === 'select') {
+					if (type === 'box') {
+						track.selecionaMarcadorBounds(area.bounds);
+					} else {
+						track.selecionaMarcadorCircle(area.center, area.radiusMeters);
+					}
+					map.closePopup();
+				} else if (menu.popup.selectedAction[0] === 'mark') {
+					if (type === 'box') {
+						track.marcarMarcadorBounds(area.bounds);
+					} else {
+						track.marcarMarcadorCircle(area.center, area.radiusMeters);
+					}
+					map.closePopup();
+				} else if (menu.popup.selectedAction[0] === 'filter') {
+                    try{
+                        if (type === 'box') {
+                            window.app.createBoundsAreaFilterBF(
+                                area.bounds.getSouth(), area.bounds.getWest(), area.bounds.getNorth(), area.bounds.getEast());
+                            const rectangle = L.rectangle(area.bounds, {
+                                color: "#2563eb",
+                                weight: 2,
+                                fill: false
+                            }).addTo(map);
+
+                            menu.popup.filterMask = track.shadeOutside(map, rectangle);
+                        } else {
+                            window.app.createRadiusAreaFilterBF(area.center.lat, area.center.lng, area.radiusMeters);
+
+                            const circle = areaCircleLayer(area.center, area.radiusMeters, map, {
+                                fill: false
+                            }).addTo(map);
+
+                            menu.popup.filterMask = track.shadeOutside(map, circle);
+                        }
+                        menu.popup.selectedAction[2]=true;
+
+                    }catch(e){
+                        alert(e);
+                    }finally{
+        				map.closePopup();
+                    }
+                }
+			});
+			menu.appendChild(button);
+		});
+
+		L.DomEvent.disableClickPropagation(menu);
+		function cancelAreaPopup(event) {
+			if (event.key === 'Escape' || event.keyCode === 27) {
+				L.DomEvent.stop(event);
+				map.closePopup();
+			}
+		}
+		L.DomEvent.on(document, 'keydown', cancelAreaPopup);
+		function recenterAreaPopup() {
+			menu.popup.setLatLng(map.getCenter());
+			centerAreaPopup();
+		}
+		map.on('moveend resize', recenterAreaPopup);
+
+        menu.popup.on('remove', function () {
+			L.DomEvent.off(document, 'keydown', cancelAreaPopup);
+			map.off('moveend resize', recenterAreaPopup);
+            if (boxselect && boxselect._rectangle) {
+                map.removeLayer(boxselect._rectangle);
+                boxselect._rectangle = null;
+            }
+            if (boxselect && boxselect._circle) {
+                map.removeLayer(boxselect._circle);
+                boxselect._circle = null;
+            }
+
+            if (menu.popup.selectedAction
+                && menu.popup.selectedAction[0] === 'filter'
+                && menu.popup.selectedAction[2] === true
+                ) {
+                if(track.selectedBoxFilterOverlay){
+                    track.selectedBoxFilterOverlay.remove();
+                }
+                track.selectedBoxFilterOverlay = menu.popup.filterMask;
+            }
+		});
+
+		menu.popup.openOn(map);
+		centerAreaPopup();
+    },
+	setAreaFilterOverlay: function (id, shape, first, second, third, fourth, radiusMeters, visible) {
+		var overlay = this._areaFilterOverlays[id];
+		if (!overlay) {
+			overlay = L.DomUtil.create('div', 'leaflet-area-filter-mask', this.getPane('areaFilterPane'));
+			overlay.style.display = 'none';
+			overlay._shape = shape;
+			overlay._coordinates = [first, second, third, fourth];
+			overlay._radiusMeters = radiusMeters;
+			this._areaFilterOverlays[id] = overlay;
+		}
+		overlay._shape = shape;
+		overlay._coordinates = [first, second, third, fourth];
+		overlay._radiusMeters = radiusMeters;
+		overlay.style.display = visible ? 'block' : 'none';
+		if (overlay._outline) {
+			this.removeLayer(overlay._outline);
+			overlay._outline = null;
+		}
+		if (visible) {
+			var area = shape === 'bounds'
+				? L.rectangle([[first, second], [third, fourth]], { color: '#2563eb', weight: 2, fill: false, interactive: false })
+				: areaCircleLayer(L.latLng(first, second), radiusMeters, this, { color: '#2563eb', weight: 2, fill: false, interactive: false });
+			overlay._outline = area.addTo(this);
+			overlay._outlineWorld = Math.round((this.getCenter().lng - second) / 360);
+			if (typeof track !== 'undefined' && track && track.markersCount() === 0) {
+				this.fitBounds(shape === 'bounds' ? area.getBounds()
+					: L.latLngBounds(areaCircleCopies(L.latLng(first, second), radiusMeters, this, true)[1]));
+			}
+		}
+		this._updateAreaFilterOverlay(overlay);
+	},
+	hideAreaFilterOverlay: function (id) {
+		var overlay = this._areaFilterOverlays[id];
+		if (overlay) {
+			overlay.style.display = 'none';
+			if (overlay._outline) {
+				this.removeLayer(overlay._outline);
+				overlay._outline = null;
+			}
+		}
+	},
+	_updateAreaFilterOverlays: function () {
+		for (var id in this._areaFilterOverlays) {
+			this._updateAreaFilterOverlay(this._areaFilterOverlays[id]);
+		}
+	},
+	_updateAreaFilterOverlay: function (overlay) {
+		if (!overlay || overlay.style.display === 'none') {
+			return;
+		}
+		var size = this.getSize();
+		var width = Math.max(1, Math.ceil(size.x));
+		var height = Math.max(1, Math.ceil(size.y));
+		overlay.style.width = width + 'px';
+		overlay.style.height = height + 'px';
+		L.DomUtil.setPosition(overlay, this.containerPointToLayerPoint([0, 0]));
+		var path = 'M0 0 H' + width + ' V' + height + ' H0 Z ';
+		var fillRule = 'evenodd';
+		if (overlay._shape === 'bounds') {
+			var coords = overlay._coordinates;
+			var northWest = this.latLngToContainerPoint([coords[2], coords[1]]);
+			var southEast = this.latLngToContainerPoint([coords[0], coords[3]]);
+			path += 'M' + northWest.x + ' ' + northWest.y + ' L' + southEast.x + ' ' + northWest.y
+				+ ' L' + southEast.x + ' ' + southEast.y + ' L' + northWest.x + ' ' + southEast.y + ' Z';
+		} else {
+			var center = L.latLng(overlay._coordinates[0], overlay._coordinates[1]);
+			var radius = overlay._radiusMeters;
+			var world = Math.round((this.getCenter().lng - center.lng) / 360);
+			if (overlay._outline && overlay._outlineWorld !== world) {
+				var outlineCopies = areaCircleCopies(center, radius, this);
+				overlay._outline.getLayers().forEach(function (layer, index) {
+					layer.setLatLngs(outlineCopies[index]);
+				});
+				overlay._outlineWorld = world;
+			}
+			var outsideCopies = areaCircleOutsideCopies(center, radius, this);
+			var copies = outsideCopies || areaCircleCopies(center, radius, this, true);
+			if (outsideCopies) {
+				path = '';
+				fillRule = 'nonzero';
+			}
+			for (var copy = 0; copy < copies.length; copy++) {
+				var points = copies[copy];
+				for (var i = 0; i < points.length; i++) {
+					var point = this.latLngToContainerPoint(points[i]);
+					path += (i === 0 ? 'M' : ' L') + point.x + ' ' + point.y;
+				}
+				path += ' Z ';
+			}
+		}
+		var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height
+			+ '" viewBox="0 0 ' + width + ' ' + height + '"><path d="' + path
+			+ '" fill="white" fill-rule="' + fillRule + '"/></svg>';
+		var mask = 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")';
+		overlay.style.webkitMaskImage = mask;
+		overlay.style.maskImage = mask;
 	},
 	_draggableMoved: function (obj) {
 		obj = obj.dragging && obj.dragging.enabled() ? obj : this;
 		return (obj.dragging && obj.dragging.moved()) || (this.boxZoom && this.boxZoom.moved()) || (this.boxSelect && this.boxSelect.moved());
 	},
 	activateAreaDrag:function(){
-		this.boxSelect.setType('box');
-		this.boxSelect.enable();
+		this.openAreaSelection('box');
 	},
 	activateRadiusDrag:function(){
-		this.boxSelect.setType('circle');
-		this.boxSelect.enable();
+		this.openAreaSelection('circle');
 	},
 	panBy:function(offset, options){
 		if(!this.boxSelect._enabled){
@@ -96,8 +512,9 @@ L.IPEDMap = L.Map.extend({
 
 
 BoxSelect = L.Handler.extend({
-	initialize: function (map) {
+	initialize: function (map, onBoxSelectFinished) {
 		this._map = map;
+		this.onBoxSelectFinished = onBoxSelectFinished;
 		this._container = map._container;
 		this._pane = map._panes.overlayPane;
 		this._resetStateTimeout = 0;
@@ -105,17 +522,20 @@ BoxSelect = L.Handler.extend({
 		map.on('unload', this._destroy, this);
 	},
 	setType:function (t){
-		this.type=t;		
+		this.type=t;
 	},
 	addHooks: function () {
 		L.DomUtil.disableTextSelection();
 		L.DomUtil.disableImageDrag();
 		L.DomUtil.addClass(this._container, 'leaflet-crosshair');
 		L.DomEvent.on(this._container, 'click', this._onClick, this);
+		L.DomEvent.on(document, 'keydown', this._onKeyDown, this);
 	},
 
 	removeHooks: function () {
 		L.DomEvent.off(this._container, 'click', this._onClick, this);
+		L.DomEvent.off(document, 'keydown', this._onKeyDown, this);
+		L.DomUtil.removeClass(this._container, 'leaflet-crosshair');
 	},
 
 	moved: function () {
@@ -138,7 +558,7 @@ BoxSelect = L.Handler.extend({
 			this._resetStateTimeout = 0;
 		}
 	},
-	
+
 	moving:false,
 
 	_onClick:function(e){
@@ -154,8 +574,7 @@ BoxSelect = L.Handler.extend({
 			L.DomEvent.on(document, {
 				contextmenu: L.DomEvent.stop,
 				mousemove: this._onMouseMove,
-				mouseup: this._onMouseUp,
-				keydown: this._onKeyDown
+				mouseup: this._onMouseUp
 			}, this);
 		}
 	},
@@ -163,45 +582,65 @@ BoxSelect = L.Handler.extend({
 		if(this.moving){
 			if (!this._moved) {
 				this._moved = true;
-				
-				this._box = L.DomUtil.create('div', 'leaflet-zoom-box', this._container);
-				if(this.type=='circle'){
-					var att = document.createAttribute("style");
-					att.value='border-radius: 50%;';
-					this._box.setAttributeNode(att);
-				}
+
 			}
 
 			this._point = this._map.mouseEventToContainerPoint(e);
 
 
 			if(this.type=='box'){
-				var bounds = new L.Bounds(this._point, this._startPoint),
-			    	size = bounds.getSize();
-
-				L.DomUtil.setPosition(this._box, bounds.min);
-
-				this._box.style.width  = size.x + 'px';
-				this._box.style.height = size.y + 'px';
+				var bounds = L.latLngBounds(
+					this._map.containerPointToLatLng(this._startPoint),
+					this._map.containerPointToLatLng(this._point));
+				if (this._rectangle) {
+					this._rectangle.setBounds(bounds);
+				} else {
+					this._rectangle = L.rectangle(bounds, { color: '#38f', weight: 2, fill: false, interactive: false }).addTo(this._map);
+				}
 			}else{
-				var bounds = new L.Bounds(this._point, this._startPoint),
-			    	size = bounds.getSize();
-
-				this.distance = Math.sqrt(Math.pow(size.x,2)+Math.pow(size.y,2));
-				
-				bounds = new L.Bounds([this._startPoint.x-this.distance, this._startPoint.y-this.distance ], [this._startPoint.x+this.distance, this._startPoint.y+this.distance ]);
-				
-				L.DomUtil.setPosition(this._box, bounds.min);
-
-				this._box.style.width  = this.distance*2 + 'px';
-				this._box.style.height = this.distance*2 + 'px';
+				var center = this._map.containerPointToLatLng(this._startPoint);
+				var radiusMeters = center.distanceTo(this._map.containerPointToLatLng(this._point));
+				if (this._circle) {
+					var copies = areaCircleCopies(center, radiusMeters, this._map);
+					this._circle.getLayers().forEach(function (layer, index) {
+						layer.setLatLngs(copies[index]);
+					});
+				} else {
+					this._circle = areaCircleLayer(center, radiusMeters, this._map,
+						{ color: '#38f', weight: 2, fill: false, interactive: false }).addTo(this._map);
+				}
+				if (!this._distanceLabel) {
+					this._distanceLabel = L.DomUtil.create('div', 'area-selection-distance', this._container);
+				}
+				this._distanceLabel.textContent = window.app.getAreaMenuTextBF('distanceMeters') + ': ' + radiusMeters.toFixed(2);
+				var mapSize = this._map.getSize();
+				var labelX = this._point.x + 12;
+				var labelY = this._point.y + 12;
+				if (labelX + this._distanceLabel.offsetWidth > mapSize.x) {
+					labelX = this._point.x - this._distanceLabel.offsetWidth - 12;
+				}
+				if (labelY + this._distanceLabel.offsetHeight > mapSize.y) {
+					labelY = this._point.y - this._distanceLabel.offsetHeight - 12;
+				}
+				L.DomUtil.setPosition(this._distanceLabel, L.point(labelX, labelY));
 			}
 		}
 	},
 
-	_finish: function () {
+	_finish: function (keepSelection) {
 		if (this._moved) {
-			L.DomUtil.remove(this._box);
+			if (this._rectangle && !keepSelection) {
+				this._map.removeLayer(this._rectangle);
+				this._rectangle = null;
+			}
+			if (this._circle && !keepSelection) {
+				this._map.removeLayer(this._circle);
+				this._circle = null;
+			}
+			if (this._distanceLabel) {
+				L.DomUtil.remove(this._distanceLabel);
+				this._distanceLabel = null;
+			}
 			L.DomUtil.removeClass(this._container, 'leaflet-crosshair');
 		}
 
@@ -211,16 +650,15 @@ BoxSelect = L.Handler.extend({
 		L.DomEvent.off(document, {
 			contextmenu: L.DomEvent.stop,
 			mousemove: this._onMouseMove,
-			mouseup: this._onMouseUp,
-			keydown: this._onKeyDown
+			mouseup: this._onMouseUp
 		}, this);
-		
+
 		this.disable();
 	},
 
 	_onMouseUp: function (e) {
 		this.moving=false;
-		this._finish();
+		this._finish(true);
 
 		if (!this._moved) { return; }
 		// Postpone to next JS tick so internal click event handling
@@ -228,20 +666,13 @@ BoxSelect = L.Handler.extend({
 		this._clearDeferredResetState();
 		this._resetStateTimeout = setTimeout(L.Util.bind(this._resetState, this), 0);
 
-		var bounds = new L.LatLngBounds(
-		        this._map.containerPointToLatLng(this._startPoint),
-		        this._map.containerPointToLatLng(this._point));
-
-		if(this.type=='box'){
-			track.selecionaMarcadorBounds(bounds);
-		}else{
-			track.selecionaMarcadorCircle(this._startPoint, this.distance);
-		}
-
+		this.onBoxSelectFinished(this);
 	},
 
 	_onKeyDown: function (e) {
-		if (e.keyCode === 27) {
+		if (e.key === 'Escape' || e.keyCode === 27) {
+			L.DomEvent.stop(e);
+			this.moving = false;
 			this._finish();
 			this._clearDeferredResetState();
 			this._resetState();
@@ -309,23 +740,38 @@ L.KML = L.MarkerClusterGroup.extend({
     	}
 		window.app.selectMarkerBF(mids);
 	},
-	selecionaMarcadorCircle: function (p,distance){
+	marcarMarcadorBounds: function (bounds) {
+		var mids = [];
+		for (var ind in this.markers) {
+			var marker = this.markers[ind];
+			if (bounds.contains(marker.getLatLng())) {
+				mids.push(marker.id);
+			}
+		}
+		this.checkMarcador(mids, 'true', true);
+	},
+	selecionaMarcadorCircle: function (center, distanceMeters){
 		mids=[];
     	for (var ind in this.markers){
 			var m = this.markers[ind];
 
-			var bounds = new L.Bounds(p, this._map.latLngToContainerPoint(m.getLatLng())),
-		    	size = bounds.getSize();
-
-			mdistance = Math.sqrt(Math.pow(size.x,2)+Math.pow(size.y,2));
-
-			if(mdistance < distance){
+			if (center.distanceTo(m.getLatLng()) < distanceMeters) {
    				mids.push(m.id);
 				m.selected='true';
-				m.atualizaIcone();				
+				m.atualizaIcone();
 			}
     	}
 		window.app.selectMarkerBF(mids);
+	},
+	marcarMarcadorCircle: function (center, distanceMeters) {
+		var mids = [];
+		for (var ind in this.markers) {
+			var marker = this.markers[ind];
+			if (center.distanceTo(marker.getLatLng()) < distanceMeters) {
+				mids.push(marker.id);
+			}
+		}
+		this.checkMarcador(mids, 'true', true);
 	},
     selecionaMarcador: function (id, b){
         selecionaMarcador(id, b, true);
@@ -335,7 +781,7 @@ L.KML = L.MarkerClusterGroup.extend({
             mark=this.markers[id[i]];
             if(b=='true'){
                 mark.selected='true';
-                //mark.showDirectionLines(); 
+                //mark.showDirectionLines();
                 this.selectedPlacemarks.push(mark);
             }else{
                 mark.selected='false';
@@ -361,6 +807,9 @@ L.KML = L.MarkerClusterGroup.extend({
                 }
                 mark.atualizaIcone();
             }
+			if (notify && id.length > 0) {
+				window.app.checkMarkersBF(id, b === 'true');
+			}
     },
 	marca: function (id, b){
         try{
@@ -381,12 +830,12 @@ L.KML = L.MarkerClusterGroup.extend({
             alert(e);
         }
 	},
-	minlat:0, 
-	minlongit:0, 
-	maxlat:0, 
+	minlat:0,
+	minlongit:0,
+	maxlat:0,
 	maxlingit:0,
 	orderPromise:null,
-	
+
     viewAll: function(){
         var corner1 = L.latLng(this.minlat, this.minlongit);
         var corner2 = L.latLng(this.maxlat, this.maxlongit);
@@ -402,7 +851,7 @@ L.KML = L.MarkerClusterGroup.extend({
         this.minlat = minlat;
         this.maxlongit = maxlongit;
         this.maxlat=maxlat;
-        this.viewAll();        
+        this.viewAll();
     },
     centralizaMarcador: function(m){
         this._map.setView(m.getLatLng());
@@ -414,7 +863,7 @@ L.KML = L.MarkerClusterGroup.extend({
 			var target = this._map._getBoundsCenterZoom(bounds, map.options);
 			var zoom = this._map._zoom;
 			if(target.zoom < zoom){
-				zoom = target.zoom; 	
+				zoom = target.zoom;
 			}
 			if(ms.length>1){
                 map.fitBounds(fg.getBounds());
@@ -454,12 +903,12 @@ L.KML = L.MarkerClusterGroup.extend({
                           frequency: 'allvertices'
                     });
                 }catch(e){
-                    alert(e);                
+                    alert(e);
                 }
            });
         }
     },
-    
+
     tooglePaths: function (){
         if(this.pathsVisible){
             this.removeLayer(this.paths);
@@ -471,7 +920,7 @@ L.KML = L.MarkerClusterGroup.extend({
             });
         }
     },
-	
+
 	addKML: function (xml, kmlOptions) {
 		layers = this.parseKML(xml, kmlOptions);
 		if (!layers || !layers.length) return;
@@ -492,7 +941,7 @@ L.KML = L.MarkerClusterGroup.extend({
         let xmldoc = parser.parseFromString(xmlString, 'text/xml');
         this.styles = this.parseStyles(xmldoc, kmlOptions);
     },
-    
+
 	parseKML: function (xml, kmlOptions) {
 		styles = this.parseStyles(xml, kmlOptions);
 		style = styles;
@@ -502,8 +951,8 @@ L.KML = L.MarkerClusterGroup.extend({
 		for (var i = 0; i < el.length; i++) {
 			if (!this._check_folder(el[i])) { continue; }
 			l = this.parseFolder(el[i], style);
-			if (l) { 
-				layers.push(l); 
+			if (l) {
+				layers.push(l);
 			}
 		}
 		el = xml.getElementsByTagName('Placemark');
@@ -669,7 +1118,62 @@ L.KML = L.MarkerClusterGroup.extend({
 		}
 		return l;
 	},
-	
+    clearSelectedAreaFilterOverlay: function () {
+        if (this.selectedBoxFilterOverlay) {
+            this.selectedBoxFilterOverlay.remove();
+            this.selectedBoxFilterOverlay = null;
+        }
+    },
+    shadeOutside: function (map, area) {
+        const overlay = L.DomUtil.create("div", "", map.getPane('areaFilterPane'));
+        Object.assign(overlay.style, {
+            position: "absolute",
+            pointerEvents: "none",
+            background: "rgba(255, 255, 255, 0.65)",
+            backdropFilter: "blur(10px)"
+        });
+
+        function update() {
+            const { x: width, y: height } = map.getSize();
+            overlay.style.width = width + 'px';
+            overlay.style.height = height + 'px';
+            L.DomUtil.setPosition(overlay, map.containerPointToLayerPoint([0, 0]));
+            const viewport = `M 0 0 H ${width} V ${height} H 0 Z`;
+            let hole;
+
+            const outsideRings = area._circleCenter
+                ? areaCircleOutsideCopies(area._circleCenter, area._circleRadius, map)
+                : null;
+            const rings = outsideRings || (area._circleCenter
+                ? areaCircleCopies(area._circleCenter, area._circleRadius, map, true)
+                : [area.getLatLngs()[0]]);
+            hole = rings.map(vertices => {
+                const points = vertices.map(latLng => {
+                    const { x, y } = map.latLngToContainerPoint(latLng);
+                    return `${x} ${y}`;
+                });
+                return `M ${points.join(" L ")} Z`;
+            }).join(' ');
+
+            const path = `${outsideRings ? '' : viewport} ${hole}`.replace(/\s+/g, " ").trim();
+            overlay.style.clipPath = outsideRings ? `path("${path}")` : `path(evenodd, "${path}")`;
+
+        }
+
+        update();
+        map.on("move zoom zoomend resize", update);
+        area.on("move", update);
+
+        return {
+            update,
+            remove() {
+                map.off("move zoom zoomend resize", update);
+                area.off("move", update);
+                area.remove();
+                overlay.remove();
+            }
+        };
+    },
     msAddPlacemark:[],
     selectedPlacemarks:[],
     lastAddedPlacemark: null,
@@ -699,12 +1203,12 @@ L.KML = L.MarkerClusterGroup.extend({
         }
         this.curMark = this.markers[marker];
     },
-    
+
     highlight: function(mark){
         mark.selected='true';
-        this.selectedPlacemarks.push(mark);        
+        this.selectedPlacemarks.push(mark);
     },
-    
+
     unhighlight: function(mark){
         mark.selected='false';
         mark.hideDirectionLines();
@@ -713,7 +1217,7 @@ L.KML = L.MarkerClusterGroup.extend({
             this.selectedPlacemarks.splice(i,1);
         }
     },
-    
+
     addPlacemark: function (id, name, descr, lat, long, checked, selected, options) {
         var m = new L.KMLMarker(new L.LatLng(lat, long), options);
         m.id=id;
@@ -749,7 +1253,7 @@ L.KML = L.MarkerClusterGroup.extend({
         }
         return m;
     },
-    
+
     flushAddPlacemarkArray: function (placemarks){
         if(placemarks.length>0){
             this.visibleLayer = new L.FeatureGroup(placemarks);
@@ -807,16 +1311,16 @@ L.KML = L.MarkerClusterGroup.extend({
             this.removeLayer(this.paths);
         }
         this.pathsVisible=false;
-        
+
         this.paths=null;
-        
+
         this.fullyLoaded = new Promise((resolve, reject) => {this.resolveFullyLoaded = resolve});
         this.afterFullyLoadedEvent = this.fullyLoaded.then((track)=>{
             if(track.onFullyLoaded){
                 track.onFullyLoaded();
             }
         });
-        
+
 
         this.placemarks=[];
         this.placemarkIndexes=[];
@@ -847,7 +1351,7 @@ L.KML = L.MarkerClusterGroup.extend({
                                 if(m.nextLine && that.hasLayer(m.nextLine)){
                                     that.removeLayer(m.nextLine);
                                 }
-                                m.nextLine=null;                                
+                                m.nextLine=null;
                                 if(m.previousLine && that.hasLayer(m.previousLine)){
                                     that.removeLayer(m.previousLine);
                                 }
@@ -867,7 +1371,7 @@ L.KML = L.MarkerClusterGroup.extend({
                         resolve();
                     }catch(e){
                         alert(e);
-                        reject();                    
+                        reject();
                     }
                 });
                 let self = this;
@@ -880,13 +1384,13 @@ L.KML = L.MarkerClusterGroup.extend({
 
         /*
         Promise.all(this.addpromises).then(()=>{
-        });*/        
+        });*/
     },
     drawPolyline(a){
         try{
             if(a){
                 let m=this.markers['marker_'+a[0]];
-                
+
                 if(m.track){
                     poly=m.track;
                 }else{
@@ -1003,7 +1507,7 @@ L.KML = L.MarkerClusterGroup.extend({
 			el = place.getElementsByTagName(tag);
 			for (i = 0; i < el.length; i++) {
 				var l = this['parse' + tag.replace(/gx:/, '')](el[i], xml, opts);
-				if (l) { 
+				if (l) {
 					el2 = place.getElementsByTagName('ExtendedData');
 					if(el2){
 						el2 = el2[0].getElementsByTagName('Data');
@@ -1012,7 +1516,7 @@ L.KML = L.MarkerClusterGroup.extend({
 						}
 						this.markers[l.id]=l;
 						l.atualizaIcone();
-						layers.push(l); 
+						layers.push(l);
 					}
 				}
 			}
@@ -1044,7 +1548,7 @@ L.KML = L.MarkerClusterGroup.extend({
           }
         }
         layer.descr=descr;
-    
+
         if (name) {
           layer.bindPopup('<input type="checkbox" id="marker_checkbox" value=""/><h2>' + name + '</h2>' + descr, { className: 'kml-popup'});
         }
@@ -1273,7 +1777,7 @@ L.KMLMarker = L.Marker.extend({
     nextLine:null,
     previousLine:null,
     directionLinesVisible:false,
-    createNextDirectionLine: function(){        
+    createNextDirectionLine: function(){
         if(this.nextLine){
         }else{
             if(this.next){
@@ -1285,7 +1789,7 @@ L.KMLMarker = L.Marker.extend({
                     latLng = this.getLatLng();
                 }
                 if(this.next._spiderLeg){
-                    nextLatLng = this.next._spiderLeg.getLatLngs()[0];                    
+                    nextLatLng = this.next._spiderLeg.getLatLngs()[0];
                 }else{
                     nextLatLng = this.next.getLatLng();
                 }
@@ -1303,24 +1807,24 @@ L.KMLMarker = L.Marker.extend({
         this.createNextDirectionLine();
         if(this.previousLine){
         }else{
-            if(this.previous){                
+            if(this.previous){
                 this.previous.createNextDirectionLine();
                 this.previousLine = this.previous.nextLine;
             }
         }
     },
-    
+
     hideTrack(){
         if(this.track){
             this.parent.removeLayer(this.track);
-        }        
+        }
     },
 
     showDirectionLines: function(){
         this.createDirectionLines();
         if(this.nextLine){
             this.nextLine.setStyle(this.parent.nextlinestyle);
-            this.parent.addLayer(this.nextLine);            
+            this.parent.addLayer(this.nextLine);
         }
         if(this.previousLine) {
             this.previousLine.setStyle(this.parent.previouslinestyle);
@@ -1344,7 +1848,7 @@ L.KMLMarker = L.Marker.extend({
             if(!e.originalEvent.isTrusted) {
                 return;
             }
-    
+
             if(this.parent){
                 if(!e.originalEvent.ctrlKey && !e.originalEvent.shiftKey){
                     this.parent.deselectAll();
@@ -1367,14 +1871,14 @@ L.KMLMarker = L.Marker.extend({
             }
             this.atualizaIcone();
 
-            if(this.checked && this.checked=='true'){                
+            if(this.checked && this.checked=='true'){
                 document.getElementById('marker_checkbox_'+this.id).checked=true;
             }else{
                 document.getElementById('marker_checkbox_'+this.id).checked=false;
             }
-            
+
             var button = (typeof e.originalEvent.which != "undefined") ? e.originalEvent.which : e.originalEvent.button;
-            
+
             if(e.originalEvent.shiftKey){
                 modf=modf+'|shift';
 
@@ -1385,12 +1889,12 @@ L.KMLMarker = L.Marker.extend({
             }else{
                 if(e.originalEvent.ctrlKey){
                     window.app.checkMarkerBF(this.id, this.checked=='true');
-                }           
+                }
                 window.app.markerMouseClickedBF(this.id, button, modf);
             }
-            
+
             this.parent.curMark=this;
-            
+
             var that = this;
         }catch(e){
             alert(e);

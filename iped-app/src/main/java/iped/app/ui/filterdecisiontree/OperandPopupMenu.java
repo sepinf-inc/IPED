@@ -78,13 +78,9 @@ public class OperandPopupMenu extends JPopupMenu implements ActionListener {
     public void actionPerformed(ActionEvent e) {
         if (e.getSource() == orMenuitem) {
             ((OperandNode) op).addOperand(Operand.OR);
-            filtersTree.updateUI();
-            return;
         }
         if (e.getSource() == andMenuitem) {
             ((OperandNode) op).addOperand(Operand.AND);
-            filtersTree.updateUI();
-            return;
         }
         if (e.getSource() == gotToRefMenuItem) {
             if (op instanceof FilterNode) {
@@ -106,9 +102,6 @@ public class OperandPopupMenu extends JPopupMenu implements ActionListener {
         }
         if (e.getSource() == inverMenuitem) {
             ((DecisionNode) op).invert();
-            if (op instanceof FilterNode) {
-                logicFilterer.invertPreCached(((FilterNode) op).getFilter());
-            }
             logicFilterer.invalidateCache();
         }
         if (e.getSource() == changeOperandMenuitem) {
@@ -121,6 +114,7 @@ public class OperandPopupMenu extends JPopupMenu implements ActionListener {
 
         filtersTree.updateUI();
         logicFilterer.startSearchResult(App.get().getResults());
+        App.get().filtersPanel.recordHistory();
 
         if (App.get().getFilterManager().isFiltererEnabled(logicFilterer)) {
             App.get().getAppListener().updateFileListing();
@@ -170,6 +164,7 @@ public class OperandPopupMenu extends JPopupMenu implements ActionListener {
             logicFilterer.preCacheFilter((IFilter) ((FilterNode) op).getFilter());
 
             logicFilterer.startSearchResult(App.get().getResults());
+            App.get().filtersPanel.recordHistory();
 
             if (App.get().getFilterManager().isFiltererEnabled(logicFilterer)) {
                 App.get().getAppListener().updateFileListing();

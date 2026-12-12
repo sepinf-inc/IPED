@@ -108,7 +108,7 @@ public class SimilarImagesFilterPanel extends JPanel implements ClearFilterListe
             g2.setClip(clip);
 
             g2.setStroke(new BasicStroke(3.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            g2.setColor(Color.red);
+            g2.setColor(isFiltererEnabled() ? Color.red : Color.lightGray);
             g2.draw(rc);
 
             g2.setStroke(new BasicStroke(1f, BasicStroke.CAP_SQUARE, BasicStroke.JOIN_BEVEL));
@@ -125,6 +125,10 @@ public class SimilarImagesFilterPanel extends JPanel implements ClearFilterListe
 
     protected void clearFilterAndUpdate() {
         SimilarImagesFilterActions.clear(true);
+    }
+
+    protected boolean isFiltererEnabled() {
+        return App.get().isSimilarImagesFilterEnabled();
     }
 
     @Override

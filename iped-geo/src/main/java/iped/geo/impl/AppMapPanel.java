@@ -27,6 +27,7 @@ import javax.swing.event.TableModelEvent;
 import javax.swing.event.TableModelListener;
 
 import org.apache.lucene.document.Document;
+import org.apache.lucene.search.Query;
 import org.roaringbitmap.RoaringBitmap;
 
 import iped.data.IItemId;
@@ -34,6 +35,10 @@ import iped.engine.config.ConfigurationManager;
 import iped.engine.data.ItemId;
 import iped.engine.task.index.IndexItem;
 import iped.geo.AbstractMapCanvas;
+import iped.geo.openstreet.MapCanvasOpenStreet;
+import iped.viewers.api.IQueryFilter;
+import iped.viewers.api.IFilter;
+import iped.viewers.api.IQueryFilterer;
 import iped.geo.js.GetResultsJSWorker;
 import iped.geo.kml.KMLResult;
 import iped.geo.localization.Messages;
@@ -49,7 +54,7 @@ import iped.utils.net.WebKitNetworkGuard;
  * Classe que controla a integração da classe App com a classe MapaCanvas
  */
 
-public class AppMapPanel extends JPanel implements Consumer<Object[]> {
+public class AppMapPanel extends JPanel implements Consumer<Object[]>, IQueryFilterer {
 
     /**
      * 
@@ -70,6 +75,9 @@ public class AppMapPanel extends JPanel implements Consumer<Object[]> {
 
     String tilesSourceURL = null, savedTilesSourceURL = null;
     private MapPanelConfig mpConfig;
+
+    GeoAreaFilterer filterer;
+    private IQueryFilter restoredAreaFilter;
 
     private JProgressBar gpsProgressBar;
 
@@ -107,6 +115,29 @@ public class AppMapPanel extends JPanel implements Consumer<Object[]> {
     }
 
     public void init() {
+        this.filterer = new GeoAreaFilterer();
+        this.filterer.setRestorationListener(filter -> {
+            restoredAreaFilter = filter;
+            if (browserCanvas instanceof MapCanvasOpenStreet) {
+                ((MapCanvasOpenStreet) browserCanvas).setAreaFilterOverlay("restored-area", filter, true);
+            }
+        });
+        this.filterer.setChangeListener(() -> {
+            if (restoredAreaFilter != null && (!filterer.hasFilters()
+                    || filterer.getDefinedFilters().get(0) != restoredAreaFilter)) {
+                if (browserCanvas instanceof MapCanvasOpenStreet) {
+                    ((MapCanvasOpenStreet) browserCanvas).setAreaFilterOverlay("restored-area", restoredAreaFilter, false);
+                }
+                restoredAreaFilter = null;
+            }
+            if (!filterer.hasFilters() && browserCanvas instanceof MapCanvasOpenStreet) {
+                ((MapCanvasOpenStreet) browserCanvas).clearSelectedAreaFilterOverlay();
+                ((MapCanvasOpenStreet) browserCanvas).setAreaFilterOverlay("selected-area", null, false);
+            }
+            guiProvider.refreshFilterer(filterer);
+        });
+        guiProvider.addQueryFilterer(filterer, false);
+
         gpsProgressBar = new JProgressBar();
         gpsProgressBar.setOpaque(true);
         gpsProgressBar.setStringPainted(true);
@@ -216,6 +247,13 @@ public class AppMapPanel extends JPanel implements Consumer<Object[]> {
             }
         };
         browserCanvas = mcf.createMapCanvas(savedTilesSourceURL);
+        applyRestoredAreaOverlay();
+    }
+
+    private void applyRestoredAreaOverlay() {
+        if (restoredAreaFilter != null && browserCanvas instanceof MapCanvasOpenStreet) {
+            ((MapCanvasOpenStreet) browserCanvas).setAreaFilterOverlay("restored-area", restoredAreaFilter, true);
+        }
     }
 
     /**
@@ -267,6 +305,7 @@ public class AppMapPanel extends JPanel implements Consumer<Object[]> {
             allowMapNetworkAccess(url);
             if (browserCanvas == null) {
                 browserCanvas = mcf.createMapCanvas(url);
+                applyRestoredAreaOverlay();
                 return false;
             } else {
                 return browserCanvas.setTileServerUrl(url);
@@ -529,6 +568,51 @@ public class AppMapPanel extends JPanel implements Consumer<Object[]> {
         } else {
             return -1;
         }
+    }
+
+    public void createBoundsAreaFilter(double minLatitude, double minLongitude, double maxLatitude,
+            double maxLongitude) {
+        createAreaFilter(new GeoBoundsFilter(minLatitude, minLongitude, maxLatitude, maxLongitude));
+    }
+
+    public void createRadiusAreaFilter(double latitude, double longitude, double radiusMeters) {
+        createAreaFilter(new GeoRadiusFilter(latitude, longitude, radiusMeters));
+    }
+
+    private void createAreaFilter(IQueryFilter filter) {
+        if (!(browserCanvas instanceof MapCanvasOpenStreet)) {
+            throw new IllegalStateException("Area filters require the OpenStreet map");
+        }
+
+        SwingUtilities.invokeLater(() -> {
+            ((MapCanvasOpenStreet) browserCanvas).setAreaFilterOverlay("selected-area", filter, true);
+            filterer.addFilter(filter);
+        });
+    }
+
+    @Override
+    public List<IFilter> getDefinedFilters() {
+        return filterer.getDefinedFilters();
+    }
+
+    @Override
+    public boolean hasFilters() {
+        return filterer.hasFilters();
+    }
+
+    @Override
+    public boolean hasFiltersApplied() {
+        return filterer.hasFiltersApplied();
+    }
+
+    @Override
+    public void clearFilter() {
+        filterer.clearFilter();
+    }
+
+    @Override
+    public Query getQuery() {
+        return filterer.getQuery();
     }
 
     public MapViewer getMapViewer() {

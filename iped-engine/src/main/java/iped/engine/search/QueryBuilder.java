@@ -381,7 +381,6 @@ public class QueryBuilder {
             TermRangeQuery q = (TermRangeQuery) query;
             return getContentQuery(new TermRangeQuery(getNonLocalizedField(q.getField()), q.getLowerTerm(),
                     q.getUpperTerm(), q.includesLower(), q.includesUpper()), q.getField());
-
         } else if (query instanceof PointRangeQuery) {
             PointRangeQuery q = (PointRangeQuery) query;
             return new PublicPointRangeQuery(getNonLocalizedField(q.getField()), q);
@@ -389,6 +388,10 @@ public class QueryBuilder {
         } else if (query instanceof ConstantScoreQuery) {
             ConstantScoreQuery q = (ConstantScoreQuery) query;
             return new ConstantScoreQuery(rewriteQuery(q.getQuery(), expandCategories));
+        } else if (query.getClass().getSimpleName().equals("LatLonPointDistanceQuery")) {
+            // LatLonPointDistanceQuery is not exposed in Lucene 9.7, so we check the class
+            // name instead of using instanceof
+            return query;
 
         } else if (query instanceof SegmentRestrictedQuery) {
             SegmentRestrictedQuery q = (SegmentRestrictedQuery) query;
@@ -443,7 +446,8 @@ public class QueryBuilder {
             }
         }
 
-        // a blank term, e.g. from "" or from quoted punctuation that the analysis drops, would match everywhere
+        // a blank term, e.g. from "" or from quoted punctuation that the analysis
+        // drops, would match everywhere
         result.removeIf(String::isBlank);
 
         logger.info("Expanded query terms: {}", result.toString());
@@ -471,7 +475,7 @@ public class QueryBuilder {
     }
 
     public Query getQuery(String texto, Analyzer analyzer) throws ParseException, QueryNodeException {
-        if(texto.trim().startsWith("* "))
+        if (texto.trim().startsWith("* "))
             texto = texto.trim().replaceFirst("\\* ", "*:* ");
 
         if (texto.trim().isEmpty())
@@ -498,7 +502,8 @@ public class QueryBuilder {
             }
 
             IndexTaskConfig indexConfig = ConfigurationManager.get().findObject(IndexTaskConfig.class);
-            // removes diacritics, StandardQueryParser doesn't remove them from WildcardQueries
+            // removes diacritics, StandardQueryParser doesn't remove them from
+            // WildcardQueries
             if (analyzer != spaceAnalyzer && indexConfig.isConvertCharsToAscii()) {
                 texto = IndexItem.normalize(replaceFoldedQuerySyntax(texto), false);
             }
@@ -547,22 +552,22 @@ public class QueryBuilder {
     }
 
     private Query handleNegativeQueries(Query q, Analyzer analyzer) {
-        if(q instanceof BoostQuery) {
+        if (q instanceof BoostQuery) {
             float boost = ((BoostQuery) q).getBoost();
             Query query = ((BoostQuery) q).getQuery();
             return new BoostQuery(handleNegativeQueries(query, analyzer), boost);
         }
-        if(q instanceof BooleanQuery) {
+        if (q instanceof BooleanQuery) {
             BooleanQuery.Builder builder = new BooleanQuery.Builder();
             boolean allNegative = true;
             for (BooleanClause clause : ((BooleanQuery) q).clauses()) {
                 Query subQ = handleNegativeQueries(clause.query(), analyzer);
                 builder.add(subQ, clause.occur());
-                if(clause.occur() != Occur.MUST_NOT) {
+                if (clause.occur() != Occur.MUST_NOT) {
                     allNegative = false;
                 }
             }
-            if(allNegative) {
+            if (allNegative) {
                 builder.add(new MatchAllDocsQuery(), Occur.SHOULD);
             } else {
                 builder.setMinimumNumberShouldMatch(((BooleanQuery) q).getMinimumNumberShouldMatch());

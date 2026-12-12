@@ -38,6 +38,11 @@ public class RangeCount extends ValueCount {
         return sb.toString();
     }
 
+    @Override
+    public String getRawVal() {
+        return getVal();
+    }
+
     public double getStart() {
         return start;
     }

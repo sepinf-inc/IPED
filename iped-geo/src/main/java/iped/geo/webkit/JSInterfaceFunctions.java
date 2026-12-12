@@ -22,6 +22,14 @@ public interface JSInterfaceFunctions {
 
     void checkMarkerBF(String markerId, boolean checked);
 
+    void checkMarkersBF(JSObject markers, boolean checked);
+
+    String getAreaMenuTextBF(String key);
+
+    void createBoundsAreaFilterBF(double minLatitude, double minLongitude, double maxLatitude, double maxLongitude);
+
+    void createRadiusAreaFilterBF(double latitude, double longitude, double radiusMeters);
+
     void exportKmlBF();
 
 }
