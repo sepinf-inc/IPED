@@ -5,6 +5,7 @@ import static org.junit.Assert.assertTrue;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
+import java.util.HashMap;
 
 import org.junit.Test;
 
@@ -33,7 +34,7 @@ public class ReportGeneratorTest {
             chat.add(m);
         }
         byte[] html = new ReportGenerator().generateNextChatHtml(chat, new WAContactsDirectory(),
-                new WAAccount("0000@s.whatsapp.net"), 0, new StringBuilder());
+                new WAAccount("0000@s.whatsapp.net"), 0, new HashMap<String, Integer>());
         return new String(html, StandardCharsets.UTF_8);
     }
 
