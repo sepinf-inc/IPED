@@ -165,7 +165,7 @@ public class EmojiUtil {
                                         skip = j;
                                     }
                                 }
-                                line.append("<img class=\"e").append(key).append("\">");
+                                line.append("<i class=\"mj e").append(key).append("\"></i>");
                                 usedEmojis.add(key);
                                 i = skip;
                                 if (i < len) {
@@ -197,11 +197,11 @@ public class EmojiUtil {
                         out.println(s);
                         if (s.indexOf("<style>") >= 0) {
                             styleFound = true;
+                            out.println("i.mj{display:inline-block;width:18px;height:18px;margin:0 1px;vertical-align:middle;background-size:18px 18px;background-repeat:no-repeat;background-position:center;-webkit-print-color-adjust:exact;print-color-adjust:exact;}");
                             for (String c : usedEmojis) {
-                                out.print("img.e");
+                                out.print("i.e");
                                 out.print(c);
-                                out.print("{width:18px;height:18px;margin-right:1px;margin-left:1px;");
-                                out.print("vertical-align:middle;content:url('data:image/png;base64,");
+                                out.print("{background-image:url('data:image/png;base64,");
                                 out.print(base64ImagesPerCode.get(c));
                                 out.println("');}");
                             }

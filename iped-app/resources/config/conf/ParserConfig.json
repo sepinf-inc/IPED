@@ -367,7 +367,7 @@
             "iped-telegram-parser": {
                 "extractMessages": true,
                 "enabledForUfdr": true,
-                "minChatSplitSize": 6000000
+                "minChatSplitSize": "5M"
             }
         },
         { "iped-skype-parser": {} },
@@ -386,7 +386,7 @@
                 // Also recover deleted records from backups (msgstore-yyyy-mm-dd.db, msgstore.db.crypt*).
                 // It needs several times the size of each database in memory.
                 "recoverDeletedRecordsFromBackups": false,
-                "minChatSplitSize": 6000000
+                "minChatSplitSize": "5M"
             }
         },
         {
@@ -397,7 +397,7 @@
         },
         {
             "iped-ufed-chat-parser": {
-                "minChatSplitSize": 6000000,
+                "minChatSplitSize": "5M",
                 "extractMessages": true,
                 "ignoreEmptyChats": false,
                 "extractActivityLogs": true
