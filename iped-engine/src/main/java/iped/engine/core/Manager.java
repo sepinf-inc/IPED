@@ -505,7 +505,7 @@ public class Manager {
         try {
             if (new File(output, GraphTask.DB_DATA_PATH).exists()) {
                 graphService = GraphServiceFactoryImpl.getInstance().getGraphService();
-                graphService.start(new File(output, GraphTask.DB_HOME_DIR));
+                graphService.start(new File(output, GraphTask.DB_DATA_PATH), false);
                 int deletions = graphService.deleteRelationshipsFromDatasource(evidenceUUID);
                 LOGGER.log(CONSOLE, "Deleted {} graph connections.", deletions);
             } else {
@@ -519,8 +519,7 @@ public class Manager {
 
         // Delete relations from graph source CSV
         LOGGER.log(CONSOLE, "Deleting connections from graph CSVs...");
-        int deletions = GraphFileWriter.removeDeletedRelationships(evidenceUUID,
-                new File(output, GraphTask.CSVS_PATH));
+        int deletions = GraphFileWriter.removeDeletedRelationships(evidenceUUID, GraphTask.getCsvDir(output));
         LOGGER.log(CONSOLE, "Deleted {} CSV connections.", deletions);
 
         status.removeEvidence(evidenceName);

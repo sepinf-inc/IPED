@@ -220,7 +220,7 @@
         <dependency>
     		<groupId>com.github.luben</groupId>
     		<artifactId>zstd-jni</artifactId>
-    		<!-- commons-compress 1.27 needs 1.5.x (BufferPool), same as neo4j -->
+    		<!-- commons-compress 1.27 needs 1.5.x (BufferPool) -->
     		<version>1.5.7-22</version>
 		</dependency>
         <dependency>
@@ -303,30 +303,31 @@
             <version>8.9.14</version>
         </dependency>
         <dependency>
-            <groupId>org.neo4j</groupId>
-            <artifactId>neo4j</artifactId>
-            <version>2026.10.1</version>
+            <groupId>com.arcadedb</groupId>
+            <artifactId>arcadedb-engine</artifactId>
+            <version>${arcadedb.version}</version>
             <exclusions>
-                <!-- slf4j provider routing to neo4j logging, conflicts with log4j-slf4j2-impl -->
+                <!-- only used by javascript functions and triggers -->
                 <exclusion>
-                    <groupId>org.neo4j</groupId>
-                    <artifactId>neo4j-slf4j-provider</artifactId>
-                </exclusion>
-                <!-- sends usage data to udc.neo4j.com, see also GraphServiceImpl -->
-                <exclusion>
-                    <groupId>org.neo4j</groupId>
-                    <artifactId>neo4j-udc</artifactId>
-                </exclusion>
-                <!-- not used, java.util.logging is bridged by jul-to-slf4j -->
-                <exclusion>
-                    <groupId>org.apache.logging.log4j</groupId>
-                    <artifactId>log4j-jul</artifactId>
+                    <groupId>org.graalvm.sdk</groupId>
+                    <artifactId>*</artifactId>
                 </exclusion>
                 <exclusion>
-                    <groupId>commons-logging</groupId>
-                    <artifactId>commons-logging</artifactId>
+                    <groupId>org.graalvm.polyglot</groupId>
+                    <artifactId>*</artifactId>
+                </exclusion>
+                <!-- only used by full text indexes, avoids a second lucene version -->
+                <exclusion>
+                    <groupId>org.apache.lucene</groupId>
+                    <artifactId>*</artifactId>
                 </exclusion>
             </exclusions>
+        </dependency>
+        <dependency>
+            <!-- importer of the graph CSVs -->
+            <groupId>com.arcadedb</groupId>
+            <artifactId>arcadedb-integration</artifactId>
+            <version>${arcadedb.version}</version>
         </dependency>
         <dependency>
             <groupId>org.apache.commons</groupId>

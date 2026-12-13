@@ -2,30 +2,42 @@ package iped.engine.graph;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 
-import org.neo4j.graphdb.GraphDatabaseService;
-import org.neo4j.graphdb.Node;
-import org.neo4j.graphdb.Result;
-import org.neo4j.graphdb.Transaction;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.arcadedb.database.Database;
+import com.arcadedb.database.RID;
+import com.arcadedb.graph.MutableVertex;
+import com.arcadedb.graph.Vertex;
+import com.arcadedb.query.sql.executor.Result;
+import com.arcadedb.query.sql.executor.ResultSet;
+
 import iped.engine.config.ConfigurationManager;
-import iped.engine.config.LocalConfig;
 import iped.engine.graph.GraphImportRunner.ImportListener;
 
 public class GraphGenerator {
 
     private static Logger LOGGER = LoggerFactory.getLogger(GraphGenerator.class);
 
+    private static final String CYPHER = "opencypher";
+    private static final String EVIDENCE_LABEL = "EVIDENCIA";
+
     private static final Pattern HASH_LIKE_CONTACT = Pattern
             .compile("[a-zA-Z0-9]{8}-[a-zA-Z0-9]{4}-[a-zA-Z0-9]{4}-[a-zA-Z0-9]{4}-[a-zA-Z0-9]{12}");
 
+    /**
+     * Creates the graph database from the CSVs of the input folders.
+     *
+     * @param output
+     *            folder of the database, which must not exist
+     * @return if the database was created
+     */
     public boolean generate(File output, File... input) throws IOException {
         return this.generate(null, output, input);
     }
@@ -44,7 +56,7 @@ public class GraphGenerator {
         GraphService graphService = null;
         try {
             graphService = GraphServiceFactoryImpl.getInstance().getGraphService();
-            graphService.start(output);
+            graphService.start(output, false);
             GraphConfiguration config = (GraphConfiguration) ConfigurationManager.get()
                     .findObject(GraphTaskConfig.class)
                     .getConfiguration();
@@ -61,9 +73,8 @@ public class GraphGenerator {
 
     private boolean importDB(ImportListener listener, File output, File... input) {
         try {
-            LocalConfig localConfig = ConfigurationManager.get().findObject(LocalConfig.class);
             GraphImportRunner runner = new GraphImportRunner(listener, input);
-            runner.run(output, GraphTask.DB_NAME, localConfig.isOutputOnSSD());
+            runner.run(output);
             return true;
         } catch (Exception e) {
             LOGGER.error("Error generating database.", e);
@@ -74,91 +85,69 @@ public class GraphGenerator {
     public void runPostGenerationStatements(GraphService graphService, GraphConfiguration config) {
         long start = System.currentTimeMillis();
         LOGGER.info("Running post generation statements.");
-        GraphDatabaseService graphDB = graphService.getGraphDb();
-        Transaction tx = null;
-        try {
-            tx = graphDB.beginTx();
-
-            for (String stmt : config.getPostGenerationStatements()) {
-                LOGGER.info("Running {}", stmt);
-                tx.execute(stmt);
-            }
-
-            tx.commit();
-        } finally {
-            tx.close();
+        Database database = ((GraphServiceImpl) graphService).getDatabase();
+        for (String stmt : config.getPostGenerationStatements()) {
+            LOGGER.info("Running {}", stmt);
+            database.command(CYPHER, stmt).close();
         }
         LOGGER.info("Finished running post generation statements in " + (System.currentTimeMillis() - start) + "ms.");
     }
 
-    public static void main(String[] args) throws Exception {
-        // String path = args[0];
-        // String configPath = args[1];
-        String path = "/media/positivo/707e68d4-1326-40a5-81b6-65c842c4240d/databases";
-        String configPath = "/home/positivo/projetos/iped/iped/resources/config/conf";
-
-        GraphService graphService = null;
-        try {
-            graphService = GraphServiceFactoryImpl.getInstance().getGraphService();
-            graphService.start(new File(path));
-            GraphConfiguration config = GraphConfiguration.loadFrom(new File(configPath, GraphTaskConfig.CONFIG_FILE));
-
-            GraphGenerator graphGenerator = new GraphGenerator();
-            graphGenerator.groupContacts(graphService, config);
-        } catch (Exception e) {
-            LOGGER.error("Error generating database.", e);
-        } finally {
-            if (graphService != null) {
-                graphService.stop();
-            }
-        }
-
-    }
-
     private void groupContacts(GraphService graphService, GraphConfiguration config, String label) {
-        String query = "MATCH (c: " + label
-                + ")--(n:EVIDENCIA {category:'Contatos'})--(in:EVIDENCIA {source:'UfedXmlReader'}) WHERE NOT (n.name ENDS WITH 'sqlite') RETURN in as input, n.name as name, n as evidence, c as con ORDER BY c.nodeId";
+        Database database = ((GraphServiceImpl) graphService).getDatabase();
+        if (!database.getSchema().existsType(label) || !database.getSchema().existsType(EVIDENCE_LABEL)) {
+            // no node to group
+            return;
+        }
+        String relationship = config.getDefaultRelationship();
+        database.getSchema().getOrCreateVertexType(GraphConfiguration.CONTACT_GROUP_LABEL);
+        database.getSchema().getOrCreateEdgeType(relationship);
 
-        GraphDatabaseService graphDB = graphService.getGraphDb();
-        Transaction tx = null;
-        try {
-            tx = graphDB.beginTx();
+        String query = "MATCH (c: " + label + ")--(n:" + EVIDENCE_LABEL + " {category:'Contatos'})--(in:"
+                + EVIDENCE_LABEL + " {source:'UfedXmlReader'}) WHERE NOT (n.name ENDS WITH 'sqlite') "
+                + "RETURN in as input, n.name as name, n as evidence, c as con ORDER BY c.nodeId";
 
-            Result result = tx.execute(query);
-            Node currentContact = null;
+        LOGGER.info("Grouping " + label + " contacts.");
+
+        database.transaction(() -> {
+            // read before the groups are created: they must not change the result being read
+            List<Result> rows = new ArrayList<>();
+            try (ResultSet result = database.query(CYPHER, query)) {
+                while (result.hasNext()) {
+                    rows.add(result.next());
+                }
+            }
+
+            Vertex currentContact = null;
             String currentName = null;
-            Map<Long, Node> inputs = new HashMap<>();
-            Map<Long, Node> evidences = new HashMap<>();
+            Map<RID, Vertex> inputs = new HashMap<>();
+            Map<RID, Vertex> evidences = new HashMap<>();
 
             int count = 0;
 
-            LOGGER.info("Grouping " + label + " contacts.");
+            for (Result cols : rows) {
+                Vertex contact = cols.getProperty("con");
 
-            while (result.hasNext()) {
-                Map<String, Object> cols = result.next();
-                Node contact = (Node) cols.get("con");
+                if (currentContact != null && !contact.getIdentity().equals(currentContact.getIdentity())) {
+                    List<String> groupedIds = new ArrayList<>();
+                    for (RID id : evidences.keySet()) {
+                        groupedIds.add(id.toString());
+                    }
+                    MutableVertex newGroup = database.newVertex(GraphConfiguration.CONTACT_GROUP_LABEL);
+                    newGroup.set("name", currentName);
+                    newGroup.set("isGroup", true);
+                    newGroup.set("groupedIds", groupedIds);
+                    newGroup.save();
 
-                if (currentContact != null && contact.getId() != currentContact.getId()) {
-                    Node newGroup = tx.createNode(DynLabel.label("CONTACT_GROUP"));
-                    newGroup.setProperty("name", currentName);
-                    newGroup.setProperty("isGroup", true);
-
-                    List<Long> groupedIds = evidences.values().stream().map(e -> e.getId())
-                            .collect(Collectors.toList());
-                    newGroup.setProperty("groupedIds", (Long[]) groupedIds.toArray(new Long[groupedIds.size()]));
-
-                    for (Node inputNode : inputs.values()) {
-                        inputNode.createRelationshipTo(newGroup,
-                                DynRelationshipType.withName(config.getDefaultRelationship()));
+                    for (Vertex inputNode : inputs.values()) {
+                        inputNode.newEdge(relationship, newGroup);
                     }
 
-                    for (Node evidence : evidences.values()) {
-                        newGroup.createRelationshipTo(evidence,
-                                DynRelationshipType.withName(config.getDefaultRelationship()));
+                    for (Vertex evidence : evidences.values()) {
+                        newGroup.newEdge(relationship, evidence);
                     }
 
-                    newGroup.createRelationshipTo(currentContact,
-                            DynRelationshipType.withName(config.getDefaultRelationship()));
+                    newGroup.newEdge(relationship, currentContact);
 
                     currentName = null;
                     currentContact = null;
@@ -166,13 +155,13 @@ public class GraphGenerator {
                     evidences.clear();
                 }
 
-                Node input = (Node) cols.get("input");
-                inputs.put(input.getId(), input);
+                Vertex input = cols.getProperty("input");
+                inputs.put(input.getIdentity(), input);
 
-                Node evidence = (Node) cols.get("evidence");
-                inputs.put(evidence.getId(), evidence);
+                Vertex evidence = cols.getProperty("evidence");
+                inputs.put(evidence.getIdentity(), evidence);
 
-                String name = getName((String) cols.get("name"));
+                String name = getName((String) cols.getProperty("name"));
                 if (currentName == null || (name.length() > currentName.length() && !isHashLikeContact(name))) {
                     currentName = name;
                 }
@@ -185,11 +174,8 @@ public class GraphGenerator {
                 }
             }
 
-            tx.commit();
             LOGGER.info("Grouped " + count + " " + label + " contacts.");
-        } finally {
-            tx.close();
-        }
+        });
     }
 
     public void groupContacts(GraphService graphService, GraphConfiguration config) {
