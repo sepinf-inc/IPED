@@ -328,9 +328,9 @@ public class WhatsAppParser extends SQLite3DBParser {
             int messagesCount = (int) c.getMessages().stream().filter(m -> !m.isSystemMessage()).count();
             ReportGenerator reportGenerator = new ReportGenerator();
             reportGenerator.setMinChatSplitSize(this.minChatSplitSize);
-            StringBuilder histFrag = new StringBuilder();
             int histFragCount = 0;
-            byte[] bytes = reportGenerator.generateNextChatHtml(c, contacts, account, histFragCount, histFrag);
+            Map<String, Integer> fragFromId = new HashMap<>();
+            byte[] bytes = reportGenerator.generateNextChatHtml(c, contacts, account, histFragCount, fragFromId);
             while (bytes != null) {
                 histFragCount++;
                 Metadata chatMetadata = new Metadata();
@@ -344,7 +344,7 @@ public class WhatsAppParser extends SQLite3DBParser {
                     storeLocations(msgSubset, chatMetadata);
                 }
                 firstMsg = nextMsg;
-                byte[] nextBytes = reportGenerator.generateNextChatHtml(c, contacts, account, histFragCount, histFrag);
+                byte[] nextBytes = reportGenerator.generateNextChatHtml(c, contacts, account, histFragCount, fragFromId);
 
                 String chatName = c.getTitle();
                 if (frag > 0 || nextBytes != null)

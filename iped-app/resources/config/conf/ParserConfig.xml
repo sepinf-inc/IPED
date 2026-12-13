@@ -314,7 +314,7 @@
             <params>
 				<param name="extractMessages" type="bool">true</param>
                 <param name="enabledForUfdr" type="bool">true</param>
-                <param name="minChatSplitSize" type="int">6000000</param>
+                <param name="minChatSplitSize" type="int">5M</param>
             </params>
         </parser>
         <parser class="iped.parsers.skype.SkypeParser"></parser>
@@ -334,7 +334,7 @@
                 <!--Also recover deleted records from backups (msgstore-yyyy-mm-dd.db, msgstore.db.crypt*).
                     It needs several times the size of each database in memory.-->
                 <param name="recoverDeletedRecordsFromBackups" type="bool">false</param>
-                <param name="minChatSplitSize" type="int">6000000</param>
+                <param name="minChatSplitSize" type="int">5M</param>
             </params>
         </parser>
         <parser class="iped.parsers.threema.ThreemaParser">
@@ -345,7 +345,7 @@
         </parser>
         <parser class="iped.parsers.ufed.UfedChatParser">
             <params>
-                <param name="minChatSplitSize" type="int">6000000</param>
+                <param name="minChatSplitSize" type="int">5M</param>
                 <param name="extractMessages" type="bool">true</param>
                 <param name="ignoreEmptyChats" type="bool">false</param>
                 <param name="extractActivityLogs" type="bool">true</param>

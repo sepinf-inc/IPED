@@ -32,8 +32,10 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.apache.commons.codec.binary.Hex;
 import org.apache.commons.io.FileUtils;
@@ -77,6 +79,7 @@ public class Extractor {
     private Map<Long, PostBoxCoding.ReadState> readStatesIOS;
     private LRUCache<String, IItemReader> loadDocumentCache = new LRUCache<String, IItemReader>(1024);
     private final LRUCache<Long, byte[]> customEmojiCache = new LRUCache<>(1024);
+    private boolean loadMessageFields = true;
 
     // max id of the outgoing messages read by the other side, per dialog
     private Map<Long, Long> outboxMax = null;
@@ -97,6 +100,14 @@ public class Extractor {
     public Extractor(File databaseFile) throws SQLException {
         this.databaseFile = databaseFile;
         this.conn = getConnection();
+    }
+
+    /**
+     * Whether the decoded fields of the messages are kept, see {@link DecodedFields}. They are only used in the
+     * metadata of the message items, so they just waste memory when these items are not created.
+     */
+    public void setLoadMessageFields(boolean loadMessageFields) {
+        this.loadMessageFields = loadMessageFields;
     }
 
     public void setSearcher(IItemSearcher s) {
@@ -209,10 +220,10 @@ public class Extractor {
                     if (cont.getName() == null) {
                         androidDecoder.setDecoderData(dados, DecoderTelegramInterface.USER);
                         androidDecoder.getUserData(cont);
-                        if (cont.getAvatar() == null && !androidDecoder.getPhotoData().isEmpty()) {
-                            searchAvatar(cont, androidDecoder.getPhotoData());
-                        }
+                        cont.setDecodedFields(DecodedFields.select(androidDecoder.getAlltMetadata(), DecodedFields.USER_MAPPED));
+                        cont.setPhotos(androidDecoder.getPhotoData());
                     }
+                    loadAvatar(cont);
                     cg = new Chat(chatId, cont, cont.getFullname());
 
                 } else if ((chatName = rs.getString("groupName")) != null) {
@@ -224,10 +235,12 @@ public class Extractor {
 
                     searchAvatar(cont, androidDecoder.getPhotoData());
 
-                    String chatNameToUse = StringUtils.firstNonBlank((String) androidDecoder.getAlltMetadata().get("title"), chatName);
+                    Map<String, Object> m = androidDecoder.getAlltMetadata();
+                    cont.setDecodedFields(DecodedFields.select(m, DecodedFields.CHAT_MAPPED));
+
+                    String chatNameToUse = StringUtils.firstNonBlank((String) m.get("title"), chatName);
                     ChatGroup group = new ChatGroup(chatId, cont, chatNameToUse);
 
-                    Map<String, Object> m = androidDecoder.getAlltMetadata();
                     if (Boolean.parseBoolean(String.valueOf(m.get("broadcast")))) {
                         group.setGroup(false);
                         group.setChannel(true);
@@ -458,8 +471,16 @@ public class Extractor {
                 loadForward(message);
                 loadReply(message);
                 loadStatus(message, chat);
-                loadEdit(message);
                 msgsById.put(message.getId(), message);
+            }
+            if (data != null) {
+                Map<String, Object> fields = androidDecoder.getAlltMetadata();
+                if (loadMessageFields) {
+                    message.setDecodedFields(DecodedFields.select(fields, DecodedFields.MESSAGE_MAPPED));
+                }
+                if (msgData != null) {
+                    loadEdit(message, fields);
+                }
             }
 
             if (msgs.size() > 0 && msgs.get(msgs.size() - 1).getId() == message.getId()) {
@@ -558,8 +579,7 @@ public class Extractor {
      * Date of the last edit. The app also sets it when the message changes without being edited by the user
      * (e.g. when it gets reactions), with the edit_hide flag: these are not shown as edited by the app.
      */
-    private void loadEdit(Message message) {
-        Map<String, Object> fields = androidDecoder.getAlltMetadata();
+    private void loadEdit(Message message, Map<String, Object> fields) {
         if (Boolean.parseBoolean(String.valueOf(fields.get("edit_hide")))) {
             return;
         }
@@ -873,6 +893,7 @@ public class Extractor {
     protected void extractContacts() throws Exception {
 
         if (conn != null && hasTables("users")) {
+            Set<Long> usersWithChat = loadUsersWithChat();
             try (PreparedStatement stmt = conn.prepareStatement(EXTRACT_CONTACTS_SQL)) {
                 ResultSet rs = stmt.executeQuery();
                 if (rs == null)
@@ -893,19 +914,12 @@ public class Extractor {
                             cont.setUsername(c.getUsername());
                             cont.setPhone(c.getPhone());
                         }
+                        cont.setDecodedFields(c.getDecodedFields());
+                        cont.setPhotos(c.getPhotos());
 
-                        //if (cont.getPhone() != null) {
-                            //nphones++;
-                        //}
-                        // List<PhotoData> photo = d.getPhotoData();
-                        if (cont.getAvatar() != null && !cont.getPhotos().isEmpty()) {
-                            try {
-                                if (cont.getPhone() != null)
-                                    searchAvatar(cont, cont.getPhotos());
-                            } catch (IOException e) {
-                                // TODO: handle exception
-                                e.printStackTrace();
-                            }
+                        // searching the avatars of all the known users would be too slow
+                        if (cont.getPhone() != null || usersWithChat.contains(cont.getId())) {
+                            loadAvatar(cont);
                         }
 
                         if (Boolean.parseBoolean(String.valueOf(androidDecoder.getAlltMetadata().get("self")))) {
@@ -946,6 +960,31 @@ public class Extractor {
         }
     }
 
+    /** Ids of the users that have a one-to-one chat. */
+    private Set<Long> loadUsersWithChat() throws SQLException {
+        Set<Long> users = new HashSet<>();
+        if (hasTables("dialogs")) {
+            try (PreparedStatement stmt = conn.prepareStatement("SELECT did FROM dialogs WHERE did > 0"); ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) {
+                    users.add(rs.getLong(1));
+                }
+            }
+        }
+        return users;
+    }
+
+    /** Searches the avatar of the user in the case, using the profile photos decoded from the user data. */
+    private void loadAvatar(Contact contact) {
+        if (contact.getAvatar() != null || contact.getPhotos() == null || contact.getPhotos().isEmpty()) {
+            return;
+        }
+        try {
+            searchAvatar(contact, contact.getPhotos());
+        } catch (IOException e) {
+            logger.warn("Error searching the avatar of the user " + contact.getId(), e);
+        }
+    }
+
     protected void searchAvatar(Contact contact, List<PhotoData> photos) throws IOException {
         if (photos == null || photos.isEmpty() || searcher == null) {
             return;
@@ -966,7 +1005,9 @@ public class Extractor {
                         }
                     }
                     if (best != null) {
+                        // the photos are sorted from the biggest to the smallest
                         contact.setAvatar(best.getThumb());
+                        return;
                     }
                 }
             }
