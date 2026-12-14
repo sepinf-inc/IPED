@@ -53,13 +53,13 @@ import org.apache.james.mime4j.stream.Field;
 import org.apache.james.mime4j.stream.MimeConfig;
 import org.apache.james.mime4j.util.CharsetUtil;
 import org.apache.poi.util.ReplacingInputStream;
-import org.apache.tika.Tika;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Message;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.parser.ParseContext;
 
+import iped.content.TikaManager;
 import iped.data.IItem;
 import iped.data.IItemReader;
 import iped.io.IStreamSource;
@@ -74,6 +74,7 @@ import iped.utils.StringUtil;
 import iped.viewers.api.AttachmentSearcher;
 import iped.viewers.localization.Messages;
 import iped.viewers.util.LuceneSimpleHTMLEncoder;
+import iped.viewers.util.WebViewContentLoader;
 
 public class EmailViewer extends HtmlLinkViewer {
 
@@ -365,7 +366,7 @@ public class EmailViewer extends HtmlLinkViewer {
 
             if (isOutlookMacMail) {
                 is = TikaInputStream.get(is);
-                type = new Tika().detect(is);
+                type = TikaManager.getTika().detect(is);
             }
 
             try {
@@ -498,7 +499,8 @@ public class EmailViewer extends HtmlLinkViewer {
                                 tmpFilesList.add(tmpFile);
                                 tmpFile.deleteOnExit();
                             }
-                            String newBody = body.replace(cid, tmpFile.toURI().toString());
+                            String newBody = body.replace(cid,
+                                    WebViewContentLoader.toDataUri(tmpFile, e.getValue().mime));
                             inlined.add(e.getKey());
                             body = newBody;
                         }
@@ -516,8 +518,8 @@ public class EmailViewer extends HtmlLinkViewer {
                             writer.write(attach.name + ":<br>"); //$NON-NLS-1$
                         }
 
-                        writer.write(
-                                "<img src=\"" + attach.tmpFile.toURI().toString() + "\" style=\"max-width:100%;\">"); //$NON-NLS-1$ //$NON-NLS-2$
+                        writer.write("<img src=\"" + WebViewContentLoader.toDataUri(attach.tmpFile, attach.mime)
+                                + "\" style=\"max-width:100%;\">");
 
                     } else if (attach.mime.equalsIgnoreCase("text/plain") //$NON-NLS-1$
                             || attach.mime.equalsIgnoreCase("text/html")) { //$NON-NLS-1$

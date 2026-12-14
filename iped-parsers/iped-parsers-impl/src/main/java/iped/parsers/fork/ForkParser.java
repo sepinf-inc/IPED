@@ -25,6 +25,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Queue;
@@ -38,7 +39,6 @@ import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.mime.MediaType;
 import org.apache.tika.parser.AbstractParser;
-import org.apache.tika.parser.AutoDetectParser;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.parser.Parser;
 import org.apache.tika.sax.AbstractRecursiveParserWrapperHandler;
@@ -46,7 +46,10 @@ import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
 
 import iped.io.URLUtil;
+import iped.utils.ChildProcessArgs;
 import iped.utils.IOUtil;
+import iped.utils.JavaExecutable;
+import iped.utils.JvmFlags;
 
 public class ForkParser extends AbstractParser {
 
@@ -77,7 +80,7 @@ public class ForkParser extends AbstractParser {
     private final ParserFactoryFactory parserFactoryFactory;
 
     /** Java command line */
-    private List<String> java = Arrays.asList("java", "-Xmx32m", "-Djava.awt.headless=true");
+    private List<String> java = Arrays.asList(JavaExecutable.getPath(), "-Xmx32m", "-Djava.awt.headless=true");
 
     private int currentlyInUse = 0;
 
@@ -147,12 +150,32 @@ public class ForkParser extends AbstractParser {
         return jarPath;
     }
 
+    /**
+     * System properties the JVM of a fork computes itself, not passed if the
+     * command line would change their values.
+     */
+    private static final Set<String> JVM_PROPERTIES = new HashSet<>(Arrays.asList("java.home", "java.class.path",
+            "java.library.path", "sun.boot.library.path", "jdk.module.path", "user.dir", "user.home", "user.name",
+            "sun.java.command"));
+
     private static List<String> getCommand(String maxHeap) {
         List<String> cmd = new ArrayList<>();
-        cmd.add("java");
+        cmd.add(JavaExecutable.getPath());
+        cmd.addAll(JvmFlags.forParsers());
         cmd.add("-Xmx" + maxHeap);
-        for (Object key : System.getProperties().keySet()) {
-            cmd.add("-D" + key + "=" + System.getProperty(key.toString()).replace("\"", "\\\""));
+        for (String key : System.getProperties().stringPropertyNames()) {
+            String value = System.getProperty(key);
+            if (value == null || key.equals("java.io.tmpdir")) {
+                // java.io.tmpdir is given by ForkClient
+                continue;
+            }
+            if (ChildProcessArgs.canPassOnCommandLine(key + value)) {
+                cmd.add("-D" + key + "=" + value.replace("\"", "\\\""));
+            } else if (!JVM_PROPERTIES.contains(key) && ChildProcessArgs.canPassOnCommandLine(key)) {
+                // e.g. the custom signatures file in a temp folder with characters out of the
+                // ANSI code page: passed encoded, decoded by ForkServer.main()
+                cmd.add(ChildProcessArgs.systemPropertyArg(key, value));
+            }
         }
         return cmd;
     }
@@ -210,14 +233,6 @@ public class ForkParser extends AbstractParser {
         this.parserFactoryFactory = null;
         this.loader = loader;
         this.parser = parser;
-    }
-
-    public ForkParser(ClassLoader loader) {
-        this(loader, new AutoDetectParser());
-    }
-
-    public ForkParser() {
-        this(ForkParser.class.getClassLoader());
     }
 
     /**

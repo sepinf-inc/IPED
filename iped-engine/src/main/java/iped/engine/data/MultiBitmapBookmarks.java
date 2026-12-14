@@ -19,7 +19,7 @@ import java.util.stream.Collectors;
 
 import javax.swing.KeyStroke;
 
-import org.apache.commons.lang.ArrayUtils;
+import org.apache.commons.lang3.ArrayUtils;
 import org.roaringbitmap.RoaringBitmap;
 
 import iped.data.IBookmarks;

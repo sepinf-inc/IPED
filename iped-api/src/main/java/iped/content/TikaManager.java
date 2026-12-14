@@ -1,5 +1,6 @@
 package iped.content;
 
+import org.apache.tika.Tika;
 import org.apache.tika.config.TikaConfig;
 import org.apache.tika.mime.MediaType;
 import org.apache.tika.parser.CompositeParser;
@@ -8,6 +9,8 @@ import org.apache.tika.parser.Parser;
 public class TikaManager {
 
     private static volatile TikaConfig tikaConfig;
+
+    private static volatile Tika tika;
 
     public static void initializeTikaConfig() {
         initializeTikaConfig(true, true);
@@ -46,6 +49,23 @@ public class TikaManager {
             throw new IllegalStateException("TikaConfig not initialized. Call TikaManager.initializeTikaConfig() before.");
         }
         return config;
+    }
+
+    /**
+     * Returns a shared Tika facade built on the global TikaConfig, to detect types
+     * without creating another TikaConfig, as "new Tika()" does.
+     */
+    public static Tika getTika() {
+        Tika result = tika;
+        if (result == null) {
+            synchronized (TikaManager.class) {
+                result = tika;
+                if (result == null) {
+                    tika = result = new Tika(getTikaConfig());
+                }
+            }
+        }
+        return result;
     }
 
     private static void checkCustomSignatures(TikaConfig config) {

@@ -2,7 +2,8 @@
 # IPED - Local environment configuration
 ########################################################################
 
-# Defines program localization/language. Currently there are localizations for 'en', 'pt-BR', 'it-IT', 'de-DE', 'es-AR' and 'fr-FR'.
+# Defines program localization/language.
+# Currently there are localizations for 'en', 'pt-BR', 'it-IT', 'de-DE', 'es-AR', 'fr-FR', and 'pl-PL'.
 locale = en
 
 # Temporary directory for processing: "default" uses the system temporary folder.

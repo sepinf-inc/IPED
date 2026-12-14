@@ -830,6 +830,7 @@ public class ParsingTask extends ThumbTask implements EmbeddedDocumentExtractor 
         System.setProperty(PDFTextParser.SORT_PDF_CHARS, String.valueOf(parsingConfig.isSortPDFChars()));
         System.setProperty(PDFTextParser.PROCESS_INLINE_IMAGES, String.valueOf(parsingConfig.isProcessImagesInPDFs()));
         System.setProperty(RawStringParser.MIN_STRING_SIZE, String.valueOf(parsingConfig.getMinRawStringSize()));
+        System.setProperty(RawStringParser.ENCODINGS, parsingConfig.getRawStrings());
         System.setProperty(PythonParser.PYTHON_PARSERS_FOLDER, appRoot + "/scripts/parsers");
 
         if (System.getProperty("os.name").toLowerCase().startsWith("windows")) {
@@ -855,15 +856,15 @@ public class ParsingTask extends ThumbTask implements EmbeddedDocumentExtractor 
         if (enabled) {
             System.setProperty(OCRParser.LANGUAGE_PROP, ocrConfig.getOcrLanguage());
             System.setProperty(OCRParser.SKIP_KNOWN_FILES_PROP, String.valueOf(ocrConfig.isSkipKnownFiles()));
-            System.setProperty(OCRParser.MIN_SIZE_PROP, ocrConfig.getMinFileSize2OCR());
-            System.setProperty(OCRParser.MAX_SIZE_PROP, ocrConfig.getMaxFileSize2OCR());
-            System.setProperty(OCRParser.PAGE_SEGMODE_PROP, ocrConfig.getPageSegMode());
-            System.setProperty(PDFToImage.RESOLUTION_PROP, ocrConfig.getPdfToImgResolution());
+            System.setProperty(OCRParser.MIN_SIZE_PROP, String.valueOf(ocrConfig.getMinFileSize2OCR()));
+            System.setProperty(OCRParser.MAX_SIZE_PROP, String.valueOf(ocrConfig.getMaxFileSize2OCR()));
+            System.setProperty(OCRParser.PAGE_SEGMODE_PROP, String.valueOf(ocrConfig.getPageSegMode()));
+            System.setProperty(PDFToImage.RESOLUTION_PROP, String.valueOf(ocrConfig.getPdfToImgResolution()));
             System.setProperty(PDFToImage.PDFLIB_PROP, ocrConfig.getPdfToImgLib());
             System.setProperty(PDFToImage.EXTERNAL_CONV_MAXMEM_PROP, ocrConfig.getExternalConvMaxMem());
-            System.setProperty(PDFTextParser.MAX_CHARS_TO_OCR, ocrConfig.getMaxPdfTextSize2OCR());
+            System.setProperty(PDFTextParser.MAX_CHARS_TO_OCR, String.valueOf(ocrConfig.getMaxPdfTextSize2OCR()));
             System.setProperty(OCRParser.PROCESS_NON_STANDARD_FORMATS_PROP, ocrConfig.getProcessNonStandard());
-            System.setProperty(OCRParser.MAX_CONV_IMAGE_SIZE_PROP, ocrConfig.getMaxConvImageSize());
+            System.setProperty(OCRParser.MAX_CONV_IMAGE_SIZE_PROP, String.valueOf(ocrConfig.getMaxConvImageSize()));
         }
     }
 

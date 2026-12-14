@@ -1203,7 +1203,7 @@ public class UfedXmlReader extends DataSourceReader {
                     || MediaTypes.UFED_SMS_MIME.equals(item.getMediaType())
                     || MediaTypes.UFED_MMS_MIME.equals(item.getMediaType()))) {
                 String likelyMsisdn = getLikelyMSISDN(item);
-                likelyMsisdn += Messages.getString("UfedXmlReader.LowConfidence");
+                likelyMsisdn += " " + Messages.getString("UfedXmlReader.LowConfidence");
                 String direction = item.getMetadata().get(ExtraProperties.UFED_META_PREFIX + "Type");
                 String status = item.getMetadata().get(ExtraProperties.UFED_META_PREFIX + "Status");
                 if (item.getMetadata().get(ExtraProperties.COMMUNICATION_TO) == null && likelyMsisdn != null

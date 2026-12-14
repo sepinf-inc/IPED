@@ -43,7 +43,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import iped.io.URLUtil;
+import iped.utils.ChildProcessArgs;
 import iped.utils.IOUtil;
+import iped.utils.JavaExecutable;
 
 /**
  * Classe utilitária para converter páginas de arquivos PDF para arquivos de
@@ -168,8 +170,11 @@ public class PDFToImage implements Closeable {
                 URL url = URLUtil.getURL(this.getClass());
                 String jarDir = new File(url.toURI()).getParent();
                 String classpath = jarDir + "/*"; //$NON-NLS-1$
-                String[] cmd = { "java", "-cp", classpath, "-Xmx" + externalConvMaxMem, //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-                        this.getClass().getCanonicalName(), input.getAbsolutePath(), output.getAbsolutePath(),
+                // paths the command line would change (e.g. a file name with characters out of
+                // the ANSI code page) are encoded, see main()
+                String[] cmd = { JavaExecutable.getPath(), "-cp", classpath, "-Xmx" + externalConvMaxMem,
+                        this.getClass().getCanonicalName(), ChildProcessArgs.encodeArg(input.getAbsolutePath()),
+                        ChildProcessArgs.encodeArg(output.getAbsolutePath()),
                         String.valueOf(page), PDFLIB, String.valueOf(RESOLUTION) };
 
                 ProcessBuilder pb = new ProcessBuilder(cmd);
@@ -204,6 +209,7 @@ public class PDFToImage implements Closeable {
 
     public static void main(String[] args) {
 
+        args = ChildProcessArgs.decodeArgs(args);
         File input = new File(args[0]);
         File output = new File(args[1]);
         int page = Integer.parseInt(args[2]);

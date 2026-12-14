@@ -67,6 +67,10 @@ public class MessageMultiMedia {
         return message == null ? null : message.getTimeStamp();
     }
 
+    public Date getEditDate() {
+        return message == null ? null : message.getEditDate();
+    }
+
     public String getLocation() {
         return message == null || message.getLatitude() == null || message.getLongitude() == null ? null : message.getLatitude() + ";" + message.getLongitude();
     }

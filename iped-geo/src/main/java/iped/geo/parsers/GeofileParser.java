@@ -1,5 +1,6 @@
 package iped.geo.parsers;
 
+import java.nio.charset.StandardCharsets;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -14,9 +15,8 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
 
-import javax.xml.bind.DatatypeConverter;
 
-import org.apache.commons.lang.StringEscapeUtils;
+import org.apache.commons.text.StringEscapeUtils;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
 import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
@@ -29,18 +29,19 @@ import org.apache.tika.mime.MediaType;
 import org.apache.tika.parser.AbstractParser;
 import org.apache.tika.parser.ParseContext;
 import org.geotools.geojson.feature.FeatureJSON;
-import org.opengis.feature.simple.SimpleFeature;
+import org.geotools.api.feature.simple.SimpleFeature;
 import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
 
-import com.vividsolutions.jts.geom.Coordinate;
-import com.vividsolutions.jts.geom.Geometry;
-import com.vividsolutions.jts.geom.Point;
+import org.locationtech.jts.geom.Coordinate;
+import org.locationtech.jts.geom.Geometry;
+import org.locationtech.jts.geom.Point;
 
 import iped.geo.parsers.kmlstore.FeatureListFactoryRegister;
 import iped.geo.parsers.kmlstore.Folder;
 import iped.properties.BasicProps;
 import iped.properties.ExtraProperties;
+import iped.utils.DateUtil;
 
 public class GeofileParser extends AbstractParser {
 
@@ -129,7 +130,7 @@ public class GeofileParser extends AbstractParser {
     private int folderParser(Folder folder, int parentId, ContentHandler handler, Metadata metadata, EmbeddedDocumentExtractor extractor, int virtualId) throws TikaException {
         if (extractor.shouldParseEmbedded(metadata)) {
             try {
-                ByteArrayInputStream featureStream = new ByteArrayInputStream(folder.getName().getBytes());
+                ByteArrayInputStream featureStream = new ByteArrayInputStream(folder.getName().getBytes(StandardCharsets.UTF_8));
 
                 Metadata kmeta = new Metadata();
                 kmeta.set(BasicProps.HASCHILD, "true");
@@ -174,7 +175,7 @@ public class GeofileParser extends AbstractParser {
     }
 
     private Date toDate(String timestamp) {
-        return DatatypeConverter.parseDateTime(timestamp).getTime();
+        return DateUtil.parseXsdDateTime(timestamp);
     }
 
     private void featureParser(SimpleFeature feature, int parentId, String name, ContentHandler handler, Metadata metadata, EmbeddedDocumentExtractor extractor) throws TikaException {
@@ -209,7 +210,7 @@ public class GeofileParser extends AbstractParser {
                     FeatureJSON fjson = new FeatureJSON();
                     StringWriter writer = new StringWriter();
 
-                    feature.setAttribute("description", StringEscapeUtils.escapeJavaScript(feature.getAttribute("description").toString()));
+                    feature.setAttribute("description", StringEscapeUtils.escapeEcmaScript(feature.getAttribute("description").toString()));
                     fjson.writeFeature(feature, writer);
 
                     String str = writer.toString();

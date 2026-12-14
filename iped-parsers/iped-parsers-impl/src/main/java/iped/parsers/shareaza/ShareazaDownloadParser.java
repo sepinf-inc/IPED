@@ -38,6 +38,7 @@ import iped.parsers.util.P2PUtil;
 import iped.properties.BasicProps;
 import iped.properties.ExtraProperties;
 import iped.search.IItemSearcher;
+import iped.utils.DateUtil;
 
 public class ShareazaDownloadParser extends AbstractParser {
 
@@ -130,7 +131,7 @@ public class ShareazaDownloadParser extends AbstractParser {
             byte[] magicBytes = new byte[3];
             buffer.get(magicBytes);
 
-            String magic = new String(magicBytes);
+            String magic = new String(magicBytes, StandardCharsets.ISO_8859_1);
             int version = buffer.getInt();
 
             addLine(xhtml, "Magic:                   " + magic);
@@ -379,7 +380,7 @@ public class ShareazaDownloadParser extends AbstractParser {
                 sbSources.append("          Push Only:                      " + getBoolStr(pushOnly) + "\n");
                 sbSources.append("          Close Connection:               " + getBoolStr(closeConn) + "\n");
                 sbSources.append("          Read Content                    " + getBoolStr(readContent) + "\n");
-                sbSources.append("          Last Seen UTC:                  " + d + "\n");
+                sbSources.append("          Last Seen UTC:                  " + DateUtil.dateToString(d) + "\n");
                 sbSources.append("          Number of past fragments:       " + numPastFraments + "\n");
 
                 if (numPastFraments != 0) {

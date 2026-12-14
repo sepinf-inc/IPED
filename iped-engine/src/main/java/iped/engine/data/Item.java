@@ -10,7 +10,6 @@ import java.io.Reader;
 import java.nio.channels.SeekableByteChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -743,7 +742,13 @@ public class Item implements IItem {
                         if (data != null) {
                             Files.write(path, data);
                         } else {
-                            Files.copy(new BufferedInputStream(sis, getBestBufferSize()), path, StandardCopyOption.REPLACE_EXISTING);
+                            try {
+                                IOUtil.copyInputStreamToPath(new BufferedInputStream(sis, getBestBufferSize()), path);
+                            } catch (IOException e) {
+                                // do not leave an incomplete temp file behind
+                                Files.deleteIfExists(path);
+                                throw e;
+                            }
                         }
                         tmpFile = path.toFile();
                     }
