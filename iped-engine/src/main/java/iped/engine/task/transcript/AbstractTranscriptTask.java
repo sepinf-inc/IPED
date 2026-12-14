@@ -265,6 +265,7 @@ public abstract class AbstractTranscriptTask extends AbstractTask {
                 ipedRoot = Configuration.getInstance().appRoot;
             }
             cmd[0] = cmd[0].replace("mplayer", ipedRoot + "/" + mplayerWin);
+            pb.environment().put(VideoThumbTask.MPLAYER_HOME_VAR, VideoThumbTask.getMPlayerWinHome(ipedRoot));
         }
         for (int i = 0; i < cmd.length; i++) {
             cmd[i] = cmd[i].replace("$INPUT", input.getAbsolutePath());
