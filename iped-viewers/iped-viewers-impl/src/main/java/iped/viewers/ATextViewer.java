@@ -23,8 +23,10 @@ import org.apache.tika.exception.TikaException;
 import org.apache.tika.io.TemporaryResources;
 
 import iped.io.IStreamSource;
+import iped.utils.UiUtil;
 import iped.viewers.api.AbstractViewer;
 import iped.viewers.api.ITextParser;
+import iped.viewers.components.BidiLineRenderer;
 import iped.viewers.components.HitsTable;
 import iped.viewers.localization.Messages;
 import iped.viewers.util.LuceneSimpleHTMLEncoder;
@@ -79,8 +81,9 @@ public abstract class ATextViewer extends AbstractViewer implements KeyListener 
             }
         };
         textTable.setFont(font);
-        // textTable.getColumnModel().getColumn(0).setCellRenderer(new
-        // ViewerCellRenderer());
+        if (UiUtil.isRightToLeft()) {
+            textTable.getColumnModel().getColumn(0).setCellRenderer(new BidiLineRenderer());
+        }
         viewerScroll = new JScrollPane(textTable);
         textTable.setFillsViewportHeight(true);
         textTable.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
@@ -93,6 +96,9 @@ public abstract class ATextViewer extends AbstractViewer implements KeyListener 
 
     public void setHitsTable(HitsTable hitsTable) {
         this.hitsTable = hitsTable;
+        if (UiUtil.isRightToLeft()) {
+            hitsTable.getColumnModel().getColumn(1).setCellRenderer(new BidiLineRenderer());
+        }
     }
 
     public void setHitsModel(AbstractTableModel hitsModel) {

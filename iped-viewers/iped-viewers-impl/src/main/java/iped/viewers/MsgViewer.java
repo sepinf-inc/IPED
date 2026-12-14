@@ -47,6 +47,7 @@ import iped.properties.MediaTypes;
 import iped.utils.FileContentSource;
 import iped.utils.IOUtil;
 import iped.utils.SimpleHTMLEncoder;
+import iped.utils.UiUtil;
 import iped.viewers.localization.Messages;
 import iped.viewers.util.WebViewContentLoader;
 
@@ -181,7 +182,7 @@ public class MsgViewer extends HtmlViewer {
         String cc[] = null;
         String bcc[] = null;
 
-        preview.append("<div class=\"ipedtheme\">");
+        preview.append(UiUtil.isRightToLeft() ? "<div class=\"ipedtheme\" dir=\"rtl\" style=\"text-align:right\">" : "<div class=\"ipedtheme\">");
         
         ArrayList<Object[]> RecipientList = new ArrayList<Object[]>();
 
@@ -191,8 +192,8 @@ public class MsgViewer extends HtmlViewer {
             value = null;
         }
         value = (value == null || value.isEmpty()) ? Messages.getString("EmailViewer.UnNamed") : value;
-        preview.append("<b>" + Messages.getString("EmailViewer.Subject") + ": "
-                + SimpleHTMLEncoder.htmlEncode(value.trim()) + "</b><br>");
+        preview.append("<b>" + HtmlLabel.render(Messages.getString("EmailViewer.Subject")) + ": "
+                + HtmlLabel.headerValue(value.trim()) + "</b><br>");
 
         value = "";
         try {
@@ -215,12 +216,11 @@ public class MsgViewer extends HtmlViewer {
 
         if (!from[1].isEmpty() && from[1].compareTo(from[0]) != 0) {
             preview.append(
-                    "<b>" + Messages.getString("EmailViewer.From") + ":</b> " + SimpleHTMLEncoder.htmlEncode(from[0])
-                            + SimpleHTMLEncoder.htmlEncode(" <" + from[1] + ">") + "<br>");
+                    "<b>" + HtmlLabel.render(Messages.getString("EmailViewer.From")) + ":</b> " + HtmlLabel.headerValue(from[0] + " <" + from[1] + ">") + "<br>");
 
         } else if (!from[0].isEmpty() || !from[1].isEmpty()) {
-            preview.append("<b>" + Messages.getString("EmailViewer.From") + ":</b> "
-                    + SimpleHTMLEncoder.htmlEncode(!from[0].isEmpty() ? from[0] : from[1]) + "<br>");
+            preview.append("<b>" + HtmlLabel.render(Messages.getString("EmailViewer.From")) + ":</b> "
+                    + HtmlLabel.headerValue(!from[0].isEmpty() ? from[0] : from[1]) + "<br>");
         }
 
         i = 0;
@@ -333,16 +333,16 @@ public class MsgViewer extends HtmlViewer {
         }
 
         if (!toValue.isEmpty())
-            preview.append("<b>" + Messages.getString("EmailViewer.To") + ":</b> "
-                    + SimpleHTMLEncoder.htmlEncode(toValue) + "<br>");
+            preview.append("<b>" + HtmlLabel.render(Messages.getString("EmailViewer.To")) + ":</b> "
+                    + HtmlLabel.headerValue(toValue) + "<br>");
 
         if (!ccValue.isEmpty())
-            preview.append("<b>" + Messages.getString("EmailViewer.Cc") + ":</b> "
-                    + SimpleHTMLEncoder.htmlEncode(ccValue) + "<br>");
+            preview.append("<b>" + HtmlLabel.render(Messages.getString("EmailViewer.Cc")) + ":</b> "
+                    + HtmlLabel.headerValue(ccValue) + "<br>");
 
         if (!bccValue.isEmpty())
-            preview.append("<b>" + Messages.getString("EmailViewer.Bcc") + ":</b> "
-                    + SimpleHTMLEncoder.htmlEncode(bccValue) + "<br>");
+            preview.append("<b>" + HtmlLabel.render(Messages.getString("EmailViewer.Bcc")) + ":</b> "
+                    + HtmlLabel.headerValue(bccValue) + "<br>");
 
         date = null;
         try {
@@ -353,7 +353,7 @@ public class MsgViewer extends HtmlViewer {
         }
         if (date != null)
             preview.append(
-                    "<b>" + Messages.getString("EmailViewer.Date") + ":</b> " + dateFormat.format(date) + "<br>");
+                    "<b>" + HtmlLabel.render(Messages.getString("EmailViewer.Date")) + ":</b> " + HtmlLabel.date(dateFormat.format(date)) + "<br>");
 
         StringBuilder attachmentList = new StringBuilder();
 
@@ -415,7 +415,7 @@ public class MsgViewer extends HtmlViewer {
         }
 
         if (count > 0) {
-            preview.append("<b>" + Messages.getString("EmailViewer.Attachments") + "(" + (count) + "):</b> ");
+            preview.append("<b>" + HtmlLabel.render(Messages.getString("EmailViewer.Attachments")) + "(" + (count) + "):</b> ");
             preview.append(attachmentList);
         }
 

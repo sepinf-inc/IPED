@@ -4,11 +4,11 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 
 import javax.swing.JMenuItem;
-import javax.swing.JPopupMenu;
 import javax.swing.JSeparator;
 import javax.swing.JTree;
 
 import iped.app.ui.App;
+import iped.app.ui.AppPopupMenu;
 import iped.app.ui.CombinedFilterTreeModel;
 import iped.app.ui.FiltererMenu;
 import iped.app.ui.Messages;
@@ -19,7 +19,7 @@ import iped.viewers.api.IFilter;
 import iped.viewers.api.IItemRef;
 import iped.viewers.api.IQuantifiableFilter;
 
-public class OperandPopupMenu extends JPopupMenu implements ActionListener {
+public class OperandPopupMenu extends AppPopupMenu implements ActionListener {
     private JMenuItem orMenuitem;
     private JMenuItem andMenuitem;
     private JMenuItem changeOperandMenuitem;

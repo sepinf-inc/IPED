@@ -33,6 +33,7 @@ import org.apache.tika.mime.MediaType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import iped.app.ui.viewers.RtlHelpViewer;
 import iped.data.IItem;
 import iped.engine.data.DataSource;
 import iped.engine.data.IPEDSource;
@@ -46,6 +47,7 @@ import iped.io.ISeekableInputStreamFactory;
 import iped.localization.LocaleResolver;
 import iped.properties.ExtraProperties;
 import iped.utils.FileInputStreamFactory;
+import iped.utils.UiUtil;
 import iped.viewers.ImageViewer;
 import iped.viewers.api.CancelableWorker;
 import iped.viewers.api.IFileProcessor;
@@ -60,6 +62,7 @@ public class FileProcessor extends CancelableWorker<Void, Void> implements IFile
 
     private Document doc;
     private int docId;
+    private boolean rtlHelp;
     private boolean listRelated;
     private static volatile IItem lastItem;
 
@@ -105,6 +108,8 @@ public class FileProcessor extends CancelableWorker<Void, Void> implements IFile
             String helpPath = IPEDSource.MODULE_DIR + "/help/Help_" + locale + ".htm"; // $NON-NLS-1$ // $NON-NLS-2$
             if (!new File(caseDir, helpPath).exists()) {
                 helpPath = IPEDSource.MODULE_DIR + "/help/Help.htm"; // $NON-NLS-1$
+            } else {
+                rtlHelp = UiUtil.isRightToLeft();
             }
             doc.add(new StoredField(IndexItem.ID_IN_SOURCE, helpPath));
             doc.add(new StoredField(IndexItem.SOURCE_DECODER, FileInputStreamFactory.class.getName()));
@@ -182,6 +187,11 @@ public class FileProcessor extends CancelableWorker<Void, Void> implements IFile
             }
         }
 
+        if (rtlHelp) {
+            // Select the internal viewer only for our synthetic item, without changing its stored media type.
+            item.setTempAttribute(RtlHelpViewer.CONTENT_TYPE, Boolean.TRUE);
+            contentType = RtlHelpViewer.CONTENT_TYPE;
+        }
         App.get().getViewerController().loadFile(item, viewItem, contentType, highlights);
 
         if (listRelated) {

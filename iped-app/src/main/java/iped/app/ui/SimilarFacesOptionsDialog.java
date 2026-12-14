@@ -56,6 +56,7 @@ import iped.engine.search.SimilarFacesSearch;
 import iped.io.SeekableInputStream;
 import iped.utils.ExternalImageConverter;
 import iped.utils.ImageUtil;
+import iped.utils.UiUtil;
 
 public class SimilarFacesOptionsDialog extends JDialog {
     private static final long serialVersionUID = 1;
@@ -346,6 +347,7 @@ public class SimilarFacesOptionsDialog extends JDialog {
         }
         add(top, BorderLayout.NORTH);
         add(bottom, BorderLayout.SOUTH);
+        UiUtil.applyOrientation(this);
         pack();
         setLocationRelativeTo(parent);
     }

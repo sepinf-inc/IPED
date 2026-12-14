@@ -42,6 +42,7 @@ import iped.engine.graph.NodeQueryListener;
 import iped.engine.graph.links.SearchLinksQuery;
 import iped.engine.graph.links.SearchLinksQueryProvider;
 import iped.localization.LocaleResolver;
+import iped.utils.UiUtil;
 
 public class SearchLinksDialog extends JDialog {
 
@@ -95,6 +96,7 @@ public class SearchLinksDialog extends JDialog {
         dialogPanel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
 
         setModalityType(ModalityType.APPLICATION_MODAL);
+        UiUtil.applyOrientation(this);
         pack();
 
         if (app != null) {

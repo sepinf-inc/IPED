@@ -1,10 +1,44 @@
 package iped.utils;
 
 import java.awt.Color;
+import java.awt.Component;
+import java.awt.ComponentOrientation;
+import java.text.Bidi;
+import java.util.regex.Pattern;
 
 import javax.swing.UIManager;
 
+import iped.localization.LocaleResolver;
+
 public class UiUtil {
+    private static final Pattern EXTENSION = Pattern.compile("\\.(?=[a-zA-Z0-9]+(?:</font>)*$)");
+    private static final String LRM = "\u200e";
+
+    // The JVM default is English even when IPED uses an RTL locale.
+    public static boolean isRightToLeft() {
+        return !ComponentOrientation.getOrientation(LocaleResolver.getLocale()).isLeftToRight();
+    }
+
+    /** Orient UI controls, leaving the direction of evidence and technical viewers independent. */
+    public static void applyOrientation(Component... components) {
+        if (isRightToLeft()) {
+            for (Component component : components) {
+                component.applyComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+            }
+        }
+    }
+
+    /** Keep a Latin extension and its dot together in a mixed-direction label. For display only. */
+    public static String formatFileName(String name) {
+        if (Bidi.requiresBidi(name.toCharArray(), 0, name.length())) {
+            var extension = EXTENSION.matcher(name);
+            if (extension.find()) {
+                return LRM + name.substring(0, extension.start()) + LRM + name.substring(extension.start());
+            }
+        }
+        return name;
+    }
+
     public static String getHexRGB(Color c) {
         return "#" + Integer.toHexString(c.getRGB() & 0xFFFFFF);
     }

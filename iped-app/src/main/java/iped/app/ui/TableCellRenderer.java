@@ -46,6 +46,7 @@ public class TableCellRenderer extends DefaultTableCellRenderer {
     @Override
     public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column) {
 
+        setComponentOrientation(table.getComponentOrientation());
         super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
 
         int idx = table.convertRowIndexToModel(row);
@@ -98,6 +99,10 @@ public class TableCellRenderer extends DefaultTableCellRenderer {
             }
         }
 
+        if (icon != null && !table.getComponentOrientation().isLeftToRight()) {
+            // Keep the extension on the same side as in the logical file name. Never change the model.
+            setText(FileNameRenderer.forRtl(getText()));
+        }
         setIcon(icon);
         setToolTipText(toopTip);
 
@@ -113,7 +118,7 @@ public class TableCellRenderer extends DefaultTableCellRenderer {
             g2.setBackground(getBackground());
             g2.clearRect(0, 0, w, h);
             g2.setFont(getFont());
-            bookmarkCellRenderer.paint(g2, w, h);
+            bookmarkCellRenderer.paint(g2, w, h, getComponentOrientation().isLeftToRight());
         } else {
             super.paintComponent(g);
         }

@@ -176,7 +176,7 @@ public class MetadataPanel extends JPanel implements ActionListener, ListSelecti
             }
         });
 
-        JPanel l4 = new JPanel(new FlowLayout(FlowLayout.RIGHT, 1, 1));
+        JPanel l4 = new JPanel(new FlowLayout(FlowLayout.TRAILING, 1, 1));
         l4.add(new JLabel(Messages.getString("MetadataPanel.Sort")));
         l4.add(sort);
         l4.add(Box.createRigidArea(new Dimension(10, 0)));
@@ -191,7 +191,7 @@ public class MetadataPanel extends JPanel implements ActionListener, ListSelecti
 
         JPanel top = new JPanel(new BorderLayout(1, 1));
         top.add(center, BorderLayout.CENTER);
-        top.add(left, BorderLayout.WEST);
+        top.add(left, BorderLayout.LINE_START);
         top.add(l4, BorderLayout.SOUTH);
 
         this.add(top, BorderLayout.NORTH);

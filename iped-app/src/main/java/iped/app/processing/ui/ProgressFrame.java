@@ -70,6 +70,7 @@ import iped.parsers.standard.StandardParser;
 import iped.utils.EmojiUtil;
 import iped.utils.IconUtil;
 import iped.utils.LocalizedFormat;
+import iped.utils.UiUtil;
 
 /**
  * Dialog de progresso do processamento, fornecendo previsão de término,
@@ -185,10 +186,11 @@ public class ProgressFrame extends JFrame implements PropertyChangeListener, Act
         JPanel topPanel = new JPanel();
         topPanel.setLayout(new BorderLayout());
         topPanel.add(progressBar, BorderLayout.CENTER);
-        topPanel.add(buttonPanel, BorderLayout.EAST);
+        topPanel.add(buttonPanel, BorderLayout.LINE_END);
 
         this.getContentPane().add(topPanel, BorderLayout.NORTH);
         this.getContentPane().add(scrollPane, BorderLayout.CENTER);
+        UiUtil.applyOrientation(getContentPane());
         this.addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosing(WindowEvent arg0) {

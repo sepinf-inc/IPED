@@ -35,6 +35,7 @@ import iped.app.ui.Messages;
 import iped.engine.graph.GraphService;
 import iped.engine.graph.GraphServiceFactoryImpl;
 import iped.engine.graph.LabelQueryListener;
+import iped.utils.UiUtil;
 
 public class ExportLinksDialog extends JDialog {
 
@@ -80,6 +81,7 @@ public class ExportLinksDialog extends JDialog {
         add(dialogPanel);
 
         setModalityType(ModalityType.APPLICATION_MODAL);
+        UiUtil.applyOrientation(this);
         pack();
 
         if (app != null) {

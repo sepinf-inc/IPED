@@ -22,6 +22,7 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.ComponentOrientation;
 import java.awt.Dialog;
 import java.awt.Dimension;
 import java.awt.FileDialog;
@@ -509,6 +510,10 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
             return;
         }
 
+        if (UiUtil.isRightToLeft()) {
+            // Dialogs inherit the owner's orientation. Docks and viewers are configured separately.
+            setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        }
         String tab = "     "; //$NON-NLS-1$
         this.setTitle(Version.APP_NAME + tab + "[" + Messages.getString("App.Case") + ": " + casesPathFile + "]"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$
         this.setSize(new Dimension(800, 600));
@@ -811,6 +816,14 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
         dialogBar.setUndecorated(true);
         dialogBar.getContentPane().add(progressBar);
 
+        // Configure each dock's content, including tabs that are not currently showing.
+        // Do not mirror the rendered evidence, hexadecimal offsets, maps or time axes.
+        UiUtil.applyOrientation(topPanel, categoriesPanel, aiFiltersPanel, bookmarksPanel, filtersPanel, metadataPanel,
+                resultsScroll, galleryScroll, hitsScroll, subItemScroll, parentItemScroll, duplicatesScroll,
+                referencesScroll, referencedByScroll);
+        if (evidencePanel != null) {
+            UiUtil.applyOrientation(evidencePanel);
+        }
         adjustLayout(false);
         PanelsLayout.load(dockingControl);
 
@@ -1446,6 +1459,7 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
             viewerController.clear();
             removeAllDockables();
         }
+        boolean rtl = UiUtil.isRightToLeft();
         createAllDockables();
 
         tableTabDock.setLocation(verticalLayout ? CLocation.base().normalNorth(0.7) : CLocation.base().normalNorth(0.5));
@@ -1467,7 +1481,11 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
             graphDock.setVisible(true);
         }
 
-        hitsDock.setLocation(verticalLayout ? CLocation.base().normalSouth(0.3) : CLocation.base().normalSouth(0.5).west(0.4));
+        if (verticalLayout) {
+            hitsDock.setLocation(CLocation.base().normalSouth(0.3));
+        } else {
+            hitsDock.setLocation(rtl ? CLocation.base().normalSouth(0.5).east(0.4) : CLocation.base().normalSouth(0.5).west(0.4));
+        }
         hitsDock.setVisible(true);
 
         subitemDock.setLocationsAside(hitsDock);
@@ -1488,7 +1506,7 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
         if (!verticalLayout)
             adjustViewerLayout();
 
-        categoriesTabDock.setLocation(CLocation.base().normalWest(0.20).north(0.5));
+        categoriesTabDock.setLocation((rtl ? CLocation.base().normalEast(0.20) : CLocation.base().normalWest(0.20)).north(0.5));
         categoriesTabDock.setVisible(true);
 
         if (evidenceTabDock != null) {
@@ -1501,7 +1519,7 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
             filtersTabDock.setVisible(true);
         }
 
-        bookmarksTabDock.setLocation(CLocation.base().normalWest(0.20).south(0.5));
+        bookmarksTabDock.setLocation((rtl ? CLocation.base().normalEast(0.20) : CLocation.base().normalWest(0.20)).south(0.5));
         bookmarksTabDock.setVisible(true);
 
         metadataTabDock.setLocationsAside(bookmarksTabDock);
@@ -1527,7 +1545,11 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
 
     private void adjustViewerLayout() {
         DefaultSingleCDockable prevDock = viewerDocks.get(0);
-        prevDock.setLocation(verticalLayout ? CLocation.base().normalEast(0.35) : CLocation.base().normalSouth(0.5).east(0.6));
+        if (UiUtil.isRightToLeft()) {
+            prevDock.setLocation(verticalLayout ? CLocation.base().normalWest(0.35) : CLocation.base().normalSouth(0.5).west(0.6));
+        } else {
+            prevDock.setLocation(verticalLayout ? CLocation.base().normalEast(0.35) : CLocation.base().normalSouth(0.5).east(0.6));
+        }
         prevDock.setVisible(true);
         for (int i = 1; i < viewerDocks.size(); i++) {
             DefaultSingleCDockable dock = viewerDocks.get(i);

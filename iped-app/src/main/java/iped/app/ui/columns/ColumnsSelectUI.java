@@ -19,6 +19,7 @@ import java.util.stream.Collectors;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
+import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JPanel;
@@ -83,7 +84,7 @@ public class ColumnsSelectUI extends ColumnsManagerUI {
         toggleSelectUnselectAllCheckBox.setBorder(BorderFactory.createEmptyBorder(6, 3, 0, 0));
         toggleSelectUnselectAllCheckBox.addActionListener(this);
 
-        Box topPanel = Box.createVerticalBox();
+        Box topPanel = new Box(BoxLayout.PAGE_AXIS);
         topPanel.add(showColsLabel);
         topPanel.add(combo);
         topPanel.add(textFieldNameFilter);
@@ -97,9 +98,9 @@ public class ColumnsSelectUI extends ColumnsManagerUI {
         panel.add(scrollList, BorderLayout.CENTER);
 
         JPanel bottomPanel = new JPanel(new BorderLayout());
-        bottomPanel.add(okButton, BorderLayout.EAST);
+        bottomPanel.add(okButton, BorderLayout.LINE_END);
         if (showCheckVisibleColsButton()) {
-            bottomPanel.add(selectVisibleButton, BorderLayout.WEST);
+            bottomPanel.add(selectVisibleButton, BorderLayout.LINE_START);
         }
         panel.add(bottomPanel, BorderLayout.SOUTH);
 
@@ -231,6 +232,7 @@ public class ColumnsSelectUI extends ColumnsManagerUI {
                     allChecked = false;
                 }
                 check.addActionListener(this);
+                check.setComponentOrientation(listPanel.getComponentOrientation());
                 listPanel.add(check);
             }
         }

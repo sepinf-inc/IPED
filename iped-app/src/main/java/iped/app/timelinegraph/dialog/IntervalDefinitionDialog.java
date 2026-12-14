@@ -55,6 +55,7 @@ import iped.app.ui.Messages;
 import iped.engine.config.ConfigurationManager;
 import iped.engine.config.LocaleConfig;
 import iped.jfextensions.model.Minute;
+import iped.utils.UiUtil;
 
 public class IntervalDefinitionDialog {
     JDialog dialog = new JDialog(App.get());
@@ -81,6 +82,7 @@ public class IntervalDefinitionDialog {
             for (int i = 0; i < comps.length; i++) {
                 footer1.remove(comps[i]);
             }
+            UiUtil.applyOrientation(dialog);
             dialog.setVisible(true);
         }
     };
@@ -202,6 +204,7 @@ public class IntervalDefinitionDialog {
             createDateLine(d, definedFilters.size());
             definedFilters.add(d);
 
+            UiUtil.applyOrientation(dialog);
             dialog.setVisible(true);
         }
     };
@@ -390,6 +393,7 @@ public class IntervalDefinitionDialog {
 
     public void setVisible() {
         dialog.setModal(true);
+        UiUtil.applyOrientation(dialog);
         dialog.setVisible(true);
     }
 }

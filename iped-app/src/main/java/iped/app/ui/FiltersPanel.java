@@ -180,7 +180,7 @@ public class FiltersPanel extends JPanel implements ClearFilterListener, IQueryF
                     value = ((CombinedFilterer) value).getRootNode();
                 }
                 if ((value instanceof DecisionNode) && (((DecisionNode) value).isInverted())) {
-                    p.add(nlabel, BorderLayout.WEST);
+                    p.add(nlabel, BorderLayout.LINE_START);
                 }
                 if ((value instanceof OperandNode)) {
                     OperandNode op = ((OperandNode) value);

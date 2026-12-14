@@ -1,6 +1,7 @@
 package iped.app.graph;
 
 import java.awt.Cursor;
+import java.awt.ComponentOrientation;
 import java.awt.Dimension;
 import java.awt.event.ActionEvent;
 import java.awt.event.InputEvent;
@@ -51,6 +52,7 @@ import iped.app.ui.Messages;
 import iped.engine.graph.FreeQueryListener;
 import iped.engine.graph.GraphService;
 import iped.engine.graph.GraphServiceFactoryImpl;
+import iped.utils.UiUtil;
 
 public class AdvancedSearchDialog extends JDialog {
 
@@ -98,6 +100,10 @@ public class AdvancedSearchDialog extends JDialog {
 
         setModalityType(ModalityType.DOCUMENT_MODAL);
 
+        UiUtil.applyOrientation(this);
+        if (UiUtil.isRightToLeft()) {
+            queryTextArea.setComponentOrientation(ComponentOrientation.LEFT_TO_RIGHT);
+        }
         if (app != null) {
             setLocationRelativeTo(App.get());
         }

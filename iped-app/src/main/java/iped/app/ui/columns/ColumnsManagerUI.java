@@ -25,6 +25,7 @@ import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import javax.swing.JTable;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.event.DocumentEvent;
@@ -42,6 +43,7 @@ import iped.localization.LocalizedProperties;
 import iped.properties.BasicProps;
 import iped.properties.ExtraProperties;
 import iped.utils.StringUtil;
+import iped.utils.UiUtil;
 import iped.viewers.util.ProgressDialog;
 
 public class ColumnsManagerUI implements ActionListener {
@@ -75,6 +77,7 @@ public class ColumnsManagerUI implements ActionListener {
     public void setVisible() {
         columnsManager.updateDinamicFields();
         updatePanelList();
+        UiUtil.applyOrientation(dialog);
         dialog.setVisible(true);
         combo.requestFocus();
     }
@@ -108,7 +111,7 @@ public class ColumnsManagerUI implements ActionListener {
                     setBackground(new Color(c.getRGB()));
             }
         };
-        listPanel.setLayout(new BoxLayout(listPanel, BoxLayout.Y_AXIS));
+        listPanel.setLayout(new BoxLayout(listPanel, BoxLayout.PAGE_AXIS));
 
         combo = new JComboBox<Object>(ColumnsManager.groupNames);
         combo.setAlignmentX(0);
@@ -136,7 +139,7 @@ public class ColumnsManagerUI implements ActionListener {
             }
         });
 
-        Box topPanel = Box.createVerticalBox();
+        Box topPanel = new Box(BoxLayout.PAGE_AXIS);
         topPanel.add(autoManage);
         topPanel.add(showColsLabel);
         topPanel.add(combo);
@@ -206,6 +209,10 @@ public class ColumnsManagerUI implements ActionListener {
         if (dinamicFields == null)
             return;
 
+        JTable table = App.get().getResultsTable();
+        Rectangle visible = table.getVisibleRect();
+        int offset = table.getWidth() - visible.x - visible.width;
+
         Set<String> colNamesToPin = new HashSet<>();
         for (int i = 2; i < Math.min(firstColsToPin, App.get().getResultsTable().getColumnCount()); i++) {
             colNamesToPin.add(
@@ -252,6 +259,15 @@ public class ColumnsManagerUI implements ActionListener {
                     || colName.startsWith(ExtraProperties.COMMUNICATION_PREFIX)) {
                 App.get().getResultsTable().moveColumn(i, newPosEmail++);
             }
+        }
+
+        if (!table.getComponentOrientation().isLeftToRight()) {
+            // Adding columns on the left changes x. Keep the same distance from the leading edge.
+            SwingUtilities.invokeLater(() -> {
+                Rectangle view = table.getVisibleRect();
+                view.x = Math.max(0, table.getWidth() - view.width - offset);
+                table.scrollRectToVisible(view);
+            });
         }
     }
 
@@ -320,6 +336,7 @@ public class ColumnsManagerUI implements ActionListener {
                 if (columnsManager.colState.visibleFields.contains(LocalizedProperties.getNonLocalizedField(fieldName)))
                     check.setSelected(true);
                 check.addActionListener(this);
+                check.setComponentOrientation(listPanel.getComponentOrientation());
                 listPanel.add(check);
             }
         }
