@@ -14,6 +14,7 @@ import org.apache.commons.compress.utils.SeekableInMemoryByteChannel;
 import org.apache.tika.io.TikaInputStream;
 import org.junit.Test;
 
+import iped.engine.config.TempFileTaskConfig;
 import iped.io.SeekableInputStream;
 import iped.utils.SeekableFileInputStream;
 import iped.utils.SeekableInputStreamFactory;
@@ -101,6 +102,80 @@ public class ItemTest {
 
         item.dispose();
         tis.close();
+        assertFalse(file.exists());
+    }
+
+    /**
+     * An item sent back to the processing queue keeps its temp file, be it the one
+     * of the item or the one of a stream that is still open.
+     */
+    @Test
+    public void testTempFileIsKeptWhenReEnqueued() throws IOException {
+        // no minimum of free space
+        Item.setFreeTempSpaceToKeepFiles(0, 0, 0);
+        try {
+            checkTempFileWhenReEnqueued(true);
+        } finally {
+            resetFreeTempSpaceToKeepFiles();
+        }
+    }
+
+    /**
+     * Without the configured free space in the temp folder, the temp file of an
+     * item sent back to the processing queue is deleted.
+     */
+    @Test
+    public void testTempFileIsDeletedWhenReEnqueuedWithoutFreeSpace() throws IOException {
+        // more free space than any volume has
+        Item.setFreeTempSpaceToKeepFiles(Long.MAX_VALUE, 0, 0);
+        try {
+            checkTempFileWhenReEnqueued(false);
+        } finally {
+            resetFreeTempSpaceToKeepFiles();
+        }
+    }
+
+    private static void resetFreeTempSpaceToKeepFiles() {
+        Item.setFreeTempSpaceToKeepFiles(TempFileTaskConfig.DEFAULT_MIN_FREE_SPACE, TempFileTaskConfig.DEFAULT_MIN_FREE_PERCENT,
+                TempFileTaskConfig.DEFAULT_FREE_SPACE_CHECK_INTERVAL);
+    }
+
+    private static void checkTempFileWhenReEnqueued(boolean kept) throws IOException {
+        byte[] content = new byte[1 << 20];
+        new Random(4).nextBytes(content);
+        AtomicInteger sourceReads = new AtomicInteger();
+
+        // temp file of the item
+        Item item = newItem(content, sourceReads);
+        File file = item.getTempFile();
+        item.disposeToReEnqueue();
+        assertEquals(kept, file.exists());
+        item.disposeToReEnqueue();
+        assertEquals(kept, file.exists());
+        try (TikaInputStream tis = item.getTikaStream()) {
+            if (kept) {
+                assertEquals(file, tis.getFile());
+            }
+            assertArrayEquals(content, tis.readAllBytes());
+        }
+        assertEquals(kept ? 1 : 2, sourceReads.get());
+        item.dispose();
+        assertFalse(file.exists());
+
+        // temp file of a stream left open, as after the detection of the type
+        sourceReads.set(0);
+        item = newItem(content, sourceReads);
+        file = item.getTikaStream().getFile();
+        item.disposeToReEnqueue();
+        assertEquals(kept, file.exists());
+        if (kept) {
+            assertEquals(file, item.getTempFile());
+        }
+        try (SeekableInputStream sis = item.getSeekableInputStream()) {
+            assertArrayEquals(content, sis.readAllBytes());
+        }
+        assertEquals(kept ? 1 : 2, sourceReads.get());
+        item.dispose();
         assertFalse(file.exists());
     }
 

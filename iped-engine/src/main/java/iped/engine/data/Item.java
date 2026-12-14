@@ -36,6 +36,7 @@ import org.slf4j.LoggerFactory;
 import iped.data.IHashValue;
 import iped.data.IItem;
 import iped.datasource.IDataSource;
+import iped.engine.config.TempFileTaskConfig;
 import iped.engine.core.Statistics;
 import iped.engine.io.MetadataInputStreamFactory;
 import iped.engine.io.ReferencedFile;
@@ -210,6 +211,13 @@ public class Item implements IItem {
     // incremented by dispose(), so a stream closed later knows its files are no longer wanted
     private int disposeCount;
 
+    // see setFreeTempSpaceToKeepFiles()
+    private static volatile long minFreeTempSpace = TempFileTaskConfig.DEFAULT_MIN_FREE_SPACE;
+    private static volatile int minFreeTempPercent = TempFileTaskConfig.DEFAULT_MIN_FREE_PERCENT;
+    private static volatile long freeTempCheckInterval = TempFileTaskConfig.DEFAULT_FREE_SPACE_CHECK_INTERVAL;
+    private static volatile long lastFreeTempCheck;
+    private static volatile boolean enoughFreeTemp;
+
     private long startOffset = -1, parentOffset = -1;
 
     private String idInDataSource;
@@ -267,19 +275,86 @@ public class Item implements IItem {
     }
 
     public void dispose(boolean clearTextCache) {
+        dispose(clearTextCache, false);
+    }
+
+    /**
+     * Releases the resources of an item that is sent back to the processing queue.
+     * Its temp file is kept, to not read the item from its source again when it is
+     * taken from the queue, unless the temp folder is short of free space. No file
+     * handle stays open.
+     */
+    public void disposeToReEnqueue() {
+        dispose(true, hasEnoughFreeTempSpace());
+    }
+
+    /**
+     * Sets the free space that the temp folder must have for an item sent back to
+     * the processing queue to keep its temp file. They are options of
+     * TempFileTaskConfig.txt.
+     *
+     * @param minSpace
+     *            in bytes
+     * @param minPercent
+     *            of the volume, from 0 to 100
+     * @param checkInterval
+     *            between two checks of the free space, in milliseconds
+     */
+    public static void setFreeTempSpaceToKeepFiles(long minSpace, int minPercent, long checkInterval) {
+        minFreeTempSpace = minSpace;
+        minFreeTempPercent = minPercent;
+        freeTempCheckInterval = checkInterval;
+        lastFreeTempCheck = 0;
+    }
+
+    static boolean hasEnoughFreeTempSpace() {
+        long now = System.currentTimeMillis();
+        if (lastFreeTempCheck == 0 || now - lastFreeTempCheck >= freeTempCheckInterval) {
+            File tmpDir = new File(System.getProperty("java.io.tmpdir"));
+            long free = tmpDir.getUsableSpace();
+            enoughFreeTemp = free >= minFreeTempSpace && free >= tmpDir.getTotalSpace() / 100d * minFreeTempPercent;
+            lastFreeTempCheck = now;
+        }
+        return enoughFreeTemp;
+    }
+
+    private void dispose(boolean clearTextCache, boolean keepTempFile) {
         TemporaryResources resources;
+        ReferencedFile keptRef = null;
         synchronized (this) {
-            disposeCount++;
+            if (!keepTempFile) {
+                disposeCount++;
+            } else if (refTmpFile != null) {
+                // one more reference, to survive the closing of the resources below
+                keptRef = refTmpFile;
+                keptRef.increment();
+            }
             resources = tmpResources;
             tmpResources = null;
-            tmpFile = null;
-            refTmpFile = null;
         }
         if (resources != null) {
             try {
+                // a stream of this item closed here makes its temp file the temp file of the
+                // item, if it is to be kept
                 resources.close();
             } catch (Exception e) {
                 LOGGER.warn("Error closing resources of " + getPath(), e);
+            }
+        }
+        synchronized (this) {
+            if (keepTempFile) {
+                // streams still open in other threads must not keep their files anymore
+                disposeCount++;
+                if (keptRef != null) {
+                    addTmpResource(keptRef);
+                }
+                if (refTmpFile == null) {
+                    // a file that belongs to a stream, deleted above
+                    tmpFile = null;
+                }
+            } else {
+                tmpFile = null;
+                refTmpFile = null;
             }
         }
         data = null;
