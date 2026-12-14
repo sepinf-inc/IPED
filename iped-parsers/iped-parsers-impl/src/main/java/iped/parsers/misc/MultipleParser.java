@@ -1,7 +1,6 @@
 package iped.parsers.misc;
 
 import java.io.IOException;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -112,18 +111,21 @@ public class MultipleParser extends AbstractParser {
         try {
             TikaInputStream tis = stream;
             boolean firstTis = true;
-            Path tempPath = null;
+            // Without another source, the next parsers read the same stream again. Up to
+            // 1 MB is kept in memory, instead of always copying the item to a temp file.
+            boolean rewind = stream.hasFile() || source == null;
+            if (rewind && parsers.size() > 1) {
+                stream.enableRewind();
+            }
             for (Parser parser : parsers) {
-                if (tis != null && (tis.hasFile() || source == null)) {
-                    tempPath = tis.getPath();
-                }
                 if (tis == null) {
-                    if (tempPath != null) {
-                        tis = TikaInputStream.get(tempPath);
+                    if (rewind) {
+                        stream.rewind();
+                        tis = stream;
                     } else {
                         tis = TikaInputStream.get(source.getSeekableInputStream());
+                        firstTis = false;
                     }
-                    firstTis = false;
                 }
                 Metadata newMetadata = getNewMetadata(metadata);
                 try {
