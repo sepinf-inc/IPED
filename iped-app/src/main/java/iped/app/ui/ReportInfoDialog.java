@@ -34,7 +34,7 @@ public class ReportInfoDialog extends JDialog implements ActionListener {
 
     JDialog infoDialog;
     JButton infoButton = new JButton(Messages.getString("ReportDialog.LoadButton")); //$NON-NLS-1$
-    JButton okButton = new JButton("OK"); //$NON-NLS-1$
+    JButton okButton = new JButton(Messages.getString("Ok")); //$NON-NLS-1$
     JTextField rNumber = new JTextField();
     JTextField rDate = new JTextField();
     JTextField rTitle = new JTextField();
@@ -136,6 +136,12 @@ public class ReportInfoDialog extends JDialog implements ActionListener {
 
         UiUtil.applyOrientation(infoDialog);
         if (UiUtil.isRightToLeft()) {
+            for (var component : panel.getComponents()) {
+                if (component instanceof JTextField field) {
+                    field.setHorizontalAlignment(JTextField.RIGHT);
+                }
+            }
+            // Keep dates and identifiers in logical order at the right edge.
             for (JTextField field : new JTextField[] { rDate, rRequestDate, rLabDate, rNumber, rCaseNumber, rLabNumber }) {
                 field.setComponentOrientation(ComponentOrientation.LEFT_TO_RIGHT);
             }
