@@ -237,8 +237,8 @@ public class ColumnsSelectUI extends ColumnsManagerUI {
             }
         }
         toggleSelectUnselectAllCheckBox.setSelected(allChecked);
-        dialog.revalidate();
-        dialog.repaint();
+        listPanel.revalidate();
+        listPanel.repaint();
     }
 
     private void initializeAllCheckBoxesState() {

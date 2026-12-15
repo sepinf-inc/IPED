@@ -1,11 +1,12 @@
 package iped.app.ui.columns;
 
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.Dialog.ModalityType;
 import java.awt.Rectangle;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.io.File;
 import java.util.Arrays;
 import java.util.Collections;
@@ -27,7 +28,6 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.SwingUtilities;
-import javax.swing.UIManager;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.table.TableColumn;
@@ -100,18 +100,7 @@ public class ColumnsManagerUI implements ActionListener {
         showColsLabel.setBorder(BorderFactory.createEmptyBorder(5, 0, 5, 0));
         showColsLabel.setAlignmentX(0);
 
-        listPanel = new JPanel() {
-            private static final long serialVersionUID = -4882872614411133375L;
-            
-            @Override
-            public void updateUI() {
-                super.updateUI();
-                Color c = UIManager.getColor("List.background");
-                if (c != null)
-                    setBackground(new Color(c.getRGB()));
-            }
-        };
-        listPanel.setLayout(new BoxLayout(listPanel, BoxLayout.PAGE_AXIS));
+        listPanel = new ColumnListPanel();
 
         combo = new JComboBox<Object>(ColumnsManager.groupNames);
         combo.setAlignmentX(0);
@@ -150,7 +139,15 @@ public class ColumnsManagerUI implements ActionListener {
         panel.add(topPanel, BorderLayout.NORTH);
 
         scrollList = new JScrollPane(listPanel);
-        scrollList.getVerticalScrollBar().setUnitIncrement(10);
+        if (UiUtil.isRightToLeft()) {
+            // Keep the checkboxes visible when a wider group adds a horizontal scrollbar.
+            listPanel.addComponentListener(new ComponentAdapter() {
+                @Override
+                public void componentResized(ComponentEvent e) {
+                    scrollList.getHorizontalScrollBar().setValue(0);
+                }
+            });
+        }
         panel.add(scrollList, BorderLayout.CENTER);
 
         dialog.getContentPane().add(panel);
@@ -340,8 +337,10 @@ public class ColumnsManagerUI implements ActionListener {
                 listPanel.add(check);
             }
         }
-        dialog.revalidate();
-        dialog.repaint();
+        // A synchronous dialog layout can re-enter the RTL filter's text layout
+        // while its document is still notifying listeners.
+        listPanel.revalidate();
+        listPanel.repaint();
     }
 
     @Override
