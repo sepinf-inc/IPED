@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.function.Function;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -83,6 +84,12 @@ public class HtmlViewer extends AbstractViewer {
     WebView htmlViewer;
     WebEngine webEngine;
     boolean enableJavascript = false;
+
+    // Apply visual text decorations after matching. Restore the exact original
+    // text nodes before clearing hits or matching another phrase.
+    Function<WebEngine, Runnable> textDecorator;
+    private Runnable undoDecoration;
+
     FileHandler fileHandler = new FileHandler();
 
     protected volatile File tmpFile;
@@ -432,9 +439,16 @@ public class HtmlViewer extends AbstractViewer {
     protected void onContentWritten() {
     }
 
+    private void decorateText() {
+        if (textDecorator != null) {
+            undoDecoration = textDecorator.apply(webEngine);
+        }
+    }
+
     private void onDocumentLoaded() {
         try {
             Object exec = currExec = new Object();
+            undoDecoration = null;
             doc = webEngine.getDocument();
             isNavigableTree = false;
             if (doc != null) {
@@ -458,6 +472,7 @@ public class HtmlViewer extends AbstractViewer {
                     // most pages are done in this first slice
                     new Highlighter(doc, matcher, exec, () -> scrollToPosition()).run();
                 } else {
+                    decorateText();
                     scrollToPosition();
                 }
 
@@ -492,6 +507,10 @@ public class HtmlViewer extends AbstractViewer {
                         if (term != null && !term.isBlank()) {
                             highlightTerms.add(term.toLowerCase());
                         }
+                        if (undoDecoration != null) {
+                            undoDecoration.run();
+                            undoDecoration = null;
+                        }
                         clearNode(doc, exec);
                         if (doc != null && !highlightTerms.isEmpty()) {
                             new Highlighter(doc, new HighlightTermMatcher(highlightTerms), exec, () -> {
@@ -499,6 +518,7 @@ public class HtmlViewer extends AbstractViewer {
                                 updateHits(hitsUpdater);
                             }).run();
                         } else {
+                            decorateText();
                             updateHits(hitsUpdater);
                         }
                     } catch(Exception e) {
@@ -637,6 +657,7 @@ public class HtmlViewer extends AbstractViewer {
             try {
                 while (exec == currExec) {
                     if (visits.isEmpty()) {
+                        decorateText();
                         whenDone.run();
                         return;
                     }

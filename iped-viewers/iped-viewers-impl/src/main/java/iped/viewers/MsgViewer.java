@@ -72,6 +72,7 @@ public class MsgViewer extends HtmlViewer {
     public MsgViewer() {
         this.fileHandler = new AttachmentOpen();
         this.enableJavascript = true;
+        this.textDecorator = ArabicMailBody::decorate;
     }
 
     @Override

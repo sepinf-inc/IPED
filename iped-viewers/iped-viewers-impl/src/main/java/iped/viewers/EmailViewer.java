@@ -102,6 +102,7 @@ public class EmailViewer extends HtmlLinkViewer {
         super(attachSearcher);
         this.fileHandler = new AttachmentOpen();
         this.enableJavascript = true;
+        this.textDecorator = ArabicMailBody::decorate;
     }
 
     @Override
