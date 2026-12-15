@@ -100,7 +100,6 @@ public class EmailViewer extends HtmlLinkViewer {
 
     public EmailViewer(AttachmentSearcher attachSearcher) {
         super(attachSearcher);
-        enableMessageText();
         this.fileHandler = new AttachmentOpen();
         this.enableJavascript = true;
     }

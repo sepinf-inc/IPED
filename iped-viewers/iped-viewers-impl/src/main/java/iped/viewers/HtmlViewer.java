@@ -15,10 +15,6 @@ import java.util.Base64;
 import java.util.HashSet;
 import java.util.Set;
 
-import javax.swing.JScrollPane;
-import javax.swing.JTabbedPane;
-import javax.swing.SwingUtilities;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.w3c.dom.Document;
@@ -55,8 +51,6 @@ public class HtmlViewer extends AbstractViewer {
     private static Logger LOGGER = LoggerFactory.getLogger(HtmlViewer.class);
 
     private JFXPanel jfxPanel;
-    private JTabbedPane messageTabs;
-    private MessageTextPane messageText;
     private static int MAX_SIZE = 10000000;
 
     // larger files are read again from the temporary file instead of being kept in memory
@@ -160,53 +154,6 @@ public class HtmlViewer extends AbstractViewer {
         this.getPanel().add(jfxPanel);
     }
 
-    // Some JavaFX WebKit versions do not join Arabic letters. Keep HTML and
-    // attachment links intact and offer a selectable, natively shaped reading view.
-    protected final void enableMessageText() {
-        if (!UiUtil.isRightToLeft()) {
-            return;
-        }
-        messageText = new MessageTextPane();
-        messageTabs = new JTabbedPane();
-        messageTabs.addTab("HTML", jfxPanel);
-        messageTabs.addTab(Messages.getString("EmailViewer.MessageText"), new JScrollPane(messageText));
-        UiUtil.applyOrientation(messageTabs);
-        messageTabs.addChangeListener(e -> {
-            if (messageTabs.getSelectedIndex() == 1) {
-                Platform.runLater(this::updateMessageText);
-            } else {
-                messageText.setText("");
-            }
-        });
-        getPanel().add(messageTabs);
-    }
-
-    private void updateMessageText() {
-        Object token = currLoad;
-        if (webEngine.getDocument() != null) {
-            // Addresses, dates and links have their own directional markup in the HTML
-            // header. Only show the body in the plain text tab.
-            Object value = webEngine.executeScript("""
-                    (() => {
-                        const body = document.body;
-                        if (!body) return '';
-                        const text = body.innerText;
-                        const header = body.firstElementChild;
-                        if (header && header.matches('div.ipedtheme')) {
-                            const prefix = header.innerText.trimEnd();
-                            if (text.startsWith(prefix)) return text.slice(prefix.length).replace(/^\\n/, '');
-                        }
-                        return text;
-                    })()
-                    """);
-            SwingUtilities.invokeLater(() -> {
-                if (currLoad == token && messageTabs.getSelectedIndex() == 1 && value instanceof String body) {
-                    messageText.setMessage(body);
-                }
-            });
-        }
-    }
-
     @Override
     public void loadFile(final IStreamSource content, final Set<String> terms) {
         final Object loadToken = currLoad = new Object();
@@ -224,9 +171,6 @@ public class HtmlViewer extends AbstractViewer {
                 if (tmpFile != null) {
                     tmpFile.delete();
                     tmpFile = null;
-                }
-                if (messageTabs != null) {
-                    SwingUtilities.invokeLater(() -> messageTabs.setSelectedIndex(0));
                 }
                 webEngine.getLoadWorker().cancel();
                 webEngine.loadContent(UiUtil.getUIEmptyHtml());
@@ -462,13 +406,6 @@ public class HtmlViewer extends AbstractViewer {
             LOGGER.error("Error loading html", e);
         }
         closeContentWriter();
-        if (messageTabs != null) {
-            SwingUtilities.invokeLater(() -> {
-                if (loadToken == currLoad && messageTabs.getSelectedIndex() == 1) {
-                    Platform.runLater(this::updateMessageText);
-                }
-            });
-        }
         // the load state does not change to succeeded after writing the content
         onDocumentLoaded();
         onContentWritten();
