@@ -6,7 +6,7 @@ import java.util.Map.Entry;
 
 import javax.swing.JPanel;
 import javax.swing.JTable;
-import javax.swing.ListSelectionModel;
+import javax.swing.SwingUtilities;
 import javax.swing.event.ListSelectionEvent;
 import javax.swing.event.ListSelectionListener;
 import javax.swing.event.TableModelEvent;
@@ -15,7 +15,6 @@ import javax.swing.event.TableModelListener;
 import bibliothek.gui.dock.common.DefaultSingleCDockable;
 import iped.data.IItemId;
 import iped.geo.localization.Messages;
-import iped.search.IMultiSearchResult;
 import iped.viewers.api.GUIProvider;
 import iped.viewers.api.IMultiSearchResultProvider;
 import iped.viewers.api.ResultSetViewer;
@@ -82,6 +81,7 @@ public class MapViewer implements ResultSetViewer, TableModelListener, ListSelec
 
     boolean internaltableChanged = false;
     private TableModelEvent unprocessedChange;
+    private boolean selectionPending;
 
     @Override
     public void checkAll(boolean value) {
@@ -187,7 +187,7 @@ public class MapViewer implements ResultSetViewer, TableModelListener, ListSelec
         // update internal map item cursor with lead selection
         int resultTableLeadSelIdx = resultsTable.getSelectionModel().getLeadSelectionIndex();
         try {
-            if (resultTableLeadSelIdx != -1) {
+            if (resultTableLeadSelIdx >= 0 && resultTableLeadSelIdx < resultsTable.getRowCount() && resultsTable.isRowSelected(resultTableLeadSelIdx)) {
                 int rowModel = resultsTable.convertRowIndexToModel(resultTableLeadSelIdx);
                 IItemId item = resultsProvider.getResults().getItem(rowModel);
                 String gid = "marker_" + item.getSourceId() + "_" + item.getId();
@@ -200,42 +200,19 @@ public class MapViewer implements ResultSetViewer, TableModelListener, ListSelec
 
     @Override
     public void valueChanged(ListSelectionEvent e) {
-        if (e.getValueIsAdjusting() || resultsTable.getRowSorter() == null || desabilitaTemp)
+        if (e.getValueIsAdjusting() || resultsTable.getRowSorter() == null || desabilitaTemp || selectionPending) {
             return;
-
-        Runnable run = new Runnable() {
-            @Override
-            public void run() {
-                IMultiSearchResult results = resultsProvider.getResults();
-                if (results.getLength() == 0) {
-                    mapaPanel.browserCanvas.clearSelection();
-                } else {
-                    HashMap<String, Boolean> selecoes = new HashMap<String, Boolean>();
-                    ListSelectionModel lsm = (ListSelectionModel) e.getSource();
-                    for (int i = e.getFirstIndex(); i <= e.getLastIndex(); i++) {
-                        boolean selected = lsm.isSelectedIndex(i);
-
-                        try {
-                            int rowModel = resultsTable.convertRowIndexToModel(i);
-
-                            IItemId item = results.getItem(rowModel);
-                            mapaPanel.addSelection(selecoes, item);
-                        } catch (Exception e) {
-                            e.printStackTrace();
-                        }
-                    }
-                    mapaPanel.browserCanvas.sendSelection(selecoes);
-                }
-
-                updateMapLeadCursor();
-
-                if (dockable.isShowing()) {
-                    mapaPanel.browserCanvas.update();
-                }
+        }
+        // Filtering or sorting may replace the entire table before the map loads.
+        // Read the current selection on the Swing thread, not the old event indices.
+        selectionPending = true;
+        mapaPanel.runAfterLoad(() -> SwingUtilities.invokeLater(() -> {
+            selectionPending = false;
+            mapaPanel.syncSelectedItems();
+            if (dockable != null && dockable.isShowing()) {
+                mapaPanel.browserCanvas.update();
             }
-        };
-
-        mapaPanel.runAfterLoad(run);
+        }));
     }
 
     @Override

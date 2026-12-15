@@ -93,6 +93,7 @@ import iped.app.timelinegraph.popups.LegendItemPopupMenu;
 import iped.app.timelinegraph.swingworkers.CheckWorker;
 import iped.app.timelinegraph.swingworkers.HighlightWorker;
 import iped.app.ui.App;
+import iped.app.ui.Messages;
 import iped.app.ui.columns.ColumnsManager;
 import iped.app.ui.themes.ThemeManager;
 import iped.data.IItemId;
@@ -102,6 +103,7 @@ import iped.exception.ParseException;
 import iped.exception.QueryNodeException;
 import iped.properties.BasicProps;
 import iped.utils.IconUtil;
+import iped.utils.UiUtil;
 import iped.viewers.api.GUIProvider;
 import iped.viewers.api.IFilter;
 import iped.viewers.api.IMultiSearchResultProvider;
@@ -294,6 +296,7 @@ public class IpedChartsPanel extends JPanel implements ResultSetViewer, TableMod
         legendList.setVisibleRowCount(-1);
         legendList.setLayoutOrientation(JList.HORIZONTAL_WRAP);
         legendList.setCellRenderer(new LegendCellRenderer());
+        UiUtil.applyOrientation(listScroller);
         chartPanel.setPreferredSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
         listScroller.setPreferredSize(new Dimension(Integer.MAX_VALUE, 80));
         legendList.addMouseListener(new MouseAdapter() {
@@ -407,7 +410,7 @@ public class IpedChartsPanel extends JPanel implements ResultSetViewer, TableMod
                     result.put(category, ipedTimelineDatasetManager.getBestDataset(timePeriodClass, category));
                 }
             } else {
-                result.put("Items", ipedTimelineDatasetManager.getBestDataset(timePeriodClass, null));
+                result.put(Messages.getString("TimeLineGraph.Items"), ipedTimelineDatasetManager.getBestDataset(timePeriodClass, null));
             }
             return result;
         } catch (Exception e) {
@@ -613,7 +616,7 @@ public class IpedChartsPanel extends JPanel implements ResultSetViewer, TableMod
 
     @Override
     public String getTitle() {
-        return "Timeline";
+        return Messages.getString("TimeLineGraph.Title");
     }
 
     @Override

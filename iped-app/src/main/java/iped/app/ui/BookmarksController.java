@@ -28,7 +28,7 @@ public class BookmarksController implements IBookmarksController {
 
     private static void setupFileChooser() {
         if (fileChooser == null) {
-            fileChooser = new JFileChooser();
+            fileChooser = new AppFileChooser();
             fileChooser.setCurrentDirectory(App.get().appCase.getCaseDir());
             fileChooser.setFileFilter(new SearchStateFilter());
             fileChooser.setFileSelectionMode(JFileChooser.FILES_ONLY);

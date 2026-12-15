@@ -1,7 +1,9 @@
 package iped.engine.search;
 
 import java.io.IOException;
+import java.text.DecimalFormat;
 import java.text.NumberFormat;
+import java.text.ParsePosition;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -23,6 +25,7 @@ import org.apache.lucene.index.FieldInfo;
 import org.apache.lucene.index.FieldInfos;
 import org.apache.lucene.index.IndexOptions;
 import org.apache.lucene.index.Term;
+import org.apache.lucene.index.Terms;
 import org.apache.lucene.index.TermsEnum;
 import org.apache.lucene.queryparser.flexible.core.processors.QueryNodeProcessor;
 import org.apache.lucene.queryparser.flexible.core.processors.QueryNodeProcessorPipeline;
@@ -220,7 +223,7 @@ public class QueryBuilder {
                 if (query instanceof MultiTermQuery) {
                     MultiTermQuery mtq = (MultiTermQuery) query;
                     try {
-                        TermsEnum terms = mtq.getTermsEnum(ipedCase.getLeafReader().terms(mtq.getField()));
+                        TermsEnum terms = mtq.getTermsEnum(Terms.getTerms(ipedCase.getLeafReader(), mtq.getField()));
                         int maxTerms = IndexSearcher.getMaxClauseCount();
                         BytesRef br;
                         while (termSet.size() < maxTerms && (br = terms.next()) != null) {
@@ -572,6 +575,25 @@ public class QueryBuilder {
         return q;
     }
 
+    // Some locales include a bidi control before the minus sign. Accept both the
+    // localized form and the plain '-' used in typed ranges and DefaultFilters.txt.
+    static NumberFormat queryNumberFormat() {
+        NumberFormat format = LocalizedFormat.getNumberInstance();
+        if (!(format instanceof DecimalFormat decimal) || !decimal.getNegativePrefix().matches("[\\u200e\\u200f\\u061c]+-")) {
+            return format;
+        }
+        DecimalFormat asciiMinus = (DecimalFormat) decimal.clone();
+        asciiMinus.setNegativePrefix("-");
+        return new DecimalFormat(decimal.toPattern(), decimal.getDecimalFormatSymbols()) {
+            private static final long serialVersionUID = 1L;
+
+            @Override
+            public Number parse(String text, ParsePosition position) {
+                return text.startsWith("-", position.getIndex()) ? asciiMinus.parse(text, position) : super.parse(text, position);
+            }
+        };
+    }
+
     private HashMap<String, PointsConfig> getPointsConfigMap() {
 
         synchronized (lock) {
@@ -582,7 +604,7 @@ public class QueryBuilder {
 
         HashMap<String, PointsConfig> pointsConfigMap = new HashMap<>();
 
-        NumberFormat nf = LocalizedFormat.getNumberInstance();
+        NumberFormat nf = queryNumberFormat();
         PointsConfig configLong = new PointsConfig(nf, Long.class);
         PointsConfig configInt = new PointsConfig(nf, Integer.class);
         PointsConfig configFloat = new PointsConfig(nf, Float.class);

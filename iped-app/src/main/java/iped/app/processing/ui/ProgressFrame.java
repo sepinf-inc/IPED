@@ -82,6 +82,7 @@ public class ProgressFrame extends JFrame implements PropertyChangeListener, Act
     private static final long serialVersionUID = -1130342847618772236L;
     private JProgressBar progressBar;
     private JButton pause, openApp;
+    private final boolean rtl = UiUtil.isRightToLeft();
     private JLabel tasks, itens, stats, parsers;
     private int prevVolume;
     private boolean discoverEnded;
@@ -401,6 +402,9 @@ public class ProgressFrame extends JFrame implements PropertyChangeListener, Act
     }
 
     private String getParserTimes() {
+        if (workers == null || workers.length == 0) {
+            return "";
+        }
         ParsingTask.copyTimesPerParser(timesPerParser);
         if (timesPerParser.isEmpty())
             return "";
@@ -580,7 +584,11 @@ public class ProgressFrame extends JFrame implements PropertyChangeListener, Act
         String titleTextColor = "#FFFFFF";
         String disabledColor = "#BBBBBB";
 
+        // Swing's BasicHTML requires the exact <html> prefix to recognize a label as HTML.
         sb.append("<html><head><style> ");
+        if (rtl) {
+            sb.append("td { text-align: right; } ");
+        }
         sb.append("td { ");
         sb.append("border-bottom: 1px solid ").append(borderColor).append("; ");
         sb.append("border-right: 1px solid ").append(borderColor).append("; ");
@@ -618,7 +626,7 @@ public class ProgressFrame extends JFrame implements PropertyChangeListener, Act
         sb.append("background-color: ").append(cellColor).append("; ");
         sb.append("color: ").append(disabledColor).append("; ");
         sb.append("} ");
-        sb.append("</style></head><body>");
+        sb.append(rtl ? "</style></head><body dir=\"rtl\">" : "</style></head><body>");
         sb.append("<table>");
     }
 
@@ -670,16 +678,19 @@ public class ProgressFrame extends JFrame implements PropertyChangeListener, Act
     }
 
     private void addCell(StringBuilder sb, Object content, Align align) {
-        sb.append("<td");
-        if (align == Align.CENTER)
-            sb.append(" class=c");
-        else if (align == Align.RIGHT)
-            sb.append(" class=r");
-        sb.append(">").append(content).append("</td>");
+        String cellClass = align == Align.CENTER ? " class=c" : align == Align.RIGHT ? " class=r" : "";
+        if (rtl) {
+            // Swing's HTML table view keeps column order LTR even inside an RTL body.
+            int firstCell = sb.lastIndexOf("<tr") + 3;
+            int rowStart = sb.indexOf(">", firstCell) + 1;
+            sb.insert(rowStart, "<td" + cellClass + ">" + content + "</td>");
+        } else {
+            sb.append("<td").append(cellClass).append(">").append(content).append("</td>");
+        }
     }
 
     private void finishTable(StringBuilder sb) {
-        sb.append("</body></table></html>");
+        sb.append("</table></body></html>");
     }
 
     @Override

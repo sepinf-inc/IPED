@@ -3,6 +3,7 @@ package iped.app.timelinegraph.dialog;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.ComponentOrientation;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.GridBagConstraints;
@@ -82,7 +83,7 @@ public class IntervalDefinitionDialog {
             for (int i = 0; i < comps.length; i++) {
                 footer1.remove(comps[i]);
             }
-            UiUtil.applyOrientation(dialog);
+            orientDialog();
             dialog.setVisible(true);
         }
     };
@@ -204,7 +205,7 @@ public class IntervalDefinitionDialog {
             createDateLine(d, definedFilters.size());
             definedFilters.add(d);
 
-            UiUtil.applyOrientation(dialog);
+            orientDialog();
             dialog.setVisible(true);
         }
     };
@@ -350,8 +351,7 @@ public class IntervalDefinitionDialog {
 
         definedFilters = ipedChartPanel.getDefinedFilters();
 
-        add.setText("Adicionar");
-        exit.setText("Sair");
+        add.setText(Messages.getString("IntervalDefinitionDialog.Add"));
         exit.setAction(exitAction);
 
         Box footer = Box.createVerticalBox();
@@ -367,7 +367,7 @@ public class IntervalDefinitionDialog {
         JPanel panelAdd = new JPanel();
         panelAdd.setLayout(new BorderLayout());
         JPanel panelSubAdd = new JPanel();
-        panelSubAdd.setLayout(new BoxLayout(panelSubAdd, BoxLayout.X_AXIS));
+        panelSubAdd.setLayout(new BoxLayout(panelSubAdd, BoxLayout.LINE_AXIS));
         // c.gridy=count;
         // c.gridx=2;
         add.setMaximumSize(new Dimension(100, 20));
@@ -391,9 +391,20 @@ public class IntervalDefinitionDialog {
         dialog.getContentPane().add(panel);
     }
 
+    private void orientDialog() {
+        if (UiUtil.isRightToLeft()) {
+            UiUtil.applyOrientation(dialog);
+            for (var field : footer1.getComponents()) {
+                if (field instanceof JFormattedTextField || field instanceof JDateChooser) {
+                    field.applyComponentOrientation(ComponentOrientation.LEFT_TO_RIGHT);
+                }
+            }
+        }
+    }
+
     public void setVisible() {
         dialog.setModal(true);
-        UiUtil.applyOrientation(dialog);
+        orientDialog();
         dialog.setVisible(true);
     }
 }

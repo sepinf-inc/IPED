@@ -511,6 +511,14 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
         }
 
         if (UiUtil.isRightToLeft()) {
+            // Swing falls back to English when it has no bundle for this locale.
+            UIManager.put("OptionPane.yesButtonText", Messages.getString("Yes"));
+            UIManager.put("OptionPane.noButtonText", Messages.getString("No"));
+            UIManager.put("OptionPane.okButtonText", Messages.getString("Ok"));
+            UIManager.put("OptionPane.cancelButtonText", Messages.getString("Cancel"));
+            for (String key : Messages.getKeys("FileChooser.")) {
+                UIManager.put(key, Messages.get(key));
+            }
             // Dialogs inherit the owner's orientation. Docks and viewers are configured separately.
             setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
         }
@@ -1462,76 +1470,31 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
         boolean rtl = UiUtil.isRightToLeft();
         createAllDockables();
 
-        tableTabDock.setLocation(verticalLayout ? CLocation.base().normalNorth(0.7) : CLocation.base().normalNorth(0.5));
-        tableTabDock.setVisible(true);
+        List<DefaultSingleCDockable> results = new ArrayList<>(Arrays.asList(tableTabDock, galleryTabDock));
+        results.addAll(rsTabDock);
+        results.add(graphDock);
+        placeTabs(CLocation.base().normalNorth(verticalLayout ? 0.7 : 0.5), results);
 
-        galleryTabDock.setLocationsAside(tableTabDock);
-        galleryTabDock.setVisible(true);
-
-        CDockable prevDock = galleryTabDock;
-        for (Iterator<DefaultSingleCDockable> iterator = rsTabDock.iterator(); iterator.hasNext();) {
-            DefaultSingleCDockable tabDock = iterator.next();
-            tabDock.setLocationsAside(prevDock);
-            tabDock.setVisible(true);
-            prevDock = tabDock;
+        CLocation hitsLocation = CLocation.base().normalSouth(0.3);
+        if (!verticalLayout) {
+            hitsLocation = rtl ? CLocation.base().normalSouth(0.5).east(0.4) : CLocation.base().normalSouth(0.5).west(0.4);
         }
-
-        if (graphDock != null) {
-            graphDock.setLocationsAside(prevDock);
-            graphDock.setVisible(true);
-        }
-
-        if (verticalLayout) {
-            hitsDock.setLocation(CLocation.base().normalSouth(0.3));
-        } else {
-            hitsDock.setLocation(rtl ? CLocation.base().normalSouth(0.5).east(0.4) : CLocation.base().normalSouth(0.5).west(0.4));
-        }
-        hitsDock.setVisible(true);
-
-        subitemDock.setLocationsAside(hitsDock);
-        subitemDock.setVisible(true);
-
-        parentDock.setLocationsAside(subitemDock);
-        parentDock.setVisible(true);
-
-        duplicateDock.setLocationsAside(parentDock);
-        duplicateDock.setVisible(true);
-
-        referencesDock.setLocationsAside(duplicateDock);
-        referencesDock.setVisible(true);
-
-        referencedByDock.setLocationsAside(referencesDock);
-        referencedByDock.setVisible(true);
+        placeTabs(hitsLocation, Arrays.asList(hitsDock, subitemDock, parentDock, duplicateDock, referencesDock, referencedByDock));
 
         if (!verticalLayout)
             adjustViewerLayout();
 
-        categoriesTabDock.setLocation((rtl ? CLocation.base().normalEast(0.20) : CLocation.base().normalWest(0.20)).north(0.5));
-        categoriesTabDock.setVisible(true);
-
-        if (evidenceTabDock != null) {
-            evidenceTabDock.setLocationsAside(categoriesTabDock);
-            evidenceTabDock.setVisible(true);
-        }
-
-        if (filtersTabDock != null) {
-            filtersTabDock.setLocationsAside(evidenceTabDock);
-            filtersTabDock.setVisible(true);
-        }
-
-        bookmarksTabDock.setLocation((rtl ? CLocation.base().normalEast(0.20) : CLocation.base().normalWest(0.20)).south(0.5));
-        bookmarksTabDock.setVisible(true);
-
-        metadataTabDock.setLocationsAside(bookmarksTabDock);
-        metadataTabDock.setVisible(true);
-
-        aiFiltersTabDock.setLocationsAside(metadataTabDock);
-        aiFiltersTabDock.setVisible(true);
+        var navigation = rtl ? CLocation.base().normalEast(0.20) : CLocation.base().normalWest(0.20);
+        placeTabs(navigation.north(0.5), Arrays.asList(categoriesTabDock, evidenceTabDock, filtersTabDock));
+        placeTabs(navigation.south(0.5), Arrays.asList(bookmarksTabDock, metadataTabDock, aiFiltersTabDock));
 
         if (verticalLayout)
             adjustViewerLayout();
 
         selectDockableTab(viewerDocks.get(viewerDocks.size() - 1));
+        if (rtl) {
+            selectDockableTab(hitsDock);
+        }
         selectDockableTab(categoriesTabDock);
         selectDockableTab(bookmarksTabDock);
         selectDockableTab(tableTabDock);
@@ -1543,19 +1506,30 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
             setGalleryColCount(GalleryModel.defaultColCount);
     }
 
-    private void adjustViewerLayout() {
-        DefaultSingleCDockable prevDock = viewerDocks.get(0);
-        if (UiUtil.isRightToLeft()) {
-            prevDock.setLocation(verticalLayout ? CLocation.base().normalWest(0.35) : CLocation.base().normalSouth(0.5).west(0.6));
-        } else {
-            prevDock.setLocation(verticalLayout ? CLocation.base().normalEast(0.35) : CLocation.base().normalSouth(0.5).east(0.6));
-        }
-        prevDock.setVisible(true);
-        for (int i = 1; i < viewerDocks.size(); i++) {
-            DefaultSingleCDockable dock = viewerDocks.get(i);
-            dock.setLocationsAside(prevDock);
+    // DockingFrames adds tabs on the right regardless of Swing's component orientation.
+    // Only change the initial placement, keeping the viewer list and saved layouts in logical order.
+    private void placeTabs(CLocation location, List<DefaultSingleCDockable> tabs) {
+        DefaultSingleCDockable previous = null;
+        for (DefaultSingleCDockable dock : UiUtil.isRightToLeft() ? tabs.reversed() : tabs) {
+            if (dock == null) {
+                continue;
+            }
+            if (previous == null) {
+                dock.setLocation(location);
+            } else {
+                dock.setLocationsAside(previous);
+            }
             dock.setVisible(true);
-            prevDock = dock;
+            previous = dock;
+        }
+    }
+
+    private void adjustViewerLayout() {
+        boolean rtl = UiUtil.isRightToLeft();
+        if (verticalLayout) {
+            placeTabs(rtl ? CLocation.base().normalWest(0.35) : CLocation.base().normalEast(0.35), viewerDocks);
+        } else {
+            placeTabs(rtl ? CLocation.base().normalSouth(0.5).west(0.6) : CLocation.base().normalSouth(0.5).east(0.6), viewerDocks);
         }
     }
 

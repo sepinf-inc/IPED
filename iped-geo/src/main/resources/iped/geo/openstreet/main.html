@@ -3,9 +3,11 @@
 
 		<meta http-equiv="Content-type" content="text/html; charset=utf-8">
 
-		<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
-   integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
-   crossorigin=""/>
+        <style>
+            {{leafletcss}}
+            [dir="rtl"] #td_barra input[id^="btn"] { transform: scaleX(-1); }
+            [dir="rtl"] #td_barra #btnNext, [dir="rtl"] #td_barra #btnLast { transform: none !important; }
+        </style>
 
 		<!-- Leaflet 1.9.4 sets "mix-blend-mode: plus-lighter" in tile images, a workaround for Chromium.
 		     The JavaFX WebView does not render it properly: tiles are painted in just part of the map. -->
@@ -13,16 +15,12 @@
 			.leaflet-container img.leaflet-tile { mix-blend-mode: normal; }
 		</style>
 
-		<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
-   integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
-   crossorigin=""></script>
-   
-        {{googlemaps_scripts}}   
-
-		<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css" crossorigin=""></script>
-		<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css" crossorigin=""></script>
-		<script>
-		{{markerclusterjs}}
+        <script>
+        {{leafletjs}}
+        </script>
+        {{googlemaps_scripts}}
+        <script>
+        {{markerclusterjs}}
 		</script>
         <script>
         {{leafletgeometryutil}}
@@ -267,9 +265,9 @@ function blobToString(b) {
     </head>
     
     <body onload="initialize();">
-       <table style="height:100%;width:100%"><tr>
+       <table dir="{{direction}}" style="height:100%;width:100%"><tr>
        <td width="*">
-  			<div id="map_canvas" style="width:100%;height:100%;"></div>
+			<div dir="ltr" id="map_canvas" style="width:100%;height:100%;"></div>
   		</td>
     <td width="50px" id="td_barra">
     {{toolbar}}

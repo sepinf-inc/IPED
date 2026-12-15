@@ -82,7 +82,7 @@ public class SearchLinksDialog extends JDialog {
         JPanel containerPanel = new JPanel();
         containerPanel.setBorder(BorderFactory.createTitledBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10),
                 Messages.get("GraphAnalysis.Datasources")));
-        containerPanel.setLayout(new BoxLayout(containerPanel, BoxLayout.X_AXIS));
+        containerPanel.setLayout(new BoxLayout(containerPanel, BoxLayout.LINE_AXIS));
         containerPanel.add(createOriginPanel());
         containerPanel.add(createDestinyPanel());
 
@@ -187,7 +187,7 @@ public class SearchLinksDialog extends JDialog {
         exportButton.setText(Messages.get("GraphAnalysis.Search"));
 
         JPanel buttonsPanel = new JPanel();
-        buttonsPanel.setLayout(new BoxLayout(buttonsPanel, BoxLayout.X_AXIS));
+        buttonsPanel.setLayout(new BoxLayout(buttonsPanel, BoxLayout.LINE_AXIS));
         buttonsPanel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
         buttonsPanel.add(Box.createHorizontalGlue());
         buttonsPanel.add(cancelButton);

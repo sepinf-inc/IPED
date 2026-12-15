@@ -37,6 +37,7 @@ import iped.utils.JFXPanelErrorFilter;
 import iped.utils.LocalizedFormat;
 import iped.utils.SimpleHTMLEncoder;
 import iped.utils.UiUtil;
+import iped.utils.WebViewText;
 import iped.viewers.api.AbstractViewer;
 import iped.viewers.localization.Messages;
 import javafx.application.Platform;
@@ -364,7 +365,7 @@ public abstract class MetadataViewer extends AbstractViewer {
 
             sb.append(valueCell);
             if (UiUtil.isRightToLeft() && (BasicProps.NAME.equals(key) || BasicProps.PATH.equals(key)) && val.length() < minLenToCollapse) {
-                sb.append(HtmlLabel.render(UiUtil.formatFileName(val), SimpleHTMLEncoder.htmlEncode(val)));
+                sb.append(WebViewText.render(UiUtil.formatFileName(val), SimpleHTMLEncoder.htmlEncode(val)));
             } else {
                 appendCollapsibleString(sb, val);
             }

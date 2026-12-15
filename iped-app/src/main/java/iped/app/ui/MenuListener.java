@@ -95,7 +95,7 @@ public class MenuListener implements ActionListener {
         checkBookMarkList = new JCheckBox(Messages.getString("MenuListener.CheckAddKeywordsAsSingleBookmark"));
         checkBookMarkWords = new JCheckBox(Messages.getString("MenuListener.CheckAddKeywordsAsMultipleBookmarks"));
 
-        fileChooserImportKeywords = new JFileChooser();
+        fileChooserImportKeywords = new AppFileChooser();
         defaultFilter = fileChooserImportKeywords.getFileFilter();
         File moduleDir = App.get().appCase.getAtomicSourceBySourceId(0).getModuleDir();
         fileChooserImportKeywords.setCurrentDirectory(moduleDir.getParentFile());

@@ -66,7 +66,7 @@ public class ExportLinksDialog extends JDialog {
         setMinimumSize(new Dimension(350, 300));
 
         JPanel containerPanel = new JPanel();
-        containerPanel.setLayout(new BoxLayout(containerPanel, BoxLayout.X_AXIS));
+        containerPanel.setLayout(new BoxLayout(containerPanel, BoxLayout.LINE_AXIS));
         containerPanel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
         containerPanel.add(createOriginPanel());
         containerPanel.add(createDistancePanel());
@@ -142,7 +142,7 @@ public class ExportLinksDialog extends JDialog {
         exportButton.setText(Messages.get("GraphAnalysis.Export"));
 
         JPanel buttonsPanel = new JPanel();
-        buttonsPanel.setLayout(new BoxLayout(buttonsPanel, BoxLayout.X_AXIS));
+        buttonsPanel.setLayout(new BoxLayout(buttonsPanel, BoxLayout.LINE_AXIS));
         buttonsPanel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
         buttonsPanel.add(Box.createHorizontalGlue());
         buttonsPanel.add(cancelButton);

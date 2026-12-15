@@ -70,6 +70,7 @@ public class MsgViewer extends HtmlViewer {
     private File tmpFile = null;
 
     public MsgViewer() {
+        enableMessageText();
         this.fileHandler = new AttachmentOpen();
         this.enableJavascript = true;
     }

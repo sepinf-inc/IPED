@@ -148,7 +148,7 @@ public class ReportInfoDialog extends JDialog implements ActionListener {
     public void actionPerformed(ActionEvent e) {
 
         if (e.getSource() == infoButton) {
-            JFileChooser fileChooser = new JFileChooser();
+            JFileChooser fileChooser = new AppFileChooser();
             fileChooser.setCurrentDirectory(App.get().appCase.getCaseDir());
             fileChooser.setFileSelectionMode(JFileChooser.FILES_ONLY);
             fileChooser.setFileFilter(new InfoFileFilter());

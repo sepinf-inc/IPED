@@ -244,7 +244,7 @@ public class ReportDialog implements ActionListener, TableModelListener {
     public void actionPerformed(ActionEvent e) {
 
         if (e.getSource() == outButton) {
-            JFileChooser fileChooser = new JFileChooser();
+            JFileChooser fileChooser = new AppFileChooser();
             fileChooser.setCurrentDirectory(App.get().appCase.getCaseDir());
             fileChooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
             if (fileChooser.showOpenDialog(App.get()) == JFileChooser.APPROVE_OPTION)
@@ -260,7 +260,7 @@ public class ReportDialog implements ActionListener, TableModelListener {
         }
 
         if (e.getSource() == keywordsButton) {
-            JFileChooser fileChooser = new JFileChooser();
+            JFileChooser fileChooser = new AppFileChooser();
             fileChooser.setCurrentDirectory(App.get().appCase.getCaseDir());
             fileChooser.setFileSelectionMode(JFileChooser.FILES_ONLY);
             if (fileChooser.showOpenDialog(App.get()) == JFileChooser.APPROVE_OPTION)

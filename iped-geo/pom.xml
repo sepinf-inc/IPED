@@ -25,6 +25,19 @@
     </repositories>
 
     <dependencies>
+        <!-- The map must be able to display case markers without a connection to a CDN. -->
+        <dependency>
+            <groupId>org.webjars</groupId>
+            <artifactId>leaflet</artifactId>
+            <version>1.9.4</version>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.webjars</groupId>
+            <artifactId>leaflet-markercluster</artifactId>
+            <version>1.4.1</version>
+            <scope>runtime</scope>
+        </dependency>
         <dependency>
             <groupId>iped</groupId>
             <artifactId>iped-api</artifactId>

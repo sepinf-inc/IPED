@@ -48,6 +48,7 @@ import org.neo4j.graphdb.QueryExecutionException;
 import org.neo4j.graphdb.Relationship;
 
 import iped.app.ui.App;
+import iped.app.ui.AppFileChooser;
 import iped.app.ui.Messages;
 import iped.engine.graph.FreeQueryListener;
 import iped.engine.graph.GraphService;
@@ -104,10 +105,10 @@ public class AdvancedSearchDialog extends JDialog {
         if (UiUtil.isRightToLeft()) {
             queryTextArea.setComponentOrientation(ComponentOrientation.LEFT_TO_RIGHT);
         }
+        pack();
         if (app != null) {
             setLocationRelativeTo(App.get());
         }
-        pack();
 
         setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
         getRootPane().registerKeyboardAction(new CloseDialogAction(this), KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0),
@@ -164,7 +165,7 @@ public class AdvancedSearchDialog extends JDialog {
         exportButton.setText(Messages.getString("GraphAnalysis.Export"));
 
         JPanel buttonsPanel = new JPanel();
-        buttonsPanel.setLayout(new BoxLayout(buttonsPanel, BoxLayout.X_AXIS));
+        buttonsPanel.setLayout(new BoxLayout(buttonsPanel, BoxLayout.LINE_AXIS));
         buttonsPanel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
         buttonsPanel.add(Box.createHorizontalGlue());
         buttonsPanel.add(cancelButton);
@@ -180,7 +181,7 @@ public class AdvancedSearchDialog extends JDialog {
         addButton.setText(Messages.getString("GraphAnalysis.AddToAnalysis"));
 
         JPanel buttonsPanel = new JPanel();
-        buttonsPanel.setLayout(new BoxLayout(buttonsPanel, BoxLayout.X_AXIS));
+        buttonsPanel.setLayout(new BoxLayout(buttonsPanel, BoxLayout.LINE_AXIS));
         buttonsPanel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
         buttonsPanel.add(Box.createHorizontalGlue());
 
@@ -232,7 +233,7 @@ public class AdvancedSearchDialog extends JDialog {
 
         @Override
         public void actionPerformed(ActionEvent e) {
-            JFileChooser fileChooser = new JFileChooser();
+            JFileChooser fileChooser = new AppFileChooser();
             int option = fileChooser.showSaveDialog(App.get());
             if (option == JFileChooser.APPROVE_OPTION) {
                 File output = fileChooser.getSelectedFile();
