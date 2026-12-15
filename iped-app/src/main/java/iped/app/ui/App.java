@@ -846,7 +846,7 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
         dialogBar.getContentPane().add(progressBar);
 
         // Configure each dock's content, including tabs that are not currently showing.
-        // Do not mirror the rendered evidence, hexadecimal offsets, maps or time axes.
+        // Viewers and charts handle their own content and coordinate systems.
         UiUtil.applyOrientation(topPanel, categoriesPanel, aiFiltersPanel, bookmarksPanel, filtersPanel, metadataPanel,
                 resultsScroll, galleryScroll, hitsScroll, subItemScroll, parentItemScroll, duplicatesScroll,
                 referencesScroll, referencedByScroll);

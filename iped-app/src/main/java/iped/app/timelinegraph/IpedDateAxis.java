@@ -503,17 +503,18 @@ public class IpedDateAxis extends DateAxis implements MouseResponsiveChartEntity
             // uses the constraint rules applied
             double java2dlower = valueToJava2D(range.getLowerBound(), ipedChartsPanel.getChartPanel().getScreenDataArea(), RectangleEdge.BOTTOM);
             double java2dupper = valueToJava2D(range.getUpperBound(), ipedChartsPanel.getChartPanel().getScreenDataArea(), RectangleEdge.BOTTOM);
-            double barsize = ((java2dupper - java2dlower) / (range.getUpperBound() - range.getLowerBound())) * ChartTimePeriodConstraint.getTimePeriodUnit(ipedChartsPanel.getTimePeriodClass());// size in pixels
+            double pixelWidth = Math.abs(java2dupper - java2dlower);
+            double barsize = (pixelWidth / rangeSize) * ChartTimePeriodConstraint.getTimePeriodUnit(ipedChartsPanel.getTimePeriodClass());// size in pixels
 
             if (c != null) {
                 if (curRangeSize < rangeSize && (rangeSize > c.maxZoomoutRangeSize || barsize <= c.minBarSizeInPixels)) {
                     result = false;
                 }
-                if (curRangeSize > rangeSize && (rangeSize < c.minZoominRangeSize || barsize >= ((java2dupper - java2dlower) / 3))) {
+                if (curRangeSize > rangeSize && (rangeSize < c.minZoominRangeSize || barsize >= (pixelWidth / 3))) {
                     result = false;
                 }
             } else {
-                if (curRangeSize > rangeSize && barsize >= ((java2dupper - java2dlower) / 3)) {
+                if (curRangeSize > rangeSize && barsize >= (pixelWidth / 3)) {
                     result = false;
                 }
             }
