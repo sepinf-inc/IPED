@@ -368,9 +368,7 @@ public class IntervalDefinitionDialog {
         panelAdd.setLayout(new BorderLayout());
         JPanel panelSubAdd = new JPanel();
         panelSubAdd.setLayout(new BoxLayout(panelSubAdd, BoxLayout.LINE_AXIS));
-        // c.gridy=count;
-        // c.gridx=2;
-        add.setMaximumSize(new Dimension(100, 20));
+        add.setMaximumSize(new Dimension(100, add.getPreferredSize().height));
         panelSubAdd.add(add, BorderLayout.CENTER);
         panelAdd.add(panelSubAdd, BorderLayout.NORTH);
 
