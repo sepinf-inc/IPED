@@ -115,6 +115,11 @@ import bibliothek.gui.dock.common.event.CDockableLocationEvent;
 import bibliothek.gui.dock.common.event.CDockableLocationListener;
 import bibliothek.gui.dock.common.intern.CDockable;
 import bibliothek.gui.dock.common.theme.ThemeMap;
+import bibliothek.gui.dock.station.stack.tab.DefaultMenuLineLayoutFactory;
+import bibliothek.gui.dock.station.stack.tab.MenuLineLayout;
+import bibliothek.gui.dock.station.stack.tab.MenuLineLayoutOrder;
+import bibliothek.gui.dock.station.stack.tab.MenuLineLayoutOrder.Item;
+import bibliothek.gui.dock.station.stack.tab.TabPane;
 import bibliothek.gui.dock.station.stack.tab.layouting.TabPlacement;
 import bibliothek.gui.dock.themes.basic.action.BasicButtonHandler;
 import bibliothek.gui.dock.themes.basic.action.BasicSelectableHandler;
@@ -794,6 +799,22 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
         });
 
         dockingControl.putProperty(StackDockStation.TAB_PLACEMENT, TabPlacement.TOP_OF_DOCKABLE);
+        if (UiUtil.isRightToLeft()) {
+            // DockingFrames positions tab strips independently of Swing's component orientation.
+            MenuLineLayout layout = new MenuLineLayout();
+            layout.setFactory(new DefaultMenuLineLayoutFactory() {
+                @Override
+                public MenuLineLayoutOrder createOrder(MenuLineLayout layout, TabPane pane) {
+                    MenuLineLayoutOrder order = new MenuLineLayoutOrder(Item.INFO, Item.MENU, Item.TABS);
+                    // Mirror the default strip, keeping actions on the left and overflow next to the tabs.
+                    order.setConstraints(Item.INFO, 1, 0, 0);
+                    order.setConstraints(Item.MENU, 1, 1, 0);
+                    order.setConstraints(Item.TABS, 0, 1, 0);
+                    return order;
+                }
+            });
+            dockingControl.putProperty(TabPane.LAYOUT_MANAGER, layout);
+        }
         this.getContentPane().add(dockingControl.getContentArea(), BorderLayout.CENTER);
         defaultColor = dockingControl.getController().getColors().get(ColorMap.COLOR_KEY_TAB_BACKGROUND);
         defaultFocusedColor = dockingControl.getController().getColors().get(ColorMap.COLOR_KEY_TAB_BACKGROUND_FOCUSED);
