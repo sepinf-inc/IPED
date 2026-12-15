@@ -11,6 +11,7 @@ import javax.swing.SwingUtilities;
 import iped.data.IMultiBookmarks;
 import iped.engine.data.Bookmarks;
 import iped.utils.LocalizedFormat;
+import iped.utils.UiUtil;
 import iped.viewers.bookmarks.IBookmarksController;
 
 public class BookmarksController implements IBookmarksController {
@@ -96,9 +97,11 @@ public class BookmarksController implements IBookmarksController {
         SwingUtilities.invokeLater(new Runnable() {
             @Override
             public void run() {
-                App.get().checkBox.setText(LocalizedFormat.format(App.get().appCase.getMultiBookmarks().getTotalChecked()) + " / " //$NON-NLS-1$
-                        + LocalizedFormat.format(App.get().appCase.getTotalItems()));
-                App.get().checkBox.setSelected(App.get().appCase.getMultiBookmarks().getTotalChecked() > 0);
+                int checked = App.get().appCase.getMultiBookmarks().getTotalChecked();
+                String counts = LocalizedFormat.format(checked) + " / " + LocalizedFormat.format(App.get().appCase.getTotalItems()); //$NON-NLS-1$
+                // Embed the pair in RTL so the checked count is on the right without reversing digits.
+                App.get().checkBox.setText(UiUtil.isRightToLeft() ? "\u202b" + counts + "\u202c" : counts);
+                App.get().checkBox.setSelected(checked > 0);
                 App.get().bookmarksListener.updateModelAndSelection();
                 App.get().repaintAllTableViews();
                 BookmarksManager.updateCounters();
