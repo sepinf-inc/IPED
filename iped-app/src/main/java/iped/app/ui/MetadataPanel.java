@@ -5,6 +5,7 @@ import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
+import java.awt.Point;
 import java.awt.Toolkit;
 import java.awt.datatransfer.StringSelection;
 import java.awt.event.ActionEvent;
@@ -29,6 +30,7 @@ import javax.swing.JList;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JSlider;
+import javax.swing.JViewport;
 import javax.swing.SwingUtilities;
 import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
@@ -86,7 +88,7 @@ public class MetadataPanel extends JPanel implements ActionListener, ListSelecti
     private volatile static LeafReader reader;
 
     JList<ValueCount> list = new JList<ValueCount>();
-    JScrollPane scrollList = new JScrollPane(list);
+    JScrollPane scrollList = createValueScrollPane(list);
     JSlider sort = new JSlider(JSlider.HORIZONTAL, 0, 1, 0);
     private final JLabel labelScale = new JLabel(Messages.getString("MetadataPanel.Scale")); //$NON-NLS-1$
     JComboBox<String> groups;
@@ -108,6 +110,37 @@ public class MetadataPanel extends JPanel implements ActionListener, ListSelecti
     private MetadataSearch ms = new MetadataSearch();
 
     private static final long serialVersionUID = 1L;
+
+    static JScrollPane createValueScrollPane(JList<ValueCount> values) {
+        // Keep both dimensions fixed: Swing would otherwise measure up to millions of rows.
+        values.setFixedCellWidth(2000);
+        values.setFixedCellHeight(18);
+        JScrollPane scroll = new JScrollPane();
+        JViewport viewport = new JViewport() {
+            private boolean alignResults = true;
+
+            {
+                values.addPropertyChangeListener("model", e -> alignResults = true);
+            }
+
+            @Override
+            public void doLayout() {
+                super.doLayout();
+                // The list may receive data before its dock is visible. Align only once
+                // per result set so subsequent layouts preserve manual scrolling.
+                if (alignResults && !values.getComponentOrientation().isLeftToRight()
+                        && getWidth() > 0 && values.getModel().getSize() > 0) {
+                    alignResults = false;
+                    Point position = getViewPosition();
+                    position.x = Math.max(0, values.getWidth() - getExtentSize().width);
+                    setViewPosition(position);
+                }
+            }
+        };
+        scroll.setViewport(viewport);
+        viewport.setView(values);
+        return scroll;
+    }
 
     public MetadataPanel() {
         super(new BorderLayout());
@@ -153,8 +186,6 @@ public class MetadataPanel extends JPanel implements ActionListener, ListSelecti
                 return super.getListCellRendererComponent(list, value, index, selected, focus);
             }
         });
-        list.setFixedCellHeight(18);
-        list.setFixedCellWidth(2000);
         list.addListSelectionListener(this);
 
         JPanel left = new JPanel(new GridLayout(3, 1, 1, 1));
