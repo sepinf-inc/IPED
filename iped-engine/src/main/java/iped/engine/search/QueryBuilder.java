@@ -218,7 +218,7 @@ public class QueryBuilder {
                         termSet.addAll(terms);
                     }
                 }
-                if (query instanceof MultiTermQuery) {
+                if (query instanceof MultiTermQuery && !matchesAnyTerm((MultiTermQuery) query)) {
                     MultiTermQuery mtq = (MultiTermQuery) query;
                     try {
                         TermsEnum terms = mtq.getTermsEnum(ipedCase.getLeafReader().terms(mtq.getField()));
@@ -242,6 +242,20 @@ public class QueryBuilder {
         }
         return result;
 
+    }
+
+    /**
+     * Tells if the query is like "field:*", which only finds the items that have the
+     * field: all of its terms would be highlighted.
+     */
+    private static boolean matchesAnyTerm(MultiTermQuery query) {
+        if (query instanceof PrefixQuery) {
+            return ((PrefixQuery) query).getPrefix().text().isEmpty();
+        }
+        if (query instanceof WildcardQuery) {
+            return ((WildcardQuery) query).getTerm().text().matches("\\*+");
+        }
+        return false;
     }
 
     private Term getNonLocalizedTerm(Term term) {
