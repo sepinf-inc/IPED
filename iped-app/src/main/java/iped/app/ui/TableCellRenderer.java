@@ -36,6 +36,7 @@ import iped.data.IItemId;
 import iped.data.IMultiBookmarks;
 import iped.engine.task.index.IndexItem;
 import iped.localization.LocalizedProperties;
+import iped.utils.Messages;
 
 public class TableCellRenderer extends DefaultTableCellRenderer {
 
@@ -47,12 +48,19 @@ public class TableCellRenderer extends DefaultTableCellRenderer {
     public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column) {
 
         setComponentOrientation(table.getComponentOrientation());
-        super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
 
         int idx = table.convertRowIndexToModel(row);
         int col = table.convertColumnIndexToModel(column);
         TableModel model = table.getModel();
         String colName = model.getColumnName(col);
+
+        if (model instanceof ResultTableModel results && col >= ResultTableModel.fixedCols.length
+                && value instanceof String text && ("true".equalsIgnoreCase(text) || "false".equalsIgnoreCase(text) || text.contains(" | "))
+                && IndexItem.isBoolean(results.getColumnFieldName(col))) {
+            value = localizeBooleans(text);
+        }
+
+        super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
 
         Icon icon = null;
         String toopTip = null;
@@ -107,6 +115,29 @@ public class TableCellRenderer extends DefaultTableCellRenderer {
         setToolTipText(toopTip);
 
         return this;
+    }
+
+    private static String localizeBooleans(String text) {
+        if (!text.contains(" | ")) {
+            return localizeBoolean(text);
+        }
+        // ResultTableModel appends an ellipsis after the tenth value.
+        String suffix = text.endsWith(" ...") ? " ..." : "";
+        String[] values = text.substring(0, text.length() - suffix.length()).split(" \\| ", -1);
+        for (int i = 0; i < values.length; i++) {
+            values[i] = localizeBoolean(values[i]);
+        }
+        return String.join(" | ", values) + suffix;
+    }
+
+    private static String localizeBoolean(String value) {
+        if ("true".equalsIgnoreCase(value)) {
+            return Messages.getString("Boolean.True");
+        }
+        if ("false".equalsIgnoreCase(value)) {
+            return Messages.getString("Boolean.False");
+        }
+        return value;
     }
 
     @Override

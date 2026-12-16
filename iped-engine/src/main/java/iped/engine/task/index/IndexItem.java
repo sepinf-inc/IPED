@@ -133,6 +133,10 @@ public class IndexItem extends BasicProps {
 
     private static Map<String, SeekableInputStreamFactory> inputStreamFactories = new HashMap<>();
 
+    private static final Set<String> BOOLEAN_FIELDS = Set.of(BasicProps.DELETED, BasicProps.ISDIR, BasicProps.ISROOT,
+            BasicProps.HASCHILD, BasicProps.CARVED, BasicProps.SUBITEM, BasicProps.TIMEOUT, BasicProps.TREENODE,
+            HAS_PREVIEW);
+
     private static Map<String, Class<?>> typesMap = MetadataUtil.getMetadataTypes();
 
     private static FieldType storedTokenizedNoNormsField = new FieldType();
@@ -211,6 +215,10 @@ public class IndexItem extends BasicProps {
 
     public static boolean isDouble(String field) {
         return Double.class.equals(typesMap.get(field));
+    }
+
+    public static boolean isBoolean(String field) {
+        return BOOLEAN_FIELDS.contains(field) || MetadataUtil.isBooleanField(field);
     }
 
     public static boolean isNumeric(String field) {
