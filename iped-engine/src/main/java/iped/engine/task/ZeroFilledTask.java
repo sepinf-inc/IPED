@@ -13,6 +13,8 @@ import iped.configuration.Configurable;
 import iped.data.IItem;
 import iped.engine.config.ConfigurationManager;
 import iped.engine.config.EnableTaskProperty;
+import iped.engine.config.ParsingTaskConfig;
+import iped.engine.task.carver.CarverTaskConfig;
 import iped.io.SeekableInputStream;
 import iped.properties.ExtraProperties;
 import iped.properties.MediaTypes;
@@ -30,7 +32,8 @@ import iped.properties.MediaTypes;
  *
  * HashTask reads the whole content anyway and leaves the result here. The other
  * items (hashing disabled, big unallocated chunks, fragments...) are read until
- * the first non-zero byte.
+ * the first non-zero byte, if the following tasks would read them anyway (see
+ * MAX_LEN_NOT_READ_ANYWAY).
  */
 public class ZeroFilledTask extends AbstractTask {
 
@@ -56,6 +59,14 @@ public class ZeroFilledTask extends AbstractTask {
      */
     private static final long MIN_LEN_TO_PROBE = 64L << 20;
 
+    /**
+     * If neither the strings of unknown files are extracted nor carving is
+     * enabled (e.g. triage profile), a big zero-filled item that HashTask did
+     * not read would be read here only to save tasks that would read little of
+     * it: then only items up to this size are read.
+     */
+    static final long MAX_LEN_NOT_READ_ANYWAY = 16L << 20;
+
     private static final byte[] ZEROS = new byte[PROBE_LEN];
 
     private static final AtomicLong zeroFilledItems = new AtomicLong();
@@ -65,6 +76,7 @@ public class ZeroFilledTask extends AbstractTask {
     private static final AtomicBoolean logged = new AtomicBoolean();
 
     private boolean enabled;
+    private long maxLenToScan = Long.MAX_VALUE;
     private byte[] buf;
 
     /**
@@ -98,6 +110,11 @@ public class ZeroFilledTask extends AbstractTask {
     @Override
     public void init(ConfigurationManager configurationManager) throws Exception {
         enabled = configurationManager.getEnableTaskProperty(ENABLE_PARAM);
+        ParsingTaskConfig parsingConfig = configurationManager.findObject(ParsingTaskConfig.class);
+        CarverTaskConfig carverConfig = configurationManager.findObject(CarverTaskConfig.class);
+        boolean readAnyway = (parsingConfig != null && parsingConfig.isEnabled() && parsingConfig.isParseUnknownFiles())
+                || (carverConfig != null && carverConfig.isEnabled());
+        maxLenToScan = readAnyway ? Long.MAX_VALUE : MAX_LEN_NOT_READ_ANYWAY;
     }
 
     @Override
@@ -135,7 +152,7 @@ public class ZeroFilledTask extends AbstractTask {
 
     private boolean isToScan(IItem item) {
         Long len = item.getLength();
-        return len != null && len > 0 && !item.isDir() && !item.isRoot()
+        return len != null && len > 0 && len <= maxLenToScan && !item.isDir() && !item.isRoot()
                 && (caseData == null || !caseData.isIpedReport())
                 && (item.getInputStreamFactory() == null || !item.getInputStreamFactory().returnsEmptyInputStream())
                 && item.getExtraAttribute(IgnoreHardLinkTask.IGNORE_HARDLINK_ATTR) == null

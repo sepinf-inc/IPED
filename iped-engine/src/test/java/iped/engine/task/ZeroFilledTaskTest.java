@@ -6,15 +6,27 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.io.IOException;
+import java.lang.reflect.Field;
+import java.nio.file.Path;
+import java.util.Collections;
+import java.util.List;
+import java.util.function.Predicate;
 
 import org.apache.commons.compress.utils.SeekableInMemoryByteChannel;
 import org.junit.Test;
 
+import iped.configuration.Configurable;
+import iped.configuration.IConfigurationDirectory;
+import iped.engine.config.AbstractTaskConfig;
+import iped.engine.config.ConfigurationManager;
+import iped.engine.config.EnableTaskProperty;
+import iped.engine.config.ParsingTaskConfig;
 import iped.engine.data.Item;
 import iped.io.SeekableInputStream;
 import iped.properties.ExtraProperties;
 import iped.properties.MediaTypes;
 import iped.utils.SeekableFileInputStream;
+import iped.utils.UTF8Properties;
 
 public class ZeroFilledTaskTest {
 
@@ -155,6 +167,87 @@ public class ZeroFilledTaskTest {
         notZero.setTempAttribute(ZeroFilledTask.ZERO_SCAN_RESULT, false);
         assertFalse(ZeroFilledTask.isZeroFilled(process(notZero)));
         assertEquals(0, notZero.opened);
+    }
+
+    private static void resetConfigurationManager() throws Exception {
+        Field singletonField = ConfigurationManager.class.getDeclaredField("singleton");
+        singletonField.setAccessible(true);
+        singletonField.set(null, null);
+    }
+
+    private static ZeroFilledTask initTask(boolean parsing, boolean parseUnknownFiles) throws Exception {
+        resetConfigurationManager();
+        IConfigurationDirectory dummyDir = new IConfigurationDirectory() {
+            @Override
+            public void addPath(Path path) {
+            }
+
+            @Override
+            public List<Path> getResourceLookupFolders() {
+                return Collections.emptyList();
+            }
+
+            @Override
+            public List<Path> lookUpResource(Predicate<Path> predicate) {
+                return Collections.emptyList();
+            }
+
+            @Override
+            public List<Path> lookUpResource(Configurable<?> configurable) {
+                return Collections.emptyList();
+            }
+        };
+        ConfigurationManager cm = ConfigurationManager.createInstance(dummyDir);
+        EnableTaskProperty enable = new EnableTaskProperty(ZeroFilledTask.ENABLE_PARAM);
+        enable.setEnabled(true);
+        cm.addObject(enable);
+
+        ParsingTaskConfig parsingConfig = new ParsingTaskConfig();
+        UTF8Properties props = new UTF8Properties();
+        props.setProperty("parseUnknownFiles", String.valueOf(parseUnknownFiles));
+        // "auto" would need OCRConfig
+        props.setProperty(ParsingTaskConfig.NUM_EXTERNAL_PARSERS, "2");
+        parsingConfig.processProperties(props);
+        Field enabledPropField = AbstractTaskConfig.class.getDeclaredField("enabledProp");
+        enabledPropField.setAccessible(true);
+        EnableTaskProperty parsingEnabled = new EnableTaskProperty(parsingConfig.getTaskEnableProperty());
+        parsingEnabled.setEnabled(parsing);
+        enabledPropField.set(parsingConfig, parsingEnabled);
+        cm.addObject(parsingConfig);
+
+        ZeroFilledTask task = new ZeroFilledTask();
+        task.init(cm);
+        return task;
+    }
+
+    @Test
+    public void testBigItemsNotReadIfNothingReadsThem() throws Exception {
+        try {
+            int max = (int) ZeroFilledTask.MAX_LEN_NOT_READ_ANYWAY;
+
+            // like triage: unknown files are not parsed and carving is off
+            ZeroFilledTask triage = initTask(true, false);
+            assertTrue(triage.isEnabled());
+            TestItem small = new TestItem(new byte[max]);
+            triage.process(small);
+            assertTrue(ZeroFilledTask.isZeroFilled(small));
+            TestItem big = new TestItem(new byte[max + 1]);
+            triage.process(big);
+            assertFalse(ZeroFilledTask.isZeroFilled(big));
+            assertEquals(0, big.opened);
+
+            // flagged anyway if HashTask read it
+            big.setTempAttribute(ZeroFilledTask.ZERO_SCAN_RESULT, true);
+            triage.process(big);
+            assertTrue(ZeroFilledTask.isZeroFilled(big));
+
+            // strings of unknown files extracted: the whole content is read anyway
+            TestItem big2 = new TestItem(new byte[max + 1]);
+            initTask(true, true).process(big2);
+            assertTrue(ZeroFilledTask.isZeroFilled(big2));
+        } finally {
+            resetConfigurationManager();
+        }
     }
 
     @Test
