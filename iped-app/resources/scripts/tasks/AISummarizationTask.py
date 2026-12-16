@@ -103,6 +103,22 @@ def _parse_list_prop(raw: Optional[str]) -> List[str]:
     return [p.strip() for p in raw.split(sep) if p.strip()]
 
 
+def _parse_score(value: Any, attr_name: str, item_name: str) -> int:
+    """
+    Convert an answer returned by the remote service to an integer score.
+    Invalid values (None, non-numeric text, NaN, etc.) are logged and mapped to 0,
+    the same default used for missing answers.
+    """
+    try:
+        return int(float(value))
+    except (TypeError, ValueError, OverflowError):
+        logger.warn(
+            f"[AISummarizationTask]: Warning - Invalid score '{value}' for "
+            f"'{attr_name}' in {item_name}; using 0."
+        )
+        return 0
+
+
 
 #--------------------------------------------------------
 # Helper functions for the remote service error handling
@@ -697,7 +713,7 @@ class AISummarizationTask:
                 # For each question index, append its answer to the corresponding attribute array
                 for q_idx, attr_name in enumerate(self.questionAttributes):
                     if q_idx < len(answers):
-                        per_attr_answers[attr_name].append(int(answers[q_idx]))
+                        per_attr_answers[attr_name].append(_parse_score(answers[q_idx], attr_name, item.getName()))
                     else:
                         # No answer for this question in this chunk → default "0"
                         per_attr_answers[attr_name].append(0)
