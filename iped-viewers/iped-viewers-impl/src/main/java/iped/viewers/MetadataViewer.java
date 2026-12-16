@@ -22,6 +22,7 @@ import javax.swing.UIManager;
 
 import org.apache.commons.codec.binary.Hex;
 import org.apache.tika.metadata.Metadata;
+import org.apache.tika.metadata.Property;
 import org.apache.tika.mime.MediaType;
 
 import iped.data.IItemReader;
@@ -261,7 +262,9 @@ public abstract class MetadataViewer extends AbstractViewer {
             sb.append(HtmlLabel.render(LocalizedProperties.getLocalizedField(meta)));
             sb.append("</td>").append(valueCell); //$NON-NLS-1$
             String val = null;
-            if (!metadata.isMultiValued(meta)) {
+            if (isBooleanField(meta)) {
+                val = formatBooleanValues(metadata.getValues(meta));
+            } else if (!metadata.isMultiValued(meta)) {
                 val = metadata.get(meta);
                 if (isNumeric(meta)) {
                     val = df.format(Double.valueOf(val));
@@ -357,11 +360,11 @@ public abstract class MetadataViewer extends AbstractViewer {
             if (value instanceof Collection) {
                 ArrayList<Object> formattedVals = new ArrayList<>();
                 for (Object v : (Collection<?>) value) {
-                    formattedVals.add(format(v));
+                    formattedVals.add(format(key, v));
                 }
                 val = formattedVals.toString();
             } else {
-                val = format(value);
+                val = format(key, value);
             }
 
             sb.append(valueCell);
@@ -393,7 +396,38 @@ public abstract class MetadataViewer extends AbstractViewer {
         return date == null ? null : dateFormat.format(date);
     }
 
-    private String format(Object value) {
+    private static boolean isBooleanField(String key) {
+        Class<?> type = MetadataUtil.getMetadataTypes().get(key);
+        Property property = Property.get(key);
+        return type == Boolean.class || type == boolean.class
+                || (property != null && property.getValueType() == Property.ValueType.BOOLEAN);
+    }
+
+    private static String formatBooleanValues(String[] values) {
+        if (values.length == 1) {
+            return formatBoolean(values[0]);
+        }
+        ArrayList<String> formatted = new ArrayList<>(values.length);
+        for (String value : values) {
+            formatted.add(formatBoolean(value));
+        }
+        return formatted.toString();
+    }
+
+    private static String formatBoolean(String value) {
+        if ("true".equalsIgnoreCase(value)) {
+            return Messages.getString("MetadataViewer.True");
+        }
+        if ("false".equalsIgnoreCase(value)) {
+            return Messages.getString("MetadataViewer.False");
+        }
+        return value;
+    }
+
+    private String format(String key, Object value) {
+        if (value instanceof Boolean || (value instanceof String && isBooleanField(key))) {
+            return formatBoolean(value.toString());
+        }
         if (value instanceof Number) {
             return df.format(Double.valueOf(((Number) value).doubleValue()));
         } else if (value instanceof byte[]) {
