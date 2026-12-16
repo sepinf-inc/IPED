@@ -1,5 +1,6 @@
 package iped.viewers;
 
+import java.awt.Component;
 import java.awt.Desktop;
 import java.awt.GridLayout;
 import java.io.ByteArrayOutputStream;
@@ -136,6 +137,11 @@ public class HtmlViewer extends AbstractViewer {
 
     protected int getMaxHtmlSize() {
         return MAX_SIZE;
+    }
+
+    /** The component that shows the WebView, added to the panel of this viewer. */
+    protected Component getWebViewComponent() {
+        return jfxPanel;
     }
 
     @Override

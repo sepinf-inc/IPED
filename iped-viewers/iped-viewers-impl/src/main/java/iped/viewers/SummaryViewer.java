@@ -1,6 +1,8 @@
 package iped.viewers;
 
 import java.awt.Color;
+import java.awt.Component;
+import java.awt.Dimension;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -13,6 +15,7 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import javax.swing.JPanel;
 import javax.swing.UIManager;
 
 import org.w3c.dom.Document;
@@ -25,6 +28,10 @@ import iped.utils.SimpleHTMLEncoder;
 import iped.utils.UiUtil;
 import iped.viewers.api.MessageNavigator;
 import iped.viewers.localization.Messages;
+import iped.viewers.search.CenterTopLayoutManager;
+import iped.viewers.search.HitsUpdater;
+import iped.viewers.search.SearchEvent;
+import iped.viewers.search.SearchPanel;
 import javafx.beans.value.ChangeListener;
 import javafx.beans.value.ObservableValue;
 import javafx.concurrent.Worker;
@@ -54,10 +61,12 @@ public class SummaryViewer extends HtmlViewer {
             new AnalysisLevel(150, "Analysis.Low"),
             new AnalysisLevel(Integer.MIN_VALUE, "Analysis.Very Low"));
     private MessageNavigator messageNavigator;
+    private final SearchPanel searchPanel = new SearchPanel();
 
     public SummaryViewer() {
         enableJavascript = true;
         fileHandler = new SummaryViewerFileHandler();
+        addSearchPanel();
         javafx.application.Platform.runLater(() -> {
             // The JS bridge must be reattached at multiple WebEngine stages because
             // the summary is written into the loaded document, which is less predictable
@@ -86,6 +95,37 @@ public class SummaryViewer extends HtmlViewer {
                 }
             });
         });
+    }
+
+    /**
+     * Adds above the WebView the same panel used by MultiViewer to search for a term
+     * in the viewer, shown by the "search in viewer" button of the viewer tab.
+     */
+    private void addSearchPanel() {
+        JPanel panel = getPanel();
+        Component webView = getWebViewComponent();
+        panel.remove(webView);
+        panel.setLayout(new CenterTopLayoutManager());
+        searchPanel.setPreferredSize(new Dimension(240, 28));
+        searchPanel.setVisible(false);
+        panel.add(searchPanel, CenterTopLayoutManager.TOP);
+        panel.add(webView, CenterTopLayoutManager.CENTER);
+
+        HitsUpdater hitsUpdater = (currHit, totHits) -> searchPanel.setHits(currHit, totHits);
+        searchPanel.addSearchListener(e -> {
+            if (e.getType() == SearchEvent.termChange) {
+                searchInViewer(searchPanel.getText(), hitsUpdater);
+            } else if (e.getType() == SearchEvent.nextHit) {
+                scrollToNextHit(true, true, hitsUpdater);
+            } else if (e.getType() == SearchEvent.prevHit) {
+                scrollToNextHit(false, true, hitsUpdater);
+            }
+        });
+    }
+
+    /** Shows or hides the panel to search for a term in the viewer. */
+    public void searchInViewer() {
+        searchPanel.setVisible(!searchPanel.isVisible());
     }
 
     @Override
@@ -253,6 +293,8 @@ public class SummaryViewer extends HtmlViewer {
     @Override
     public void loadFile(final IStreamSource content, String contentType, final Set<String> terms) {
         this.highlightTerms = terms;
+        // as MultiViewer, hide the search panel when another item is loaded
+        searchPanel.setVisible(false);
 
         javafx.application.Platform.runLater(() -> {
             if (!(content instanceof IItemReader) || !hasSummary(content)) {
