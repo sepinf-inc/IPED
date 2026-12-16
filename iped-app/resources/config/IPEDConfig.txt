@@ -55,6 +55,11 @@ exportFileProps = true
 # Processes file signatures.
 processFileSignatures = true
 
+# Detects files whose content is made of zero bytes only, like cloud placeholders (OneDrive files on demand),
+# wiped files or deleted files trimmed by SSDs. They get the property "zeroFilled" and, unless their type comes
+# from the data source, the type "application/x-zero-filled". Their content is not parsed, carved or indexed.
+enableZeroFilledDetection = true
+
 # Enables parsing of file contents. It's necessary for several functions like
 # container expansion, detection of encrypted content, metadata indexing, preview generation, etc.
 enableFileParsing = true

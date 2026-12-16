@@ -718,6 +718,10 @@
     <mime-type type="application/x-unallocated">
     </mime-type>
 
+    <!-- content made of zero bytes only, set by ZeroFilledTask (no signature on purpose) -->
+    <mime-type type="application/x-zero-filled">
+    </mime-type>
+
     <mime-type type="application/xhtml+xml">
         <sub-class-of type="text/html"/>
         <magic priority="45">

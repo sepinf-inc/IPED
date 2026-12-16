@@ -14,6 +14,7 @@ enableQRCode = false
 ignoreDuplicates = false
 exportFileProps = false
 processFileSignatures = false
+enableZeroFilledDetection = false
 enableFileParsing = false
 expandContainers = false
 processEmbeddedDisks = false
