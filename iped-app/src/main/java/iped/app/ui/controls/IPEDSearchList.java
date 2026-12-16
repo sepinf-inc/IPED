@@ -160,7 +160,12 @@ public class IPEDSearchList<E> extends JPanel {
         model = new TableModel(data);
         table = new JTable(model);
         if (UiUtil.isRightToLeft()) {
-            DefaultTableCellRenderer renderer = new DefaultTableCellRenderer();
+            DefaultTableCellRenderer renderer = new DefaultTableCellRenderer() {
+                @Override
+                protected void setValue(Object value) {
+                    super.setValue(value instanceof ValueCount group ? group.getDisplayText(false) : value);
+                }
+            };
             UiUtil.applyOrientation(renderer);
             table.setDefaultRenderer(ValueCount.class, renderer);
         }
