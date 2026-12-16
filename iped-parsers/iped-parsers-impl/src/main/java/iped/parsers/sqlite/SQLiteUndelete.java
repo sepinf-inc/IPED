@@ -80,6 +80,9 @@ public class SQLiteUndelete {
         // recover only deleted records
         job.recoverOnlyDeletedRecords = recoverOnlyDeletedRecords;
         job.collectInternalRows = false;
+        // records of other tables are dropped as soon as they are found, saving memory
+        // (an empty set means all tables)
+        job.setTablesOfInterest(tablesToRecover);
         result = new HashMap<>();
 
         
