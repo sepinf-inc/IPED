@@ -1,6 +1,7 @@
 package iped.app.ui;
 
 import java.awt.BorderLayout;
+import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
@@ -21,6 +22,7 @@ import java.util.concurrent.Future;
 import java.util.stream.Collectors;
 
 import javax.swing.Box;
+import javax.swing.DefaultListCellRenderer;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JList;
@@ -142,6 +144,15 @@ public class MetadataPanel extends JPanel implements ActionListener, ListSelecti
         reset.setPreferredSize(new Dimension(22, 20));
         reset.addActionListener(this);
 
+        list.setCellRenderer(new DefaultListCellRenderer() {
+            @Override
+            public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean selected, boolean focus) {
+                if (value instanceof ValueCount group) {
+                    value = group.getDisplayText(list.getComponentOrientation().isLeftToRight());
+                }
+                return super.getListCellRendererComponent(list, value, index, selected, focus);
+            }
+        });
         list.setFixedCellHeight(18);
         list.setFixedCellWidth(2000);
         list.addListSelectionListener(this);

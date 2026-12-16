@@ -36,6 +36,15 @@ public class ValueCount {
         return lo != null && lo.isBooleanField ? BooleanLocalization.localize(value) : value;
     }
 
+    public String getDisplayText(boolean leftToRight) {
+        if (leftToRight) {
+            return toString();
+        }
+        // Use the Arabic Letter Mark to trigger bidi layout in Swing even for ASCII-only rows.
+        // Isolate the value and count to keep the parentheses together.
+        return "\u061C\u2068" + displayValue(getVal()) + "\u2069 \u2066(" + LocalizedFormat.format(count) + ")\u2069";
+    }
+
     public boolean matchesFilter(String lowerCaseFilter) {
         String value = getVal();
         return value != null && (value.toLowerCase().contains(lowerCaseFilter)
