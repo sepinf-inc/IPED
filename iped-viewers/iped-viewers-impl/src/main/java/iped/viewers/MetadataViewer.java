@@ -221,6 +221,7 @@ public abstract class MetadataViewer extends AbstractViewer {
         sb.append("width:170px; border: 1px solid ").append(borderColor).append("; text-align:start;} td.s2 {font-size:10pt; "); //$NON-NLS-1$ //$NON-NLS-2$
         sb.append("background-color:").append(UiUtil.getHexRGB(color3)).append("; "); //$NON-NLS-1$ //$NON-NLS-2$
         sb.append("border: 1px solid ").append(borderColor).append("; word-break: break-all; word-wrap: break-word; text-align:start;}\n"); //$NON-NLS-1$ //$NON-NLS-2$
+        sb.append("html[dir=rtl] td.s2 {text-align:right;}\n"); //$NON-NLS-1$
         sb.append("textarea {readonly: readonly; height: 60px; width: 100%; resize: none;}\n"); //$NON-NLS-1$
         sb.append("*:focus {outline: none;}\n"); //$NON-NLS-1$
         sb.append("</style></head>\n"); //$NON-NLS-1$
