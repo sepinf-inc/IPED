@@ -22,7 +22,6 @@ import javax.swing.UIManager;
 
 import org.apache.commons.codec.binary.Hex;
 import org.apache.tika.metadata.Metadata;
-import org.apache.tika.metadata.Property;
 import org.apache.tika.mime.MediaType;
 
 import iped.data.IItemReader;
@@ -262,7 +261,7 @@ public abstract class MetadataViewer extends AbstractViewer {
             sb.append(HtmlLabel.render(LocalizedProperties.getLocalizedField(meta)));
             sb.append("</td>").append(valueCell); //$NON-NLS-1$
             String val = null;
-            if (isBooleanField(meta)) {
+            if (MetadataUtil.isBooleanField(meta)) {
                 val = formatBooleanValues(metadata.getValues(meta));
             } else if (!metadata.isMultiValued(meta)) {
                 val = metadata.get(meta);
@@ -396,13 +395,6 @@ public abstract class MetadataViewer extends AbstractViewer {
         return date == null ? null : dateFormat.format(date);
     }
 
-    private static boolean isBooleanField(String key) {
-        Class<?> type = MetadataUtil.getMetadataTypes().get(key);
-        Property property = Property.get(key);
-        return type == Boolean.class || type == boolean.class
-                || (property != null && property.getValueType() == Property.ValueType.BOOLEAN);
-    }
-
     private static String formatBooleanValues(String[] values) {
         if (values.length == 1) {
             return formatBoolean(values[0]);
@@ -416,16 +408,16 @@ public abstract class MetadataViewer extends AbstractViewer {
 
     private static String formatBoolean(String value) {
         if ("true".equalsIgnoreCase(value)) {
-            return Messages.getString("MetadataViewer.True");
+            return iped.utils.Messages.getString("Boolean.True");
         }
         if ("false".equalsIgnoreCase(value)) {
-            return Messages.getString("MetadataViewer.False");
+            return iped.utils.Messages.getString("Boolean.False");
         }
         return value;
     }
 
     private String format(String key, Object value) {
-        if (value instanceof Boolean || (value instanceof String && isBooleanField(key))) {
+        if (value instanceof Boolean || (value instanceof String && MetadataUtil.isBooleanField(key))) {
             return formatBoolean(value.toString());
         }
         if (value instanceof Number) {

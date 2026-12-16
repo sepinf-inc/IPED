@@ -73,12 +73,18 @@ import iped.engine.task.index.IndexItem;
 import iped.exception.ParseException;
 import iped.exception.QueryNodeException;
 import iped.localization.LocalizedProperties;
+import iped.parsers.util.MetadataUtil;
 import iped.properties.BasicProps;
 import iped.utils.LocalizedFormat;
+import iped.utils.Messages;
 
 public class QueryBuilder {
 
     private static Logger logger = LoggerFactory.getLogger(QueryBuilder.class);
+
+    private static final Set<String> BOOLEAN_FIELDS = Set.of(BasicProps.DELETED, BasicProps.ISDIR, BasicProps.ISROOT,
+            BasicProps.HASCHILD, BasicProps.CARVED, BasicProps.SUBITEM, BasicProps.TIMEOUT, BasicProps.TREENODE,
+            IndexItem.HAS_PREVIEW);
 
     private static Analyzer spaceAnalyzer = new WhitespaceAnalyzer();
 
@@ -249,6 +255,12 @@ public class QueryBuilder {
         String value = term.text();
         if (BasicProps.CATEGORY.equals(field)) {
             value = getNonLocalizedCategory(value).toLowerCase();
+        } else if (BOOLEAN_FIELDS.contains(field) || MetadataUtil.isBooleanField(field)) {
+            if (value.equals(Messages.getString("Boolean.True"))) {
+                value = Boolean.TRUE.toString();
+            } else if (value.equals(Messages.getString("Boolean.False"))) {
+                value = Boolean.FALSE.toString();
+            }
         }
         return new Term(field, value);
     }
