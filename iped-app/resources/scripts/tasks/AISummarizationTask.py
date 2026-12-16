@@ -669,13 +669,21 @@ class AISummarizationTask:
 
             # --- summaries ---
             summary = entry.get("summary")
-            if isinstance(summary, str) and summary.strip():
-                chunk_summaries.append(summary)
-                # Keep chunk ids aligned with the summaries, even when an id is missing.
-                chunk_id = entry.get("chunk_id")
-                chunk_ids.append(
-                    chunk_id if isinstance(chunk_id, str) and chunk_id.strip() else ""
+            if not isinstance(summary, str) or not summary.strip():
+                # Skip the whole chunk (including its answers), so the analysis
+                # arrays stay aligned with the summaries shown by SummaryViewer.
+                logger.warn(
+                    f"[AISummarizationTask]: Warning - Result entry {idx} for "
+                    f"{item.getName()} has no summary; skipping."
                 )
+                continue
+
+            chunk_summaries.append(summary)
+            # Keep chunk ids aligned with the summaries, even when an id is missing.
+            chunk_id = entry.get("chunk_id")
+            chunk_ids.append(
+                chunk_id if isinstance(chunk_id, str) and chunk_id.strip() else ""
+            )
 
             # --- answers per question / attribute ---
             if per_attr_answers:
