@@ -12,7 +12,6 @@ import org.apache.lucene.document.Document;
 import org.apache.lucene.queryparser.flexible.standard.QueryParserUtil;
 import org.apache.lucene.queryparser.flexible.standard.parser.EscapeQuerySyntaxImpl;
 import org.apache.lucene.queryparser.flexible.standard.parser.ParseException;
-import org.apache.lucene.search.IndexSearcher;
 import org.apache.lucene.index.StoredFields;
 import org.apache.lucene.search.Query;
 
@@ -53,8 +52,8 @@ public class AIFiltersLoader {
     private static void expandWildcards(SimpleFilterNode root) {
         for (int i = 0; i < root.getChildren().size(); i++) {
             SimpleFilterNode node = root.getChildren().get(i);
-            String prop = node.getProperty().trim();
-            if (prop.endsWith("*")) {
+            String prop = node.getProperty();
+            if (prop != null && (prop = prop.trim()).endsWith("*")) {
                 root.getChildren().remove(i);
                 String[] fields = LoadIndexFields.getFields(App.get().appCase.getAtomicSources());
                 prop = prop.substring(0, prop.length() - 1);
