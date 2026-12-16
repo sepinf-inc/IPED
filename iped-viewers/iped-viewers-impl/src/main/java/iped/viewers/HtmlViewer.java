@@ -14,6 +14,8 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -36,6 +38,7 @@ import iped.viewers.util.WebViewContentLoader;
 import iped.viewers.util.WebViewContentLoader.ContentWriter;
 import iped.viewers.util.WebViewFontFallback;
 import javafx.application.Platform;
+import javafx.animation.AnimationTimer;
 import javafx.beans.value.ChangeListener;
 import javafx.beans.value.ObservableValue;
 import javafx.concurrent.Worker;
@@ -93,6 +96,7 @@ public class HtmlViewer extends AbstractViewer {
     // html being written into that document, in slices of time
     private ContentWriter contentWriter;
     private volatile String fileName;
+    private volatile IStreamSource loadedSource;
     protected Set<String> highlightTerms;
     private volatile boolean scrollToPositionDone = false;
 
@@ -102,6 +106,7 @@ public class HtmlViewer extends AbstractViewer {
     private volatile int currTerm = -1;
     private volatile Object currExec;
     private volatile Object currLoad;
+    private Object displayedLoad;
 
     // how long highlighting may hold the JavaFX thread before letting it render and handle input
     private static final long HIGHLIGHT_SLICE_NANOS = 50_000_000;
@@ -158,6 +163,7 @@ public class HtmlViewer extends AbstractViewer {
     public void loadFile(final IStreamSource content, final Set<String> terms) {
         final Object loadToken = currLoad = new Object();
         currExec = new Object();
+        loadedSource = content;
 
         Platform.runLater(new Runnable() {
             @Override
@@ -213,6 +219,55 @@ public class HtmlViewer extends AbstractViewer {
                 }
             }
         });
+    }
+
+    /** Captures only the currently displayed viewport, without scrolling or changing the document. */
+    public CompletableFuture<HtmlViewerCapture> captureVisible(IStreamSource expectedSource) {
+        return captureVisible(expectedSource, true);
+    }
+
+    public CompletableFuture<HtmlViewerCapture> captureVisible(IStreamSource expectedSource, boolean chat) {
+        CompletableFuture<HtmlViewerCapture> result = new CompletableFuture<>();
+        Platform.runLater(() -> {
+            // WebKit may report SUCCEEDED before its first pixels have been painted.
+            new AnimationTimer() {
+                private int frames;
+                private long lastAttempt;
+
+                @Override
+                public void handle(long now) {
+                    if (result.isDone()) {
+                        stop();
+                        return;
+                    }
+                    if (++frames < 3) {
+                        return;
+                    }
+                    try {
+                        if (expectedSource == null || loadedSource != expectedSource || webEngine == null) {
+                            throw new IllegalStateException("The requested HTML preview has changed");
+                        }
+                        if (displayedLoad == null || displayedLoad != currLoad || tmpFile == null
+                                || !WebViewContentLoader.isShell(webEngine.getLocation())
+                                || now - lastAttempt < 200_000_000L) {
+                            return;
+                        }
+                        lastAttempt = now;
+                        HtmlViewerCapture capture = chat ? HtmlViewerCapture.capture(htmlViewer)
+                                : new HtmlViewerCapture(javafx.embed.swing.SwingFXUtils.fromFXImage(htmlViewer.snapshot(null, null), null));
+                        if (chat && HtmlViewerCapture.isBlank(capture.image)) {
+                            return;
+                        }
+                        result.complete(capture);
+                        stop();
+                    } catch (Exception e) {
+                        stop();
+                        result.completeExceptionally(e);
+                    }
+                }
+            }.start();
+        });
+        return result.orTimeout(10, TimeUnit.SECONDS);
     }
 
     /**
@@ -402,6 +457,7 @@ public class HtmlViewer extends AbstractViewer {
                 Platform.runLater(() -> writeNextSlice(writer, nextSlice, loadToken));
                 return;
             }
+            displayedLoad = loadToken;
         } catch (IOException e) {
             LOGGER.error("Error loading html", e);
         }

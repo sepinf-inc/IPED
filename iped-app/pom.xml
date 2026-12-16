@@ -13,6 +13,7 @@
     <properties>
     	<release.dir>${project.parent.build.directory}/release/iped-${project.version}</release.dir>
     	<parent.root>${resources.dir}/../..</parent.root>
+        <skipSleuthkitDlls>false</skipSleuthkitDlls>
         <!-- Bundled Windows JRE (Liberica Full). New releases: https://github.com/bell-sw/Liberica/releases
              To upgrade, set the release <version>+<build> and the SHA-256 of
              bellsoft-jre<version>+<build>-windows-amd64-full.zip -->
@@ -212,6 +213,7 @@
                             <goal>unpack</goal>
                         </goals>
                         <configuration>
+                            <skip>${skipSleuthkitDlls}</skip>
                             <artifactItems>
                                 <artifactItem>
                                     <groupId>org.sleuthkit</groupId>
