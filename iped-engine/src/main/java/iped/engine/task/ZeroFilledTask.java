@@ -138,7 +138,9 @@ public class ZeroFilledTask extends AbstractTask {
         return len != null && len > 0 && !item.isDir() && !item.isRoot()
                 && (caseData == null || !caseData.isIpedReport())
                 && (item.getInputStreamFactory() == null || !item.getInputStreamFactory().returnsEmptyInputStream())
-                && item.getExtraAttribute(IgnoreHardLinkTask.IGNORE_HARDLINK_ATTR) == null;
+                && item.getExtraAttribute(IgnoreHardLinkTask.IGNORE_HARDLINK_ATTR) == null
+                // HashTask could not read it: don't read a damaged item again
+                && item.getExtraAttribute("ioError") == null;
     }
 
     private void setZeroFilled(IItem item) {

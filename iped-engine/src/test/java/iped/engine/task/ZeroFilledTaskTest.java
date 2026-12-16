@@ -136,6 +136,12 @@ public class ZeroFilledTaskTest {
         TestItem item = new TestItem(new byte[100]);
         item.failRead = true;
         assertFalse(ZeroFilledTask.isZeroFilled(process(item)));
+
+        // already failed while hashing: not read again
+        TestItem hashFailed = new TestItem(new byte[100]);
+        hashFailed.setExtraAttribute("ioError", "true");
+        assertFalse(ZeroFilledTask.isZeroFilled(process(hashFailed)));
+        assertEquals(0, hashFailed.opened);
     }
 
     @Test
