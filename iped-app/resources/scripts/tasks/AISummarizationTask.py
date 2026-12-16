@@ -213,7 +213,6 @@ def create_summaries_request(
     """
     import requests
 
-    #Trocar para https
     url = f"https://{base_url}/api/create_summaries_from_msgs"
     attempts_other = 0
 
@@ -287,9 +286,9 @@ def create_summaries_request(
 
 def _clean_timestamp(raw: str) -> str:
     """
-    Normaliza carimbos como "2023-01-08 19:38:20-0300"
-    para ISO 8601 ("2023-01-08T19:38:20-03:00").
-    Se não conseguir entender, devolve o texto original.
+    Normalize timestamps like "2023-01-08 19:38:20-0300"
+    to ISO 8601 ("2023-01-08T19:38:20-03:00").
+    If it cannot be parsed, return the original text.
     """
     # First extract just the timestamp part
     #timestamp_pattern = r'\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} ?[+\-]\d{2}:\d{2}'
@@ -328,8 +327,8 @@ def _clean_timestamp(raw: str) -> str:
 
 def _extract_text_nodes(tag: Any) -> str:
     """
-    Concatena somente os nós-texto “soltos” dentro de *tag*.
-    Ignora <br>, <span>, etc.
+    Concatenate only the "loose" text nodes directly inside *tag*.
+    Ignore <br>, <span>, etc.
     """
 
 
@@ -351,7 +350,7 @@ def getMessagesFromChatHTML(html_text: str) -> Tuple[List[Dict], int]:
     for block in soup.select("div.linha"):
         msg_div = block.find("div", class_=["incoming", "outgoing"])
 
-        if msg_div is None:  # linha de sistema / vazia
+        if msg_div is None:  # system / empty line
             continue
 
         if msg_div.find("div", class_=["systemmessage"]):
@@ -376,7 +375,7 @@ def getMessagesFromChatHTML(html_text: str) -> Tuple[List[Dict], int]:
         timestamp_span = msg_div.find("span", class_="time")
         if not timestamp_span:
             logger.warn(f"[AISummarizationTask]: Warning - No span timestamp in {msg_div.prettify()}")
-            continue  # melhor do que timestamp=None
+            continue  # better than timestamp=None
         timestamp_raw = timestamp_span.get_text(" ", strip=True)
         timestamp = _clean_timestamp(timestamp_raw) if timestamp_raw else None
         if not timestamp:
@@ -384,7 +383,7 @@ def getMessagesFromChatHTML(html_text: str) -> Tuple[List[Dict], int]:
             continue
 
         # -------------------------------------------------------------------#
-        # 1) transcrição de áudio (fica em <i> … </i>)
+        # 1) audio transcription (inside <i> … </i>)
         # -------------------------------------------------------------------#
         content = ""
         kind = ""
@@ -396,19 +395,19 @@ def getMessagesFromChatHTML(html_text: str) -> Tuple[List[Dict], int]:
 
 
         # -------------------------------------------------------------------#
-        # 2) anexo (áudio / vídeo / outro)
+        # 2) attachment (audio / video / other)
         # -------------------------------------------------------------------#
         if not content and not kind:
             #kind = "other"
 
-            # áudio ➜ ícone <div class="audioImg">
+            # audio ➜ icon <div class="audioImg">
             if msg_div.find("div", class_="audioImg"):
                 kind = "audio"
             elif msg_div.find("div", class_="imageImg"):
                 kind = "image"
             elif msg_div.find("div", class_="videoImg"):
                 kind = "video"
-            # vídeo ou imagem ➜ thumbnail <img class="thumb" … title="video|image">
+            # video or image ➜ thumbnail <img class="thumb" … title="video|image">
             else:
                 thumb = msg_div.find("img", class_="thumb")
                 if thumb:
@@ -428,19 +427,19 @@ def getMessagesFromChatHTML(html_text: str) -> Tuple[List[Dict], int]:
 
 
         if kind and not content:
-            caption = _extract_text_nodes(msg_div)  # pode vir vazio
+            caption = _extract_text_nodes(msg_div)  # may be empty
             if caption:
                 content = caption
     
         # -------------------------------------------------------------------#
-        # 3) texto “puro”
+        # 3) "plain" text
         # -------------------------------------------------------------------#
 
         if not content and not kind:
             content = _extract_text_nodes(msg_div)
             kind = "text"        
             
-        # ainda vazio? provavelmente só thumbs ou attachments sem link → pula
+        # still empty? probably only thumbs or attachments without link → skip
         if kind in ("text", "audio transcription"):
             content = (content or "").strip()
             if not content:
