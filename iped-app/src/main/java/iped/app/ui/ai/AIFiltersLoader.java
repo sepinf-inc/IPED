@@ -9,10 +9,10 @@ import java.util.Map;
 import java.util.Set;
 
 import org.apache.lucene.document.Document;
+import org.apache.lucene.index.StoredFields;
 import org.apache.lucene.queryparser.flexible.standard.QueryParserUtil;
 import org.apache.lucene.queryparser.flexible.standard.parser.EscapeQuerySyntaxImpl;
 import org.apache.lucene.queryparser.flexible.standard.parser.ParseException;
-import org.apache.lucene.index.StoredFields;
 import org.apache.lucene.search.Query;
 
 import iped.app.ui.App;
