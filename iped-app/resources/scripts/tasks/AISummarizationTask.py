@@ -347,7 +347,7 @@ def getMessagesFromChatHTML(html_text: str) -> Tuple[List[Dict], int]:
 
     len_mgs_content = 0
 
-    for block in soup.select("div.linha"):
+    for block in soup.select("div.line"):
         msg_div = block.find("div", class_=["incoming", "outgoing"])
 
         if msg_div is None:  # system / empty line
