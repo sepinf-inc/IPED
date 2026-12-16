@@ -30,13 +30,13 @@ import javax.swing.table.TableModel;
 
 import org.apache.lucene.document.Document;
 
+import iped.app.metadata.BooleanLocalization;
 import iped.app.ui.bookmarks.BookmarkCellRenderer;
 import iped.app.ui.bookmarks.BookmarkIcon;
 import iped.data.IItemId;
 import iped.data.IMultiBookmarks;
 import iped.engine.task.index.IndexItem;
 import iped.localization.LocalizedProperties;
-import iped.utils.Messages;
 
 public class TableCellRenderer extends DefaultTableCellRenderer {
 
@@ -119,25 +119,15 @@ public class TableCellRenderer extends DefaultTableCellRenderer {
 
     private static String localizeBooleans(String text) {
         if (!text.contains(" | ")) {
-            return localizeBoolean(text);
+            return BooleanLocalization.localize(text);
         }
         // ResultTableModel appends an ellipsis after the tenth value.
         String suffix = text.endsWith(" ...") ? " ..." : "";
         String[] values = text.substring(0, text.length() - suffix.length()).split(" \\| ", -1);
         for (int i = 0; i < values.length; i++) {
-            values[i] = localizeBoolean(values[i]);
+            values[i] = BooleanLocalization.localize(values[i]);
         }
         return String.join(" | ", values) + suffix;
-    }
-
-    private static String localizeBoolean(String value) {
-        if ("true".equalsIgnoreCase(value)) {
-            return Messages.getString("Boolean.True");
-        }
-        if ("false".equalsIgnoreCase(value)) {
-            return Messages.getString("Boolean.False");
-        }
-        return value;
     }
 
     @Override

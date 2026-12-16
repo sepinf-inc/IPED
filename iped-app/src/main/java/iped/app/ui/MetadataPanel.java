@@ -244,8 +244,7 @@ public class MetadataPanel extends JPanel implements ActionListener, ListSelecti
         searchValue = searchValue.toLowerCase();
         ArrayList<ValueCount> filtered = new ArrayList<>();
         for (ValueCount valueCount : values) {
-            String val = valueCount.getVal();
-            if (val != null && val.toLowerCase().contains(searchValue)) {
+            if (valueCount.matchesFilter(searchValue)) {
                 filtered.add(valueCount);
             }
         }

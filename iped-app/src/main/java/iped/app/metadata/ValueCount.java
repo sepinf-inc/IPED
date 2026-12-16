@@ -32,11 +32,21 @@ public class ValueCount {
         }
     }
 
+    private String displayValue(String value) {
+        return lo != null && lo.isBooleanField ? BooleanLocalization.localize(value) : value;
+    }
+
+    public boolean matchesFilter(String lowerCaseFilter) {
+        String value = getVal();
+        return value != null && (value.toLowerCase().contains(lowerCaseFilter)
+                || (lo != null && lo.isBooleanField && displayValue(value).toLowerCase().contains(lowerCaseFilter)));
+    }
+
     @Override
     public String toString() {
         if (cachedStringValue == null) {
             NumberFormat nf = LocalizedFormat.getNumberInstance();
-            cachedStringValue = getVal() + " (" + nf.format(count) + ")"; //$NON-NLS-1$ //$NON-NLS-2$
+            cachedStringValue = displayValue(getVal()) + " (" + nf.format(count) + ")"; //$NON-NLS-1$ //$NON-NLS-2$
         }
         return cachedStringValue;
     }
