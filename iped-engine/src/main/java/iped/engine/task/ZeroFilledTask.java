@@ -171,8 +171,10 @@ public class ZeroFilledTask extends AbstractTask {
                 }
                 is.seek(0);
             }
-            int n;
-            while ((n = is.read(buf)) != -1) {
+            // most items have non-zero bytes at their start: read little first
+            int n, toRead = PROBE_LEN;
+            while ((n = is.read(buf, 0, toRead)) != -1) {
+                toRead = BUF_LEN;
                 if (Thread.currentThread().isInterrupted()) {
                     return false;
                 }
