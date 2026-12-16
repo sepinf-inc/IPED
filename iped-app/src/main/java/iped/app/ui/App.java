@@ -857,6 +857,7 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
         PanelsLayout.load(dockingControl);
 
         status = new JLabel(" "); //$NON-NLS-1$
+        UiUtil.applyOrientation(status);
 
         this.getContentPane().add(topPanel, BorderLayout.PAGE_START);
         this.getContentPane().add(status, BorderLayout.PAGE_END);

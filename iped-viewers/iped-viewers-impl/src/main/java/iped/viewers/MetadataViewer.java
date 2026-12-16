@@ -24,6 +24,7 @@ import org.apache.commons.codec.binary.Hex;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.mime.MediaType;
 
+import iped.data.IItem;
 import iped.data.IItemReader;
 import iped.io.IStreamSource;
 import iped.localization.LocalizedProperties;
@@ -35,6 +36,7 @@ import iped.utils.DateUtil;
 import iped.utils.EmojiUtil;
 import iped.utils.JFXPanelErrorFilter;
 import iped.utils.LocalizedFormat;
+import iped.utils.RtlPath;
 import iped.utils.SimpleHTMLEncoder;
 import iped.utils.UiUtil;
 import iped.utils.WebViewText;
@@ -322,7 +324,12 @@ public abstract class MetadataViewer extends AbstractViewer {
         fillProp(sb, BasicProps.ACCESSED, formatDate(item.getAccessDate()));
         fillProp(sb, BasicProps.CHANGED, formatDate(item.getChangeDate()));
         fillProp(sb, BasicProps.HASH, item.getHash());
-        fillProp(sb, BasicProps.PATH, item.getPath());
+        if (UiUtil.isRightToLeft() && item instanceof IItem indexed
+                && indexed.getTempAttribute(RtlPath.class.getName()) instanceof RtlPath path) {
+            fillProp(sb, BasicProps.PATH, item.getPath(), path);
+        } else {
+            fillProp(sb, BasicProps.PATH, item.getPath());
+        }
         sb.append("</table>"); //$NON-NLS-1$
     }
 
@@ -350,6 +357,10 @@ public abstract class MetadataViewer extends AbstractViewer {
     }
 
     private void fillProp(StringBuilder sb, String key, Object value) {
+        fillProp(sb, key, value, null);
+    }
+
+    private void fillProp(StringBuilder sb, String key, Object value, RtlPath path) {
         if (value != null && !value.toString().isEmpty()) {
             sb.append("<tr><td class=\"s1\">");
             sb.append(HtmlLabel.render(LocalizedProperties.getLocalizedField(key)));
@@ -367,7 +378,14 @@ public abstract class MetadataViewer extends AbstractViewer {
             }
 
             sb.append(valueCell);
-            if (UiUtil.isRightToLeft() && (BasicProps.NAME.equals(key) || BasicProps.PATH.equals(key)) && val.length() < minLenToCollapse) {
+            if (path != null) {
+                if (val.length() >= minLenToCollapse) {
+                    sb.append("<details><summary>").append(df.format(val.length())).append(" chars</summary>");
+                    sb.append(path.html()).append("</details>");
+                } else {
+                    sb.append(path.html());
+                }
+            } else if (UiUtil.isRightToLeft() && (BasicProps.NAME.equals(key) || BasicProps.PATH.equals(key)) && val.length() < minLenToCollapse) {
                 sb.append(WebViewText.render(UiUtil.formatFileName(val), SimpleHTMLEncoder.htmlEncode(val)));
             } else {
                 appendCollapsibleString(sb, val);

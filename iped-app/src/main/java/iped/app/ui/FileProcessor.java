@@ -47,6 +47,7 @@ import iped.io.ISeekableInputStreamFactory;
 import iped.localization.LocaleResolver;
 import iped.properties.ExtraProperties;
 import iped.utils.FileInputStreamFactory;
+import iped.utils.RtlPath;
 import iped.utils.UiUtil;
 import iped.viewers.ImageViewer;
 import iped.viewers.api.CancelableWorker;
@@ -62,6 +63,7 @@ public class FileProcessor extends CancelableWorker<Void, Void> implements IFile
 
     private Document doc;
     private int docId;
+    private RtlPath rtlPath;
     private boolean rtlHelp;
     private boolean listRelated;
     private static volatile IItem lastItem;
@@ -83,14 +85,17 @@ public class FileProcessor extends CancelableWorker<Void, Void> implements IFile
                 doc = App.get().appCase.storedFields().document(docId);
 
                 String path = doc.get(IndexItem.PATH);
-                if (path.length() > STATUS_LENGTH) {
+                if (UiUtil.isRightToLeft()) {
+                    rtlPath = PathRenderer.resolve((IPEDSource) App.get().appCase.getAtomicSource(docId), doc);
+                } else if (path.length() > STATUS_LENGTH) {
                     path = "..." + path.substring(path.length() - STATUS_LENGTH); //$NON-NLS-1$
                 }
-                String status = path;
+                String status = rtlPath == null ? path : rtlPath.swingText();
                 if (App.get().appCase.getAtomicSources().size() > 1) {
                     String casePath = App.get().appCase.getAtomicSource(docId).getCaseDir().getCanonicalPath();
                     String separator = !path.startsWith("/") && !path.startsWith("\\") ? "/" : "";
-                    status = (casePath + separator + path).replace("\\", "/");
+                    status = rtlPath != null ? PathRenderer.withCaseDirectory(new File(casePath).toPath(), rtlPath, separator).swingText()
+                            : (casePath + separator + path).replace("\\", "/");
                 }
                 App.get().status.setText(status);
 
@@ -155,6 +160,9 @@ public class FileProcessor extends CancelableWorker<Void, Void> implements IFile
         IPEDSource iCase = (IPEDSource) App.get().appCase.getAtomicSource(docId);
         App.get().setLastSelectedSource(iCase);
         IItem item = IndexItem.getItem(doc, iCase, false);
+        if (rtlPath != null) {
+            item.setTempAttribute(RtlPath.class.getName(), rtlPath);
+        }
 
         disposeItem(lastItem);
         lastItem = item;

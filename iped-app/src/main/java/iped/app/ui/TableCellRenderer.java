@@ -58,6 +58,10 @@ public class TableCellRenderer extends DefaultTableCellRenderer {
                 && value instanceof String text && ("true".equalsIgnoreCase(text) || "false".equalsIgnoreCase(text) || text.contains(" | "))
                 && IndexItem.isBoolean(results.getColumnFieldName(col))) {
             value = localizeBooleans(text);
+        } else if (!table.getComponentOrientation().isLeftToRight() && model instanceof ResultTableModel results
+                && value instanceof String path && col >= ResultTableModel.fixedCols.length
+                && IndexItem.PATH.equals(results.getColumnFieldName(col))) {
+            value = results.rtlPath(idx, path);
         }
 
         super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
