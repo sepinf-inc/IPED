@@ -9,12 +9,11 @@ import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.security.CodeSource;
-import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.zip.ZipEntry;
@@ -236,42 +235,33 @@ public class EmojiUtil {
         return String.format("%04x", c);
     }
 
-    private static final void initEmojiImages() {
+    private static void initEmojiImages() {
         try {
             String path = "iped/utils/emoji/";
             CodeSource src = EmojiUtil.class.getProtectionDomain().getCodeSource();
-            if (src != null) {
-                List<String> names = new ArrayList<String>();
-                URL location = src.getLocation();
-                File dir = "file".equals(location.getProtocol()) ? new File(location.toURI()) : null;
-                if (dir != null && dir.isDirectory()) {
-                    // Classes not packed in a jar (e.g. when running unit tests)
-                    File[] files = new File(dir, path).listFiles();
-                    if (files != null) {
-                        for (File file : files) {
-                            names.add(path + file.getName());
-                        }
-                    }
-                } else {
-                    try (ZipInputStream zip = new ZipInputStream(location.openStream())) {
-                        ZipEntry e;
-                        while ((e = zip.getNextEntry()) != null) {
-                            names.add(e.getName());
+            if (src == null) {
+                return;
+            }
+            URL location = src.getLocation();
+            File dir = "file".equals(location.getProtocol()) ? new File(location.toURI()) : null;
+            if (dir != null && dir.isDirectory()) {
+                // Unpacked classes, e.g. when running unit tests.
+                File[] files = new File(dir, path).listFiles();
+                if (files != null) {
+                    for (File file : files) {
+                        if (file.isFile() && file.getName().endsWith(".png")) {
+                            addEmojiImage(file.getName(), Files.readAllBytes(file.toPath()));
                         }
                     }
                 }
-                for (String name : names) {
-                    if (name.startsWith(path)) {
-                        int pos = name.indexOf(".png");
-                        if (pos > 0) {
-                            String code = name.substring(path.length(), pos);
-                            byte[] bytes = EmojiUtil.class.getResourceAsStream("/" + name).readAllBytes();
-                            String base64 = Base64.getEncoder().encodeToString(bytes);
-                            base64ImagesPerCode.put(code, base64);
-                            int extra = code.split("_").length - 1;
-                            if (extra > maxSequenceExtraCodePoints) {
-                                maxSequenceExtraCodePoints = extra;
-                            }
+            } else {
+                // Read each PNG from the current entry instead of searching the classpath again.
+                try (ZipInputStream zip = new ZipInputStream(location.openStream())) {
+                    ZipEntry entry;
+                    while ((entry = zip.getNextEntry()) != null) {
+                        String name = entry.getName();
+                        if (name.startsWith(path) && name.endsWith(".png")) {
+                            addEmojiImage(name.substring(path.length()), zip.readAllBytes());
                         }
                     }
                 }
@@ -279,6 +269,12 @@ public class EmojiUtil {
         } catch (Exception e) {
             e.printStackTrace();
         }
+    }
+
+    private static void addEmojiImage(String name, byte[] bytes) {
+        String code = name.substring(0, name.length() - ".png".length());
+        base64ImagesPerCode.put(code, Base64.getEncoder().encodeToString(bytes));
+        maxSequenceExtraCodePoints = Math.max(maxSequenceExtraCodePoints, code.split("_").length - 1);
     }
 
     private static void initSpecialChars() {
