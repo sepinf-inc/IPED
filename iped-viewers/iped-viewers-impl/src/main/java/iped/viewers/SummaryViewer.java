@@ -149,7 +149,7 @@ public class SummaryViewer extends HtmlViewer {
 
     // Escapes a value so it can be safely embedded inside a single-quoted JS string.
     private static String escapeJsSingleQuotedString(String text) {
-        return text.replace("\\", "\\\\").replace("'", "\\'");
+        return text.replace("\\", "\\\\").replace("'", "\\'").replace("\r", "\\r").replace("\n", "\\n");
     }
 
     // Represents one score threshold mapped to a localization key.
@@ -352,7 +352,8 @@ public class SummaryViewer extends HtmlViewer {
                 if (hasChunkId || !chunkMeta.isEmpty()) {
                     html.append("<div class='chunk-top'>");
                     if (hasChunkId) {
-                        String chunkId = escapeJsSingleQuotedString(chunkIds.get(i));
+                        // The id is used in a JS string inside an HTML attribute: escape for JS, then for HTML.
+                        String chunkId = SimpleHTMLEncoder.htmlEncode(escapeJsSingleQuotedString(chunkIds.get(i)));
                         html.append("<div class='chunk-link'><a href=\"javascript:void(0)\" onclick=\"app.navigateToMessage('")
                             .append(chunkId)
                             .append("');\">")
