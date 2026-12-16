@@ -93,7 +93,7 @@ public class SimilarFacesOptionsDialog extends JDialog {
         bg.add(rb1);
         (mode == 0 ? rb0 : rb1).setSelected(true);
 
-        JPanel input = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        JPanel input = new JPanel(new FlowLayout(FlowLayout.LEADING, 0, 0));
 
         JLabel labelTop = new JLabel(Messages.getString("FaceSimilarity.MinScore") + ":  ");
         input.add(labelTop);
@@ -102,7 +102,7 @@ public class SimilarFacesOptionsDialog extends JDialog {
         JSpinner spMinScore = new JSpinner(sm);
         input.add(spMinScore);
 
-        JPanel okCancel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 2, 0));
+        JPanel okCancel = new JPanel(new FlowLayout(FlowLayout.TRAILING, 2, 0));
 
         Dimension dim = new Dimension(80, 26);
         JButton butOk = new JButton();
@@ -272,11 +272,11 @@ public class SimilarFacesOptionsDialog extends JDialog {
                 JPanel multi = new JPanel(new GridLayout(1, 2, 0, 0));
                 multi.add(labelSel);
                 JLabel labelClick = new JLabel("(" + Messages.getString("FaceSimilarity.ClickToSelect") + ")");
-                labelClick.setHorizontalAlignment(SwingConstants.RIGHT);
+                labelClick.setHorizontalAlignment(SwingConstants.TRAILING);
                 multi.add(labelClick);
                 top.add(multi);
 
-                JPanel allNone = new JPanel(new FlowLayout(FlowLayout.LEFT, 2, 0));
+                JPanel allNone = new JPanel(new FlowLayout(FlowLayout.LEADING, 2, 0));
 
                 JButton butAll = new JButton();
                 butAll.setText(Messages.getString("FaceSimilarity.All"));

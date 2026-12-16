@@ -382,7 +382,12 @@ public class MenuListener implements ActionListener {
         } else if (e.getSource() == menu.similarDocs) {
             int selIdx = App.get().resultsTable.getSelectedRow();
             if (selIdx != -1) {
-                int percent = Integer.parseInt(JOptionPane.showInputDialog(Messages.getString("MenuListener.SimilarityLabel"), 70)); //$NON-NLS-1$
+                String value = (String) JOptionPane.showInputDialog(App.get(), Messages.getString("MenuListener.SimilarityLabel"), //$NON-NLS-1$
+                        Messages.getString("MenuClass.FindSimilarDocs"), JOptionPane.QUESTION_MESSAGE, null, null, 70); //$NON-NLS-1$
+                if (value == null) {
+                    return;
+                }
+                int percent = Integer.parseInt(value);
 
                 IItemId item = App.get().ipedResult.getItem(App.get().resultsTable.convertRowIndexToModel(selIdx));
                 App.get().similarDocumentFilterer.setPercent(percent);
