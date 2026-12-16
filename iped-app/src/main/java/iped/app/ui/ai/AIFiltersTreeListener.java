@@ -1,5 +1,7 @@
 package iped.app.ui.ai;
 
+import iped.viewers.api.AbstractFilter;
+
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -16,13 +18,20 @@ import org.apache.lucene.search.BooleanQuery.Builder;
 import org.apache.lucene.search.Query;
 
 import iped.app.ui.App;
+import iped.app.ui.FilterStateTreePaths;
 import iped.engine.data.SimpleFilterNode;
 import iped.engine.search.SimpleNodeFilterSearch;
 import iped.viewers.api.IFilter;
+import iped.viewers.api.IFilterer;
 import iped.viewers.api.IQueryFilter;
 import iped.viewers.api.IQueryFilterer;
+import iped.viewers.api.io.StateCodec;
 
 public class AIFiltersTreeListener implements TreeSelectionListener, TreeExpansionListener, IQueryFilterer {
+    public static void registerStateLoadListener(StateCodec<IFilterer> codec) {
+        codec.addLoadListener((owner, state, ctx) ->
+                FilterStateTreePaths.restorePaths(App.get().aiFiltersTree, state.getAsJsonArray("paths")));
+    }
 
     private BooleanQuery filterQuery;
     private final List<SimpleFilterNode> aiFiltersList = new ArrayList<SimpleFilterNode>();
@@ -106,20 +115,29 @@ public class AIFiltersTreeListener implements TreeSelectionListener, TreeExpansi
         return selection;
     }
 
+    class AINodeQueryFilter extends AbstractFilter implements IQueryFilter {
+        private final SimpleFilterNode node;
+
+        AINodeQueryFilter(SimpleFilterNode node) {
+            this.node = node;
+        }
+
+        @Override
+        public Query getQuery() {
+            return getNodeQuery(node);
+        }
+
+        @Override
+        public String toString() {
+            return AIFiltersLocalization.get(node);
+        }
+    }
+
     @Override
     public List<IFilter> getDefinedFilters() {
         List<IFilter> result = new ArrayList<IFilter>();
         for (SimpleFilterNode node : aiFiltersList) {
-            result.add(new IQueryFilter() {
-                @Override
-                public Query getQuery() {
-                    return getNodeQuery(node);
-                }
-
-                public String toString() {
-                    return AIFiltersLocalization.get(node);
-                }
-            });
+            result.add(new AINodeQueryFilter(node));
         }
         return result;
     }

@@ -26,6 +26,11 @@ public class SimilarFacesFilterPanel extends SimilarImagesFilterPanel {
     }
 
     @Override
+    protected boolean isFiltererEnabled() {
+        return App.get().getFilterManager().isFiltererEnabled(App.get().similarFacesSearchFilterer);
+    }
+
+    @Override
     public void clearFilter() {
         App.get().similarFacesSearchFilterer.clearFilter();
     }

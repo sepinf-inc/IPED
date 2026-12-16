@@ -36,6 +36,14 @@ public abstract class ValueFilter extends MetadataSearchable implements IResultS
 
     protected abstract boolean filterLuceneDoc(int doc) throws IOException;
 
+    public String getField() {
+        return field;
+    }
+
+    public String getValue() {
+        return value;
+    }
+
     public ValueFilter(String field, String value) {
         this.field = field;
         this.value = value;

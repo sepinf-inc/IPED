@@ -1,5 +1,7 @@
 package iped.app.graph;
 
+import iped.viewers.api.AbstractFilter;
+
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -10,6 +12,9 @@ import java.util.List;
 import java.util.Set;
 
 import org.apache.commons.lang3.ArrayUtils;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import org.kharon.Edge;
 import org.kharon.Graph;
 import org.kharon.OverlappedEdges;
@@ -23,10 +28,31 @@ import iped.exception.ParseException;
 import iped.exception.QueryNodeException;
 import iped.search.IMultiSearchResult;
 import iped.viewers.api.IFilter;
+import iped.viewers.api.IFilterer;
 import iped.viewers.api.IResultSetFilter;
 import iped.viewers.api.IResultSetFilterer;
+import iped.viewers.api.io.StateCodec;
 
 public class FilterSelectedEdges implements IResultSetFilterer {
+    public static void registerStateLoadListener(StateCodec<IFilterer> codec) {
+        codec.addLoadListener((owner, state, ctx) ->
+                ((FilterSelectedEdges) owner).restoreSelectedEdgeState(edgeStates(state)));
+    }
+
+    public static List<String[]> edgeStates(JsonObject state) throws IOException {
+        JsonArray saved = state.getAsJsonArray("edges");
+        if (saved == null)
+            throw new IOException("Missing graph edge state");
+        List<String[]> edges = new ArrayList<>();
+        for (JsonElement edge : saved) {
+            JsonArray values = edge.getAsJsonArray();
+            if (values.size() != 4)
+                throw new IOException("Invalid graph edge state");
+            edges.add(new String[] { values.get(0).getAsString(), values.get(1).getAsString(),
+                    values.get(2).getAsString(), values.get(3).getAsString() });
+        }
+        return edges;
+    }
 
     private static FilterSelectedEdges INSTANCE = new FilterSelectedEdges();
 
@@ -199,9 +225,45 @@ public class FilterSelectedEdges implements IResultSetFilterer {
     public void setGraph(Graph graph) {
         this.graph = graph;
     }
+
+    public static Set<IItemId> getFilterItemIds(IFilter filter) {
+        return filter instanceof EdgeFilter ? new HashSet<>(((EdgeFilter) filter).selectedEdgesIds) : null;
+    }
+
+    public List<String[]> getSelectedEdgeState() {
+        List<String[]> state = new ArrayList<>();
+        for (Edge edge : selectedEdges) {
+            state.add(new String[] { edge.getId(), edge.getSource(), edge.getTarget(), edge.getLabel() });
+        }
+        return state;
+    }
+
+    public void restoreSelectedEdgeState(List<String[]> state) throws IOException {
+        validateSelectedEdgeState(state);
+        Set<Edge> restored = new HashSet<>();
+        for (String[] value : state) {
+            Edge edge = new Edge(value[0], value[1], value[2]);
+            edge.setLabel(value[3]);
+            restored.add(edge);
+        }
+        selectedEdges.clear();
+        selectedEdges.addAll(restored);
+        updateResults();
+    }
+
+    public void validateSelectedEdgeState(List<String[]> state) throws IOException {
+        if (!state.isEmpty() && graph == null) {
+            throw new IOException("Graph is unavailable for restoring selected edges");
+        }
+        for (String[] value : state) {
+            if (graph.getNode(value[1]) == null || graph.getNode(value[2]) == null) {
+                throw new IOException("Graph node is unavailable for a saved edge: " + value[0]);
+            }
+        }
+    }
 }
 
-class EdgeFilter implements IResultSetFilter {
+class EdgeFilter extends AbstractFilter implements IResultSetFilter {
     Set<Edge> selectedEdges = new HashSet();
     Set<IItemId> selectedEdgesIds = new HashSet();
     String name;

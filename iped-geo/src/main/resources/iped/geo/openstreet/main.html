@@ -107,8 +107,83 @@
 			z-index: 800;
 		}
 		.leaflet-popup{
-            opacity: 0.8;
+	            opacity: 1;
         }
+		.area-selection-popup .leaflet-popup-tip-container {
+			display: none;
+		}
+
+		.area-selection-menu {
+			display: flex;
+			flex-direction: column;
+			gap: 4px;
+			min-width: 190px;
+		}
+		.area-selection-menu label {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 8px;
+		}
+		.area-selection-menu input {
+			box-sizing: border-box;
+			width: 100px;
+		}
+		.area-selection-menu input[aria-invalid="true"] {
+			border-color: #b91c1c;
+		}
+		.area-selection-error:not(:empty) {
+			color: #b91c1c;
+			font-size: 85%;
+			max-width: 220px;
+		}
+
+		.area-selection-menu button {
+			background: transparent;
+			border: 0;
+			cursor: pointer;
+			padding: 6px 8px;
+			text-align: left;
+			white-space: nowrap;
+		}
+		.area-selection-menu .area-selection-draw-button {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			border-bottom: 1px solid #d1d5db;
+			color: #1d4ed8;
+		}
+		.area-selection-draw-button svg {
+			flex: none;
+		}
+
+		.area-selection-menu button:hover,
+		.area-selection-menu button:focus {
+			background: #e7f0ff;
+		}
+		.area-selection-distance {
+			position: absolute;
+			z-index: 1000;
+			pointer-events: none;
+			padding: 3px 6px;
+			border: 1px solid #2563eb;
+			border-radius: 3px;
+			background: white;
+			color: #1f2937;
+			white-space: nowrap;
+		}
+
+		.leaflet-area-filter-mask {
+			position: absolute;
+			pointer-events: none;
+			background-color: rgba(30, 95, 255, 0.2);
+			-webkit-backdrop-filter: blur(2px);
+			backdrop-filter: blur(2px);
+			-webkit-mask-repeat: no-repeat;
+			mask-repeat: no-repeat;
+			-webkit-mask-size: 100% 100%;
+			mask-size: 100% 100%;
+		}
 		
 		.rect_class{
 			border-radius: 0%;
@@ -172,6 +247,10 @@
 
 	
 	        map = new L.IPEDMap('map_canvas', { center: new L.LatLng(58.4, 43.0), zoom: 11, boxZoom:true });
+			map.on('mousemove', function (event) {
+				updateCursorCoordinates(event.latlng.lat, event.latlng.lng);
+			});
+			map.getContainer().addEventListener('mouseleave', clearCursorCoordinates);
 
             var kml = '';
             track = new L.KML();
@@ -199,7 +278,9 @@
         document.getElementById('resultsinfo').innerHTML = track.markersCount(); 
 
         const bounds = track.getBounds();
-        map.fitBounds(bounds);
+		if (bounds.isValid()) {
+			map.fitBounds(bounds);
+		}
     }
 
     var lastLeadMarker = null;

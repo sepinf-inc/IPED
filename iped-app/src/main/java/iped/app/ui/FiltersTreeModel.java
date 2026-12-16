@@ -33,6 +33,10 @@ public class FiltersTreeModel implements TreeModel {
 
         if (parent instanceof IFilterer) {
             List filters = childrenCache.get(parent);
+            if (filters == null) {
+                filters = ((IFilterer) parent).getDefinedFilters();
+                childrenCache.put(parent, filters);
+            }
             return filters.get(index);
         }
 

@@ -1,5 +1,7 @@
 package iped.app.ui;
 
+import iped.viewers.api.AbstractFilter;
+
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
@@ -66,10 +68,35 @@ import iped.search.IMultiSearchResult;
 import iped.utils.IconUtil;
 import iped.utils.StringUtil;
 import iped.viewers.api.IFilter;
+import iped.viewers.api.IFilterer;
 import iped.viewers.api.IResultSetFilter;
 import iped.viewers.api.IResultSetFilterer;
+import iped.viewers.api.io.StateCodec;
+import com.google.gson.JsonElement;
 
-public class MetadataPanel extends JPanel implements ActionListener, ListSelectionListener, ChangeListener, IResultSetFilterer {
+public class MetadataPanel extends JPanel
+        implements ActionListener, ListSelectionListener, ChangeListener, IResultSetFilterer {
+    public static void registerStateLoadListener(StateCodec<IFilterer> codec) {
+        codec.addLoadListener((owner, state, ctx) -> {
+            if (!state.has("property")) {
+                owner.clearFilter();
+                return;
+            }
+            Set<String> values = new HashSet<>();
+            for (JsonElement value : state.getAsJsonArray("values"))
+                values.add(value.getAsString());
+            IResultSetFilter filter = null;
+            if (!ctx.ownerFilters().isEmpty()) {
+                IFilter saved = ctx.ownerFilters().get(0);
+                if (!(saved instanceof IResultSetFilter))
+                    throw new IOException("Invalid metadata result filter");
+                String expression = TableHeaderFilterManager.restoredValueCountExpression(saved);
+                filter = expression == null ? (IResultSetFilter) saved
+                        : TableHeaderFilterManager.restoreValueCountFilter(expression, values);
+            }
+            ((MetadataPanel) owner).restoreSelection(state.get("property").getAsString(), values, filter);
+        });
+    }
 
     private static final Logger LOGGER = LoggerFactory.getLogger(MetadataPanel.class);
 
@@ -91,12 +118,17 @@ public class MetadataPanel extends JPanel implements ActionListener, ListSelecti
     JComboBox<String> props = new JComboBox<String>();
     JSlider scale = new JSlider(JSlider.HORIZONTAL, -1, 1, 0);
     private final HoverButton update = new HoverButton();
-    HintTextField listFilter = new HintTextField("[" + Messages.getString("MetadataPanel.FilterValues") + "] " + (char) 0x2193);
+    HintTextField listFilter = new HintTextField(
+            "[" + Messages.getString("MetadataPanel.FilterValues") + "] " + (char) 0x2193);
     private final HoverButton copyResultToClipboard = new HoverButton();
     private final HoverButton reset = new HoverButton();
-    private final HintTextField propsFilter = new HintTextField("[" + Messages.getString("MetadataPanel.FilterProps") + "] " + (char) 0x2191);
+    private final HintTextField propsFilter = new HintTextField(
+            "[" + Messages.getString("MetadataPanel.FilterProps") + "] " + (char) 0x2191);
 
     private Object lastPropSel;
+    private Set<String> pendingRestoredValues;
+    private Set<String> restoredValueNames;
+    private volatile IResultSetFilter restoredFilter;
 
     ValueCount[] array, filteredArray;
 
@@ -208,7 +240,9 @@ public class MetadataPanel extends JPanel implements ActionListener, ListSelecti
             fields = fields.stream().map(f -> LocalizedProperties.getLocalizedField(f)).collect(Collectors.toList());
             Collections.sort(fields, StringUtil.getIgnoreCaseComparator());
             for (String f : fields) {
-                if (f.equals(ResultTableModel.BOOKMARK_COL) || f.equals(ResultTableModel.SCORE_COL) || f.startsWith(ImageSimilarityTask.IMAGE_FEATURES) || f.startsWith(SimilarFacesSearch.FACE_FEATURES))
+                if (f.equals(ResultTableModel.BOOKMARK_COL) || f.equals(ResultTableModel.SCORE_COL)
+                        || f.startsWith(ImageSimilarityTask.IMAGE_FEATURES)
+                        || f.startsWith(SimilarFacesSearch.FACE_FEATURES))
                     continue;
                 if (filterStr.isEmpty() || f.toLowerCase().contains(filterStr))
                     props.addItem(f);
@@ -266,7 +300,8 @@ public class MetadataPanel extends JPanel implements ActionListener, ListSelecti
                             strBuffer.append(System.lineSeparator());
                         }
                     }
-                    Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(strBuffer.toString()), null);
+                    Toolkit.getDefaultToolkit().getSystemClipboard()
+                            .setContents(new StringSelection(strBuffer.toString()), null);
                 } finally {
                     setWaitVisible(false);
                 }
@@ -275,10 +310,14 @@ public class MetadataPanel extends JPanel implements ActionListener, ListSelecti
     }
 
     private void populateList() {
+        populateList(null);
+    }
+
+    private void populateList(Future<MultiSearchResult> restoredResult) {
         setWaitVisible(true);
         final boolean updateResult = !list.isSelectionEmpty();
-        Future<MultiSearchResult> future = null;
-        if (updateResult) {
+        Future<MultiSearchResult> future = restoredResult;
+        if (updateResult && future == null) {
             updatingResult = true;
             future = App.get().appletListener.futureUpdateFileListing();
         }
@@ -307,7 +346,6 @@ public class MetadataPanel extends JPanel implements ActionListener, ListSelecti
                     }
                     updatingResult = false;
                     ms.setIpedResult(result);
-
                     countValues();
 
                 } catch (IOException e) {
@@ -329,24 +367,38 @@ public class MetadataPanel extends JPanel implements ActionListener, ListSelecti
                 HashSet<ValueCount> selSet = new HashSet<ValueCount>();
                 selSet.addAll(selection);
                 list.setListData(sortedArray);
+                boolean restoredSelection = pendingRestoredValues != null;
+                if (pendingRestoredValues != null) {
+                    selSet.clear();
+                    for (ValueCount value : sortedArray) {
+                        if (pendingRestoredValues.contains(value.getVal())) {
+                            selSet.add(value);
+                        }
+                    }
+                    pendingRestoredValues = null;
+                }
                 int[] selIdx = new int[selSet.size()];
                 int i = 0;
                 for (int idx = 0; idx < sortedArray.length; idx++)
                     if (selSet.contains(sortedArray[idx]))
                         selIdx[i++] = idx;
                 if (!updateAction && i > 0) {
-                    list.setSelectedIndices(selIdx);
+                    list.setSelectedIndices(Arrays.copyOf(selIdx, i));
                 }
                 updatingList = false;
 
                 // System.out.println("finish");
                 updateTabColor();
+                if (restoredSelection && i > 0 && restoredFilter == null) {
+                    App.get().appletListener.updateFileListing();
+                }
             }
         });
 
     }
 
     private boolean updateAction = false;;
+    private boolean preparingRestoredSelection;
 
     @Override
     public void actionPerformed(ActionEvent e) {
@@ -354,8 +406,14 @@ public class MetadataPanel extends JPanel implements ActionListener, ListSelecti
         if (updatingProps)
             return;
 
-        if ((updateAction = e.getSource() == update) || e.getSource() == props)
-            populateList();
+        if (e.getSource() == props && !preparingRestoredSelection) {
+            restoredFilter = null;
+            restoredValueNames = null;
+        }
+        if ((updateAction = e.getSource() == update) || e.getSource() == props) {
+            if (!preparingRestoredSelection)
+                populateList();
+        }
 
         else if (e.getSource() == groups)
             updateProps();
@@ -377,15 +435,18 @@ public class MetadataPanel extends JPanel implements ActionListener, ListSelecti
         if ((e != null && e.getValueIsAdjusting()) || updatingList)
             return;
 
-        if (!clearing)
+        if (!clearing) {
+            restoredFilter = null;
+            restoredValueNames = null;
             App.get().appletListener.updateFileListing();
+        }
 
         updateTabColor();
 
     }
 
     private void updateTabColor() {
-        if (!list.isSelectionEmpty())
+        if (restoredFilter != null || !list.isSelectionEmpty())
             App.get().setMetadataDefaultColor(false);
         else
             App.get().setMetadataDefaultColor(true);
@@ -400,7 +461,8 @@ public class MetadataPanel extends JPanel implements ActionListener, ListSelecti
         }
     }
 
-    public MultiSearchResult getFilteredItemIds(MultiSearchResult result) throws ParseException, QueryNodeException, IOException {
+    public MultiSearchResult getFilteredItemIds(MultiSearchResult result)
+            throws ParseException, QueryNodeException, IOException {
         String field = (String) props.getSelectedItem();
         if (field == null) {
             return result;
@@ -418,7 +480,8 @@ public class MetadataPanel extends JPanel implements ActionListener, ListSelecti
     public Set<String> getHighlightTerms() throws ParseException, QueryNodeException {
 
         String field = (String) props.getSelectedItem();
-        if (field == null || !(field.startsWith(RegexTask.REGEX_PREFIX) || field.startsWith(NamedEntityTask.NER_PREFIX)) || list.isSelectionEmpty())
+        if (field == null || !(field.startsWith(RegexTask.REGEX_PREFIX) || field.startsWith(NamedEntityTask.NER_PREFIX))
+                || list.isSelectionEmpty())
             return Collections.emptySet();
 
         Set<String> highlightTerms = new HashSet<String>();
@@ -441,7 +504,8 @@ public class MetadataPanel extends JPanel implements ActionListener, ListSelecti
         }
 
         QueryBuilder stdParser = new QueryBuilder(App.get().appCase);
-        ComplexPhraseQueryParser complexPhraseParser = new ComplexPhraseQueryParser(IndexItem.CONTENT, App.get().appCase.getAnalyzer());
+        ComplexPhraseQueryParser complexPhraseParser = new ComplexPhraseQueryParser(IndexItem.CONTENT,
+                App.get().appCase.getAnalyzer());
         stdParser.setAllowLeadingWildcard(true);
         complexPhraseParser.setAllowLeadingWildcard(true);
 
@@ -481,8 +545,12 @@ public class MetadataPanel extends JPanel implements ActionListener, ListSelecti
     @Override
     public void clearFilter() {
         clearing = true;
+        pendingRestoredValues = null;
+        restoredValueNames = null;
+        restoredFilter = null;
         list.setListData(new ValueCount[0]);
         clearing = false;
+        updateTabColor();
     }
 
     @Override
@@ -527,8 +595,64 @@ public class MetadataPanel extends JPanel implements ActionListener, ListSelecti
     }
 
     public void setSelectedProperty(String string) {
-        // TODO Auto-generated method stub
+        if (string == null) {
+            clearFilter();
+            return;
+        }
+        String localized = LocalizedProperties.getLocalizedField(string);
+        String[][] fieldGroups = ColumnsManager.getInstance().fieldGroups;
+        for (int group = 0; group < fieldGroups.length; group++) {
+            for (String field : fieldGroups[group]) {
+                if (string.equals(field)) {
+                    groups.setSelectedIndex(group);
+                    props.setSelectedItem(localized);
+                    return;
+                }
+            }
+        }
+        throw new IllegalArgumentException("Metadata field is unavailable: " + string);
+    }
 
+    public String getSelectedPropertyName() {
+        Object field = props.getSelectedItem();
+        return field == null ? null : LocalizedProperties.getNonLocalizedField(field.toString().trim());
+    }
+
+    public Set<String> getSelectedValueNames() {
+        if (restoredFilter != null)
+            return new HashSet<>(restoredValueNames);
+        Set<String> values = new HashSet<>();
+        for (ValueCount value : list.getSelectedValuesList())
+            values.add(value.getVal());
+        return values;
+    }
+
+    public void restoreSelection(String property, Set<String> values) {
+        restoreSelection(property, values, null);
+    }
+
+    public void restoreSelection(String property, Set<String> values, IResultSetFilter filter) {
+        clearFilter();
+        pendingRestoredValues = new HashSet<>(values);
+        restoredValueNames = new HashSet<>(values);
+        restoredFilter = filter;
+        preparingRestoredSelection = true;
+        try {
+            setSelectedProperty(property);
+        } finally {
+            preparingRestoredSelection = false;
+        }
+        updateTabColor();
+    }
+
+    public void completeRestoredSelection(Future<MultiSearchResult> result) {
+        if (pendingRestoredValues != null) {
+            populateList(result);
+        }
+    }
+
+    public boolean isRestoringSelection() {
+        return pendingRestoredValues != null;
     }
 
     private void countValues() throws IOException {
@@ -554,7 +678,6 @@ public class MetadataPanel extends JPanel implements ActionListener, ListSelecti
         });
 
         ArrayList<ValueCount> resultList = ms.countValues(field);
-
         array = resultList.toArray(new ValueCount[0]);
 
         filteredArray = filter(array);
@@ -603,6 +726,10 @@ public class MetadataPanel extends JPanel implements ActionListener, ListSelecti
     @Override
     public List getDefinedFilters() {
         ArrayList<IFilter> result = new ArrayList<IFilter>();
+        if (restoredFilter != null) {
+            result.add(restoredFilter);
+            return result;
+        }
         String field = (String) props.getSelectedItem();
         if (field == null) {
             return result;
@@ -626,34 +753,39 @@ public class MetadataPanel extends JPanel implements ActionListener, ListSelecti
         return "Metadata panel filterer";
     }
 
+    public class MetadataSelectionFilter extends AbstractFilter implements IResultSetFilter {
+        @Override
+        public String toString() {
+            String field = (String) props.getSelectedItem();
+            field = LocalizedProperties.getNonLocalizedField(field.trim());
+            return field + ":" + list.getSelectedValue();
+        }
+
+        @Override
+        public IMultiSearchResult filterResult(IMultiSearchResult src)
+                throws ParseException, QueryNodeException, IOException {
+            return getFilteredItemIds((MultiSearchResult) src);
+        }
+    }
+
     @Override
     public IFilter getFilter() {
+        if (restoredFilter != null)
+            return restoredFilter;
         if (isFiltering()) {
-            return new IResultSetFilter() {
-                public String toString() {
-                    String field = (String) props.getSelectedItem();
-                    field = LocalizedProperties.getNonLocalizedField(field.trim());
-                    return field + ":" + list.getSelectedValue();
-                }
-
-                @Override
-                public IMultiSearchResult filterResult(IMultiSearchResult src) throws ParseException, QueryNodeException, IOException {
-                    return getFilteredItemIds((MultiSearchResult) src);
-                }
-            };
+            return new MetadataSelectionFilter();
         }
         return null;
     }
 
     @Override
     public boolean hasFilters() {
-        return isFiltering();
+        return restoredFilter != null || isFiltering();
     }
 
     @Override
     public boolean hasFiltersApplied() {
-        // TODO Auto-generated method stub
-        return false;
+        return restoredFilter != null || isFiltering();
     }
 
 }

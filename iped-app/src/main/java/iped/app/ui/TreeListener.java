@@ -50,9 +50,17 @@ import iped.engine.task.index.IndexItem;
 import iped.exception.ParseException;
 import iped.exception.QueryNodeException;
 import iped.viewers.api.IFilter;
+import iped.viewers.api.IFilterer;
 import iped.viewers.api.IQueryFilterer;
+import iped.viewers.api.io.StateCodec;
 
 public class TreeListener extends MouseAdapter implements TreeSelectionListener, ActionListener, TreeExpansionListener, IQueryFilterer {
+    public static void registerStateLoadListener(StateCodec<IFilterer> codec) {
+        codec.addLoadListener((owner, state, ctx) -> {
+            App.get().recursiveTreeList.setSelected(state.get("recursive").getAsBoolean());
+            FilterStateTreePaths.restorePaths(App.get().tree, state.getAsJsonArray("paths"));
+        });
+    }
 
     private static final Logger logger = LoggerFactory.getLogger(TreeListener.class);
 

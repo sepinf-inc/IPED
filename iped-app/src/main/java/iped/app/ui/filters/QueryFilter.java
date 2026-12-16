@@ -1,12 +1,14 @@
 package iped.app.ui.filters;
 
+import iped.viewers.api.AbstractFilter;
+
 import java.util.Objects;
 
 import org.apache.lucene.search.Query;
 
 import iped.viewers.api.IQueryFilter;
 
-public class QueryFilter implements IQueryFilter {
+public class QueryFilter extends AbstractFilter implements IQueryFilter {
     Query query;
     String title = null;
 

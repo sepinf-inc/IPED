@@ -24,11 +24,17 @@ import iped.exception.QueryNodeException;
 import iped.search.IMultiSearchResult;
 import iped.viewers.api.IBitmapFilter;
 import iped.viewers.api.IFilter;
+import iped.viewers.api.IFilterer;
 import iped.viewers.api.IMutableFilter;
 import iped.viewers.api.IResultSetFilter;
 import iped.viewers.api.IResultSetFilterer;
+import iped.viewers.api.io.StateCodec;
 
 public class BookmarksTreeListener implements TreeSelectionListener, TreeExpansionListener, IResultSetFilterer {
+    public static void registerStateLoadListener(StateCodec<IFilterer> codec) {
+        codec.addLoadListener((owner, state, ctx) ->
+                FilterStateTreePaths.restorePaths(App.get().bookmarksTree, state.getAsJsonArray("paths")));
+    }
     private HashSet<Object> selection = new HashSet<>();
     private volatile boolean updatingSelection = false;
     private long collapsed = 0;
@@ -206,76 +212,5 @@ public class BookmarksTreeListener implements TreeSelectionListener, TreeExpansi
     @Override
     public boolean hasFiltersApplied() {
         return selection.size() > 0 && !isRootSelected();
-    }
-}
-
-class BookMarkFilter implements IResultSetFilter, IMutableFilter, IBitmapFilter {
-    Set<String> bookmark;
-
-    public BookMarkFilter(Set<String> bookmark2) {
-        this.bookmark = bookmark2;
-    }
-
-    @Override
-    public IMultiSearchResult filterResult(IMultiSearchResult src) throws ParseException, QueryNodeException, IOException {
-        return (MultiSearchResult) App.get().appCase.getMultiBookmarks().filterBookmarks(src, (Set<String>) bookmark);
-    }
-
-    public String toString() {
-        return bookmark.toString();
-    }
-
-    @Override
-    public RoaringBitmap[] getBitmap() {
-        IMultiBookmarks mm = App.get().appCase.getMultiBookmarks();
-        if (mm instanceof MultiBitmapBookmarks) {
-            return ((MultiBitmapBookmarks) mm).getBookmarksUnions(bookmark);
-        }
-        return null;
-    }
-};
-
-class NoBookMarkFilter implements IResultSetFilter, IMutableFilter, IBitmapFilter {
-    Set<String> bookmarkSelection;
-
-    public NoBookMarkFilter(Set<String> bookmarkSelection) {
-        this.bookmarkSelection = bookmarkSelection;
-    }
-
-    public NoBookMarkFilter() {
-        // TODO Auto-generated constructor stub
-    }
-
-    @Override
-    public IMultiSearchResult filterResult(IMultiSearchResult src) throws ParseException, QueryNodeException, IOException {
-        return (MultiSearchResult) App.get().appCase.getMultiBookmarks().filterNoBookmarks(src);
-    }
-
-    public String toString() {
-        return BookmarksTreeModel.NO_BOOKMARKS_NAME;
-    }
-
-    @Override
-    public boolean isToFilterOut() {
-        return true;
-    };
-
-    @Override
-    public RoaringBitmap[] getBitmap() {
-        IMultiBookmarks mm = App.get().appCase.getMultiBookmarks();
-        if (mm instanceof MultiBitmapBookmarks) {
-            RoaringBitmap[] result = ((MultiBitmapBookmarks) mm).getBookmarksUnions();
-            RoaringBitmap[] rbSelecitons = null;
-            if (bookmarkSelection != null) {
-                rbSelecitons = ((MultiBitmapBookmarks) mm).getBookmarksUnions(bookmarkSelection);
-            }
-            if (rbSelecitons != null) {
-                for (int i = 0; i < result.length; i++) {
-                    result[i].andNot(rbSelecitons[i]);
-                }
-            }
-            return result;
-        }
-        return null;
     }
 }

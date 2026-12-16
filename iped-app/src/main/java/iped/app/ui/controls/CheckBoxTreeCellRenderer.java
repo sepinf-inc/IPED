@@ -21,6 +21,7 @@ import javax.swing.tree.TreeCellEditor;
 import org.apache.tika.mime.MediaType;
 
 import iped.app.ui.App;
+import iped.app.ui.ComboFilterer;
 import iped.app.ui.IconManager;
 import iped.engine.data.Category;
 import iped.viewers.api.IFilterer;
@@ -29,7 +30,7 @@ import iped.viewers.api.IMiniaturizable;
 public class CheckBoxTreeCellRenderer extends DefaultTreeCellRenderer implements TreeCellEditor {
 
     /**
-     * 
+     *
      */
     private static final long serialVersionUID = 1L;
 
@@ -42,7 +43,8 @@ public class CheckBoxTreeCellRenderer extends DefaultTreeCellRenderer implements
         this.checkedPredicate = checkedPredicate;
     }
 
-    public CheckBoxTreeCellRenderer(JTree tree, Predicate<Object> checkedPredicate, Predicate<Object> visiblePredicate) {
+    public CheckBoxTreeCellRenderer(JTree tree, Predicate<Object> checkedPredicate,
+            Predicate<Object> visiblePredicate) {
         this(tree, checkedPredicate);
         this.visiblePredicate = visiblePredicate;
     }
@@ -56,7 +58,8 @@ public class CheckBoxTreeCellRenderer extends DefaultTreeCellRenderer implements
     }
 
     @Override
-    public Component getTreeCellRendererComponent(JTree tree, Object value, boolean selected, boolean expanded, boolean leaf, int row, boolean hasFocus) {
+    public Component getTreeCellRendererComponent(JTree tree, Object value, boolean selected, boolean expanded,
+            boolean leaf, int row, boolean hasFocus) {
 
         JLabel label = new JLabel();
         if (row == -1) {
@@ -72,7 +75,8 @@ public class CheckBoxTreeCellRenderer extends DefaultTreeCellRenderer implements
             icon = IconManager.getCategoryIcon(((Category) value).getName().toLowerCase());
         }
         if (value instanceof IMiniaturizable) {
-            icon = new ImageIcon(((IMiniaturizable) value).getThumb().getScaledInstance(16, 16, java.awt.Image.SCALE_SMOOTH));
+            icon = new ImageIcon(
+                    ((IMiniaturizable) value).getThumb().getScaledInstance(16, 16, java.awt.Image.SCALE_SMOOTH));
         }
 
         label.setText(getValueString(value));
@@ -84,7 +88,9 @@ public class CheckBoxTreeCellRenderer extends DefaultTreeCellRenderer implements
             checkbox.addActionListener(new ActionListener() {
                 @Override
                 public void actionPerformed(ActionEvent e) {
-                    ((IFilterer) value).clearFilter();
+                    App.get().getFilterManager().setFiltererEnabled((IFilterer) value, checkbox.isSelected());
+
+                    // ((IFilterer) value).clearFilter();
                     App.get().filtersPanel.updateUI();
                     App.get().getAppListener().updateFileListing();
                 }
@@ -136,7 +142,8 @@ public class CheckBoxTreeCellRenderer extends DefaultTreeCellRenderer implements
     }
 
     @Override
-    public Component getTreeCellEditorComponent(JTree tree, Object value, boolean isSelected, boolean expanded, boolean leaf, int row) {
+    public Component getTreeCellEditorComponent(JTree tree, Object value, boolean isSelected, boolean expanded,
+            boolean leaf, int row) {
         return getTreeCellRendererComponent(tree, value, isSelected, expanded, leaf, row, true);
     }
 }

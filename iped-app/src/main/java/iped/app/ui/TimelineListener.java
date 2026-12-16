@@ -1,5 +1,7 @@
 package iped.app.ui;
 
+import iped.viewers.api.AbstractFilter;
+
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -18,10 +20,16 @@ import iped.exception.QueryNodeException;
 import iped.properties.BasicProps;
 import iped.search.IMultiSearchResult;
 import iped.viewers.api.IFilter;
+import iped.viewers.api.IFilterer;
 import iped.viewers.api.IResultSetFilter;
 import iped.viewers.api.IResultSetFilterer;
+import iped.viewers.api.io.StateCodec;
 
 public class TimelineListener implements IResultSetFilterer {
+    public static void registerStateLoadListener(StateCodec<IFilterer> codec) {
+        codec.addLoadListener((owner, state, ctx) ->
+                ((TimelineListener) owner).setTimelineTableView(!ctx.ownerFilters().isEmpty()));
+    }
 
     private CCheckBox timelineButton;
     private Icon defaultIcon, filteredIcon;
@@ -125,23 +133,26 @@ public class TimelineListener implements IResultSetFilterer {
         return "Timeline view";
     }
 
+    public class TimelineViewFilter extends AbstractFilter implements IResultSetFilter {
+        @Override
+        public String toString() {
+            return Messages.get("FilterValue.TimelineView");
+        }
+
+        @Override
+        public IMultiSearchResult filterResult(IMultiSearchResult src) throws ParseException, QueryNodeException, IOException {
+            if (isTimelineViewEnabled()) {
+                return new TimelineResults(App.get().appCase).expandTimestamps((MultiSearchResult) src);
+            } else {
+                return src;
+            }
+        }
+    }
+
     @Override
     public IFilter getFilter() {
         if (isTimelineViewEnabled()) {
-            return new IResultSetFilter() {
-                public String toString() {
-                    return Messages.get("FilterValue.TimelineView");
-                }
-
-                @Override
-                public IMultiSearchResult filterResult(IMultiSearchResult src) throws ParseException, QueryNodeException, IOException {
-                    if (isTimelineViewEnabled()) {
-                        return new TimelineResults(App.get().appCase).expandTimestamps((MultiSearchResult) src);
-                    } else {
-                        return src;
-                    }
-                }
-            };
+            return new TimelineViewFilter();
         }
         return null;
     }

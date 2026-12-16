@@ -56,10 +56,15 @@ public class ClearFilterButton extends JButton {
 
         @Override
         public void actionPerformed(ActionEvent e) {
-            for (ClearFilterListener l : listeners) {
-                l.clearFilter();
-            }
-            App.get().appletListener.updateFileListing();
+            Runnable clear = () -> {
+                for (ClearFilterListener l : listeners) {
+                    l.clearFilter();
+                }
+                App.get().appletListener.updateFileListing();
+            };
+            FiltersPanel panel = App.get().filtersPanel;
+            if (panel == null) clear.run();
+            else panel.recordHistoryAfter(clear);
         }
 
     }

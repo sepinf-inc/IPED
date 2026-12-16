@@ -1,5 +1,7 @@
 package iped.app.metadata;
 
+import iped.viewers.api.AbstractFilter;
+
 import java.util.HashSet;
 import java.util.Set;
 
@@ -11,7 +13,7 @@ import iped.exception.ParseException;
 import iped.exception.QueryNodeException;
 import iped.viewers.api.IQueryFilter;
 
-public class ValueCountQueryFilter implements IQueryFilter {
+public class ValueCountQueryFilter extends AbstractFilter implements IQueryFilter {
     StringBuffer queryStr = null;
     StringBuffer name = null;
     Set<ValueCount> values = null;
@@ -24,6 +26,11 @@ public class ValueCountQueryFilter implements IQueryFilter {
         if (selectedValues != null) {
             values.addAll(selectedValues);
         }
+    }
+
+    public String getExpression() {
+        getQuery();
+        return queryStr.toString();
     }
 
     public String toString() {

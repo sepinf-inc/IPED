@@ -1,5 +1,7 @@
 package iped.app.ui;
 
+import iped.viewers.api.AbstractFilter;
+
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -24,10 +26,16 @@ import iped.engine.task.index.IndexItem;
 import iped.exception.ParseException;
 import iped.exception.QueryNodeException;
 import iped.viewers.api.IFilter;
+import iped.viewers.api.IFilterer;
 import iped.viewers.api.IQueryFilter;
 import iped.viewers.api.IQueryFilterer;
+import iped.viewers.api.io.StateCodec;
 
 public class CategoryTreeListener implements TreeSelectionListener, TreeExpansionListener, IQueryFilterer {
+    public static void registerStateLoadListener(StateCodec<IFilterer> codec) {
+        codec.addLoadListener((owner, state, ctx) ->
+                FilterStateTreePaths.restorePaths(App.get().categoryTree, state.getAsJsonArray("paths")));
+    }
 
     private BooleanQuery query;
     private LinkedHashSet<Category> categoryList = new LinkedHashSet<Category>();
@@ -110,33 +118,42 @@ public class CategoryTreeListener implements TreeSelectionListener, TreeExpansio
         return selection;
     }
 
+    public class CategoryQueryFilter extends AbstractFilter implements IQueryFilter {
+        private final Category category;
+
+        CategoryQueryFilter(Category category) {
+            this.category = category;
+        }
+
+        @Override
+        public Query getQuery() {
+            String name = IndexItem.normalize(category.getName(), true);
+            StringBuffer queryStr = new StringBuffer();
+            queryStr.append(" category:\"");
+            queryStr.append(name);
+            queryStr.append("\"");
+
+            Query query;
+            try {
+                query = new QueryBuilder(App.get().appCase).getQuery(queryStr.toString());
+                return query;
+            } catch (ParseException | QueryNodeException e) {
+                e.printStackTrace();
+            }
+            return null;
+        }
+
+        @Override
+        public String toString() {
+            return IndexItem.normalize(category.getName(), true);
+        }
+    }
+
     @Override
     public List<IFilter> getDefinedFilters() {
         List<IFilter> result = new ArrayList<IFilter>();
         for (Category category : categoryList) {
-            result.add(new IQueryFilter() {
-                @Override
-                public Query getQuery() {
-                    String name = IndexItem.normalize(category.getName(), true);
-                    StringBuffer queryStr = new StringBuffer();
-                    queryStr.append(" category:\"");
-                    queryStr.append(name);
-                    queryStr.append("\"");
-
-                    Query query;
-                    try {
-                        query = new QueryBuilder(App.get().appCase).getQuery(queryStr.toString());
-                        return query;
-                    } catch (ParseException | QueryNodeException e) {
-                        e.printStackTrace();
-                    }
-                    return null;
-                }
-
-                public String toString() {
-                    return IndexItem.normalize(category.getName(), true);
-                }
-            });
+            result.add(new CategoryQueryFilter(category));
         }
         return result;
     }

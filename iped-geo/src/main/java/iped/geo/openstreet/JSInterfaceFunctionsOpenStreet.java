@@ -5,14 +5,17 @@ import java.util.Date;
 import java.util.StringTokenizer;
 
 import iped.geo.MapSelectionListener;
+import iped.geo.AreaFilterCreationListener;
 import iped.geo.MarkerCheckBoxListener;
 import iped.geo.MarkerEventListener;
 import iped.geo.webkit.JSInterfaceFunctions;
+import iped.viewers.api.Messages;
 import netscape.javascript.JSObject;
 
 public class JSInterfaceFunctionsOpenStreet implements JSInterfaceFunctions {
 
     MapCanvasOpenStreet map;
+    private AreaFilterCreationListener areaFilterCreationListener;
 
     public MapCanvasOpenStreet getMap() {
         return map;
@@ -20,6 +23,10 @@ public class JSInterfaceFunctionsOpenStreet implements JSInterfaceFunctions {
 
     public JSInterfaceFunctionsOpenStreet(MapCanvasOpenStreet map) {
         this.map = map;
+    }
+
+    public void setAreaFilterCreationListener(AreaFilterCreationListener listener) {
+        this.areaFilterCreationListener = listener;
     }
 
     public void selectMarkerBF(JSObject markers) {
@@ -131,6 +138,34 @@ public class JSInterfaceFunctionsOpenStreet implements JSInterfaceFunctions {
         if (l != null) {
             l.onClicked(markerId, checked);
         }
+    }
+
+    public void checkMarkersBF(JSObject markers, boolean checked) {
+        MarkerCheckBoxListener l = map.getMarkerCheckBoxListener();
+        if (l != null) {
+            String[] ids = markers.toString().split(",");
+            l.onClicked(ids, checked);
+        }
+    }
+
+    @Override
+    public String getAreaMenuTextBF(String key) {
+        return Messages.get("iped.geo.impl.GeoAreaFilterer." + key);
+    }
+
+    public void createBoundsAreaFilterBF(double minLatitude, double minLongitude, double maxLatitude,
+            double maxLongitude) {
+        if (areaFilterCreationListener == null) {
+            throw new IllegalStateException("Area filter creation is not configured");
+        }
+        areaFilterCreationListener.createBoundsAreaFilter(minLatitude, minLongitude, maxLatitude, maxLongitude);
+    }
+
+    public void createRadiusAreaFilterBF(double latitude, double longitude, double radiusMeters) {
+        if (areaFilterCreationListener == null) {
+            throw new IllegalStateException("Area filter creation is not configured");
+        }
+        areaFilterCreationListener.createRadiusAreaFilter(latitude, longitude, radiusMeters);
     }
 
     public void exportKmlBF() {

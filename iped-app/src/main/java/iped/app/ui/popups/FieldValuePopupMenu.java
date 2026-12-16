@@ -12,6 +12,7 @@ import java.net.URL;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import java.util.Calendar;
 import java.util.HashMap;
 
 import javax.swing.BorderFactory;
@@ -40,6 +41,7 @@ public class FieldValuePopupMenu extends JPopupMenu implements ActionListener {
     public static final String NOT_CONTAINS_STR = Messages.get("FieldValuePopupMenu.NotContains");
     public static final String AFTER_STR = Messages.get("FieldValuePopupMenu.After");
     public static final String BEFORE_STR = Messages.get("FieldValuePopupMenu.Before");
+    public static final String AROUND_STR = Messages.get("FieldValuePopupMenu.Around");
     public static final String FILTER_GREATER_THAN_STR = Messages.get("FieldValuePopupMenu.GreaterThan");
     public static final String FILTER_LESS_THAN_STR = Messages.get("FieldValuePopupMenu.LessThan");
     public static final String CONTAINS_STR = Messages.get("FieldValuePopupMenu.Contains");
@@ -123,6 +125,16 @@ public class FieldValuePopupMenu extends JPopupMenu implements ActionListener {
                 filterLessThan.addActionListener(this);
                 this.add(filterLessThan);
 
+                JMenu within = new JMenu(AROUND_STR);
+                addWithinOption(within, "FieldValuePopupMenu.Within10Minutes", 10, Calendar.MINUTE);
+                addWithinOption(within, "FieldValuePopupMenu.Within1Hour", 1, Calendar.HOUR_OF_DAY);
+                addWithinOption(within, "FieldValuePopupMenu.Within3Hours", 3, Calendar.HOUR_OF_DAY);
+                addWithinOption(within, "FieldValuePopupMenu.Within12Hours", 12, Calendar.HOUR_OF_DAY);
+                addWithinOption(within, "FieldValuePopupMenu.Within24Hours", 24, Calendar.HOUR_OF_DAY);
+                addWithinOption(within, "FieldValuePopupMenu.Within1Week", 1, Calendar.WEEK_OF_YEAR);
+                addWithinOption(within, "FieldValuePopupMenu.Within1Month", 1, Calendar.MONTH);
+                this.add(within);
+
                 filterGreaterThan = createValuedMenuItem(FieldValuePopupMenu.AFTER_STR);
                 filterGreaterThan.addActionListener(this);
                 this.add(filterGreaterThan);
@@ -190,6 +202,33 @@ public class FieldValuePopupMenu extends JPopupMenu implements ActionListener {
             }
         }
         return false;
+    }
+
+    private void addWithinOption(JMenu menu, String labelKey, int amount, int unit) {
+        JMenuItem item = new JMenuItem(Messages.get(labelKey));
+        item.addActionListener(e -> {
+            try {
+                Date selected;
+                try {
+                    selected = df.parse(value);
+                } catch (ParseException ex) {
+                    selected = DateUtil.stringToDate(value);
+                }
+                Calendar start = Calendar.getInstance();
+                start.setTime(selected);
+                start.add(unit, -amount);
+                Calendar end = Calendar.getInstance();
+                end.setTime(selected);
+                end.add(unit, amount);
+                fm.addDateRangeFilter(field, DateUtil.dateToString(start.getTime()),
+                        DateUtil.dateToString(end.getTime()));
+                App.get().getAppListener().updateFileListing();
+                App.get().setDockablesColors();
+            } catch (ParseException ex) {
+                ex.printStackTrace();
+            }
+        });
+        menu.add(item);
     }
 
     @Override
