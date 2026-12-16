@@ -203,8 +203,22 @@ public class ViewerController {
             return;
         }
         SwingUtilities.invokeLater(() -> {
-            linkViewer.setElementIDToScroll(messageId);
-            viewersRepository.loadFile(file, contentType, highlightTerms);
+            boolean loaded;
+            synchronized (updatedViewers) {
+                loaded = updatedViewers.contains(viewersRepository);
+            }
+            if (!loaded) {
+                // load it as when the preview is shown, so it is not loaded again by changeToViewer()
+                linkViewer.setElementIDToScroll(messageId);
+                loadInViewer(viewersRepository);
+            } else if (viewersRepository.getCurrentViewer() == linkViewer) {
+                // the chat is already in the preview (or being loaded): just scroll, as
+                // loading large chats again takes a while
+                linkViewer.scrollToElementID(messageId);
+            } else {
+                linkViewer.setElementIDToScroll(messageId);
+                viewersRepository.loadFile(file, contentType, highlightTerms);
+            }
             changeToViewer(viewersRepository);
         });
     }
