@@ -5,6 +5,7 @@ import java.text.NumberFormat;
 import iped.app.ui.Messages;
 import iped.engine.localization.CategoryLocalization;
 import iped.utils.LocalizedFormat;
+import iped.utils.UiUtil;
 
 public class ValueCount {
     LookupOrd lo;
@@ -42,7 +43,11 @@ public class ValueCount {
         }
         // Use the Arabic Letter Mark to trigger bidi layout in Swing even for ASCII-only rows.
         // Isolate the value and count to keep the parentheses together.
-        return "\u061C\u2068" + displayValue(getVal()) + "\u2069 \u2066(" + LocalizedFormat.format(count) + ")\u2069";
+        String value = displayValue(getVal());
+        if (lo != null && lo.isFileName) {
+            value = UiUtil.formatFileName(value, false);
+        }
+        return "\u061C\u2068" + value + "\u2069 \u2066(" + LocalizedFormat.format(count) + ")\u2069";
     }
 
     public boolean matchesFilter(String lowerCaseFilter) {

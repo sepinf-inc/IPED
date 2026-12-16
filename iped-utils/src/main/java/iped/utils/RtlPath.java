@@ -13,7 +13,7 @@ public record RtlPath(List<String> parts) {
         // separator so embedded punctuation and the literal << keep their direction.
         StringBuilder text = new StringBuilder("\u061C");
         for (String part : parts) {
-            text.append('\u2066').append(UiUtil.formatFileName(part)).append('\u2069');
+            text.append('\u2068').append(UiUtil.formatFileName(part, false)).append('\u2069');
         }
         return text.toString();
     }
@@ -21,8 +21,9 @@ public record RtlPath(List<String> parts) {
     public String html() {
         StringBuilder html = new StringBuilder("<span dir=\"rtl\" style=\"display:block;white-space:pre-wrap\">");
         for (String part : parts) {
-            html.append("<span dir=\"ltr\" style=\"display:inline-block;max-width:100%\">")
-                    .append(WebViewText.render(UiUtil.formatFileName(part), SimpleHTMLEncoder.htmlEncode(part)))
+            html.append("<span dir=\"").append(part.equals("<<") ? "ltr" : "auto")
+                    .append("\" style=\"display:inline-block;max-width:100%\">")
+                    .append(WebViewText.render(UiUtil.formatFileName(part, false), SimpleHTMLEncoder.htmlEncode(part)))
                     .append("</span>");
         }
         return html.append("</span>").toString();

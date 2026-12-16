@@ -11,8 +11,25 @@ import javax.swing.UIManager;
 import iped.localization.LocaleResolver;
 
 public class UiUtil {
-    private static final Pattern EXTENSION = Pattern.compile("\\.(?=[a-zA-Z0-9]+(?:</font>)*$)");
-    private static final String LRM = "\u200e";
+    private static final Pattern EXTENSION = Pattern.compile("\\.(?=(?:[\\p{L}\\p{M}\\p{N}_-]|</?font[^>]*>)+$)");
+
+    /** Keep the stem's own bidi order even if its first strong character is Latin. */
+    public static String formatFileName(String name, boolean leftToRight) {
+        if (name == null || !Bidi.requiresBidi(name.toCharArray(), 0, name.length())) {
+            return name;
+        }
+        var extension = EXTENSION.matcher(name);
+        if (!extension.find() || extension.start() == 0) {
+            return name;
+        }
+        String stem = name.substring(0, extension.start());
+        String suffix = name.substring(extension.start());
+        if (leftToRight) {
+            return "\u200e" + stem + "\u200e" + suffix;
+        }
+        // An RTL paragraph places the suffix on the left. FSI/PDI isolates the stem.
+        return "\u200f\u2068" + stem + "\u2069\u200f" + suffix;
+    }
 
     // The JVM default is English even when IPED uses an RTL locale.
     public static boolean isRightToLeft() {
@@ -26,17 +43,6 @@ public class UiUtil {
                 component.applyComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
             }
         }
-    }
-
-    /** Keep a Latin extension and its dot together in a mixed-direction label. For display only. */
-    public static String formatFileName(String name) {
-        if (Bidi.requiresBidi(name.toCharArray(), 0, name.length())) {
-            var extension = EXTENSION.matcher(name);
-            if (extension.find()) {
-                return LRM + name.substring(0, extension.start()) + LRM + name.substring(extension.start());
-            }
-        }
-        return name;
     }
 
     public static String getHexRGB(Color c) {

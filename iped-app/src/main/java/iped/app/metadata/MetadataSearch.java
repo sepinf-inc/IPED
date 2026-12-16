@@ -701,12 +701,14 @@ public class MetadataSearch extends MetadataSearchable {
         } else if (docValues != null && (!isNumeric || !noRanges)) {
             LookupOrd lo = new LookupOrdSDV(docValues);
             lo.isBooleanField = IndexItem.isBoolean(field);
+            lo.isFileName = BasicProps.NAME.equals(field);
             for (int ord = 0; ord < valueCount.length; ord++)
                 if (valueCount[ord] > 0)
                     list.add(new ValueCount(lo, ord, valueCount[ord]));
         } else if (docValuesSet != null && (!isNumeric || !noRanges)) {
             LookupOrd lo = new LookupOrdSSDV(docValuesSet);
             lo.isBooleanField = IndexItem.isBoolean(field);
+            lo.isFileName = BasicProps.NAME.equals(field);
             lo.setCategory(BasicProps.CATEGORY.equals(field));
             boolean isMoney = field.equals(MONEY_FIELD);
             for (int ord = 0; ord < valueCount.length; ord++)

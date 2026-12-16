@@ -63,6 +63,17 @@ public class PathRendererTest {
         assertLeftOf(rtl, "/", "root");
     }
 
+    @Test
+    public void eachNameHasItsOwnDirectionIncludingTheExtension() {
+        RtlPath path = PathRenderer.assemble("root/ملف.zip>>report.txt", "report.txt",
+                List.of(new Parent("root", "root"), new Parent("ملف.zip", "root/ملف.zip")));
+        assertLeftOf(path, "report", "txt");
+        assertLeftOf(path, "txt", "<<");
+        assertLeftOf(path, "<<", "zip");
+        assertLeftOf(path, "zip", "ملف");
+        assertLeftOf(path, "ملف", "root");
+    }
+
     private void assertLeftOf(RtlPath path, String left, String right) {
         String text = path.swingText();
         TextLayout layout = new TextLayout(text, new Font(Font.DIALOG, Font.PLAIN, 14),

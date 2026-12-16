@@ -48,6 +48,8 @@ public class ValueCountTest {
     @Test
     public void rtlCountsAppearToTheLeftOfEveryValueType() {
         assertCountOnLeft(group(false, "PDF"));
+        assertCountOnLeft(group(false, "محضر-03.txt"));
+        assertCountOnLeft(group(false, "report-03.txt"));
         assertCountOnLeft(group(false, "مستند"));
         assertCountOnLeft(group(false, "report 12 (نهائي)"));
         assertCountOnLeft(group(true, "false"));
@@ -102,6 +104,17 @@ public class ValueCountTest {
             g.dispose();
         }
         return image;
+    }
+
+    @Test
+    public void onlyFileNameFiltersReorderMixedExtensions() {
+        String name = "Report ملف 03.txt";
+        ValueCount group = group(false, name);
+        assertTrue(group.getDisplayText(false).contains(name));
+        group.lo.isFileName = true;
+        assertTrue(group.getDisplayText(false).contains(iped.utils.UiUtil.formatFileName(name, false)));
+        assertEquals(name, group.getVal());
+        assertCountOnLeft(group);
     }
 
     @Test

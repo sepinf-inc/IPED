@@ -386,7 +386,7 @@ public abstract class MetadataViewer extends AbstractViewer {
                     sb.append(path.html());
                 }
             } else if (UiUtil.isRightToLeft() && (BasicProps.NAME.equals(key) || BasicProps.PATH.equals(key)) && val.length() < minLenToCollapse) {
-                sb.append(WebViewText.render(UiUtil.formatFileName(val), SimpleHTMLEncoder.htmlEncode(val)));
+                sb.append(WebViewText.render(BasicProps.NAME.equals(key) ? UiUtil.formatFileName(val, false) : val, SimpleHTMLEncoder.htmlEncode(val)));
             } else {
                 appendCollapsibleString(sb, val);
             }

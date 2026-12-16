@@ -64,6 +64,11 @@ public class TableCellRenderer extends DefaultTableCellRenderer {
             value = results.rtlPath(idx, path);
         }
 
+        boolean nameColumn = colName.equalsIgnoreCase(IndexItem.NAME)
+                || colName.equalsIgnoreCase(LocalizedProperties.getLocalizedField(IndexItem.NAME));
+        if (model instanceof SearchResultTableModel && nameColumn && value instanceof String name) {
+            value = table.getComponentOrientation().isLeftToRight() ? FileNameRenderer.forLtr(name) : FileNameRenderer.forRtl(name);
+        }
         super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
 
         Icon icon = null;
@@ -93,7 +98,7 @@ public class TableCellRenderer extends DefaultTableCellRenderer {
                     }
                 }
 
-            } else if (colName.equalsIgnoreCase(IndexItem.NAME) || colName.equalsIgnoreCase(LocalizedProperties.getLocalizedField(IndexItem.NAME))
+            } else if (nameColumn
                     || (model instanceof DuplicatesTableModel && (colName.equalsIgnoreCase(IndexItem.PATH) || colName.equalsIgnoreCase(LocalizedProperties.getLocalizedField(IndexItem.PATH))))) {
                 try {
                     IItemId item = ((SearchResultTableModel) model).getSearchResult().getItem(idx);
@@ -111,10 +116,6 @@ public class TableCellRenderer extends DefaultTableCellRenderer {
             }
         }
 
-        if (icon != null && !table.getComponentOrientation().isLeftToRight()) {
-            // Keep the extension on the same side as in the logical file name. Never change the model.
-            setText(FileNameRenderer.forRtl(getText()));
-        }
         setIcon(icon);
         setToolTipText(toopTip);
 
