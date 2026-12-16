@@ -1,11 +1,6 @@
 package iped.viewers;
 
 import java.awt.Color;
-import java.io.File;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -65,7 +60,8 @@ public class SummaryViewer extends HtmlViewer {
         fileHandler = new SummaryViewerFileHandler();
         javafx.application.Platform.runLater(() -> {
             // The JS bridge must be reattached at multiple WebEngine stages because
-            // this viewer uses loadContent(...), which is less predictable than file-based loads.
+            // the summary is written into the loaded document, which is less predictable
+            // than file-based loads.
             webEngine.documentProperty().addListener(new ChangeListener<Document>() {
                 @Override
                 public void changed(ObservableValue<? extends Document> observable, Document oldValue,
@@ -260,7 +256,7 @@ public class SummaryViewer extends HtmlViewer {
 
         javafx.application.Platform.runLater(() -> {
             if (!(content instanceof IItemReader) || !hasSummary(content)) {
-                webEngine.loadContent(UiUtil.getUIEmptyHtml("[" + Messages.getString("SummaryViewer.NoSummary") + "]"));
+                loadHtmlContent(UiUtil.getUIEmptyHtml("[" + Messages.getString("SummaryViewer.NoSummary") + "]"));
                 return;
             }
 
@@ -376,19 +372,9 @@ public class SummaryViewer extends HtmlViewer {
 
             webEngine.setJavaScriptEnabled(true);
             webEngine.setUserStyleSheetLocation(UiUtil.getUIHtmlStyle());
-            try {
-                if (tmpFile == null) {
-                    tmpFile = File.createTempFile("summary", ".html");
-                    tmpFile.deleteOnExit();
-                }
-                // Load from a UTF-8 temp file instead of loadContent(...) because some
-                // supplementary Unicode characters were rendered incorrectly in WebView.
-                Files.write(tmpFile.toPath(), html.toString().getBytes(StandardCharsets.UTF_8),
-                        StandardOpenOption.TRUNCATE_EXISTING);
-                webEngine.load(tmpFile.toURI().toURL().toString());
-            } catch (IOException e) {
-                webEngine.loadContent(html.toString());
-            }
+            // Loaded as the other html pages, instead of loadContent(...), which renders some
+            // supplementary Unicode characters incorrectly, so search hits are highlighted.
+            loadHtmlContent(html.toString());
         });
     }
 }

@@ -71,6 +71,7 @@ import iped.exception.ParseException;
 import iped.exception.QueryNodeException;
 import iped.localization.LocalizedProperties;
 import iped.properties.BasicProps;
+import iped.properties.ExtraProperties;
 import iped.utils.LocalizedFormat;
 
 public class QueryBuilder {
@@ -231,7 +232,9 @@ public class QueryBuilder {
                     }
                 }
                 for (Term term : termSet) {
-                    if (term.field().equalsIgnoreCase(IndexItem.CONTENT)) {
+                    // the summary is also highlighted, in its own viewer
+                    if (term.field().equalsIgnoreCase(IndexItem.CONTENT)
+                            || term.field().equals(ExtraProperties.SUMMARY)) {
                         result.add(term.text().toLowerCase());
                     }
                 }
