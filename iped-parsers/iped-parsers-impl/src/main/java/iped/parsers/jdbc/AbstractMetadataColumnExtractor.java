@@ -7,27 +7,29 @@ import iped.utils.tika.IpedMetadata;
 public abstract class AbstractMetadataColumnExtractor implements MetadataColumnExtractor {
     ArrayList<String> extractedValues = new ArrayList<String>();
 
+    /**
+     * Checks, ignoring case, if the column name matches one of the patterns
+     * returned by {@link #getColumnNames()}, which may start and/or end with "*"
+     * to match any text.
+     */
     protected boolean isCompatibleColName(String colName) {
-        String[] columnNames = getColumnNames();
-        for (int i = 0; i < columnNames.length; i++) {
-            boolean found = false;
-            String columnName = columnNames[i].toLowerCase();
-            if (columnName.startsWith("*") && columnNames[i].endsWith("*")) {
-                found = colName.contains(columnName.substring(1));
+        String name = colName.toLowerCase();
+        for (String pattern : getColumnNames()) {
+            pattern = pattern.toLowerCase();
+            boolean anyPrefix = pattern.startsWith("*");
+            boolean anySuffix = pattern.length() > 1 && pattern.endsWith("*");
+            String text = pattern.substring(anyPrefix ? 1 : 0, pattern.length() - (anySuffix ? 1 : 0));
+            boolean found;
+            if (anyPrefix && anySuffix) {
+                found = name.contains(text);
+            } else if (anyPrefix) {
+                found = name.endsWith(text);
+            } else if (anySuffix) {
+                found = name.startsWith(text);
+            } else {
+                found = name.equals(text);
             }
             if (found) {
-                return true;
-            }
-            if (columnName.startsWith("*")) {
-                found = colName.endsWith(columnName.substring(1));
-            }
-            if (columnName.endsWith("*")) {
-                found = colName.endsWith(columnName.substring(0, columnName.length() - 2));
-            }
-            if (found) {
-                return true;
-            }
-            if (columnName.equals(colName)) {
                 return true;
             }
         }
