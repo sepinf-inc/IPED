@@ -1,5 +1,6 @@
 package iped.viewers;
 
+import iped.utils.CharsetUtil;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.GridLayout;
@@ -31,6 +32,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 
+import org.apache.commons.lang3.SystemUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -197,7 +199,12 @@ public class LibreOfficeViewer extends AbstractViewer {
             configuration.put(IOfficeApplication.APPLICATION_TYPE_KEY, IOfficeApplication.LOCAL_APPLICATION);
 
             ArrayList<String> options = new ArrayList<String>();
-            options.add("-env:UserInstallation=" + getUserProfile()); //$NON-NLS-1$
+            options.add("-env:UserInstallation=" + getUserProfile());
+            if (useX11Plugin()) {
+                // LibreOffice also reads it from its bootstrap variables, so it does not affect
+                // the programs opened externally, as setting the environment variable would
+                options.add("-env:" + VCL_PLUGIN_VAR + "=gen");
+            }
             String prefix = ""; //$NON-NLS-1$
             if (pathLO.toLowerCase().contains("libre")) { //$NON-NLS-1$
                 prefix = "-"; //$NON-NLS-1$
@@ -221,12 +228,24 @@ public class LibreOfficeViewer extends AbstractViewer {
         } catch (Exception e1) {
             String msg = e1.toString().toLowerCase();
             if (msg.contains(".dll") && msg.contains("32-bit") && msg.contains("64-bit")
-                    && !System.getProperty("os.arch").contains("64"))
+                    && !SystemUtils.OS_ARCH.contains("64"))
                 throw new NotSupported32BitPlatformExcepion();
 
             e1.printStackTrace();
         }
 
+    }
+
+    private static final String VCL_PLUGIN_VAR = "SAL_USE_VCLPLUGIN";
+
+    /**
+     * On Linux, the frame of LibreOffice is only embedded in the viewer with its
+     * X11 plugin (gen): the default one, GTK3, opens it over the whole window of
+     * the application. A plugin chosen by the user is kept.
+     */
+    private static boolean useX11Plugin() {
+        String plugin = System.getenv(VCL_PLUGIN_VAR);
+        return SystemUtils.IS_OS_LINUX && (plugin == null || plugin.isEmpty());
     }
 
     public static class NotSupported32BitPlatformExcepion extends RuntimeException {
@@ -237,15 +256,16 @@ public class LibreOfficeViewer extends AbstractViewer {
 
     public void constructLOFrame() {
         try {
-            if (!System.getProperty("os.name").startsWith("Windows")
-                    && !"gen".equals(System.getenv("SAL_USE_VCLPLUGIN")))
-                LOGGER.error("LibreOffice viewer may not work properly. Set environment var SAL_USE_VCLPLUGIN='gen'");
+            String plugin = System.getenv(VCL_PLUGIN_VAR);
+            if (plugin != null && !plugin.isEmpty() && !"gen".equals(plugin)) {
+                LOGGER.error("LibreOffice viewer may not work properly with {}={}, use 'gen' or unset it.", VCL_PLUGIN_VAR, plugin);
+            }
 
             SwingUtilities.invokeAndWait(new Runnable() {
                 @Override
                 public void run() {
                     LOGGER.info("Constructing LibreOffice frame..."); //$NON-NLS-1$
-                    if (System.getProperty("os.name").startsWith("Windows")) {
+                    if (SystemUtils.IS_OS_WINDOWS) {
                         File msvcr100 = new File(nativelib, "64bit/msvcr100.dll");
                         System.load(msvcr100.getAbsolutePath());
                     }
@@ -538,8 +558,8 @@ public class LibreOfficeViewer extends AbstractViewer {
             Path source = fs.getPath("/[Content_Types].xml");
             Path temp = fs.getPath("/tmp.xml");
             Files.move(source, temp);
-            in = new BufferedReader(new InputStreamReader(Files.newInputStream(temp)));
-            out = new BufferedWriter(new OutputStreamWriter(Files.newOutputStream(source)));
+            in = new BufferedReader(new InputStreamReader(Files.newInputStream(temp), CharsetUtil.NATIVE));
+            out = new BufferedWriter(new OutputStreamWriter(Files.newOutputStream(source), CharsetUtil.NATIVE));
             String line = null;
             while ((line = in.readLine()) != null) {
                 int p = line.indexOf(s1);

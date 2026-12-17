@@ -72,12 +72,14 @@ import com.pff.PSTObject;
 import com.pff.PSTRecipient;
 import com.pff.PSTTimeZone;
 
+import com.pff.PSTConversationIndex;
 import iped.parsers.standard.StandardParser;
 import iped.parsers.util.ItemInfo;
 import iped.parsers.util.Messages;
 import iped.parsers.util.MetadataUtil;
 import iped.parsers.util.Util;
 import iped.properties.ExtraProperties;
+import iped.utils.DateUtil;
 import iped.utils.SimpleHTMLEncoder;
 
 /**
@@ -425,6 +427,16 @@ public class OutlookPSTParser extends AbstractParser {
             return Arrays.stream((Object[]) value).map(OutlookPSTParser::formatValue).collect(Collectors.joining(", ", "[", "]"));
         if (value instanceof PSTTimeZone)
             return ((PSTTimeZone) value).getName();
+        // Date.toString() depends on the time zone and on the Java version of the machine
+        if (value instanceof Date)
+            return DateUtil.dateToString((Date) value);
+        if (value instanceof PSTConversationIndex) {
+            // same as its toString(), which formats the date with Date.toString()
+            PSTConversationIndex index = (PSTConversationIndex) value;
+            Date deliveryTime = index.getDeliveryTime();
+            return index.getGuid() + "@" + (deliveryTime != null ? DateUtil.dateToString(deliveryTime) : null) + " "
+                    + index.getResponseLevels().size() + " ResponseLevels";
+        }
         return value.toString();
     }
 

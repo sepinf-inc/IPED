@@ -61,6 +61,7 @@ import iped.parsers.fork.MemoryURLStreamHandlerFactory.MemoryURLStreamHandler.Me
 import iped.parsers.util.ComputeThumb;
 import iped.parsers.util.ItemInfo;
 import iped.parsers.util.OCROutputFolder;
+import iped.utils.ChildProcessArgs;
 
 class ForkClient {
     private static AtomicInteger CLIENT_COUNTER = new AtomicInteger(0);
@@ -112,6 +113,9 @@ class ForkClient {
         ProcessBuilder builder = new ProcessBuilder();
         List<String> command = new ArrayList<>();
         command.addAll(java);
+        // the temp folder of this process, through the environment if the command
+        // line would change it
+        command.addAll(ChildProcessArgs.tempDirArgs(System.getProperty("java.io.tmpdir"), builder.environment()));
         command.add("-cp");
         String dirString = tikaDir.toAbsolutePath().toString();
         if (!dirString.endsWith("/")) {
@@ -173,6 +177,9 @@ class ForkClient {
             ProcessBuilder builder = new ProcessBuilder();
             List<String> command = new ArrayList<>();
             command.addAll(java);
+            // the temp folder of this process, through the environment if the command
+            // line would change it
+            command.addAll(ChildProcessArgs.tempDirArgs(System.getProperty("java.io.tmpdir"), builder.environment()));
             command.add("-jar");
             command.add(jar.getPath());
             command.add(Long.toString(timeoutLimits.getPulseMS()));
@@ -445,7 +452,8 @@ class ForkClient {
 
             Class<?>[] bootstrap = { ForkServer.class, ForkObjectInputStream.class, ForkProxy.class,
                     ClassLoaderProxy.class, MemoryURLConnection.class, MemoryURLStreamHandler.class,
-                    MemoryURLStreamHandlerFactory.class, MemoryURLStreamRecord.class, TikaException.class };
+                    MemoryURLStreamHandlerFactory.class, MemoryURLStreamRecord.class, TikaException.class,
+                    ChildProcessArgs.class };
             ClassLoader loader = ForkServer.class.getClassLoader();
             for (Class<?> klass : bootstrap) {
                 String path = klass.getName().replace('.', '/') + ".class";

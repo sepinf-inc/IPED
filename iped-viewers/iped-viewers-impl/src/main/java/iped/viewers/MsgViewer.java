@@ -30,7 +30,6 @@ import org.apache.poi.hsmf.datatypes.MAPIProperty;
 import org.apache.poi.hsmf.datatypes.StringChunk;
 import org.apache.poi.hsmf.datatypes.Types;
 import org.apache.poi.hsmf.exceptions.ChunkNotFoundException;
-import org.apache.tika.Tika;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.parser.html.HtmlEncodingDetector;
@@ -43,11 +42,13 @@ import org.slf4j.LoggerFactory;
 import iped.io.IStreamSource;
 import iped.parsers.util.ToXMLContentHandler;
 import iped.parsers.util.Util;
+import iped.content.TikaManager;
 import iped.properties.MediaTypes;
 import iped.utils.FileContentSource;
 import iped.utils.IOUtil;
 import iped.utils.SimpleHTMLEncoder;
 import iped.viewers.localization.Messages;
+import iped.viewers.util.WebViewContentLoader;
 
 /**
  *
@@ -80,6 +81,12 @@ public class MsgViewer extends HtmlViewer {
     @Override
     public String getName() {
         return "Msg";
+    }
+
+    /** Images are embedded in the preview, which may be large. */
+    @Override
+    protected int getMaxHtmlSize() {
+        return Integer.MAX_VALUE;
     }
 
     @Override
@@ -462,7 +469,8 @@ public class MsgViewer extends HtmlViewer {
         inlined.stream().forEach(image -> cids.remove(image));
         for (String cid : cids.keySet()) {
             Pair<File, String> pair = cids.get(cid);
-            preview.append("<hr>" + pair.getRight() + ":<br><img src=\"" + pair.getLeft().toURI().toString() + "\">");
+            preview.append("<hr>" + pair.getRight() + ":<br><img src=\""
+                    + WebViewContentLoader.toDataUri(pair.getLeft(), null) + "\">");
         }
         cids.clear();
 
@@ -509,17 +517,16 @@ public class MsgViewer extends HtmlViewer {
             }
         }
         if (att.getAttachData() != null) {
-            Tika tika = new Tika();
-            return tika.detect(att.getAttachData().getValue()).startsWith("image");
+            return TikaManager.getTika().detect(att.getAttachData().getValue()).startsWith("image");
         }
         return false;
     }
 
     private String inlineImages(String corpo, Map<String, Pair<File, String>> cids, Set<String> inlined) {
         for (String cid : cids.keySet()) {
-            int prevLen = corpo.length();
-            corpo = corpo.replace("cid:" + cid, cids.get(cid).getLeft().toURI().toString());
-            if (corpo.length() != prevLen) {
+            String ref = "cid:" + cid;
+            if (corpo.contains(ref)) {
+                corpo = corpo.replace(ref, WebViewContentLoader.toDataUri(cids.get(cid).getLeft(), null));
                 inlined.add(cid);
             }
         }

@@ -95,7 +95,7 @@ public class TableReportGenerator {
 
             out.print("<body>");
             out.print("<b>");
-            out.print(Messages.getString("AbstractDBParser.Table") + tableReader.getTableName());
+            out.print(Messages.getString("AbstractDBParser.Table") + " " + tableReader.getTableName());
             out.print("</b>");
 
             out.print("<table name=\"" + tableReader.getTableName() + "\" >");
@@ -207,7 +207,7 @@ public class TableReportGenerator {
             out.print("</table>");
 
             if (tableReader.hasDateGuessed()) {
-                out.print(Messages.getString("AbstractDBParser.ProbableDate")); //$NON-NLS-1$
+                out.println(Messages.getString("AbstractDBParser.ProbableDate"));
             }
 
             out.print("</body>");

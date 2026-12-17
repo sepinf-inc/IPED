@@ -19,6 +19,11 @@ import java.util.TimeZone;
 
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.collections4.IteratorUtils;
+import org.apache.commons.jexl3.JexlBuilder;
+import org.apache.commons.jexl3.JexlContext;
+import org.apache.commons.jexl3.JexlEngine;
+import org.apache.commons.jexl3.ObjectContext;
+import org.apache.commons.jexl3.introspection.JexlPermissions;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
 import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
@@ -28,10 +33,6 @@ import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.parser.ParseContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.expression.EvaluationContext;
-import org.springframework.expression.ExpressionParser;
-import org.springframework.expression.spel.standard.SpelExpressionParser;
-import org.springframework.expression.spel.support.StandardEvaluationContext;
 import org.xml.sax.ContentHandler;
 
 import iped.data.ICaseData;
@@ -45,14 +46,30 @@ public class BeanMetadataExtraction {
 
     private static final Logger logger = LoggerFactory.getLogger(BeanMetadataExtraction.class);
 
+    /**
+     * Evaluates the expressions between "${" and "}" of the transformations. The
+     * properties of the bean are its variables, and the static methods of
+     * StringUtils are functions of the "str" namespace, e.g. "str:join(list, ',')".
+     * It is thread safe and caches the parsed expressions.
+     * <p>
+     * JEXL only gives access to the classes allowed by its permissions, which do not
+     * include the ones of applications by default: the beans must be in a package
+     * allowed here, otherwise their properties are reported as undefined variables.
+     */
+    private static final JexlEngine jexl = new JexlBuilder()
+            .permissions(JexlPermissions.RESTRICTED.compose("iped.parsers.*", "org.apache.commons.lang3.*"))
+            .namespaces(Map.of("str", StringUtils.class))
+            .cache(128)
+            .strict(true)
+            .silent(false)
+            .create();
+
     String prefix;
     String mimeType;
     String nameProperty;
     int expandChildBeansLevel = 0;
     boolean isLocalTime = false;
     TimeZone identifiedTimeZone = null;
-
-    ExpressionParser elparser;
 
     ArrayList<Class> beanClassesToExtract = new ArrayList<Class>();
     HashMap<Class, List<String>> excludeProperties = new HashMap<Class, List<String>>();
@@ -75,7 +92,6 @@ public class BeanMetadataExtraction {
         this.prefix = prefix;
         this.mimeType = mimeType;
         this.nameProperty = "name";
-        elparser = new SpelExpressionParser();
     }
 
     public void addPropertyExclusion(Class c, String propName) {
@@ -294,9 +310,9 @@ public class BeanMetadataExtraction {
         }
     }
 
-    private String parseQuery(String resolvedReferencedQuery, Object value) {
+    String parseQuery(String resolvedReferencedQuery, Object value) {
         ArrayList<String> variables = new ArrayList<>();
-        EvaluationContext context = new StandardEvaluationContext(value);
+        JexlContext context = new ObjectContext<>(jexl, value);
 
         String result = resolvedReferencedQuery;
         int i = result.indexOf("${");
@@ -309,8 +325,8 @@ public class BeanMetadataExtraction {
 
         for (String var : variables) {
             try {
-                String parsedVar = elparser.parseExpression(var).getValue(context, String.class);
-                result = result.replace("${" + var + "}", StringUtils.defaultString(parsedVar));
+                Object parsedVar = jexl.createExpression(var).evaluate(context);
+                result = result.replace("${" + var + "}", parsedVar != null ? parsedVar.toString() : "");
             } catch (Exception e) {
                 logger.error("Error parsing expression: " + var, e);
             }

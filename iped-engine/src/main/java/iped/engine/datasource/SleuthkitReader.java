@@ -363,11 +363,11 @@ public class SleuthkitReader extends DataSourceReader {
                             sleuthCase = SleuthkitInputStreamFactory.openSleuthkitCase(dbPath);
 
                         } else {
-                            UIPropertyListenerProvider.getInstance().firePropertyChange("mensagem", "", //$NON-NLS-1$ //$NON-NLS-2$
-                                    Messages.getString("SleuthkitReader.Creating") + dbPath); //$NON-NLS-1$
-                            LOGGER.info("Creating database {}", dbPath); //$NON-NLS-1$
+                            UIPropertyListenerProvider.getInstance().firePropertyChange("mensagem", "",
+                                    Messages.getString("SleuthkitReader.Creating") + " " + dbPath);
+                            LOGGER.info("Creating database {}", dbPath);
                             sleuthCase = SleuthkitCase.newCase(dbPath.toString());
-                            LOGGER.info("{} database created", dbPath); //$NON-NLS-1$
+                            LOGGER.info("{} database created", dbPath);
                         }
                     }
                 }
@@ -408,9 +408,9 @@ public class SleuthkitReader extends DataSourceReader {
                     }
                 }
 
-                UIPropertyListenerProvider.getInstance().firePropertyChange("mensagem", "", //$NON-NLS-1$ //$NON-NLS-2$
-                        Messages.getString("SleuthkitReader.WaitDecode") + image.getAbsolutePath()); //$NON-NLS-1$
-                LOGGER.info("Decoding image {}", image.getAbsolutePath()); //$NON-NLS-1$
+                UIPropertyListenerProvider.getInstance().firePropertyChange("mensagem", "",
+                        Messages.getString("SleuthkitReader.WaitDecode") + " " + image.getAbsolutePath());
+                LOGGER.info("Decoding image {}", image.getAbsolutePath());
 
                 firstId = sleuthCase.getLastObjectId() + 1;
 
