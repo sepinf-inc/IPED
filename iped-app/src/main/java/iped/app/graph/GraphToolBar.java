@@ -16,6 +16,7 @@ import org.kharon.history.GraphHistoryListener;
 import org.kharon.layout.graphviz.GraphVizAlgorithm;
 
 import iped.app.ui.Messages;
+import iped.utils.UiUtil;
 
 public class GraphToolBar extends JToolBar implements GraphHistoryListener {
 
@@ -38,12 +39,13 @@ public class GraphToolBar extends JToolBar implements GraphHistoryListener {
         this.setFloatable(false);
         this.setMargin(new Insets(3, 3, 3, 3));
 
-        URL undoUrl = this.getClass().getResource("action-undo-2x.png");
+        boolean rtl = UiUtil.isRightToLeft();
+        URL undoUrl = this.getClass().getResource(rtl ? "action-redo-2x.png" : "action-undo-2x.png");
         undoBtn = createButton(new UndoAction(app), Messages.getString("GraphAnalysis.UndoAction"), undoUrl);
         undoBtn.setEnabled(false);
         this.add(undoBtn);
 
-        URL redoUrl = this.getClass().getResource("action-redo-2x.png");
+        URL redoUrl = this.getClass().getResource(rtl ? "action-undo-2x.png" : "action-redo-2x.png");
         redoBtn = createButton(new RedoAction(app), Messages.getString("GraphAnalysis.RedoAction"), redoUrl);
         redoBtn.setEnabled(false);
         this.add(redoBtn);
