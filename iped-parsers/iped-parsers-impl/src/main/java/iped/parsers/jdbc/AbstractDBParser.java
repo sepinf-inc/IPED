@@ -40,6 +40,7 @@ import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
 
 import iped.parsers.standard.StandardParser;
+import iped.parsers.util.MetadataUtil;
 import iped.properties.ExtraProperties;
 import iped.utils.tika.IpedMetadata;
 
@@ -64,6 +65,12 @@ public abstract class AbstractDBParser extends AbstractParser {
 
     public static final String DATABASEDATECOLUMN_PREFIX = "DatabaseDate"
             + TikaCoreProperties.NAMESPACE_PREFIX_DELIMITER;
+
+    static {
+        // Table reports are HTML, but their metadata should not get the html prefix
+        MetadataUtil.addCustomMetadataPrefix(Database.PREFIX);
+        MetadataUtil.addCustomMetadataPrefix(DATABASEDATECOLUMN_PREFIX);
+    }
 
     private Connection connection;
     private int tableRowsPerItem = DEFAULT_TABLE_ROWS_PER_ITEM;
