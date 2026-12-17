@@ -61,7 +61,7 @@ public abstract class AbstractDBParser extends AbstractParser {
      * Default number of table rows in each table item. Zero or less means no
      * split.
      */
-    public static final int DEFAULT_TABLE_ROWS_PER_ITEM = 300;
+    public static final int DEFAULT_TABLE_ROWS_PER_ITEM = 500;
 
     public static final String DATABASEDATECOLUMN_PREFIX = "databaseDate"
             + TikaCoreProperties.NAMESPACE_PREFIX_DELIMITER;

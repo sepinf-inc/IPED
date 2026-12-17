@@ -306,7 +306,7 @@
         <parser class="iped.parsers.database.XBaseParser"></parser>
         <parser class="iped.parsers.sqlite.SQLite3Parser">
             <params>
-                <param name="tableRowsPerItem" type="int">300</param>
+                <param name="tableRowsPerItem" type="int">500</param>
             </params>
         </parser>
         <parser class="iped.parsers.usnjrnl.UsnJrnlParser">
