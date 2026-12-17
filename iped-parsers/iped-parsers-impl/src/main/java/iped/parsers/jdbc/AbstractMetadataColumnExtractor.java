@@ -1,5 +1,7 @@
 package iped.parsers.jdbc;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.ArrayList;
 
 import iped.utils.tika.IpedMetadata;
@@ -32,6 +34,28 @@ public abstract class AbstractMetadataColumnExtractor implements MetadataColumnE
             if (found) {
                 return true;
             }
+        }
+        return false;
+    }
+
+    /**
+     * Adds the value of the cell if it is a number between min and max. NULL and
+     * non numeric values, which SQLite accepts in any column, are ignored.
+     */
+    protected boolean addValueInRange(ResultSet rs, int columnIndex, double min, double max) throws SQLException {
+        String value = rs.getString(columnIndex);
+        if (value == null) {
+            return false;
+        }
+        value = value.trim();
+        try {
+            double d = Double.parseDouble(value);
+            if (d >= min && d <= max) {
+                extractedValues.add(value);
+                return true;
+            }
+        } catch (NumberFormatException e) {
+            // not a number
         }
         return false;
     }
