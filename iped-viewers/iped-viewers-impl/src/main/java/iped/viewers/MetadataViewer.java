@@ -121,6 +121,10 @@ public abstract class MetadataViewer extends AbstractViewer {
 
     public abstract boolean isNumeric(String field);
 
+    protected String getLocalizedCategory(String category) {
+        return category;
+    }
+
     @Override
     public String getName() {
         return Messages.getString("MetadataViewer.TabTitle"); //$NON-NLS-1$
@@ -435,6 +439,9 @@ public abstract class MetadataViewer extends AbstractViewer {
     }
 
     private String format(String key, Object value) {
+        if (BasicProps.CATEGORY.equals(key) && value instanceof String category) {
+            return getLocalizedCategory(category);
+        }
         if (value instanceof Boolean || (value instanceof String && MetadataUtil.isBooleanField(key))) {
             return formatBoolean(value.toString());
         }

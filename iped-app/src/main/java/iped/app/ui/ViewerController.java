@@ -33,6 +33,7 @@ import iped.app.ui.viewers.TextViewer;
 import iped.engine.config.AgeEstimationConfig;
 import iped.engine.config.ConfigurationManager;
 import iped.engine.config.FaceRecognitionConfig;
+import iped.engine.localization.CategoryLocalization;
 import iped.engine.task.index.IndexItem;
 import iped.io.IStreamSource;
 import iped.io.URLUtil;
@@ -98,6 +99,11 @@ public class ViewerController {
             @Override
             public boolean isNumeric(String field) {
                 return IndexItem.isNumeric(field);
+            }
+
+            @Override
+            protected String getLocalizedCategory(String category) {
+                return CategoryLocalization.getInstance().getLocalizedCategory(category);
             }
         });
         viewers.add(viewersRepository = new MultiViewer());
