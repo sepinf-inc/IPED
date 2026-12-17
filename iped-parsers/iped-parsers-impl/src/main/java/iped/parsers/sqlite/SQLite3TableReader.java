@@ -148,41 +148,31 @@ class SQLite3TableReader extends JDBCTableReader {
                         zeroes[col]++;
                         continue;
                     }
-                    Date date;
-                    int dateFormat = 0;
-                    if (meta.getColumnName(col).startsWith("Z") && meta.getTableName(col).startsWith("Z")) {
-                        dateFormat = APPLEORM_DATEFORMAT - 1; // goes directly to APPLEORM_DATEFORMAT, ignoring the
-                                                              // remainder
-                    }
-                    do {
-                        date = decodeDate(val, ++dateFormat);
-
-                        if (date != null && (date.after(minPlausibleDate) && date.before(maxPlausibleDate))) {
+                    // Apple Core Data stores dates only as seconds since 2001-01-01
+                    int firstFormat = dbparser.isAppleORM() ? APPLEORM_DATEFORMAT : UNIXTIME_DATEFORMAT;
+                    int lastFormat = dbparser.isAppleORM() ? APPLEORM_DATEFORMAT : JAVADATE_DATEFORMAT;
+                    for (int dateFormat = firstFormat; dateFormat <= lastFormat; dateFormat++) {
+                        Date date = decodeDate(val, dateFormat);
+                        if (date.after(minPlausibleDate) && date.before(maxPlausibleDate)) {
                             if (dateFormats[col] == 0)
                                 dateFormats[col] = dateFormat;
                             if (dateFormats[col] == dateFormat)
                                 numPlausibleDates[col]++;
                             break;
                         }
-
-                    } while (date != null);
-
+                    }
                 }
                 if (meta.getColumnType(col) == Types.FLOAT || meta.getColumnType(col) == Types.REAL) {
-                    if (meta.getColumnName(col).startsWith("Z") && meta.getTableName(col).startsWith("Z")) {
-                        int dateFormat = 0;
-                        dateFormat = APPLEORM_DATEFORMAT - 1; // goes directly to APPLEORM_DATEFORMAT, ignoring the
-                                                              // remainder
+                    if (dbparser.isAppleORM()) {
                         long val = results.getLong(col);
                         if (val <= 0) {
                             zeroes[col]++;
                         } else {
-                            Date date = decodeDate(val, ++dateFormat);
-
-                            if (date != null && (date.after(minPlausibleDate) && date.before(maxPlausibleDate))) {
+                            Date date = decodeDate(val, APPLEORM_DATEFORMAT);
+                            if (date.after(minPlausibleDate) && date.before(maxPlausibleDate)) {
                                 if (dateFormats[col] == 0)
-                                    dateFormats[col] = dateFormat;
-                                if (dateFormats[col] == dateFormat)
+                                    dateFormats[col] = APPLEORM_DATEFORMAT;
+                                if (dateFormats[col] == APPLEORM_DATEFORMAT)
                                     numPlausibleDates[col]++;
                             }
                         }
