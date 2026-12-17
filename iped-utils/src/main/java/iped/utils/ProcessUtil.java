@@ -21,9 +21,21 @@ package iped.utils;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.Reader;
+import java.util.List;
 import java.util.StringTokenizer;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.stream.Collectors;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public class ProcessUtil {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(ProcessUtil.class);
+
+    private static final int KILL_TIMEOUT_SECONDS = 10;
 
     /**
      * Splits a command line exactly like the deprecated
@@ -142,91 +154,47 @@ public class ProcessUtil {
         }
     }
 
-    private static int getPidWin(String name, String arg) {
-        String[] command = { "wmic", "process", "where", "caption=\"" + name + "\"", "get", //$NON-NLS-1$ //$NON-NLS-2$
-                "name,commandline,processid" };
-        try {
-            Process netstat = Runtime.getRuntime().exec(command);
-
-            StringBuilder conectionList = new StringBuilder();
-            Reader reader = new InputStreamReader(netstat.getInputStream(), CharsetUtil.NATIVE);
-            char[] buffer = new char[1024];
-            for (int n = reader.read(buffer); n != -1; n = reader.read(buffer))
-                conectionList.append(buffer, 0, n);
-            reader.close();
-            String[] conections = conectionList.toString().split("\n"); //$NON-NLS-1$
-            String pid = null;
-            for (String conection : conections) {
-                if (conection.contains(name) && conection.contains(arg)) {
-                    String[] strs = conection.trim().split(" ");
-                    pid = strs[strs.length - 1];
-                    return Integer.valueOf(pid);
-                }
+    /**
+     * Forcibly kills the processes started, directly or indirectly, by this JVM
+     * whose executable file has the given name (e.g. "soffice.bin"), together with
+     * their own descendants, and waits for them to exit.
+     * <p>
+     * It relies only on {@link ProcessHandle}, without external tools (like wmic,
+     * which is no longer available in recent Windows 11 releases), and it never
+     * touches processes started by other applications or other IPED instances.
+     *
+     * @param executableName
+     *            Name of the executable file, without its path. It is compared
+     *            ignoring case.
+     * @return the number of matching processes found.
+     */
+    public static int killDescendants(String executableName) {
+        List<ProcessHandle> targets = ProcessHandle.current().descendants()
+                .filter(p -> p.info().command().map(c -> isExecutable(c, executableName)).orElse(false))
+                .collect(Collectors.toList());
+        for (ProcessHandle p : targets) {
+            // Kill the whole process tree, as "taskkill /T" did before
+            p.descendants().forEach(ProcessHandle::destroyForcibly);
+            p.destroyForcibly();
+        }
+        for (ProcessHandle p : targets) {
+            try {
+                p.onExit().get(KILL_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+                LOGGER.info("Killed process {} (pid {})", executableName, p.pid());
+            } catch (TimeoutException e) {
+                LOGGER.warn("Process {} (pid {}) did not exit after being killed", executableName, p.pid());
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
+            } catch (ExecutionException e) {
+                LOGGER.warn("Error waiting for process {} (pid {}) to exit", executableName, p.pid(), e);
             }
-
-        } catch (Exception e) {
         }
-
-        return 0;
-
+        return targets.size();
     }
 
-    private static int getPidLinux(String name, String arg) {
-        String[] command = { "ps", "ax" }; //$NON-NLS-1$ //$NON-NLS-2$
-        try {
-            Process netstat = Runtime.getRuntime().exec(command);
-
-            StringBuilder conectionList = new StringBuilder();
-            Reader reader = new InputStreamReader(netstat.getInputStream(), CharsetUtil.NATIVE);
-            char[] buffer = new char[1024];
-            for (int n = reader.read(buffer); n != -1; n = reader.read(buffer))
-                conectionList.append(buffer, 0, n);
-            reader.close();
-            String[] conections = conectionList.toString().split("\n"); //$NON-NLS-1$
-            String pid = null;
-            for (String conection : conections) {
-                if (conection.contains(name) && conection.contains(arg)) {
-                    String[] strs = conection.trim().split(" ");
-                    pid = strs[0];
-                    return Integer.valueOf(pid);
-                }
-            }
-
-        } catch (Exception e) {
-        }
-
-        return 0;
-    }
-
-    private static int getPid(String name, String arg) {
-        if (System.getProperty("os.name").toLowerCase().startsWith("windows")) //$NON-NLS-1$ //$NON-NLS-2$
-            return getPidWin(name, arg);
-        else
-            return getPidLinux(name, arg);
-    }
-
-    public static void killProcess(String name, String arg) {
-
-        int pid = getPid(name, arg);
-        if (pid == 0) {
-            return;
-        }
-
-        String[] command = { "taskkill", "/F", "/T", "/PID", Integer.toString(pid) }; //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$
-        if (!System.getProperty("os.name").startsWith("Windows")) { //$NON-NLS-1$ //$NON-NLS-2$
-            String[] cmd = { "kill", "-9", Integer.toString(pid) }; //$NON-NLS-1$ //$NON-NLS-2$
-            command = cmd;
-        }
-
-        try {
-            Process killer = Runtime.getRuntime().exec(command);
-            int result = killer.waitFor();
-            System.out.println("Killed pid " + pid + " exitValue: " + result); //$NON-NLS-1$ //$NON-NLS-2$
-
-        } catch (IOException e1) {
-            e1.printStackTrace();
-        } catch (InterruptedException e) {
-            e.printStackTrace();
-        }
+    private static boolean isExecutable(String command, String executableName) {
+        int pos = Math.max(command.lastIndexOf('/'), command.lastIndexOf('\\'));
+        return command.substring(pos + 1).equalsIgnoreCase(executableName);
     }
 }
