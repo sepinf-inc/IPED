@@ -90,6 +90,10 @@ public class LibreOfficeViewer extends AbstractViewer {
 
     private static Logger LOGGER = LoggerFactory.getLogger(LibreOfficeViewer.class);
 
+    // Main LibreOffice process, started by its launcher (soffice), which exits
+    // when this process is killed
+    private static final String LO_PROCESS_NAME = "soffice.bin";
+
     private IOfficeApplication officeApplication;
     private NativeView nat;
     private volatile IFrame officeFrame;
@@ -482,7 +486,7 @@ public class LibreOfficeViewer extends AbstractViewer {
         LOGGER.info("Restarting LibreOffice..."); //$NON-NLS-1$
         restartCalled = true;
 
-        ProcessUtil.killProcess("soffice.bin", "--accept=pipe");
+        ProcessUtil.killDescendants(LO_PROCESS_NAME);
         /*
          * try { officeApplication.dispose();
          * officeApplication.getDesktopService().terminate();
@@ -607,7 +611,7 @@ public class LibreOfficeViewer extends AbstractViewer {
             try {
                 // officeApplication.dispose();
                 // officeApplication.getDesktopService().terminate();
-                ProcessUtil.killProcess("soffice.bin", "--accept=pipe");
+                ProcessUtil.killDescendants(LO_PROCESS_NAME);
 
             } catch (Exception e1) {
                 e1.printStackTrace();
