@@ -3,7 +3,6 @@ package iped.app.timelinegraph;
 import java.awt.AlphaComposite;
 import java.awt.BasicStroke;
 import java.awt.Color;
-import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
@@ -114,7 +113,7 @@ public class IpedChartPanel extends ChartPanel implements KeyListener {
     boolean splitByBookmark = true;
     boolean splitByCategory = false;
 
-    private boolean zoomingStart;
+    private Double zoomStartX;
 
     boolean isClearing;
 
@@ -341,8 +340,8 @@ public class IpedChartPanel extends ChartPanel implements KeyListener {
                 }
                 return;
             } else {
-                if ((mods & this.panMask) != this.panMask) {
-                    zoomingStart = true;
+                if ((mods & this.panMask) != this.panMask && zoomPoint != null) {
+                    zoomStartX = zoomPoint.getX();
                 }
             }
         }
@@ -393,16 +392,22 @@ public class IpedChartPanel extends ChartPanel implements KeyListener {
             return;
         }
 
-        if (zoomingStart) {
-            // tricks the parent event handler with a new mouse event where the Y is the
-            // bottom of the chart ((int)scaledDataArea.getMaxY())
-            Rectangle2D scaledDataArea = getScreenDataArea((int) e.getX(), (int) e.getY());
-            zoomPoint.setLocation(zoomPoint.getX(), e.getY());
-            MouseEvent en = new MouseEvent((Component) e.getSource(), e.getID(), e.getWhen(), e.getModifiersEx(), e.getX(), (int) scaledDataArea.getMaxY(), e.getClickCount(), e.isPopupTrigger(), e.getButton());
-            super.mouseDragged(en);
+        if (zoomStartX != null) {
+            // ChartPanel treats a leftward drag as a reset. Keep the original anchor
+            // so crossing it during a drag still produces a positive-width selection.
+            Rectangle2D area = getScreenDataArea(e.getX(), e.getY());
+            Point2D cursor = getPointInRectangle(e.getX(), e.getY(), area);
+            zoomPoint.setLocation(Math.min(zoomStartX, cursor.getX()), cursor.getY());
+            int right = (int) Math.max(zoomStartX, cursor.getX());
+            super.mouseDragged(zoomEvent(e, right, (int) area.getMaxY()));
         } else {
             super.mouseDragged(e);
         }
+    }
+
+    private MouseEvent zoomEvent(MouseEvent e, int x, int y) {
+        return new MouseEvent(e.getComponent(), e.getID(), e.getWhen(), e.getModifiersEx(), x, y,
+                e.getClickCount(), e.isPopupTrigger(), e.getButton());
     }
 
     @Override
@@ -413,7 +418,12 @@ public class IpedChartPanel extends ChartPanel implements KeyListener {
     @Override
     public void mouseReleased(MouseEvent e) {
         int mods = e.getModifiersEx();
-        zoomingStart = false;
+        if (zoomStartX != null) {
+            // Use the same left-to-right coordinates for the parent's zoom threshold.
+            int right = (int) Math.max(zoomStartX, e.getX());
+            e = zoomEvent(e, right, (int) zoomPoint.getY());
+            zoomStartX = null;
+        }
 
         if ((mods & this.filterMask) != this.filterMask) {
             super.mouseReleased(e);
