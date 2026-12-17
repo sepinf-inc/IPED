@@ -46,10 +46,13 @@ import com.sun.star.awt.XWindow;
 import com.sun.star.beans.PropertyValue;
 import com.sun.star.beans.XPropertySet;
 import com.sun.star.container.XIndexAccess;
+import com.sun.star.container.XNameReplace;
 import com.sun.star.drawing.XDrawPage;
 import com.sun.star.drawing.XDrawPages;
 import com.sun.star.drawing.XDrawPagesSupplier;
 import com.sun.star.drawing.XDrawView;
+import com.sun.star.lang.XComponent;
+import com.sun.star.lang.XMultiServiceFactory;
 import com.sun.star.lib.uno.Proxy;
 import com.sun.star.sheet.XSpreadsheet;
 import com.sun.star.sheet.XSpreadsheetView;
@@ -60,6 +63,7 @@ import com.sun.star.text.XTextCursor;
 import com.sun.star.text.XTextRange;
 import com.sun.star.uno.Any;
 import com.sun.star.uno.UnoRuntime;
+import com.sun.star.util.XChangesBatch;
 import com.sun.star.util.XProtectable;
 import com.sun.star.util.XSearchDescriptor;
 import com.sun.star.util.XSearchable;
@@ -224,6 +228,7 @@ public class LibreOfficeViewer extends AbstractViewer {
             officeApplication.setConfiguration(configuration);
             officeApplication.activate();
             officeApplication.getDesktopService().addDocumentListener(new DocumentAdapter());
+            disableUpdateCheck();
 
             LOGGER.info("LibreOffice running."); //$NON-NLS-1$
 
@@ -236,6 +241,29 @@ public class LibreOfficeViewer extends AbstractViewer {
             e1.printStackTrace();
         }
 
+    }
+
+    private void disableUpdateCheck() {
+        try {
+            XMultiServiceFactory configProvider = UnoRuntime.queryInterface(XMultiServiceFactory.class,
+                    officeApplication.getServiceProvider()
+                            .createServiceWithContext("com.sun.star.configuration.ConfigurationProvider"));
+            PropertyValue nodePath = new PropertyValue();
+            nodePath.Name = "nodepath";
+            nodePath.Value = "/org.openoffice.Office.Jobs/Jobs/UpdateCheck/Arguments";
+            Object configAccess = configProvider.createInstanceWithArguments(
+                    "com.sun.star.configuration.ConfigurationUpdateAccess", new Object[] { nodePath });
+            XNameReplace args = UnoRuntime.queryInterface(XNameReplace.class, configAccess);
+            args.replaceByName("AutoCheckEnabled", Boolean.FALSE);
+            if (args.hasByName("UpdateBuildId")) {
+                // An empty build id means that no update was found
+                args.replaceByName("UpdateBuildId", "");
+            }
+            UnoRuntime.queryInterface(XChangesBatch.class, configAccess).commitChanges();
+            UnoRuntime.queryInterface(XComponent.class, configAccess).dispose();
+        } catch (Exception e) {
+            LOGGER.warn("Error disabling LibreOffice update check: {}", e.toString());
+        }
     }
 
     private static final String VCL_PLUGIN_VAR = "SAL_USE_VCLPLUGIN";
