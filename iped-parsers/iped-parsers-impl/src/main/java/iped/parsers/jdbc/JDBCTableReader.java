@@ -28,6 +28,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.sql.Types;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.LinkedList;
 import java.util.List;
 
@@ -72,6 +73,7 @@ public class JDBCTableReader {
     private MimeTypes mimeTypes = null;
     private EmbeddedDocumentExtractor ex;
     private Long rowCount;
+    private Date cellDate;
     private static Logger LOGGER = LoggerFactory.getLogger(JDBCTableReader.class);
 
     public JDBCTableReader(Connection connection, String tableName, ParseContext context) {
@@ -127,6 +129,7 @@ public class JDBCTableReader {
             ParseContext context, int rows)
             throws SQLException, IOException, SAXException {
         String text = null;
+        cellDate = null;
 
         int ct = rsmd.getColumnType(i);
 
@@ -163,6 +166,18 @@ public class JDBCTableReader {
                 break;
         }
         return text;
+    }
+
+    /**
+     * Returns the date held by the last cell read by {@link #handleCell}, or null
+     * if it does not hold a date.
+     */
+    public Date getCellDate() {
+        return cellDate;
+    }
+
+    protected void setCellDate(Date cellDate) {
+        this.cellDate = cellDate;
     }
 
     protected String handleString(ResultSetMetaData rsmd, ResultSet results2, int i, ContentHandler handler)

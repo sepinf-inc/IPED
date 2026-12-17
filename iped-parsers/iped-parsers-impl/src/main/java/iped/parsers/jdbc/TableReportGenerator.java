@@ -25,6 +25,7 @@ import org.xml.sax.SAXException;
 import iped.parsers.util.Messages;
 import iped.parsers.util.MetadataUtil;
 import iped.properties.ExtraProperties;
+import iped.utils.DateUtil;
 import iped.utils.SimpleHTMLEncoder;
 import iped.utils.tika.IpedMetadata;
 
@@ -45,29 +46,17 @@ public class TableReportGenerator {
     private JDBCTableReader tableReader;
 
     private static final String newCol(String value, String tag) {
-        return newCol(value, tag, true);
-    }
-
-    private static final String newCol(String value, String tag, boolean encodeHTML) {
         StringBuilder sb = new StringBuilder();
         sb.append("<").append(tag).append(">");
         if (value != null) {
-            if (encodeHTML) {
-                sb.append(SimpleHTMLEncoder.htmlEncode(value));
-            } else {
-                sb.append(value);
-            }
+            sb.append(SimpleHTMLEncoder.htmlEncode(value));
         }
         sb.append("</").append(tag).append(">");
         return sb.toString();
     }
 
     private static final String newCol(String value) {
-        return newCol(value, "td", true);
-    }
-
-    private static final String newCol(String value, boolean encodeHTML) {
-        return newCol(value, "td", encodeHTML);
+        return newCol(value, "td");
     }
 
     public TableReportGenerator(JDBCTableReader tableReader) {
@@ -134,28 +123,14 @@ public class TableReportGenerator {
                     for (int i = 1; i <= cols; i++) {
                         String text = tableReader.handleCell(data, rsmd, i, handler, context, rows);
 
-                        boolean isTime = false;
-                        if (text != null) {
-                            try {
-                                int datePos = text.indexOf(AbstractDBParser.DATETIME_MARKUP_START);
-                                if (datePos != -1) {
-                                    String datetext = text
-                                            .substring(datePos + AbstractDBParser.DATETIME_MARKUP_START.length());
-                                    datetext = datetext.substring(0, datetext.indexOf("\">"));
-                                    String colName = AbstractDBParser.DATABASEDATECOLUMN_PREFIX + rsmd.getTableName(i)
-                                            + ":" + rsmd.getColumnName(i);
-                                    ArrayList<String> valueList = dates.get(colName);
-                                    if (valueList == null) {
-                                        valueList = new ArrayList<>();
-                                        dates.put(colName, valueList);
-                                    }
-                                    valueList.add(datetext);
-                                    isTime = true;
-                                }
-                            } catch (Exception e) {
-                                e.printStackTrace();
-                            }
+                        Date date = tableReader.getCellDate();
+                        if (date != null) {
+                            String colName = AbstractDBParser.DATABASEDATECOLUMN_PREFIX + rsmd.getTableName(i) + ":"
+                                    + rsmd.getColumnName(i);
+                            dates.computeIfAbsent(colName, k -> new ArrayList<>()).add(DateUtil.dateToString(date));
+                        }
 
+                        if (text != null) {
                             if (latExtractor.extractMetadata(data, i)) {
                                 latExtracted = true;
                             }
@@ -171,11 +146,7 @@ public class TableReportGenerator {
                             }
                         }
 
-                        if (isTime) {
-                            out.print(newCol(text, false));// does not encode html
-                        } else {
-                            out.print(newCol(text));
-                        }
+                        out.print(newCol(text));
                     }
                     out.print("</tr>");
 

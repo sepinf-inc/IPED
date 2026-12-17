@@ -37,7 +37,6 @@ import org.apache.tika.parser.ParseContext;
 import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
 
-import iped.parsers.jdbc.AbstractDBParser;
 import iped.parsers.jdbc.JDBCTableReader;
 import iped.parsers.util.Messages;
 import iped.utils.TimeConverter;
@@ -229,8 +228,6 @@ class SQLite3TableReader extends JDBCTableReader {
     protected String handleInteger(ResultSetMetaData rsmd, ResultSet rs, int col, ContentHandler handler)
             throws SQLException, SAXException {
 
-        String text = null;
-
         if (dateFormats == null)
             detectDateFormat();
 
@@ -238,71 +235,59 @@ class SQLite3TableReader extends JDBCTableReader {
         // stored as a column of type Integer, but the columnTypeName is TIMESTAMP, and
         // the
         // value is a string representing a Long.
-        String datetext = "";
-        if (rsmd.getColumnTypeName(col).equals("TIMESTAMP")) { //$NON-NLS-1$
-            long longValue = rs.getLong(col);
-            if (rs.wasNull()) {
-                text = null;
-            } else {
-                if (dbparser.isAppleORM()) {
-                    // Apple ORM date format
-                    datetext = parseDateFromLong((longValue + APPLEORM_EPOCH) * 1000l);
-                } else {
-                    datetext = parseDateFromLong(longValue);
-                }
-                text = AbstractDBParser.DATETIME_MARKUP_START + datetext + "\">" + datetext + "</time>";
-            }
-        } else {
-            long val = rs.getLong(col);
-            text = Long.toString(val);
-
-            if (val > 0 && dateFormats[col] != 0) {
-                datetext = df.format(decodeDate(val, dateFormats[col]));
-                text += AbstractDBParser.DATETIME_MARKUP_START + datetext + "\"> (*" + datetext + ")</time>";
-                dateGuessed = true;
-            }
+        if (rsmd.getColumnTypeName(col).equals("TIMESTAMP")) {
+            return handleTimestampValue(rs, col);
         }
 
+        long val = rs.getLong(col);
+        String text = Long.toString(val);
+        if (val > 0 && dateFormats[col] != 0) {
+            text = appendDate(text, decodeDate(val, dateFormats[col]));
+        }
         return text;
     }
 
     @Override
     protected String handleFloat(ResultSetMetaData rsmd, ResultSet rs, int col, ContentHandler handler)
             throws SQLException, SAXException {
-
-        String text = null;
-
-        // As of this writing, with xerial's sqlite jdbc connector, a timestamp is
-        // stored as a column of type Integer, but the columnTypeName is TIMESTAMP, and
-        // the
-        // value is a string representing a Long.
-        String datetext = "";
-        if (rsmd.getColumnTypeName(col).equals("TIMESTAMP") //$NON-NLS-1$
+        if (rsmd.getColumnTypeName(col).equals("TIMESTAMP")
                 || rsmd.getColumnName(col).toLowerCase().contains("timestamp")) {
-            long longValue = rs.getLong(col);
-            if (rs.wasNull()) {
-                text = null;
-            } else {
-                if (dbparser.isAppleORM()) {
-                    // Apple ORM date format
-                    datetext = parseDateFromLong((longValue + APPLEORM_EPOCH) * 1000l);
-                } else {
-                    datetext = parseDateFromLong(longValue);
-                }
-                text = AbstractDBParser.DATETIME_MARKUP_START + datetext + "\">" + datetext + "</time>";
-            }
-        } else {
-            return super.handleFloat(rsmd, rs, col, handler);
+            return handleTimestampValue(rs, col);
         }
-
-        return text;
-
+        return super.handleFloat(rsmd, rs, col, handler);
     }
 
-    private String parseDateFromLong(Long longValue) throws SAXException {
-        java.sql.Date d = new java.sql.Date(longValue);
-        return df.format(d);
+    /**
+     * Returns the stored value of a timestamp cell, followed by the date it holds.
+     * Apple Core Data stores seconds since 2001-01-01. Other databases may use any
+     * of the formats tried by {@link #decodeDate}, so the date is only added if
+     * one of them gives a plausible date.
+     */
+    private String handleTimestampValue(ResultSet rs, int col) throws SQLException {
+        String text = rs.getString(col);
+        if (text == null) {
+            return null;
+        }
+        long val = rs.getLong(col);
+        Date date = null;
+        if (dbparser.isAppleORM()) {
+            date = decodeDate(val, APPLEORM_DATEFORMAT);
+        } else if (val > 0) {
+            for (int dateFormat = UNIXTIME_DATEFORMAT; dateFormat <= JAVADATE_DATEFORMAT; dateFormat++) {
+                Date d = decodeDate(val, dateFormat);
+                if (d.after(minPlausibleDate) && d.before(maxPlausibleDate)) {
+                    date = d;
+                    break;
+                }
+            }
+        }
+        return date == null ? text : appendDate(text, date);
+    }
 
+    private String appendDate(String text, Date date) {
+        setCellDate(date);
+        dateGuessed = true;
+        return text + " (*" + df.format(date) + ")";
     }
 
     @Override

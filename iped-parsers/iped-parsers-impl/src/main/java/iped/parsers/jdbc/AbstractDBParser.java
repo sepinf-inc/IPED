@@ -62,7 +62,6 @@ public abstract class AbstractDBParser extends AbstractParser {
      */
     public static final int DEFAULT_TABLE_ROWS_PER_ITEM = 300;
 
-    public static final String DATETIME_MARKUP_START = "<time datetime=\"";
     public static final String DATABASEDATECOLUMN_PREFIX = "DatabaseDate"
             + TikaCoreProperties.NAMESPACE_PREFIX_DELIMITER;
 
