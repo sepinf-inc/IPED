@@ -60,6 +60,7 @@ import iped.utils.ExternalImageConverter;
 import iped.utils.IOUtil;
 import iped.utils.IconUtil;
 import iped.utils.ImageUtil;
+import iped.utils.UiUtil;
 import iped.viewers.api.AbstractViewer;
 import iped.viewers.components.ImageViewPanel;
 import iped.viewers.localization.Messages;
@@ -417,6 +418,10 @@ public class ImageViewer extends AbstractViewer implements ActionListener {
         toolBar.add(new JLabel(iconSeparator));
 
         sliderBrightness = new JSlider(SwingConstants.HORIZONTAL, 0, 100, 0);
+        if (UiUtil.isRightToLeft()) {
+            UiUtil.applyOrientation(sliderBrightness);
+            sliderBrightness.setInverted(true); // Keep higher brightness on the right in RTL.
+        }
         sliderBrightness.setPreferredSize(new Dimension(60, 16));
         sliderBrightness.setMinimumSize(new Dimension(20, 16));
         sliderBrightness.setOpaque(false);
