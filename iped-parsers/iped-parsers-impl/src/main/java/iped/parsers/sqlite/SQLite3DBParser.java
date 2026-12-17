@@ -55,7 +55,7 @@ import iped.utils.IOUtil;
 public class SQLite3DBParser extends AbstractDBParser {
 
     protected static final String SQLITE_CLASS_NAME = "org.sqlite.JDBC"; //$NON-NLS-1$
-	private Boolean isApple = null;
+    private Boolean isApple = null;
 
     /**
      *
@@ -117,7 +117,7 @@ public class SQLite3DBParser extends AbstractDBParser {
                     }
                 }
             };
-            
+
             isApple = AppleORMUtils.isAppleORMMetadata(connection);
 
         } catch (SQLException e) {
@@ -284,8 +284,8 @@ public class SQLite3DBParser extends AbstractDBParser {
         return result;
     }
 
-	public Boolean isAppleORM() {
-		return isApple;
-	}
+    public Boolean isAppleORM() {
+        return isApple;
+    }
 
 }

@@ -57,9 +57,10 @@ public abstract class AbstractDBParser extends AbstractParser {
     public static final MediaType TABLE_REPORT = MediaType.application("x-database-table");
 
     public static final int HTML_MAX_ROWS = Integer.MAX_VALUE;
-    
+
     public static final String DATETIME_MARKUP_START = "<time datetime=\"";
-    public static final String DATABASEDATECOLUMN_PREFIX = "DatabaseDate"+TikaCoreProperties.NAMESPACE_PREFIX_DELIMITER;
+    public static final String DATABASEDATECOLUMN_PREFIX = "DatabaseDate"
+            + TikaCoreProperties.NAMESPACE_PREFIX_DELIMITER;
 
     protected Connection connection;
     int tableRowsPerItem = 100;
@@ -70,7 +71,7 @@ public abstract class AbstractDBParser extends AbstractParser {
     public Set<MediaType> getSupportedTypes(ParseContext context) {
         return null;
     }
-    
+
     @Field
     public void setParseEmptyIncrementalRanges(boolean value) {
         this.parseEmptyIncrementalRanges = value;
@@ -78,7 +79,7 @@ public abstract class AbstractDBParser extends AbstractParser {
 
     @Field
     public void setTableRowsPerItem(int value) {
-    	this.tableRowsPerItem = value;
+        this.tableRowsPerItem = value;
     }
 
     private int parseTables(ContentHandler handler, ParseContext context, JDBCTableReader reader)
@@ -92,8 +93,8 @@ public abstract class AbstractDBParser extends AbstractParser {
             EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class,
                     new ParsingEmbeddedDocumentExtractor(context));
             IpedMetadata tableM = new IpedMetadata();
-            do {            	
-                try(InputStream is = trg.createHtmlReport(tableRowsPerItem, handler, context, tmp, tableM)) {
+            do {
+                try (InputStream is = trg.createHtmlReport(tableRowsPerItem, handler, context, tmp, tableM)) {
                     ++table_fragment;
                     hasNext = trg.hasNext();
                     String title = reader.getTableName();
@@ -109,7 +110,7 @@ public abstract class AbstractDBParser extends AbstractParser {
 
                     extractor.parseEmbedded(is, handler, tableM, false);
                 }
-            }while(trg.hasNext());
+            } while (trg.hasNext());
 
         } while (hasNext);
 
@@ -157,8 +158,8 @@ public abstract class AbstractDBParser extends AbstractParser {
             xHandler.endElement("tr");
 
             xHandler.endElement("theader");
-            
-            StringBuffer sbfim = new StringBuffer(); 
+
+            StringBuffer sbfim = new StringBuffer();
 
             boolean first = true;
             for (String tableName : tableNames) {
@@ -180,7 +181,7 @@ public abstract class AbstractDBParser extends AbstractParser {
                 xHandler.endElement("td");
 
                 xHandler.endElement("tr");
-                
+
                 if (parseEmptyIncrementalRanges) {
                     try {
                         StringBuffer sb = new StringBuffer();
@@ -215,9 +216,8 @@ public abstract class AbstractDBParser extends AbstractParser {
                     }
                 }
 
-
                 reader.closeReader();
-                
+
                 xHandler.characters(sbfim.toString());
             }
         } catch (SQLException e) {

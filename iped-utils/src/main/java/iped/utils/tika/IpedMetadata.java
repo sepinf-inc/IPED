@@ -44,11 +44,11 @@ public class IpedMetadata extends SyncMetadata {
             }
         }
 
-        //legacy behavior -- remove the field if value is null
+        // legacy behavior -- remove the field if value is null
         @Override
         public void set(String field, String value, Map<String, String[]> data) {
             if (value != null) {
-                data.put(field, new String[]{ value });
+                data.put(field, new String[] { value });
             } else {
                 data.remove(field);
             }

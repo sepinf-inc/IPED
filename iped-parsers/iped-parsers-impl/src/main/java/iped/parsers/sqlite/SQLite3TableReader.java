@@ -55,17 +55,17 @@ import iped.utils.TimeConverter;
 class SQLite3TableReader extends JDBCTableReader {
 
     private static final int UNIXTIME_DATEFORMAT = 1;
-	private static final int SYSTEMTIME_DATEFORMAT = 2;
-	private static final int PRTIME_DATEFORMAT = 3;
-	private static final int FILETIME_DATEFORMAT = 4;
-	private static final int JAVADATE_DATEFORMAT = 5;
-	private static final int APPLEORM_DATEFORMAT = 6;
-	
-	private static final long APPLEORM_EPOCH = 978307200;
-	SQLite3DBParser dbparser;
-	TreeSet<Integer> notADate = new TreeSet<>();
+    private static final int SYSTEMTIME_DATEFORMAT = 2;
+    private static final int PRTIME_DATEFORMAT = 3;
+    private static final int FILETIME_DATEFORMAT = 4;
+    private static final int JAVADATE_DATEFORMAT = 5;
+    private static final int APPLEORM_DATEFORMAT = 6;
 
-	DateFormat df = new SimpleDateFormat(Messages.getString("SQLite3TableReader.DateFormat"), Locale.ROOT); //$NON-NLS-1$
+    private static final long APPLEORM_EPOCH = 978307200;
+    SQLite3DBParser dbparser;
+    TreeSet<Integer> notADate = new TreeSet<>();
+
+    DateFormat df = new SimpleDateFormat(Messages.getString("SQLite3TableReader.DateFormat"), Locale.ROOT); //$NON-NLS-1$
 
     private boolean dateGuessed = false;
 
@@ -151,9 +151,10 @@ class SQLite3TableReader extends JDBCTableReader {
                     }
                     Date date;
                     int dateFormat = 0;
-                	if(meta.getColumnName(col).startsWith("Z") && meta.getTableName(col).startsWith("Z")) {
-                		dateFormat = APPLEORM_DATEFORMAT-1; //goes directly to APPLEORM_DATEFORMAT, ignoring the remainder 
-                	}
+                    if (meta.getColumnName(col).startsWith("Z") && meta.getTableName(col).startsWith("Z")) {
+                        dateFormat = APPLEORM_DATEFORMAT - 1; // goes directly to APPLEORM_DATEFORMAT, ignoring the
+                                                              // remainder
+                    }
                     do {
                         date = decodeDate(val, ++dateFormat);
 
@@ -169,13 +170,14 @@ class SQLite3TableReader extends JDBCTableReader {
 
                 }
                 if (meta.getColumnType(col) == Types.FLOAT || meta.getColumnType(col) == Types.REAL) {
-                	if(meta.getColumnName(col).startsWith("Z") && meta.getTableName(col).startsWith("Z")) {
+                    if (meta.getColumnName(col).startsWith("Z") && meta.getTableName(col).startsWith("Z")) {
                         int dateFormat = 0;
-                		dateFormat = APPLEORM_DATEFORMAT-1; //goes directly to APPLEORM_DATEFORMAT, ignoring the remainder
+                        dateFormat = APPLEORM_DATEFORMAT - 1; // goes directly to APPLEORM_DATEFORMAT, ignoring the
+                                                              // remainder
                         long val = results.getLong(col);
                         if (val <= 0) {
                             zeroes[col]++;
-                        }else {
+                        } else {
                             Date date = decodeDate(val, ++dateFormat);
 
                             if (date != null && (date.after(minPlausibleDate) && date.before(maxPlausibleDate))) {
@@ -185,7 +187,7 @@ class SQLite3TableReader extends JDBCTableReader {
                                     numPlausibleDates[col]++;
                             }
                         }
-                	}
+                    }
                 }
             }
         }
@@ -236,27 +238,27 @@ class SQLite3TableReader extends JDBCTableReader {
         // stored as a column of type Integer, but the columnTypeName is TIMESTAMP, and
         // the
         // value is a string representing a Long.
-		String datetext="";
+        String datetext = "";
         if (rsmd.getColumnTypeName(col).equals("TIMESTAMP")) { //$NON-NLS-1$
-        	long longValue = rs.getLong(col);
-        	if(rs.wasNull()) {
-        		text = null;
-        	}else {
-                if(dbparser.isAppleORM()) {
-                	//Apple ORM date format
-                	datetext = parseDateFromLong((longValue+ APPLEORM_EPOCH)*1000l);
-                }else {
-                	datetext = parseDateFromLong(longValue);
-                }            
-            	text=AbstractDBParser.DATETIME_MARKUP_START+datetext+"\">"+datetext+"</time>";
-        	}
+            long longValue = rs.getLong(col);
+            if (rs.wasNull()) {
+                text = null;
+            } else {
+                if (dbparser.isAppleORM()) {
+                    // Apple ORM date format
+                    datetext = parseDateFromLong((longValue + APPLEORM_EPOCH) * 1000l);
+                } else {
+                    datetext = parseDateFromLong(longValue);
+                }
+                text = AbstractDBParser.DATETIME_MARKUP_START + datetext + "\">" + datetext + "</time>";
+            }
         } else {
             long val = rs.getLong(col);
             text = Long.toString(val);
 
             if (val > 0 && dateFormats[col] != 0) {
-            	datetext = df.format(decodeDate(val, dateFormats[col]));
-                text += AbstractDBParser.DATETIME_MARKUP_START+datetext+"\"> (*" + datetext + ")</time>";
+                datetext = df.format(decodeDate(val, dateFormats[col]));
+                text += AbstractDBParser.DATETIME_MARKUP_START + datetext + "\"> (*" + datetext + ")</time>";
                 dateGuessed = true;
             }
         }
@@ -274,23 +276,23 @@ class SQLite3TableReader extends JDBCTableReader {
         // stored as a column of type Integer, but the columnTypeName is TIMESTAMP, and
         // the
         // value is a string representing a Long.
-		String datetext="";
+        String datetext = "";
         if (rsmd.getColumnTypeName(col).equals("TIMESTAMP") //$NON-NLS-1$
                 || rsmd.getColumnName(col).toLowerCase().contains("timestamp")) {
-        	long longValue = rs.getLong(col);
-        	if(rs.wasNull()) {
-        		text = null;
-        	}else {
-                if(dbparser.isAppleORM()) {
-                	//Apple ORM date format
-                	datetext = parseDateFromLong((longValue+ APPLEORM_EPOCH)*1000l);
-                }else {
-                	datetext = parseDateFromLong(longValue);
-                }            
-            	text=AbstractDBParser.DATETIME_MARKUP_START+datetext+"\">"+datetext+"</time>";
-        	}
+            long longValue = rs.getLong(col);
+            if (rs.wasNull()) {
+                text = null;
+            } else {
+                if (dbparser.isAppleORM()) {
+                    // Apple ORM date format
+                    datetext = parseDateFromLong((longValue + APPLEORM_EPOCH) * 1000l);
+                } else {
+                    datetext = parseDateFromLong(longValue);
+                }
+                text = AbstractDBParser.DATETIME_MARKUP_START + datetext + "\">" + datetext + "</time>";
+            }
         } else {
-        	return super.handleFloat(rsmd, rs, col, handler);
+            return super.handleFloat(rsmd, rs, col, handler);
         }
 
         return text;

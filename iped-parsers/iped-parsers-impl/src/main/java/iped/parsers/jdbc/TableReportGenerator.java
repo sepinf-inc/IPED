@@ -45,18 +45,18 @@ public class TableReportGenerator {
     private JDBCTableReader tableReader;
 
     private static final String newCol(String value, String tag) {
-    	return newCol(value, tag, true);
+        return newCol(value, tag, true);
     }
-    
+
     private static final String newCol(String value, String tag, boolean encodeHTML) {
         StringBuilder sb = new StringBuilder();
         sb.append("<").append(tag).append(">");
         if (value != null) {
-        	if(encodeHTML) {
+            if (encodeHTML) {
                 sb.append(SimpleHTMLEncoder.htmlEncode(value));
-        	}else {
+            } else {
                 sb.append(value);
-        	}
+            }
         }
         sb.append("</").append(tag).append(">");
         return sb.toString();
@@ -112,14 +112,14 @@ public class TableReportGenerator {
 
             if (totRows == 0) {
                 next();
-            }else {
-            	hasNext=true;
+            } else {
+                hasNext = true;
             }
-            
+
             ArrayList<String> locations = new ArrayList<String>();
             ArrayList<String> lats = new ArrayList<String>();
             ArrayList<String> longs = new ArrayList<String>();
-            
+
             LngColumnExtractor lngExtractor = new LngColumnExtractor();
             LatColumnExtractor latExtractor = new LatColumnExtractor();
             HashMap<String, ArrayList<String>> dates = new HashMap<String, ArrayList<String>>();
@@ -128,64 +128,66 @@ public class TableReportGenerator {
                 do {
                     rows++;
                     out.print("<tr>");
-                	ResultSetMetaData rsmd = data.getMetaData();
-                	Boolean latExtracted = null;
-                	Boolean lngExtracted = null;
+                    ResultSetMetaData rsmd = data.getMetaData();
+                    Boolean latExtracted = null;
+                    Boolean lngExtracted = null;
                     for (int i = 1; i <= cols; i++) {
                         String text = tableReader.handleCell(data, rsmd, i, handler, context, rows);
-                        
+
                         boolean isTime = false;
-                        if(text!=null) {
+                        if (text != null) {
                             try {
                                 int datePos = text.indexOf(AbstractDBParser.DATETIME_MARKUP_START);
-                                if(datePos!=-1) {
-                                	String datetext = text.substring(datePos+AbstractDBParser.DATETIME_MARKUP_START.length());
-                                	datetext = datetext.substring(0,datetext.indexOf("\">"));
-                                	String colName = AbstractDBParser.DATABASEDATECOLUMN_PREFIX + rsmd.getTableName(i) + ":"
-                                            + rsmd.getColumnName(i);
-                                	ArrayList<String> valueList = dates.get(colName);
-                                	if(valueList==null) {
+                                if (datePos != -1) {
+                                    String datetext = text
+                                            .substring(datePos + AbstractDBParser.DATETIME_MARKUP_START.length());
+                                    datetext = datetext.substring(0, datetext.indexOf("\">"));
+                                    String colName = AbstractDBParser.DATABASEDATECOLUMN_PREFIX + rsmd.getTableName(i)
+                                            + ":" + rsmd.getColumnName(i);
+                                    ArrayList<String> valueList = dates.get(colName);
+                                    if (valueList == null) {
                                         valueList = new ArrayList<>();
                                         dates.put(colName, valueList);
-                                	}
+                                    }
                                     valueList.add(datetext);
-                                	isTime=true;
+                                    isTime = true;
                                 }
-                            }catch(Exception e) {
-                            	e.printStackTrace();
+                            } catch (Exception e) {
+                                e.printStackTrace();
                             }
-                            
-                            if(latExtractor.extractMetadata(data, i)) {
-                            	latExtracted=true;
+
+                            if (latExtractor.extractMetadata(data, i)) {
+                                latExtracted = true;
                             }
-                            if(lngExtractor.extractMetadata(data, i)) {
-                            	lngExtracted=true;
+                            if (lngExtractor.extractMetadata(data, i)) {
+                                lngExtracted = true;
                             }
-                            
-                            if(latExtracted!=null && lngExtracted!=null) {
-                            	locations.add(latExtractor.getLastExtraction() + ";" + lngExtractor.getLastExtraction());
-                            	latExtracted=null;
-                            	lngExtracted=null;
+
+                            if (latExtracted != null && lngExtracted != null) {
+                                locations
+                                        .add(latExtractor.getLastExtraction() + ";" + lngExtractor.getLastExtraction());
+                                latExtracted = null;
+                                lngExtracted = null;
                             }
                         }
-                        
-                        if(isTime) {
-                            out.print(newCol(text,false));//does not encode html
-                        }else {
+
+                        if (isTime) {
+                            out.print(newCol(text, false));// does not encode html
+                        } else {
                             out.print(newCol(text));
                         }
                     }
                     out.print("</tr>");
 
-                    if(!(latExtracted!=null && lngExtracted!=null)) {
-                    	if(latExtracted!=null) {
-                    		latExtractor.cancelLastExtraction();
-                    	}
-                    	if(lngExtracted!=null) {
-                    		lngExtractor.cancelLastExtraction();
-                    	}
+                    if (!(latExtracted != null && lngExtracted != null)) {
+                        if (latExtracted != null) {
+                            latExtractor.cancelLastExtraction();
+                        }
+                        if (lngExtracted != null) {
+                            lngExtractor.cancelLastExtraction();
+                        }
                     }
-                    
+
                 } while (next() && rows < maxRows);
             }
 
@@ -196,10 +198,10 @@ public class TableReportGenerator {
                 }
             }
 
-            if(locations.size()>0) {
-            	latExtractor.applyExtractedMetadatas(tableM);
-            	lngExtractor.applyExtractedMetadatas(tableM);
-            	tableM.set(ExtraProperties.LOCATIONS, locations);
+            if (locations.size() > 0) {
+                latExtractor.applyExtractedMetadatas(tableM);
+                lngExtractor.applyExtractedMetadatas(tableM);
+                tableM.set(ExtraProperties.LOCATIONS, locations);
             }
 
             totRows += rows;

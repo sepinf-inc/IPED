@@ -54,7 +54,7 @@ public class SQLite3Parser extends AbstractParser {
 
     private final Set<MediaType> SUPPORTED_TYPES;
 
-	private int tableRowsPerItem;
+    private int tableRowsPerItem;
 
     /**
      * Checks to see if class is available for org.sqlite.JDBC.
@@ -71,10 +71,10 @@ public class SQLite3Parser extends AbstractParser {
         }
         SUPPORTED_TYPES = tmp;
     }
-    
+
     @Field
     public void setTableRowsPerItem(int value) {
-    	this.tableRowsPerItem = value;
+        this.tableRowsPerItem = value;
     }
 
     @Override
