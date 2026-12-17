@@ -44,7 +44,7 @@ class ExportDestinationChooser {
      *            false to accept a folder that is not empty without asking
      */
     static File chooseFolder(boolean warnIfNotEmpty) {
-        JFileChooser chooser = new JFileChooser();
+        JFileChooser chooser = new AppFileChooser();
         chooser.setCurrentDirectory(getStartDir());
         chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
         while (chooser.showSaveDialog(App.get()) == JFileChooser.APPROVE_OPTION) {

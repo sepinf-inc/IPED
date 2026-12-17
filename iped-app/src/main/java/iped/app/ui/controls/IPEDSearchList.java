@@ -18,8 +18,10 @@ import javax.swing.ListSelectionModel;
 import javax.swing.ScrollPaneConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.table.AbstractTableModel;
+import javax.swing.table.DefaultTableCellRenderer;
 
 import iped.app.metadata.ValueCount;
+import iped.utils.UiUtil;
 
 public class IPEDSearchList<E> extends JPanel {
     private static final long serialVersionUID = -6552496361510386212L;
@@ -157,6 +159,16 @@ public class IPEDSearchList<E> extends JPanel {
         data = m;
         model = new TableModel(data);
         table = new JTable(model);
+        if (UiUtil.isRightToLeft()) {
+            DefaultTableCellRenderer renderer = new DefaultTableCellRenderer() {
+                @Override
+                protected void setValue(Object value) {
+                    super.setValue(value instanceof ValueCount group ? group.getDisplayText(false) : value);
+                }
+            };
+            UiUtil.applyOrientation(renderer);
+            table.setDefaultRenderer(ValueCount.class, renderer);
+        }
         table.setTableHeader(null);
         table.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
         ((JComponent) table.getDefaultRenderer(Boolean.class)).setOpaque(true);

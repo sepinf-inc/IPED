@@ -93,7 +93,7 @@ public class GraphToolBar extends JToolBar implements GraphHistoryListener {
             URL layoutHLUrl = this.getClass().getResource("diagram-2x.png");
             JButton layoutHLBtn = createButton(
                     new ApplyGraphLayoutAction(app, new GraphVizLayoutUniqueEdges(algo, new GraphVizIpedResolver())),
-                    "Layout " + algo.name(), layoutHLUrl);
+                    Messages.getString("GraphAnalysis.Layout", algo.name()), layoutHLUrl);
             this.addBtn(layoutHLBtn);
         }
     }

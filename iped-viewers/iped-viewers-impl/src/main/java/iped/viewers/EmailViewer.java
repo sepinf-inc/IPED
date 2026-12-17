@@ -71,6 +71,7 @@ import iped.utils.FileContentSource;
 import iped.utils.IOUtil;
 import iped.utils.SimpleHTMLEncoder;
 import iped.utils.StringUtil;
+import iped.utils.UiUtil;
 import iped.viewers.api.AttachmentSearcher;
 import iped.viewers.localization.Messages;
 import iped.viewers.util.LuceneSimpleHTMLEncoder;
@@ -101,6 +102,7 @@ public class EmailViewer extends HtmlLinkViewer {
         super(attachSearcher);
         this.fileHandler = new AttachmentOpen();
         this.enableJavascript = true;
+        this.textDecorator = ArabicMailBody::decorate;
     }
 
     @Override
@@ -251,7 +253,7 @@ public class EmailViewer extends HtmlLinkViewer {
             writer.write("</head>"); //$NON-NLS-1$
             writer.write(
                     "<body style=\"background-color:white;text-align:left;font-family:arial;color:black;font-size:14px;margin:0px;\">"); //$NON-NLS-1$
-            writer.write("<div class=\"ipedtheme\">");
+            writer.write(UiUtil.isRightToLeft() ? "<div class=\"ipedtheme\" dir=\"rtl\" style=\"text-align:right\">" : "<div class=\"ipedtheme\">");
             
             String[][] names = {
                     { ExtraProperties.MESSAGE_SUBJECT, Messages.getString("EmailViewer.Subject") }, //$NON-NLS-1$
@@ -265,7 +267,7 @@ public class EmailViewer extends HtmlLinkViewer {
             for (String[] name : names) {
 
                 if (metadata.getValues(name[0]).length > 0) {
-                    text = "<b style=\"font-weight:bold\">" + name[1] + ": </b>"; //$NON-NLS-1$ //$NON-NLS-2$
+                    text = "<b style=\"font-weight:bold\">" + HtmlLabel.render(name[1]) + ": </b>"; //$NON-NLS-1$ //$NON-NLS-2$
 
                     if (name[0].equals(names[0][0]))// ||
                     // name[0].equals(names[6][0]))
@@ -277,13 +279,14 @@ public class EmailViewer extends HtmlLinkViewer {
                         String[] values = metadata.getValues(name[0]);
                         for (int i = 0; i < values.length; i++) {
                             // values were already decoded when the header fields were parsed
-                            text += LuceneSimpleHTMLEncoder.htmlEncode(values[i]);
+                            text += UiUtil.isRightToLeft() ? HtmlLabel.headerValue(values[i]) : LuceneSimpleHTMLEncoder.htmlEncode(values[i]);
                             if (i < values.length - 1) {
                                 text += ", "; //$NON-NLS-1$
                             }
                         }
                     } else {
-                        text += dateFormat.format((metadata.getDate(TikaCoreProperties.CREATED)));
+                        String date = dateFormat.format(metadata.getDate(TikaCoreProperties.CREATED));
+                        text += HtmlLabel.date(date);
                     }
 
                     if (name[0].equals(names[0][0]))// ||
@@ -343,7 +346,7 @@ public class EmailViewer extends HtmlLinkViewer {
                 i++;
             }
             if (count > 0) {
-                text = "<b style=\"font-weight:bold\">" + Messages.getString("EmailViewer.Attachments") + ": (" + count //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+                text = "<b style=\"font-weight:bold\">" + HtmlLabel.render(Messages.getString("EmailViewer.Attachments")) + ": (" + count //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
                         + ")</b><br>" + text; //$NON-NLS-1$
                 writer.write(text);
             }

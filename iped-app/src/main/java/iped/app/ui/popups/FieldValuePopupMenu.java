@@ -21,18 +21,18 @@ import javax.swing.JLabel;
 import javax.swing.JMenu;
 import javax.swing.JMenuItem;
 import javax.swing.JPanel;
-import javax.swing.JPopupMenu;
 import javax.swing.JSeparator;
 
 import iped.app.metadata.MetadataSearchable;
 import iped.app.ui.App;
+import iped.app.ui.AppPopupMenu;
 import iped.app.ui.Messages;
 import iped.app.ui.TableHeaderFilterManager;
 import iped.data.IItemId;
 import iped.engine.task.index.IndexItem;
 import iped.utils.DateUtil;
 
-public class FieldValuePopupMenu extends JPopupMenu implements ActionListener {
+public class FieldValuePopupMenu extends AppPopupMenu implements ActionListener {
     private static final String STARTS_WITH_STR = Messages.get("FieldValuePopupMenu.StartsWith");
     public static final String EQUALS_STR = Messages.get("FieldValuePopupMenu.Equals");
     public static final String NON_EMPTY_STR = Messages.get("FieldValuePopupMenu.NonEmpty");

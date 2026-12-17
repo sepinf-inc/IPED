@@ -29,6 +29,7 @@ import bibliothek.gui.dock.common.mode.ExtendedMode;
 import iped.app.ui.controls.CSelButton;
 import iped.app.ui.viewers.AttachmentSearcherImpl;
 import iped.app.ui.viewers.HexSearcherImpl;
+import iped.app.ui.viewers.RtlHelpViewer;
 import iped.app.ui.viewers.TextViewer;
 import iped.engine.config.AgeEstimationConfig;
 import iped.engine.config.AIFiltersConfig;
@@ -40,6 +41,7 @@ import iped.io.IStreamSource;
 import iped.io.URLUtil;
 import iped.content.TikaManager;
 import iped.properties.ExtraProperties;
+import iped.utils.UiUtil;
 import iped.viewers.ATextViewer;
 import iped.viewers.AudioViewer;
 import iped.viewers.CADViewer;
@@ -118,6 +120,9 @@ public class ViewerController {
         viewersRepository.addViewer(new ImageViewer());
         viewersRepository.addViewer(new CADViewer());
         viewersRepository.addViewer(new HtmlViewer());
+        if (UiUtil.isRightToLeft()) {
+            viewersRepository.addViewer(new RtlHelpViewer());
+        }
         viewersRepository.addViewer(new EmailViewer(new AttachmentSearcherImpl()));
         viewersRepository.addViewer(new MsgViewer());
         linkViewer = new HtmlLinkViewer(new AttachmentSearcherImpl(), new MessageSelectorImpl());

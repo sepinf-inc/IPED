@@ -24,6 +24,7 @@ import org.apache.commons.codec.binary.Hex;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.mime.MediaType;
 
+import iped.data.IItem;
 import iped.data.IItemReader;
 import iped.io.IStreamSource;
 import iped.localization.LocalizedProperties;
@@ -35,8 +36,10 @@ import iped.utils.DateUtil;
 import iped.utils.EmojiUtil;
 import iped.utils.JFXPanelErrorFilter;
 import iped.utils.LocalizedFormat;
+import iped.utils.RtlPath;
 import iped.utils.SimpleHTMLEncoder;
 import iped.utils.UiUtil;
+import iped.utils.WebViewText;
 import iped.viewers.api.AbstractViewer;
 import iped.viewers.localization.Messages;
 import javafx.application.Platform;
@@ -54,6 +57,7 @@ public abstract class MetadataViewer extends AbstractViewer {
     private final DecimalFormat df = LocalizedFormat.getDecimalInstance("#,###.############"); //$NON-NLS-1$
     private final DateFormat dateFormat = new SimpleDateFormat(Messages.getString("MetadataViewer.DateFormat"));
 
+    private final String valueCell = UiUtil.isRightToLeft() ? "<td class=\"s2\" dir=\"auto\">" : "<td class=\"s2\">";
     private TabPane tabPane;
     private JFXPanel jfxPanel;
     private List<HtmlViewer> htmlViewers = new ArrayList<>();
@@ -87,7 +91,7 @@ public abstract class MetadataViewer extends AbstractViewer {
             public void run() {
                 tabPane = new TabPane();
                 tabPane.setTabClosingPolicy(TabClosingPolicy.UNAVAILABLE);
-                tabPane.setSide(Side.RIGHT);
+                tabPane.setSide(UiUtil.isRightToLeft() ? Side.LEFT : Side.RIGHT);
 
                 Tab tab0 = new Tab();
                 tab0.setText(Messages.getString("MetadataViewer.BasicProps"));
@@ -209,16 +213,17 @@ public abstract class MetadataViewer extends AbstractViewer {
         
         StringBuilder sb = new StringBuilder();
         sb.append("<!DOCTYPE html>\n"); //$NON-NLS-1$
-        sb.append("<html>\n"); //$NON-NLS-1$
+        sb.append(UiUtil.isRightToLeft() ? "<html dir=\"rtl\">\n" : "<html>\n"); //$NON-NLS-1$
         sb.append("<head>\n"); //$NON-NLS-1$
         sb.append("<meta http-equiv=\"Content-Type\" content=\"text/html; charset=utf-8\" />\n"); //$NON-NLS-1$
         sb.append("<style>table {border-collapse: collapse; font-size:11pt; font-family: arial, verdana, sans-serif; width:100%; align:center; } table.t {margin-bottom:20px;} td { padding: 2px; } th {");
         sb.append("background-color:").append(UiUtil.getHexRGB(color1)).append("; "); //$NON-NLS-1$ //$NON-NLS-2$
-        sb.append("border: 1px solid ").append(borderColor).append("; padding: 3px; text-align: left; font-weight: normal;} td.s1 {font-size:10pt; "); //$NON-NLS-1$ //$NON-NLS-2$
+        sb.append("border: 1px solid ").append(borderColor).append("; padding: 3px; text-align: start; font-weight: normal;} td.s1 {font-size:10pt; "); //$NON-NLS-1$ //$NON-NLS-2$
         sb.append("background-color:").append(UiUtil.getHexRGB(color2)).append("; "); //$NON-NLS-1$ //$NON-NLS-2$
-        sb.append("width:170px; border: 1px solid ").append(borderColor).append("; text-align:left;} td.s2 {font-size:10pt; "); //$NON-NLS-1$ //$NON-NLS-2$
+        sb.append("width:170px; border: 1px solid ").append(borderColor).append("; text-align:start;} td.s2 {font-size:10pt; "); //$NON-NLS-1$ //$NON-NLS-2$
         sb.append("background-color:").append(UiUtil.getHexRGB(color3)).append("; "); //$NON-NLS-1$ //$NON-NLS-2$
-        sb.append("border: 1px solid ").append(borderColor).append("; word-break: break-all; word-wrap: break-word; text-align:left;}\n"); //$NON-NLS-1$ //$NON-NLS-2$
+        sb.append("border: 1px solid ").append(borderColor).append("; word-break: break-all; word-wrap: break-word; text-align:start;}\n"); //$NON-NLS-1$ //$NON-NLS-2$
+        sb.append("html[dir=rtl] td.s2 {text-align:right;}\n"); //$NON-NLS-1$
         sb.append("textarea {readonly: readonly; height: 60px; width: 100%; resize: none;}\n"); //$NON-NLS-1$
         sb.append("*:focus {outline: none;}\n"); //$NON-NLS-1$
         sb.append("</style></head>\n"); //$NON-NLS-1$
@@ -249,16 +254,18 @@ public abstract class MetadataViewer extends AbstractViewer {
         if (metas.length == 0)
             return;
         sb.append("<table class=\"t\">"); //$NON-NLS-1$
-        sb.append("<tr><th colspan=2>" + Messages.getString("MetadataViewer.Metadata") + "</th></tr>"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+        sb.append("<tr><th colspan=2>" + HtmlLabel.render(Messages.getString("MetadataViewer.Metadata")) + "</th></tr>"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
         Arrays.sort(metas, comparator);
         for (String meta : metas) {
             if (MetadataUtil.ignorePreviewMetas.contains(meta))
                 continue;
             sb.append("<tr><td class=\"s1\">"); //$NON-NLS-1$
-            sb.append(LocalizedProperties.getLocalizedField(meta));
-            sb.append("</td><td class=\"s2\">"); //$NON-NLS-1$
+            sb.append(HtmlLabel.render(LocalizedProperties.getLocalizedField(meta)));
+            sb.append("</td>").append(valueCell); //$NON-NLS-1$
             String val = null;
-            if (!metadata.isMultiValued(meta)) {
+            if (MetadataUtil.isBooleanField(meta)) {
+                val = formatBooleanValues(metadata.getValues(meta));
+            } else if (!metadata.isMultiValued(meta)) {
                 val = metadata.get(meta);
                 if (isNumeric(meta)) {
                     val = df.format(Double.valueOf(val));
@@ -305,7 +312,7 @@ public abstract class MetadataViewer extends AbstractViewer {
 
     private void fillBasicProps(StringBuilder sb, IItemReader item) {
         sb.append("<table class=\"t\">"); //$NON-NLS-1$
-        sb.append("<tr><th colspan=2>" + Messages.getString("MetadataViewer.BasicProps") + "</th></tr>"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+        sb.append("<tr><th colspan=2>" + HtmlLabel.render(Messages.getString("MetadataViewer.BasicProps")) + "</th></tr>"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
         fillProp(sb, BasicProps.NAME, item.getName());
         fillProp(sb, BasicProps.LENGTH, item.getLength());
         fillProp(sb, BasicProps.EXT, item.getExt());
@@ -317,13 +324,18 @@ public abstract class MetadataViewer extends AbstractViewer {
         fillProp(sb, BasicProps.ACCESSED, formatDate(item.getAccessDate()));
         fillProp(sb, BasicProps.CHANGED, formatDate(item.getChangeDate()));
         fillProp(sb, BasicProps.HASH, item.getHash());
-        fillProp(sb, BasicProps.PATH, item.getPath());
+        if (UiUtil.isRightToLeft() && item instanceof IItem indexed
+                && indexed.getTempAttribute(RtlPath.class.getName()) instanceof RtlPath path) {
+            fillProp(sb, BasicProps.PATH, item.getPath(), path);
+        } else {
+            fillProp(sb, BasicProps.PATH, item.getPath());
+        }
         sb.append("</table>"); //$NON-NLS-1$
     }
 
     private void fillAdvancedProps(StringBuilder sb, IItemReader item) {
         sb.append("<table class=\"t\">"); //$NON-NLS-1$
-        sb.append("<tr><th colspan=2>" + Messages.getString("MetadataViewer.AdvancedProps") + "</th></tr>"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+        sb.append("<tr><th colspan=2>" + HtmlLabel.render(Messages.getString("MetadataViewer.AdvancedProps")) + "</th></tr>"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
         fillProp(sb, BasicProps.CONTENTTYPE, item.getMediaType());
         fillProp(sb, BasicProps.ID, item.getId());
         fillProp(sb, BasicProps.PARENTID, item.getParentId());
@@ -345,24 +357,39 @@ public abstract class MetadataViewer extends AbstractViewer {
     }
 
     private void fillProp(StringBuilder sb, String key, Object value) {
+        fillProp(sb, key, value, null);
+    }
+
+    private void fillProp(StringBuilder sb, String key, Object value, RtlPath path) {
         if (value != null && !value.toString().isEmpty()) {
             sb.append("<tr><td class=\"s1\">");
-            sb.append(LocalizedProperties.getLocalizedField(key));
+            sb.append(HtmlLabel.render(LocalizedProperties.getLocalizedField(key)));
             sb.append("</td>");
 
             String val = null;
             if (value instanceof Collection) {
                 ArrayList<Object> formattedVals = new ArrayList<>();
                 for (Object v : (Collection<?>) value) {
-                    formattedVals.add(format(v));
+                    formattedVals.add(format(key, v));
                 }
                 val = formattedVals.toString();
             } else {
-                val = format(value);
+                val = format(key, value);
             }
 
-            sb.append("<td class=\"s2\">");
-            appendCollapsibleString(sb, val);
+            sb.append(valueCell);
+            if (path != null) {
+                if (val.length() >= minLenToCollapse) {
+                    sb.append("<details><summary>").append(df.format(val.length())).append(" chars</summary>");
+                    sb.append(path.html()).append("</details>");
+                } else {
+                    sb.append(path.html());
+                }
+            } else if (UiUtil.isRightToLeft() && (BasicProps.NAME.equals(key) || BasicProps.PATH.equals(key)) && val.length() < minLenToCollapse) {
+                sb.append(WebViewText.render(BasicProps.NAME.equals(key) ? UiUtil.formatFileName(val, false) : val, SimpleHTMLEncoder.htmlEncode(val)));
+            } else {
+                appendCollapsibleString(sb, val);
+            }
             sb.append("</td></tr>");
         }
     }
@@ -386,7 +413,31 @@ public abstract class MetadataViewer extends AbstractViewer {
         return date == null ? null : dateFormat.format(date);
     }
 
-    private String format(Object value) {
+    private static String formatBooleanValues(String[] values) {
+        if (values.length == 1) {
+            return formatBoolean(values[0]);
+        }
+        ArrayList<String> formatted = new ArrayList<>(values.length);
+        for (String value : values) {
+            formatted.add(formatBoolean(value));
+        }
+        return formatted.toString();
+    }
+
+    private static String formatBoolean(String value) {
+        if ("true".equalsIgnoreCase(value)) {
+            return iped.utils.Messages.getString("Boolean.True");
+        }
+        if ("false".equalsIgnoreCase(value)) {
+            return iped.utils.Messages.getString("Boolean.False");
+        }
+        return value;
+    }
+
+    private String format(String key, Object value) {
+        if (value instanceof Boolean || (value instanceof String && MetadataUtil.isBooleanField(key))) {
+            return formatBoolean(value.toString());
+        }
         if (value instanceof Number) {
             return df.format(Double.valueOf(((Number) value).doubleValue()));
         } else if (value instanceof byte[]) {

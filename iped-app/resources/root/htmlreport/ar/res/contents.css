@@ -1,0 +1,28 @@
+body {
+    margin: 12px;
+    font: 15px/1.6 Tahoma, Arial, sans-serif;
+    color: white;
+    background: #346699 url('background.jpg') repeat-x;
+    overflow-wrap: anywhere;
+}
+
+h1 {
+    font-size: 16px;
+}
+
+a {
+    color: white;
+    font-weight: bold;
+    text-decoration: none;
+    unicode-bidi: isolate;
+}
+
+.MenuText {
+    color: #ffffc0;
+    font-size: 14px;
+}
+
+a:hover {
+    color: #ffffc0;
+    text-decoration: underline;
+}

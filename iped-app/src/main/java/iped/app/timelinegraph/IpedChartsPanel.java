@@ -65,6 +65,7 @@ import org.apache.lucene.search.Query;
 import org.jfree.chart.JFreeChart;
 import org.jfree.chart.LegendItem;
 import org.jfree.chart.LegendItemCollection;
+import org.jfree.chart.axis.AxisLocation;
 import org.jfree.chart.axis.DateTickMarkPosition;
 import org.jfree.chart.axis.NumberAxis;
 import org.jfree.chart.block.Block;
@@ -76,6 +77,7 @@ import org.jfree.chart.renderer.xy.XYItemRenderer;
 import org.jfree.chart.renderer.xy.XYLineAndShapeRenderer;
 import org.jfree.chart.title.LegendGraphic;
 import org.jfree.chart.title.LegendItemBlockContainer;
+import org.jfree.chart.ui.RectangleInsets;
 import org.jfree.chart.ui.VerticalAlignment;
 import org.jfree.data.Range;
 import org.jfree.data.time.Day;
@@ -93,6 +95,7 @@ import iped.app.timelinegraph.popups.LegendItemPopupMenu;
 import iped.app.timelinegraph.swingworkers.CheckWorker;
 import iped.app.timelinegraph.swingworkers.HighlightWorker;
 import iped.app.ui.App;
+import iped.app.ui.Messages;
 import iped.app.ui.columns.ColumnsManager;
 import iped.app.ui.themes.ThemeManager;
 import iped.data.IItemId;
@@ -101,7 +104,9 @@ import iped.engine.task.index.IndexItem;
 import iped.exception.ParseException;
 import iped.exception.QueryNodeException;
 import iped.properties.BasicProps;
+import iped.localization.LocaleResolver;
 import iped.utils.IconUtil;
+import iped.utils.UiUtil;
 import iped.viewers.api.GUIProvider;
 import iped.viewers.api.IFilter;
 import iped.viewers.api.IMultiSearchResultProvider;
@@ -294,6 +299,7 @@ public class IpedChartsPanel extends JPanel implements ResultSetViewer, TableMod
         legendList.setVisibleRowCount(-1);
         legendList.setLayoutOrientation(JList.HORIZONTAL_WRAP);
         legendList.setCellRenderer(new LegendCellRenderer());
+        UiUtil.applyOrientation(listScroller);
         chartPanel.setPreferredSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
         listScroller.setPreferredSize(new Dimension(Integer.MAX_VALUE, 80));
         legendList.addMouseListener(new MouseAdapter() {
@@ -348,6 +354,11 @@ public class IpedChartsPanel extends JPanel implements ResultSetViewer, TableMod
         loadingLabel = new JLabel("", loading, JLabel.CENTER);
         this.add(loadingLabel);
 
+        if (UiUtil.isRightToLeft()) {
+            domainAxis.setInverted(true);
+            // The timeline draws multi-line ticks one baseline below the JFreeChart anchor.
+            domainAxis.setLabelInsets(new RectangleInsets(3, 3, domainAxis.getLabelFont().getSize() + 6, 3));
+        }
         domainAxis.setTickMarkPosition(DateTickMarkPosition.START);
         domainAxis.setLowerMargin(0.01);
         domainAxis.setUpperMargin(0.01);
@@ -407,7 +418,7 @@ public class IpedChartsPanel extends JPanel implements ResultSetViewer, TableMod
                     result.put(category, ipedTimelineDatasetManager.getBestDataset(timePeriodClass, category));
                 }
             } else {
-                result.put("Items", ipedTimelineDatasetManager.getBestDataset(timePeriodClass, null));
+                result.put(Messages.getString("TimeLineGraph.Items"), ipedTimelineDatasetManager.getBestDataset(timePeriodClass, null));
             }
             return result;
         } catch (Exception e) {
@@ -613,7 +624,7 @@ public class IpedChartsPanel extends JPanel implements ResultSetViewer, TableMod
 
     @Override
     public String getTitle() {
-        return "Timeline";
+        return Messages.getString("TimeLineGraph.Title");
     }
 
     @Override
@@ -797,7 +808,9 @@ public class IpedChartsPanel extends JPanel implements ResultSetViewer, TableMod
     }
 
     private JFreeChart createChart(HashMap<String, AbstractIntervalXYDataset> datasets, boolean resetDomainRange) {
-        domainAxis.setLabel("Date (" + timePeriodString + ") [" + timeZone.getDisplayName() + " " + DateUtil.getTimezoneOffsetInformation(timeZone) + "]");
+        String period = domainAxis.isInverted() ? DateUtil.getTimePeriodName(timePeriodClass) : timePeriodString;
+        String zone = domainAxis.isInverted() ? timeZone.getDisplayName(LocaleResolver.getLocale()) : timeZone.getDisplayName();
+        domainAxis.setLabel(Messages.getString("TimeLineGraph.Date") + " (" + period + ") [" + zone + " " + DateUtil.getTimezoneOffsetInformation(timeZone) + "]");
 
         combinedPlot.setSkipFireEventChange(true);
 
@@ -842,6 +855,9 @@ public class IpedChartsPanel extends JPanel implements ResultSetViewer, TableMod
                 return null;
             }
             IpedXYPlot plot = new IpedXYPlot(chartPanel, dataset, domainAxis, rangeAxis, renderer);
+            if (domainAxis.isInverted()) {
+                plot.setRangeAxisLocation(AxisLocation.BOTTOM_OR_RIGHT);
+            }
             plot.changeTheme(ThemeManager.getInstance().getCurrentTheme());
             if (firstPlot == null) {
                 firstPlot = plot;
