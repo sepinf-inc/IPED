@@ -214,6 +214,12 @@ public class ZeroFilledTask extends AbstractTask {
             LOGGER.debug("Error reading {} ({} bytes): {}", item.getPath(), len, e.toString());
             return false;
 
+        } catch (Exception e) {
+            // not flagged, processed as usual, like HashTask does on any error
+            LOGGER.warn("{} Error checking zero bytes of {} ({} bytes)\t{}", Thread.currentThread().getName(),
+                    item.getPath(), len, e.toString());
+            return false;
+
         } finally {
             scannedItems.incrementAndGet();
             scannedBytes.addAndGet(read);

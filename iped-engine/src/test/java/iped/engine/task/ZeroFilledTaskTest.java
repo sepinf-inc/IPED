@@ -34,7 +34,7 @@ public class ZeroFilledTaskTest {
 
     private static class TestItem extends Item {
         private final byte[] content;
-        private boolean failRead;
+        private boolean failRead, failUnexpectedly;
         private int opened;
 
         TestItem(byte[] content) {
@@ -47,6 +47,9 @@ public class ZeroFilledTaskTest {
             opened++;
             if (failRead) {
                 throw new IOException("Simulated test I/O failure");
+            }
+            if (failUnexpectedly) {
+                throw new RuntimeException("Simulated unexpected failure, e.g. of a storage");
             }
             return new SeekableFileInputStream(new SeekableInMemoryByteChannel(content));
         }
@@ -148,6 +151,11 @@ public class ZeroFilledTaskTest {
         TestItem item = new TestItem(new byte[100]);
         item.failRead = true;
         assertFalse(ZeroFilledTask.isZeroFilled(process(item)));
+
+        // an unexpected error doesn't stop the processing
+        TestItem broken = new TestItem(new byte[100]);
+        broken.failUnexpectedly = true;
+        assertFalse(ZeroFilledTask.isZeroFilled(process(broken)));
 
         // already failed while hashing: not read again
         TestItem hashFailed = new TestItem(new byte[100]);
