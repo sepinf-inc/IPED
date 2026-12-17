@@ -2,9 +2,9 @@ package iped.viewers.components;
 
 import java.awt.Component;
 import java.awt.ComponentOrientation;
+import java.util.function.IntPredicate;
 import java.util.regex.Pattern;
 
-import javax.swing.BorderFactory;
 import javax.swing.JTable;
 import javax.swing.table.DefaultTableCellRenderer;
 
@@ -13,23 +13,33 @@ public final class BidiLineRenderer extends DefaultTableCellRenderer {
     private static final long serialVersionUID = 1L;
     private static final Pattern MARKUP = Pattern.compile("<[^>]+>|&[a-zA-Z0-9#]+;");
 
+    private final HitSnippetRenderer metadataRenderer = new HitSnippetRenderer();
+    private final IntPredicate metadataRow;
+
+    public BidiLineRenderer(IntPredicate metadataRow) {
+        this.metadataRow = metadataRow;
+    }
+
     @Override
     public Component getTableCellRendererComponent(JTable table, Object value, boolean selected, boolean focus, int row, int column) {
         String html = value == null ? "" : value.toString();
-        boolean rtl = isRtl(html);
-        setComponentOrientation(rtl ? ComponentOrientation.RIGHT_TO_LEFT : ComponentOrientation.LEFT_TO_RIGHT);
-        setHorizontalAlignment(rtl ? RIGHT : LEFT);
-        super.getTableCellRendererComponent(table, html, selected, focus, row, column);
-        if (rtl) {
-            // The text column is 4096px wide. Anchor short lines to the first screenful,
-            // allowing the user to scroll the rest of long lines as usual.
-            int width = Math.max(table.getVisibleRect().width, getPreferredSize().width);
-            int padding = table.getColumnModel().getColumn(column).getWidth() - width;
-            if (padding > 0) {
-                setBorder(BorderFactory.createCompoundBorder(BorderFactory.createEmptyBorder(0, 0, 0, padding), getBorder()));
-            }
+        if (metadataRow.test(row) && html.startsWith("<html><pre>") && html.endsWith("</pre></html>")) {
+            String line = html.substring("<html><pre>".length(), html.length() - "</pre></html>".length()).stripTrailing();
+            return metadataRenderer.getTableCellRendererComponent(table, formatMetadata(line), selected, focus, row, column);
         }
-        return this;
+        setComponentOrientation(isRtl(html) ? ComponentOrientation.RIGHT_TO_LEFT : ComponentOrientation.LEFT_TO_RIGHT);
+        setHorizontalAlignment(RIGHT);
+        return super.getTableCellRendererComponent(table, html, selected, focus, row, column);
+    }
+
+    static String formatMetadata(String html) {
+        // StandardParser separates name and value with ": ". Colons inside names
+        // (e.g. dc:title), times and URLs are part of the original text.
+        int separator = html.indexOf(": ");
+        if (separator < 0) {
+            return html;
+        }
+        return "\u200f\u2068" + html.substring(0, separator) + "\u2069: \u2068" + html.substring(separator + 2) + "\u2069";
     }
 
     public static void installForHits(JTable table) {

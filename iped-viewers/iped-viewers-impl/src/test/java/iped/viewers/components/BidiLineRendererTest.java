@@ -6,10 +6,14 @@ import static org.junit.Assert.assertTrue;
 
 import java.awt.Color;
 import java.awt.ComponentOrientation;
+import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Rectangle;
+import java.awt.font.FontRenderContext;
+import java.awt.font.TextLayout;
 import java.awt.image.BufferedImage;
 
+import javax.swing.JTable;
 import javax.swing.SwingUtilities;
 import javax.swing.table.DefaultTableModel;
 
@@ -18,6 +22,31 @@ import org.junit.Test;
 import iped.viewers.ATextViewer;
 
 public class BidiLineRendererTest {
+    @Test
+    public void rightAlignsTextWithoutReorderingBodyLines() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            JTable table = new JTable(1, 1);
+            BidiLineRenderer renderer = new BidiLineRenderer(row -> false);
+            String body = "<html><pre>Message: 12:00</pre></html>";
+            renderer.getTableCellRendererComponent(table, body, false, false, 0, 0);
+            assertEquals(BidiLineRenderer.RIGHT, renderer.getHorizontalAlignment());
+            assertEquals(body, renderer.getText());
+        });
+    }
+
+    @Test
+    public void metadataKeyAppearsToTheRightOfColonAndValue() {
+        String value = "https://example.org:443/report";
+        String text = BidiLineRenderer.formatMetadata("dc:source: " + value);
+        assertTrue(text.contains("dc:source"));
+        assertTrue(text.contains(value));
+        TextLayout layout = new TextLayout(text, new Font(Font.MONOSPACED, Font.PLAIN, 12), new FontRenderContext(null, true, true));
+        double keyX = layout.getBlackBoxBounds(text.indexOf("dc:source"), text.indexOf("dc:source") + 1).getBounds2D().getCenterX();
+        double colonX = layout.getBlackBoxBounds(text.indexOf(": "), text.indexOf(": ") + 1).getBounds2D().getCenterX();
+        double valueX = layout.getBlackBoxBounds(text.indexOf(value), text.indexOf(value) + 1).getBounds2D().getCenterX();
+        assertTrue(keyX > colonX && colonX > valueX);
+    }
+
     @Test
     public void centersHitsAtOriginalRowHeight() throws Exception {
         SwingUtilities.invokeAndWait(() -> {

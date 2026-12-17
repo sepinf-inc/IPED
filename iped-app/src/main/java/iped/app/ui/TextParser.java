@@ -44,8 +44,10 @@ import iped.engine.task.ParsingTask;
 import iped.engine.task.index.IndexItem;
 import iped.engine.task.index.IndexTask;
 import iped.io.IStreamSource;
+import iped.parsers.standard.StandardParser;
 import iped.parsers.util.MetadataUtil;
 import iped.utils.LocalizedFormat;
+import iped.utils.UiUtil;
 import iped.viewers.ATextViewer;
 import iped.viewers.api.CancelableWorker;
 import iped.viewers.api.IProgressMonitor;
@@ -66,6 +68,34 @@ public class TextParser extends CancelableWorker implements ITextParser {
     private TemporaryResources tmp;
     private static FileChannel parsedFile;
     private boolean firstHitAutoSelected = false;
+    private volatile int firstMetadataRow = Integer.MAX_VALUE;
+    private String headerPrefix = "";
+
+    @Override
+    public boolean isMetadataRow(int row) {
+        return row >= firstMetadataRow;
+    }
+
+    // The parser appends its localized header on a separate line. It may span
+    // highlight fragments, which can also introduce extra rows in the viewer.
+    private void findMetadataHeader(String fragment, int row) {
+        String header = StandardParser.METADATA_HEADER;
+        String text = fragment.replace(ATextViewer.HIGHLIGHT_START_TAG, "").replace(ATextViewer.HIGHLIGHT_END_TAG, "");
+        int start = 0;
+        for (int end; (end = text.indexOf('\n', start)) >= 0; start = end + 1) {
+            row++;
+            if (end - start <= header.length() + 1 && (headerPrefix + text.substring(start, end)).stripTrailing().equals(header)) {
+                firstMetadataRow = row;
+            }
+            headerPrefix = "";
+        }
+        if (start < text.length()) {
+            headerPrefix = text.length() - start <= header.length() ? headerPrefix + text.substring(start) : "";
+            if (!header.startsWith(headerPrefix)) {
+                headerPrefix = "";
+            }
+        }
+    }
 
     // contém offset, tamanho, viewRow inicial e viewRow final dos fragemtos com
     // sortedHits
@@ -264,6 +294,7 @@ public class TextParser extends CancelableWorker implements ITextParser {
             long totalRead = 0, lastNewLinePos = 0;
             boolean lineBreak = false;
             viewRows.add(0L);
+            boolean rtl = UiUtil.isRightToLeft();
 
             while (!this.isCancelled()) {
                 if (read == -1) {
@@ -321,6 +352,9 @@ public class TextParser extends CancelableWorker implements ITextParser {
                     // do fragmento
                     lineBreak = false;
                     int startRow = viewRows.size() - 1;
+                    if (rtl && startRow < ATextViewer.MAX_LINES) {
+                        findMetadataHeader(fragment, startRow);
+                    }
                     if (viewRows.size() - 1 < ATextViewer.MAX_LINES) {
                         for (int i = ATextViewer.CHAR_BYTE_COUNT - 1; i < data.length - 1; i += ATextViewer.CHAR_BYTE_COUNT) {
                             if (isLineFeed(data, i)) {

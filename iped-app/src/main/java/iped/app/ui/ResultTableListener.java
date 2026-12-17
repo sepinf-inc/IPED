@@ -134,7 +134,7 @@ public class ResultTableListener implements ListSelectionListener, MouseListener
 
             if (docId != lastAppDoc && (!isMouseEvent || docId == lastTableDoc)) {
                 App.get().hitsTable.scrollToStart();
-                App.get().getTextViewer().textTable.scrollRectToVisible(new Rectangle());
+                App.get().getTextViewer().scrollToStart();
                 App.get().hitsDock.setTitleText(Messages.getString("AppListener.NoHits")); //$NON-NLS-1$
                 App.get().subitemDock.setTitleText(Messages.getString("SubitemTableModel.Subitens")); //$NON-NLS-1$
                 App.get().duplicateDock.setTitleText(Messages.getString("DuplicatesTableModel.Duplicates")); //$NON-NLS-1$

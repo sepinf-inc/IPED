@@ -82,16 +82,23 @@ public abstract class ATextViewer extends AbstractViewer implements KeyListener 
         };
         textTable.setFont(font);
         if (UiUtil.isRightToLeft()) {
-            textTable.getColumnModel().getColumn(0).setCellRenderer(new BidiLineRenderer());
+            textTable.getColumnModel().getColumn(0).setCellRenderer(new BidiLineRenderer(row -> textParser != null && textParser.isMetadataRow(row)));
         }
         viewerScroll = new JScrollPane(textTable);
+
         textTable.setFillsViewportHeight(true);
         textTable.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
         textTable.getColumnModel().getColumn(0).setPreferredWidth(4096);
         textTable.setShowGrid(false);
         textTable.getTableHeader().setPreferredSize(new Dimension(0, 0));
         textTable.addKeyListener(this);
+        UiUtil.applyOrientation(viewerScroll);
         this.getPanel().add(viewerScroll);
+    }
+
+    public void scrollToStart() {
+        viewerScroll.getHorizontalScrollBar().setValue(0);
+        viewerScroll.getVerticalScrollBar().setValue(0);
     }
 
     public void setHitsTable(HitsTable hitsTable) {
