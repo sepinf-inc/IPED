@@ -38,6 +38,23 @@ public final class BidiLineRenderer extends DefaultTableCellRenderer {
         return this;
     }
 
+    public static void installForHits(JTable table) {
+        BidiLineRenderer renderer = new BidiLineRenderer();
+        table.getColumnModel().getColumn(1).setCellRenderer(renderer);
+        renderer.updateHitHeight(table);
+        table.addPropertyChangeListener("font", e -> renderer.updateHitHeight(table));
+    }
+
+    private void updateHitHeight(JTable table) {
+        // Allow for the HTML line, renderer insets and row spacing without measuring individual hits.
+        getTableCellRendererComponent(table, HitsTableModel.htmlStartTag + "Ag عربي" + HitsTableModel.htmlEndTag,
+                false, false, 0, 1);
+        int height = getPreferredSize().height + table.getRowMargin() + 2;
+        if (height > table.getRowHeight()) {
+            table.setRowHeight(height);
+        }
+    }
+
     static boolean isRtl(String html) {
         String text = MARKUP.matcher(html).replaceAll("");
         return !new java.text.Bidi(text, java.text.Bidi.DIRECTION_DEFAULT_LEFT_TO_RIGHT).baseIsLeftToRight();

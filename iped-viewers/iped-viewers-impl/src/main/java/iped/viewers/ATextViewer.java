@@ -97,7 +97,7 @@ public abstract class ATextViewer extends AbstractViewer implements KeyListener 
     public void setHitsTable(HitsTable hitsTable) {
         this.hitsTable = hitsTable;
         if (UiUtil.isRightToLeft()) {
-            hitsTable.getColumnModel().getColumn(1).setCellRenderer(new BidiLineRenderer());
+            BidiLineRenderer.installForHits(hitsTable);
         }
     }
 
