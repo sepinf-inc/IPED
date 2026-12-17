@@ -32,38 +32,51 @@ class RtlCodeArea extends CodeArea {
             buffer = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
         }
 
+        // DeltaHex refreshes the grid dimensions during painting after a resize.
+        int originX = Math.max(0, scrollX() - (getBytesPerLine() + 1) * getCharWidth());
+        paintGrid(scale, originX);
         Rectangle area = getCodeSectionRectangle();
         int left = area.x;
         int right = left + area.width;
         int cell = getCharWidth();
         int textWidth = getBytesPerLine() * cell;
+        // A resize can hide the horizontal bar while leaving its old scroll offset.
+        if (area.width >= getCharsPerLine() * cell && scrollX() != 0) {
+            getScrollPosition().setScrollCharPosition(0);
+            getScrollPosition().setScrollCharOffset(0);
+            if (originX != 0) {
+                paintGrid(scale, 0);
+            }
+        }
         int scroll = scrollX();
         int end = left + textWidth - scroll;
         int codeStart = end + cell;
 
-        // Paint viewport-sized slices even when a fixed line length exceeds the window.
-        paintGrid(scale, Math.max(0, scroll - textWidth - cell));
-        copy(g, scale, 0, 0, left);
+        // Move the unused strip to the left of the addresses, keeping all sections adjacent.
+        int padding = leftPadding();
+        copy(g, scale, right - padding, 0, padding);
+        copy(g, scale, 0, padding, left);
         int dest = Math.max(left, codeStart);
         int dataEnd = getPreviewX() + textWidth - scroll;
-        copy(g, scale, left, dest, Math.min(dataEnd, right) - dest);
-        if (dataEnd < right) {
-            copy(g, scale, dataEnd, dataEnd, right - dataEnd);
-        }
+        copy(g, scale, left, dest + padding, Math.min(dataEnd, right) - dest);
         if (codeStart > left) {
             int preview = getPreviewX() - left;
             int origin = preview + textWidth <= area.width ? 0 : preview + scroll;
             if (origin != 0) {
                 paintGrid(scale, origin);
             }
-            copy(g, scale, getPreviewX() + scroll - origin, left, Math.min(end, right) - left);
+            copy(g, scale, getPreviewX() + scroll - origin, left + padding, Math.min(end, right) - left);
             int gap = Math.max(left, end);
             if (origin != 0 && gap < right) {
                 origin = preview - cell;
                 paintGrid(scale, origin);
             }
-            copy(g, scale, getPreviewX() - cell - origin + gap - end, gap, Math.min(codeStart, right) - gap);
+            copy(g, scale, getPreviewX() - cell - origin + gap - end, gap + padding, Math.min(codeStart, right) - gap);
         }
+    }
+
+    private int leftPadding() {
+        return Math.max(0, getCodeSectionRectangle().width - getCharsPerLine() * getCharWidth());
     }
 
     private int scrollX() {
@@ -98,8 +111,12 @@ class RtlCodeArea extends CodeArea {
     }
 
     int logicalX(int x) {
+        if (getViewMode() != ViewMode.DUAL) {
+            return x;
+        }
+        x = Math.max(0, x - leftPadding());
         int left = getCodeSectionRectangle().x;
-        if (getViewMode() != ViewMode.DUAL || x < left) {
+        if (x < left) {
             return x;
         }
         int offset = x - left + scrollX();
