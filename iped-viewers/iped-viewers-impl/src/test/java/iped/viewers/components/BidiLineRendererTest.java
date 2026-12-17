@@ -1,35 +1,71 @@
 package iped.viewers.components;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import java.awt.Color;
 import java.awt.ComponentOrientation;
+import java.awt.Graphics;
+import java.awt.Rectangle;
+import java.awt.image.BufferedImage;
 
-import javax.swing.JTable;
 import javax.swing.SwingUtilities;
+import javax.swing.table.DefaultTableModel;
 
 import org.junit.Test;
 
+import iped.viewers.ATextViewer;
+
 public class BidiLineRendererTest {
     @Test
-    public void rtlHitRowsFitHighlightedTextAfterFontChanges() throws Exception {
+    public void centersHitsAtOriginalRowHeight() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
-            JTable table = new JTable(1, 2);
+            HitsTable table = new HitsTable(new DefaultTableModel(3, 2));
             table.applyComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
-            table.setRowHeight(12);
-            table.setValueAt(HitsTableModel.htmlStartTag + "نتائج <font bgcolor='yellow'>البحث</font> IPED"
-                    + HitsTableModel.htmlEndTag, 0, 1);
+            int originalHeight = table.getRowHeight();
             BidiLineRenderer.installForHits(table);
-            for (float size : new float[] { 12, 20 }) {
-                table.setFont(table.getFont().deriveFont(size));
-                for (boolean selected : new boolean[] { false, true }) {
-                    table.setRowSelectionInterval(0, 0);
-                    if (!selected) {
-                        table.clearSelection();
+            table.getColumnModel().getColumn(0).setPreferredWidth(50);
+            table.getColumnModel().getColumn(1).setPreferredWidth(4096);
+            table.setSize(4146, originalHeight * 3);
+            table.doLayout();
+            table.setForeground(Color.BLACK);
+            table.setSelectionForeground(Color.BLACK);
+            table.setRowSelectionInterval(1, 1);
+            String hit = ATextViewer.HIGHLIGHT_START_TAG + "البحث" + ATextViewer.HIGHLIGHT_END_TAG;
+            table.setValueAt(HitsTableModel.htmlStartTag + "نتائج " + hit + " في الملفات" + HitsTableModel.htmlEndTag, 0, 1);
+            table.setValueAt(HitsTableModel.htmlStartTag + "Report &amp; IPED\n" + hit + " 123 " + hit
+                    + " results".repeat(10) + HitsTableModel.htmlEndTag, 1, 1);
+            table.setValueAt(HitsTableModel.htmlStartTag + "Long text " + hit + " results".repeat(110)
+                    + HitsTableModel.htmlEndTag, 2, 1);
+            assertEquals(originalHeight, table.getRowHeight());
+
+            BufferedImage image = new BufferedImage(table.getWidth(), table.getHeight(), BufferedImage.TYPE_INT_RGB);
+            Graphics graphics = image.createGraphics();
+            try {
+                table.paint(graphics);
+            } finally {
+                graphics.dispose();
+            }
+            for (int row = 0; row < 3; row++) {
+                Rectangle cell = table.getCellRect(row, 1, false);
+                int top = cell.height;
+                int bottom = -1;
+                boolean highlighted = false;
+                for (int x = cell.x; x < cell.x + cell.width; x++) {
+                    for (int y = 0; y < cell.height; y++) {
+                        int rgb = image.getRGB(x, cell.y + y);
+                        if (rgb == Color.YELLOW.getRGB()) {
+                            highlighted = true;
+                        } else if (rgb == Color.BLACK.getRGB()) {
+                            top = Math.min(top, y);
+                            bottom = Math.max(bottom, y);
+                        }
                     }
-                    int height = table.prepareRenderer(table.getCellRenderer(0, 1), 0, 1).getPreferredSize().height;
-                    assertTrue(table.getCellRect(0, 1, false).height >= height);
                 }
+                assertTrue(highlighted);
+                assertTrue(bottom >= top);
+                assertEquals(top, cell.height - 1 - bottom, 2);
             }
         });
     }
