@@ -10,6 +10,7 @@ import java.io.PrintWriter;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Paths;
 import java.security.CodeSource;
 import java.util.Base64;
 import java.util.HashMap;
@@ -243,7 +244,7 @@ public class EmojiUtil {
                 return;
             }
             URL location = src.getLocation();
-            File dir = "file".equals(location.getProtocol()) ? new File(location.toURI()) : null;
+            File dir = "file".equals(location.getProtocol()) ? Paths.get(location.toURI()).toFile() : null;
             if (dir != null && dir.isDirectory()) {
                 // Unpacked classes, e.g. when running unit tests.
                 File[] files = new File(dir, path).listFiles();
