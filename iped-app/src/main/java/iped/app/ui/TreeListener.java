@@ -27,6 +27,9 @@ import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
 
+import javax.swing.JScrollPane;
+import javax.swing.JTree;
+import javax.swing.SwingUtilities;
 import javax.swing.event.TreeExpansionEvent;
 import javax.swing.event.TreeExpansionListener;
 import javax.swing.event.TreeSelectionEvent;
@@ -179,8 +182,16 @@ public class TreeListener extends MouseAdapter implements TreeSelectionListener,
 
     @Override
     public void treeExpanded(TreeExpansionEvent event) {
-        // TODO Auto-generated method stub
-
+        JTree tree = (JTree) event.getSource();
+        if (!tree.getComponentOrientation().isLeftToRight()) {
+            // Swing scrolls the newly expanded rows into view after notifying listeners.
+            SwingUtilities.invokeLater(() -> {
+                JScrollPane pane = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, tree);
+                if (pane != null) {
+                    pane.getHorizontalScrollBar().setValue(0);
+                }
+            });
+        }
     }
 
     @Override
