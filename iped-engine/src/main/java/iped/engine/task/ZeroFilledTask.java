@@ -61,9 +61,11 @@ public class ZeroFilledTask extends AbstractTask {
 
     /**
      * If neither the strings of unknown files are extracted nor carving is
-     * enabled (e.g. triage profile), a big zero-filled item that HashTask did
-     * not read would be read here only to save tasks that would read little of
-     * it: then only items up to this size are read.
+     * enabled (e.g. triage profile), the content of an item that HashTask did
+     * not read could be read here only to save tasks that would read little or
+     * nothing of it. Then only items that will be typed by their signature and
+     * are not bigger than this are read: not fragments or other items whose
+     * type was given before.
      */
     static final long MAX_LEN_NOT_READ_ANYWAY = 16L << 20;
 
@@ -76,7 +78,7 @@ public class ZeroFilledTask extends AbstractTask {
     private static final AtomicBoolean logged = new AtomicBoolean();
 
     private boolean enabled;
-    private long maxLenToScan = Long.MAX_VALUE;
+    private boolean contentReadAnyway = true;
     private byte[] buf;
 
     /**
@@ -112,9 +114,8 @@ public class ZeroFilledTask extends AbstractTask {
         enabled = configurationManager.getEnableTaskProperty(ENABLE_PARAM);
         ParsingTaskConfig parsingConfig = configurationManager.findObject(ParsingTaskConfig.class);
         CarverTaskConfig carverConfig = configurationManager.findObject(CarverTaskConfig.class);
-        boolean readAnyway = (parsingConfig != null && parsingConfig.isEnabled() && parsingConfig.isParseUnknownFiles())
-                || (carverConfig != null && carverConfig.isEnabled());
-        maxLenToScan = readAnyway ? Long.MAX_VALUE : MAX_LEN_NOT_READ_ANYWAY;
+        contentReadAnyway = (parsingConfig != null && parsingConfig.isEnabled()
+                && parsingConfig.isParseUnknownFiles()) || (carverConfig != null && carverConfig.isEnabled());
     }
 
     @Override
@@ -152,7 +153,10 @@ public class ZeroFilledTask extends AbstractTask {
 
     private boolean isToScan(IItem item) {
         Long len = item.getLength();
-        return len != null && len > 0 && len <= maxLenToScan && !item.isDir() && !item.isRoot()
+        if (!contentReadAnyway && (item.getMediaType() != null || len == null || len > MAX_LEN_NOT_READ_ANYWAY)) {
+            return false;
+        }
+        return len != null && len > 0 && !item.isDir() && !item.isRoot()
                 && (caseData == null || !caseData.isIpedReport())
                 && (item.getInputStreamFactory() == null || !item.getInputStreamFactory().returnsEmptyInputStream())
                 && item.getExtraAttribute(IgnoreHardLinkTask.IGNORE_HARDLINK_ATTR) == null

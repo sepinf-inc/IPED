@@ -241,6 +241,13 @@ public class ZeroFilledTaskTest {
             triage.process(big);
             assertTrue(ZeroFilledTask.isZeroFilled(big));
 
+            // fragments and other items typed before: nothing would read them
+            TestItem typed = new TestItem(new byte[1024]);
+            typed.setMediaType(MediaTypes.UNALLOCATED);
+            triage.process(typed);
+            assertFalse(ZeroFilledTask.isZeroFilled(typed));
+            assertEquals(0, typed.opened);
+
             // strings of unknown files extracted: the whole content is read anyway
             TestItem big2 = new TestItem(new byte[max + 1]);
             initTask(true, true).process(big2);
