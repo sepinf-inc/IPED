@@ -122,6 +122,34 @@ public class SQLite3DBParser extends AbstractDBParser {
         return connection;
     }
 
+    /**
+     * Returns a file to read the raw content of the database being parsed, with its WAL and its rollback journal
+     * next to it, e.g. to recover deleted records. The temporary file of the database can not be used for that after
+     * a connection was opened: closing it applies the WAL to the database file, overwriting old content of its
+     * pages, and deletes the WAL. So, if there is a WAL or a journal, a copy of the database is returned. It is
+     * deleted with the given temporary resources.
+     */
+    protected static File getFileForRecovery(File dbFile, ParseContext context, TemporaryResources tmp) throws IOException {
+        if (!IOUtil.isTemporaryFile(dbFile)) {
+            // the original file: connections use a copy of it
+            return dbFile;
+        }
+        File copy = Files.createTempFile("sqlite_recovery", ".db").toFile();
+        tmp.addResource(() -> copy.delete());
+        boolean hasRelatedFile = false;
+        for (File file : new File[] { exportWalLog(copy, context, tmp), exportRollbackJournal(copy, context, tmp) }) {
+            if (file != null) {
+                tmp.addResource(() -> file.delete());
+                hasRelatedFile = true;
+            }
+        }
+        if (!hasRelatedFile) {
+            return dbFile;
+        }
+        IOUtil.copyFile(dbFile, copy);
+        return copy;
+    }
+
     private static File exportWalLog(File dbFile, ParseContext context, TemporaryResources tmp) {
         return exportRelatedFile(dbFile, "-wal", context, tmp);
     }
