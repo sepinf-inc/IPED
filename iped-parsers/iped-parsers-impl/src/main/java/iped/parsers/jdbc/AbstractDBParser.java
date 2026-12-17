@@ -65,7 +65,7 @@ public abstract class AbstractDBParser extends AbstractParser {
     public static final String DATABASEDATECOLUMN_PREFIX = "DatabaseDate"
             + TikaCoreProperties.NAMESPACE_PREFIX_DELIMITER;
 
-    protected Connection connection;
+    private Connection connection;
     private int tableRowsPerItem = DEFAULT_TABLE_ROWS_PER_ITEM;
 
     @Override

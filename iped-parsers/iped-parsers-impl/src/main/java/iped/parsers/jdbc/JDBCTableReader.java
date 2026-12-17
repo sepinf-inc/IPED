@@ -29,7 +29,6 @@ import java.sql.Statement;
 import java.sql.Types;
 import java.util.ArrayList;
 import java.util.Date;
-import java.util.LinkedList;
 import java.util.List;
 
 import javax.swing.text.html.HTMLEditorKit.Parser;
@@ -63,7 +62,7 @@ import iped.utils.IOUtil;
 public class JDBCTableReader {
 
     private final static Attributes EMPTY_ATTRIBUTES = new AttributesImpl();
-    protected final Connection connection;
+    private final Connection connection;
     private final String tableName;
     int maxClobLength = 1000000;
     private ResultSet results = null;
@@ -72,7 +71,6 @@ public class JDBCTableReader {
     private Detector detector = null;
     private MimeTypes mimeTypes = null;
     private EmbeddedDocumentExtractor ex;
-    private Long rowCount;
     private Date cellDate;
     private static Logger LOGGER = LoggerFactory.getLogger(JDBCTableReader.class);
 
@@ -161,7 +159,6 @@ public class JDBCTableReader {
                 text = Double.toString(results.getDouble(i));
                 break;
             default:
-                String value;
                 text = handleString(rsmd, results, i, handler);
                 break;
         }
@@ -196,7 +193,7 @@ public class JDBCTableReader {
     }
 
     public List<String> getHeaders() throws IOException {
-        List<String> headers = new LinkedList<String>();
+        List<String> headers = new ArrayList<String>();
         // lazy initialization
         if (results == null) {
             results = getTableData();
@@ -316,11 +313,6 @@ public class JDBCTableReader {
         return resultSet.getString(columnIndex);
     }
 
-    protected String handleTimeStamp(ResultSet resultSet, int columnIndex, ContentHandler handler)
-            throws SAXException, SQLException {
-        return resultSet.getString(columnIndex);
-    }
-
     protected void addAllCharacters(String s, ContentHandler handler) throws SAXException {
         if (s == null)
             return;
@@ -342,21 +334,6 @@ public class JDBCTableReader {
         }
         rows = 0;
         return results;
-    }
-
-    protected long getRowCount() {
-        if (rowCount == null) {
-            String sql = "SELECT COUNT(*) from " + tableName; //$NON-NLS-1$
-            try (Statement st = connection.createStatement()) {
-                try (ResultSet results = st.executeQuery(sql)) {
-                    results.next();
-                    rowCount = results.getLong(1);
-                }
-            } catch (SQLException e) {
-                rowCount = 0l;
-            }
-        }
-        return rowCount;
     }
 
     public void closeReader() throws SQLException {

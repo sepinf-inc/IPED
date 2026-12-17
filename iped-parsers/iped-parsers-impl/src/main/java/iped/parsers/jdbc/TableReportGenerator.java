@@ -106,8 +106,6 @@ public class TableReportGenerator {
             }
 
             ArrayList<String> locations = new ArrayList<String>();
-            ArrayList<String> lats = new ArrayList<String>();
-            ArrayList<String> longs = new ArrayList<String>();
 
             LngColumnExtractor lngExtractor = new LngColumnExtractor();
             LatColumnExtractor latExtractor = new LatColumnExtractor();
