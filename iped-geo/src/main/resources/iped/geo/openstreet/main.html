@@ -5,6 +5,10 @@
 
         <style>
             {{leafletcss}}
+            [dir="rtl"] #map_canvas .kml-popup .leaflet-popup-content {
+                direction: rtl;
+                text-align: right;
+            }
             [dir="rtl"] #td_barra input[id^="btn"] { transform: scaleX(-1); }
             [dir="rtl"] #td_barra #btnNext, [dir="rtl"] #td_barra #btnLast { transform: none !important; }
         </style>
