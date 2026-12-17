@@ -226,7 +226,7 @@ public class JDBCTableReader {
 
         int readSize = (clob.length() < maxClobLength ? (int) clob.length() : maxClobLength);
         Metadata m = new Metadata();
-        m.set(Database.TABLE_NAME, tableName);
+        m.set(AbstractDBParser.TABLE_NAME, tableName);
         m.set(Database.COLUMN_NAME, columnName);
         m.set(Database.PREFIX + "ROW_NUM", Integer.toString(rowNum)); //$NON-NLS-1$
         m.set(Database.PREFIX + "IS_CLOB", "true"); //$NON-NLS-1$ //$NON-NLS-2$

@@ -66,6 +66,12 @@ public abstract class AbstractDBParser extends AbstractParser {
     public static final String DATABASEDATECOLUMN_PREFIX = "DatabaseDate"
             + TikaCoreProperties.NAMESPACE_PREFIX_DELIMITER;
 
+    public static final String TABLE_NAME = Database.PREFIX + "tableName";
+
+    public static final String COLUMN_COUNT = Database.PREFIX + "columnCount";
+
+    public static final String ROW_COUNT = Database.PREFIX + "rowCount";
+
     static {
         // Table reports are HTML, but their metadata should not get the html prefix
         MetadataUtil.addCustomMetadataPrefix(Database.PREFIX);
@@ -106,9 +112,9 @@ public abstract class AbstractDBParser extends AbstractParser {
                 }
                 tableM.set(TikaCoreProperties.TITLE, title);
                 tableM.set(StandardParser.INDEXER_CONTENT_TYPE, TABLE_REPORT.toString());
-                tableM.set(Database.TABLE_NAME, reader.getTableName());
-                tableM.set(Database.COLUMN_COUNT, Integer.toString(trg.getCols()));
-                tableM.set(Database.ROW_COUNT, Integer.toString(trg.getRows()));
+                tableM.set(TABLE_NAME, reader.getTableName());
+                tableM.set(COLUMN_COUNT, Integer.toString(trg.getCols()));
+                tableM.set(ROW_COUNT, Integer.toString(trg.getRows()));
                 tableM.set(ExtraProperties.DECODED_DATA, Boolean.TRUE.toString());
 
                 extractor.parseEmbedded(is, handler, tableM, false);
@@ -128,7 +134,7 @@ public abstract class AbstractDBParser extends AbstractParser {
             tableNames = getTableNames(connection, metadata, context);
             for (String tableName : tableNames) {
                 // add table names to parent metadata
-                metadata.add(Database.TABLE_NAME, tableName);
+                metadata.add(TABLE_NAME, tableName);
             }
             xHandler = new XHTMLContentHandler(handler, metadata);
             xHandler.startDocument();
