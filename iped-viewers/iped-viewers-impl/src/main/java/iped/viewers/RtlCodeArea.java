@@ -10,14 +10,14 @@ import java.util.function.Consumer;
 import org.exbin.deltahex.ViewMode;
 import org.exbin.deltahex.swing.CodeArea;
 
-/** Swap the two sections of DeltaHex's single grid, keeping both in byte order. */
+/** Place offsets on the right without reversing the digits, bytes or decoded text. */
 class RtlCodeArea extends CodeArea {
     private static final long serialVersionUID = 1L;
     private transient BufferedImage buffer;
 
     @Override
     public void paintComponent(Graphics graphics) {
-        if (getViewMode() != ViewMode.DUAL || getCharWidth() <= 0) {
+        if (getCharWidth() <= 0) {
             super.paintComponent(graphics);
             return;
         }
@@ -33,7 +33,8 @@ class RtlCodeArea extends CodeArea {
         }
 
         // DeltaHex refreshes the grid dimensions during painting after a resize.
-        int originX = Math.max(0, scrollX() - (getBytesPerLine() + 1) * getCharWidth());
+        boolean dual = getViewMode() == ViewMode.DUAL;
+        int originX = dual ? Math.max(0, scrollX() - (getBytesPerLine() + 1) * getCharWidth()) : scrollX();
         paintGrid(scale, originX);
         Rectangle area = getCodeSectionRectangle();
         int left = area.x;
@@ -52,26 +53,34 @@ class RtlCodeArea extends CodeArea {
         int end = left + textWidth - scroll;
         int codeStart = end + cell;
 
-        // Move the unused strip to the left of the addresses, keeping all sections adjacent.
+        // Keep the address gutter fixed at the right edge, with its divider facing the data.
+        int divider = Math.min(left, getLineNumberSpace());
+        copy(g, scale, left - divider, area.width, divider);
+        copy(g, scale, 0, area.width + divider, left - divider);
         int padding = leftPadding();
         copy(g, scale, right - padding, 0, padding);
-        copy(g, scale, 0, padding, left);
+        if (!dual) {
+            copy(g, scale, left, padding, area.width - padding);
+            return;
+        }
+
+        int shift = padding - left;
         int dest = Math.max(left, codeStart);
         int dataEnd = getPreviewX() + textWidth - scroll;
-        copy(g, scale, left, dest + padding, Math.min(dataEnd, right) - dest);
+        copy(g, scale, left, dest + shift, Math.min(dataEnd, right) - dest);
         if (codeStart > left) {
             int preview = getPreviewX() - left;
             int origin = preview + textWidth <= area.width ? 0 : preview + scroll;
             if (origin != 0) {
                 paintGrid(scale, origin);
             }
-            copy(g, scale, getPreviewX() + scroll - origin, left + padding, Math.min(end, right) - left);
+            copy(g, scale, getPreviewX() + scroll - origin, padding, Math.min(end, right) - left);
             int gap = Math.max(left, end);
             if (origin != 0 && gap < right) {
                 origin = preview - cell;
                 paintGrid(scale, origin);
             }
-            copy(g, scale, getPreviewX() - cell - origin + gap - end, gap + padding, Math.min(codeStart, right) - gap);
+            copy(g, scale, getPreviewX() - cell - origin + gap - end, gap + shift, Math.min(codeStart, right) - gap);
         }
     }
 
@@ -111,13 +120,16 @@ class RtlCodeArea extends CodeArea {
     }
 
     int logicalX(int x) {
-        if (getViewMode() != ViewMode.DUAL) {
-            return x;
+        Rectangle area = getCodeSectionRectangle();
+        int left = area.x;
+        if (x >= area.width) {
+            int divider = Math.min(left, getLineNumberSpace());
+            int addressX = x - area.width - divider;
+            return addressX < 0 ? left + addressX : addressX;
         }
-        x = Math.max(0, x - leftPadding());
-        int left = getCodeSectionRectangle().x;
-        if (x < left) {
-            return x;
+        x += left - leftPadding();
+        if (x < left || getViewMode() != ViewMode.DUAL) {
+            return Math.max(0, x);
         }
         int offset = x - left + scrollX();
         int textWidth = getBytesPerLine() * getCharWidth();

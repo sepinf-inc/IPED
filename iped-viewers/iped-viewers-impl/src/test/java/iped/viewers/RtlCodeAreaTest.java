@@ -26,7 +26,7 @@ public class RtlCodeAreaTest {
             }
         };
         grid.setSize(image.getWidth(), image.getHeight());
-        grid.setData(new ByteArrayEditableData(new byte[] { 0x50, 0x4b, 0x41, 0x42 }));
+        grid.setData(new ByteArrayEditableData("ABCDEFGHIJKLMNOP".repeat(5).getBytes(java.nio.charset.StandardCharsets.US_ASCII)));
         grid.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
         return grid;
     }
@@ -37,21 +37,17 @@ public class RtlCodeAreaTest {
             RtlCodeArea grid = grid();
             for (int width : new int[] { 320, 800, 1024, 320 }) {
                 grid.setSize(width, 150);
-                BufferedImage image = new BufferedImage(width, 150, BufferedImage.TYPE_INT_RGB);
-                Graphics graphics = image.createGraphics();
-                try {
-                    graphics.setClip(0, 0, width, 150);
-                    grid.paintComponent(graphics);
-                } finally {
-                    graphics.dispose();
-                }
+                BufferedImage image = paint(grid);
                 Rectangle area = grid.getCodeSectionRectangle();
                 int cell = grid.getCharWidth();
                 int padding = Math.max(0, area.width - grid.getCharsPerLine() * cell);
-                int preview = area.x + padding;
+                int preview = padding;
+                int address = area.width + grid.getLineNumberSpace();
                 int code = preview + (grid.getBytesPerLine() + 1) * cell;
                 int y = area.y + 1;
                 int height = grid.getLineHeight() - 2;
+                assertTrue(hasText(image, address, y, area.x - grid.getLineNumberSpace(), height));
+                assertEquals(0, grid.logicalX(address));
                 assertTrue(hasText(image, preview, y, cell * 4, height));
                 assertTrue(hasText(image, code, y, cell * 4, height));
                 assertEquals(grid.getPreviewX(), grid.logicalX(preview));
@@ -60,7 +56,7 @@ public class RtlCodeAreaTest {
                     assertEquals(0, grid.getScrollPosition().getScrollCharPosition());
                     assertEquals(0, grid.getScrollPosition().getScrollCharOffset());
                     assertFalse(hasText(image, 0, y, padding, height));
-                    assertTrue(hasText(image, area.x + area.width - 2 * cell, 1, 2 * cell, area.y - 3));
+                    assertTrue(hasText(image, area.width - 2 * cell, 1, 2 * cell, area.y - 3));
                 } else {
                     // Widen the panel with the narrow viewport scrolled into the hex section.
                     grid.getScrollPosition().setScrollCharPosition(20);
@@ -68,6 +64,41 @@ public class RtlCodeAreaTest {
                 }
             }
         });
+    }
+
+    @Test
+    public void offsetsStayFixedWhileScrolling() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            RtlCodeArea grid = grid();
+            grid.setSize(320, 150);
+            BufferedImage before = paint(grid);
+            Rectangle area = grid.getCodeSectionRectangle();
+            grid.getScrollPosition().setScrollCharPosition(20);
+            BufferedImage after = paint(grid);
+            int address = area.width + grid.getLineNumberSpace();
+            for (int y = area.y; y < area.y + 5 * grid.getLineHeight(); y++) {
+                for (int x = address; x < area.width + area.x; x++) {
+                    assertEquals(before.getRGB(x, y), after.getRGB(x, y));
+                }
+            }
+            assertEquals(0, grid.logicalX(address));
+            int x = grid.getCharWidth() * 3;
+            assertEquals(area.x + grid.computeByteCharPos(2) * grid.getCharWidth(),
+                    grid.logicalX(x) + 20 * grid.getCharWidth());
+        });
+    }
+
+    private static BufferedImage paint(RtlCodeArea grid) {
+        int width = grid.getWidth();
+        BufferedImage image = new BufferedImage(width, 150, BufferedImage.TYPE_INT_RGB);
+        Graphics graphics = image.createGraphics();
+        try {
+            graphics.setClip(0, 0, width, 150);
+            grid.paintComponent(graphics);
+        } finally {
+            graphics.dispose();
+        }
+        return image;
     }
 
     private static boolean hasText(BufferedImage image, int x, int y, int width, int height) {
@@ -89,17 +120,20 @@ public class RtlCodeAreaTest {
             Rectangle area = grid.getCodeSectionRectangle();
             int width = grid.getCharWidth();
             int padding = area.width - grid.getCharsPerLine() * width;
-            int code = padding + area.x + (grid.getBytesPerLine() + 1) * width;
-            assertEquals(0, grid.logicalX(padding));
+            int code = padding + (grid.getBytesPerLine() + 1) * width;
+            assertEquals(0, grid.logicalX(area.width + grid.getLineNumberSpace()));
             for (int i = 0; i < grid.getBytesPerLine(); i++) {
-                assertEquals(grid.getPreviewX() + i * width, grid.logicalX(padding + area.x + i * width));
+                assertEquals(grid.getPreviewX() + i * width, grid.logicalX(padding + i * width));
                 int offset = grid.computeByteCharPos(i) * width;
                 assertEquals(area.x + offset, grid.logicalX(code + offset));
                 assertEquals(area.x + offset + width, grid.logicalX(code + offset + width));
             }
             for (ViewMode mode : new ViewMode[] { ViewMode.CODE_MATRIX, ViewMode.TEXT_PREVIEW }) {
                 grid.setViewMode(mode);
-                assertEquals(code, grid.logicalX(code));
+                grid.computePaintData();
+                area = grid.getCodeSectionRectangle();
+                assertEquals(0, grid.logicalX(area.width + grid.getLineNumberSpace()));
+                assertEquals(area.x, grid.logicalX(area.width - grid.getCharsPerLine() * grid.getCharWidth()));
             }
         });
     }
