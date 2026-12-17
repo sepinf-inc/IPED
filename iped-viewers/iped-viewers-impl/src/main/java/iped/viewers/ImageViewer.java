@@ -419,8 +419,10 @@ public class ImageViewer extends AbstractViewer implements ActionListener {
 
         sliderBrightness = new JSlider(SwingConstants.HORIZONTAL, 0, 100, 0);
         if (UiUtil.isRightToLeft()) {
+            // Keep maximum brightness on the left even if the parent reapplies its orientation.
+            sliderBrightness.addPropertyChangeListener("componentOrientation",
+                    e -> sliderBrightness.setInverted(sliderBrightness.getComponentOrientation().isLeftToRight()));
             UiUtil.applyOrientation(sliderBrightness);
-            sliderBrightness.setInverted(true); // Keep higher brightness on the right in RTL.
         }
         sliderBrightness.setPreferredSize(new Dimension(60, 16));
         sliderBrightness.setMinimumSize(new Dimension(20, 16));
