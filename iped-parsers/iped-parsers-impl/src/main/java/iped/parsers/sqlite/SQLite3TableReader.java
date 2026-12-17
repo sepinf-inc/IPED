@@ -16,7 +16,6 @@ package iped.parsers.sqlite;
  * limitations under the License.
  */
 
-import java.io.IOException;
 import java.sql.Blob;
 import java.sql.Connection;
 import java.sql.ResultSet;
@@ -70,28 +69,6 @@ class SQLite3TableReader extends JDBCTableReader {
         super(connection, tableName, context);
         this.dbparser = dbparser;
         df.setTimeZone(TimeZone.getTimeZone("UTC")); //$NON-NLS-1$
-    }
-
-    /**
-     * No-op for now in {@link SQLite3TableReader}.
-     *
-     * @param tableName
-     * @param fieldName
-     * @param rowNum
-     * @param resultSet
-     * @param columnIndex
-     * @param handler
-     * @param context
-     * @throws java.sql.SQLException
-     * @throws java.io.IOException
-     * @throws org.xml.sax.SAXException
-     */
-    @Override
-    protected String handleClob(String tableName, String fieldName, int rowNum, ResultSet resultSet, int columnIndex,
-            ContentHandler handler, ParseContext context)
-            throws SQLException, IOException, SAXException {
-        // no-op for now.
-        return null;
     }
 
     /**

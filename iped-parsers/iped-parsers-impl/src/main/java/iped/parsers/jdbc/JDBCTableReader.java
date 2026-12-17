@@ -16,11 +16,9 @@ package iped.parsers.jdbc;
  * limitations under the License.
  */
 
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InterruptedIOException;
 import java.sql.Blob;
-import java.sql.Clob;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
@@ -38,9 +36,7 @@ import org.apache.tika.config.TikaConfig;
 import org.apache.tika.detect.Detector;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
 import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
-import org.apache.tika.io.FilenameUtils;
 import org.apache.tika.io.TikaInputStream;
-import org.apache.tika.metadata.Database;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.mime.MimeTypes;
@@ -64,7 +60,6 @@ public class JDBCTableReader {
     private final static Attributes EMPTY_ATTRIBUTES = new AttributesImpl();
     private final Connection connection;
     private final String tableName;
-    int maxClobLength = 1000000;
     private ResultSet results = null;
     int rows = 0;
     private TikaConfig tikaConfig = null;
@@ -136,7 +131,7 @@ public class JDBCTableReader {
                 text = handleBlob(tableName, rsmd.getColumnName(i), rows, results, i, handler, context);
                 break;
             case Types.CLOB:
-                text = handleClob(tableName, rsmd.getColumnName(i), rows, results, i, handler, context);
+                // CLOB cells are skipped
                 break;
             case Types.BOOLEAN:
                 text = handleBoolean(results.getBoolean(i), handler);
@@ -219,43 +214,11 @@ public class JDBCTableReader {
         return Boolean.toString(aBoolean);
     }
 
-    protected String handleClob(String tableName, String columnName, int rowNum, ResultSet resultSet, int columnIndex,
-            ContentHandler handler, ParseContext context) throws SQLException, IOException, SAXException {
-        Clob clob = resultSet.getClob(columnIndex);
-        boolean truncated = clob.length() > Integer.MAX_VALUE || clob.length() > maxClobLength;
-
-        int readSize = (clob.length() < maxClobLength ? (int) clob.length() : maxClobLength);
-        Metadata m = new Metadata();
-        m.set(AbstractDBParser.TABLE_NAME, tableName);
-        m.set(Database.COLUMN_NAME, columnName);
-        m.set(Database.PREFIX + "ROW_NUM", Integer.toString(rowNum)); //$NON-NLS-1$
-        m.set(Database.PREFIX + "IS_CLOB", "true"); //$NON-NLS-1$ //$NON-NLS-2$
-        m.set(Database.PREFIX + "CLOB_LENGTH", Long.toString(clob.length())); //$NON-NLS-1$
-        m.set(Database.PREFIX + "IS_CLOB_TRUNCATED", Boolean.toString(truncated)); //$NON-NLS-1$
-        m.set(Metadata.CONTENT_TYPE, "text/plain; charset=UTF-8"); //$NON-NLS-1$
-        m.set(Metadata.CONTENT_LENGTH, Integer.toString(readSize));
-        // just in case something screwy is going on with the column name
-        String name = FilenameUtils.normalize(FilenameUtils.getName(columnName + "_" + rowNum + ".txt")); //$NON-NLS-1$ //$NON-NLS-2$
-        m.set(TikaCoreProperties.RESOURCE_NAME_KEY, name);
-        // is there a more efficient way to go from a Reader to an InputStream?
-        String s = clob.getSubString(0, readSize);
-        // EmbeddedDocumentExtractor ex =
-        // AbstractDBParser.getEmbeddedDocumentExtractor(context);
-        ex.parseEmbedded(new ByteArrayInputStream(s.getBytes("UTF-8")), handler, m, false); //$NON-NLS-1$
-        
-        return name;
-    }
-
     protected String handleBlob(String tableName, String columnName, int rowNum, ResultSet resultSet, int columnIndex,
             ContentHandler handler, ParseContext context)
             throws SQLException, IOException, SAXException {
         Blob blob = null;
         Metadata m = new Metadata();
-        /*
-         * m.set(Database.TABLE_NAME, tableName); m.set(Database.COLUMN_NAME,
-         * columnName); m.set(Database.PREFIX + "ROW_NUM", Integer.toString(rowNum));
-         * m.set(Database.PREFIX + "IS_BLOB", "true");
-         */
         TikaInputStream is = getInputStreamFromBlob(resultSet, columnIndex, blob, m);
         if (is != null)
             try {
