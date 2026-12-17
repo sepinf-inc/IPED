@@ -576,9 +576,7 @@ public class ParsingTask extends ThumbTask implements EmbeddedDocumentExtractor 
             subItem.setTempAttribute(PARENT_CONTAINER_HASH, evidence.getHash());
 
             // protection for future concurrent access, see #794
-            if (!(metadata instanceof SyncMetadata)) {
-                metadata = new SyncMetadata(metadata);
-            }
+            metadata = new SyncMetadata(metadata);
             subItem.setMetadata(metadata);
 
             boolean updateInputStream = false;

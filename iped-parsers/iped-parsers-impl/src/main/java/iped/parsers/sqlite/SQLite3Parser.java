@@ -32,6 +32,8 @@ import org.sqlite.SQLiteConfig;
 import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
 
+import iped.parsers.jdbc.AbstractDBParser;
+
 /**
  * This is the main class for parsing SQLite3 files. When {@link #parse} is
  * called, this creates a new
@@ -54,7 +56,7 @@ public class SQLite3Parser extends AbstractParser {
 
     private final Set<MediaType> SUPPORTED_TYPES;
 
-    private int tableRowsPerItem;
+    private int tableRowsPerItem = AbstractDBParser.DEFAULT_TABLE_ROWS_PER_ITEM;
 
     /**
      * Checks to see if class is available for org.sqlite.JDBC.

@@ -58,12 +58,18 @@ public abstract class AbstractDBParser extends AbstractParser {
 
     public static final int HTML_MAX_ROWS = Integer.MAX_VALUE;
 
+    /**
+     * Default number of table rows in each table item. Zero or less means no
+     * split.
+     */
+    public static final int DEFAULT_TABLE_ROWS_PER_ITEM = 300;
+
     public static final String DATETIME_MARKUP_START = "<time datetime=\"";
     public static final String DATABASEDATECOLUMN_PREFIX = "DatabaseDate"
             + TikaCoreProperties.NAMESPACE_PREFIX_DELIMITER;
 
     protected Connection connection;
-    int tableRowsPerItem = 100;
+    private int tableRowsPerItem = DEFAULT_TABLE_ROWS_PER_ITEM;
 
     private boolean parseEmptyIncrementalRanges;
 
@@ -88,30 +94,28 @@ public abstract class AbstractDBParser extends AbstractParser {
         TableReportGenerator trg = new TableReportGenerator(reader);
         int table_fragment = 0;
         TemporaryResources tmp = new TemporaryResources();
+        int maxRows = tableRowsPerItem > 0 ? tableRowsPerItem : HTML_MAX_ROWS;
         boolean hasNext = true;
         do {
             EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class,
                     new ParsingEmbeddedDocumentExtractor(context));
             IpedMetadata tableM = new IpedMetadata();
-            do {
-                try (InputStream is = trg.createHtmlReport(tableRowsPerItem, handler, context, tmp, tableM)) {
-                    ++table_fragment;
-                    hasNext = trg.hasNext();
-                    String title = reader.getTableName();
-                    if (hasNext || table_fragment > 1) {
-                        title += "_" + table_fragment;
-                    }
-                    tableM.set(TikaCoreProperties.TITLE, title);
-                    tableM.set(StandardParser.INDEXER_CONTENT_TYPE, TABLE_REPORT.toString());
-                    tableM.set(Database.TABLE_NAME, reader.getTableName());
-                    tableM.set(Database.COLUMN_COUNT, Integer.toString(trg.getCols()));
-                    tableM.set(Database.ROW_COUNT, Integer.toString(trg.getRows()));
-                    tableM.set(ExtraProperties.DECODED_DATA, Boolean.TRUE.toString());
-
-                    extractor.parseEmbedded(is, handler, tableM, false);
+            try (InputStream is = trg.createHtmlReport(maxRows, handler, context, tmp, tableM)) {
+                ++table_fragment;
+                hasNext = trg.hasNext();
+                String title = reader.getTableName();
+                if (hasNext || table_fragment > 1) {
+                    title += "_" + table_fragment;
                 }
-            } while (trg.hasNext());
+                tableM.set(TikaCoreProperties.TITLE, title);
+                tableM.set(StandardParser.INDEXER_CONTENT_TYPE, TABLE_REPORT.toString());
+                tableM.set(Database.TABLE_NAME, reader.getTableName());
+                tableM.set(Database.COLUMN_COUNT, Integer.toString(trg.getCols()));
+                tableM.set(Database.ROW_COUNT, Integer.toString(trg.getRows()));
+                tableM.set(ExtraProperties.DECODED_DATA, Boolean.TRUE.toString());
 
+                extractor.parseEmbedded(is, handler, tableM, false);
+            }
         } while (hasNext);
 
         return trg.getTotRows();
