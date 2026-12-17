@@ -24,6 +24,7 @@ import java.sql.SQLException;
 import java.util.List;
 import java.util.Set;
 
+import org.apache.commons.lang3.StringUtils;
 import org.apache.tika.config.Field;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
@@ -98,6 +99,16 @@ public abstract class AbstractDBParser extends AbstractParser {
         int table_fragment = 0;
         TemporaryResources tmp = new TemporaryResources();
         int maxRows = tableRowsPerItem > 0 ? tableRowsPerItem : HTML_MAX_ROWS;
+
+        // number of digits of the fragment suffix, so fragments are sorted by name
+        int digits = 1;
+        if (tableRowsPerItem > 0) {
+            long count = reader.countRows();
+            if (count > 0) {
+                digits = Long.toString((count + maxRows - 1) / maxRows).length();
+            }
+        }
+
         boolean hasNext = true;
         do {
             EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class,
@@ -108,7 +119,7 @@ public abstract class AbstractDBParser extends AbstractParser {
                 hasNext = trg.hasNext();
                 String title = reader.getTableName();
                 if (hasNext || table_fragment > 1) {
-                    title += "_" + table_fragment;
+                    title += "_" + StringUtils.leftPad(Integer.toString(table_fragment), digits, '0');
                 }
                 tableM.set(TikaCoreProperties.TITLE, title);
                 tableM.set(StandardParser.INDEXER_CONTENT_TYPE, TABLE_REPORT.toString());

@@ -299,6 +299,23 @@ public class JDBCTableReader {
         return results;
     }
 
+    /**
+     * Counts the rows of the table.
+     *
+     * @return the number of rows, or -1 if they could not be counted
+     */
+    public long countRows() {
+        String sql = "SELECT COUNT(*) FROM \"" + tableName.replace("\"", "\"\"") + "\"";
+        try (Statement st = connection.createStatement(); ResultSet rs = st.executeQuery(sql)) {
+            if (rs.next()) {
+                return rs.getLong(1);
+            }
+        } catch (SQLException e) {
+            LOGGER.debug("Error counting rows of table {}", tableName, e);
+        }
+        return -1;
+    }
+
     public void closeReader() throws SQLException {
         if (results != null)
             results.close();
