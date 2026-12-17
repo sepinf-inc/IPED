@@ -1177,6 +1177,7 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
     }
 
     private void setupViewerDocks() {
+        boolean rtl = UiUtil.isRightToLeft();
         CCheckBox chkFixed = new CCustomCheckBox(Messages.getString("ViewerController.FixViewer"), IconUtil.getToolbarIcon("pin", resPath)) {
             protected void changed() {
                 viewerController.setFixed(isSelected());
@@ -1231,8 +1232,8 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
                 viewerDock.addAction(copyViewerImage);
             }
 
-            CButton prevHit = new CCustomButton(Messages.getString("ViewerController.PrevHit"), IconUtil.getToolbarIcon("prev", resPath));
-            CButton nextHit = new CCustomButton(Messages.getString("ViewerController.NextHit"), IconUtil.getToolbarIcon("next", resPath));
+            CButton prevHit = new CCustomButton(Messages.getString("ViewerController.PrevHit"), IconUtil.getToolbarIcon(rtl ? "next" : "prev", resPath));
+            CButton nextHit = new CCustomButton(Messages.getString("ViewerController.NextHit"), IconUtil.getToolbarIcon(rtl ? "prev" : "next", resPath));
             prevHit.addActionListener(new ActionListener() {
                 public void actionPerformed(ActionEvent e) {
                     viewer.scrollToNextHit(false);
@@ -1243,8 +1244,8 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
                     viewer.scrollToNextHit(true);
                 }
             });
-            viewerDock.addAction(prevHit);
-            viewerDock.addAction(nextHit);
+            viewerDock.addAction(rtl ? nextHit : prevHit);
+            viewerDock.addAction(rtl ? prevHit : nextHit);
             viewerDock.addAction(chkFixed);
             viewerDock.putAction("prevHit", prevHit);
             viewerDock.putAction("nextHit", nextHit);
