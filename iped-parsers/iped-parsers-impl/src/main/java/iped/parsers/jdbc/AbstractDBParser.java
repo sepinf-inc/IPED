@@ -63,7 +63,7 @@ public abstract class AbstractDBParser extends AbstractParser {
      */
     public static final int DEFAULT_TABLE_ROWS_PER_ITEM = 300;
 
-    public static final String DATABASEDATECOLUMN_PREFIX = "DatabaseDate"
+    public static final String DATABASEDATECOLUMN_PREFIX = "databaseDate"
             + TikaCoreProperties.NAMESPACE_PREFIX_DELIMITER;
 
     public static final String TABLE_NAME = Database.PREFIX + "tableName";
