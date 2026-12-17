@@ -11,7 +11,7 @@
     <task class="iped.engine.task.IgnoreHardLinkTask"></task>
     <task class="iped.engine.task.TempFileTask"></task>
     <task class="iped.engine.task.HashTask"></task>
-    <!--must be after HashTask, which reads the whole content, and before SignatureTask and tasks reading the content-->
+    <!--must be after HashTask, which reads the whole content, and before RefineCategoryTask.js and tasks reading the content-->
     <task class="iped.engine.task.ZeroFilledTask"></task>
 
     <task class="iped.engine.task.SignatureTask"></task>

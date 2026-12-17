@@ -17,7 +17,6 @@ import iped.engine.config.ParsingTaskConfig;
 import iped.engine.task.carver.CarverTaskConfig;
 import iped.io.SeekableInputStream;
 import iped.properties.ExtraProperties;
-import iped.properties.MediaTypes;
 
 /**
  * Flags items whose content is made of zero bytes only, like sparse cloud
@@ -26,9 +25,10 @@ import iped.properties.MediaTypes;
  * is nothing to parse, carve or index in them, so the content tasks skip them
  * and only their properties (name, path, size, dates, hashes...) are indexed.
  *
- * Items that got no type from their data source get the type
- * application/x-zero-filled instead of a type guessed from their name, so tasks
- * chosen by type (thumbnails, previews, external tools...) skip them too.
+ * They keep the type and categories given by their name or data source, so
+ * they can still be found by them; RefineCategoryTask.js adds the category
+ * "Zero-filled Files". Tasks chosen by type that would read the content
+ * (thumbnails, previews, transcription, embedded disks...) skip them.
  *
  * HashTask reads the whole content anyway and leaves the result here. The other
  * items (hashing disabled, big unallocated chunks, fragments...) are read until
@@ -166,9 +166,6 @@ public class ZeroFilledTask extends AbstractTask {
 
     private void setZeroFilled(IItem item) {
         item.setExtraAttribute(ExtraProperties.ZERO_FILLED, true);
-        if (item.getMediaType() == null) {
-            item.setMediaType(MediaTypes.ZERO_FILLED);
-        }
         zeroFilledItems.incrementAndGet();
         zeroFilledBytes.addAndGet(item.getLength());
     }

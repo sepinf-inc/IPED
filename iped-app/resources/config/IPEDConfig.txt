@@ -56,8 +56,9 @@ exportFileProps = true
 processFileSignatures = true
 
 # Detects files whose content is made of zero bytes only, like cloud placeholders (OneDrive files on demand),
-# wiped files or deleted files trimmed by SSDs. They get the property "zeroFilled" and, unless their type comes
-# from the data source, the type "application/x-zero-filled". Their content is not parsed, carved or indexed.
+# wiped files or deleted files trimmed by SSDs. They get the property "zeroFilled" and the category
+# "Zero-filled Files", besides their usual type and categories. Their content is not parsed, carved, indexed or
+# used for thumbnails and previews.
 enableZeroFilledDetection = true
 
 # Enables parsing of file contents. It's necessary for several functions like

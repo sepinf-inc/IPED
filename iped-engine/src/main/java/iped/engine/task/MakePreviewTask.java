@@ -106,7 +106,8 @@ public class MakePreviewTask extends AbstractTask {
     protected void process(IItem evidence) throws Exception {
 
         String mediaType = evidence.getMediaType().toString();
-        if (evidence.getLength() == Long.valueOf(0) || !isSupportedType(mediaType) || !evidence.isToAddToCase()) {
+        if (evidence.getLength() == Long.valueOf(0) || !isSupportedType(mediaType) || !evidence.isToAddToCase()
+                || ZeroFilledTask.isZeroFilled(evidence)) {
             return;
         }
 

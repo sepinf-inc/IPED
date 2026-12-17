@@ -39,7 +39,6 @@ public class MediaTypes {
      * Type of items whose content is made of zero bytes only, when their data
      * source did not give them a type.
      */
-    public static final MediaType ZERO_FILLED = MediaType.application("x-zero-filled");
 
     public static final String UFED_MIME_PREFIX = "x-ufed-"; //$NON-NLS-1$
 

@@ -79,7 +79,8 @@ public class ZeroFilledTaskTest {
         TestItem item = process(new TestItem(new byte[3 * MB + 7]));
         assertTrue(ZeroFilledTask.isZeroFilled(item));
         assertEquals(Boolean.TRUE, item.getExtraAttribute(ExtraProperties.ZERO_FILLED));
-        assertEquals(MediaTypes.ZERO_FILLED, item.getMediaType());
+        // the type is still detected from the name later
+        assertNull(item.getMediaType());
     }
 
     @Test
