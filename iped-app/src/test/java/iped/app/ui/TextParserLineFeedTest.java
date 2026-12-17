@@ -9,6 +9,7 @@ import java.util.List;
 
 import org.junit.Test;
 
+import iped.parsers.standard.StandardParser;
 import iped.viewers.ATextViewer;
 
 public class TextParserLineFeedTest {
@@ -26,6 +27,32 @@ public class TextParserLineFeedTest {
             }
         }
         return result;
+    }
+
+    @Test
+    public void recognizesEachMetadataBlockWithoutChangingBodyLines() {
+        TextParser.MetadataRows rows = new TextParser.MetadataRows();
+        String header = StandardParser.METADATA_HEADER + "\n";
+        String footer = StandardParser.METADATA_FOOTER + "\n";
+        rows.accept("Message: before\n" + header + "image:Height: 220\n" + footer
+                + "Time: 12:34\n" + header + "image:Width: 320\n" + footer
+                + "URL: https://example.org\n" + header + "dc:title: Report\n" + footer, 0);
+        for (int row = 0; row <= 12; row++) {
+            assertEquals("row " + row, row == 2 || row == 6 || row == 10, rows.contains(row));
+        }
+    }
+
+    @Test
+    public void handlesSplitHighlightedDelimitersAndIncompleteBlocks() {
+        TextParser.MetadataRows rows = new TextParser.MetadataRows();
+        String header = StandardParser.METADATA_HEADER;
+        String footer = StandardParser.METADATA_FOOTER;
+        rows.accept(ATextViewer.HIGHLIGHT_START_TAG + header.substring(0, 2) + ATextViewer.HIGHLIGHT_END_TAG, 0);
+        rows.accept(header.substring(2) + "\nimage:Height: 220\n" + footer.substring(0, 5), 1);
+        rows.accept(footer.substring(5) + "\nSubject: text\n" + header + "\nNote: body\n", 3);
+        for (int row = 0; row <= 6; row++) {
+            assertEquals("row " + row, row == 2, rows.contains(row));
+        }
     }
 
     @Test

@@ -28,6 +28,7 @@ import java.nio.ByteBuffer;
 import java.nio.channels.ClosedByInterruptException;
 import java.nio.channels.FileChannel;
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.TreeMap;
 
 import org.apache.commons.io.input.CountingInputStream;
@@ -68,31 +69,50 @@ public class TextParser extends CancelableWorker implements ITextParser {
     private TemporaryResources tmp;
     private static FileChannel parsedFile;
     private boolean firstHitAutoSelected = false;
-    private volatile int firstMetadataRow = Integer.MAX_VALUE;
-    private String headerPrefix = "";
+    private final MetadataRows metadataRows = new MetadataRows();
 
     @Override
     public boolean isMetadataRow(int row) {
-        return row >= firstMetadataRow;
+        return metadataRows.contains(row);
     }
 
-    // The parser appends its localized header on a separate line. It may span
-    // highlight fragments, which can also introduce extra rows in the viewer.
-    private void findMetadataHeader(String fragment, int row) {
-        String header = StandardParser.METADATA_HEADER;
-        String text = fragment.replace(ATextViewer.HIGHLIGHT_START_TAG, "").replace(ATextViewer.HIGHLIGHT_END_TAG, "");
-        int start = 0;
-        for (int end; (end = text.indexOf('\n', start)) >= 0; start = end + 1) {
-            row++;
-            if (end - start <= header.length() + 1 && (headerPrefix + text.substring(start, end)).stripTrailing().equals(header)) {
-                firstMetadataRow = row;
-            }
-            headerPrefix = "";
+    // Each embedded item and the document itself have separate metadata blocks.
+    // Publish only complete blocks, excluding the delimiters and intervening text.
+    static final class MetadataRows {
+        private final BitSet rows = new BitSet();
+        private int firstRow = -1;
+        private String prefix = "";
+
+        synchronized boolean contains(int row) {
+            return rows.get(row);
         }
-        if (start < text.length()) {
-            headerPrefix = text.length() - start <= header.length() ? headerPrefix + text.substring(start) : "";
-            if (!header.startsWith(headerPrefix)) {
-                headerPrefix = "";
+
+        void accept(String fragment, int row) {
+            String header = StandardParser.METADATA_HEADER;
+            String footer = StandardParser.METADATA_FOOTER;
+            String text = fragment.replace(ATextViewer.HIGHLIGHT_START_TAG, "").replace(ATextViewer.HIGHLIGHT_END_TAG, "");
+            int start = 0;
+            for (int end; (end = text.indexOf('\n', start)) >= 0; start = end + 1) {
+                if (prefix != null && end - start <= Math.max(header.length(), footer.length()) + 1) {
+                    String line = (prefix + text.substring(start, end)).stripTrailing();
+                    if (line.equals(header)) {
+                        firstRow = row + 1;
+                    } else if (line.equals(footer) && firstRow >= 0) {
+                        synchronized (this) {
+                            if (firstRow < row) {
+                                rows.set(firstRow, row);
+                            }
+                        }
+                        firstRow = -1;
+                    }
+                }
+                prefix = "";
+                row++;
+            }
+            // Highlight fragments may split a delimiter. Retain only possible prefixes.
+            if (prefix != null && start < text.length()) {
+                String tail = prefix + text.substring(start);
+                prefix = header.startsWith(tail) || footer.startsWith(tail) ? tail : null;
             }
         }
     }
@@ -353,7 +373,7 @@ public class TextParser extends CancelableWorker implements ITextParser {
                     lineBreak = false;
                     int startRow = viewRows.size() - 1;
                     if (rtl && startRow < ATextViewer.MAX_LINES) {
-                        findMetadataHeader(fragment, startRow);
+                        metadataRows.accept(fragment, startRow);
                     }
                     if (viewRows.size() - 1 < ATextViewer.MAX_LINES) {
                         for (int i = ATextViewer.CHAR_BYTE_COUNT - 1; i < data.length - 1; i += ATextViewer.CHAR_BYTE_COUNT) {
