@@ -43,6 +43,7 @@ import com.sun.star.awt.XDevice;
 import com.sun.star.awt.XDisplayBitmap;
 import com.sun.star.awt.XGraphics;
 import com.sun.star.awt.XWindow;
+import com.sun.star.beans.PropertyValue;
 import com.sun.star.beans.XPropertySet;
 import com.sun.star.container.XIndexAccess;
 import com.sun.star.drawing.XDrawPage;
@@ -78,6 +79,7 @@ import ag.ion.bion.officelayer.presentation.IPresentationDocument;
 import ag.ion.bion.officelayer.spreadsheet.ISpreadsheetDocument;
 import ag.ion.bion.officelayer.text.ITextDocument;
 import ag.ion.bion.officelayer.text.ITextRange;
+import ag.ion.noa.frame.IDispatch;
 import ag.ion.noa.search.ISearchResult;
 import ag.ion.noa.search.SearchDescriptor;
 import iped.io.IStreamSource;
@@ -391,6 +393,7 @@ public class LibreOfficeViewer extends AbstractViewer {
                             cleanDocument(descriptor);
                         }
                         adjustLayout();
+                        hideInfoBar();
 
                         officeFrame.getXFrame().getContainerWindow().setVisible(false);
                         officeFrame.getXFrame().getContainerWindow().setVisible(true);
@@ -439,6 +442,20 @@ public class LibreOfficeViewer extends AbstractViewer {
                 noaPanel.revalidate();
             }
         } catch (Throwable e) {
+        }
+    }
+
+    private void hideInfoBar() {
+        try {
+            IDispatch dispatch = officeFrame.getDispatch(".uno:InfoBar");
+            if (dispatch != null) {
+                PropertyValue show = new PropertyValue();
+                show.Name = "InfoBar";
+                show.Value = Boolean.FALSE;
+                dispatch.dispatch(new PropertyValue[] { show });
+            }
+        } catch (Exception e) {
+            LOGGER.warn("Error hiding LibreOffice info bar: {}", e.toString());
         }
     }
 
