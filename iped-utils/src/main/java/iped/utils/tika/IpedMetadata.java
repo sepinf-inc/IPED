@@ -1,101 +1,81 @@
 package iped.utils.tika;
 
-import java.util.ArrayList;
-import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 
 import org.apache.tika.metadata.writefilter.MetadataWriteFilter;
 
 /**
- * Overrides custom metadata write filter to avoid inefficient Tika
- * implementation of add method.
- * 
+ * Metadata that can set many values of a field at once. Tika's Metadata adds
+ * values one by one, copying all values of the field each time, which is slow
+ * for fields with many values.
+ *
  * @author Patrick Dalla Bernardina
  */
 public class IpedMetadata extends SyncMetadata {
 
+    private static final long serialVersionUID = 1L;
+
     /**
-     * Rewritten MetadataWriteFilter to postpone real data modification avoiding
-     * inefficient Tika implementation of add method when adding multiple values in
-     * single field
+     * Same as Tika's default write filter, except when there are values to be set
+     * at once, which only happens inside {@link IpedMetadata#set(String, List)}.
      */
-    class IpedMetadataFilter implements MetadataWriteFilter {
-        String arr[];
-        int pos = 0;
+    private static class BulkWriteFilter implements MetadataWriteFilter {
+
+        private static final long serialVersionUID = 1L;
+
+        private String[] pendingValues;
+
+        @Override
+        public void filterExisting(Map<String, String[]> data) {
+            // nothing to filter
+        }
 
         @Override
         public void add(String field, String value, Map<String, String[]> data) {
-            if (arr == null) {
-                reset();
-            }
-            arr[pos] = value;
-            pos++;
-            if (pos == arr.length) {
-                String[] values = data.get(field);
-                if (values == null) {
-                    data.put(field, arr);
-                } else {
-                    String[] merge = new String[values.length + arr.length];
-                    System.arraycopy(values, 0, merge, 0, values.length);
-                    System.arraycopy(arr, 0, merge, values.length, arr.length);
-                    data.put(field, merge);
-                }
-                reset();
+            String[] values = data.get(field);
+            if (values == null) {
+                set(field, value, data);
+            } else if (value != null) {
+                String[] newValues = new String[values.length + 1];
+                System.arraycopy(values, 0, newValues, 0, values.length);
+                newValues[values.length] = value;
+                data.put(field, newValues);
             }
         }
 
-        // legacy behavior -- remove the field if value is null
         @Override
         public void set(String field, String value, Map<String, String[]> data) {
-            if (value != null) {
+            if (pendingValues != null) {
+                data.put(field, pendingValues);
+            } else if (value != null) {
                 data.put(field, new String[] { value });
             } else {
+                // legacy behavior -- remove the field if value is null
                 data.remove(field);
             }
         }
-
-        @Override
-        public void filterExisting(Map<String, String[]> arg0) {
-            // TODO Auto-generated method stub
-
-        }
-
-        public void allocateSpace(int count) {
-            arr = new String[count];
-            pos = 0;
-        }
-
-        public void reset() {
-            arr = new String[1];
-            pos = 0;
-        }
     }
 
-    IpedMetadataFilter ipedFilter = new IpedMetadataFilter();
+    private final BulkWriteFilter filter = new BulkWriteFilter();
 
     public IpedMetadata() {
-        setMetadataWriteFilter(ipedFilter);
+        setMetadataWriteFilter(filter);
     }
 
-    public void allocateSpace(int count) {
-        ipedFilter.allocateSpace(count);
-    }
-
-    public void set(String arg0, ArrayList<String> list) {
-        String[] arr = new String[list.size()];
-        int i = 0;
-        for (Iterator iterator = list.iterator(); iterator.hasNext();) {
-            arr[i++] = (String) iterator.next();
+    /**
+     * Sets all values of a field at once, replacing its current values.
+     */
+    public synchronized void set(String name, List<String> values) {
+        if (values.isEmpty()) {
+            remove(name);
+            return;
         }
-
-        ipedFilter.allocateSpace(list.size());
-        super.set(arg0, arr);
-    }
-
-    public void add(String arg0, ArrayList<String> list) {
-        ipedFilter.allocateSpace(list.size());
-        for (String value : list) {
-            add(arg0, value);
+        filter.pendingValues = values.toArray(new String[0]);
+        try {
+            set(name, filter.pendingValues[0]);
+        } finally {
+            filter.pendingValues = null;
         }
     }
 
