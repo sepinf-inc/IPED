@@ -63,6 +63,7 @@ public class TreeListener extends MouseAdapter implements TreeSelectionListener,
     boolean rootSelected = false;
     HashSet<TreePath> selection = new HashSet<TreePath>();
     private long collapsedTime = 0;
+    private boolean restoringScroll;
     private boolean clearing = false;
     private ArrayList<IFilter> definedFilters;
 
@@ -182,22 +183,28 @@ public class TreeListener extends MouseAdapter implements TreeSelectionListener,
 
     @Override
     public void treeExpanded(TreeExpansionEvent event) {
-        JTree tree = (JTree) event.getSource();
-        if (!tree.getComponentOrientation().isLeftToRight()) {
-            // Swing scrolls the newly expanded rows into view after notifying listeners.
-            SwingUtilities.invokeLater(() -> {
-                JScrollPane pane = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, tree);
-                if (pane != null) {
-                    pane.getHorizontalScrollBar().setValue(0);
-                }
-            });
-        }
+        preserveHorizontalScroll(event);
     }
 
     @Override
     public void treeCollapsed(TreeExpansionEvent event) {
         collapsedTime = System.currentTimeMillis();
+        preserveHorizontalScroll(event);
+    }
 
+    private void preserveHorizontalScroll(TreeExpansionEvent event) {
+        JTree tree = (JTree) event.getSource();
+        JScrollPane pane = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, tree);
+        if (pane != null && !restoringScroll) {
+            // Swing scrolls rows into view after notifying listeners. The scrollbar value
+            // measures distance from the leading edge even when the tree changes width in RTL.
+            int position = pane.getHorizontalScrollBar().getValue();
+            restoringScroll = true;
+            SwingUtilities.invokeLater(() -> {
+                restoringScroll = false;
+                pane.getHorizontalScrollBar().setValue(position);
+            });
+        }
     }
 
     @Override
