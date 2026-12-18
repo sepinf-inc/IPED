@@ -73,46 +73,43 @@ public class UICaseSearchFilterListener implements CaseSearchFilterListener {
     }
 
     private void saveHighlightTerms() throws ParseException, QueryNodeException {
-        Set<String> highlightTerms = new QueryBuilder(App.get().appCase).getQueryStrings(caseSearcherFilter.getQueryText());
+        QueryBuilder queryBuilder = new QueryBuilder(App.get().appCase);
+        Set<String> highlightTerms = queryBuilder.getQueryStrings(caseSearcherFilter.getQueryText());
         highlightTerms.addAll(App.get().metadataPanel.getHighlightTerms());
 
-        // Add bookmark query terms to highlight
-        String bookmarkQuery = (String) App.get().queryComboBox.getClientProperty(App.ACTIVE_BOOKMARK_QUERY_PROPERTY);
-        if (bookmarkQuery != null && !bookmarkQuery.trim().isEmpty()) {
-            Set<String> bookmarkTerms = new QueryBuilder(App.get().appCase).getQueryStrings(bookmarkQuery);
-            highlightTerms.addAll(bookmarkTerms);
+        // The bookmark query is only used to highlight, it does not filter the results
+        Query bookmarkQuery = null;
+        String bookmarkQueryText = (String) App.get().queryComboBox
+                .getClientProperty(App.ACTIVE_BOOKMARK_QUERY_PROPERTY);
+        if (bookmarkQueryText != null && !bookmarkQueryText.isBlank()) {
+            highlightTerms.addAll(queryBuilder.getQueryStrings(bookmarkQueryText));
+            try {
+                bookmarkQuery = queryBuilder.getQuery(bookmarkQueryText);
+            } catch (ParseException | QueryNodeException e) {
+                LOGGER.warn("Invalid bookmark query: " + bookmarkQueryText, e);
+            }
         }
 
         App.get().setHighlightTerms(highlightTerms);
 
-        // Build the highlight query
-        Query highlightQuery = App.get().metadataPanel.getHighlightQuery();
-        Query searchQuery = caseSearcherFilter.getSearcher().getQuery();
-
-        // Build the combined highlight query
-        BooleanQuery.Builder boolQuery = new BooleanQuery.Builder();
-
-        if (highlightQuery != null) {
-            boolQuery.add(highlightQuery, Occur.SHOULD);
-        }
-
-        if (searchQuery != null) {
-            boolQuery.add(searchQuery, Occur.SHOULD);
-        }
-
-        // Add bookmark query to highlight
-        if (bookmarkQuery != null && !bookmarkQuery.trim().isEmpty()) {
-            try {
-                Query bmkQuery = new QueryBuilder(App.get().appCase).getQuery(bookmarkQuery);
-                boolQuery.add(bmkQuery, Occur.SHOULD);
-            } catch (Exception e) {
-                e.printStackTrace();
-            }
-        }
-
-        highlightQuery = boolQuery.build();
+        Query highlightQuery = caseSearcherFilter.getSearcher().getQuery();
+        highlightQuery = or(App.get().metadataPanel.getHighlightQuery(), highlightQuery);
+        highlightQuery = or(highlightQuery, bookmarkQuery);
 
         App.get().setQuery(highlightQuery);
+    }
+
+    private static Query or(Query q1, Query q2) {
+        if (q1 == null) {
+            return q2;
+        }
+        if (q2 == null) {
+            return q1;
+        }
+        BooleanQuery.Builder boolQuery = new BooleanQuery.Builder();
+        boolQuery.add(q1, Occur.SHOULD);
+        boolQuery.add(q2, Occur.SHOULD);
+        return boolQuery.build();
     }
 
     @Override
