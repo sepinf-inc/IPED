@@ -2,6 +2,7 @@ package iped.parsers.html;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 
 import java.io.ByteArrayInputStream;
@@ -14,6 +15,7 @@ import java.util.List;
 
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.io.TikaInputStream;
+import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.parser.ParseContext;
@@ -88,6 +90,30 @@ public class StreamingHtmlParserTest {
             parser.parse(tis, new BodyContentHandler(-1), new Metadata(), new ParseContext());
             assertTrue(Files.exists(path));
             assertEquals(-1, tis.read());
+        }
+    }
+
+    @Test
+    public void testLengthFromMetadata() throws Exception {
+        StreamingHtmlParser parser = new StreamingHtmlParser();
+        String dom = parse(parser, HTML, new Metadata());
+        parser.setMaxDomSize(10);
+        String stream = parse(parser, HTML, new Metadata());
+        assertNotEquals(dom, stream);
+
+        byte[] html = HTML.getBytes(StandardCharsets.UTF_8);
+        for (boolean lengthInMetadata : new boolean[] { true, false }) {
+            Metadata metadata = new Metadata();
+            if (lengthInMetadata) {
+                metadata.set(HttpHeaders.CONTENT_LENGTH, Integer.toString(html.length));
+            }
+            BodyContentHandler handler = new BodyContentHandler(-1);
+            // a stream that does not know its length
+            try (TikaInputStream tis = TikaInputStream.get(new ByteArrayInputStream(html))) {
+                assertFalse(tis.hasLength());
+                parser.parse(tis, handler, metadata, new ParseContext());
+            }
+            assertEquals(lengthInMetadata ? stream : dom, handler.toString());
         }
     }
 

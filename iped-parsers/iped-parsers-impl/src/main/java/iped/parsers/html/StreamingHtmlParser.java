@@ -55,11 +55,31 @@ public class StreamingHtmlParser extends JSoupParser {
     @Override
     public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
-        if (stream.hasLength() && stream.getLength() > maxDomSize) {
+        if (getLength(stream, metadata) > maxDomSize) {
             parseAsStream(stream, handler, metadata, context);
         } else {
             super.parse(stream, handler, metadata, context);
         }
+    }
+
+    /**
+     * The length of the document, or -1 if it is not known. A stream that is not
+     * backed by a file, like the one of an item of a disk image, does not know its
+     * length: it is then taken from the metadata.
+     */
+    private static long getLength(TikaInputStream stream, Metadata metadata) throws IOException {
+        if (stream.hasLength()) {
+            return stream.getLength();
+        }
+        String length = metadata.get(HttpHeaders.CONTENT_LENGTH);
+        if (length != null) {
+            try {
+                return Long.parseLong(length.trim());
+            } catch (NumberFormatException e) {
+                // unknown length
+            }
+        }
+        return -1;
     }
 
     private void parseAsStream(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
