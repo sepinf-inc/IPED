@@ -24,7 +24,7 @@ public class BookmarksUserSettings {
 
     public static synchronized boolean isShowHighlightedTermsPanel() {
         if (showHighlightedTermsPanel == null) {
-            showHighlightedTermsPanel = true;
+            showHighlightedTermsPanel = false;
             if (file.exists()) {
                 try {
                     UTF8Properties props = new UTF8Properties();
