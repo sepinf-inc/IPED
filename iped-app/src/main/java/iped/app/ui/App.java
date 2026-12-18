@@ -82,6 +82,8 @@ import javax.swing.table.JTableHeader;
 import javax.swing.text.JTextComponent;
 import javax.swing.tree.TreePath;
 
+import org.apache.lucene.search.BooleanClause.Occur;
+import org.apache.lucene.search.BooleanQuery;
 import org.apache.lucene.search.Query;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -321,6 +323,10 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
 
     private Set<String> highlightTerms = new HashSet<>();
 
+    private Set<String> searchHighlightTerms = new HashSet<>();
+
+    private Query searchHighlightQuery = null;
+
     private SimilarImagesQueryFilterer similarImagesFilterer;
 
     private DuplicatesFilterer duplicatesFilterer;
@@ -442,6 +448,62 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
 
     public void setQuery(Query query) {
         this.query = query;
+    }
+
+    /**
+     * Sets the highlight of the last search and adds the active bookmark query to
+     * it.
+     */
+    public void setSearchHighlight(Set<String> terms, Query query) {
+        this.searchHighlightTerms = terms;
+        this.searchHighlightQuery = query;
+        updateBookmarkHighlight();
+    }
+
+    /**
+     * Adds the active bookmark query to the highlight of the last search. The
+     * bookmark query is only used to highlight, so no search is run.
+     */
+    public void updateBookmarkHighlight() {
+        Set<String> terms = new HashSet<>(searchHighlightTerms);
+        Query highlightQuery = searchHighlightQuery;
+        String bookmarkQuery = (String) queryComboBox.getClientProperty(ACTIVE_BOOKMARK_QUERY_PROPERTY);
+        if (bookmarkQuery != null && !bookmarkQuery.isBlank()) {
+            QueryBuilder queryBuilder = new QueryBuilder(appCase);
+            terms.addAll(queryBuilder.getQueryStrings(bookmarkQuery));
+            try {
+                highlightQuery = orQueries(highlightQuery, queryBuilder.getQuery(bookmarkQuery));
+            } catch (ParseException | QueryNodeException e) {
+                LOGGER.warn("Invalid bookmark query: " + bookmarkQuery, e);
+            }
+        }
+        this.highlightTerms = terms;
+        this.query = highlightQuery;
+    }
+
+    /**
+     * Reloads the item shown in the viewers, e.g. to apply a new highlight.
+     */
+    public void reloadSelectedItem() {
+        if (lastSelectedDoc >= 0) {
+            new FileProcessor(lastSelectedDoc, false).execute();
+        }
+    }
+
+    /**
+     * @return a query matching any of the two queries, or the non-null one
+     */
+    public static Query orQueries(Query q1, Query q2) {
+        if (q1 == null) {
+            return q2;
+        }
+        if (q2 == null) {
+            return q1;
+        }
+        BooleanQuery.Builder boolQuery = new BooleanQuery.Builder();
+        boolQuery.add(q1, Occur.SHOULD);
+        boolQuery.add(q2, Occur.SHOULD);
+        return boolQuery.build();
     }
 
     public StandardParser getAutoParser() {

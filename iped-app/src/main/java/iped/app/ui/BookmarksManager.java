@@ -551,8 +551,7 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
             BookmarksController.get().updateUI();
 
             // Check if the updated bookmark is the only one selected in the bookmark tree
-            // If so, trigger a refresh to update the bookmark query panel and to apply the
-            // new query highlighting
+            // If so, update the query panel and the highlighting
             Set<String> selectedBookmarks = App.get().bookmarksListener.getSelectedBookmarkNames();
             if (App.get().bookmarksTree.getSelectionCount() == 1 && selectedBookmarks.size() == 1
                     && selectedBookmarks.contains(bookmarkName)) {
@@ -565,8 +564,9 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
                 // Update the client property with the new query
                 App.get().queryComboBox.putClientProperty(App.ACTIVE_BOOKMARK_QUERY_PROPERTY, normalizedQuery);
 
-                // Trigger file listing update to refresh with new bookmark query
-                App.get().appletListener.updateFileListing();
+                // Only the highlight changes, no need to search again
+                App.get().updateBookmarkHighlight();
+                App.get().reloadSelectedItem();
             }
         }
 
