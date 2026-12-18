@@ -455,6 +455,8 @@ public class WhatsAppParser extends SQLite3DBParser {
         IItemSearcher searcher = context.get(IItemSearcher.class);
 
         if (extractor.shouldParseEmbedded(metadata, context)) {
+            // holds the copy of the database used to recover deleted records
+            TemporaryResources tmp = new TemporaryResources();
             try {
                 ItemInfo itemInfo = context.get(ItemInfo.class);
                 String filePath = null;
@@ -468,8 +470,13 @@ public class WhatsAppParser extends SQLite3DBParser {
 
                 File tempDbFile = stream.getFile();
                 extFactory.setConnectionParams(stream, metadata, context, this);
+                boolean recoverDeleted = shouldRecoverDeletedRecords(filePath);
+                if (recoverDeleted) {
+                    // the recovery also reads the WAL, that connections apply to the database file and delete
+                    tempDbFile = getFileForRecovery(tempDbFile, context, tmp);
+                }
                 Extractor waExtractor = extFactory.createMessageExtractor(filePath, tempDbFile, contacts, account,
-                        shouldRecoverDeletedRecords(filePath));
+                        recoverDeleted);
                 List<Chat> chatList = waExtractor.getChatList();
                 createReport(chatList, searcher, contacts, handler, extractor, account, stream.getFile(), context);
 
@@ -480,6 +487,8 @@ public class WhatsAppParser extends SQLite3DBParser {
                 else
                     throw new TikaException("WAExtractorException Exception", e); //$NON-NLS-1$
 
+            } finally {
+                tmp.close();
             }
         }
     }
@@ -673,8 +682,13 @@ public class WhatsAppParser extends SQLite3DBParser {
             filePath = wcontext.getItem().getPath();
 
             extFactory.setConnectionParams(tis, metadata, context, this);
+            boolean recoverDeleted = shouldRecoverDeletedRecords(filePath);
+            if (recoverDeleted) {
+                // the recovery also reads the WAL, that connections apply to the database file and delete
+                tempFile = getFileForRecovery(tempFile, context, tmp);
+            }
             Extractor waExtractor = extFactory.createMessageExtractor(filePath, tempFile, contacts, account,
-                    shouldRecoverDeletedRecords(filePath));
+                    recoverDeleted);
             return waExtractor.getChatList();
         }
     }
@@ -1089,6 +1103,9 @@ public class WhatsAppParser extends SQLite3DBParser {
         if (m.getEditTimeStamp() != null) {
             meta.set(ExtraProperties.COMMUNICATION_IS_EDITED, true);
             meta.set(ExtraProperties.COMMUNICATION_EDIT_DATE, m.getEditTimeStamp());
+        }
+        for (String previous : m.getPreviousVersions()) {
+            meta.add(ExtraProperties.COMMUNICATION_PREVIOUS_VERSIONS, previous);
         }
     }
 

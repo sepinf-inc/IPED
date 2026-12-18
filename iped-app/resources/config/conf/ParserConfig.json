@@ -357,7 +357,11 @@
             }
         },
         { "iped-jackcess-parser": {} },
-        { "iped-sq-lite-3-parser": {} },
+        {
+            "iped-sq-lite-3-parser": {
+                "tableRowsPerItem": 500
+            }
+        },
         { "iped-generic-ole-parser": {} },
         { "iped-ofx-parser": {} },
         { "iped-ofc-parser": {} },

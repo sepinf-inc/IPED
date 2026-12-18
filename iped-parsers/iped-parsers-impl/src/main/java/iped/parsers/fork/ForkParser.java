@@ -59,7 +59,7 @@ public class ForkParser extends AbstractParser {
 
     private static String plugin_dir = null;
 
-    private static ForkParser instance;
+    private static volatile ForkParser instance;
 
     // these are used by the legacy usage
     private final ClassLoader loader;
@@ -113,21 +113,28 @@ public class ForkParser extends AbstractParser {
         if (!enabled) {
             return null;
         }
-        if (instance == null) {
+        ForkParser result = instance;
+        if (result == null) {
             synchronized (ForkParser.class) {
-                if (instance == null) {
-
-                    instance = new ForkParser(getMainJarsPath(), new File(plugin_dir).toPath(),
-                            new ParserFactoryFactory(ExternalParsingParserFactory.class.getName(),
-                                    Collections.EMPTY_MAP));
-                    instance.setJavaCommand(getCommand(serverMaxHeapMB));
-                    instance.setServerParseTimeoutMillis(3600 * 1000);
-                    instance.setServerWaitTimeoutMillis(10 * 60 * 1000);
-                    instance.setMaxFilesProcessedPerServer(10000);
+                result = instance;
+                if (result == null) {
+                    // Publish the parser only when it is fully configured:
+                    // other parsing threads use it as soon as they see it,
+                    // without locking. One that got it before its java command
+                    // was set started forks without the system properties of
+                    // this process, which died at startup ("Custom signature
+                    // file was not loaded!") and failed their items.
+                    result = new ForkParser(getMainJarsPath(), new File(plugin_dir).toPath(), new ParserFactoryFactory(
+                            ExternalParsingParserFactory.class.getName(), Collections.EMPTY_MAP));
+                    result.setJavaCommand(getCommand(serverMaxHeapMB));
+                    result.setServerParseTimeoutMillis(3600 * 1000);
+                    result.setServerWaitTimeoutMillis(10 * 60 * 1000);
+                    result.setMaxFilesProcessedPerServer(10000);
+                    instance = result;
                 }
             }
         }
-        return instance;
+        return result;
     }
 
     private static Path getMainJarsPath() {

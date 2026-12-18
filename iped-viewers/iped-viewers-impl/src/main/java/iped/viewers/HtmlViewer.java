@@ -1,5 +1,6 @@
 package iped.viewers;
 
+import java.awt.Component;
 import java.awt.Desktop;
 import java.awt.GridLayout;
 import java.io.ByteArrayOutputStream;
@@ -102,6 +103,8 @@ public class HtmlViewer extends AbstractViewer {
     private volatile int currTerm = -1;
     private volatile Object currExec;
     private volatile Object currLoad;
+    // currLoad when the loaded document was ready, see scrollToElementID()
+    private volatile Object loadedLoad;
 
     // how long highlighting may hold the JavaFX thread before letting it render and handle input
     private static final long HIGHLIGHT_SLICE_NANOS = 50_000_000;
@@ -115,8 +118,30 @@ public class HtmlViewer extends AbstractViewer {
         nameToScroll = name;
     }
 
+    /**
+     * Scrolls to the element with the given id in the current document, without
+     * loading it again. If the document is still being loaded, it is scrolled when
+     * the loading is done, as with {@link #setElementIDToScroll(String)}.
+     */
+    public void scrollToElementID(String id) {
+        Platform.runLater(() -> {
+            idToScroll = id;
+            nameToScroll = null;
+            if (loadedLoad == currLoad) {
+                scrollToPosition();
+                // if not found, do not keep it to be scrolled when the next file is loaded
+                idToScroll = null;
+            }
+        });
+    }
+
     protected int getMaxHtmlSize() {
         return MAX_SIZE;
+    }
+
+    /** The component that shows the WebView, added to the panel of this viewer. */
+    protected Component getWebViewComponent() {
+        return jfxPanel;
     }
 
     @Override
@@ -433,6 +458,7 @@ public class HtmlViewer extends AbstractViewer {
     }
 
     private void onDocumentLoaded() {
+        loadedLoad = currLoad;
         try {
             Object exec = currExec = new Object();
             doc = webEngine.getDocument();

@@ -16,7 +16,6 @@ package iped.parsers.sqlite;
  * limitations under the License.
  */
 
-import java.io.IOException;
 import java.sql.Blob;
 import java.sql.Connection;
 import java.sql.ResultSet;
@@ -52,35 +51,24 @@ import iped.utils.TimeConverter;
  */
 class SQLite3TableReader extends JDBCTableReader {
 
+    private static final int UNIXTIME_DATEFORMAT = 1;
+    private static final int SYSTEMTIME_DATEFORMAT = 2;
+    private static final int PRTIME_DATEFORMAT = 3;
+    private static final int FILETIME_DATEFORMAT = 4;
+    private static final int JAVADATE_DATEFORMAT = 5;
+    private static final int APPLEORM_DATEFORMAT = 6;
+
+    private static final long APPLEORM_EPOCH = 978307200;
+    SQLite3DBParser dbparser;
+
     DateFormat df = new SimpleDateFormat(Messages.getString("SQLite3TableReader.DateFormat"), Locale.ROOT); //$NON-NLS-1$
 
     private boolean dateGuessed = false;
 
-    public SQLite3TableReader(Connection connection, String tableName, ParseContext context) {
+    public SQLite3TableReader(Connection connection, String tableName, ParseContext context, SQLite3DBParser dbparser) {
         super(connection, tableName, context);
+        this.dbparser = dbparser;
         df.setTimeZone(TimeZone.getTimeZone("UTC")); //$NON-NLS-1$
-    }
-
-    /**
-     * No-op for now in {@link SQLite3TableReader}.
-     *
-     * @param tableName
-     * @param fieldName
-     * @param rowNum
-     * @param resultSet
-     * @param columnIndex
-     * @param handler
-     * @param context
-     * @throws java.sql.SQLException
-     * @throws java.io.IOException
-     * @throws org.xml.sax.SAXException
-     */
-    @Override
-    protected String handleClob(String tableName, String fieldName, int rowNum, ResultSet resultSet, int columnIndex,
-            ContentHandler handler, ParseContext context)
-            throws SQLException, IOException, SAXException {
-        // no-op for now.
-        return null;
     }
 
     /**
@@ -109,8 +97,12 @@ class SQLite3TableReader extends JDBCTableReader {
 
     private int[] dateFormats, numPlausibleDates, zeroes;
 
+    /*
+     * Loops through all integer column values to determine if the column seams
+     * to store integer date representation.
+     * The result is stored in dateFormat[] array.
+     */
     private void detectDateFormat() throws SQLException {
-
         ResultSet results = super.getTableData();
         ResultSetMetaData meta = results.getMetaData();
         if (dateFormats == null) {
@@ -131,20 +123,35 @@ class SQLite3TableReader extends JDBCTableReader {
                         zeroes[col]++;
                         continue;
                     }
-                    Date date;
-                    int dateFormat = 0;
-                    do {
-                        date = decodeDate(val, ++dateFormat);
-
-                        if (date != null && (date.after(minPlausibleDate) && date.before(maxPlausibleDate))) {
+                    // Apple Core Data stores dates only as seconds since 2001-01-01
+                    int firstFormat = dbparser.isAppleORM() ? APPLEORM_DATEFORMAT : UNIXTIME_DATEFORMAT;
+                    int lastFormat = dbparser.isAppleORM() ? APPLEORM_DATEFORMAT : JAVADATE_DATEFORMAT;
+                    for (int dateFormat = firstFormat; dateFormat <= lastFormat; dateFormat++) {
+                        Date date = decodeDate(val, dateFormat);
+                        if (date.after(minPlausibleDate) && date.before(maxPlausibleDate)) {
                             if (dateFormats[col] == 0)
                                 dateFormats[col] = dateFormat;
                             if (dateFormats[col] == dateFormat)
                                 numPlausibleDates[col]++;
                             break;
                         }
-
-                    } while (date != null);
+                    }
+                }
+                if (meta.getColumnType(col) == Types.FLOAT || meta.getColumnType(col) == Types.REAL) {
+                    if (dbparser.isAppleORM()) {
+                        long val = results.getLong(col);
+                        if (val <= 0) {
+                            zeroes[col]++;
+                        } else {
+                            Date date = decodeDate(val, APPLEORM_DATEFORMAT);
+                            if (date.after(minPlausibleDate) && date.before(maxPlausibleDate)) {
+                                if (dateFormats[col] == 0)
+                                    dateFormats[col] = APPLEORM_DATEFORMAT;
+                                if (dateFormats[col] == APPLEORM_DATEFORMAT)
+                                    numPlausibleDates[col]++;
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -158,20 +165,23 @@ class SQLite3TableReader extends JDBCTableReader {
     private Date decodeDate(long val, int dateFormat) {
         Date date;
         switch (dateFormat) {
-            case 1:
+            case UNIXTIME_DATEFORMAT:
                 date = TimeConverter.unixTimeToDate(val);
                 break;
-            case 2:
+            case SYSTEMTIME_DATEFORMAT:
                 date = TimeConverter.systemTimeToDate(val);
                 break;
-            case 3:
+            case PRTIME_DATEFORMAT:
                 date = TimeConverter.PRTimeToDate(val);
                 break;
-            case 4:
+            case FILETIME_DATEFORMAT:
                 date = TimeConverter.fileTimeToDate(val);
                 break;
-            case 5:
+            case JAVADATE_DATEFORMAT:
                 date = new Date(val);
+                break;
+            case APPLEORM_DATEFORMAT:
+                date = TimeConverter.unixTimeToDate(val + APPLEORM_EPOCH);
                 break;
             default:
                 date = null;
@@ -183,8 +193,6 @@ class SQLite3TableReader extends JDBCTableReader {
     protected String handleInteger(ResultSetMetaData rsmd, ResultSet rs, int col, ContentHandler handler)
             throws SQLException, SAXException {
 
-        String text = null;
-
         if (dateFormats == null)
             detectDateFormat();
 
@@ -192,27 +200,59 @@ class SQLite3TableReader extends JDBCTableReader {
         // stored as a column of type Integer, but the columnTypeName is TIMESTAMP, and
         // the
         // value is a string representing a Long.
-        if (rsmd.getColumnTypeName(col).equals("TIMESTAMP")) { //$NON-NLS-1$
-            text = parseDateFromLongString(rs.getString(col));
-
-        } else {
-            long val = rs.getLong(col);
-            text = Long.toString(val);
-
-            if (val > 0 && dateFormats[col] != 0) {
-                text += " (*" + df.format(decodeDate(val, dateFormats[col])) + ")";
-                dateGuessed = true;
-            }
+        if (rsmd.getColumnTypeName(col).equals("TIMESTAMP")) {
+            return handleTimestampValue(rs, col);
         }
 
+        long val = rs.getLong(col);
+        String text = Long.toString(val);
+        if (val > 0 && dateFormats[col] != 0) {
+            text = appendDate(text, decodeDate(val, dateFormats[col]));
+        }
         return text;
-
     }
 
-    private String parseDateFromLongString(String longString) throws SAXException {
-        java.sql.Date d = new java.sql.Date(Long.parseLong(longString));
-        return df.format(d);
+    @Override
+    protected String handleFloat(ResultSetMetaData rsmd, ResultSet rs, int col, ContentHandler handler)
+            throws SQLException, SAXException {
+        if (rsmd.getColumnTypeName(col).equals("TIMESTAMP")
+                || rsmd.getColumnName(col).toLowerCase().contains("timestamp")) {
+            return handleTimestampValue(rs, col);
+        }
+        return super.handleFloat(rsmd, rs, col, handler);
+    }
 
+    /**
+     * Returns the stored value of a timestamp cell, followed by the date it holds.
+     * Apple Core Data stores seconds since 2001-01-01. Other databases may use any
+     * of the formats tried by {@link #decodeDate}, so the date is only added if
+     * one of them gives a plausible date.
+     */
+    private String handleTimestampValue(ResultSet rs, int col) throws SQLException {
+        String text = rs.getString(col);
+        if (text == null) {
+            return null;
+        }
+        long val = rs.getLong(col);
+        Date date = null;
+        if (dbparser.isAppleORM()) {
+            date = decodeDate(val, APPLEORM_DATEFORMAT);
+        } else if (val > 0) {
+            for (int dateFormat = UNIXTIME_DATEFORMAT; dateFormat <= JAVADATE_DATEFORMAT; dateFormat++) {
+                Date d = decodeDate(val, dateFormat);
+                if (d.after(minPlausibleDate) && d.before(maxPlausibleDate)) {
+                    date = d;
+                    break;
+                }
+            }
+        }
+        return date == null ? text : appendDate(text, date);
+    }
+
+    private String appendDate(String text, Date date) {
+        setCellDate(date);
+        dateGuessed = true;
+        return text + " (*" + df.format(date) + ")";
     }
 
     @Override

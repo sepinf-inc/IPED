@@ -1,10 +1,11 @@
-package iped.engine.tika;
+package iped.utils.tika;
 
 import java.util.Calendar;
 import java.util.Date;
 
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.Property;
+import org.apache.tika.metadata.writelimiter.MetadataWriteLimiter;
 
 /**
  * Synchronized wrapper around Tika's Metadata class to avoid concurrent access
@@ -27,6 +28,13 @@ public class SyncMetadata extends Metadata {
      */
     public SyncMetadata() {
         super();
+    }
+
+    /**
+     * Constructs a new, empty metadata that uses the given write limiter.
+     */
+    protected SyncMetadata(MetadataWriteLimiter writeLimiter) {
+        super(writeLimiter);
     }
 
     /**
@@ -199,7 +207,6 @@ public class SyncMetadata extends Metadata {
     @Override
     public synchronized void set(Property property, Calendar date) {
         checkReadOnly();
-        date.get(Calendar.HOUR_OF_DAY);
         super.set(property, date);
     }
 
@@ -240,5 +247,4 @@ public class SyncMetadata extends Metadata {
     public synchronized String toString() {
         return super.toString();
     }
-
 }

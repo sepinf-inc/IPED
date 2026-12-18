@@ -18,8 +18,9 @@ public abstract class Extractor {
     /**
      * Rough estimate of the memory needed to recover deleted records, in relation
      * to the size of the database. Measured with databases from 15 MB to 2 GB.
+     * Updated to 2 after #1364.
      */
-    private static final int RECOVERY_MEMORY_FACTOR = 8;
+    private static final int RECOVERY_MEMORY_FACTOR = 2;
 
     protected final File databaseFile;
     protected List<Chat> chatList;

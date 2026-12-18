@@ -19,7 +19,6 @@ import java.util.function.Supplier;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.text.StringSubstitutor;
 import org.apache.commons.text.lookup.StringLookup;
-import org.apache.commons.text.lookup.StringLookupFactory;
 
 import iped.data.IItemReader;
 import iped.parsers.util.ChatUtil;
@@ -1296,9 +1295,20 @@ public class ReportGenerator {
                 out.print("<div class=\"edit\"></div>");
             }
         }
-        out.println("</span>"); //$NON-NLS-1$
+        out.println("</span>");
+        if (!message.getPreviousVersions().isEmpty()) {
+            // one box per version, numbered from the oldest one found
+            out.println("<div class=\"previousVersions\">");
+            out.println("<span class=\"previousVersionsTitle\">" + Messages.getString("WhatsAppReport.PreviousVersionsRecovered") + "</span>");
+            int number = 1;
+            for (String previous : message.getPreviousVersions()) {
+                out.println("<div class=\"previousVersion\"><span class=\"previousVersionNumber\">" + number++ + "</span><span>"
+                        + format(previous) + "</span></div>");
+            }
+            out.println("</div>");
+        }
         if (message.isDeleted()) {
-            out.println("<br><span class=\"recovered\">"); //$NON-NLS-1$
+            out.println("<br><span class=\"recovered\">");
             out.println("<i>" + Messages.getString("WhatsAppReport.MessageDeletedRecovered") + "</i>"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
             out.println("<i class=\"deletedIcon\"></i>");
             out.println("</span>"); //$NON-NLS-1$
@@ -1860,9 +1870,11 @@ public class ReportGenerator {
                     case "navcontrols":
                         return ChatUtil.getNavControls();
                 }
-                return StringLookupFactory.INSTANCE.interpolatorStringLookup().lookup(key);
+                return null;
             }
         });
+        // the values have data of the evidence (messages, title...): never replace variables in them
+        interpolator.setDisableSubstitutionInValues(true);
         out.println(interpolator.replace(template));
     }
 
