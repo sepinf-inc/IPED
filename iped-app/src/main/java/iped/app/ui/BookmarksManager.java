@@ -55,6 +55,7 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JRadioButton;
 import javax.swing.JScrollPane;
+import javax.swing.JSeparator;
 import javax.swing.JTextArea;
 import javax.swing.KeyStroke;
 import javax.swing.event.ListSelectionEvent;
@@ -102,14 +103,12 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
     private static boolean hiddenBookmarkQueryMode = false;
 
     JDialog dialog = new JDialog(App.get());
-    JLabel options = new JLabel(Messages.getString("App.Options") + ":");
-    JLabel dataset = new JLabel(Messages.getString("BookmarksManager.Dataset"));
     JRadioButton highlighted = new JRadioButton();
     JRadioButton checked = new JRadioButton();
     ButtonGroup group = new ButtonGroup();
     JCheckBox duplicates = new JCheckBox(Messages.getString("BookmarksManager.AddDuplicates"));
     JCheckBox showBookmarkQueryModeCheckbox = new JCheckBox(
-            Messages.getString("BookmarksManager.ShowBookmarkQueryPanel"));
+            Messages.getString("BookmarksManager.ShowHighlightedTermsPanel"));
     JButton butAdd = new JButton(Messages.getString("BookmarksManager.Add")); //$NON-NLS-1$
     JButton butRemove = new JButton(Messages.getString("BookmarksManager.Remove")); //$NON-NLS-1$
     JButton butEdit = new JButton(Messages.getString("BookmarksManager.Edit")); //$NON-NLS-1$
@@ -197,13 +196,7 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
         butMismatch.setForeground(Color.RED);
         butMismatch.setVisible(false);
 
-        JPanel top = new JPanel(new GridLayout(5, 2, 0, 5));
-        top.add(options);
-        top.add(new JLabel());
-        top.add(showBookmarkQueryModeCheckbox);
-        top.add(new JLabel());
-        top.add(dataset);
-        top.add(new JLabel());
+        JPanel top = new JPanel(new GridLayout(2, 2, 0, 5));
         top.add(highlighted);
         top.add(checked);
         top.add(duplicates);
@@ -218,7 +211,10 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
         left0.add(butUpdate);
         left0.add(butMismatch);
         left1.add(left0);
-        left1.add(Box.createVerticalStrut(65));
+        // Keep Add/Remove aligned with the list (below checkbox and separator)
+        JSeparator separator = new JSeparator();
+        int gap = 65 + showBookmarkQueryModeCheckbox.getPreferredSize().height + separator.getPreferredSize().height;
+        left1.add(Box.createVerticalStrut(gap));
         JPanel left3 = new JPanel(new GridLayout(0, 1, 0, 0));
         left3.add(butAdd);
         left3.add(butRemove);
@@ -252,7 +248,11 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
         verticalBox.add(commentScroll);
         verticalBox.add(queryScroll);
         bookmark.add(verticalBox, BorderLayout.CENTER);
-        bookmark.add(shortcutBookmark, BorderLayout.PAGE_END);
+        JPanel bookmarkBottom = new JPanel(new BorderLayout());
+        bookmarkBottom.add(showBookmarkQueryModeCheckbox, BorderLayout.PAGE_START);
+        bookmarkBottom.add(separator, BorderLayout.CENTER);
+        bookmarkBottom.add(shortcutBookmark, BorderLayout.PAGE_END);
+        bookmark.add(bookmarkBottom, BorderLayout.PAGE_END);
         center.add(bookmark, BorderLayout.PAGE_START);
         center.add(scrollList, BorderLayout.CENTER);
 
