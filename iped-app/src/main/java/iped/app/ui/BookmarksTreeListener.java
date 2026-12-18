@@ -78,15 +78,7 @@ public class BookmarksTreeListener implements TreeSelectionListener, TreeExpansi
             }
         }
 
-        // Highlighted terms are used only when exactly one bookmark is selected
-        String highlightedTerms = null;
-        if (selection.size() == 1) {
-            Object selected = selection.iterator().next();
-            if (selected != BookmarksTreeModel.ROOT && selected != BookmarksTreeModel.NO_BOOKMARKS) {
-                highlightedTerms = getUnifiedHighlightedTerms(selected.toString());
-            }
-        }
-        App.get().setActiveBookmarkHighlightedTerms(highlightedTerms);
+        updateActiveHighlightedTerms();
 
         if (!clearing)
             App.get().appletListener.updateFileListing();
@@ -97,6 +89,21 @@ public class BookmarksTreeListener implements TreeSelectionListener, TreeExpansi
             App.get().setBookmarksDefaultColor(false);
         }
 
+    }
+
+    /**
+     * Updates the active highlighted terms, used only when exactly one bookmark is
+     * selected.
+     */
+    public void updateActiveHighlightedTerms() {
+        String highlightedTerms = null;
+        if (selection.size() == 1) {
+            Object selected = selection.iterator().next();
+            if (selected != BookmarksTreeModel.ROOT && selected != BookmarksTreeModel.NO_BOOKMARKS) {
+                highlightedTerms = getUnifiedHighlightedTerms(selected.toString());
+            }
+        }
+        App.get().setActiveBookmarkHighlightedTerms(highlightedTerms);
     }
 
     /**

@@ -58,6 +58,7 @@ import javax.swing.JScrollPane;
 import javax.swing.JSeparator;
 import javax.swing.JTextArea;
 import javax.swing.KeyStroke;
+import javax.swing.SwingUtilities;
 import javax.swing.event.ListSelectionEvent;
 import javax.swing.event.ListSelectionListener;
 
@@ -79,6 +80,8 @@ import iped.app.ui.bookmarks.BookmarkListRenderer;
 import iped.app.ui.bookmarks.BookmarksMismatchDialog;
 import iped.app.ui.bookmarks.BookmarksUserSettings;
 import iped.app.ui.utils.JTextFieldLimited;
+import iped.data.IBookmarks;
+import iped.data.IIPEDSource;
 import iped.data.IItem;
 import iped.data.IItemId;
 import iped.data.IMultiBookmarks;
@@ -106,6 +109,8 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
     JRadioButton checked = new JRadioButton();
     ButtonGroup group = new ButtonGroup();
     JCheckBox duplicates = new JCheckBox(Messages.getString("BookmarksManager.AddDuplicates"));
+    JCheckBox addSearchToTermsCheckbox = new JCheckBox(
+            Messages.getString("BookmarksManager.AddSearchToHighlightedTerms"));
     JCheckBox showHighlightedTermsCheckbox = new JCheckBox(
             Messages.getString("BookmarksManager.ShowHighlightedTermsPanel"));
     JButton butAdd = new JButton(Messages.getString("BookmarksManager.Add")); //$NON-NLS-1$
@@ -156,6 +161,7 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
         group.add(checked);
         highlighted.setSelected(true);
         duplicates.setSelected(false);
+        addSearchToTermsCheckbox.setSelected(BookmarksUserSettings.isAddSearchToHighlightedTerms());
         showHighlightedTermsCheckbox.setSelected(BookmarksUserSettings.isShowHighlightedTermsPanel());
 
         updateList();
@@ -195,9 +201,12 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
         left0.add(butUpdate);
         left0.add(butMismatch);
         left1.add(left0);
-        // Keep Add/Remove aligned with the list (below checkbox and separator)
+        // Keep Add/Remove aligned with the list (below checkboxes and separator)
         JSeparator separator = new JSeparator();
-        int gap = 65 + showHighlightedTermsCheckbox.getPreferredSize().height + separator.getPreferredSize().height;
+        JPanel termsOptions = new JPanel(new GridLayout(0, 1));
+        termsOptions.add(addSearchToTermsCheckbox);
+        termsOptions.add(showHighlightedTermsCheckbox);
+        int gap = 65 + termsOptions.getPreferredSize().height + separator.getPreferredSize().height;
         left1.add(Box.createVerticalStrut(gap));
         JPanel left3 = new JPanel(new GridLayout(0, 1, 0, 0));
         left3.add(butAdd);
@@ -233,7 +242,7 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
         verticalBox.add(highlightedTermsScroll);
         bookmark.add(verticalBox, BorderLayout.CENTER);
         JPanel bookmarkBottom = new JPanel(new BorderLayout());
-        bookmarkBottom.add(showHighlightedTermsCheckbox, BorderLayout.PAGE_START);
+        bookmarkBottom.add(termsOptions, BorderLayout.PAGE_START);
         bookmarkBottom.add(separator, BorderLayout.CENTER);
         bookmarkBottom.add(shortcutBookmark, BorderLayout.PAGE_END);
         bookmark.add(bookmarkBottom, BorderLayout.PAGE_END);
@@ -247,6 +256,12 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
         pane.add(center, BorderLayout.CENTER);
         dialog.getContentPane().add(pane);
 
+        addSearchToTermsCheckbox.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                BookmarksUserSettings.setAddSearchToHighlightedTerms(addSearchToTermsCheckbox.isSelected());
+            }
+        });
         showHighlightedTermsCheckbox.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
@@ -656,6 +671,12 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
             return;
         }
 
+        String searchText = null;
+        if (insert && !uniqueSelectedIds.isEmpty() && BookmarksUserSettings.isAddSearchToHighlightedTerms()) {
+            searchText = App.get().appletListener.getSearchText();
+        }
+        String termsToAdd = searchText;
+
         new Thread() {
             public void run() {
                 if (duplicates.isSelected())
@@ -668,10 +689,69 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
                         App.get().appCase.getMultiBookmarks().removeBookmark(uniqueSelectedIds, bookmark);
                     }
                 }
+                boolean termsAdded = addToHighlightedTerms(bookmarks, termsToAdd);
                 App.get().appCase.getMultiBookmarks().saveState();
                 BookmarksController.get().updateUI();
+                if (termsAdded) {
+                    SwingUtilities.invokeLater(() -> highlightedTermsChanged(bookmarks));
+                }
             }
         }.start();
+    }
+
+    /**
+     * Adds a search to the highlighted terms of the bookmarks, as a new line, if
+     * not there yet. Each case is updated separately, so different terms in
+     * different cases are kept.
+     * 
+     * @return true if the terms of any bookmark changed
+     */
+    private static boolean addToHighlightedTerms(List<String> bookmarks, String search) {
+        if (search == null || search.isBlank() || search.equals("*") || search.equals("*:*")) {
+            return false;
+        }
+        boolean changed = false;
+        for (IIPEDSource source : App.get().appCase.getAtomicSources()) {
+            IBookmarks caseBookmarks = source.getBookmarks();
+            for (String bookmark : bookmarks) {
+                int id = caseBookmarks.getBookmarkId(bookmark);
+                if (id == -1) {
+                    continue;
+                }
+                String terms = caseBookmarks.getBookmarkHighlightedTerms(id);
+                if (terms == null || terms.isBlank()) {
+                    terms = search;
+                } else if (terms.lines().noneMatch(line -> line.trim().equals(search))) {
+                    terms = terms.stripTrailing() + "\n" + search;
+                } else {
+                    continue;
+                }
+                caseBookmarks.setBookmarkHighlightedTerms(id, terms);
+                changed = true;
+            }
+        }
+        return changed;
+    }
+
+    /**
+     * Updates the UI after the highlighted terms of the bookmarks changed: the
+     * terms shown in this dialog, the terms panel and the highlight. No search is
+     * run, the new highlight is used by the next items shown.
+     */
+    private void highlightedTermsChanged(List<String> bookmarks) {
+        for (String bookmark : bookmarks) {
+            BookmarksMismatchChecker.get().setMismatch(bookmark, null);
+        }
+        int[] selected = list.getSelectedIndices();
+        if (selected.length == 1) {
+            String name = list.getModel().getElementAt(selected[0]).getName();
+            if (bookmarks.contains(name)) {
+                highlightedTermsTextArea
+                        .setText(App.get().appCase.getMultiBookmarks().getBookmarkHighlightedTerms(name));
+            }
+        }
+        App.get().bookmarksListener.updateActiveHighlightedTerms();
+        App.get().updateBookmarkHighlight();
     }
 
     @Override
