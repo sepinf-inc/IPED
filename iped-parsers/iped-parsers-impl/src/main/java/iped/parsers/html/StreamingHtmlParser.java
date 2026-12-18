@@ -7,6 +7,7 @@ import java.nio.charset.Charset;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.apache.commons.io.input.CloseShieldInputStream;
 import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.detect.EncodingResult;
 import org.apache.tika.exception.TikaException;
@@ -69,7 +70,8 @@ public class StreamingHtmlParser extends JSoupParser {
         XHTMLContentHandler xhtml = new XHTMLContentHandler(handler, metadata);
         xhtml.startDocument();
         xhtml.startElement("p");
-        try (Reader reader = new InputStreamReader(stream, charset);
+        // the stream belongs to the caller, which may read it again: it must stay open
+        try (Reader reader = new InputStreamReader(CloseShieldInputStream.wrap(stream), charset);
                 StreamParser parser = new StreamParser(Parser.htmlParser())) {
             parser.parse(reader, "");
             for (Element element; (element = parser.selectNext("*")) != null;) {

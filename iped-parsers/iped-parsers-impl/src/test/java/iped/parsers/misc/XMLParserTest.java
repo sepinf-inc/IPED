@@ -1,6 +1,7 @@
 package iped.parsers.misc;
 
 
+import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 
@@ -78,6 +79,29 @@ public class XMLParserTest extends TestCase {
         assertEquals("2000-12-01T00:00:00.000Z", metadata.get(TikaCoreProperties.CREATED));
         assertEquals("http://www.apache.org", metadata.get(TikaCoreProperties.IDENTIFIER));
         assertEquals("Fr", metadata.get(TikaCoreProperties.LANGUAGE));
+    }
+
+    @Test
+    public void testLargeXmlReadFromTempFileOfTheStream() throws Exception {
+        // above the size from which the text is read as a stream, without the whole document in memory
+        StringBuilder xml = new StringBuilder("<?xml version=\"1.0\"?><root xmlns:dc=\"http://purl.org/dc/elements/1.1/\">"
+                + "<dc:creator>The creator</dc:creator>");
+        while (xml.length() < 21 << 20) {
+            xml.append("<item name=\"attributeValue\">some text</item>\n");
+        }
+        xml.append("<item>lastText</item></root>");
+        Metadata metadata = new Metadata();
+        BodyContentHandler handler = new BodyContentHandler(-1);
+        // the stream is copied to a temp file, which is deleted when the stream is closed, and
+        // that file is read again for the Dublin Core elements and for the strings
+        try (TikaInputStream stream = TikaInputStream
+                .get(new ByteArrayInputStream(xml.toString().getBytes(StandardCharsets.UTF_8)))) {
+            new XMLParser().parse(stream, handler, metadata, new ParseContext());
+        }
+        assertEquals("The creator", metadata.get(TikaCoreProperties.CREATOR));
+        String text = handler.toString();
+        assertTrue(text.contains("lastText"));
+        assertTrue(text.contains("attributeValue"));
     }
 
     @Test

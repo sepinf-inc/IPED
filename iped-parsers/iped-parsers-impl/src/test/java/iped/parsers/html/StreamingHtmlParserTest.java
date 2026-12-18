@@ -2,9 +2,13 @@ package iped.parsers.html;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 
@@ -71,6 +75,20 @@ public class StreamingHtmlParserTest {
         assertEquals(40000, words.size());
         assertEquals("row0", words.get(0));
         assertEquals("value19999", words.get(39999));
+    }
+
+    @Test
+    public void testLargeDocumentDoesNotCloseTheStream() throws Exception {
+        StreamingHtmlParser parser = new StreamingHtmlParser();
+        parser.setMaxDomSize(10);
+        byte[] html = HTML.getBytes(StandardCharsets.UTF_8);
+        try (TikaInputStream tis = TikaInputStream.get(new ByteArrayInputStream(html))) {
+            // the temp file of the stream is deleted when the stream is closed
+            Path path = tis.getPath();
+            parser.parse(tis, new BodyContentHandler(-1), new Metadata(), new ParseContext());
+            assertTrue(Files.exists(path));
+            assertEquals(-1, tis.read());
+        }
     }
 
 }
