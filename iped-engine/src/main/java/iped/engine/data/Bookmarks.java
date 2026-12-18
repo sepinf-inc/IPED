@@ -527,7 +527,8 @@ public class Bookmarks implements IBookmarks {
         this.selectedItens = state.selectedItens;
         this.bookmarkNames = state.bookmarkNames;
         this.bookmarkComments = state.bookmarkComments;
-        this.bookmarkQueries = state.bookmarkQueries;
+        // null in states saved before bookmark queries were added
+        this.bookmarkQueries = state.bookmarkQueries != null ? state.bookmarkQueries : new TreeMap<>();
         this.bookmarkKeyStrokes = state.bookmarkKeyStrokes;
         this.reportBookmarks = state.reportBookmarks;
         this.bookmarkColors = state.bookmarkColors;

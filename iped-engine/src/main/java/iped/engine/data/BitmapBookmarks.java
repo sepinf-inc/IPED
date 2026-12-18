@@ -487,7 +487,8 @@ public class BitmapBookmarks implements IBookmarks {
             this.typedWords = state.typedWords;
             this.bookmarkNames = state.bookmarkNames;
             this.bookmarkComments = state.bookmarkComments;
-            this.bookmarkQueries = state.bookmarkQueries;
+            // null in states saved before bookmark queries were added
+            this.bookmarkQueries = state.bookmarkQueries != null ? state.bookmarkQueries : new TreeMap<>();
             this.bookmarkKeyStrokes = state.bookmarkKeyStrokes;
             this.reportBookmarks = state.reportBookmarks;
             this.bookmarkColors = state.bookmarkColors;
@@ -523,7 +524,8 @@ public class BitmapBookmarks implements IBookmarks {
             this.typedWords = state.typedWords;
             this.bookmarkNames = state.bookmarkNames;
             this.bookmarkComments = state.bookmarkComments;
-            this.bookmarkQueries = state.bookmarkQueries;
+            // null in states saved before bookmark queries were added
+            this.bookmarkQueries = state.bookmarkQueries != null ? state.bookmarkQueries : new TreeMap<>();
             this.bookmarkKeyStrokes = state.bookmarkKeyStrokes;
             this.reportBookmarks = state.reportBookmarks;
             this.bookmarkColors = state.bookmarkColors;
