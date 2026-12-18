@@ -10,9 +10,10 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
-import javax.swing.JTextArea;
+import javax.swing.SwingConstants;
 
 import iped.app.ui.Messages;
+import iped.utils.SimpleHTMLEncoder;
 
 /**
  * Shows, below the bookmarks tree, the highlighted terms of the only selected
@@ -25,22 +26,28 @@ public class HighlightedTermsPanel extends JPanel {
 
     private static final int DIVIDER_SIZE = 2;
 
-    private final JTextArea termsArea = new JTextArea(3, 0);
+    // a label, not a text area, so it is clearly not editable
+    private final JLabel termsLabel = new JLabel();
 
     public HighlightedTermsPanel() {
         super(new BorderLayout());
         JLabel title = new JLabel(Messages.getString("BookmarksManager.HighlightedTerms"));
-        title.setBorder(BorderFactory.createEmptyBorder(2, 4, 2, 4));
-        termsArea.setEditable(false);
-        termsArea.setLineWrap(true);
-        termsArea.setWrapStyleWord(true);
+        title.setBorder(BorderFactory.createEmptyBorder(1, 3, 1, 3));
+        termsLabel.setVerticalAlignment(SwingConstants.TOP);
+        termsLabel.setBorder(BorderFactory.createEmptyBorder(0, 3, 1, 3));
+        JScrollPane termsScroll = new JScrollPane(termsLabel);
+        termsScroll.setBorder(BorderFactory.createEmptyBorder());
+        termsScroll.setOpaque(false);
+        termsScroll.getViewport().setOpaque(false);
         add(title, BorderLayout.NORTH);
-        add(new JScrollPane(termsArea), BorderLayout.CENTER);
+        add(termsScroll, BorderLayout.CENTER);
 
-        // Can be made taller with the divider, not shorter than 3 lines
-        Dimension size = getPreferredSize();
-        setMinimumSize(new Dimension(0, size.height));
-        setPreferredSize(size);
+        // Shows 2 lines of terms, can be made taller with the divider, but not
+        // shorter than 1 line
+        int lineHeight = termsLabel.getFontMetrics(termsLabel.getFont()).getHeight();
+        int height = title.getPreferredSize().height + 1;
+        setMinimumSize(new Dimension(0, height + lineHeight));
+        setPreferredSize(new Dimension(0, height + 2 * lineHeight));
         setVisible(false);
 
         // Keep the height set by the user, restored when shown again
@@ -59,8 +66,7 @@ public class HighlightedTermsPanel extends JPanel {
      */
     public void setTerms(String terms) {
         boolean show = terms != null && !terms.isBlank();
-        termsArea.setText(show ? terms : "");
-        termsArea.setCaretPosition(0);
+        termsLabel.setText(show ? toHtml(terms) : "");
 
         boolean wasVisible = isVisible();
         setVisible(show);
@@ -80,5 +86,13 @@ public class HighlightedTermsPanel extends JPanel {
                 splitPane.resetToPreferredSizes();
             }
         }
+    }
+
+    private static String toHtml(String terms) {
+        StringBuilder sb = new StringBuilder("<html>");
+        for (String line : terms.strip().split("\\R")) {
+            sb.append(SimpleHTMLEncoder.htmlEncode(line)).append("<br>");
+        }
+        return sb.append("</html>").toString();
     }
 }
