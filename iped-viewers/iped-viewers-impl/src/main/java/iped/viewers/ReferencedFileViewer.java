@@ -7,8 +7,8 @@ import java.util.Set;
 import javax.swing.JLabel;
 import javax.swing.SwingUtilities;
 
-import org.apache.tika.Tika;
 
+import iped.content.TikaManager;
 import iped.data.IItem;
 import iped.io.IStreamSource;
 import iped.parsers.ares.AresParser;
@@ -31,15 +31,14 @@ import iped.viewers.localization.Messages;
 
 public class ReferencedFileViewer extends AbstractViewer {
 
-    private static final String REFERENCE_NOT_FOUND = Messages.getString("ReferenceViewer.FileNotFound");
-    private static final String REFERENCE_NOT_SUPPORTED = Messages.getString("ReferenceViewer.NotSupported");
+    private static final String REFERENCE_NOT_FOUND = Messages.getString("ReferenceViewer.FileNotFound") + " ";
+    private static final String REFERENCE_NOT_SUPPORTED = Messages.getString("ReferenceViewer.NotSupported") + " ";
 
     private JLabel typeNotSupported;
 
     private MultiViewer multiViewer;
     private AttachmentSearcher attachSearcher;
     private IItem lastItem;
-    private Tika tika;
     private Runnable actionIfNotLoaded;
 
     public ReferencedFileViewer(MultiViewer multiViewer, AttachmentSearcher attachSearcher, Runnable actionIfNotLoaded) {
@@ -62,8 +61,8 @@ public class ReferencedFileViewer extends AbstractViewer {
                 || TelegramParser.TELEGRAM_ATTACHMENT.toString().equals(contentType)
                 || SkypeParser.ATTACHMENT_MIME_TYPE.equals(contentType)
                 || DiscordParser.ATTACH_MIME_TYPE.equals(contentType)
-                || KnownMetParser.KNOWN_MET_ENTRY_MIME_TYPE.equals(contentType)
-                || PartMetParser.PART_MET_ENTRY_MIME_TYPE.equals(contentType)
+                || KnownMetParser.EMULE_KNOWN_MET_ENTRY_MIME_TYPE.equals(contentType)
+                || PartMetParser.EMULE_PART_MET_ENTRY_MIME_TYPE.equals(contentType)
                 || AresParser.ARES_ENTRY_MIME_TYPE.equals(contentType)
                 || ShareazaLibraryDatParser.LIBRARY_DAT_ENTRY_MIME_TYPE.equals(contentType)
                 || MediaTypes.UFED_ATTACHMENT_MIME.toString().equals(contentType)
@@ -146,19 +145,15 @@ public class ReferencedFileViewer extends AbstractViewer {
     }
 
     private String detectType(File file) {
-        if (tika == null)
-            tika = new Tika();
         try {
-            return tika.detect(file);
+            return TikaManager.getTika().detect(file);
         } catch (IOException e) {
             throw new RuntimeException(e);
         }
     }
 
     private String detectTypeByExtension(String fileExtension) {
-        if (tika == null)
-            tika = new Tika();
-        return tika.detect("file." + fileExtension);
+        return TikaManager.getTika().detect("file." + fileExtension);
     }
 
     @Override

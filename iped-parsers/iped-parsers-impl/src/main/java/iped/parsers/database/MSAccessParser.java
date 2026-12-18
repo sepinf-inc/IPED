@@ -118,7 +118,7 @@ public class MSAccessParser extends AbstractParser {
                 Table table = database.getTable(tableName);
                 xhtml.startElement("div"); //$NON-NLS-1$
                 xhtml.startElement("b"); //$NON-NLS-1$
-                xhtml.characters(Messages.getString("MSAccessParser.Table") + tableName + "\r\n"); //$NON-NLS-1$ //$NON-NLS-2$
+                xhtml.characters(Messages.getString("MSAccessParser.Table") + " " + tableName + "\n");
                 xhtml.endElement("b"); //$NON-NLS-1$
                 AttributesImpl attr = new AttributesImpl();
                 // attr.addAttribute("", "border", "CDATA", "CDATA", "1");

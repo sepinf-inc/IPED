@@ -25,6 +25,7 @@
     <task class="iped.engine.task.ParsingTask"></task>
     
     <task class="iped.engine.task.QRCodeTask"></task>
+    <task script="AISummarizationTask.py"></task>
     <task class="iped.engine.task.regex.RegexTask"></task>
     <task class="iped.engine.task.LanguageDetectTask"></task>
     <task class="iped.engine.task.NamedEntityTask"></task>
@@ -44,7 +45,8 @@
     <task script="FaceRecognitionTask.py"></task>
     <task script="AgeEstimationTask.py"></task>
     <task script="SearchHardwareWallets.py"></task>
-	<task script="CSAMDetectorTask.py"></task>	
+	<task script="CSAMDetectorTask.py"></task>
+    <task script="RefineMetadataTask.js"></task>    
     
     <!--Carving must be installed before IndexTask because it sets hasChildren property in parent items-->
     <task class="iped.engine.task.carver.LedCarveTask"></task>

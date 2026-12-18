@@ -58,6 +58,7 @@ import org.apache.commons.compress.compressors.gzip.GzipCompressorOutputStream;
 import org.apache.commons.compress.compressors.gzip.GzipParameters;
 import org.apache.commons.compress.utils.SeekableInMemoryByteChannel;
 import org.apache.commons.io.IOUtils;
+import org.apache.commons.io.input.CloseShieldInputStream;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.LogManager;
@@ -148,7 +149,8 @@ public class ExportFileTask extends AbstractTask {
 
     private static ArrayList<IHashValue> noContentHashes = new ArrayList<>();
 
-    public static int subDirCounter = 0, itensExtracted = 0;
+    public static int subDirCounter = 0;
+    private static final AtomicInteger itensExtracted = new AtomicInteger();
     private static File subDir;
 
     private static boolean computeHash = false;
@@ -178,12 +180,12 @@ public class ExportFileTask extends AbstractTask {
         lastInstance = this;
     }
 
-    public static synchronized void incItensExtracted() {
-        itensExtracted++;
+    public static void incItensExtracted() {
+        itensExtracted.incrementAndGet();
     }
 
     public static int getItensExtracted() {
-        return itensExtracted;
+        return itensExtracted.get();
     }
 
     private static void setExtractLocation(ICaseData caseData, File output) {
@@ -422,7 +424,7 @@ public class ExportFileTask extends AbstractTask {
                 try {
                     Files.createDirectories(destFile.getParent());
                     tmpFile =  Files.createTempFile(destFile.getParent(), "viewFile", ".tmp");
-                    Files.copy(viewFile.toPath(), tmpFile, StandardCopyOption.REPLACE_EXISTING);
+                    IOUtil.copyFileToPath(viewFile.toPath(), tmpFile);
                     Files.move(tmpFile, destFile, StandardCopyOption.REPLACE_EXISTING);
                     evidence.setHasPreview(false);
                     evidence.setViewFile(destFile.toFile());
@@ -473,7 +475,8 @@ public class ExportFileTask extends AbstractTask {
                         Path tmpFile = null;
                         try {
                             tmpFile =  Files.createTempFile(destFile.getParent(), "viewFile", ".tmp");
-                            Files.copy(inputStream, tmpFile, StandardCopyOption.REPLACE_EXISTING);
+                            // the stream is closed by the repository
+                            IOUtil.copyInputStreamToPath(CloseShieldInputStream.wrap(inputStream), tmpFile);
                             Files.move(tmpFile, destFile, StandardCopyOption.REPLACE_EXISTING);
                             evidence.setHasPreview(false);
                             evidence.setViewFile(destFile.toFile());
@@ -555,7 +558,7 @@ public class ExportFileTask extends AbstractTask {
                         // criando arquivo com mesmo hash entre as 2 chamadas acima
                         if (hashFile.exists()) {
                             changeTargetFile(evidence, hashFile);
-                            if (!file.delete()) {
+                            if (!IOUtil.deleteFile(file)) {
                                 LOGGER.warn("{} Error deleting {}", Thread.currentThread().getName(), //$NON-NLS-1$
                                         file.getAbsolutePath());
                             }
@@ -568,7 +571,8 @@ public class ExportFileTask extends AbstractTask {
 
                 } else {
                     changeTargetFile(evidence, hashFile);
-                    if (!file.equals(hashFile) && !file.delete()) {
+                    // exported files are read-only, see changeTargetFile()
+                    if (!file.equals(hashFile) && !IOUtil.deleteFile(file)) {
                         LOGGER.warn("{} Error Deleting {}", Thread.currentThread().getName(), file.getAbsolutePath()); //$NON-NLS-1$
                     }
                 }
@@ -870,7 +874,7 @@ public class ExportFileTask extends AbstractTask {
             computeHash = true;
         }
 
-        itensExtracted = 0;
+        itensExtracted.set(0);
         subDirCounter = 0;
 
         hashMap = (HashMap<IHashValue, IHashValue>) caseData.getCaseObject(DuplicateTask.HASH_MAP);
@@ -945,7 +949,8 @@ public class ExportFileTask extends AbstractTask {
         } else {
             String exportPath = root.relativize(file.toPath()).toString();
             if (sdv == null || sdv.lookupTerm(new BytesRef(exportPath)) < 0) {
-                if (file.delete()) {
+                // exported files are read-only, see changeTargetFile()
+                if (IOUtil.deleteFile(file)) {
                     deleted++;
                 }
             }

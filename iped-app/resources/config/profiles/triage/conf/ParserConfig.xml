@@ -23,8 +23,16 @@
         <!--parser class="iped.parsers.external.CompositeExternalParser"></parser-->
         
         <parser class="org.apache.tika.parser.apple.AppleSingleFileParser"></parser>
-        <parser class="iped.parsers.plist.PListParser"></parser>
-        <parser class="iped.parsers.plist.NSKeyedArchiverParser"></parser>
+        <parser class="iped.parsers.plist.PListParser">
+            <params>
+                <param name="extractEntries" type="bool">false</param>
+            </params>
+        </parser>
+        <parser class="iped.parsers.plist.NSKeyedArchiverParser">
+            <params>
+                <param name="extractEntries" type="bool">false</param>
+            </params>
+        </parser>
         <!--parser class="org.apache.tika.parser.asm.ClassParser"></parser>
         <parser class="org.apache.tika.parser.audio.AudioParser"></parser>
         <parser class="org.apache.tika.parser.audio.MidiParser"></parser-->
@@ -298,12 +306,13 @@
             <params>
                 <param name="extractMessages" type="bool">false</param>
                 <param name="enabledForUfdr" type="bool">true</param>
-                <param name="minChatSplitSize" type="int">6000000</param>
+                <param name="minChatSplitSize" type="int">5M</param>
             </params>
         </parser>
         <parser class="iped.parsers.skype.SkypeParser"></parser>
         <parser class="iped.parsers.tor.TorTcParser"></parser>
         <parser class="iped.parsers.vcard.VCardParser"></parser>
+        <parser class="iped.parsers.whatsapp.WhatsAppCryptoParser"></parser>
         <parser class="iped.parsers.whatsapp.WhatsAppParser">
             <params>
                 <param name="extractMessages" type="bool">false</param>
@@ -313,7 +322,7 @@
                 <param name="linkMediasByLongPathFallback" type="int">40</param>
                 <param name="downloadConnectionTimeout" type="int">500</param>
                 <param name="downloadReadTimeout" type="int">1000</param>
-                <param name="minChatSplitSize" type="int">6000000</param>
+                <param name="minChatSplitSize" type="int">5M</param>
             </params>
         </parser>
         <parser class="iped.parsers.threema.ThreemaParser">
@@ -324,7 +333,7 @@
         </parser>
         <parser class="iped.parsers.ufed.UfedChatParser">
             <params>
-                <param name="minChatSplitSize" type="int">6000000</param>
+                <param name="minChatSplitSize" type="int">5M</param>
                 <param name="extractMessages" type="bool">false</param>
                 <param name="ignoreEmptyChats" type="bool">true</param>
                 <param name="extractActivityLogs" type="bool">false</param>

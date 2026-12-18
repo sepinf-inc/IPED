@@ -60,6 +60,7 @@
 *.bash          text eol=lf
 *.fish          text eol=lf
 *.sh            text eol=lf
+/mvnw           text eol=lf
 # These are explicitly windows files and should use crlf
 *.bat           text eol=crlf
 *.cmd           text eol=crlf
@@ -67,6 +68,8 @@
 
 # Text files where line endings should be preserved
 *.patch         -text
+# Unmodified copy of https://github.com/EricZimmerman/JumpList/blob/master/JumpList/Resources/AppIDs.txt
+/iped-app/resources/config/conf/AppIDs.txt -text
 
 #
 # Exclude files from exporting

@@ -22,6 +22,8 @@ public class RemoteImageClassifierConfig extends AbstractTaskPropertiesConfig {
     private static final String SKIP_DIMENSION = "skipDimension";
     private static final String SKIP_HASH_DB_FILES = "skipHashDBFiles";
     private static final String VALIDATE_SSL = "validateSSL";
+    private static final String CONNECT_TIMEOUT = "connectTimeout";
+    private static final String SOCKET_TIMEOUT = "socketTimeout";
 
     // URL of the service/central node used by the RemoteImageClassifier implementation
     private String url;
@@ -43,6 +45,12 @@ public class RemoteImageClassifierConfig extends AbstractTaskPropertiesConfig {
 
     // Validate server SSL certificate
     private boolean validateSSL = false;
+
+    // Connect timeout in milliseconds
+    private int connectTimeout = 30 * 1000;
+
+    // Socket timeout in milliseconds
+    private int socketTimeout = 3 * 60 * 1000;
 
     @Override
     public String getTaskEnableProperty() {
@@ -82,6 +90,14 @@ public class RemoteImageClassifierConfig extends AbstractTaskPropertiesConfig {
         return validateSSL;
     }
 
+    public int getConnectTimeout() {
+        return connectTimeout;
+    }
+
+    public int getSocketTimeout() {
+        return socketTimeout;
+    }
+
     @Override
     void processProperties(UTF8Properties properties) {
 
@@ -89,13 +105,10 @@ public class RemoteImageClassifierConfig extends AbstractTaskPropertiesConfig {
         if (value != null && !value.trim().isEmpty())
             url = value.trim();
 
-        value = properties.getProperty(BATCH_SIZE);
-        if (value != null && !value.trim().isEmpty()) {
-            batchSize = Integer.valueOf(value.trim());
-            // enforce minimum value
-            if (batchSize < 1)
-                batchSize = 1;
-        }
+        batchSize = properties.getIntProperty(BATCH_SIZE, batchSize);
+        // enforce minimum value
+        if (batchSize < 1)
+            batchSize = 1;
 
         value = properties.getProperty(LABELING_THRESHOLD);
         if (value != null && !value.trim().isEmpty()) {
@@ -108,30 +121,20 @@ public class RemoteImageClassifierConfig extends AbstractTaskPropertiesConfig {
             }
         }
 
-        value = properties.getProperty(SKIP_SIZE);
-        if (value != null && !value.trim().isEmpty()) {
-            skipSize = Integer.valueOf(value.trim());
-            // enforce minimum value
-            if (skipSize < 0)
-                skipSize = 0;
-        }
+        skipSize = properties.getIntProperty(SKIP_SIZE, skipSize);
+        // enforce minimum value
+        if (skipSize < 0)
+            skipSize = 0;
 
-        value = properties.getProperty(SKIP_DIMENSION);
-        if (value != null && !value.trim().isEmpty()) {
-            skipDimension = Integer.valueOf(value.trim());
-            // enforce minimum value
-            if (skipDimension < 0)
-                skipDimension = 0;
-        }
+        skipDimension = properties.getIntProperty(SKIP_DIMENSION, skipDimension);
+        // enforce minimum value
+        if (skipDimension < 0)
+            skipDimension = 0;
 
-        value = properties.getProperty(SKIP_HASH_DB_FILES);
-        if (value != null && !value.trim().isEmpty())
-            skipHashDBFiles = Boolean.valueOf(value.trim());
-
-        value = properties.getProperty(VALIDATE_SSL);
-        if (value != null && !value.trim().isEmpty())
-            validateSSL = Boolean.valueOf(value.trim());
-    
+        skipHashDBFiles = properties.getBooleanProperty(SKIP_HASH_DB_FILES, skipHashDBFiles);
+        validateSSL = properties.getBooleanProperty(VALIDATE_SSL, validateSSL);
+        connectTimeout = properties.getIntProperty(CONNECT_TIMEOUT, connectTimeout);
+        socketTimeout = properties.getIntProperty(SOCKET_TIMEOUT, socketTimeout);
     }
 
 }

@@ -1,15 +1,16 @@
 package iped.engine.graph;
 
+import iped.utils.JavaExecutable;
+import iped.utils.JvmFlags;
+import iped.utils.CharsetUtil;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileFilter;
-import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.URISyntaxException;
 import java.net.URL;
-import java.nio.charset.Charset;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
@@ -56,7 +57,7 @@ public class GraphImportRunner {
 
         @Override
         public void run() {
-            BufferedReader reader = new BufferedReader(new InputStreamReader(in, Charset.defaultCharset()));
+            BufferedReader reader = new BufferedReader(new InputStreamReader(in, CharsetUtil.NATIVE));
             String line = null;
             try {
                 while ((line = reader.readLine()) != null) {
@@ -75,7 +76,8 @@ public class GraphImportRunner {
 
         List<String> args = new ArrayList<>();
 
-        args.add(getJreExecutable().getAbsolutePath());
+        args.add(JavaExecutable.getPath());
+        args.addAll(JvmFlags.forGraphImport());
         args.add("-cp");
         try {
             URL url = URLUtil.getURL(AdminTool.class);
@@ -85,7 +87,9 @@ public class GraphImportRunner {
         }
 
         args.add(AdminTool.class.getName());
+        args.add("database");
         args.add("import");
+        args.add("full");
 
         writeArgs(args, dbName, highIO);
 
@@ -123,21 +127,15 @@ public class GraphImportRunner {
 
     public void writeArgs(List<String> args, String dbName, boolean highIO) throws IOException {
 
-        args.add("--input-encoding");
-        args.add("utf-8");
-        args.add("--bad-tolerance");
-        args.add("0");
-        args.add("--database");
+        // database name is a positional parameter since neo4j 5
         args.add(dbName);
-        if (highIO) {
-            args.add("--high-io");
-            args.add("true");
-        }
-        
-        args.add("--ignore-empty-strings");
-        args.add("true");
-        args.add("--skip-duplicate-nodes");
-        args.add("true");
+        args.add("--input-encoding=utf-8");
+        args.add("--bad-tolerance=0");
+        args.add("--high-parallel-io=" + (highIO ? "on" : "auto"));
+        args.add("--ignore-empty-strings=true");
+        args.add("--skip-duplicate-nodes=true");
+        // csv file names are literal, not regular expressions
+        args.add("--path-pattern-style=none");
 
         for (File input : inputs) {
             File[] argsFiles = input.listFiles(new ArgsFileFilter());
@@ -156,32 +154,6 @@ public class GraphImportRunner {
             return pathname.getName().startsWith(ARGS_FILE_NAME) && !pathname.getName().equals(ARGS_FILE_NAME + ".txt");
         }
 
-    }
-
-    private boolean isWindows() {
-        String os = System.getProperty("os.name");
-        if (os == null) {
-            throw new IllegalStateException("os.name");
-        }
-        os = os.toLowerCase();
-        return os.startsWith("windows");
-    }
-
-    private File getJreExecutable() throws FileNotFoundException {
-        String jreDirectory = System.getProperty("java.home");
-        if (jreDirectory == null) {
-            throw new IllegalStateException("java.home");
-        }
-        File exe;
-        if (isWindows()) {
-            exe = new File(jreDirectory, "bin/java.exe");
-        } else {
-            exe = new File(jreDirectory, "bin/java");
-        }
-        if (!exe.isFile()) {
-            throw new FileNotFoundException(exe.toString());
-        }
-        return exe;
     }
 
 }

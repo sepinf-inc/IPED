@@ -23,8 +23,16 @@
         <parser class="iped.parsers.external.CompositeExternalParser"></parser>
 
         <parser class="org.apache.tika.parser.apple.AppleSingleFileParser"></parser>
-        <parser class="iped.parsers.plist.PListParser"></parser>
-        <parser class="iped.parsers.plist.NSKeyedArchiverParser"></parser>
+        <parser class="iped.parsers.plist.PListParser">
+            <params>
+                <param name="extractEntries" type="bool">true</param>
+            </params>
+        </parser>
+        <parser class="iped.parsers.plist.NSKeyedArchiverParser">
+            <params>
+                <param name="extractEntries" type="bool">true</param>
+            </params>
+        </parser>
         <!-- <parser class="org.apache.tika.parser.apple.PListParser"></parser> -->
         <parser class="org.apache.tika.parser.asm.ClassParser"></parser>
         <parser class="org.apache.tika.parser.audio.AudioParser"></parser>
@@ -172,12 +180,20 @@
         <parser class="iped.parsers.misc.MultipleParser">
             <mime>image/bmp</mime>
             <mime>image/gif</mime>
-            <mime>image/png</mime>
             <mime>image/vnd.wap.wbmp</mime>
             <mime>image/x-jbig2</mime>
             <params>
                 <param name="parserName" type="string">ImageParser</param>
                 <param name="parsers" type="string">iped.parsers.ocr.OCRParser;org.apache.tika.parser.image.ImageParser</param>
+            </params>
+        </parser>
+
+        <parser class="iped.parsers.misc.MultipleParser">
+            <mime>image/png</mime>
+            <params>
+                <param name="parserName" type="string">ImageParser</param>
+                <!-- PngImageParser wraps Tika ImageParser, recovering metadata from damaged PNGs (#1522) -->
+                <param name="parsers" type="string">iped.parsers.ocr.OCRParser;iped.parsers.image.PngImageParser</param>
             </params>
         </parser>
 
@@ -288,7 +304,11 @@
         </parser>
         <parser class="iped.parsers.mail.OutlookDBXParser"></parser>
         <parser class="iped.parsers.database.XBaseParser"></parser>
-        <parser class="iped.parsers.sqlite.SQLite3Parser"></parser>
+        <parser class="iped.parsers.sqlite.SQLite3Parser">
+            <params>
+                <param name="tableRowsPerItem" type="int">500</param>
+            </params>
+        </parser>
         <parser class="iped.parsers.usnjrnl.UsnJrnlParser">
             <params>
                 <param name="extractEntries" type="bool">false</param>
@@ -298,12 +318,13 @@
             <params>
 				<param name="extractMessages" type="bool">true</param>
                 <param name="enabledForUfdr" type="bool">true</param>
-                <param name="minChatSplitSize" type="int">6000000</param>
+                <param name="minChatSplitSize" type="int">5M</param>
             </params>
         </parser>
         <parser class="iped.parsers.skype.SkypeParser"></parser>
         <parser class="iped.parsers.tor.TorTcParser"></parser>
         <parser class="iped.parsers.vcard.VCardParser"></parser>
+        <parser class="iped.parsers.whatsapp.WhatsAppCryptoParser"></parser>
         <parser class="iped.parsers.whatsapp.WhatsAppParser">
             <params>
                 <param name="extractMessages" type="bool">true</param>
@@ -314,7 +335,10 @@
                 <param name="downloadConnectionTimeout" type="int">500</param>
                 <param name="downloadReadTimeout" type="int">1000</param>
                 <param name="recoverDeletedRecords" type="bool">true</param>
-                <param name="minChatSplitSize" type="int">6000000</param>
+                <!--Also recover deleted records from backups (msgstore-yyyy-mm-dd.db, msgstore.db.crypt*).
+                    It needs several times the size of each database in memory.-->
+                <param name="recoverDeletedRecordsFromBackups" type="bool">false</param>
+                <param name="minChatSplitSize" type="int">5M</param>
             </params>
         </parser>
         <parser class="iped.parsers.threema.ThreemaParser">
@@ -325,7 +349,7 @@
         </parser>
         <parser class="iped.parsers.ufed.UfedChatParser">
             <params>
-                <param name="minChatSplitSize" type="int">6000000</param>
+                <param name="minChatSplitSize" type="int">5M</param>
                 <param name="extractMessages" type="bool">true</param>
                 <param name="ignoreEmptyChats" type="bool">false</param>
                 <param name="extractActivityLogs" type="bool">true</param>
@@ -373,7 +397,14 @@
         <parser class="iped.parsers.misc.GenericOLEParser"></parser>
         <parser class="iped.parsers.misc.OFXParser"></parser>
         <parser class="iped.parsers.misc.OFCParser"></parser>
-        <parser class="iped.parsers.misc.PDFTextParser"></parser>
+        <parser class="iped.parsers.misc.PDFTextParser">
+            <params>
+                <!-- extracts signer, certificate, signing time and a cryptographic status (no chain or revocation check) of digital signatures -->
+                <param name="extractSignatures" type="bool">true</param>
+                <!-- also extracts each signature as a .p7s subitem with its own fields -->
+                <param name="extractSignatureFiles" type="bool">true</param>
+            </params>
+        </parser>
         <parser class="iped.parsers.video.FLVParserWrapper"></parser>
         <parser class="iped.parsers.video.EmptyVideoParser"></parser>
         <parser class="iped.parsers.standard.RawStringParser">

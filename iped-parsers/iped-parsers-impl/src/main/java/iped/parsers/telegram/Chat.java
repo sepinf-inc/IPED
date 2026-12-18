@@ -24,7 +24,7 @@ import dpf.ap.gpinf.interfacetelegram.ChatInterface;
 import dpf.ap.gpinf.interfacetelegram.ContactInterface;
 
 public class Chat implements ChatInterface {
-    private ArrayList<Message> messages = new ArrayList<>();
+    private ArrayList<MessageMultiMedia> messages = new ArrayList<>();
     private Contact contact;
     private String name;
     private boolean isChannel;
@@ -32,12 +32,23 @@ public class Chat implements ChatInterface {
     private boolean isDeleted;
     private long id;
 
-    public ArrayList<Message> getMessages() {
+    public ArrayList<MessageMultiMedia> getMessages() {
         return messages;
     }
 
-    public void setMessages(ArrayList<Message> messages) {
+    public void setMessages(ArrayList<MessageMultiMedia> messages) {
         this.messages = messages;
+    }
+
+    /**
+     * Returns the id to be shown for this chat. In iOS, the chat id is a peer id, so the id converted from it, stored
+     * in its contact, is returned. Otherwise it is the chat id.
+     */
+    public long getShownId() {
+        if (contact != null && contact.getId() == id && contact.getUserId() != contact.getId()) {
+            return contact.getUserId();
+        }
+        return id;
     }
 
     public Contact getC() {

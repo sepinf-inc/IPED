@@ -1,6 +1,7 @@
 package iped.engine.preview;
 
 import java.io.File;
+import java.io.IOException;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -27,6 +28,8 @@ public class PreviewRepositoryManager {
     private static final Logger logger = LoggerFactory.getLogger(PreviewRepositoryManager.class);
 
     private static final String DB_NAME = "previews";
+    private static final String DB_FILE_EXT = ".mv.db";
+    private static final String READ_ONLY_PARAM = "ACCESS_MODE_DATA=r";
 
     private static final int H2_CACHE_SIZE = 64 * 1024; // in KB
     private static final int DEFAULT_POOL_SIZE = 8;
@@ -46,7 +49,7 @@ public class PreviewRepositoryManager {
      * @param baseFolder The folder where the "previews.mv.db" file is or will be located.
      * @throws IllegalStateException if a configuration for this folder already exists.
      */
-    public static synchronized void configureWritable(File baseFolder){
+    public static synchronized void configureWritable(File baseFolder) throws IOException{
         configure(baseFolder, false);
     }
 
@@ -58,7 +61,7 @@ public class PreviewRepositoryManager {
      * @param baseFolder The folder where the "previews.mv.db" file is or will be located.
      * @throws IllegalStateException if a configuration for this folder already exists.
      */
-    public static synchronized void configureReadOnly(File baseFolder)  {
+    public static synchronized void configureReadOnly(File baseFolder) throws IOException  {
         configure(baseFolder, true);
     }
 
@@ -69,9 +72,10 @@ public class PreviewRepositoryManager {
      * @param readOnly A flag indicating whether the database should be opened in read-only mode.
      * @throws IllegalStateException if a configuration for this folder already exists.
      */
-    private static synchronized void configure(File baseFolder, boolean readOnly) {
+    private static synchronized void configure(File baseFolder, boolean readOnly) throws IOException {
 
-        if (repositoryConfigMap.containsKey(baseFolder)) {
+        File key = baseFolder.getCanonicalFile();
+        if (repositoryConfigMap.containsKey(key)) {
             throw new IllegalStateException("Repository already configured: " + baseFolder);
         }
 
@@ -85,7 +89,7 @@ public class PreviewRepositoryManager {
         File dbFile = new File(baseFolder, DB_NAME);
         String dbUrl = "jdbc:h2:async:" + dbFile.getAbsolutePath() + ";CACHE_SIZE=" + H2_CACHE_SIZE + ";DB_CLOSE_ON_EXIT=TRUE";
         if (readOnly) {
-            dbUrl += ";ACCESS_MODE_DATA=r";
+            dbUrl += ";" + READ_ONLY_PARAM;
         }
 
         // maxPoolSize is numThreads when processing a case and DEFAULT_POOL_SIZE otherwise
@@ -100,7 +104,7 @@ public class PreviewRepositoryManager {
         config.setJdbcUrl(dbUrl);
         config.setMaximumPoolSize(maxPoolSize);
 
-        repositoryConfigMap.put(baseFolder, config);
+        repositoryConfigMap.put(key, config);
     }
 
     /**
@@ -113,24 +117,37 @@ public class PreviewRepositoryManager {
      * @throws SQLException if there is an error creating the database connection pool or initializing the table.
      * @throws IllegalStateException if the repository has not been configured with configureWritable() or configureReadOnly() first.
      */
-    public static PreviewRepository get(File baseFolder) throws SQLException {
+    public static PreviewRepository get(File baseFolder) throws SQLException, IOException {
 
-        PreviewRepository repository = repositoryMap.get(baseFolder);
+        File key = baseFolder.getCanonicalFile();
+        PreviewRepository repository = repositoryMap.get(key);
         if (repository != null) {
             return repository;
         }
 
         synchronized (PreviewRepositoryManager.class) {
 
-            repository = repositoryMap.get(baseFolder);
+            repository = repositoryMap.get(key);
             if (repository != null) {
                 return repository;
             }
 
-            HikariConfig config = repositoryConfigMap.get(baseFolder);
+            HikariConfig config = repositoryConfigMap.get(key);
             if (config == null) {
                 throw new IllegalStateException(
                         "Repository not configured. Call configureWritable/ReadOnly() first for: " + baseFolder);
+            }
+
+            boolean readOnly = config.getJdbcUrl().contains(READ_ONLY_PARAM);
+
+            // Cases without any preview do not have the database, as it is created on
+            // demand, and it can not be created in read-only mode.
+            if (readOnly && !new File(key, DB_NAME + DB_FILE_EXT).exists()) {
+                repository = new PreviewRepository(null, true);
+                repositoryMap.put(key, repository);
+                repositoryConfigMap.put(key, null);
+                logger.info("No preview database found, using an empty PreviewRepository for: {}", baseFolder);
+                return repository;
             }
 
             HikariDataSource dataSource = new HikariDataSource(config);
@@ -141,9 +158,9 @@ public class PreviewRepositoryManager {
             }
 
             // Create and cache the repository instance
-            repository = new PreviewRepository(dataSource, config.getJdbcUrl().contains("ACCESS_MODE_DATA=r"));
-            repositoryMap.put(baseFolder, repository);
-            repositoryConfigMap.put(baseFolder, null);
+            repository = new PreviewRepository(dataSource, readOnly);
+            repositoryMap.put(key, repository);
+            repositoryConfigMap.put(key, null);
             logger.info("Created and initialized PreviewRepository for: {}", baseFolder);
 
             return repository;
@@ -155,9 +172,10 @@ public class PreviewRepositoryManager {
      *
      * @param baseFolder The folder whose repository should be closed.
      */
-    public static synchronized void close(File baseFolder) {
-        repositoryConfigMap.remove(baseFolder);
-        PreviewRepository repository = repositoryMap.remove(baseFolder);
+    public static synchronized void close(File baseFolder) throws IOException {
+        File key = baseFolder.getCanonicalFile();
+        repositoryConfigMap.remove(key);
+        PreviewRepository repository = repositoryMap.remove(key);
         if (repository != null) {
             repository.close();
             logger.info("Closed PreviewRepository for: {}", baseFolder);

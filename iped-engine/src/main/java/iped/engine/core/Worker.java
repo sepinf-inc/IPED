@@ -18,6 +18,7 @@
  */
 package iped.engine.core;
 
+import iped.parsers.python.PythonParser;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
@@ -123,18 +124,30 @@ public class Worker extends Thread {
     private void initTasks() throws Exception {
         for (AbstractTask task : tasks) {
             if (this.getName().equals(workerNamePrefix + 0)) {
-                LOGGER.info("Starting " + task.getName()); //$NON-NLS-1$
-                UIPropertyListenerProvider.getInstance().firePropertyChange("mensagem", "", //$NON-NLS-1$ //$NON-NLS-2$
-                        Messages.getString("Worker.Starting") + task.getName()); //$NON-NLS-1$
+                LOGGER.info("Starting " + task.getName());
+                UIPropertyListenerProvider.getInstance().firePropertyChange("mensagem", "",
+                        Messages.getString("Worker.Starting") + " " + task.getName());
             }
             task.init(ConfigurationManager.get());
         }
-
     }
 
     private void finishTasks() throws Exception {
         for (AbstractTask task : tasks) {
             task.finish();
+        }
+        closeJep();
+    }
+
+    /**
+     * Only this thread can close its Python interpreter. A failure is only logged,
+     * so it doesn't abort the processing after all tasks finished.
+     */
+    private void closeJep() {
+        try {
+            PythonParser.closeJep();
+        } catch (Throwable t) {
+            LOGGER.warn("Error closing Python interpreter of " + getName(), t);
         }
     }
 
@@ -322,6 +335,8 @@ public class Worker extends Thread {
                 task.interrupted();
             LOGGER.info("{} interrupted on {} ({} bytes)", getName(), evidence.getPath(), evidence.getLength()); //$NON-NLS-1$
         }
+        // no-op if finishTasks() already did it
+        closeJep();
     }
 
 }

@@ -39,6 +39,7 @@ import java.util.Vector;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
+import org.apache.commons.codec.binary.Hex;
 import org.apache.tika.config.Field;
 import org.apache.tika.exception.EncryptedDocumentException;
 import org.apache.tika.exception.TikaException;
@@ -69,13 +70,16 @@ import com.pff.PSTFolder;
 import com.pff.PSTMessage;
 import com.pff.PSTObject;
 import com.pff.PSTRecipient;
+import com.pff.PSTTimeZone;
 
+import com.pff.PSTConversationIndex;
 import iped.parsers.standard.StandardParser;
 import iped.parsers.util.ItemInfo;
 import iped.parsers.util.Messages;
 import iped.parsers.util.MetadataUtil;
 import iped.parsers.util.Util;
 import iped.properties.ExtraProperties;
+import iped.utils.DateUtil;
 import iped.utils.SimpleHTMLEncoder;
 
 /**
@@ -407,11 +411,33 @@ public class OutlookPSTParser extends AbstractParser {
             String name = method.getName();
             if (name.startsWith("get") && !name.equals("getRTFBody")) { //$NON-NLS-1$ //$NON-NLS-2$
                 name = name.substring(3);
-                Object value = method.invoke(obj);
-                if (value != null && !value.toString().trim().isEmpty())
+                String value = formatValue(method.invoke(obj));
+                if (value != null && !value.trim().isEmpty())
                     preview.append(name + ": " + value + "<br>"); //$NON-NLS-1$ //$NON-NLS-2$
             }
         }
+    }
+
+    private static String formatValue(Object value) {
+        if (value == null)
+            return null;
+        if (value instanceof byte[])
+            return Hex.encodeHexString((byte[]) value);
+        if (value instanceof Object[])
+            return Arrays.stream((Object[]) value).map(OutlookPSTParser::formatValue).collect(Collectors.joining(", ", "[", "]"));
+        if (value instanceof PSTTimeZone)
+            return ((PSTTimeZone) value).getName();
+        // Date.toString() depends on the time zone and on the Java version of the machine
+        if (value instanceof Date)
+            return DateUtil.dateToString((Date) value);
+        if (value instanceof PSTConversationIndex) {
+            // same as its toString(), which formats the date with Date.toString()
+            PSTConversationIndex index = (PSTConversationIndex) value;
+            Date deliveryTime = index.getDeliveryTime();
+            return index.getGuid() + "@" + (deliveryTime != null ? DateUtil.dateToString(deliveryTime) : null) + " "
+                    + index.getResponseLevels().size() + " ResponseLevels";
+        }
+        return value.toString();
     }
 
     private class MethodComarator implements Comparator<Method> {

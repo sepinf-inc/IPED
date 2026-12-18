@@ -109,21 +109,19 @@ public class ExportIndexedTerms extends CancelableWorker<Boolean, Integer> imple
 
     @Override
     public void propertyChange(PropertyChangeEvent evt) {
-
         if (progressMonitor.isCanceled()) {
             this.cancel(true);
-        } else if ("progress" == evt.getPropertyName()) { //$NON-NLS-1$
+        } else if ("progress" == evt.getPropertyName()) {
             long progress = (Long) evt.getNewValue();
             // progressMonitor.setProgress((int)(progress/1000));
-            progressMonitor.setNote(Messages.getString("ExportIndexedTerms.Exported") + progress //$NON-NLS-1$
-                    + Messages.getString("ExportIndexedTerms.ofWords"));// + " de " + total); //$NON-NLS-1$
+            progressMonitor.setNote(Messages.getString("ExportIndexedTerms.Exported") + " " + progress + " "
+                    + Messages.getString("ExportIndexedTerms.ofWords"));
 
-        } else if ("total" == evt.getPropertyName()) { //$NON-NLS-1$
+        } else if ("total" == evt.getPropertyName()) {
             progressMonitor.setMaximum((int) (total / 1000));
 
-        } else if ("close" == evt.getPropertyName()) { //$NON-NLS-1$
+        } else if ("close" == evt.getPropertyName()) {
             progressMonitor.close();
         }
-
     }
 }

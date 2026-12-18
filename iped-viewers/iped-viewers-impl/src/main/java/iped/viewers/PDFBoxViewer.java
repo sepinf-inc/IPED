@@ -378,7 +378,7 @@ public class PDFBoxViewer extends AbstractViewer {
         });
 
         pageCounter2.setEditable(true);
-        pageCounter2.setToolTipText(Messages.getString("TiffViewer.Page")); //$NON-NLS-1$
+        pageCounter2.setToolTipText(" " + Messages.getString("TiffViewer.Page") + " ");
         pageCounter2.addActionListener(new ActionListener() {
 
             @Override
@@ -400,7 +400,7 @@ public class PDFBoxViewer extends AbstractViewer {
 
                 } catch (Exception e) {
                     JOptionPane.showMessageDialog(null,
-                            "<" + value + "> " + Messages.getString("TiffViewer.InvalidPage") + numPages); //$NON-NLS-1$
+                            "<" + value + "> " + Messages.getString("TiffViewer.InvalidPage") + " " + numPages);
                 }
 
             }

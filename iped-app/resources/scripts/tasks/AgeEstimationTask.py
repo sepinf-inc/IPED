@@ -146,7 +146,7 @@ class AgeEstimationTask:
 
         if extraProps.getProperty(batchSizeProp) is not None:
             try:
-                batchSize = int(extraProps.getProperty(batchSizeProp))
+                batchSize = extraProps.getIntProperty(batchSizeProp)
                 if batchSize < 1:
                     raise ValueError("AgeEstimationTask: Value for property 'batchSize' must be >0")
             except ValueError:
@@ -154,7 +154,7 @@ class AgeEstimationTask:
                 logger.warn("AgeEstimationTask: Using default value for property 'batchSize': " + str(batchSize))
         if extraProps.getProperty(categorizationThresholdProp) is not None:
             try:
-                categorizationThreshold = int(extraProps.getProperty(categorizationThresholdProp))
+                categorizationThreshold = extraProps.getIntProperty(categorizationThresholdProp)
                 if categorizationThreshold < 0 or categorizationThreshold > 100:
                     raise ValueError("AgeEstimationTask: Value for property 'categorizationThreshold' must be in range 0-100")
             except ValueError:
@@ -191,7 +191,7 @@ class AgeEstimationTask:
                                 deviceError = True
                                 logger.error(error_msg)
                             from java.lang import RuntimeException
-                            worker.exception = RuntimeException(error_msg)
+                            self.worker.exception = RuntimeException(error_msg)
                             return
             else:
                 if device is None:
@@ -285,8 +285,7 @@ class AgeEstimationTask:
 
             try:
                 # skip age estimation for faces within images with hits on IPED hashesDB database (see 'skipHashDBFiles' config property)
-                from iped.engine.task import HashDBLookupTask
-                if (skipHashDBFiles and item.getExtraAttribute(HashDBLookupTask.STATUS_ATTRIBUTE) is not None):
+                if (skipHashDBFiles and item.getExtraAttribute(ExtraProperties.HASHDB_STATUS) is not None):
                     # add skip age estimation info
                     item.setExtraAttribute('faceAge:estimationStatus', 'skipped_hashdb')
                     skipHashDBFilesCount += 1
