@@ -561,6 +561,10 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
         queryComboBox.setMinimumSize(new Dimension());
         queryComboBox.setToolTipText(SEARCH_TOOL_TIP);
         queryComboBox.setEditable(true);
+        if (UiUtil.isRightToLeft()) {
+            JTextComponent editor = (JTextComponent) queryComboBox.getEditor().getEditorComponent();
+            editor.setDocument(new RtlQueryDocument());
+        }
         queryComboBox.setSelectedItem(SEARCH_TOOL_TIP);
         queryComboBox.setMaximumRowCount(30);
 
