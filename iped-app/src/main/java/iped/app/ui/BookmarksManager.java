@@ -55,8 +55,10 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JRadioButton;
 import javax.swing.JScrollPane;
+import javax.swing.JSeparator;
 import javax.swing.JTextArea;
 import javax.swing.KeyStroke;
+import javax.swing.SwingUtilities;
 import javax.swing.event.ListSelectionEvent;
 import javax.swing.event.ListSelectionListener;
 
@@ -75,7 +77,11 @@ import iped.app.ui.bookmarks.BookmarkAndKey;
 import iped.app.ui.bookmarks.BookmarkColorsUtil;
 import iped.app.ui.bookmarks.BookmarkEditDialog;
 import iped.app.ui.bookmarks.BookmarkListRenderer;
+import iped.app.ui.bookmarks.BookmarksMismatchDialog;
+import iped.app.ui.bookmarks.BookmarksUserSettings;
 import iped.app.ui.utils.JTextFieldLimited;
+import iped.data.IBookmarks;
+import iped.data.IIPEDSource;
 import iped.data.IItem;
 import iped.data.IItemId;
 import iped.data.IMultiBookmarks;
@@ -99,19 +105,24 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
     public static final int maxBookmarkNameLength = 256;
 
     JDialog dialog = new JDialog(App.get());
-    JLabel msg = new JLabel(Messages.getString("BookmarksManager.Dataset")); //$NON-NLS-1$
     JRadioButton highlighted = new JRadioButton();
     JRadioButton checked = new JRadioButton();
     ButtonGroup group = new ButtonGroup();
-    JCheckBox duplicates = new JCheckBox();
+    JCheckBox duplicates = new JCheckBox(Messages.getString("BookmarksManager.AddDuplicates"));
+    JCheckBox addSearchToTermsCheckbox = new JCheckBox(
+            Messages.getString("BookmarksManager.AddSearchToHighlightedTerms"));
+    JCheckBox showHighlightedTermsCheckbox = new JCheckBox(
+            Messages.getString("BookmarksManager.ShowHighlightedTermsPanel"));
     JButton butAdd = new JButton(Messages.getString("BookmarksManager.Add")); //$NON-NLS-1$
     JButton butRemove = new JButton(Messages.getString("BookmarksManager.Remove")); //$NON-NLS-1$
     JButton butEdit = new JButton(Messages.getString("BookmarksManager.Edit")); //$NON-NLS-1$
     JTextFieldLimited newBookmark = new JTextFieldLimited();
-    JTextArea comments = new JTextArea();
+    JTextArea commentsTextArea = new JTextArea();
+    JTextArea highlightedTermsTextArea = new JTextArea();
     JButton butNew = new JButton(Messages.getString("BookmarksManager.New")); //$NON-NLS-1$
-    JButton butUpdateComment = new JButton(Messages.getString("BookmarksManager.Update")); //$NON-NLS-1$
+    JButton butUpdate = new JButton(Messages.getString("BookmarksManager.Update"));
     JButton butDelete = new JButton(Messages.getString("BookmarksManager.Delete")); //$NON-NLS-1$
+    JButton butMismatch = new JButton(Messages.getString("BookmarksManager.Mismatch"));
     DefaultListModel<BookmarkAndKey> listModel = new DefaultListModel<>();
     JList<BookmarkAndKey> list = new JList<>(listModel);
     JScrollPane scrollList = new JScrollPane(list);
@@ -130,7 +141,8 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
         instance.dialog.setVisible(true);
         instance.list.clearSelection();
         instance.newBookmark.setText("");
-        instance.comments.setText("");
+        instance.commentsTextArea.setText("");
+        instance.highlightedTermsTextArea.setText("");
     }
 
     public static void updateCounters() {
@@ -143,29 +155,38 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
     private BookmarksManager() {
 
         dialog.setTitle(Messages.getString("BookmarksManager.Title")); //$NON-NLS-1$
-        dialog.setSize(480, 480);
+        dialog.setSize(540, 540);
 
         group.add(highlighted);
         group.add(checked);
         highlighted.setSelected(true);
-        duplicates.setText(Messages.getString("BookmarksManager.AddDuplicates")); //$NON-NLS-1$
         duplicates.setSelected(false);
+        addSearchToTermsCheckbox.setSelected(BookmarksUserSettings.isAddSearchToHighlightedTerms());
+        showHighlightedTermsCheckbox.setSelected(BookmarksUserSettings.isShowHighlightedTermsPanel());
 
         updateList();
 
         newBookmark.setLimit(maxBookmarkNameLength);
         newBookmark.setToolTipText(Messages.getString("BookmarksManager.NewBookmark.Tip")); //$NON-NLS-1$
-        comments.setToolTipText(Messages.getString("BookmarksManager.CommentsTooltip")); //$NON-NLS-1$
-        butUpdateComment.setToolTipText(Messages.getString("BookmarksManager.UpdateTooltip")); //$NON-NLS-1$
+        if (App.get().isMultiCase()) {
+            commentsTextArea.setToolTipText(Messages.getString("BookmarksManager.CommentsTooltip.Multicase"));
+            highlightedTermsTextArea.setToolTipText(Messages.getString("BookmarksManager.HighlightedTerms.Multicase"));
+        } else {
+            commentsTextArea.setToolTipText(Messages.getString("BookmarksManager.CommentsTooltip"));
+            highlightedTermsTextArea.setToolTipText(Messages.getString("BookmarksManager.HighlightedTerms"));
+        }
+        butUpdate.setToolTipText(Messages.getString("BookmarksManager.UpdateTooltip"));
         butNew.setToolTipText(Messages.getString("BookmarksManager.New.Tip")); //$NON-NLS-1$
         butAdd.setToolTipText(Messages.getString("BookmarksManager.Add.Tip")); //$NON-NLS-1$
         butRemove.setToolTipText(Messages.getString("BookmarksManager.Remove.Tip")); //$NON-NLS-1$
         butDelete.setToolTipText(Messages.getString("BookmarksManager.Delete.Tip")); //$NON-NLS-1$
         butEdit.setToolTipText(Messages.getString("BookmarksManager.Edit.Tip")); //$NON-NLS-1$
+        butMismatch.setToolTipText(Messages.getString("BookmarksManager.MismatchButtonTooltip"));
 
-        JPanel top = new JPanel(new GridLayout(3, 2, 0, 5));
-        top.add(msg);
-        top.add(new JLabel());
+        butMismatch.setForeground(Color.RED);
+        butMismatch.setVisible(false);
+
+        JPanel top = new JPanel(new GridLayout(2, 2, 0, 5));
         top.add(highlighted);
         top.add(checked);
         top.add(duplicates);
@@ -177,9 +198,16 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
         left1.setLayout(new BoxLayout(left1, BoxLayout.PAGE_AXIS));
         JPanel left0 = new JPanel(new GridLayout(0, 1, 0, 0));
         left0.add(butNew);
-        left0.add(butUpdateComment);
+        left0.add(butUpdate);
+        left0.add(butMismatch);
         left1.add(left0);
-        left1.add(Box.createVerticalStrut(65));
+        // Keep Add/Remove aligned with the list (below checkboxes and separator)
+        JSeparator separator = new JSeparator();
+        JPanel termsOptions = new JPanel(new GridLayout(0, 1));
+        termsOptions.add(addSearchToTermsCheckbox);
+        termsOptions.add(showHighlightedTermsCheckbox);
+        int gap = 65 + termsOptions.getPreferredSize().height + separator.getPreferredSize().height;
+        left1.add(Box.createVerticalStrut(gap));
         JPanel left3 = new JPanel(new GridLayout(0, 1, 0, 0));
         left3.add(butAdd);
         left3.add(butRemove);
@@ -193,10 +221,15 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
         left.add(left1, BorderLayout.PAGE_START);
         left.add(left2, BorderLayout.PAGE_END);
 
-        comments.setLineWrap(true);
-        comments.setWrapStyleWord(true);
-        JScrollPane commentScroll = new JScrollPane(comments);
+        commentsTextArea.setLineWrap(true);
+        commentsTextArea.setWrapStyleWord(true);
+        JScrollPane commentScroll = new JScrollPane(commentsTextArea);
         commentScroll.setPreferredSize(new Dimension(300, 50));
+
+        highlightedTermsTextArea.setLineWrap(true);
+        highlightedTermsTextArea.setWrapStyleWord(true);
+        JScrollPane highlightedTermsScroll = new JScrollPane(highlightedTermsTextArea);
+        highlightedTermsScroll.setPreferredSize(new Dimension(300, 50));
 
         JLabel shortcutBookmark = new JLabel(Messages.getString("BookmarksManager.KeyStrokeBookmark"));
         shortcutBookmark.setBorder(BorderFactory.createEmptyBorder(6, 1, 0, 0));
@@ -204,8 +237,15 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
         JPanel center = new JPanel(new BorderLayout());
         JPanel bookmark = new JPanel(new BorderLayout());
         bookmark.add(newBookmark, BorderLayout.PAGE_START);
-        bookmark.add(commentScroll, BorderLayout.CENTER);
-        bookmark.add(shortcutBookmark, BorderLayout.PAGE_END);
+        Box verticalBox = Box.createVerticalBox();
+        verticalBox.add(commentScroll);
+        verticalBox.add(highlightedTermsScroll);
+        bookmark.add(verticalBox, BorderLayout.CENTER);
+        JPanel bookmarkBottom = new JPanel(new BorderLayout());
+        bookmarkBottom.add(termsOptions, BorderLayout.PAGE_START);
+        bookmarkBottom.add(separator, BorderLayout.CENTER);
+        bookmarkBottom.add(shortcutBookmark, BorderLayout.PAGE_END);
+        bookmark.add(bookmarkBottom, BorderLayout.PAGE_END);
         center.add(bookmark, BorderLayout.PAGE_START);
         center.add(scrollList, BorderLayout.CENTER);
 
@@ -216,12 +256,27 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
         pane.add(center, BorderLayout.CENTER);
         dialog.getContentPane().add(pane);
 
+        addSearchToTermsCheckbox.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                BookmarksUserSettings.setAddSearchToHighlightedTerms(addSearchToTermsCheckbox.isSelected());
+            }
+        });
+        showHighlightedTermsCheckbox.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                BookmarksUserSettings.setShowHighlightedTermsPanel(showHighlightedTermsCheckbox.isSelected());
+                App.get().updateHighlightedTermsPanel();
+            }
+        });
+
         butAdd.addActionListener(this);
-        butUpdateComment.addActionListener(this);
+        butUpdate.addActionListener(this);
         butRemove.addActionListener(this);
         butEdit.addActionListener(this);
         butNew.addActionListener(this);
         butDelete.addActionListener(this);
+        butMismatch.addActionListener(this);
 
         list.addListSelectionListener(this);
         // disable selection by typing
@@ -241,6 +296,7 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
             }
         });
         list.setCellRenderer(new BookmarkListRenderer());
+        list.setFixedCellHeight(19);
 
         dialog.setLocationRelativeTo(App.get());
 
@@ -425,7 +481,8 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
 
     @Override
     public void actionPerformed(final ActionEvent evt) {
-        if (evt.getSource() == butAdd || evt.getSource() == butRemove || evt.getSource() == butUpdateComment || evt.getSource() == butEdit || evt.getSource() == butDelete) {
+        if (evt.getSource() == butAdd || evt.getSource() == butRemove || evt.getSource() == butUpdate
+                || evt.getSource() == butEdit || evt.getSource() == butDelete) {
             // Check if there is at least one bookmark selected
             if (list.getSelectedIndex() == -1) {
                 showMessage(Messages.getString("BookmarksManager.AlertNoSelectedBookmarks"));
@@ -433,7 +490,7 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
             }
         }
 
-        if (evt.getSource() == butUpdateComment || evt.getSource() == butEdit) {
+        if (evt.getSource() == butUpdate || evt.getSource() == butEdit) {
             // Check if there is more than one bookmark selected
             if (list.getSelectedIndices().length > 1) {
                 showMessage(Messages.getString("BookmarksManager.AlertMultipleSelectedBookmarks"));
@@ -444,11 +501,15 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
         IMultiBookmarks multiBookmarks = App.get().appCase.getMultiBookmarks();
         if (evt.getSource() == butNew) {
             String name = newBookmark.getText().trim();
-            String comment = comments.getText().trim();
+            String comment = commentsTextArea.getText().trim();
+            String terms = highlightedTermsTextArea.getText().trim();
             if (!name.isEmpty() && !listModel.contains(new BookmarkAndKey(name))) {
                 multiBookmarks.newBookmark(name);
                 multiBookmarks.setBookmarkComment(name, comment);
-                multiBookmarks.setBookmarkColor(name, BookmarkColorsUtil.getInitialColor(multiBookmarks.getUsedColors(), name));
+                multiBookmarks.setBookmarkHighlightedTerms(name, terms);
+                multiBookmarks.setBookmarkColor(name,
+                        BookmarkColorsUtil.getInitialColor(multiBookmarks.getUsedColors(), name));
+                BookmarksMismatchChecker.get().setMismatch(name, false);
                 updateList();
             }
             list.clearSelection();
@@ -457,13 +518,51 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
                     list.setSelectedIndex(i);
                 }
             }
-
         }
-        if (evt.getSource() == butUpdateComment) {
+
+        if (evt.getSource() == butUpdate) {
+            // Show alert if in multicase mode
+            if (App.get().isMultiCase()) {
+                int choice = JOptionPane.showConfirmDialog(dialog, Messages.getString("BookmarksManager.ConfirmUpdate"),
+                        Messages.getString("BookmarksManager.ConfirmTitle"), JOptionPane.YES_NO_OPTION);
+                if (choice == JOptionPane.NO_OPTION) {
+                    return;
+                }
+            }
             int idx = list.getSelectedIndex();
             String bookmarkName = list.getModel().getElementAt(idx).getName();
-            multiBookmarks.setBookmarkComment(bookmarkName, comments.getText());
+            String newTerms = highlightedTermsTextArea.getText().trim();
+
+            multiBookmarks.setBookmarkComment(bookmarkName, commentsTextArea.getText().trim());
+            multiBookmarks.setBookmarkHighlightedTerms(bookmarkName, newTerms);
             multiBookmarks.saveState();
+            BookmarksMismatchChecker.get().setMismatch(bookmarkName, false);
+            highlightedTermsTextArea.setForeground(Color.BLACK);
+
+            // Hide "Mismatch" button
+            butMismatch.setVisible(false);
+            butMismatch.getParent().revalidate();
+            butMismatch.getParent().repaint();
+
+            // Repaint the list to update the icon (alert icon is removed if there was a
+            // mismatch)
+            list.repaint();
+
+            BookmarksController.get().updateUI();
+
+            // Check if the updated bookmark is the only one selected in the bookmark tree
+            // If so, update the terms panel and the highlighting
+            Set<String> selectedBookmarks = App.get().bookmarksListener.getSelectedBookmarkNames();
+            if (App.get().bookmarksTree.getSelectionCount() == 1 && selectedBookmarks.size() == 1
+                    && selectedBookmarks.contains(bookmarkName)) {
+                String normalizedTerms = (newTerms != null && !newTerms.isEmpty()) ? newTerms : null;
+
+                App.get().setActiveBookmarkHighlightedTerms(normalizedTerms);
+
+                // Only the highlight changes, no need to search again
+                App.get().updateBookmarkHighlight();
+                App.get().reloadSelectedItem();
+            }
         }
 
         if (evt.getSource() == butAdd || evt.getSource() == butRemove || evt.getSource() == butNew) {
@@ -479,16 +578,16 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
 
         } else if (evt.getSource() == butDelete) {
             int result = JOptionPane.showConfirmDialog(dialog, Messages.getString("BookmarksManager.ConfirmDelete"), //$NON-NLS-1$
-                    Messages.getString("BookmarksManager.ConfirmDelTitle"), JOptionPane.YES_NO_OPTION); //$NON-NLS-1$
+                    Messages.getString("BookmarksManager.ConfirmTitle"), JOptionPane.YES_NO_OPTION);
             if (result == JOptionPane.YES_OPTION) {
                 for (int index : list.getSelectedIndices()) {
                     String bookmark = list.getModel().getElementAt(index).getName();
                     multiBookmarks.delBookmark(bookmark);
+                    BookmarksMismatchChecker.get().setMismatch(bookmark, null);
                 }
                 updateList();
                 multiBookmarks.saveState();
                 BookmarksController.get().updateUI();
-
             }
 
         } else if (evt.getSource() == butEdit) {
@@ -520,11 +619,19 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
 
             if (changed) {
                 multiBookmarks.saveState();
+                boolean highlightedTermsMismatch = BookmarksMismatchChecker.get().highlightedTermsMismatch(currentName);
+                BookmarksMismatchChecker.get().setMismatch(currentName, null);
+                BookmarksMismatchChecker.get().setMismatch(newName, highlightedTermsMismatch);
                 BookmarksController.get().updateUI();
                 list.repaint();
             }
-        }
 
+        } else if (evt.getSource() == butMismatch) {
+            String currentName = list.getSelectedValue().getName();
+            BookmarksMismatchDialog mismatchDialog = new BookmarksMismatchDialog(dialog, currentName,
+                    App.get().appCase.getAtomicSources());
+            mismatchDialog.setVisible(true);
+        }
     }
 
     private ArrayList<IItemId> getUniqueSelectedIds() {
@@ -564,6 +671,12 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
             return;
         }
 
+        String searchText = null;
+        if (insert && !uniqueSelectedIds.isEmpty() && BookmarksUserSettings.isAddSearchToHighlightedTerms()) {
+            searchText = App.get().appletListener.getSearchText();
+        }
+        String termsToAdd = searchText;
+
         new Thread() {
             public void run() {
                 if (duplicates.isSelected())
@@ -576,24 +689,112 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
                         App.get().appCase.getMultiBookmarks().removeBookmark(uniqueSelectedIds, bookmark);
                     }
                 }
+                boolean termsAdded = addToHighlightedTerms(bookmarks, termsToAdd);
                 App.get().appCase.getMultiBookmarks().saveState();
                 BookmarksController.get().updateUI();
+                if (termsAdded) {
+                    SwingUtilities.invokeLater(() -> highlightedTermsChanged(bookmarks));
+                }
             }
         }.start();
     }
 
+    /**
+     * Adds a search to the highlighted terms of the bookmarks, as a new line, if
+     * not there yet. Each case is updated separately, so different terms in
+     * different cases are kept.
+     * 
+     * @return true if the terms of any bookmark changed
+     */
+    private static boolean addToHighlightedTerms(List<String> bookmarks, String search) {
+        if (search == null || search.isBlank() || search.equals("*") || search.equals("*:*")) {
+            return false;
+        }
+        boolean changed = false;
+        for (IIPEDSource source : App.get().appCase.getAtomicSources()) {
+            IBookmarks caseBookmarks = source.getBookmarks();
+            for (String bookmark : bookmarks) {
+                int id = caseBookmarks.getBookmarkId(bookmark);
+                if (id == -1) {
+                    continue;
+                }
+                String terms = caseBookmarks.getBookmarkHighlightedTerms(id);
+                if (terms == null || terms.isBlank()) {
+                    terms = search;
+                } else if (terms.lines().noneMatch(line -> line.trim().equals(search))) {
+                    terms = terms.stripTrailing() + "\n" + search;
+                } else {
+                    continue;
+                }
+                caseBookmarks.setBookmarkHighlightedTerms(id, terms);
+                changed = true;
+            }
+        }
+        return changed;
+    }
+
+    /**
+     * Updates the UI after the highlighted terms of the bookmarks changed: the
+     * terms shown in this dialog, the terms panel and the highlight. No search is
+     * run, the new highlight is used by the next items shown.
+     */
+    private void highlightedTermsChanged(List<String> bookmarks) {
+        for (String bookmark : bookmarks) {
+            BookmarksMismatchChecker.get().setMismatch(bookmark, null);
+        }
+        int[] selected = list.getSelectedIndices();
+        if (selected.length == 1) {
+            String name = list.getModel().getElementAt(selected[0]).getName();
+            if (bookmarks.contains(name)) {
+                highlightedTermsTextArea
+                        .setText(App.get().appCase.getMultiBookmarks().getBookmarkHighlightedTerms(name));
+            }
+        }
+        App.get().bookmarksListener.updateActiveHighlightedTerms();
+        App.get().updateBookmarkHighlight();
+    }
+
     @Override
     public void valueChanged(ListSelectionEvent e) {
-        int idx = list.getSelectedIndex();
-        if (idx == -1) {
-            comments.setText(null);
+        // Do nothing if selection has not finished changing
+        if (e.getValueIsAdjusting())
+            return;
+
+        // Behaviour if more than one bookmark is selected
+        int[] selectedIndices = list.getSelectedIndices();
+        if (selectedIndices.length != 1) {
             newBookmark.setText(null);
+            commentsTextArea.setText(null);
+            highlightedTermsTextArea.setText(null);
+            if (App.get().isMultiCase()) {
+                butMismatch.setVisible(false);
+                butMismatch.getParent().revalidate();
+                butMismatch.getParent().repaint();
+            }
             return;
         }
+
+        int idx = selectedIndices[0];
         String bookmarkName = list.getModel().getElementAt(idx).getName();
-        String comment = App.get().appCase.getMultiBookmarks().getBookmarkComment(bookmarkName);
+        String comments = App.get().appCase.getMultiBookmarks().getBookmarkComment(bookmarkName);
+        String terms = App.get().appCase.getMultiBookmarks().getBookmarkHighlightedTerms(bookmarkName);
+
         newBookmark.setText(bookmarkName);
-        comments.setText(comment);
+        commentsTextArea.setText(comments);
+        commentsTextArea.setCaretPosition(0);
+        highlightedTermsTextArea.setText(terms);
+        highlightedTermsTextArea.setCaretPosition(0);
+        boolean highlightedTermsMismatch = BookmarksMismatchChecker.get().highlightedTermsMismatch(bookmarkName);
+        if (highlightedTermsMismatch) {
+            highlightedTermsTextArea.setForeground(Color.RED);
+        } else {
+            highlightedTermsTextArea.setForeground(Color.BLACK);
+        }
+
+        // Handle "Mismatch" button visibility
+        butMismatch.setVisible(highlightedTermsMismatch);
+        butMismatch.getParent().revalidate();
+        butMismatch.getParent().repaint();
     }
 
     @Override

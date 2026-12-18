@@ -16,6 +16,8 @@ import javax.swing.tree.TreePath;
 
 import org.roaringbitmap.RoaringBitmap;
 
+import iped.data.IBookmarks;
+import iped.data.IIPEDSource;
 import iped.data.IMultiBookmarks;
 import iped.engine.data.MultiBitmapBookmarks;
 import iped.engine.search.MultiSearchResult;
@@ -76,6 +78,8 @@ public class BookmarksTreeListener implements TreeSelectionListener, TreeExpansi
             }
         }
 
+        updateActiveHighlightedTerms();
+
         if (!clearing)
             App.get().appletListener.updateFileListing();
 
@@ -85,6 +89,78 @@ public class BookmarksTreeListener implements TreeSelectionListener, TreeExpansi
             App.get().setBookmarksDefaultColor(false);
         }
 
+    }
+
+    /**
+     * Updates the active highlighted terms, used only when exactly one bookmark is
+     * selected.
+     */
+    public void updateActiveHighlightedTerms() {
+        String highlightedTerms = null;
+        if (selection.size() == 1) {
+            Object selected = selection.iterator().next();
+            if (selected != BookmarksTreeModel.ROOT && selected != BookmarksTreeModel.NO_BOOKMARKS) {
+                highlightedTerms = getUnifiedHighlightedTerms(selected.toString());
+            }
+        }
+        App.get().setActiveBookmarkHighlightedTerms(highlightedTerms);
+    }
+
+    /**
+     * Checks if a bookmark has the same highlighted terms across all cases in
+     * multicase mode. Returns the terms if they're all identical, or null if they
+     * differ or don't exist.
+     */
+    private String getUnifiedHighlightedTerms(String bookmarkName) {
+        IMultiBookmarks mm = App.get().appCase.getMultiBookmarks();
+
+        if (!App.get().isMultiCase()) {
+            // Single case - just return the terms
+            return mm.getBookmarkHighlightedTerms(bookmarkName);
+        }
+
+        // Multicase
+        if (!(mm instanceof MultiBitmapBookmarks)) {
+            return null;
+        }
+
+        // Check the highlighted terms of the bookmark in all cases
+        String unifiedTerms = null;
+        boolean foundBookmark = false;
+        for (IIPEDSource source : App.get().appCase.getAtomicSources()) {
+            IBookmarks bookmarks = source.getBookmarks();
+
+            // Get bookmark ID for the bookmark in this case
+            int bookmarkId = bookmarks.getBookmarkId(bookmarkName);
+            if (bookmarkId == -1) {
+                continue; // the bookmark does not exist in this case
+            }
+
+            String caseTerms = bookmarks.getBookmarkHighlightedTerms(bookmarkId);
+
+            // Normalize null/empty to null for comparison
+            String normalizedCaseTerms = (caseTerms != null && !caseTerms.trim().isEmpty()) ? caseTerms.trim() : null;
+
+            if (!foundBookmark) {
+                // First case where the bookmark exists
+                unifiedTerms = normalizedCaseTerms;
+                foundBookmark = true;
+            } else {
+                // Check if the terms of this case match the unified terms
+                if (unifiedTerms == null && normalizedCaseTerms == null) {
+                    // Both null - continue
+                    continue;
+                } else if (unifiedTerms == null || normalizedCaseTerms == null) {
+                    // One is null, the other isn't - terms differ
+                    return null;
+                } else if (!unifiedTerms.equals(normalizedCaseTerms)) {
+                    // Terms differ between cases
+                    return null;
+                }
+            }
+        }
+
+        return unifiedTerms;
     }
 
     public void updateModelAndSelection() {
@@ -210,26 +286,26 @@ public class BookmarksTreeListener implements TreeSelectionListener, TreeExpansi
 }
 
 class BookMarkFilter implements IResultSetFilter, IMutableFilter, IBitmapFilter {
-    Set<String> bookmark;
+    Set<String> bookmarks;
 
-    public BookMarkFilter(Set<String> bookmark2) {
-        this.bookmark = bookmark2;
+    public BookMarkFilter(Set<String> bookmarks) {
+        this.bookmarks = bookmarks;
     }
 
     @Override
     public IMultiSearchResult filterResult(IMultiSearchResult src) throws ParseException, QueryNodeException, IOException {
-        return (MultiSearchResult) App.get().appCase.getMultiBookmarks().filterBookmarks(src, (Set<String>) bookmark);
+        return (MultiSearchResult) App.get().appCase.getMultiBookmarks().filterBookmarks(src, bookmarks);
     }
 
     public String toString() {
-        return bookmark.toString();
+        return bookmarks.toString();
     }
 
     @Override
     public RoaringBitmap[] getBitmap() {
         IMultiBookmarks mm = App.get().appCase.getMultiBookmarks();
         if (mm instanceof MultiBitmapBookmarks) {
-            return ((MultiBitmapBookmarks) mm).getBookmarksUnions(bookmark);
+            return ((MultiBitmapBookmarks) mm).getBookmarksUnions(bookmarks);
         }
         return null;
     }

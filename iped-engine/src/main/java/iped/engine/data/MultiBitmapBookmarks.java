@@ -198,6 +198,20 @@ public class MultiBitmapBookmarks implements Serializable, IMultiBookmarks {
         return null;
     }
 
+    public void setBookmarkHighlightedTerms(String bookmarkName, String terms) {
+        for (IBookmarks m : map.values())
+            m.setBookmarkHighlightedTerms(m.getBookmarkId(bookmarkName), terms);
+    }
+
+    public String getBookmarkHighlightedTerms(String bookmarkName) {
+        for (IBookmarks m : map.values()) {
+            String terms = m.getBookmarkHighlightedTerms(m.getBookmarkId(bookmarkName));
+            if (terms != null)
+                return terms;
+        }
+        return null;
+    }
+
     public void setBookmarkKeyStroke(String bookmarkName, KeyStroke key) {
         for (IBookmarks m : map.values())
             m.setBookmarkKeyStroke(m.getBookmarkId(bookmarkName), key);

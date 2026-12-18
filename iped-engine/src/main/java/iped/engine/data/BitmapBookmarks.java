@@ -64,6 +64,7 @@ public class BitmapBookmarks implements IBookmarks {
     HashMap<Integer, RoaringBitmap> bookmarks;
     private TreeMap<Integer, String> bookmarkNames = new TreeMap<Integer, String>();
     private TreeMap<Integer, String> bookmarkComments = new TreeMap<Integer, String>();
+    private Map<Integer, String> bookmarkHighlightedTerms = new TreeMap<Integer, String>();
     private TreeMap<Integer, KeyStroke> bookmarkKeyStrokes = new TreeMap<Integer, KeyStroke>();
     private Set<Integer> reportBookmarks = new TreeSet<Integer>();
     TreeMap<Integer, Color> bookmarkColors = new TreeMap<Integer, Color>();
@@ -261,6 +262,7 @@ public class BitmapBookmarks implements IBookmarks {
         
         bookmarkNames.put(bookmarkId, bookmarkName);
         bookmarkComments.put(bookmarkId, null);
+        bookmarkHighlightedTerms.put(bookmarkId, null);
         bookmarkKeyStrokes.put(bookmarkId, null);
         if (bookmarkColors == null)
             bookmarkColors = new TreeMap<Integer, Color>();
@@ -276,6 +278,7 @@ public class BitmapBookmarks implements IBookmarks {
             return;
         bookmarkNames.remove(bookmark);
         bookmarkComments.remove(bookmark);
+        bookmarkHighlightedTerms.remove(bookmark);
         bookmarkKeyStrokes.remove(bookmark);
         if (bookmarkColors == null)
             bookmarkColors = new TreeMap<Integer, Color>();
@@ -303,11 +306,24 @@ public class BitmapBookmarks implements IBookmarks {
     }
 
     public synchronized void setBookmarkComment(int bookmarkId, String comment) {
-        bookmarkComments.put(bookmarkId, comment);
+        // -1: bookmark not in this case (multicase)
+        if (bookmarkId != -1) {
+            bookmarkComments.put(bookmarkId, comment);
+        }
     }
 
     public String getBookmarkComment(int bookmarkId) {
-        return bookmarkComments.get(bookmarkId);
+        return bookmarkId == -1 ? null : bookmarkComments.get(bookmarkId);
+    }
+
+    public synchronized void setBookmarkHighlightedTerms(int bookmarkId, String terms) {
+        if (bookmarkId != -1) {
+            bookmarkHighlightedTerms.put(bookmarkId, terms);
+        }
+    }
+
+    public String getBookmarkHighlightedTerms(int bookmarkId) {
+        return bookmarkId == -1 ? null : bookmarkHighlightedTerms.get(bookmarkId);
     }
 
     public synchronized void setBookmarkKeyStroke(int bookmarkId, KeyStroke key) {
@@ -476,6 +492,9 @@ public class BitmapBookmarks implements IBookmarks {
             this.typedWords = state.typedWords;
             this.bookmarkNames = state.bookmarkNames;
             this.bookmarkComments = state.bookmarkComments;
+            // null in states saved before bookmark highlighted terms were added
+            this.bookmarkHighlightedTerms = state.bookmarkHighlightedTerms != null ? state.bookmarkHighlightedTerms
+                    : new TreeMap<>();
             this.bookmarkKeyStrokes = state.bookmarkKeyStrokes;
             this.reportBookmarks = state.reportBookmarks;
             this.bookmarkColors = state.bookmarkColors;
@@ -511,6 +530,9 @@ public class BitmapBookmarks implements IBookmarks {
             this.typedWords = state.typedWords;
             this.bookmarkNames = state.bookmarkNames;
             this.bookmarkComments = state.bookmarkComments;
+            // null in states saved before bookmark highlighted terms were added
+            this.bookmarkHighlightedTerms = state.bookmarkHighlightedTerms != null ? state.bookmarkHighlightedTerms
+                    : new TreeMap<>();
             this.bookmarkKeyStrokes = state.bookmarkKeyStrokes;
             this.reportBookmarks = state.reportBookmarks;
             this.bookmarkColors = state.bookmarkColors;

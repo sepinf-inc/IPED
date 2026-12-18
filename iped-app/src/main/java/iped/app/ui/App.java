@@ -67,6 +67,7 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JProgressBar;
 import javax.swing.JScrollPane;
+import javax.swing.JSplitPane;
 import javax.swing.JTabbedPane;
 import javax.swing.JTable;
 import javax.swing.JTree;
@@ -81,6 +82,8 @@ import javax.swing.table.JTableHeader;
 import javax.swing.text.JTextComponent;
 import javax.swing.tree.TreePath;
 
+import org.apache.lucene.search.BooleanClause.Occur;
+import org.apache.lucene.search.BooleanQuery;
 import org.apache.lucene.search.Query;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -126,6 +129,8 @@ import iped.app.ui.ai.AIFiltersTreeCellRenderer;
 import iped.app.ui.ai.AIFiltersTreeListener;
 import iped.app.ui.bookmarks.BookmarkIcon;
 import iped.app.ui.bookmarks.BookmarkTreeCellRenderer;
+import iped.app.ui.bookmarks.BookmarksUserSettings;
+import iped.app.ui.bookmarks.HighlightedTermsPanel;
 import iped.app.ui.columns.ColumnsManager;
 import iped.app.ui.columns.ColumnsManagerUI;
 import iped.app.ui.controls.CSelButton;
@@ -253,6 +258,8 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
     private JScrollPane hitsScroll, subItemScroll, parentItemScroll, duplicatesScroll, referencesScroll, referencedByScroll;
     JScrollPane viewerScroll, resultsScroll, galleryScroll;
     JPanel topPanel;
+    HighlightedTermsPanel highlightedTermsPanel;
+    JSplitPane bookmarksSplitPane;
     ClearFilterButton clearAllFilters;
     boolean verticalLayout = false;
 
@@ -315,6 +322,12 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
 
     private Set<String> highlightTerms = new HashSet<>();
 
+    private Set<String> searchHighlightTerms = new HashSet<>();
+
+    private Query searchHighlightQuery = null;
+
+    private String activeBookmarkHighlightedTerms = null;
+
     private SimilarImagesQueryFilterer similarImagesFilterer;
 
     private DuplicatesFilterer duplicatesFilterer;
@@ -335,16 +348,16 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
         return app;
     }
 
+    public boolean isMultiCase() {
+        return this.isMultiCase;
+    }
+
     public void setLastSelectedDoc(int lastSelectedDoc) {
         this.lastSelectedDoc = lastSelectedDoc;
     }
 
     public int getLastSelectedDoc() {
         return lastSelectedDoc;
-    }
-
-    public void setHighlightTerms(Set<String> terms) {
-        this.highlightTerms = terms;
     }
 
     public Set<String> getHighlightTerms() {
@@ -430,8 +443,61 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
         return this.query;
     }
 
-    public void setQuery(Query query) {
-        this.query = query;
+    /**
+     * Sets the highlight of the last search and adds the highlighted terms of the
+     * active bookmark to it.
+     */
+    public void setSearchHighlight(Set<String> terms, Query query) {
+        this.searchHighlightTerms = terms;
+        this.searchHighlightQuery = query;
+        updateBookmarkHighlight();
+    }
+
+    /**
+     * Adds the highlighted terms of the active bookmark to the highlight of the
+     * last search. The terms are stored as typed and only expanded here, to
+     * highlight, so no search is run.
+     */
+    public void updateBookmarkHighlight() {
+        Set<String> terms = new HashSet<>(searchHighlightTerms);
+        Query highlightQuery = searchHighlightQuery;
+        String bookmarkTerms = activeBookmarkHighlightedTerms;
+        if (bookmarkTerms != null && !bookmarkTerms.isBlank()) {
+            QueryBuilder queryBuilder = new QueryBuilder(appCase);
+            terms.addAll(queryBuilder.getQueryStrings(bookmarkTerms));
+            try {
+                highlightQuery = orQueries(highlightQuery, queryBuilder.getQuery(bookmarkTerms));
+            } catch (ParseException | QueryNodeException e) {
+                LOGGER.warn("Invalid bookmark highlighted terms: " + bookmarkTerms, e);
+            }
+        }
+        this.highlightTerms = terms;
+        this.query = highlightQuery;
+    }
+
+    /**
+     * Reloads the item shown in the viewers, e.g. to apply a new highlight.
+     */
+    public void reloadSelectedItem() {
+        if (lastSelectedDoc >= 0) {
+            new FileProcessor(lastSelectedDoc, false).execute();
+        }
+    }
+
+    /**
+     * @return a query matching any of the two queries, or the non-null one
+     */
+    public static Query orQueries(Query q1, Query q2) {
+        if (q1 == null) {
+            return q2;
+        }
+        if (q2 == null) {
+            return q1;
+        }
+        BooleanQuery.Builder boolQuery = new BooleanQuery.Builder();
+        boolQuery.add(q1, Occur.SHOULD);
+        boolQuery.add(q2, Occur.SHOULD);
+        return boolQuery.build();
     }
 
     public StandardParser getAutoParser() {
@@ -710,6 +776,11 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
         categoriesPanel = new JScrollPane(categoryTree);
         aiFiltersPanel = new JScrollPane(aiFiltersTree);
         bookmarksPanel = new JScrollPane(bookmarksTree);
+        highlightedTermsPanel = new HighlightedTermsPanel();
+        bookmarksSplitPane = new JSplitPane(JSplitPane.VERTICAL_SPLIT, bookmarksPanel, highlightedTermsPanel);
+        bookmarksSplitPane.setBorder(null);
+        bookmarksSplitPane.setResizeWeight(1);
+        highlightedTermsPanel.setTerms(null);
 
         recursiveTreeList = new JCheckBox(Messages.getString("App.RecursiveListing")); //$NON-NLS-1$
         recursiveTreeList.setSelected(true);
@@ -985,7 +1056,7 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
                     evidencePanel);
         }
         bookmarksTabDock = createDockable("bookmarkstab", Messages.getString("BookmarksTreeModel.RootName"), //$NON-NLS-1$ //$NON-NLS-2$
-                bookmarksPanel);
+                bookmarksSplitPane);
 
         tableTabDock = createDockable("tabletab", Messages.getString("App.Table"), resultsScroll); //$NON-NLS-1$ //$NON-NLS-2$
         tableTabDock.addAction(timelineButton);
@@ -1747,6 +1818,20 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
         duplicatesTable.repaint();
         referencesTable.repaint();
         referencedByTable.repaint();
+    }
+
+    /**
+     * Sets the highlighted terms of the only selected bookmark, or null if there
+     * are none, and shows them below the bookmarks tree.
+     */
+    public void setActiveBookmarkHighlightedTerms(String terms) {
+        activeBookmarkHighlightedTerms = terms;
+        updateHighlightedTermsPanel();
+    }
+
+    public void updateHighlightedTermsPanel() {
+        boolean show = BookmarksUserSettings.isShowHighlightedTermsPanel();
+        highlightedTermsPanel.setTerms(show ? activeBookmarkHighlightedTerms : null);
     }
 
     private class SpaceKeyListener extends KeyAdapter {
