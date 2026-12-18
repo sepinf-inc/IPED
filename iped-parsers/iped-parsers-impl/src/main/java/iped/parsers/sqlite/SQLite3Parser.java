@@ -22,6 +22,7 @@ import java.util.Collections;
 import java.util.Properties;
 import java.util.Set;
 
+import org.apache.tika.config.Field;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.mime.MediaType;
@@ -30,6 +31,8 @@ import org.apache.tika.parser.ParseContext;
 import org.sqlite.SQLiteConfig;
 import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
+
+import iped.parsers.jdbc.AbstractDBParser;
 
 /**
  * This is the main class for parsing SQLite3 files. When {@link #parse} is
@@ -53,6 +56,8 @@ public class SQLite3Parser extends AbstractParser {
 
     private final Set<MediaType> SUPPORTED_TYPES;
 
+    private int tableRowsPerItem = AbstractDBParser.DEFAULT_TABLE_ROWS_PER_ITEM;
+
     /**
      * Checks to see if class is available for org.sqlite.JDBC.
      * <p>
@@ -69,6 +74,11 @@ public class SQLite3Parser extends AbstractParser {
         SUPPORTED_TYPES = tmp;
     }
 
+    @Field
+    public void setTableRowsPerItem(int value) {
+        this.tableRowsPerItem = value;
+    }
+
     @Override
     public Set<MediaType> getSupportedTypes(ParseContext context) {
         return SUPPORTED_TYPES;
@@ -78,6 +88,7 @@ public class SQLite3Parser extends AbstractParser {
     public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
         SQLite3DBParser p = new SQLite3DBParser();
+        p.setTableRowsPerItem(tableRowsPerItem);
         p.parse(stream, handler, metadata, context);
     }
 

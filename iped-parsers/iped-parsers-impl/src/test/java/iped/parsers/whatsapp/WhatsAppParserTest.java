@@ -348,4 +348,19 @@ public class WhatsAppParserTest extends AbstractPkgTest {
         assertNull(meta.get(ExtraProperties.COMMUNICATION_IS_EDITED));
         assertNull(meta.get(ExtraProperties.COMMUNICATION_EDIT_DATE));
     }
+
+    @Test
+    public void testPreviousVersionsMetadata() {
+        iped.parsers.whatsapp.Message m = new iped.parsers.whatsapp.Message();
+        m.setEditTimeStamp(new Date(1_700_000_000_000L));
+        m.addPreviousVersion("first text");
+        m.addPreviousVersion("second text");
+        m.addPreviousVersion("first text");
+        Metadata meta = new Metadata();
+
+        WhatsAppParser.addEditMetadata(meta, m);
+
+        org.junit.Assert.assertArrayEquals(new String[] { "first text", "second text" },
+                meta.getValues(ExtraProperties.COMMUNICATION_PREVIOUS_VERSIONS));
+    }
 }
