@@ -39,6 +39,7 @@ import iped.parsers.standard.StandardParser;
 import iped.properties.BasicProps;
 import iped.properties.ExtraProperties;
 import iped.properties.MediaTypes;
+import iped.utils.PhoneUtil;
 import iped.utils.StringUtil;
 
 public class MetadataUtil {
@@ -896,6 +897,19 @@ public class MetadataUtil {
                 }
             }
 
+        }
+    }
+
+    /**
+     * Adds the phone number to the metadata key and, if it is an old (8-digit)
+     * Brazilian mobile number, also adds the form with the ninth digit. The
+     * original number is added first, so metadata.get(key) still returns it.
+     */
+    public static void addPhoneNumber(Metadata metadata, String key, String phone) {
+        metadata.add(key, phone);
+        String withNinthDigit = PhoneUtil.addBrazilianNinthDigit(phone);
+        if (withNinthDigit != null) {
+            metadata.add(key, withNinthDigit);
         }
     }
 }

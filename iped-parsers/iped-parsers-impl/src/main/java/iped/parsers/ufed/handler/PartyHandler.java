@@ -20,6 +20,7 @@ import iped.data.IItemReader;
 import iped.parsers.chat.PartyStringBuilderFactory;
 import iped.parsers.ufed.model.Chat;
 import iped.parsers.ufed.model.Party;
+import iped.parsers.util.MetadataUtil;
 import iped.parsers.whatsapp.WAContact;
 import iped.properties.ExtraProperties;
 import iped.properties.MediaTypes;
@@ -49,12 +50,18 @@ public class PartyHandler extends BaseModelHandler<Party> {
 
         model.getReferencedContact().ifPresentOrElse(ref -> {
             String id = StringUtils.firstNonBlank(model.getIdentifier(), ref.getUserID());
-            String phoneNumber = StringUtils.containsIgnoreCase(source, Chat.SOURCE_WHATSAPP) && StringUtils.endsWith(id, WAContact.waSuffix)
+            boolean isWhatsAppJid = StringUtils.containsIgnoreCase(source, Chat.SOURCE_WHATSAPP) && StringUtils.endsWith(id, WAContact.waSuffix);
+            String phoneNumber = isWhatsAppJid
                     ? "+" + StringUtils.removeEnd(id, WAContact.waSuffix)
                     : ref.getPhoneNumber();
             metadata.add(prefix + CONVERSATION_SUFFIX_ID, id);
             metadata.add(prefix + CONVERSATION_SUFFIX_NAME, StringUtils.firstNonBlank(model.getName(), ref.getName()));
-            metadata.add(prefix + CONVERSATION_SUFFIX_PHONE, phoneNumber);
+            if (isWhatsAppJid) {
+                // only WhatsApp JIDs: other apps bring phone numbers in varied formats
+                MetadataUtil.addPhoneNumber(metadata, prefix + CONVERSATION_SUFFIX_PHONE, phoneNumber);
+            } else {
+                metadata.add(prefix + CONVERSATION_SUFFIX_PHONE, phoneNumber);
+            }
             metadata.add(prefix + CONVERSATION_SUFFIX_USERNAME, ref.getUsername());
         }, () -> {
             metadata.add(prefix + CONVERSATION_SUFFIX_ID, model.getIdentifier());
