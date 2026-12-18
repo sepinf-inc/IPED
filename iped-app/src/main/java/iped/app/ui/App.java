@@ -67,9 +67,9 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JProgressBar;
 import javax.swing.JScrollPane;
+import javax.swing.JSplitPane;
 import javax.swing.JTabbedPane;
 import javax.swing.JTable;
-import javax.swing.JTextField;
 import javax.swing.JTree;
 import javax.swing.KeyStroke;
 import javax.swing.RowSorter.SortKey;
@@ -129,6 +129,7 @@ import iped.app.ui.ai.AIFiltersTreeCellRenderer;
 import iped.app.ui.ai.AIFiltersTreeListener;
 import iped.app.ui.bookmarks.BookmarkIcon;
 import iped.app.ui.bookmarks.BookmarkTreeCellRenderer;
+import iped.app.ui.bookmarks.HighlightedTermsPanel;
 import iped.app.ui.columns.ColumnsManager;
 import iped.app.ui.columns.ColumnsManagerUI;
 import iped.app.ui.controls.CSelButton;
@@ -256,10 +257,8 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
     private JScrollPane hitsScroll, subItemScroll, parentItemScroll, duplicatesScroll, referencesScroll, referencedByScroll;
     JScrollPane viewerScroll, resultsScroll, galleryScroll;
     JPanel topPanel;
-    JPanel searchPanel;
-    JPanel highlightedTermsPanel;
-    JPanel searchAndHighlightedTermsPanel;
-    JTextField highlightedTermsField;
+    HighlightedTermsPanel highlightedTermsPanel;
+    JSplitPane bookmarksSplitPane;
     ClearFilterButton clearAllFilters;
     boolean verticalLayout = false;
 
@@ -297,7 +296,6 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
     final static String FILTER_CHECKED = "[" + Messages.getString("App.Checked") + "]";
     final static String FILTER_CHATS_CHECKED_MESSAGES = "[" + Messages.getString("App.ChatsWithSelectedMessages") + "]";
     public final static String SEARCH_TOOL_TIP = Messages.getString("App.SearchBoxTip"); //$NON-NLS-1$
-    public final static String ACTIVE_BOOKMARK_HIGHLIGHTED_TERMS_PROPERTY = "ActiveBookmarkHighlightedTerms";
 
     static int MAX_HITS = 10000;
 
@@ -326,6 +324,8 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
     private Set<String> searchHighlightTerms = new HashSet<>();
 
     private Query searchHighlightQuery = null;
+
+    private String activeBookmarkHighlightedTerms = null;
 
     private SimilarImagesQueryFilterer similarImagesFilterer;
 
@@ -460,7 +460,7 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
     public void updateBookmarkHighlight() {
         Set<String> terms = new HashSet<>(searchHighlightTerms);
         Query highlightQuery = searchHighlightQuery;
-        String bookmarkTerms = (String) queryComboBox.getClientProperty(ACTIVE_BOOKMARK_HIGHLIGHTED_TERMS_PROPERTY);
+        String bookmarkTerms = activeBookmarkHighlightedTerms;
         if (bookmarkTerms != null && !bookmarkTerms.isBlank()) {
             QueryBuilder queryBuilder = new QueryBuilder(appCase);
             terms.addAll(queryBuilder.getQueryStrings(bookmarkTerms));
@@ -648,38 +648,13 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
         similarFacesFilterPanel = new SimilarFacesFilterPanel();
         similarFacesFilterPanel.setVisible(false);
 
-        // Search panel
-        searchPanel = new JPanel();
-        searchPanel.setLayout(new BoxLayout(searchPanel, BoxLayout.LINE_AXIS));
-        searchPanel.add(new JLabel(tab + Messages.getString("App.SearchLabel")));
-        searchPanel.add(queryComboBox);
-
-        // Bookmark highlighted terms panel
-        highlightedTermsPanel = new JPanel();
-        highlightedTermsPanel.setLayout(new BoxLayout(highlightedTermsPanel, BoxLayout.LINE_AXIS));
-        highlightedTermsPanel.setBorder(BorderFactory.createEmptyBorder(2, 0, 0, 0));
-        highlightedTermsPanel.setVisible(false);
-        highlightedTermsField = new JTextField();
-        highlightedTermsField.setEditable(false);
-        highlightedTermsField.setForeground(Color.GRAY);
-        Border lineBorder = BorderFactory.createLineBorder(alertColor, 2, true);
-        Border paddingBorder = BorderFactory.createEmptyBorder(1, 3, 1, 3);
-        highlightedTermsField.setBorder(BorderFactory.createCompoundBorder(lineBorder, paddingBorder));
-        highlightedTermsPanel.add(new JLabel(tab + Messages.getString("BookmarksManager.HighlightedTerms") + ": "));
-        highlightedTermsPanel.add(highlightedTermsField);
-
-        // Container panel for Search panel and highlighted terms panel, so they share
-        // space equally
-        searchAndHighlightedTermsPanel = new JPanel();
-        searchAndHighlightedTermsPanel.setLayout(new BorderLayout());
-        searchAndHighlightedTermsPanel.add(searchPanel, BorderLayout.CENTER);
-
         topPanel.add(filterComboBox);
         topPanel.add(filterDuplicates);
         topPanel.add(clearAllFilters);
         topPanel.add(similarImageFilterPanel);
         topPanel.add(similarFacesFilterPanel);
-        topPanel.add(searchAndHighlightedTermsPanel);
+        topPanel.add(new JLabel(tab + Messages.getString("App.SearchLabel"))); //$NON-NLS-1$
+        topPanel.add(queryComboBox);
         topPanel.add(optionsButton);
         if (processingManager != null)
             topPanel.add(updateCaseData);
@@ -800,6 +775,11 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
         categoriesPanel = new JScrollPane(categoryTree);
         aiFiltersPanel = new JScrollPane(aiFiltersTree);
         bookmarksPanel = new JScrollPane(bookmarksTree);
+        highlightedTermsPanel = new HighlightedTermsPanel();
+        bookmarksSplitPane = new JSplitPane(JSplitPane.VERTICAL_SPLIT, bookmarksPanel, highlightedTermsPanel);
+        bookmarksSplitPane.setBorder(null);
+        bookmarksSplitPane.setResizeWeight(1);
+        highlightedTermsPanel.setTerms(null);
 
         recursiveTreeList = new JCheckBox(Messages.getString("App.RecursiveListing")); //$NON-NLS-1$
         recursiveTreeList.setSelected(true);
@@ -1075,7 +1055,7 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
                     evidencePanel);
         }
         bookmarksTabDock = createDockable("bookmarkstab", Messages.getString("BookmarksTreeModel.RootName"), //$NON-NLS-1$ //$NON-NLS-2$
-                bookmarksPanel);
+                bookmarksSplitPane);
 
         tableTabDock = createDockable("tabletab", Messages.getString("App.Table"), resultsScroll); //$NON-NLS-1$ //$NON-NLS-2$
         tableTabDock.addAction(timelineButton);
@@ -1839,29 +1819,18 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
         referencedByTable.repaint();
     }
 
-    public void updateHighlightedTermsPanelVisibility(String terms) {
-        // Hide the panel if its mode is 'hidden' or if there are no active bookmark
-        // highlighted terms
-        // Adjust container panel layout accordingly
-        if (BookmarksManager.isHiddenHighlightedTermsMode()) {
-            highlightedTermsField.setText("");
-            highlightedTermsPanel.setVisible(false);
-            searchAndHighlightedTermsPanel.remove(highlightedTermsPanel);
-        } else {
-            if (terms != null && !terms.trim().isEmpty()) {
-                highlightedTermsField.setText(terms);
-                highlightedTermsField.setCaretPosition(0);
-                highlightedTermsPanel.setVisible(true);
-                highlightedTermsPanel.setPreferredSize(new Dimension(searchAndHighlightedTermsPanel.getWidth() / 2, 0));
-                searchAndHighlightedTermsPanel.add(highlightedTermsPanel, BorderLayout.WEST);
-            } else {
-                highlightedTermsField.setText("");
-                highlightedTermsPanel.setVisible(false);
-                searchAndHighlightedTermsPanel.remove(highlightedTermsPanel);
-            }
-        }
-        searchAndHighlightedTermsPanel.revalidate();
-        searchAndHighlightedTermsPanel.repaint();
+    /**
+     * Sets the highlighted terms of the only selected bookmark, or null if there
+     * are none, and shows them below the bookmarks tree.
+     */
+    public void setActiveBookmarkHighlightedTerms(String terms) {
+        activeBookmarkHighlightedTerms = terms;
+        updateHighlightedTermsPanel();
+    }
+
+    public void updateHighlightedTermsPanel() {
+        boolean hidden = BookmarksManager.isHiddenHighlightedTermsMode();
+        highlightedTermsPanel.setTerms(hidden ? null : activeBookmarkHighlightedTerms);
     }
 
     private class SpaceKeyListener extends KeyAdapter {

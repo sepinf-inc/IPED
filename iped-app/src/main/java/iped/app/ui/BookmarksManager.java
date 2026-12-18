@@ -154,14 +154,7 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
 
     public static void setHiddenHighlightedTermsMode(boolean hidden) {
         hiddenHighlightedTermsMode = hidden;
-        // Update highlighted terms panel visibility
-        String activeTerms = (String) App.get().queryComboBox
-                .getClientProperty(App.ACTIVE_BOOKMARK_HIGHLIGHTED_TERMS_PROPERTY);
-        if (hidden) {
-            App.get().updateHighlightedTermsPanelVisibility(null);
-        } else {
-            App.get().updateHighlightedTermsPanelVisibility(activeTerms);
-        }
+        App.get().updateHighlightedTermsPanel();
     }
 
     private BookmarksManager() {
@@ -558,13 +551,7 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
                     && selectedBookmarks.contains(bookmarkName)) {
                 String normalizedTerms = (newTerms != null && !newTerms.isEmpty()) ? newTerms : null;
 
-                // Update the highlighted terms panel
-                if (!BookmarksManager.isHiddenHighlightedTermsMode())
-                    App.get().updateHighlightedTermsPanelVisibility(normalizedTerms);
-
-                // Update the client property with the new terms
-                App.get().queryComboBox.putClientProperty(App.ACTIVE_BOOKMARK_HIGHLIGHTED_TERMS_PROPERTY,
-                        normalizedTerms);
+                App.get().setActiveBookmarkHighlightedTerms(normalizedTerms);
 
                 // Only the highlight changes, no need to search again
                 App.get().updateBookmarkHighlight();
