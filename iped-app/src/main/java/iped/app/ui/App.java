@@ -359,10 +359,6 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
         return lastSelectedDoc;
     }
 
-    public void setHighlightTerms(Set<String> terms) {
-        this.highlightTerms = terms;
-    }
-
     public Set<String> getHighlightTerms() {
         return this.highlightTerms;
     }
@@ -444,10 +440,6 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
 
     public Query getQuery() {
         return this.query;
-    }
-
-    public void setQuery(Query query) {
-        this.query = query;
     }
 
     /**
