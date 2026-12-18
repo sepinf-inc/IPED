@@ -77,6 +77,7 @@ import iped.app.ui.bookmarks.BookmarkColorsUtil;
 import iped.app.ui.bookmarks.BookmarkEditDialog;
 import iped.app.ui.bookmarks.BookmarkListRenderer;
 import iped.app.ui.bookmarks.BookmarksMismatchDialog;
+import iped.app.ui.bookmarks.BookmarksUserSettings;
 import iped.app.ui.utils.JTextFieldLimited;
 import iped.data.IItem;
 import iped.data.IItemId;
@@ -99,8 +100,6 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
     private static BookmarksManager instance = new BookmarksManager();
 
     public static final int maxBookmarkNameLength = 256;
-
-    private static boolean hiddenHighlightedTermsMode = false;
 
     JDialog dialog = new JDialog(App.get());
     JRadioButton highlighted = new JRadioButton();
@@ -148,15 +147,6 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
                 + LocalizedFormat.format(App.get().appCase.getMultiBookmarks().getTotalChecked()) + ")"); //$NON-NLS-1$
     }
 
-    public static boolean isHiddenHighlightedTermsMode() {
-        return hiddenHighlightedTermsMode;
-    }
-
-    public static void setHiddenHighlightedTermsMode(boolean hidden) {
-        hiddenHighlightedTermsMode = hidden;
-        App.get().updateHighlightedTermsPanel();
-    }
-
     private BookmarksManager() {
 
         dialog.setTitle(Messages.getString("BookmarksManager.Title")); //$NON-NLS-1$
@@ -166,7 +156,7 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
         group.add(checked);
         highlighted.setSelected(true);
         duplicates.setSelected(false);
-        showHighlightedTermsCheckbox.setSelected(!hiddenHighlightedTermsMode);
+        showHighlightedTermsCheckbox.setSelected(BookmarksUserSettings.isShowHighlightedTermsPanel());
 
         updateList();
 
@@ -260,7 +250,8 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
         showHighlightedTermsCheckbox.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
-                setHiddenHighlightedTermsMode(!showHighlightedTermsCheckbox.isSelected());
+                BookmarksUserSettings.setShowHighlightedTermsPanel(showHighlightedTermsCheckbox.isSelected());
+                App.get().updateHighlightedTermsPanel();
             }
         });
 

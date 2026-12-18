@@ -129,6 +129,7 @@ import iped.app.ui.ai.AIFiltersTreeCellRenderer;
 import iped.app.ui.ai.AIFiltersTreeListener;
 import iped.app.ui.bookmarks.BookmarkIcon;
 import iped.app.ui.bookmarks.BookmarkTreeCellRenderer;
+import iped.app.ui.bookmarks.BookmarksUserSettings;
 import iped.app.ui.bookmarks.HighlightedTermsPanel;
 import iped.app.ui.columns.ColumnsManager;
 import iped.app.ui.columns.ColumnsManagerUI;
@@ -1829,8 +1830,8 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
     }
 
     public void updateHighlightedTermsPanel() {
-        boolean hidden = BookmarksManager.isHiddenHighlightedTermsMode();
-        highlightedTermsPanel.setTerms(hidden ? null : activeBookmarkHighlightedTerms);
+        boolean show = BookmarksUserSettings.isShowHighlightedTermsPanel();
+        highlightedTermsPanel.setTerms(show ? activeBookmarkHighlightedTerms : null);
     }
 
     private class SpaceKeyListener extends KeyAdapter {
