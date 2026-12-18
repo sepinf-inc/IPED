@@ -77,6 +77,21 @@ public class UnicodeQueryParsingTest {
     }
 
     @Test
+    public void testLocalizedMetadataFields() throws Exception {
+        QueryBuilder builder = new QueryBuilder(null);
+        for (String field : new String[] { "parentId", "image:Height", "image:Exif SubIFD:Date/Time Original",
+                "Message-Subject", "Communication:Date", "common:dc:title", "pdf:docinfo:creator" }) {
+            String label = LocalizedProperties.getLocalizedField(field);
+            assertEquals(field, LocalizedProperties.getNonLocalizedField(label));
+            String escaped = org.apache.lucene.queryparser.classic.QueryParserBase.escape(label).replace(" ", "\\ ");
+            assertEquals(new TermQuery(new Term(field, "sample")), builder.rewriteQuery(parse(escaped + ":sample")));
+        }
+        String event = LocalizedProperties.getLocalizedField("Communication:Date");
+        assertEquals(event.equals("Communication:Date") ? "communication:date" : event,
+                LocalizedProperties.getLocalizedTimeEvent("communication:date"));
+    }
+
+    @Test
     public void testFoldedQuerySyntaxIsReplaced() {
         assertEquals("这是什么 ", QueryBuilder.replaceFoldedQuerySyntax("这是什么？"));
         assertEquals("王明 这是什么", QueryBuilder.replaceFoldedQuerySyntax("王明：这是什么"));

@@ -8,6 +8,10 @@ import java.util.regex.Pattern;
 import javax.swing.JTable;
 import javax.swing.table.DefaultTableCellRenderer;
 
+import iped.localization.LocalizedProperties;
+import iped.viewers.ATextViewer;
+import iped.viewers.util.LuceneSimpleHTMLEncoder;
+
 /** Render text lines without changing their offsets or clipboard contents. */
 public final class BidiLineRenderer extends DefaultTableCellRenderer {
     private static final long serialVersionUID = 1L;
@@ -39,7 +43,18 @@ public final class BidiLineRenderer extends DefaultTableCellRenderer {
         if (separator < 0) {
             return html;
         }
-        return "\u200f\u2068" + html.substring(0, separator) + "\u2069: \u2068" + html.substring(separator + 2) + "\u2069";
+        String key = html.substring(0, separator);
+        String plain = key.replace(ATextViewer.HIGHLIGHT_START_TAG, "").replace(ATextViewer.HIGHLIGHT_END_TAG, "");
+        String field = plain.contains("&") ? LuceneSimpleHTMLEncoder.htmlDecode(plain) : plain;
+        String label = LocalizedProperties.getLocalizedField(field);
+        if (!label.equals(field)) {
+            // A hit on part of the original key has no equivalent character offsets in the translation.
+            key = LuceneSimpleHTMLEncoder.htmlEncode(label);
+            if (plain.length() != separator) {
+                key = ATextViewer.HIGHLIGHT_START_TAG + key + ATextViewer.HIGHLIGHT_END_TAG;
+            }
+        }
+        return "\u200f\u2068" + key + "\u2069: \u2068" + html.substring(separator + 2) + "\u2069";
     }
 
     public static void installForHits(JTable table) {

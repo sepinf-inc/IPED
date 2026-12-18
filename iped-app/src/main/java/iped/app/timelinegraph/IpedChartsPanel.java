@@ -105,6 +105,7 @@ import iped.exception.ParseException;
 import iped.exception.QueryNodeException;
 import iped.properties.BasicProps;
 import iped.localization.LocaleResolver;
+import iped.localization.LocalizedProperties;
 import iped.utils.IconUtil;
 import iped.utils.UiUtil;
 import iped.viewers.api.GUIProvider;
@@ -189,9 +190,9 @@ public class IpedChartsPanel extends JPanel implements ResultSetViewer, TableMod
         toolTipGenerator = new XYToolTipGenerator() {
             @Override
             public String generateToolTip(XYDataset dataset, int series, int item) {
-                String html;
+                String event = dataset.getSeriesKey(series).toString();
 
-                return "<html>" + dataset.getSeriesKey(series) + ":" + dataset.getYValue(series, item) + "</html>";
+                return "<html>" + LocalizedProperties.getLocalizedTimeEvent(event) + ":" + dataset.getYValue(series, item) + "</html>";
             }
         };
     }
@@ -214,7 +215,7 @@ public class IpedChartsPanel extends JPanel implements ResultSetViewer, TableMod
             JLabel result = this;
 
             result.setInheritsPopupMenu(true);
-            result.setText((String) value.getSeriesKey());
+            result.setText(LocalizedProperties.getLocalizedTimeEvent(value.getSeriesKey().toString()));
             Color background;
             Color foreground;
             if (isSelected || cellHasFocus) {

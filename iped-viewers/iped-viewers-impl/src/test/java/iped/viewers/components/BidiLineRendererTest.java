@@ -19,6 +19,7 @@ import javax.swing.table.DefaultTableModel;
 
 import org.junit.Test;
 
+import iped.localization.LocalizedProperties;
 import iped.viewers.ATextViewer;
 
 public class BidiLineRendererTest {
@@ -45,6 +46,20 @@ public class BidiLineRendererTest {
         double colonX = layout.getBlackBoxBounds(text.indexOf(": "), text.indexOf(": ") + 1).getBounds2D().getCenterX();
         double valueX = layout.getBlackBoxBounds(text.indexOf(value), text.indexOf(value) + 1).getBounds2D().getCenterX();
         assertTrue(keyX > colonX && colonX > valueX);
+    }
+
+    @Test
+    public void localizesOnlyMetadataKeysAndKeepsHighlights() {
+        String start = ATextViewer.HIGHLIGHT_START_TAG;
+        String end = ATextViewer.HIGHLIGHT_END_TAG;
+        String key = "image:" + start + "Height" + end;
+        String value = "image:Height: " + start + "12:34" + end + " https://example.org";
+        String label = LocalizedProperties.getLocalizedField("image:Height");
+        String expected = label.equals("image:Height") ? key : start + label + end;
+        assertEquals("\u200f\u2068" + expected + "\u2069: \u2068" + value + "\u2069",
+                BidiLineRenderer.formatMetadata(key + ": " + value));
+        assertEquals("\u200f\u2068" + key + "_unknown\u2069: \u2068" + value + "\u2069",
+                BidiLineRenderer.formatMetadata(key + "_unknown: " + value));
     }
 
     @Test
