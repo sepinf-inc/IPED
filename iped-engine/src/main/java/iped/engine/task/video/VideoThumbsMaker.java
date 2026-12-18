@@ -44,6 +44,8 @@ public class VideoThumbsMaker {
     private static final boolean isWindows = System.getProperty("os.name").toLowerCase().startsWith("windows");
 
     private String mplayer = "mplayer.exe"; //$NON-NLS-1$
+    // Configuration folder passed to MPlayer, if not null
+    private String mplayerHome;
     private static final String ffmpeg = Loader.load(org.bytedeco.ffmpeg.ffmpeg.class);
     private static final String ffprobe = Loader.load(org.bytedeco.ffmpeg.ffprobe.class);
     private Boolean videoThumbsOriginalDimension = false;
@@ -70,20 +72,17 @@ public class VideoThumbsMaker {
         List<String> cmds = new ArrayList<String>(Arrays.asList(new String[] { mplayer }));
 
         ExecResult res = run(cmds.toArray(new String[0]), firstCall ? timeoutFirstCall : timeoutInfo, null);
-        if (res.exitCode != 0) {
+        if (res.exitCode != 0 || res.output == null) {
             return null;
         }
-        String info = res.output;
-        if (info != null) {
-            if (info.indexOf("\n") > 0) { //$NON-NLS-1$
-                info = info.substring(0, info.indexOf("\n")); //$NON-NLS-1$
-            }
-            if (info.indexOf("MPlayer") < 0) { //$NON-NLS-1$
-                return null;
+        // The version is not always the first line: on its first run with a new
+        // configuration folder, MPlayer writes "Creating config file: ..." before it
+        for (String line : res.output.split("\n")) {
+            if (line.startsWith("MPlayer")) {
+                return line;
             }
         }
-
-        return info;
+        return null;
     }
 
     public VideoProcessResult getInfo(File inOrg, File tmp) throws Exception {
@@ -759,6 +758,9 @@ public class VideoThumbsMaker {
         Process process = null;
         try {
             final ProcessBuilder pb = new ProcessBuilder(cmds);
+            if (mplayerHome != null && cmds[0].equals(mplayer)) {
+                pb.environment().put(VideoThumbTask.MPLAYER_HOME_VAR, mplayerHome);
+            }
             if (lineConsumer == null) {
                 pb.redirectErrorStream(true);
             } else {
@@ -833,6 +835,15 @@ public class VideoThumbsMaker {
 
     public String getMPlayer() {
         return mplayer;
+    }
+
+    /**
+     * @param mplayerHome
+     *            the configuration folder to pass to MPlayer, or null to let it use
+     *            its default one.
+     */
+    public void setMPlayerHome(String mplayerHome) {
+        this.mplayerHome = mplayerHome;
     }
 
     public void setNumFramesEquation(String numFramesEquation) {
