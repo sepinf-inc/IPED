@@ -8,8 +8,8 @@ import iped.data.IBookmarks;
 import iped.data.IIPEDSource;
 
 /**
- * Singleton class to check and cache bookmark query mismatches across multiple
- * cases.
+ * Singleton class to check and cache bookmark highlighted terms mismatches
+ * across multiple cases.
  */
 public class BookmarksMismatchChecker {
 
@@ -29,7 +29,7 @@ public class BookmarksMismatchChecker {
         }
     }
 
-    public boolean queryMismatch(String bookmarkName) {
+    public boolean highlightedTermsMismatch(String bookmarkName) {
         if (!App.get().isMultiCase()) {
             return false; // Single case: no mismatch
         }
@@ -38,11 +38,11 @@ public class BookmarksMismatchChecker {
         if (mismatchMap.containsKey(bookmarkName)) {
             return mismatchMap.get(bookmarkName);
         }
-        return mismatchMap.computeIfAbsent(bookmarkName, k -> queryDiffers(k));
+        return mismatchMap.computeIfAbsent(bookmarkName, k -> highlightedTermsDiffer(k));
     }
 
-    private boolean queryDiffers(String bookmarkName) {
-        String firstQuery = null;
+    private boolean highlightedTermsDiffer(String bookmarkName) {
+        String firstTerms = null;
         boolean firstSet = false;
 
         for (IIPEDSource source : App.get().appCase.getAtomicSources()) {
@@ -55,15 +55,15 @@ public class BookmarksMismatchChecker {
             }
 
             if (!firstSet) {
-                firstQuery = bookmarks.getBookmarkQuery(bookmarkId);
+                firstTerms = bookmarks.getBookmarkHighlightedTerms(bookmarkId);
                 firstSet = true;
             } else {
-                if (!Objects.equals(firstQuery, bookmarks.getBookmarkQuery(bookmarkId))) {
-                    return true; // bookmark query differs between cases
+                if (!Objects.equals(firstTerms, bookmarks.getBookmarkHighlightedTerms(bookmarkId))) {
+                    return true; // highlighted terms differ between cases
                 }
             }
         }
 
-        return false; // bookmark query is the same across all cases
+        return false; // highlighted terms are the same across all cases
     }
 }

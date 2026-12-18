@@ -93,9 +93,9 @@ public interface IBookmarks extends Serializable {
 
     String getBookmarkComment(int bookmarkId);
 
-    void setBookmarkQuery(int bookmarkId, String query);
+    void setBookmarkHighlightedTerms(int bookmarkId, String terms);
 
-    String getBookmarkQuery(int bookmarkId);
+    String getBookmarkHighlightedTerms(int bookmarkId);
 
     void setBookmarkColor(int bookmarkId, Color color);
 

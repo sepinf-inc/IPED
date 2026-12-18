@@ -44,7 +44,7 @@ public class BookmarkTreeCellRenderer extends DefaultTreeCellRenderer {
             } else if (!value.equals(BookmarksTreeModel.ROOT)) {
                 Color color = bookmarks.getBookmarkColor(name);
                 Icon baseIcon = BookmarkIcon.getIcon(color == null ? BookmarkStandardColors.defaultColor : color);
-                if (!BookmarksMismatchChecker.get().queryMismatch(name)) {
+                if (!BookmarksMismatchChecker.get().highlightedTermsMismatch(name)) {
                     setIcon(baseIcon);
                 } else {
                     setIcon(new AlertIcon(baseIcon));

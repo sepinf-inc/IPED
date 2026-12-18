@@ -64,7 +64,7 @@ public class BookmarksMismatchDialog extends JDialog {
             int caseId = ipedCase.getSourceId() + 1;
             String casePath = ipedCase.getCaseDir().getAbsolutePath();
             String caseComments = bookmarks.getBookmarkComment(bookmarkId);
-            String caseQuery = bookmarks.getBookmarkQuery(bookmarkId);
+            String caseTerms = bookmarks.getBookmarkHighlightedTerms(bookmarkId);
 
             // Case Panel
             JPanel casePanel = new JPanel(new BorderLayout(5, 5));
@@ -92,20 +92,20 @@ public class BookmarksMismatchDialog extends JDialog {
             JScrollPane commentsScroll = new JScrollPane(commentsArea);
             commentsScroll.setPreferredSize(new Dimension(300, 50));
 
-            // Query TextArea
-            JTextArea queryArea = new JTextArea(caseQuery != null ? caseQuery : "");
-            queryArea.setRows(2);
-            queryArea.setLineWrap(true);
-            queryArea.setWrapStyleWord(true);
-            queryArea.setEditable(false);
-            queryArea.setToolTipText(Messages.getString("BookmarksManager.QueryTooltip"));
-            JScrollPane queryScroll = new JScrollPane(queryArea);
-            queryScroll.setPreferredSize(new Dimension(300, 50));
-            queryArea.setForeground(Color.RED);
+            // Highlighted terms TextArea
+            JTextArea termsArea = new JTextArea(caseTerms != null ? caseTerms : "");
+            termsArea.setRows(2);
+            termsArea.setLineWrap(true);
+            termsArea.setWrapStyleWord(true);
+            termsArea.setEditable(false);
+            termsArea.setToolTipText(Messages.getString("BookmarksManager.HighlightedTerms"));
+            JScrollPane highlightedTermsScroll = new JScrollPane(termsArea);
+            highlightedTermsScroll.setPreferredSize(new Dimension(300, 50));
+            termsArea.setForeground(Color.RED);
 
             casePanel.add(infoPanel, BorderLayout.NORTH);
             casePanel.add(commentsScroll, BorderLayout.CENTER);
-            casePanel.add(queryScroll, BorderLayout.SOUTH);
+            casePanel.add(highlightedTermsScroll, BorderLayout.SOUTH);
             mainList.add(casePanel);
             mainList.add(Box.createVerticalStrut(15));
         }

@@ -78,21 +78,21 @@ public class BookmarksTreeListener implements TreeSelectionListener, TreeExpansi
             }
         }
 
-        // Store bookmark query for the filter to use
+        // Store the bookmark highlighted terms, used only to highlight
         if (selection.size() == 1) {
             Object selected = selection.iterator().next();
             if (selected != BookmarksTreeModel.ROOT && selected != BookmarksTreeModel.NO_BOOKMARKS) {
                 String bookmarkName = selected.toString();
-                String unifiedQuery = getUnifiedBookmarkQuery(bookmarkName);
-                App.get().queryComboBox.putClientProperty(App.ACTIVE_BOOKMARK_QUERY_PROPERTY, unifiedQuery);
-                App.get().updateBookmarkQueryPanelVisibility(unifiedQuery);
+                String unifiedTerms = getUnifiedHighlightedTerms(bookmarkName);
+                App.get().queryComboBox.putClientProperty(App.ACTIVE_BOOKMARK_HIGHLIGHTED_TERMS_PROPERTY, unifiedTerms);
+                App.get().updateHighlightedTermsPanelVisibility(unifiedTerms);
             } else {
-                App.get().queryComboBox.putClientProperty(App.ACTIVE_BOOKMARK_QUERY_PROPERTY, null);
-                App.get().updateBookmarkQueryPanelVisibility(null);
+                App.get().queryComboBox.putClientProperty(App.ACTIVE_BOOKMARK_HIGHLIGHTED_TERMS_PROPERTY, null);
+                App.get().updateHighlightedTermsPanelVisibility(null);
             }
         } else {
-            App.get().queryComboBox.putClientProperty(App.ACTIVE_BOOKMARK_QUERY_PROPERTY, null);
-            App.get().updateBookmarkQueryPanelVisibility(null);
+            App.get().queryComboBox.putClientProperty(App.ACTIVE_BOOKMARK_HIGHLIGHTED_TERMS_PROPERTY, null);
+            App.get().updateHighlightedTermsPanelVisibility(null);
         }
 
         if (!clearing)
@@ -107,16 +107,16 @@ public class BookmarksTreeListener implements TreeSelectionListener, TreeExpansi
     }
 
     /**
-     * Checks if a bookmark has the same query across all cases in multicase mode.
-     * Returns the query if they're all identical, or null if they differ or don't
-     * exist.
+     * Checks if a bookmark has the same highlighted terms across all cases in
+     * multicase mode. Returns the terms if they're all identical, or null if they
+     * differ or don't exist.
      */
-    private String getUnifiedBookmarkQuery(String bookmarkName) {
+    private String getUnifiedHighlightedTerms(String bookmarkName) {
         IMultiBookmarks mm = App.get().appCase.getMultiBookmarks();
 
         if (!App.get().isMultiCase()) {
-            // Single case - just return the query
-            return mm.getBookmarkQuery(bookmarkName);
+            // Single case - just return the terms
+            return mm.getBookmarkHighlightedTerms(bookmarkName);
         }
 
         // Multicase
@@ -124,8 +124,8 @@ public class BookmarksTreeListener implements TreeSelectionListener, TreeExpansi
             return null;
         }
 
-        // Check bookmark query for the bookmark in all cases
-        String unifiedQuery = null;
+        // Check the highlighted terms of the bookmark in all cases
+        String unifiedTerms = null;
         boolean foundBookmark = false;
         for (IIPEDSource source : App.get().appCase.getAtomicSources()) {
             IBookmarks bookmarks = source.getBookmarks();
@@ -136,31 +136,31 @@ public class BookmarksTreeListener implements TreeSelectionListener, TreeExpansi
                 continue; // the bookmark does not exist in this case
             }
 
-            String caseQuery = bookmarks.getBookmarkQuery(bookmarkId);
+            String caseTerms = bookmarks.getBookmarkHighlightedTerms(bookmarkId);
 
             // Normalize null/empty to null for comparison
-            String normalizedCaseQuery = (caseQuery != null && !caseQuery.trim().isEmpty()) ? caseQuery.trim() : null;
+            String normalizedCaseTerms = (caseTerms != null && !caseTerms.trim().isEmpty()) ? caseTerms.trim() : null;
 
             if (!foundBookmark) {
                 // First case where the bookmark exists
-                unifiedQuery = normalizedCaseQuery;
+                unifiedTerms = normalizedCaseTerms;
                 foundBookmark = true;
             } else {
-                // Check if this case's query matches the unified query
-                if (unifiedQuery == null && normalizedCaseQuery == null) {
+                // Check if the terms of this case match the unified terms
+                if (unifiedTerms == null && normalizedCaseTerms == null) {
                     // Both null - continue
                     continue;
-                } else if (unifiedQuery == null || normalizedCaseQuery == null) {
-                    // One is null, the other isn't - queries differ
+                } else if (unifiedTerms == null || normalizedCaseTerms == null) {
+                    // One is null, the other isn't - terms differ
                     return null;
-                } else if (!unifiedQuery.equals(normalizedCaseQuery)) {
-                    // Queries differ between cases
+                } else if (!unifiedTerms.equals(normalizedCaseTerms)) {
+                    // Terms differ between cases
                     return null;
                 }
             }
         }
 
-        return unifiedQuery;
+        return unifiedTerms;
     }
 
     public void updateModelAndSelection() {

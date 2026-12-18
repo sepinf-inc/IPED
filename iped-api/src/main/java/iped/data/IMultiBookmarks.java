@@ -99,9 +99,9 @@ public interface IMultiBookmarks extends Serializable {
 
     void setBookmarkComment(String texto, String comment);
 
-    void setBookmarkQuery(String bookmarkName, String query);
+    void setBookmarkHighlightedTerms(String bookmarkName, String terms);
 
-    String getBookmarkQuery(String bookmarkName);
+    String getBookmarkHighlightedTerms(String bookmarkName);
 
     Color getBookmarkColor(String bookmarkName);
 
