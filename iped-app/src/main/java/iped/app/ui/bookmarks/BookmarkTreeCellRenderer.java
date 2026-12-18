@@ -49,7 +49,7 @@ public class BookmarkTreeCellRenderer extends DefaultTreeCellRenderer {
                 } else {
                     setIcon(new AlertIcon(baseIcon));
                     setToolTipText(Messages.getString("BookmarksManager.MismatchTooltip"));
-                }                
+                }
 
                 int count = bookmarks.getBookmarkCount(name);
                 if (count > 0) {

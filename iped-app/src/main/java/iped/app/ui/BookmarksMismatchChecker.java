@@ -8,7 +8,8 @@ import iped.data.IBookmarks;
 import iped.data.IIPEDSource;
 
 /**
- * Singleton class to check and cache bookmark query mismatches across multiple cases.
+ * Singleton class to check and cache bookmark query mismatches across multiple
+ * cases.
  */
 public class BookmarksMismatchChecker {
 
@@ -23,8 +24,7 @@ public class BookmarksMismatchChecker {
     public void setMismatch(String bookmarkName, Boolean isMismatch) {
         if (isMismatch == null) {
             mismatchMap.remove(bookmarkName);
-        }
-        else {
+        } else {
             mismatchMap.put(bookmarkName, isMismatch.booleanValue());
         }
     }
@@ -44,16 +44,16 @@ public class BookmarksMismatchChecker {
     private boolean queryDiffers(String bookmarkName) {
         String firstQuery = null;
         boolean firstSet = false;
-        
+
         for (IIPEDSource source : App.get().appCase.getAtomicSources()) {
             IBookmarks bookmarks = source.getBookmarks();
 
             // Get the bookmark ID for the bookmark in the case
-            int bookmarkId = bookmarks.getBookmarkId(bookmarkName);            
+            int bookmarkId = bookmarks.getBookmarkId(bookmarkName);
             if (bookmarkId == -1) {
                 continue; // the bookmark doesn't exist in the case
             }
-            
+
             if (!firstSet) {
                 firstQuery = bookmarks.getBookmarkQuery(bookmarkId);
                 firstSet = true;

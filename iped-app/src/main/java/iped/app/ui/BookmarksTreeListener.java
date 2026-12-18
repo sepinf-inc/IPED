@@ -15,13 +15,19 @@ import javax.swing.event.TreeSelectionListener;
 import javax.swing.tree.TreePath;
 
 import org.apache.commons.lang3.ArrayUtils;
+import org.apache.lucene.search.BooleanClause.Occur;
+import org.apache.lucene.search.BooleanQuery;
+import org.apache.lucene.search.Query;
 import org.roaringbitmap.RoaringBitmap;
 
 import iped.data.IBookmarks;
 import iped.data.IIPEDSource;
+import iped.data.IItemId;
 import iped.data.IMultiBookmarks;
 import iped.engine.data.MultiBitmapBookmarks;
+import iped.engine.search.IPEDSearcher;
 import iped.engine.search.MultiSearchResult;
+import iped.engine.search.QueryBuilder;
 import iped.exception.ParseException;
 import iped.exception.QueryNodeException;
 import iped.search.IMultiSearchResult;
@@ -95,7 +101,7 @@ public class BookmarksTreeListener implements TreeSelectionListener, TreeExpansi
             App.get().queryComboBox.putClientProperty(App.ACTIVE_BOOKMARK_QUERY_PROPERTY, null);
             App.get().updateBookmarkQueryPanelVisibility(null);
         }
-        
+
         if (!clearing)
             App.get().appletListener.updateFileListing();
 
@@ -109,7 +115,8 @@ public class BookmarksTreeListener implements TreeSelectionListener, TreeExpansi
 
     /**
      * Checks if a bookmark has the same query across all cases in multicase mode.
-     * Returns the query if they're all identical, or null if they differ or don't exist.
+     * Returns the query if they're all identical, or null if they differ or don't
+     * exist.
      */
     private String getUnifiedBookmarkQuery(String bookmarkName) {
         IMultiBookmarks mm = App.get().appCase.getMultiBookmarks();
@@ -118,7 +125,7 @@ public class BookmarksTreeListener implements TreeSelectionListener, TreeExpansi
             // Single case - just return the query
             return mm.getBookmarkQuery(bookmarkName);
         }
-        
+
         // Multicase
         if (!(mm instanceof MultiBitmapBookmarks)) {
             return null;
@@ -159,7 +166,7 @@ public class BookmarksTreeListener implements TreeSelectionListener, TreeExpansi
                 }
             }
         }
-        
+
         return unifiedQuery;
     }
 
@@ -293,33 +300,35 @@ class BookMarkFilter implements IResultSetFilter, IMutableFilter, IBitmapFilter 
     }
 
     @Override
-    public IMultiSearchResult filterResult(IMultiSearchResult src) throws ParseException, QueryNodeException, IOException {
+    public IMultiSearchResult filterResult(IMultiSearchResult src)
+            throws ParseException, QueryNodeException, IOException {
         IMultiSearchResult bookmarkedItems = App.get().appCase.getMultiBookmarks().filterBookmarks(src, bookmarks);
-        
+
         // Get the global query
-        org.apache.lucene.search.Query globalQuery = App.get().getQuery();
-        
+        Query globalQuery = App.get().getQuery();
+
         // Get the bookmark query if available
-        String bookmarkQueryStr = (String) App.get().queryComboBox.getClientProperty(App.ACTIVE_BOOKMARK_QUERY_PROPERTY);
-        org.apache.lucene.search.Query bookmarkQuery = null;
-        
+        String bookmarkQueryStr = (String) App.get().queryComboBox
+                .getClientProperty(App.ACTIVE_BOOKMARK_QUERY_PROPERTY);
+        Query bookmarkQuery = null;
+
         if (bookmarkQueryStr != null && !bookmarkQueryStr.trim().isEmpty()) {
             try {
-                bookmarkQuery = new iped.engine.search.QueryBuilder(App.get().appCase).getQuery(bookmarkQueryStr);
+                bookmarkQuery = new QueryBuilder(App.get().appCase).getQuery(bookmarkQueryStr);
             } catch (Exception e) {
                 e.printStackTrace();
             }
         }
-        
+
         // Combine queries for search execution
-        org.apache.lucene.search.Query combinedQuery = globalQuery;
-        
+        Query combinedQuery = globalQuery;
+
         if (bookmarkQuery != null) {
             if (globalQuery != null) {
                 // Combine both queries with AND logic
-                org.apache.lucene.search.BooleanQuery.Builder builder = new org.apache.lucene.search.BooleanQuery.Builder();
-                builder.add(globalQuery, org.apache.lucene.search.BooleanClause.Occur.MUST);
-                builder.add(bookmarkQuery, org.apache.lucene.search.BooleanClause.Occur.MUST);
+                BooleanQuery.Builder builder = new BooleanQuery.Builder();
+                builder.add(globalQuery, Occur.MUST);
+                builder.add(bookmarkQuery, Occur.MUST);
                 combinedQuery = builder.build();
             } else {
                 combinedQuery = bookmarkQuery;
@@ -331,7 +340,7 @@ class BookMarkFilter implements IResultSetFilter, IMutableFilter, IBitmapFilter 
         }
 
         // Execute the search using the combined query
-        iped.engine.search.IPEDSearcher searcher = new iped.engine.search.IPEDSearcher(App.get().appCase, combinedQuery);
+        IPEDSearcher searcher = new IPEDSearcher(App.get().appCase, combinedQuery);
         IMultiSearchResult queryMatches = (IMultiSearchResult) searcher.search();
 
         // Return the intersection of bookmarked items and search hits
@@ -343,26 +352,24 @@ class BookMarkFilter implements IResultSetFilter, IMutableFilter, IBitmapFilter 
      */
     private IMultiSearchResult intersect(IMultiSearchResult bmkResults, IMultiSearchResult queryResults) {
         // Iterate through the items in query results
-        java.util.Set<iped.data.IItemId> queryIds = new java.util.HashSet<>();
-        for (iped.data.IItemId id : queryResults.getIterator()) {
+        Set<IItemId> queryIds = new HashSet<>();
+        for (IItemId id : queryResults.getIterator()) {
             queryIds.add(id);
         }
 
         // Iterate through the items in bookmark results
-        java.util.List<iped.data.IItemId> finalIds = new java.util.ArrayList<>();
-        java.util.List<Float> finalScores = new java.util.ArrayList<>();
+        List<IItemId> finalIds = new ArrayList<>();
+        List<Float> finalScores = new ArrayList<>();
         for (int i = 0; i < bmkResults.getLength(); i++) {
-            iped.data.IItemId bmkItem = bmkResults.getItem(i);
+            IItemId bmkItem = bmkResults.getItem(i);
             if (queryIds.contains(bmkItem)) {
                 finalIds.add(bmkItem);
                 finalScores.add(bmkResults.getScore(i));
             }
         }
 
-        return new iped.engine.search.MultiSearchResult(
-            finalIds.toArray(new iped.data.IItemId[0]), 
-            ArrayUtils.toPrimitive(finalScores.toArray(new Float[0]))
-        );
+        return new MultiSearchResult(finalIds.toArray(new IItemId[0]),
+                ArrayUtils.toPrimitive(finalScores.toArray(new Float[0])));
     }
 
     public String toString() {

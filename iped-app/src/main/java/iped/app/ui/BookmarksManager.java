@@ -102,13 +102,14 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
     private static boolean hiddenBookmarkQueryMode = false;
 
     JDialog dialog = new JDialog(App.get());
-    JLabel options = new JLabel(Messages.getString("App.Options") + ":"); //$NON-NLS-1$
-    JLabel dataset = new JLabel(Messages.getString("BookmarksManager.Dataset")); //$NON-NLS-1$
+    JLabel options = new JLabel(Messages.getString("App.Options") + ":");
+    JLabel dataset = new JLabel(Messages.getString("BookmarksManager.Dataset"));
     JRadioButton highlighted = new JRadioButton();
     JRadioButton checked = new JRadioButton();
     ButtonGroup group = new ButtonGroup();
-    JCheckBox duplicates = new JCheckBox(Messages.getString("BookmarksManager.AddDuplicates")); //$NON-NLS-1$
-    JCheckBox showBookmarkQueryModeCheckbox = new JCheckBox(Messages.getString("BookmarksManager.ShowBookmarkQueryPanel")); //$NON-NLS-1$
+    JCheckBox duplicates = new JCheckBox(Messages.getString("BookmarksManager.AddDuplicates"));
+    JCheckBox showBookmarkQueryModeCheckbox = new JCheckBox(
+            Messages.getString("BookmarksManager.ShowBookmarkQueryPanel"));
     JButton butAdd = new JButton(Messages.getString("BookmarksManager.Add")); //$NON-NLS-1$
     JButton butRemove = new JButton(Messages.getString("BookmarksManager.Remove")); //$NON-NLS-1$
     JButton butEdit = new JButton(Messages.getString("BookmarksManager.Edit")); //$NON-NLS-1$
@@ -116,7 +117,7 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
     JTextArea commentsTextArea = new JTextArea();
     JTextArea queryTextArea = new JTextArea();
     JButton butNew = new JButton(Messages.getString("BookmarksManager.New")); //$NON-NLS-1$
-    JButton butUpdate = new JButton(Messages.getString("BookmarksManager.Update")); //$NON-NLS-1$
+    JButton butUpdate = new JButton(Messages.getString("BookmarksManager.Update"));
     JButton butDelete = new JButton(Messages.getString("BookmarksManager.Delete")); //$NON-NLS-1$
     JButton butMismatch = new JButton(Messages.getString("BookmarksManager.Mismatch"));
     DefaultListModel<BookmarkAndKey> listModel = new DefaultListModel<>();
@@ -179,20 +180,19 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
         newBookmark.setLimit(maxBookmarkNameLength);
         newBookmark.setToolTipText(Messages.getString("BookmarksManager.NewBookmark.Tip")); //$NON-NLS-1$
         if (App.get().isMultiCase()) {
-            commentsTextArea.setToolTipText(Messages.getString("BookmarksManager.CommentsTooltip.Multicase")); //$NON-NLS-1$
-            queryTextArea.setToolTipText(Messages.getString("BookmarksManager.QueryTooltip.Multicase")); //$NON-NLS-1$
+            commentsTextArea.setToolTipText(Messages.getString("BookmarksManager.CommentsTooltip.Multicase"));
+            queryTextArea.setToolTipText(Messages.getString("BookmarksManager.QueryTooltip.Multicase"));
+        } else {
+            commentsTextArea.setToolTipText(Messages.getString("BookmarksManager.CommentsTooltip"));
+            queryTextArea.setToolTipText(Messages.getString("BookmarksManager.QueryTooltip"));
         }
-        else {
-            commentsTextArea.setToolTipText(Messages.getString("BookmarksManager.CommentsTooltip")); //$NON-NLS-1$
-            queryTextArea.setToolTipText(Messages.getString("BookmarksManager.QueryTooltip")); //$NON-NLS-1$
-        }
-        butUpdate.setToolTipText(Messages.getString("BookmarksManager.UpdateTooltip")); //$NON-NLS-1$
+        butUpdate.setToolTipText(Messages.getString("BookmarksManager.UpdateTooltip"));
         butNew.setToolTipText(Messages.getString("BookmarksManager.New.Tip")); //$NON-NLS-1$
         butAdd.setToolTipText(Messages.getString("BookmarksManager.Add.Tip")); //$NON-NLS-1$
         butRemove.setToolTipText(Messages.getString("BookmarksManager.Remove.Tip")); //$NON-NLS-1$
         butDelete.setToolTipText(Messages.getString("BookmarksManager.Delete.Tip")); //$NON-NLS-1$
         butEdit.setToolTipText(Messages.getString("BookmarksManager.Edit.Tip")); //$NON-NLS-1$
-        butMismatch.setToolTipText(Messages.getString("BookmarksManager.MismatchButtonTooltip")); //$NON-NLS-1$
+        butMismatch.setToolTipText(Messages.getString("BookmarksManager.MismatchButtonTooltip"));
 
         butMismatch.setForeground(Color.RED);
         butMismatch.setVisible(false);
@@ -481,7 +481,8 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
 
     @Override
     public void actionPerformed(final ActionEvent evt) {
-        if (evt.getSource() == butAdd || evt.getSource() == butRemove || evt.getSource() == butUpdate || evt.getSource() == butEdit || evt.getSource() == butDelete) {
+        if (evt.getSource() == butAdd || evt.getSource() == butRemove || evt.getSource() == butUpdate
+                || evt.getSource() == butEdit || evt.getSource() == butDelete) {
             // Check if there is at least one bookmark selected
             if (list.getSelectedIndex() == -1) {
                 showMessage(Messages.getString("BookmarksManager.AlertNoSelectedBookmarks"));
@@ -506,7 +507,8 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
                 multiBookmarks.newBookmark(name);
                 multiBookmarks.setBookmarkComment(name, comment);
                 multiBookmarks.setBookmarkQuery(name, query);
-                multiBookmarks.setBookmarkColor(name, BookmarkColorsUtil.getInitialColor(multiBookmarks.getUsedColors(), name));
+                multiBookmarks.setBookmarkColor(name,
+                        BookmarkColorsUtil.getInitialColor(multiBookmarks.getUsedColors(), name));
                 BookmarksMismatchChecker.get().setMismatch(name, false);
                 updateList();
             }
@@ -521,12 +523,12 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
         if (evt.getSource() == butUpdate) {
             // Show alert if in multicase mode
             if (App.get().isMultiCase()) {
-                int choice = JOptionPane.showConfirmDialog(dialog, Messages.getString("BookmarksManager.ConfirmUpdate"), 
-                                Messages.getString("BookmarksManager.ConfirmTitle"), JOptionPane.YES_NO_OPTION);
+                int choice = JOptionPane.showConfirmDialog(dialog, Messages.getString("BookmarksManager.ConfirmUpdate"),
+                        Messages.getString("BookmarksManager.ConfirmTitle"), JOptionPane.YES_NO_OPTION);
                 if (choice == JOptionPane.NO_OPTION) {
                     return;
                 }
-            }            
+            }
             int idx = list.getSelectedIndex();
             String bookmarkName = list.getModel().getElementAt(idx).getName();
             String newQuery = queryTextArea.getText().trim();
@@ -542,15 +544,18 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
             butMismatch.getParent().revalidate();
             butMismatch.getParent().repaint();
 
-            // Repaint the list to update the icon (alert icon is removed if there was a mismatch)
+            // Repaint the list to update the icon (alert icon is removed if there was a
+            // mismatch)
             list.repaint();
 
             BookmarksController.get().updateUI();
 
             // Check if the updated bookmark is the only one selected in the bookmark tree
-            // If so, trigger a refresh to update the bookmark query panel and to apply the new query highlighting
+            // If so, trigger a refresh to update the bookmark query panel and to apply the
+            // new query highlighting
             Set<String> selectedBookmarks = App.get().bookmarksListener.getSelectedBookmarkNames();
-            if (App.get().bookmarksTree.getSelectionCount() == 1 && selectedBookmarks.size() == 1 && selectedBookmarks.contains(bookmarkName)) {
+            if (App.get().bookmarksTree.getSelectionCount() == 1 && selectedBookmarks.size() == 1
+                    && selectedBookmarks.contains(bookmarkName)) {
                 String normalizedQuery = (newQuery != null && !newQuery.isEmpty()) ? newQuery : null;
 
                 // Update the bookmark query panel
@@ -559,7 +564,7 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
 
                 // Update the client property with the new query
                 App.get().queryComboBox.putClientProperty(App.ACTIVE_BOOKMARK_QUERY_PROPERTY, normalizedQuery);
-                
+
                 // Trigger file listing update to refresh with new bookmark query
                 App.get().appletListener.updateFileListing();
             }
@@ -578,7 +583,7 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
 
         } else if (evt.getSource() == butDelete) {
             int result = JOptionPane.showConfirmDialog(dialog, Messages.getString("BookmarksManager.ConfirmDelete"), //$NON-NLS-1$
-                    Messages.getString("BookmarksManager.ConfirmTitle"), JOptionPane.YES_NO_OPTION); //$NON-NLS-1$
+                    Messages.getString("BookmarksManager.ConfirmTitle"), JOptionPane.YES_NO_OPTION);
             if (result == JOptionPane.YES_OPTION) {
                 for (int index : list.getSelectedIndices()) {
                     String bookmark = list.getModel().getElementAt(index).getName();
@@ -625,10 +630,11 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
                 BookmarksController.get().updateUI();
                 list.repaint();
             }
-            
+
         } else if (evt.getSource() == butMismatch) {
             String currentName = list.getSelectedValue().getName();
-            BookmarksMismatchDialog mismatchDialog = new BookmarksMismatchDialog(dialog, currentName, App.get().appCase.getAtomicSources());
+            BookmarksMismatchDialog mismatchDialog = new BookmarksMismatchDialog(dialog, currentName,
+                    App.get().appCase.getAtomicSources());
             mismatchDialog.setVisible(true);
         }
     }
@@ -712,7 +718,7 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
         String bookmarkName = list.getModel().getElementAt(idx).getName();
         String comments = App.get().appCase.getMultiBookmarks().getBookmarkComment(bookmarkName);
         String query = App.get().appCase.getMultiBookmarks().getBookmarkQuery(bookmarkName);
-        
+
         newBookmark.setText(bookmarkName);
         commentsTextArea.setText(comments);
         commentsTextArea.setCaretPosition(0);

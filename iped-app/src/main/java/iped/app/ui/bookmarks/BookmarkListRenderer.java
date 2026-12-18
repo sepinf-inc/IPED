@@ -48,7 +48,8 @@ public class BookmarkListRenderer extends JLabel implements ListCellRenderer<Boo
         Color color = App.get().appCase.getMultiBookmarks().getBookmarkColor(bk.getName());
         Icon baseIcon = BookmarkIcon.getIcon(color);
 
-        // Check if there is a query mismatch and wrap with alert icon if that is the case
+        // Check if there is a query mismatch and wrap with alert icon if that is the
+        // case
         if (BookmarksMismatchChecker.get().queryMismatch(bk.getName())) {
             setIcon(new AlertIcon(baseIcon));
         } else {

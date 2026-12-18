@@ -88,18 +88,18 @@ public class UICaseSearchFilterListener implements CaseSearchFilterListener {
         // Build the highlight query
         Query highlightQuery = App.get().metadataPanel.getHighlightQuery();
         Query searchQuery = caseSearcherFilter.getSearcher().getQuery();
-        
+
         // Build the combined highlight query
         BooleanQuery.Builder boolQuery = new BooleanQuery.Builder();
-        
+
         if (highlightQuery != null) {
             boolQuery.add(highlightQuery, Occur.SHOULD);
         }
-        
+
         if (searchQuery != null) {
             boolQuery.add(searchQuery, Occur.SHOULD);
         }
-        
+
         // Add bookmark query to highlight
         if (bookmarkQuery != null && !bookmarkQuery.trim().isEmpty()) {
             try {
@@ -109,7 +109,7 @@ public class UICaseSearchFilterListener implements CaseSearchFilterListener {
                 e.printStackTrace();
             }
         }
-        
+
         highlightQuery = boolQuery.build();
 
         App.get().setQuery(highlightQuery);
