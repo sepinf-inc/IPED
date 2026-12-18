@@ -6,7 +6,6 @@ import java.util.Arrays;
 import java.util.List;
 
 import org.apache.tika.exception.TikaException;
-import org.apache.tika.metadata.Database;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.sax.BodyContentHandler;
@@ -14,6 +13,7 @@ import org.junit.Test;
 import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
 
+import iped.parsers.jdbc.AbstractDBParser;
 import iped.parsers.util.BaseItemSearchContext;
 
 public class SkypeParserTest extends BaseItemSearchContext {
@@ -49,7 +49,7 @@ public class SkypeParserTest extends BaseItemSearchContext {
             assertTrue(hts.contains("2"));
             assertTrue(hts.contains("0"));
 
-            List<String> databaseTableNames = Arrays.asList(metadata.getValues(Database.TABLE_NAME));
+            List<String> databaseTableNames = Arrays.asList(metadata.getValues(AbstractDBParser.TABLE_NAME));
 
             assertEquals(SkypeParser.SKYPE_MIME_V12.toString(), metadata.get(Metadata.CONTENT_TYPE));
             assertTrue(databaseTableNames.contains("metadata"));
@@ -96,7 +96,7 @@ public class SkypeParserTest extends BaseItemSearchContext {
             assertTrue(hts.contains("30"));
             assertTrue(hts.contains("2"));
 
-            List<String> databaseTableNames = Arrays.asList(metadata.getValues(Database.TABLE_NAME));
+            List<String> databaseTableNames = Arrays.asList(metadata.getValues(AbstractDBParser.TABLE_NAME));
 
             assertEquals(SkypeParser.SKYPE_MIME.toString(), metadata.get(Metadata.CONTENT_TYPE));
             assertTrue(databaseTableNames.contains("Videos"));
