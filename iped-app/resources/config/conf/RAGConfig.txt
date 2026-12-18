@@ -140,7 +140,8 @@ debugMode = false
 # check the service terms: free tiers (e.g. Google AI Studio free keys) may use the data sent to them.
 llmProvider = local
 
-# Ollama: qwen3:8b, qwen3:4b, gemma3:4b, llama3.1:8b
+# Ollama: qwen3:8b, gemma4:12b (a little more accurate and slower, about 10 GB of GPU memory),
+# qwen3:4b, gemma3:4b, llama3.1:8b. Pull the model first, e.g. "ollama pull gemma4:12b".
 # Other providers: a model name of the service, e.g. gpt-4o-mini, gemini-2.5-flash, claude-sonnet-4-6
 llmModel = qwen3:8b
 
@@ -160,6 +161,7 @@ llmApiKey =
 # It must fit in the GPU memory, otherwise Ollama moves part of the model to the CPU and answers get
 # much slower. Measured with 8B models (qwen3:8b):
 # - 16 GB (RTX A4000, 4060 Ti 16GB, 4080): 12288 (about 12.2 GB); 16384 needs about 25 GB.
+#   gemma4:12b uses about 9.8 GB with 12288.
 # - 8 GB (RTX 3060, 4060): 9216 with 4B models.
 # - 6 GB (RTX 2060, 3050): 4096 with 4B models, chunkSize = 3000 and maxRetrievedChunks = 4.
 # - 24 GB (RTX 3090, 4090): 16384, with up to 10 fragments.
