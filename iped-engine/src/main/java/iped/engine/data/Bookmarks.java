@@ -328,19 +328,24 @@ public class Bookmarks implements IBookmarks {
     }
 
     public synchronized void setBookmarkComment(int bookmarkId, String comment) {
-        bookmarkComments.put(bookmarkId, comment);
+        // -1: bookmark not in this case (multicase)
+        if (bookmarkId != -1) {
+            bookmarkComments.put(bookmarkId, comment);
+        }
     }
 
     public String getBookmarkComment(int bookmarkId) {
-        return bookmarkComments.get(bookmarkId);
+        return bookmarkId == -1 ? null : bookmarkComments.get(bookmarkId);
     }
 
-    public void setBookmarkHighlightedTerms(int bookmarkId, String terms) {
-        bookmarkHighlightedTerms.put(bookmarkId, terms);
+    public synchronized void setBookmarkHighlightedTerms(int bookmarkId, String terms) {
+        if (bookmarkId != -1) {
+            bookmarkHighlightedTerms.put(bookmarkId, terms);
+        }
     }
 
     public String getBookmarkHighlightedTerms(int bookmarkId) {
-        return bookmarkHighlightedTerms.get(bookmarkId);
+        return bookmarkId == -1 ? null : bookmarkHighlightedTerms.get(bookmarkId);
     }
 
     public synchronized void setBookmarkColor(int bookmarkId, Color color) {
