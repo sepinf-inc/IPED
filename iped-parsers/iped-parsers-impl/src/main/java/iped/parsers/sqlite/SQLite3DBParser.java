@@ -54,6 +54,7 @@ import iped.utils.IOUtil;
 public class SQLite3DBParser extends AbstractDBParser {
 
     protected static final String SQLITE_CLASS_NAME = "org.sqlite.JDBC"; //$NON-NLS-1$
+    private boolean isApple;
 
     /**
      *
@@ -115,6 +116,8 @@ public class SQLite3DBParser extends AbstractDBParser {
                     }
                 }
             };
+
+            isApple = AppleORMUtils.isAppleORMMetadata(connection);
 
         } catch (SQLException e) {
             throw new IOException(e.getMessage());
@@ -232,7 +235,7 @@ public class SQLite3DBParser extends AbstractDBParser {
 
     @Override
     public JDBCTableReader getTableReader(Connection connection, String tableName, ParseContext context) {
-        return new SQLite3TableReader(connection, tableName, context);
+        return new SQLite3TableReader(connection, tableName, context, this);
     }
 
     public static boolean checkIfColumnExists(Connection connection, String table, String column) throws SQLException  {
@@ -279,4 +282,9 @@ public class SQLite3DBParser extends AbstractDBParser {
         }
         return result;
     }
+
+    public boolean isAppleORM() {
+        return isApple;
+    }
+
 }
