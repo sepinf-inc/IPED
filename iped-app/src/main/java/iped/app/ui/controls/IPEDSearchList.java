@@ -1,6 +1,8 @@
 package iped.app.ui.controls;
 
 import java.awt.BorderLayout;
+import java.awt.Dimension;
+import java.awt.Insets;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.util.ArrayList;
@@ -187,7 +189,19 @@ public class IPEDSearchList<E> extends JPanel {
             }
         });
 
-        txFilter = new JTextField();
+        txFilter = new JTextField() {
+            @Override
+            public Dimension getPreferredSize() {
+                Dimension size = super.getPreferredSize();
+                // The empty bidi field can report only its border under Nimbus.
+                if (!getComponentOrientation().isLeftToRight()) {
+                    Insets insets = getInsets();
+                    size.height = Math.max(size.height, getFontMetrics(getFont()).getHeight() + insets.top + insets.bottom);
+                }
+                return size;
+            }
+        };
+        UiUtil.applyOrientation(txFilter);
         txFilter.addKeyListener(new KeyAdapter() {
             private IPEDSearchList<E>.FilteredList fl;
 

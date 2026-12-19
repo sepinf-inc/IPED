@@ -2,6 +2,7 @@ package iped.app.ui.controls;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
 
 import java.awt.BorderLayout;
 import java.util.List;
@@ -18,6 +19,23 @@ import iped.app.metadata.ValueCount;
 import iped.utils.UiUtil;
 
 public class IPEDSearchListTest {
+    @Test
+    public void rtlFilterKeepsRoomForTextWhenEmptyAndAfterTyping() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            IPEDSearchList<ValueCount> filter = new IPEDSearchList<>();
+            filter.createGUI(List.of());
+            filter.applyComponentOrientation(java.awt.ComponentOrientation.RIGHT_TO_LEFT);
+            filter.setSize(160, 120);
+            var field = filter.txFilter;
+            for (String value : List.of("", "مستند PDF", "")) {
+                field.setText(value);
+                filter.doLayout();
+                int content = field.getHeight() - field.getInsets().top - field.getInsets().bottom;
+                assertTrue(content >= field.getFontMetrics(field.getFont()).getHeight());
+            }
+        });
+    }
+
     @Test
     public void headerFiltersRenderCountsLikeTheMetadataPanel() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
