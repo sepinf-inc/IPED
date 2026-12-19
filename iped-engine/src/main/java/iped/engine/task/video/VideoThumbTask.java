@@ -55,6 +55,7 @@ import org.slf4j.LoggerFactory;
 
 import iped.configuration.Configurable;
 import iped.data.IItem;
+import iped.engine.cache.ThumbCacheEntry;
 import iped.engine.config.Configuration;
 import iped.engine.config.ConfigurationManager;
 import iped.engine.config.VideoThumbsConfig;
@@ -81,6 +82,8 @@ import iped.utils.ImageUtil;
  * @author Wladimir Leite
  */
 public class VideoThumbTask extends ThumbTask {
+
+    private static final String CACHE_NAME = "VideoThumbCache";
 
     public static final String PREVIEW_EXT = "jpg";
 
@@ -194,6 +197,16 @@ public class VideoThumbTask extends ThumbTask {
     }
 
     /**
+     * Returns the settings that change the created thumbs and frames, to be used
+     * in the keys of caches of results computed from them.
+     */
+    public static String getCacheSettings(VideoThumbsConfig videoConfig) {
+        String settings = videoConfig.getSize() + "/" + videoConfig.getColumns() + "x" + videoConfig.getRows() + "/" + videoConfig.getNumFramesEquation() + "/"
+                + videoConfig.getCompression() + "/" + videoConfig.getGalleryThumbSize() + "/" + videoConfig.getGalleryMinThumbs() + "-" + videoConfig.getGalleryMaxThumbs();
+        return settings.replaceAll("\\s+", "");
+    }
+
+    /**
      * Inicializa a tarefa de processamento de vídeos. Carrega configurações sobre o
      * tamanho/layout a ser gerado e camimnho do MPlayer, que é o programa
      * responsável pela extração de frames.
@@ -208,6 +221,10 @@ public class VideoThumbTask extends ThumbTask {
         tmpFolder = FileUtils.getTempDirectory();
 
         videoConfig = configurationManager.findObject(VideoThumbsConfig.class);
+
+        if (videoConfig.isEnabled()) {
+            initThumbCache(configurationManager, CACHE_NAME, getCacheSettings(videoConfig));
+        }
 
         // Inicialização sincronizada
         synchronized (init) {
@@ -336,6 +353,20 @@ public class VideoThumbTask extends ThumbTask {
         // Check if the task is enabled (after handling the view file, if it is a report)
         if (!taskEnabled) {
             return;
+        }
+
+        // Reuse the result of the same video processed in another case. It is not used
+        // when frames are subitems, because the frames are needed to create them.
+        boolean useCache = !videoConfig.getVideoThumbsSubitems();
+        ThumbCacheEntry cached = useCache ? getCachedThumb(evidence) : null;
+        if (cached != null) {
+            try {
+                applyCachedThumb(evidence, cached);
+                evidence.setExtraAttribute(HAS_THUMB, true);
+                return;
+            } catch (Throwable e) {
+                logger.warn("Error using cached video thumbs of " + evidence, e);
+            }
         }
 
         // TODO: update this results reusage logic to work when frames as subitems is
@@ -487,6 +518,24 @@ public class VideoThumbTask extends ThumbTask {
                 synchronized (processedVideos) {
                     processedVideos.put(evidence.getHash(), r);
                     processedVideos.notifyAll();
+                }
+            }
+
+            // store in the cache the result created now
+            if (useCache && r.isSuccess() && mainTmpFile != null) {
+                try {
+                    ThumbCacheEntry entry = new ThumbCacheEntry();
+                    entry.thumb = evidence.getThumb();
+                    entry.preview = Files.readAllBytes(mainTmpFile);
+                    entry.previewExt = PREVIEW_EXT;
+                    Metadata videoMetadata = new Metadata();
+                    saveMetadata(r, videoMetadata);
+                    for (String name : videoMetadata.names()) {
+                        entry.metadata.put(name, videoMetadata.getValues(name));
+                    }
+                    cacheThumb(evidence, entry);
+                } catch (Exception e) {
+                    logger.warn("Error caching video thumbs of " + evidence, e);
                 }
             }
 

@@ -13,7 +13,7 @@
 #    + 'faceAge:count:<label>' stores the count of faces with the corresponding label
 #    + 'faceAge:maxScore:<label>' stores the highest score for the corresponding label across faces
  '''
-import io, os, time, sys
+import io, os, time, sys, hashlib
 from java.lang import System
 
 # configuration properties
@@ -39,7 +39,11 @@ deviceError = False
 
 # age estimation cache (avoids age estimation of duplicates)
 from java.util.concurrent import ConcurrentHashMap
-cache = ConcurrentHashMap()
+duplicatesCache = ConcurrentHashMap()
+
+# Managed cache, shared by different cases. It is set by the java side because of 'usesCache' in the task class
+cache = None
+modelName = 'open-age-detection'
 
 IPED_GPU_GLOBAL_SEMAPHORE_STRING = 'IPED_GPU_GLOBAL_SEMAPHORE'
 
@@ -66,6 +70,7 @@ class AgeEstimationTask:
 
     enabled = None
     videoSubitems = False
+    usesCache = True
 
     def __init__(self):
         self.itemList = []
@@ -220,7 +225,7 @@ class AgeEstimationTask:
 
         if num_finishes == numThreads:
             # clear age estimation cache
-            cache.clear()
+            duplicatesCache.clear()
 
             # total time to perform age estimation for faces
             age_estimation_time = predictTime / numThreads
@@ -293,7 +298,13 @@ class AgeEstimationTask:
 
                 # skip age estimation for faces within images duplicates if age estimation data exists in cache
                 # retrieve age estimation data from cache
-                age_estimation_data = cache.get(item.getHashValue())
+                key = cacheKey(item)
+                age_estimation_data = duplicatesCache.get(key)
+                if age_estimation_data is None and cache is not None:
+                    # try the managed cache, that keeps results of other cases
+                    age_estimation_data = cache.get(key)
+                    if age_estimation_data is not None:
+                        duplicatesCache.put(key, age_estimation_data)
                 if age_estimation_data is not None:
                     # age estimation data exists in cache
                     # add age estimation scores and labels
@@ -407,6 +418,15 @@ class AgeEstimationTask:
             self.faceItems.clear()
             self.faceImages.clear()
     
+'''
+Cache key of the item. The settings and the face locations that change the results are part of the key, because the cache can be shared by different cases
+'''
+def cacheKey(item):
+    from iped.properties import ExtraProperties
+    faces = str(item.getExtraAttribute(ExtraProperties.FACE_LOCATIONS)) + str((topMargin, bottomMargin, sidesMargin))
+    digest = hashlib.md5(faces.encode('utf-8')).hexdigest()[:16]
+    return '{}/{}/{}:{}'.format(modelName, categorizationThreshold, digest, item.getHash())
+
 '''
 Check if item is supported
 '''
@@ -542,9 +562,12 @@ def processImages(itemList, imageList):
                                    'faceAgeLabels': itemList[i].getExtraAttribute('faceAge:labels'),
                                    'faceAgeLabelsCounts': item_faces_labels_counts,
                                    'faceAgeLabelsScores': item_faces_labels_max_scores_dict }
-            cache.put(itemList[i].getHashValue(), age_estimation_data)
+            key = cacheKey(itemList[i])
+            duplicatesCache.put(key, age_estimation_data)
+            if cache is not None:
+                cache.put(key, age_estimation_data)
             logger.debug("AgeEstimationTask: Cache store for item with hash '" + itemList[i].getHashValue().toString() + 
-                         "': faces_count: " + str(item_faces_count) + "; faces_age_data: " + str(cache.get(itemList[i].getHashValue())))
+                         "': faces_count: " + str(item_faces_count) + "; faces_age_data: " + str(duplicatesCache.get(key)))
             
             # reset counts for faces, count of faces for each label, and highest score for each label across faces
             item_faces_count = 0

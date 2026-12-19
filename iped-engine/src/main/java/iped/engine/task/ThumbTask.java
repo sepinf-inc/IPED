@@ -1,14 +1,23 @@
 package iped.engine.task;
 
+import java.io.ByteArrayInputStream;
 import java.io.File;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.util.Map;
 
+import iped.cache.ICache;
 import iped.data.IItem;
+import iped.engine.cache.CacheProvider;
+import iped.engine.cache.ThumbCacheEntry;
+import iped.engine.config.CacheConfig;
 import iped.engine.config.ConfigurationManager;
 import iped.engine.config.HtmlReportTaskConfig;
+import iped.engine.preview.PreviewRepository;
+import iped.engine.preview.PreviewRepositoryManager;
 import iped.engine.util.Util;
 
 public abstract class ThumbTask extends AbstractTask {
@@ -17,6 +26,12 @@ public abstract class ThumbTask extends AbstractTask {
     public static final String HAS_THUMB = "hasThumb";
 
     public static final String THUMB_EXT = "jpg";
+
+    // Maximum size of the thumbnail plus the preview of an item to be stored in the cache
+    private static final int MAX_CACHED_SIZE = 4 << 20;
+
+    private ICache<ThumbCacheEntry> thumbCache;
+    private String thumbCacheKeyPrefix;
 
     private static final String SELECT_THUMB = "SELECT thumb FROM thumbs WHERE id=?;"; //$NON-NLS-1$
     private static final String INSERT_THUMB = "INSERT INTO thumbs(id, thumb) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET thumb=? WHERE thumb IS NULL;"; //$NON-NLS-1$
@@ -97,6 +112,64 @@ public abstract class ThumbTask extends AbstractTask {
                 }
             } catch (Exception e) {
             }
+        }
+    }
+
+    /**
+     * Enables the cache of thumbnails for this task. The key prefix must identify
+     * the settings that change the created thumbnails.
+     */
+    protected void initThumbCache(ConfigurationManager configurationManager, String cacheName, String keyPrefix) {
+        CacheConfig cacheConfig = configurationManager.findObject(CacheConfig.class);
+        thumbCache = CacheProvider.getInstance(cacheConfig).getCache(cacheName, ThumbCacheEntry.class);
+        thumbCacheKeyPrefix = keyPrefix + ":";
+    }
+
+    protected ThumbCacheEntry getCachedThumb(IItem evidence) {
+        return thumbCache == null ? null : thumbCache.get(thumbCacheKeyPrefix + evidence.getHash());
+    }
+
+    protected void cacheThumb(IItem evidence, ThumbCacheEntry entry) {
+        // very large previews are not cached, they are created again if needed
+        if (thumbCache != null && entry.size() > 0 && entry.size() <= MAX_CACHED_SIZE) {
+            thumbCache.put(thumbCacheKeyPrefix + evidence.getHash(), entry);
+        }
+    }
+
+    /**
+     * Sets and stores in the case the thumbnail, the preview, the extra attributes
+     * and the metadata of a cached result.
+     */
+    protected void applyCachedThumb(IItem evidence, ThumbCacheEntry entry) throws Throwable {
+        if (entry.preview != null) {
+            PreviewRepository previewRepo = PreviewRepositoryManager.get(output);
+            if (!previewRepo.previewExists(evidence)) {
+                previewRepo.storeRawPreview(evidence, new ByteArrayInputStream(entry.preview));
+            }
+            evidence.setHasPreview(true);
+            evidence.setPreviewExt(entry.previewExt);
+        }
+        for (Map.Entry<String, String> attr : entry.extraAttributes.entrySet()) {
+            evidence.setExtraAttribute(attr.getKey(), attr.getValue());
+        }
+        for (Map.Entry<String, String[]> meta : entry.metadata.entrySet()) {
+            evidence.getMetadata().remove(meta.getKey());
+            for (String value : meta.getValue()) {
+                evidence.getMetadata().add(meta.getKey(), value);
+            }
+        }
+        if (entry.thumb != null) {
+            evidence.setThumb(entry.thumb);
+            saveThumb(evidence, getThumbFile(evidence));
+        }
+    }
+
+    /**
+     * Reads the preview stored in the case for the item, to be cached.
+     */
+    protected byte[] readPreview(IItem evidence) throws Exception {
+        try (InputStream is = PreviewRepositoryManager.get(output).readPreview(evidence, false)) {
+            return is.readAllBytes();
         }
     }
 

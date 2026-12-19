@@ -89,6 +89,11 @@ public class GoogleTranscriptTask extends AbstractTranscriptTask {
     }
 
     @Override
+    protected String getModelName() {
+        return transcriptConfig.getGoogleModel();
+    }
+
+    @Override
     protected TextAndScore transcribeAudio(File tmpFile) throws Exception {
         return transcribeWavBreaking(tmpFile, evidence.getPath(), f -> {
             try {

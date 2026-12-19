@@ -2,15 +2,13 @@ package iped.engine.task.transcript;
 
 import java.io.ByteArrayInputStream;
 import java.io.Closeable;
+import java.io.Externalizable;
 import java.io.File;
 import java.io.IOException;
+import java.io.ObjectInput;
+import java.io.ObjectOutput;
 import java.net.NoRouteToHostException;
 import java.nio.file.Files;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -29,13 +27,14 @@ import org.apache.tika.mime.MediaType;
 import org.apache.tika.utils.SystemUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.sqlite.SQLiteConfig;
-import org.sqlite.SQLiteConfig.SynchronousMode;
 
+import iped.cache.ICache;
 import iped.configuration.Configurable;
 import iped.configuration.IConfigurationDirectory;
 import iped.data.IItem;
+import iped.engine.cache.CacheProvider;
 import iped.engine.config.AudioTranscriptConfig;
+import iped.engine.config.CacheConfig;
 import iped.engine.config.Configuration;
 import iped.engine.config.ConfigurationManager;
 import iped.engine.io.TimeoutException;
@@ -52,14 +51,6 @@ public abstract class AbstractTranscriptTask extends AbstractTask {
 
     protected static final MediaType wav = MediaType.audio("vnd.wave");
 
-    private static final String TEXT_STORAGE = "text/transcriptions.db"; //$NON-NLS-1$
-
-    private static final String CREATE_TABLE = "CREATE TABLE IF NOT EXISTS transcriptions(id TEXT PRIMARY KEY, text TEXT, score REAL);"; //$NON-NLS-1$
-
-    private static final String INSERT_DATA = "INSERT INTO transcriptions(id, text, score) VALUES(?,?,?) ON CONFLICT(id) DO NOTHING"; //$NON-NLS-1$
-
-    private static final String SELECT_EXACT = "SELECT text, score FROM transcriptions WHERE id=?;"; //$NON-NLS-1$
-
     protected static final int TIMEOUT_PER_MB = 100;
 
     protected static int MIN_TIMEOUT = 180;
@@ -71,6 +62,12 @@ public abstract class AbstractTranscriptTask extends AbstractTask {
 
     protected AudioTranscriptConfig transcriptConfig;
 
+    // Cache
+    private static final String CACHE_ALIAS = "AudioTranscriptionCache";
+    private ICache<TextAndScore> cache;
+    private String cacheKeyPrefix;
+
+
     // Variables to store some statistics
     private static final AtomicLong wavTime = new AtomicLong();
     private static final AtomicLong transcriptionTime = new AtomicLong();
@@ -80,8 +77,6 @@ public abstract class AbstractTranscriptTask extends AbstractTask {
     private static final AtomicInteger transcriptionFail = new AtomicInteger();
     private static final AtomicLong transcriptionChars = new AtomicLong();
 
-    private Connection conn;
-
     protected IItem evidence;
 
     @Override
@@ -89,9 +84,18 @@ public abstract class AbstractTranscriptTask extends AbstractTask {
         return transcriptConfig.isEnabled();
     }
 
+    /**
+     * Checks if the item already has a transcription result, for example when it
+     * comes from another case to a report. The confidence is also checked because
+     * an empty transcription is not stored in the index, just its confidence.
+     */
+    private static boolean isAlreadyTranscribed(IItem evidence) {
+        return evidence.getMetadata().get(ExtraProperties.TRANSCRIPT_ATTR) != null || evidence.getMetadata().get(ExtraProperties.CONFIDENCE_ATTR) != null;
+    }
+
     protected boolean isToProcess(IItem evidence) {
 
-        if (evidence.getLength() == null || evidence.getLength() == 0 || !evidence.isToAddToCase() || evidence.getMetadata().get(ExtraProperties.TRANSCRIPT_ATTR) != null) {
+        if (evidence.getLength() == null || evidence.getLength() == 0 || !evidence.isToAddToCase() || isAlreadyTranscribed(evidence)) {
             return false;
         }
         if (transcriptConfig.getSkipKnownFiles() && evidence.getExtraAttribute(ExtraProperties.HASHDB_STATUS) != null) {
@@ -108,65 +112,46 @@ public abstract class AbstractTranscriptTask extends AbstractTask {
         return supported;
     }
 
-    private void createConnection() {
-        this.conn = createConnection(output);
-    }
-
-    private Connection createConnection(File output) {
-        File db = new File(output, TEXT_STORAGE);
-        db.getParentFile().mkdirs();
-        try {
-            SQLiteConfig config = new SQLiteConfig();
-            config.setSynchronous(SynchronousMode.OFF);
-            config.setBusyTimeout(3600000);
-            Connection conn = config.createConnection("jdbc:sqlite:" + db.getAbsolutePath());
-
-            try (Statement stmt = conn.createStatement()) {
-                stmt.executeUpdate(CREATE_TABLE);
-            }
-
-            return conn;
-
-        } catch (SQLException e) {
-            throw new RuntimeException(e);
-        }
-    }
-
-    protected static class TextAndScore {
+    public static class TextAndScore implements Externalizable {
         String text;
         double score;
-    }
 
-    private TextAndScore getTextFromDb(String id) throws IOException {
-        TextAndScore result = getTextFromDb(this.conn, id);
-        return result;
-    }
-
-    private TextAndScore getTextFromDb(Connection conn, String id) throws IOException {
-        try (PreparedStatement ps = conn.prepareStatement(SELECT_EXACT)) {
-            ps.setString(1, id);
-            ResultSet rs = ps.executeQuery();
-            if (rs.next()) {
-                TextAndScore result = new TextAndScore();
-                result.text = rs.getString(1);
-                result.score = rs.getDouble(2);
-                return result;
-            }
-        } catch (SQLException e) {
-            throw new IOException(e);
+        public TextAndScore() {
         }
+
+        public TextAndScore(String text, double score) {
+            this.text = text;
+            this.score = score;
+        }
+
+        // writeUTF() is not used because it fails with null and with strings larger than 64KB
+        @Override
+        public void writeExternal(ObjectOutput out) throws IOException {
+            out.writeObject(text);
+            out.writeDouble(score);
+        }
+
+        @Override
+        public void readExternal(ObjectInput in) throws IOException, ClassNotFoundException {
+            text = (String) in.readObject();
+            score = in.readDouble();
+        }
+    }
+
+    /**
+     * Name of the model used by the implementation, if it is known. It is part of
+     * the cache keys, so results of different models are not mixed up when the
+     * cache is shared by different cases or machines.
+     */
+    protected String getModelName() {
         return null;
     }
 
-    private void storeTextInDb(String id, String text, double score) throws IOException {
-        try (PreparedStatement ps = conn.prepareStatement(INSERT_DATA)) {
-            ps.setString(1, id);
-            ps.setString(2, text);
-            ps.setDouble(3, score);
-            ps.executeUpdate();
-        } catch (SQLException e) {
-            throw new IOException(e);
-        }
+    private String buildCacheKeyPrefix() {
+        String impl = getClass().getSimpleName().replace("TranscriptTask", "").replace("TranscriptionTask", "");
+        String model = getModelName();
+        String langs = String.join("+", transcriptConfig.getLanguages());
+        return (impl + "/" + (model != null ? model : "") + "/" + langs).replaceAll("\\s+", "_") + ":";
     }
 
     @Override
@@ -185,12 +170,13 @@ public abstract class AbstractTranscriptTask extends AbstractTask {
         // clear profile config service address in output
         this.transcriptConfig.clearTranscriptionServiceAddress(new File(output, "profile"));
 
-        if (conn == null && transcriptConfig.isEnabled()) {
-            createConnection();
-        }
-
         if (transcriptConfig.isEnabled()) {
             checkDependency(HashTask.class);
+
+            CacheConfig cacheConfig = configurationManager.findObject(CacheConfig.class);
+            CacheProvider cacheProvider = CacheProvider.getInstance(cacheConfig);
+            this.cache = cacheProvider.getCache(CACHE_ALIAS, TextAndScore.class);
+            this.cacheKeyPrefix = buildCacheKeyPrefix();
         }
     }
 
@@ -313,10 +299,6 @@ public abstract class AbstractTranscriptTask extends AbstractTask {
 
     @Override
     public void finish() throws Exception {
-        if (conn != null) {
-            conn.close();
-            conn = null;
-        }
 
         long totWavConversions = wavSuccess.longValue() + wavFail.longValue();
         if (totWavConversions != 0) {
@@ -373,14 +355,12 @@ public abstract class AbstractTranscriptTask extends AbstractTask {
             return;
         }
 
-        if (evidence.getMetadata().get(ExtraProperties.TRANSCRIPT_ATTR) != null && evidence.getMetadata().get(ExtraProperties.CONFIDENCE_ATTR) != null)
-            return;
-        
         String hash = evidence.getHash();
         if (hash == null || hash.isEmpty())
             return;
 
-        TextAndScore prevResult = getTextFromDb(hash);
+        String cacheKey = cacheKeyPrefix + hash;
+        TextAndScore prevResult = cache.get(cacheKey);
         if (prevResult != null) {
             evidence.getMetadata().set(ExtraProperties.CONFIDENCE_ATTR, Double.toString(prevResult.score));
             evidence.getMetadata().set(ExtraProperties.TRANSCRIPT_ATTR, prevResult.text);
@@ -408,7 +388,7 @@ public abstract class AbstractTranscriptTask extends AbstractTask {
             if (result != null) {
                 evidence.getMetadata().set(ExtraProperties.CONFIDENCE_ATTR, Double.toString(result.score));
                 evidence.getMetadata().set(ExtraProperties.TRANSCRIPT_ATTR, result.text);
-                storeTextInDb(evidence.getHash(), result.text, result.score);
+                cache.put(cacheKey, result);
                 transcriptionSuccess.incrementAndGet();
                 if (result.text != null) {
                     transcriptionChars.addAndGet(result.text.length());

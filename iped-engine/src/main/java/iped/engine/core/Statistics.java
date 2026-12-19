@@ -233,6 +233,13 @@ public class Statistics {
         return this.subitensDiscovered.get();
     }
 
+    /**
+     * Hides the user and password of URLs like scheme://user:password@host
+     */
+    static String maskUrlCredentials(String text) {
+        return text.replaceAll("(?<=://)[^/@\\s,}]+@", "***@");
+    }
+
     public void logStatistics(Manager manager) throws Exception {
 
         int processed = getProcessed();
@@ -403,7 +410,7 @@ public class Statistics {
                 continue;
             }
             String configString = config.getConfiguration().toString().replace("\r\n", " ").replace('\r', ' ').replace('\n', ' ');
-            LOGGER.info(config.getClass().getSimpleName() + ": " + configString);
+            LOGGER.info(config.getClass().getSimpleName() + ": " + maskUrlCredentials(configString));
         }
 
         String configString = enabledTasks.getConfiguration().toString();

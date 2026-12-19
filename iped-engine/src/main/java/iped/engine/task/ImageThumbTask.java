@@ -26,6 +26,7 @@ import org.slf4j.LoggerFactory;
 
 import iped.configuration.Configurable;
 import iped.data.IItem;
+import iped.engine.cache.ThumbCacheEntry;
 import iped.engine.config.Configuration;
 import iped.engine.config.ConfigurationManager;
 import iped.engine.config.ImageThumbTaskConfig;
@@ -59,6 +60,9 @@ public class ImageThumbTask extends ThumbTask {
     private static final AtomicBoolean finished = new AtomicBoolean(false);
 
     private static ExecutorService executor = Executors.newCachedThreadPool();
+
+    private static final String CACHE_NAME = "ImageThumbCache";
+    private static final String[] CACHED_ATTRIBUTES = { "thumbException", "externalThumb" };
 
     private ImageThumbTaskConfig imgThumbConfig;
 
@@ -136,6 +140,7 @@ public class ImageThumbTask extends ThumbTask {
 
         if (isEnabled()) {
             checkDependency(HashTask.class);
+            initThumbCache(configurationManager, CACHE_NAME, getThumbSize() + "/" + compression + "/" + imgThumbConfig.isExtractThumb());
         }
     }
 
@@ -262,10 +267,23 @@ public class ImageThumbTask extends ThumbTask {
             return;
         }
 
+        // reuse a thumb created for the same file in another case
+        ThumbCacheEntry cached = getCachedThumb(evidence);
+        if (cached != null) {
+            try {
+                applyCachedThumb(evidence, cached);
+                updateHasThumb(evidence);
+                return;
+            } catch (Throwable e) {
+                logger.warn("Error using cached thumb of " + evidence, e);
+            }
+        }
+
         Future<?> future = executor.submit(new ThumbCreator(evidence, thumbFile));
         try {
             int timeout = TIMEOUT_DELTA + externalImageConverter.getTotalTimeout(evidence.getLength());
             future.get(timeout, TimeUnit.SECONDS);
+            cacheCreatedThumb(evidence);
 
         } catch (TimeoutException e) {
             future.cancel(true);
@@ -274,6 +292,32 @@ public class ImageThumbTask extends ThumbTask {
             logger.warn("Timeout creating thumb: " + evidence); //$NON-NLS-1$
         }
 
+    }
+
+    /**
+     * Stores in the cache the thumb just created, if it was created without errors.
+     */
+    private void cacheCreatedThumb(IItem evidence) {
+        if (evidence.getThumb() == null || evidence.getThumb().length == 0 || evidence.getExtraAttribute(THUMB_TIMEOUT) != null) {
+            return;
+        }
+        try {
+            ThumbCacheEntry entry = new ThumbCacheEntry();
+            entry.thumb = evidence.getThumb();
+            if (evidence.hasPreview()) {
+                entry.preview = readPreview(evidence);
+                entry.previewExt = PREVIEW_EXT;
+            }
+            for (String attr : CACHED_ATTRIBUTES) {
+                Object value = evidence.getExtraAttribute(attr);
+                if (value != null) {
+                    entry.extraAttributes.put(attr, value.toString());
+                }
+            }
+            cacheThumb(evidence, entry);
+        } catch (Exception e) {
+            logger.warn("Error caching thumb of " + evidence, e);
+        }
     }
 
     private class ThumbCreator implements Runnable {

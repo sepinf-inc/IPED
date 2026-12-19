@@ -66,6 +66,9 @@ MOTOR_IA = None
 MODELO_CARREGADO = None
 DEVICE = None
 CACHE = None
+# Managed cache, shared by different cases. It is set by the java side because of 'usesCache' in the task class
+cache = None
+VIDEO_CACHE_SETTINGS = None
 CLASS_NAMES = ['csam', 'porn', 'other']
 NUM_CLASSES = len(CLASS_NAMES)
 IS_IPED_422 = False
@@ -634,6 +637,27 @@ def supported(item):
     )
     return supported
 
+# The model and the settings that change the results are part of the key, because the cache can be shared by different cases
+def cacheKey(item, isVideoOrAnimation):
+    if isVideoOrAnimation:
+        return f"{CSAM_MODELFILE}/video/{VIDEO_CACHE_SETTINGS}:{item.getHash()}"
+    return f"{CSAM_MODELFILE}/image:{item.getHash()}"
+
+# Looks for the scores in the cache of duplicates of this case and then in the managed cache
+def getCachedScores(item, isVideoOrAnimation):
+    scores = CACHE.get(item.getHash())
+    if scores is None and cache is not None:
+        entry = cache.get(cacheKey(item, isVideoOrAnimation))
+        if entry is not None:
+            scores = tuple(entry['scores'])
+            CACHE.put(item.getHash(), scores)
+    return scores
+
+def cacheScores(item, isVideoOrAnimation, scores):
+    CACHE.put(item.getHash(), scores)
+    if cache is not None:
+        cache.put(cacheKey(item, isVideoOrAnimation), {'scores': list(scores)})
+
 def get_scores_from_prediction(scores):
     global CLASS_NAMES
 
@@ -669,6 +693,8 @@ def md5_bytes_para_hex_maiusculo(bytes_data: bytes) -> str:
 Main class
 '''
 class CSAMDetectorTask:
+
+    usesCache = True
     
     # Sets enable variable in class scope
     enabled = None
@@ -694,6 +720,7 @@ class CSAMDetectorTask:
         global tf, keras, torch, nn, timm, transforms, Image, tflite, ort, np, CSAM_IMG_SIZE, ONNX_MODEL_TYPE, CSAM_CREATE_BOOKMARKS, CSAM_SKIP_HASHDB_FILES_PROPERTY
         # --- NEW VIDEO GLOBALS ---
         global CSAM_THRESHOLD, PORN_THRESHOLD, CSAM_MIN_FRAMES, PORN_MIN_FRAMES, CSAM_AMBIGUITY_MAX_HITS_PERCENTAGE, CSAM_PORN_OVERRIDE_RATIO
+        global VIDEO_CACHE_SETTINGS
         
         taskConfig = configuration.getTaskConfigurable(CSAM_CONFIG_FILE)
         
@@ -739,6 +766,11 @@ class CSAMDetectorTask:
         hashConfig = configuration.findObject(HashTaskConfig).isEnabled()
         imageThumbsConfig = configuration.findObject(ImageThumbTaskConfig).isEnabled()
         videoThumbsConfig = configuration.findObject(VideoThumbsConfig).isEnabled()
+
+        # the classification of videos depends on the extracted frames and on the settings below
+        from iped.engine.task.video import VideoThumbTask
+        VIDEO_CACHE_SETTINGS = '/'.join(str(v) for v in (CSAM_THRESHOLD, PORN_THRESHOLD, CSAM_MIN_FRAMES, PORN_MIN_FRAMES, CSAM_AMBIGUITY_MAX_HITS_PERCENTAGE, CSAM_PORN_OVERRIDE_RATIO,
+            VideoThumbTask.getCacheSettings(configuration.findObject(VideoThumbsConfig))))
         
         requiredTasks = (
             hashConfig and
@@ -941,7 +973,7 @@ class CSAMDetectorTask:
             
             
             if item.getHash():                
-                scores = CACHE.get(item.getHash())
+                scores = getCachedScores(item, isVideo or isAnimationImage)
                 if scores is not None:
                     try:
                         if(isImage and not isAnimationImage):
@@ -1041,7 +1073,7 @@ class CSAMDetectorTask:
                         item.setExtraAttribute(AI_CLASSIFICATION_STATUS_ATTR, AI_CLASSIFICATION_SUCCESS)
                         
                         # 8. Updates the cache (Using the correct hierarchical class)
-                        CACHE.put(item.getHash(), (results['csam_score_formatado'], results['porn_score_formatado'], results['other_score_formatado'], class_info['class'], class_info['trigger_frame_index'], hit_perc_formatted, avg_conf_formatted))
+                        cacheScores(item, True, (results['csam_score_formatado'], results['porn_score_formatado'], results['other_score_formatado'], class_info['class'], class_info['trigger_frame_index'], hit_perc_formatted, avg_conf_formatted))
 
         except Exception as e:
             logger.error(f"CSAMDetector: exception processing item {item.getPath()} id {item.getId()}: {e}")
@@ -1269,7 +1301,7 @@ class CSAMDetectorTask:
             item.setExtraAttribute(CSAMDETECTOR_CATEGORY, results['csam_category'])
             item.setExtraAttribute(AI_CLASSIFICATION_STATUS_ATTR, AI_CLASSIFICATION_SUCCESS)
             
-            CACHE.put(item.getHash(), (results['csam_score_formatado'], results['porn_score_formatado'], results['other_score_formatado'], results['csam_category']))  
+            cacheScores(item, False, (results['csam_score_formatado'], results['porn_score_formatado'], results['other_score_formatado'], results['csam_category']))
                     
     def classify_video_with_full_scores(self, frame_predictions):
         """
