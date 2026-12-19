@@ -91,8 +91,9 @@ sub formatValue {
 		return $data;
 	}
 	elsif ($type == 7) {
-		$data =~ s/\0/ | /g;
-		return $data;
+		# in scalar context get_data joins the strings with spaces
+		my @list = $v->get_data();
+		return join(" | ", @list);
 	}
 	# binary and others: hex dump, truncated
 	my $len = length($data);
