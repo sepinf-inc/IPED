@@ -37,15 +37,12 @@ import java.util.TreeSet;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
 
 import org.apache.commons.codec.digest.DigestUtils;
-import org.neo4j.graphdb.Label;
-import org.neo4j.graphdb.RelationshipType;
 
 import iped.engine.util.Util;
 import iped.utils.StringUtil;
@@ -58,6 +55,8 @@ public class GraphFileWriter implements Closeable, Flushable {
     private static final String REL_CSV_PREFIX = "relationships";
     private static final String HEADER_CSV_STR = "_headers_";
     private static final String SUFFIX = "iped";
+    /** Extension added to the files when they are compressed, after the graph is generated. */
+    static final String COMPRESSED_EXT = ".gzip";
     private static final String COLUMN_SEPARATOR = "\",\"";
     private static final String ARG_FILE_NAME = GraphImportRunner.ARGS_FILE_NAME + "-" + SUFFIX + ".txt";
 
@@ -95,7 +94,7 @@ public class GraphFileWriter implements Closeable, Flushable {
 
     private void configureDefaultEntityFields(String defaultEntity) {
         try {
-            CSVWriter writer = getNodeWriter(DynLabel.label(defaultEntity));
+            CSVWriter writer = getNodeWriter(defaultEntity);
             writer.fieldPositions
                     .addAll(Arrays.asList("nodeId", "label", "path", "evidenceId", "name", "categories", "hash"));
 
@@ -123,10 +122,10 @@ public class GraphFileWriter implements Closeable, Flushable {
                     if (frags.length != 3 || file.getName().contains(HEADER_CSV_STR))
                         continue;
                     if (NODE_CSV_PREFIX.equals(frags[0])) {
-                        getNodeWriter(DynLabel.label(frags[1]));
+                        getNodeWriter(frags[1]);
                     }
                     if (REL_CSV_PREFIX.equals(frags[0])) {
-                        getRelationshipWriter(DynRelationshipType.withName(frags[1]));
+                        getRelationshipWriter(frags[1]);
                     }
                 }
             }
@@ -135,7 +134,7 @@ public class GraphFileWriter implements Closeable, Flushable {
         }
     }
 
-    private CSVWriter openNodeWriter(Label... labels) throws IOException {
+    private CSVWriter openNodeWriter(String... labels) throws IOException {
         CSVWriter writer = new CSVWriter(root, NODE_CSV_PREFIX, labels, SUFFIX);
 
         writer.fieldPositions.addAll(Arrays.asList("nodeId", "label"));
@@ -145,8 +144,8 @@ public class GraphFileWriter implements Closeable, Flushable {
         return writer;
     }
 
-    private CSVWriter openRelationshipWriter(RelationshipType type) throws IOException {
-        CSVWriter writer = new CSVWriter(root, REL_CSV_PREFIX, type.name(), SUFFIX);
+    private CSVWriter openRelationshipWriter(String type) throws IOException {
+        CSVWriter writer = new CSVWriter(root, REL_CSV_PREFIX, type, SUFFIX);
 
         writer.fieldPositions.addAll(
                 Arrays.asList("start", "end", "type", GraphTask.RELATIONSHIP_SOURCE, GraphTask.RELATIONSHIP_ID));
@@ -158,16 +157,16 @@ public class GraphFileWriter implements Closeable, Flushable {
         return writer;
     }
 
-    private synchronized CSVWriter getRelationshipWriter(RelationshipType type) throws IOException {
-        CSVWriter out = relationshipWriters.get(type.name());
+    private synchronized CSVWriter getRelationshipWriter(String type) throws IOException {
+        CSVWriter out = relationshipWriters.get(type);
         if (out == null) {
             out = openRelationshipWriter(type);
-            relationshipWriters.put(type.name(), out);
+            relationshipWriters.put(type, out);
         }
         return out;
     }
 
-    private synchronized CSVWriter getNodeWriter(Label... labels) throws IOException {
+    private synchronized CSVWriter getNodeWriter(String... labels) throws IOException {
         String labelsNames = CSVWriter.join(labels);
         CSVWriter out = nodeWriters.get(labelsNames);
         if (out == null) {
@@ -229,12 +228,12 @@ public class GraphFileWriter implements Closeable, Flushable {
     }
 
     public String writeCreateNode(String uniquePropertyName, Object uniquePropertyValue, Map<String, Object> properties,
-            Label label, Label... labels) throws IOException {
+            String label, String... labels) throws IOException {
         String id = uniqueId(label, uniquePropertyName, uniquePropertyValue.toString());
-        List<Label> list = new ArrayList<>(Arrays.asList(labels));
+        List<String> list = new ArrayList<>(Arrays.asList(labels));
         list.add(label);
 
-        String labelsNames = list.stream().map(l -> l.name()).collect(Collectors.joining(";"));
+        String labelsNames = list.stream().map(l -> l).collect(Collectors.joining(";"));
         Map<String, Object> record = new LinkedHashMap<>();
         record.put("nodeId", id);
         record.put("label", labelsNames);
@@ -246,7 +245,7 @@ public class GraphFileWriter implements Closeable, Flushable {
     }
 
     @SuppressWarnings("unchecked")
-    public String writeNode(Label label, String uniquePropertyName, Object uniquePropertyValue,
+    public String writeNode(String label, String uniquePropertyName, Object uniquePropertyValue,
             Map<String, Object> properties) throws IOException {
         String id = uniqueId(label, uniquePropertyName, uniquePropertyValue.toString());
         Object val = properties.get(uniquePropertyName);
@@ -262,25 +261,25 @@ public class GraphFileWriter implements Closeable, Flushable {
         return id;
     }
 
-    public String writeNode(Label label, String uniquePropertyName, Object uniquePropertyValue) throws IOException {
+    public String writeNode(String label, String uniquePropertyName, Object uniquePropertyValue) throws IOException {
         HashMap<String, Object> properties = new HashMap<>();
         return writeNode(label, uniquePropertyName, uniquePropertyValue, properties);
     }
 
-    public void writeRelationship(Label label1, String idProperty1, Object propertyValue1, Label label2,
-            String idProperty2, Object propertyValue2, RelationshipType relationshipType,
+    public void writeRelationship(String label1, String idProperty1, Object propertyValue1, String label2,
+            String idProperty2, Object propertyValue2, String relationshipType,
             Map<String, Object> properties) throws IOException {
         String uniqueId1 = uniqueId(label1, idProperty1, propertyValue1.toString());
         writeRelationship(uniqueId1, label2, idProperty2, propertyValue2, relationshipType, properties);
     }
 
-    public void writeRelationship(String uniqueId1, Label label2, String idProperty2, Object propertyValue2,
-            RelationshipType relationshipType, Map<String, Object> properties) throws IOException {
+    public void writeRelationship(String uniqueId1, String label2, String idProperty2, Object propertyValue2,
+            String relationshipType, Map<String, Object> properties) throws IOException {
         String uniqueId2 = uniqueId(label2, idProperty2, propertyValue2.toString());
         Map<String, Object> record = new LinkedHashMap<>();
         record.put("start", uniqueId1);
         record.put("end", uniqueId2);
-        record.put("type", relationshipType.name());
+        record.put("type", relationshipType);
         record.putAll(properties);
 
         CSVWriter out = getRelationshipWriter(relationshipType);
@@ -296,7 +295,7 @@ public class GraphFileWriter implements Closeable, Flushable {
         return key;
     }
 
-    public void writeNodeReplace(Label label, String propName, Object propValue, String nodeId) throws IOException {
+    public void writeNodeReplace(String label, String propName, Object propValue, String nodeId) throws IOException {
         String uniqueId1 = uniqueId(label, propName, propValue.toString());
         synchronized (replaces) {
             if (!uniqueId1.equals(nodeId)) {
@@ -395,90 +394,21 @@ public class GraphFileWriter implements Closeable, Flushable {
         return deleted;
     }
 
-    // TODO improve to merge duplicate nodes instead of just skip
-    public static void prepareMultiCaseCSVs(File output, List<File> csvParents) throws Exception {
-        AtomicInteger subDir = new AtomicInteger(-1);
-        Set<String> ids = Collections.synchronizedSet(new HashSet<>());
-        ExecutorService executor = Executors.newCachedThreadPool();
-        ArrayList<Future<?>> futures = new ArrayList<>();
-        for (File parent : csvParents) {
-            Runnable r = new Runnable() {
-                public void run() {
-                    int num = subDir.incrementAndGet();
-                    try {
-                        File[] subFiles = parent.listFiles();
-                        if (subFiles == null)
-                            return;
-                        for (File input : subFiles) {
-                            File dest = new File(output, num + File.separator + input.getName().replace(".gzip", ""));
-                            dest.getParentFile().mkdirs();
-                            boolean isDataFile = !input.getName().contains(HEADER_CSV_STR) && input.getName().endsWith(".csv.gzip");
-                            // cases processed by older versions may have lines shorter than the header
-                            int numColumns = 0;
-                            if (isDataFile) {
-                                String dataSuffix = CSVWriter.SEPARATOR + SUFFIX + ".csv.gzip";
-                                String headerName = input.getName().substring(0, input.getName().length() - dataSuffix.length()) + HEADER_CSV_STR + SUFFIX + ".csv.gzip";
-                                numColumns = countHeaderColumns(new File(parent, headerName));
-                            }
-                            if (isDataFile && input.getName().startsWith(NODE_CSV_PREFIX)) {
-                                try (BufferedWriter writer = Files.newBufferedWriter(dest.toPath(), StandardOpenOption.APPEND, StandardOpenOption.CREATE);
-                                        BufferedReader reader = new BufferedReader(new InputStreamReader(new GZIPInputStream(Files.newInputStream(input.toPath())), StandardCharsets.UTF_8))) {
-                                    String line = null;
-                                    while ((line = reader.readLine()) != null) {
-                                        String id = line.substring(0, line.indexOf(','));
-                                        if (ids.add(id)) {
-                                            writer.write(padColumns(line, numColumns));
-                                            writer.write("\r\n");
-                                        }
-                                    }
-                                }
-                            } else if (isDataFile && input.getName().startsWith(REL_CSV_PREFIX)) {
-                                try (BufferedWriter writer = Files.newBufferedWriter(dest.toPath());
-                                        BufferedReader reader = new BufferedReader(new InputStreamReader(new GZIPInputStream(Files.newInputStream(input.toPath())), StandardCharsets.UTF_8))) {
-                                    String line = null;
-                                    while ((line = reader.readLine()) != null) {
-                                        writer.write(padColumns(line, numColumns));
-                                        writer.write("\r\n");
-                                    }
-                                }
-                            } else
-                                try (GZIPInputStream gzis = new GZIPInputStream(Files.newInputStream(input.toPath()))) {
-                                    Files.copy(gzis, dest.toPath(), StandardCopyOption.REPLACE_EXISTING);
-                                }
-                        }
-                        File importArgs = new File(output, num + "/" + ARG_FILE_NAME);
-                        String args = new String(Files.readAllBytes(importArgs.toPath()), StandardCharsets.UTF_8);
-                        args = args.replace("=", "=" + num + "/").replace(",", "," + num + "/");
-                        Files.write(importArgs.toPath(), args.getBytes(StandardCharsets.UTF_8), StandardOpenOption.TRUNCATE_EXISTING);
-
-                    } catch (IOException e) {
-                        throw new RuntimeException(e);
-                    }
-                }
-            };
-            futures.add(executor.submit(r));
-        }
-        for (Future<?> f : futures) {
-            f.get();
-        }
-        executor.shutdown();
-    }
-
-    public void writeCreateRelationship(Label label1, String idProperty1, Object propertyValue1, Label label2,
-            String idProperty2, Object propertyValue2, RelationshipType relationshipType) throws IOException {
+    public void writeCreateRelationship(String label1, String idProperty1, Object propertyValue1, String label2,
+            String idProperty2, Object propertyValue2, String relationshipType) throws IOException {
         writeRelationship(label1, idProperty1, propertyValue1, label2, idProperty2, propertyValue2, relationshipType,
                 Collections.emptyMap());
     }
 
-    public void writeCreateRelationship(String uniqueId1, Label label2, String idProperty2, Object propertyValue2,
-            RelationshipType relationshipType) throws IOException {
+    public void writeCreateRelationship(String uniqueId1, String label2, String idProperty2, Object propertyValue2,
+            String relationshipType) throws IOException {
         writeRelationship(uniqueId1, label2, idProperty2, propertyValue2, relationshipType, Collections.emptyMap());
     }
 
-    private void writeNodeId(String id, Label label, Map<String, Object> properties) throws IOException {
+    private void writeNodeId(String id, String label, Map<String, Object> properties) throws IOException {
         Map<String, Object> record = new LinkedHashMap<>();
         record.put("nodeId", id);
-        record.put("label", label.name());
+        record.put("label", label);
         record.putAll(properties);
 
         CSVWriter out = getNodeWriter(label);
@@ -488,8 +418,8 @@ public class GraphFileWriter implements Closeable, Flushable {
     /**
      * Appends empty values to a CSV line with less columns than its header. Lines
      * are written with the fields known at that moment, so they are shorter than
-     * the final header if a new field shows up later, and the neo4j importer
-     * rejects a shorter line ending with an empty value.
+     * the final header if a new field shows up later. The importer of neo4j, used
+     * by previous versions, rejects a shorter line ending with an empty value.
      */
     static String padColumns(String line, int numColumns) {
         if (line.isEmpty()) {
@@ -511,19 +441,8 @@ public class GraphFileWriter implements Closeable, Flushable {
         return sb.toString();
     }
 
-    private static int countHeaderColumns(File gzipHeaderFile) throws IOException {
-        if (!gzipHeaderFile.exists()) {
-            return 0;
-        }
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(
-                new GZIPInputStream(Files.newInputStream(gzipHeaderFile.toPath())), StandardCharsets.UTF_8))) {
-            String header = reader.readLine();
-            return header == null || header.isEmpty() ? 0 : header.split(",").length;
-        }
-    }
-
-    private static String uniqueId(Label label, String uniquePropertyName, String uniquePropertyValue) {
-        String unique = label.name() + "_" + uniquePropertyName + "_" + uniquePropertyValue;
+    private static String uniqueId(String label, String uniquePropertyName, String uniquePropertyValue) {
+        String unique = label + "_" + uniquePropertyName + "_" + uniquePropertyValue;
         String id = DigestUtils.md5Hex(unique);
         return id;
     }
@@ -646,7 +565,7 @@ public class GraphFileWriter implements Closeable, Flushable {
         private File fieldData;
         private boolean isNodeWriter;
 
-        public CSVWriter(File root, String prefix, Label[] labels, String suffix) throws IOException {
+        public CSVWriter(File root, String prefix, String[] labels, String suffix) throws IOException {
             this(root, prefix, join(labels), suffix);
         }
 
@@ -930,8 +849,8 @@ public class GraphFileWriter implements Closeable, Flushable {
             return output;
         }
 
-        public static String join(Label... labels) {
-            return Arrays.stream(labels).map(l -> l.name().replace(SEPARATOR, "-")).sorted()
+        public static String join(String... labels) {
+            return Arrays.stream(labels).map(l -> l.replace(SEPARATOR, "-")).sorted()
                     .collect(Collectors.joining("-"));
         }
 

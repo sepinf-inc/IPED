@@ -30,10 +30,10 @@ import javax.swing.SwingWorker;
 import javax.swing.WindowConstants;
 import javax.swing.table.AbstractTableModel;
 
-import org.neo4j.graphdb.Node;
 
 import iped.app.ui.App;
 import iped.app.ui.Messages;
+import iped.engine.graph.GraphNode;
 import iped.engine.graph.GraphService;
 import iped.engine.graph.GraphServiceFactoryImpl;
 import iped.engine.graph.NodeQueryListener;
@@ -136,7 +136,7 @@ public class EntitySearchDialog extends JDialog implements KeyListener, MouseLis
         }
 
         @Override
-        public boolean nodeFound(Node node) {
+        public boolean nodeFound(GraphNode node) {
             Set<Entry<String, Object>> entrySet = node.getAllProperties().entrySet();
             for (Entry<String, Object> entry : entrySet) {
                 Object value = entry.getValue();
@@ -145,8 +145,8 @@ public class EntitySearchDialog extends JDialog implements KeyListener, MouseLis
                     String upperCase = value.toString().toUpperCase();
                     boolean contains = upperCase.contains(text.toUpperCase());
                     if (contains) {
-                        Long id = node.getId();
-                        String type = node.getLabels().iterator().next().name();
+                        String id = node.getId();
+                        String type = node.getLabels().iterator().next();
                         String property = entry.getKey();
                         EntitySearchDialog.this.dataModel.addResult(id, type, property, value.toString());
                     }
@@ -180,9 +180,9 @@ public class EntitySearchDialog extends JDialog implements KeyListener, MouseLis
         @Override
         public void actionPerformed(ActionEvent e) {
             int[] rows = EntitySearchDialog.this.table.getSelectedRows();
-            Set<Long> ids = new HashSet<>(rows.length);
+            Set<String> ids = new HashSet<>(rows.length);
             for (int row : rows) {
-                Long id = (Long) EntitySearchDialog.this.table.getValueAt(row, 0);
+                String id = (String) EntitySearchDialog.this.table.getValueAt(row, 0);
                 ids.add(id);
             }
             app.addNodesToGraph(ids);
@@ -236,7 +236,7 @@ public class EntitySearchDialog extends JDialog implements KeyListener, MouseLis
             return headers[column];
         }
 
-        public void addResult(Long id, String type, String property, String value) {
+        public void addResult(String id, String type, String property, String value) {
             this.results.add(new Object[] { id, type, property, value });
         }
 
@@ -278,7 +278,7 @@ public class EntitySearchDialog extends JDialog implements KeyListener, MouseLis
         Point point = e.getPoint();
         int row = table.rowAtPoint(point);
         if (e.getClickCount() == 2 && table.getSelectedRow() != -1 && row != -1) {
-            Long id = (Long) table.getValueAt(row, 0);
+            String id = (String) table.getValueAt(row, 0);
             app.addNodesToGraph(Arrays.asList(id));
             close();
         }

@@ -7,237 +7,277 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import org.neo4j.configuration.GraphDatabaseSettings;
-import org.neo4j.configuration.GraphDatabaseSettings.CypherVersion;
-import org.neo4j.dbms.api.DatabaseManagementService;
-import org.neo4j.dbms.api.DatabaseManagementServiceBuilder;
-import org.neo4j.graphdb.GraphDatabaseService;
-import org.neo4j.graphdb.Label;
-import org.neo4j.graphdb.Node;
-import org.neo4j.graphdb.Path;
-import org.neo4j.graphdb.Relationship;
-import org.neo4j.graphdb.ResourceIterator;
-import org.neo4j.graphdb.Result;
-import org.neo4j.graphdb.Transaction;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.arcadedb.database.Database;
+import com.arcadedb.database.DatabaseFactory;
+import com.arcadedb.database.Document;
+import com.arcadedb.database.RID;
+import com.arcadedb.engine.ComponentFile;
+import com.arcadedb.exception.QueryNotIdempotentException;
+import com.arcadedb.graph.Edge;
+import com.arcadedb.graph.Vertex;
+import com.arcadedb.query.opencypher.Labels;
+import com.arcadedb.query.opencypher.traversal.TraversalPath;
+import com.arcadedb.query.sql.executor.Result;
+import com.arcadedb.query.sql.executor.ResultSet;
+
+/**
+ * Graph queries over an embedded ArcadeDB database, using its openCypher
+ * engine.
+ */
 public class GraphServiceImpl implements GraphService {
 
     private static Logger LOGGER = LoggerFactory.getLogger(GraphServiceImpl.class);
 
-    private DatabaseManagementService managementService;
-    private GraphDatabaseService graphDB;
+    private static final String CYPHER = "opencypher";
+
+    private DatabaseFactory factory;
+    private Database database;
     private boolean started = false;
-    private File dbHome;
+    private File dbDir;
 
-    public void start(File dbHome) {
+    /**
+     * Receives the rows of a query, with the values already converted by
+     * {@link Converter#toIped(Object)}.
+     */
+    private interface RowListener {
+
+        /**
+         * @return false to stop reading the result
+         */
+        boolean rowFound(Map<String, Object> row);
+    }
+
+    @Override
+    public synchronized void start(File dbDir, boolean readOnly) {
         if (!started) {
-            this.dbHome = dbHome;
-            LOGGER.info("Starting neo4j service at " + dbHome.getAbsolutePath());
-
-            managementService = new DatabaseManagementServiceBuilder(dbHome.toPath())
-                    // community edition only opens the default database
-                    .setConfig(GraphDatabaseSettings.initial_default_database, GraphTask.DB_NAME)
-                    // queries are valid Cypher 25, don't follow a future default change
-                    .setConfig(GraphDatabaseSettings.default_language, CypherVersion.Cypher25)
-                    // no usage data sent to neo4j (also excluded from the dependencies)
-                    .setConfig(GraphDatabaseSettings.udc_enabled, false)
-                    .build();
-            graphDB = managementService.database(GraphTask.DB_NAME);
-
+            LOGGER.info("Opening graph database at {}{}", dbDir.getAbsolutePath(), readOnly ? " (read only)" : "");
+            factory = GraphDatabase.getFactory(dbDir);
+            database = factory.open(readOnly ? ComponentFile.MODE.READ_ONLY : ComponentFile.MODE.READ_WRITE);
+            this.dbDir = dbDir;
             started = true;
-
         } else {
-            LOGGER.info("Service already started.");
+            LOGGER.info("Graph database already open.");
         }
     }
 
+    @Override
     public synchronized void stop() {
         if (started) {
-            LOGGER.info("Shutting down neo4j service.");
-            managementService.shutdown();
-            started = false;
+            LOGGER.info("Closing graph database.");
+            try {
+                database.close();
+            } finally {
+                factory.close();
+                started = false;
+            }
         } else {
-            LOGGER.info("Service already stopped.");
+            LOGGER.info("Graph database already closed.");
         }
     }
 
-    public GraphDatabaseService getGraphDb() {
-        return graphDB;
+    Database getDatabase() {
+        return database;
     }
 
     @Override
-    public synchronized File getDbHome() {
-        return dbHome;
+    public synchronized File getDbDir() {
+        return dbDir;
     }
 
-    @Override
-    public List<Long> getMoreConnectedNodes(int maxNodes) {
-        Transaction tx = null;
-        List<Long> ids = new ArrayList<>();
-        try {
-            tx = graphDB.beginTx();
+    /**
+     * Runs a read only query and gives its rows to the listener, as values that
+     * can be used after the query has finished.
+     *
+     * @return the columns of the result, empty if it has no rows
+     */
+    private List<String> query(String query, Map<String, Object> params, RowListener listener) {
+        try (ResultSet result = database.query(CYPHER, query, params)) {
+            return read(result, listener);
+        }
+    }
 
-            Result result = tx.execute(
-                    "MATCH (n) RETURN id(n) as id, COUNT { (n)--() } as degree ORDER BY degree DESC LIMIT " + maxNodes);
-            while (result.hasNext()) {
-                Map<String, Object> map = result.next();
-                Long id = (Long) map.get("id");
-                Long degree = (Long) map.get("degree");
-                if (degree > 0) {
-                    ids.add(id);
+    private List<String> read(ResultSet result, RowListener listener) {
+        List<String> columns = new ArrayList<>();
+        Converter converter = new Converter();
+        boolean proceed = true;
+        while (proceed && result.hasNext()) {
+            Result next = result.next();
+            if (columns.isEmpty()) {
+                columns.addAll(next.getPropertyNames());
+            }
+            Map<String, Object> row = new LinkedHashMap<>();
+            for (String column : next.getPropertyNames()) {
+                row.put(column, converter.toIped((Object) next.getProperty(column)));
+            }
+            proceed = listener.rowFound(row);
+        }
+        return columns;
+    }
+
+    /**
+     * Converts the values of the result of one query to values that can be used
+     * after it has finished. A node is read only once, even if it is returned
+     * many times, like the node shared by the relationships of a neighbourhood.
+     */
+    private static class Converter {
+
+        private final Map<String, GraphNode> nodes = new HashMap<>();
+
+        /**
+         * Converts the nodes, relationships and paths, also inside lists and maps,
+         * to the detached types of IPED. Other values are returned as they are.
+         */
+        Object toIped(Object value) {
+            if (value instanceof Vertex) {
+                return toIped((Vertex) value);
+            }
+            if (value instanceof Edge) {
+                return toIped((Edge) value);
+            }
+            if (value instanceof TraversalPath) {
+                TraversalPath path = (TraversalPath) value;
+                List<GraphNode> pathNodes = new ArrayList<>();
+                for (Vertex vertex : path.getVertices()) {
+                    pathNodes.add(toIped(vertex));
+                }
+                List<GraphRelationship> relationships = new ArrayList<>();
+                for (Edge edge : path.getEdges()) {
+                    relationships.add(toIped(edge));
+                }
+                return new GraphPath(pathNodes, relationships);
+            }
+            if (value instanceof Result) {
+                Result result = (Result) value;
+                if (result.isElement()) {
+                    return toIped(result.toElement());
+                }
+                return toIped(result.toMap());
+            }
+            if (value instanceof Document) {
+                return toIped(((Document) value).propertiesAsMap());
+            }
+            if (value instanceof Map) {
+                Map<Object, Object> map = new LinkedHashMap<>();
+                for (Entry<?, ?> entry : ((Map<?, ?>) value).entrySet()) {
+                    map.put(entry.getKey(), toIped(entry.getValue()));
+                }
+                return map;
+            }
+            if (value instanceof Collection) {
+                List<Object> list = new ArrayList<>();
+                for (Object item : (Collection<?>) value) {
+                    list.add(toIped(item));
+                }
+                return list;
+            }
+            return value;
+        }
+
+        GraphNode toIped(Vertex vertex) {
+            return nodes.computeIfAbsent(vertex.getIdentity().toString(),
+                    id -> new GraphNode(id, Labels.getLabels(vertex), vertex.propertiesAsMap(), getDegree(vertex)));
+        }
+
+        /**
+         * @return the number of relationships of the node, where a relationship from
+         *         the node to itself counts once
+         */
+        private static int getDegree(Vertex vertex) {
+            long degree = vertex.countEdges(Vertex.DIRECTION.BOTH);
+            if (degree > 0) {
+                RID id = vertex.getIdentity();
+                for (RID neighbour : vertex.getConnectedVertexRIDs(Vertex.DIRECTION.OUT)) {
+                    if (id.equals(neighbour)) {
+                        degree--;
+                    }
                 }
             }
-            tx.commit();
-
-        } finally {
-            tx.close();
+            return (int) degree;
         }
+
+        private GraphRelationship toIped(Edge edge) {
+            return new GraphRelationship(edge.getIdentity().toString(), edge.getTypeName(),
+                    toIped(edge.getOutVertex()), toIped(edge.getInVertex()), edge.propertiesAsMap());
+        }
+    }
+
+    @Override
+    public List<String> getMoreConnectedNodes(int maxNodes) {
+        List<String> ids = new ArrayList<>();
+        query("MATCH (n) RETURN elementId(n) as id, COUNT { (n)--() } as degree ORDER BY degree DESC LIMIT "
+                + maxNodes, Collections.emptyMap(), row -> {
+                    if (((Number) row.get("degree")).longValue() > 0) {
+                        ids.add((String) row.get("id"));
+                    }
+                    return true;
+                });
         return ids;
     }
 
     @Override
     public void getEdges(String[] ids, EdgeQueryListener listener) {
-        Transaction tx = null;
-        try {
-            tx = graphDB.beginTx();
-
-            HashMap<String, Object> parameters = new HashMap<>(1);
-            parameters.put("param", ids);
-            Result result = tx.execute("MATCH ()-[r]-() WHERE r.relId IN $param RETURN DISTINCT r as edge",
-                    parameters);
-
-            boolean proceed = true;
-            while (result.hasNext() && proceed) {
-                Relationship edge = (Relationship) result.next().get("edge");
-                proceed = listener.edgeFound(edge);
-            }
-
-            tx.commit();
-        } finally {
-            tx.close();
-        }
+        query("MATCH ()-[r]->() WHERE r.relId IN $param RETURN r as edge",
+                Map.of("param", Arrays.asList(ids)), row -> listener.edgeFound((GraphRelationship) row.get("edge")));
     }
 
     @Override
-    public void getNodes(Collection<Long> ids, NodeQueryListener listener) {
-        Transaction tx = null;
-        try {
-            tx = graphDB.beginTx();
-
-            HashMap<String, Object> parameters = new HashMap<>(1);
-            parameters.put("param", ids);
-            Result result = tx.execute("MATCH (n) WHERE ID(n) IN $param RETURN n", parameters);
-
-            ResourceIterator<Node> resourceIterator = result.columnAs("n");
-            boolean proceed = true;
-            while (resourceIterator.hasNext() && proceed) {
-                Node node = resourceIterator.next();
-                proceed = listener.nodeFound(node);
-            }
-
-            tx.commit();
-        } finally {
-            tx.close();
-        }
+    public void getNodes(Collection<String> ids, NodeQueryListener listener) {
+        query("MATCH (n) WHERE elementId(n) IN $param RETURN n", Map.of("param", new ArrayList<>(ids)),
+                row -> listener.nodeFound((GraphNode) row.get("n")));
     }
 
     @Override
-    public void getNeighboursWithLabels(Collection<String> labels, Long nodeId, NodeEdgeQueryListener listener,
+    public void getNeighboursWithLabels(Collection<String> labels, String nodeId, NodeEdgeQueryListener listener,
             int maxNodes) {
-        Transaction tx = null;
-        try {
-            tx = graphDB.beginTx();
-
-            HashMap<String, Object> parameters = new HashMap<>(1);
-            parameters.put("labels", labels);
-            parameters.put("nodeId", nodeId);
-            Result result = tx.execute(
-                    "MATCH (n)-[r]-(m) WHERE ID(n) = $nodeId AND ANY(l IN LABELS(m) WHERE l IN $labels) RETURN m as node, r as edge",
-                    parameters);
-            if (maxNodes == -1) {
-                emitAllNeighbours(result, listener);
-            } else {
-                emitTopNeighbours(result, listener, maxNodes);
-            }
-
-            tx.commit();
-        } finally {
-            tx.close();
-        }
+        Map<String, Object> parameters = new HashMap<>();
+        parameters.put("labels", new ArrayList<>(labels));
+        parameters.put("nodeId", nodeId);
+        emitNeighbours(
+                "MATCH (n)-[r]-(m) WHERE elementId(n) = $nodeId AND ANY(l IN LABELS(m) WHERE l IN $labels) RETURN m as node, r as edge",
+                parameters, listener, maxNodes);
     }
 
     @Override
-    public void getNeighbours(Long id, NodeEdgeQueryListener listener, int maxNodes) {
-        Transaction tx = null;
-        try {
-            tx = graphDB.beginTx();
-
-            HashMap<String, Object> parameters = new HashMap<>(1);
-            parameters.put("param", id);
-            Result result = tx.execute("MATCH (n)-[r]-(m) WHERE ID(n) = $param RETURN m as node, r as edge",
-                    parameters);
-            if (maxNodes == -1) {
-                emitAllNeighbours(result, listener);
-            } else {
-                emitTopNeighbours(result, listener, maxNodes);
-            }
-
-            tx.commit();
-        } finally {
-            tx.close();
-        }
+    public void getNeighbours(String id, NodeEdgeQueryListener listener, int maxNodes) {
+        emitNeighbours("MATCH (n)-[r]-(m) WHERE elementId(n) = $param RETURN m as node, r as edge",
+                Map.of("param", id), listener, maxNodes);
     }
 
     @Override
-    public void getNeighboursWithRelationships(Collection<String> relationships, Long nodeId,
+    public void getNeighboursWithRelationships(Collection<String> relationships, String nodeId,
             NodeEdgeQueryListener listener, int maxNodes) {
-        Transaction tx = null;
-        try {
-            tx = graphDB.beginTx();
+        String query = "MATCH (n)-[r:$types]-(m) WHERE elementId(n) = $nodeId RETURN m as node, r as edge";
+        query = relationships.isEmpty() ? query.replace(":$types", "")
+                : query.replace("$types", relationships.stream().collect(Collectors.joining("|")));
+        emitNeighbours(query, Map.of("nodeId", nodeId), listener, maxNodes);
+    }
 
-            HashMap<String, Object> parameters = new HashMap<>(1);
-            parameters.put("nodeId", nodeId);
-            String query = "MATCH (n)-[r:$types]-(m) WHERE ID(n) = $nodeId RETURN m as node, r as edge";
-            query = relationships.isEmpty() ? query.replace(":$types", "")
-                    : query.replace("$types", relationships.stream().collect(Collectors.joining("|")));
-            Result result = tx.execute(query, parameters);
-            if (maxNodes == -1) {
-                emitAllNeighbours(result, listener);
-            } else {
-                emitTopNeighbours(result, listener, maxNodes);
-            }
-            tx.commit();
-        } finally {
-            tx.close();
+    private void emitNeighbours(String query, Map<String, Object> parameters, NodeEdgeQueryListener listener,
+            int maxNodes) {
+        if (maxNodes == -1) {
+            query(query, parameters, row -> listener.nodeFound((GraphNode) row.get("node"))
+                    && listener.edgeFound((GraphRelationship) row.get("edge")));
+        } else {
+            emitTopNeighbours(query, parameters, listener, maxNodes);
         }
     }
 
-    private void emitAllNeighbours(Result result, NodeEdgeQueryListener listener) {
-        boolean proceed = true;
-        while (result.hasNext() && proceed) {
-            Map<String, Object> next = result.next();
-            Node node = (Node) next.get("node");
-            proceed = listener.nodeFound(node);
-            Relationship edge = (Relationship) next.get("edge");
-            proceed = proceed && listener.edgeFound(edge);
-        }
-    }
+    private static class NodeRels implements Comparable<NodeRels> {
+        GraphNode node;
+        List<GraphRelationship> rels = new ArrayList<>();
 
-    private class NodeRels implements Comparable<NodeRels> {
-        Node node;
-        List<Relationship> rels;
-
-        private NodeRels(Node node, List<Relationship> rels) {
+        private NodeRels(GraphNode node) {
             this.node = node;
-            this.rels = rels;
         }
 
         @Override
@@ -246,25 +286,24 @@ public class GraphServiceImpl implements GraphService {
         }
     }
 
-    private void emitTopNeighbours(Result result, NodeEdgeQueryListener listener, int top) {
-        HashMap<Long, NodeRels> edgeMap = new HashMap<>();
-        while (result.hasNext()) {
-            Map<String, Object> next = result.next();
-            Node node = (Node) next.get("node");
-            NodeRels nodeRels = edgeMap.get(node.getId());
-            if (nodeRels == null) {
-                nodeRels = new NodeRels(node, new ArrayList<>());
-                edgeMap.put(node.getId(), nodeRels);
-            }
-            Relationship edge = (Relationship) next.get("edge");
-            nodeRels.rels.add(edge);
-        }
+    /**
+     * Emits the neighbours with more relationships to the node.
+     */
+    private void emitTopNeighbours(String query, Map<String, Object> parameters, NodeEdgeQueryListener listener,
+            int top) {
+        Map<String, NodeRels> edgeMap = new LinkedHashMap<>();
+        query(query, parameters, row -> {
+            GraphNode node = (GraphNode) row.get("node");
+            edgeMap.computeIfAbsent(node.getId(), id -> new NodeRels(node)).rels
+                    .add((GraphRelationship) row.get("edge"));
+            return true;
+        });
         List<NodeRels> list = new ArrayList<>(edgeMap.values());
         Collections.sort(list);
         int added = 0;
         for (NodeRels nodeRels : list) {
             listener.nodeFound(nodeRels.node);
-            for (Relationship edge : nodeRels.rels) {
+            for (GraphRelationship edge : nodeRels.rels) {
                 listener.edgeFound(edge);
             }
             if (++added == top)
@@ -273,360 +312,238 @@ public class GraphServiceImpl implements GraphService {
     }
 
     @Override
-    public void getConnections(Set<Long> ids, EdgeQueryListener listener) {
-        Transaction tx = null;
-        try {
-            tx = graphDB.beginTx();
-
-            HashMap<String, Object> parameters = new HashMap<>(1);
-            parameters.put("param", ids);
-
-            Result result = tx.execute(
-                    "MATCH (n)-[r]-(m) WHERE ID(n) IN $param AND ID(m) IN $param RETURN r as edge", parameters);
-            ResourceIterator<Relationship> iterator = result.columnAs("edge");
-            boolean proceed = true;
-            while (iterator.hasNext() && proceed) {
-                Relationship edge = iterator.next();
-                proceed = listener.edgeFound(edge);
-            }
-            tx.commit();
-        } finally {
-            tx.close();
-        }
+    public void getConnections(Set<String> ids, EdgeQueryListener listener) {
+        query("MATCH (n)-[r]-(m) WHERE elementId(n) IN $param AND elementId(m) IN $param RETURN r as edge",
+                Map.of("param", new ArrayList<>(ids)),
+                row -> listener.edgeFound((GraphRelationship) row.get("edge")));
     }
 
     @Override
-    public void getPaths(Long source, Long target, int maxDistance, PathQueryListener listener) {
-        Transaction tx = null;
-        try {
-            tx = graphDB.beginTx();
-
-            HashMap<String, Object> parameters = new HashMap<>(1);
-            parameters.put("source", source);
-            parameters.put("target", target);
-
-            StringBuilder queryBuilder = new StringBuilder("MATCH p = allShortestPaths((n1)-[*1..").append(maxDistance)
-                    .append("]-(n2))");
-            queryBuilder.append(" WHERE ID(n1) = $source");
-            queryBuilder.append(" AND ID(n2) = $target");
-            queryBuilder.append(" RETURN p");
-
-            Result result = tx.execute(queryBuilder.toString(), parameters);
-            ResourceIterator<Path> iterator = result.columnAs("p");
-            boolean proceed = true;
-            while (iterator.hasNext() && proceed) {
-                Path path = iterator.next();
-                proceed = listener.pathFound(path);
-            }
-            tx.commit();
-        } finally {
-            tx.close();
-        }
-
+    public void getPaths(String source, String target, int maxDistance, PathQueryListener listener) {
+        Map<String, Object> parameters = new HashMap<>();
+        parameters.put("source", source);
+        parameters.put("target", target);
+        query("MATCH p = allShortestPaths((n1)-[*1.." + maxDistance + "]-(n2))"
+                + " WHERE elementId(n1) = $source AND elementId(n2) = $target RETURN p", parameters,
+                row -> listener.pathFound((GraphPath) row.get("p")));
     }
 
     @Override
     public void search(String param, NodeQueryListener listener) {
-        Transaction tx = null;
-        try {
-            tx = graphDB.beginTx();
-
-            HashMap<String, Object> parameters = new HashMap<>(1);
-            parameters.put("param", param.toUpperCase());
-
-            String query = "MATCH (n) WHERE ANY(prop IN keys(n) WHERE toUpper(toStringOrNull(n[prop])) CONTAINS $param) RETURN n";
-
-            Result result = tx.execute(query, parameters);
-            ResourceIterator<Node> resourceIterator = result.columnAs("n");
-            boolean proceed = true;
-            while (resourceIterator.hasNext() && proceed) {
-                Node node = resourceIterator.next();
-                proceed = listener.nodeFound(node);
-            }
-
-            tx.commit();
-        } finally {
-            tx.close();
-        }
-
+        query("MATCH (n) WHERE ANY(prop IN keys(n) WHERE toUpper(toStringOrNull(n[prop])) CONTAINS $param) RETURN n",
+                Map.of("param", param.toUpperCase()), row -> listener.nodeFound((GraphNode) row.get("n")));
     }
 
     @Override
-    public void findConnections(Long id, ConnectionQueryListener listener) {
-        Transaction tx = null;
-        try {
-            tx = graphDB.beginTx();
-
-            HashMap<String, Object> parameters = new HashMap<>(1);
-            parameters.put("param", id);
-
-            String query = "MATCH (n)--(m) WHERE ID(n) = $param RETURN DISTINCT m as neighbour, LABELS(m) AS labels";
-
-            Result result = tx.execute(query, parameters);
-            ResourceIterator<Collection<String>> resourceIterator = result.columnAs("labels");
-
-            Map<String, Integer> accum = new HashMap<>();
-            while (resourceIterator.hasNext()) {
-                Collection<String> labels = resourceIterator.next();
-                for (Object label : labels) {
-                    Integer cnt = accum.get(label.toString());
-                    if (cnt == null) {
-                        cnt = 0;
+    public void findConnections(String id, ConnectionQueryListener listener) {
+        Map<String, Integer> accum = new HashMap<>();
+        query("MATCH (n)--(m) WHERE elementId(n) = $param RETURN DISTINCT m as neighbour, LABELS(m) AS labels",
+                Map.of("param", id), row -> {
+                    for (Object label : (Collection<?>) row.get("labels")) {
+                        accum.merge(label.toString(), 1, Integer::sum);
                     }
-                    cnt++;
-                    accum.put(label.toString(), cnt);
-                }
-            }
-            for (Entry<String, Integer> entry : accum.entrySet()) {
-                listener.connectionsFound(entry.getKey(), entry.getValue());
-            }
-            tx.commit();
-        } finally {
-            tx.close();
+                    return true;
+                });
+        for (Entry<String, Integer> entry : accum.entrySet()) {
+            listener.connectionsFound(entry.getKey(), entry.getValue());
         }
-
     }
 
     @Override
-    public void findRelationships(Long id, ConnectionQueryListener listener) {
-        Transaction tx = null;
-        try {
-            tx = graphDB.beginTx();
-
-            HashMap<String, Object> parameters = new HashMap<>(1);
-            parameters.put("param", id);
-            String query = "MATCH (n)-[r]-() WHERE ID(n) = $param RETURN r as edge";
-            Result result = tx.execute(query, parameters);
-
-            Map<String, Integer> accum = new HashMap<>();
-            while (result.hasNext()) {
-                Relationship edge = (Relationship) result.next().get("edge");
-                Integer i = accum.get(edge.getType().name());
-                if (i == null)
-                    i = 0;
-                accum.put(edge.getType().name(), ++i);
-            }
-            for (Entry<String, Integer> entry : accum.entrySet()) {
-                listener.connectionsFound(entry.getKey(), entry.getValue());
-            }
-            tx.commit();
-        } finally {
-            tx.close();
-        }
-
-    }
-
-    @Override
-    public List<Node> search(Label label, Map<String, Object> params) {
-        final List<Node> result = new ArrayList<>();
-        search(label, params, new NodeQueryListener() {
-
-            @Override
-            public boolean nodeFound(Node node) {
-                result.add(node);
-                return true;
-            }
+    public void findRelationships(String id, ConnectionQueryListener listener) {
+        Map<String, Integer> accum = new HashMap<>();
+        query("MATCH (n)-[r]-() WHERE elementId(n) = $param RETURN r as edge", Map.of("param", id), row -> {
+            accum.merge(((GraphRelationship) row.get("edge")).getType(), 1, Integer::sum);
+            return true;
         });
+        for (Entry<String, Integer> entry : accum.entrySet()) {
+            listener.connectionsFound(entry.getKey(), entry.getValue());
+        }
+    }
+
+    @Override
+    public List<GraphNode> search(String label, Map<String, Object> params) {
+        List<GraphNode> result = new ArrayList<>();
+        search(label, params, node -> result.add(node));
         return result;
     }
 
     @Override
-    public void search(Label label, Map<String, Object> params, NodeQueryListener listener, String... ordering) {
-        Transaction tx = null;
-        try {
-            tx = graphDB.beginTx();
-
-            StringBuilder queryBuilder = new StringBuilder();
-            queryBuilder.append("MATCH (n:").append(label.name()).append(") ");
-            if (!params.isEmpty()) {
-                queryBuilder.append(" WHERE ");
-                Iterator<String> iterator = params.keySet().iterator();
-                while (iterator.hasNext()) {
-                    String name = iterator.next();
-                    queryBuilder.append(" n.").append(name);
-                    if (iterator.hasNext()) {
-                        queryBuilder.append(" AND ");
-                    }
+    public void search(String label, Map<String, Object> params, NodeQueryListener listener, String... ordering) {
+        StringBuilder queryBuilder = new StringBuilder();
+        queryBuilder.append("MATCH (n:").append(label).append(") ");
+        if (!params.isEmpty()) {
+            queryBuilder.append(" WHERE ");
+            Iterator<String> iterator = params.keySet().iterator();
+            while (iterator.hasNext()) {
+                String name = iterator.next();
+                queryBuilder.append(" n.").append(name).append(" = $").append(name);
+                if (iterator.hasNext()) {
+                    queryBuilder.append(" AND ");
                 }
             }
-            queryBuilder.append(" RETURN n ");
+        }
+        queryBuilder.append(" RETURN n ");
 
-            if (ordering.length > 0) {
-                queryBuilder.append(" ORDER BY ");
-                queryBuilder.append(Arrays.stream(ordering).map(o -> "n." + o).collect(Collectors.joining(", ")));
-            }
-
-            Result result = tx.execute(queryBuilder.toString(), params);
-            ResourceIterator<Node> resourceIterator = result.columnAs("n");
-            boolean proceed = true;
-            while (resourceIterator.hasNext() && proceed) {
-                Node node = resourceIterator.next();
-                proceed = listener.nodeFound(node);
-            }
-
-            tx.commit();
-        } finally
-
-        {
-            tx.close();
+        if (ordering.length > 0) {
+            queryBuilder.append(" ORDER BY ");
+            queryBuilder.append(Arrays.stream(ordering).map(o -> "n." + o).collect(Collectors.joining(", ")));
         }
 
+        query(queryBuilder.toString(), params, row -> listener.nodeFound((GraphNode) row.get("n")));
     }
 
     @Override
     public void findLabels(LabelQueryListener listener) {
-        Transaction tx = null;
-        try {
-            tx = graphDB.beginTx();
+        StringBuilder query = new StringBuilder();
+        query.append(" MATCH (n) ");
+        query.append(" WITH DISTINCT labels(n) AS labels ");
+        query.append(" UNWIND labels AS label ");
+        query.append(" RETURN DISTINCT label ");
+        query.append(" ORDER BY label ");
 
-            StringBuilder query = new StringBuilder();
-            query.append(" MATCH (n) ");
-            query.append(" WITH DISTINCT labels(n) AS labels ");
-            query.append(" UNWIND labels AS label ");
-            query.append(" RETURN DISTINCT label ");
-            query.append(" ORDER BY label ");
-
-            Result result = tx.execute(query.toString());
-            ResourceIterator<String> resourceIterator = result.columnAs("label");
-            while (resourceIterator.hasNext()) {
-                String label = resourceIterator.next();
-                listener.labelFound(label);
-            }
-
-            tx.commit();
-        } finally {
-            tx.close();
-        }
-
+        query(query.toString(), Collections.emptyMap(), row -> {
+            listener.labelFound((String) row.get("label"));
+            return true;
+        });
     }
 
     @Override
     public void findLinks(ExportLinksQuery query, LinkQueryListener listener) {
-        Transaction tx = null;
         try {
-            tx = graphDB.beginTx();
-
-            StringBuilder queryBuilder = new StringBuilder("MATCH ");
-            StringBuilder whereBuilder = new StringBuilder(" WHERE ");
-            StringBuilder returnBuilder = new StringBuilder(" RETURN DISTINCT ");
-
-            int numOfLinks = query.getNumOfLinks();
-            for (int index = 0; index < numOfLinks; index++) {
-                List<String> types = query.getTypes(index);
-
-                String node = "n_" + index;
-                queryBuilder.append("(").append(node).append(")");
-
-                Iterator<String> iterator = types.iterator();
-                whereBuilder.append("(");
-                while (iterator.hasNext()) {
-                    String type = iterator.next();
-                    whereBuilder.append(node).append(":").append(type).append(" ");
-                    if (iterator.hasNext()) {
-                        whereBuilder.append("OR ");
-                    }
-                }
-                whereBuilder.append(")");
-
-                returnBuilder.append(node);
-                if (index + 1 < numOfLinks) {
-                    int distance = query.getDistance(index);
-                    queryBuilder.append("-[*").append(distance).append("]-");
-                    returnBuilder.append(",");
-                    whereBuilder.append(" AND ");
-                }
+            if (query.getNumOfLinks() == 2) {
+                findLinks(query.getTypes(0), query.getTypes(1), query.getDistance(0), listener);
+            } else {
+                findLinksChain(query, listener);
             }
-
-            queryBuilder.append(whereBuilder).append(returnBuilder);
-
-            Result result = tx.execute(queryBuilder.toString());
-
-            while (result.hasNext()) {
-                Map<String, Object> next = result.next();
-                for (int index = 0; index < numOfLinks - 1; index++) {
-                    String node1Name = "n_" + index;
-                    String node2Name = "n_" + (index + 1);
-
-                    Node node1 = (Node) next.get(node1Name);
-                    Node node2 = (Node) next.get(node2Name);
-
-                    listener.linkFound(node1, node2);
-                }
-
-            }
-
-            tx.commit();
         } catch (Exception e) {
             LOGGER.error("Error executing query.", e);
-        } finally {
-            tx.close();
         }
+    }
+
+    /**
+     * Finds the pairs of nodes with the given labels linked by a path with an
+     * exact number of relationships. It is the Cypher query
+     * "MATCH (a)-[*distance]-(b) WHERE (a:A1 OR a:A2) AND (b:B1 OR b:B2) RETURN DISTINCT a, b",
+     * without going through every path, see {@link GraphLinkFinder}.
+     */
+    private void findLinks(List<String> labels1, List<String> labels2, int distance, LinkQueryListener listener) {
+        Map<RID, Vertex> nodes1 = getNodesWithLabels(labels1);
+        Map<RID, Vertex> nodes2 = getNodesWithLabels(labels2);
+        // the paths have no direction: start from the side with less nodes
+        boolean reversed = nodes2.size() < nodes1.size();
+        Map<RID, Vertex> starts = reversed ? nodes2 : nodes1;
+        Map<RID, Vertex> ends = reversed ? nodes1 : nodes2;
+
+        GraphLinkFinder finder = new GraphLinkFinder();
+        Converter converter = new Converter();
+        for (Vertex start : starts.values()) {
+            for (RID id : finder.find(start, distance)) {
+                Vertex end = ends.get(id);
+                if (end != null) {
+                    GraphNode startNode = converter.toIped(start);
+                    GraphNode endNode = converter.toIped(end);
+                    listener.linkFound(reversed ? endNode : startNode, reversed ? startNode : endNode);
+                }
+            }
+        }
+    }
+
+    private Map<RID, Vertex> getNodesWithLabels(List<String> labels) {
+        Map<RID, Vertex> nodes = new LinkedHashMap<>();
+        String where = labels.stream().map(label -> "n:" + label).collect(Collectors.joining(" OR "));
+        try (ResultSet result = database.query(CYPHER, "MATCH (n) WHERE " + where + " RETURN n")) {
+            while (result.hasNext()) {
+                Vertex vertex = result.next().getProperty("n");
+                nodes.put(vertex.getIdentity(), vertex);
+            }
+        }
+        return nodes;
+    }
+
+    private void findLinksChain(ExportLinksQuery query, LinkQueryListener listener) {
+        StringBuilder queryBuilder = new StringBuilder("MATCH ");
+        StringBuilder whereBuilder = new StringBuilder(" WHERE ");
+        StringBuilder returnBuilder = new StringBuilder(" RETURN DISTINCT ");
+
+        int numOfLinks = query.getNumOfLinks();
+        for (int index = 0; index < numOfLinks; index++) {
+            List<String> types = query.getTypes(index);
+
+            String node = "n_" + index;
+            queryBuilder.append("(").append(node).append(")");
+
+            Iterator<String> iterator = types.iterator();
+            whereBuilder.append("(");
+            while (iterator.hasNext()) {
+                String type = iterator.next();
+                whereBuilder.append(node).append(":").append(type).append(" ");
+                if (iterator.hasNext()) {
+                    whereBuilder.append("OR ");
+                }
+            }
+            whereBuilder.append(")");
+
+            returnBuilder.append(node);
+            if (index + 1 < numOfLinks) {
+                int distance = query.getDistance(index);
+                queryBuilder.append("-[*").append(distance).append("]-");
+                returnBuilder.append(",");
+                whereBuilder.append(" AND ");
+            }
+        }
+
+        queryBuilder.append(whereBuilder).append(returnBuilder);
+
+        query(queryBuilder.toString(), Collections.emptyMap(), row -> {
+            for (int index = 0; index < numOfLinks - 1; index++) {
+                listener.linkFound((GraphNode) row.get("n_" + index), (GraphNode) row.get("n_" + (index + 1)));
+            }
+            return true;
+        });
+    }
+
+    @Override
+    public void searchPaths(String query, Map<String, Object> params, PathQueryListener listener) {
+        query(query, params, row -> listener.pathFound((GraphPath) row.get("path")));
     }
 
     @Override
     public void advancedSearch(String query, FreeQueryListener listener) {
-        Transaction tx = null;
+        List<Map<String, Object>> rows = new ArrayList<>();
+        List<String> columns;
         try {
-            tx = graphDB.beginTx();
-
-            Result result = tx.execute(query);
-            listener.columnsFound(result.columns());
-            while (result.hasNext()) {
-                listener.resultFound(result.next());
-            }
-
-            tx.commit();
-        } finally {
-            tx.close();
+            columns = query(query, Collections.emptyMap(), row -> rows.add(row));
+        } catch (QueryNotIdempotentException e) {
+            throw new GraphQueryException("Only queries that read the graph are allowed.", e);
+        } catch (RuntimeException e) {
+            throw new GraphQueryException(e.getLocalizedMessage(), e);
         }
-
+        listener.columnsFound(columns);
+        for (Map<String, Object> row : rows) {
+            listener.resultFound(row);
+        }
     }
 
     @Override
-    public void getRelationships(Collection<Long> ids, EdgeQueryListener listener) {
-        Transaction tx = null;
-        try {
-            tx = graphDB.beginTx();
-
-            HashMap<String, Object> parameters = new HashMap<>(1);
-            parameters.put("param", ids);
-            Result result = tx.execute("MATCH (n)-[r]-(m) WHERE ID(r) IN $param RETURN r", parameters);
-
-            ResourceIterator<Relationship> resourceIterator = result.columnAs("r");
-            boolean proceed = true;
-            while (resourceIterator.hasNext() && proceed) {
-                Relationship relationship = resourceIterator.next();
-                proceed = listener.edgeFound(relationship);
-            }
-
-            tx.commit();
-        } finally {
-            tx.close();
-        }
+    public void getRelationships(Collection<String> ids, EdgeQueryListener listener) {
+        query("MATCH ()-[r]->() WHERE elementId(r) IN $param RETURN r", Map.of("param", new ArrayList<>(ids)),
+                row -> listener.edgeFound((GraphRelationship) row.get("r")));
     }
 
     @Override
     public int deleteRelationshipsFromDatasource(String evidenceUUID) {
-        Transaction tx = null;
-        long deletions = 0;
-        try {
-            tx = graphDB.beginTx();
-
-            HashMap<String, Object> parameters = new HashMap<>(1);
-            parameters.put("param", evidenceUUID);
-            Result result = tx.execute("MATCH ()-[r]-() WHERE r." + GraphTask.RELATIONSHIP_SOURCE
-                    + " = $param WITH DISTINCT r as dr DELETE dr RETURN count(dr) as size",
-                    parameters);
-
-            if (result.hasNext()) {
-                deletions += (Long) result.next().get("size");
+        long[] deletions = { 0 };
+        database.transaction(() -> {
+            try (ResultSet result = database.command(CYPHER, "MATCH ()-[r]->() WHERE r." + GraphTask.RELATIONSHIP_SOURCE
+                    + " = $param DELETE r RETURN count(r) as size", Map.of("param", evidenceUUID))) {
+                read(result, row -> {
+                    deletions[0] += ((Number) row.get("size")).longValue();
+                    return true;
+                });
             }
-
-            tx.commit();
-        } finally {
-            tx.close();
-        }
-        return (int) deletions;
+        });
+        return (int) deletions[0];
     }
 
 }

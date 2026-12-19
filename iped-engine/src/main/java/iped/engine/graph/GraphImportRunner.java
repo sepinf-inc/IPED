@@ -1,34 +1,40 @@
 package iped.engine.graph;
 
-import iped.utils.JavaExecutable;
-import iped.utils.JvmFlags;
-import iped.utils.CharsetUtil;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileFilter;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
-import java.net.URISyntaxException;
-import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.stream.Collectors;
+import java.util.zip.GZIPInputStream;
 
-import org.neo4j.cli.AdminTool;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import iped.io.URLUtil;
+import com.arcadedb.database.Database;
+import com.arcadedb.database.DatabaseFactory;
+import com.arcadedb.integration.importer.Neo4jAdminCsvImporter;
+import com.arcadedb.integration.importer.Neo4jAdminCsvImporter.Stats;
 
+/**
+ * Creates the graph database from the CSVs written by {@link GraphFileWriter}.
+ * Each input folder has files that list its CSVs, with a line for each pair of
+ * header and data files: "--nodes=header,data" or
+ * "--relationships=header,data". These are arguments of the import tool of
+ * neo4j, used by previous versions, so the CSVs of cases processed by them are
+ * also read. The files may be compressed, as they are after the processing
+ * finishes.
+ */
 public class GraphImportRunner {
 
     private static Logger LOGGER = LoggerFactory.getLogger(GraphImportRunner.class);
 
     public static final String ARGS_FILE_NAME = "import-tool-args";
+
+    private static final String NODES_ARG = "--nodes=";
+    private static final String RELATIONSHIPS_ARG = "--relationships=";
 
     private File[] inputs;
     private ImportListener listener;
@@ -44,114 +50,104 @@ public class GraphImportRunner {
         public void output(String line);
     }
 
-    private class InputReader implements Runnable {
-
-        private InputStream in;
-        private ImportListener listener;
-
-        public InputReader(InputStream in, ImportListener listener) {
-            super();
-            this.in = in;
-            this.listener = listener;
+    /**
+     * Creates the database and imports the CSVs of the input folders into it. A
+     * node found again, in the same folder or in another one, is skipped.
+     *
+     * @param dbDir
+     *            folder of the database, which must not exist
+     */
+    public void run(File dbDir) throws IOException {
+        if (dbDir.exists()) {
+            throw new IOException("Graph database already exists: " + dbDir.getAbsolutePath());
         }
+        output("Importing graph nodes and relationships...");
+        try (DatabaseFactory factory = GraphDatabase.getFactory(dbDir);
+                Database database = factory.create()) {
 
-        @Override
-        public void run() {
-            BufferedReader reader = new BufferedReader(new InputStreamReader(in, CharsetUtil.NATIVE));
-            String line = null;
-            try {
-                while ((line = reader.readLine()) != null) {
-                    if (listener != null)
-                        listener.output(line);
-                    LOGGER.info(line);
+            Neo4jAdminCsvImporter importer = new Neo4jAdminCsvImporter(database) //
+                    .charset(StandardCharsets.UTF_8) //
+                    .ignoreEmptyStrings(true) //
+                    .skipDuplicateNodes(true) //
+                    // a relationship to a missing node is an error
+                    .skipBadRelationships(false);
+
+            int groups = 0;
+            for (File input : inputs) {
+                File[] argsFiles = input.listFiles(new ArgsFileFilter());
+                if (argsFiles == null) {
+                    continue;
                 }
-            } catch (IOException e) {
-                throw new RuntimeException(e);
+                for (File argsFile : argsFiles) {
+                    try (BufferedReader reader = new BufferedReader(
+                            new InputStreamReader(open(argsFile), StandardCharsets.UTF_8))) {
+                        String line;
+                        while ((line = reader.readLine()) != null) {
+                            line = line.trim();
+                            if (line.startsWith(NODES_ARG)) {
+                                importer.nodes(getFiles(input, line.substring(NODES_ARG.length())));
+                                groups++;
+                            } else if (line.startsWith(RELATIONSHIPS_ARG)) {
+                                importer.relationships(getFiles(input, line.substring(RELATIONSHIPS_ARG.length())));
+                                groups++;
+                            }
+                        }
+                    }
+                }
             }
-        }
-
-    }
-
-    public void run(File neo4jHome, String dbName, boolean highIO) throws IOException {
-
-        List<String> args = new ArrayList<>();
-
-        args.add(JavaExecutable.getPath());
-        args.addAll(JvmFlags.forGraphImport());
-        args.add("-cp");
-        try {
-            URL url = URLUtil.getURL(AdminTool.class);
-            args.add(new File(url.toURI()).getParentFile().getAbsolutePath() + "/*");
-        } catch (URISyntaxException e1) {
-            throw new IOException(e1);
-        }
-
-        args.add(AdminTool.class.getName());
-        args.add("database");
-        args.add("import");
-        args.add("full");
-
-        writeArgs(args, dbName, highIO);
-
-        ExecutorService executorService = null;
-
-        LOGGER.info("Running " + args.stream().collect(Collectors.joining(" ")));
-
-        ProcessBuilder processBuilder = new ProcessBuilder(args);
-        processBuilder.redirectErrorStream(true);
-        neo4jHome.mkdirs();
-
-        File emptyConf = new File(System.getProperty("java.io.tmpdir"), "neo4j.conf");
-        emptyConf.deleteOnExit();
-
-        processBuilder.environment().put("NEO4J_HOME", neo4jHome.getAbsolutePath());
-        processBuilder.environment().put("NEO4J_CONF", emptyConf.getParent());
-        processBuilder.directory(new File(neo4jHome, GraphTask.CSVS_DIR));
-        Process process = processBuilder.start();
-        try {
-            executorService = Executors.newFixedThreadPool(1);
-            executorService.submit(new InputReader(process.getInputStream(), listener));
-            int result = process.waitFor();
-            if (result != 0) {
-                throw new RuntimeException("Could not import graph database.");
+            if (groups == 0) {
+                LOGGER.warn("No graph CSV found, an empty graph database was created.");
+                return;
             }
-        } catch (InterruptedException e) {
-            throw new RuntimeException(e);
-        } finally {
-            process.destroy();
-            if (executorService != null) {
-                executorService.shutdown();
-            }
+
+            Stats stats = importer.run();
+            output("Imported " + stats.nodes() + " nodes and " + stats.relationships() + " relationships in "
+                    + stats.elapsedMillis() + "ms. Skipped " + stats.duplicateNodesSkipped() + " duplicate nodes, "
+                    + stats.badNodesSkipped() + " bad nodes and " + stats.badRelationshipsSkipped()
+                    + " bad relationships.");
+
+        } catch (RuntimeException e) {
+            throw new IOException("Could not import graph database.", e);
         }
     }
 
-    public void writeArgs(List<String> args, String dbName, boolean highIO) throws IOException {
+    private void output(String line) {
+        LOGGER.info(line);
+        if (listener != null) {
+            listener.output(line);
+        }
+    }
 
-        // database name is a positional parameter since neo4j 5
-        args.add(dbName);
-        args.add("--input-encoding=utf-8");
-        args.add("--bad-tolerance=0");
-        args.add("--high-parallel-io=" + (highIO ? "on" : "auto"));
-        args.add("--ignore-empty-strings=true");
-        args.add("--skip-duplicate-nodes=true");
-        // csv file names are literal, not regular expressions
-        args.add("--path-pattern-style=none");
-
-        for (File input : inputs) {
-            File[] argsFiles = input.listFiles(new ArgsFileFilter());
-            for (File argFile : argsFiles) {
-                for (String line : Files.readAllLines(argFile.toPath())) {
-                    args.add(line);
-                }
+    /**
+     * @param names
+     *            comma separated file names, relative to the folder
+     */
+    private static File[] getFiles(File folder, String names) throws IOException {
+        String[] split = names.split(",");
+        File[] files = new File[split.length];
+        for (int i = 0; i < split.length; i++) {
+            files[i] = new File(folder, split[i].trim());
+            if (!files[i].exists()) {
+                files[i] = new File(folder, split[i].trim() + GraphFileWriter.COMPRESSED_EXT);
+            }
+            if (!files[i].exists()) {
+                throw new IOException("Graph CSV not found: " + new File(folder, split[i].trim()).getAbsolutePath());
             }
         }
+        return files;
+    }
+
+    private static InputStream open(File file) throws IOException {
+        InputStream in = Files.newInputStream(file.toPath());
+        return file.getName().endsWith(GraphFileWriter.COMPRESSED_EXT) ? new GZIPInputStream(in) : in;
     }
 
     private static class ArgsFileFilter implements FileFilter {
 
         @Override
         public boolean accept(File pathname) {
-            return pathname.getName().startsWith(ARGS_FILE_NAME) && !pathname.getName().equals(ARGS_FILE_NAME + ".txt");
+            return pathname.isFile() && pathname.getName().startsWith(ARGS_FILE_NAME)
+                    && !pathname.getName().equals(ARGS_FILE_NAME + ".txt");
         }
 
     }

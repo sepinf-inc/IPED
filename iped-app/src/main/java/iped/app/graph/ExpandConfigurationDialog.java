@@ -208,7 +208,7 @@ public class ExpandConfigurationDialog extends JDialog implements MouseListener 
 
         @Override
         protected Void doInBackground() throws Exception {
-            Long id = Long.parseLong(app.getContextMenuNodeId());
+            String id = app.getContextMenuNodeId();
             dataModel.clear();
             GraphService graphService = GraphServiceFactoryImpl.getInstance().getGraphService();
             if (edges.isSelected()) {

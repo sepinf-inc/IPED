@@ -21,8 +21,6 @@ import java.util.regex.Pattern;
 
 import org.apache.tika.metadata.Message;
 import org.apache.tika.metadata.Metadata;
-import org.neo4j.graphdb.Label;
-import org.neo4j.graphdb.RelationshipType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -63,12 +61,16 @@ public class GraphTask extends AbstractTask {
 
     private static final Logger logger = LoggerFactory.getLogger(GraphTask.class);
 
-    public static final String DB_NAME = "graph.db";
-    public static final String DB_HOME_DIR = "neo4j";
-    public static final String DB_DATA_DIR = "data";
+    public static final String DB_HOME_DIR = "graph";
+    public static final String DB_DATA_DIR = "db";
     public static final String DB_DATA_PATH = DB_HOME_DIR + "/" + DB_DATA_DIR;
     public static final String CSVS_DIR = "csv";
     public static final String CSVS_PATH = DB_HOME_DIR + "/" + CSVS_DIR;
+    /**
+     * CSVs of cases processed by versions that used neo4j. Their graph database
+     * can't be opened, but it can be created again from these CSVs.
+     */
+    public static final String LEGACY_CSVS_PATH = "neo4j/" + CSVS_DIR;
     public static final String RELATIONSHIP_ID = "relId";
     public static final String RELATIONSHIP_SOURCE = "dataSource";
 
@@ -120,6 +122,11 @@ public class GraphTask extends AbstractTask {
             configuration = config.getConfiguration();
 
             if (graphFileWriter == null) {
+                if (new File(output, LEGACY_CSVS_PATH).exists() && !new File(output, CSVS_PATH).exists()) {
+                    logger.warn("The graph of this case was created by a previous version, with another graph database: "
+                            + "the new graph will only have the evidences processed now, and the application in the "
+                            + "case, which is not updated, will keep showing the old graph.");
+                }
                 graphFileWriter = new GraphFileWriter(new File(output, CSVS_PATH),
                         configuration.getDefaultEntity());
 
@@ -145,6 +152,18 @@ public class GraphTask extends AbstractTask {
         }
     }
 
+    /**
+     * @param moduleDir
+     *            module folder of a case
+     * @return the folder with the graph CSVs of the case, also if it was processed
+     *         by a version that used neo4j. It may not exist.
+     */
+    public static File getCsvDir(File moduleDir) {
+        File csvDir = new File(moduleDir, CSVS_PATH);
+        File legacyCsvDir = new File(moduleDir, LEGACY_CSVS_PATH);
+        return !csvDir.exists() && legacyCsvDir.exists() ? legacyCsvDir : csvDir;
+    }
+
     public static void commit() throws IOException {
         if (graphFileWriter != null) {
             logger.info("Commiting graph CSVs...");
@@ -156,10 +175,10 @@ public class GraphTask extends AbstractTask {
     private void finishGraphGeneration() throws IOException {
         UIPropertyListenerProvider.getInstance().firePropertyChange("mensagem", "", "Generating graph database...");
         logger.info("Generating graph database...");
-        File graphDbHome = new File(output, DB_HOME_DIR);
+        File graphDb = new File(output, DB_DATA_PATH);
         File graphCSVs = new File(output, CSVS_PATH);
         GraphGenerator graphGenerator = new GraphGenerator();
-        graphGenerator.generate(graphDbHome, graphCSVs);
+        graphGenerator.generate(graphDb, graphCSVs);
         logger.info("Generating graph database finished.");
     }
 
@@ -172,7 +191,7 @@ public class GraphTask extends AbstractTask {
             // TODO merge multicase nodes, copying nodes from single case reports for now
             if (caseData.isIpedReport() && srcCases != null && srcCases.size() == 1) {
                 graphFileWriter.close(true);
-                File prevCSVRoot = new File(srcCases.get(0), IPEDSource.MODULE_DIR + "/" + CSVS_PATH);
+                File prevCSVRoot = getCsvDir(new File(srcCases.get(0), IPEDSource.MODULE_DIR));
                 if (prevCSVRoot.exists() && prevCSVRoot.isDirectory()) {
                     for (File file : prevCSVRoot.listFiles()) {
                         File target = new File(output, CSVS_PATH + "/" + file.getName());
@@ -282,12 +301,12 @@ public class GraphTask extends AbstractTask {
     }
 
     private static class NodeValues {
-        Label label;
+        String label;
         String propertyName;
         Object propertyValue;
         Map<String, Object> props = new HashMap<>();
 
-        NodeValues(Label label, String propertyName, Object propertyValue) {
+        NodeValues(String label, String propertyName, Object propertyValue) {
             this.label = label;
             this.propertyName = propertyName;
             this.propertyValue = propertyValue;
@@ -346,7 +365,7 @@ public class GraphTask extends AbstractTask {
     private NodeValues getPhoneNodeValues(String value) {
         Set<String> phones = getPhones(value);
         if (!phones.isEmpty()) {
-            return new NodeValues(DynLabel.label(GraphConfiguration.PHONE_LABEL), ExtraProperties.USER_PHONE,
+            return new NodeValues(GraphConfiguration.PHONE_LABEL, ExtraProperties.USER_PHONE,
                     phones.iterator().next());
         }
         // System.out.println("invalid phone=" + value.trim());
@@ -354,11 +373,11 @@ public class GraphTask extends AbstractTask {
     }
 
     private NodeValues getGroupNodeValues(String value) {
-        return new NodeValues(DynLabel.label(GraphConfiguration.CONTACT_GROUP_LABEL), BasicProps.NAME, value.trim().toLowerCase());
+        return new NodeValues(GraphConfiguration.CONTACT_GROUP_LABEL, BasicProps.NAME, value.trim().toLowerCase());
     }
 
     private NodeValues getGenericNodeValues(String value) {
-        return new NodeValues(DynLabel.label("GENERIC"), "entity", value.trim().toLowerCase());
+        return new NodeValues("GENERIC", "entity", value.trim().toLowerCase());
     }
 
     private SortedSet<String> getEmails(String text) {
@@ -380,7 +399,7 @@ public class GraphTask extends AbstractTask {
     private NodeValues getEmailNodeValues(String value) {
         Set<String> emails = getEmails(value, false);
         if (!emails.isEmpty()) {
-            NodeValues nv = new NodeValues(DynLabel.label(GraphConfiguration.EMAIL_LABEL), ExtraProperties.USER_EMAIL,
+            NodeValues nv = new NodeValues(GraphConfiguration.EMAIL_LABEL, ExtraProperties.USER_EMAIL,
                     emails.iterator().next().toLowerCase());
             for (String email : emails) {
                 value = value.replace(email, "");
@@ -414,14 +433,14 @@ public class GraphTask extends AbstractTask {
         if (idx != -1 && value.endsWith(")")) {
             String account = value.substring(idx + 1, value.length() - 1);
             String name = value.substring(0, idx).trim();
-            nv = new NodeValues(DynLabel.label(GraphConfiguration.PERSON_LABEL), ExtraProperties.USER_ACCOUNT,
+            nv = new NodeValues(GraphConfiguration.PERSON_LABEL, ExtraProperties.USER_ACCOUNT,
                     getServiceAccount(account, service));
             if (!name.isEmpty()) {
                 nv.addProp(ExtraProperties.USER_NAME, name);
             }
         }
         if (nv == null) {
-            nv = new NodeValues(DynLabel.label(GraphConfiguration.PERSON_LABEL), ExtraProperties.USER_ACCOUNT,
+            nv = new NodeValues(GraphConfiguration.PERSON_LABEL, ExtraProperties.USER_ACCOUNT,
                     getServiceAccount(value.trim(), service));
         }
         return nv;
@@ -461,7 +480,7 @@ public class GraphTask extends AbstractTask {
 
         graphFileWriter.writeNode(nv1.label, nv1.propertyName, nv1.propertyValue, nv1.props);
 
-        RelationshipType relationshipType = DynRelationshipType.withName(relationType);
+        String relationshipType = relationType;
         Map<String, Object> relProps = new HashMap<>();
         relProps.put(RELATIONSHIP_ID, evidence.getId());
         relProps.put(RELATIONSHIP_SOURCE, evidence.getDataSource().getUUID());
@@ -578,20 +597,20 @@ public class GraphTask extends AbstractTask {
 
         NodeValues nv1;
         if (!msisdnPhones.isEmpty()) {
-            nv1 = new NodeValues(DynLabel.label(GraphConfiguration.PERSON_LABEL), ExtraProperties.USER_PHONE,
+            nv1 = new NodeValues(GraphConfiguration.PERSON_LABEL, ExtraProperties.USER_PHONE,
                     msisdnPhones.first());
         } else if (!formattedPhones.isEmpty()) {
-            nv1 = new NodeValues(DynLabel.label(GraphConfiguration.PERSON_LABEL), ExtraProperties.USER_PHONE,
+            nv1 = new NodeValues(GraphConfiguration.PERSON_LABEL, ExtraProperties.USER_PHONE,
                     formattedPhones.first());
         } else if (!emails.isEmpty()) {
-            nv1 = new NodeValues(DynLabel.label(GraphConfiguration.PERSON_LABEL), ExtraProperties.USER_EMAIL,
+            nv1 = new NodeValues(GraphConfiguration.PERSON_LABEL, ExtraProperties.USER_EMAIL,
                     emails.first());
         } else if (accounts.length != 0 && accountType.length != 0) {
             String account = getNonUUIDAccount(accounts);
-            nv1 = new NodeValues(DynLabel.label(GraphConfiguration.PERSON_LABEL), ExtraProperties.USER_ACCOUNT,
+            nv1 = new NodeValues(GraphConfiguration.PERSON_LABEL, ExtraProperties.USER_ACCOUNT,
                     getServiceAccount(account, accountType[0]));
         } else {
-            nv1 = new NodeValues(DynLabel.label("GENERIC"), "entity", item.getName());
+            nv1 = new NodeValues("GENERIC", "entity", item.getName());
         }
 
         nv1.addProp(ExtraProperties.USER_PHONE, formattedPhones);
@@ -608,20 +627,20 @@ public class GraphTask extends AbstractTask {
         String uniqueId = graphFileWriter.writeNode(nv1.label, nv1.propertyName, nv1.propertyValue, nv1.props);
 
         for (String email : emails) {
-            graphFileWriter.writeNodeReplace(DynLabel.label(GraphConfiguration.PERSON_LABEL),
+            graphFileWriter.writeNodeReplace(GraphConfiguration.PERSON_LABEL,
                     ExtraProperties.USER_EMAIL, email, uniqueId);
-            graphFileWriter.writeNodeReplace(DynLabel.label(GraphConfiguration.EMAIL_LABEL), ExtraProperties.USER_EMAIL,
+            graphFileWriter.writeNodeReplace(GraphConfiguration.EMAIL_LABEL, ExtraProperties.USER_EMAIL,
                     email, uniqueId);
         }
         for (String phone : formattedPhones) {
-            graphFileWriter.writeNodeReplace(DynLabel.label(GraphConfiguration.PERSON_LABEL),
+            graphFileWriter.writeNodeReplace(GraphConfiguration.PERSON_LABEL,
                     ExtraProperties.USER_PHONE, phone, uniqueId);
-            graphFileWriter.writeNodeReplace(DynLabel.label(GraphConfiguration.PHONE_LABEL), ExtraProperties.USER_PHONE,
+            graphFileWriter.writeNodeReplace(GraphConfiguration.PHONE_LABEL, ExtraProperties.USER_PHONE,
                     phone, uniqueId);
         }
         for (String account : accounts) {
             for (String service : accountType) {
-                graphFileWriter.writeNodeReplace(DynLabel.label(GraphConfiguration.PERSON_LABEL),
+                graphFileWriter.writeNodeReplace(GraphConfiguration.PERSON_LABEL,
                         ExtraProperties.USER_ACCOUNT, getServiceAccount(account, service), uniqueId);
             }
         }
@@ -674,7 +693,7 @@ public class GraphTask extends AbstractTask {
         synchronized (this.getClass()) {
             NodeValues nv1 = datasourceOwnerMap.get(evidenceUUID);
             if (nv1 == null) {
-                nv1 = new NodeValues(DynLabel.label(GraphConfiguration.DATASOURCE_LABEL), BasicProps.EVIDENCE_UUID,
+                nv1 = new NodeValues(GraphConfiguration.DATASOURCE_LABEL, BasicProps.EVIDENCE_UUID,
                         evidenceUUID);
                 nv1.addProp(BasicProps.NAME, Util.getRootName(item.getPath()));
                 graphFileWriter.writeNode(nv1.label, nv1.propertyName, nv1.propertyValue, nv1.props);
@@ -704,7 +723,7 @@ public class GraphTask extends AbstractTask {
         String contactOfAccount = item.getMetadata().get(ExtraProperties.CONTACT_OF_ACCOUNT);
         if (contactOfAccount != null) {
             String service = item.getMetadata().get(ExtraProperties.USER_ACCOUNT_TYPE);
-            nv1 = new NodeValues(DynLabel.label(GraphConfiguration.PERSON_LABEL), ExtraProperties.USER_ACCOUNT,
+            nv1 = new NodeValues(GraphConfiguration.PERSON_LABEL, ExtraProperties.USER_ACCOUNT,
                     getServiceAccount(contactOfAccount, service));
             graphFileWriter.writeNode(nv1.label, nv1.propertyName, nv1.propertyValue);
         }
@@ -714,7 +733,7 @@ public class GraphTask extends AbstractTask {
 
         NodeValues nv2 = writePersonNode(item, null);
 
-        RelationshipType relationshipType = DynRelationshipType.withName(relationType);
+        String relationshipType = relationType;
         Map<String, Object> relProps = new HashMap<>();
         relProps.put(RELATIONSHIP_ID, item.getId());
         relProps.put(RELATIONSHIP_SOURCE, item.getDataSource().getUUID());
@@ -739,17 +758,17 @@ public class GraphTask extends AbstractTask {
         String ssid = item.getMetadata().get(ExtraProperties.UFED_META_PREFIX + "SSId");
 
         if (bssid != null) {
-            nv2 = new NodeValues(DynLabel.label("WIFI"), "mac_address", bssid.trim());
+            nv2 = new NodeValues("WIFI", "mac_address", bssid.trim());
             if (ssid != null) {
                 nodeProps.put("SSID", ssid.trim());
             }
         } else if (ssid != null) {
-            nv2 = new NodeValues(DynLabel.label("WIFI"), "SSID", ssid.trim());
+            nv2 = new NodeValues("WIFI", "SSID", ssid.trim());
         } else {
             return;
         }
 
-        RelationshipType relationshipType = DynRelationshipType.withName(relationType);
+        String relationshipType = relationType;
         Map<String, Object> relProps = new HashMap<>();
         relProps.put(RELATIONSHIP_ID, item.getId());
         relProps.put(RELATIONSHIP_SOURCE, item.getDataSource().getUUID());
@@ -790,16 +809,16 @@ public class GraphTask extends AbstractTask {
             Set<String> relationsAdded) throws IOException {
         String labelName = entity.getLabel();
         String propertyName = metadata.getProperty();
-        Label label = DynLabel.label(labelName);
+        String label = labelName;
 
         String labelName2 = entity2.getLabel();
         String propertyName2 = metadata2.getProperty();
-        Label label2 = DynLabel.label(labelName2);
+        String label2 = labelName2;
 
         if (matches != null && matches2 != null) {
-            // RelationshipType relationshipType =
-            // DynRelationshipType.withName(metadata.getRelationship());
-            RelationshipType relationshipType = DynRelationshipType.withName(configuration.getDefaultRelationship());
+            // String relationshipType =
+            // metadata.getRelationship();
+            String relationshipType = configuration.getDefaultRelationship();
 
             Map<String, Object> relProps = new HashMap<>();
             relProps.put(RELATIONSHIP_ID, evidence.getId());
@@ -814,8 +833,8 @@ public class GraphTask extends AbstractTask {
                     String propertyValue = match.toString();
                     String propertyValue2 = match2.toString();
 
-                    String id1 = label.name() + propertyValue;
-                    String id2 = label2.name() + propertyValue2;
+                    String id1 = label + propertyValue;
+                    String id2 = label2 + propertyValue2;
 
                     if (id1.equals(id2)) {
                         continue;
