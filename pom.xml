@@ -553,6 +553,29 @@
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-resources-plugin</artifactId>
                     <version>3.5.0</version>
+                    <executions>
+                        <!-- IPED's own RegRipper plugins (not in the RegRipper release downloaded above), copied
+                             next to the standard ones. Same phase switch as the other tools: only bound in the
+                             modules that unpack them. -->
+                        <execution>
+                            <id>copy-regripper-plugins</id>
+                            <phase>${tools.unpack.phase}</phase>
+                            <goals>
+                                <goal>copy-resources</goal>
+                            </goals>
+                            <configuration>
+                                <outputDirectory>${tools.dir}/regripper/plugins</outputDirectory>
+                                <resources>
+                                    <resource>
+                                        <directory>${maven.multiModuleProjectDirectory}/iped-parsers/regripper-plugins</directory>
+                                        <includes>
+                                            <include>*.pl</include>
+                                        </includes>
+                                    </resource>
+                                </resources>
+                            </configuration>
+                        </execution>
+                    </executions>
                 </plugin>
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
