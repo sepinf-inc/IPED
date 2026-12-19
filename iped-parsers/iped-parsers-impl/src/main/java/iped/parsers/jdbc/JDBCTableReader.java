@@ -32,7 +32,6 @@ import java.util.List;
 import javax.swing.text.html.HTMLEditorKit.Parser;
 
 import org.apache.commons.codec.binary.Hex;
-import org.apache.tika.config.TikaConfig;
 import org.apache.tika.detect.Detector;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
 import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
@@ -51,6 +50,7 @@ import org.xml.sax.helpers.AttributesImpl;
 
 import iped.content.TikaManager;
 import iped.utils.IOUtil;
+import iped.parsers.util.EmbeddedDocuments;
 
 /**
  * General base class to iterate through rows of a JDBC table
@@ -62,7 +62,6 @@ public class JDBCTableReader {
     private final String tableName;
     private ResultSet results = null;
     int rows = 0;
-    private TikaConfig tikaConfig = null;
     private Detector detector = null;
     private MimeTypes mimeTypes = null;
     private EmbeddedDocumentExtractor ex;
@@ -72,7 +71,6 @@ public class JDBCTableReader {
     public JDBCTableReader(Connection connection, String tableName, ParseContext context) {
         this.connection = connection;
         this.tableName = tableName;
-        this.tikaConfig = context.get(TikaConfig.class);
         this.ex = AbstractDBParser.getEmbeddedDocumentExtractor(context);
     }
 
@@ -230,7 +228,7 @@ public class JDBCTableReader {
                  * "CDATA", Integer.toString(rowNum)); handler.startElement("", "span", "span",
                  * attrs); MediaType mediaType = getDetector().detect(is, new Metadata());
                  * String extension = ""; try { MimeType mimeType =
-                 * getMimeTypes().forName(mediaType.toString()); m.set(Metadata.CONTENT_TYPE,
+                 * getMimeTypes().forName(mediaType.toString()); m.set(HttpHeaders.CONTENT_TYPE,
                  * mimeType.toString()); extension = mimeType.getExtension(); } catch
                  * (MimeTypeException e) { //swallow } //just in case something screwy is going
                  * on with the column name String name =
@@ -243,7 +241,7 @@ public class JDBCTableReader {
                     if (context.get(Parser.class) != null || !(ex instanceof ParsingEmbeddedDocumentExtractor)) {
                         String name = tableName + "_" + columnName + "_" + rowNum + ".data"; //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
                         m.set(TikaCoreProperties.RESOURCE_NAME_KEY, name);
-                        ex.parseEmbedded(is, handler, m, false);
+                        EmbeddedDocuments.parseEmbedded(ex, is, handler, m, context, false);
                     }
                     return "[BLOB]";
 
@@ -267,7 +265,7 @@ public class JDBCTableReader {
     }
 
     protected TikaInputStream getInputStreamFromBlob(ResultSet resultSet, int columnIndex, Blob blob, Metadata metadata)
-            throws SQLException {
+            throws SQLException, IOException {
         return TikaInputStream.get(blob, metadata);
     }
 
@@ -325,18 +323,11 @@ public class JDBCTableReader {
         return tableName;
     }
 
-    protected TikaConfig getTikaConfig() {
-        if (tikaConfig == null) {
-            tikaConfig = TikaManager.getTikaConfig();
-        }
-        return tikaConfig;
-    }
-
     protected Detector getDetector() {
         if (detector != null)
             return detector;
 
-        detector = getTikaConfig().getDetector();
+        detector = TikaManager.getDetector();
         return detector;
     }
 
@@ -344,7 +335,7 @@ public class JDBCTableReader {
         if (mimeTypes != null)
             return mimeTypes;
 
-        mimeTypes = getTikaConfig().getMimeRepository();
+        mimeTypes = TikaManager.getMimeTypes();
         return mimeTypes;
     }
 

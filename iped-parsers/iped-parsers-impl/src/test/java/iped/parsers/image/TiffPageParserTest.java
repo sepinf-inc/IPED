@@ -1,9 +1,10 @@
 package iped.parsers.image;
 
 import java.io.IOException;
-import java.io.InputStream;
 
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
+import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.parser.ParseContext;
 import org.junit.Test;
@@ -23,8 +24,8 @@ public class TiffPageParserTest extends BaseItemSearchContext {
         TiffPageParser parser = new TiffPageParser();
         Metadata metadata = new Metadata();
         ContentHandler handler = new ToXMLContentHandler();
-        try (InputStream stream = getStream(file)) {
-            metadata.set(Metadata.CONTENT_TYPE, "image/tiff");
+        try (TikaInputStream stream = getStream(file)) {
+            metadata.set(HttpHeaders.CONTENT_TYPE, "image/tiff");
             parser.parse(stream, handler, metadata, context);
 
             assertEquals("tiff:NumPages=1", "tiff:NumPages=" + metadata.get(TiffPageParser.propNumPages));

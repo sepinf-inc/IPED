@@ -13,7 +13,7 @@ import javax.swing.JProgressBar;
 import javax.swing.SortOrder;
 
 import org.apache.lucene.document.Document;
-import org.apache.tika.metadata.Metadata;
+import org.apache.tika.metadata.Geographic;
 
 import iped.data.IItemId;
 import iped.geo.localization.Messages;
@@ -272,7 +272,7 @@ public class GetResultsKMLWorker extends iped.viewers.api.CancelableWorker<KMLRe
     }
 
     static public String resolveAltitude(Document doc) {
-        String alt = doc.get(ExtraProperties.COMMON_META_PREFIX + Metadata.ALTITUDE.getName());
+        String alt = doc.get(ExtraProperties.COMMON_META_PREFIX + Geographic.ALTITUDE.getName());
         return alt;
     }
 }

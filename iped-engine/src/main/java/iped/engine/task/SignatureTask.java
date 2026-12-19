@@ -20,6 +20,7 @@ import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.mime.MediaType;
 import org.apache.tika.mime.MimeTypesFactory;
+import org.apache.tika.parser.ParseContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.w3c.dom.Document;
@@ -58,7 +59,7 @@ public class SignatureTask extends AbstractTask {
             if (MediaTypes.getParentType(MediaType.parse("message/x-chat-message")).equals(MediaType.OCTET_STREAM)) {
                 throw new RuntimeException("Custom signature file not loaded!");
             }
-            detector = TikaManager.getTikaConfig().getDetector();
+            detector = TikaManager.getDetector();
         }
         return detector;
     }
@@ -87,14 +88,14 @@ public class SignatureTask extends AbstractTask {
                         // See https://github.com/sepinf-inc/IPED/issues/2356
                         setInputStreamFactory(tis, evidence);
 
-                        type = getDetector().detect(tis, metadata).getBaseType();
+                        type = getDetector().detect(tis, metadata, new ParseContext()).getBaseType();
 
                         if (magicOnlyTypes.contains(type)) {
                             // Repeat detection without item's name
                             IOUtil.closeQuietly(tis);
                             tis = evidence.getTikaStream();
                             Metadata empty = new Metadata();
-                            type = getDetector().detect(tis, empty).getBaseType();
+                            type = getDetector().detect(tis, empty, new ParseContext()).getBaseType();
                         }
 
                     } catch (IOException e) {
@@ -125,7 +126,7 @@ public class SignatureTask extends AbstractTask {
                 }
 
                 if (type == null) {
-                    type = getDetector().detect(null, metadata).getBaseType();
+                    type = getDetector().detect(null, metadata, new ParseContext()).getBaseType();
 
                     // workaround for #197. Should we check TSK_FS_META_FLAG_ENUM?
                     int i = 0;
@@ -134,7 +135,7 @@ public class SignatureTask extends AbstractTask {
                         if (name.endsWith(suffix)) {
                             name = name.substring(0, name.lastIndexOf(suffix));
                             metadata.set(TikaCoreProperties.RESOURCE_NAME_KEY, name);
-                            type = getDetector().detect(null, metadata).getBaseType();
+                            type = getDetector().detect(null, metadata, new ParseContext()).getBaseType();
                         }
                     }
 

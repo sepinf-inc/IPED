@@ -1,9 +1,9 @@
 package iped.parsers.tor;
 
 import java.io.IOException;
-import java.io.InputStream;
 
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.sax.BodyContentHandler;
@@ -15,8 +15,8 @@ import junit.framework.TestCase;
 
 public class TorParserTest extends TestCase {
 
-    private static InputStream getStream(String name) {
-        return Thread.currentThread().getContextClassLoader().getResourceAsStream(name);
+    private static TikaInputStream getStream(String name) {
+        return TikaInputStream.get(Thread.currentThread().getContextClassLoader().getResourceAsStream(name));
     }
 
     @Test
@@ -26,7 +26,7 @@ public class TorParserTest extends TestCase {
         ContentHandler handler = new BodyContentHandler();
         ParseContext context = new ParseContext();
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/testTor1")) {
+        try (TikaInputStream stream = getStream("test-files/testTor1")) {
             parser.parse(stream, handler, metadata, context);
             assertEquals("IS_INTERNAL,NEED_CAPACITY", metadata.get(TorTcParser.TORTC_BUILD_FLAGS));
             assertEquals("HS_CLIENT_REND", metadata.get(TorTcParser.TORTC_PURPOSE));
@@ -44,7 +44,7 @@ public class TorParserTest extends TestCase {
         ContentHandler handler = new BodyContentHandler();
         ParseContext context = new ParseContext();
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/testTor2")) {
+        try (TikaInputStream stream = getStream("test-files/testTor2")) {
             parser.parse(stream, handler, metadata, context);
             assertEquals("IS_INTERNAL,NEED_CAPACITY", metadata.get(TorTcParser.TORTC_BUILD_FLAGS));
             assertEquals("HS_CLIENT_REND", metadata.get(TorTcParser.TORTC_PURPOSE));

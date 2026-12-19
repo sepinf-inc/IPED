@@ -1,0 +1,120 @@
+package iped.parsers.html;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertTrue;
+
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.List;
+
+import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
+import org.apache.tika.metadata.HttpHeaders;
+import org.apache.tika.metadata.Metadata;
+import org.apache.tika.metadata.TikaCoreProperties;
+import org.apache.tika.parser.ParseContext;
+import org.apache.tika.sax.BodyContentHandler;
+import org.junit.Test;
+import org.xml.sax.SAXException;
+
+public class StreamingHtmlParserTest {
+
+    private static final String HTML = "<html><head><title>The title</title>"
+            + "<style>p { color: red }</style><script>var hidden = 1;</script></head>"
+            + "<body>first <b>second</b> third<p>fourth <i>fifth <u>sixth</u></i> seventh</p>"
+            + "<table><tr><td>eighth</td><td>ninth</td></tr><tr><td>tenth</td></tr></table>"
+            + "eleventh<div>twelfth</div>thirteenth</body></html>";
+
+    private static String parse(StreamingHtmlParser parser, String html, Metadata metadata)
+            throws IOException, SAXException, TikaException {
+        BodyContentHandler handler = new BodyContentHandler(-1);
+        try (TikaInputStream tis = TikaInputStream.get(html.getBytes(StandardCharsets.UTF_8))) {
+            parser.parse(tis, handler, metadata, new ParseContext());
+        }
+        return handler.toString();
+    }
+
+    private static List<String> words(String text) {
+        return Arrays.asList(text.strip().split("\\s+"));
+    }
+
+    @Test
+    public void testLargeDocumentKeepsTheTextInOrder() throws Exception {
+        StreamingHtmlParser parser = new StreamingHtmlParser();
+        Metadata domMetadata = new Metadata();
+        String dom = parse(parser, HTML, domMetadata);
+
+        parser.setMaxDomSize(10);
+        Metadata streamMetadata = new Metadata();
+        String stream = parse(parser, HTML, streamMetadata);
+
+        assertEquals(Arrays.asList("first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth",
+                "ninth", "tenth", "eleventh", "twelfth", "thirteenth"), words(stream));
+        // the same characters in the same order as the whole document in memory, which joins some words
+        assertEquals(dom.replaceAll("\\s", ""), stream.replaceAll("\\s", ""));
+        assertFalse(stream.contains("hidden"));
+        assertFalse(stream.contains("color"));
+        assertEquals("The title", streamMetadata.get(TikaCoreProperties.TITLE));
+        assertEquals(domMetadata.get(TikaCoreProperties.TITLE), streamMetadata.get(TikaCoreProperties.TITLE));
+    }
+
+    @Test
+    public void testLargeTable() throws Exception {
+        StringBuilder html = new StringBuilder("<html><body><table>");
+        for (int i = 0; i < 20000; i++) {
+            html.append("<tr><td>row").append(i).append("</td><td>value").append(i).append("</td></tr>");
+        }
+        html.append("</table></body></html>");
+        StreamingHtmlParser parser = new StreamingHtmlParser();
+        parser.setMaxDomSize(1000);
+        List<String> words = words(parse(parser, html.toString(), new Metadata()));
+        assertEquals(40000, words.size());
+        assertEquals("row0", words.get(0));
+        assertEquals("value19999", words.get(39999));
+    }
+
+    @Test
+    public void testLargeDocumentDoesNotCloseTheStream() throws Exception {
+        StreamingHtmlParser parser = new StreamingHtmlParser();
+        parser.setMaxDomSize(10);
+        byte[] html = HTML.getBytes(StandardCharsets.UTF_8);
+        try (TikaInputStream tis = TikaInputStream.get(new ByteArrayInputStream(html))) {
+            // the temp file of the stream is deleted when the stream is closed
+            Path path = tis.getPath();
+            parser.parse(tis, new BodyContentHandler(-1), new Metadata(), new ParseContext());
+            assertTrue(Files.exists(path));
+            assertEquals(-1, tis.read());
+        }
+    }
+
+    @Test
+    public void testLengthFromMetadata() throws Exception {
+        StreamingHtmlParser parser = new StreamingHtmlParser();
+        String dom = parse(parser, HTML, new Metadata());
+        parser.setMaxDomSize(10);
+        String stream = parse(parser, HTML, new Metadata());
+        assertNotEquals(dom, stream);
+
+        byte[] html = HTML.getBytes(StandardCharsets.UTF_8);
+        for (boolean lengthInMetadata : new boolean[] { true, false }) {
+            Metadata metadata = new Metadata();
+            if (lengthInMetadata) {
+                metadata.set(HttpHeaders.CONTENT_LENGTH, Integer.toString(html.length));
+            }
+            BodyContentHandler handler = new BodyContentHandler(-1);
+            // a stream that does not know its length
+            try (TikaInputStream tis = TikaInputStream.get(new ByteArrayInputStream(html))) {
+                assertFalse(tis.hasLength());
+                parser.parse(tis, handler, metadata, new ParseContext());
+            }
+            assertEquals(lengthInMetadata ? stream : dom, handler.toString());
+        }
+    }
+
+}

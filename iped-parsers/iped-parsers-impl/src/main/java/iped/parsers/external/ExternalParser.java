@@ -41,13 +41,15 @@ import org.apache.commons.io.output.NullOutputStream;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.io.TemporaryResources;
 import org.apache.tika.io.TikaInputStream;
+import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.mime.MediaType;
 import org.apache.tika.parser.AbstractParser;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.parser.html.HtmlMapper;
-import org.apache.tika.parser.html.HtmlParser;
+import org.apache.tika.parser.html.JSoupParser;
+import iped.parsers.util.Util;
 import org.apache.tika.parser.html.IdentityHtmlMapper;
 import org.apache.tika.sax.XHTMLContentHandler;
 import org.apache.tika.utils.SystemUtils;
@@ -164,7 +166,7 @@ public class ExternalParser extends AbstractParser {
      */
     private boolean unescapeOutput = false;
 
-    private HtmlParser htmlParser = new HtmlParser();
+    private JSoupParser htmlParser = new JSoupParser();
 
     public Set<MediaType> getSupportedTypes(ParseContext context) {
         return getSupportedTypes();
@@ -231,7 +233,7 @@ public class ExternalParser extends AbstractParser {
      * extracted if {@link #setMetadataExtractionPatterns(Map)} has been called to
      * set patterns.
      */
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
         XHTMLContentHandler xhtml = new XHTMLContentHandler(handler, metadata);
 
@@ -240,7 +242,7 @@ public class ExternalParser extends AbstractParser {
 
         TemporaryResources tmp = new TemporaryResources();
         try {
-            parse(TikaInputStream.get(stream, tmp), xhtml, metadata, tmp);
+            parse(stream, xhtml, metadata, tmp);
         } finally {
             tmp.dispose();
         }
@@ -356,7 +358,7 @@ public class ExternalParser extends AbstractParser {
         } catch (InterruptedException e) {
             LOGGER.warn(
                     parserName + " interrupted while processing " + metadata.get(TikaCoreProperties.RESOURCE_NAME_KEY)
-                            + " (" + metadata.get(Metadata.CONTENT_LENGTH) + " bytes)");
+                            + " (" + metadata.get(HttpHeaders.CONTENT_LENGTH) + " bytes)");
 
             if (process != null)
                 process.destroyForcibly();
@@ -403,7 +405,7 @@ public class ExternalParser extends AbstractParser {
         if (outputHtml) {
             ParseContext context = new ParseContext();
             context.set(HtmlMapper.class, IdentityHtmlMapper.INSTANCE);
-            htmlParser.parse(stream, xhtml, new Metadata(), context);
+            Util.parse(htmlParser, stream, xhtml, new Metadata(), context);
             return;
         }
         try (Reader reader = new InputStreamReader(stream, charset)) {

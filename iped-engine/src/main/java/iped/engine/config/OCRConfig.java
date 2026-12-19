@@ -25,6 +25,7 @@ public class OCRConfig extends AbstractPropertiesConfigurable {
     private String externalPdfToImgConv;
     private String externalConvMaxMem;
     private int maxPdfTextSize2OCR;
+    private float maxPdfUnmappedChars2OCR = 10;
     private String processNonStandard;
     private int maxConvImageSize;
 
@@ -90,6 +91,11 @@ public class OCRConfig extends AbstractPropertiesConfigurable {
 
         maxPdfTextSize2OCR = properties.getIntProperty("maxPDFTextSize2OCR", maxPdfTextSize2OCR);
 
+        value = properties.getProperty("maxPDFUnmappedChars2OCR");
+        if (value != null && !value.trim().isEmpty()) {
+            maxPdfUnmappedChars2OCR = Float.parseFloat(value.trim());
+        }
+
         value = properties.getProperty("processNonStandard");
         if (value != null && !value.trim().isEmpty()) {
             processNonStandard = value.trim();
@@ -140,6 +146,10 @@ public class OCRConfig extends AbstractPropertiesConfigurable {
 
     public int getMaxPdfTextSize2OCR() {
         return maxPdfTextSize2OCR;
+    }
+
+    public float getMaxPdfUnmappedChars2OCR() {
+        return maxPdfUnmappedChars2OCR;
     }
 
     public String getProcessNonStandard() {

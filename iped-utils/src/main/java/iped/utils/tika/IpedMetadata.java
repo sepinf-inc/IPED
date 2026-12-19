@@ -3,7 +3,7 @@ package iped.utils.tika;
 import java.util.List;
 import java.util.Map;
 
-import org.apache.tika.metadata.writefilter.MetadataWriteFilter;
+import org.apache.tika.metadata.writelimiter.MetadataWriteLimiter;
 
 /**
  * Metadata that can set many values of a field at once. Tika's Metadata adds
@@ -17,19 +17,14 @@ public class IpedMetadata extends SyncMetadata {
     private static final long serialVersionUID = 1L;
 
     /**
-     * Same as Tika's default write filter, except when there are values to be set
+     * Same as Tika's default write limiter, except when there are values to be set
      * at once, which only happens inside {@link IpedMetadata#set(String, List)}.
      */
-    private static class BulkWriteFilter implements MetadataWriteFilter {
+    private static class BulkWriteLimiter implements MetadataWriteLimiter {
 
         private static final long serialVersionUID = 1L;
 
         private String[] pendingValues;
-
-        @Override
-        public void filterExisting(Map<String, String[]> data) {
-            // nothing to filter
-        }
 
         @Override
         public void add(String field, String value, Map<String, String[]> data) {
@@ -57,10 +52,16 @@ public class IpedMetadata extends SyncMetadata {
         }
     }
 
-    private final BulkWriteFilter filter = new BulkWriteFilter();
+    private final BulkWriteLimiter limiter;
 
     public IpedMetadata() {
-        setMetadataWriteFilter(filter);
+        this(new BulkWriteLimiter());
+    }
+
+    private IpedMetadata(BulkWriteLimiter limiter) {
+        // Tika only takes the write limiter in the constructor
+        super(limiter);
+        this.limiter = limiter;
     }
 
     /**
@@ -71,11 +72,11 @@ public class IpedMetadata extends SyncMetadata {
             remove(name);
             return;
         }
-        filter.pendingValues = values.toArray(new String[0]);
+        limiter.pendingValues = values.toArray(new String[0]);
         try {
-            set(name, filter.pendingValues[0]);
+            set(name, limiter.pendingValues[0]);
         } finally {
-            filter.pendingValues = null;
+            limiter.pendingValues = null;
         }
     }
 
