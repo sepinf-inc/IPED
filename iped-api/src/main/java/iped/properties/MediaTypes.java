@@ -35,6 +35,10 @@ public class MediaTypes {
     public static final MediaType VHDX = MediaType.application("x-vhdx"); //$NON-NLS-1$
     public static final MediaType VDI = MediaType.application("x-vdi"); //$NON-NLS-1$
     public static final MediaType MS_PUBLISHER = MediaType.application("x-mspublisher"); //$NON-NLS-1$
+    /**
+     * Type of items whose content is made of zero bytes only, when their data
+     * source did not give them a type.
+     */
 
     public static final String UFED_MIME_PREFIX = "x-ufed-"; //$NON-NLS-1$
 

@@ -384,8 +384,9 @@ public class HTMLReportTask extends AbstractTask {
                 reg.export = null;
             }
         }
-        reg.isImage = MetadataUtil.isImageType(evidence.getMediaType());
-        reg.isVideo = MetadataUtil.isVideoType(evidence.getMediaType());
+        boolean zeroFilled = ZeroFilledTask.isZeroFilled(evidence);
+        reg.isImage = MetadataUtil.isImageType(evidence.getMediaType()) && !zeroFilled;
+        reg.isVideo = MetadataUtil.isVideoType(evidence.getMediaType()) && !zeroFilled;
         reg.length = evidence.getLength();
         reg.ext = evidence.getExt();
         reg.hash = evidence.getHash();

@@ -300,6 +300,12 @@ public class ParsingTask extends ThumbTask implements EmbeddedDocumentExtractor 
 
         fillMetadata(evidence);
 
+        if (ZeroFilledTask.isZeroFilled(evidence)) {
+            // only zero bytes: no text, metadata or subitems
+            setEmptyTextCache(evidence);
+            return;
+        }
+
         Parser parser = autoParser.getLeafParser(evidence.getMetadata());
         if (parser instanceof EmptyParser) {
             setEmptyTextCache(evidence);

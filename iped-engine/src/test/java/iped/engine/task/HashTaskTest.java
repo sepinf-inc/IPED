@@ -283,6 +283,49 @@ public class HashTaskTest {
         assertNull(item.getHash());
     }
 
+    private static Object zeroResult(HashTask task, byte[] content, Long length) throws Exception {
+        TestItem item = new TestItem(content);
+        item.setLength(length);
+        task.process(item);
+        return item.getTempAttribute(ZeroFilledTask.ZERO_SCAN_RESULT);
+    }
+
+    @Test
+    public void testZeroFilledResult() throws Exception {
+        HashTask task = createHashTask(true, "md5", "sha-1");
+        int seq = 1000, pipelined = 2 * 1024 * 1024 + 512 * 1024;
+
+        // single buffer and pipelined hashing
+        assertEquals(Boolean.TRUE, zeroResult(task, new byte[seq], (long) seq));
+        assertEquals(Boolean.TRUE, zeroResult(task, new byte[pipelined], (long) pipelined));
+
+        for (int size : new int[] { seq, pipelined }) {
+            for (int pos : new int[] { 0, size / 2, size - 1 }) {
+                byte[] b = new byte[size];
+                b[pos] = 1;
+                assertEquals("size " + size + " pos " + pos, Boolean.FALSE, zeroResult(task, b, (long) size));
+            }
+        }
+
+        // nothing read, or not the whole item
+        assertEquals(Boolean.FALSE, zeroResult(task, new byte[0], 0L));
+        assertEquals(Boolean.FALSE, zeroResult(task, new byte[seq], seq + 1L));
+
+        // the task is reused: a zero item after a non-zero one
+        byte[] b = new byte[pipelined];
+        b[0] = 1;
+        assertEquals(Boolean.FALSE, zeroResult(task, b, (long) pipelined));
+        assertEquals(Boolean.TRUE, zeroResult(task, new byte[seq], (long) seq));
+    }
+
+    @Test
+    public void testZeroFilledResultNotSetOnError() throws Exception {
+        HashTask task = createHashTask(true, "md5");
+        TestItem item = new TestItem(new byte[10], true);
+        task.process(item);
+        assertNull(item.getTempAttribute(ZeroFilledTask.ZERO_SCAN_RESULT));
+    }
+
     @Test
     public void testWhatsAppSystemPropertiesSet() throws Exception {
         createHashTask(true, "sha-256", "md5");
