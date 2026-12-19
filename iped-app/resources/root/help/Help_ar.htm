@@ -10,6 +10,7 @@
             li { margin-bottom: 1em; }
             code { font-family: inherit; direction: ltr; unicode-bidi: isolate; font-weight: bold; overflow-wrap: anywhere; }
             code.field { direction: rtl; }
+            code.field bdo { display: inline-block; direction: ltr; unicode-bidi: bidi-override; }
             code[id] { display: inline-block; font-size: 1.05em; max-width: 100%; user-select: all; }
         </style>
     </head>
@@ -81,13 +82,13 @@
         <p>يُقرأ النطاق من اليسار إلى اليمين. اكتب الحد الأدنى أولًا، ثم <code>TO</code>، ثم الحد الأعلى.
             تشمل الأقواس المربعة <code>[]</code> الحدّين وتستبعدهما الأقواس المعقوفة <code>{}</code>.</p>
         <ol>
-            <li><code id="size" class="field"><bdi dir="rtl">الحجم</bdi>:<bdi dir="ltr">[5000 TO *]</bdi></code><br />
+            <li><code id="size" class="field"><bdi dir="rtl">الحجم</bdi>:<bdo dir="ltr">[5000 TO *]</bdo></code><br />
                 يبحث عن الملفات التي يبلغ حجمها 5000 بايت أو أكثر. تعني النجمة هنا عدم تحديد حد أعلى.</li>
-            <li><code id="exclusive" class="field"><bdi dir="rtl">الحجم</bdi>:<bdi dir="ltr">{1000 TO 5000}</bdi></code><br />
+            <li><code id="exclusive" class="field"><bdi dir="rtl">الحجم</bdi>:<bdo dir="ltr">{1000 TO 5000}</bdo></code><br />
                 يبحث عن الملفات الأكبر من 1000 بايت والأصغر من 5000 بايت، من دون الحدّين.</li>
-            <li><code id="width" class="field"><bdi dir="rtl">عرض\ الصورة</bdi>:<bdi dir="ltr">[1 TO 5000]</bdi></code><br />
+            <li><code id="width" class="field"><bdi dir="rtl">عرض\ الصورة</bdi>:<bdo dir="ltr">[1 TO 5000]</bdo></code><br />
                 يبحث عن الصور التي يتراوح عرضها بين 1 و5000 بكسل، بما في ذلك الحدّان.</li>
-            <li><code id="modified" class="field"><bdi dir="rtl">تاريخ\ التعديل</bdi>:<bdi dir="ltr">[2015-01-31T00\:00\:00Z TO 2015-03-31T12\:59\:59Z]</bdi></code><br />
+            <li><code id="modified" class="field"><bdi dir="rtl">تاريخ\ التعديل</bdi>:<bdo dir="ltr">[2015-01-31 TO 2015-03-31T12\:59\:59Z]</bdo></code><br />
                 يبحث عن الملفات المعدّلة من بداية يوم <bdi dir="ltr">2015-01-31</bdi> حتى الساعة <bdi dir="ltr">12:59:59</bdi> من يوم <bdi dir="ltr">2015-03-31</bdi> بالتوقيت العالمي المنسق. ضع شرطة مائلة عكسية قبل كل علامة نقطتين في الوقت.</li>
         </ol>
         <p>لمزيد من المعلومات، راجع
