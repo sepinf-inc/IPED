@@ -41,7 +41,7 @@ import iped.engine.config.ConfigurationManager;
 import iped.engine.io.TimeoutException;
 import iped.engine.task.AbstractTask;
 import iped.engine.task.HashTask;
-import iped.engine.task.ZeroFilledTask;
+import iped.engine.task.FillByteTask;
 import iped.engine.task.video.VideoThumbTask;
 import iped.exception.IPEDException;
 import iped.properties.ExtraProperties;
@@ -93,7 +93,7 @@ public abstract class AbstractTranscriptTask extends AbstractTask {
     protected boolean isToProcess(IItem evidence) {
 
         if (evidence.getLength() == null || evidence.getLength() == 0 || !evidence.isToAddToCase() || evidence.getMetadata().get(ExtraProperties.TRANSCRIPT_ATTR) != null
-                || ZeroFilledTask.isZeroFilled(evidence)) {
+                || FillByteTask.isFilled(evidence)) {
             return false;
         }
         if (transcriptConfig.getSkipKnownFiles() && evidence.getExtraAttribute(ExtraProperties.HASHDB_STATUS) != null) {

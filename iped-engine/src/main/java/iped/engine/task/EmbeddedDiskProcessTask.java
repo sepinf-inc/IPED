@@ -100,7 +100,7 @@ public class EmbeddedDiskProcessTask extends AbstractTask {
         return item.getLength() != null && item.getLength() > 0 && !item.isRoot()
                 && supportedMimes.contains(item.getMediaType())
                 && item.getExtraAttribute(BaseCarveTask.FILE_FRAGMENT) == null
-                && !ZeroFilledTask.isZeroFilled(item);
+                && !FillByteTask.isFilled(item);
     }
 
     public static boolean isFirstOrUniqueImagePart(IItem item) {

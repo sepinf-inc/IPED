@@ -43,7 +43,7 @@
 #Programs and Libraries
 #Other files
 #Empty Files
-#Zero-filled Files
+#Files Filled with 00 or FF
 #ISO disks
 #Virtual disks
 #Other disks

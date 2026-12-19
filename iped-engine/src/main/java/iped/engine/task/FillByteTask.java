@@ -19,33 +19,37 @@ import iped.io.SeekableInputStream;
 import iped.properties.ExtraProperties;
 
 /**
- * Flags items whose content is made of zero bytes only, like sparse cloud
- * placeholders (OneDrive files on demand), wiped files, deleted files whose
- * clusters were trimmed by an SSD or zeroed regions of unallocated space. There
- * is nothing to parse, carve or index in them, so the content tasks skip them
- * and only their properties (name, path, size, dates, hashes...) are indexed.
+ * Finds items whose content is a single repeated byte, 0x00 or 0xFF, like
+ * sparse cloud placeholders (OneDrive files on demand), wiped files, deleted
+ * files whose clusters were trimmed by an SSD, erased flash memory (chip dumps,
+ * some memory cards) or unused regions of unallocated space. The property
+ * "fillByte" tells the byte. There is nothing to parse, carve or index in them,
+ * so the content tasks skip them and only their properties (name, path, size,
+ * dates, hashes...) are indexed.
  *
  * They keep the type and categories given by their name or data source, so
  * they can still be found by them; RefineCategoryTask.js adds the category
- * "Zero-filled Files". Tasks chosen by type that would read the content
- * (thumbnails, previews, transcription, embedded disks...) skip them.
+ * "Files Filled with 00 or FF". Tasks chosen by type that would read the
+ * content (thumbnails, previews, transcription, embedded disks...) skip them.
  *
  * HashTask reads the whole content anyway and leaves the result here. The other
  * items (hashing disabled, big unallocated chunks, fragments...) are read until
- * the first non-zero byte, if the following tasks would read them anyway (see
+ * the first different byte, if the following tasks would read them anyway (see
  * MAX_LEN_NOT_READ_ANYWAY).
  */
-public class ZeroFilledTask extends AbstractTask {
+public class FillByteTask extends AbstractTask {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(ZeroFilledTask.class);
+    private static final Logger LOGGER = LoggerFactory.getLogger(FillByteTask.class);
 
-    public static final String ENABLE_PARAM = "enableZeroFilledDetection";
+    public static final String ENABLE_PARAM = "enableFillByteDetection";
 
     /**
-     * Temporary attribute left by HashTask after reading the whole content:
-     * Boolean.TRUE if it was not empty and all its bytes were zero.
+     * Temporary attribute left by HashTask after reading the whole content: the
+     * byte repeated in all of it (0x00 or 0xFF) or NOT_FILLED.
      */
-    public static final String ZERO_SCAN_RESULT = "zeroScanResult";
+    public static final String FILL_SCAN_RESULT = "fillScanResult";
+
+    public static final int NOT_FILLED = -1;
 
     private static final int BUF_LEN = 1 << 20;
 
@@ -70,9 +74,15 @@ public class ZeroFilledTask extends AbstractTask {
     static final long MAX_LEN_NOT_READ_ANYWAY = 16L << 20;
 
     private static final byte[] ZEROS = new byte[PROBE_LEN];
+    private static final byte[] ONES = new byte[PROBE_LEN];
+    static {
+        Arrays.fill(ONES, (byte) 0xFF);
+    }
 
-    private static final AtomicLong zeroFilledItems = new AtomicLong();
-    private static final AtomicLong zeroFilledBytes = new AtomicLong();
+    private static final AtomicLong zeroItems = new AtomicLong();
+    private static final AtomicLong zeroBytes = new AtomicLong();
+    private static final AtomicLong ffItems = new AtomicLong();
+    private static final AtomicLong ffBytes = new AtomicLong();
     private static final AtomicLong scannedItems = new AtomicLong();
     private static final AtomicLong scannedBytes = new AtomicLong();
     private static final AtomicBoolean logged = new AtomicBoolean();
@@ -82,20 +92,54 @@ public class ZeroFilledTask extends AbstractTask {
     private byte[] buf;
 
     /**
-     * @return true if the item was flagged as zero-filled.
+     * Checks if a content, given as a sequence of buffers, is the same byte (0x00
+     * or 0xFF) repeated. After a different byte, the next buffers are not checked.
      */
-    public static boolean isZeroFilled(IItem item) {
-        Object value = item.getExtraAttribute(ExtraProperties.ZERO_FILLED);
-        return Boolean.TRUE.equals(value) || "true".equals(value);
+    static class FillChecker {
+
+        private static final int NOTHING_READ = -2;
+
+        private int fill = NOTHING_READ;
+
+        void reset() {
+            fill = NOTHING_READ;
+        }
+
+        /**
+         * @return false if a different byte was found, now or before.
+         */
+        boolean update(byte[] b, int off, int len) {
+            if (len > 0 && fill != NOT_FILLED) {
+                if (fill == NOTHING_READ) {
+                    fill = b[off] == 0 ? 0 : b[off] == (byte) 0xFF ? 0xFF : NOT_FILLED;
+                }
+                if (fill != NOT_FILLED && !isFilledWith(fill == 0 ? ZEROS : ONES, b, off, len)) {
+                    fill = NOT_FILLED;
+                }
+            }
+            return fill != NOT_FILLED;
+        }
+
+        /**
+         * @return the repeated byte, 0x00 or 0xFF, or NOT_FILLED.
+         */
+        int getFill() {
+            return fill == NOTHING_READ ? NOT_FILLED : fill;
+        }
     }
 
     /**
-     * @return true if len bytes of b starting at off are all zero.
+     * @return true if the content was found to be only 0x00 or only 0xFF: there is
+     *         nothing to read in it.
      */
-    public static boolean isAllZeros(byte[] b, int off, int len) {
+    public static boolean isFilled(IItem item) {
+        return item.getExtraAttribute(ExtraProperties.FILL_BYTE) != null;
+    }
+
+    private static boolean isFilledWith(byte[] pattern, byte[] b, int off, int len) {
         while (len > 0) {
-            int n = Math.min(len, ZEROS.length);
-            if (Arrays.mismatch(b, off, off + n, ZEROS, 0, n) != -1) {
+            int n = Math.min(len, pattern.length);
+            if (Arrays.mismatch(b, off, off + n, pattern, 0, n) != -1) {
                 return false;
             }
             off += n;
@@ -126,28 +170,25 @@ public class ZeroFilledTask extends AbstractTask {
     @Override
     public void finish() throws Exception {
         if (!logged.getAndSet(true)) {
-            LOGGER.info("Zero-filled items: {} ({} bytes). Items read by this task: {} ({} bytes)",
-                    zeroFilledItems.get(), zeroFilledBytes.get(), scannedItems.get(), scannedBytes.get());
+            LOGGER.info("Items filled with 00: {} ({} bytes), with FF: {} ({} bytes). Items read by this task: {} ({} bytes)",
+                    zeroItems.get(), zeroBytes.get(), ffItems.get(), ffBytes.get(), scannedItems.get(),
+                    scannedBytes.get());
         }
     }
 
     @Override
     protected void process(IItem evidence) throws Exception {
 
-        if (isZeroFilled(evidence)) {
+        if (isFilled(evidence)) {
             return;
         }
 
-        Object hashResult = evidence.getTempAttribute(ZERO_SCAN_RESULT);
+        Object hashResult = evidence.getTempAttribute(FILL_SCAN_RESULT);
         if (hashResult != null) {
-            if (Boolean.TRUE.equals(hashResult)) {
-                setZeroFilled(evidence);
-            }
-            return;
-        }
+            setFillByte(evidence, (Integer) hashResult);
 
-        if (isToScan(evidence) && scan(evidence)) {
-            setZeroFilled(evidence);
+        } else if (isToScan(evidence)) {
+            setFillByte(evidence, scan(evidence));
         }
     }
 
@@ -164,17 +205,22 @@ public class ZeroFilledTask extends AbstractTask {
                 && item.getExtraAttribute("ioError") == null;
     }
 
-    private void setZeroFilled(IItem item) {
-        item.setExtraAttribute(ExtraProperties.ZERO_FILLED, true);
-        zeroFilledItems.incrementAndGet();
-        zeroFilledBytes.addAndGet(item.getLength());
+    private void setFillByte(IItem item, int fill) {
+        if (fill == NOT_FILLED) {
+            return;
+        }
+        item.setExtraAttribute(ExtraProperties.FILL_BYTE, String.format("%02X", fill));
+        (fill == 0 ? zeroItems : ffItems).incrementAndGet();
+        (fill == 0 ? zeroBytes : ffBytes).addAndGet(item.getLength());
     }
 
     /**
-     * @return true if the whole content was read and all its bytes are zero.
+     * @return 0x00 or 0xFF if the whole content was read and is this byte repeated,
+     *         NOT_FILLED otherwise.
      */
-    private boolean scan(IItem item) {
+    private int scan(IItem item) {
         long len = item.getLength();
+        FillChecker checker = new FillChecker();
         if (buf == null) {
             buf = new byte[BUF_LEN];
         }
@@ -185,37 +231,37 @@ public class ZeroFilledTask extends AbstractTask {
                     is.seek((len - PROBE_LEN) * i / (NUM_PROBES - 1));
                     int n = readFully(is, PROBE_LEN);
                     read += n;
-                    if (!isAllZeros(buf, 0, n)) {
-                        return false;
+                    if (!checker.update(buf, 0, n)) {
+                        return NOT_FILLED;
                     }
                 }
                 is.seek(0);
             }
-            // most items have non-zero bytes at their start: read little first
+            // most items have different bytes at their start: read little first
             int n, toRead = PROBE_LEN;
             while ((n = is.read(buf, 0, toRead)) != -1) {
                 toRead = BUF_LEN;
                 if (Thread.currentThread().isInterrupted()) {
-                    return false;
+                    return NOT_FILLED;
                 }
                 read += n;
                 total += n;
-                if (!isAllZeros(buf, 0, n)) {
-                    return false;
+                if (!checker.update(buf, 0, n)) {
+                    return NOT_FILLED;
                 }
             }
             // content shorter or longer than the item size is not trusted
-            return total == len;
+            return total == len ? checker.getFill() : NOT_FILLED;
 
         } catch (IOException e) {
             LOGGER.debug("Error reading {} ({} bytes): {}", item.getPath(), len, e.toString());
-            return false;
+            return NOT_FILLED;
 
         } catch (Exception e) {
             // not flagged, processed as usual, like HashTask does on any error
-            LOGGER.warn("{} Error checking zero bytes of {} ({} bytes)\t{}", Thread.currentThread().getName(),
+            LOGGER.warn("{} Error checking the bytes of {} ({} bytes)\t{}", Thread.currentThread().getName(),
                     item.getPath(), len, e.toString());
-            return false;
+            return NOT_FILLED;
 
         } finally {
             scannedItems.incrementAndGet();

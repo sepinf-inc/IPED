@@ -107,7 +107,7 @@ public class MakePreviewTask extends AbstractTask {
 
         String mediaType = evidence.getMediaType().toString();
         if (evidence.getLength() == Long.valueOf(0) || !isSupportedType(mediaType) || !evidence.isToAddToCase()
-                || ZeroFilledTask.isZeroFilled(evidence)) {
+                || FillByteTask.isFilled(evidence)) {
             return;
         }
 

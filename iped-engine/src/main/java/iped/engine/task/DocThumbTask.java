@@ -186,7 +186,7 @@ public class DocThumbTask extends ThumbTask {
                 || item.getHashValue() == null 
                 || item.getThumb() != null
                 || item.getExtraAttribute(BaseCarveTask.FILE_FRAGMENT) != null
-                || ZeroFilledTask.isZeroFilled(item)) {
+                || FillByteTask.isFilled(item)) {
             return;
         }
         File thumbFile = getThumbFile(item);

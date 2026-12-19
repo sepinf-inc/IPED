@@ -83,7 +83,7 @@ public class SignatureTask extends AbstractTask {
                 if (processFileSignatures) {
                     TikaInputStream tis = null;
                     try {
-                        tis = evidence.getTikaStream();
+                        tis = getTikaStream(evidence);
                         // See https://github.com/sepinf-inc/IPED/issues/2356
                         setInputStreamFactory(tis, evidence);
 
@@ -92,7 +92,7 @@ public class SignatureTask extends AbstractTask {
                         if (magicOnlyTypes.contains(type)) {
                             // Repeat detection without item's name
                             IOUtil.closeQuietly(tis);
-                            tis = evidence.getTikaStream();
+                            tis = getTikaStream(evidence);
                             Metadata empty = new Metadata();
                             type = getDetector().detect(tis, empty).getBaseType();
                         }
@@ -148,6 +148,12 @@ public class SignatureTask extends AbstractTask {
             }
         }
         evidence.setMediaType(MediaTypes.normalize(type));
+    }
+
+    private TikaInputStream getTikaStream(IItem item) throws IOException {
+        // A single repeated byte has no signature, but Tika takes 0xFFFF for the
+        // start of MP3 audio: give it a zero byte, so the type comes from the name
+        return FillByteTask.isFilled(item) ? TikaInputStream.get(new byte[1]) : item.getTikaStream();
     }
 
     private void setInputStreamFactory(TikaInputStream tis, IItem item) {

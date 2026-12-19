@@ -565,14 +565,13 @@ function process(e){
 			
 	}
 	
-	// Files made of zero bytes only (see ZeroFilledTask), not unallocated space,
-	// slacks or fragments of bigger items. Added after every setCategory() above,
-	// so the item keeps its other categories too
-	var zeroFilled = e.getExtraAttribute("zeroFilled");
-	if(zeroFilled != null && zeroFilled.toString().equals("true")
+	// Files made of a single repeated byte, 00 or FF (see FillByteTask), not
+	// unallocated space, slacks or fragments of bigger items. Added after every
+	// setCategory() above, so the item keeps its other categories too
+	if(e.getExtraAttribute("fillByte") != null
 			&& !mime.equals("application/x-unallocated") && !mime.equals("application/x-fileslack")
 			&& e.getExtraAttribute("fileFragment") == null)
-		e.addCategory("Zero-filled Files");
+		e.addCategory("Files Filled with 00 or FF");
 }
 
 

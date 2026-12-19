@@ -82,9 +82,9 @@ public class HashTask extends AbstractTask {
     private int ed2kChunk = 0, ed2kTotal = 0;
     private final ByteArrayOutputStream ed2kOut = new ByteArrayOutputStream();
 
-    // whole content read so far, and if it was all zeros (see ZeroFilledTask)
+    // whole content read so far, and if it was all 0x00 or all 0xFF
     private long bytesRead;
-    private boolean allZeros;
+    private final FillByteTask.FillChecker fillChecker = new FillByteTask.FillChecker();
 
     @Override
     public boolean isEnabled() {
@@ -141,7 +141,7 @@ public class HashTask extends AbstractTask {
         }
 
         bytesRead = 0;
-        allZeros = true;
+        fillChecker.reset();
 
         try (InputStream in = evidence.getBufferedInputStream()) {
 
@@ -152,8 +152,8 @@ public class HashTask extends AbstractTask {
             }
 
             if (!Thread.currentThread().isInterrupted()) {
-                evidence.setTempAttribute(ZeroFilledTask.ZERO_SCAN_RESULT,
-                        allZeros && bytesRead > 0 && bytesRead == evidence.getLength());
+                evidence.setTempAttribute(FillByteTask.FILL_SCAN_RESULT,
+                        bytesRead == evidence.getLength() ? fillChecker.getFill() : FillByteTask.NOT_FILLED);
             }
 
             boolean defaultHash = true;
@@ -195,7 +195,7 @@ public class HashTask extends AbstractTask {
         }
         int len;
         while ((len = in.read(seqBuf)) >= 0 && !Thread.currentThread().isInterrupted()) {
-            checkZeros(seqBuf, len);
+            checkFill(seqBuf, len);
             for (String algo : digestMap.keySet()) {
                 if (!algo.equals(HASH.EDONKEY.toString())) {
                     digestMap.get(algo).update(seqBuf, 0, len);
@@ -222,7 +222,7 @@ public class HashTask extends AbstractTask {
 
         while ((len = in.read(readBuf)) >= 0 && !Thread.currentThread().isInterrupted()) {
 
-            checkZeros(readBuf, len);
+            checkFill(readBuf, len);
 
             if (countDown.get() != null) {
                 countDown.get().await();
@@ -264,13 +264,11 @@ public class HashTask extends AbstractTask {
     }
 
     /**
-     * Cheap: once a non-zero byte is found, the next buffers are not checked.
+     * Cheap: once a different byte is found, the next buffers are not checked.
      */
-    private void checkZeros(byte[] buffer, int len) {
+    private void checkFill(byte[] buffer, int len) {
         bytesRead += len;
-        if (allZeros && !ZeroFilledTask.isAllZeros(buffer, 0, len)) {
-            allZeros = false;
-        }
+        fillChecker.update(buffer, 0, len);
     }
 
     private void updateEd2k(byte[] buffer, int len) throws IOException {

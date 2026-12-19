@@ -197,10 +197,11 @@ public class ExtraProperties {
     public static final String MOD_TO_INTERNAL_TIME_DIFF = "modToInternalTimeDiff";
 
     /**
-     * Set to true on items whose content is not empty and is made of zero bytes
-     * only. Their content is not parsed, carved or indexed.
+     * Set on items whose content is a single repeated byte, 0x00 or 0xFF: the
+     * byte in hexadecimal, "00" or "FF". Their content is not parsed, carved or
+     * indexed.
      */
-    public static final String ZERO_FILLED = "zeroFilled";
+    public static final String FILL_BYTE = "fillByte";
 
     public static final String FACE_COUNT = "face_count";
     public static final String FACE_LOCATIONS = "face_locations";

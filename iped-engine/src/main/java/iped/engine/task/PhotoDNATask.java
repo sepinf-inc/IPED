@@ -84,7 +84,7 @@ public class PhotoDNATask extends AbstractTask {
 
     @Override
     protected void process(IItem evidence) throws Exception {
-        if (!evidence.isToAddToCase() || ZeroFilledTask.isZeroFilled(evidence))
+        if (!evidence.isToAddToCase() || FillByteTask.isFilled(evidence))
             return;
 
         if (pdnaConfig.isSkipHashDBFiles() && evidence.getExtraAttribute(ExtraProperties.HASHDB_STATUS) != null)
