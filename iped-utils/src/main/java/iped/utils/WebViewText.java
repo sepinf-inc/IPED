@@ -38,8 +38,45 @@ public final class WebViewText {
                 .append(width / (float) FONT.getSize()).append("em\" viewBox=\"0 -")
                 .append((int) Math.ceil(layout.getAscent())).append(' ').append(width).append(' ').append(height)
                 .append("\"><path fill=\"currentColor\" d=\"");
+        appendPath(html, layout.getOutline(null));
+        return html.append("\"/></svg><span data-iped-display=\"").append(SimpleHTMLEncoder.htmlEncode(display))
+                .append("\" style=\"position:absolute;inset:0;opacity:0;overflow:hidden;white-space:nowrap\">")
+                .append(encodedText).append("</span></span>").toString();
+    }
+
+    /** Convert a match in the copyable text to the shaped SVG's visual coordinates. */
+    public static String highlightPath(String display, String text, int start, int end) {
+        if (display == null || display.length() > 128 || text.isEmpty()) {
+            return "";
+        }
+        // formatFileName inserts directional controls around the stem and extension.
+        int from = -1, to = -1;
+        for (int i = 0, j = 0; i < text.length(); i++, j++) {
+            while (j < display.length() && display.charAt(j) != text.charAt(i)
+                    && Character.getType(display.charAt(j)) == Character.FORMAT) {
+                j++;
+            }
+            if (j >= display.length() || display.charAt(j) != text.charAt(i)) {
+                return "";
+            }
+            if (i == start) {
+                from = j;
+            }
+            if (i + 1 == end) {
+                to = j + 1;
+            }
+        }
+        if (from < 0 || to <= from) {
+            return "";
+        }
+        StringBuilder path = new StringBuilder();
+        appendPath(path, new TextLayout(display, FONT, CONTEXT).getLogicalHighlightShape(from, to));
+        return path.toString();
+    }
+
+    private static void appendPath(StringBuilder html, java.awt.Shape shape) {
         float[] points = new float[6];
-        PathIterator path = layout.getOutline(null).getPathIterator(null);
+        PathIterator path = shape.getPathIterator(null);
         while (!path.isDone()) {
             int type = path.currentSegment(points);
             html.append("MLQCZ".charAt(type));
@@ -48,7 +85,5 @@ public final class WebViewText {
             }
             path.next();
         }
-        return html.append("\"/></svg><span style=\"position:absolute;inset:0;opacity:0;overflow:hidden;white-space:nowrap\">")
-                .append(encodedText).append("</span></span>").toString();
     }
 }

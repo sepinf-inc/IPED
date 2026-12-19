@@ -30,6 +30,7 @@ import iped.utils.HighlightTermMatcher;
 import iped.utils.IOUtil;
 import iped.utils.JFXPanelErrorFilter;
 import iped.utils.UiUtil;
+import iped.utils.WebViewText;
 import iped.viewers.api.AbstractViewer;
 import iped.viewers.localization.Messages;
 import iped.viewers.search.HitsUpdater;
@@ -727,6 +728,9 @@ public class HtmlViewer extends AbstractViewer {
                 termNode.setAttribute("style", totalHits == 0 ? selStyle : hitStyle);
                 termNode.setAttribute("id", "ipedHit-" + totalHits);
                 termNode.appendChild(document.createTextNode(value.substring(matches[i], end)));
+                if (parent instanceof Element label && label.hasAttribute("data-iped-display")) {
+                    highlightOutline(label, termNode, value, matches[i], end, totalHits == 0);
+                }
                 fragment.appendChild(termNode);
                 firstHit |= totalHits == 0;
                 hits.add(termNode);
@@ -741,6 +745,36 @@ public class HtmlViewer extends AbstractViewer {
             if (firstHit && shouldScrollToHit()) {
                 webEngine.executeScript("x = document.getElementById(\"ipedHit-" + ++currentHit + "\"); " + scrollIntoView("x"));
             }
+        }
+    }
+
+    // WebViewText keeps the searchable text transparent over the visible glyphs.
+    private static void highlightOutline(Element label, Element hit, String text, int start, int end, boolean selected) {
+        if (!(label.getPreviousSibling() instanceof Element svg) || !"svg".equalsIgnoreCase(svg.getNodeName())) {
+            return;
+        }
+        String path = WebViewText.highlightPath(label.getAttribute("data-iped-display"), text, start, end);
+        if (!path.isEmpty()) {
+            Element background = label.getOwnerDocument().createElementNS("http://www.w3.org/2000/svg", "path");
+            background.setAttribute("id", "outline-" + hit.getAttribute("id"));
+            background.setAttribute("d", path);
+            background.setAttribute("fill", selected ? "#F79131" : "#FDFE2D");
+            svg.insertBefore(background, svg.getFirstChild());
+        }
+    }
+
+    private static Element hitOutline(Element hit) {
+        if (hit.getParentNode() instanceof Element parent && parent.hasAttribute("data-iped-display")) {
+            return hit.getOwnerDocument().getElementById("outline-" + hit.getAttribute("id"));
+        }
+        return null;
+    }
+
+    private static void styleHit(Element hit, boolean selected) {
+        hit.setAttribute("style", selected ? selStyle : hitStyle);
+        Element background = hitOutline(hit);
+        if (background != null) {
+            background.setAttribute("fill", selected ? "#F79131" : "#FDFE2D");
         }
     }
 
@@ -791,6 +825,10 @@ public class HtmlViewer extends AbstractViewer {
                     node.removeChild(prevSubnode);
                     Node nextSubnode;
                     while (true) {
+                        Element outline = hitOutline((Element) subnode);
+                        if (outline != null) {
+                            outline.getParentNode().removeChild(outline);
+                        }
                         sb.append(subnode.getFirstChild().getNodeValue());
                         nextSubnode = subnode.getNextSibling();
                         node.removeChild(subnode);
@@ -853,13 +891,13 @@ public class HtmlViewer extends AbstractViewer {
                         if (currentHit < totalHits - 1 || (currentHit == totalHits - 1 && wrap)) {
                             if (currentHit >= 0) {
                                 Element termNode = (Element) hits.get(currentHit);
-                                termNode.setAttribute("style", hitStyle);
+                                styleHit(termNode, false);
                             }
                             if (++currentHit >= totalHits) {
                                 currentHit = 0;
                             }
                             Element termNode = (Element) hits.get(currentHit);
-                            termNode.setAttribute("style", selStyle);
+                            styleHit(termNode, true);
                             webEngine.executeScript("x = document.getElementById(\"ipedHit-" + currentHit + "\"); " + scrollIntoView("x"));
                         }
                     } else {
@@ -883,12 +921,12 @@ public class HtmlViewer extends AbstractViewer {
                     if (doc != null) {
                         if (currentHit > 0 || (currentHit == 0 && wrap)) {
                             Element termNode = (Element) hits.get(currentHit);
-                            termNode.setAttribute("style", hitStyle);
+                            styleHit(termNode, false);
                             if (--currentHit < 0) {
                                 currentHit = totalHits - 1;
                             }
                             termNode = (Element) hits.get(currentHit);
-                            termNode.setAttribute("style", selStyle);
+                            styleHit(termNode, true);
                             webEngine.executeScript("x = document.getElementById(\"ipedHit-" + currentHit + "\"); " + scrollIntoView("x"));
                         }
                     } else {
