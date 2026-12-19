@@ -29,6 +29,7 @@ import java.nio.channels.ClosedByInterruptException;
 import java.nio.channels.FileChannel;
 import java.util.ArrayList;
 import java.util.BitSet;
+import java.util.Set;
 import java.util.TreeMap;
 
 import org.apache.commons.io.input.CountingInputStream;
@@ -79,6 +80,12 @@ public class TextParser extends CancelableWorker implements ITextParser {
     // Each embedded item and the document itself have separate metadata blocks.
     // Publish only complete blocks, excluding the delimiters and intervening text.
     static final class MetadataRows {
+        private static final class Titles {
+            static final Set<String> ALL = iped.localization.Messages.getTranslations("iped-parsers-messages", "StandardParser.MetadataTitle");
+            static final int MAX = Math.max(StandardParser.METADATA_FOOTER.length(),
+                    ALL.stream().mapToInt(String::length).max().orElse(StandardParser.METADATA_HEADER.length()));
+        }
+
         private final BitSet rows = new BitSet();
         private int firstRow = -1;
         private String prefix = "";
@@ -88,14 +95,14 @@ public class TextParser extends CancelableWorker implements ITextParser {
         }
 
         void accept(String fragment, int row) {
-            String header = StandardParser.METADATA_HEADER;
+            String header = StandardParser.METADATA_HEADER.strip();
             String footer = StandardParser.METADATA_FOOTER;
             String text = fragment.replace(ATextViewer.HIGHLIGHT_START_TAG, "").replace(ATextViewer.HIGHLIGHT_END_TAG, "");
             int start = 0;
             for (int end; (end = text.indexOf('\n', start)) >= 0; start = end + 1) {
-                if (prefix != null && end - start <= Math.max(header.length(), footer.length()) + 1) {
-                    String line = (prefix + text.substring(start, end)).stripTrailing();
-                    if (line.equals(header)) {
+                if (prefix != null) {
+                    String line = (prefix + text.substring(start, end)).strip();
+                    if (line.equals(header) || Titles.ALL.contains(line)) {
                         firstRow = row + 1;
                     } else if (line.equals(footer) && firstRow >= 0) {
                         synchronized (this) {
@@ -111,8 +118,8 @@ public class TextParser extends CancelableWorker implements ITextParser {
             }
             // Highlight fragments may split a delimiter. Retain only possible prefixes.
             if (prefix != null && start < text.length()) {
-                String tail = prefix + text.substring(start);
-                prefix = header.startsWith(tail) || footer.startsWith(tail) ? tail : null;
+                String tail = (prefix + text.substring(start)).stripLeading();
+                prefix = tail.stripTrailing().length() <= Titles.MAX ? tail : null;
             }
         }
     }

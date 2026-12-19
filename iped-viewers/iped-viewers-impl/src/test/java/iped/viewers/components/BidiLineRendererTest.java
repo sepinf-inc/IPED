@@ -55,6 +55,8 @@ public class BidiLineRendererTest {
         String key = "image:" + start + "Height" + end;
         String value = "image:Height: " + start + "12:34" + end + " https://example.org";
         String label = LocalizedProperties.getLocalizedField("image:Height");
+        assertEquals(BidiLineRenderer.formatMetadata("image:Height: 220"),
+                BidiLineRenderer.formatMetadata("  image:Height: 220"));
         String expected = label.equals("image:Height") ? key : start + label + end;
         assertEquals("\u200f\u2068" + expected + "\u2069: \u2068" + value + "\u2069",
                 BidiLineRenderer.formatMetadata(key + ": " + value));

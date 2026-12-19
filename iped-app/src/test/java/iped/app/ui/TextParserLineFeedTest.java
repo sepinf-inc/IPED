@@ -43,6 +43,19 @@ public class TextParserLineFeedTest {
     }
 
     @Test
+    public void embeddedBlocksMayUseTheParserProcessLocaleAndIndentation() {
+        TextParser.MetadataRows rows = new TextParser.MetadataRows();
+        String footer = StandardParser.METADATA_FOOTER;
+        rows.accept("Subject: body\n  META", 0);
+        rows.accept("DATA:\r\n  image:Height: 220\n  " + footer + "\r\nTime: 12:34\n"
+                + "METADADOS:\nContent-Encoding: UTF-8\n" + footer + "\n"
+                + "البيانات الوصفية:\nimage:Width: 320\n" + footer + "\n", 1);
+        for (int row = 0; row <= 10; row++) {
+            assertEquals("row " + row, row == 2 || row == 6 || row == 9, rows.contains(row));
+        }
+    }
+
+    @Test
     public void handlesSplitHighlightedDelimitersAndIncompleteBlocks() {
         TextParser.MetadataRows rows = new TextParser.MetadataRows();
         String header = StandardParser.METADATA_HEADER;

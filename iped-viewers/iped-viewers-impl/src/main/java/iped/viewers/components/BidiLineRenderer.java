@@ -43,14 +43,15 @@ public final class BidiLineRenderer extends DefaultTableCellRenderer {
         if (separator < 0) {
             return html;
         }
-        String key = html.substring(0, separator);
+        String key = html.substring(0, separator).stripLeading();
         String plain = key.replace(ATextViewer.HIGHLIGHT_START_TAG, "").replace(ATextViewer.HIGHLIGHT_END_TAG, "");
         String field = plain.contains("&") ? LuceneSimpleHTMLEncoder.htmlDecode(plain) : plain;
         String label = LocalizedProperties.getLocalizedField(field);
         if (!label.equals(field)) {
             // A hit on part of the original key has no equivalent character offsets in the translation.
+            boolean highlighted = plain.length() != key.length();
             key = LuceneSimpleHTMLEncoder.htmlEncode(label);
-            if (plain.length() != separator) {
+            if (highlighted) {
                 key = ATextViewer.HIGHLIGHT_START_TAG + key + ATextViewer.HIGHLIGHT_END_TAG;
             }
         }
