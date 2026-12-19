@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.io.InputStream;
 
 import org.apache.tika.exception.TikaException;
-import org.apache.tika.metadata.Database;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.sax.BodyContentHandler;
@@ -12,6 +11,7 @@ import org.junit.Test;
 import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
 
+import iped.parsers.jdbc.AbstractDBParser;
 import junit.framework.TestCase;
 
 public class GDriveMainParserTest extends TestCase {
@@ -93,8 +93,8 @@ public class GDriveMainParserTest extends TestCase {
             assertTrue(hts.contains("global_preferences"));
             assertTrue(hts.contains("2"));
             assertTrue(hts.contains("3"));
-            assertEquals("username_mapping", metadata.getValues(Database.TABLE_NAME)[0]);
-            assertEquals("global_preferences", metadata.getValues(Database.TABLE_NAME)[1]);
+            assertEquals("username_mapping", metadata.getValues(AbstractDBParser.TABLE_NAME)[0]);
+            assertEquals("global_preferences", metadata.getValues(AbstractDBParser.TABLE_NAME)[1]);
             assertEquals(GDriveMainParser.GDRIVE_ACCOUNT_INFO.toString(), metadata.get(Metadata.CONTENT_TYPE));
 
         }
@@ -117,7 +117,7 @@ public class GDriveMainParserTest extends TestCase {
             assertTrue(hts.contains("data"));
             assertTrue(hts.contains("3"));
             assertTrue(hts.contains("41"));
-            assertEquals("data", metadata.get(Database.TABLE_NAME));
+            assertEquals("data", metadata.get(AbstractDBParser.TABLE_NAME));
             assertEquals(GDriveMainParser.GDRIVE_ACCOUNT_INFO.toString(), metadata.get(Metadata.CONTENT_TYPE));
 
         }

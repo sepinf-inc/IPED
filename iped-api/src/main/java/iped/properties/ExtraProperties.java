@@ -90,6 +90,8 @@ public class ExtraProperties {
     public static final Property COMMUNICATION_SYSTEM_MESSAGE = Property.internalBoolean(COMMUNICATION_PREFIX + "isSystemMessage");
     public static final Property COMMUNICATION_IS_EDITED = Property.internalBoolean(COMMUNICATION_PREFIX + "isEdited");
     public static final Property COMMUNICATION_EDIT_DATE = Property.internalDate(COMMUNICATION_PREFIX + "editDate");
+    // Texts of an edited message before its edits, when they can be recovered
+    public static final String COMMUNICATION_PREVIOUS_VERSIONS = COMMUNICATION_PREFIX + "previousVersions";
 
 
     public static final String MESSAGE_BODY = MESSAGE_PREFIX + "Body"; //$NON-NLS-1$
@@ -199,6 +201,8 @@ public class ExtraProperties {
     public static final String FACE_ENCODINGS = "face_encodings";
     public static final String FACE_AGE_LABELS = "faceAge:labels";
 
+    public static final String SUMMARY = "ai:summary";
+    public static final String CHUNK_IDS = "ai:chunkIds";
     public static final String FS_PREFIX = "fs:";
     public static final String OWNER_ID = FS_PREFIX + "ownerID";
     public static final String OWNER_LOGIN = FS_PREFIX + "ownerLogin";

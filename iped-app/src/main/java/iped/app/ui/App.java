@@ -170,6 +170,7 @@ import iped.utils.IconUtil;
 import iped.utils.UiUtil;
 import iped.viewers.ATextViewer;
 import iped.viewers.MultiViewer;
+import iped.viewers.SummaryViewer;
 import iped.viewers.api.AbstractViewer;
 import iped.viewers.api.ClearFilterListener;
 import iped.viewers.api.GUIProvider;
@@ -1164,19 +1165,26 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
                 }
             });
 
-            if (viewer == App.get().getViewerController().getMultiViewer()) {
+            boolean isMultiViewer = viewer == App.get().getViewerController().getMultiViewer();
+            if (isMultiViewer || viewer instanceof SummaryViewer) {
                 CButton searchInViewer = new CCustomButton(Messages.getString("MenuClass.SearchInViewer"),
                         IconUtil.getToolbarIcon("search", resPath));
                 searchInViewer.addActionListener(new ActionListener() {
                     public void actionPerformed(ActionEvent e) {
                         ((CButton) viewerDock.getAction("prevHit")).setEnabled(false);
                         ((CButton) viewerDock.getAction("nextHit")).setEnabled(false);
-                        ((MultiViewer)viewer).searchInViewer();
+                        if (viewer instanceof SummaryViewer) {
+                            ((SummaryViewer) viewer).searchInViewer();
+                        } else {
+                            ((MultiViewer) viewer).searchInViewer();
+                        }
                     }
                 });
                 viewerDock.addAction(searchInViewer);
                 viewerDock.putAction("searchInViewer", searchInViewer);
+            }
 
+            if (isMultiViewer) {
                 CButton copyViewerImage = new CCustomButton(Messages.getString("MenuClass.CopyViewerImage"),
                         IconUtil.getToolbarIcon("copy", resPath));
                 copyViewerImage.addActionListener(new ActionListener() {
