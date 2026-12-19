@@ -9,6 +9,7 @@ import java.awt.Graphics;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 
+import javax.swing.JScrollBar;
 import javax.swing.SwingUtilities;
 
 import org.exbin.deltahex.ViewMode;
@@ -35,7 +36,7 @@ public class RtlCodeAreaTest {
     public void anchorsSectionsToTheRightAfterResize() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             RtlCodeArea grid = grid();
-            for (int width : new int[] { 320, 800, 1024, 320 }) {
+            for (int width : new int[] { 320, 130, 80, 320, 800, 1024, 320 }) {
                 grid.setSize(width, 150);
                 BufferedImage image = paint(grid);
                 Rectangle area = grid.getCodeSectionRectangle();
@@ -48,10 +49,22 @@ public class RtlCodeAreaTest {
                 int height = grid.getLineHeight() - 2;
                 assertTrue(hasText(image, address, y, area.x - grid.getLineNumberSpace(), height));
                 assertEquals(0, grid.logicalX(address));
-                assertTrue(hasText(image, preview, y, cell * 4, height));
-                assertTrue(hasText(image, code, y, cell * 4, height));
-                assertEquals(grid.getPreviewX(), grid.logicalX(preview));
-                assertEquals(area.x, grid.logicalX(code));
+                int scroll = grid.getScrollPosition().getScrollCharPosition() * cell + grid.getScrollPosition().getScrollCharOffset();
+                assertEquals(Math.max(0, grid.getCharsPerLine() * cell - area.width), scroll);
+                if (scroll > 0) {
+                    for (var component : grid.getComponents()) {
+                        if (component instanceof JScrollBar bar && bar.getOrientation() == JScrollBar.HORIZONTAL) {
+                            assertEquals(bar.getMaximum() - bar.getVisibleAmount(), bar.getValue());
+                        }
+                    }
+                }
+                if (scroll == 0) {
+                    assertTrue(hasText(image, preview, y, cell * 4, height));
+                    assertEquals(grid.getPreviewX(), grid.logicalX(preview));
+                    assertEquals(area.x, grid.logicalX(code));
+                }
+                int visible = Math.min(4 * cell, area.width);
+                assertTrue(hasText(image, area.width - visible, y, visible, height));
                 if (padding > 0) {
                     assertEquals(0, grid.getScrollPosition().getScrollCharPosition());
                     assertEquals(0, grid.getScrollPosition().getScrollCharOffset());
@@ -75,6 +88,7 @@ public class RtlCodeAreaTest {
             Rectangle area = grid.getCodeSectionRectangle();
             grid.getScrollPosition().setScrollCharPosition(20);
             BufferedImage after = paint(grid);
+            assertEquals(20, grid.getScrollPosition().getScrollCharPosition());
             int address = area.width + grid.getLineNumberSpace();
             for (int y = area.y; y < area.y + 5 * grid.getLineHeight(); y++) {
                 for (int x = address; x < area.width + area.x; x++) {
@@ -85,6 +99,33 @@ public class RtlCodeAreaTest {
             int x = grid.getCharWidth() * 3;
             assertEquals(area.x + grid.computeByteCharPos(2) * grid.getCharWidth(),
                     grid.logicalX(x) + 20 * grid.getCharWidth());
+        });
+    }
+
+    @Test
+    public void narrowViewStartsAtHexAndAllowsScrollingLeftToText() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            RtlCodeArea grid = grid();
+            grid.setSize(240, 150);
+            paint(grid);
+            JScrollBar bar = java.util.Arrays.stream(grid.getComponents())
+                    .filter(c -> c instanceof JScrollBar scroll && scroll.getOrientation() == JScrollBar.HORIZONTAL)
+                    .map(JScrollBar.class::cast).findFirst().orElseThrow();
+            assertTrue(bar.isVisible());
+            assertTrue(bar.getComponentOrientation().isLeftToRight());
+            int right = bar.getMaximum() - bar.getVisibleAmount();
+            assertTrue(right > (grid.getBytesPerLine() + 1) * grid.getCharWidth());
+            assertEquals(right, bar.getValue());
+            bar.setValue(0);
+            BufferedImage text = paint(grid);
+            assertEquals(0, bar.getValue());
+            assertEquals(grid.getPreviewX(), grid.logicalX(0));
+            assertTrue(hasText(text, 0, grid.getCodeSectionRectangle().y + 1, grid.getCharWidth() * 4, grid.getLineHeight() - 2));
+            bar.setValue(right);
+            paint(grid);
+            assertEquals(right, bar.getValue());
+            assertEquals(grid.getCodeSectionRectangle().x + right - (grid.getBytesPerLine() + 1) * grid.getCharWidth(),
+                    grid.logicalX(0) + right);
         });
     }
 

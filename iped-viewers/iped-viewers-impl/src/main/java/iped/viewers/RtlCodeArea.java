@@ -9,11 +9,19 @@ import java.util.function.Consumer;
 
 import org.exbin.deltahex.ViewMode;
 import org.exbin.deltahex.swing.CodeArea;
+import org.exbin.utils.binary_data.BinaryData;
 
 /** Place offsets on the right without reversing the digits, bytes or decoded text. */
 class RtlCodeArea extends CodeArea {
     private static final long serialVersionUID = 1L;
     private transient BufferedImage buffer;
+    private int lastOverflow = -1;
+
+    @Override
+    public void setData(BinaryData data) {
+        lastOverflow = -1;
+        super.setData(data);
+    }
 
     @Override
     public void paintComponent(Graphics graphics) {
@@ -28,6 +36,13 @@ class RtlCodeArea extends CodeArea {
         if (width <= 0 || height <= 0) {
             return;
         }
+        // A previous maximum value would prevent Swing from growing the scrollbar extent.
+        if (buffer != null && buffer.getWidth() < width && scrollX() > 0) {
+            getScrollPosition().setScrollCharPosition(0);
+            getScrollPosition().setScrollCharOffset(0);
+            updateScrollBars();
+            lastOverflow = -1;
+        }
         if (buffer == null || buffer.getWidth() != width || buffer.getHeight() != height) {
             buffer = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
         }
@@ -41,12 +56,21 @@ class RtlCodeArea extends CodeArea {
         int right = left + area.width;
         int cell = getCharWidth();
         int textWidth = getBytesPerLine() * cell;
-        // A resize can hide the horizontal bar while leaving its old scroll offset.
-        if (area.width >= getCharsPerLine() * cell && scrollX() != 0) {
-            getScrollPosition().setScrollCharPosition(0);
-            getScrollPosition().setScrollCharOffset(0);
-            if (originX != 0) {
-                paintGrid(scale, 0);
+        // Anchor the hex columns next to the offset gutter when the viewport
+        // changes. Ordinary repaints must preserve manual horizontal scrolling.
+        int overflow = Math.max(0, getCharsPerLine() * cell - area.width);
+        if (overflow != lastOverflow) {
+            lastOverflow = overflow;
+            int target = overflow;
+            if (getHorizontalScrollMode() == HorizontalScrollMode.PER_CHAR) {
+                target = ((overflow + cell - 1) / cell) * cell;
+            }
+            getScrollPosition().setScrollCharPosition(target / cell);
+            getScrollPosition().setScrollCharOffset(target % cell);
+            updateScrollBars();
+            int origin = dual ? Math.max(0, scrollX() - textWidth - cell) : scrollX();
+            if (origin != originX) {
+                paintGrid(scale, origin);
             }
         }
         int scroll = scrollX();
