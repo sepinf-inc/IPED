@@ -1735,6 +1735,7 @@ VERSAO = java.lang.Float
 WT.i_language = java.lang.String
 Word-Count = java.lang.Integer
 X-Parsed-By = java.lang.String
+tk:parsed-by = java.lang.String
 X-Reader = java.lang.String
 tk:exception:warn = java.lang.String
 tk:orig-resource-name = java.lang.String
