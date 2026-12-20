@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.io.InputStream;
 
 import org.apache.tika.exception.TikaException;
-import org.apache.tika.metadata.Database;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.sax.BodyContentHandler;
@@ -12,6 +11,7 @@ import org.junit.Test;
 import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
 
+import iped.parsers.jdbc.AbstractDBParser;
 import junit.framework.TestCase;
 
 public class SQLite3ParserTest extends TestCase {
@@ -42,8 +42,8 @@ public class SQLite3ParserTest extends TestCase {
             assertTrue(hts.contains("2"));
             assertTrue(hts.contains("3"));
 
-            assertEquals(metadata.getValues(Database.TABLE_NAME)[0], "username_mapping");
-            assertEquals(metadata.getValues(Database.TABLE_NAME)[1], "global_preferences");
+            assertEquals(metadata.getValues(AbstractDBParser.TABLE_NAME)[0], "username_mapping");
+            assertEquals(metadata.getValues(AbstractDBParser.TABLE_NAME)[1], "global_preferences");
         }
     }
 
@@ -68,8 +68,8 @@ public class SQLite3ParserTest extends TestCase {
             assertTrue(hts.contains("2"));
             assertTrue(hts.contains("6699"));
 
-            assertEquals(metadata.getValues(Database.TABLE_NAME)[0], "Activity");
-            assertEquals(metadata.getValues(Database.TABLE_NAME)[1], "ActivityOperation");
+            assertEquals(metadata.getValues(AbstractDBParser.TABLE_NAME)[0], "Activity");
+            assertEquals(metadata.getValues(AbstractDBParser.TABLE_NAME)[1], "ActivityOperation");
 
         }
     }

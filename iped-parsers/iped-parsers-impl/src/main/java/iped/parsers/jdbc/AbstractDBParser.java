@@ -24,6 +24,8 @@ import java.sql.SQLException;
 import java.util.List;
 import java.util.Set;
 
+import org.apache.commons.lang3.StringUtils;
+import org.apache.tika.config.Field;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
 import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
@@ -39,7 +41,9 @@ import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
 
 import iped.parsers.standard.StandardParser;
+import iped.parsers.util.MetadataUtil;
 import iped.properties.ExtraProperties;
+import iped.utils.tika.IpedMetadata;
 
 /**
  * Abstract class that handles iterating through tables within a database.
@@ -54,14 +58,39 @@ public abstract class AbstractDBParser extends AbstractParser {
 
     public static final int HTML_MAX_ROWS = Integer.MAX_VALUE;
 
+    /**
+     * Default number of table rows in each table item. Zero or less means no
+     * split.
+     */
+    public static final int DEFAULT_TABLE_ROWS_PER_ITEM = 500;
+
+    public static final String DATABASEDATECOLUMN_PREFIX = "databaseDate"
+            + TikaCoreProperties.NAMESPACE_PREFIX_DELIMITER;
+
+    public static final String TABLE_NAME = Database.PREFIX + "tableName";
+
+    public static final String COLUMN_COUNT = Database.PREFIX + "columnCount";
+
+    public static final String ROW_COUNT = Database.PREFIX + "rowCount";
+
+    static {
+        // Table reports are HTML, but their metadata should not get the html prefix
+        MetadataUtil.addCustomMetadataPrefix(Database.PREFIX);
+        MetadataUtil.addCustomMetadataPrefix(DATABASEDATECOLUMN_PREFIX);
+    }
+
     private Connection connection;
+    private int tableRowsPerItem = DEFAULT_TABLE_ROWS_PER_ITEM;
 
     @Override
     public Set<MediaType> getSupportedTypes(ParseContext context) {
         return null;
     }
 
-
+    @Field
+    public void setTableRowsPerItem(int value) {
+        this.tableRowsPerItem = value;
+    }
 
     private int parseTables(ContentHandler handler, ParseContext context, JDBCTableReader reader)
             throws SAXException, IOException, SQLException {
@@ -69,35 +98,42 @@ public abstract class AbstractDBParser extends AbstractParser {
         TableReportGenerator trg = new TableReportGenerator(reader);
         int table_fragment = 0;
         TemporaryResources tmp = new TemporaryResources();
+        int maxRows = tableRowsPerItem > 0 ? tableRowsPerItem : HTML_MAX_ROWS;
+
+        // number of digits of the fragment suffix, so fragments are sorted by name
+        int digits = 1;
+        if (tableRowsPerItem > 0) {
+            long count = reader.countRows();
+            if (count > 0) {
+                digits = Long.toString((count + maxRows - 1) / maxRows).length();
+            }
+        }
+
         boolean hasNext = true;
         do {
             EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class,
                     new ParsingEmbeddedDocumentExtractor(context));
-            Metadata tableM = new Metadata();
-            try (InputStream is = trg.createHtmlReport(HTML_MAX_ROWS, handler, context, tmp)) {
+            IpedMetadata tableM = new IpedMetadata();
+            try (InputStream is = trg.createHtmlReport(maxRows, handler, context, tmp, tableM)) {
                 ++table_fragment;
                 hasNext = trg.hasNext();
                 String title = reader.getTableName();
                 if (hasNext || table_fragment > 1) {
-                    title += "_" + table_fragment;
+                    title += "_" + StringUtils.leftPad(Integer.toString(table_fragment), digits, '0');
                 }
                 tableM.set(TikaCoreProperties.TITLE, title);
                 tableM.set(StandardParser.INDEXER_CONTENT_TYPE, TABLE_REPORT.toString());
-                tableM.set(Database.TABLE_NAME, reader.getTableName());
-                tableM.set(Database.COLUMN_COUNT, Integer.toString(trg.getCols()));
-                tableM.set(Database.ROW_COUNT, Integer.toString(trg.getRows()));
+                tableM.set(TABLE_NAME, reader.getTableName());
+                tableM.set(COLUMN_COUNT, Integer.toString(trg.getCols()));
+                tableM.set(ROW_COUNT, Integer.toString(trg.getRows()));
                 tableM.set(ExtraProperties.DECODED_DATA, Boolean.TRUE.toString());
 
                 extractor.parseEmbedded(is, handler, tableM, false);
             }
-
         } while (hasNext);
 
         return trg.getTotRows();
-
     }
-
-
 
     @Override
     public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
@@ -109,7 +145,7 @@ public abstract class AbstractDBParser extends AbstractParser {
             tableNames = getTableNames(connection, metadata, context);
             for (String tableName : tableNames) {
                 // add table names to parent metadata
-                metadata.add(Database.TABLE_NAME, tableName);
+                metadata.add(TABLE_NAME, tableName);
             }
             xHandler = new XHTMLContentHandler(handler, metadata);
             xHandler.startDocument();

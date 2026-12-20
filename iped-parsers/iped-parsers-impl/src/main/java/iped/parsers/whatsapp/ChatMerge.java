@@ -20,11 +20,11 @@ public class ChatMerge {
     public ChatMerge(List<Chat> main, String dbname) {
         this.main = main;
         this.dbname = dbname;
-        for (Chat c : main) {
-            // new instance to avoid threading issues
-            List<Message> messages = new ArrayList<Message>(c.getMessages());
-            Collections.sort(messages);
-            c.setMessages(messages);
+        for (int i = 0; i < main.size(); i++) {
+            // chats are copied, as the original ones may be in use by other threads
+            Chat c = new Chat(main.get(i));
+            Collections.sort(c.getMessages());
+            main.set(i, c);
         }
     }
 
@@ -70,6 +70,8 @@ public class ChatMerge {
         for (Chat c : backup) {
             indexmain = findChatByContact(main, c);
             if (indexmain == -1) {// chat was removed
+                // add a copy, as the backup chat may also be added by other threads
+                c = new Chat(c);
                 main.add(c);
                 c.setRecoveredFrom(dbname);
                 for (Message m : c.getMessages()) {
