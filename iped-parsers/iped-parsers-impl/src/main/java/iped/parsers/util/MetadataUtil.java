@@ -11,7 +11,9 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Map.Entry;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -19,6 +21,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.apache.commons.lang3.StringUtils;
 import org.apache.tika.detect.apple.BPListDetector;
@@ -212,6 +215,13 @@ public class MetadataUtil {
             TikaCoreProperties.TIKA_META_PREFIX + "page:", TikaCoreProperties.TIKA_META_PREFIX + "xml-external-reference",
             TikaCoreProperties.TIKA_META_PREFIX + "detected-encoding", TikaCoreProperties.TIKA_META_PREFIX + "decoded-charset",
             TikaCoreProperties.TIKA_META_PREFIX + "encoding-detector" };
+
+    // keys with uppercase letters that the HTML parser writes without its prefix,
+    // by their lowercase form
+    private static final Map<String, String> HTML_PARSER_KEYS = Stream
+            .of(HttpHeaders.CONTENT_ENCODING.getName(), HttpHeaders.CONTENT_LANGUAGE.getName(),
+                    HttpHeaders.CONTENT_LOCATION.getName(), "ICBM")
+            .collect(Collectors.toMap(key -> key.toLowerCase(Locale.ROOT), key -> key));
 
     private static Set<String> getGeneralKeys() {
         Set<String> generalKeys = new HashSet<String>();
@@ -795,6 +805,7 @@ public class MetadataUtil {
             if (isHtmlMediaType(mediaType)) {
                 cleanHtmlMeta(metadata);
                 includePrefix(metadata, ExtraProperties.HTML_META_PREFIX);
+                normalizeHtmlMetaCase(metadata);
                 break;
             }
             if (mediaType.toString().equals("application/x-tika-msoffice") || //$NON-NLS-1$
@@ -805,6 +816,39 @@ public class MetadataUtil {
                 break;
             }
             mediaType = MediaTypes.getParentType(mediaType);
+        }
+    }
+
+    /**
+     * The names of the HTML meta tags are case-insensitive, and the HTML parser of
+     * Tika 4 keeps their case in the page and gives them its prefix, so
+     * normalizeCase() would keep the spelling of the first document seen. All the
+     * spellings of a name are merged under its lowercase form, except for the names
+     * that the parser writes without the prefix, which keep their spelling.
+     */
+    private static void normalizeHtmlMetaCase(Metadata metadata) {
+        Map<String, List<String>> keysByCanonicalKey = new HashMap<>();
+        for (String key : metadata.names()) {
+            if (key.startsWith(ExtraProperties.HTML_META_PREFIX)) {
+                String name = key.substring(ExtraProperties.HTML_META_PREFIX.length()).toLowerCase(Locale.ROOT);
+                String canonicalKey = ExtraProperties.HTML_META_PREFIX + HTML_PARSER_KEYS.getOrDefault(name, name);
+                keysByCanonicalKey.computeIfAbsent(canonicalKey, k -> new ArrayList<>()).add(key);
+            }
+        }
+        for (Entry<String, List<String>> entry : keysByCanonicalKey.entrySet()) {
+            String canonicalKey = entry.getKey();
+            List<String> keys = entry.getValue();
+            if (keys.size() == 1 && keys.get(0).equals(canonicalKey)) {
+                continue;
+            }
+            List<String> values = new ArrayList<>();
+            for (String key : keys) {
+                values.addAll(Arrays.asList(metadata.getValues(key)));
+                metadata.remove(key);
+            }
+            for (String val : values) {
+                metadata.addTrusted(canonicalKey, val);
+            }
         }
     }
 

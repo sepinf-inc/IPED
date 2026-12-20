@@ -122,6 +122,50 @@ public class MetadataUtilTest {
     }
 
     @Test
+    public void testCaseOfHtmlMetaDoesNotDependOnOtherDocuments() {
+        // the spelling of the first document seen must not be kept
+        for (String[] spellings : new String[][] { { "Generator", "generator" }, { "generator", "Generator" } }) {
+            Metadata previous = new Metadata();
+            previous.set(HttpHeaders.CONTENT_TYPE, "text/html");
+            previous.add("html:" + spellings[0], "prior");
+            MetadataUtil.normalizeMetadata(previous);
+            assertArrayEquals(new String[] { "prior" }, previous.getValues("html:generator"));
+
+            Metadata metadata = new Metadata();
+            metadata.set(HttpHeaders.CONTENT_TYPE, "text/html");
+            metadata.add("html:" + spellings[1], "a");
+            metadata.add(spellings[0], "b");
+            MetadataUtil.normalizeMetadata(metadata);
+
+            assertArrayEquals(new String[] { "a", "b" }, metadata.getValues("html:generator"));
+            for (String name : metadata.names()) {
+                assertTrue(name, name.equals("html:generator") || !name.equalsIgnoreCase("html:generator"));
+            }
+        }
+    }
+
+    @Test
+    public void testHtmlKeysOfTheParserKeepTheirCase() {
+        Metadata metadata = new Metadata();
+        metadata.set(HttpHeaders.CONTENT_TYPE, "text/html");
+        metadata.set(HttpHeaders.CONTENT_LANGUAGE, "pt");
+        metadata.add("html:content-language", "pt-BR");
+        metadata.add("html:Last-Modified", "2020-01-01");
+
+        MetadataUtil.normalizeMetadata(metadata);
+
+        assertArrayEquals(new String[] { "pt", "pt-BR" },
+                metadata.getValues("html:" + HttpHeaders.CONTENT_LANGUAGE.getName()));
+        assertNull(metadata.get("html:content-language"));
+        assertEquals("2020-01-01", metadata.get("html:last-modified"));
+        assertNull(metadata.get("html:Last-Modified"));
+
+        String[] names = metadata.names();
+        MetadataUtil.normalizeMetadata(metadata);
+        assertArrayEquals(names, metadata.names());
+    }
+
+    @Test
     public void testNormalizedEmailMetadata() {
         Metadata metadata = new Metadata();
         metadata.set(HttpHeaders.CONTENT_TYPE, "message/rfc822");
