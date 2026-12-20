@@ -12,7 +12,7 @@
     <task class="iped.engine.task.TempFileTask"></task>
     <task class="iped.engine.task.HashTask"></task>
     <!--must be after HashTask, which reads the whole content, and before RefineCategoryTask.js and tasks reading the content-->
-    <task class="iped.engine.task.FillByteTask"></task>
+    <task class="iped.engine.task.FilledByteTask"></task>
 
     <task class="iped.engine.task.SignatureTask"></task>
     <task class="iped.engine.task.SetTypeTask"></task>

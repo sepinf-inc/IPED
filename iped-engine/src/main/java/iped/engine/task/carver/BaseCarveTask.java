@@ -29,7 +29,7 @@ import iped.carvers.api.CarverConfiguration;
 import iped.data.IItem;
 import iped.engine.data.Item;
 import iped.engine.task.AbstractTask;
-import iped.engine.task.FillByteTask;
+import iped.engine.task.FilledByteTask;
 import iped.engine.task.index.IndexItem;
 import iped.engine.util.Util;
 import iped.properties.MediaTypes;
@@ -139,7 +139,7 @@ public abstract class BaseCarveTask extends AbstractTask {
 
     protected boolean isToProcess(IItem evidence) {
         if (evidence.isCarved() || evidence.getExtraAttribute(BaseCarveTask.FILE_FRAGMENT) != null
-                || !carverConfig.isToProcess(evidence.getMediaType()) || FillByteTask.isFilled(evidence)) {
+                || !carverConfig.isToProcess(evidence.getMediaType()) || FilledByteTask.isFilled(evidence)) {
             return false;
         }
         return true;

@@ -384,7 +384,7 @@ public class HTMLReportTask extends AbstractTask {
                 reg.export = null;
             }
         }
-        boolean filled = FillByteTask.isFilled(evidence);
+        boolean filled = FilledByteTask.isFilled(evidence);
         reg.isImage = MetadataUtil.isImageType(evidence.getMediaType()) && !filled;
         reg.isVideo = MetadataUtil.isVideoType(evidence.getMediaType()) && !filled;
         reg.length = evidence.getLength();

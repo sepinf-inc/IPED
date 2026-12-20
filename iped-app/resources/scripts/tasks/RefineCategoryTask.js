@@ -565,10 +565,10 @@ function process(e){
 			
 	}
 	
-	// Files made of a single repeated byte, 00 or FF (see FillByteTask), not
+	// Files made of a single repeated byte, 00 or FF (see FilledByteTask), not
 	// unallocated space, slacks or fragments of bigger items. Added after every
 	// setCategory() above, so the item keeps its other categories too
-	if(e.getExtraAttribute("fillByte") != null
+	if(e.getExtraAttribute("filledByte") != null
 			&& !mime.equals("application/x-unallocated") && !mime.equals("application/x-fileslack")
 			&& e.getExtraAttribute("fileFragment") == null)
 		e.addCategory("Files Filled with 00 or FF");

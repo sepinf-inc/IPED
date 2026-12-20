@@ -84,7 +84,7 @@ public class HashTask extends AbstractTask {
 
     // whole content read so far, and if it was all 0x00 or all 0xFF
     private long bytesRead;
-    private final FillByteTask.FillChecker fillChecker = new FillByteTask.FillChecker();
+    private final FilledByteTask.FillChecker fillChecker = new FilledByteTask.FillChecker();
 
     @Override
     public boolean isEnabled() {
@@ -152,8 +152,8 @@ public class HashTask extends AbstractTask {
             }
 
             if (!Thread.currentThread().isInterrupted()) {
-                evidence.setTempAttribute(FillByteTask.FILL_SCAN_RESULT,
-                        bytesRead == evidence.getLength() ? fillChecker.getFill() : FillByteTask.NOT_FILLED);
+                evidence.setTempAttribute(FilledByteTask.FILL_SCAN_RESULT,
+                        bytesRead == evidence.getLength() ? fillChecker.getFill() : FilledByteTask.NOT_FILLED);
             }
 
             boolean defaultHash = true;

@@ -35,7 +35,7 @@ import iped.engine.io.ParsingReader;
 import iped.engine.task.AbstractTask;
 import iped.engine.task.ParsingTask;
 import iped.engine.task.SkipCommitedTask;
-import iped.engine.task.FillByteTask;
+import iped.engine.task.FilledByteTask;
 import iped.engine.task.carver.BaseCarveTask;
 import iped.engine.util.Util;
 import iped.exception.IPEDException;
@@ -121,7 +121,7 @@ public class IndexTask extends AbstractTask {
         stats.updateLastId(evidence.getId());
 
         if (textReader == null) {
-            if (indexConfig.isIndexFileContents() && !FillByteTask.isFilled(evidence)
+            if (indexConfig.isIndexFileContents() && !FilledByteTask.isFilled(evidence)
                     && (indexConfig.isIndexUnallocated()
                             || !BaseCarveTask.UNALLOCATED_MIMETYPE.equals(evidence.getMediaType()))) {
                 textReader = evidence.getTextReader();

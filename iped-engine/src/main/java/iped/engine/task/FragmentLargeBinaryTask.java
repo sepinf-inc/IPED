@@ -55,7 +55,7 @@ public class FragmentLargeBinaryTask extends BaseCarveTask {
     @Override
     protected void process(IItem evidence) throws Exception {
 
-        if (FillByteTask.isFilled(evidence)) {
+        if (FilledByteTask.isFilled(evidence)) {
             return;
         }
 

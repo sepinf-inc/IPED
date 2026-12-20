@@ -23,9 +23,9 @@ import iped.properties.ExtraProperties;
  * sparse cloud placeholders (OneDrive files on demand), wiped files, deleted
  * files whose clusters were trimmed by an SSD, erased flash memory (chip dumps,
  * some memory cards) or unused regions of unallocated space. The property
- * "fillByte" tells the byte. There is nothing to parse, carve or index in them,
- * so the content tasks skip them and only their properties (name, path, size,
- * dates, hashes...) are indexed.
+ * "filledByte" tells the byte. There is nothing to parse, carve or index in
+ * them, so the content tasks skip them and only their properties (name, path,
+ * size, dates, hashes...) are indexed.
  *
  * They keep the type and categories given by their name or data source, so
  * they can still be found by them; RefineCategoryTask.js adds the category
@@ -37,11 +37,11 @@ import iped.properties.ExtraProperties;
  * the first different byte, if the following tasks would read them anyway (see
  * MAX_LEN_NOT_READ_ANYWAY).
  */
-public class FillByteTask extends AbstractTask {
+public class FilledByteTask extends AbstractTask {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(FillByteTask.class);
+    private static final Logger LOGGER = LoggerFactory.getLogger(FilledByteTask.class);
 
-    public static final String ENABLE_PARAM = "enableFillByteDetection";
+    public static final String ENABLE_PARAM = "enableFilledByteDetection";
 
     /**
      * Temporary attribute left by HashTask after reading the whole content: the
@@ -133,7 +133,7 @@ public class FillByteTask extends AbstractTask {
      *         nothing to read in it.
      */
     public static boolean isFilled(IItem item) {
-        return item.getExtraAttribute(ExtraProperties.FILL_BYTE) != null;
+        return item.getExtraAttribute(ExtraProperties.FILLED_BYTE) != null;
     }
 
     private static boolean isFilledWith(byte[] pattern, byte[] b, int off, int len) {
@@ -185,10 +185,10 @@ public class FillByteTask extends AbstractTask {
 
         Object hashResult = evidence.getTempAttribute(FILL_SCAN_RESULT);
         if (hashResult != null) {
-            setFillByte(evidence, (Integer) hashResult);
+            setFilledByte(evidence, (Integer) hashResult);
 
         } else if (isToScan(evidence)) {
-            setFillByte(evidence, scan(evidence));
+            setFilledByte(evidence, scan(evidence));
         }
     }
 
@@ -205,11 +205,11 @@ public class FillByteTask extends AbstractTask {
                 && item.getExtraAttribute("ioError") == null;
     }
 
-    private void setFillByte(IItem item, int fill) {
+    private void setFilledByte(IItem item, int fill) {
         if (fill == NOT_FILLED) {
             return;
         }
-        item.setExtraAttribute(ExtraProperties.FILL_BYTE, String.format("%02X", fill));
+        item.setExtraAttribute(ExtraProperties.FILLED_BYTE, String.format("%02X", fill));
         (fill == 0 ? zeroItems : ffItems).incrementAndGet();
         (fill == 0 ? zeroBytes : ffBytes).addAndGet(item.getLength());
     }

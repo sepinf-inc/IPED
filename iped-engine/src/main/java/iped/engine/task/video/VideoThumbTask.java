@@ -68,7 +68,7 @@ import iped.engine.task.HashTask;
 import iped.engine.task.ImageThumbTask;
 import iped.engine.task.PhotoDNATask;
 import iped.engine.task.ThumbTask;
-import iped.engine.task.FillByteTask;
+import iped.engine.task.FilledByteTask;
 import iped.engine.task.die.DIETask;
 import iped.parsers.util.ISO6709Converter;
 import iped.parsers.util.MetadataUtil;
@@ -323,7 +323,7 @@ public class VideoThumbTask extends ThumbTask {
         }
 
         // Check if evidence type is handled (video or animated image) and has a hash value
-        if (FillByteTask.isFilled(evidence)
+        if (FilledByteTask.isFilled(evidence)
                 || (!MetadataUtil.isVideoType(evidence.getMediaType()) && !checkAnimatedImage(evidence))
                 || !evidence.isToAddToCase() || evidence.getHashValue() == null) {
             return;

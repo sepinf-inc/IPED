@@ -287,7 +287,7 @@ public class HashTaskTest {
         TestItem item = new TestItem(content);
         item.setLength(length);
         task.process(item);
-        return (Integer) item.getTempAttribute(FillByteTask.FILL_SCAN_RESULT);
+        return (Integer) item.getTempAttribute(FilledByteTask.FILL_SCAN_RESULT);
     }
 
     private static byte[] filled(int len, int value) {
@@ -299,7 +299,7 @@ public class HashTaskTest {
     @Test
     public void testFilledResult() throws Exception {
         HashTask task = createHashTask(true, "md5", "sha-1");
-        int seq = 1000, pipelined = 2 * 1024 * 1024 + 512 * 1024, none = FillByteTask.NOT_FILLED;
+        int seq = 1000, pipelined = 2 * 1024 * 1024 + 512 * 1024, none = FilledByteTask.NOT_FILLED;
 
         for (int value : new int[] { 0, 0xFF }) {
             // single buffer and pipelined hashing
@@ -339,7 +339,7 @@ public class HashTaskTest {
         HashTask task = createHashTask(true, "md5");
         TestItem item = new TestItem(new byte[10], true);
         task.process(item);
-        assertNull(item.getTempAttribute(FillByteTask.FILL_SCAN_RESULT));
+        assertNull(item.getTempAttribute(FilledByteTask.FILL_SCAN_RESULT));
     }
 
     @Test

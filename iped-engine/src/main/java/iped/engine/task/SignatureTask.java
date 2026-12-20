@@ -153,7 +153,7 @@ public class SignatureTask extends AbstractTask {
     private TikaInputStream getTikaStream(IItem item) throws IOException {
         // A single repeated byte has no signature, but Tika takes 0xFFFF for the
         // start of MP3 audio: give it a zero byte, so the type comes from the name
-        return FillByteTask.isFilled(item) ? TikaInputStream.get(new byte[1]) : item.getTikaStream();
+        return FilledByteTask.isFilled(item) ? TikaInputStream.get(new byte[1]) : item.getTikaStream();
     }
 
     private void setInputStreamFactory(TikaInputStream tis, IItem item) {

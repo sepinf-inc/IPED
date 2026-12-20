@@ -300,7 +300,7 @@ public class ImageThumbTask extends ThumbTask {
     private void createImageThumb(IItem evidence, File thumbFile) {
         try {
             if ((evidence.getLength() != null && evidence.getLength().longValue() == 0)
-                    || FillByteTask.isFilled(evidence)) {
+                    || FilledByteTask.isFilled(evidence)) {
                 // If evidence length is zero or its bytes are all 00 or all FF,
                 // don't even try to create a thumb
                 saveThumb(evidence, thumbFile);

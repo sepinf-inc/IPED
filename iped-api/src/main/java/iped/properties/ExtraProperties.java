@@ -201,7 +201,7 @@ public class ExtraProperties {
      * byte in hexadecimal, "00" or "FF". Their content is not parsed, carved or
      * indexed.
      */
-    public static final String FILL_BYTE = "fillByte";
+    public static final String FILLED_BYTE = "filledByte";
 
     public static final String FACE_COUNT = "face_count";
     public static final String FACE_LOCATIONS = "face_locations";
