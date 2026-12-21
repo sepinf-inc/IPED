@@ -1,3 +1,0 @@
-iped.engine.tika.HtmlEncodingDetector
-org.apache.tika.detect.universal.UniversalEncodingDetector
-iped.engine.tika.Icu4jEncodingDetector

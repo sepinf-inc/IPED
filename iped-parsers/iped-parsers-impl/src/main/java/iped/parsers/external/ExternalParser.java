@@ -38,6 +38,7 @@ import java.util.regex.Pattern;
 
 import org.apache.commons.io.IOUtils;
 import org.apache.commons.io.output.NullOutputStream;
+import org.apache.tika.detect.EncodingDetector;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.io.TemporaryResources;
 import org.apache.tika.io.TikaInputStream;
@@ -49,6 +50,7 @@ import org.apache.tika.parser.AbstractParser;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.parser.html.HtmlMapper;
 import org.apache.tika.parser.html.JSoupParser;
+import iped.content.TikaManager;
 import iped.parsers.util.Util;
 import org.apache.tika.parser.html.IdentityHtmlMapper;
 import org.apache.tika.sax.XHTMLContentHandler;
@@ -405,6 +407,7 @@ public class ExternalParser extends AbstractParser {
         if (outputHtml) {
             ParseContext context = new ParseContext();
             context.set(HtmlMapper.class, IdentityHtmlMapper.INSTANCE);
+            context.set(EncodingDetector.class, TikaManager.getEncodingDetector());
             Util.parse(htmlParser, stream, xhtml, new Metadata(), context);
             return;
         }

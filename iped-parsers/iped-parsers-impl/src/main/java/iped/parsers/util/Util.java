@@ -184,8 +184,16 @@ public class Util {
         return decodeUnknownCharsetTika(data, true);
     }
 
+    /**
+     * Returns a reader of a text of unknown encoding, which is found by the
+     * configured encoding detectors.
+     */
+    public static AutoDetectReader getAutoDetectReader(InputStream stream) throws IOException, TikaException {
+        return new AutoDetectReader(stream, new Metadata(), TikaManager.getEncodingDetector());
+    }
+
     private static String decodeUnknownCharsetTika(byte[] data, boolean useFallbackDetection) {
-        try (Reader reader = new AutoDetectReader(new ByteArrayInputStream(data))) {
+        try (Reader reader = getAutoDetectReader(new ByteArrayInputStream(data))) {
             int i = 0;
             char[] cbuf = new char[1 << 12];
             StringBuilder sb = new StringBuilder();

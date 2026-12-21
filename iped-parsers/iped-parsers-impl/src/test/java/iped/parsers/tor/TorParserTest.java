@@ -11,9 +11,16 @@ import org.junit.Test;
 import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
 
+import iped.content.TikaManager;
 import junit.framework.TestCase;
 
 public class TorParserTest extends TestCase {
+
+    @Override
+    protected void setUp() throws Exception {
+        super.setUp();
+        TikaManager.initializeTikaConfig(false, false);
+    }
 
     private static TikaInputStream getStream(String name) {
         return TikaInputStream.get(Thread.currentThread().getContextClassLoader().getResourceAsStream(name));

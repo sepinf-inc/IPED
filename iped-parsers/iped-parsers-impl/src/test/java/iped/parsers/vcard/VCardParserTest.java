@@ -21,9 +21,16 @@ import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
 
 import iped.properties.ExtraProperties;
+import iped.content.TikaManager;
 import junit.framework.TestCase;
 
 public class VCardParserTest extends TestCase {
+
+    @Override
+    protected void setUp() throws Exception {
+        super.setUp();
+        TikaManager.initializeTikaConfig(false, false);
+    }
 
     private static TikaInputStream getStream(String name) {
         return TikaInputStream.get(Thread.currentThread().getContextClassLoader().getResourceAsStream(name));
