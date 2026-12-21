@@ -216,6 +216,26 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
         instance.dialog.setVisible(true);
     }
 
+    /**
+     * Shows the dialog with the bookmark selected, to edit it. If other changes
+     * were not saved, asks to save them first, and keeps them on cancel.
+     */
+    public static void showBookmark(String name) {
+        BookmarksManager bm = instance;
+        boolean selected = bm.getSelectedNames().equals(Collections.singleton(name));
+        if (!bm.dialog.isVisible() || !selected) {
+            if (bm.dialog.isVisible() && !bm.confirmPendingChanges()) {
+                bm.dialog.toFront();
+                return;
+            }
+            bm.selectBookmarks(Collections.singletonList(name));
+            bm.loadFields();
+        }
+        bm.dialog.setVisible(true);
+        bm.dialog.toFront();
+        bm.nameField.requestFocusInWindow();
+    }
+
     public static void updateCounters() {
         instance.highlighted.setText(Messages.getString("BookmarksManager.Highlighted") + " ("
                 + LocalizedFormat.format(App.get().resultsTable.getSelectedRowCount()) + ")");

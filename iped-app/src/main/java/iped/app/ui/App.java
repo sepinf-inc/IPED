@@ -35,6 +35,8 @@ import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.awt.event.WindowEvent;
 import java.awt.event.WindowListener;
 import java.awt.image.BufferedImage;
@@ -771,6 +773,22 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
         bookmarksTree.addTreeSelectionListener(bookmarksListener);
         bookmarksTree.addTreeExpansionListener(bookmarksListener);
         bookmarksTree.setExpandsSelectedPaths(false);
+        // a double click on a bookmark selects it in the bookmarks manager, to edit it
+        bookmarksTree.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                if (e.getClickCount() != 2 || !SwingUtilities.isLeftMouseButton(e)) {
+                    return;
+                }
+                TreePath path = bookmarksTree.getPathForLocation(e.getX(), e.getY());
+                if (path != null) {
+                    Object node = path.getLastPathComponent();
+                    if (node != BookmarksTreeModel.ROOT && node != BookmarksTreeModel.NO_BOOKMARKS) {
+                        BookmarksManager.showBookmark(node.toString());
+                    }
+                }
+            }
+        });
 
         metadataPanel = new MetadataPanel();
 
