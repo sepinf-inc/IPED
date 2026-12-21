@@ -116,6 +116,29 @@ public class MSAccessParserTest extends TestCase {
     }
 
     @Test
+    public void testTableNamesAreInTheText() throws Exception {
+        // names that are not in the file name, in the columns or in the rows
+        File file = File.createTempFile("iped-access-test", ".accdb");
+        try {
+            try (Database db = DatabaseBuilder.create(Database.FileFormat.V2010, file)) {
+                new TableBuilder("Zebratable").addColumn(new ColumnBuilder("Name", DataType.TEXT)).toTable(db).addRow("firstvalue");
+                new TableBuilder("Quokkatable").addColumn(new ColumnBuilder("Name", DataType.TEXT)).toTable(db).addRow("lastvalue");
+            }
+            BodyContentHandler handler = new BodyContentHandler();
+            try (TikaInputStream stream = TikaInputStream.get(file.toPath())) {
+                new MSAccessParser().parse(stream, handler, new Metadata(), new ParseContext());
+            }
+            String text = handler.toString();
+            // each name once and as a word of its own
+            for (String name : new String[] { "Zebratable", "Quokkatable" }) {
+                assertEquals(text, 1, text.split("(?<!\\w)" + name + "(?!\\w)", -1).length - 1);
+            }
+        } finally {
+            file.delete();
+        }
+    }
+
+    @Test
     public void testMSAccessHandler() throws IOException, SAXException, TikaException {
 
         String filepath = "test-files/test_mdb.mdb";

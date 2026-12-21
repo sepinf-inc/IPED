@@ -14,9 +14,12 @@ import org.apache.tika.parser.ParseContext;
 import org.apache.tika.parser.Parser;
 import org.apache.tika.parser.PasswordProvider;
 import org.apache.tika.parser.microsoft.JackcessDateTimeExtractor;
+import org.apache.tika.sax.ContentHandlerDecorator;
 import org.apache.tika.sax.XHTMLContentHandler;
+import org.xml.sax.Attributes;
 import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
+import org.xml.sax.helpers.AttributesImpl;
 
 import com.healthmarketscience.jackcess.Database;
 import com.healthmarketscience.jackcess.DatabaseBuilder;
@@ -56,7 +59,7 @@ public class MSAccessParser implements Parser {
     public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
 
-        XHTMLContentHandler xhtml = new XHTMLContentHandler(handler, metadata, context);
+        XHTMLContentHandler xhtml = new XHTMLContentHandler(new TableNameHandler(handler), metadata, context);
         xhtml.startDocument();
 
         String password = null;
@@ -95,6 +98,29 @@ public class MSAccessParser implements Parser {
             }
         }
         xhtml.endDocument();
+    }
+
+    /**
+     * Writes the name of each table as its caption. The extractor of Tika puts the
+     * name only in an attribute of the table, which is not part of the text.
+     */
+    private static class TableNameHandler extends ContentHandlerDecorator {
+
+        TableNameHandler(ContentHandler handler) {
+            super(handler);
+        }
+
+        @Override
+        public void startElement(String uri, String localName, String name, Attributes atts) throws SAXException {
+            super.startElement(uri, localName, name, atts);
+            String tableName = "table".equals(localName) ? atts.getValue("name") : null;
+            if (tableName != null) {
+                super.startElement(uri, "caption", "caption", new AttributesImpl());
+                super.characters(tableName.toCharArray(), 0, tableName.length());
+                super.endElement(uri, "caption", "caption");
+                super.characters(new char[] { '\n' }, 0, 1);
+            }
+        }
     }
 
 }
