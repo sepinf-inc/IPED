@@ -3,7 +3,7 @@ package iped.app.ui.bookmarks;
 import java.awt.Color;
 
 public class BookmarkStandardColors {
-    static final Color defaultColor = new Color(180, 180, 240);
+    public static final Color defaultColor = new Color(180, 180, 240);
     static final Color noBookmarksColor = new Color(220, 220, 220);
 
     static final int numStandardColors = 36; // Do no include last gray colors of colors array
