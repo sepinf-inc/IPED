@@ -101,13 +101,10 @@ import iped.app.ui.bookmarks.BookmarkListRenderer;
 import iped.app.ui.bookmarks.BookmarkManagerIcon;
 import iped.app.ui.bookmarks.BookmarkStandardColors;
 import iped.app.ui.bookmarks.BookmarkUIUtil;
-import iped.app.ui.bookmarks.BookmarksMismatchDialog;
 import iped.app.ui.bookmarks.BookmarksUserSettings;
 import iped.app.ui.bookmarks.DividerSplitPane;
 import iped.app.ui.utils.JTextFieldLimited;
 import iped.app.ui.utils.TranslucentIcon;
-import iped.data.IBookmarks;
-import iped.data.IIPEDSource;
 import iped.data.IItem;
 import iped.data.IItemId;
 import iped.data.IMultiBookmarks;
@@ -164,7 +161,6 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
     JButton butNew = createButton("BookmarksManager.New", BookmarkManagerIcon.Type.NEW);
     JButton butSave = createButton("BookmarksManager.Save", BookmarkManagerIcon.Type.SAVE);
     JButton butAddSearch = createButton("BookmarksManager.AddSearch", BookmarkManagerIcon.Type.ADD_SEARCH);
-    JButton butMismatch = new JButton(Messages.getString("BookmarksManager.Mismatch"));
     JButton butColor = new JButton();
     HintLabel keyStrokesLabel = new HintLabel(Messages.getString("BookmarksManager.KeyStrokes"));
     HintLabel shortcutBookmark = new HintLabel(Messages.getString("BookmarksManager.KeyStrokeBookmark"));
@@ -274,10 +270,6 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
         butDelete.setToolTipText(Messages.getString("BookmarksManager.Delete.Tip"));
         butAddSearch.setToolTipText(Messages.getString("BookmarksManager.AddSearch.Tip"));
         butColor.setToolTipText(Messages.getString("BookmarksManager.Color.Tip"));
-        butMismatch.setToolTipText(Messages.getString("BookmarksManager.MismatchButtonTooltip"));
-
-        butMismatch.setForeground(Color.RED);
-        butMismatch.setVisible(false);
 
         createLayout();
 
@@ -310,7 +302,6 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
         butDelete.addActionListener(this);
         butAddSearch.addActionListener(this);
         butColor.addActionListener(this);
-        butMismatch.addActionListener(this);
         // Enter in the name creates or saves the bookmark
         nameField.addActionListener(e -> {
             if (butSave.isEnabled()) {
@@ -390,7 +381,7 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
      */
     private void createLayout() {
         int leftWidth = 0;
-        for (JButton b : Arrays.asList(butDelete, butNew, butMismatch)) {
+        for (JButton b : Arrays.asList(butDelete, butNew)) {
             leftWidth = Math.max(leftWidth, b.getPreferredSize().width);
         }
         // the items of Add and Remove change with the dataset
@@ -455,9 +446,8 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
         highlightedTermsTextArea.setWrapStyleWord(true);
         JScrollPane highlightedTermsScroll = createTextScroll(highlightedTermsTextArea, 2, 3);
 
-        JPanel termsButtons = new JPanel(new BorderLayout(0, gap));
+        JPanel termsButtons = new JPanel(new BorderLayout());
         termsButtons.add(butAddSearch, BorderLayout.NORTH);
-        termsButtons.add(butMismatch, BorderLayout.CENTER);
 
         JPanel termsOptions = new JPanel(new GridLayout(0, 1));
         termsOptions.add(addSearchToTermsCheckbox);
@@ -1017,7 +1007,6 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
             if (result == JOptionPane.YES_OPTION) {
                 for (String bookmark : getSelectedNames()) {
                     multiBookmarks.delBookmark(bookmark);
-                    BookmarksMismatchChecker.get().setMismatch(bookmark, null);
                 }
                 updateList();
                 multiBookmarks.saveState();
@@ -1032,11 +1021,6 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
 
         } else if (source == butColor) {
             showColors();
-
-        } else if (source == butMismatch) {
-            BookmarksMismatchDialog mismatchDialog = new BookmarksMismatchDialog(dialog, editedBookmark,
-                    App.get().appCase.getAtomicSources());
-            mismatchDialog.setVisible(true);
         }
     }
 
@@ -1047,8 +1031,6 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
         int[] selected = list.getSelectedIndices();
         loadingFields = true;
         try {
-            boolean mismatch = false;
-            highlightedTermsTextArea.setForeground(UIManager.getColor("TextArea.foreground"));
             if (selected.length == 1) {
                 mode = Mode.EDIT;
                 IMultiBookmarks multiBookmarks = App.get().appCase.getMultiBookmarks();
@@ -1061,10 +1043,6 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
                     color = BookmarkStandardColors.defaultColor;
                 }
                 colorFixed = true;
-                mismatch = BookmarksMismatchChecker.get().highlightedTermsMismatch(editedBookmark);
-                if (mismatch) {
-                    highlightedTermsTextArea.setForeground(Color.RED);
-                }
             } else {
                 mode = selected.length == 0 ? Mode.CREATE : Mode.MULTIPLE;
                 editedBookmark = null;
@@ -1081,7 +1059,6 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
             origComments = commentsTextArea.getText();
             origTerms = highlightedTermsTextArea.getText();
             origColor = color;
-            butMismatch.setVisible(mismatch);
             boolean create = mode == Mode.CREATE;
             butSave.setText(Messages.getString(create ? "BookmarksManager.Create" : "BookmarksManager.Save"));
             butSave.setToolTipText(
@@ -1192,7 +1169,6 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
         if (colorFixed) {
             BookmarkColorsUtil.storeNameToColor(name, color);
         }
-        BookmarksMismatchChecker.get().setMismatch(name, false);
         updateList();
         selectBookmarks(Collections.singleton(name));
         loadFields();
@@ -1225,8 +1201,6 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
         boolean renamed = !name.equals(oldName);
         if (renamed) {
             multiBookmarks.renameBookmark(oldName, name);
-            BookmarksMismatchChecker.get().setMismatch(oldName, null);
-            BookmarksMismatchChecker.get().setMismatch(name, null);
         }
         if (!Objects.equals(color, origColor)) {
             multiBookmarks.setBookmarkColor(name, color);
@@ -1237,7 +1211,6 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
         }
         if (termsChanged) {
             multiBookmarks.setBookmarkHighlightedTerms(name, terms);
-            BookmarksMismatchChecker.get().setMismatch(name, false);
         }
         multiBookmarks.saveState();
 
@@ -1409,8 +1382,7 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
 
     /**
      * Adds a search to the highlighted terms of the bookmarks, as a new line, if
-     * not there yet. Each case is updated separately, so different terms in
-     * different cases are kept.
+     * not there yet.
      *
      * @return true if the terms of any bookmark changed
      */
@@ -1418,19 +1390,13 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
         if (!isValidSearch(search)) {
             return false;
         }
+        IMultiBookmarks multiBookmarks = App.get().appCase.getMultiBookmarks();
         boolean changed = false;
-        for (IIPEDSource source : App.get().appCase.getAtomicSources()) {
-            IBookmarks caseBookmarks = source.getBookmarks();
-            for (String bookmark : bookmarks) {
-                int id = caseBookmarks.getBookmarkId(bookmark);
-                if (id == -1) {
-                    continue;
-                }
-                String terms = appendTerm(caseBookmarks.getBookmarkHighlightedTerms(id), search);
-                if (terms != null) {
-                    caseBookmarks.setBookmarkHighlightedTerms(id, terms);
-                    changed = true;
-                }
+        for (String bookmark : bookmarks) {
+            String terms = appendTerm(multiBookmarks.getBookmarkHighlightedTerms(bookmark), search);
+            if (terms != null) {
+                multiBookmarks.setBookmarkHighlightedTerms(bookmark, terms);
+                changed = true;
             }
         }
         return changed;
@@ -1442,9 +1408,6 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
      * run, the new highlight is used by the next items shown.
      */
     private void highlightedTermsChanged(List<String> bookmarks) {
-        for (String bookmark : bookmarks) {
-            BookmarksMismatchChecker.get().setMismatch(bookmark, null);
-        }
         // the changes of the user in the fields are kept
         if (mode == Mode.EDIT && bookmarks.contains(editedBookmark) && !isDirty()) {
             loadFields();

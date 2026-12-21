@@ -12,6 +12,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 
 import javax.swing.KeyStroke;
@@ -212,12 +213,30 @@ public class MultiBookmarks implements Serializable, IMultiBookmarks {
     }
 
     public String getBookmarkHighlightedTerms(String bookmarkName) {
-        for (IBookmarks m : map.values()) {
+        return joinHighlightedTerms(map, bookmarkName);
+    }
+
+    /**
+     * @return the highlighted terms of the bookmark in the cases. If they differ
+     *         between the cases, their lines are joined in the order of the cases,
+     *         without repetitions.
+     */
+    static String joinHighlightedTerms(Map<Integer, IBookmarks> map, String bookmarkName) {
+        List<String> caseTerms = new ArrayList<>();
+        for (IBookmarks m : new TreeMap<>(map).values()) {
             String terms = m.getBookmarkHighlightedTerms(m.getBookmarkId(bookmarkName));
-            if (terms != null)
-                return terms;
+            if (terms != null && !terms.isBlank() && !caseTerms.contains(terms)) {
+                caseTerms.add(terms);
+            }
         }
-        return null;
+        if (caseTerms.size() <= 1) {
+            return caseTerms.isEmpty() ? null : caseTerms.get(0);
+        }
+        Set<String> lines = new LinkedHashSet<>();
+        for (String terms : caseTerms) {
+            terms.lines().map(String::trim).filter(line -> !line.isEmpty()).forEach(lines::add);
+        }
+        return String.join("\n", lines);
     }
 
     public void setBookmarkColor(String bookmarkName, Color color) {

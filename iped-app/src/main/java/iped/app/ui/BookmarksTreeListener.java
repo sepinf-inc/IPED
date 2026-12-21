@@ -16,8 +16,6 @@ import javax.swing.tree.TreePath;
 
 import org.roaringbitmap.RoaringBitmap;
 
-import iped.data.IBookmarks;
-import iped.data.IIPEDSource;
 import iped.data.IMultiBookmarks;
 import iped.engine.data.MultiBitmapBookmarks;
 import iped.engine.search.MultiSearchResult;
@@ -100,67 +98,11 @@ public class BookmarksTreeListener implements TreeSelectionListener, TreeExpansi
         if (selection.size() == 1) {
             Object selected = selection.iterator().next();
             if (selected != BookmarksTreeModel.ROOT && selected != BookmarksTreeModel.NO_BOOKMARKS) {
-                highlightedTerms = getUnifiedHighlightedTerms(selected.toString());
+                highlightedTerms = App.get().appCase.getMultiBookmarks()
+                        .getBookmarkHighlightedTerms(selected.toString());
             }
         }
         App.get().setActiveBookmarkHighlightedTerms(highlightedTerms);
-    }
-
-    /**
-     * Checks if a bookmark has the same highlighted terms across all cases in
-     * multicase mode. Returns the terms if they're all identical, or null if they
-     * differ or don't exist.
-     */
-    private String getUnifiedHighlightedTerms(String bookmarkName) {
-        IMultiBookmarks mm = App.get().appCase.getMultiBookmarks();
-
-        if (!App.get().isMultiCase()) {
-            // Single case - just return the terms
-            return mm.getBookmarkHighlightedTerms(bookmarkName);
-        }
-
-        // Multicase
-        if (!(mm instanceof MultiBitmapBookmarks)) {
-            return null;
-        }
-
-        // Check the highlighted terms of the bookmark in all cases
-        String unifiedTerms = null;
-        boolean foundBookmark = false;
-        for (IIPEDSource source : App.get().appCase.getAtomicSources()) {
-            IBookmarks bookmarks = source.getBookmarks();
-
-            // Get bookmark ID for the bookmark in this case
-            int bookmarkId = bookmarks.getBookmarkId(bookmarkName);
-            if (bookmarkId == -1) {
-                continue; // the bookmark does not exist in this case
-            }
-
-            String caseTerms = bookmarks.getBookmarkHighlightedTerms(bookmarkId);
-
-            // Normalize null/empty to null for comparison
-            String normalizedCaseTerms = (caseTerms != null && !caseTerms.trim().isEmpty()) ? caseTerms.trim() : null;
-
-            if (!foundBookmark) {
-                // First case where the bookmark exists
-                unifiedTerms = normalizedCaseTerms;
-                foundBookmark = true;
-            } else {
-                // Check if the terms of this case match the unified terms
-                if (unifiedTerms == null && normalizedCaseTerms == null) {
-                    // Both null - continue
-                    continue;
-                } else if (unifiedTerms == null || normalizedCaseTerms == null) {
-                    // One is null, the other isn't - terms differ
-                    return null;
-                } else if (!unifiedTerms.equals(normalizedCaseTerms)) {
-                    // Terms differ between cases
-                    return null;
-                }
-            }
-        }
-
-        return unifiedTerms;
     }
 
     public void updateModelAndSelection() {

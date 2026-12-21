@@ -21,7 +21,6 @@ public class KeywordListImporter extends CancelableWorker {
 
     ProgressDialog progress;
     ArrayList<String> keywords, result = new ArrayList<String>(), errors = new ArrayList<String>();
-    ArrayList<String> highlightedTermsChanged = new ArrayList<>();
     boolean addBookMarkList = false;
     boolean addBookMarkWords = false;
     String fileName = "";
@@ -74,7 +73,6 @@ public class KeywordListImporter extends CancelableWorker {
                             App.get().appCase.getMultiBookmarks().addBookmark(uniqueSelectedIds, bookmarkName);
                             App.get().appCase.getMultiBookmarks().setBookmarkComment(bookmarkName, bookmarkName);
                             App.get().appCase.getMultiBookmarks().setBookmarkHighlightedTerms(bookmarkName, keyword);
-                            highlightedTermsChanged.add(bookmarkName);
                         }
                         uniqueSelectedIds.clear();
                         uniqueSelectedIds = null;
@@ -102,7 +100,6 @@ public class KeywordListImporter extends CancelableWorker {
             App.get().appCase.getMultiBookmarks().setBookmarkComment(singleBookmarkName, PREFIX + " " + result.toString());
             App.get().appCase.getMultiBookmarks().setBookmarkHighlightedTerms(singleBookmarkName,
                     String.join("\n", result));
-            highlightedTermsChanged.add(singleBookmarkName);
         }
 
         return null;
@@ -121,10 +118,6 @@ public class KeywordListImporter extends CancelableWorker {
         BookmarksController.get().updateUIandHistory();
         BookmarksManager.get().updateList();
 
-        // same terms set in all cases, so there is no mismatch
-        for (String bookmark : highlightedTermsChanged) {
-            BookmarksMismatchChecker.get().setMismatch(bookmark, false);
-        }
         App.get().bookmarksListener.updateActiveHighlightedTerms();
         App.get().updateBookmarkHighlight();
 

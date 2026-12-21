@@ -204,12 +204,7 @@ public class MultiBitmapBookmarks implements Serializable, IMultiBookmarks {
     }
 
     public String getBookmarkHighlightedTerms(String bookmarkName) {
-        for (IBookmarks m : map.values()) {
-            String terms = m.getBookmarkHighlightedTerms(m.getBookmarkId(bookmarkName));
-            if (terms != null)
-                return terms;
-        }
-        return null;
+        return MultiBookmarks.joinHighlightedTerms(map, bookmarkName);
     }
 
     public void setBookmarkKeyStroke(String bookmarkName, KeyStroke key) {
