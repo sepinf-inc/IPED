@@ -18,6 +18,7 @@
  */
 package iped.engine.task;
 
+import java.io.Closeable;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -34,7 +35,6 @@ import java.util.concurrent.atomic.AtomicLong;
 
 import org.apache.commons.compress.archivers.ArchiveStreamFactory;
 import org.apache.commons.lang3.StringUtils;
-import org.apache.poi.poifs.filesystem.POIFSFileSystem;
 import org.apache.tika.detect.EncodingDetector;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
@@ -908,9 +908,10 @@ public class ParsingTask extends ThumbTask implements EmbeddedDocumentExtractor 
 
     static Object getEmbeddedOpenContainer(TikaInputStream stream) {
         Object container = stream.getOpenContainer();
-        // The extraction stream owns POIFS and may close it before the queued child
-        // is parsed. Let OfficeParser reopen the extracted bytes instead.
-        return container instanceof POIFSFileSystem ? null : container;
+        // The extraction stream closes a closeable container (POIFSFileSystem,
+        // OPCPackageWrapper...) when it is closed, which may happen before the queued
+        // child is parsed. Let the parser of the child reopen the extracted bytes.
+        return container instanceof Closeable ? null : container;
     }
 
 }
