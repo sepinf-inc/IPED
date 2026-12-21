@@ -258,6 +258,59 @@ public class QueryBuilder {
         return false;
     }
 
+    /**
+     * Tells if the search highlights anything, i.e. has a term of the content or of
+     * the summary, highlighted in the viewers, or of the name, highlighted in the
+     * table. Searches of other fields, like "hasThumb:true", don't. The terms of
+     * wildcards are not expanded, so it is fast.
+     */
+    public boolean canHighlight(String queryText) {
+        try {
+            return canHighlight(getQuery(queryText));
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private static boolean canHighlight(Query query) {
+        if (query instanceof BooleanQuery) {
+            for (BooleanClause clause : ((BooleanQuery) query).clauses()) {
+                if (!clause.isProhibited() && canHighlight(clause.query())) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        if (query instanceof BoostQuery) {
+            return canHighlight(((BoostQuery) query).getQuery());
+        }
+        if (query instanceof ConstantScoreQuery) {
+            return canHighlight(((ConstantScoreQuery) query).getQuery());
+        }
+        if (query instanceof SegmentRestrictedQuery) {
+            return canHighlight(((SegmentRestrictedQuery) query).getQuery());
+        }
+        if (query instanceof ToParentBlockJoinQuery) {
+            return canHighlight(((ToParentBlockJoinQuery) query).getChildQuery());
+        }
+        if (query instanceof TermQuery) {
+            return isHighlightedField(((TermQuery) query).getTerm().field());
+        }
+        if (query instanceof PhraseQuery) {
+            return isHighlightedField(((PhraseQuery) query).getField());
+        }
+        if (query instanceof MultiTermQuery) {
+            MultiTermQuery mtq = (MultiTermQuery) query;
+            return !matchesAnyTerm(mtq) && isHighlightedField(mtq.getField());
+        }
+        return false;
+    }
+
+    private static boolean isHighlightedField(String field) {
+        return field != null && (field.equalsIgnoreCase(IndexItem.CONTENT) || field.equals(ExtraProperties.SUMMARY)
+                || field.equals(IndexItem.NAME));
+    }
+
     private Term getNonLocalizedTerm(Term term) {
         String field = getNonLocalizedField(term.field());
         String value = term.text();

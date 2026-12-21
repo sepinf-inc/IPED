@@ -117,6 +117,7 @@ import iped.engine.data.ItemId;
 import iped.engine.lucene.DocValuesUtil;
 import iped.engine.search.IPEDSearcher;
 import iped.engine.search.MultiSearchResult;
+import iped.engine.search.QueryBuilder;
 import iped.engine.task.index.IndexItem;
 import iped.properties.BasicProps;
 import iped.utils.LocalizedFormat;
@@ -1283,8 +1284,23 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
         });
     }
 
-    private static boolean isValidSearch(String search) {
-        return search != null && !search.isBlank() && !search.trim().equals("*") && !search.trim().equals("*:*");
+    // the search checked last, as the check runs at every change of the fields
+    private static String lastCheckedSearch;
+    private static boolean lastCheckedResult;
+
+    /**
+     * Tells if the search can be added to the highlighted terms: it must highlight
+     * something, unlike "*" or searches of other fields, like "hasThumb:true".
+     */
+    private static synchronized boolean isValidSearch(String search) {
+        if (search == null || search.isBlank()) {
+            return false;
+        }
+        if (!search.equals(lastCheckedSearch)) {
+            lastCheckedResult = new QueryBuilder(App.get().appCase).canHighlight(search);
+            lastCheckedSearch = search;
+        }
+        return lastCheckedResult;
     }
 
     /**
