@@ -47,6 +47,23 @@ public class MetadataUtilTest {
     }
 
     @Test
+    public void testEncodingDetectionTraceIsRemoved() {
+        // the chosen encoding and its detector are kept, the list of the candidates is not
+        Metadata metadata = new Metadata();
+        metadata.set(HttpHeaders.CONTENT_TYPE, "application/pdf");
+        metadata.set(TikaCoreProperties.DETECTED_ENCODING, "UTF-8");
+        metadata.set(TikaCoreProperties.ENCODING_DETECTOR, "MojibusterEncodingDetector");
+        metadata.set(TikaCoreProperties.ENCODING_DETECTION_TRACE, "MojibusterEncodingDetector->UTF-8[STATISTICAL](0.90)");
+        MetadataUtil.normalizeMetadata(metadata);
+
+        for (String name : metadata.names()) {
+            assertTrue(name, !name.contains("encoding-detection-trace"));
+        }
+        assertEquals("UTF-8", metadata.get(ExtraProperties.PDF_META_PREFIX + "tk:detected-encoding"));
+        assertEquals("MojibusterEncodingDetector", metadata.get(ExtraProperties.PDF_META_PREFIX + "tk:encoding-detector"));
+    }
+
+    @Test
     public void testNormalizedMetadata() {
         Metadata metadata = new Metadata();
         metadata.set(HttpHeaders.CONTENT_TYPE, "video/x-flv");

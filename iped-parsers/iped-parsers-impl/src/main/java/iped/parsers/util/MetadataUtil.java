@@ -376,6 +376,8 @@ public class MetadataUtil {
             ignoredMetadata.add(key);
             ignoredMetadata.add(ImageMetadataExtractor.UNKNOWN_IMG_NS + key);
         }
+        // candidates of each encoding detector: a diagnostic text, different in almost every item
+        ignoredMetadata.add(TikaCoreProperties.ENCODING_DETECTION_TRACE.getName());
         ignoredMetadata.add(ExtraProperties.ITEM_VIRTUAL_ID);
         ignoredMetadata.add(ExtraProperties.PARENT_VIRTUAL_ID);
         ignoredMetadata.add(BasicProps.HASCHILD);
