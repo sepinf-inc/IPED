@@ -68,6 +68,7 @@ import iped.engine.task.HashTask;
 import iped.engine.task.ImageThumbTask;
 import iped.engine.task.PhotoDNATask;
 import iped.engine.task.ThumbTask;
+import iped.engine.task.FilledByteTask;
 import iped.engine.task.die.DIETask;
 import iped.parsers.util.ISO6709Converter;
 import iped.parsers.util.MetadataUtil;
@@ -322,8 +323,9 @@ public class VideoThumbTask extends ThumbTask {
         }
 
         // Check if evidence type is handled (video or animated image) and has a hash value
-        if ((!MetadataUtil.isVideoType(evidence.getMediaType()) && !checkAnimatedImage(evidence)) || !evidence.isToAddToCase()
-                || evidence.getHashValue() == null) {
+        if (FilledByteTask.isFilled(evidence)
+                || (!MetadataUtil.isVideoType(evidence.getMediaType()) && !checkAnimatedImage(evidence))
+                || !evidence.isToAddToCase() || evidence.getHashValue() == null) {
             return;
         }
 
@@ -400,10 +402,6 @@ public class VideoThumbTask extends ThumbTask {
                     r.setVideoDuration(-1);
                 }
 
-                if (r.isSuccess() && videoConfig.getVideoThumbsSubitems()) {
-                    generateSubitems(evidence, mainConfig, r.getFrames(), r.getDimension());
-                }
-
                 if (r.isSuccess()) {
                     try {
                         if (!previewExists) {
@@ -426,6 +424,10 @@ public class VideoThumbTask extends ThumbTask {
                         evidence.setExtraAttribute(ImageThumbTask.THUMB_TIMEOUT, Boolean.toString(true));
                         logger.warn("Timeout creating video thumbs: {} ({} bytes)", evidence.getPath(), evidence.getLength());
                     }
+                }
+
+                if (r.isSuccess() && videoConfig.getVideoThumbsSubitems()) {
+                    generateSubitems(evidence, mainConfig, r.getFrames(), r.getDimension());
                 }
                 (isAnimated ? totalAnimatedImagesTime : totalVideosTime).addAndGet(t);
             }

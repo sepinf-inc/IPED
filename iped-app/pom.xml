@@ -216,7 +216,7 @@
                                 <artifactItem>
                                     <groupId>org.sleuthkit</groupId>
                                     <artifactId>sleuthkit-dlls</artifactId>
-                                    <version>4.15.0-p3</version>
+                                    <version>4.15.0-p4</version>
                                     <type>zip</type>
                                     <overWrite>false</overWrite>
                                     <outputDirectory>${tools.dir}</outputDirectory>
@@ -494,6 +494,8 @@
                                 <addMavenDescriptor>false</addMavenDescriptor>
                                 <manifest>
                                     <addClasspath>true</addClasspath>
+                                    <!-- name snapshot jars as they are copied to lib (x-SNAPSHOT.jar), not with their timestamp -->
+                                    <useUniqueVersions>false</useUniqueVersions>
                                     <classpathPrefix>lib/</classpathPrefix>
                                     <mainClass>iped.app.bootstrap.Bootstrap</mainClass>
                                 </manifest>
@@ -539,6 +541,8 @@
                                 <addMavenDescriptor>false</addMavenDescriptor>
                                 <manifest>
                                     <addClasspath>true</addClasspath>
+                                    <!-- name snapshot jars as they are copied to lib (x-SNAPSHOT.jar), not with their timestamp -->
+                                    <useUniqueVersions>false</useUniqueVersions>
                                     <mainClass>iped.app.bootstrap.BootstrapUI</mainClass>
                                 </manifest>
                                 <manifestEntries>
@@ -561,6 +565,8 @@
                                 <addMavenDescriptor>false</addMavenDescriptor>
                                 <manifest>
                                     <addClasspath>true</addClasspath>
+                                    <!-- name snapshot jars as they are copied to lib (x-SNAPSHOT.jar), not with their timestamp -->
+                                    <useUniqueVersions>false</useUniqueVersions>
                                     <mainClass>iped.engine.webapi.Main</mainClass>
                                 </manifest>
                                 <manifestEntries>
@@ -582,6 +588,8 @@
                                 <addMavenDescriptor>false</addMavenDescriptor>
                                 <manifest>
                                     <addClasspath>true</addClasspath>
+                                    <!-- name snapshot jars as they are copied to lib (x-SNAPSHOT.jar), not with their timestamp -->
+                                    <useUniqueVersions>false</useUniqueVersions>
                                     <mainClass>iped.engine.hashdb.HashDBTool</mainClass>
                                 </manifest>
                                 <manifestEntries>
