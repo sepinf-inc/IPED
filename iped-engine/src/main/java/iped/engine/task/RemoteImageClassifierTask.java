@@ -884,7 +884,9 @@ public class RemoteImageClassifierTask extends AbstractTask {
                 frames = ImageUtil.getFrames(viewFile);
             } else if (evidence.hasPreview()) {
                 try (InputStream is = PreviewRepositoryManager.get(output).readPreview(evidence, false)) {
-                    frames = ImageUtil.getFrames(is);
+                    if (is != null) {
+                        frames = ImageUtil.getFrames(is);
+                    }
                 }
             }
             if (frames != null) {

@@ -402,10 +402,6 @@ public class VideoThumbTask extends ThumbTask {
                     r.setVideoDuration(-1);
                 }
 
-                if (r.isSuccess() && videoConfig.getVideoThumbsSubitems()) {
-                    generateSubitems(evidence, mainConfig, r.getFrames(), r.getDimension());
-                }
-
                 if (r.isSuccess()) {
                     try {
                         if (!previewExists) {
@@ -428,6 +424,10 @@ public class VideoThumbTask extends ThumbTask {
                         evidence.setExtraAttribute(ImageThumbTask.THUMB_TIMEOUT, Boolean.toString(true));
                         logger.warn("Timeout creating video thumbs: {} ({} bytes)", evidence.getPath(), evidence.getLength());
                     }
+                }
+
+                if (r.isSuccess() && videoConfig.getVideoThumbsSubitems()) {
+                    generateSubitems(evidence, mainConfig, r.getFrames(), r.getDimension());
                 }
                 (isAnimated ? totalAnimatedImagesTime : totalVideosTime).addAndGet(t);
             }
