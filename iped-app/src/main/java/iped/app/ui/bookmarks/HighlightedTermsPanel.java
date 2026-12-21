@@ -27,16 +27,7 @@ public class HighlightedTermsPanel extends JPanel {
 
     public HighlightedTermsPanel() {
         super(new BorderLayout());
-        // with less emphasis than the terms, as the labels of the bookmarks manager
-        JLabel title = new JLabel(Messages.getString("BookmarksManager.HighlightedTerms")) {
-            private static final long serialVersionUID = 1L;
-
-            @Override
-            public void updateUI() {
-                super.updateUI();
-                setForeground(BookmarkUIUtil.getTextColor(false));
-            }
-        };
+        JLabel title = new JLabel(Messages.getString("BookmarksManager.HighlightedTerms"));
         title.setBorder(BorderFactory.createEmptyBorder(0, 3, 1, 3));
         termsArea.setEditable(false);
         termsArea.setLineWrap(true);
