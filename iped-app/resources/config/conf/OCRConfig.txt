@@ -33,8 +33,8 @@ maxPDFTextSize2OCR = 100
 maxPDFUnmappedChars2OCR = 10
 
 # Library for converting PDFs to images before OCR.
-# Possible values: pdfbox or icepdf (usually faster)
-pdfToImgLib = icepdf
+# Possible values: pdfbox or icepdf
+pdfToImgLib = pdfbox
 
 # Performs the conversion of PDFs to images in separate worker processes, isolating OutOfMemoryErrors
 # and CPU usage from unfinished threads. The workers are reused for many files and pages.
