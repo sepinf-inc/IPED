@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
@@ -91,6 +92,46 @@ public class StreamingHtmlParserTest {
             assertTrue(Files.exists(path));
             assertEquals(-1, tis.read());
         }
+    }
+
+    @Test
+    public void testLargeDocumentKeepsTheMetadataOfTheHead() throws Exception {
+        String html = "<html><head><title>The title</title><base href=\"http://example.org/dir/\">"
+                + "<meta charset=\"utf-8\"><meta name=\"author\" content=\"The Author\">"
+                + "<meta name=\"description\" content=\"The description\"><meta name=\"generator\" content=\"The generator\">"
+                + "<meta name=\"keywords\" content=\"one, two\"><meta http-equiv=\"Content-Language\" content=\"pt-BR\">"
+                + "<meta property=\"og:title\" content=\"The graph title\"><meta name=\"ICBM\" content=\"-15.78, -47.93\">"
+                + "</head><body>text <meta name=\"inbody\" content=\"not a metadata\"> more text</body></html>";
+        StreamingHtmlParser parser = new StreamingHtmlParser();
+        Metadata dom = new Metadata();
+        parse(parser, html, dom);
+        parser.setMaxDomSize(10);
+        Metadata stream = new Metadata();
+        String text = parse(parser, html, stream);
+
+        List<String> values = new ArrayList<>();
+        for (String name : stream.names()) {
+            values.addAll(Arrays.asList(stream.getValues(name)));
+        }
+        for (String value : new String[] { "The title", "The Author", "The description", "The generator", "one, two", "pt-BR",
+                "The graph title", "http://example.org/dir/" }) {
+            assertTrue(value + " not in " + values, values.contains(value));
+        }
+        assertFalse(values.contains("not a metadata"));
+        // the same metadata, with the same names, of the document that is not read as a stream,
+        // which also gets the charset in its type
+        dom.remove(HttpHeaders.CONTENT_TYPE.getName());
+        assertEquals(Arrays.asList(sorted(dom.names())), Arrays.asList(sorted(stream.names())));
+        for (String name : dom.names()) {
+            assertEquals(name, Arrays.asList(dom.getValues(name)), Arrays.asList(stream.getValues(name)));
+        }
+        assertEquals(Arrays.asList("text", "more", "text"), words(text));
+    }
+
+    private static String[] sorted(String[] names) {
+        String[] copy = names.clone();
+        Arrays.sort(copy);
+        return copy;
     }
 
     @Test

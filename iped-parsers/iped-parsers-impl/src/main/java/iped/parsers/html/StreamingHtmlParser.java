@@ -6,6 +6,7 @@ import java.io.Reader;
 import java.nio.charset.Charset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 import org.apache.commons.io.input.CloseShieldInputStream;
 import org.apache.tika.annotation.TikaComponent;
@@ -25,6 +26,7 @@ import org.jsoup.parser.Parser;
 import org.jsoup.parser.StreamParser;
 import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
+import org.xml.sax.helpers.DefaultHandler;
 
 /**
  * The HTML parser of Tika, which builds the whole document in memory before
@@ -32,12 +34,19 @@ import org.xml.sax.SAXException;
  * size, and a single HTML table of a database with 1 GB was enough to exhaust
  * the memory of the processing. Those documents are read as a stream instead:
  * the text of each element is written when the element ends, and the element is
- * then dropped. Only the text and the title are extracted in that case.
+ * then dropped. The text, the title and the metadata of the head are extracted
+ * in that case.
  */
 @TikaComponent(name = "iped-html-parser", spi = false)
 public class StreamingHtmlParser extends JSoupParser {
 
     private static final long serialVersionUID = 1L;
+
+    // elements of the head from which the parser of Tika takes metadata
+    private static final Set<String> HEAD_METADATA_ELEMENTS = Set.of("meta", "base");
+
+    // limit of the elements of the head kept to extract their metadata
+    private static final int MAX_HEAD_SIZE = 1 << 20;
 
     private long maxDomSize = 20 << 20;
 
@@ -90,6 +99,7 @@ public class StreamingHtmlParser extends JSoupParser {
         XHTMLContentHandler xhtml = new XHTMLContentHandler(handler, metadata);
         xhtml.startDocument();
         xhtml.startElement("p");
+        StringBuilder head = new StringBuilder();
         // the stream belongs to the caller, which may read it again: it must stay open
         try (Reader reader = new InputStreamReader(CloseShieldInputStream.wrap(stream), charset);
                 StreamParser parser = new StreamParser(Parser.htmlParser())) {
@@ -111,6 +121,10 @@ public class StreamingHtmlParser extends JSoupParser {
                         text.append(((TextNode) child).text()).append(' ');
                     }
                 }
+                if (HEAD_METADATA_ELEMENTS.contains(element.normalName()) && head.length() < MAX_HEAD_SIZE
+                        && chain.stream().noneMatch(e -> "body".equals(e.normalName()))) {
+                    head.append(element.outerHtml());
+                }
                 if ("title".equals(element.normalName())) {
                     if (metadata.get(TikaCoreProperties.TITLE) == null) {
                         metadata.set(TikaCoreProperties.TITLE, text.toString().strip());
@@ -130,6 +144,12 @@ public class StreamingHtmlParser extends JSoupParser {
         }
         xhtml.endElement("p");
         xhtml.endDocument();
+
+        if (head.length() > 0) {
+            // the parser of Tika reads a document with only these elements, so that the
+            // metadata are the same of a document that is not read as a stream
+            parseString("<html><head>" + head + "</head><body></body></html>", new DefaultHandler(), metadata, context);
+        }
     }
 
     private Charset detectCharset(TikaInputStream stream, Metadata metadata, ParseContext context) throws IOException {
