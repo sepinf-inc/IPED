@@ -121,7 +121,7 @@ public class QRCodeTask extends AbstractTask {
     @Override
     protected void process(IItem evidence) throws Exception {
         if (!taskEnabled || !evidence.isToAddToCase() || evidence.getHash() == null
-                || !MetadataUtil.isImageType(evidence.getMediaType())) {
+                || !MetadataUtil.isImageType(evidence.getMediaType()) || FilledByteTask.isFilled(evidence)) {
             return;
         }
         BufferedImage img = null;

@@ -55,6 +55,12 @@ exportFileProps = true
 # Processes file signatures.
 processFileSignatures = true
 
+# Detects files whose content is a single repeated byte, 00 or FF, like cloud placeholders (OneDrive files on demand),
+# wiped files, deleted files trimmed by SSDs or erased flash memory. They get the property "filledByte" (00 or FF) and
+# the category "Files Filled with 00 or FF", besides their usual type and categories. Their content is not parsed, carved,
+# indexed or used for thumbnails and previews.
+enableFilledByteDetection = true
+
 # Enables parsing of file contents. It's necessary for several functions like
 # container expansion, detection of encrypted content, metadata indexing, preview generation, etc.
 enableFileParsing = true
