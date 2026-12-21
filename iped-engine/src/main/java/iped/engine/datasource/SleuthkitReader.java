@@ -67,6 +67,7 @@ import org.sleuthkit.datamodel.TskData.TSK_FS_META_FLAG_ENUM;
 import org.sleuthkit.datamodel.TskData.TSK_FS_NAME_FLAG_ENUM;
 import org.sleuthkit.datamodel.TskData.TSK_FS_TYPE_ENUM;
 import org.sleuthkit.datamodel.TskDataException;
+import org.sleuthkit.datamodel.TskFileRange;
 import org.sleuthkit.datamodel.Volume;
 import org.sleuthkit.datamodel.VolumeSystem;
 import org.slf4j.Logger;
@@ -127,6 +128,10 @@ public class SleuthkitReader extends DataSourceReader {
 
     private CmdLineArgs args;
     private Long firstId, lastId;
+
+    // ids of unallocated areas found before all their ranges were in the case
+    // database, see hasAllRanges()
+    private List<Long> pendingLayoutFiles = new ArrayList<>();
 
     private ArrayList<Integer> sleuthIdToId = new ArrayList<Integer>();
 
@@ -649,6 +654,7 @@ public class SleuthkitReader extends DataSourceReader {
             }
 
             if (startId > endId) {
+                addPendingLayoutFiles(false);
                 Thread.sleep(1000);
                 continue;
             }
@@ -656,9 +662,89 @@ public class SleuthkitReader extends DataSourceReader {
                 endId = startId + 100000;
             }
             addItems(startId, endId);
+            addPendingLayoutFiles(false);
             startId = endId + 1;
 
         } while (!endId.equals(lastId));
+
+        // the image was added, so all ranges were written
+        addPendingLayoutFiles(true);
+    }
+
+    /**
+     * Sleuthkit commits the row of an unallocated area at once, but keeps its
+     * ranges in memory and writes them in batches, the last ones only when the
+     * whole image was added. Read before its ranges are in the case database,
+     * the area has fewer bytes than its size, or none, and no error is raised: it
+     * would be processed as empty or cut. So it is added only when its ranges
+     * cover its size.
+     */
+    private boolean hasAllRanges(AbstractFile absFile) throws TskCoreException, InterruptedException {
+        long start = System.currentTimeMillis() / 1000;
+        while (true) {
+            try {
+                long len = 0;
+                for (TskFileRange range : sleuthCase.getFileRanges(absFile.getId())) {
+                    len += range.getByteLen();
+                }
+                return len >= absFile.getSize();
+
+            } catch (TskCoreException e) {
+                handleTskCoreException(e, start);
+            }
+        }
+    }
+
+    /**
+     * Adds the unallocated areas whose ranges are now all in the case database,
+     * or all of them after the image was added.
+     */
+    private void addPendingLayoutFiles(boolean imageAdded) throws Exception {
+        Iterator<Long> it = pendingLayoutFiles.iterator();
+        while (it.hasNext()) {
+            // a new object, the ranges of the old one were read before complete
+            AbstractFile absFile = (AbstractFile) getContentById(it.next());
+            boolean complete = hasAllRanges(absFile);
+            if (complete || imageAdded) {
+                if (!complete) {
+                    LOGGER.warn("Ranges of {} don't cover its size {} after adding the image", absFile.getUniquePath(),
+                            absFile.getSize());
+                }
+                it.remove();
+                addUnallocatedItems(absFile);
+            }
+        }
+    }
+
+    private void addUnallocatedItems(AbstractFile absFile) throws Exception {
+
+        FileSystemConfig fsConfig = ConfigurationManager.get().findObject(FileSystemConfig.class);
+        SplitLargeBinaryConfig splitConfig = ConfigurationManager.get().findObject(SplitLargeBinaryConfig.class);
+
+        // Contorna problema de primeiro acesso ao espaço não alocado na thread de
+        // processamento caso haja lock de escrita no sqlite ao adicionar outra evidênca
+        absFile.getRanges();
+
+        long fragSize = fsConfig.getUnallocatedFragSize();
+        int fragNum = 0;
+        for (long offset = 0; offset < absFile.getSize(); offset += fragSize) {
+            long len = offset + fragSize < absFile.getSize() ? fragSize : absFile.getSize() - offset;
+            Item frag = new Item();
+            String sufix = ""; //$NON-NLS-1$
+            if (absFile.getSize() > fragSize) {
+                sufix = "-Frag" + fragNum++; //$NON-NLS-1$
+                frag.setFileOffset(offset);
+            }
+            frag.setName(absFile.getName() + sufix);
+            frag.setLength(len);
+            if (len >= splitConfig.getMinItemSizeToFragment())
+                frag.setHash(""); //$NON-NLS-1$
+
+            setPath(frag, absFile.getUniquePath() + sufix);
+
+            frag.setMediaType(UNALLOCATED_MIMETYPE);
+            addItem(absFile, frag, true);
+        }
     }
 
     private void addItems(long start, long last) throws Exception {
@@ -796,7 +882,6 @@ public class SleuthkitReader extends DataSourceReader {
         }
 
         FileSystemConfig fsConfig = ConfigurationManager.get().findObject(FileSystemConfig.class);
-        SplitLargeBinaryConfig splitConfig = ConfigurationManager.get().findObject(SplitLargeBinaryConfig.class);
 
         if (absFile != null && (absFile.getType() == TSK_DB_FILES_TYPE_ENUM.UNALLOC_BLOCKS
                 || absFile.getType() == TSK_DB_FILES_TYPE_ENUM.UNUSED_BLOCKS)) {
@@ -805,31 +890,12 @@ public class SleuthkitReader extends DataSourceReader {
                 return null;
             }
 
-            // Contorna problema de primeiro acesso ao espaço não alocado na thread de
-            // processamento caso haja lock de escrita no sqlite ao adicionar outra evidênca
-            absFile.getRanges();
-
-            long fragSize = fsConfig.getUnallocatedFragSize();
-            int fragNum = 0;
-            for (long offset = 0; offset < absFile.getSize(); offset += fragSize) {
-                long len = offset + fragSize < absFile.getSize() ? fragSize : absFile.getSize() - offset;
-                Item frag = new Item();
-                String sufix = ""; //$NON-NLS-1$
-                if (absFile.getSize() > fragSize) {
-                    sufix = "-Frag" + fragNum++; //$NON-NLS-1$
-                    frag.setFileOffset(offset);
-                }
-                frag.setName(absFile.getName() + sufix);
-                frag.setLength(len);
-                if (len >= splitConfig.getMinItemSizeToFragment())
-                    frag.setHash(""); //$NON-NLS-1$
-
-                setPath(frag, absFile.getUniquePath() + sufix);
-
-                frag.setMediaType(UNALLOCATED_MIMETYPE);
-                addItem(absFile, frag, true);
+            if (!listOnly && !hasAllRanges(absFile)) {
+                pendingLayoutFiles.add(absFile.getId());
+                return null;
             }
 
+            addUnallocatedItems(absFile);
             return null;
 
         }
