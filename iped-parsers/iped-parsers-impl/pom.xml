@@ -58,12 +58,7 @@
             <artifactId>bcmail-jdk18on</artifactId>
             <version>${bouncycastle.version}</version>
         </dependency>
-        <!-- encoding detectors that are not part of the standard package since Tika 4 -->
-        <dependency>
-            <groupId>org.apache.tika</groupId>
-            <artifactId>tika-encoding-detector-icu4j</artifactId>
-            <version>${tika.version}</version>
-        </dependency>
+        <!-- encoding detector that is not part of the standard package since Tika 4 -->
         <dependency>
             <groupId>org.apache.tika</groupId>
             <artifactId>tika-encoding-detector-universal</artifactId>

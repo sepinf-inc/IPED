@@ -491,9 +491,17 @@
         { "iped-python-parser": {} }
     ],
 
+    /*
+     * All the detectors before the last one give their candidates and the last one
+     * chooses, by the text that each candidate decodes. A declared encoding (the
+     * meta tag of an HTML, the known encoding of an e-mail body) is one of the
+     * candidates: it is not used if the content contradicts it.
+     */
     "encoding-detectors": [
+        { "bom-detector": {} },
         { "iped-html-encoding-detector": {} },
         { "universal-encoding-detector": {} },
-        { "iped-icu4j-encoding-detector": {} }
+        { "mojibuster-encoding-detector": {} },
+        { "junk-filter-encoding-detector": {} }
     ]
 }
