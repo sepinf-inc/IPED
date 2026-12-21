@@ -24,6 +24,8 @@ public class OCRConfig extends AbstractPropertiesConfigurable {
     private String pdfToImgLib;
     private String externalPdfToImgConv;
     private String externalConvMaxMem;
+    private int externalConvMaxWorkers;
+    private int externalConvIdleTimeout = 60;
     private int maxPdfTextSize2OCR;
     private float maxPdfUnmappedChars2OCR = 10;
     private String processNonStandard;
@@ -89,6 +91,9 @@ public class OCRConfig extends AbstractPropertiesConfigurable {
             externalConvMaxMem = value.trim();
         }
 
+        externalConvMaxWorkers = properties.getIntProperty("externalConvMaxWorkers", 0, "default");
+        externalConvIdleTimeout = properties.getIntProperty("externalConvIdleTimeout", externalConvIdleTimeout);
+
         maxPdfTextSize2OCR = properties.getIntProperty("maxPDFTextSize2OCR", maxPdfTextSize2OCR);
 
         value = properties.getProperty("maxPDFUnmappedChars2OCR");
@@ -142,6 +147,18 @@ public class OCRConfig extends AbstractPropertiesConfigurable {
 
     public String getExternalConvMaxMem() {
         return externalConvMaxMem;
+    }
+
+    /**
+     * @return the maximum number of external conversion workers, or 0 for the
+     *         default
+     */
+    public int getExternalConvMaxWorkers() {
+        return externalConvMaxWorkers;
+    }
+
+    public int getExternalConvIdleTimeout() {
+        return externalConvIdleTimeout;
     }
 
     public int getMaxPdfTextSize2OCR() {
