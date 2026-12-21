@@ -102,6 +102,9 @@ public class WhatsAppParser extends SQLite3DBParser {
 
     public static final String WHATSAPP = "WhatsApp";
 
+    /** Internal id of the chat in the WhatsApp database, see also Conversation:id. */
+    public static final String CHAT_ID = WhatsAppCryptoParser.WHATSAPP_METADATA_PREFIX + "chatId";
+
     public static final MediaType WA_USER_XML = MediaType.application("x-whatsapp-user-xml"); //$NON-NLS-1$
 
     public static final MediaType WA_USER_PLIST = PListDetector.WA_USER_PLIST;
@@ -350,7 +353,7 @@ public class WhatsAppParser extends SQLite3DBParser {
                 if (frag > 0 || nextBytes != null)
                     chatName += "_" + frag++; //$NON-NLS-1$
 
-                chatMetadata.set("chatId", Long.toString(c.getId()));
+                chatMetadata.set(CHAT_ID, Long.toString(c.getId()));
                 chatMetadata.set(TikaCoreProperties.TITLE, chatName);
                 chatMetadata.set(StandardParser.INDEXER_CONTENT_TYPE, WHATSAPP_CHAT.toString());
                 chatMetadata.set(ExtraProperties.ITEM_VIRTUAL_ID, Integer.toString(chatVirtualId));
