@@ -273,8 +273,14 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
                 App.get().updateHighlightedTermsPanel();
             }
         });
-        highlighted.addActionListener(e -> updateState());
-        checked.addActionListener(e -> updateState());
+        highlighted.addActionListener(e -> {
+            updateAddRemoveText();
+            updateState();
+        });
+        checked.addActionListener(e -> {
+            updateAddRemoveText();
+            updateState();
+        });
 
         butAdd.addActionListener(this);
         butRemove.addActionListener(this);
@@ -363,9 +369,16 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
      */
     private void createLayout() {
         int leftWidth = 0;
-        for (JButton b : Arrays.asList(butAdd, butRemove, butDelete, butNew, butMismatch)) {
+        for (JButton b : Arrays.asList(butDelete, butNew, butMismatch)) {
             leftWidth = Math.max(leftWidth, b.getPreferredSize().width);
         }
+        // the items of Add and Remove change with the dataset
+        for (String key : Arrays.asList("BookmarksManager.Items.Highlighted", "BookmarksManager.Items.Checked")) {
+            setAddRemoveText(Messages.getString(key));
+            leftWidth = Math.max(leftWidth, butAdd.getPreferredSize().width);
+            leftWidth = Math.max(leftWidth, butRemove.getPreferredSize().width);
+        }
+        updateAddRemoveText();
         for (String key : Arrays.asList("BookmarksManager.Save", "BookmarksManager.Create")) {
             butSave.setText(Messages.getString(key));
             leftWidth = Math.max(leftWidth, butSave.getPreferredSize().width);
@@ -487,6 +500,29 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
     }
 
     /**
+     * Shows in Add and Remove, below the action, the items of the selected dataset.
+     */
+    private void updateAddRemoveText() {
+        setAddRemoveText(Messages.getString(
+                checked.isSelected() ? "BookmarksManager.Items.Checked" : "BookmarksManager.Items.Highlighted"));
+    }
+
+    private void setAddRemoveText(String items) {
+        butAdd.setText(twoLines(Messages.getString("BookmarksManager.Add"), items));
+        butRemove.setText(twoLines(Messages.getString("BookmarksManager.Remove"), items));
+    }
+
+    /**
+     * @return the HTML of a text in two centered lines, the second one a little
+     *         closer to the first one
+     */
+    private static String twoLines(String first, String second) {
+        return "<html><div align=center><nobr>" + escapeHtml(first)
+                + "</nobr></div><div align=center style='margin-top:-3'><nobr>" + escapeHtml(second)
+                + "</nobr></div></html>";
+    }
+
+    /**
      * Breaks the text of the button in two lines, if it does not fit the width.
      */
     private static void fitText(AbstractButton button, int width) {
@@ -497,10 +533,7 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
         String best = text;
         int bestWidth = Integer.MAX_VALUE;
         for (int i = text.indexOf(' '); i > 0; i = text.indexOf(' ', i + 1)) {
-            // the second line is a little closer to the first one
-            button.setText("<html><div align=center><nobr>" + escapeHtml(text.substring(0, i))
-                    + "</nobr></div><div align=center style='margin-top:-2'><nobr>" + escapeHtml(text.substring(i + 1))
-                    + "</nobr></div></html>");
+            button.setText(twoLines(text.substring(0, i), text.substring(i + 1)));
             int w = button.getPreferredSize().width;
             if (w < bestWidth) {
                 bestWidth = w;
