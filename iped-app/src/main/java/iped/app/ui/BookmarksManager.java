@@ -20,7 +20,6 @@ package iped.app.ui;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
-import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
@@ -81,8 +80,6 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.event.ListSelectionEvent;
 import javax.swing.event.ListSelectionListener;
-import javax.swing.plaf.basic.BasicSplitPaneDivider;
-import javax.swing.plaf.basic.BasicSplitPaneUI;
 import javax.swing.text.JTextComponent;
 
 import org.apache.commons.codec.digest.DigestUtils;
@@ -103,8 +100,10 @@ import iped.app.ui.bookmarks.BookmarkIcon;
 import iped.app.ui.bookmarks.BookmarkListRenderer;
 import iped.app.ui.bookmarks.BookmarkManagerIcon;
 import iped.app.ui.bookmarks.BookmarkStandardColors;
+import iped.app.ui.bookmarks.BookmarkUIUtil;
 import iped.app.ui.bookmarks.BookmarksMismatchDialog;
 import iped.app.ui.bookmarks.BookmarksUserSettings;
+import iped.app.ui.bookmarks.DividerSplitPane;
 import iped.app.ui.utils.JTextFieldLimited;
 import iped.app.ui.utils.TranslucentIcon;
 import iped.data.IBookmarks;
@@ -468,9 +467,7 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
      * A scroll of a text area that shows at least minRows lines.
      */
     private static JScrollPane createTextScroll(JTextArea textArea, int minRows, int rows) {
-        // less space above and below the text
-        Insets insets = textArea.getInsets();
-        textArea.setBorder(BorderFactory.createEmptyBorder(insets.top / 2, insets.left, insets.bottom / 2, insets.right));
+        BookmarkUIUtil.reduceVerticalInsets(textArea);
         JScrollPane scroll = new JScrollPane(textArea);
         textArea.setRows(minRows);
         int minHeight = scroll.getPreferredSize().height;
@@ -515,30 +512,6 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
 
     private static String escapeHtml(String text) {
         return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
-    }
-
-    /**
-     * @return the color of the text of a label, between the colors of the text and
-     *         of the background if not enabled, so it is lighter in light themes
-     *         and darker in dark ones. It is not a UIResource, which Nimbus would
-     *         replace by its own color.
-     */
-    private static Color getTextColor(boolean enabled) {
-        Color fg = UIManager.getColor("Label.foreground");
-        if (fg == null) {
-            fg = Color.black;
-        }
-        if (enabled) {
-            return new Color(fg.getRGB());
-        }
-        Color bg = UIManager.getColor("Panel.background");
-        if (bg == null) {
-            bg = Color.lightGray;
-        }
-        float w = 0.6f;
-        return new Color(Math.round(fg.getRed() * (1 - w) + bg.getRed() * w),
-                Math.round(fg.getGreen() * (1 - w) + bg.getGreen() * w),
-                Math.round(fg.getBlue() * (1 - w) + bg.getBlue() * w));
     }
 
     /**
@@ -613,13 +586,13 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
 
         void setActive(boolean active) {
             this.active = active;
-            setForeground(getTextColor(active));
+            setForeground(BookmarkUIUtil.getTextColor(active));
         }
 
         @Override
         public void updateUI() {
             super.updateUI();
-            setForeground(getTextColor(active));
+            setForeground(BookmarkUIUtil.getTextColor(active));
         }
 
         /**
@@ -645,56 +618,6 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
             lines.append(escapeHtml(line));
             setHorizontalAlignment(RIGHT);
             setText("<html><div style='text-align:right'>" + lines + "</div></html>");
-        }
-    }
-
-    /**
-     * A split pane whose divider is a thin line with a small grip.
-     */
-    private static class DividerSplitPane extends JSplitPane {
-        private static final long serialVersionUID = 1L;
-
-        DividerSplitPane(Component top, Component bottom) {
-            super(VERTICAL_SPLIT, true, top, bottom);
-            setResizeWeight(1);
-            setBorder(null);
-        }
-
-        @Override
-        public void updateUI() {
-            setUI(new BasicSplitPaneUI() {
-                @Override
-                public BasicSplitPaneDivider createDefaultDivider() {
-                    return new BasicSplitPaneDivider(this) {
-                        private static final long serialVersionUID = 1L;
-
-                        @Override
-                        public void setBorder(javax.swing.border.Border border) {
-                        }
-
-                        @Override
-                        public void paint(Graphics g) {
-                            Graphics2D g2 = (Graphics2D) g.create();
-                            try {
-                                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                                int w = getWidth(), h = getHeight(), y = h / 2;
-                                g2.setColor(getTextColor(false));
-                                g2.drawLine(0, y, w, y);
-                                int gw = 20, gh = Math.min(4, h - 2);
-                                int gx = (w - gw) / 2, gy = (h - gh) / 2;
-                                g2.setColor(getBackground());
-                                g2.fillRoundRect(gx, gy, gw, gh, 3, 3);
-                                g2.setColor(getTextColor(false));
-                                g2.drawRoundRect(gx, gy, gw, gh, 3, 3);
-                            } finally {
-                                g2.dispose();
-                            }
-                        }
-                    };
-                }
-            });
-            setDividerSize(9);
-            setBorder(null);
         }
     }
 

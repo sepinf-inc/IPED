@@ -130,6 +130,7 @@ import iped.app.ui.ai.AIFiltersTreeListener;
 import iped.app.ui.bookmarks.BookmarkIcon;
 import iped.app.ui.bookmarks.BookmarkTreeCellRenderer;
 import iped.app.ui.bookmarks.BookmarksUserSettings;
+import iped.app.ui.bookmarks.DividerSplitPane;
 import iped.app.ui.bookmarks.HighlightedTermsPanel;
 import iped.app.ui.columns.ColumnsManager;
 import iped.app.ui.columns.ColumnsManagerUI;
@@ -777,9 +778,7 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
         aiFiltersPanel = new JScrollPane(aiFiltersTree);
         bookmarksPanel = new JScrollPane(bookmarksTree);
         highlightedTermsPanel = new HighlightedTermsPanel();
-        bookmarksSplitPane = new JSplitPane(JSplitPane.VERTICAL_SPLIT, bookmarksPanel, highlightedTermsPanel);
-        bookmarksSplitPane.setBorder(null);
-        bookmarksSplitPane.setResizeWeight(1);
+        bookmarksSplitPane = new DividerSplitPane(bookmarksPanel, highlightedTermsPanel);
         highlightedTermsPanel.setTerms(null);
 
         recursiveTreeList = new JCheckBox(Messages.getString("App.RecursiveListing")); //$NON-NLS-1$
