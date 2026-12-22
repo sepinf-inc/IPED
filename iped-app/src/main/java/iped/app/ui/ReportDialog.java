@@ -45,6 +45,8 @@ import iped.app.processing.CmdLineArgsImpl;
 import iped.app.ui.bookmarks.BookmarkIcon;
 import iped.app.ui.columns.ColumnsSelectReportUI;
 import iped.data.IMultiBookmarks;
+import iped.engine.data.MultiBitmapBookmarks;
+import iped.engine.util.Util;
 import iped.io.URLUtil;
 
 public class ReportDialog implements ActionListener, TableModelListener {
@@ -70,6 +72,7 @@ public class ReportDialog implements ActionListener, TableModelListener {
     JButton generate = new JButton(Messages.getString("ReportDialog.Create")); //$NON-NLS-1$
     JCheckBox noAttachs = new JCheckBox(Messages.getString("ReportDialog.NoAttachments")); //$NON-NLS-1$
     JCheckBox noLinkedItems = new JCheckBox(Messages.getString("ReportDialog.noLinkedItems")); //$NON-NLS-1$
+    JCheckBox filteredItemsOnly = new JCheckBox(Messages.getString("ReportDialog.FilteredItemsOnly")); //$NON-NLS-1$
     JCheckBox append = new JCheckBox(Messages.getString("ReportDialog.AddToReport")); //$NON-NLS-1$
     JCheckBox selectAll = new JCheckBox();
 
@@ -116,6 +119,7 @@ public class ReportDialog implements ActionListener, TableModelListener {
         Box footer = Box.createVerticalBox();
         footer.add(noAttachs);
         footer.add(noLinkedItems);
+        footer.add(filteredItemsOnly);
         footer.add(footer1);
         footer.add(append);
         footer.add(footer3);
@@ -303,6 +307,18 @@ public class ReportDialog implements ActionListener, TableModelListener {
 
             File input = File.createTempFile("report", ".iped"); //$NON-NLS-1$ //$NON-NLS-2$
             App.get().appCase.getMultiBookmarks().saveState(input);
+
+            if (filteredItemsOnly.isSelected()) {
+                // filter a copy, the user bookmarks must not be changed
+                MultiBitmapBookmarks copy = (MultiBitmapBookmarks) Util.readObject(input.getAbsolutePath());
+                copy.retainOnly(App.get().getResults());
+                if (!copy.hasItemsToReport()) {
+                    input.delete();
+                    JOptionPane.showMessageDialog(null, Messages.getString("ReportDialog.NoFilteredItems")); //$NON-NLS-1$
+                    return;
+                }
+                Util.writeObject(copy, input.getAbsolutePath());
+            }
 
             List<String> cmd = new ArrayList<>();
             cmd.addAll(Arrays.asList(JavaExecutable.getPath(), "-cp", classpath, "-D" + Bootstrap.UI_REPORT_SYS_PROP,
