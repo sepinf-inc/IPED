@@ -13,10 +13,13 @@ import java.util.Map;
 import org.apache.lucene.analysis.Analyzer;
 import org.apache.lucene.analysis.standard.StandardAnalyzer;
 import org.apache.lucene.document.Document;
+import org.apache.lucene.document.Field.Store;
 import org.apache.lucene.document.SortedDocValuesField;
+import org.apache.lucene.document.StringField;
 import org.apache.lucene.index.DirectoryReader;
 import org.apache.lucene.index.IndexWriter;
 import org.apache.lucene.index.IndexWriterConfig;
+import org.apache.lucene.search.IndexSearcher;
 import org.apache.lucene.store.ByteBuffersDirectory;
 import org.apache.lucene.util.BytesRef;
 import org.junit.Test;
@@ -289,5 +292,35 @@ public class CaseSummaryTest {
         BytesRef[] realOnly = boundsOf("2024-01-05T00:00:00Z", "2024-02-03T00:00:00Z");
         assertEquals("2024-01-05T00:00:00Z", realOnly[0].utf8ToString());
         assertEquals("2024-02-03T00:00:00Z", realOnly[1].utf8ToString());
+    }
+
+    @Test
+    public void categoriesAreCountedWithoutSubcategoriesNorTreeNodes() throws Exception {
+        try (ByteBuffersDirectory dir = new ByteBuffersDirectory();
+                IndexWriter w = new IndexWriter(dir, new IndexWriterConfig(new StandardAnalyzer()))) {
+            String[][] items = { { "programs and libraries" }, { "android applications" }, { "android applications" },
+                    { "android applications", "empty files" } };
+            for (String[] categories : items) {
+                Document d = new Document();
+                for (String category : categories) {
+                    d.add(new StringField(BasicProps.CATEGORY, category, Store.NO));
+                }
+                w.addDocument(d);
+            }
+            Document node = new Document();
+            node.add(new StringField(BasicProps.CATEGORY, "empty files", Store.NO));
+            node.add(new StringField(BasicProps.TREENODE, "true", Store.NO));
+            w.addDocument(node);
+            w.commit();
+            try (DirectoryReader reader = DirectoryReader.open(w)) {
+                // accumulates over the sources
+                Map<String, Long> result = counts("empty files", 5L);
+                CaseSummary.countCategories(new IndexSearcher(reader),
+                        Arrays.asList("programs and libraries", "android applications", "empty files", "videos"),
+                        result);
+                assertEquals(counts("empty files", 6L, "programs and libraries", 1L, "android applications", 3L),
+                        result);
+            }
+        }
     }
 }

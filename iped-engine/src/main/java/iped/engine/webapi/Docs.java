@@ -149,7 +149,9 @@ public class Docs {
         try {
             luceneID = source.getLuceneId(id);
             doc = source.storedFields().document(luceneID);
-        } catch (IndexOutOfBoundsException e) {
+        } catch (IndexOutOfBoundsException | IllegalArgumentException e) {
+            // ids in the valid range but without a document are mapped to -1, which
+            // Lucene rejects with an IllegalArgumentException
             return Response.status(Response.Status.NOT_FOUND).type(MediaType.TEXT_PLAIN)
                     .entity("document not found: " + id).build();
         }

@@ -109,8 +109,9 @@ public class SearchQueryBuildTest {
     }
 
     @Test
-    public void dateToOnlyOpensLowerBound() {
-        assertEquals("modified:[* TO 2024-01-02T23:59:59Z]",
+    public void dateToOnlyExcludesItemsWithoutDate() {
+        // an open lower bound would match the empty value of items without the date
+        assertEquals("modified:[0000-01-01T00:00:00Z TO 2024-01-02T23:59:59Z]",
                 Search.buildStructuredQuery("", null, null, null, null, null, "2024-01-02"));
     }
 
@@ -133,6 +134,18 @@ public class SearchQueryBuildTest {
         } catch (IllegalArgumentException e) {
             assertTrue(e.getMessage(), e.getMessage().contains("dateFrom"));
             assertTrue(e.getMessage(), e.getMessage().contains("YYYY-MM-DD"));
+        }
+    }
+
+    @Test
+    public void signedYearsAreRejected() {
+        for (String date : new String[] { "+12024-01-01", "-0001-01-01" }) {
+            try {
+                Search.buildStructuredQuery("", null, null, null, null, date, null);
+                fail("expected IllegalArgumentException for " + date);
+            } catch (IllegalArgumentException e) {
+                assertTrue(e.getMessage(), e.getMessage().contains("dateFrom"));
+            }
         }
     }
 
@@ -179,7 +192,7 @@ public class SearchQueryBuildTest {
 
     @Test
     public void blankDateFieldFallsBackToModified() {
-        assertEquals("modified:[* TO 2024-01-02T23:59:59Z]",
+        assertEquals("modified:[0000-01-01T00:00:00Z TO 2024-01-02T23:59:59Z]",
                 Search.buildStructuredQuery("", null, null, null, "   ", null, "2024-01-02"));
     }
 

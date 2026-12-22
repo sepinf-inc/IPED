@@ -184,4 +184,28 @@ public class SearchSnippetTest {
             }
         }
     }
+
+    // ---- special characters ----
+
+    @Test
+    public void surrogatePairsAreNeverSplit() {
+        String emoji = "\uD83D\uDE00";
+        String text = emoji.repeat(10) + " word " + emoji.repeat(10) + "target";
+        for (String q : new String[] { "", "target" }) {
+            for (int max = 1; max <= text.length(); max++) {
+                String s = Search.snippetFromText(text, q, max);
+                String rest = s.replace(emoji, "");
+                assertTrue("max=" + max + " q=" + q, rest.chars().noneMatch(c -> Character.isSurrogate((char) c)));
+                assertTrue("max=" + max + " q=" + q, s.length() <= max + 4);
+                assertFalse(s.replace(ELLIPSIS, "").trim().isEmpty());
+            }
+        }
+    }
+
+    @Test
+    public void lowerCaseWithDifferentLengthKeepsPositions() {
+        // the lower case of U+0130 has two characters
+        assertEquals("\u2026 agulha",
+                Search.snippetFromText("\u0130".repeat(20) + " Agulha", "agulha", 8).toLowerCase());
+    }
 }

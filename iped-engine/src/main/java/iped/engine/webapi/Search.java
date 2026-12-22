@@ -7,7 +7,6 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -43,6 +42,7 @@ import iped.search.SearchResult;
 
 import org.apache.lucene.index.Term;
 import org.apache.lucene.search.RegexpQuery;
+import org.apache.lucene.util.automaton.TooComplexToDeterminizeException;
 
 @Api(value = "Search")
 @Path("search")
@@ -57,7 +57,7 @@ public class Search {
     @QueryParam("sourceID")
     String sourceID;
 
-    @ApiParam(value = "Filter by item category (exact value). Repeatable; multiple values match with OR.", allowMultiple = true)
+    @ApiParam(value = "Filter by item category (whole name, case insensitive). A parent category also matches its subcategories. Repeatable; multiple values match with OR.", allowMultiple = true)
     @QueryParam("category")
     List<String> category;
     @ApiParam(value = "Filter by MIME content type (exact value). Repeatable; multiple values match with OR.", allowMultiple = true)
@@ -93,6 +93,8 @@ public class Search {
      * iped.utils.DateUtil.dateToString.
      */
     static final String DATE_FIELD = "modified";
+    /** Lower bound of the date range when only dateTo is given. */
+    static final String MIN_DATE = "0000-01-01T00:00:00Z";
     /**
      * Allowlist accepted by the dateField query parameter (PR #2961 feedback:
      * "making it possible to specify the date field to search into"). All three
@@ -367,7 +369,7 @@ public class Search {
             return null;
         }
         int len = normalized.length();
-        String lower = normalized.toLowerCase(Locale.ROOT);
+        String lower = toLowerCaseSameLength(normalized);
         int pos = -1;
         int termLength = 0;
         for (String term : snippetTerms(q)) {
@@ -403,6 +405,23 @@ public class Search {
     }
 
     /**
+     * Lower case conversion that keeps the length of the text, unlike
+     * {@link String#toLowerCase()}, so that positions are valid in both texts.
+     */
+    private static String toLowerCaseSameLength(String text) {
+        char[] chars = text.toCharArray();
+        for (int i = 0; i < chars.length; i++) {
+            chars[i] = Character.toLowerCase(chars[i]);
+        }
+        return new String(chars);
+    }
+
+    private static boolean splitsSurrogatePair(String text, int pos) {
+        return pos > 0 && pos < text.length() && Character.isHighSurrogate(text.charAt(pos - 1))
+                && Character.isLowSurrogate(text.charAt(pos));
+    }
+
+    /**
      * Drops a word cut on the left border of the window (design 07c step 6) and a
      * leading space left by a previous cut, but only when doing so cannot reach the
      * matched term: the result never passes matchPos.
@@ -418,7 +437,10 @@ public class Search {
             return start;
         }
         int space = text.indexOf(' ', start);
-        return (space >= 0 && space < matchPos) ? space + 1 : start;
+        if (space >= 0 && space < matchPos) {
+            return space + 1;
+        }
+        return splitsSurrogatePair(text, start) ? start + 1 : start;
     }
 
     /**
@@ -435,7 +457,14 @@ public class Search {
             return end;
         }
         int space = text.lastIndexOf(' ', end - 1);
-        return space >= matchMin ? space : end;
+        if (space >= matchMin) {
+            return space;
+        }
+        if (splitsSurrogatePair(text, end)) {
+            // never an empty result: keeps the whole pair if it is the only character
+            return end - 1 > matchMin ? end - 1 : end + 1;
+        }
+        return end;
     }
 
     /**
@@ -466,7 +495,7 @@ public class Search {
                     cleaned.append(c);
                 }
             }
-            value = cleaned.toString().toLowerCase(Locale.ROOT);
+            value = toLowerCaseSameLength(cleaned.toString());
             if (value.length() >= 2 && !terms.contains(value)) {
                 terms.add(value);
             }
@@ -489,10 +518,12 @@ public class Search {
     /**
      * Matches a {@code \/pattern\/} span as produced by {@link #prepareQ}: the body
      * carries no '/', no '\' and no whitespace, so only balanced, space-free spans
-     * are restored. Paths, phrases and slash pairs around spaces keep the legacy
-     * escaped behaviour byte-for-byte.
+     * are restored. The span must also be a whole term, as in {@code /re/},
+     * {@code field:/re/} or {@code (/re/ OR x)}: the slashes of paths, URLs, dates
+     * and phrases stay escaped.
      */
-    private static final Pattern REGEX_SPAN = Pattern.compile("\\\\/([^\\\\/\\s]+)\\\\/");
+    private static final Pattern REGEX_SPAN = Pattern
+            .compile("(?:(?<![^\\s(:+\\-!&|])|\\G(?!^))\\\\/([^\\\\/\\s]+)\\\\/(?=$|[\\s)^&|]|\\\\/)");
 
     /**
      * Escapes every '/' in q (legacy behaviour) and then restores balanced
@@ -521,7 +552,7 @@ public class Search {
             }
             try {
                 new RegexpQuery(new Term("content", pattern));
-            } catch (IllegalArgumentException e) {
+            } catch (IllegalArgumentException | TooComplexToDeterminizeException e) {
                 throw new IllegalArgumentException(
                         "invalid regex in parameter 'q': /" + pattern + "/ (" + e.getMessage() + ")");
             }
@@ -612,7 +643,9 @@ public class Search {
         if (from != null && to != null && from.isAfter(to)) {
             throw new IllegalArgumentException("invalid range: dateFrom '" + from + "' is after dateTo '" + to + "'");
         }
-        String lower = from == null ? "*" : from + "T00:00:00Z";
+        // Items without the date have an empty value, which an open lower bound would
+        // also match
+        String lower = from == null ? MIN_DATE : from + "T00:00:00Z";
         String upper = to == null ? "*" : to + "T23:59:59Z";
         return dateField + ":[" + lower + " TO " + upper + "]";
     }
@@ -636,8 +669,14 @@ public class Search {
         return value;
     }
 
+    private static final Pattern ISO_DATE = Pattern.compile("[0-9]{4}-[0-9]{2}-[0-9]{2}");
+
     private static LocalDate parseISODate(String param, String value) {
         try {
+            // LocalDate also accepts signed years, which are not indexed in this format
+            if (!ISO_DATE.matcher(value).matches()) {
+                throw new DateTimeParseException("invalid format", value, 0);
+            }
             return LocalDate.parse(value);
         } catch (DateTimeParseException e) {
             throw new IllegalArgumentException("invalid " + param + " value '" + value + "' (expected YYYY-MM-DD)");

@@ -76,10 +76,19 @@ public class SearchRegexTest {
     }
 
     @Test
-    public void twoSlashesFormASpanEvenAroundShortTerms() {
-        // "a/b/c": the inner pair IS a balanced span (GUI parity: the parser
-        // reads a AND /b/ AND c, exactly like the GUI raw text)
-        assertEquals("a/b/c", q("a/b/c"));
+    public void slashesInsideATermStayEscaped() {
+        assertEquals("a\\/b\\/c", q("a/b/c"));
+        assertEquals("12\\/05\\/2024", q("12/05/2024"));
+        assertEquals("http:\\/\\/x.com\\/a\\/b", q("http://x.com/a/b"));
+        assertEquals("\\/home\\/user\\/", q("/home/user/"));
+        // not a malformed regex
+        assertEquals("C:\\/dir[1\\/file", q("C:/dir[1/file"));
+    }
+
+    @Test
+    public void regexNextToOperatorsIsRestored() {
+        assertEquals("(/a.*/ OR /b.*/) -/c/ +name:/d/^2", q("(/a.*/ OR /b.*/) -/c/ +name:/d/^2"));
+        assertEquals("x\\/y\\/z /re/", q("x/y/z /re/"));
     }
 
     @Test
@@ -88,10 +97,8 @@ public class SearchRegexTest {
     }
 
     @Test
-    public void quotedPhraseWithSlashesIsRestoredToTheRawPhrase() {
-        // inside quotes the parser builds a phrase either way - restoring
-        // keeps the string byte-identical to what the GUI would submit
-        assertEquals("\"a/b/c\"", q("\"a/b/c\""));
+    public void slashesInsideAPhraseStayEscaped() {
+        assertEquals("\"a\\/b\\/c\"", q("\"a/b/c\""));
     }
 
     @Test
@@ -134,6 +141,11 @@ public class SearchRegexTest {
         // Lucene's RegExp accepts degenerate ranges like {2,1}, but an
         // unterminated '{' is a hard syntax error (RegExpSyntaxError).
         assertRejectedNamingQ("/comprov{2/");
+    }
+
+    @Test
+    public void tooComplexRegexIsRejected() {
+        assertRejectedNamingQ("/(a|b)*a(a|b){20}/");
     }
 
     @Test

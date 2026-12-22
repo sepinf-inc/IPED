@@ -1,5 +1,6 @@
 package iped.engine.webapi;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -22,7 +23,6 @@ import org.apache.lucene.index.Term;
 import org.apache.lucene.search.BooleanClause.Occur;
 import org.apache.lucene.search.BooleanQuery;
 import org.apache.lucene.search.IndexSearcher;
-import org.apache.lucene.search.Query;
 import org.apache.lucene.search.TermQuery;
 import org.apache.lucene.util.BytesRef;
 
@@ -43,26 +43,13 @@ import iped.properties.BasicProps;
  * min/max of the modified field. It is intended as the very first call an LLM
  * agent makes against the API.
  *
- * Mechanism (design 07e D1, implementation-time findings):
- *
- * - Preferred M2 (docFreq over the category term dictionary) was REFUTED at
- * implementation: the category field is analyzed with StandardASCIIAnalyzer
- * (AppAnalyzer), so its term dictionary holds WORDS ("other", "files"), not
- * whole category values. docFreq of a word is not a category count.
- *
- * - M1 count-only (design D1/V2) was chosen: IPEDSearcher has no count-only
- * path (search() materializes every id, CB1), but the per-source shared Lucene
- * IndexSearcher (IPEDSource.getSearcher(), the very same searcher /search uses)
- * exposes count(Query), which counts without materializing any id list.
- *
- * - For each taxonomy leaf category the endpoint builds the EXACT same query
- * /search does for the structured filter (Search.addTermClause string,
- * QueryBuilder.getQuery, QueryBuilder.rewriteQuery and the non-tree exclusion
- * of IPEDSearcher.searchAll) and only counts it. Parity with /search counts is
- * therefore by construction, and cost stays proportional to the taxonomy size
- * (51 cheap count queries), not to materialization. R2 (docFreq vs deletes) is
- * moot in this mechanism: count() sees the same live (delete-aware) reader
- * /search uses.
+ * The categories are the terms of the category field, which is indexed with
+ * whole category names. For each one, the items having exactly that term are
+ * counted with IndexSearcher.count(Query), which does not materialize any id
+ * list, so the cost is proportional to the number of categories. Unlike the
+ * category filter of /search, a parent category does not include the items of
+ * its subcategories, otherwise they would be counted twice. Items with more
+ * than one category are counted in each of them.
  *
  * The body is index metadata only; it never promises extracted text (P2-6).
  */
@@ -142,7 +129,7 @@ public class CaseSummary {
         BytesRef max = null;
         for (IPEDSource src : scope) {
             totalItems += countItems(src);
-            countCategories(src, candidates, counts);
+            countCategories(src.getSearcher(), candidates, counts);
             BytesRef[] bounds = modifiedBounds(src.getReader());
             if (bounds != null) {
                 if (min == null || bounds[0].compareTo(min) < 0) {
@@ -204,30 +191,19 @@ public class CaseSummary {
     }
 
     /**
-     * Counts every candidate category in one source without materializing ids. The
-     * query for category X is the same string the /search structured filter builds
-     * (Search.addTermClause: {@code category:"<escaped>"}), parsed by the same
-     * QueryBuilder, passed through the same rewriteQuery and wrapped in the same
-     * non-tree exclusion IPEDSearcher.searchAll applies, then counted with
-     * IndexSearcher.count(Query): no id list, no scoring. Categories with count 0
-     * are omitted structurally (design 07e D3, census rule).
+     * Counts the items of each candidate category, without the ones of its
+     * subcategories. Tree nodes are excluded, as in IPEDSearcher, since they are
+     * not items. Categories without items are omitted.
      */
-    static void countCategories(IPEDSource src, List<String> candidates, Map<String, Long> counts) throws Exception {
-        QueryBuilder parser = new QueryBuilder(src);
-        QueryBuilder rewriter = new QueryBuilder(src, true);
-        IndexSearcher searcher = src.getSearcher();
-        for (String cat : candidates) {
-            Query q = parser.getQuery(BasicProps.CATEGORY + ":\"" + QueryBuilder.escape(cat) + "\"");
-            q = rewriter.rewriteQuery(q);
-            // Same non-tree exclusion as IPEDSearcher.searchAll (tree nodes
-            // are structural docs, never items).
-            BooleanQuery.Builder scoped = new BooleanQuery.Builder();
-            scoped.add(q, Occur.MUST);
-            scoped.add(new TermQuery(new Term(BasicProps.TREENODE, "true")), Occur.MUST_NOT);
-            int c = searcher.count(scoped.build());
-            if (c > 0) {
-                Long previous = counts.get(cat);
-                counts.put(cat, (previous == null ? 0L : previous) + (long) c);
+    static void countCategories(IndexSearcher searcher, List<String> candidates, Map<String, Long> counts)
+            throws IOException {
+        for (String category : candidates) {
+            BooleanQuery.Builder query = new BooleanQuery.Builder();
+            query.add(new TermQuery(new Term(BasicProps.CATEGORY, category)), Occur.MUST);
+            query.add(new TermQuery(new Term(BasicProps.TREENODE, "true")), Occur.MUST_NOT);
+            long count = searcher.count(query.build());
+            if (count > 0) {
+                counts.merge(category, count, Long::sum);
             }
         }
     }
