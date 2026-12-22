@@ -183,6 +183,9 @@ public class HashTask extends AbstractTask {
             if (e instanceof IOException) {
                 evidence.setExtraAttribute("ioError", "true");
                 stats.incIoErrors();
+            } else if (e instanceof InterruptedException) {
+                // keep it, so the worker stops
+                Thread.currentThread().interrupt();
             }
             LOGGER.warn("{} Error computing hash {}\t{}", Thread.currentThread().getName(), evidence.getPath(), //$NON-NLS-1$
                     e.toString());
@@ -196,12 +199,7 @@ public class HashTask extends AbstractTask {
      */
     private void resetDigests() throws InterruptedException {
         if (lastUpdates != null) {
-            try {
-                lastUpdates.await();
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                throw e;
-            }
+            lastUpdates.await();
             lastUpdates = null;
         }
         for (MessageDigest digest : digestMap.values()) {

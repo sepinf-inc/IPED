@@ -2,6 +2,7 @@ package iped.engine.task;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import java.io.BufferedInputStream;
 import java.io.ByteArrayInputStream;
@@ -341,6 +342,40 @@ public class HashTaskTest {
                 }
             }
         }
+    }
+
+    @Test
+    public void testInterruptionIsKept() throws Exception {
+        HashTask task = createHashTask(true, "md5");
+        byte[] large = new byte[2_500_000];
+
+        // interrupted while a large item is hashed in other threads
+        TestItem item = new TestItem(large) {
+            @Override
+            public BufferedInputStream getBufferedInputStream() throws IOException {
+                return new BufferedInputStream(new ByteArrayInputStream(large) {
+                    @Override
+                    public synchronized int read(byte[] b, int off, int len) {
+                        if (pos > 0) {
+                            Thread.currentThread().interrupt();
+                        }
+                        return super.read(b, off, len);
+                    }
+                });
+            }
+        };
+        task.process(item);
+        // it also clears the flag, for the next item and test
+        assertTrue(Thread.interrupted());
+        assertNull(item.getHash());
+
+        // interrupted between a large item and the next one
+        task.process(new TestItem(large));
+        Thread.currentThread().interrupt();
+        item = new TestItem(new byte[1000]);
+        task.process(item);
+        assertTrue(Thread.interrupted());
+        assertNull(item.getHash());
     }
 
     private static int fillResult(HashTask task, byte[] content, Long length) throws Exception {
