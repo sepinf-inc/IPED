@@ -196,7 +196,12 @@ public class HashTask extends AbstractTask {
      */
     private void resetDigests() throws InterruptedException {
         if (lastUpdates != null) {
-            lastUpdates.await();
+            try {
+                lastUpdates.await();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw e;
+            }
             lastUpdates = null;
         }
         for (MessageDigest digest : digestMap.values()) {
