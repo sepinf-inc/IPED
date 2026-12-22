@@ -120,15 +120,24 @@ class PDFToImageWorkerPool {
         Worker worker = borrow(pdf);
         try {
             synchronized (worker) {
-                if (!pdf.equals(worker.loaded)) {
+                if (!pdf.equals(worker.loaded) || !Objects.equals(pdfLib, worker.loadedLib)
+                        || resolution != worker.loadedResolution) {
                     worker.loaded = null;
                     worker.loads++;
                     if (worker.load(pdfLib, resolution, pdf) < 0) {
                         throw new IOException("External PDF loading failed.");
                     }
+                    worker.loadedLib = pdfLib;
+                    worker.loadedResolution = resolution;
                     worker.loaded = pdf;
                 }
-                return worker.convert(page, output);
+                boolean success = worker.convert(page, output);
+                if (!success) {
+                    // A failed page lookup may leave the renderer in an inconsistent state.
+                    worker.unload();
+                    worker.loaded = null;
+                }
+                return success;
             }
         } catch (InterruptedException e) {
             // possibly a conversion that never finishes
@@ -310,6 +319,8 @@ class PDFToImageWorkerPool {
         private final BlockingQueue<Integer> replies = new LinkedBlockingQueue<>();
 
         private volatile File loaded;
+        private String loadedLib;
+        private int loadedResolution;
         private volatile boolean ended;
         private int loads;
         private long idleSince;
