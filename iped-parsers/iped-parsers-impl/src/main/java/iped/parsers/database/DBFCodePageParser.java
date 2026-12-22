@@ -6,6 +6,7 @@ import java.io.UnsupportedEncodingException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.Charset;
+import java.util.Arrays;
 
 import org.apache.poi.util.CodePageUtil;
 import org.apache.tika.annotation.TikaComponent;
@@ -25,8 +26,9 @@ import iped.parsers.util.Util;
  * header of the file. Tika ignores it and guesses the charset from the first
  * rows, which is still done when the header has no code page.
  * <p>
- * A record that starts with a zero, and not with a space, is also read: Tika
- * stops with an error when it finds one.
+ * A record that starts with a zero, and not with a space, is also read, and so
+ * is a file filled with zeros after its last record: Tika stops with an error
+ * when it finds a zero in the place of a record mark.
  */
 @TikaComponent(name = "iped-dbf-parser", spi = false)
 public class DBFCodePageParser extends DBFParser {
@@ -38,6 +40,7 @@ public class DBFCodePageParser extends DBFParser {
     private static final int HEADER_LENGTH_OFFSET = 8;
     private static final int RECORD_LENGTH_OFFSET = 10;
     private static final int LANGUAGE_DRIVER_OFFSET = 29;
+    private static final byte END_OF_FILE = 0x1A;
 
     // DOS code pages, which have no constant in CodePageUtil
     private static final int CP_DOS_USA = 437;
@@ -63,15 +66,23 @@ public class DBFCodePageParser extends DBFParser {
         if (charset != null) {
             context.set(EncodingDetector.class, Util.fixedEncodingDetector(charset));
         }
-        try (TikaInputStream file = TikaInputStream.get(spaceAsRecordMark(stream, header))) {
+        try (TikaInputStream file = TikaInputStream.get(fixRecordMarks(stream, header))) {
             super.parse(file, handler, metadata, context);
         } finally {
             context.set(EncodingDetector.class, contextDetector);
         }
     }
 
-    /** Reads the file giving a space as the first byte of the records that start with a zero. */
-    private static InputStream spaceAsRecordMark(InputStream file, byte[] header) {
+    /**
+     * Reads the file giving a space as the first byte of the records that start
+     * with a zero, and ending it after the last record if only zeros follow it.
+     * Other bytes are not changed, so a file with something else after its last
+     * record is read as before.
+     * <p>
+     * TODO remove it, and the tests of these files, when the Tika in use has the
+     * fix of TIKA-5118, which reads both kinds of file.
+     */
+    static InputStream fixRecordMarks(InputStream file, byte[] header) {
         ByteBuffer fields = ByteBuffer.wrap(header).order(ByteOrder.LITTLE_ENDIAN);
         long numRecords = Integer.toUnsignedLong(fields.getInt(NUM_RECORDS_OFFSET));
         int headerLength = Short.toUnsignedInt(fields.getShort(HEADER_LENGTH_OFFSET));
@@ -79,22 +90,69 @@ public class DBFCodePageParser extends DBFParser {
         long end = headerLength + numRecords * recordLength;
         return new InputStream() {
             private long pos;
+            // what was read ahead after the last record: zeros, then the bytes of a buffer
+            private long zeros;
+            private byte[] tail;
+            private int tailPos, tailLength;
 
             @Override
             public int read(byte[] buffer, int offset, int length) throws IOException {
-                int read = file.read(buffer, offset, length);
-                if (read > 0 && pos < end) {
+                if (length == 0) {
+                    return 0;
+                }
+                if (pos >= end) {
+                    return readAfterLastRecord(buffer, offset, length);
+                }
+                int read = file.read(buffer, offset, (int) Math.min(length, end - pos));
+                if (read > 0) {
                     // the starts of record in the bytes read
                     long start = pos <= headerLength ? headerLength : pos + Math.floorMod(headerLength - pos, recordLength);
-                    for (; start < Math.min(pos + read, end); start += recordLength) {
+                    for (; start < pos + read; start += recordLength) {
                         int index = offset + (int) (start - pos);
                         if (buffer[index] == 0) {
                             buffer[index] = ' ';
                         }
                     }
+                    pos += read;
                 }
-                pos += Math.max(read, 0);
                 return read;
+            }
+
+            private int readAfterLastRecord(byte[] buffer, int offset, int length) throws IOException {
+                if (tail == null) {
+                    tail = new byte[8192];
+                    int read;
+                    while (tailLength == 0 && (read = file.read(tail)) >= 0) {
+                        int nonZero = 0;
+                        while (nonZero < read && tail[nonZero] == 0) {
+                            nonZero++;
+                        }
+                        zeros += nonZero;
+                        if (nonZero < read) {
+                            tailPos = nonZero;
+                            tailLength = read;
+                        }
+                    }
+                    if (tailLength == 0 && zeros > 0) {
+                        // only zeros up to the end of the file: it ends here
+                        zeros = 0;
+                        tail[0] = END_OF_FILE;
+                        tailLength = 1;
+                    }
+                }
+                if (zeros > 0) {
+                    int count = (int) Math.min(length, zeros);
+                    Arrays.fill(buffer, offset, offset + count, (byte) 0);
+                    zeros -= count;
+                    return count;
+                }
+                if (tailPos < tailLength) {
+                    int count = Math.min(length, tailLength - tailPos);
+                    System.arraycopy(tail, tailPos, buffer, offset, count);
+                    tailPos += count;
+                    return count;
+                }
+                return file.read(buffer, offset, length);
             }
 
             @Override
