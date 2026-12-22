@@ -55,6 +55,7 @@ final class HitSnippetRenderer extends DefaultTableCellRenderer {
         }
         line.append(LuceneSimpleHTMLEncoder.htmlDecode(html.substring(from)));
         text = line.toString().replace('\n', ' ').replace('\r', ' ').replace('\t', ' ');
+        getAccessibleContext().setAccessibleName(text);
         return this;
     }
 
