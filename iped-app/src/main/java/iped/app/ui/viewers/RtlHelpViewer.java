@@ -63,6 +63,15 @@ public final class RtlHelpViewer extends AbstractViewer {
     public RtlHelpViewer() {
         super(new GridLayout());
         page.setEditable(false);
+        page.addHyperlinkListener(event -> {
+            if (event.getEventType() == javax.swing.event.HyperlinkEvent.EventType.ACTIVATED && event.getURL() != null) {
+                try {
+                    java.awt.Desktop.getDesktop().browse(event.getURL().toURI());
+                } catch (IOException | java.net.URISyntaxException | RuntimeException e) {
+                    LOGGER.warn("Could not open the search documentation", e);
+                }
+            }
+        });
         page.putClientProperty(JEditorPane.HONOR_DISPLAY_PROPERTIES, true);
         page.setFont(UIManager.getFont("Label.font"));
         page.setBackground(UIManager.getColor("Viewer.background"));
