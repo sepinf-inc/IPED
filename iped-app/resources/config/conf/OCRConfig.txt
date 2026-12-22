@@ -33,15 +33,23 @@ maxPDFTextSize2OCR = 100
 maxPDFUnmappedChars2OCR = 10
 
 # Library for converting PDFs to images before OCR.
-# Possible values: pdfbox or icepdf (usually faster)
-pdfToImgLib = icepdf
+# Possible values: pdfbox or icepdf
+pdfToImgLib = pdfbox
 
-# Performs the conversion of PDFs to images in a separate process, isolating OutOfMemoryErrors
-# and CPU usage from unfinished threads. More stable, but makes OCR slower.
+# Performs the conversion of PDFs to images in separate worker processes, isolating OutOfMemoryErrors
+# and CPU usage from unfinished threads. The workers are reused for many files and pages.
 externalPdfToImgConv = true
 
 # Maximum heap memory to be used by each WORKER during external conversion of PDFs to images.
 externalConvMaxMem = 512M
+
+# Maximum number of WORKERS for external conversion of PDFs to images, shared by all processing threads.
+# 'default' uses a quarter of the processing threads (numThreads / 4, at least 1).
+externalConvMaxWorkers = default
+
+# Time in seconds after which an idle WORKER ends. A new one is started when needed.
+# Use 0 to keep the workers running until the end of processing.
+externalConvIdleTimeout = 60
 
 # Process non-standard image formats (not directly supported by Tesseract).
 processNonStandard = true

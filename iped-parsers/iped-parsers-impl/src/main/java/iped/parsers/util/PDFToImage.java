@@ -23,7 +23,6 @@ import java.awt.image.BufferedImage;
 import java.io.Closeable;
 import java.io.File;
 import java.io.IOException;
-import java.net.URL;
 
 import javax.imageio.ImageIO;
 
@@ -42,11 +41,6 @@ import org.icepdf.core.pobjects.Page;
 import org.icepdf.core.util.GraphicsRenderingHints;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
-import iped.io.URLUtil;
-import iped.utils.ChildProcessArgs;
-import iped.utils.IOUtil;
-import iped.utils.JavaExecutable;
 
 /**
  * Classe utilitária para converter páginas de arquivos PDF para arquivos de
@@ -67,11 +61,12 @@ public class PDFToImage implements Closeable {
     public static final String RESOLUTION_PROP = "pdfToImg.resolution"; //$NON-NLS-1$
     public static final String EXTERNAL_CONV_PROP = "pdfToImg.externalConv"; //$NON-NLS-1$
     public static final String EXTERNAL_CONV_MAXMEM_PROP = "pdfToImg.maxMem"; //$NON-NLS-1$
+    public static final String EXTERNAL_CONV_MAX_WORKERS_PROP = "pdfToImg.maxWorkers";
+    public static final String EXTERNAL_CONV_IDLE_TIMEOUT_PROP = "pdfToImg.idleTimeout";
 
     private String PDFLIB = System.getProperty(PDFLIB_PROP, PDFBOX);
     private int RESOLUTION = Integer.valueOf(System.getProperty(RESOLUTION_PROP, "250")); //$NON-NLS-1$
     private boolean externalConversion = Boolean.valueOf(System.getProperty(EXTERNAL_CONV_PROP, "false")); //$NON-NLS-1$
-    private String externalConvMaxMem = System.getProperty(EXTERNAL_CONV_MAXMEM_PROP, "512M"); //$NON-NLS-1$
 
     private int numPages;
     private int IMAGETYPE = BufferedImage.TYPE_BYTE_GRAY;
@@ -100,6 +95,16 @@ public class PDFToImage implements Closeable {
         public void put(COSObject indirect, PDXObject xobject) {
             // do not cache images to prevent OutOfMemory
         }
+    }
+
+    public PDFToImage() {
+    }
+
+    // converter of a worker process
+    PDFToImage(String pdfLib, int resolution) {
+        PDFLIB = pdfLib;
+        RESOLUTION = resolution;
+        externalConversion = false;
     }
 
     public int getNumPages() {
@@ -135,6 +140,9 @@ public class PDFToImage implements Closeable {
 
     @Override
     public void close() throws IOException {
+        if (externalConversion && input != null) {
+            PDFToImageWorkerPool.unloadFile(input);
+        }
         if (document != null)
             document.close();
         if (iceDoc != null)
@@ -168,30 +176,12 @@ public class PDFToImage implements Closeable {
                     throw new IOException("Error: no writer found for image format '" + EXT + "'"); //$NON-NLS-1$ //$NON-NLS-2$
 
             } else {
-                URL url = URLUtil.getURL(this.getClass());
-                String jarDir = new File(url.toURI()).getParent();
-                String classpath = jarDir + "/*"; //$NON-NLS-1$
-                // paths the command line would change (e.g. a file name with characters out of
-                // the ANSI code page) are encoded, see main()
-                String[] cmd = { JavaExecutable.getPath(), "-cp", classpath, "-Xmx" + externalConvMaxMem,
-                        this.getClass().getCanonicalName(), ChildProcessArgs.encodeArg(input.getAbsolutePath()),
-                        ChildProcessArgs.encodeArg(output.getAbsolutePath()),
-                        String.valueOf(page), PDFLIB, String.valueOf(RESOLUTION) };
-
-                ProcessBuilder pb = new ProcessBuilder(cmd);
-                pb.redirectErrorStream(true);
-                Process process = pb.start();
-
-                IOUtil.ignoreInputStream(process);
-
                 try {
-                    process.waitFor();
-                    success = process.exitValue() == 0;
+                    success = PDFToImageWorkerPool.get().convert(input, PDFLIB, RESOLUTION, page, output);
                     if (!success)
-                        throw new IOException("External PDF to IMG conversion failed."); //$NON-NLS-1$
+                        throw new IOException("External PDF to IMG conversion failed.");
 
                 } catch (InterruptedException e) {
-                    process.destroyForcibly();
                     Thread.currentThread().interrupt();
                     throw new TikaException(this.getClass().getSimpleName() + " interrupted", e); //$NON-NLS-1$
                 }
@@ -207,33 +197,4 @@ public class PDFToImage implements Closeable {
         return success;
 
     }
-
-    public static void main(String[] args) {
-
-        args = ChildProcessArgs.decodeArgs(args);
-        File input = new File(args[0]);
-        File output = new File(args[1]);
-        int page = Integer.parseInt(args[2]);
-
-        boolean success = false;
-        PDFToImage pdfConverter = new PDFToImage();
-        pdfConverter.PDFLIB = args[3];
-        pdfConverter.RESOLUTION = Integer.parseInt(args[4]);
-        pdfConverter.externalConversion = false;
-        try {
-            pdfConverter.load(input);
-            success = pdfConverter.convert(page, output);
-
-        } catch (TikaException | IOException e) {
-            // e.printStackTrace();
-
-        } finally {
-            IOUtil.closeQuietly(pdfConverter);
-        }
-
-        if (!success)
-            System.exit(1);
-
-    }
-
 }
