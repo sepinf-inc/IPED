@@ -155,17 +155,20 @@ public class ColumnsManagerUI implements ActionListener {
     }
 
     public void moveTimelineColumns(int newPos) {
+        JTable table = App.get().getResultsTable();
+        ResultTableModel model = App.get().resultsModel;
         String[] timeFields = { BasicProps.TIMESTAMP, BasicProps.TIME_EVENT };
-        for (int i = 0; i < App.get().getResultsTable().getColumnCount(); i++) {
-            TableColumn col = App.get().getResultsTable().getColumnModel().getColumn(i);
-            String colName = col.getHeaderValue().toString();
+        for (int i = 0; i < table.getColumnCount(); i++) {
+            TableColumn col = table.getColumnModel().getColumn(i);
+            String field = model.getColumnFieldName(col.getModelIndex());
             for (int k = 0; k < timeFields.length; k++) {
-                if (colName.equalsIgnoreCase(timeFields[k])) {
+                if (field.equalsIgnoreCase(timeFields[k])) {
                     if (!columnsManager.colState.visibleFields.contains(timeFields[k])) {
-                        updateGUICol(colName, true);
+                        updateGUICol(field, true);
                     }
-                    App.get().getResultsTable().moveColumn(i, newPos);
-                    if (newPos > i) {
+                    int target = Math.min(newPos, table.getColumnCount() - 1);
+                    table.moveColumn(i, target);
+                    if (target > i) {
                         i--;
                     } else {
                         newPos++;
