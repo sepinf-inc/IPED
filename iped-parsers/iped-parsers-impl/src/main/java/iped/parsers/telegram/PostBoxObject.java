@@ -77,6 +77,27 @@ public class PostBoxObject {
         return 0;
     }
 
+    public int getInteger(String key, int notFound) {
+        Object obj = fields.get(key);
+        if (obj != null && obj instanceof Integer) {
+            return (Integer) obj;
+        }
+        return notFound;
+    }
+
+    /** True if the field exists and is not nil. */
+    public boolean has(String key) {
+        return fields.get(key) != null;
+    }
+
+    public boolean getBoolean(String key, boolean notFound) {
+        Object obj = fields.get(key);
+        if (obj != null && obj instanceof Boolean) {
+            return (Boolean) obj;
+        }
+        return notFound;
+    }
+
     public long getLong(String key) {
         Object obj = fields.get(key);
         if (obj != null && obj instanceof Long) {

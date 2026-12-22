@@ -16,9 +16,11 @@ import java.util.Date;
 import java.util.HashSet;
 import java.util.Set;
 
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
-import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
+import org.apache.tika.extractor.EmbeddedDocumentUtil;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
@@ -26,24 +28,23 @@ import org.apache.tika.mime.MediaType;
 import org.apache.tika.parser.AbstractParser;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.sax.XHTMLContentHandler;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
 import org.xml.sax.helpers.AttributesImpl;
 
 import iped.data.IItemReader;
 import iped.parsers.util.ChildPornHashLookup;
+import iped.parsers.util.EmbeddedDocuments;
 import iped.parsers.util.Messages;
 import iped.parsers.util.MetadataUtil;
 import iped.parsers.util.P2PUtil;
 import iped.properties.BasicProps;
 import iped.properties.ExtraProperties;
 import iped.search.IItemSearcher;
+import iped.utils.DateUtil;
 
+@TikaComponent(name = "iped-shareaza-download-parser", spi = false)
 public class ShareazaDownloadParser extends AbstractParser {
-
-    private static Logger LOGGER = LoggerFactory.getLogger(ShareazaDownloadParser.class);
 
     private static final long serialVersionUID = 1L;
     public static final String SHAREAZA_DOWNLOAD_META = "application/x-shareaza-download";
@@ -59,8 +60,8 @@ public class ShareazaDownloadParser extends AbstractParser {
     private static final String SDL_MAGIC_NOT_FOUND = "ERROR: magic value 'SDL' not found";
     private static final String VERSION_BEFORE_11 = "ERROR: version less than 11 is not supported";
     private static final String VERSION_AFTER_42 = "ERROR: version greater than 42 is not supported";
-    private static final String INCOMPLETE_FILE_EX_MESSAGE = "Error during file parsing, possible incomplete or corrupted file.";
-    private static final String ERROR_READING_CONTROL_BYTES = "Error reading control bytes, data is possibly corrupted";
+    private static final String INCOMPLETE_FILE_EX_MESSAGE = "ERROR: Failed to parse possibly incomplete or corrupted file.";
+    private static final String ERROR_READING_CONTROL_BYTES = "ERROR: Failed to read possibly corrupted control bytes.";
 
     private static final int MAX_BUF_SIZE = 1 << 23;
 
@@ -78,7 +79,7 @@ public class ShareazaDownloadParser extends AbstractParser {
     }
 
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context) throws IOException, SAXException, TikaException {
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context) throws IOException, SAXException, TikaException {
 
         XHTMLContentHandler xhtml = new XHTMLContentHandler(handler, metadata);
         xhtml.startDocument();
@@ -134,7 +135,7 @@ public class ShareazaDownloadParser extends AbstractParser {
             byte[] magicBytes = new byte[3];
             buffer.get(magicBytes);
 
-            String magic = new String(magicBytes);
+            String magic = new String(magicBytes, StandardCharsets.ISO_8859_1);
             int version = buffer.getInt();
 
             addLine(xhtml, "Magic:                   " + magic);
@@ -216,7 +217,8 @@ public class ShareazaDownloadParser extends AbstractParser {
                 }
             }
 
-            int sha1Trust = readControl4Bytes(buffer);
+            // int sha1Trust = 
+            readControl4Bytes(buffer);
 
             int tigerValid = readControl4Bytes(buffer);
 
@@ -224,7 +226,8 @@ public class ShareazaDownloadParser extends AbstractParser {
                 addLine(xhtml, "TIGER:                   " + readHashString(buffer, 24));
             }
 
-            int tigerTrust = readControl4Bytes(buffer);
+            // int tigerTrust = 
+            readControl4Bytes(buffer);
 
             if (version >= 22) {
                 int md5Valid = readControl4Bytes(buffer);
@@ -238,7 +241,8 @@ public class ShareazaDownloadParser extends AbstractParser {
                     }
                 }
 
-                int md5Trust = readControl4Bytes(buffer);
+                // int md5Trust = 
+                readControl4Bytes(buffer);
 
             }
 
@@ -254,7 +258,8 @@ public class ShareazaDownloadParser extends AbstractParser {
                     }
                 }
 
-                int edonkeyTrust = readControl4Bytes(buffer);
+                // int edonkeyTrust = 
+                readControl4Bytes(buffer);
             }
 
             if (version >= 37) {
@@ -264,7 +269,8 @@ public class ShareazaDownloadParser extends AbstractParser {
                     addLine(xhtml, "BTH HASH:                " + readHashString(buffer, 20));
                 }
 
-                int bthTrust = readControl4Bytes(buffer);
+                // int bthTrust = 
+                readControl4Bytes(buffer);
 
             }
 
@@ -378,7 +384,7 @@ public class ShareazaDownloadParser extends AbstractParser {
                 sbSources.append("          Push Only:                      " + getBoolStr(pushOnly) + "\n");
                 sbSources.append("          Close Connection:               " + getBoolStr(closeConn) + "\n");
                 sbSources.append("          Read Content                    " + getBoolStr(readContent) + "\n");
-                sbSources.append("          Last Seen UTC:                  " + d + "\n");
+                sbSources.append("          Last Seen UTC:                  " + DateUtil.dateToString(d) + "\n");
                 sbSources.append("          Number of past fragments:       " + numPastFraments + "\n");
 
                 if (numPastFraments != 0) {
@@ -521,7 +527,6 @@ public class ShareazaDownloadParser extends AbstractParser {
                         sbTorrent.append("              Path:                           " + btPath + "\n");
                         sbTorrent.append("              Name:                           " + btName + "\n");
 
-                        // TODO: Check why some files don't have hashes
                         if (readControl4Bytes(buffer) != 0) {
                             String btSHA1 = readHashString(buffer, 20);
                             sbTorrent.append("              SHA1:                           " + btSHA1 + "\n");
@@ -554,8 +559,8 @@ public class ShareazaDownloadParser extends AbstractParser {
                         if (torrentFile != null && torrentFile.length > 0) {
                             Metadata torrentMeta = new Metadata();
                             torrentMeta.set(TikaCoreProperties.TITLE, evidenceName + ".torrent");
-                            EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class, new ParsingEmbeddedDocumentExtractor(context));
-                            extractor.parseEmbedded(new ByteArrayInputStream(torrentFile), handler, torrentMeta, true);
+                            EmbeddedDocumentExtractor extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
+                            EmbeddedDocuments.parseEmbedded(extractor, new ByteArrayInputStream(torrentFile), handler, torrentMeta, context, true);
                         }
                     }
 
@@ -601,7 +606,8 @@ public class ShareazaDownloadParser extends AbstractParser {
 
                     if (version >= 23) {
                         sbTorrent.append("    TorrentSuccess:      " + read2Bytes(buffer) + "\n");
-                        String torrentBlock = readHashString(buffer, blockCount);
+                        // String torrentBlock = 
+                        readHashString(buffer, blockCount);
                         // sbTorrent.append(" TorrentBlock: " + torrentBlock +"\n");
                         sbTorrent.append("    Seeding:             " + read2Bytes(buffer) + "\n");
                     }
@@ -715,7 +721,9 @@ public class ShareazaDownloadParser extends AbstractParser {
             addLine(xhtml, "Serial ID:               " + serialID);
 
         } catch (BufferUnderflowException ex) {
+            addLine(xhtml, "");
             addLine(xhtml, INCOMPLETE_FILE_EX_MESSAGE);
+            addLine(xhtml, "");
             throw new TikaException(INCOMPLETE_FILE_EX_MESSAGE, ex);
         } finally {
             addLines(xhtml, sbFile);
@@ -799,12 +807,11 @@ public class ShareazaDownloadParser extends AbstractParser {
     }
 
     public void padding(ByteBuffer buffer, int i) throws BufferUnderflowException {
-        byte[] read = new byte[i];
-
-        if (buffer.remaining() < i) {
+        // negative sizes may be read from corrupted files
+        if (i < 0 || buffer.remaining() < i) {
             throw new BufferUnderflowException();
         }
-
+        byte[] read = new byte[i];
         buffer.get(read);
     }
 
@@ -814,10 +821,10 @@ public class ShareazaDownloadParser extends AbstractParser {
         int length = readMiniHeader(read);
         if (length > 0) {
             int stringSize = length * 2;
-            byte[] stringBytes = new byte[stringSize];
             if (buffer.remaining() < stringSize) {
                 throw new BufferUnderflowException();
             }
+            byte[] stringBytes = new byte[stringSize];
             buffer.get(stringBytes);
             return new String(stringBytes, StandardCharsets.UTF_16LE);
         }
@@ -826,10 +833,10 @@ public class ShareazaDownloadParser extends AbstractParser {
 
     public byte[] readString(ByteBuffer buffer, int length) throws BufferUnderflowException {
         if (length > 0) {
-            byte[] stringBytes = new byte[length];
             if (buffer.remaining() < length) {
                 throw new BufferUnderflowException();
             }
+            byte[] stringBytes = new byte[length];
             buffer.get(stringBytes);
             return stringBytes;
         }
@@ -837,7 +844,6 @@ public class ShareazaDownloadParser extends AbstractParser {
     }
 
     public int readUnsignedInt2Bytes(ByteBuffer buffer) {
-
         byte[] b = new byte[2];
         buffer.get(b);
 
@@ -887,7 +893,10 @@ public class ShareazaDownloadParser extends AbstractParser {
         return ByteBuffer.wrap(read).order(ByteOrder.LITTLE_ENDIAN).getLong();
     }
 
-    public String readHashString(ByteBuffer buffer, int len) {
+    public String readHashString(ByteBuffer buffer, int len) throws BufferUnderflowException {
+        if (len < 0 || buffer.remaining() < len) {
+            throw new BufferUnderflowException();
+        }
         byte[] read = new byte[len];
         buffer.get(read);
 
@@ -982,5 +991,4 @@ public class ShareazaDownloadParser extends AbstractParser {
             xhtml.newline();
         }
     }
-
 }

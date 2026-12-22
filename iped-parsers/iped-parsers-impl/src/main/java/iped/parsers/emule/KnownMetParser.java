@@ -19,7 +19,6 @@
 package iped.parsers.emule;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.text.DateFormat;
 import java.text.DecimalFormat;
 import java.text.NumberFormat;
@@ -31,8 +30,9 @@ import java.util.List;
 import java.util.Set;
 import java.util.TimeZone;
 
-import org.apache.tika.config.Field;
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
@@ -60,14 +60,31 @@ import iped.utils.LocalizedFormat;
  * 
  * @author Wladimir
  */
+@TikaComponent(name = "iped-known-met-parser", spi = false)
 public class KnownMetParser extends AbstractParser {
     private static final long serialVersionUID = 5039027273156031902L;
 
     public static final String EDONKEY = "edonkey";
 
-    public static final String EMULE_MIME_TYPE = "application/x-emule"; //$NON-NLS-1$
-    public static final String KNOWN_MET_ENTRY_MIME_TYPE = "application/x-emule-known-met-entry"; //$NON-NLS-1$
-    private static final Set<MediaType> SUPPORTED_TYPES = Collections.singleton(MediaType.parse(EMULE_MIME_TYPE));
+    public static final String EMULE_KNOWN_MET_MIME_TYPE = "application/x-emule-known-met";
+    public static final String EMULE_KNOWN_MET_ENTRY_MIME_TYPE = "application/x-emule-known-met-entry";
+
+    /**
+     * Media type assigned to known.met files before #2424. No longer set, but
+     * still present in cases processed by previous versions.
+     */
+    public static final String EMULE_KNOWN_MET_LEGACY_MIME_TYPE = "application/x-emule";
+
+    /**
+     * Checks if the given media type identifies a known.met file, including the
+     * legacy media type used by cases processed by previous versions.
+     */
+    public static boolean isKnownMetMimeType(String mediaType) {
+        return EMULE_KNOWN_MET_MIME_TYPE.equals(mediaType) || EMULE_KNOWN_MET_LEGACY_MIME_TYPE.equals(mediaType);
+    }
+
+    private static final Set<MediaType> SUPPORTED_TYPES = Collections
+            .singleton(MediaType.parse(EMULE_KNOWN_MET_MIME_TYPE));
 
     public static final String[] header = new String[] { Messages.getString("KnownMetParser.Seq"), //$NON-NLS-1$
             Messages.getString("KnownMetParser.Name"), //$NON-NLS-1$
@@ -87,7 +104,6 @@ public class KnownMetParser extends AbstractParser {
 
     private boolean extractEntries = false;
 
-    @Field
     public void setExtractEntries(boolean value) {
         this.extractEntries = value;
     }
@@ -98,19 +114,19 @@ public class KnownMetParser extends AbstractParser {
     }
 
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
         final DecimalFormat nf = LocalizedFormat.getDecimalInstance("#,##0"); //$NON-NLS-1$
         final DateFormat df = new SimpleDateFormat(Messages.getString("KnownMetParser.DataFormat")); //$NON-NLS-1$
         df.setTimeZone(TimeZone.getTimeZone("GMT+0")); //$NON-NLS-1$
 
-        metadata.set(HttpHeaders.CONTENT_TYPE, EMULE_MIME_TYPE);
+        metadata.set(HttpHeaders.CONTENT_TYPE, EMULE_KNOWN_MET_MIME_TYPE);
         metadata.remove(TikaCoreProperties.RESOURCE_NAME_KEY);
 
         BeanMetadataExtraction bme = null;
 
         if (extractEntries) {
-            bme = new BeanMetadataExtraction(ExtraProperties.P2P_META_PREFIX, KNOWN_MET_ENTRY_MIME_TYPE, context);
+            bme = new BeanMetadataExtraction(ExtraProperties.P2P_META_PREFIX, EMULE_KNOWN_MET_ENTRY_MIME_TYPE, context);
             // normalization to use same property name of other p2p parsers
             bme.registerPropertyNameMapping(KnownMetEntry.class, "hash", "ed2k");
             bme.registerTransformationMapping(KnownMetEntry.class, ExtraProperties.LINKED_ITEMS, "edonkey:${hash}");

@@ -1,6 +1,6 @@
 /*
  * Copyright 2012-2014, Luis Filipe da Cruz Nassif
- * 
+ *
  * This file is part of Indexador e Processador de Evidências Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -35,6 +35,7 @@ import javax.swing.JCheckBox;
 import javax.swing.JComponent;
 import javax.swing.JFileChooser;
 import javax.swing.JLabel;
+import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JSpinner;
@@ -56,6 +57,8 @@ import iped.app.ui.utils.UiScale;
 import iped.data.IIPEDSource;
 import iped.data.IItem;
 import iped.data.IItemId;
+import iped.engine.config.BFACClientConfig;
+import iped.engine.config.ConfigurationManager;
 import iped.engine.data.IPEDSource;
 import iped.engine.data.ItemId;
 import iped.engine.preview.PreviewRepositoryManager;
@@ -69,7 +72,7 @@ public class MenuListener implements ActionListener {
     private static Logger LOGGER = LoggerFactory.getLogger(MenuListener.class);
 
     static String CSV = ".csv"; //$NON-NLS-1$
-    static JFileChooser fileChooser, fileChooserImportKeywords;
+    static JFileChooser fileChooserImportKeywords;
     static JCheckBox checkBookMarkList;
     static JCheckBox checkBookMarkWords;
 
@@ -78,20 +81,6 @@ public class MenuListener implements ActionListener {
 
     public MenuListener(MenuClass menu) {
         this.menu = menu;
-    }
-
-    private void setupFileChooser() {
-        if (fileChooser != null)
-            return;
-        fileChooser = new JFileChooser();
-        defaultFilter = fileChooser.getFileFilter();
-        File moduleDir = App.get().appCase.getAtomicSourceBySourceId(0).getModuleDir();
-        fileChooser.setCurrentDirectory(moduleDir.getParentFile());
-
-        File dirDadosExportados = new File(Messages.getString("ExportToZIP.DefaultPath"));
-        if (dirDadosExportados.exists()) {
-            fileChooser.setCurrentDirectory(dirDadosExportados);
-        }
     }
 
     private void setupColumnsSelector() {
@@ -236,12 +225,12 @@ public class MenuListener implements ActionListener {
             App.get().appCase.getMultiBookmarks().saveState();
             BookmarksController.get().updateUISelection();
 
+        } else if (isExportOfNoItems(e)) {
+            // nothing to export: told above, instead of asking for a destination
+
         } else if (e.getSource() == menu.exportHighlighted) {
-            setupFileChooser();
-            fileChooser.setFileFilter(defaultFilter);
-            fileChooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
-            if (fileChooser.showSaveDialog(App.get()) == JFileChooser.APPROVE_OPTION) {
-                File dir = fileChooser.getSelectedFile();
+            File dir = ExportDestinationChooser.chooseFolder();
+            if (dir != null) {
                 ArrayList<IItemId> selectedIds = new ArrayList<IItemId>();
                 for (int row : App.get().resultsTable.getSelectedRows()) {
                     IItemId item = App.get().ipedResult.getItem(App.get().resultsTable.convertRowIndexToModel(row));
@@ -259,14 +248,8 @@ public class MenuListener implements ActionListener {
             }
             setupColumnsSelector();
             if (ColumnsSelectUI.getOkButtonClicked()) {
-                setupFileChooser();
-                fileChooser.setFileFilter(csvFilter);
-                fileChooser.setFileSelectionMode(JFileChooser.FILES_ONLY);
-                if (fileChooser.showSaveDialog(App.get()) == JFileChooser.APPROVE_OPTION) {
-                    File file = fileChooser.getSelectedFile();
-                    if (!file.getName().endsWith(CSV)) {
-                        file = new File(file.getAbsolutePath() + CSV);
-                    }
+                File file = ExportDestinationChooser.chooseFile(CSV, null, csvFilter);
+                if (file != null) {
                     ArrayList<String> loadedSelectedFields = ColumnsSelectUI.loadSavedFields();
                     (new CopyProperties(file, selectedIds, loadedSelectedFields)).execute();
                 }
@@ -282,14 +265,8 @@ public class MenuListener implements ActionListener {
             });
             setupColumnsSelector();
             if (ColumnsSelectUI.getOkButtonClicked()) {
-                setupFileChooser();
-                fileChooser.setFileFilter(csvFilter);
-                fileChooser.setFileSelectionMode(JFileChooser.FILES_ONLY);
-                if (fileChooser.showSaveDialog(App.get()) == JFileChooser.APPROVE_OPTION) {
-                    File file = fileChooser.getSelectedFile();
-                    if (!file.getName().endsWith(CSV)) {
-                        file = new File(file.getAbsolutePath() + CSV);
-                    }
+                File file = ExportDestinationChooser.chooseFile(CSV, null, csvFilter);
+                if (file != null) {
                     ArrayList<String> loadedSelectedFields = ColumnsSelectUI.loadSavedFields();
                     (new CopyProperties(file, uniqueSelectedIds, loadedSelectedFields)).execute();
                 }
@@ -303,11 +280,8 @@ public class MenuListener implements ActionListener {
                     }
                 }
             }
-            setupFileChooser();
-            fileChooser.setFileFilter(defaultFilter);
-            fileChooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
-            if (fileChooser.showSaveDialog(App.get()) == JFileChooser.APPROVE_OPTION) {
-                File dir = fileChooser.getSelectedFile();
+            File dir = ExportDestinationChooser.chooseFolder();
+            if (dir != null) {
                 (new CopyFiles(dir, uniqueSelectedIds)).execute();
             }
 
@@ -320,12 +294,8 @@ public class MenuListener implements ActionListener {
                     }
                 }
             }
-            setupFileChooser();
-            fileChooser.setFileFilter(defaultFilter);
-            fileChooser.setFileSelectionMode(JFileChooser.FILES_ONLY);
-            fileChooser.setSelectedFile(new File(Messages.getString("ExportToZIP.DefaultName")));
-            if (fileChooser.showSaveDialog(App.get()) == JFileChooser.APPROVE_OPTION) {
-                File file = fileChooser.getSelectedFile();
+            File file = ExportDestinationChooser.chooseZipFile();
+            if (file != null) {
                 (new ExportFilesToZip(file, uniqueSelectedIds)).execute();
             }
 
@@ -440,6 +410,18 @@ public class MenuListener implements ActionListener {
                 }
             }
 
+        } else if (e.getSource() == menu.openBfacClient) {
+            // Check if BFAC Client is enabled before opening dialog
+            BFACClientConfig bfacClientConfig = ConfigurationManager.get().findObject(BFACClientConfig.class);
+            if (bfacClientConfig != null && bfacClientConfig.isEnabled()) {
+                iped.bfac.BfacDialog bfacDialog = iped.bfac.BfacDialog.getInstance(App.get());
+                bfacDialog.setIPEDSource(App.get().appCase);
+                bfacDialog.setBookmarks(App.get().appCase.getMultiBookmarks().getBookmarkSet());
+                bfacDialog.showDialog();
+            } else {
+                LOGGER.warn("BFAC Client is disabled in configuration");
+            }
+
         } else if (e.getSource() == menu.createReport) {
             new ReportDialog().setVisible();
 
@@ -519,6 +501,30 @@ public class MenuListener implements ActionListener {
             }
             JOptionPane.showMessageDialog(App.get(), panel, menu.catIconSize.getText(), JOptionPane.QUESTION_MESSAGE);
         }
+    }
+
+    /**
+     * Tells the user when an export of the checked or of the highlighted items has
+     * no items to export.
+     */
+    private boolean isExportOfNoItems(ActionEvent e) {
+        Object source = e.getSource();
+        String warning = null;
+        if (source == menu.exportHighlighted || source == menu.copyHighlighted) {
+            if (App.get().resultsTable.getSelectedRowCount() == 0) {
+                warning = "BookmarksManager.AlertNoHighlightedItems";
+            }
+        } else if (source == menu.exportChecked || source == menu.copyChecked || source == menu.exportCheckedToZip || source == menu.exportTreeChecked
+                || source == menu.exportCheckedTreeToZip) {
+            if (App.get().appCase.getMultiBookmarks().getTotalChecked() == 0) {
+                warning = "BookmarksManager.AlertNoCheckedtems";
+            }
+        }
+        if (warning == null) {
+            return false;
+        }
+        JOptionPane.showMessageDialog(App.get(), Messages.getString(warning), ((JMenuItem) source).getText(), JOptionPane.INFORMATION_MESSAGE);
+        return true;
     }
 
     public void exportFileTree(boolean onlyChecked, boolean toZip) {

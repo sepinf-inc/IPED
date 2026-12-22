@@ -47,7 +47,7 @@ public class DuplicatesTableModel extends BaseTableModel {
     public Object getValueAt(int row, int col) {
         if (col == 3) {
             try {
-                Document doc = App.get().appCase.getSearcher().doc(results.getLuceneIds()[row]);
+                Document doc = App.get().appCase.storedFields().document(results.getLuceneIds()[row]);
                 return doc.get(IndexItem.PATH);
             } catch (Exception e) {
             }
@@ -68,7 +68,8 @@ public class DuplicatesTableModel extends BaseTableModel {
 
     @Override
     public void onListItemsResultsComplete() {
-        App.get().duplicateDock.setTitleText(results.getLength() + Messages.getString("DuplicatesTableModel.Duplicates"));
+        App.get().duplicateDock
+                .setTitleText(results.getLength() + " " + Messages.getString("DuplicatesTableModel.Duplicates"));
     }
 
     @Override

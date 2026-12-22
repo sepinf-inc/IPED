@@ -2,7 +2,6 @@ package iped.parsers.winx;
 
 import java.io.Closeable;
 import java.io.IOException;
-import java.io.InputStream;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -15,11 +14,10 @@ import java.util.Iterator;
 import java.util.Set;
 import java.util.TimeZone;
 
-import org.apache.tika.config.Field;
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
-import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
-import org.apache.tika.io.TemporaryResources;
+import org.apache.tika.extractor.EmbeddedDocumentUtil;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
@@ -33,6 +31,7 @@ import iped.parsers.sqlite.SQLite3DBParser;
 import iped.parsers.sqlite.SQLite3Parser;
 import iped.parsers.sqlite.detector.SQLiteContainerDetector;
 import iped.parsers.standard.StandardParser;
+import iped.parsers.util.EmbeddedDocuments;
 import iped.properties.BasicProps;
 import iped.properties.ExtraProperties;
 import iped.utils.EmptyInputStream;
@@ -51,6 +50,7 @@ import iped.utils.EmptyInputStream;
  * @author Matheus Bichara de Assumpção <bda.matheus@gmail.com>
  */
 
+@TikaComponent(name = "iped-winx-timeline-parser", spi = false)
 public class WinXTimelineParser extends SQLite3DBParser {
 
     private static final long serialVersionUID = 1L;
@@ -62,7 +62,7 @@ public class WinXTimelineParser extends SQLite3DBParser {
     private static final Set<MediaType> SUPPORTED_TYPES = Collections.singleton(WIN10_TIMELINE);
 
     // Option to extract each Timeline registry as a subitem. Maybe also set this
-    // boolean in ParserConfig.xml..
+    // boolean in ParserConfig.json..
     private boolean extractEntries = true;
 
     // Fallback parser
@@ -73,7 +73,6 @@ public class WinXTimelineParser extends SQLite3DBParser {
         return SUPPORTED_TYPES;
     }
 
-    @Field
     public void setExtractEntries(boolean extractEntries) {
         this.extractEntries = extractEntries;
     }
@@ -89,66 +88,58 @@ public class WinXTimelineParser extends SQLite3DBParser {
      * Main Parser Method - Windows 10 Timeline - ActivitiesCache.db
      */
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
 
-        EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class,
-                new ParsingEmbeddedDocumentExtractor(context));
+        EmbeddedDocumentExtractor extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
         
-        try (TemporaryResources tmp = new TemporaryResources()){
+        // Checks if the db schema contains the tables Activity, Activity_PackageId and
+        // ActivityOperation (Windows 10 update v1803 and up)
+        // Otherwise sends older versions of ActivitiesCache.db to the the default
+        // SQLite parser
+        if (new SQLiteContainerDetector().detect(stream, metadata, context) != WinXTimelineParser.WIN10_TIMELINE) {
+            sqliteParser.parse(stream, handler, metadata, context);
+            return;
+        }
 
-            if (!(stream instanceof TikaInputStream)) {
-                stream = TikaInputStream.get(stream, tmp);
-            }
+        // Set Connection
+        Connection connection = getConnection(stream, metadata, context);
 
-            // Checks if the db schema contains the tables Activity, Activity_PackageId and
-            // ActivityOperation (Windows 10 update v1803 and up)
-            // Otherwise sends older versions of ActivitiesCache.db to the the default
-            // SQLite parser
-            if (new SQLiteContainerDetector().detect(stream, metadata) != WinXTimelineParser.WIN10_TIMELINE) {
-                sqliteParser.parse(stream, handler, metadata, context);
-                return;
-            }
+        // Run Query and Obtain the Timeline entry iterable
+        try (TimelineEntryIterable entries = runQuery(connection)) {
 
-            // Set Connection
-            Connection connection = getConnection(stream, metadata, context);
+            XHTMLContentHandler xHtmlOuput = startWriteTimelineEntries(handler, metadata);
 
-            // Run Query and Obtain the Timeline entry iterable
-            try (TimelineEntryIterable entries = runQuery(connection)) {
+            int i = 0;
+            for (TimelineEntry entry : entries) {
 
-                XHTMLContentHandler xHtmlOuput = startWriteTimelineEntries(handler, metadata);
+                emitTimelineEntry(xHtmlOuput, entry);
 
-                int i = 0;
-                for (TimelineEntry entry : entries) {
-
-                    emitTimelineEntry(xHtmlOuput, entry);
-
-                    /**
-                     * Optionally extract entries as subitems
-                     */
-                    if (extractEntries) {
-                        Metadata metadataTimelineItem = getEntryMetadata(entry, i++);
-                        extractor.parseEmbedded(new EmptyInputStream(), handler, metadataTimelineItem, true);
-                    }
-
+                /**
+                 * Optionally extract entries as subitems
+                 */
+                if (extractEntries) {
+                    Metadata metadataTimelineItem = getEntryMetadata(entry, i++);
+                    EmbeddedDocuments.parseEmbedded(extractor, new EmptyInputStream(), handler, metadataTimelineItem, context, true);
                 }
 
-                endTimelineEntries(xHtmlOuput);
+            }
 
+            endTimelineEntries(xHtmlOuput);
+
+        } catch (Exception e) {
+
+            sqliteParser.parse(stream, handler, metadata, context);
+            throw new TikaException("SQLite Win10Timeline parsing exception", e);
+
+        } finally {
+            try {
+                if (connection != null)
+                    connection.close();
             } catch (Exception e) {
-
-                sqliteParser.parse(stream, handler, metadata, context);
-                throw new TikaException("SQLite Win10Timeline parsing exception", e);
-
-            } finally {
-                try {
-                    if (connection != null)
-                        connection.close();
-                } catch (Exception e) {
-                    // swallow
-                }
-
+                // swallow
             }
+
         }
         
     }

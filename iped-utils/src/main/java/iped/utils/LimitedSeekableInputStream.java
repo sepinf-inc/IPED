@@ -113,12 +113,14 @@ public class LimitedSeekableInputStream extends SeekableInputStream {
 
     @Override
     public void seek(long pos) throws IOException {
-        if (pos > size())
-            throw new IOException("Seek beyond end is not possible"); //$NON-NLS-1$
+        if (pos < 0 || pos > size())
+            throw new IOException("Seek beyond stream bounds");
 
         sis.seek(pos + start);
-    }
 
+        total = pos;
+    }
+    
     @Override
     public long position() throws IOException {
         return sis.position() - start;

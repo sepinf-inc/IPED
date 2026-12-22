@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
+import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -17,8 +18,9 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.apache.commons.io.IOUtils;
-import org.apache.tika.detect.AutoDetectReader;
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.mime.MediaType;
 import org.apache.tika.parser.AbstractParser;
@@ -42,12 +44,14 @@ import ezvcard.property.TextProperty;
 import ezvcard.property.VCardProperty;
 import freemarker.template.Configuration;
 import freemarker.template.Template;
+import iped.parsers.util.ChatUtil;
 import iped.parsers.util.IndentityHtmlParser;
 import iped.parsers.util.Messages;
-import iped.parsers.whatsapp.Util;
+import iped.parsers.util.Util;
 import iped.properties.ExtraProperties;
 import iped.utils.SimpleHTMLEncoder;
 
+@TikaComponent(name = "iped-vcard-parser", spi = false)
 public class VCardParser extends AbstractParser {
 
     private static final long serialVersionUID = -7436203736342471550L;
@@ -79,7 +83,7 @@ public class VCardParser extends AbstractParser {
     }
 
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
 
         String text = readInputStream(stream);
@@ -406,7 +410,7 @@ public class VCardParser extends AbstractParser {
             newCell();
             byte[] data = photo.getData();
             if (data != null) {
-                println("<img src=\"data:image/jpg;base64," + Util.encodeBase64(data) //$NON-NLS-1$
+                println("<img src=\"data:image/jpg;base64," + ChatUtil.encodeBase64(data) //$NON-NLS-1$
                         + "\" width=\"112\"/>", false); //$NON-NLS-1$
             } else {
                 String url = photo.getUrl();
@@ -514,8 +518,9 @@ public class VCardParser extends AbstractParser {
     private static String readInputStream(InputStream is) throws IOException, TikaException {
         ByteArrayOutputStream bout = new ByteArrayOutputStream();
         IOUtils.copyLarge(is, bout, 0, MAX_BUFFER_SIZE);
-        AutoDetectReader reader = new AutoDetectReader(new ByteArrayInputStream(bout.toByteArray()));
-        return IOUtils.toString(reader);
+        try (Reader reader = Util.getAutoDetectReader(new ByteArrayInputStream(bout.toByteArray()))) {
+            return IOUtils.toString(reader);
+        }
     }
 
     public static final String HTML_STYLE = "<style>\n" //$NON-NLS-1$

@@ -10,6 +10,7 @@ import static iped.properties.ExtraProperties.UFED_ID;
 import static iped.properties.ExtraProperties.UFED_META_PREFIX;
 import static iped.properties.ExtraProperties.UFED_SOURCE_MODELS;
 
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -34,6 +35,7 @@ import iped.parsers.ufed.model.QuotedMessageData;
 import iped.parsers.ufed.model.ReplyMessageData;
 import iped.parsers.util.ConversationConstants;
 import iped.properties.BasicProps;
+import iped.properties.ExtraProperties;
 import iped.search.IItemSearcher;
 
 /**
@@ -63,88 +65,104 @@ public class InstantMessageHandler extends BaseModelHandler<InstantMessage> {
             metadata.set(PARENT_VIEW_POSITION, model.getAnchorId());
         }
 
-        if (!model.getAttachments().isEmpty()) {
-            metadata.set(MESSAGE_ATTACHMENT_COUNT, Integer.toString(model.getAttachments().size()));
+        // own + forwarded embedded attachments, without duplicates
+        List<Attachment> allAttachments = model.getAllAttachments();
+        if (!allAttachments.isEmpty()) {
+            metadata.set(MESSAGE_ATTACHMENT_COUNT, allAttachments.size());
         }
 
-        // Message -> Direction
-        model.getFrom().ifPresentOrElse(from -> {
-            if (from.isPhoneOwner()) {
-                metadata.set(COMMUNICATION_DIRECTION, ConversationConstants.DIRECTION_OUTGOING);
-            } else {
-                metadata.set(COMMUNICATION_DIRECTION, ConversationConstants.DIRECTION_INCOMING);
-            }
-        }, () -> {
-            if (model.getTo().stream().filter(Party::isPhoneOwner).findAny().isPresent()) {
-                metadata.set(COMMUNICATION_DIRECTION, ConversationConstants.DIRECTION_INCOMING);
-            }
-        });
+        // UFED only provides the "Edited" label, not the edit date
+        if (model.isEdited()) {
+            metadata.set(ExtraProperties.COMMUNICATION_IS_EDITED, true);
+        }
 
-        // Message -> From
-        model.getFrom().ifPresent(from ->  {
-            new PartyHandler(from, model.getSource()).fillMetadata(COMMUNICATION_FROM, metadata);
-        });
+        if (model.isSystemMessage()) {
+            metadata.set(ExtraProperties.COMMUNICATION_SYSTEM_MESSAGE, true);
 
-        // Message -> To
-        if (model.getTo().size() == 1) {
-            new PartyHandler(model.getTo().get(0), model.getSource()).fillMetadata(COMMUNICATION_TO, metadata);
+        } else {
 
-        } else if (model.getChat() != null) {
+            // Message -> Direction
+            model.getFrom().ifPresentOrElse(from -> {
+                if (from.isPhoneOwner()) {
+                    metadata.set(COMMUNICATION_DIRECTION, ConversationConstants.DIRECTION_OUTGOING);
+                } else {
+                    metadata.set(COMMUNICATION_DIRECTION, ConversationConstants.DIRECTION_INCOMING);
+                }
+            }, () -> {
+                if (model.getTo().stream().filter(Party::isPhoneOwner).findAny().isPresent()) {
+                    metadata.set(COMMUNICATION_DIRECTION, ConversationConstants.DIRECTION_INCOMING);
+                }
+            });
 
-            // in case "To" is NOT set in InstantMessage, try to...
-            List<Party> otherParticipants;
-            if (model.getFrom().isPresent()) {
+            // Message -> From
+            model.getFrom().ifPresent(from ->  {
+                new PartyHandler(from, model.getSource()).fillMetadata(COMMUNICATION_FROM, metadata);
+            });
 
-                // ...get other participants (without "from")
-                otherParticipants = model.getChat().getParticipants().stream() //
-                        .filter(p -> !p.equals(model.getFrom().get())) //
-                        .collect(Collectors.toList()); //
-            } else {
-                // ...get other participants
-                otherParticipants = model.getChat().getParticipants();
-            }
+            // Message -> To
+            if (model.getTo().size() == 1) {
+                new PartyHandler(model.getTo().get(0), model.getSource()).fillMetadata(COMMUNICATION_TO, metadata);
 
-            if (otherParticipants.size() == 1) {
-                new PartyHandler(otherParticipants.get(0), model.getSource()).fillMetadata(COMMUNICATION_TO, metadata);
+            } else if (model.getChat() != null) {
 
-            } else if (otherParticipants.size() > 2) {
+                // in case "To" is NOT set in InstantMessage, try to...
+                List<Party> otherParticipants;
+                if (model.getFrom().isPresent()) {
 
-                // there is more than one "To", so use chat information
-                metadata.add(COMMUNICATION_TO, new ChatHandler(model.getChat()).getTitle(false, false));
-
-                String chatId = model.getChat().getFieldId();
-                if (StringUtils.isNotBlank(chatId)) {
-                    metadata.add(COMMUNICATION_TO  + ":id", chatId);
+                    // ...get other participants (without "from")
+                    otherParticipants = model.getChat().getParticipants().stream() //
+                            .filter(p -> !p.equals(model.getFrom().get())) //
+                            .collect(Collectors.toList()); //
+                } else {
+                    // ...get other participants
+                    otherParticipants = model.getChat().getParticipants();
                 }
 
-                String chatName = model.getChat().getName();
-                if (StringUtils.isNotBlank(chatName)) {
-                    metadata.add(COMMUNICATION_TO + ":name", chatName);
+                if (otherParticipants.size() == 1) {
+                    new PartyHandler(otherParticipants.get(0), model.getSource()).fillMetadata(COMMUNICATION_TO, metadata);
+
+                } else if (otherParticipants.size() > 2) {
+
+                    // there is more than one "To", so use chat information
+                    metadata.add(COMMUNICATION_TO, new ChatHandler(model.getChat()).getTitle(false, false));
+
+                    String chatId = model.getChat().getFieldId();
+                    if (StringUtils.isNotBlank(chatId)) {
+                        metadata.add(COMMUNICATION_TO  + ":id", chatId);
+                    }
+
+                    String chatName = model.getChat().getName();
+                    if (StringUtils.isNotBlank(chatName)) {
+                        metadata.add(COMMUNICATION_TO + ":name", chatName);
+                    }
                 }
             }
         }
 
-        model.getExtraData().getMessageLabels().forEach(l -> {
-            metadata.add(UFED_META_PREFIX + "Label", l.getLabel());
-        });
+        // labels of the message itself only in "ufed:Label", without duplicates
+        for (String label : model.getOwnLabels()) {
+            metadata.add(UFED_META_PREFIX + "Label", label);
+        }
 
         model.getExtraData().getForwardedMessage().ifPresent(fw -> {
             if (fw.getOriginalSender() != null) {
                 new PartyHandler(fw.getOriginalSender(), model.getSource())
                     .fillMetadata(UFED_META_PREFIX + "Forwarded:originalSender", metadata);
             }
-            metadata.add(UFED_META_PREFIX + "Label", fw.getLabel());
 
             fw.getFields().forEach((key, value) -> {
-                fillFieldMetadata("Forwarded:" + key, prefix, metadata, Set.of("Label"));
+                if (!"Label".equals(key)) { // not written (see InstantMessage.getOwnLabels())
+                    fillFieldMetadata("Forwarded:" + key, value, metadata, Collections.emptySet());
+                }
             });
         });
 
         model.getExtraData().getReplyMessage().ifPresent(replied -> {
-            metadata.add(UFED_META_PREFIX + "Label", replied.getLabel());
 
             replied.getFields().forEach((key, value) -> {
-                fillFieldMetadata("Reply:" + key, prefix, metadata, Set.of("Label"));
+                if (!"Label".equals(key)) { // not written (see InstantMessage.getOwnLabels())
+                    fillFieldMetadata("Reply:" + key, value, metadata, Collections.emptySet());
+                }
             });
 
             if (replied.getInstantMessage() != null) {
@@ -153,21 +171,45 @@ public class InstantMessageHandler extends BaseModelHandler<InstantMessage> {
         });
 
         model.getExtraData().getQuotedMessage().ifPresent(quoted -> {
-            String type = StringUtils.firstNonBlank(quoted.getLabel(), "Quoted");
+            // PA 10.10+ does not put "Label" inside QuotedMessageData anymore
+            String type = quoted.getLabel();
+            if (StringUtils.isBlank(type)) {
+                type = model.hasLabel("Reply") ? "Reply" : model.hasLabel("Forwarded") ? "Forwarded" : "Quoted";
+            }
+            final String quotedType = type;
 
             quoted.getFields().forEach((key, value) -> {
-                fillFieldMetadata(type + ":" + key, prefix, metadata, Set.of("Label"));
+                if (!"Label".equals(key)) { // not written (see InstantMessage.getOwnLabels())
+                    fillFieldMetadata(quotedType + ":" + key, value, metadata, Collections.emptySet());
+                }
             });
         });
 
-        if (model.isSystemMessage()) {
-            metadata.set(UFED_META_PREFIX + "isSystemMessage", Boolean.toString(true));
+        // labels of the quoted message (e.g. replying a forwarded message), in an explicit key,
+        // since this message itself is not forwarded
+        if (model.isReplyMessage()) {
+            InstantMessage quotedMessage = model.findReplyMessage(model.getChat());
+            if (quotedMessage != null) {
+                for (String label : quotedMessage.getOwnLabels()) {
+                    if (!"Default".equalsIgnoreCase(label)) {
+                        metadata.add(UFED_META_PREFIX + "Reply:quotedMessageLabel", label);
+                    }
+                }
+            }
         }
 
         if (model.getPosition() != null) {
             metadata.set(Geographic.LATITUDE, model.getPosition().getLatitude());
             metadata.set(Geographic.LONGITUDE, model.getPosition().getLongitude());
         }
+    }
+
+    private static final Set<String> IGNORED_FIELDS = Set.of("Label", "Labels");
+
+    @Override
+    protected Set<String> getIgnoredFields() {
+        // written by fillMetadata() in "ufed:Label" without duplicates
+        return IGNORED_FIELDS;
     }
 
     @Override
@@ -207,7 +249,7 @@ public class InstantMessageHandler extends BaseModelHandler<InstantMessage> {
             addLinkedItem(linkedItems, ref.getItem(), searcher);
         });
 
-        model.getAttachments().stream().map(Attachment::getReferencedFile).filter(Objects::nonNull).forEach(ref -> {
+        model.getAllAttachments().stream().map(Attachment::getReferencedFile).filter(Objects::nonNull).forEach(ref -> {
             addLinkedItem(linkedItems, ref.getItem(), searcher);
             if (model.isFromPhoneOwner()) {
                 addSharedHash(sharedHashes, ref.getItem());

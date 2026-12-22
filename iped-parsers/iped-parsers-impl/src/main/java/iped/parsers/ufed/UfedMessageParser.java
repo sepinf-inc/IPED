@@ -3,23 +3,21 @@ package iped.parsers.ufed;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.util.Arrays;
+import java.util.Iterator;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.stream.Collectors;
 
-import org.apache.commons.lang3.StringUtils;
-import org.apache.tika.config.Field;
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
-import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
+import org.apache.tika.extractor.EmbeddedDocumentUtil;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.mime.MediaType;
 import org.apache.tika.parser.AbstractParser;
 import org.apache.tika.parser.ParseContext;
-import org.apache.tika.parser.html.HtmlParser;
+import org.apache.tika.parser.html.JSoupParser;
 import org.apache.tika.sax.XHTMLContentHandler;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -30,6 +28,7 @@ import com.google.gson.ExclusionStrategy;
 import com.google.gson.FieldAttributes;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonElement;
 
 import iped.data.IItem;
 import iped.data.IItemReader;
@@ -42,6 +41,7 @@ import iped.parsers.ufed.model.Attachment;
 import iped.parsers.ufed.model.ChatActivity;
 import iped.parsers.ufed.model.Contact;
 import iped.parsers.ufed.model.InstantMessage;
+import iped.parsers.util.EmbeddedDocuments;
 import iped.parsers.util.Messages;
 import iped.parsers.util.OmitEmptyArraysTypeAdapterFactory;
 import iped.properties.BasicProps;
@@ -49,6 +49,7 @@ import iped.properties.MediaTypes;
 import iped.search.IItemSearcher;
 import iped.utils.EmptyInputStream;
 
+@TikaComponent(name = "iped-ufed-message-parser", spi = false)
 public class UfedMessageParser extends AbstractParser {
 
     private static final long serialVersionUID = -4738095481615972119L;
@@ -87,17 +88,14 @@ public class UfedMessageParser extends AbstractParser {
         return SUPPORTED_TYPES;
     }
 
-    @Field
     public void setExtractActivityLogs(boolean extractActivityLogs) {
         this.extractActivityLogs = extractActivityLogs;
     }
 
-    @Field
     public void setExtractAttachments(boolean extractAttachments) {
         this.extractAttachments = extractAttachments;
     }
 
-    @Field
     public void setExtractSharedContacts(boolean extractSharedContacts) {
         this.extractSharedContacts = extractSharedContacts;
     }
@@ -107,13 +105,13 @@ public class UfedMessageParser extends AbstractParser {
     }
 
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
 
         try {
             IItemSearcher searcher = context.get(IItemSearcher.class);
             IItemReader item = context.get(IItemReader.class);
-            EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class, new ParsingEmbeddedDocumentExtractor(context));
+            EmbeddedDocumentExtractor extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
 
             if (item == null || searcher == null) {
                 return;
@@ -121,11 +119,11 @@ public class UfedMessageParser extends AbstractParser {
 
             InstantMessage message = null;
             if (stream instanceof TikaInputStream) {
-                message = (InstantMessage) TikaInputStream.cast(stream).getOpenContainer();
+                message = (InstantMessage) stream.getOpenContainer();
             }
             if (message == null) {
-                // view is already generated — proceed to parse with HtmlParser
-                HtmlParser parser = new HtmlParser();
+                // view is already generated — proceed to parse with JSoupParser
+                JSoupParser parser = new JSoupParser();
                 parser.parse(stream, handler, metadata, context);
                 return;
             }
@@ -142,18 +140,18 @@ public class UfedMessageParser extends AbstractParser {
             messageHandler.updateItemNameWithTitle();
             messageHandler.addLinkedItemsAndSharedHashes(metadata, searcher);
 
-            if (extractor.shouldParseEmbedded(metadata)) {
+            if (extractor.shouldParseEmbedded(metadata, context)) {
 
                 if (extractActivityLogs) {
-                    extractActivityLog(message, handler, extractor);
+                    extractActivityLog(message, handler, extractor, context);
                 }
                 if (extractAttachments) {
-                    extractAttachments(message, handler, extractor, false);
+                    extractAttachments(message, handler, extractor, false, context);
                 } else {
-                    extractAttachments(message, handler, extractor, true);
+                    extractAttachments(message, handler, extractor, true, context);
                 }
                 if (extractSharedContacts) {
-                    extractSharedContacts(message, handler, extractor);
+                    extractSharedContacts(message, handler, extractor, context);
                 }
             }
 
@@ -182,14 +180,7 @@ public class UfedMessageParser extends AbstractParser {
 
         if (json == null) {
 
-            // serialize to JSON
-            json = gson.toJson(message);
-
-            // remove empty objects
-            json = Arrays
-                    .stream(json.split("\n")) //
-                    .filter(line -> !StringUtils.endsWithAny(line, ": {}", ": {},")) //
-                    .collect(Collectors.joining("\n"));
+            json = toJson(message);
         }
 
         // render
@@ -201,7 +192,39 @@ public class UfedMessageParser extends AbstractParser {
         }
     }
 
-    private void extractActivityLog(InstantMessage message, ContentHandler handler, EmbeddedDocumentExtractor extractor)
+    /**
+     * Serializes the message to JSON, without the properties that are empty
+     * objects.
+     */
+    String toJson(InstantMessage message) {
+        // They are removed from the tree and not from the printed lines, which left
+        // a trailing comma when the removed line was the last one of its object. The
+        // tree is built only once: checking each object while it is written, in a
+        // type adapter, serializes the nested ones several times.
+        JsonElement tree = gson.toJsonTree(message);
+        removeEmptyObjects(tree);
+        return gson.toJson(tree);
+    }
+
+    private static void removeEmptyObjects(JsonElement element) {
+        if (element.isJsonArray()) {
+            for (JsonElement child : element.getAsJsonArray()) {
+                removeEmptyObjects(child);
+            }
+        } else if (element.isJsonObject()) {
+            Iterator<JsonElement> children = element.getAsJsonObject().asMap().values().iterator();
+            while (children.hasNext()) {
+                JsonElement child = children.next();
+                // children first: an object left with no properties is removed too
+                removeEmptyObjects(child);
+                if (child.isJsonObject() && child.getAsJsonObject().isEmpty()) {
+                    children.remove();
+                }
+            }
+        }
+    }
+
+    private void extractActivityLog(InstantMessage message, ContentHandler handler, EmbeddedDocumentExtractor extractor, ParseContext context)
             throws SAXException, IOException {
 
         ChatActivity activity = message.getActivityLog();
@@ -214,14 +237,15 @@ public class UfedMessageParser extends AbstractParser {
             activityMeta.set(StandardParser.INDEXER_CONTENT_TYPE, activity.getMediaType().toString());
             activityMeta.set(BasicProps.LENGTH, "");
 
-            extractor.parseEmbedded(new EmptyInputStream(), handler, activityMeta, false);
+            EmbeddedDocuments.parseEmbedded(extractor, new EmptyInputStream(), handler, activityMeta, context, false);
         }
     }
 
     private void extractAttachments(InstantMessage message, ContentHandler handler, EmbeddedDocumentExtractor extractor,
-            boolean onlyUnreferenced) throws SAXException, IOException {
+            boolean onlyUnreferenced, ParseContext context) throws SAXException, IOException {
 
-        for (Attachment attach : message.getAttachments()) {
+        // own + forwarded embedded attachments, without duplicates
+        for (Attachment attach : message.getAllAttachments()) {
             if (onlyUnreferenced && attach.getUnreferencedContent() == null) {
                 continue;
             }
@@ -242,11 +266,11 @@ public class UfedMessageParser extends AbstractParser {
                 attachMeta.set(BasicProps.LENGTH, "");
             }
 
-            extractor.parseEmbedded(inputStream, handler, attachMeta, false);
+            EmbeddedDocuments.parseEmbedded(extractor, inputStream, handler, attachMeta, context, false);
         }
     }
 
-    private void extractSharedContacts(InstantMessage message, ContentHandler handler, EmbeddedDocumentExtractor extractor)
+    private void extractSharedContacts(InstantMessage message, ContentHandler handler, EmbeddedDocumentExtractor extractor, ParseContext context)
             throws SAXException, IOException {
 
         for (Contact sharedContact : message.getSharedContacts()) {
@@ -265,7 +289,7 @@ public class UfedMessageParser extends AbstractParser {
 
             TikaInputStream sharedContactInput = TikaInputStream.get(new EmptyInputStream());
             sharedContactInput.setOpenContainer(sharedContact);
-            extractor.parseEmbedded(sharedContactInput, handler, shareContactMeta, false);
+            EmbeddedDocuments.parseEmbedded(extractor, sharedContactInput, handler, shareContactMeta, context, false);
         }
     }
 }

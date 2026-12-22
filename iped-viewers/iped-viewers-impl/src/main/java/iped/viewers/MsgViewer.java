@@ -1,6 +1,5 @@
 package iped.viewers;
 
-import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.Charset;
@@ -13,6 +12,7 @@ import java.util.Arrays;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
@@ -30,10 +30,11 @@ import org.apache.poi.hsmf.datatypes.MAPIProperty;
 import org.apache.poi.hsmf.datatypes.StringChunk;
 import org.apache.poi.hsmf.datatypes.Types;
 import org.apache.poi.hsmf.exceptions.ChunkNotFoundException;
-import org.apache.tika.Tika;
+import org.apache.tika.detect.EncodingResult;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.parser.ParseContext;
-import org.apache.tika.parser.html.HtmlEncodingDetector;
+import org.apache.tika.detect.html.HtmlEncodingDetector;
 import org.apache.tika.parser.microsoft.rtf.RTFParser;
 import org.bbottema.rtftohtml.RTF2HTMLConverter;
 import org.bbottema.rtftohtml.impl.RTF2HTMLConverterRFCCompliant;
@@ -43,11 +44,13 @@ import org.slf4j.LoggerFactory;
 import iped.io.IStreamSource;
 import iped.parsers.util.ToXMLContentHandler;
 import iped.parsers.util.Util;
+import iped.content.TikaManager;
 import iped.properties.MediaTypes;
 import iped.utils.FileContentSource;
 import iped.utils.IOUtil;
 import iped.utils.SimpleHTMLEncoder;
 import iped.viewers.localization.Messages;
+import iped.viewers.util.WebViewContentLoader;
 
 /**
  *
@@ -80,6 +83,12 @@ public class MsgViewer extends HtmlViewer {
     @Override
     public String getName() {
         return "Msg";
+    }
+
+    /** Images are embedded in the preview, which may be large. */
+    @Override
+    protected int getMaxHtmlSize() {
+        return Integer.MAX_VALUE;
     }
 
     @Override
@@ -462,7 +471,8 @@ public class MsgViewer extends HtmlViewer {
         inlined.stream().forEach(image -> cids.remove(image));
         for (String cid : cids.keySet()) {
             Pair<File, String> pair = cids.get(cid);
-            preview.append("<hr>" + pair.getRight() + ":<br><img src=\"" + pair.getLeft().toURI().toString() + "\">");
+            preview.append("<hr>" + pair.getRight() + ":<br><img src=\""
+                    + WebViewContentLoader.toDataUri(pair.getLeft(), null) + "\">");
         }
         cids.clear();
 
@@ -509,17 +519,16 @@ public class MsgViewer extends HtmlViewer {
             }
         }
         if (att.getAttachData() != null) {
-            Tika tika = new Tika();
-            return tika.detect(att.getAttachData().getValue()).startsWith("image");
+            return TikaManager.getTika().detect(att.getAttachData().getValue()).startsWith("image");
         }
         return false;
     }
 
     private String inlineImages(String corpo, Map<String, Pair<File, String>> cids, Set<String> inlined) {
         for (String cid : cids.keySet()) {
-            int prevLen = corpo.length();
-            corpo = corpo.replace("cid:" + cid, cids.get(cid).getLeft().toURI().toString());
-            if (corpo.length() != prevLen) {
+            String ref = "cid:" + cid;
+            if (corpo.contains(ref)) {
+                corpo = corpo.replace(ref, WebViewContentLoader.toDataUri(cids.get(cid).getLeft(), null));
                 inlined.add(cid);
             }
         }
@@ -528,8 +537,9 @@ public class MsgViewer extends HtmlViewer {
 
     private String fixUTF8AsWin1252(String body) throws IOException {
         byte[] win1252Bytes = body.getBytes(win1252);
-        Charset charset = detector.detect(new ByteArrayInputStream(win1252Bytes), new Metadata());
-        if (StandardCharsets.UTF_8.equals(charset)) {
+        List<EncodingResult> results = detector.detect(TikaInputStream.get(win1252Bytes), new Metadata(),
+                new ParseContext());
+        if (!results.isEmpty() && StandardCharsets.UTF_8.equals(results.get(0).getCharset())) {
             return new String(win1252Bytes, StandardCharsets.UTF_8);
         }
         return body;
@@ -558,7 +568,7 @@ public class MsgViewer extends HtmlViewer {
         try {
             RTFParser parser = new RTFParser();
             ToXMLContentHandler handler = new ToXMLContentHandler();
-            parser.parse(new ByteArrayInputStream(getRTFData(msg)), handler, new Metadata(),
+            parser.parse(TikaInputStream.get(getRTFData(msg)), handler, new Metadata(),
                     new ParseContext());
             return handler.toString();
 

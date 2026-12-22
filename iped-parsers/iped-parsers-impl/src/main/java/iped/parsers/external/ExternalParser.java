@@ -38,16 +38,20 @@ import java.util.regex.Pattern;
 
 import org.apache.commons.io.IOUtils;
 import org.apache.commons.io.output.NullOutputStream;
+import org.apache.tika.detect.EncodingDetector;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.io.TemporaryResources;
 import org.apache.tika.io.TikaInputStream;
+import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.mime.MediaType;
 import org.apache.tika.parser.AbstractParser;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.parser.html.HtmlMapper;
-import org.apache.tika.parser.html.HtmlParser;
+import org.apache.tika.parser.html.JSoupParser;
+import iped.content.TikaManager;
+import iped.parsers.util.Util;
 import org.apache.tika.parser.html.IdentityHtmlMapper;
 import org.apache.tika.sax.XHTMLContentHandler;
 import org.apache.tika.utils.SystemUtils;
@@ -141,6 +145,14 @@ public class ExternalParser extends AbstractParser {
 
     private String toolPath;
 
+    /**
+     * Name of the executable on Windows, used instead of the first word of the
+     * commands when it is different there (e.g. rifiuti2, which is named
+     * rifiuti.exe in the Windows build of its author). Only applied together with
+     * the tool path.
+     */
+    private String winToolName;
+
     private static String rootFolder;
 
     private String charset = "UTF-8";
@@ -149,7 +161,14 @@ public class ExternalParser extends AbstractParser {
 
     private int linesToIgnore = 0;
 
-    private HtmlParser htmlParser = new HtmlParser();
+    /**
+     * Whether the tool escapes a literal '\' as '\\' in its output. Enable only for
+     * tools that do it (as of 2026 sccainfo), otherwise a real '\\', 
+     * as in \\SERVER\SHARE, would be collapsed.
+     */
+    private boolean unescapeOutput = false;
+
+    private JSoupParser htmlParser = new JSoupParser();
 
     public Set<MediaType> getSupportedTypes(ParseContext context) {
         return getSupportedTypes();
@@ -216,7 +235,7 @@ public class ExternalParser extends AbstractParser {
      * extracted if {@link #setMetadataExtractionPatterns(Map)} has been called to
      * set patterns.
      */
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
         XHTMLContentHandler xhtml = new XHTMLContentHandler(handler, metadata);
 
@@ -225,7 +244,7 @@ public class ExternalParser extends AbstractParser {
 
         TemporaryResources tmp = new TemporaryResources();
         try {
-            parse(TikaInputStream.get(stream, tmp), xhtml, metadata, tmp);
+            parse(stream, xhtml, metadata, tmp);
         } finally {
             tmp.dispose();
         }
@@ -280,19 +299,18 @@ public class ExternalParser extends AbstractParser {
         File workDir = null;
         if (SystemUtils.IS_OS_WINDOWS && toolPath != null) {
             String separator = toolPath.endsWith("/") ? "" : "/";
-            cmd[0] = getRootFolder() + "/" + toolPath + separator + cmd[0];
+            cmd[0] = getRootFolder() + "/" + toolPath + separator + getWindowsToolName(cmd[0], winToolName);
         } else
             workDir = new File(getRootFolder());
         // Execute
         Process process = null;
         try {
-            if (cmd.length == 1) {
-                process = Runtime.getRuntime().exec(cmd[0], null, workDir);
-            } else {
-                process = Runtime.getRuntime().exec(cmd, null, workDir);
-            }
+            // cmd was already split above; splitting it again (as the former exec(String)
+            // call did for single element commands) broke paths with spaces
+            process = Runtime.getRuntime().exec(cmd, null, workDir);
         } catch (Exception e) {
-            e.printStackTrace();
+            // reported as a parsing error, instead of silently returning no content
+            throw new TikaException(this.getParserName() + " could not be started.", e);
         }
 
         try {
@@ -342,7 +360,7 @@ public class ExternalParser extends AbstractParser {
         } catch (InterruptedException e) {
             LOGGER.warn(
                     parserName + " interrupted while processing " + metadata.get(TikaCoreProperties.RESOURCE_NAME_KEY)
-                            + " (" + metadata.get(Metadata.CONTENT_LENGTH) + " bytes)");
+                            + " (" + metadata.get(HttpHeaders.CONTENT_LENGTH) + " bytes)");
 
             if (process != null)
                 process.destroyForcibly();
@@ -389,14 +407,16 @@ public class ExternalParser extends AbstractParser {
         if (outputHtml) {
             ParseContext context = new ParseContext();
             context.set(HtmlMapper.class, IdentityHtmlMapper.INSTANCE);
-            htmlParser.parse(stream, xhtml, new Metadata(), context);
+            context.set(EncodingDetector.class, TikaManager.getEncodingDetector());
+            Util.parse(htmlParser, stream, xhtml, new Metadata(), context);
             return;
         }
         try (Reader reader = new InputStreamReader(stream, charset)) {
             xhtml.startDocument();
-            xhtml.startElement("p");
+            xhtml.startElement("pre");
             char[] buffer = new char[1024];
             int line = 1;
+            StringBuilder carry = unescapeOutput ? new StringBuilder(2) : null;
             for (int n = reader.read(buffer); n != -1; n = reader.read(buffer)) {
                 String str = new String(buffer, 0, n);
                 if (tmpFile != null) {
@@ -414,6 +434,9 @@ public class ExternalParser extends AbstractParser {
                         }
                     }
                     String l = i1 != -1 ? str.substring(i0, i1) : str.substring(i0);
+                    if (carry != null) {
+                        l = unescapeBackslashes(l, carry, i1 != -1);
+                    }
                     if (line > linesToIgnore) {
                         xhtml.characters(l);
                         if (i1 != -1) {
@@ -428,9 +451,57 @@ public class ExternalParser extends AbstractParser {
                     }
                 }
             }
-            xhtml.endElement("p");
+            if (carry != null && carry.length() > 0) {
+                xhtml.characters(carry.toString());
+            }
+            xhtml.endElement("pre");
             xhtml.endDocument();
         }
+    }
+
+    /**
+     * Undoes the "\\" printed by recent sccainfo versions
+     * (path_string_copy_from_file_entry_path() in libscca/sccatools/path_string.c).
+     * \x## and \U######## are kept: decoding them could yield chars illegal in XML.
+     *
+     * @param carry
+     *            in/out, holds a trailing '\' until the next chunk
+     * @param isLineEnd
+     *            true if str ends the line, so nothing is carried over
+     */
+    private static String unescapeBackslashes(String str, StringBuilder carry, boolean isLineEnd) {
+        if (carry.length() > 0) {
+            str = carry.toString().concat(str);
+            carry.setLength(0);
+        }
+        int len = str.length();
+        if (len == 0 || str.indexOf('\\') == -1) {
+            return str;
+        }
+        if (!isLineEnd) {
+            // odd count: the last '\' may pair with the next chunk
+            int trailing = 0;
+            while (trailing < len && str.charAt(len - trailing - 1) == '\\') {
+                trailing++;
+            }
+            if ((trailing & 1) != 0) {
+                carry.append('\\');
+                str = str.substring(0, --len);
+                if (len == 0) {
+                    return str;
+                }
+            }
+        }
+        StringBuilder sb = new StringBuilder(len);
+        int i = 0;
+        while (i < len) {
+            char c = str.charAt(i++);
+            sb.append(c);
+            if (c == '\\' && i < len && str.charAt(i) == '\\') {
+                i++;
+            }
+        }
+        return sb.toString();
     }
 
     /**
@@ -505,8 +576,12 @@ public class ExternalParser extends AbstractParser {
 
     private void extractMetadata(final InputStream stream, final Metadata metadata) {
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, charset))) {
+            StringBuilder carry = unescapeOutput ? new StringBuilder(2) : null;
             String line;
             while ((line = reader.readLine()) != null) {
+                if (carry != null) {
+                    line = unescapeBackslashes(line, carry, true);
+                }
                 boolean consumed = false;
                 for (Pattern p : metadataPatterns.keySet()) {
                     Matcher m = p.matcher(line);
@@ -607,6 +682,22 @@ public class ExternalParser extends AbstractParser {
         this.toolPath = toolPath;
     }
 
+    public String getWinToolName() {
+        return winToolName;
+    }
+
+    public void setWinToolName(String winToolName) {
+        this.winToolName = winToolName;
+    }
+
+    /**
+     * Returns the name of the executable to run on Windows: winToolName, if set,
+     * otherwise the tool of the command.
+     */
+    static String getWindowsToolName(String tool, String winToolName) {
+        return winToolName != null && !winToolName.isEmpty() ? winToolName : tool;
+    }
+
     public String getCharset() {
         return charset;
     }
@@ -629,5 +720,13 @@ public class ExternalParser extends AbstractParser {
 
     public void setLinesToIgnore(int linesToIgnore) {
         this.linesToIgnore = linesToIgnore;
+    }
+
+    public boolean isUnescapeOutput() {
+        return unescapeOutput;
+    }
+
+    public void setUnescapeOutput(boolean unescapeOutput) {
+        this.unescapeOutput = unescapeOutput;
     }
 }

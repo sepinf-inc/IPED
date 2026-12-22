@@ -1,13 +1,13 @@
 package iped.parsers.telegram;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.mime.MediaType;
@@ -19,6 +19,7 @@ import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
 
 import iped.data.IItemReader;
+import iped.parsers.util.ConversationConstants;
 import iped.parsers.util.ItemInfo;
 import iped.properties.ExtraProperties;
 import iped.search.IItemSearcher;
@@ -52,6 +53,11 @@ public abstract class AbstractPkgTest extends TestCase {
             }
 
             @Override
+            public IItemReader searchFirst(String luceneQuery) {
+                return null;
+            }
+            
+            @Override
             public String escapeQuery(String string) {
                 return string;
             }
@@ -80,7 +86,8 @@ public abstract class AbstractPkgTest extends TestCase {
         protected List<String> userphone = new ArrayList<String>();
         protected List<String> useraccount = new ArrayList<String>();
         protected List<String> usernotes = new ArrayList<String>();
-        protected List<String> participants = new ArrayList<String>();
+        protected List<String> groupParticipants = new ArrayList<String>();
+        protected List<String> privateParticipants = new ArrayList<String>();
         protected List<String> messagefrom = new ArrayList<String>();
         protected List<String> messagebody = new ArrayList<String>();
         protected List<String> messageto = new ArrayList<String>();
@@ -90,11 +97,11 @@ public abstract class AbstractPkgTest extends TestCase {
             return (new AutoDetectParser()).getSupportedTypes(context);
         }
 
-        public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+        public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
                 throws IOException, SAXException, TikaException {
             if (metadata.get(TikaCoreProperties.TITLE) != null)
                 title.add(metadata.get(TikaCoreProperties.TITLE));
-            if (metadata.get(ExtraProperties.USER_NAME) != null && metadata.get(ExtraProperties.USER_NAME) != "")
+            if (metadata.get(ExtraProperties.USER_NAME) != null && !metadata.get(ExtraProperties.USER_NAME).isEmpty())
                 username.add(metadata.get(ExtraProperties.USER_NAME));
             if (metadata.get(ExtraProperties.USER_PHONE) != null)
                 userphone.add(metadata.get(ExtraProperties.USER_PHONE));
@@ -102,14 +109,19 @@ public abstract class AbstractPkgTest extends TestCase {
                 useraccount.add(metadata.get(ExtraProperties.USER_ACCOUNT));
             if (metadata.get(ExtraProperties.USER_NOTES) != null)
                 usernotes.add(metadata.get(ExtraProperties.USER_NOTES));
-            if (metadata.get(ExtraProperties.PARTICIPANTS) != null)
-                participants.add(metadata.get(ExtraProperties.PARTICIPANTS));
-            if (metadata.get(org.apache.tika.metadata.Message.MESSAGE_FROM) != null)
-                messagefrom.add(metadata.get(org.apache.tika.metadata.Message.MESSAGE_FROM));
+            if (metadata.get(ExtraProperties.CONVERSATION_PARTICIPANTS) != null)
+                if (ConversationConstants.TYPE_GROUP.equals(metadata.get(ExtraProperties.CONVERSATION_TYPE))
+                        || ConversationConstants.TYPE_BROADCAST.equals(metadata.get(ExtraProperties.CONVERSATION_TYPE))) {
+                    groupParticipants.add(metadata.get(ExtraProperties.CONVERSATION_PARTICIPANTS));
+                } else {
+                    privateParticipants.add(metadata.get(ExtraProperties.CONVERSATION_PARTICIPANTS));
+                }
+            if (metadata.get(ExtraProperties.COMMUNICATION_FROM) != null)
+                messagefrom.add(metadata.get(ExtraProperties.COMMUNICATION_FROM));
             if (metadata.get(ExtraProperties.MESSAGE_BODY) != null)
                 messagebody.add(metadata.get(ExtraProperties.MESSAGE_BODY));
-            if (metadata.get(org.apache.tika.metadata.Message.MESSAGE_TO) != null)
-                messageto.add(metadata.get(org.apache.tika.metadata.Message.MESSAGE_TO));
+            if (metadata.get(ExtraProperties.COMMUNICATION_TO) != null)
+                messageto.add(metadata.get(ExtraProperties.COMMUNICATION_TO));
             if (metadata.get(ExtraProperties.MESSAGE_DATE) != null)
                 messagedate.add(metadata.get(ExtraProperties.MESSAGE_DATE));
         }
@@ -127,11 +139,11 @@ public abstract class AbstractPkgTest extends TestCase {
             return (new AutoDetectParser()).getSupportedTypes(context);
         }
 
-        public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+        public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
                 throws IOException, SAXException, TikaException {
             if (metadata.get(TikaCoreProperties.TITLE) != null)
                 title.add(metadata.get(TikaCoreProperties.TITLE));
-            if (metadata.get(ExtraProperties.USER_NAME) != null && metadata.get(ExtraProperties.USER_NAME) != "")
+            if (metadata.get(ExtraProperties.USER_NAME) != null && !metadata.get(ExtraProperties.USER_NAME).isEmpty())
                 username.add(metadata.get(ExtraProperties.USER_NAME));
             if (metadata.get(ExtraProperties.USER_PHONE) != null)
                 userphone.add(metadata.get(ExtraProperties.USER_PHONE));

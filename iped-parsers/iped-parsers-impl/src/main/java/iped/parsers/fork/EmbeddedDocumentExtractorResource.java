@@ -6,19 +6,23 @@ import java.io.IOException;
 import java.io.InputStream;
 
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
-import org.apache.tika.fork.ForkProxy;
-import org.apache.tika.fork.ForkResource;
 import org.apache.tika.metadata.Metadata;
+import org.apache.tika.parser.ParseContext;
 import org.xml.sax.ContentHandler;
+
+import iped.parsers.util.EmbeddedDocuments;
 
 public class EmbeddedDocumentExtractorResource implements ForkResource {
 
     private EmbeddedDocumentExtractor extractor;
     private ContentHandler handler;
+    private ParseContext context;
 
-    public EmbeddedDocumentExtractorResource(EmbeddedDocumentExtractor extractor, ContentHandler handler) {
+    public EmbeddedDocumentExtractorResource(EmbeddedDocumentExtractor extractor, ContentHandler handler,
+            ParseContext context) {
         this.extractor = extractor;
         this.handler = handler;
+        this.context = context;
     }
 
     @Override
@@ -30,7 +34,7 @@ public class EmbeddedDocumentExtractorResource implements ForkResource {
             InputStream is = (InputStream) readObject(input, output);
             Metadata metadata = (Metadata) readObject(input, output);
 
-            extractor.parseEmbedded(is, handler, metadata, true);
+            EmbeddedDocuments.parseEmbedded(extractor, is, handler, metadata, context, true);
             output.write(ForkServer.DONE);
 
         } catch (Exception e) {

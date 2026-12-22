@@ -473,7 +473,8 @@ public class UfedXmlReader extends DataSourceReader {
                 "path", //$NON-NLS-1$
                 "size", //$NON-NLS-1$
                 "deleted", //$NON-NLS-1$
-                "deleted_state" //$NON-NLS-1$
+                "deleted_state",
+                "dedup_hash"
         ));
 
         HashSet<String> ignoreNameAttrs = new HashSet<>(Arrays.asList("Tags", //$NON-NLS-1$
@@ -983,9 +984,9 @@ public class UfedXmlReader extends DataSourceReader {
                             else if ("To".equalsIgnoreCase(role)) //$NON-NLS-1$
                                 parentItem.getMetadata().add(ExtraProperties.COMMUNICATION_TO, value);
                             else if ("Cc".equalsIgnoreCase(role)) //$NON-NLS-1$
-                                parentItem.getMetadata().add(Message.MESSAGE_CC, value);
+                                parentItem.getMetadata().add(Message.MESSAGE_CC.getName(), value);
                             else if ("Bcc".equalsIgnoreCase(role)) //$NON-NLS-1$
-                                parentItem.getMetadata().add(Message.MESSAGE_BCC, value);
+                                parentItem.getMetadata().add(Message.MESSAGE_BCC.getName(), value);
                             else
                                 parentItem.getMetadata().add(ExtraProperties.UFED_META_PREFIX + role, value);
                         }
@@ -1202,7 +1203,7 @@ public class UfedXmlReader extends DataSourceReader {
                     || MediaTypes.UFED_SMS_MIME.equals(item.getMediaType())
                     || MediaTypes.UFED_MMS_MIME.equals(item.getMediaType()))) {
                 String likelyMsisdn = getLikelyMSISDN(item);
-                likelyMsisdn += Messages.getString("UfedXmlReader.LowConfidence");
+                likelyMsisdn += " " + Messages.getString("UfedXmlReader.LowConfidence");
                 String direction = item.getMetadata().get(ExtraProperties.UFED_META_PREFIX + "Type");
                 String status = item.getMetadata().get(ExtraProperties.UFED_META_PREFIX + "Status");
                 if (item.getMetadata().get(ExtraProperties.COMMUNICATION_TO) == null && likelyMsisdn != null

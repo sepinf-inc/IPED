@@ -232,9 +232,9 @@ public class ProgressFrame extends JFrame implements PropertyChangeListener, Act
 
         String msg = progressBar.getString();
         if (processedItems > 0) {
-            msg = Messages.getString("ProgressFrame.Processing") + processedItems + " / " + totalItems;
+            msg = Messages.getString("ProgressFrame.Processing") + " " + processedItems + " / " + totalItems;
         } else if (totalItems > 0) {
-            msg = Messages.getString("ProgressFrame.Found") + totalItems + Messages.getString("ProgressFrame.items");
+            msg = Messages.getString("ProgressFrame.Found") + " " + totalItems + " " + Messages.getString("ProgressFrame.items");
         }
 
         if (discoverEnded && processingStart != 0) {
@@ -243,8 +243,8 @@ public class ProgressFrame extends JFrame implements PropertyChangeListener, Act
             long secsToEndItems = (totalItems - processedItems) * (System.currentTimeMillis() - processingStart)
                     / ((processedItems + 1) * 1000L);
             secsToEnd = Math.max(secsToEndVolume, secsToEndItems);
-            msg += Messages.getString("ProgressFrame.FinishIn") + secsToEnd / 3600 + "h " + (secsToEnd / 60) % 60 + "m "
-                    + secsToEnd % 60 + "s";
+            msg += " " + Messages.getString("ProgressFrame.FinishIn") + " " + secsToEnd / 3600 + "h "
+                    + (secsToEnd / 60) % 60 + "m " + secsToEnd % 60 + "s";
         } else if (decodingDir != null) {
             msg += " - " + decodingDir;
         }
@@ -255,6 +255,12 @@ public class ProgressFrame extends JFrame implements PropertyChangeListener, Act
 
     @Override
     public void propertyChange(PropertyChangeEvent evt) {
+        if ("output".equals(evt.getPropertyName())) {
+            String outDir = (String) evt.getNewValue();
+            setTitle(Version.APP_NAME + " - [" + outDir + "]");
+            return;
+        }
+
         if (processingStart == 0) {
             processingStart = System.currentTimeMillis();
             physicalMemory = Util.getPhysicalMemorySize();
@@ -264,7 +270,7 @@ public class ProgressFrame extends JFrame implements PropertyChangeListener, Act
         if ("discoverEnded".equals(evt.getPropertyName())) {
             discoverEnded = true;
             update();
-            
+
         } else if ("update".equals(evt.getPropertyName())) {
             update();
 

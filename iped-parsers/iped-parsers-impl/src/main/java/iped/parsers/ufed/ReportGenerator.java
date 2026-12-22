@@ -4,7 +4,6 @@ import static j2html.TagCreator.b;
 import static j2html.TagCreator.br;
 import static j2html.TagCreator.div;
 import static j2html.TagCreator.i;
-import static j2html.TagCreator.img;
 import static j2html.TagCreator.span;
 import static j2html.TagCreator.table;
 import static j2html.TagCreator.td;
@@ -18,6 +17,7 @@ import java.io.PrintWriter;
 import java.io.UnsupportedEncodingException;
 import java.text.SimpleDateFormat;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -37,8 +37,8 @@ import iped.parsers.ufed.model.Party;
 import iped.parsers.ufed.reference.ReferencedAccountable;
 import iped.parsers.ufed.reference.ReferencedFile;
 import iped.parsers.ufed.reference.ReferencedLocation;
+import iped.parsers.util.ChatUtil;
 import iped.parsers.util.Messages;
-import iped.parsers.whatsapp.Util;
 import iped.properties.BasicProps;
 import iped.utils.EmojiUtil;
 import iped.utils.SimpleHTMLEncoder;
@@ -46,8 +46,6 @@ import j2html.tags.specialized.DivTag;
 import j2html.tags.specialized.TableTag;
 
 public class ReportGenerator {
-
-    private static final int MIN_MESSAGES_TO_SHOW_MODAL = 500;
 
     private final int minChatSplitSize;
 
@@ -104,7 +102,7 @@ public class ReportGenerator {
         lat = StringUtils.replace(lat, ",", ".");
         lon = StringUtils.replace(lon, ",", ".");
 
-        DivTag div = div(img(attrs(".location")), b(Messages.getString("UfedChatParser.Location.Title")), br());
+        DivTag div = div(i().withClasses("em", "location"), b(Messages.getString("UfedChatParser.Location.Title")), br());
 
         if (!StringUtils.isAllBlank(lat, lon)) {
             div.with(table(attrs(".contact-table"), //
@@ -208,11 +206,10 @@ public class ReportGenerator {
                 .filter(Objects::nonNull)                                      // skip nulls
                 .findFirst()                                                   // get the first
                 .orElse(null);
-        boolean printModal = (chat.getMessages().size() - currentMsg) > MIN_MESSAGES_TO_SHOW_MODAL;
-        printMessageFileHeader(out, title, title, firstPhotoData, source, printModal);
+        printMessageFileHeader(out, title, title, firstPhotoData, source);
         if (currentMsg > 0) {
-            out.println("<div class=\"linha\"><div class=\"date\">"
-                    + Messages.getString("WhatsAppReport.ChatContinuation") + "</div></div>");
+            out.println("<div class=\"line\"><div class=\"date\">"
+                    + Messages.getString("ChatReport.ChatContinuation") + "</div></div>");
         }
 
         String lastDate = null;
@@ -220,15 +217,15 @@ public class ReportGenerator {
             InstantMessage m = chat.getMessages().get(currentMsg);
             String thisDate = m.getTimeStamp() != null ? dateFormat.format(m.getTimeStamp()) : Messages.getString("ReportGenerator.UnknownDate");
             if (lastDate == null || !lastDate.equals(thisDate)) {
-                out.println("<div class=\"linha\"><div class=\"date\">"
+                out.println("<div class=\"line\"><div class=\"date\">"
                         + thisDate + "</div></div>");
                 lastDate = thisDate;
             }
             printMessage(out, m, chat.isGroup(), chat.isDeleted());
 
             if (currentMsg++ != chat.getMessages().size() - 1 && bout.size() >= minChatSplitSize) {
-                out.println("<div class=\"linha\"><div class=\"date\">"
-                        + Messages.getString("WhatsAppReport.ChatContinues") + "</div></div>");
+                out.println("<div class=\"line\"><div class=\"date\">"
+                        + Messages.getString("ChatReport.ChatContinues") + "</div></div>");
                 break;
             }
         }
@@ -245,7 +242,7 @@ public class ReportGenerator {
 
         boolean isOutgoing = message.isFromPhoneOwner();
 
-        out.println("<div id=\"" + message.getAnchorId() + "\" class=\"linha\">");
+        out.println("<div id=\"" + message.getAnchorId() + "\" class=\"line\">");
         String name = null;
         if (message.isSystemMessage()) {
             out.println("<div class=\"systemmessage\"><div>");
@@ -253,7 +250,7 @@ public class ReportGenerator {
             if (isOutgoing) {
                 out.println("<div class=\"bbr\"><div class=\"outgoing to\">");
             } else {
-                out.println("<div class=\"bbl\"><div class=\"aw\"><div class=\"awl\"></div></div><div class=\"incoming from\">");
+                out.println("<div class=\"bbl\"><div class=\"incoming from\">");
             }
 
             if (message.getFrom().isPresent()) {
@@ -276,6 +273,7 @@ public class ReportGenerator {
             printQuote(out, message);
         }
 
+        List<Attachment> ownAttachments = message.getAttachments();
         if (message.isForwardedMessage()) {
             String forwardedFrom = "";
             Party originalSender = message.findForwardedMessageOriginalSender(chat);
@@ -284,15 +282,20 @@ public class ReportGenerator {
                 forwardedFrom = Messages.getString("UfedChatParser.Forwarded.From") + " "
                         + new PartyHandler(originalSender, message.getSource()).getTitle();
             }
-            out.println("<img class=\"fwd\"><span class=\"fwd\">" + Messages.getString("UfedChatParser.Forwarded") + " " + forwardedFrom + "</span><br/>");
+            out.println("<i class=\"em fwd\"></i><span class=\"fwd\">" + Messages.getString("UfedChatParser.Forwarded") + " " + forwardedFrom + "</span><br/>");
 
             InstantMessage forwardedMessage = message.findForwardedMessage(chat);
             if (forwardedMessage != null) {
-                printMessageContent(out, forwardedMessage);
+                if (message.getForwardedEmbeddedMessage().isPresent()) {
+                    printMessageContent(out, forwardedMessage, message.getForwardedEmbeddedAttachments());
+                    ownAttachments = message.getOwnAttachmentsNotForwarded();
+                } else {
+                    printMessageContent(out, forwardedMessage, forwardedMessage.getAttachments());
+                }
             }
         }
 
-        printMessageContent(out, message);
+        printMessageContent(out, message, ownAttachments);
 
         if (message.isSystemMessage()) {
             out.print("</div>");
@@ -309,19 +312,19 @@ public class ReportGenerator {
         if (isOutgoing && message.getStatus() != null) {
             switch (message.getStatus()) {
             case Unsent:
-                out.print("<div class=\"unsent\"></div>");
+                out.print("<i class=\"unsent\"></i>");
                 hasStatus = true;
                 break;
             case Sent:
-                out.print("<div class=\"sent\"></div>");
+                out.print("<i class=\"sent\"></i>");
                 hasStatus = true;
                 break;
             case Delivered:
-                out.print("<div class=\"delivered\"></div>");
+                out.print("<i class=\"delivered\"></i>");
                 hasStatus = true;
                 break;
             case Read:
-                out.print("<div class=\"viewed\"></div>");
+                out.print("<i class=\"viewed\"></i>");
                 hasStatus = true;
                 break;
             default:
@@ -337,34 +340,30 @@ public class ReportGenerator {
             if ("Trash".equalsIgnoreCase(message.getDeletedState())) {
                 out.println("<br/><span class=\"recovered\">");
                 out.println("<i>" + Messages.getString("UfedChatParser.MessageRecovered") + "</i>");
-                out.println("<div class=\"trashIcon\"></div>");
+                out.println("<i class=\"trashIcon\"></i>");
                 out.println("</span>");
             } else {
                 out.println("<br/><span class=\"recovered\">");
                 out.println("<i>" + Messages.getString("UfedChatParser.MessageDeletedRecovered") + "</i>");
-                out.println("<div class=\"deletedIcon\"></div>");
+                out.println("<i class=\"deletedIcon\"></i>");
                 out.println("</span>");
             }
         }
         if (!message.isSystemMessage()) {
-            if (isOutgoing) {
-                out.println("</div><div class=\"aw\"><div class=\"awr\"></div></div>");
-            } else {
-                out.println("</div>");
-            }
+            out.println("</div>");
         }
 
         out.println("</div></div>");
     }
 
-    private void printMessageContent(PrintWriter out, InstantMessage message) {
+    private void printMessageContent(PrintWriter out, InstantMessage message, List<Attachment> attachments) {
 
         out.println(formatLocation(message));
         out.println(formatSharedContacts(message));
 
         String body = message.getBody();
 
-        for (Attachment attachment : message.getAttachments()) {
+        for (Attachment attachment : attachments) {
 
             boolean startedLink = false;
             byte[] thumb = null;
@@ -466,7 +465,7 @@ public class ReportGenerator {
 
                 // render child porn sets
                 if (!attachment.getReferencedFile().getChildPornSets().isEmpty()) {
-                    out.print("<p><i>" + Messages.getString("WhatsAppReport.FoundInPedoHashDB") + " "
+                    out.print("<p><i>" + Messages.getString("ChatReport.FoundInPedoHashDB") + " "
                             + format(attachment.getReferencedFile().getChildPornSets().toString()) + "</i></p>");
                 }
             }
@@ -509,7 +508,16 @@ public class ReportGenerator {
             return;
         }
 
-        String body = quotedMessage.getBody();
+        // a quoted forwarded message may keep its content only in the forwarded (embedded) message
+        InstantMessage quotedContent = quotedMessage;
+        if (quotedMessage.isForwardedMessage() && quotedMessage.getAttachments().isEmpty() && isBlank(quotedMessage.getBody())) {
+            InstantMessage forwardedMessage = quotedMessage.findForwardedMessage(chat);
+            if (forwardedMessage != null) {
+                quotedContent = forwardedMessage;
+            }
+        }
+
+        String body = quotedContent.getBody();
         String quoteClick = "onclick=\"goToAnchorId('" + quotedMessage.getAnchorId() + "');\"";
         String quoteUser = null;
         if (quotedMessage.getFrom().isPresent()) {
@@ -526,7 +534,7 @@ public class ReportGenerator {
         StringBuilder msgStr = new StringBuilder();
         StringBuilder attachStr = new StringBuilder();
 
-        for (Attachment attach : quotedMessage.getAttachments()) {
+        for (Attachment attach : quotedContent.getAttachments()) {
 
             byte[] quoteThumb = null;
             String quoteDuration = "";
@@ -581,8 +589,8 @@ public class ReportGenerator {
             msgStr.append(formatTitleAndUrl(attach, body));
         }
 
-        msgStr.append(formatLocation(quotedMessage));
-        msgStr.append(formatSharedContacts(quotedMessage));
+        msgStr.append(formatLocation(quotedContent));
+        msgStr.append(formatSharedContacts(quotedContent));
 
         if (isNotBlank(body)) {
             if (msgStr.length() > 0) {
@@ -597,7 +605,7 @@ public class ReportGenerator {
 
         String quoteEnd = "";
         if (quotedMessage.isDeleted()) {
-            quoteEnd = "<br/><span style=\"display:table-cell\" class=\"recovered\"><div class=\"deletedIcon\"></div>"
+            quoteEnd = "<br/><span style=\"display:table-cell\" class=\"recovered\"><i class=\"deletedIcon\"></i>"
                     + "<i>" + Messages.getString("UfedChatParser.MessageDeletedRecovered") + "</i></span>";
         }
 
@@ -606,7 +614,7 @@ public class ReportGenerator {
                         + "<span class=\"quoteUser\">" + format(quoteUser) + "</span>");
 
         if (quotedMessage.isForwardedMessage()) {
-            out.println(" <img class=\"fwd\">");
+            out.println(" <i class=\"em fwd\"></i>");
         }
 
         out.println("<br/>");
@@ -654,15 +662,15 @@ public class ReportGenerator {
     }
 
     private static void printMessageFileHeader(PrintWriter out, String chatName, String title, byte[] avatar,
-            String source, boolean printModal) {
+            String source) {
 
         String topbarClass = " class=\"other\"";
-        String backImage = " style=\"background-image:url(" + Util.getImageResourceAsEmbedded("img/other-chat-back.jpg") + ")\"";
+        String backImage = " style=\"background-image:url(" + ChatUtil.getImageResourceAsEmbedded("img/other-chat-back.jpg") + ")\"";
         String icon = "message";
         if (source != null) {
             if (source.equals(Chat.SOURCE_TELEGRAM)) {
                 topbarClass = " class=\"telegram\"";
-                backImage = " style=\"background-image:url(" + Util.getImageResourceAsEmbedded("img/telegramwallpaper.jpg") + ")\"";
+                backImage = " style=\"background-image:url(" + ChatUtil.getImageResourceAsEmbedded("img/telegramwallpaper.jpg") + ")\"";
                 icon = "telegram";
             } else if (source.contains(Chat.SOURCE_WHATSAPP)) {
                 topbarClass = "";
@@ -678,25 +686,25 @@ public class ReportGenerator {
                 + "<meta http-equiv=\"Content-Type\" content=\"text/html; charset=UTF-8\" />\n"
                 + "<meta name=\"viewport\" content=\"width=device-width\" />\n"
                 + "<meta charset=\"UTF-8\" />\n"
-                + "<link rel=\"icon\" href=\"" + Util.getImageResourceAsEmbedded("img/" + icon + ".png") + "\">\n"
-                + "<style>\n" + Util.readResourceAsString("css/whatsapp.css")
+                + "<link rel=\"icon\" href=\"" + ChatUtil.getImageResourceAsEmbedded("img/" + icon + ".png") + "\">\n"
+                + "<style>\n" + ChatUtil.readResourceAsString("css/chat.css")
                 + "\n</style>\n" + "<style>.check {vertical-align: top;}</style>" + "</head>\n"
                 + "<body"+ backImage +">");
-       if (printModal) {
-           out.println("<div id=\"loading-modal\">\n"
-                        + "  <div class=\"loader\">" + Messages.getString("UfedChatParser.Loading") + "</div>\n"
-                        + "</div>");
-       }
+        // the style only shows it if the page takes long to load
+        out.println("<div id=\"loading-modal\">\n"
+                + "  <div class=\"loader\">" + Messages.getString("UfedChatParser.Loading") + "</div>\n"
+                + "</div>");
        out.println("<div id=\"topbar\"" + topbarClass + ">\n"
                 + " <span class=\"left\">"
                 + " &nbsp; ");
 
         if (avatar != null) {
-            out.println("<img src=\"data:image/jpg;base64," + Util.encodeBase64(avatar)
+            out.println("<img src=\"data:image/jpg;base64," + ChatUtil.encodeBase64(avatar)
                     + "\" width=\"72\" height=\"72\"/>");
         }
 
         out.println(format(chatName) + "</span>\n"
+                + ChatUtil.getNavControls()
                 + "</div>\n"
                 + "<div id=\"conversation\">");
     }
@@ -704,7 +712,7 @@ public class ReportGenerator {
         out.println("	<br /><br /><br />\n"
                 + "</div>\n"
                 + "<div id=\"lastmsg\">&nbsp;</div>\n"
-                + "<script type=\"text/javascript\">\n" + Util.readResourceAsString("js/whatsapp.js") + "\n</script>\n"
+                + "<script type=\"text/javascript\">\n" + ChatUtil.readResourceAsString("js/chat.js") + "\n</script>\n"
                 + "</body>\n"
                 + "</html>");
     }

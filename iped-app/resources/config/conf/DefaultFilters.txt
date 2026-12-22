@@ -1,13 +1,14 @@
-###############################
+############################
 # Default Filters
 ############################
 
+Possibly Produced = modToInternalTimeDiff:[-60 TO 60]
 Filter Known Hashes = *:* -hashDb\:status:known
 Hash Alert = hashDb\:status:alert
 Hash Alert (CSAM) = hashDb\:status:pedo
 PhotoDNA Alert (CSAM) = photoDnaDb\:status:pedo
 Encrypted Files = encrypted:true
-Possibly encrypted (entropy) = compressRatioLZ4:[1,0039 TO *] && (parserException:true || X-Parsed-By:(RawStringParser EmptyParser) || contentType:video) && tamanho:[100000000 TO *]
+Possibly encrypted (entropy) = compressRatioLZ4:[1,0039 TO *] && (parserException:true || tk\:parsed-by:(RawStringParser EmptyParser) || contentType:video) && tamanho:[100000000 TO *]
 Parsing Error = parserException:true
 Read Error = ioError:true
 Timeout = timeout:true OR thumbTimeout:true
@@ -21,6 +22,7 @@ Explicit Images & Videos = nudityScore:[500 TO *]
 Files with Thumbnails = hasThumb:true
 Files with Faces = face\_count:[1 TO *]
 Files with Child Faces = faceAge\:labels:child
+
 
 # Obsolete filters (suppressed in UI)
 Hash Alert (Child Porn) = OBSOLETE

@@ -3,6 +3,7 @@ package iped.engine.task.regex;
 import static org.junit.Assert.*;
 
 import java.io.File;
+import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.nio.ByteBuffer;
@@ -130,7 +131,7 @@ public class RegexTaskCacheTest {
             private int calls;
 
             @Override
-            byte[] serializeCache(Object value) {
+            byte[] serializeCache(Object value) throws IOException {
                 if (++calls == 2) {
                     throw new StackOverflowError("Injected cache serialization overflow");
                 }
