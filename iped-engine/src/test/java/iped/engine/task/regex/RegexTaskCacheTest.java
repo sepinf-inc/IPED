@@ -9,6 +9,7 @@ import java.lang.reflect.Method;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.attribute.FileTime;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -143,6 +144,25 @@ public class RegexTaskCacheTest {
         assertArrayEquals(new String[] { cache.getName() }, cache.getParentFile().list());
         task.finish();
         assertHit(init(new RegexTask(cache)), "bar123");
+    }
+
+    @Test
+    public void testOnlyOldTemporaryFilesAreDeleted() throws Exception {
+        File oldFile = new File(cache.getParentFile(), "regexAutomata-old.tmp");
+        File recentFile = new File(cache.getParentFile(), "regexAutomata-recent.tmp");
+        File otherFile = new File(cache.getParentFile(), "other.tmp");
+        FileTime twoDaysAgo = FileTime.fromMillis(System.currentTimeMillis() - 48 * 60 * 60 * 1000L);
+        for (File file : new File[] { oldFile, recentFile, otherFile }) {
+            Files.createFile(file.toPath());
+            if (file != recentFile) {
+                Files.setLastModifiedTime(file.toPath(), twoDaysAgo);
+            }
+        }
+        assertHit(init(new RegexTask(cache)), "foo123");
+        assertFalse(oldFile.exists());
+        assertTrue(recentFile.exists());
+        assertTrue(otherFile.exists());
+        assertTrue(cache.exists());
     }
 
     @Test

@@ -13,6 +13,8 @@ import java.io.ObjectOutputStream;
 import java.io.Reader;
 import java.io.Serializable;
 import java.io.StringReader;
+import java.nio.file.DirectoryIteratorException;
+import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -246,6 +248,7 @@ public class RegexTask extends AbstractTask {
     private void writeCache(RegexTaskConfig regexConfig, ExportByKeywordsConfig exportConfig) throws IOException {
         Path target = cacheFile.toPath().toAbsolutePath();
         Files.createDirectories(target.getParent());
+        deleteOldTempFiles(target.getParent());
         Path temporary = Files.createTempFile(target.getParent(), "regexAutomata-", ".tmp");
         try {
             try (DataOutputStream dos = new DataOutputStream(
@@ -267,6 +270,23 @@ public class RegexTask extends AbstractTask {
             } catch (IOException e) {
                 logger.warn("Could not remove temporary regex cache {}", temporary, e);
             }
+        }
+    }
+
+    /**
+     * Deletes temporary files left by processes killed while saving the cache.
+     * Recent ones are kept, as another process may be writing them.
+     */
+    private static void deleteOldTempFiles(Path dir) {
+        long limit = System.currentTimeMillis() - 24 * 60 * 60 * 1000L;
+        try (DirectoryStream<Path> files = Files.newDirectoryStream(dir, "regexAutomata-*.tmp")) {
+            for (Path file : files) {
+                if (Files.getLastModifiedTime(file).toMillis() < limit) {
+                    Files.deleteIfExists(file);
+                }
+            }
+        } catch (IOException | DirectoryIteratorException e) {
+            logger.warn("Could not delete old temporary regex cache files in {}", dir, e);
         }
     }
 
