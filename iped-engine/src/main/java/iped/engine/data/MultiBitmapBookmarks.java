@@ -3,10 +3,12 @@ package iped.engine.data;
 import java.awt.Color;
 import java.io.File;
 import java.io.IOException;
+import java.io.ObjectInputStream;
 import java.io.Serializable;
 import java.lang.ref.SoftReference;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -45,6 +47,22 @@ public class MultiBitmapBookmarks implements Serializable, IMultiBookmarks {
     public MultiBitmapBookmarks(List<IPEDSource> cases) {
         for (IIPEDSource s : cases)
             map.put(s.getSourceId(), s.getBookmarks());
+    }
+
+    /**
+     * Package-private constructor for unit tests, which can't easily build a list
+     * of IPEDSource. The map keys are the sourceIds.
+     */
+    MultiBitmapBookmarks(Map<Integer, IBookmarks> map) {
+        this.map = map;
+    }
+
+    private void readObject(ObjectInputStream in) throws IOException, ClassNotFoundException {
+        in.defaultReadObject();
+        // transient fields are not initialized by deserialization
+        bsetCache = new HashMap<>();
+        unionsCache = new SoftReference<RoaringBitmap[]>(null);
+        selectionListeners = new ArrayList<>();
     }
 
     public Collection<IBookmarks> getSingleBookmarks() {
@@ -326,7 +344,8 @@ public class MultiBitmapBookmarks implements Serializable, IMultiBookmarks {
             }
             i++;
         }
-        MultiSearchResult r = new MultiSearchResult(selectedItems.toArray(new ItemId[0]), ArrayUtils.toPrimitive(scores.toArray(new Float[0])));
+        MultiSearchResult r = new MultiSearchResult(selectedItems.toArray(new ItemId[0]),
+                ArrayUtils.toPrimitive(scores.toArray(new Float[0])));
 
         return r;
     }
@@ -352,7 +371,8 @@ public class MultiBitmapBookmarks implements Serializable, IMultiBookmarks {
             }
             i++;
         }
-        MultiSearchResult r = new MultiSearchResult(selectedItems.toArray(new ItemId[0]), ArrayUtils.toPrimitive(scores.toArray(new Float[0])));
+        MultiSearchResult r = new MultiSearchResult(selectedItems.toArray(new ItemId[0]),
+                ArrayUtils.toPrimitive(scores.toArray(new Float[0])));
 
         return r;
     }
@@ -379,7 +399,8 @@ public class MultiBitmapBookmarks implements Serializable, IMultiBookmarks {
             }
             i++;
         }
-        MultiSearchResult r = new MultiSearchResult(selectedItems.toArray(new ItemId[0]), ArrayUtils.toPrimitive(scores.toArray(new Float[0])));
+        MultiSearchResult r = new MultiSearchResult(selectedItems.toArray(new ItemId[0]),
+                ArrayUtils.toPrimitive(scores.toArray(new Float[0])));
 
         return r;
     }
@@ -396,9 +417,78 @@ public class MultiBitmapBookmarks implements Serializable, IMultiBookmarks {
             }
             i++;
         }
-        MultiSearchResult r = new MultiSearchResult(selectedItems.toArray(new ItemId[0]), ArrayUtils.toPrimitive(scores.toArray(new Float[0])));
+        MultiSearchResult r = new MultiSearchResult(selectedItems.toArray(new ItemId[0]),
+                ArrayUtils.toPrimitive(scores.toArray(new Float[0])));
 
         return r;
+    }
+
+    /**
+     * Keeps checked items and bookmarks only for the items in the filter, removing
+     * them from all other items. Intended to be called on a copy of the user
+     * bookmarks (e.g. obtained by serialization), never on the bookmarks shown in
+     * the UI.
+     */
+    public void retainOnly(IMultiSearchResult filter) {
+        // checked items: save the ones in the filter, clear all, check them again
+        IMultiSearchResult checkedInFilter = filterChecked(filter);
+        clearChecked();
+        for (IItemId item : checkedInFilter.getIterator()) {
+            setChecked(true, item);
+        }
+
+        // bookmarks: per case, remove the bookmark from items outside the filter.
+        // Same size and indexing (by sourceId) as the getBookmarksUnions() array.
+        RoaringBitmap[] filterPerCase = new RoaringBitmap[map.size()];
+        for (int i = 0; i < filterPerCase.length; i++) {
+            filterPerCase[i] = new RoaringBitmap();
+        }
+        for (IItemId item : filter.getIterator()) {
+            filterPerCase[item.getSourceId()].add(item.getId());
+        }
+
+        for (String bookmarkName : getBookmarkSet()) {
+            RoaringBitmap[] withBookmark = getBookmarksUnions(Collections.singleton(bookmarkName));
+            ItemIdSet toRemove = new ItemIdSet();
+            for (int sourceId = 0; sourceId < withBookmark.length; sourceId++) {
+                if (withBookmark[sourceId] == null) {
+                    continue;
+                }
+                RoaringBitmap outside = RoaringBitmap.andNot(withBookmark[sourceId], filterPerCase[sourceId]);
+                for (int id : outside) {
+                    toRemove.add(new ItemId(sourceId, id));
+                }
+            }
+            if (!toRemove.isEmpty()) {
+                removeBookmark(toRemove, bookmarkName);
+            }
+        }
+    }
+
+    /**
+     * Returns true if there is at least one item in a bookmark selected to be in
+     * the report, or at least one checked item, i.e. if a report generated from
+     * these bookmarks would not be empty.
+     */
+    public boolean hasItemsToReport() {
+        if (getTotalChecked() > 0) {
+            return true;
+        }
+        Set<String> reportBookmarks = new HashSet<>();
+        for (String bookmarkName : getBookmarkSet()) {
+            if (isInReport(bookmarkName)) {
+                reportBookmarks.add(bookmarkName);
+            }
+        }
+        if (reportBookmarks.isEmpty()) {
+            return false;
+        }
+        for (RoaringBitmap union : getBookmarksUnions(reportBookmarks)) {
+            if (union != null && !union.isEmpty()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public void loadState() {
