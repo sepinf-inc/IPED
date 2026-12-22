@@ -251,8 +251,7 @@ public class EmailViewer extends HtmlLinkViewer {
             writer.write("<head>"); //$NON-NLS-1$
             writer.write("<meta http-equiv=\"content-type\" content=\"text/html; charset=" + charsetUTF8 + "\" />");
             writer.write("</head>"); //$NON-NLS-1$
-            writer.write(
-                    "<body style=\"background-color:white;text-align:left;font-family:arial;color:black;font-size:14px;margin:0px;\">"); //$NON-NLS-1$
+            writer.write(ArabicMailBody.startTag());
             writer.write(UiUtil.isRightToLeft() ? "<div class=\"ipedtheme\" dir=\"rtl\" style=\"text-align:right\">" : "<div class=\"ipedtheme\">");
             
             String[][] names = {

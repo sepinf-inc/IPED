@@ -138,8 +138,7 @@ public class MsgViewer extends HtmlViewer {
         preview.append("<head>");
         preview.append("<meta http-equiv=\"content-type\" content=\"text/html; charset=" + charset + "\" />");
         preview.append("</head>");
-        preview.append(
-                "<body style=\"background-color:white;text-align:left;font-family:arial;color:black;font-size:14px;margin:0px;\">");
+        preview.append(ArabicMailBody.startTag());
 
         Index index = new Index();
         boolean started = false;

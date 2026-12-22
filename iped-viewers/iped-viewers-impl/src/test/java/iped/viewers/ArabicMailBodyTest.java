@@ -49,6 +49,32 @@ public class ArabicMailBodyTest {
         checkBody(Locale.forLanguageTag("ar"));
     }
 
+    @Test
+    public void longMailKeepsHeaderAndBodyClearOfOverlayScrollbar() throws Exception {
+        assumeFalse(GraphicsEnvironment.isHeadless());
+        new JFXPanel();
+        FutureTask<Void> check = new FutureTask<>(() -> {
+            WebEngine engine = new WebEngine();
+            engine.executeScript("document.documentElement.style.cssText = 'width:380px;height:160px'");
+            for (Locale locale : new Locale[] { Locale.forLanguageTag("ar"), Locale.ENGLISH }) {
+                LocaleResolver.setLocale(locale);
+                String html = ArabicMailBody.startTag() + "<div style=\"text-align:right\"><b>الموضوع</b></div>"
+                        + "<div style=\"text-align:right\"><span>رسالة</span><br>"
+                        + "text<br>".repeat(50) + "</div></body>";
+                engine.executeScript("document.documentElement.innerHTML = '" + html + "'");
+                assertEquals(true, engine.executeScript("document.body.scrollHeight > 160"));
+                for (String selector : new String[] { "b", "span" }) {
+                    Number gap = (Number) engine.executeScript("380 - document.querySelector('" + selector
+                            + "').getBoundingClientRect().right");
+                    assertEquals(locale.equals(Locale.ENGLISH) ? 0 : 18, gap.doubleValue(), 0.5);
+                }
+            }
+            return null;
+        });
+        Platform.runLater(check);
+        check.get(15, TimeUnit.SECONDS);
+    }
+
     private void checkBody(Locale locale) throws Exception {
         LocaleResolver.setLocale(locale);
         new JFXPanel();
