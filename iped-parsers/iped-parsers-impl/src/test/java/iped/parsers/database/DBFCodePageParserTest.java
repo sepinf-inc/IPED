@@ -1,12 +1,16 @@
 package iped.parsers.database;
 
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
@@ -156,6 +160,92 @@ public class DBFCodePageParserTest {
         assertFalse(text, text.contains("a b"));
         assertTrue(text, text.contains("coração"));
         assertTrue(text, text.contains("plain text of the second row"));
+    }
+
+    @Test
+    public void testZerosAfterTheLastRecord() throws Exception {
+        for (int marker : new int[] { ' ', 0 }) {
+            byte[] table = dbf(0x03, new int[] { 20, 40 }, marker, CP1252, accentedRows());
+            // zeros in the place of the end of file mark and after it, more than a read buffer
+            for (int zeros : new int[] { 1, 500, 20000 }) {
+                byte[] dbf = Arrays.copyOf(table, table.length - 1 + zeros);
+                dbf[table.length - 1] = 0;
+                try (TikaInputStream stream = TikaInputStream.get(dbf)) {
+                    new DBFParser().parse(stream, new BodyContentHandler(-1), new Metadata(), new ParseContext());
+                    fail("the parser of Tika now reads these files: the replacement may be removed");
+                } catch (TikaException _) {
+                    // expected
+                }
+                String text = parse(dbf);
+                assertTrue(text, text.contains("plain text of the second row"));
+                // the zeros are not read as records
+                assertEquals(parse(table), text);
+            }
+        }
+    }
+
+    private static byte[] readFixed(byte[] dbf, int bufferSize) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (InputStream in = DBFCodePageParser.fixRecordMarks(new ByteArrayInputStream(dbf), Arrays.copyOf(dbf, 32))) {
+            if (bufferSize == 0) {
+                for (int b = in.read(); b >= 0; b = in.read()) {
+                    out.write(b);
+                }
+            } else {
+                byte[] buffer = new byte[bufferSize];
+                for (int read = in.read(buffer); read >= 0; read = in.read(buffer)) {
+                    out.write(buffer, 0, read);
+                }
+            }
+        }
+        return out.toByteArray();
+    }
+
+    @Test
+    public void testOnlyRecordMarksAndZerosAtTheEndAreChanged() throws Exception {
+        byte[] table = dbf(0x03, new int[] { 20, 40 }, 0, CP1252, accentedRows());
+        byte[] spaces = dbf(0x03, new int[] { 20, 40 }, ' ', CP1252, accentedRows());
+        for (int bufferSize : new int[] { 0, 1, 7, 61, 4096, 100000 }) {
+            // the zeros of the record marks become spaces
+            assertArrayEquals(spaces, readFixed(table, bufferSize));
+            assertArrayEquals(spaces, readFixed(spaces, bufferSize));
+
+            // zeros up to the end of the file, instead of the end of file mark
+            byte[] zeros = Arrays.copyOf(table, table.length + 20000);
+            zeros[table.length - 1] = 0;
+            assertArrayEquals(spaces, readFixed(zeros, bufferSize));
+
+            // something after the zeros: nothing is changed after the last record
+            byte[] data = zeros.clone();
+            data[data.length - 1] = 'x';
+            byte[] expected = data.clone();
+            System.arraycopy(spaces, 0, expected, 0, spaces.length - 1);
+            assertArrayEquals(expected, readFixed(data, bufferSize));
+
+            // a file that ends at its last record, without the end of file mark
+            byte[] noMark = Arrays.copyOf(table, table.length - 1);
+            assertArrayEquals(Arrays.copyOf(spaces, spaces.length - 1), readFixed(noMark, bufferSize));
+        }
+    }
+
+    @Test
+    public void testRecordsAfterTheNumberOfTheHeader() throws Exception {
+        // the header says there is one record and there are two
+        byte[] dbf = dbf(0x03, new int[] { 20, 40 }, ' ', CP1252, accentedRows());
+        dbf[4] = 1;
+        String text = parse(dbf);
+        assertTrue(text, text.contains("plain text of the second row"));
+
+        // the second one starts with a zero: the error of Tika is kept, as there are
+        // not only zeros after the last record of the header
+        dbf = dbf(0x03, new int[] { 20, 40 }, 0, CP1252, accentedRows());
+        dbf[4] = 1;
+        try {
+            parse(dbf);
+            fail("exception expected");
+        } catch (TikaException _) {
+            // expected
+        }
     }
 
     @Test

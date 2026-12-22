@@ -129,6 +129,42 @@ public class XMLParserTest extends TestCase {
         assertNull(metadata.get(TikaCoreProperties.CREATOR));
     }
 
+    private static Metadata parse(String xml) throws Exception {
+        Metadata metadata = new Metadata();
+        try (TikaInputStream stream = TikaInputStream.get(xml.getBytes(StandardCharsets.UTF_8))) {
+            new XMLParser().parse(stream, new BodyContentHandler(-1), metadata, new ParseContext());
+        }
+        return metadata;
+    }
+
+    private static void assertTitles(Metadata metadata, String... titles) {
+        assertEquals(Arrays.asList(titles), Arrays.asList(metadata.getValues(TikaCoreProperties.TITLE)));
+    }
+
+    @Test
+    public void testTitleWithoutDublinCore() throws Exception {
+        // the first title element is the title of the file, as in an RFC
+        assertTitles(parse("<rfc><front><title>HTTP Semantics</title></front><back><title>Other</title></back></rfc>"),
+                "HTTP Semantics");
+        // empty titles are skipped and the text of the inner elements is part of the title
+        assertTitles(parse("<a><title> </title><b><title>The <i>second</i>\n title</title></b></a>"), "The second title");
+        // the element of a default namespace has no prefix
+        assertTitles(parse("<feed xmlns=\"http://www.w3.org/2005/Atom\"><title>The feed</title></feed>"), "The feed");
+        // the elements with a prefix belong to another vocabulary
+        assertTitles(parse("<a xmlns:x=\"urn:x\"><x:title>Not the title</x:title></a>"));
+        assertTitles(parse("<a><b>no title</b></a>"));
+    }
+
+    @Test
+    public void testTitleOfDublinCoreComesFirst() throws Exception {
+        String dc = " xmlns:dc=\"http://purl.org/dc/elements/1.1/\"";
+        assertTitles(parse("<a" + dc + "><dc:title>DC title</dc:title></a>"), "DC title");
+        assertTitles(parse("<a" + dc + "><title>Plain title</title><dc:title>DC title</dc:title></a>"), "DC title");
+        assertTitles(parse("<a" + dc + "><dc:title> </dc:title><title>Plain title</title></a>"), "Plain title");
+        // a malformed file keeps the title read before the error
+        assertTitles(parse("<a><title>Broken</title><b></a>"), "Broken");
+    }
+
     @Test
     public void testDublinCoreElementsLimit() throws Exception {
         // files with many records do not put all their values in a single item

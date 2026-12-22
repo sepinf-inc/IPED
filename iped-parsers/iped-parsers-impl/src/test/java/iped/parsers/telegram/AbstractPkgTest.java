@@ -101,7 +101,7 @@ public abstract class AbstractPkgTest extends TestCase {
                 throws IOException, SAXException, TikaException {
             if (metadata.get(TikaCoreProperties.TITLE) != null)
                 title.add(metadata.get(TikaCoreProperties.TITLE));
-            if (metadata.get(ExtraProperties.USER_NAME) != null && metadata.get(ExtraProperties.USER_NAME) != "")
+            if (metadata.get(ExtraProperties.USER_NAME) != null && !metadata.get(ExtraProperties.USER_NAME).isEmpty())
                 username.add(metadata.get(ExtraProperties.USER_NAME));
             if (metadata.get(ExtraProperties.USER_PHONE) != null)
                 userphone.add(metadata.get(ExtraProperties.USER_PHONE));
@@ -143,7 +143,7 @@ public abstract class AbstractPkgTest extends TestCase {
                 throws IOException, SAXException, TikaException {
             if (metadata.get(TikaCoreProperties.TITLE) != null)
                 title.add(metadata.get(TikaCoreProperties.TITLE));
-            if (metadata.get(ExtraProperties.USER_NAME) != null && metadata.get(ExtraProperties.USER_NAME) != "")
+            if (metadata.get(ExtraProperties.USER_NAME) != null && !metadata.get(ExtraProperties.USER_NAME).isEmpty())
                 username.add(metadata.get(ExtraProperties.USER_NAME));
             if (metadata.get(ExtraProperties.USER_PHONE) != null)
                 userphone.add(metadata.get(ExtraProperties.USER_PHONE));

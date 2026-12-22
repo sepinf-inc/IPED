@@ -217,7 +217,7 @@ public class EmuleCollectionParser extends AbstractParser {
             xhtml.endElement("tr"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
             i++;
         }
-        if (linkedItens != "") {
+        if (!linkedItens.isEmpty()) {
             linkedItens = linkedItens.substring(3);
             metadata.add(ExtraProperties.LINKED_ITEMS, linkedItens);
         }

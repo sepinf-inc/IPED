@@ -68,7 +68,7 @@ public class EvtxParser extends AbstractParser {
     }
 
     public void setGroupBy(String value) {
-        if (value.trim() != "") {
+        if (!value.trim().isEmpty()) {
             value = ";" + value;
         }
         groupBy = ("Event/System/Provider@Name" + value).split(";");// always groups by Provider@Name

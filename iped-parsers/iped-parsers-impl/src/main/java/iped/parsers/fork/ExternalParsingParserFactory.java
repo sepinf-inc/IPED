@@ -19,6 +19,7 @@ import org.xml.sax.helpers.AttributesImpl;
 
 import iped.content.TikaManager;
 import iped.parsers.standard.StandardParser;
+import iped.utils.ImageUtil;
 
 public class ExternalParsingParserFactory extends ParserFactory {
 
@@ -28,6 +29,10 @@ public class ExternalParsingParserFactory extends ParserFactory {
 
     @Override
     public Parser build() throws IOException, SAXException, TikaException {
+
+        // The image readers must have the same priority they have in the main process:
+        // the first reader of a format is the one used to read the metadata of an image
+        ImageUtil.updateImageIOPluginsPriority();
 
         // This runs in the external parsing process, which receives the system
         // properties of the main process, so Tika can be initialized here
