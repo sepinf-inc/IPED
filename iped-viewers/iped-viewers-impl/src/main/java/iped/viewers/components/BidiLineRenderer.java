@@ -2,8 +2,11 @@ package iped.viewers.components;
 
 import java.awt.Component;
 import java.awt.ComponentOrientation;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.Insets;
 import java.awt.Rectangle;
+import java.awt.font.FontRenderContext;
 import java.util.function.IntPredicate;
 import java.util.regex.Pattern;
 
@@ -80,7 +83,18 @@ public final class BidiLineRenderer extends DefaultTableCellRenderer {
         renderer.setSize(cell.width, cell.height);
         Rectangle bounds = null;
         if (renderer instanceof HitSnippetRenderer snippet) {
-            bounds = snippet.getFirstHitBounds(table.getFontMetrics(renderer.getFont()).getFontRenderContext());
+            FontRenderContext context = table.getFontMetrics(renderer.getFont()).getFontRenderContext();
+            Graphics graphics = table.getGraphics();
+            if (graphics != null) {
+                try {
+                    if (graphics instanceof Graphics2D g) {
+                        context = g.getFontRenderContext();
+                    }
+                } finally {
+                    graphics.dispose();
+                }
+            }
+            bounds = snippet.getFirstHitBounds(context);
         } else if (renderer instanceof JLabel label) {
             View view = (View) label.getClientProperty(BasicHTML.propertyKey);
             if (view != null && view.getDocument() instanceof HTMLDocument document) {
@@ -99,7 +113,11 @@ public final class BidiLineRenderer extends DefaultTableCellRenderer {
                     AttributeSet font = (AttributeSet) element.getAttributes().getAttribute(HTML.Tag.FONT);
                     if (font != null && "yellow".equals(font.getAttribute(HTML.Attribute.BGCOLOR))) {
                         int end = Math.min(element.getEndOffset(), document.getLength());
-                        bounds = view.modelToView(offset, Position.Bias.Forward, end, Position.Bias.Backward, text).getBounds();
+                        for (int i = offset; i < end; i++) {
+                            Rectangle character = view.modelToView(i, Position.Bias.Forward, i + 1,
+                                    Position.Bias.Backward, text).getBounds();
+                            bounds = bounds == null ? character : bounds.union(character);
+                        }
                         break;
                     }
                     offset = element.getEndOffset();

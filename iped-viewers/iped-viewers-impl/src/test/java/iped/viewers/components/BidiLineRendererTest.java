@@ -9,6 +9,7 @@ import java.awt.Color;
 import java.awt.ComponentOrientation;
 import java.awt.Font;
 import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.font.FontRenderContext;
 import java.awt.font.TextLayout;
@@ -133,6 +134,7 @@ public class BidiLineRendererTest {
             String[] lines = {
                     "العربية ".repeat(20) + start + "عقد 123" + end + " English ".repeat(20),
                     "English ".repeat(20) + start + "عقد &amp; 123" + end + " العربية ".repeat(20),
+                    "abc " + start + "مرحبا123abc" + end + " xyz",
                     "image:" + start + "Height" + end + ": " + "بيانات ".repeat(20),
                     "image:Height: " + "بيانات ".repeat(20) + start + "123 &amp; عقد" + end
             };
@@ -142,7 +144,7 @@ public class BidiLineRendererTest {
             table.setShowGrid(false);
             table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
             table.getColumnModel().getColumn(0).setPreferredWidth(4096);
-            table.getColumnModel().getColumn(0).setCellRenderer(new BidiLineRenderer(row -> row >= 2));
+            table.getColumnModel().getColumn(0).setCellRenderer(new BidiLineRenderer(row -> row >= 3));
             table.setSize(4096, table.getRowHeight() * lines.length);
             table.doLayout();
             JViewport viewport = new JViewport();
@@ -185,6 +187,58 @@ public class BidiLineRendererTest {
                 assertTrue("Highlight is outside viewport in row " + row,
                         visible.x <= minX && visible.x + visible.width > maxX);
             }
+        });
+    }
+
+    @Test
+    public void metadataScrollBoundsUseDisplayScale() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            double scale = 1.5;
+            BufferedImage image = new BufferedImage(6144, 24, BufferedImage.TYPE_INT_RGB);
+            JTable table = new JTable(1, 1) {
+                @Override
+                public Graphics getGraphics() {
+                    Graphics2D graphics = image.createGraphics();
+                    graphics.scale(scale, scale);
+                    return graphics;
+                }
+            };
+            table.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 14));
+            table.setShowGrid(false);
+            table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+            table.getColumnModel().getColumn(0).setPreferredWidth(4096);
+            table.getColumnModel().getColumn(0).setCellRenderer(new BidiLineRenderer(row -> true));
+            table.setSize(4096, 16);
+            table.doLayout();
+            table.setValueAt("<html><pre>image:Height: " + "بيانات ".repeat(20)
+                    + ATextViewer.HIGHLIGHT_START_TAG + "123 &amp; عقد" + ATextViewer.HIGHLIGHT_END_TAG
+                    + "</pre></html>", 0, 0);
+            Graphics graphics = table.getGraphics();
+            try {
+                table.paint(graphics);
+            } finally {
+                graphics.dispose();
+            }
+            Rectangle bounds;
+            try {
+                bounds = BidiLineRenderer.getFirstHitBounds(table, 0);
+            } catch (Exception e) {
+                throw new AssertionError(e);
+            }
+            assertNotNull(bounds);
+            int minX = image.getWidth();
+            int maxX = -1;
+            for (int x = 0; x < image.getWidth(); x++) {
+                for (int y = 0; y < image.getHeight(); y++) {
+                    if (image.getRGB(x, y) == Color.YELLOW.getRGB()) {
+                        minX = Math.min(minX, x);
+                        maxX = Math.max(maxX, x);
+                    }
+                }
+            }
+            assertTrue(maxX >= minX);
+            assertTrue("Bounds miss scaled highlight: " + bounds + " vs " + minX + ".." + maxX,
+                    Math.floor(bounds.x * scale) <= minX && Math.ceil((bounds.x + bounds.width) * scale) > maxX);
         });
     }
 }
