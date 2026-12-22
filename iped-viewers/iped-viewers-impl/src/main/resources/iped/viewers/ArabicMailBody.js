@@ -13,18 +13,32 @@
     }
     forms.set("ـ", "ــــ"); // tatweel joins on both sides
 
-    function shape(word) {
-        // Marks belong to the preceding letter and do not prevent joining.
-        const letters = Array.from(word.matchAll(/(ل[اأإآ]|[ء-غـ-ي])(\p{M}*)/gu));
+    function shape(word, parts) {
+        const partAt = index => parts.find(part => index >= part.start && index < part.end);
+        const letters = Array.from(word.matchAll(/[ء-غـ-ي]\p{M}*/gu), match => ({
+            letter: match[0][0], marks: match[0].slice(1), index: match.index
+        }));
+        for (let i = 0; i + 1 < letters.length; i++) {
+            const current = letters[i], next = letters[i + 1];
+            if (current.letter === "ل" && !current.marks && /[اأإآ]/u.test(next.letter)
+                    && partAt(current.index) === partAt(next.index)) {
+                current.letter += next.letter;
+                current.marks = next.marks;
+                letters.splice(i + 1, 1);
+            }
+        }
         let joined = false;
-        return letters.map(([, letter, marks], i) => {
+        letters.forEach(({ letter, marks, index }, i) => {
             const variants = forms.get(letter);
-            const next = forms.get(letters[i + 1]?.[1]);
+            const next = forms.get(letters[i + 1]?.letter);
             const forward = variants.length === 4 && next && next.length > 1;
             const glyph = variants[(joined ? 1 : 0) + (forward ? 2 : 0)];
             joined = forward;
-            return glyph + marks;
-        }).join("");
+            partAt(index).form += glyph;
+            for (let j = 0; j < marks.length; j++) {
+                partAt(index + letter.length + j).form += marks[j];
+            }
+        });
     }
 
     const style = document.createElement("style");
@@ -34,35 +48,86 @@
             -webkit-text-fill-color:currentColor; pointer-events:none; }
     `;
     const replacements = [];
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const fragments = new Map();
     // Bound the extra DOM work on the FX thread for unusually large messages.
     let remaining = 10000;
-    let node = walker.nextNode();
-    while (node && remaining > 0) {
-        const original = node;
-        node = walker.nextNode();
-        const text = original.data;
-        if (!/[ء-غـ-ي]/u.test(text) || original.parentElement.closest(
-                ".ipedtheme,script,style,textarea,select,svg,math,noscript")) continue;
-
-        const wrapper = document.createElement("span");
-        let start = 0;
+    let run = [];
+    function flush() {
+        if (!run.length || !remaining) {
+            run = [];
+            return;
+        }
+        let text = "";
+        const nodes = run.map(node => {
+            const start = text.length;
+            text += node.data;
+            return { node, start, end: text.length };
+        });
+        let first = 0;
         for (const match of text.matchAll(/[ء-غـ-ي][ء-غـ-ي\p{M}]*/gu)) {
             const word = match[0];
             if (word.length < 2 || word.length > 128) continue;
-            const span = document.createElement("span");
-            span.className = "iped-ar-word";
-            span.dataset.form = shape(word);
-            span.textContent = word;
-            wrapper.append(text.slice(start, match.index), span);
-            start = match.index + word.length;
+            while (nodes[first].end <= match.index) first++;
+            let last = first;
+            while (last < nodes.length && nodes[last].start < match.index + word.length) last++;
+            const parts = nodes.slice(first, last).filter(node => node.end > node.start)
+                    .map(node => ({
+                        node: node.node,
+                        start: Math.max(node.start, match.index) - match.index,
+                        end: Math.min(node.end, match.index + word.length) - match.index,
+                        offset: Math.max(match.index - node.start, 0),
+                        form: ""
+                    }));
+            shape(word, parts);
+            for (const part of parts) {
+                if (!fragments.has(part.node)) fragments.set(part.node, []);
+                fragments.get(part.node).push({ start: part.offset, end: part.offset + part.end - part.start,
+                    form: part.form });
+            }
             if (--remaining === 0) break;
         }
-        if (start) {
-            wrapper.append(text.slice(start));
-            original.replaceWith(wrapper);
-            replacements.push([wrapper, original]);
+        run = [];
+    }
+    const stack = Array.from(document.body.childNodes).reverse().map(node => ({ node, exit: false }));
+    while (stack.length && remaining) {
+        const { node, exit } = stack.pop();
+        if (exit) {
+            flush();
+        } else if (node.nodeType === Node.TEXT_NODE) {
+            run.push(node);
+        } else if (node.nodeType === Node.ELEMENT_NODE) {
+            if (node.matches(".ipedtheme,script,style,textarea,select,svg,math,noscript,"
+                    + "br,wbr,img,input,hr,iframe,object,embed,canvas,video,audio")) {
+                flush();
+                continue;
+            }
+            const display = getComputedStyle(node).display;
+            const boundary = display !== "inline" && display !== "contents";
+            if (boundary) {
+                flush();
+                stack.push({ node, exit: true });
+            }
+            for (let child = node.lastChild; child; child = child.previousSibling) {
+                stack.push({ node: child, exit: false });
+            }
         }
+    }
+    flush();
+    for (const [original, words] of fragments) {
+        const text = original.data;
+        const wrapper = document.createElement("span");
+        let start = 0;
+        for (const word of words) {
+            const span = document.createElement("span");
+            span.className = "iped-ar-word";
+            span.dataset.form = word.form;
+            span.textContent = text.slice(word.start, word.end);
+            wrapper.append(text.slice(start, word.start), span);
+            start = word.end;
+        }
+        wrapper.append(text.slice(start));
+        original.replaceWith(wrapper);
+        replacements.push([wrapper, original]);
     }
     // Keep the header and the message on the same right edge, even when an
     // image, table or unbreakable line makes the mail wider than the viewport.

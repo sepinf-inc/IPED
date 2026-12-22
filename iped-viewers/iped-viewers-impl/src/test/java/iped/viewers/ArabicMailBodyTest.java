@@ -53,6 +53,38 @@ public class ArabicMailBodyTest {
     }
 
     @Test
+    public void shapesAcrossInlineMarkupWithoutCrossingLayoutBoundaries() throws Exception {
+        assumeFalse(GraphicsEnvironment.isHeadless());
+        LocaleResolver.setLocale(Locale.ENGLISH);
+        new JFXPanel();
+        FutureTask<Void> check = new FutureTask<>(() -> {
+            WebEngine engine = new WebEngine();
+            engine.executeScript("document.body.innerHTML = '<p><span id=hit style=\"background:yellow\">مش</span>"
+                    + "<b>روع</b> <i>ل</i><em>ا</em> <span>س</span><b>َلام</b></p>"
+                    + "<p>مش<br>روع</p><p>مش</p><p>روع</p><p>مش<img>روع</p>'");
+            String original = (String) engine.executeScript("document.body.innerHTML");
+            String selection = "getSelection().selectAllChildren(document.body); getSelection().toString()";
+            String text = (String) engine.executeScript(selection);
+            engine.executeScript("window.hit = document.getElementById('hit'); window.original = hit.firstChild");
+
+            Runnable undo = ArabicMailBody.decorate(engine);
+            assertNotNull(undo);
+            assertEquals("ﻣﺸ|ﺮﻭﻉ|ﻟ|ﺎ|ﺳ|َﻼﻡ|ﻣﺶ|ﺭﻭﻉ|ﻣﺶ|ﺭﻭﻉ|ﻣﺶ|ﺭﻭﻉ",
+                    engine.executeScript("Array.from(document.querySelectorAll('.iped-ar-word'))"
+                            + ".map(e => e.dataset.form).join('|')"));
+            assertEquals(true, engine.executeScript("document.getElementById('hit') === window.hit"));
+            assertEquals("yellow", engine.executeScript("window.hit.style.backgroundColor"));
+            assertEquals(text, engine.executeScript(selection));
+            undo.run();
+            assertEquals(original, engine.executeScript("document.body.innerHTML"));
+            assertEquals(true, engine.executeScript("window.hit.firstChild === window.original"));
+            return null;
+        });
+        Platform.runLater(check);
+        check.get(15, TimeUnit.SECONDS);
+    }
+
+    @Test
     public void longMailKeepsHeaderAndBodyClearOfOverlayScrollbar() throws Exception {
         assumeFalse(GraphicsEnvironment.isHeadless());
         new JFXPanel();
