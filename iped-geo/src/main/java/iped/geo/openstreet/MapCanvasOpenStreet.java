@@ -252,7 +252,7 @@ public class MapCanvasOpenStreet extends AbstractMapCanvas {
 
     private static String leafletStyles() throws IOException {
         String styles = readResource(LEAFLET + "leaflet.css");
-        for (String name : new String[] { "layers.png", "layers-2x.png", "marker-icon.png" }) {
+        for (String name : new String[] { "layers.png", "layers-2x.png", "marker-icon.png", "marker-icon-2x.png", "marker-shadow.png" }) {
             String image = "images/" + name;
             try (var stream = MapCanvasOpenStreet.class.getResourceAsStream(LEAFLET + image)) {
                 if (stream == null) {
