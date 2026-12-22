@@ -312,7 +312,7 @@ public class EmailViewer extends HtmlLinkViewer {
             for (AttachInfo attach : attachments.values()) {
                 if (attach.name != null) {
                     if (!isPartialEmlx || (attach.tmpFile != null && attach.tmpFile.length() > 0)) {
-                        text += "<a href=\"\" onclick=\"app.open(false," + i + ")\">" + SimpleHTMLEncoder.htmlEncode(attach.name) + "</a><br>";
+                        text += "<a href=\"javascript:void(0)\" onclick=\"app.open(false," + i + ")\">" + SimpleHTMLEncoder.htmlEncode(attach.name) + "</a><br>";
                     } else {
                         String query = null;
                         // handle multiple attachments with same name
@@ -335,7 +335,7 @@ public class EmailViewer extends HtmlLinkViewer {
                             }
                         }
                         if (query != null) {
-                            text += "<a href=\"\" onclick=\"app.open(true,'" + SimpleHTMLEncoder.htmlEncode(query) + "')\">" + SimpleHTMLEncoder.htmlEncode(attach.name) + "</a><br>";
+                            text += "<a href=\"javascript:void(0)\" onclick=\"app.open(true,'" + SimpleHTMLEncoder.htmlEncode(query) + "')\">" + SimpleHTMLEncoder.htmlEncode(attach.name) + "</a><br>";
                         } else {
                             text += SimpleHTMLEncoder.htmlEncode(attach.name) + " <em>" + Messages.getString("EmailViewer.NotFound") + "</em><br>";
                         }

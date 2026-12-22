@@ -370,7 +370,7 @@ public class MsgViewer extends HtmlViewer {
                 if (attachmentList.length() > 0) {
                     attachmentList.append(separator);
                 }
-                attachmentList.append("<a href=\"\" onclick=\"app.open(" + index.index + ")\">"
+                attachmentList.append("<a href=\"javascript:void(0)\" onclick=\"app.open(" + index.index + ")\">"
                         + SimpleHTMLEncoder.htmlEncode(attachName) + "</a>");
 
                 ByteChunk byteChunk = att.getAttachData();
