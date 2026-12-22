@@ -174,13 +174,12 @@ public class SearchSnippetTest {
 
     @Test
     public void lengthNeverExceedsMaxPlusEllipsis() {
-        String[] qs = {"trafico", "w999", "*", "alpha w1500"};
+        String[] qs = { "trafico", "w999", "*", "alpha w1500" };
         String text = filler(400) + " trafico fim";
         for (String q : qs) {
-            for (int max : new int[]{1, 2, 5, 17, 100, 500}) {
+            for (int max : new int[] { 1, 2, 5, 17, 100, 500 }) {
                 String s = Search.snippetFromText(text, q, max);
-                assertTrue("max=" + max + " q=" + q + " len=" + s.length(),
-                        s.length() <= max + 4);
+                assertTrue("max=" + max + " q=" + q + " len=" + s.length(), s.length() <= max + 4);
                 assertTrue("vazio max=" + max + " q=" + q, s.trim().length() > 0);
             }
         }

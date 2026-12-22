@@ -8,18 +8,18 @@ import io.swagger.annotations.ApiModel;
 import io.swagger.annotations.ApiModelProperty;
 
 /**
- * CaseSummaryJSON is the flat (no "data" envelope) root object of
- * GET /case-summary (design 07e): an aggregated portrait of the case in a
- * single cheap request, so an LLM agent can answer "what is in this case?"
- * as its very first call.
+ * CaseSummaryJSON is the flat (no "data" envelope) root object of GET
+ * /case-summary (design 07e): an aggregated portrait of the case in a single
+ * cheap request, so an LLM agent can answer "what is in this case?" as its very
+ * first call.
  *
  * The body is index metadata only: it makes no promise about extracted text
  * availability (design 07e AC7 / P2-6). It is a coupling-free DTO (no iped.*
  * types), same convention as the other webapi/json DTOs.
  */
 @ApiModel(value = "CaseSummary")
-@JsonPropertyOrder({ "sources", "totalItems", "top", "categories", "distinctCategories",
-        "omittedCategories", "itemsOutsideTop", "period" })
+@JsonPropertyOrder({ "sources", "totalItems", "top", "categories", "distinctCategories", "omittedCategories",
+        "itemsOutsideTop", "period" })
 public class CaseSummaryJSON {
 
     private List<String> sources;
@@ -34,9 +34,8 @@ public class CaseSummaryJSON {
     public CaseSummaryJSON() {
     }
 
-    public CaseSummaryJSON(List<String> sources, long totalItems, int top,
-            List<CategoryCountJSON> categories, int distinctCategories, int omittedCategories,
-            long itemsOutsideTop, PeriodJSON period) {
+    public CaseSummaryJSON(List<String> sources, long totalItems, int top, List<CategoryCountJSON> categories,
+            int distinctCategories, int omittedCategories, long itemsOutsideTop, PeriodJSON period) {
         this.sources = sources;
         this.totalItems = totalItems;
         this.top = top;
@@ -88,9 +87,9 @@ public class CaseSummaryJSON {
     }
 
     /**
-     * One aggregated category bucket. residual marks buckets whose label
-     * starts with "other" (design 07e D5: it labels the aggregated nature of
-     * the bucket, not its size) and the synthetic uncategorized entry (D7).
+     * One aggregated category bucket. residual marks buckets whose label starts
+     * with "other" (design 07e D5: it labels the aggregated nature of the bucket,
+     * not its size) and the synthetic uncategorized entry (D7).
      */
     @ApiModel(value = "CategoryCount")
     @JsonPropertyOrder({ "category", "items", "residual" })
@@ -126,8 +125,8 @@ public class CaseSummaryJSON {
     }
 
     /**
-     * Lexicographic == chronological min/max of the canonical UTC modified
-     * values (yyyy-MM-dd'T'HH:mm:ss'Z').
+     * Lexicographic == chronological min/max of the canonical UTC modified values
+     * (yyyy-MM-dd'T'HH:mm:ss'Z').
      */
     @ApiModel(value = "Period")
     @JsonPropertyOrder({ "from", "to" })

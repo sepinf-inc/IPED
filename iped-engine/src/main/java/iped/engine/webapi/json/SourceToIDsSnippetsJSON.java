@@ -11,11 +11,11 @@ import io.swagger.annotations.ApiModelProperty;
  * SourceToIDsSnippetsJSON is the snippet-enabled variant of
  * {@link SourceToIDsPageJSON} (design 07c): the exact same paginated body
  * ("data" groups with the same ids in the same order, same "total"), where
- * every group additionally carries a "snippets" map (id as string -> plain
- * text excerpt). It is used only when the snippet query parameter is greater
- * than zero, so the unpaginated legacy body ({@link SourceToIDsJSON}) and the
- * plain paginated body ({@link SourceToIDsPageJSON}) stay byte-identical to
- * the pre-feature responses.
+ * every group additionally carries a "snippets" map (id as string -> plain text
+ * excerpt). It is used only when the snippet query parameter is greater than
+ * zero, so the unpaginated legacy body ({@link SourceToIDsJSON}) and the plain
+ * paginated body ({@link SourceToIDsPageJSON}) stay byte-identical to the
+ * pre-feature responses.
  */
 public class SourceToIDsSnippetsJSON extends SourceToIDsPageJSON {
 
@@ -24,8 +24,7 @@ public class SourceToIDsSnippetsJSON extends SourceToIDsPageJSON {
     public SourceToIDsSnippetsJSON() {
     }
 
-    public SourceToIDsSnippetsJSON(List<DocIDJSON> docs, int total,
-            Map<String, Map<String, String>> snippetsBySource) {
+    public SourceToIDsSnippetsJSON(List<DocIDJSON> docs, int total, Map<String, Map<String, String>> snippetsBySource) {
         super(docs, total);
         if (snippetsBySource != null) {
             this.snippetsBySource = snippetsBySource;

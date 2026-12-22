@@ -20,14 +20,14 @@ import org.junit.Test;
  * trimming/deduplication and the exact 400 predicate used by the endpoint
  * (requested field not contained in ALLOWED_FIELDS).
  *
- * Why reflection: parseFields, ALLOWED_FIELDS and DEFAULT_FIELDS are private
- * by design (the allowlist is an implementation detail of the resource), and
- * the public entry point selectedProperties cannot be reached in unit scope
- * without a loaded source (Sources is static state populated at server
- * startup; sourceStringToInt is null here, so the endpoint would fail before
- * exercising the allowlist). These tests therefore invoke the very same
- * private members the endpoint uses; the full HTTP behaviour (404 source
- * first, then 400 for forbidden fields) is covered by the HTTP harness.
+ * Why reflection: parseFields, ALLOWED_FIELDS and DEFAULT_FIELDS are private by
+ * design (the allowlist is an implementation detail of the resource), and the
+ * public entry point selectedProperties cannot be reached in unit scope without
+ * a loaded source (Sources is static state populated at server startup;
+ * sourceStringToInt is null here, so the endpoint would fail before exercising
+ * the allowlist). These tests therefore invoke the very same private members
+ * the endpoint uses; the full HTTP behaviour (404 source first, then 400 for
+ * forbidden fields) is covered by the HTTP harness.
  */
 public class DocsFieldsTest {
 
@@ -52,8 +52,8 @@ public class DocsFieldsTest {
 
     @Test
     public void defaultSetIsTheSixIndexConfirmedFields() throws Exception {
-        Set<String> expected = new HashSet<String>(Arrays.asList(
-                "hash", "category", "type", "ext", "contentType", "path"));
+        Set<String> expected = new HashSet<String>(
+                Arrays.asList("hash", "category", "type", "ext", "contentType", "path"));
         assertEquals(expected, defaultFields());
         // Initially the allowlist equals the default set (curated growth only).
         assertEquals(defaultFields(), allowedFields());
@@ -70,8 +70,7 @@ public class DocsFieldsTest {
 
     @Test
     public void requestedFieldsAreTrimmedDeduplicatedAndKeptInOrder() throws Exception {
-        assertEquals(new LinkedHashSet<String>(Arrays.asList("hash", "path")),
-                parseFields(" hash , path ,hash, "));
+        assertEquals(new LinkedHashSet<String>(Arrays.asList("hash", "path")), parseFields(" hash , path ,hash, "));
     }
 
     @Test
@@ -106,7 +105,7 @@ public class DocsFieldsTest {
     @Test
     public void unknownOrTypoFieldIsAlsoOutsideTheAllowlist() throws Exception {
         Set<?> allowed = allowedFields();
-        assertFalse(allowed.contains("PATH"));      // case sensitive on purpose
+        assertFalse(allowed.contains("PATH")); // case sensitive on purpose
         assertFalse(allowed.contains("fulltext"));
         assertFalse(allowed.contains("bookmark"));
     }

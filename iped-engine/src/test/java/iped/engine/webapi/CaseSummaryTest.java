@@ -25,16 +25,16 @@ import iped.engine.webapi.json.CaseSummaryJSON;
 import iped.properties.BasicProps;
 
 /**
- * Unit tests for the /case-summary contract (design 07e, feature F-5)
- * without a permanent server or case index. Scope note: the category
- * aggregation (countCategories) depends on a live Lucene IndexReader, so it
- * is covered by the HTTP smoke/harness against the reference case (parity
- * with webapi-tests/fixtures/categoria-censo.txt); this class covers the
- * pure logic: the top parameter validation and the whole body assembly
- * (ranking, tie-break, residual flag, synthetic uncategorized,
- * omittedCategories/itemsOutsideTop accounting and period nulling), plus
- * modifiedBounds against a transient in-memory index (R5-4c fix B: the
- * empty modified term must never surface as period.from).
+ * Unit tests for the /case-summary contract (design 07e, feature F-5) without a
+ * permanent server or case index. Scope note: the category aggregation
+ * (countCategories) depends on a live Lucene IndexReader, so it is covered by
+ * the HTTP smoke/harness against the reference case (parity with
+ * webapi-tests/fixtures/categoria-censo.txt); this class covers the pure logic:
+ * the top parameter validation and the whole body assembly (ranking, tie-break,
+ * residual flag, synthetic uncategorized, omittedCategories/itemsOutsideTop
+ * accounting and period nulling), plus modifiedBounds against a transient
+ * in-memory index (R5-4c fix B: the empty modified term must never surface as
+ * period.from).
  */
 public class CaseSummaryTest {
 
@@ -64,8 +64,7 @@ public class CaseSummaryTest {
 
     @Test
     public void topRejectsZeroNegativeOutOfRangeAndGarbage() {
-        for (String bad : new String[] { "0", "-3", "65", "abc", "1.5", "", "+", "12a",
-                "99999999999999999999" }) {
+        for (String bad : new String[] { "0", "-3", "65", "abc", "1.5", "", "+", "12a", "99999999999999999999" }) {
             if (bad.isEmpty()) {
                 continue; // empty means "absent" (default 10), asserted elsewhere
             }
@@ -109,10 +108,8 @@ public class CaseSummaryTest {
 
     @Test
     public void residualFlagIsLabelPrefixNotSize() {
-        CaseSummaryJSON body = CaseSummary.buildBody(Arrays.asList("S"), 100, 10,
-                counts("other files", 50L, "others chats", 20L, "other images", 15L,
-                        "other texts", 10L, "applications usage", 5L),
-                null, null);
+        CaseSummaryJSON body = CaseSummary.buildBody(Arrays.asList("S"), 100, 10, counts("other files", 50L,
+                "others chats", 20L, "other images", 15L, "other texts", 10L, "applications usage", 5L), null, null);
         for (CaseSummaryJSON.CategoryCountJSON c : body.getCategories()) {
             boolean expected = c.getCategory().startsWith("other");
             assertEquals(c.getCategory(), expected, c.isResidual());
@@ -144,8 +141,8 @@ public class CaseSummaryTest {
 
     @Test
     public void topLargerThanPresentIsNotAnError() {
-        CaseSummaryJSON body = CaseSummary.buildBody(Arrays.asList("S"), 190, 64,
-                counts("c1", 100L, "c2", 90L), null, null);
+        CaseSummaryJSON body = CaseSummary.buildBody(Arrays.asList("S"), 190, 64, counts("c1", 100L, "c2", 90L), null,
+                null);
         assertEquals(2, body.getCategories().size());
         assertEquals(0, body.getOmittedCategories());
         assertEquals(0, body.getItemsOutsideTop());
@@ -153,8 +150,8 @@ public class CaseSummaryTest {
 
     @Test
     public void uncategorizedIsSynthesizedWhenTotalExceedsSum() {
-        CaseSummaryJSON body = CaseSummary.buildBody(Arrays.asList("S"), 1000, 10,
-                counts("a", 500L, "b", 100L), null, null);
+        CaseSummaryJSON body = CaseSummary.buildBody(Arrays.asList("S"), 1000, 10, counts("a", 500L, "b", 100L), null,
+                null);
         assertEquals(3, body.getCategories().size());
         assertEquals("a", body.getCategories().get(0).getCategory());
         assertEquals(CaseSummary.UNCATEGORIZED, body.getCategories().get(1).getCategory());
@@ -167,11 +164,11 @@ public class CaseSummaryTest {
 
     @Test
     public void noUncategorizedWhenSumReachesOrExceedsTotal() {
-        CaseSummaryJSON eq = CaseSummary.buildBody(Arrays.asList("S"), 600, 10,
-                counts("a", 500L, "b", 100L), null, null);
+        CaseSummaryJSON eq = CaseSummary.buildBody(Arrays.asList("S"), 600, 10, counts("a", 500L, "b", 100L), null,
+                null);
         assertEquals(2, eq.getCategories().size());
-        CaseSummaryJSON over = CaseSummary.buildBody(Arrays.asList("S"), 500, 10,
-                counts("a", 500L, "b", 100L), null, null);
+        CaseSummaryJSON over = CaseSummary.buildBody(Arrays.asList("S"), 500, 10, counts("a", 500L, "b", 100L), null,
+                null);
         assertEquals(2, over.getCategories().size());
         assertEquals(0, over.getItemsOutsideTop());
     }
@@ -181,8 +178,8 @@ public class CaseSummaryTest {
         // tie at the cut: "b" sorts before "uncategorized", so the synthetic
         // row falls outside top=2: its items still weigh in itemsOutsideTop
         // but it never counts as an omitted taxonomy category.
-        CaseSummaryJSON body = CaseSummary.buildBody(Arrays.asList("S"), 1000, 2,
-                counts("a", 900L, "b", 50L), null, null);
+        CaseSummaryJSON body = CaseSummary.buildBody(Arrays.asList("S"), 1000, 2, counts("a", 900L, "b", 50L), null,
+                null);
         assertEquals(2, body.getCategories().size());
         assertEquals("a", body.getCategories().get(0).getCategory());
         assertEquals("b", body.getCategories().get(1).getCategory());
@@ -192,8 +189,7 @@ public class CaseSummaryTest {
 
     @Test
     public void emptyScopeMatchesEdgeCaseE3() {
-        CaseSummaryJSON body = CaseSummary.buildBody(Arrays.asList("S"), 0, 10,
-                counts(), null, null);
+        CaseSummaryJSON body = CaseSummary.buildBody(Arrays.asList("S"), 0, 10, counts(), null, null);
         assertEquals(0, body.getCategories().size());
         assertEquals(0, body.getTotalItems());
         assertEquals(0, body.getDistinctCategories());
@@ -204,14 +200,13 @@ public class CaseSummaryTest {
 
     @Test
     public void periodIsPresentOnlyWithBothBounds() {
-        CaseSummaryJSON with = CaseSummary.buildBody(Arrays.asList("S"), 10, 10,
-                counts("a", 10L), "2024-01-01T00:00:00Z", "2024-06-30T23:59:59Z");
+        CaseSummaryJSON with = CaseSummary.buildBody(Arrays.asList("S"), 10, 10, counts("a", 10L),
+                "2024-01-01T00:00:00Z", "2024-06-30T23:59:59Z");
         assertEquals("2024-01-01T00:00:00Z", with.getPeriod().getFrom());
         assertEquals("2024-06-30T23:59:59Z", with.getPeriod().getTo());
-        assertNull(CaseSummary.buildBody(Arrays.asList("S"), 10, 10, counts("a", 10L), null, null)
+        assertNull(CaseSummary.buildBody(Arrays.asList("S"), 10, 10, counts("a", 10L), null, null).getPeriod());
+        assertNull(CaseSummary.buildBody(Arrays.asList("S"), 10, 10, counts("a", 10L), null, "2024-06-30T23:59:59Z")
                 .getPeriod());
-        assertNull(CaseSummary.buildBody(Arrays.asList("S"), 10, 10, counts("a", 10L), null,
-                "2024-06-30T23:59:59Z").getPeriod());
     }
 
     @Test
@@ -244,8 +239,7 @@ public class CaseSummaryTest {
         // row is not emitted (buildBody guard): the portrait shows real
         // categories only, distinctCategories keeps counting them.
         Map<String, Long> fake = counts("a", 300000L, "b", 296800L);
-        CaseSummaryJSON body = CaseSummary.buildBody(Arrays.asList("S"), 591251L, 64,
-                fake, null, null);
+        CaseSummaryJSON body = CaseSummary.buildBody(Arrays.asList("S"), 591251L, 64, fake, null, null);
         assertEquals(2, body.getCategories().size());
         assertEquals(2, body.getDistinctCategories());
         for (CaseSummaryJSON.CategoryCountJSON c : body.getCategories()) {
@@ -256,8 +250,10 @@ public class CaseSummaryTest {
 
     // ---- R5-4c fix B: period null-safe against the empty modified term --
 
-    /** Sorted "modified" docvalues over the given terms in one throwaway
-     *  segment, then the production bounds computation. */
+    /**
+     * Sorted "modified" docvalues over the given terms in one throwaway segment,
+     * then the production bounds computation.
+     */
     private static BytesRef[] boundsOf(String... values) throws Exception {
         try (ByteBuffersDirectory dir = new ByteBuffersDirectory();
                 Analyzer analyzer = new StandardAnalyzer();
@@ -281,8 +277,7 @@ public class CaseSummaryTest {
         // D6/E9) — never an empty string, never a 500.
         assertNull(boundsOf(""));
         assertNull(boundsOf("", ""));
-        assertNull(CaseSummary.buildBody(Arrays.asList("S"), 2, 10, counts("a", 2L), null, null)
-                .getPeriod());
+        assertNull(CaseSummary.buildBody(Arrays.asList("S"), 2, 10, counts("a", 2L), null, null).getPeriod());
     }
 
     @Test

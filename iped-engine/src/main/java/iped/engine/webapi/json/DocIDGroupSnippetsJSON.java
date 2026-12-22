@@ -8,11 +8,11 @@ import io.swagger.annotations.ApiModelProperty;
 
 /**
  * DocIDGroupSnippetsJSON is a {@link DocIDGroupJSON} group extended with the
- * per-id snippet map (design 07c):
- * { "source": "A", "ids": [1, 2], "snippets": { "1": "...text excerpt..." } }
- * Keys are item ids as strings; ids without an available snippet are absent
- * from the map (never an empty or null value), so the consumer correlates
- * snippets with ids and falls back to /text for the missing ones.
+ * per-id snippet map (design 07c): { "source": "A", "ids": [1, 2], "snippets":
+ * { "1": "...text excerpt..." } } Keys are item ids as strings; ids without an
+ * available snippet are absent from the map (never an empty or null value), so
+ * the consumer correlates snippets with ids and falls back to /text for the
+ * missing ones.
  */
 public class DocIDGroupSnippetsJSON extends DocIDGroupJSON {
 

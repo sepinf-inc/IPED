@@ -24,17 +24,17 @@ import iped.engine.webapi.json.SourceToIDsPageJSON;
  *
  * <ul>
  * <li>{@link Search#parsePaginationParam} parsing rules (package-private and
- * called directly): null/blank means absent, values are trimmed, a
- * non-integer raises the IllegalArgumentException that doSearch maps to
- * HTTP 400 naming the offending parameter.</li>
+ * called directly): null/blank means absent, values are trimmed, a non-integer
+ * raises the IllegalArgumentException that doSearch maps to HTTP 400 naming the
+ * offending parameter.</li>
  * <li>Range validation (limit 1..10000, offset &gt;= 0) lives inside
- * {@link Search#doSearch()} itself, but it runs BEFORE any index access, so
- * the 400 responses for limit=0, negative/out-of-range values and malformed
- * numbers are exercised here by instantiating the JAX-RS resource directly
- * and asserting the built Response. NOTE: the sourceID field is intentionally
- * never set in these tests - with no sources loaded, Sources.sourceStringToInt
- * is null and the sourceID 404 check (Search.java:89) would NPE; that ordering
- * is covered end-to-end by the HTTP harness instead.</li>
+ * {@link Search#doSearch()} itself, but it runs BEFORE any index access, so the
+ * 400 responses for limit=0, negative/out-of-range values and malformed numbers
+ * are exercised here by instantiating the JAX-RS resource directly and
+ * asserting the built Response. NOTE: the sourceID field is intentionally never
+ * set in these tests - with no sources loaded, Sources.sourceStringToInt is
+ * null and the sourceID 404 check (Search.java:89) would NPE; that ordering is
+ * covered end-to-end by the HTTP harness instead.</li>
  * <li>{@link Search#paginate} window semantics (no reordering, empty window
  * past the end, partial page, null limit runs to the end) and preservation of
  * {@code total} in {@link SourceToIDsPageJSON} regardless of the window.</li>

@@ -18,8 +18,8 @@ import org.junit.Test;
  * configurable dateField (allowlist modified/accessed/created, default
  * modified), the quote/escape behaviour (QueryBuilder.escape) and the
  * 400-mapped IllegalArgumentException contract for malformed dates, reversed
- * ranges and dateField values outside the allowlist. No HTTP server or index
- * is needed.
+ * ranges and dateField values outside the allowlist. No HTTP server or index is
+ * needed.
  */
 public class SearchQueryBuildTest {
 
@@ -27,8 +27,7 @@ public class SearchQueryBuildTest {
 
     @Test
     public void noFiltersReturnsQueryUnchanged() {
-        assertEquals("trafico",
-                Search.buildStructuredQuery("trafico", null, null, null, null, null, null));
+        assertEquals("trafico", Search.buildStructuredQuery("trafico", null, null, null, null, null, null));
     }
 
     @Test
@@ -46,54 +45,53 @@ public class SearchQueryBuildTest {
 
     @Test
     public void singleCategoryBuildsQuotedClause() {
-        assertEquals("category:\"whatsapp\"", Search.buildStructuredQuery("",
-                Collections.singletonList("whatsapp"), null, null, null, null, null));
+        assertEquals("category:\"whatsapp\"",
+                Search.buildStructuredQuery("", Collections.singletonList("whatsapp"), null, null, null, null, null));
     }
 
     @Test
     public void repeatedCategoriesAreOrGrouped() {
-        assertEquals("(category:\"whatsapp\" OR category:\"email\")", Search.buildStructuredQuery("",
-                Arrays.asList("whatsapp", "email"), null, null, null, null, null));
+        assertEquals("(category:\"whatsapp\" OR category:\"email\")",
+                Search.buildStructuredQuery("", Arrays.asList("whatsapp", "email"), null, null, null, null, null));
     }
 
     @Test
     public void categoryValuesAreTrimmed() {
-        assertEquals("category:\"whatsapp\"", Search.buildStructuredQuery("",
-                Collections.singletonList("  whatsapp  "), null, null, null, null, null));
+        assertEquals("category:\"whatsapp\"", Search.buildStructuredQuery("", Collections.singletonList("  whatsapp  "),
+                null, null, null, null, null));
     }
 
     @Test
     public void blankCategoryValuesAreIgnoredLeavingQueryAlone() {
-        assertEquals("q1", Search.buildStructuredQuery("q1", Arrays.asList("", "   "),
-                null, null, null, null, null));
+        assertEquals("q1", Search.buildStructuredQuery("q1", Arrays.asList("", "   "), null, null, null, null, null));
     }
 
     // ---- contentType (exact value; '/' inside the value gets escaped) ----
 
     @Test
     public void contentTypeClauseEscapesSlash() {
-        assertEquals("contentType:\"image\\/jpeg\"", Search.buildStructuredQuery("", null,
-                Collections.singletonList("image/jpeg"), null, null, null, null));
+        assertEquals("contentType:\"image\\/jpeg\"",
+                Search.buildStructuredQuery("", null, Collections.singletonList("image/jpeg"), null, null, null, null));
     }
 
     // ---- type (R5-2, replaces ext): leading dot optional, repeatable with OR ----
 
     @Test
     public void typeStripsLeadingDot() {
-        assertEquals("type:\"jpg\"", Search.buildStructuredQuery("", null, null,
-                Collections.singletonList(".jpg"), null, null, null));
+        assertEquals("type:\"jpg\"",
+                Search.buildStructuredQuery("", null, null, Collections.singletonList(".jpg"), null, null, null));
     }
 
     @Test
     public void typeWithoutDotIsEquivalent() {
-        assertEquals("type:\"jpg\"", Search.buildStructuredQuery("", null, null,
-                Collections.singletonList("jpg"), null, null, null));
+        assertEquals("type:\"jpg\"",
+                Search.buildStructuredQuery("", null, null, Collections.singletonList("jpg"), null, null, null));
     }
 
     @Test
     public void repeatedTypesAreOrGrouped() {
-        assertEquals("(type:\"jpg\" OR type:\"hot\")", Search.buildStructuredQuery("", null, null,
-                Arrays.asList(".jpg", "hot"), null, null, null));
+        assertEquals("(type:\"jpg\" OR type:\"hot\")",
+                Search.buildStructuredQuery("", null, null, Arrays.asList(".jpg", "hot"), null, null, null));
     }
 
     // ---- dateFrom/dateTo on the default 'modified' field ----
@@ -158,7 +156,8 @@ public class SearchQueryBuildTest {
         }
     }
 
-    // ---- dateField (R5-2): configurable field, fixed allowlist, default modified ----
+    // ---- dateField (R5-2): configurable field, fixed allowlist, default modified
+    // ----
 
     @Test
     public void dateFieldAccessedBuildsRangeOnAccessed() {
@@ -231,14 +230,14 @@ public class SearchQueryBuildTest {
     @Test
     public void doubleQuoteInsideFilterValueIsEscaped() {
         // QueryParserUtil.escape prefixes the quote with a backslash
-        assertEquals("category:\"a\\\"b\"", Search.buildStructuredQuery("",
-                Collections.singletonList("a\"b"), null, null, null, null, null));
+        assertEquals("category:\"a\\\"b\"",
+                Search.buildStructuredQuery("", Collections.singletonList("a\"b"), null, null, null, null, null));
     }
 
     @Test
     public void backslashInsideFilterValueIsEscaped() {
-        assertEquals("category:\"a\\\\b\"", Search.buildStructuredQuery("",
-                Collections.singletonList("a\\b"), null, null, null, null, null));
+        assertEquals("category:\"a\\\\b\"",
+                Search.buildStructuredQuery("", Collections.singletonList("a\\b"), null, null, null, null, null));
     }
 
     @Test
@@ -248,28 +247,28 @@ public class SearchQueryBuildTest {
                 Collections.singletonList("a\u201C\u201D\u201E\uFF02z"), null, null, null, null, null));
     }
 
-    // ---- full composition order: ( q ) AND category AND contentType AND type AND date ----
+    // ---- full composition order: ( q ) AND category AND contentType AND type AND
+    // date ----
 
     @Test
     public void allFiltersComposeInDocumentedOrder() {
-        assertEquals("( a ) AND category:\"w\" AND contentType:\"t\" AND type:\"e\""
-                + " AND modified:[2020-01-01T00:00:00Z TO *]",
-                Search.buildStructuredQuery("a", Collections.singletonList("w"),
-                        Collections.singletonList("t"), Collections.singletonList(".e"),
-                        null, "2020-01-01", null));
+        assertEquals(
+                "( a ) AND category:\"w\" AND contentType:\"t\" AND type:\"e\""
+                        + " AND modified:[2020-01-01T00:00:00Z TO *]",
+                Search.buildStructuredQuery("a", Collections.singletonList("w"), Collections.singletonList("t"),
+                        Collections.singletonList(".e"), null, "2020-01-01", null));
     }
 
     @Test
     public void compositionUsesSelectedDateField() {
         assertEquals("( a ) AND contentType:\"t\" AND accessed:[2020-01-01T00:00:00Z TO 2020-12-31T23:59:59Z]",
-                Search.buildStructuredQuery("a", null,
-                        Collections.singletonList("t"), null,
-                        "accessed", "2020-01-01", "2020-12-31"));
+                Search.buildStructuredQuery("a", null, Collections.singletonList("t"), null, "accessed", "2020-01-01",
+                        "2020-12-31"));
     }
 
     @Test
     public void blankQueryIsNotWrappedWhenFiltersExist() {
-        assertEquals("category:\"w\"", Search.buildStructuredQuery("   ",
-                Collections.singletonList("w"), null, null, null, null, null));
+        assertEquals("category:\"w\"",
+                Search.buildStructuredQuery("   ", Collections.singletonList("w"), null, null, null, null, null));
     }
 }

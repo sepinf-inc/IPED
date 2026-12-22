@@ -48,17 +48,12 @@ public class Text {
     static final long NO_MAX_CHARS = -1L;
 
     @ApiOperation(value = "Get document's content converted as text")
-    @ApiResponses({
-        @ApiResponse(code = 400, message = "invalid offset or maxChars parameter")
-    })
+    @ApiResponses({ @ApiResponse(code = 400, message = "invalid offset or maxChars parameter") })
     @GET
     @Produces(MediaType.TEXT_PLAIN + "; charset=UTF-8")
     public static StreamingOutput content(@PathParam("sourceID") String sourceID, @PathParam("id") int id,
-            @DefaultValue("0")
-            @ApiParam(value = "Number of leading characters (Unicode code points) of the extracted text to skip. 0 or greater; omit defaults to 0. An offset at or beyond the text length returns an empty 200 body. 400 if invalid.")
-            @QueryParam("offset") String offsetParam,
-            @ApiParam(value = "Maximum number of characters (Unicode code points) to return, 1 or greater. Omit for no limit (0 is rejected, not treated as absent). This is a text window, not an HTTP Range: status stays 200 and no Content-Range header is sent. 400 if invalid.")
-            @QueryParam("maxChars") String maxCharsParam)
+            @DefaultValue("0") @ApiParam(value = "Number of leading characters (Unicode code points) of the extracted text to skip. 0 or greater; omit defaults to 0. An offset at or beyond the text length returns an empty 200 body. 400 if invalid.") @QueryParam("offset") String offsetParam,
+            @ApiParam(value = "Maximum number of characters (Unicode code points) to return, 1 or greater. Omit for no limit (0 is rejected, not treated as absent). This is a text window, not an HTTP Range: status stays 200 and no Content-Range header is sent. 400 if invalid.") @QueryParam("maxChars") String maxCharsParam)
             throws Exception {
 
         IIPEDSource source = Sources.getSource(sourceID);
@@ -126,10 +121,9 @@ public class Text {
                         // range (design 07d): slice por codepoints sobre os
                         // bytes UTF-8 produzidos; D7: o texto continua lido
                         // por inteiro, apenas a saida e' janelada.
-                        CodePointRangeStream range = ranged
-                                ? new CodePointRangeStream(os, offset, maxChars) : null;
-                        OutputStreamWriter writer = new OutputStreamWriter(
-                                range != null ? range : os, StandardCharsets.UTF_8);
+                        CodePointRangeStream range = ranged ? new CodePointRangeStream(os, offset, maxChars) : null;
+                        OutputStreamWriter writer = new OutputStreamWriter(range != null ? range : os,
+                                StandardCharsets.UTF_8);
                         writer.write(prefix, 0, prefixLength);
                         char[] cbuf = new char[8192];
                         int len;
@@ -161,8 +155,7 @@ public class Text {
                 // range (design 07d): mesmo filtro de codepoints do caminho
                 // streaming sobre a saida do parse (D3); o parse em si nao
                 // muda e consome o documento inteiro (D7).
-                CodePointRangeStream range = ranged
-                        ? new CodePointRangeStream(arg0, offset, maxChars) : null;
+                CodePointRangeStream range = ranged ? new CodePointRangeStream(arg0, offset, maxChars) : null;
                 ContentHandler handler = new ToTextContentHandler(range != null ? range : arg0, "UTF-8");
                 try (TikaInputStream is = item.getTikaStream()) {
                     parser.parse(is, handler, metadata, context);
@@ -177,16 +170,16 @@ public class Text {
     }
 
     /**
-     * Parses the {@code offset} query parameter (design 07d): decimal digits
-     * only ({@code ^[0-9]+$}), value &ge; 0. Absent (null, via
-     * {@code @DefaultValue("0")}) means 0; an empty string (a bare
-     * {@code ?offset=} delivers {@code ""} to Jersey, not the default), a
-     * sign, a decimal point, scientific notation or a value that does not fit
-     * in a {@code long} are malformed and rejected.
+     * Parses the {@code offset} query parameter (design 07d): decimal digits only
+     * ({@code ^[0-9]+$}), value &ge; 0. Absent (null, via
+     * {@code @DefaultValue("0")}) means 0; an empty string (a bare {@code ?offset=}
+     * delivers {@code ""} to Jersey, not the default), a sign, a decimal point,
+     * scientific notation or a value that does not fit in a {@code long} are
+     * malformed and rejected.
      *
-     * @throws IllegalArgumentException with a message naming the parameter
-     *                                  (mapped to 400 text/plain by
-     *                                  {@link #content})
+     * @throws IllegalArgumentException
+     *             with a message naming the parameter (mapped to 400 text/plain by
+     *             {@link #content})
      */
     static long parseOffsetParam(String value) {
         if (value == null) {
@@ -197,15 +190,14 @@ public class Text {
 
     /**
      * Parses the {@code maxChars} query parameter (design 07d): decimal digits
-     * only, value &ge; 1. Absent (null) means no limit
-     * ({@link #NO_MAX_CHARS}); {@code 0} is a client bug (absence already
-     * expresses "no limit", precedent 07a {@code limit=0} &rarr; 400) and is
-     * rejected, as is any other malformed value (see
-     * {@link #parseOffsetParam(String)} for the accepted syntax).
+     * only, value &ge; 1. Absent (null) means no limit ({@link #NO_MAX_CHARS});
+     * {@code 0} is a client bug (absence already expresses "no limit", precedent
+     * 07a {@code limit=0} &rarr; 400) and is rejected, as is any other malformed
+     * value (see {@link #parseOffsetParam(String)} for the accepted syntax).
      *
-     * @throws IllegalArgumentException with a message naming the parameter
-     *                                  (mapped to 400 text/plain by
-     *                                  {@link #content})
+     * @throws IllegalArgumentException
+     *             with a message naming the parameter (mapped to 400 text/plain by
+     *             {@link #content})
      */
     static long parseMaxCharsParam(String value) {
         if (value == null) {
@@ -215,8 +207,8 @@ public class Text {
     }
 
     private static long parseUnsignedLong(String value, String name, long minimum) {
-        String message = "invalid " + name + " value '" + value + "' (expected "
-                + minimum + " or greater, digits only)";
+        String message = "invalid " + name + " value '" + value + "' (expected " + minimum
+                + " or greater, digits only)";
         if (!value.matches("[0-9]+")) {
             throw new IllegalArgumentException(message);
         }
@@ -233,25 +225,22 @@ public class Text {
     }
 
     private static WebApplicationException badRequest(String message) {
-        return new WebApplicationException(Response.status(Response.Status.BAD_REQUEST)
-                .type(MediaType.TEXT_PLAIN)
-                .entity(message)
-                .build());
+        return new WebApplicationException(
+                Response.status(Response.Status.BAD_REQUEST).type(MediaType.TEXT_PLAIN).entity(message).build());
     }
 
     /**
      * Reads the item plain text through the SAME acquisition path used by
-     * {@link #content(String, int, String, String)} (P0-1/R4-2): getTextReader() when
-     * available, falling back to the on-demand Tika parse otherwise. Reading
-     * stops as soon as capChars characters are produced (design 07c
-     * SCAN_CAP budget), so snippet requests never materialize huge documents
-     * in memory. Returns the raw (not whitespace-normalized) text, possibly
-     * empty. A fallback parse that produced no characters at all throws to
-     * the caller, which must treat the item as "no snippet" (design 07c edge
-     * case 5: /search never answers 500); a parse that produced characters
-     * and then threw (e.g. StandardParser's metadata post-processing in a
-     * broken-OCR environment) delivers what it produced, exactly as /text
-     * does with bytes already streamed to the response.
+     * {@link #content(String, int, String, String)} (P0-1/R4-2): getTextReader()
+     * when available, falling back to the on-demand Tika parse otherwise. Reading
+     * stops as soon as capChars characters are produced (design 07c SCAN_CAP
+     * budget), so snippet requests never materialize huge documents in memory.
+     * Returns the raw (not whitespace-normalized) text, possibly empty. A fallback
+     * parse that produced no characters at all throws to the caller, which must
+     * treat the item as "no snippet" (design 07c edge case 5: /search never answers
+     * 500); a parse that produced characters and then threw (e.g. StandardParser's
+     * metadata post-processing in a broken-OCR environment) delivers what it
+     * produced, exactly as /text does with bytes already streamed to the response.
      */
     static String readPlainText(IItem item, IIPEDSource source, int capChars) throws Exception {
         StringBuilder text = new StringBuilder(Math.min(capChars, 16384));
@@ -355,26 +344,29 @@ public class Text {
 
     /**
      * OutputStream filter that emits the half-open code point window
-     * {@code [offset, offset + maxChars)} of the UTF-8 bytes written through
-     * it (design 07d, F-4; {@code maxChars < 0} means no limit).
+     * {@code [offset, offset + maxChars)} of the UTF-8 bytes written through it
+     * (design 07d, F-4; {@code maxChars < 0} means no limit).
      *
-     * <p>Code points are counted at UTF-8 sequence boundaries: a byte is a
-     * continuation byte when {@code (b & 0xC0) == 0x80}, every other byte
-     * starts a new sequence. The bytes of the sequence currently being
-     * received are held back in a minimum-size buffer (at most 3 bytes
-     * straddling a write boundary, risk R1) and only ever written to the
-     * underlying stream once the sequence is complete, so a cut between two
-     * code points can never split a multi-byte sequence, an astral code point
-     * (surrogate pair, e.g. emoji) or emit invalid UTF-8. After the window
-     * ends the filter just DISCARDS the remaining input until the producer
-     * finishes (D3/D7: no early exception, no early close, the underlying
-     * text keeps being produced in full). The {@code offset + maxChars} end
-     * of the window is computed with saturating arithmetic (edge case 6).</p>
+     * <p>
+     * Code points are counted at UTF-8 sequence boundaries: a byte is a
+     * continuation byte when {@code (b & 0xC0) == 0x80}, every other byte starts a
+     * new sequence. The bytes of the sequence currently being received are held
+     * back in a minimum-size buffer (at most 3 bytes straddling a write boundary,
+     * risk R1) and only ever written to the underlying stream once the sequence is
+     * complete, so a cut between two code points can never split a multi-byte
+     * sequence, an astral code point (surrogate pair, e.g. emoji) or emit invalid
+     * UTF-8. After the window ends the filter just DISCARDS the remaining input
+     * until the producer finishes (D3/D7: no early exception, no early close, the
+     * underlying text keeps being produced in full). The {@code offset + maxChars}
+     * end of the window is computed with saturating arithmetic (edge case 6).
+     * </p>
      *
-     * <p>{@link #finish()} must be called once when the producer is done, so
-     * the final held-back code point (which no following lead byte ever
-     * completes) reaches the output. {@link #close()} implies
-     * {@link #finish()} and closes the underlying stream.</p>
+     * <p>
+     * {@link #finish()} must be called once when the producer is done, so the final
+     * held-back code point (which no following lead byte ever completes) reaches
+     * the output. {@link #close()} implies {@link #finish()} and closes the
+     * underlying stream.
+     * </p>
      */
     static class CodePointRangeStream extends FilterOutputStream {
 

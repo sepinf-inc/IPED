@@ -15,8 +15,8 @@ import org.junit.Test;
  * PHASE R5-4b unit tests for the design 07d text-range helpers (F-4): the
  * streaming code point slicer {@link Text.CodePointRangeStream} and the query
  * parameter validation {@link Text#parseOffsetParam(String)} /
- * {@link Text#parseMaxCharsParam(String)}. No server or index is required
- * (same offline pattern as SearchSnippetTest).
+ * {@link Text#parseMaxCharsParam(String)}. No server or index is required (same
+ * offline pattern as SearchSnippetTest).
  */
 public class TextRangeTest {
 
@@ -49,8 +49,7 @@ public class TextRangeTest {
         int[] cps = text.codePoints().toArray();
         long start = Math.min(offset, cps.length);
         long end = maxChars < 0 ? cps.length
-                : (offset > Long.MAX_VALUE - maxChars ? cps.length
-                        : Math.min((long) cps.length, offset + maxChars));
+                : (offset > Long.MAX_VALUE - maxChars ? cps.length : Math.min((long) cps.length, offset + maxChars));
         StringBuilder sb = new StringBuilder();
         for (long i = start; i < end; i++) {
             sb.appendCodePoint(cps[(int) i]);
@@ -167,8 +166,7 @@ public class TextRangeTest {
                 Text.parseOffsetParam(bad);
                 fail("offset should reject '" + bad + "'");
             } catch (IllegalArgumentException e) {
-                assertTrue("message must name the parameter: " + e.getMessage(),
-                        e.getMessage().contains("offset"));
+                assertTrue("message must name the parameter: " + e.getMessage(), e.getMessage().contains("offset"));
             }
         }
     }
@@ -190,8 +188,7 @@ public class TextRangeTest {
                 Text.parseMaxCharsParam(bad);
                 fail("maxChars should reject '" + bad + "'");
             } catch (IllegalArgumentException e) {
-                assertTrue("message must name the parameter: " + e.getMessage(),
-                        e.getMessage().contains("maxChars"));
+                assertTrue("message must name the parameter: " + e.getMessage(), e.getMessage().contains("maxChars"));
             }
         }
     }

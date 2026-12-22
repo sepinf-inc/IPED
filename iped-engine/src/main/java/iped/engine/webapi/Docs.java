@@ -41,9 +41,8 @@ public class Docs {
     // allowlist, initially equal to DEFAULT_FIELDS; it grows only by explicit
     // review. Field names confirmed against the real index at runtime:
     // hash, category, type, ext, contentType, path.
-    private static final Set<String> DEFAULT_FIELDS = Collections
-            .unmodifiableSet(new HashSet<String>(Arrays.asList(
-                    "hash", "category", "type", "ext", "contentType", "path")));
+    private static final Set<String> DEFAULT_FIELDS = Collections.unmodifiableSet(
+            new HashSet<String>(Arrays.asList("hash", "category", "type", "ext", "contentType", "path")));
     private static final Set<String> ALLOWED_FIELDS = DEFAULT_FIELDS;
 
     @ApiOperation(value = "Get document's properties")
@@ -115,21 +114,19 @@ public class Docs {
     }
 
     @ApiOperation(value = "Get selected properties of a document (allowlisted fields only)")
-    @ApiResponses({
-        @ApiResponse(code = 400, message = "unknown or not permitted field"),
-        @ApiResponse(code = 404, message = "source or document not found") })
+    @ApiResponses({ @ApiResponse(code = 400, message = "unknown or not permitted field"),
+            @ApiResponse(code = 404, message = "source or document not found") })
     @GET
     @Path("{id}/properties")
     @Produces(MediaType.APPLICATION_JSON)
     public Response selectedProperties(@PathParam("sourceID") String sourceID, @PathParam("id") int id,
-            @ApiParam(value = "Comma-separated fields to return. Valid fields: hash, category, type, ext, contentType, path. Omit or leave empty for the default set.")
-            @QueryParam("fields") String fields) throws IOException {
+            @ApiParam(value = "Comma-separated fields to return. Valid fields: hash, category, type, ext, contentType, path. Omit or leave empty for the default set.") @QueryParam("fields") String fields)
+            throws IOException {
 
         // 1. sourceID existence first (avoids NPE/500 of Sources.getSource,
-        //    Sources.java:85-88); same check pattern as Search.java (P0-2).
+        // Sources.java:85-88); same check pattern as Search.java (P0-2).
         if (!Sources.sourceStringToInt.containsKey(sourceID)) {
-            return Response.status(Response.Status.NOT_FOUND)
-                    .type(MediaType.TEXT_PLAIN)
+            return Response.status(Response.Status.NOT_FOUND).type(MediaType.TEXT_PLAIN)
                     .entity("source not found: " + sourceID).build();
         }
 
@@ -137,16 +134,15 @@ public class Docs {
         Set<String> requested = parseFields(fields);
         for (String field : requested) {
             if (!ALLOWED_FIELDS.contains(field)) {
-                return Response.status(Response.Status.BAD_REQUEST)
-                        .type(MediaType.TEXT_PLAIN)
-                        .entity("unknown or not permitted field: " + field
-                                + " (valid: " + ALLOWED_FIELDS + ")").build();
+                return Response.status(Response.Status.BAD_REQUEST).type(MediaType.TEXT_PLAIN)
+                        .entity("unknown or not permitted field: " + field + " (valid: " + ALLOWED_FIELDS + ")")
+                        .build();
             }
         }
 
         // 3. document lookup; out-of-range id -> 404 (docs[id] throws
-        //    ArrayIndexOutOfBoundsException, a subclass of
-        //    IndexOutOfBoundsException - IPEDSource.java:777-779).
+        // ArrayIndexOutOfBoundsException, a subclass of
+        // IndexOutOfBoundsException - IPEDSource.java:777-779).
         IIPEDSource source = Sources.getSource(sourceID);
         int luceneID;
         Document doc;
@@ -154,13 +150,12 @@ public class Docs {
             luceneID = source.getLuceneId(id);
             doc = source.storedFields().document(luceneID);
         } catch (IndexOutOfBoundsException e) {
-            return Response.status(Response.Status.NOT_FOUND)
-                    .type(MediaType.TEXT_PLAIN)
+            return Response.status(Response.Status.NOT_FOUND).type(MediaType.TEXT_PLAIN)
                     .entity("document not found: " + id).build();
         }
 
         // 4. reuse existing DTO; only 'properties' is filtered. Allowed but
-        //    absent fields are omitted (200).
+        // absent fields are omitted (200).
         Map<String, String[]> properties = new HashMap<String, String[]>();
         for (String field : requested) {
             String[] values = doc.getValues(field);

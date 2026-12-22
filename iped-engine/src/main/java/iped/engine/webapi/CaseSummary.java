@@ -40,8 +40,8 @@ import iped.properties.BasicProps;
 /**
  * CaseSummary answers "what is in this case?" in ONE request (design 07e,
  * backlog F-5): per-category item counts ranked by count, totals and the
- * min/max of the modified field. It is intended as the very first call an
- * LLM agent makes against the API.
+ * min/max of the modified field. It is intended as the very first call an LLM
+ * agent makes against the API.
  *
  * Mechanism (design 07e D1, implementation-time findings):
  *
@@ -51,19 +51,18 @@ import iped.properties.BasicProps;
  * whole category values. docFreq of a word is not a category count.
  *
  * - M1 count-only (design D1/V2) was chosen: IPEDSearcher has no count-only
- * path (search() materializes every id, CB1), but the per-source shared
- * Lucene IndexSearcher (IPEDSource.getSearcher(), the very same searcher
- * /search uses) exposes count(Query), which counts without materializing
- * any id list.
+ * path (search() materializes every id, CB1), but the per-source shared Lucene
+ * IndexSearcher (IPEDSource.getSearcher(), the very same searcher /search uses)
+ * exposes count(Query), which counts without materializing any id list.
  *
  * - For each taxonomy leaf category the endpoint builds the EXACT same query
  * /search does for the structured filter (Search.addTermClause string,
- * QueryBuilder.getQuery, QueryBuilder.rewriteQuery and the non-tree
- * exclusion of IPEDSearcher.searchAll) and only counts it. Parity with
- * /search counts is therefore by construction, and cost stays proportional
- * to the taxonomy size (51 cheap count queries), not to materialization.
- * R2 (docFreq vs deletes) is moot in this mechanism: count() sees the same
- * live (delete-aware) reader /search uses.
+ * QueryBuilder.getQuery, QueryBuilder.rewriteQuery and the non-tree exclusion
+ * of IPEDSearcher.searchAll) and only counts it. Parity with /search counts is
+ * therefore by construction, and cost stays proportional to the taxonomy size
+ * (51 cheap count queries), not to materialization. R2 (docFreq vs deletes) is
+ * moot in this mechanism: count() sees the same live (delete-aware) reader
+ * /search uses.
  *
  * The body is index metadata only; it never promises extracted text (P2-6).
  */
@@ -72,39 +71,33 @@ import iped.properties.BasicProps;
 public class CaseSummary {
 
     /**
-     * Default number of categories returned (design 07e D2: 10 rows cover
-     * ~92% of the reference case).
+     * Default number of categories returned (design 07e D2: 10 rows cover ~92% of
+     * the reference case).
      */
     static final int DEFAULT_TOP = 10;
 
     /**
-     * Upper bound accepted for the top parameter: current taxonomy size (51)
-     * plus headroom for taxonomy growth (design 07e contract). Greater
-     * values are rejected with 400, never silently clamped.
+     * Upper bound accepted for the top parameter: current taxonomy size (51) plus
+     * headroom for taxonomy growth (design 07e contract). Greater values are
+     * rejected with 400, never silently clamped.
      */
     static final int MAX_TOP = 64;
 
     /**
-     * Synthetic bucket for documents in scope whose category is absent or
-     * outside the taxonomy leaves counted (design 07e D7).
+     * Synthetic bucket for documents in scope whose category is absent or outside
+     * the taxonomy leaves counted (design 07e D7).
      */
     static final String UNCATEGORIZED = "uncategorized";
 
     @GET
     @Produces(MediaType.APPLICATION_JSON)
-    @ApiOperation(value = "Aggregated case portrait in one request: item counts per category (top-N by count, descending), totals and modified-date period",
-            notes = "Cost is proportional to the taxonomy size, never to a full item listing. categories omits empty buckets (census rule); residual marks buckets whose name starts with 'other' plus the synthetic uncategorized entry. The body is index metadata only and makes no promise about extracted text availability.")
-    @ApiResponses({
-        @ApiResponse(code = 400, message = "invalid top parameter (expected 1..64)"),
-        @ApiResponse(code = 404, message = "sourceID does not exist")
-    })
+    @ApiOperation(value = "Aggregated case portrait in one request: item counts per category (top-N by count, descending), totals and modified-date period", notes = "Cost is proportional to the taxonomy size, never to a full item listing. categories omits empty buckets (census rule); residual marks buckets whose name starts with 'other' plus the synthetic uncategorized entry. The body is index metadata only and makes no promise about extracted text availability.")
+    @ApiResponses({ @ApiResponse(code = 400, message = "invalid top parameter (expected 1..64)"),
+            @ApiResponse(code = 404, message = "sourceID does not exist") })
     public Response summary(
-            @ApiParam(value = "Restrict the summary to this source (case). Omit or empty to summarize ALL loaded sources (sources listed lexicographically). 404 if source does not exist.")
-            @DefaultValue("")
-            @QueryParam("sourceID") String sourceID,
-            @ApiParam(value = "Number of top categories (by item count, descending) to return, 1 to 64. Omit or empty for the default 10. 400 if invalid.")
-            @DefaultValue("")
-            @QueryParam("top") String top) throws Exception {
+            @ApiParam(value = "Restrict the summary to this source (case). Omit or empty to summarize ALL loaded sources (sources listed lexicographically). 404 if source does not exist.") @DefaultValue("") @QueryParam("sourceID") String sourceID,
+            @ApiParam(value = "Number of top categories (by item count, descending) to return, 1 to 64. Omit or empty for the default 10. 400 if invalid.") @DefaultValue("") @QueryParam("top") String top)
+            throws Exception {
         // Design 07e D11: 404 (source) is validated BEFORE 400 (top), same
         // order as /search (P0-2/CB2), and both before touching the index.
         List<String> names = new ArrayList<>();
@@ -136,9 +129,8 @@ public class CaseSummary {
         try {
             topN = parseTopParam(top);
         } catch (IllegalArgumentException e) {
-            return Response.status(Response.Status.BAD_REQUEST)
-                    .type(MediaType.TEXT_PLAIN)
-                    .entity(e.getMessage()).build();
+            return Response.status(Response.Status.BAD_REQUEST).type(MediaType.TEXT_PLAIN).entity(e.getMessage())
+                    .build();
         }
         List<String> candidates = Sources.multiSource.getLeafCategories();
         if (candidates == null) {
@@ -168,11 +160,10 @@ public class CaseSummary {
     }
 
     /**
-     * Validates the raw top parameter: omitted/empty gives the explicit
-     * default 10; anything else must parse as int in [1..MAX_TOP]. Invalid
-     * values throw IllegalArgumentException carrying the exact 400 message
-     * (design 07e E5; discipline 07a/07c: malformed parameter is a contract
-     * error, never absorbed).
+     * Validates the raw top parameter: omitted/empty gives the explicit default 10;
+     * anything else must parse as int in [1..MAX_TOP]. Invalid values throw
+     * IllegalArgumentException carrying the exact 400 message (design 07e E5;
+     * discipline 07a/07c: malformed parameter is a contract error, never absorbed).
      */
     static int parseTopParam(String top) {
         if (top == null || top.trim().isEmpty()) {
@@ -196,14 +187,14 @@ public class CaseSummary {
     }
 
     /**
-     * Number of real items in one source (design 07e D7, R5-4c fix A): the
-     * same canonical base /search uses for an empty query —
+     * Number of real items in one source (design 07e D7, R5-4c fix A): the same
+     * canonical base /search uses for an empty query —
      * QueryBuilder.getMatchAllItemsQuery() plus the non-tree exclusion of
      * IPEDSearcher.searchAll (IPEDSearcher.java:148-155) — counted with
-     * IndexSearcher.count(Query), the same count-only mechanism already used
-     * for every category bucket. NOT maxDoc: index documents include tree
-     * nodes and other structural documents, which are not items (R5-4c
-     * probe: maxDoc=1.183.262 vs 591.251 real items in the reference case).
+     * IndexSearcher.count(Query), the same count-only mechanism already used for
+     * every category bucket. NOT maxDoc: index documents include tree nodes and
+     * other structural documents, which are not items (R5-4c probe:
+     * maxDoc=1.183.262 vs 591.251 real items in the reference case).
      */
     static long countItems(IPEDSource src) throws Exception {
         BooleanQuery.Builder scoped = new BooleanQuery.Builder();
@@ -213,17 +204,15 @@ public class CaseSummary {
     }
 
     /**
-     * Counts every candidate category in one source without materializing
-     * ids. The query for category X is the same string the /search
-     * structured filter builds (Search.addTermClause:
-     * {@code category:"<escaped>"}), parsed by the same QueryBuilder, passed
-     * through the same rewriteQuery and wrapped in the same non-tree
-     * exclusion IPEDSearcher.searchAll applies, then counted with
-     * IndexSearcher.count(Query): no id list, no scoring. Categories with
-     * count 0 are omitted structurally (design 07e D3, census rule).
+     * Counts every candidate category in one source without materializing ids. The
+     * query for category X is the same string the /search structured filter builds
+     * (Search.addTermClause: {@code category:"<escaped>"}), parsed by the same
+     * QueryBuilder, passed through the same rewriteQuery and wrapped in the same
+     * non-tree exclusion IPEDSearcher.searchAll applies, then counted with
+     * IndexSearcher.count(Query): no id list, no scoring. Categories with count 0
+     * are omitted structurally (design 07e D3, census rule).
      */
-    static void countCategories(IPEDSource src, List<String> candidates,
-            Map<String, Long> counts) throws Exception {
+    static void countCategories(IPEDSource src, List<String> candidates, Map<String, Long> counts) throws Exception {
         QueryBuilder parser = new QueryBuilder(src);
         QueryBuilder rewriter = new QueryBuilder(src, true);
         IndexSearcher searcher = src.getSearcher();
@@ -245,14 +234,13 @@ public class CaseSummary {
 
     /**
      * Cheap min/max of the modified field (design 07e D6/V4): per-segment
-     * SortedDocValues boundaries (first/last non-empty ordinal — the empty
-     * term of documents without a date is skipped, R5-4c fix B);
-     * ordinals of a SortedDocValues field are assigned in lexicographic
-     * order and the canonical yyyy-MM-dd'T'HH:mm:ss'Z' format is
-     * lexicographically sortable, so this is chronological min/max with no
-     * item scan. Returns null (period degrades to null, request stays 200)
-     * on ANY problem reading the field (E9: never a 500 because of one
-     * field).
+     * SortedDocValues boundaries (first/last non-empty ordinal — the empty term of
+     * documents without a date is skipped, R5-4c fix B); ordinals of a
+     * SortedDocValues field are assigned in lexicographic order and the canonical
+     * yyyy-MM-dd'T'HH:mm:ss'Z' format is lexicographically sortable, so this is
+     * chronological min/max with no item scan. Returns null (period degrades to
+     * null, request stays 200) on ANY problem reading the field (E9: never a 500
+     * because of one field).
      */
     static BytesRef[] modifiedBounds(IndexReader reader) {
         BytesRef min = null;
@@ -303,15 +291,15 @@ public class CaseSummary {
     }
 
     /**
-     * Pure body assembly, unit-testable without an index: ranks categories
-     * by count desc (ties by name asc, design 07e D2/AC8), adds the
-     * synthetic uncategorized bucket when totalItems exceeds the category
-     * sum (D7), cuts to top-N and makes the cut auditable through
-     * omittedCategories/itemsOutsideTop. distinctCategories/omittedCategories
-     * account only for real categories (uncategorized is a synthetic row).
+     * Pure body assembly, unit-testable without an index: ranks categories by count
+     * desc (ties by name asc, design 07e D2/AC8), adds the synthetic uncategorized
+     * bucket when totalItems exceeds the category sum (D7), cuts to top-N and makes
+     * the cut auditable through omittedCategories/itemsOutsideTop.
+     * distinctCategories/omittedCategories account only for real categories
+     * (uncategorized is a synthetic row).
      */
-    static CaseSummaryJSON buildBody(List<String> sources, long totalItems, int top,
-            Map<String, Long> counts, String from, String to) {
+    static CaseSummaryJSON buildBody(List<String> sources, long totalItems, int top, Map<String, Long> counts,
+            String from, String to) {
         List<CaseSummaryJSON.CategoryCountJSON> entries = new ArrayList<>();
         long sum = 0;
         for (Map.Entry<String, Long> e : counts.entrySet()) {
@@ -320,8 +308,8 @@ public class CaseSummary {
                 continue;
             }
             // D5: residual marks aggregated buckets by label prefix.
-            entries.add(new CaseSummaryJSON.CategoryCountJSON(e.getKey(), e.getValue(),
-                    e.getKey().startsWith("other")));
+            entries.add(
+                    new CaseSummaryJSON.CategoryCountJSON(e.getKey(), e.getValue(), e.getKey().startsWith("other")));
             sum += e.getValue();
         }
         int distinctCategories = entries.size();
@@ -346,7 +334,7 @@ public class CaseSummary {
         CaseSummaryJSON.PeriodJSON period = (from == null || to == null) ? null
                 : new CaseSummaryJSON.PeriodJSON(from, to);
         return new CaseSummaryJSON(new ArrayList<String>(sources), totalItems, top,
-                new ArrayList<CaseSummaryJSON.CategoryCountJSON>(entries.subList(0, shown)),
-                distinctCategories, omittedCategories, Math.max(0, itemsOutsideTop), period);
+                new ArrayList<CaseSummaryJSON.CategoryCountJSON>(entries.subList(0, shown)), distinctCategories,
+                omittedCategories, Math.max(0, itemsOutsideTop), period);
     }
 }
