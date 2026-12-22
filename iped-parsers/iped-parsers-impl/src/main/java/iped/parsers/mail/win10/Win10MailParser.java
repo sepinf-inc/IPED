@@ -30,9 +30,10 @@ import org.apache.commons.io.input.ReaderInputStream;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.tuple.ImmutablePair;
 import org.apache.commons.lang3.tuple.Pair;
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
-import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
+import org.apache.tika.extractor.EmbeddedDocumentUtil;
 import org.apache.tika.io.TemporaryResources;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Message;
@@ -73,6 +74,7 @@ import iped.parsers.mail.win10.tables.MessageTable;
 import iped.parsers.mail.win10.tables.RecipientTable;
 import iped.parsers.mail.win10.tables.StoreTable;
 import iped.parsers.standard.StandardParser;
+import iped.parsers.util.EmbeddedDocuments;
 import iped.parsers.util.EsedbManager;
 import iped.parsers.util.ItemInfo;
 import iped.parsers.util.Messages;
@@ -96,6 +98,7 @@ import iped.utils.SimpleHTMLEncoder;
    *
    * @author Felipe Farias da Costa
  */
+@TikaComponent(name = "iped-win10-mail-parser", spi = false)
 public class Win10MailParser extends AbstractParser {
 
     public static final MediaType WIN10_MAIL_DB = MediaType.application("x-win10-mail-db");
@@ -141,6 +144,7 @@ public class Win10MailParser extends AbstractParser {
         ContactTable contactTable;
         StoreTable storeTable;
         EmbeddedDocumentExtractor extractor;
+        ParseContext context;
         ItemInfo itemInfo;
         int grandParentId = -1;
         XHTMLContentHandler xhtml;
@@ -170,7 +174,7 @@ public class Win10MailParser extends AbstractParser {
     }
 
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
 
         Parameters params = new Parameters();
@@ -191,14 +195,13 @@ public class Win10MailParser extends AbstractParser {
 
         TemporaryResources tmp = new TemporaryResources();
         File storeVolFile = null;
-        TikaInputStream storeVolTis = TikaInputStream.get(stream, tmp);
 
-        params.extractor = context.get(EmbeddedDocumentExtractor.class,
-                new ParsingEmbeddedDocumentExtractor(context));
+        params.extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
+        params.context = context;
 
         try {
-            if (params.extractor.shouldParseEmbedded(metadata)) {
-                storeVolFile = storeVolTis.getFile();
+            if (params.extractor.shouldParseEmbedded(metadata, params.context)) {
+                storeVolFile = stream.getFile();
 
                 String storeVolPath = storeVolFile.getAbsolutePath();
                 PointerByReference filePointerReference = new PointerByReference();
@@ -249,7 +252,7 @@ public class Win10MailParser extends AbstractParser {
                     StoreTable.endStoreEntries(xhtmlStore);
 
                     try (FileInputStream fis = new FileInputStream(storeTableFile)) {
-                        params.extractor.parseEmbedded(fis, params.xhtml, metadataStore, true);
+                        EmbeddedDocuments.parseEmbedded(params.extractor, fis, params.xhtml, metadataStore, params.context, true);
                     }
                 }
 
@@ -259,7 +262,7 @@ public class Win10MailParser extends AbstractParser {
             }
         } catch (Exception e) {
             LOGGER.warn("Exception parsing Win10 Mail DB, using generic parser for " + params.itemInfo.getPath(), e);
-            genericParser.parse(storeVolTis, handler, metadata, context);
+            genericParser.parse(stream, handler, metadata, context);
             throw new TikaException(this.getClass().getSimpleName() + " exception", e);
 
         } finally {
@@ -405,7 +408,7 @@ public class Win10MailParser extends AbstractParser {
         folderMetadata.add("StoreId", "" + folder.getStoreId());
         if (parentId != -1)
             folderMetadata.set(ExtraProperties.PARENT_VIRTUAL_ID, FOLDER_VIRTUAL_ID_PREFIX + parentId);
-        params.extractor.parseEmbedded(new EmptyInputStream(), params.xhtml, folderMetadata, true);
+        EmbeddedDocuments.parseEmbedded(params.extractor, new EmptyInputStream(), params.xhtml, folderMetadata, params.context, true);
     }
 
 
@@ -457,9 +460,9 @@ public class Win10MailParser extends AbstractParser {
         preview.append("</html>");
 
         try (ByteArrayInputStream stream = new ByteArrayInputStream(preview.toString().getBytes(charset))) {
-            if (params.extractor.shouldParseEmbedded(appointMetadata)) {
+            if (params.extractor.shouldParseEmbedded(appointMetadata, params.context)) {
                 params.xhtml.characters("\t");
-                params.extractor.parseEmbedded(stream, params.xhtml, appointMetadata, true);
+                EmbeddedDocuments.parseEmbedded(params.extractor, stream, params.xhtml, appointMetadata, params.context, true);
             }
         }
     }
@@ -518,9 +521,9 @@ public class Win10MailParser extends AbstractParser {
         preview.append("</html>");
 
         try (ByteArrayInputStream stream = new ByteArrayInputStream(preview.toString().getBytes(charset))) {
-            if (params.extractor.shouldParseEmbedded(contactMetadata)) {
+            if (params.extractor.shouldParseEmbedded(contactMetadata, params.context)) {
                 params.xhtml.characters("\t");
-                params.extractor.parseEmbedded(stream, params.xhtml, contactMetadata, true);
+                EmbeddedDocuments.parseEmbedded(params.extractor, stream, params.xhtml, contactMetadata, params.context, true);
             }
         }
     }
@@ -665,7 +668,7 @@ public class Win10MailParser extends AbstractParser {
             // To, BCC, CC:
             Object[][] recipTypes = { { RecipientEntry.RecipientType.TO, Messages.getString("OutlookPSTParser.To") },
                 { RecipientEntry.RecipientType.CC, "CC:" }, { RecipientEntry.RecipientType.BCC, "BCC:" } };
-            String[] recipMeta = { Message.MESSAGE_TO, Message.MESSAGE_CC, Message.MESSAGE_BCC };
+            String[] recipMeta = { Message.MESSAGE_TO.getName(), Message.MESSAGE_CC.getName(), Message.MESSAGE_BCC.getName() };
 
             for (int k = 0; k < recipTypes.length; k++) {
                 List<String> recipientNames = new ArrayList<>();
@@ -748,9 +751,9 @@ public class Win10MailParser extends AbstractParser {
             preview.append("</html>");
 
             try (ByteArrayInputStream stream = new ByteArrayInputStream(preview.toString().getBytes(charset))) {
-                if (params.extractor.shouldParseEmbedded(emailMetadata))
+                if (params.extractor.shouldParseEmbedded(emailMetadata, params.context))
                     params.xhtml.characters("\t");
-                params.extractor.parseEmbedded(stream, params.xhtml, emailMetadata, true);
+                EmbeddedDocuments.parseEmbedded(params.extractor, stream, params.xhtml, emailMetadata, params.context, true);
             }
 
             // See https://github.com/sepinf-inc/IPED/issues/1570 why this was turned off
@@ -786,9 +789,9 @@ public class Win10MailParser extends AbstractParser {
             attachMetadata.set(Message.MESSAGE_PREFIX + "AttachmentCid", attachment.getAttachCID());
             attachMetadata.set(Message.MESSAGE_PREFIX + "AttachmentSize", Long.toString(attachment.getAttachSize()));
 
-            if (params.extractor.shouldParseEmbedded(attachMetadata)) {
+            if (params.extractor.shouldParseEmbedded(attachMetadata, params.context)) {
                 params.xhtml.characters("\t");
-                params.extractor.parseEmbedded(new EmptyInputStream(), params.xhtml, attachMetadata, true);
+                EmbeddedDocuments.parseEmbedded(params.extractor, new EmptyInputStream(), params.xhtml, attachMetadata, params.context, true);
             }
 
         } catch (Exception e) {

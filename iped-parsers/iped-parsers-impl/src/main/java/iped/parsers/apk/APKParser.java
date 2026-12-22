@@ -5,7 +5,6 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
 import java.security.cert.CertificateException;
 import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
@@ -20,10 +19,10 @@ import java.util.TimeZone;
 
 import javax.imageio.ImageIO;
 
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
-import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
-import org.apache.tika.io.TemporaryResources;
+import org.apache.tika.extractor.EmbeddedDocumentUtil;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
@@ -35,6 +34,7 @@ import org.apache.tika.sax.XHTMLContentHandler;
 import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
 
+import iped.parsers.util.EmbeddedDocuments;
 import iped.parsers.util.Messages;
 import iped.parsers.util.ChatUtil;
 import iped.utils.IOUtil;
@@ -47,6 +47,7 @@ import net.dongliu.apk.parser.bean.Icon;
 import net.dongliu.apk.parser.bean.IconFace;
 import net.dongliu.apk.parser.bean.UseFeature;
 
+@TikaComponent(name = "iped-apk-parser", spi = false)
 public class APKParser extends AbstractParser {
     private static final long serialVersionUID = 8308661247390527209L;
     private static final MediaType apkMimeType = MediaType.application("vnd.android.package-archive");
@@ -58,19 +59,16 @@ public class APKParser extends AbstractParser {
     }
 
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
 
-        TemporaryResources tmp = new TemporaryResources();
         CustomApkFile apkFile = null;
         XHTMLContentHandler xhtml = null;
         File tmpFile = null;
-        EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class,
-                new ParsingEmbeddedDocumentExtractor(context));
+        EmbeddedDocumentExtractor extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
 
         try {
-            TikaInputStream tis = TikaInputStream.get(stream, tmp);
-            tmpFile = tis.getFile();
+            tmpFile = stream.getFile();
 
             apkFile = new CustomApkFile(tmpFile);
             ApkMeta apkMeta = apkFile.getApkMeta();
@@ -131,7 +129,7 @@ public class APKParser extends AbstractParser {
                     for (CertificateMeta m : s.getCertificateMetas()) {
                         if (seenCertificates.add(m.toString())) {
                             sb.append(formatCertificate(m));
-                            parseEmbeddedCertificate(m, extractor, xhtml);
+                            parseEmbeddedCertificate(m, extractor, xhtml, context);
                         }
                     }
                 }
@@ -149,7 +147,7 @@ public class APKParser extends AbstractParser {
                     for (CertificateMeta m : s.getCertificateMetas()) {
                         if (seenCertificates.add(m.toString())) {
                             certificates.add(m);
-                            parseEmbeddedCertificate(m, extractor, xhtml);
+                            parseEmbeddedCertificate(m, extractor, xhtml, context);
                         }
                     }
                 }
@@ -186,7 +184,6 @@ public class APKParser extends AbstractParser {
             add(xhtml, Messages.getString("APKParser.Manifest"), manifestXml, true);
         } finally {
             IOUtil.closeQuietly(apkFile);
-            tmp.close();
 
             if (xhtml != null) {
                 xhtml.endElement("table");
@@ -195,7 +192,7 @@ public class APKParser extends AbstractParser {
         }
     }
 
-    private void parseEmbeddedCertificate(CertificateMeta m, EmbeddedDocumentExtractor extractor, ContentHandler xhtml)
+    private void parseEmbeddedCertificate(CertificateMeta m, EmbeddedDocumentExtractor extractor, ContentHandler xhtml, ParseContext context)
             throws SAXException, IOException {
         CertificateFactory cf;
         try {
@@ -203,7 +200,7 @@ public class APKParser extends AbstractParser {
             X509Certificate cert = (X509Certificate) cf.generateCertificate(new ByteArrayInputStream(m.getData()));
             Metadata certMetadata = new Metadata();
             certMetadata.add(TikaCoreProperties.RESOURCE_NAME_KEY, cert.getSubjectX500Principal().getName());
-            extractor.parseEmbedded(new ByteArrayInputStream(m.getData()), xhtml, certMetadata, true);
+            EmbeddedDocuments.parseEmbedded(extractor, new ByteArrayInputStream(m.getData()), xhtml, certMetadata, context, true);
         } catch (CertificateException e) {
             // LOGGER.warn("Invalid certificate data for APK:"+apkFile.get);
         }

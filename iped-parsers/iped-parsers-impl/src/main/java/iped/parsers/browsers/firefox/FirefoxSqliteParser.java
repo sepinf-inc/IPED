@@ -13,9 +13,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
-import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
+import org.apache.tika.extractor.EmbeddedDocumentUtil;
 import org.apache.tika.io.TemporaryResources;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
@@ -37,6 +38,7 @@ import iped.parsers.browsers.ResumedVisit;
 import iped.parsers.browsers.Visit;
 import iped.parsers.sqlite.SQLite3Parser;
 import iped.parsers.standard.StandardParser;
+import iped.parsers.util.EmbeddedDocuments;
 import iped.properties.BasicProps;
 import iped.properties.ExtraProperties;
 import iped.utils.EmptyInputStream;
@@ -49,6 +51,7 @@ import iped.utils.EmptyInputStream;
  * 
  * @author Paulo César Herrmann Wanner <herrmann.pchw@pf.gov.br>
  */
+@TikaComponent(name = "iped-firefox-sqlite-parser", spi = false)
 public class FirefoxSqliteParser extends AbstractSqliteBrowserParser {
 
     /**
@@ -80,26 +83,24 @@ public class FirefoxSqliteParser extends AbstractSqliteBrowserParser {
     }
 
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
 
         TemporaryResources tmp = new TemporaryResources();
         File bookmarksFile = tmp.createTemporaryFile();
         File historyFile = tmp.createTemporaryFile();
         File downloadFile = tmp.createTemporaryFile();
-        TikaInputStream tis = TikaInputStream.get(stream, tmp);
 
-        try (Connection connection = getConnection(tis, metadata, context)) {
+        try (Connection connection = getConnection(stream, metadata, context)) {
 
-            EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class,
-                    new ParsingEmbeddedDocumentExtractor(context));
+            EmbeddedDocumentExtractor extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
 
             List<ResumedVisit> resumedHistory = getResumedHistory(connection, metadata, context);
             List<Visit> history = getHistory(connection, metadata, context);
             List<FirefoxMozBookmark> bookmarks = getBookmarks(connection, metadata, context);
             List<Download> downloads = getDownloads(connection, metadata, context);
 
-            if (extractor.shouldParseEmbedded(metadata)) {
+            if (extractor.shouldParseEmbedded(metadata, context)) {
 
                 /* BOOKMARK */
                 try (FileOutputStream tmpBookmarksFile = new FileOutputStream(bookmarksFile)) {
@@ -115,7 +116,7 @@ public class FirefoxSqliteParser extends AbstractSqliteBrowserParser {
                     parseFirefoxBookmarks(bookmarksHandler, bookmarksMetadata, context, bookmarks);
 
                     try (FileInputStream fis = new FileInputStream(bookmarksFile)) {
-                        extractor.parseEmbedded(fis, handler, bookmarksMetadata, true);
+                        EmbeddedDocuments.parseEmbedded(extractor, fis, handler, bookmarksMetadata, context, true);
                     }
                 }
 
@@ -138,7 +139,7 @@ public class FirefoxSqliteParser extends AbstractSqliteBrowserParser {
                     metadataBookmark.add((BasicProps.LENGTH), "");
                     metadataBookmark.set(ExtraProperties.DECODED_DATA, Boolean.TRUE.toString());
 
-                    extractor.parseEmbedded(new EmptyInputStream(), handler, metadataBookmark, true);
+                    EmbeddedDocuments.parseEmbedded(extractor, new EmptyInputStream(), handler, metadataBookmark, context, true);
                 }
 
                 /* HISTORY */
@@ -155,7 +156,7 @@ public class FirefoxSqliteParser extends AbstractSqliteBrowserParser {
                     parseFirefoxResumedHistory(historyHandler, historyMetadata, context, resumedHistory);
 
                     try (FileInputStream fis = new FileInputStream(historyFile)) {
-                        extractor.parseEmbedded(fis, handler, historyMetadata, true);
+                        EmbeddedDocuments.parseEmbedded(extractor, fis, handler, historyMetadata, context, true);
                     }
                 }
 
@@ -178,7 +179,7 @@ public class FirefoxSqliteParser extends AbstractSqliteBrowserParser {
                     metadataHistory.add((BasicProps.LENGTH), "");
                     metadataHistory.set(ExtraProperties.DECODED_DATA, Boolean.TRUE.toString());
 
-                    extractor.parseEmbedded(new EmptyInputStream(), handler, metadataHistory, true);
+                    EmbeddedDocuments.parseEmbedded(extractor, new EmptyInputStream(), handler, metadataHistory, context, true);
                 }
 
                 /* DOWNLOAD */
@@ -195,7 +196,7 @@ public class FirefoxSqliteParser extends AbstractSqliteBrowserParser {
                     parseFirefoxDownloads(downloadsHandler, downloadsMetadata, context, downloads);
 
                     try (FileInputStream fis = new FileInputStream(downloadFile)) {
-                        extractor.parseEmbedded(fis, handler, downloadsMetadata, true);
+                        EmbeddedDocuments.parseEmbedded(extractor, fis, handler, downloadsMetadata, context, true);
                     }
                 }
 
@@ -222,12 +223,12 @@ public class FirefoxSqliteParser extends AbstractSqliteBrowserParser {
                     metadataDownload.add((BasicProps.LENGTH), "");
                     metadataDownload.set(ExtraProperties.DECODED_DATA, Boolean.TRUE.toString());
 
-                    extractor.parseEmbedded(new EmptyInputStream(), handler, metadataDownload, true);
+                    EmbeddedDocuments.parseEmbedded(extractor, new EmptyInputStream(), handler, metadataDownload, context, true);
                 }
             }
 
         } catch (Exception e) {
-            sqliteParser.parse(tis, handler, metadata, context);
+            sqliteParser.parse(stream, handler, metadata, context);
             throw new TikaException("SQLite parsing exception", e); //$NON-NLS-1$
 
         } finally {
