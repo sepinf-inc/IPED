@@ -65,7 +65,7 @@ public class CaseSummary {
      * Upper bound accepted for the top parameter. Greater values are rejected with
      * 400, never silently clamped.
      */
-    static final int MAX_TOP = 64;
+    static final int MAX_TOP = 256;
 
     /**
      * Synthetic bucket for documents in scope whose category is absent or is not
@@ -76,11 +76,12 @@ public class CaseSummary {
     @GET
     @Produces(MediaType.APPLICATION_JSON)
     @ApiOperation(value = "Aggregated case portrait in one request: item counts per category (top-N by count, descending), totals and modified-date period", notes = "Cost is proportional to the taxonomy size, never to a full item listing. categories omits empty buckets; residual marks buckets whose name starts with 'other' plus the synthetic uncategorized entry. The body is index metadata only and makes no promise about extracted text availability.")
-    @ApiResponses({ @ApiResponse(code = 400, message = "invalid top parameter (expected 1..64)"),
+    @ApiResponses({ @ApiResponse(code = 400, message = "invalid top parameter (expected 1.." + MAX_TOP + ")"),
             @ApiResponse(code = 404, message = "sourceID does not exist") })
     public Response summary(
             @ApiParam(value = "Restrict the summary to this source (case). Omit or empty to summarize ALL loaded sources (sources listed lexicographically). 404 if source does not exist.") @DefaultValue("") @QueryParam("sourceID") String sourceID,
-            @ApiParam(value = "Number of top categories (by item count, descending) to return, 1 to 64. Omit or empty for the default 10. 400 if invalid.") @DefaultValue("") @QueryParam("top") String top)
+            @ApiParam(value = "Number of top categories (by item count, descending) to return, 1 to " + MAX_TOP
+                    + ". Omit or empty for the default 10. 400 if invalid.") @DefaultValue("") @QueryParam("top") String top)
             throws Exception {
         // The source (404) is validated before top (400), same order as /search, and
         // both before reading the index.

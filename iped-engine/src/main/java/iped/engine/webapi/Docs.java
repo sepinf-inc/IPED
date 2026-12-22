@@ -44,13 +44,14 @@ public class Docs {
     private static final Set<String> ALLOWED_FIELDS = DEFAULT_FIELDS;
 
     @ApiOperation(value = "Get document's properties")
+    @ApiResponses({ @ApiResponse(code = 404, message = "source or document not found") })
     @GET
     @Path("{id}")
     @Produces(MediaType.APPLICATION_JSON)
     public static DocPropsJSON properties(@PathParam("sourceID") String sourceID, @PathParam("id") int id)
             throws IOException {
         IIPEDSource source = Sources.getSource(sourceID);
-        int luceneID = source.getLuceneId(id);
+        int luceneID = Sources.getLuceneId(source, id);
         Document doc = source.storedFields().document(luceneID);
 
         DocPropsJSON result = new DocPropsJSON();
@@ -137,19 +138,10 @@ public class Docs {
             }
         }
 
-        // 3. document lookup; an out-of-range id throws an IndexOutOfBoundsException
+        // 3. document lookup
         IIPEDSource source = Sources.getSource(sourceID);
-        int luceneID;
-        Document doc;
-        try {
-            luceneID = source.getLuceneId(id);
-            doc = source.storedFields().document(luceneID);
-        } catch (IndexOutOfBoundsException | IllegalArgumentException e) {
-            // ids in the valid range but without a document are mapped to -1, which
-            // Lucene rejects with an IllegalArgumentException
-            return Response.status(Response.Status.NOT_FOUND).type(MediaType.TEXT_PLAIN)
-                    .entity("document not found: " + id).build();
-        }
+        int luceneID = Sources.getLuceneId(source, id);
+        Document doc = source.storedFields().document(luceneID);
 
         // 4. reuse existing DTO; only 'properties' is filtered. Allowed but
         // absent fields are omitted (200).

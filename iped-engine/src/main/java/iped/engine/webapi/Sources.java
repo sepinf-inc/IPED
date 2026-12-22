@@ -33,10 +33,14 @@ import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiOperation;
 import io.swagger.annotations.ApiParam;
 import iped.data.IIPEDSource;
+import iped.data.IItem;
 import iped.engine.config.Configuration;
 import iped.engine.data.IPEDMultiSource;
 import iped.engine.data.IPEDSource;
+import iped.engine.data.ItemId;
+import iped.engine.data.ItemIdSet;
 import iped.engine.webapi.json.DataListJSON;
+import iped.engine.webapi.json.DocIDJSON;
 import iped.engine.webapi.json.SourceJSON;
 
 @Api(value = "Sources")
@@ -93,6 +97,46 @@ public class Sources {
                     .entity("source not found: " + sourceID).build());
         }
         return multiSource.getAtomicSourceBySourceId(id);
+    }
+
+    /**
+     * Returns the item ids, or throws a 404 WebApplicationException if a source
+     * does not exist.
+     */
+    static ItemIdSet getItemIds(DocIDJSON[] docs) {
+        ItemIdSet itemIds = new ItemIdSet();
+        for (DocIDJSON d : docs) {
+            itemIds.add(new ItemId(getSource(d.getSource()).getSourceId(), d.getId()));
+        }
+        return itemIds;
+    }
+
+    /**
+     * Returns the Lucene id of a document, or throws a 404 WebApplicationException
+     * if the source does not have a document with the given id.
+     */
+    static int getLuceneId(IIPEDSource source, int id) {
+        int luceneId;
+        try {
+            luceneId = source.getLuceneId(id);
+        } catch (IndexOutOfBoundsException e) {
+            luceneId = -1;
+        }
+        // ids in the valid range but without a document are mapped to -1
+        if (luceneId < 0) {
+            throw new WebApplicationException(Response.status(Response.Status.NOT_FOUND).type(MediaType.TEXT_PLAIN)
+                    .entity("document not found: " + id).build());
+        }
+        return luceneId;
+    }
+
+    /**
+     * Returns an item, or throws a 404 WebApplicationException if it does not
+     * exist.
+     */
+    static IItem getItem(IIPEDSource source, int id) {
+        getLuceneId(source, id);
+        return source.getItemByID(id);
     }
 
     @ApiOperation(value = "List sources")

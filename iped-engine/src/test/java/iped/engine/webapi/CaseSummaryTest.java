@@ -55,13 +55,13 @@ public class CaseSummaryTest {
     @Test
     public void topAcceptsBoundariesAndTrims() {
         assertEquals(1, CaseSummary.parseTopParam("1"));
-        assertEquals(64, CaseSummary.parseTopParam("64"));
+        assertEquals(256, CaseSummary.parseTopParam("256"));
         assertEquals(7, CaseSummary.parseTopParam(" 7 "));
     }
 
     @Test
     public void topRejectsZeroNegativeOutOfRangeAndGarbage() {
-        for (String bad : new String[] { "0", "-3", "65", "abc", "1.5", "", "+", "12a", "99999999999999999999" }) {
+        for (String bad : new String[] { "0", "-3", "257", "abc", "1.5", "", "+", "12a", "99999999999999999999" }) {
             if (bad.isEmpty()) {
                 continue; // empty means "absent" (default 10), asserted elsewhere
             }
@@ -71,7 +71,7 @@ public class CaseSummaryTest {
             } catch (IllegalArgumentException e) {
                 String msg = e.getMessage();
                 assertTrue(msg, msg.startsWith("case-summary: invalid 'top' value '"));
-                assertTrue(msg, msg.contains("1..64"));
+                assertTrue(msg, msg.contains("1..256"));
             }
         }
     }
@@ -82,7 +82,7 @@ public class CaseSummaryTest {
             CaseSummary.parseTopParam(" 65x ");
             fail();
         } catch (IllegalArgumentException e) {
-            assertEquals("case-summary: invalid 'top' value '65x' (expected 1..64)", e.getMessage());
+            assertEquals("case-summary: invalid 'top' value '65x' (expected 1..256)", e.getMessage());
         }
     }
 

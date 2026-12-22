@@ -36,11 +36,13 @@ import iped.engine.webapi.json.DocIDJSON;
 import iped.engine.webapi.json.SourceToIDsJSON;
 import iped.engine.webapi.json.SourceToIDsPageJSON;
 import iped.engine.webapi.json.SourceToIDsSnippetsJSON;
-import iped.search.IIPEDSearcher;
+import iped.exception.ParseException;
+import iped.exception.QueryNodeException;
 import iped.search.IMultiSearchResult;
 import iped.search.SearchResult;
 
 import org.apache.lucene.index.Term;
+import org.apache.lucene.search.Query;
 import org.apache.lucene.search.RegexpQuery;
 import org.apache.lucene.util.automaton.TooComplexToDeterminizeException;
 
@@ -135,7 +137,7 @@ public class Search {
 
     @ApiOperation(value = "Search documents")
     @ApiResponses({
-            @ApiResponse(code = 400, message = "invalid structured filter value (dateField/dateFrom/dateTo), pagination parameter (limit/offset) or snippet parameter (snippet requires limit 1..100)"),
+            @ApiResponse(code = 400, message = "invalid query (q), structured filter value (dateField/dateFrom/dateTo), pagination parameter (limit/offset) or snippet parameter (snippet requires limit 1..100)"),
             @ApiResponse(code = 404, message = "sourceID does not exist") })
     @GET
     @Produces(MediaType.APPLICATION_JSON)
@@ -188,16 +190,27 @@ public class Search {
             return Response.status(Response.Status.BAD_REQUEST).type(MediaType.TEXT_PLAIN).entity(e.getMessage())
                     .build();
         }
+        boolean allSources = sourceID == null || sourceID.equals("");
+        IPEDSource source = allSources ? Sources.multiSource : (IPEDSource) Sources.getSource(sourceID);
+        Query query;
+        try {
+            QueryBuilder queryBuilder = new QueryBuilder(source);
+            // q must be valid alone: "a) OR (b" would be valid only within the parentheses
+            // added with the filters, and would not be restricted by them
+            queryBuilder.getQuery(prepareQ(q));
+            query = queryBuilder.getQuery(effectiveQ);
+        } catch (ParseException | QueryNodeException e) {
+            return Response.status(Response.Status.BAD_REQUEST).type(MediaType.TEXT_PLAIN)
+                    .entity("invalid query in parameter 'q': " + q).build();
+        }
         List<DocIDJSON> docs = new ArrayList<DocIDJSON>();
-        if (sourceID == null || sourceID.equals("")) {
-            IPEDSearcher searcher = new IPEDSearcher(Sources.multiSource, effectiveQ);
+        IPEDSearcher searcher = new IPEDSearcher(source, query);
+        if (allSources) {
             IMultiSearchResult result = searcher.multiSearch();
             for (IItemId id : result.getIterator()) {
                 docs.add(new DocIDJSON(Sources.sourceIntToString.get(id.getSourceId()), id.getId()));
             }
         } else {
-            IPEDSource source = (IPEDSource) Sources.getSource(sourceID);
-            IIPEDSearcher searcher = new IPEDSearcher(source, effectiveQ);
             SearchResult result = searcher.search();
             for (int id : result.getIds()) {
                 docs.add(new DocIDJSON(sourceID, id));
