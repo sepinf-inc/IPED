@@ -27,8 +27,8 @@ import java.util.Map;
 import org.apache.tika.detect.Detector;
 import org.apache.tika.exception.EncryptedDocumentException;
 import org.apache.tika.exception.TikaException;
-import org.apache.tika.io.TemporaryResources;
 import org.apache.tika.io.TikaInputStream;
+import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.mime.MediaType;
@@ -54,6 +54,7 @@ import iped.parsers.util.IgnoreCorruptedCarved;
 import iped.parsers.util.ItemInfo;
 import iped.parsers.util.Messages;
 import iped.parsers.util.MetadataUtil;
+import iped.parsers.util.Util;
 import iped.properties.MediaTypes;
 import iped.utils.IOUtil;
 
@@ -96,8 +97,8 @@ public class StandardParser extends CompositeParser {
     private boolean forkParserAllowed = true;
     
     public StandardParser() {
-        super(TikaManager.getTikaConfig().getMediaTypeRegistry(), ((CompositeParser) TikaManager.getTikaConfig().getParser()).getAllComponentParsers());
-        detector = TikaManager.getTikaConfig().getDetector();
+        super(TikaManager.getMediaTypeRegistry(), ((CompositeParser) TikaManager.getParser()).getAllComponentParsers());
+        detector = TikaManager.getDetector();
         if (fallbackParserEnabled) {
             this.setFallback(new RawStringParser(entropyTestEnabled));
         }
@@ -167,7 +168,7 @@ public class StandardParser extends CompositeParser {
 
     private Parser getBestParser(CompositeParser comp, Metadata metadata) {
         Map<MediaType, Parser> map = comp.getParsers();
-        MediaType type = MediaType.parse(metadata.get(Metadata.CONTENT_TYPE));
+        MediaType type = MediaType.parse(metadata.get(HttpHeaders.CONTENT_TYPE));
         if (type != null)
             type = comp.getMediaTypeRegistry().normalize(type);
         while (type != null) {
@@ -180,14 +181,12 @@ public class StandardParser extends CompositeParser {
     }
 
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
 
         // Utilizado para não terminar documento antes de escrever metadados
         NoEndBodyContentHandler noEndHandler = new NoEndBodyContentHandler(handler);
 
-        TemporaryResources tmp = new TemporaryResources();
-        TikaInputStream tis = TikaInputStream.get(stream, tmp);
 
         if (context.get(Parser.class) == null)
             context.set(Parser.class, this);
@@ -196,7 +195,7 @@ public class StandardParser extends CompositeParser {
         IStreamSource evidence = context.get(IStreamSource.class);
         File file = null;
         if (evidence == null && errorParser != null) {
-            file = tis.getFile();
+            file = stream.getFile();
         } else {
             context.set(IStreamSource.class, null);
         }
@@ -206,7 +205,7 @@ public class StandardParser extends CompositeParser {
             filePath = itemInfo.getPath();
         long length = -1;
 
-        String lengthStr = metadata.get(Metadata.CONTENT_LENGTH);
+        String lengthStr = metadata.get(HttpHeaders.CONTENT_LENGTH);
         if (lengthStr != null) {
             length = Long.parseLong(lengthStr);
         } else if (file != null) {
@@ -219,7 +218,7 @@ public class StandardParser extends CompositeParser {
             contentType = metadata.get(INDEXER_CONTENT_TYPE);
             if (contentType == null) {
                 try {
-                    contentType = detector.detect(tis, metadata).toString();
+                    contentType = detector.detect(stream, metadata, context).toString();
 
                 } catch (IOException e) {
                     LOGGER.warn("{} Error detecting file type: {} ({} bytes)\t\t{}", Thread.currentThread().getName(), //$NON-NLS-1$
@@ -228,29 +227,29 @@ public class StandardParser extends CompositeParser {
                 }
             }
             // System.out.println(contentType);
-            metadata.set(Metadata.CONTENT_TYPE, contentType);
+            metadata.set(HttpHeaders.CONTENT_TYPE, contentType);
             metadata.set(INDEXER_CONTENT_TYPE, contentType);
 
             // TIKA-216: Zip bomb prevention
-            SecureContentHandler sch = new SecureContentHandler(noEndHandler, tis);
+            SecureContentHandler sch = new SecureContentHandler(noEndHandler, stream);
             sch.setMaximumDepth(Integer.MAX_VALUE);
             sch.setMaximumPackageEntryDepth(100);
             try {
                 if (length != 0) {
                     if (metadata.get(INDEXER_TIMEOUT) == null) {
                         if (forkParserAllowed && canUseForkParser && ForkParser.isEnabled() && hasSpecificParser(metadata))
-                            ForkParser.getForkParser().parse(tis, sch, metadata, context);
+                            ForkParser.getForkParser().parse(stream, sch, metadata, context);
                         else {
                             // Disable zip bomb prevention for ufed items
                             if (contentType.startsWith(MediaType.application(MediaTypes.UFED_MIME_PREFIX).toString())) {
-                                super.parse(tis, noEndHandler, metadata, context);
+                                super.parse(stream, noEndHandler, metadata, context);
                             } else {
-                                super.parse(tis, sch, metadata, context);
+                                super.parse(stream, sch, metadata, context);
                             }
                         }
                     } else {
                         if (errorParser != null)
-                            errorParser.parse(tis, sch, metadata, context);
+                            errorParser.parse(stream, sch, metadata, context);
                     }
                 }
 
@@ -260,7 +259,7 @@ public class StandardParser extends CompositeParser {
                     sch.throwIfCauseOf(e);
                     throw e;
                 } catch (TikaException t) {
-                    if (tis.getPosition() > 0)
+                    if (stream.getPosition() > 0)
                         throw t;
                 }
             }
@@ -315,7 +314,7 @@ public class StandardParser extends CompositeParser {
                             } else {
                                 is = TikaInputStream.get(file.toPath());
                             }
-                            errorParser.parse(is, noEndHandler, metadata, context);
+                            Util.parse(errorParser, is, noEndHandler, metadata, context);
 
                         } finally {
                             if (is != null)
@@ -338,9 +337,9 @@ public class StandardParser extends CompositeParser {
                 Arrays.sort(names);
                 StringBuilder text = new StringBuilder();
                 for (String name : names) {
-                    if (name != null && !name.equals(TikaCoreProperties.RESOURCE_NAME_KEY)
+                    if (name != null && !name.equals(TikaCoreProperties.RESOURCE_NAME_KEY.getName())
                             && !name.equals("PLTE PLTEEntry") && !name.equals("Chroma Palette PaletteEntry") //$NON-NLS-1$ //$NON-NLS-2$
-                            && !name.equals(Metadata.CONTENT_TYPE)) {
+                            && !name.equals(HttpHeaders.CONTENT_TYPE.getName())) {
                         text.setLength(0);
                         text.append(name).append(':');
                         String[] values = metadata.getValues(name);
@@ -357,7 +356,6 @@ public class StandardParser extends CompositeParser {
 
             noEndHandler.reallyEndDocument();
 
-            tmp.close();
         }
 
     }

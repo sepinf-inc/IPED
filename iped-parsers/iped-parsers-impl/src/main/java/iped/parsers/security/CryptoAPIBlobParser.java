@@ -2,12 +2,11 @@ package iped.parsers.security;
 
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
 import java.util.Collections;
 import java.util.Set;
 
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
-import org.apache.tika.io.TemporaryResources;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.Property;
@@ -19,6 +18,7 @@ import org.xml.sax.SAXException;
 
 import iped.parsers.security.capi.CapiBlob;
 
+@TikaComponent(name = "iped-cryptoapi-blob-parser", spi = false)
 public class CryptoAPIBlobParser extends AbstractParser {
 
     private static final long serialVersionUID = 1L;
@@ -34,14 +34,12 @@ public class CryptoAPIBlobParser extends AbstractParser {
     }
 
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
-        TemporaryResources tmp = new TemporaryResources();
-        TikaInputStream tis = TikaInputStream.get(stream, tmp);
-        File file = tis.getFile();
+        File file = stream.getFile();
 
         try {
-            CapiBlob cb = new CapiBlob(tis);
+            CapiBlob cb = new CapiBlob(stream);
 
             metadata.set(ALIAS, cb.getName());
             metadata.set(HASPRIVATEKEY, cb.getExPrivKeyLen() > 0);

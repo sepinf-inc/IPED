@@ -15,7 +15,7 @@ import java.util.regex.Pattern;
 
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
-import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
+import org.apache.tika.extractor.EmbeddedDocumentUtil;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.parser.ParseContext;
@@ -24,6 +24,7 @@ import org.xml.sax.SAXException;
 
 import iped.parsers.registry.model.KeyNode;
 import iped.parsers.registry.model.KeyValue;
+import iped.parsers.util.EmbeddedDocuments;
 import iped.parsers.util.EmbeddedItem;
 import iped.parsers.util.EmbeddedParent;
 import iped.properties.ExtraProperties;
@@ -63,9 +64,8 @@ public class UserAssistKeyParser extends HtmlKeyParser {
     @Override
     public void parse(KeyNode kn, String title, boolean hasChildren, String keyPath, EmbeddedParent parent,
             ContentHandler handler, Metadata metadata, ParseContext context) throws TikaException {
-        EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class,
-                new ParsingEmbeddedDocumentExtractor(context));
-        if (extractor.shouldParseEmbedded(metadata)) {
+        EmbeddedDocumentExtractor extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
+        if (extractor.shouldParseEmbedded(metadata, context)) {
             try {
                 super.parse(kn, title, hasChildren, keyPath, parent, handler, metadata, context);
                 EmbeddedItem item = context.get(EmbeddedItem.class);
@@ -84,7 +84,7 @@ public class UserAssistKeyParser extends HtmlKeyParser {
                                     generateUserAssistHtml(keyValue, 0, kmeta));
 
                             context.set(EmbeddedParent.class, item);
-                            extractor.parseEmbedded(keyValueStream, handler, kmeta, false);
+                            EmbeddedDocuments.parseEmbedded(extractor, keyValueStream, handler, kmeta, context, false);
                         }
                     }
                 }
