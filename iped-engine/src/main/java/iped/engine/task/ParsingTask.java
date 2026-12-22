@@ -869,6 +869,14 @@ public class ParsingTask extends ThumbTask implements EmbeddedDocumentExtractor 
         // do not open extra processes for OCR if ForkParser is enabled
         String value = parsingConfig.isEnableExternalParsing() ? Boolean.FALSE.toString() : ocrConfig.getExternalPdfToImgConv();
         System.setProperty(PDFToImage.EXTERNAL_CONV_PROP, value);
+
+        int maxWorkers = ocrConfig.getExternalConvMaxWorkers();
+        if (maxWorkers <= 0) {
+            maxWorkers = Math.max(1, configurationManager.findObject(LocalConfig.class).getNumThreads() / 4);
+        }
+        System.setProperty(PDFToImage.EXTERNAL_CONV_MAX_WORKERS_PROP, String.valueOf(maxWorkers));
+        System.setProperty(PDFToImage.EXTERNAL_CONV_IDLE_TIMEOUT_PROP,
+                String.valueOf(ocrConfig.getExternalConvIdleTimeout()));
     }
 
     private static void setupOCROptions(OCRConfig ocrConfig) {
