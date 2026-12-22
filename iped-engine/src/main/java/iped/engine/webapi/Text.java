@@ -58,10 +58,10 @@ public class Text {
 
         IIPEDSource source = Sources.getSource(sourceID);
 
-        // Range de leitura (design 07d, F-4): validado depois do 404 de
-        // sourceID e ANTES de getItemByID e de qualquer extracao, de modo que
-        // um parametro malformado responde 400 text/plain mesmo em itens cuja
-        // extracao daria 500 (AC5; ordem 404 -> 400 das familias 06b/07c).
+        // Read range (design 07d, F-4): validated after the 404 of sourceID and
+        // BEFORE getItemByID and any extraction, so that a malformed parameter
+        // returns 400 text/plain even for items whose extraction would return 500
+        // (AC5; same 404 -> 400 order of 06b/07c).
         final long offset;
         final long maxChars;
         try {
@@ -70,18 +70,18 @@ public class Text {
         } catch (IllegalArgumentException e) {
             throw badRequest(e.getMessage());
         }
-        // AC1/D8: sem range pedido, os StreamingOutput abaixo rodam o mesmo
-        // codigo literal de antes, sem nenhum wrapper (corpo byte-identico).
+        // AC1/D8: without a requested range, the StreamingOutputs below write
+        // directly to the response, without any wrapper (byte-identical body).
         final boolean ranged = offset != 0 || maxChars != NO_MAX_CHARS;
 
         final IItem item = source.getItemByID(id);
 
-        // P0-1: usa o cache de texto extraido em vez de re-parsear com Tika.
-        // R4-2 (feedback PR #2961): streama via getTextReader() em vez do
-        // @Deprecated getParsedTextCache(), que truncava o texto a
-        // 10.000.000 chars. Reader null ou vazio (item sem texto em cache)
-        // mantem integralmente o fallback Tika abaixo (comportamento de erro
-        // atual para itens sem texto preservado).
+        // P0-1: uses the cache of extracted text instead of parsing with Tika again.
+        // R4-2 (feedback PR #2961): streams it with getTextReader() instead of the
+        // deprecated getParsedTextCache(), which truncates the text to 10,000,000
+        // chars. If the reader is null or empty (item without cached text), the
+        // Tika fallback below is used (keeping the error behavior for items
+        // without text).
         Reader reader = null;
         char[] firstChunk = null;
         int firstChunkLength = 0;
@@ -91,7 +91,7 @@ public class Text {
                 char[] buffer = new char[8192];
                 firstChunkLength = reader.read(buffer);
                 if (firstChunkLength <= 0) {
-                    // cache presente porem vazio: trata como item sem texto em cache
+                    // empty cache: handled as an item without cached text
                     reader.close();
                     reader = null;
                 } else {
@@ -99,7 +99,7 @@ public class Text {
                 }
             }
         } catch (IOException e) {
-            // cache ilegivel: mantem o comportamento anterior (fallback Tika)
+            // unreadable cache: uses the Tika fallback
             if (reader != null) {
                 try {
                     reader.close();
@@ -115,12 +115,12 @@ public class Text {
             return new StreamingOutput() {
                 @Override
                 public void write(OutputStream os) throws IOException, WebApplicationException {
-                    // copia em buffer de 8KB, sem materializar a String inteira;
-                    // falha do reader aqui interrompe o stream (200 ja iniciado)
+                    // copies with a 8KB buffer, without loading the whole String;
+                    // a reader failure here interrupts the stream (200 already sent)
                     try (Reader r = textReader) {
-                        // range (design 07d): slice por codepoints sobre os
-                        // bytes UTF-8 produzidos; D7: o texto continua lido
-                        // por inteiro, apenas a saida e' janelada.
+                        // range (design 07d): slice by code points of the UTF-8
+                        // bytes produced; D7: the text is still read completely,
+                        // only the output is limited to the window.
                         CodePointRangeStream range = ranged ? new CodePointRangeStream(os, offset, maxChars) : null;
                         OutputStreamWriter writer = new OutputStreamWriter(range != null ? range : os,
                                 StandardCharsets.UTF_8);
@@ -132,14 +132,14 @@ public class Text {
                         }
                         writer.flush();
                         if (range != null) {
-                            range.finish(); // emite o ultimo codepoint retido
+                            range.finish(); // writes the last code point held back
                         }
                     }
                 }
             };
         }
 
-        // Fallback: re-parseia com Tika se o cache estiver vazio
+        // Fallback: parses with Tika again if the cache is empty
         // TikaConfig must be initialized before creating the parser
         TikaInitializer.init(ConfigurationManager.get());
         final StandardParser parser = new StandardParser();
@@ -152,9 +152,9 @@ public class Text {
         return new StreamingOutput() {
             @Override
             public void write(OutputStream arg0) throws IOException, WebApplicationException {
-                // range (design 07d): mesmo filtro de codepoints do caminho
-                // streaming sobre a saida do parse (D3); o parse em si nao
-                // muda e consome o documento inteiro (D7).
+                // range (design 07d): same code point filter used above, over
+                // the output of the parser (D3); the parsing itself does not
+                // change and reads the whole document (D7).
                 CodePointRangeStream range = ranged ? new CodePointRangeStream(arg0, offset, maxChars) : null;
                 ContentHandler handler = new ToTextContentHandler(range != null ? range : arg0, "UTF-8");
                 try (TikaInputStream is = item.getTikaStream()) {
@@ -163,7 +163,7 @@ public class Text {
                     throw new WebApplicationException(e);
                 }
                 if (range != null) {
-                    range.finish(); // emite o ultimo codepoint retido
+                    range.finish(); // writes the last code point held back
                 }
             }
         };
@@ -248,7 +248,7 @@ public class Text {
         try {
             reader = item.getTextReader();
         } catch (IOException e) {
-            // cache ilegivel: mesmo fallback Tika do /text
+            // unreadable cache: same Tika fallback of /text
             reader = null;
         }
         if (reader != null) {
@@ -260,18 +260,18 @@ public class Text {
                 }
             } catch (IOException e) {
                 if (text.length() != 0) {
-                    // texto parcial nao e' snippet confiavel: propaga (omissao)
+                    // partial text is not a reliable snippet: throws, to omit it
                     throw e;
                 }
-                // falha antes de qualquer caractere: cai no fallback Tika
+                // failed before any character was read: uses the Tika fallback
             }
             if (text.length() > 0) {
                 return text.toString();
             }
         }
-        // Fallback: mesmo parse Tika on-demand do /text, abortado assim que o
-        // cap e' atingido (WriteLimitReachedException e' o stop signal da
-        // propria Tika, tratado graciosamente pela cadeia de parsers).
+        // Fallback: same on-demand Tika parsing of /text, aborted as soon as the
+        // cap is reached (WriteLimitReachedException is the stop signal of Tika
+        // itself, gracefully handled by the chain of parsers).
         // TikaConfig must be initialized before creating the parser
         TikaInitializer.init(ConfigurationManager.get());
         StandardParser parser = new StandardParser();
@@ -325,9 +325,9 @@ public class Text {
                     out.append(cbuf, off, room);
                 }
                 capped = true;
-                // Writer.write so pode lancar IOException; a causa WLR mantém
-                // o sinal graca de stop da Tika (isWriteLimitReached varre a
-                // cadeia de causas nos parsers que a tratam).
+                // Writer.write can only throw IOException; its cause keeps the
+                // graceful stop signal of Tika (isWriteLimitReached searches the
+                // chain of causes in the parsers that handle it).
                 throw new IOException(new WriteLimitReachedException(cap));
             }
             out.append(cbuf, off, len);

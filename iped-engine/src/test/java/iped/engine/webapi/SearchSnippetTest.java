@@ -34,7 +34,7 @@ public class SearchSnippetTest {
         return sb.toString();
     }
 
-    // ---- termo no inicio: sem elipse de prefixo (design edge 10) ------
+    // ---- term at the start: no leading ellipsis (design edge 10) ----
 
     @Test
     public void termAtStartHasNoLeadingEllipsis() {
@@ -42,7 +42,7 @@ public class SearchSnippetTest {
         assertEquals("trafico \u2026", s);
     }
 
-    // ---- termo no meio: janela termina no match, aparando palavras ----
+    // ---- term in the middle: the window ends at the match, trimming words ----
 
     @Test
     public void termInMiddleWindowEndsAtMatch() {
@@ -53,7 +53,7 @@ public class SearchSnippetTest {
         assertTrue(s.length() <= 12 + 4);
     }
 
-    // ---- termo no fim: sem elipse de sufixo ----------------------------
+    // ---- term at the end: no trailing ellipsis ----
 
     @Test
     public void termAtEndHasNoTrailingEllipsis() {
@@ -61,7 +61,7 @@ public class SearchSnippetTest {
         assertEquals("\u2026 delta", s);
     }
 
-    // ---- termo ausente: trecho do inicio (fragmento de cabeca) ---------
+    // ---- absent term: head fragment ----
 
     @Test
     public void absentTermFallsBackToHeadFragment() {
@@ -70,7 +70,7 @@ public class SearchSnippetTest {
         assertFalse(s.startsWith(ELLIPSIS));
     }
 
-    // ---- N maior que o texto: texto integral, sem elipses --------------
+    // ---- N longer than the text: whole text, no ellipses ----
 
     @Test
     public void maxLongerThanTextReturnsWholeText() {
@@ -78,7 +78,7 @@ public class SearchSnippetTest {
         assertEquals("alpha bravo", s);
     }
 
-    // ---- N = 500 (teto do contrato): limite N+4 e termo presente -------
+    // ---- N = 500 (maximum allowed): at most N+4 characters and term present ----
 
     @Test
     public void maxOf500HonoursLengthAndContainsTerm() {
@@ -91,7 +91,7 @@ public class SearchSnippetTest {
         assertTrue(s.endsWith(ELLIPSIS));
     }
 
-    // ---- texto vazio/branco/null: omitido do mapa (null) ---------------
+    // ---- empty/blank/null text: omitted from the map (null) ----
 
     @Test
     public void emptyOrBlankOrNullTextYieldsNull() {
@@ -100,7 +100,7 @@ public class SearchSnippetTest {
         assertNull(Search.snippetFromText("   \t\r\n ", "trafico", 100));
     }
 
-    // ---- matching case-insensitive (design edge 15) --------------------
+    // ---- case-insensitive matching (design edge 15) ----
 
     @Test
     public void matchingIsCaseInsensitive() {
@@ -108,7 +108,7 @@ public class SearchSnippetTest {
         assertTrue(s.contains("TRAFICO"));
     }
 
-    // ---- q sem termos uteis (curinga/operadores): cabeca ---------------
+    // ---- q without usable terms (wildcard/operators): head fragment ----
 
     @Test
     public void wildcardOnlyQueryYieldsHeadFragment() {
@@ -117,7 +117,7 @@ public class SearchSnippetTest {
         assertEquals("lorem \u2026", Search.snippetFromText(text, "*", 10));
     }
 
-    // ---- normalizacao de whitespace (design step 7) --------------------
+    // ---- whitespace normalization (design step 7) ----
 
     @Test
     public void whitespaceRunsAreCollapsed() {
@@ -125,7 +125,7 @@ public class SearchSnippetTest {
         assertEquals("alpha bravo charlie delta", s);
     }
 
-    // ---- multiplos termos: menor indice vence (design step 5) ----------
+    // ---- multiple terms: the earliest one wins (design step 5) ----
 
     @Test
     public void multipleTermsUseTheEarliestOccurrence() {
@@ -133,7 +133,7 @@ public class SearchSnippetTest {
         assertEquals("kappa \u2026", s);
     }
 
-    // ---- extracao de termos do q bruto (design step 4) -----------------
+    // ---- extraction of terms from the raw q (design step 4) ----
 
     @Test
     public void termsDropOperatorsFieldPrefixWildcardsAndShortLiterals() {
@@ -146,7 +146,7 @@ public class SearchSnippetTest {
         assertTrue(Search.snippetTerms("a AND b NOT").isEmpty());
     }
 
-    // ---- validacao do parametro snippet --------------------------------
+    // ---- validation of the snippet parameter ----
 
     @Test
     public void snippetParameterValidation() {
@@ -170,7 +170,7 @@ public class SearchSnippetTest {
         }
     }
 
-    // ---- invariante de contrato: len <= N + 4, nunca vazio -------------
+    // ---- contract invariant: len <= N + 4, never empty ----
 
     @Test
     public void lengthNeverExceedsMaxPlusEllipsis() {
@@ -180,7 +180,7 @@ public class SearchSnippetTest {
             for (int max : new int[] { 1, 2, 5, 17, 100, 500 }) {
                 String s = Search.snippetFromText(text, q, max);
                 assertTrue("max=" + max + " q=" + q + " len=" + s.length(), s.length() <= max + 4);
-                assertTrue("vazio max=" + max + " q=" + q, s.trim().length() > 0);
+                assertTrue("empty max=" + max + " q=" + q, s.trim().length() > 0);
             }
         }
     }
