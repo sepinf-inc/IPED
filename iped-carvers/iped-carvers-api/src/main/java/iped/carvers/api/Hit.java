@@ -30,6 +30,15 @@ public class Hit {
     }
 
     @Override
+    public int hashCode() {
+        final int prime = 31;
+        int result = 1;
+        result = prime * result + Long.hashCode(off);
+        result = prime * result + (sig == null ? 0 : sig.getCarverType().getName().hashCode());
+        return result;
+    }
+
+    @Override
     public String toString() {
         return super.toString() + "--Offset:" + this.off;
     }
