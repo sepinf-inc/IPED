@@ -82,6 +82,9 @@ public class HashTask extends AbstractTask {
     private int ed2kChunk = 0, ed2kTotal = 0;
     private final ByteArrayOutputStream ed2kOut = new ByteArrayOutputStream();
 
+    // digest updates of the last chunk, may still be running after a read error
+    private CountDownLatch lastUpdates;
+
     // whole content read so far, and if it was all 0x00 or all 0xFF
     private long bytesRead;
     private final FilledByteTask.FillChecker fillChecker = new FilledByteTask.FillChecker();
@@ -145,6 +148,8 @@ public class HashTask extends AbstractTask {
 
         try (InputStream in = evidence.getBufferedInputStream()) {
 
+            resetDigests();
+
             if (evidence.getLength() <= HASH_BUFFER_LEN) {
                 hashSequential(in);
             } else {
@@ -182,6 +187,24 @@ public class HashTask extends AbstractTask {
             LOGGER.warn("{} Error computing hash {}\t{}", Thread.currentThread().getName(), evidence.getPath(), //$NON-NLS-1$
                     e.toString());
         }
+    }
+
+    /**
+     * If reading the previous item failed halfway, the digests still have the
+     * bytes read before the error, and the last updates may still be running.
+     * Without this, both would get into the hash of the current item.
+     */
+    private void resetDigests() throws InterruptedException {
+        if (lastUpdates != null) {
+            lastUpdates.await();
+            lastUpdates = null;
+        }
+        for (MessageDigest digest : digestMap.values()) {
+            digest.reset();
+        }
+        ed2kChunk = 0;
+        ed2kTotal = 0;
+        ed2kOut.reset();
     }
 
     /**
@@ -252,6 +275,9 @@ public class HashTask extends AbstractTask {
                     }
                 });
             }
+            // after the loop: if the pool refused an update, the latch would never get to
+            // zero, and the next item would wait for it forever
+            lastUpdates = countDown.get();
 
             if (ex.get() != null) {
                 throw ex.get();
