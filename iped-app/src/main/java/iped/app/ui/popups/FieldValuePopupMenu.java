@@ -75,7 +75,7 @@ public class FieldValuePopupMenu extends JPopupMenu implements ActionListener {
         this.field = field;
         this.value = value;
 
-        if (value != null && value != "" && value.length() > 0) {
+        if (value != null && !value.isEmpty()) {
             JPanel valuePanel = new JPanel();
             valuePanel.setBorder(BorderFactory.createEmptyBorder());
             JLabel lbValue = new JLabel(value);

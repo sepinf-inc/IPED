@@ -133,6 +133,8 @@ import iped.app.ui.controls.CustomButton;
 import iped.app.ui.controls.table.FilterTableHeaderController;
 import iped.app.ui.controls.table.FilterTableHeaderRenderer;
 import iped.app.ui.themes.ThemeManager;
+import iped.app.ui.utils.CCustomButton;
+import iped.app.ui.utils.CCustomCheckBox;
 import iped.app.ui.utils.PanelsLayout;
 import iped.app.ui.viewers.TextViewer;
 import iped.data.IIPEDSource;
@@ -156,6 +158,7 @@ import iped.engine.search.QueryBuilder;
 import iped.engine.search.SimilarDocumentSearch;
 import iped.engine.search.SimilarFacesSearch;
 import iped.engine.search.SimilarImagesSearch;
+import iped.engine.task.HashTask;
 import iped.engine.task.ImageThumbTask;
 import iped.engine.util.Util;
 import iped.exception.ParseException;
@@ -167,6 +170,7 @@ import iped.utils.IconUtil;
 import iped.utils.UiUtil;
 import iped.viewers.ATextViewer;
 import iped.viewers.MultiViewer;
+import iped.viewers.SummaryViewer;
 import iped.viewers.api.AbstractViewer;
 import iped.viewers.api.ClearFilterListener;
 import iped.viewers.api.GUIProvider;
@@ -284,6 +288,7 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
 
     final static String FILTER_NO_FILTER = "[" + Messages.getString("App.NoFilter") + "]";
     final static String FILTER_CHECKED = "[" + Messages.getString("App.Checked") + "]";
+    final static String FILTER_CHATS_CHECKED_MESSAGES = "[" + Messages.getString("App.ChatsWithSelectedMessages") + "]";
     public final static String SEARCH_TOOL_TIP = Messages.getString("App.SearchBoxTip"); //$NON-NLS-1$
 
     static int MAX_HITS = 10000;
@@ -335,7 +340,7 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
     }
 
     public int getLastSelectedDoc() {
-        return this.lastSelectedDoc;
+        return lastSelectedDoc;
     }
 
     public void setHighlightTerms(Set<String> terms) {
@@ -387,6 +392,13 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
         // configuration
         try {
             new ImageThumbTask().init(ConfigurationManager.get());
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+
+        // Force initialization of HashTask
+        try {
+            new HashTask().init(ConfigurationManager.get());
         } catch (Exception e) {
             e.printStackTrace();
         }
@@ -448,7 +460,9 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
                 ColumnsManagerUI.getInstance().dispose();
             }
 
-            appCase.close();
+            if (appCase != null) {
+                appCase.close();
+            }
 
             if (processingFinished) {
                 if (processingManager != null)
@@ -583,7 +597,7 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
         topPanel.add(exportToZip);
         exportToZip.setVisible(false);
         topPanel.add(checkBox);
-        topPanel.setBorder(BorderFactory.createEmptyBorder(1, 1, 1, 1));
+        topPanel.setBorder(BorderFactory.createEmptyBorder(2, 4, 0, 6));
 
         resultsModel = new ResultTableModel();
         resultsTable = new JTable(resultsModel);
@@ -773,7 +787,7 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
         defaultFocusedColor = dockingControl.getController().getColors().get(ColorMap.COLOR_KEY_TAB_BACKGROUND_FOCUSED);
         defaultSelectedColor = dockingControl.getController().getColors().get(ColorMap.COLOR_KEY_TAB_BACKGROUND_SELECTED);
 
-        timelineButton = new CCheckBox(Messages.get("App.ToggleTimelineView"), IconUtil.getToolbarIcon("time", resPath)) {
+        timelineButton = new CCustomCheckBox(Messages.get("App.ToggleTimelineView"), IconUtil.getToolbarIcon("time", resPath)) {
             protected void changed() {
                 if (timelineListener != null)
                     timelineListener.setTimelineTableView(isSelected());
@@ -981,7 +995,7 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
 
         graphDock = createDockable("graphtab", Messages.getString("App.Links"), appGraphAnalytics);
 
-        CCheckBox butToggleVideoFramesMode = new CCheckBox(Messages.getString("Gallery.ToggleVideoFrames"), IconUtil.getToolbarIcon("video", resPath)) {
+        CCheckBox butToggleVideoFramesMode = new CCustomCheckBox(Messages.getString("Gallery.ToggleVideoFrames"), IconUtil.getToolbarIcon("video", resPath)) {
             protected void changed() {
                 galleryModel.clearVideoThumbsInCache();
                 useVideoThumbsInGallery = isSelected();
@@ -991,7 +1005,7 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
         galleryTabDock.addAction(butToggleVideoFramesMode);
         galleryTabDock.addSeparator();
 
-        galleryGrayButton = new CCheckBox(Messages.getString("Gallery.GalleryGrayFilter"), IconUtil.getToolbarIcon("gray-scale", resPath)) {
+        galleryGrayButton = new CCustomCheckBox(Messages.getString("Gallery.GalleryGrayFilter"), IconUtil.getToolbarIcon("gray-scale", resPath)) {
             protected void changed() {
                 galleryModel.setGrayFilter(isSelected());
                 gallery.repaint();
@@ -999,7 +1013,7 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
         };
         galleryTabDock.addAction(galleryGrayButton);
 
-        galleryBlurButton = new CCheckBox(Messages.getString("Gallery.GalleryBlurFilter"), IconUtil.getToolbarIcon("blur-image", resPath)) {
+        galleryBlurButton = new CCustomCheckBox(Messages.getString("Gallery.GalleryBlurFilter"), IconUtil.getToolbarIcon("blur-image", resPath)) {
             protected void changed() {
                 galleryModel.setBlurFilter(isSelected());
                 gallery.repaint();
@@ -1008,7 +1022,7 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
         galleryTabDock.addAction(galleryBlurButton);
         galleryTabDock.addSeparator();
 
-        butSimSearch = new CButton(Messages.getString("MenuClass.FindSimilarImages"), IconUtil.getToolbarIcon("find", resPath));
+        butSimSearch = new CCustomButton(Messages.getString("MenuClass.FindSimilarImages"), IconUtil.getToolbarIcon("find", resPath));
         galleryTabDock.addAction(butSimSearch);
         butSimSearch.addActionListener(new ActionListener() {
             public void actionPerformed(ActionEvent e) {
@@ -1017,7 +1031,7 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
         });
         butSimSearch.setEnabled(false);
 
-        butFaceSearch = new CButton(Messages.getString("MenuClass.FindSimilarFaces"), IconUtil.getToolbarIcon("face", resPath));
+        butFaceSearch = new CCustomButton(Messages.getString("MenuClass.FindSimilarFaces"), IconUtil.getToolbarIcon("face", resPath));
         galleryTabDock.addAction(butFaceSearch);
         butFaceSearch.addActionListener(new ActionListener() {
             public void actionPerformed(ActionEvent e) {
@@ -1029,9 +1043,9 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
         galleryTabDock.addSeparator();
 
         // Add buttons to control the thumbnails size / number of columns in the gallery
-        CButton butDec = new CButton(Messages.getString("Gallery.DecreaseThumbsSize"), IconUtil.getToolbarIcon("minus", resPath));
+        CButton butDec = new CCustomButton(Messages.getString("Gallery.DecreaseThumbsSize"), IconUtil.getToolbarIcon("minus", resPath));
         galleryTabDock.addAction(butDec);
-        CButton butInc = new CButton(Messages.getString("Gallery.IncreaseThumbsSize"), IconUtil.getToolbarIcon("plus", resPath));
+        CButton butInc = new CCustomButton(Messages.getString("Gallery.IncreaseThumbsSize"), IconUtil.getToolbarIcon("plus", resPath));
         galleryTabDock.addAction(butInc);
         galleryTabDock.addSeparator();
         butDec.addActionListener(new ActionListener() {
@@ -1121,7 +1135,7 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
     }
 
     private void setupViewerDocks() {
-        CCheckBox chkFixed = new CCheckBox(Messages.getString("ViewerController.FixViewer"), IconUtil.getToolbarIcon("pin", resPath)) {
+        CCheckBox chkFixed = new CCustomCheckBox(Messages.getString("ViewerController.FixViewer"), IconUtil.getToolbarIcon("pin", resPath)) {
             protected void changed() {
                 viewerController.setFixed(isSelected());
             }
@@ -1151,20 +1165,27 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
                 }
             });
 
-            if (viewer == App.get().getViewerController().getMultiViewer()) {
-                CButton searchInViewer = new CButton(Messages.getString("MenuClass.SearchInViewer"),
+            boolean isMultiViewer = viewer == App.get().getViewerController().getMultiViewer();
+            if (isMultiViewer || viewer instanceof SummaryViewer) {
+                CButton searchInViewer = new CCustomButton(Messages.getString("MenuClass.SearchInViewer"),
                         IconUtil.getToolbarIcon("search", resPath));
                 searchInViewer.addActionListener(new ActionListener() {
                     public void actionPerformed(ActionEvent e) {
                         ((CButton) viewerDock.getAction("prevHit")).setEnabled(false);
                         ((CButton) viewerDock.getAction("nextHit")).setEnabled(false);
-                        ((MultiViewer)viewer).searchInViewer();
+                        if (viewer instanceof SummaryViewer) {
+                            ((SummaryViewer) viewer).searchInViewer();
+                        } else {
+                            ((MultiViewer) viewer).searchInViewer();
+                        }
                     }
                 });
                 viewerDock.addAction(searchInViewer);
                 viewerDock.putAction("searchInViewer", searchInViewer);
+            }
 
-                CButton copyViewerImage = new CButton(Messages.getString("MenuClass.CopyViewerImage"),
+            if (isMultiViewer) {
+                CButton copyViewerImage = new CCustomButton(Messages.getString("MenuClass.CopyViewerImage"),
                         IconUtil.getToolbarIcon("copy", resPath));
                 copyViewerImage.addActionListener(new ActionListener() {
                     public void actionPerformed(ActionEvent e) {
@@ -1175,8 +1196,8 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
                 viewerDock.addAction(copyViewerImage);
             }
 
-            CButton prevHit = new CButton(Messages.getString("ViewerController.PrevHit"), IconUtil.getToolbarIcon("prev", resPath));
-            CButton nextHit = new CButton(Messages.getString("ViewerController.NextHit"), IconUtil.getToolbarIcon("next", resPath));
+            CButton prevHit = new CCustomButton(Messages.getString("ViewerController.PrevHit"), IconUtil.getToolbarIcon("prev", resPath));
+            CButton nextHit = new CCustomButton(Messages.getString("ViewerController.NextHit"), IconUtil.getToolbarIcon("next", resPath));
             prevHit.addActionListener(new ActionListener() {
                 public void actionPerformed(ActionEvent e) {
                     viewer.scrollToNextHit(false);
@@ -1268,15 +1289,24 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
         docks.addAll(Arrays.asList(hitsDock, subitemDock, duplicateDock, parentDock, tableTabDock, galleryTabDock,
                 bookmarksTabDock, evidenceTabDock, metadataTabDock, categoriesTabDock, aiFiltersTabDock, graphDock,
                 referencesDock, referencedByDock, filtersTabDock));
-        docks.addAll(viewerDocks);
-        docks.addAll(rsTabDock);
-        rsTabDock.clear();
+        // Closing the processing preview may precede viewer initialization.
+        if (viewerDocks != null) {
+            docks.addAll(viewerDocks);
+        }
+        if (rsTabDock != null) {
+            docks.addAll(rsTabDock);
+            rsTabDock.clear();
+        }
 
         for (DefaultSingleCDockable dockable : docks) {
             if (dockable != null) {
-                Component c = dockable.getContentPane().getComponent(0);
-                dockable.remove(c);
-                dockingControl.removeDockable(dockable);
+                Container content = dockable.getContentPane();
+                if (content.getComponentCount() > 0) {
+                    dockable.remove(content.getComponent(0));
+                }
+                if (dockingControl != null) {
+                    dockingControl.removeDockable(dockable);
+                }
             }
         }
     }
@@ -1416,11 +1446,14 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
 
     public void loadPanelLayout() {
         PanelsLayout.load(dockingControl);
+        viewerController.clear();
     }
 
     public void adjustLayout(boolean isReset) {
-        if (isReset)
+        if (isReset) {
+            viewerController.clear();
             removeAllDockables();
+        }
         createAllDockables();
 
         tableTabDock.setLocation(verticalLayout ? CLocation.base().normalNorth(0.7) : CLocation.base().normalNorth(0.5));

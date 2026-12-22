@@ -1,5 +1,6 @@
 package iped.viewers;
 
+import iped.utils.CharsetUtil;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.GridLayout;
@@ -31,6 +32,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 
+import org.apache.commons.lang3.SystemUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -41,12 +43,16 @@ import com.sun.star.awt.XDevice;
 import com.sun.star.awt.XDisplayBitmap;
 import com.sun.star.awt.XGraphics;
 import com.sun.star.awt.XWindow;
+import com.sun.star.beans.PropertyValue;
 import com.sun.star.beans.XPropertySet;
 import com.sun.star.container.XIndexAccess;
+import com.sun.star.container.XNameReplace;
 import com.sun.star.drawing.XDrawPage;
 import com.sun.star.drawing.XDrawPages;
 import com.sun.star.drawing.XDrawPagesSupplier;
 import com.sun.star.drawing.XDrawView;
+import com.sun.star.lang.XComponent;
+import com.sun.star.lang.XMultiServiceFactory;
 import com.sun.star.lib.uno.Proxy;
 import com.sun.star.sheet.XSpreadsheet;
 import com.sun.star.sheet.XSpreadsheetView;
@@ -57,6 +63,7 @@ import com.sun.star.text.XTextCursor;
 import com.sun.star.text.XTextRange;
 import com.sun.star.uno.Any;
 import com.sun.star.uno.UnoRuntime;
+import com.sun.star.util.XChangesBatch;
 import com.sun.star.util.XProtectable;
 import com.sun.star.util.XSearchDescriptor;
 import com.sun.star.util.XSearchable;
@@ -76,6 +83,7 @@ import ag.ion.bion.officelayer.presentation.IPresentationDocument;
 import ag.ion.bion.officelayer.spreadsheet.ISpreadsheetDocument;
 import ag.ion.bion.officelayer.text.ITextDocument;
 import ag.ion.bion.officelayer.text.ITextRange;
+import ag.ion.noa.frame.IDispatch;
 import ag.ion.noa.search.ISearchResult;
 import ag.ion.noa.search.SearchDescriptor;
 import iped.io.IStreamSource;
@@ -87,6 +95,10 @@ import iped.viewers.localization.Messages;
 public class LibreOfficeViewer extends AbstractViewer {
 
     private static Logger LOGGER = LoggerFactory.getLogger(LibreOfficeViewer.class);
+
+    // Main LibreOffice process, started by its launcher (soffice), which exits
+    // when this process is killed
+    private static final String LO_PROCESS_NAME = "soffice.bin";
 
     private IOfficeApplication officeApplication;
     private NativeView nat;
@@ -197,7 +209,12 @@ public class LibreOfficeViewer extends AbstractViewer {
             configuration.put(IOfficeApplication.APPLICATION_TYPE_KEY, IOfficeApplication.LOCAL_APPLICATION);
 
             ArrayList<String> options = new ArrayList<String>();
-            options.add("-env:UserInstallation=" + getUserProfile()); //$NON-NLS-1$
+            options.add("-env:UserInstallation=" + getUserProfile());
+            if (useX11Plugin()) {
+                // LibreOffice also reads it from its bootstrap variables, so it does not affect
+                // the programs opened externally, as setting the environment variable would
+                options.add("-env:" + VCL_PLUGIN_VAR + "=gen");
+            }
             String prefix = ""; //$NON-NLS-1$
             if (pathLO.toLowerCase().contains("libre")) { //$NON-NLS-1$
                 prefix = "-"; //$NON-NLS-1$
@@ -215,18 +232,54 @@ public class LibreOfficeViewer extends AbstractViewer {
             officeApplication.setConfiguration(configuration);
             officeApplication.activate();
             officeApplication.getDesktopService().addDocumentListener(new DocumentAdapter());
+            disableUpdateCheck();
 
             LOGGER.info("LibreOffice running."); //$NON-NLS-1$
 
         } catch (Exception e1) {
             String msg = e1.toString().toLowerCase();
             if (msg.contains(".dll") && msg.contains("32-bit") && msg.contains("64-bit")
-                    && !System.getProperty("os.arch").contains("64"))
+                    && !SystemUtils.OS_ARCH.contains("64"))
                 throw new NotSupported32BitPlatformExcepion();
 
             e1.printStackTrace();
         }
 
+    }
+
+    private void disableUpdateCheck() {
+        try {
+            XMultiServiceFactory configProvider = UnoRuntime.queryInterface(XMultiServiceFactory.class,
+                    officeApplication.getServiceProvider()
+                            .createServiceWithContext("com.sun.star.configuration.ConfigurationProvider"));
+            PropertyValue nodePath = new PropertyValue();
+            nodePath.Name = "nodepath";
+            nodePath.Value = "/org.openoffice.Office.Jobs/Jobs/UpdateCheck/Arguments";
+            Object configAccess = configProvider.createInstanceWithArguments(
+                    "com.sun.star.configuration.ConfigurationUpdateAccess", new Object[] { nodePath });
+            XNameReplace args = UnoRuntime.queryInterface(XNameReplace.class, configAccess);
+            args.replaceByName("AutoCheckEnabled", Boolean.FALSE);
+            if (args.hasByName("UpdateBuildId")) {
+                // An empty build id means that no update was found
+                args.replaceByName("UpdateBuildId", "");
+            }
+            UnoRuntime.queryInterface(XChangesBatch.class, configAccess).commitChanges();
+            UnoRuntime.queryInterface(XComponent.class, configAccess).dispose();
+        } catch (Exception e) {
+            LOGGER.warn("Error disabling LibreOffice update check: {}", e.toString());
+        }
+    }
+
+    private static final String VCL_PLUGIN_VAR = "SAL_USE_VCLPLUGIN";
+
+    /**
+     * On Linux, the frame of LibreOffice is only embedded in the viewer with its
+     * X11 plugin (gen): the default one, GTK3, opens it over the whole window of
+     * the application. A plugin chosen by the user is kept.
+     */
+    private static boolean useX11Plugin() {
+        String plugin = System.getenv(VCL_PLUGIN_VAR);
+        return SystemUtils.IS_OS_LINUX && (plugin == null || plugin.isEmpty());
     }
 
     public static class NotSupported32BitPlatformExcepion extends RuntimeException {
@@ -237,15 +290,16 @@ public class LibreOfficeViewer extends AbstractViewer {
 
     public void constructLOFrame() {
         try {
-            if (!System.getProperty("os.name").startsWith("Windows")
-                    && !"gen".equals(System.getenv("SAL_USE_VCLPLUGIN")))
-                LOGGER.error("LibreOffice viewer may not work properly. Set environment var SAL_USE_VCLPLUGIN='gen'");
+            String plugin = System.getenv(VCL_PLUGIN_VAR);
+            if (plugin != null && !plugin.isEmpty() && !"gen".equals(plugin)) {
+                LOGGER.error("LibreOffice viewer may not work properly with {}={}, use 'gen' or unset it.", VCL_PLUGIN_VAR, plugin);
+            }
 
             SwingUtilities.invokeAndWait(new Runnable() {
                 @Override
                 public void run() {
                     LOGGER.info("Constructing LibreOffice frame..."); //$NON-NLS-1$
-                    if (System.getProperty("os.name").startsWith("Windows")) {
+                    if (SystemUtils.IS_OS_WINDOWS) {
                         File msvcr100 = new File(nativelib, "64bit/msvcr100.dll");
                         System.load(msvcr100.getAbsolutePath());
                     }
@@ -371,6 +425,7 @@ public class LibreOfficeViewer extends AbstractViewer {
                             cleanDocument(descriptor);
                         }
                         adjustLayout();
+                        hideInfoBar();
 
                         officeFrame.getXFrame().getContainerWindow().setVisible(false);
                         officeFrame.getXFrame().getContainerWindow().setVisible(true);
@@ -422,6 +477,20 @@ public class LibreOfficeViewer extends AbstractViewer {
         }
     }
 
+    private void hideInfoBar() {
+        try {
+            IDispatch dispatch = officeFrame.getDispatch(".uno:InfoBar");
+            if (dispatch != null) {
+                PropertyValue show = new PropertyValue();
+                show.Name = "InfoBar";
+                show.Value = Boolean.FALSE;
+                dispatch.dispatch(new PropertyValue[] { show });
+            }
+        } catch (Exception e) {
+            LOGGER.warn("Error hiding LibreOffice info bar: {}", e.toString());
+        }
+    }
+
     private Thread monitorEventThreadBlocking() {
         Thread edtMonitor = new Thread() {
             volatile boolean blocked;
@@ -462,7 +531,7 @@ public class LibreOfficeViewer extends AbstractViewer {
         LOGGER.info("Restarting LibreOffice..."); //$NON-NLS-1$
         restartCalled = true;
 
-        ProcessUtil.killProcess("soffice.bin", "--accept=pipe");
+        ProcessUtil.killDescendants(LO_PROCESS_NAME);
         /*
          * try { officeApplication.dispose();
          * officeApplication.getDesktopService().terminate();
@@ -538,8 +607,8 @@ public class LibreOfficeViewer extends AbstractViewer {
             Path source = fs.getPath("/[Content_Types].xml");
             Path temp = fs.getPath("/tmp.xml");
             Files.move(source, temp);
-            in = new BufferedReader(new InputStreamReader(Files.newInputStream(temp)));
-            out = new BufferedWriter(new OutputStreamWriter(Files.newOutputStream(source)));
+            in = new BufferedReader(new InputStreamReader(Files.newInputStream(temp), CharsetUtil.NATIVE));
+            out = new BufferedWriter(new OutputStreamWriter(Files.newOutputStream(source), CharsetUtil.NATIVE));
             String line = null;
             while ((line = in.readLine()) != null) {
                 int p = line.indexOf(s1);
@@ -587,7 +656,7 @@ public class LibreOfficeViewer extends AbstractViewer {
             try {
                 // officeApplication.dispose();
                 // officeApplication.getDesktopService().terminate();
-                ProcessUtil.killProcess("soffice.bin", "--accept=pipe");
+                ProcessUtil.killDescendants(LO_PROCESS_NAME);
 
             } catch (Exception e1) {
                 e1.printStackTrace();

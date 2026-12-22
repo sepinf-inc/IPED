@@ -54,7 +54,7 @@ public class Docs {
             throws IOException {
         IIPEDSource source = Sources.getSource(sourceID);
         int luceneID = source.getLuceneId(id);
-        Document doc = source.getReader().document(luceneID);
+        Document doc = source.storedFields().document(luceneID);
 
         DocPropsJSON result = new DocPropsJSON();
         result.setSource(sourceID);
@@ -89,7 +89,7 @@ public class Docs {
             for (int id : ids) {
                 try {
                     int luceneID = source.getLuceneId(id);
-                    Document doc = source.getReader().document(luceneID);
+                    Document doc = source.storedFields().document(luceneID);
 
                     DocPropsJSON result = new DocPropsJSON();
                     result.setSource(sourceID);
@@ -152,7 +152,7 @@ public class Docs {
         Document doc;
         try {
             luceneID = source.getLuceneId(id);
-            doc = source.getReader().document(luceneID);
+            doc = source.storedFields().document(luceneID);
         } catch (IndexOutOfBoundsException e) {
             return Response.status(Response.Status.NOT_FOUND)
                     .type(MediaType.TEXT_PLAIN)

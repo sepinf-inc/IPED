@@ -37,6 +37,7 @@ import iped.data.IItem;
 import iped.engine.config.ConfigurationManager;
 import iped.engine.data.IPEDSource;
 import iped.engine.task.ParsingTask;
+import iped.engine.util.TikaInitializer;
 import iped.parsers.standard.StandardParser;
 
 @Api(value = "Documents")
@@ -145,6 +146,8 @@ public class Text {
         }
 
         // Fallback: re-parseia com Tika se o cache estiver vazio
+        // TikaConfig must be initialized before creating the parser
+        TikaInitializer.init(ConfigurationManager.get());
         final StandardParser parser = new StandardParser();
         final ParseContext context = getTikaContext(item, parser, (IPEDSource) source);
         final Metadata metadata = new Metadata();
@@ -280,6 +283,8 @@ public class Text {
         // Fallback: mesmo parse Tika on-demand do /text, abortado assim que o
         // cap e' atingido (WriteLimitReachedException e' o stop signal da
         // propria Tika, tratado graciosamente pela cadeia de parsers).
+        // TikaConfig must be initialized before creating the parser
+        TikaInitializer.init(ConfigurationManager.get());
         StandardParser parser = new StandardParser();
         ParseContext context = getTikaContext(item, parser, (IPEDSource) source);
         Metadata metadata = new Metadata();

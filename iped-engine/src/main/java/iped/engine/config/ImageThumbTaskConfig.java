@@ -104,69 +104,25 @@ public class ImageThumbTaskConfig extends AbstractTaskPropertiesConfig {
     @Override
     public void processProperties(UTF8Properties properties) {
 
-        String value = properties.getProperty("enableExternalConv"); //$NON-NLS-1$
-        if (value != null) {
-            enableExternalConv = Boolean.valueOf(value.trim());
-        }
+        enableExternalConv = properties.getBooleanProperty("enableExternalConv", enableExternalConv);
 
-        value = properties.getProperty("externalConversionTool"); //$NON-NLS-1$
+        String value = properties.getProperty("externalConversionTool");
         if (value != null && value.trim().equals("graphicsmagick")) {
             useGraphicsMagick = true;
         } else {
             useGraphicsMagick = false;
         }
 
-        value = properties.getProperty("imgConvTimeout"); //$NON-NLS-1$
-        if (value != null && !value.trim().isEmpty()) {
-            minTimeout = Integer.valueOf(value.trim());
-        }
-
-        value = properties.getProperty("imgConvTimeoutPerMB"); //$NON-NLS-1$
-        if (value != null && !value.trim().isEmpty()) {
-            timeoutPerMB = Integer.valueOf(value.trim());
-        }
-
-        value = properties.getProperty("galleryThreads"); //$NON-NLS-1$
-        if (value != null && !value.trim().equalsIgnoreCase("default")) { //$NON-NLS-1$
-            galleryThreads = Integer.valueOf(value.trim());
-        } else {
-            galleryThreads = Runtime.getRuntime().availableProcessors();
-        }
-
-        value = properties.getProperty("imgThumbSize"); //$NON-NLS-1$
-        if (value != null && !value.trim().isEmpty()) {
-            thumbSize = Integer.valueOf(value.trim());
-        }
-
-        value = properties.getProperty("extractThumb"); //$NON-NLS-1$
-        if (value != null && !value.trim().isEmpty()) {
-            extractThumb = Boolean.valueOf(value.trim());
-        }
-
-        value = properties.getProperty("logGalleryRendering"); //$NON-NLS-1$
-        if (value != null && !value.trim().isEmpty()) {
-            logGalleryRendering = Boolean.valueOf(value.trim());
-        }
-
-        value = properties.getProperty("lowResDensity"); //$NON-NLS-1$
-        if (value != null && !value.trim().isEmpty()) {
-            lowResDensity = Integer.valueOf(value.trim());
-        }
-
-        value = properties.getProperty("highResDensity"); //$NON-NLS-1$
-        if (value != null && !value.trim().isEmpty()) {
-            highResDensity = Integer.valueOf(value.trim());
-        }
-
-        value = properties.getProperty("maxMPixelsInMemory"); //$NON-NLS-1$
-        if (value != null && !value.trim().isEmpty()) {
-            maxMPixelsInMemory = Integer.valueOf(value.trim());
-        }
-
-        value = properties.getProperty("compression");
-        if (value != null && !value.trim().isEmpty()) {
-            compression = Integer.valueOf(value.trim());
-        }
+        minTimeout = properties.getIntProperty("imgConvTimeout", minTimeout);
+        timeoutPerMB = properties.getIntProperty("imgConvTimeoutPerMB", timeoutPerMB);
+        galleryThreads = properties.getIntProperty("galleryThreads", Runtime.getRuntime().availableProcessors(), "default");
+        thumbSize = properties.getIntProperty("imgThumbSize", thumbSize);
+        extractThumb = properties.getBooleanProperty("extractThumb", extractThumb);
+        logGalleryRendering = properties.getBooleanProperty("logGalleryRendering", logGalleryRendering);
+        lowResDensity = properties.getIntProperty("lowResDensity", lowResDensity);
+        highResDensity = properties.getIntProperty("highResDensity", highResDensity);
+        maxMPixelsInMemory = properties.getIntProperty("maxMPixelsInMemory", maxMPixelsInMemory);
+        compression = properties.getIntProperty("compression", compression);
 
         value = properties.getProperty("mimesToCreateView");
         if (value != null) {
@@ -176,9 +132,6 @@ public class ImageThumbTaskConfig extends AbstractTaskPropertiesConfig {
             }
         }
 
-        value = properties.getProperty("maxViewImageSize");
-        if (value != null && !value.trim().isEmpty()) {
-            maxViewImageSize = Integer.valueOf(value.trim());
-        }
+        maxViewImageSize = properties.getIntProperty("maxViewImageSize", maxViewImageSize);
     }
 }

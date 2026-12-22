@@ -11,7 +11,6 @@
     <packaging>pom</packaging>
     
     <modules>
-        <module>java-dbf</module>
         <module>iped-parsers-impl</module>
     </modules>
     
@@ -20,7 +19,6 @@
     		<plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-source-plugin</artifactId>
-                <version>2.4</version>
                 <executions>
                     <execution>
                         <id>attach-sources</id>
@@ -41,7 +39,6 @@
                 <configuration>
                     <configLocation>config/sun_checks.xml</configLocation>
                 </configuration>
-                <version>2.13</version>
             </plugin>
         </plugins>
     </reporting>

@@ -1,9 +1,7 @@
 package iped.engine.task;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertTrue;
 
 import java.io.BufferedInputStream;
 import java.io.ByteArrayInputStream;
@@ -283,6 +281,65 @@ public class HashTaskTest {
         assertEquals("true", item.getExtraAttribute("ioError"));
         assertEquals(1, task.stats.getIoErrors());
         assertNull(item.getHash());
+    }
+
+    private static int fillResult(HashTask task, byte[] content, Long length) throws Exception {
+        TestItem item = new TestItem(content);
+        item.setLength(length);
+        task.process(item);
+        return (Integer) item.getTempAttribute(FilledByteTask.FILL_SCAN_RESULT);
+    }
+
+    private static byte[] filled(int len, int value) {
+        byte[] b = new byte[len];
+        java.util.Arrays.fill(b, (byte) value);
+        return b;
+    }
+
+    @Test
+    public void testFilledResult() throws Exception {
+        HashTask task = createHashTask(true, "md5", "sha-1");
+        int seq = 1000, pipelined = 2 * 1024 * 1024 + 512 * 1024, none = FilledByteTask.NOT_FILLED;
+
+        for (int value : new int[] { 0, 0xFF }) {
+            // single buffer and pipelined hashing
+            assertEquals(value, fillResult(task, filled(seq, value), (long) seq));
+            assertEquals(value, fillResult(task, filled(pipelined, value), (long) pipelined));
+
+            for (int size : new int[] { seq, pipelined }) {
+                for (int pos : new int[] { 0, size / 2, size - 1 }) {
+                    // another byte, and the other pattern
+                    for (int other : new int[] { 1, 0xFF - value }) {
+                        byte[] b = filled(size, value);
+                        b[pos] = (byte) other;
+                        assertEquals("size " + size + " pos " + pos, none, fillResult(task, b, (long) size));
+                    }
+                }
+            }
+
+            // not the whole item
+            assertEquals(none, fillResult(task, filled(seq, value), seq + 1L));
+
+            // the task is reused: a filled item after another one, and after the other pattern
+            byte[] b = filled(pipelined, value);
+            b[0] = 1;
+            assertEquals(none, fillResult(task, b, (long) pipelined));
+            assertEquals(value, fillResult(task, filled(seq, value), (long) seq));
+            assertEquals(0xFF - value, fillResult(task, filled(seq, 0xFF - value), (long) seq));
+        }
+
+        // nothing read, other repeated bytes
+        assertEquals(none, fillResult(task, new byte[0], 0L));
+        assertEquals(none, fillResult(task, filled(seq, 'A'), (long) seq));
+        assertEquals(none, fillResult(task, filled(seq, 0xFE), (long) seq));
+    }
+
+    @Test
+    public void testFilledResultNotSetOnError() throws Exception {
+        HashTask task = createHashTask(true, "md5");
+        TestItem item = new TestItem(new byte[10], true);
+        task.process(item);
+        assertNull(item.getTempAttribute(FilledByteTask.FILL_SCAN_RESULT));
     }
 
     @Test

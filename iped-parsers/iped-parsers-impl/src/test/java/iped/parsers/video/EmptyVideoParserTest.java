@@ -1,9 +1,10 @@
 package iped.parsers.video;
 
 import java.io.IOException;
-import java.io.InputStream;
 
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
+import org.apache.tika.metadata.Geographic;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.sax.BodyContentHandler;
@@ -16,8 +17,8 @@ import junit.framework.TestCase;
 
 public class EmptyVideoParserTest extends TestCase {
 
-    private static InputStream getStream(String name) {
-        return Thread.currentThread().getContextClassLoader().getResourceAsStream(name);
+    private static TikaInputStream getStream(String name) {
+        return TikaInputStream.get(Thread.currentThread().getContextClassLoader().getResourceAsStream(name));
     }
 
     @Test
@@ -30,11 +31,11 @@ public class EmptyVideoParserTest extends TestCase {
         parser.getSupportedTypes(context);
         ISO6709Converter converter = new ISO6709Converter();
         converter.populateLocation(metadata, "+48.8577+002.295/");
-        try (InputStream stream = getStream("test-files/test_videoMp4.mp4")) {
+        try (TikaInputStream stream = getStream("test-files/test_videoMp4.mp4")) {
             parser.parse(stream, handler, metadata, context);
 
-            assertEquals("+48.8577", metadata.get(Metadata.LATITUDE));
-            assertEquals("+002.295", metadata.get(Metadata.LONGITUDE));
+            assertEquals("+48.8577", metadata.get(Geographic.LATITUDE));
+            assertEquals("+002.295", metadata.get(Geographic.LONGITUDE));
         }
 
     }

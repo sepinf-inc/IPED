@@ -1,7 +1,6 @@
 package iped.parsers.emule;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.text.DateFormat;
 import java.text.DecimalFormat;
 import java.text.NumberFormat;
@@ -12,8 +11,9 @@ import java.util.List;
 import java.util.Set;
 import java.util.TimeZone;
 
-import org.apache.tika.config.Field;
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
@@ -42,18 +42,18 @@ import iped.utils.LocalizedFormat;
  * 
  * @author Wladimir
  */
+@TikaComponent(name = "iped-part-met-parser", spi = false)
 public class PartMetParser extends AbstractParser {
     private static final long serialVersionUID = 6100522577461358577L;
 
     public static final String EMULE_PART_MET_MIME_TYPE = "application/x-emule-part-met";
-    public static final String PART_MET_ENTRY_MIME_TYPE = "application/x-emule-part-met-entry";
+    public static final String EMULE_PART_MET_ENTRY_MIME_TYPE = "application/x-emule-part-met-entry";
 
     private static final Set<MediaType> SUPPORTED_TYPES = Collections
             .singleton(MediaType.parse(EMULE_PART_MET_MIME_TYPE));
 
     private boolean extractEntries = false;
 
-    @Field
     public void setExtractEntries(boolean value) {
         this.extractEntries = value;
     }
@@ -64,7 +64,7 @@ public class PartMetParser extends AbstractParser {
     }
 
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
         final DecimalFormat nf = LocalizedFormat.getDecimalInstance("#,##0");
         final DateFormat df = new SimpleDateFormat(Messages.getString("KnownMetParser.DataFormat"));
@@ -121,7 +121,7 @@ public class PartMetParser extends AbstractParser {
         }
 
         if (extractEntries) {
-            BeanMetadataExtraction bme = new BeanMetadataExtraction(ExtraProperties.P2P_META_PREFIX, PART_MET_ENTRY_MIME_TYPE, context);
+            BeanMetadataExtraction bme = new BeanMetadataExtraction(ExtraProperties.P2P_META_PREFIX, EMULE_PART_MET_ENTRY_MIME_TYPE, context);
             // normalization to use same property name of other p2p parsers
             bme.registerPropertyNameMapping(KnownMetEntry.class, "hash", "ed2k");
             bme.registerTransformationMapping(KnownMetEntry.class, ExtraProperties.LINKED_ITEMS, "edonkey:${hash}");
