@@ -439,6 +439,11 @@ public class SleuthkitReader extends DataSourceReader {
 
         if (!(listOnly && fastmode) || embeddedDisk) {
             try {
+                if (embeddedDisk && addImageFuture.get(image) != null) {
+                    // subitem ids are given in reading order, which must be the same when
+                    // resuming the processing, so read only after everything was added
+                    addImageFuture.get(image).get();
+                }
                 readItensAdded(image);
 
             } catch (Exception e) {
