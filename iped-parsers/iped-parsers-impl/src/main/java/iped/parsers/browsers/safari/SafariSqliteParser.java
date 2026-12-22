@@ -4,7 +4,6 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -13,9 +12,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
-import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
+import org.apache.tika.extractor.EmbeddedDocumentUtil;
 import org.apache.tika.io.TemporaryResources;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
@@ -32,6 +32,7 @@ import org.xml.sax.SAXException;
 import iped.parsers.browsers.AbstractSqliteBrowserParser;
 import iped.parsers.sqlite.SQLite3Parser;
 import iped.parsers.standard.StandardParser;
+import iped.parsers.util.EmbeddedDocuments;
 import iped.properties.BasicProps;
 import iped.properties.ExtraProperties;
 import iped.utils.EmptyInputStream;
@@ -45,6 +46,7 @@ import iped.utils.EmptyInputStream;
  * 
  * @author Paulo César Herrmann Wanner <herrmann.pchw@pf.gov.br>
  */
+@TikaComponent(name = "iped-safari-sqlite-parser", spi = false)
 public class SafariSqliteParser extends AbstractSqliteBrowserParser {
 
     /**
@@ -74,21 +76,19 @@ public class SafariSqliteParser extends AbstractSqliteBrowserParser {
     }
 
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
 
         TemporaryResources tmp = new TemporaryResources();
         File historyFile = tmp.createTemporaryFile();
-        TikaInputStream tis = TikaInputStream.get(stream, tmp);
 
-        try (Connection connection = getConnection(tis, metadata, context)) {
-            EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class,
-                    new ParsingEmbeddedDocumentExtractor(context));
+        try (Connection connection = getConnection(stream, metadata, context)) {
+            EmbeddedDocumentExtractor extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
 
             List<SafariResumedVisit> resumedHistory = getResumedHistory(connection, metadata, context);
             List<SafariVisit> history = getHistory(connection, metadata, context);
 
-            if (extractor.shouldParseEmbedded(metadata)) {
+            if (extractor.shouldParseEmbedded(metadata, context)) {
                 try (FileOutputStream tmpHistoryFile = new FileOutputStream(historyFile)) {
 
                     ToXMLContentHandler historyHandler = new ToXMLContentHandler(tmpHistoryFile, "UTF-8"); //$NON-NLS-1$
@@ -102,7 +102,7 @@ public class SafariSqliteParser extends AbstractSqliteBrowserParser {
                     parseSafariResumedHistory(historyHandler, historyMetadata, context, resumedHistory);
 
                     try (FileInputStream fis = new FileInputStream(historyFile)) {
-                        extractor.parseEmbedded(fis, handler, historyMetadata, true);
+                        EmbeddedDocuments.parseEmbedded(extractor, fis, handler, historyMetadata, context, true);
                     }
                 }
 
@@ -126,11 +126,11 @@ public class SafariSqliteParser extends AbstractSqliteBrowserParser {
                     metadataHistory.add((BasicProps.LENGTH), "");
                     metadataHistory.set(ExtraProperties.DECODED_DATA, Boolean.TRUE.toString());
 
-                    extractor.parseEmbedded(new EmptyInputStream(), handler, metadataHistory, true);
+                    EmbeddedDocuments.parseEmbedded(extractor, new EmptyInputStream(), handler, metadataHistory, context, true);
                 }
             }
         } catch (Exception e) {
-            sqliteParser.parse(tis, handler, metadata, context);
+            sqliteParser.parse(stream, handler, metadata, context);
             throw new TikaException("SQLite parsing exception", e); //$NON-NLS-1$
         } finally {
             tmp.close();

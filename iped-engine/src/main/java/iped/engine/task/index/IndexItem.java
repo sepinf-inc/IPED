@@ -67,6 +67,7 @@ import org.apache.lucene.index.IndexableField;
 import org.apache.lucene.util.BytesRef;
 import org.apache.lucene.util.IOUtils;
 import org.apache.lucene.util.NumericUtils;
+import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.mime.MediaType;
@@ -150,9 +151,9 @@ public class IndexItem extends BasicProps {
         dateField.setTokenized(false);
         dateField.freeze();
 
-        ignoredMetadata.add(Metadata.CONTENT_TYPE);
-        ignoredMetadata.add(Metadata.CONTENT_LENGTH);
-        ignoredMetadata.add(TikaCoreProperties.RESOURCE_NAME_KEY);
+        ignoredMetadata.add(HttpHeaders.CONTENT_TYPE.getName());
+        ignoredMetadata.add(HttpHeaders.CONTENT_LENGTH.getName());
+        ignoredMetadata.add(TikaCoreProperties.RESOURCE_NAME_KEY.getName());
         ignoredMetadata.add(StandardParser.INDEXER_CONTENT_TYPE);
         ignoredMetadata.add(StandardParser.INDEXER_TIMEOUT);
         ignoredMetadata.add(TikaCoreProperties.CONTENT_TYPE_HINT.getName());
@@ -701,7 +702,7 @@ public class IndexItem extends BasicProps {
     }
 
     private static void addMetadataToDoc(Document doc, Metadata metadata, Set<TimeStampEvent> timeEventSet) {
-        MediaType mimetype = MediaType.parse(metadata.get(Metadata.CONTENT_TYPE));
+        MediaType mimetype = MediaType.parse(metadata.get(HttpHeaders.CONTENT_TYPE));
         if (mimetype != null)
             mimetype = mimetype.getBaseType();
 

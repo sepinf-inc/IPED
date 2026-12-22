@@ -4,10 +4,10 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeFalse;
 
 import java.io.IOException;
-import java.io.InputStream;
 
 import org.apache.commons.lang3.SystemUtils;
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.sax.ToTextContentHandler;
@@ -44,7 +44,7 @@ public class IndexDatParserTest {
         ParseContext context = new ParseContext();
         assumeFalse(parser.getSupportedTypes(context).isEmpty());
 
-        try (InputStream stream = this.getClass().getResourceAsStream("/test-files/test_index.dat")) {
+        try (TikaInputStream stream = TikaInputStream.get(this.getClass().getResourceAsStream("/test-files/test_index.dat"))) {
             parser.parse(stream, handler, metadata, context);
             String hts = handler.toString();
 

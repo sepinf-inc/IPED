@@ -19,6 +19,7 @@ package iped.parsers.external;
 import java.io.IOException;
 import java.util.List;
 
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.mime.MediaTypeRegistry;
 import org.apache.tika.parser.CompositeParser;
@@ -30,6 +31,7 @@ import org.apache.tika.parser.Parser;
  * (like catdoc or pdf2txt) to extract text content and metadata from a given
  * document.
  */
+@TikaComponent(name = "iped-composite-external-parser", spi = false)
 public class CompositeExternalParser extends CompositeParser {
     private static final long serialVersionUID = 6962436916649024024L;
 

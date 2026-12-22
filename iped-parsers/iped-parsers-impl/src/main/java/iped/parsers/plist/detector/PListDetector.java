@@ -3,7 +3,6 @@ package iped.parsers.plist.detector;
 import static org.apache.tika.detect.apple.BPListDetector.BPLIST;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.text.ParseException;
 
 import javax.xml.parsers.ParserConfigurationException;
@@ -16,6 +15,7 @@ import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.mime.MediaType;
+import org.apache.tika.parser.ParseContext;
 import org.xml.sax.SAXException;
 
 import com.dd.plist.NSDictionary;
@@ -79,7 +79,7 @@ public class PListDetector implements Detector {
      * @throws IOException
      */
     @Override
-    public MediaType detect(InputStream input, Metadata metadata) throws IOException {
+    public MediaType detect(TikaInputStream input, Metadata metadata, ParseContext parseContext) throws IOException {
         if (input == null) {
             return MediaType.OCTET_STREAM;
         }
@@ -105,14 +105,12 @@ public class PListDetector implements Detector {
         //TODO: extract the version with the next two bytes if they were read
         NSObject rootObj = null;
         try {
-            if (input instanceof TikaInputStream && ((TikaInputStream) input).hasFile()) {
-                rootObj = PropertyListParser.parse(((TikaInputStream) input).getFile());
+            if (input.hasFile()) {
+                rootObj = PropertyListParser.parse(input.getFile());
             } else {
                 rootObj = PropertyListParser.parse(input);
             }
-            if (input instanceof TikaInputStream) {
-                ((TikaInputStream) input).setOpenContainer(rootObj);
-            }
+            input.setOpenContainer(rootObj);
         } catch (PropertyListFormatException | ParseException |
                 ParserConfigurationException | SAXException e) {
             throw new IOException("problem parsing root", e);

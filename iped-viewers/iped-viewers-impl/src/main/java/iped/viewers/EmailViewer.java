@@ -255,10 +255,10 @@ public class EmailViewer extends HtmlLinkViewer {
             
             String[][] names = {
                     { ExtraProperties.MESSAGE_SUBJECT, Messages.getString("EmailViewer.Subject") }, //$NON-NLS-1$
-                    { Message.MESSAGE_FROM, Messages.getString("EmailViewer.From") }, //$NON-NLS-1$
-                    { Message.MESSAGE_TO, Messages.getString("EmailViewer.To") }, //$NON-NLS-1$
-                    { Message.MESSAGE_CC, Messages.getString("EmailViewer.Cc") }, //$NON-NLS-1$
-                    { Message.MESSAGE_BCC, Messages.getString("EmailViewer.Bcc") }, //$NON-NLS-1$
+                    { Message.MESSAGE_FROM.getName(), Messages.getString("EmailViewer.From") },
+                    { Message.MESSAGE_TO.getName(), Messages.getString("EmailViewer.To") },
+                    { Message.MESSAGE_CC.getName(), Messages.getString("EmailViewer.Cc") },
+                    { Message.MESSAGE_BCC.getName(), Messages.getString("EmailViewer.Bcc") },
                     { TikaCoreProperties.CREATED.getName(), Messages.getString("EmailViewer.Date") } }; //$NON-NLS-1$
 
             String text;
@@ -587,13 +587,13 @@ public class EmailViewer extends HtmlLinkViewer {
                     metadata.add(ExtraProperties.MESSAGE_SUBJECT, subject);
 
                 } else if (fieldname.equalsIgnoreCase("To")) { //$NON-NLS-1$
-                    processAddressList(parsedField, "To:", Message.MESSAGE_TO); //$NON-NLS-1$
+                    processAddressList(parsedField, "To:", Message.MESSAGE_TO.getName());
 
                 } else if (fieldname.equalsIgnoreCase("CC")) { //$NON-NLS-1$
-                    processAddressList(parsedField, "Cc:", Message.MESSAGE_CC); //$NON-NLS-1$
+                    processAddressList(parsedField, "Cc:", Message.MESSAGE_CC.getName());
 
                 } else if (fieldname.equalsIgnoreCase("BCC")) { //$NON-NLS-1$
-                    processAddressList(parsedField, "Bcc:", Message.MESSAGE_BCC); //$NON-NLS-1$
+                    processAddressList(parsedField, "Bcc:", Message.MESSAGE_BCC.getName());
 
                 } else if (fieldname.equalsIgnoreCase("Date")) { //$NON-NLS-1$
                     DateTimeField dateField = (DateTimeField) parsedField;
