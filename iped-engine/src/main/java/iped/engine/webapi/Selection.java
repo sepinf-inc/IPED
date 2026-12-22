@@ -16,7 +16,6 @@ import io.swagger.annotations.ApiOperation;
 import io.swagger.annotations.ApiParam;
 import iped.data.IItemId;
 import iped.data.IMultiBookmarks;
-import iped.engine.data.ItemId;
 import iped.engine.search.IPEDSearcher;
 import iped.engine.webapi.json.DocIDJSON;
 import iped.engine.webapi.json.SourceToIDsJSON;
@@ -50,8 +49,8 @@ public class Selection {
     @Consumes(MediaType.APPLICATION_JSON)
     public Response add(@ApiParam(required = true) DocIDJSON[] docs) {
         IMultiBookmarks mm = Sources.multiSource.getMultiBookmarks();
-        for (DocIDJSON d : docs) {
-            mm.setChecked(true, new ItemId(Sources.sourceStringToInt.get(d.getSource()), d.getId()));
+        for (IItemId id : Sources.getItemIds(docs)) {
+            mm.setChecked(true, id);
         }
         mm.saveState();
         return Response.ok().build();
@@ -63,8 +62,8 @@ public class Selection {
     @Consumes(MediaType.APPLICATION_JSON)
     public Response remove(@ApiParam(required = true) DocIDJSON[] docs) {
         IMultiBookmarks mm = Sources.multiSource.getMultiBookmarks();
-        for (DocIDJSON d : docs) {
-            mm.setChecked(false, new ItemId(Sources.sourceStringToInt.get(d.getSource()), d.getId()));
+        for (IItemId id : Sources.getItemIds(docs)) {
+            mm.setChecked(false, id);
         }
         mm.saveState();
         return Response.ok().build();
