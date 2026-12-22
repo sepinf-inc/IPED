@@ -3,6 +3,7 @@ package iped.geo.impl;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map.Entry;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import javax.swing.JPanel;
 import javax.swing.JTable;
@@ -81,7 +82,7 @@ public class MapViewer implements ResultSetViewer, TableModelListener, ListSelec
 
     boolean internaltableChanged = false;
     private TableModelEvent unprocessedChange;
-    private boolean selectionPending;
+    private final AtomicBoolean selectionPending = new AtomicBoolean();
 
     @Override
     public void checkAll(boolean value) {
@@ -200,19 +201,24 @@ public class MapViewer implements ResultSetViewer, TableModelListener, ListSelec
 
     @Override
     public void valueChanged(ListSelectionEvent e) {
-        if (e.getValueIsAdjusting() || resultsTable.getRowSorter() == null || desabilitaTemp || selectionPending) {
+        if (e.getValueIsAdjusting() || resultsTable.getRowSorter() == null || desabilitaTemp) {
             return;
         }
         // Filtering or sorting may replace the entire table before the map loads.
         // Read the current selection on the Swing thread, not the old event indices.
-        selectionPending = true;
-        mapaPanel.runAfterLoad(() -> SwingUtilities.invokeLater(() -> {
-            selectionPending = false;
-            mapaPanel.syncSelectedItems();
-            if (dockable != null && dockable.isShowing()) {
-                mapaPanel.browserCanvas.update();
+        mapaPanel.runAfterLoad(() -> {
+            // The queue only runs when the page is loaded, not when just the markers are
+            // replaced, so a request still in the queue must not block the next ones.
+            if (selectionPending.compareAndSet(false, true)) {
+                SwingUtilities.invokeLater(() -> {
+                    selectionPending.set(false);
+                    mapaPanel.syncSelectedItems();
+                    if (dockable != null && dockable.isShowing()) {
+                        mapaPanel.browserCanvas.update();
+                    }
+                });
             }
-        }));
+        });
     }
 
     @Override

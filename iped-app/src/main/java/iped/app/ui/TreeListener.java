@@ -194,6 +194,9 @@ public class TreeListener extends MouseAdapter implements TreeSelectionListener,
 
     private void preserveHorizontalScroll(TreeExpansionEvent event) {
         JTree tree = (JTree) event.getSource();
+        if (tree.getComponentOrientation().isLeftToRight()) {
+            return;
+        }
         JScrollPane pane = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, tree);
         if (pane != null && !restoringScroll) {
             // Swing scrolls rows into view after notifying listeners. The scrollbar value
