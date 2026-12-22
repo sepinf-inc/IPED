@@ -130,7 +130,7 @@ public class FileUploadTask implements Callable<FileUploadResult> {
             try (InputStream is = item.getBufferedInputStream()) {
                 // Skip to start offset if resuming
                 if (startOffset > 0) {
-                    is.skip(startOffset);
+                    is.skipNBytes(startOffset);
                 }
 
                 long currentOffset = startOffset;
