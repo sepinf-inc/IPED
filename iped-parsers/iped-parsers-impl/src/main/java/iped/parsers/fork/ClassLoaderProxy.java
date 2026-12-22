@@ -28,7 +28,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-import org.apache.tika.fork.ForkProxy;
 
 import iped.parsers.fork.MemoryURLStreamHandlerFactory.MemoryURLStreamHandler;
 

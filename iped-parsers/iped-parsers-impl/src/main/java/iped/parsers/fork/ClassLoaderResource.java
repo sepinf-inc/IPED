@@ -23,7 +23,6 @@ import java.io.InputStream;
 import java.net.URL;
 import java.util.Enumeration;
 
-import org.apache.tika.fork.ForkResource;
 
 class ClassLoaderResource implements ForkResource {
 

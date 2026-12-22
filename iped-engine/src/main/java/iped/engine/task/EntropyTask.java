@@ -49,7 +49,8 @@ public class EntropyTask extends AbstractTask {
             return;
 
         if (evidence.getMediaType().equals(BaseCarveTask.UNALLOCATED_MIMETYPE)
-                || Boolean.TRUE.equals(evidence.getExtraAttribute(ThumbTask.HAS_THUMB)))
+                || Boolean.TRUE.equals(evidence.getExtraAttribute(ThumbTask.HAS_THUMB))
+                || FilledByteTask.isFilled(evidence))
             return;
 
         try (RandomFilterInputStream rfis = new RandomFilterInputStream(evidence.getBufferedInputStream())) {

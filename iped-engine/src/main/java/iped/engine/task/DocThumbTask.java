@@ -185,7 +185,8 @@ public class DocThumbTask extends ThumbTask {
                         && (!docThumbsConfig.isLoEnabled() || !isLibreOfficeType(item.getMediaType())))
                 || item.getHashValue() == null 
                 || item.getThumb() != null
-                || item.getExtraAttribute(BaseCarveTask.FILE_FRAGMENT) != null) {
+                || item.getExtraAttribute(BaseCarveTask.FILE_FRAGMENT) != null
+                || FilledByteTask.isFilled(item)) {
             return;
         }
         File thumbFile = getThumbFile(item);
