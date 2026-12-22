@@ -16,10 +16,8 @@ final class ArabicMailBody {
     }
 
     static String startTag() {
-        // JavaFX WebKit overlays the vertical scrollbar without reducing the document width.
-        String gutter = UiUtil.isRightToLeft() ? "padding-right:18px;" : "";
-        return "<body style=\"background-color:white;text-align:left;font-family:arial;color:black;font-size:14px;margin:0px;"
-                + gutter + "\">";
+        String layout = UiUtil.isRightToLeft() ? " data-iped-rtl" : "";
+        return "<body" + layout + " style=\"background-color:white;text-align:left;font-family:arial;color:black;font-size:14px;margin:0px;\">";
     }
 
     static boolean enabled() {

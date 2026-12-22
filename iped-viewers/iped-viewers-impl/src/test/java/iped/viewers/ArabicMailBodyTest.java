@@ -18,7 +18,10 @@ import org.junit.Test;
 import iped.localization.LocaleResolver;
 import javafx.application.Platform;
 import javafx.embed.swing.JFXPanel;
+import javafx.scene.Group;
+import javafx.scene.Scene;
 import javafx.scene.web.WebEngine;
+import javafx.scene.web.WebView;
 
 public class ArabicMailBodyTest {
     private final String previous = LocaleResolver.getLocaleString();
@@ -54,21 +57,39 @@ public class ArabicMailBodyTest {
         assumeFalse(GraphicsEnvironment.isHeadless());
         new JFXPanel();
         FutureTask<Void> check = new FutureTask<>(() -> {
-            WebEngine engine = new WebEngine();
-            engine.executeScript("document.documentElement.style.cssText = 'width:380px;height:160px'");
+            WebView view = new WebView();
+            view.setPrefSize(380, 160);
+            new Scene(new Group(view), 380, 160);
+            view.snapshot(null, null);
+            WebEngine engine = view.getEngine();
+            assertEquals(380, engine.executeScript("innerWidth"));
             for (Locale locale : new Locale[] { Locale.forLanguageTag("ar"), Locale.ENGLISH }) {
                 LocaleResolver.setLocale(locale);
-                String html = ArabicMailBody.startTag() + "<div style=\"text-align:right\"><b>الموضوع</b></div>"
-                        + "<div style=\"text-align:right\"><span>رسالة</span><br>"
-                        + "text<br>".repeat(50) + "</div></body>";
-                engine.executeScript("document.documentElement.innerHTML = '" + html + "'");
-                assertEquals(true, engine.executeScript("document.body.scrollHeight > 160"));
+                boolean rtl = "ar".equals(locale.getLanguage());
+                String html = ArabicMailBody.startTag() + "<style>body{width:100%!important;height:100%!important}</style>"
+                        + "<div class=\"ipedtheme\" dir=\"rtl\" style=\"text-align:right\"><b>الموضوع</b></div>"
+                        + "<div dir=\"rtl\" style=\"text-align:right\"><span>رسالة</span></div>";
+                engine.executeScript("document.documentElement.innerHTML = '" + html + "</body>'");
+                ArabicMailBody.decorate(engine);
+                assertEquals(0, engine.executeScript("document.body.scrollWidth - innerWidth"));
+
+                String wide = html + "<table width=\"850\"><tr><td>wide</td></tr></table>" + "text<br>".repeat(50);
+                engine.executeScript("document.documentElement.innerHTML = '" + wide + "</body>'");
+                ArabicMailBody.decorate(engine);
+                assertEquals(true, engine.executeScript("document.body.scrollHeight > innerHeight"));
+                assertEquals(true, engine.executeScript("document.body.scrollWidth > innerWidth"));
+                assertEquals(true, engine.executeScript(rtl
+                        ? "scrollX + innerWidth == document.body.scrollWidth" : "scrollX == 0"));
                 for (String selector : new String[] { "b", "span" }) {
-                    Number gap = (Number) engine.executeScript("380 - document.querySelector('" + selector
+                    Number gap = (Number) engine.executeScript("innerWidth - document.querySelector('" + selector
                             + "').getBoundingClientRect().right");
-                    assertEquals(locale.equals(Locale.ENGLISH) ? 0 : 18, gap.doubleValue(), 0.5);
+                    assertEquals(rtl ? 18 : 0, gap.doubleValue(), 0.5);
                 }
+                engine.executeScript("window.scrollTo(0, 0)");
+                ArabicMailBody.decorate(engine);
+                assertEquals(0, engine.executeScript("scrollX"));
             }
+
             return null;
         });
         Platform.runLater(check);

@@ -64,6 +64,46 @@
             replacements.push([wrapper, original]);
         }
     }
+    // Keep the header and the message on the same right edge, even when an
+    // image, table or unbreakable line makes the mail wider than the viewport.
+    const body = document.body;
+    if (body.hasAttribute("data-iped-rtl") && !body.ipedMailLayout) {
+        body.ipedMailLayout = true;
+        body.style.setProperty("width", "fit-content", "important");
+        body.style.setProperty("height", "auto", "important");
+        body.style.minWidth = "100%";
+        body.style.boxSizing = "border-box";
+        body.style.overflowWrap = "anywhere";
+
+        // WebKit draws missing images' alt text as one unbreakable box. Measure
+        // the visible fallbacks before changing any table to avoid repeated layout.
+        const wrapFallbacks = () => {
+            const images = Array.from(body.querySelectorAll("td img[alt]:not([width])"));
+            const missing = images.filter(image => image.alt && image.complete && !image.naturalWidth
+                    && image.offsetWidth && getComputedStyle(image).visibility === "visible");
+            for (const image of missing) {
+                const alt = document.createElement("span");
+                alt.textContent = image.alt;
+                image.replaceWith(alt);
+            }
+        };
+        const layout = () => {
+            // WebKit overlays the vertical scrollbar without reducing the viewport.
+            body.style.paddingRight = "";
+            if (body.scrollHeight > window.innerHeight) body.style.paddingRight = "18px";
+            window.scrollTo(body.scrollWidth, window.scrollY);
+        };
+        wrapFallbacks();
+        layout();
+        window.addEventListener("resize", layout);
+        if (document.readyState !== "complete") {
+            window.addEventListener("load", () => {
+                wrapFallbacks();
+                layout();
+            }, { once: true });
+        }
+    }
+
     if (!replacements.length) return null;
     document.head.append(style);
     return { restore() {
