@@ -12,11 +12,10 @@ import java.nio.charset.StandardCharsets;
 import org.junit.Test;
 
 /**
- * PHASE R5-4b unit tests for the design 07d text-range helpers (F-4): the
- * streaming code point slicer {@link Text.CodePointRangeStream} and the query
- * parameter validation {@link Text#parseOffsetParam(String)} /
- * {@link Text#parseMaxCharsParam(String)}. No server or index is required (same
- * offline pattern as SearchSnippetTest).
+ * Unit tests of the text range helpers: the streaming code point slicer
+ * {@link Text.CodePointRangeStream} and the validation of the query parameters
+ * {@link Text#parseOffsetParam(String)} and
+ * {@link Text#parseMaxCharsParam(String)}. No server or index is needed.
  */
 public class TextRangeTest {
 
@@ -57,11 +56,11 @@ public class TextRangeTest {
         return sb.toString();
     }
 
-    // ---- slice: basic windows -------------------------------------------
+    // ---- slice: basic windows ----
 
     @Test
     public void identityWithoutRange() throws IOException {
-        // offset=0 + no limit must reproduce the input byte for byte (AC1)
+        // offset=0 + no limit must reproduce the input byte for byte
         assertEquals(SAMPLE, slice(SAMPLE, 0, Text.NO_MAX_CHARS));
         assertEquals(SAMPLE, sliceChunked(SAMPLE, 0, Text.NO_MAX_CHARS, 1));
     }
@@ -80,7 +79,7 @@ public class TextRangeTest {
         assertEquals("aá", slice(SAMPLE, 0, 2));
         assertEquals("Ξ😀", slice(SAMPLE, 2, 2));
         assertEquals(" tail", slice(SAMPLE, 6, Text.NO_MAX_CHARS));
-        // offset + maxChars past the end yields the real tail (edge case 6)
+        // offset + maxChars past the end yields the real tail
         assertEquals("tail", slice(SAMPLE, 7, 500));
     }
 
@@ -90,7 +89,7 @@ public class TextRangeTest {
         assertEquals("", slice("", 5, 10));
     }
 
-    // ---- slice: astral code points and sequence integrity ----------------
+    // ---- slice: astral code points and sequence integrity ----
 
     @Test
     public void surrogatePairNeverSplit() throws IOException {
@@ -136,8 +135,8 @@ public class TextRangeTest {
 
     @Test
     public void writesAfterWindowKeepBeingDiscardedWithoutError() throws IOException {
-        // D3/D7: after the window closes the filter only discards, it never
-        // throws and never closes the producer early
+        // after the window closes the filter only discards, it never throws and never
+        // closes the producer early
         ByteArrayOutputStream bos = new ByteArrayOutputStream();
         Text.CodePointRangeStream filter = new Text.CodePointRangeStream(bos, 0, 1);
         byte[] in = SAMPLE.getBytes(StandardCharsets.UTF_8);
@@ -148,7 +147,7 @@ public class TextRangeTest {
         assertEquals("a", new String(bos.toByteArray(), StandardCharsets.UTF_8));
     }
 
-    // ---- parameter validation --------------------------------------------
+    // ---- parameter validation ----
 
     @Test
     public void offsetParamAcceptsUnsignedDecimal() {
@@ -182,7 +181,7 @@ public class TextRangeTest {
 
     @Test
     public void maxCharsParamRejectsZeroAndMalformed() {
-        // 0 is a client bug: absence, not 0, expresses "no limit" (07a style)
+        // absence, not 0, expresses "no limit"
         for (String bad : new String[] { "0", "", "-1", "-0", "1.5", "1e3", "1_0", "abc", "9223372036854775808" }) {
             try {
                 Text.parseMaxCharsParam(bad);

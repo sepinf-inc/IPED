@@ -58,10 +58,10 @@ public class Text {
 
         IIPEDSource source = Sources.getSource(sourceID);
 
-        // Read range (design 07d, F-4): validated after the 404 of sourceID and
-        // BEFORE getItemByID and any extraction, so that a malformed parameter
-        // returns 400 text/plain even for items whose extraction would return 500
-        // (AC5; same 404 -> 400 order of 06b/07c).
+        // Read range: validated after the 404 of sourceID and before getItemByID and
+        // any
+        // extraction, so that a malformed parameter returns 400 text/plain even for
+        // items whose extraction would return 500.
         final long offset;
         final long maxChars;
         try {
@@ -70,18 +70,16 @@ public class Text {
         } catch (IllegalArgumentException e) {
             throw badRequest(e.getMessage());
         }
-        // AC1/D8: without a requested range, the StreamingOutputs below write
-        // directly to the response, without any wrapper (byte-identical body).
+        // Without a requested range, the StreamingOutputs below write directly to the
+        // response, without any wrapper.
         final boolean ranged = offset != 0 || maxChars != NO_MAX_CHARS;
 
         final IItem item = source.getItemByID(id);
 
-        // P0-1: uses the cache of extracted text instead of parsing with Tika again.
-        // R4-2 (feedback PR #2961): streams it with getTextReader() instead of the
-        // deprecated getParsedTextCache(), which truncates the text to 10,000,000
-        // chars. If the reader is null or empty (item without cached text), the
-        // Tika fallback below is used (keeping the error behavior for items
-        // without text).
+        // Uses the cache of extracted text instead of parsing with Tika again. It is
+        // streamed with getTextReader() because the deprecated getParsedTextCache()
+        // truncates the text to 10,000,000 chars. If the reader is null or empty (item
+        // without cached text), the Tika fallback below is used.
         Reader reader = null;
         char[] firstChunk = null;
         int firstChunkLength = 0;
@@ -118,9 +116,8 @@ public class Text {
                     // copies with a 8KB buffer, without loading the whole String;
                     // a reader failure here interrupts the stream (200 already sent)
                     try (Reader r = textReader) {
-                        // range (design 07d): slice by code points of the UTF-8
-                        // bytes produced; D7: the text is still read completely,
-                        // only the output is limited to the window.
+                        // slice by code points of the UTF-8 bytes produced; the text
+                        // is still read completely, only the output is limited
                         CodePointRangeStream range = ranged ? new CodePointRangeStream(os, offset, maxChars) : null;
                         OutputStreamWriter writer = new OutputStreamWriter(range != null ? range : os,
                                 StandardCharsets.UTF_8);
@@ -152,9 +149,8 @@ public class Text {
         return new StreamingOutput() {
             @Override
             public void write(OutputStream arg0) throws IOException, WebApplicationException {
-                // range (design 07d): same code point filter used above, over
-                // the output of the parser (D3); the parsing itself does not
-                // change and reads the whole document (D7).
+                // same code point filter used above, over the output of the parser;
+                // the parsing itself does not change and reads the whole document
                 CodePointRangeStream range = ranged ? new CodePointRangeStream(arg0, offset, maxChars) : null;
                 ContentHandler handler = new ToTextContentHandler(range != null ? range : arg0, "UTF-8");
                 try (TikaInputStream is = item.getTikaStream()) {
@@ -170,7 +166,7 @@ public class Text {
     }
 
     /**
-     * Parses the {@code offset} query parameter (design 07d): decimal digits only
+     * Parses the {@code offset} query parameter: decimal digits only
      * ({@code ^[0-9]+$}), value &ge; 0. Absent (null, via
      * {@code @DefaultValue("0")}) means 0; an empty string (a bare {@code ?offset=}
      * delivers {@code ""} to Jersey, not the default), a sign, a decimal point,
@@ -189,10 +185,9 @@ public class Text {
     }
 
     /**
-     * Parses the {@code maxChars} query parameter (design 07d): decimal digits
-     * only, value &ge; 1. Absent (null) means no limit ({@link #NO_MAX_CHARS});
-     * {@code 0} is a client bug (absence already expresses "no limit", precedent
-     * 07a {@code limit=0} &rarr; 400) and is rejected, as is any other malformed
+     * Parses the {@code maxChars} query parameter: decimal digits only, value &ge;
+     * 1. Absent (null) means no limit ({@link #NO_MAX_CHARS}); {@code 0} is
+     * rejected (absence already expresses "no limit"), as is any other malformed
      * value (see {@link #parseOffsetParam(String)} for the accepted syntax).
      *
      * @throws IllegalArgumentException
@@ -230,17 +225,16 @@ public class Text {
     }
 
     /**
-     * Reads the item plain text through the SAME acquisition path used by
-     * {@link #content(String, int, String, String)} (P0-1/R4-2): getTextReader()
-     * when available, falling back to the on-demand Tika parse otherwise. Reading
-     * stops as soon as capChars characters are produced (design 07c SCAN_CAP
-     * budget), so snippet requests never materialize huge documents in memory.
-     * Returns the raw (not whitespace-normalized) text, possibly empty. A fallback
-     * parse that produced no characters at all throws to the caller, which must
-     * treat the item as "no snippet" (design 07c edge case 5: /search never answers
-     * 500); a parse that produced characters and then threw (e.g. StandardParser's
-     * metadata post-processing in a broken-OCR environment) delivers what it
-     * produced, exactly as /text does with bytes already streamed to the response.
+     * Reads the plain text of the item in the same way as
+     * {@link #content(String, int, String, String)}: getTextReader() when
+     * available, falling back to the on-demand Tika parsing otherwise. Reading
+     * stops as soon as capChars characters are produced, so snippet requests never
+     * load huge documents in memory. Returns the raw (not whitespace-normalized)
+     * text, possibly empty. A fallback parsing that produced no characters at all
+     * throws to the caller, which must treat the item as having no snippet; a
+     * parsing that produced characters and then threw (e.g. in the metadata
+     * post-processing of StandardParser) returns what it produced, as /text does
+     * with the bytes already sent to the response.
      */
     static String readPlainText(IItem item, IIPEDSource source, int capChars) throws Exception {
         StringBuilder text = new StringBuilder(Math.min(capChars, 16384));
@@ -284,12 +278,12 @@ public class Text {
             ContentHandler handler = new ToTextContentHandler(writer);
             parser.parse(is, handler, metadata, context);
         } catch (Exception e) {
-            // Symmetry with /text: content already streamed to the client is
-            // delivered even when StandardParser's finally-block post-processing
-            // (MetadataUtil.normalizeMetadata) throws after the content handler
-            // finished. Only a parse that produced NO characters at all is a
-            // real extraction failure (design 07c edge case 5: omitted key);
-            // reaching the cap is a normal expected abort (writer.isCapped()).
+            // As in /text, content already produced is used even when the post-processing
+            // of
+            // StandardParser (MetadataUtil.normalizeMetadata) throws after the content
+            // handler finished. Only a parsing that produced no characters at all is a real
+            // extraction failure; reaching the cap is an expected abort
+            // (writer.isCapped()).
             if (text.length() == 0 && !writer.isCapped()) {
                 throw new IOException("snippet text extraction failed for item", e);
             }
@@ -345,20 +339,19 @@ public class Text {
     /**
      * OutputStream filter that emits the half-open code point window
      * {@code [offset, offset + maxChars)} of the UTF-8 bytes written through it
-     * (design 07d, F-4; {@code maxChars < 0} means no limit).
+     * ({@code maxChars < 0} means no limit).
      *
      * <p>
      * Code points are counted at UTF-8 sequence boundaries: a byte is a
      * continuation byte when {@code (b & 0xC0) == 0x80}, every other byte starts a
      * new sequence. The bytes of the sequence currently being received are held
-     * back in a minimum-size buffer (at most 3 bytes straddling a write boundary,
-     * risk R1) and only ever written to the underlying stream once the sequence is
-     * complete, so a cut between two code points can never split a multi-byte
-     * sequence, an astral code point (surrogate pair, e.g. emoji) or emit invalid
-     * UTF-8. After the window ends the filter just DISCARDS the remaining input
-     * until the producer finishes (D3/D7: no early exception, no early close, the
-     * underlying text keeps being produced in full). The {@code offset + maxChars}
-     * end of the window is computed with saturating arithmetic (edge case 6).
+     * back in a small buffer and only written to the underlying stream once the
+     * sequence is complete, so a cut between two code points can never split a
+     * multi-byte sequence, an astral code point (surrogate pair, e.g. emoji) or
+     * emit invalid UTF-8. After the window ends the filter just discards the
+     * remaining input until the producer finishes, without exceptions or an early
+     * close. The {@code offset + maxChars} end of the window is computed with
+     * saturating arithmetic.
      * </p>
      *
      * <p>

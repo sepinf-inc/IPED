@@ -10,20 +10,16 @@ import java.util.Collections;
 import org.junit.Test;
 
 /**
- * Unit tests for {@link Search#buildStructuredQuery} (design 06c, feature F-2,
- * R5-2 rework after the PR #2961 review). The method is package-private on
- * purpose (testable without a server); these tests pin the composed Lucene
- * query for every filter combination, the leading-dot stripping of type, the
- * inclusive date range built exclusively from parsed LocalDate values over the
- * configurable dateField (allowlist modified/accessed/created, default
- * modified), the quote/escape behaviour (QueryBuilder.escape) and the
- * 400-mapped IllegalArgumentException contract for malformed dates, reversed
- * ranges and dateField values outside the allowlist. No HTTP server or index is
- * needed.
+ * Unit tests of {@link Search#buildStructuredQuery}: the Lucene query built for
+ * every filter combination, the leading-dot stripping of type, the inclusive
+ * date range over the configurable dateField (modified/accessed/created,
+ * default modified), the quote/escape behaviour (QueryBuilder.escape) and the
+ * IllegalArgumentException, mapped to 400, for malformed dates, reversed ranges
+ * and invalid dateField values. No server or index is needed.
  */
 public class SearchQueryBuildTest {
 
-    // ---- no filters: byte-identical to the legacy behaviour (AC of 06c) ----
+    // ---- no filters: q is only escaped ----
 
     @Test
     public void noFiltersReturnsQueryUnchanged() {
@@ -37,7 +33,7 @@ public class SearchQueryBuildTest {
 
     @Test
     public void slashReplacementStillAppliesWithoutFilters() {
-        // legacy behaviour kept byte-identical: '/' -> '\/'
+        // '/' -> '\/'
         assertEquals("a\\/b", Search.buildStructuredQuery("a/b", null, null, null, null, null, null));
     }
 
@@ -74,7 +70,7 @@ public class SearchQueryBuildTest {
                 Search.buildStructuredQuery("", null, Collections.singletonList("image/jpeg"), null, null, null, null));
     }
 
-    // ---- type (R5-2, replaces ext): leading dot optional, repeatable with OR ----
+    // ---- type: leading dot optional, repeatable with OR ----
 
     @Test
     public void typeStripsLeadingDot() {
@@ -169,8 +165,7 @@ public class SearchQueryBuildTest {
         }
     }
 
-    // ---- dateField (R5-2): configurable field, fixed allowlist, default modified
-    // ----
+    // ---- dateField: configurable field, fixed allowlist, default modified ----
 
     @Test
     public void dateFieldAccessedBuildsRangeOnAccessed() {

@@ -28,16 +28,10 @@ import iped.engine.webapi.json.CaseSummaryJSON;
 import iped.properties.BasicProps;
 
 /**
- * Unit tests for the /case-summary contract (design 07e, feature F-5) without a
- * permanent server or case index. Scope note: the category aggregation
- * (countCategories) depends on a live Lucene IndexReader, so it is covered by
- * the HTTP smoke/harness against the reference case (parity with
- * webapi-tests/fixtures/categoria-censo.txt); this class covers the pure logic:
- * the top parameter validation and the whole body assembly (ranking, tie-break,
- * residual flag, synthetic uncategorized, omittedCategories/itemsOutsideTop
- * accounting and period nulling), plus modifiedBounds against a transient
- * in-memory index (R5-4c fix B: the empty modified term must never surface as
- * period.from).
+ * Unit tests of /case-summary, without a server or a case: validation of the
+ * top parameter, assembly of the body (ranking, tie-break, residual flag,
+ * synthetic uncategorized, omittedCategories/itemsOutsideTop and null period),
+ * and category counts and modifiedBounds with a transient in-memory index.
  */
 public class CaseSummaryTest {
 
@@ -49,7 +43,7 @@ public class CaseSummaryTest {
         return map;
     }
 
-    // ---- top parameter (design 07e E5 / D11) ----
+    // ---- top parameter ----
 
     @Test
     public void topDefaultsToTenWhenAbsentOrBlank() {
@@ -92,7 +86,7 @@ public class CaseSummaryTest {
         }
     }
 
-    // ---- body assembly (design 07e D2/D3/D5/D7, AC2/AC3/AC8) ----
+    // ---- body assembly ----
 
     @Test
     public void ranksByCountDescAndTiesByNameAsc() {
@@ -134,8 +128,9 @@ public class CaseSummaryTest {
         Map<String, Long> fake = counts("c1", 100L, "c2", 90L, "c3", 80L, "c4", 70L, "c5", 60L);
         CaseSummaryJSON body = CaseSummary.buildBody(Arrays.asList("S"), 400, 2, fake, null, null);
         assertEquals(2, body.getCategories().size());
-        // distinctCategories = size of the counted map (5 categories in the
-        // fake), NOT the listed top-N slice; per design 07e.
+        // distinctCategories = size of the counted map (5 categories), not of the
+        // listed
+        // top-N slice
         assertEquals(5, body.getDistinctCategories());
         assertEquals(3, body.getOmittedCategories());
         assertEquals(80 + 70 + 60, body.getItemsOutsideTop());
@@ -161,7 +156,7 @@ public class CaseSummaryTest {
         assertEquals(400, body.getCategories().get(1).getItems());
         assertTrue(body.getCategories().get(1).isResidual());
         assertEquals("b", body.getCategories().get(2).getCategory());
-        // synthetic row is not a taxonomy category (design 07e D7 accounting)
+        // the synthetic row is not a real category
         assertEquals(2, body.getDistinctCategories());
     }
 
@@ -178,9 +173,9 @@ public class CaseSummaryTest {
 
     @Test
     public void truncatedUncategorizedCountsInItemsButNotInOmitted() {
-        // tie at the cut: "b" sorts before "uncategorized", so the synthetic
-        // row falls outside top=2: its items still weigh in itemsOutsideTop
-        // but it never counts as an omitted taxonomy category.
+        // tie at the cut: "b" sorts before "uncategorized", so the synthetic row falls
+        // outside top=2: its items are still included in itemsOutsideTop but it never
+        // counts as an omitted category
         CaseSummaryJSON body = CaseSummary.buildBody(Arrays.asList("S"), 1000, 2, counts("a", 900L, "b", 50L), null,
                 null);
         assertEquals(2, body.getCategories().size());
@@ -191,7 +186,7 @@ public class CaseSummaryTest {
     }
 
     @Test
-    public void emptyScopeMatchesEdgeCaseE3() {
+    public void emptyScopeHasNoCategoriesNorPeriod() {
         CaseSummaryJSON body = CaseSummary.buildBody(Arrays.asList("S"), 0, 10, counts(), null, null);
         assertEquals(0, body.getCategories().size());
         assertEquals(0, body.getTotalItems());
@@ -230,17 +225,12 @@ public class CaseSummaryTest {
         assertEquals(a.getOmittedCategories(), b.getOmittedCategories());
     }
 
-    // ---- R5-4c fix A: totalItems on the real item base (D7 accounting) ----
+    // ---- items with more than one category ----
 
     @Test
     public void noUncategorizedWhenRealItemBaseIsBelowCategorySum() {
-        // Reference case (R5-4c probe): totalItems is now
-        // count(matchAllItems AND NOT treeNode) = 591.251, the same base
-        // /search reports, while the counted taxonomy categories sum to
-        // 596.800 (some documents carry a counted category but are outside
-        // the item base). With totalItems <= sum the synthetic uncategorized
-        // row is not emitted (buildBody guard): the portrait shows real
-        // categories only, distinctCategories keeps counting them.
+        // The sum of the categories can exceed totalItems, as items may have more than
+        // one category. The synthetic uncategorized row is not returned in this case.
         Map<String, Long> fake = counts("a", 300000L, "b", 296800L);
         CaseSummaryJSON body = CaseSummary.buildBody(Arrays.asList("S"), 591251L, 64, fake, null, null);
         assertEquals(2, body.getCategories().size());
@@ -251,7 +241,7 @@ public class CaseSummaryTest {
         assertEquals(591251, body.getTotalItems());
     }
 
-    // ---- R5-4c fix B: period null-safe against the empty modified term --
+    // ---- period with items without a date ----
 
     /**
      * Sorted "modified" docvalues over the given terms in one throwaway segment,
@@ -275,9 +265,8 @@ public class CaseSummaryTest {
 
     @Test
     public void periodIsNullWhenOnlyTheEmptyModifiedTermExists() throws Exception {
-        // Documents without a date store "" (R5-4c probe: ord0 = ""). When
-        // that is all the field holds, period degrades to null (design 07e
-        // D6/E9) — never an empty string, never a 500.
+        // Documents without a date store "". When that is all the field has, the period
+        // is null, never an empty string.
         assertNull(boundsOf(""));
         assertNull(boundsOf("", ""));
         assertNull(CaseSummary.buildBody(Arrays.asList("S"), 2, 10, counts("a", 2L), null, null).getPeriod());
@@ -288,7 +277,7 @@ public class CaseSummaryTest {
         BytesRef[] emptyPlusReal = boundsOf("", "2024-03-01T10:00:00Z");
         assertEquals("2024-03-01T10:00:00Z", emptyPlusReal[0].utf8ToString());
         assertEquals("2024-03-01T10:00:00Z", emptyPlusReal[1].utf8ToString());
-        // regression guard: the normal (no empty term) path is untouched
+        // no empty term
         BytesRef[] realOnly = boundsOf("2024-01-05T00:00:00Z", "2024-02-03T00:00:00Z");
         assertEquals("2024-01-05T00:00:00Z", realOnly[0].utf8ToString());
         assertEquals("2024-02-03T00:00:00Z", realOnly[1].utf8ToString());

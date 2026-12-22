@@ -88,8 +88,7 @@ public class Sources {
     public static IIPEDSource getSource(String sourceID) {
         Integer id = sourceStringToInt.get(sourceID);
         if (id == null) {
-            // P2-1: unknown sourceID -> 404 text/plain, same contract as
-            // Search.java (P0-2) and Docs.java (F-1); avoids NPE/500.
+            // unknown sourceID -> 404 text/plain, same as in Search and Docs
             throw new WebApplicationException(Response.status(Response.Status.NOT_FOUND).type(MediaType.TEXT_PLAIN)
                     .entity("source not found: " + sourceID).build());
         }

@@ -9,13 +9,12 @@ import io.swagger.annotations.ApiModelProperty;
 
 /**
  * CaseSummaryJSON is the flat (no "data" envelope) root object of GET
- * /case-summary (design 07e): an aggregated portrait of the case in a single
- * cheap request, so an LLM agent can answer "what is in this case?" as its very
- * first call.
+ * /case-summary: an aggregated portrait of the case in a single cheap request,
+ * so an LLM agent can answer "what is in this case?" as its very first call.
  *
- * The body is index metadata only: it makes no promise about extracted text
- * availability (design 07e AC7 / P2-6). It is a coupling-free DTO (no iped.*
- * types), same convention as the other webapi/json DTOs.
+ * The body has only index metadata: it says nothing about the availability of
+ * extracted text. It does not depend on other iped.* types), same convention as
+ * the other webapi/json DTOs.
  */
 @ApiModel(value = "CaseSummary")
 @JsonPropertyOrder({ "sources", "totalItems", "top", "categories", "distinctCategories", "omittedCategories",
@@ -88,8 +87,8 @@ public class CaseSummaryJSON {
 
     /**
      * One aggregated category bucket. residual marks buckets whose label starts
-     * with "other" (design 07e D5: it labels the aggregated nature of the bucket,
-     * not its size) and the synthetic uncategorized entry (D7).
+     * with "other" (it indicates that the bucket is an aggregation, not its size)
+     * and the synthetic uncategorized entry.
      */
     @ApiModel(value = "CategoryCount")
     @JsonPropertyOrder({ "category", "items", "residual" })

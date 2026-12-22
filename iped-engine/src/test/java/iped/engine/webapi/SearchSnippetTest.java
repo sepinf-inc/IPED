@@ -12,12 +12,11 @@ import java.util.List;
 import org.junit.Test;
 
 /**
- * PHASE R5-4a unit tests for the design 07c snippet helpers (F-3): the pure
- * slicing function {@link Search#snippetFromText(String, String, int)}, the
- * raw-q term extractor {@link Search#snippetTerms(String)} and the snippet
- * parameter validation {@link Search#resolveSnippet(String)}. No server or
- * index is required (same offline pattern as SearchQueryBuildTest and
- * SearchPaginationTest).
+ * Unit tests of the snippet helpers: the slicing function
+ * {@link Search#snippetFromText(String, String, int)}, the term extractor
+ * {@link Search#snippetTerms(String)} and the validation of the snippet
+ * parameter {@link Search#resolveSnippet(String)}. No server or index is
+ * needed.
  */
 public class SearchSnippetTest {
 
@@ -34,7 +33,7 @@ public class SearchSnippetTest {
         return sb.toString();
     }
 
-    // ---- term at the start: no leading ellipsis (design edge 10) ----
+    // ---- term at the start: no leading ellipsis ----
 
     @Test
     public void termAtStartHasNoLeadingEllipsis() {
@@ -100,7 +99,7 @@ public class SearchSnippetTest {
         assertNull(Search.snippetFromText("   \t\r\n ", "trafico", 100));
     }
 
-    // ---- case-insensitive matching (design edge 15) ----
+    // ---- case-insensitive matching ----
 
     @Test
     public void matchingIsCaseInsensitive() {
@@ -117,7 +116,7 @@ public class SearchSnippetTest {
         assertEquals("lorem \u2026", Search.snippetFromText(text, "*", 10));
     }
 
-    // ---- whitespace normalization (design step 7) ----
+    // ---- whitespace normalization ----
 
     @Test
     public void whitespaceRunsAreCollapsed() {
@@ -125,7 +124,7 @@ public class SearchSnippetTest {
         assertEquals("alpha bravo charlie delta", s);
     }
 
-    // ---- multiple terms: the earliest one wins (design step 5) ----
+    // ---- multiple terms: the earliest one wins ----
 
     @Test
     public void multipleTermsUseTheEarliestOccurrence() {
@@ -133,7 +132,7 @@ public class SearchSnippetTest {
         assertEquals("kappa \u2026", s);
     }
 
-    // ---- extraction of terms from the raw q (design step 4) ----
+    // ---- extraction of terms from the raw q ----
 
     @Test
     public void termsDropOperatorsFieldPrefixWildcardsAndShortLiterals() {
@@ -170,7 +169,7 @@ public class SearchSnippetTest {
         }
     }
 
-    // ---- contract invariant: len <= N + 4, never empty ----
+    // ---- result: len <= N + 4, never empty ----
 
     @Test
     public void lengthNeverExceedsMaxPlusEllipsis() {

@@ -87,54 +87,47 @@ public class Search {
     String snippet;
 
     /**
-     * Default field used by the dateFrom/dateTo filters. Verified against a real
-     * index (design 06c TO_VERIFY): stored as a non-tokenized term in the canonical
-     * format yyyy-MM-dd'T'HH:mm:ss'Z' (UTC) by iped.engine.task.index.IndexItem via
-     * iped.utils.DateUtil.dateToString.
+     * Default field used by the dateFrom/dateTo filters. Dates are indexed as a
+     * non-tokenized term in the canonical format yyyy-MM-dd'T'HH:mm:ss'Z' (UTC) by
+     * iped.engine.task.index.IndexItem via iped.utils.DateUtil.dateToString.
      */
     static final String DATE_FIELD = "modified";
     /** Lower bound of the date range when only dateTo is given. */
     static final String MIN_DATE = "0000-01-01T00:00:00Z";
     /**
-     * Allowlist accepted by the dateField query parameter (PR #2961 feedback:
-     * "making it possible to specify the date field to search into"). All three
-     * fields were verified searchable on a real index through range probes with
-     * non-zero totals (modified=191423, accessed=7207 and created=53437 documents
-     * after 2020-01-01, R5-2 live probes); any other value is rejected with 400.
+     * Fields accepted by the dateField query parameter; any other value is rejected
+     * with 400.
      */
     static final List<String> DATE_FIELDS = Arrays.asList(DATE_FIELD, "accessed", "created");
 
     /**
-     * Upper bound accepted for the limit parameter (design 07a): greater values are
-     * rejected with 400, never silently clamped.
+     * Upper bound accepted for the limit parameter: greater values are rejected
+     * with 400, never silently clamped.
      */
     static final int MAX_LIMIT = 10000;
 
     /**
-     * Upper bound accepted for the snippet parameter (design 07c): greater values
-     * are rejected with 400, never silently clamped.
+     * Upper bound accepted for the snippet parameter: greater values are rejected
+     * with 400, never silently clamped.
      */
     static final int MAX_SNIPPET_CHARS = 500;
 
     /**
-     * Maximum page size accepted while snippets are enabled (design 07c): every
-     * snippet costs one on-demand text extraction in this process (P2-6), so a
-     * snippet value greater than zero requires limit in [1..100].
+     * Maximum page size accepted while snippets are enabled: every snippet costs
+     * one on-demand text extraction in this process, so a snippet value greater
+     * than zero requires limit in [1..100].
      */
     static final int SNIPPET_MAX_LIMIT = 100;
 
     /**
-     * Per-item text read budget while building snippets (design 07c
-     * SCAN_CAP_BYTES): text is streamed through the same acquisition path as /text
-     * and reading stops after this many characters, so huge documents are never
-     * materialized in memory.
+     * Maximum number of characters read from each item to build its snippet, so
+     * huge documents are never loaded in memory.
      */
     static final int SCAN_CAP_BYTES = 1024 * 1024;
 
     /**
      * Global best-effort time budget for all snippet extractions of a single
-     * request (design 07c): ids after the deadline are simply omitted from the
-     * snippets map (documented partial-map behavior).
+     * request: ids after the deadline are simply omitted from the snippets map.
      */
     static final long SNIPPET_TIME_BUDGET_MS = 10000L;
 
@@ -158,11 +151,9 @@ public class Search {
             return Response.status(Response.Status.BAD_REQUEST).type(MediaType.TEXT_PLAIN).entity(e.getMessage())
                     .build();
         }
-        // Pagination (design 07a): parsed after the sourceID 404 check and
-        // after the F-2 filter 400, before the search runs. Malformed or
-        // out-of-range values answer 400 naming the offending parameter
-        // (manual parse, same discipline as dateFrom/dateTo: an empty value
-        // is treated as absent).
+        // Pagination: parsed after the validation of sourceID (404) and of the filters
+        // (400), before the search runs. Malformed or out-of-range values return 400
+        // naming the offending parameter (an empty value is treated as absent).
         Integer pageSize;
         int itemsOffset;
         boolean paginated;
@@ -183,11 +174,10 @@ public class Search {
             return Response.status(Response.Status.BAD_REQUEST).type(MediaType.TEXT_PLAIN).entity(e.getMessage())
                     .build();
         }
-        // Snippets (design 07c): validated last, keeping the established
-        // precedence sourceID 404 -> F-2 filter 400 -> pagination 400 ->
-        // snippet 400 (an earlier invalid parameter always wins). snippet>0
-        // requires an explicit window of at most SNIPPET_MAX_LIMIT ids
-        // because each snippet costs one text extraction (P2-6).
+        // Snippets: validated last, after sourceID (404), filters (400) and pagination
+        // (400), so an earlier invalid parameter always wins. snippet>0 requires an
+        // explicit window of at most SNIPPET_MAX_LIMIT ids because each snippet costs
+        // one text extraction.
         int snippetMax;
         try {
             snippetMax = resolveSnippet(snippet);
@@ -215,25 +205,25 @@ public class Search {
         }
 
         if (!paginated) {
-            // Legacy contract (design 07a): without an explicit limit/offset
-            // the response stays byte-identical (same DTO, no total field).
+            // without an explicit limit/offset the response keeps the original format
+            // (same DTO, no total field)
             return Response.ok(new SourceToIDsJSON(docs)).build();
         }
         int total = docs.size();
         List<DocIDJSON> page = paginate(docs, itemsOffset, pageSize);
         if (snippetMax > 0) {
-            // Design 07c: ids and total are identical to the same paginated
-            // request without snippet; each group of the window just gains a
-            // best-effort "snippets" map (id as string -> text excerpt).
+            // ids and total are identical to the same paginated request without
+            // snippet; each group of the window just gains a best-effort "snippets"
+            // map (id as string -> text excerpt)
             return Response.ok(new SourceToIDsSnippetsJSON(page, total, buildSnippets(page, q, snippetMax))).build();
         }
         return Response.ok(new SourceToIDsPageJSON(page, total)).build();
     }
 
     /**
-     * Parses an optional pagination query parameter (design 07a). Null or blank
-     * means absent; a non-integer value throws with a client friendly message
-     * naming the parameter (mapped to HTTP 400).
+     * Parses an optional pagination query parameter. Null or blank means absent; a
+     * non-integer value throws with a client friendly message naming the parameter
+     * (mapped to HTTP 400).
      *
      * @throws IllegalArgumentException
      *             when the value is not an integer.
@@ -250,10 +240,9 @@ public class Search {
     }
 
     /**
-     * Applies the pagination window to the already materialized result sequence
-     * WITHOUT reordering it (design 07a): an offset beyond the end yields an empty
-     * window; offset+limit beyond the end yields a partial page; a null limit runs
-     * to the end.
+     * Applies the pagination window to the result sequence without reordering it:
+     * an offset beyond the end yields an empty window; offset+limit beyond the end
+     * yields a partial page; a null limit runs to the end.
      */
     static List<DocIDJSON> paginate(List<DocIDJSON> docs, int offset, Integer limit) {
         int total = docs.size();
@@ -263,11 +252,10 @@ public class Search {
     }
 
     /**
-     * Parses the optional snippet query parameter (design 07c). Null, blank or 0
-     * disables snippets (byte-identical legacy response); the accepted range is
-     * 0..{@link #MAX_SNIPPET_CHARS} characters per id. Malformed or out-of-range
-     * values throw with a client friendly message naming the parameter (mapped to
-     * HTTP 400), never silently clamped.
+     * Parses the optional snippet query parameter. Null, blank or 0 disables
+     * snippets; the accepted range is 0..{@link #MAX_SNIPPET_CHARS} characters per
+     * id. Malformed or out-of-range values throw with a client friendly message
+     * naming the parameter (mapped to HTTP 400), never silently clamped.
      *
      * @throws IllegalArgumentException
      *             when the value is not a valid snippet value.
@@ -290,12 +278,12 @@ public class Search {
     }
 
     /**
-     * Builds the per-source snippets map for one paginated window (design 07c):
-     * source -&gt; (id as string -&gt; snippet text), in page order. Every group of
-     * the window is present, possibly with an empty map; items without text, with
-     * failed extraction or placed after the {@link #SNIPPET_TIME_BUDGET_MS}
-     * deadline is exceeded are simply omitted. A snippet failure never turns
-     * /search into a 500 (design 07c edge cases 4/5/6).
+     * Builds the per-source snippets map for one paginated window: source -&gt; (id
+     * as string -&gt; snippet text), in page order. Every group of the window is
+     * present, possibly with an empty map; items without text, with failed
+     * extraction or placed after the {@link #SNIPPET_TIME_BUDGET_MS} deadline is
+     * exceeded are simply omitted. A snippet failure never turns /search into a
+     * 500.
      */
     private Map<String, Map<String, String>> buildSnippets(List<DocIDJSON> page, String q, int max) {
         Map<String, Map<String, String>> bySource = new LinkedHashMap<String, Map<String, String>>();
@@ -332,10 +320,10 @@ public class Search {
     }
 
     /**
-     * Extracts one item snippet through the same text acquisition path as /text
-     * (design 07c, P0-1/R4-2), reading at most {@link #SCAN_CAP_BYTES} characters.
-     * Any Throwable is logged and answered with null: the id is then simply absent
-     * from the snippets map, never a 500.
+     * Extracts one item snippet, getting the text in the same way as /text and
+     * reading at most {@link #SCAN_CAP_BYTES} characters. Any Throwable is logged
+     * and answered with null: the id is then simply absent from the snippets map,
+     * never a 500.
      */
     static String makeSnippet(IItem item, IIPEDSource source, String q, int max) {
         try {
@@ -348,17 +336,15 @@ public class Search {
     }
 
     /**
-     * Pure slicing function of design 07c (unit tested without a server): returns a
-     * plain-text snippet of at most max characters ending at the first occurrence
-     * (case-insensitive) of any candidate term extracted from the raw q, flush with
-     * the text start when the match is early. When no term occurs in the text (or q
-     * has no usable term, e.g. only wildcards/operators) a head fragment is
-     * returned. Whitespace runs are collapsed to single spaces, words cut on the
+     * Returns a plain-text snippet of at most max characters ending at the first
+     * occurrence (case-insensitive) of any candidate term extracted from the raw q,
+     * or starting with the text when the match is early. When no term occurs in the
+     * text (or q has no usable term, e.g. only wildcards/operators) a head fragment
+     * is returned. Whitespace runs are collapsed to single spaces, words cut on the
      * borders are trimmed and the ellipsis marks (a leading "\u2026 " and a
-     * trailing "\u2026 ") flag the cuts without counting towards max: the returned
-     * length is at most max + 4. Returns null for null/empty/blank text so the
-     * caller omits the id from the snippets map (design 07c edge case 4, "never an
-     * empty value").
+     * trailing " \u2026") flag the cuts without counting towards max: the returned
+     * length is at most max + 4. Returns null for null/empty/blank text, so the
+     * caller omits the id from the snippets map.
      */
     static String snippetFromText(String text, String q, int max) {
         if (text == null) {
@@ -382,13 +368,13 @@ public class Search {
         int start;
         int end;
         if (pos < 0) {
-            // Head fragment (design 07c steps 4/5): q without usable terms
-            // or no term occurs within the scanned text.
+            // Head fragment: q without usable terms or no term occurs within the
+            // scanned text.
             start = 0;
             end = trimSnippetEnd(normalized, Math.min(max, len), 0);
         } else {
-            // Window of max characters ending at the match, flush with the
-            // text start when the match is early (design 07c step 6).
+            // Window of max characters ending at the match, or starting with the
+            // text when the match is early.
             end = pos + termLength;
             start = trimSnippetStart(normalized, Math.max(0, end - max), pos);
             end = trimSnippetEnd(normalized, end, pos + termLength);
@@ -422,9 +408,9 @@ public class Search {
     }
 
     /**
-     * Drops a word cut on the left border of the window (design 07c step 6) and a
-     * leading space left by a previous cut, but only when doing so cannot reach the
-     * matched term: the result never passes matchPos.
+     * Drops a word cut on the left border of the window and a leading space left by
+     * a previous cut, but only when doing so cannot reach the matched term: the
+     * result never passes matchPos.
      */
     private static int trimSnippetStart(String text, int start, int matchPos) {
         if (start <= 0) {
@@ -444,10 +430,9 @@ public class Search {
     }
 
     /**
-     * Drops a word cut on the right border of the window (design 07c step 6) and a
-     * trailing space, never cutting into the matched term: the [matchMin, end)
-     * region is always kept. No-op at the text end, where no trailing ellipsis is
-     * added.
+     * Drops a word cut on the right border of the window and a trailing space,
+     * never cutting into the matched term: the [matchMin, end) region is always
+     * kept. No-op at the text end, where no trailing ellipsis is added.
      */
     private static int trimSnippetEnd(String text, int end, int matchMin) {
         if (end >= text.length()) {
@@ -468,13 +453,12 @@ public class Search {
     }
 
     /**
-     * Extracts the candidate centering terms from the RAW q (design 07c step 4):
-     * whitespace-split tokens, Lucene boolean/range operators dropped, field
-     * prefixes (field:value) removed, wildcards and operator characters stripped,
-     * literals shorter than 2 characters discarded and the rest lowercased for
-     * case-insensitive matching. An empty list (q empty, "*" or operators only)
-     * means "head fragment". Filter values never enter: this runs on q, not on
-     * effectiveQ.
+     * Extracts the candidate centering terms from the raw q: whitespace-split
+     * tokens, Lucene boolean/range operators dropped, field prefixes (field:value)
+     * removed, wildcards and operator characters stripped, literals shorter than 2
+     * characters discarded and the rest lowercased for case-insensitive matching.
+     * An empty list (q empty, "*" or operators only) means "head fragment". Filter
+     * values are not used.
      */
     static List<String> snippetTerms(String q) {
         List<String> terms = new ArrayList<String>();
@@ -504,14 +488,10 @@ public class Search {
     }
 
     /**
-     * P2-11: maximum length, in characters, of a restored {@code /regex/} pattern
-     * in q (risk mitigation from diag-p211 Q4). Lucene compiles regular expressions
-     * into deterministic automata (dk.brics), so matching per token is linear and
-     * the classic ReDoS/backtracking class does not apply; this cap bounds instead
-     * the cost of COMPILING adversarial patterns and the breadth of a single query.
-     * Patterns that expand beyond BooleanQuery.MaxClauseCount keep failing with 500
-     * (TooManyClauses), exactly like the leading wildcards the parser already
-     * allows.
+     * Maximum length, in characters, of a {@code /regex/} pattern in q. Lucene
+     * compiles regular expressions into deterministic automata, so there is no
+     * backtracking while matching; this limits instead the cost of compiling
+     * adversarial patterns and the breadth of a single query.
      */
     static final int MAX_REGEX_LENGTH = 128;
 
@@ -526,15 +506,11 @@ public class Search {
             .compile("(?:(?<![^\\s(:+\\-!&|])|\\G(?!^))\\\\/([^\\\\/\\s]+)\\\\/(?=$|[\\s)^&|]|\\\\/)");
 
     /**
-     * Escapes every '/' in q (legacy behaviour) and then restores balanced
-     * {@code /pattern/} spans so the flexible query parser builds a RegexpQuery for
-     * them - the same raw text and the same parser the GUI feeds
-     * QueryBuilder.getQuery (Help.htm item 15; QueryBuilder already rewrites
-     * RegexpQuery). Without a balanced span the result is byte identical to the
-     * legacy {@code q.replaceAll("/", "\\\\/")}. Each restored pattern is compiled
-     * here once with the very RegexpQuery construction the search performs, so
-     * malformed patterns fail fast with a 400 naming q instead of reaching the
-     * parser as a 500.
+     * Escapes every '/' in q and then restores balanced {@code /pattern/} spans, so
+     * the query parser builds a RegexpQuery for them, as in the GUI. Without a
+     * balanced span the result is the same of {@code q.replaceAll("/", "\\\\/")}.
+     * Each restored pattern is compiled here once, as the search does, so malformed
+     * patterns return a 400 naming q instead of reaching the parser as a 500.
      */
     static String prepareQ(String q) {
         String escaped = q.replaceAll("/", "\\\\/");
@@ -564,14 +540,12 @@ public class Search {
     }
 
     /**
-     * Builds the effective Lucene query from q plus the structured filters (design
-     * 06c). Filter values never reach the query raw: text fields are escaped and
-     * quoted via QueryBuilder.escape; dateField is validated against the
-     * {@link #DATE_FIELDS} allowlist; dates are validated with LocalDate.parse and
-     * the range clause is assembled exclusively from the parsed values. q itself
-     * goes through {@link #prepareQ}: legacy slash escaping with balanced /regex/
-     * spans restored (P2-11); with no filter clause and no such span the returned
-     * string is byte-identical to the legacy behaviour.
+     * Builds the effective Lucene query from q plus the structured filters. Filter
+     * values never reach the query raw: text fields are escaped and quoted via
+     * QueryBuilder.escape; dateField is validated against {@link #DATE_FIELDS};
+     * dates are parsed and the range clause is built only from the parsed values. q
+     * itself goes through {@link #prepareQ}, and is not changed further if there
+     * are no filters.
      *
      * @throws IllegalArgumentException
      *             with a client friendly message when a filter value is malformed

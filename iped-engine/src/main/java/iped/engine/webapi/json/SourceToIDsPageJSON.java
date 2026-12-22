@@ -6,11 +6,11 @@ import io.swagger.annotations.ApiModelProperty;
 
 /**
  * SourceToIDsPageJSON is the explicitly paginated variant of
- * {@link SourceToIDsJSON} (design 07a): { "data": [ { "source": "A", "ids": [
- * 1, 2, 3 ] } ], "total": 42 } where total is the count of all documents
- * matching the effective query in the request scope, regardless of the returned
- * window. It is used only when the client sends limit and/or offset; the
- * unpaginated legacy response keeps using {@link SourceToIDsJSON} unchanged.
+ * {@link SourceToIDsJSON}: { "data": [ { "source": "A", "ids": [ 1, 2, 3 ] } ],
+ * "total": 42 } where total is the count of all documents matching the
+ * effective query in the request scope, regardless of the returned window. It
+ * is used only when the client sends limit and/or offset; the unpaginated
+ * legacy response keeps using {@link SourceToIDsJSON} unchanged.
  */
 public class SourceToIDsPageJSON extends SourceToIDsJSON {
 

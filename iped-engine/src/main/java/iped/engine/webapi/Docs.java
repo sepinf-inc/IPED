@@ -37,10 +37,8 @@ import iped.engine.webapi.json.DocPropsJSON;
 @Path("sources/{sourceID}/docs")
 public class Docs {
 
-    // Default-deny policy (design 06b): ALLOWED_FIELDS is a curated static
-    // allowlist, initially equal to DEFAULT_FIELDS; it grows only by explicit
-    // review. Field names confirmed against the real index at runtime:
-    // hash, category, type, ext, contentType, path.
+    // Default-deny policy: only the fields in ALLOWED_FIELDS, initially equal to
+    // DEFAULT_FIELDS, can be requested.
     private static final Set<String> DEFAULT_FIELDS = Collections.unmodifiableSet(
             new HashSet<String>(Arrays.asList("hash", "category", "type", "ext", "contentType", "path")));
     private static final Set<String> ALLOWED_FIELDS = DEFAULT_FIELDS;
@@ -123,8 +121,7 @@ public class Docs {
             @ApiParam(value = "Comma-separated fields to return. Valid fields: hash, category, type, ext, contentType, path. Omit or leave empty for the default set.") @QueryParam("fields") String fields)
             throws IOException {
 
-        // 1. sourceID existence first (avoids NPE/500 of Sources.getSource,
-        // Sources.java:85-88); same check pattern as Search.java (P0-2).
+        // 1. sourceID existence first, same check as in Search
         if (!Sources.sourceStringToInt.containsKey(sourceID)) {
             return Response.status(Response.Status.NOT_FOUND).type(MediaType.TEXT_PLAIN)
                     .entity("source not found: " + sourceID).build();
@@ -140,9 +137,7 @@ public class Docs {
             }
         }
 
-        // 3. document lookup; out-of-range id -> 404 (docs[id] throws
-        // ArrayIndexOutOfBoundsException, a subclass of
-        // IndexOutOfBoundsException - IPEDSource.java:777-779).
+        // 3. document lookup; an out-of-range id throws an IndexOutOfBoundsException
         IIPEDSource source = Sources.getSource(sourceID);
         int luceneID;
         Document doc;

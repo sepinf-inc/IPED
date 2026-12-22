@@ -15,19 +15,13 @@ import java.util.Set;
 import org.junit.Test;
 
 /**
- * Unit tests for the /docs/{id}/properties field allowlist (design 06b):
- * default-deny policy, empty fields falling back to DEFAULT_FIELDS, token
- * trimming/deduplication and the exact 400 predicate used by the endpoint
+ * Unit tests of the fields accepted by /docs/{id}/properties: default-deny
+ * policy, empty fields falling back to DEFAULT_FIELDS, token
+ * trimming/deduplication and the check used by the endpoint to return 400
  * (requested field not contained in ALLOWED_FIELDS).
  *
- * Why reflection: parseFields, ALLOWED_FIELDS and DEFAULT_FIELDS are private by
- * design (the allowlist is an implementation detail of the resource), and the
- * public entry point selectedProperties cannot be reached in unit scope without
- * a loaded source (Sources is static state populated at server startup;
- * sourceStringToInt is null here, so the endpoint would fail before exercising
- * the allowlist). These tests therefore invoke the very same private members
- * the endpoint uses; the full HTTP behaviour (404 source first, then 400 for
- * forbidden fields) is covered by the HTTP harness.
+ * Reflection is used because parseFields, ALLOWED_FIELDS and DEFAULT_FIELDS are
+ * private, and the public selectedProperties needs a loaded source.
  */
 public class DocsFieldsTest {
 
@@ -55,7 +49,7 @@ public class DocsFieldsTest {
         Set<String> expected = new HashSet<String>(
                 Arrays.asList("hash", "category", "type", "ext", "contentType", "path"));
         assertEquals(expected, defaultFields());
-        // Initially the allowlist equals the default set (curated growth only).
+        // Initially the allowlist equals the default set.
         assertEquals(defaultFields(), allowedFields());
     }
 
@@ -91,7 +85,7 @@ public class DocsFieldsTest {
         assertTrue(requested.contains("content"));
         assertTrue(allowed.contains("hash"));
         assertFalse("content must not be allowed", allowed.contains("content"));
-        // Duplicate the endpoint predicate verbatim (Docs.java selectedProperties):
+        // Same check done by Docs.selectedProperties:
         boolean rejected = false;
         for (String field : requested) {
             if (!allowed.contains(field)) {

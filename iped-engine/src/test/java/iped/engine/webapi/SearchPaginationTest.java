@@ -19,8 +19,7 @@ import iped.engine.webapi.json.SourceToIDsJSON;
 import iped.engine.webapi.json.SourceToIDsPageJSON;
 
 /**
- * Unit tests for the /search pagination contract (design 07a, feature F-1)
- * without a server or an index:
+ * Unit tests of the /search pagination, without a server or an index:
  *
  * <ul>
  * <li>{@link Search#parsePaginationParam} parsing rules (package-private and
@@ -31,10 +30,8 @@ import iped.engine.webapi.json.SourceToIDsPageJSON;
  * {@link Search#doSearch()} itself, but it runs BEFORE any index access, so the
  * 400 responses for limit=0, negative/out-of-range values and malformed numbers
  * are exercised here by instantiating the JAX-RS resource directly and
- * asserting the built Response. NOTE: the sourceID field is intentionally never
- * set in these tests - with no sources loaded, Sources.sourceStringToInt is
- * null and the sourceID 404 check (Search.java:89) would NPE; that ordering is
- * covered end-to-end by the HTTP harness instead.</li>
+ * asserting the built Response. The sourceID field is never set in these tests,
+ * as its validation needs loaded sources.</li>
  * <li>{@link Search#paginate} window semantics (no reordering, empty window
  * past the end, partial page, null limit runs to the end) and preservation of
  * {@code total} in {@link SourceToIDsPageJSON} regardless of the window.</li>
@@ -131,10 +128,8 @@ public class SearchPaginationTest {
 
     @Test
     public void filterValidationPrecedesPaginationValidation() throws Exception {
-        // Documented order (Search.java): 404 source -> 400 filter -> 400
-        // pagination. With both a bad dateFrom and a bad limit, the date
-        // message must win. (The sourceID-404-first rule cannot be unit-tested
-        // without a loaded source and is covered by the HTTP harness.)
+        // Documented order: 404 source -> 400 filter -> 400 pagination. With both a bad
+        // dateFrom and a bad limit, the date message must win.
         Search search = new Search();
         search.dateFrom = "02/01/2024";
         search.limit = "0";
@@ -205,8 +200,8 @@ public class SearchPaginationTest {
 
     @Test
     public void pageIsCompatibleWithTheLegacyDto() {
-        // The paginated variant extends the legacy DTO, so the "data" shape is
-        // unchanged and only "total" is added (design 07a compatibility).
+        // The paginated variant extends the original DTO, so the "data" format is
+        // unchanged and only "total" is added.
         SourceToIDsPageJSON page = new SourceToIDsPageJSON(docs("A", 2), 2);
         assertTrue(page instanceof SourceToIDsJSON);
         assertEquals(2, page.getTotal());

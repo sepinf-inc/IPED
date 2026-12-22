@@ -9,16 +9,14 @@ import java.util.Collections;
 import org.junit.Test;
 
 /**
- * Unit tests for the P2-11 regex support in /search ({@link Search#prepareQ}
- * through {@link Search#buildStructuredQuery}). A balanced, space-free
- * {@code /pattern/} span in q is restored after the legacy slash escaping so
- * the flexible query parser builds a RegexpQuery from it (same raw text the GUI
- * feeds QueryBuilder.getQuery). Everything else - unbalanced or space-bearing
- * slash pairs, wildcards, paths, phrases - keeps the legacy escaped behaviour
- * byte-for-byte. Malformed patterns and patterns longer than
+ * Unit tests of the regex support in /search ({@link Search#prepareQ} through
+ * {@link Search#buildStructuredQuery}). A balanced, space-free
+ * {@code /pattern/} term in q is restored after the slash escaping, so the
+ * query parser builds a RegexpQuery from it, as in the GUI. Everything else
+ * (unbalanced or space-bearing slash pairs, wildcards, paths, phrases) stays
+ * escaped. Malformed patterns and patterns longer than
  * {@link Search#MAX_REGEX_LENGTH} throw the IllegalArgumentException that
- * Search.doSearch maps to HTTP 400 naming q (never an empty 200). No HTTP
- * server or index is needed.
+ * Search.doSearch maps to HTTP 400 naming q. No server or index is needed.
  */
 public class SearchRegexTest {
 
@@ -67,11 +65,11 @@ public class SearchRegexTest {
         assertEquals(query, q(query));
     }
 
-    // ---- legacy behaviour kept byte-for-byte outside valid spans ----
+    // ---- slashes outside valid spans stay escaped ----
 
     @Test
     public void unbalancedSlashKeepsLegacyEscape() {
-        // regression pin of the pre-P2-11 default: a single '/' stays escaped
+        // a single '/' stays escaped
         assertEquals("a\\/b", q("a/b"));
     }
 
