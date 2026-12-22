@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import javax.swing.JEditorPane;
 import javax.swing.JScrollPane;
@@ -29,6 +30,7 @@ import iped.viewers.api.AbstractViewer;
 public final class RtlHelpViewer extends AbstractViewer {
     public static final String CONTENT_TYPE = "application/x-iped-rtl-help";
     private static final Logger LOGGER = LoggerFactory.getLogger(RtlHelpViewer.class);
+    private static final Pattern CODE_TAG = Pattern.compile("<code\\b[^>]*>");
     private final JEditorPane page = new JEditorPane("text/html", "") {
         private static final long serialVersionUID = 1L;
 
@@ -37,11 +39,26 @@ public final class RtlHelpViewer extends AbstractViewer {
             String selection = getSelectedText();
             if (selection != null) {
                 // Do not paste layout controls from the examples into the query parser.
-                String query = selection.replace("\u2066", "").replace("\u2068", "").replace("\u2069", "");
+                String query = plainQuery(selection);
                 Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(query), null);
             }
         }
     };
+
+    static String plainQuery(String selection) {
+        return selection.replaceAll("[\u2066-\u2069]", "");
+    }
+
+    static String forSwing(String html) {
+        // Swing HTML ignores bdi/bdo and inserts spaces for unknown tags. Use balanced
+        // directional isolates so the field stays on the right and ranges read left to right.
+        String examples = CODE_TAG.matcher(html).replaceAll(match ->
+                match.group() + (match.group().contains("class=\"field\"") ? "\u2067" : "\u2066"));
+        return examples.replace("</code>", "\u2069</code>")
+                .replace("<bdi>", "\u2068").replace("<bdi dir=\"rtl\">", "\u2067")
+                .replace("<bdi dir=\"ltr\">", "\u2066").replace("</bdi>", "\u2069")
+                .replace("<bdo dir=\"ltr\">", "\u2066").replace("</bdo>", "\u2069");
+    }
 
     public RtlHelpViewer() {
         super(new GridLayout());
@@ -82,9 +99,7 @@ public final class RtlHelpViewer extends AbstractViewer {
                 document.getStyleSheet().addRule("body, p, h1, h2, li { text-align: right; }");
                 document.getStyleSheet().addRule("body { margin: 12px; } ol { margin-right: 24px; }");
                 page.setDocument(document);
-                // Swing HTML 3.2 has no bdi element. Isolate examples from the surrounding prose.
-                page.setText(html.replace("<bdi>", "\u2068").replace("</bdi>", "\u2069")
-                        .replace("<code>", "<code>\u2066").replace("</code>", "\u2069</code>"));
+                page.setText(forSwing(html));
                 page.setCaretPosition(0);
             });
         } catch (IOException e) {
