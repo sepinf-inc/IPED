@@ -2,6 +2,7 @@ package iped.viewers.components;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import java.awt.Color;
@@ -14,6 +15,7 @@ import java.awt.font.TextLayout;
 import java.awt.image.BufferedImage;
 
 import javax.swing.JTable;
+import javax.swing.JViewport;
 import javax.swing.SwingUtilities;
 import javax.swing.table.DefaultTableModel;
 
@@ -121,5 +123,68 @@ public class BidiLineRendererTest {
         assertTrue(BidiLineRenderer.isRtl("<html><pre>03 <font bgcolor=\"yellow\">عقد</font> IPED</pre></html>"));
         assertFalse(BidiLineRenderer.isRtl("<html><pre>Invoice 03 عقد</pre></html>"));
         assertFalse(BidiLineRenderer.isRtl("<html><pre>2026-05-07 03:42</pre></html>"));
+    }
+
+    @Test
+    public void scrollBoundsFollowPaintedBodyAndMetadataHighlights() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            String start = ATextViewer.HIGHLIGHT_START_TAG;
+            String end = ATextViewer.HIGHLIGHT_END_TAG;
+            String[] lines = {
+                    "العربية ".repeat(20) + start + "عقد 123" + end + " English ".repeat(20),
+                    "English ".repeat(20) + start + "عقد &amp; 123" + end + " العربية ".repeat(20),
+                    "image:" + start + "Height" + end + ": " + "بيانات ".repeat(20),
+                    "image:Height: " + "بيانات ".repeat(20) + start + "123 &amp; عقد" + end
+            };
+            JTable table = new JTable(lines.length, 1);
+            table.applyComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+            table.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 14));
+            table.setShowGrid(false);
+            table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+            table.getColumnModel().getColumn(0).setPreferredWidth(4096);
+            table.getColumnModel().getColumn(0).setCellRenderer(new BidiLineRenderer(row -> row >= 2));
+            table.setSize(4096, table.getRowHeight() * lines.length);
+            table.doLayout();
+            JViewport viewport = new JViewport();
+            viewport.setSize(300, table.getHeight());
+            viewport.setView(table);
+            for (int row = 0; row < lines.length; row++) {
+                table.setValueAt("<html><pre>" + lines[row] + "</pre></html>", row, 0);
+            }
+            BufferedImage image = new BufferedImage(table.getWidth(), table.getHeight(), BufferedImage.TYPE_INT_RGB);
+            Graphics graphics = image.createGraphics();
+            try {
+                table.paint(graphics);
+            } finally {
+                graphics.dispose();
+            }
+            for (int row = 0; row < lines.length; row++) {
+                Rectangle bounds;
+                try {
+                    bounds = BidiLineRenderer.getFirstHitBounds(table, row);
+                } catch (Exception e) {
+                    throw new AssertionError(e);
+                }
+                assertNotNull(bounds);
+                int minX = table.getWidth();
+                int maxX = -1;
+                Rectangle cell = table.getCellRect(row, 0, false);
+                for (int x = 0; x < table.getWidth(); x++) {
+                    for (int y = cell.y; y < cell.y + cell.height; y++) {
+                        if (image.getRGB(x, y) == Color.YELLOW.getRGB()) {
+                            minX = Math.min(minX, x);
+                            maxX = Math.max(maxX, x);
+                        }
+                    }
+                }
+                assertTrue("No painted highlight in row " + row, maxX >= minX);
+                assertTrue("Bounds miss highlight in row " + row + ": " + bounds + " vs " + minX + ".." + maxX,
+                        bounds.x <= minX && bounds.x + bounds.width > maxX);
+                table.scrollRectToVisible(bounds);
+                Rectangle visible = viewport.getViewRect();
+                assertTrue("Highlight is outside viewport in row " + row,
+                        visible.x <= minX && visible.x + visible.width > maxX);
+            }
+        });
     }
 }

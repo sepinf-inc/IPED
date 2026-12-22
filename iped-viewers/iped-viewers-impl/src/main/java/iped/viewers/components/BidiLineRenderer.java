@@ -2,11 +2,23 @@ package iped.viewers.components;
 
 import java.awt.Component;
 import java.awt.ComponentOrientation;
+import java.awt.Insets;
+import java.awt.Rectangle;
 import java.util.function.IntPredicate;
 import java.util.regex.Pattern;
 
+import javax.swing.JLabel;
 import javax.swing.JTable;
+import javax.swing.SwingUtilities;
+import javax.swing.plaf.basic.BasicHTML;
 import javax.swing.table.DefaultTableCellRenderer;
+import javax.swing.text.AttributeSet;
+import javax.swing.text.BadLocationException;
+import javax.swing.text.Element;
+import javax.swing.text.Position;
+import javax.swing.text.View;
+import javax.swing.text.html.HTML;
+import javax.swing.text.html.HTMLDocument;
 
 import iped.localization.LocalizedProperties;
 import iped.viewers.ATextViewer;
@@ -60,6 +72,46 @@ public final class BidiLineRenderer extends DefaultTableCellRenderer {
 
     public static void installForHits(JTable table) {
         table.getColumnModel().getColumn(1).setCellRenderer(new HitSnippetRenderer());
+    }
+
+    public static Rectangle getFirstHitBounds(JTable table, int row) throws BadLocationException {
+        Rectangle cell = table.getCellRect(row, 0, false);
+        Component renderer = table.prepareRenderer(table.getCellRenderer(row, 0), row, 0);
+        renderer.setSize(cell.width, cell.height);
+        Rectangle bounds = null;
+        if (renderer instanceof HitSnippetRenderer snippet) {
+            bounds = snippet.getFirstHitBounds(table.getFontMetrics(renderer.getFont()).getFontRenderContext());
+        } else if (renderer instanceof JLabel label) {
+            View view = (View) label.getClientProperty(BasicHTML.propertyKey);
+            if (view != null && view.getDocument() instanceof HTMLDocument document) {
+                Insets insets = label.getInsets();
+                Rectangle available = new Rectangle(insets.left, insets.top,
+                        cell.width - insets.left - insets.right, cell.height - insets.top - insets.bottom);
+                Rectangle icon = new Rectangle();
+                Rectangle text = new Rectangle();
+                SwingUtilities.layoutCompoundLabel(label, label.getFontMetrics(label.getFont()), label.getText(),
+                        label.getIcon(), label.getVerticalAlignment(), label.getHorizontalAlignment(),
+                        label.getVerticalTextPosition(), label.getHorizontalTextPosition(), available, icon, text,
+                        label.getIconTextGap());
+                view.setSize(text.width, text.height);
+                for (int offset = 0; offset < document.getLength();) {
+                    Element element = document.getCharacterElement(offset);
+                    AttributeSet font = (AttributeSet) element.getAttributes().getAttribute(HTML.Tag.FONT);
+                    if (font != null && "yellow".equals(font.getAttribute(HTML.Attribute.BGCOLOR))) {
+                        int end = Math.min(element.getEndOffset(), document.getLength());
+                        bounds = view.modelToView(offset, Position.Bias.Forward, end, Position.Bias.Backward, text).getBounds();
+                        break;
+                    }
+                    offset = element.getEndOffset();
+                }
+            }
+        }
+        if (bounds != null) {
+            bounds.translate(cell.x, cell.y);
+            bounds.y = cell.y;
+            bounds.height = cell.height;
+        }
+        return bounds;
     }
 
     static boolean isRtl(String html) {

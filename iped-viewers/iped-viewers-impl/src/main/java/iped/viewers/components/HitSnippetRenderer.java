@@ -4,6 +4,8 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Rectangle;
+import java.awt.font.FontRenderContext;
 import java.awt.font.TextAttribute;
 import java.awt.font.TextLayout;
 import java.awt.geom.Rectangle2D;
@@ -67,24 +69,9 @@ final class HitSnippetRenderer extends DefaultTableCellRenderer {
         }
         Graphics2D g = (Graphics2D) graphics.create();
         try {
-            AttributedString line = new AttributedString(text);
-            line.addAttribute(TextAttribute.FONT, getFont());
-            line.addAttribute(TextAttribute.FOREGROUND, getForeground());
-            for (Hit hit : hits) {
-                line.addAttribute(TextAttribute.FOREGROUND, Color.BLACK, hit.start(), hit.end());
-            }
-            TextLayout layout = new TextLayout(line.getIterator(), g.getFontRenderContext());
+            TextLayout layout = createLayout(g.getFontRenderContext());
             Rectangle2D bounds = layout.getBounds();
-            // Center the visible glyphs, not the font's ascent or the highlight background.
-            double x = getWidth() - getInsets().right - Math.max(layout.getAdvance(), bounds.getMaxX());
-            if (x < 0 && !hits.isEmpty()) {
-                // For snippets wider than the column, keep the first match within reach.
-                Hit first = hits.get(0);
-                double matchX = layout.getLogicalHighlightShape(first.start(), first.end()).getBounds2D().getMinX();
-                if (x + matchX < getInsets().left) {
-                    x = Math.min(getInsets().left, getWidth() / 2.0 - matchX);
-                }
-            }
+            double x = layoutX(layout);
             double baseline = getHeight() / 2.0 - bounds.getCenterY();
             g.translate(Math.floor(x), baseline);
             g.setColor(Color.YELLOW);
@@ -95,5 +82,40 @@ final class HitSnippetRenderer extends DefaultTableCellRenderer {
         } finally {
             g.dispose();
         }
+    }
+
+    Rectangle getFirstHitBounds(FontRenderContext context) {
+        if (text == null || text.isEmpty() || hits.isEmpty()) {
+            return null;
+        }
+        TextLayout layout = createLayout(context);
+        Hit hit = hits.get(0);
+        Rectangle2D bounds = layout.getLogicalHighlightShape(hit.start(), hit.end()).getBounds2D();
+        int left = (int) Math.floor(layoutX(layout)) + (int) Math.floor(bounds.getMinX());
+        int right = (int) Math.ceil(Math.floor(layoutX(layout)) + bounds.getMaxX());
+        return new Rectangle(left, 0, right - left, getHeight());
+    }
+
+    private TextLayout createLayout(FontRenderContext context) {
+        AttributedString line = new AttributedString(text);
+        line.addAttribute(TextAttribute.FONT, getFont());
+        line.addAttribute(TextAttribute.FOREGROUND, getForeground());
+        for (Hit hit : hits) {
+            line.addAttribute(TextAttribute.FOREGROUND, Color.BLACK, hit.start(), hit.end());
+        }
+        return new TextLayout(line.getIterator(), context);
+    }
+
+    private double layoutX(TextLayout layout) {
+        Rectangle2D bounds = layout.getBounds();
+        double x = getWidth() - getInsets().right - Math.max(layout.getAdvance(), bounds.getMaxX());
+        if (x < 0 && !hits.isEmpty()) {
+            Hit first = hits.get(0);
+            double matchX = layout.getLogicalHighlightShape(first.start(), first.end()).getBounds2D().getMinX();
+            if (x + matchX < getInsets().left) {
+                x = Math.min(getInsets().left, getWidth() / 2.0 - matchX);
+            }
+        }
+        return x;
     }
 }

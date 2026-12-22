@@ -27,6 +27,7 @@ import javax.swing.event.ListSelectionEvent;
 import javax.swing.event.ListSelectionListener;
 
 import iped.viewers.ATextViewer;
+import iped.viewers.components.BidiLineRenderer;
 
 public class HitsTableListener implements ListSelectionListener {
 
@@ -76,15 +77,19 @@ public class HitsTableListener implements ListSelectionListener {
                     String line = App.get().getTextViewer().textViewerModel.getValueAt(viewRow, 0).toString();
                     int index1, index2, x = 0, width = 0;
                     if ((index1 = line.indexOf(ATextViewer.HIGHLIGHT_START_TAG)) != -1) {
+                        if (!App.get().getTextViewer().textTable.getComponentOrientation().isLeftToRight()) {
+                            Rectangle rect = BidiLineRenderer.getFirstHitBounds(App.get().getTextViewer().textTable, viewRow);
+                            if (rect != null) {
+                                App.get().getTextViewer().textTable.scrollRectToVisible(rect);
+                            }
+                            continue;
+                        }
                         String text = line.substring(0, index1);
                         x = getWidth(text) - 100;
                         index2 = line.indexOf(ATextViewer.HIGHLIGHT_END_TAG);
                         text = line.substring(index1, index2 - ATextViewer.HIGHLIGHT_START_TAG.length());
                         width = App.get().getFontMetrics(App.get().getTextViewer().textTable.getFont()).stringWidth(text) + 150;
                         Rectangle rect = App.get().getTextViewer().textTable.getCellRect(viewRow, 0, true);
-                        if (!App.get().getTextViewer().textTable.getComponentOrientation().isLeftToRight()) {
-                            x += rect.width - getWidth(line);
-                        }
                         rect.setBounds(x, rect.y, width, rect.height);
                         App.get().getTextViewer().textTable.scrollRectToVisible(rect);
                     }
