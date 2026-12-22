@@ -1013,7 +1013,7 @@ public class IpedChartsPanel extends JPanel implements ResultSetViewer, TableMod
     }
 
     public void setIpedTimelineDatasetManager(IpedTimelineDatasetManager ipedTimelineDatasetManager) {
-        ipedTimelineDatasetManager = ipedTimelineDatasetManager;
+        this.ipedTimelineDatasetManager = ipedTimelineDatasetManager;
     }
 
     public IpedCombinedDomainXYPlot getCombinedPlot() {
