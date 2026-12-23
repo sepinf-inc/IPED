@@ -38,6 +38,7 @@ public class BookmarkListRenderer extends JLabel implements ListCellRenderer<Boo
     @Override
     public Component getListCellRendererComponent(JList<? extends BookmarkAndKey> list, BookmarkAndKey value, int index,
             boolean isSelected, boolean cellHasFocus) {
+        setComponentOrientation(list.getComponentOrientation());
         BookmarkAndKey bk = (BookmarkAndKey) value;
         setText(bk.toString());
         Color color = App.get().appCase.getMultiBookmarks().getBookmarkColor(bk.getName());

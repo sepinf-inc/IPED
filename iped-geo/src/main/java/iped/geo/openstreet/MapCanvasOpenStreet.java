@@ -238,6 +238,33 @@ public class MapCanvasOpenStreet extends AbstractMapCanvas {
         }
     }
 
+    private static final String LEAFLET = "/META-INF/resources/webjars/leaflet/1.9.4/";
+    private static final String CLUSTER = "/META-INF/resources/webjars/leaflet-markercluster/1.4.1/";
+
+    private static String readResource(String path) throws IOException {
+        try (var stream = MapCanvasOpenStreet.class.getResourceAsStream(path)) {
+            if (stream == null) {
+                throw new IOException("Missing map resource " + path);
+            }
+            return IOUtils.toString(stream, java.nio.charset.StandardCharsets.UTF_8);
+        }
+    }
+
+    private static String leafletStyles() throws IOException {
+        String styles = readResource(LEAFLET + "leaflet.css");
+        for (String name : new String[] { "layers.png", "layers-2x.png", "marker-icon.png", "marker-icon-2x.png", "marker-shadow.png" }) {
+            String image = "images/" + name;
+            try (var stream = MapCanvasOpenStreet.class.getResourceAsStream(LEAFLET + image)) {
+                if (stream == null) {
+                    throw new IOException("Missing Leaflet image " + image);
+                }
+                styles = styles.replace("url(" + image + ")", "url(data:image/png;base64,"
+                        + Base64.getEncoder().encodeToString(stream.readAllBytes()) + ")");
+            }
+        }
+        return styles + readResource(CLUSTER + "MarkerCluster.css") + readResource(CLUSTER + "MarkerCluster.Default.css");
+    }
+
     public String getMainHtml() throws IOException {
         if(this.url == null) {
             setUrl(JMapOptionsPane.getSavedTilesSourceURL());
@@ -255,6 +282,9 @@ public class MapCanvasOpenStreet extends AbstractMapCanvas {
         String layers_img = "data:image/png;base64," + Base64.getEncoder() //$NON-NLS-1$
                 .encodeToString(IOUtils.toByteArray(getClass().getResourceAsStream("layers.png"))); //$NON-NLS-1$
 
+        html = html.replace("{{leafletcss}}", leafletStyles());
+        html = html.replace("{{leafletjs}}", readResource(LEAFLET + "leaflet.js"));
+        html = html.replace("{{direction}}", UiUtil.isRightToLeft() ? "rtl" : "ltr");
         html = html.replace("{{layers_img}}", layers_img);
         html = html.replace("{{markerclusterjs}}", markerclusterjs);
         html = html.replace("{{leafletgeometryutil}}", leafletgeometryutil);
@@ -378,7 +408,7 @@ public class MapCanvasOpenStreet extends AbstractMapCanvas {
                     }
 
                     for (int i = 0; i < marks.length; i++) {
-                        if ((marks[0].equals(ALLMARKERS_TAG))) {
+                        if (ALLMARKERS_TAG.equals(marks[i])) {
                             continue;
                         }
                         Boolean b = selecoesAfazerCopy.get(marks[i]);
@@ -429,7 +459,7 @@ public class MapCanvasOpenStreet extends AbstractMapCanvas {
                         }
 
                         for (int i = 0; i < marks.length; i++) {
-                            if ((marks[0].equals(ALLMARKERS_TAG))) {
+                            if (ALLMARKERS_TAG.equals(marks[i])) {
                                 continue;
                             }
                             Boolean b = selecoesAfazerCopy.get(marks[i]);

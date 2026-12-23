@@ -37,6 +37,7 @@ import iped.app.ui.Messages;
 import iped.engine.graph.ConnectionQueryListener;
 import iped.engine.graph.GraphService;
 import iped.engine.graph.GraphServiceFactoryImpl;
+import iped.utils.UiUtil;
 
 public class ExpandConfigurationDialog extends JDialog implements MouseListener {
 
@@ -144,6 +145,7 @@ public class ExpandConfigurationDialog extends JDialog implements MouseListener 
         panel.add(cancelButton, c);
 
         add(panel);
+        UiUtil.applyOrientation(this);
         pack();
         table.doLayout();
         setLocationRelativeTo(frame);
