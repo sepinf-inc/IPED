@@ -35,7 +35,6 @@ import iped.properties.ExtraProperties;
 import iped.search.IItemSearcher;
 import iped.utils.EmptyInputStream;
 import iped.utils.IOUtil;
-import java.util.Locale;
 
 @TikaComponent(name = "iped-usnjrnl-parser", spi = false)
 public class UsnJrnlParser extends AbstractParser {
@@ -194,7 +193,7 @@ public class UsnJrnlParser extends AbstractParser {
                 metadataItem.set(props[3], Long.toString(entry.getUSN()));
                 String formatedDate = rg.timeFormat.format(entry.getFileTime());
                 for (String value : entry.getReasons()) {
-                    value = value.toLowerCase(Locale.ROOT);
+                    value = value.toLowerCase();
                     MetadataUtil.setMetadataType(USN_REASON_PREFIX + value, Date.class);
                     metadataItem.set(USN_REASON_PREFIX + value, formatedDate);
                     metadataItem.add(props[5], value);

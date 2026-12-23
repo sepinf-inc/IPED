@@ -38,7 +38,6 @@ import iped.properties.BasicProps;
 import iped.properties.ExtraProperties;
 import iped.search.IItemSearcher;
 import iped.utils.EmptyInputStream;
-import java.util.Locale;
 
 @TikaComponent(name = "iped-ufed-chat-parser", spi = false)
 public class UfedChatParser extends AbstractParser {
@@ -77,7 +76,7 @@ public class UfedChatParser extends AbstractParser {
 
     public static MediaType getMediaType(String source) {
         if (source != null) {
-            source = source.split(" ")[0].toLowerCase(Locale.ROOT);
+            source = source.split(" ")[0].toLowerCase();
             if (appToMime.containsKey(source)) {
                 return appToMime.get(source);
             }

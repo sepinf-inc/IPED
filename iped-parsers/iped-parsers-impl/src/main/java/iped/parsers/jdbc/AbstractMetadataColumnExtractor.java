@@ -5,7 +5,6 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 
 import iped.utils.tika.IpedMetadata;
-import java.util.Locale;
 
 public abstract class AbstractMetadataColumnExtractor implements MetadataColumnExtractor {
     ArrayList<String> extractedValues = new ArrayList<String>();
@@ -16,9 +15,9 @@ public abstract class AbstractMetadataColumnExtractor implements MetadataColumnE
      * to match any text.
      */
     protected boolean isCompatibleColName(String colName) {
-        String name = colName.toLowerCase(Locale.ROOT);
+        String name = colName.toLowerCase();
         for (String pattern : getColumnNames()) {
-            pattern = pattern.toLowerCase(Locale.ROOT);
+            pattern = pattern.toLowerCase();
             boolean anyPrefix = pattern.startsWith("*");
             boolean anySuffix = pattern.length() > 1 && pattern.endsWith("*");
             String text = pattern.substring(anyPrefix ? 1 : 0, pattern.length() - (anySuffix ? 1 : 0));

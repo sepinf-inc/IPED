@@ -118,7 +118,7 @@ public class MetadataUtil {
 
     public static boolean isToAddRawMailHeader(String header) {
         return !BASIC_MAIL_HEADERS.contains(header) && (RAW_MAIL_HEADERS.contains(header)
-                || (header.length() > 3 && header.toUpperCase(Locale.ROOT).startsWith("X-")));
+                || (header.length() > 3 && header.toUpperCase().startsWith("X-")));
     }
 
     public static void fillRecipientAddress(Metadata metadata, String recipient) {
@@ -134,11 +134,11 @@ public class MetadataUtil {
         Map<String, String> metaCaseMap = new HashMap<String, String>();
         for(String key : renameOrRemoveMap.values()) {
             key = removePrefix(key);
-            metaCaseMap.put(key.toLowerCase(Locale.ROOT), key);
+            metaCaseMap.put(key.toLowerCase(), key);
         }
         for(String key : renameMap.values()) {
             key = removePrefix(key);
-            metaCaseMap.put(key.toLowerCase(Locale.ROOT), key);
+            metaCaseMap.put(key.toLowerCase(), key);
         }
         return metaCaseMap; 
     }
@@ -549,7 +549,7 @@ public class MetadataUtil {
 
     private static void normalizeCase(Metadata metadata) {
         for (String key : metadata.names()) {
-            String lower = key.toLowerCase(Locale.ROOT);
+            String lower = key.toLowerCase();
             String first = null;
             synchronized (metaCaseMap) {
                 first = metaCaseMap.get(lower);
@@ -576,7 +576,7 @@ public class MetadataUtil {
             int i = key.lastIndexOf(':');
             if (i != -1)
                 newKey = key.substring(i + 1);
-            newKey = newKey.toLowerCase(Locale.ROOT);
+            newKey = newKey.toLowerCase();
             if (!newkeys.contains(newKey)) {
                 newkeys.add(newKey);
                 if (!newKey.equals(key)) {
@@ -618,10 +618,10 @@ public class MetadataUtil {
         if (value == null)
             value = ""; //$NON-NLS-1$
         if (metadata.get(Message.MESSAGE_FROM_NAME.getName()) != null
-                && !value.toLowerCase(Locale.ROOT).contains(metadata.get(Message.MESSAGE_FROM_NAME.getName()).toLowerCase(Locale.ROOT)))
+                && !value.toLowerCase().contains(metadata.get(Message.MESSAGE_FROM_NAME.getName()).toLowerCase()))
             value += " " + metadata.get(Message.MESSAGE_FROM_NAME.getName());
         if (metadata.get(Message.MESSAGE_FROM_EMAIL.getName()) != null
-                && !value.toLowerCase(Locale.ROOT).contains(metadata.get(Message.MESSAGE_FROM_EMAIL.getName()).toLowerCase(Locale.ROOT)))
+                && !value.toLowerCase().contains(metadata.get(Message.MESSAGE_FROM_EMAIL.getName()).toLowerCase()))
             value += " \"" + metadata.get(Message.MESSAGE_FROM_EMAIL.getName()) + "\"";
         metadata.set(Message.MESSAGE_FROM, value);
 
@@ -660,10 +660,10 @@ public class MetadataUtil {
             if (i < recipientNames.length && recipientNames[i] != null)
                 value = recipientNames[i].trim();
             if (i < recipientsDisplay.length && recipientsDisplay[i] != null
-                    && !value.toLowerCase(Locale.ROOT).contains(recipientsDisplay[i].toLowerCase(Locale.ROOT).trim()))
+                    && !value.toLowerCase().contains(recipientsDisplay[i].toLowerCase().trim()))
                 value += " " + recipientsDisplay[i].trim(); //$NON-NLS-1$
             if (i < recipientsEmails.length && recipientsEmails[i] != null
-                    && !value.toLowerCase(Locale.ROOT).contains(recipientsEmails[i].toLowerCase(Locale.ROOT).trim()))
+                    && !value.toLowerCase().contains(recipientsEmails[i].toLowerCase().trim()))
                 value += " \"" + recipientsEmails[i].trim() + "\""; //$NON-NLS-1$ //$NON-NLS-2$
             metadata.addTrusted(destMeta, value);
         }
@@ -694,7 +694,7 @@ public class MetadataUtil {
     private static void includePrefix(Metadata metadata, String prefix) {
         String[] keys = metadata.names();
         outer: for (String key : keys) {
-            if (generalKeys.contains(key) || key.toLowerCase(Locale.ROOT).startsWith(prefix.toLowerCase(Locale.ROOT))
+            if (generalKeys.contains(key) || key.toLowerCase().startsWith(prefix.toLowerCase())
                     || key.startsWith(ExtraProperties.UFED_META_PREFIX)
                     || key.startsWith(ExtraProperties.COMMON_META_PREFIX)
                     || key.startsWith(ExtraProperties.CONVERSATION_PREFIX)
@@ -981,7 +981,7 @@ public class MetadataUtil {
     private static void fixImageDimension(Metadata metadata, String key) {
         String value = metadata.get(key);
         if (value != null) {
-            int pos = value.toLowerCase(Locale.ROOT).indexOf("pixels");
+            int pos = value.toLowerCase().indexOf("pixels");
             if (pos > 0) {
                 value = value.substring(0, pos).strip();
                 if (!value.isEmpty()) {

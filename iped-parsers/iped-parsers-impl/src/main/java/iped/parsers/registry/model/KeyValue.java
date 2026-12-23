@@ -10,7 +10,6 @@ import java.util.Calendar;
 import java.util.Date;
 
 import org.apache.commons.lang3.ArrayUtils;
-import java.util.Locale;
 
 public class KeyValue extends CellContent {
     int dataOffset;
@@ -252,7 +251,7 @@ public class KeyValue extends CellContent {
                 if (buffer.length >= 4) {
                     t = (buffer[0] & 0xFF) | (buffer[1] & 0xFF) << 8 | (buffer[2] & 0xFF) << 16 | (buffer[3] & 0xFF) << 24;
                     result = Integer.toString(t);
-                    if (getValueName().toLowerCase(Locale.ROOT).contains("time") || getValueName().toLowerCase(Locale.ROOT).contains("last")) {
+                    if (getValueName().toLowerCase().contains("time") || getValueName().toLowerCase().contains("last")) {
                         try {
                             result += " (" + dateFormat.get().format(getValueDataAsPosixDate()) + ")";
                         } catch (Exception e) {
@@ -272,7 +271,7 @@ public class KeyValue extends CellContent {
                     long l = (long) (buffer[0] & 0xFF) | (long) (buffer[1] & 0xFF) << 8 | (long) (buffer[2] & 0xFF) << 16 | (long) (buffer[3] & 0xFF) << 24 | (long) (buffer[4] & 0xFF) << 32 | (long) (buffer[5] & 0xFF) << 40
                             | (long) (buffer[6] & 0xFF) << 48 | (long) (buffer[7] & 0xFF) << 56;
                     result = Long.toString(l);
-                    if (getValueName().toLowerCase(Locale.ROOT).contains("time") || getValueName().toLowerCase(Locale.ROOT).contains("last")) {
+                    if (getValueName().toLowerCase().contains("time") || getValueName().toLowerCase().contains("last")) {
                         try {
                             result += " (" + dateFormat.get().format(new Date((l) / (long) 10000 - 11644473600000l)) + ")";
                         } catch (Exception e) {
@@ -316,7 +315,7 @@ public class KeyValue extends CellContent {
                 }
 
                 if (buffer.length == 12) {
-                    if (getValueName().toLowerCase(Locale.ROOT).contains("time") || getValueName().toLowerCase(Locale.ROOT).contains("last")) {
+                    if (getValueName().toLowerCase().contains("time") || getValueName().toLowerCase().contains("last")) {
                         try {
                             result += "(" + dateFormat.get().format(getValueDataAsDate()) + ")";
                         } catch (Exception e) {
