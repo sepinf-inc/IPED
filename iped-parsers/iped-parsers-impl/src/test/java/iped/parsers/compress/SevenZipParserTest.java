@@ -3,12 +3,13 @@ package iped.parsers.compress;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.when;
 
-import java.io.InputStream;
 import java.text.DateFormat;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.TimeZone;
 
+import org.apache.tika.io.TikaInputStream;
+import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.sax.BodyContentHandler;
 import org.junit.Test;
@@ -18,8 +19,8 @@ import iped.parsers.util.AbstractPkgTest;
 
 public class SevenZipParserTest extends AbstractPkgTest {
 
-    private static InputStream getStream(String name) {
-        return Thread.currentThread().getContextClassLoader().getResourceAsStream(name);
+    private static TikaInputStream getStream(String name) {
+        return TikaInputStream.get(Thread.currentThread().getContextClassLoader().getResourceAsStream(name));
     }
 
     @Test
@@ -27,9 +28,9 @@ public class SevenZipParserTest extends AbstractPkgTest {
         SevenZipParser parser = new SevenZipParser();
         ContentHandler handler = new BodyContentHandler();
         Metadata mockedMetadata = spy(new Metadata());
-        when(mockedMetadata.get(Metadata.CONTENT_TYPE)).thenReturn(SevenZipParser.RAR.toString());
+        when(mockedMetadata.get(HttpHeaders.CONTENT_TYPE)).thenReturn(SevenZipParser.RAR.toString());
         parser.getSupportedTypes(recursingContext);
-        try (InputStream stream = getStream("test-files/test_mockRar5.rar")) {
+        try (TikaInputStream stream = getStream("test-files/test_mockRar5.rar")) {
             parser.parse(stream, handler, mockedMetadata, recursingContext);
 
             String hts = handler.toString();
@@ -95,8 +96,8 @@ public class SevenZipParserTest extends AbstractPkgTest {
         SevenZipParser parser = new SevenZipParser();
         ContentHandler handler = new BodyContentHandler();
         Metadata mockedMetadata = spy(new Metadata());
-        when(mockedMetadata.get(Metadata.CONTENT_TYPE)).thenReturn(SevenZipParser.RAR.toString());
-        try (InputStream stream = getStream("test-files/test_mockRar5.rar")) {
+        when(mockedMetadata.get(HttpHeaders.CONTENT_TYPE)).thenReturn(SevenZipParser.RAR.toString());
+        try (TikaInputStream stream = getStream("test-files/test_mockRar5.rar")) {
             parser.parse(stream, handler, mockedMetadata, trackingContext);
             DateFormat df = new SimpleDateFormat("dd/MM/yyyy HH:mm:ss");
             df.setTimeZone(TimeZone.getTimeZone("GMT-3"));

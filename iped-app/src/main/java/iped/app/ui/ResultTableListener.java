@@ -84,6 +84,8 @@ public class ResultTableListener implements ListSelectionListener, MouseListener
             App.get().setEnableGallerySimSearchButton(false);
             App.get().setLastSelectedDoc(-1);
             lastTableDoc = -1;
+            // No item is selected anymore, so do not keep the last one in the viewers
+            App.get().getViewerController().clear();
             return;
         }
 
@@ -131,8 +133,8 @@ public class ResultTableListener implements ListSelectionListener, MouseListener
             int lastAppDoc = App.get().getLastSelectedDoc();
 
             if (docId != lastAppDoc && (!isMouseEvent || docId == lastTableDoc)) {
-                App.get().hitsTable.scrollRectToVisible(new Rectangle());
-                App.get().getTextViewer().textTable.scrollRectToVisible(new Rectangle());
+                App.get().hitsTable.scrollToStart();
+                App.get().getTextViewer().scrollToStart();
                 App.get().hitsDock.setTitleText(Messages.getString("AppListener.NoHits")); //$NON-NLS-1$
                 App.get().subitemDock.setTitleText(Messages.getString("SubitemTableModel.Subitens")); //$NON-NLS-1$
                 App.get().duplicateDock.setTitleText(Messages.getString("DuplicatesTableModel.Duplicates")); //$NON-NLS-1$
@@ -334,7 +336,7 @@ public class ResultTableListener implements ListSelectionListener, MouseListener
                     int selectedIndex = App.get().resultsTable.convertRowIndexToModel(selectedRows[i]);
                     IItemId selectedItemId = App.get().ipedResult.getItem(selectedIndex);
                     final int selectedDocId = App.get().appCase.getLuceneId(selectedItemId);
-                    Document selectedDoc = App.get().appCase.getSearcher().doc(selectedDocId);
+                    Document selectedDoc = App.get().appCase.storedFields().document(selectedDocId);
                     Query query = tableModel.createQuery(selectedDoc);
                     if (query != null) {
                         IPEDSearcher task = new IPEDSearcher(App.get().appCase, query);

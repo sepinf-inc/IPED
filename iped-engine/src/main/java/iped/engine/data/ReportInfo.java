@@ -21,14 +21,11 @@ import iped.engine.localization.Messages;
 
 public class ReportInfo implements Serializable {
 
-    /**
-     * 
-     */
     private static final long serialVersionUID = 1L;
 
     private static final String EVIDENCE_DELIMITER = "<br>\n";
     private static final String ID_DESC_DELIMITER = ": ";
-    private static final String EVIDENCE_PREFIX = Messages.getString("ReportInfo.EvidencePrefix"); //$NON-NLS-1$ ;
+    private static final String EVIDENCE_PREFIX = Messages.getString("ReportInfo.EvidencePrefix") + " ";
 
     public String reportNumber;
     public String reportDate;

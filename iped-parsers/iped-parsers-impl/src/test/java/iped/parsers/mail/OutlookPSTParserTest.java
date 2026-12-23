@@ -3,7 +3,6 @@ package iped.parsers.mail;
 import static org.apache.commons.codec.digest.MessageDigestAlgorithms.MD5;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -12,6 +11,7 @@ import java.util.regex.Pattern;
 
 import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.mime.MediaType;
@@ -25,6 +25,7 @@ import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
 import org.xml.sax.helpers.DefaultHandler;
 
+import iped.content.TikaManager;
 import iped.parsers.standard.StandardParser;
 import iped.parsers.util.AbstractPkgTest;
 import iped.properties.ExtraProperties;
@@ -34,12 +35,15 @@ public class OutlookPSTParserTest extends AbstractPkgTest {
     protected EmbeddedPSTParser psttracker;
     protected ParseContext pstContext;
 
-    private static InputStream getStream(String name) {
-        return Thread.currentThread().getContextClassLoader().getResourceAsStream(name);
+    private static TikaInputStream getStream(String name) {
+        return TikaInputStream.get(Thread.currentThread().getContextClassLoader().getResourceAsStream(name));
     }
 
     public void setUp() throws Exception {
         super.setUp();
+
+        TikaManager.initializeTikaConfig(false, false);
+
         psttracker = new EmbeddedPSTParser();
         pstContext = new ParseContext();
         pstContext.set(Parser.class, psttracker);
@@ -74,7 +78,7 @@ public class OutlookPSTParserTest extends AbstractPkgTest {
             return (new AutoDetectParser()).getSupportedTypes(context);
         }
 
-        public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+        public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
                 throws IOException, SAXException, TikaException {
 
             // avoiding filling the string vector with nullified info may cause the
@@ -92,8 +96,8 @@ public class OutlookPSTParserTest extends AbstractPkgTest {
                 foldercreated.add(metadata.get(TikaCoreProperties.CREATED));
             if (metadata.get(TikaCoreProperties.MODIFIED) != null)
                 foldermodified.add(metadata.get(TikaCoreProperties.MODIFIED));
-            if (metadata.get(Metadata.COMMENT) != null)
-                foldercomment.add(metadata.get(Metadata.COMMENT));
+            if (metadata.get("comment") != null)
+                foldercomment.add(metadata.get("comment"));
             // messages
             if (metadata.get(ExtraProperties.MESSAGE_SUBJECT) != null)
                 messagesubject.add(metadata.get(ExtraProperties.MESSAGE_SUBJECT));
@@ -145,7 +149,7 @@ public class OutlookPSTParserTest extends AbstractPkgTest {
         ContentHandler handler = new DefaultHandler();
         ParseContext context = new ParseContext();
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_sample.pst")) {
+        try (TikaInputStream stream = getStream("test-files/test_sample.pst")) {
             parser.parse(stream, handler, metadata, context);
             assertEquals("thisisatest", metadata.get(TikaCoreProperties.TITLE));
 
@@ -160,7 +164,7 @@ public class OutlookPSTParserTest extends AbstractPkgTest {
         parser.setUseLibpffParser(false);
         Metadata metadata = new Metadata();
         ContentHandler handler = new DefaultHandler();
-        try (InputStream stream = getStream("test-files/test_sample.pst")) {
+        try (TikaInputStream stream = getStream("test-files/test_sample.pst")) {
             parser.parse(stream, handler, metadata, pstContext);
 
             assertEquals(27, psttracker.foldertitle.size());
@@ -195,14 +199,14 @@ public class OutlookPSTParserTest extends AbstractPkgTest {
         parser.setUseLibpffParser(false);
         Metadata metadata = new Metadata();
         ContentHandler handler = new BodyContentHandler();
-        try (InputStream stream = getStream("test-files/test_sample.pst")) {
+        try (TikaInputStream stream = getStream("test-files/test_sample.pst")) {
             parser.parse(stream, handler, metadata, pstContext);
 
             assertEquals("Caixa de Entrada", psttracker.foldertitle.get(9));
             assertEquals("Pasta Caixa de Entrada", psttracker.foldercomment.get(4));
             assertEquals("2021-04-27", psttracker.foldercreated.get(0).substring(0, 10));
             assertEquals("this is a test message", psttracker.messagesubject.get(0));
-            assertEquals("Hello, this\nis a test message.\n\n\n  ", psttracker.messagebody.get(0));
+            assertEquals("Hello, this\r\nis a test message.\n\r\n\r\n  ", psttracker.messagebody.get(0));
 
         }
     }
@@ -215,7 +219,7 @@ public class OutlookPSTParserTest extends AbstractPkgTest {
         parser.setUseLibpffParser(false);
         Metadata metadata = new Metadata();
         ContentHandler handler = new BodyContentHandler();
-        try (InputStream stream = getStream("test-files/test_sample.pst")) {
+        try (TikaInputStream stream = getStream("test-files/test_sample.pst")) {
             parser.parse(stream, handler, metadata, pstContext);
 
             assertEquals("Re: [sepinf-inc/IPED] WIP Parsers tests (#481)", psttracker.messagesubject.get(1));
@@ -228,7 +232,7 @@ public class OutlookPSTParserTest extends AbstractPkgTest {
                     psttracker.messagesubject.get(2));
             assertEquals(
                     "Bom dia, Guilherme! A UnB assinou o TCE/PA? At.te,"
-                            + " ELIZÃ‚NGELA RIBEIRO DE ANDRADE Fiscal do Contrato substituta" + " NAD/SELO/DITEC/(...)",
+                            + " ELIZÂNGELA RIBEIRO DE ANDRADE Fiscal do Contrato substituta" + " NAD/SELO/DITEC/P(...)",
                     psttracker.messagebody.get(2));
             assertEquals("2021-03-29", psttracker.messagedate.get(1).substring(0, 10));
 
@@ -243,11 +247,11 @@ public class OutlookPSTParserTest extends AbstractPkgTest {
         parser.setUseLibpffParser(false);
         Metadata metadata = new Metadata();
         ContentHandler handler = new BodyContentHandler();
-        try (InputStream stream = getStream("test-files/test_sample.pst")) {
+        try (TikaInputStream stream = getStream("test-files/test_sample.pst")) {
             parser.parse(stream, handler, metadata, pstContext);
 
             assertEquals("This is a test message with attachment!!! ", psttracker.messagesubject.get(3));
-            assertEquals("Hi there, it’s me again. Take a look\n" + "in this attachment. It is awesome.",
+            assertEquals("Hi there, it’s me again. Take a look\r\n" + "in this attachment. It is awesome.",
                     psttracker.messagebody.get(3));
             assertEquals("2021-04-27", psttracker.messagedate.get(2).substring(0, 10));
             assertEquals("lionel-animals-to-follow-on-instagram-1568319926.jpg", psttracker.attachmentname.get(0));
@@ -266,7 +270,7 @@ public class OutlookPSTParserTest extends AbstractPkgTest {
         parser.setUseLibpffParser(false);
         Metadata metadata = new Metadata();
         ContentHandler handler = new BodyContentHandler();
-        try (InputStream stream = getStream("test-files/test_sample.pst")) {
+        try (TikaInputStream stream = getStream("test-files/test_sample.pst")) {
             parser.parse(stream, handler, metadata, pstContext);
 
             assertEquals("Sr. Guilherme Andreúce Monteiro", psttracker.username.get(0));
@@ -288,7 +292,7 @@ public class OutlookPSTParserTest extends AbstractPkgTest {
             OutlookPSTParser parser = new OutlookPSTParser();
             parser.setRecoverDeleted(false);
             parser.setUseLibpffParser(false);
-            try (InputStream stream = getStream("test-files/test_sample.pst")) {
+            try (TikaInputStream stream = getStream("test-files/test_sample.pst")) {
                 parser.parse(stream, new DefaultHandler(), new Metadata(), pstContext);
             }
             assertEquals(1, psttracker.contactpreview.size());

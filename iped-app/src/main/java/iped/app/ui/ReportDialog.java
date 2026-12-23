@@ -1,7 +1,10 @@
 package iped.app.ui;
 
+import iped.utils.CharsetUtil;
+import iped.utils.JavaExecutable;
 import java.awt.BorderLayout;
 import java.awt.Component;
+import java.awt.ComponentOrientation;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.MouseAdapter;
@@ -17,6 +20,7 @@ import java.util.List;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
+import javax.swing.BoxLayout;
 import javax.swing.ButtonGroup;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
@@ -46,6 +50,7 @@ import iped.app.ui.bookmarks.BookmarkIcon;
 import iped.app.ui.columns.ColumnsSelectReportUI;
 import iped.data.IMultiBookmarks;
 import iped.io.URLUtil;
+import iped.utils.UiUtil;
 
 public class ReportDialog implements ActionListener, TableModelListener {
 
@@ -84,7 +89,7 @@ public class ReportDialog implements ActionListener, TableModelListener {
         dialog.setBounds(0, 0, 500, 580);
         dialog.setLocationRelativeTo(null);
 
-        Box reportTypePanel = Box.createVerticalBox();
+        Box reportTypePanel = new Box(BoxLayout.PAGE_AXIS);
         reportTypePanel.setBorder(BorderFactory.createEmptyBorder(10, 0, 0, 0));
         reportTypePanel.add(new JLabel(Messages.getString("ReportDialog.ReportType"))); //$NON-NLS-1$
         ButtonGroup reportTypeGroup = new ButtonGroup();
@@ -102,35 +107,35 @@ public class ReportDialog implements ActionListener, TableModelListener {
         footer1.setBorder(BorderFactory.createEmptyBorder(10, 0, 0, 0));
         footer1.add(new JLabel(Messages.getString("ReportDialog.Output")), BorderLayout.NORTH); //$NON-NLS-1$
         footer1.add(output, BorderLayout.CENTER);
-        footer1.add(outButton, BorderLayout.EAST);
+        footer1.add(outButton, BorderLayout.LINE_END);
 
         JPanel footer2 = new JPanel(new BorderLayout());
         footer2.setBorder(BorderFactory.createEmptyBorder(10, 0, 0, 0));
         footer2.add(new JLabel(Messages.getString("ReportDialog.CaseInfo")), BorderLayout.CENTER); //$NON-NLS-1$
         JPanel bpanel = new JPanel(new BorderLayout());
-        bpanel.add(infoButton, BorderLayout.WEST);
+        bpanel.add(infoButton, BorderLayout.LINE_START);
         footer2.add(bpanel, BorderLayout.SOUTH);
 
         JPanel propertiesFooter = new JPanel(new BorderLayout());
         propertiesFooter.setBorder(BorderFactory.createEmptyBorder(10, 0, 0, 0));
         propertiesFooter.add(new JLabel(Messages.getString("ReportDialog.PropertiesLabel")), BorderLayout.CENTER); //$NON-NLS-1$
         bpanel = new JPanel(new BorderLayout());
-        bpanel.add(propertiesButton, BorderLayout.WEST);
+        bpanel.add(propertiesButton, BorderLayout.LINE_START);
         propertiesFooter.add(bpanel, BorderLayout.SOUTH);
 
         JPanel footer3 = new JPanel(new BorderLayout());
         footer3.setBorder(BorderFactory.createEmptyBorder(10, 0, 0, 0));
         footer3.add(new JLabel(Messages.getString("ReportDialog.KeywordsFile")), BorderLayout.NORTH); //$NON-NLS-1$
         footer3.add(keywords, BorderLayout.CENTER);
-        footer3.add(keywordsButton, BorderLayout.EAST);
+        footer3.add(keywordsButton, BorderLayout.LINE_END);
 
         JPanel okPanel = new JPanel(new BorderLayout());
         okPanel.setBorder(BorderFactory.createEmptyBorder(10, 0, 0, 0));
-        okPanel.add(generate, BorderLayout.EAST);
+        okPanel.add(generate, BorderLayout.LINE_END);
 
         append.setToolTipText(Messages.getString("ReportDialog.AppendWarning"));
 
-        Box footer = Box.createVerticalBox();
+        Box footer = new Box(BoxLayout.PAGE_AXIS);
         footer.add(noAttachs);
         footer.add(noLinkedItems);
         footer.add(reportTypePanel);
@@ -161,6 +166,11 @@ public class ReportDialog implements ActionListener, TableModelListener {
     }
 
     public void setVisible() {
+        UiUtil.applyOrientation(dialog);
+        if (UiUtil.isRightToLeft()) {
+            output.setComponentOrientation(ComponentOrientation.LEFT_TO_RIGHT);
+            keywords.setComponentOrientation(ComponentOrientation.LEFT_TO_RIGHT);
+        }
         dialog.setVisible(true);
     }
 
@@ -217,6 +227,7 @@ public class ReportDialog implements ActionListener, TableModelListener {
             @Override
             public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column) {
                 super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
+                setComponentOrientation(table.getComponentOrientation());
                 setIcon(value == null ? null : BookmarkIcon.getIcon(multiBookmarks, value.toString()));
                 return this;
             }
@@ -253,7 +264,7 @@ public class ReportDialog implements ActionListener, TableModelListener {
     public void actionPerformed(ActionEvent e) {
 
         if (e.getSource() == outButton) {
-            JFileChooser fileChooser = new JFileChooser();
+            JFileChooser fileChooser = new AppFileChooser();
             fileChooser.setCurrentDirectory(App.get().appCase.getCaseDir());
             fileChooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
             if (fileChooser.showOpenDialog(App.get()) == JFileChooser.APPROVE_OPTION)
@@ -269,7 +280,7 @@ public class ReportDialog implements ActionListener, TableModelListener {
         }
 
         if (e.getSource() == keywordsButton) {
-            JFileChooser fileChooser = new JFileChooser();
+            JFileChooser fileChooser = new AppFileChooser();
             fileChooser.setCurrentDirectory(App.get().appCase.getCaseDir());
             fileChooser.setFileSelectionMode(JFileChooser.FILES_ONLY);
             if (fileChooser.showOpenDialog(App.get()) == JFileChooser.APPROVE_OPTION)
@@ -322,14 +333,10 @@ public class ReportDialog implements ActionListener, TableModelListener {
             File input = File.createTempFile("report", ".iped"); //$NON-NLS-1$ //$NON-NLS-2$
             App.get().appCase.getMultiBookmarks().saveState(input);
 
-            String javaBin = "java";
-            if (System.getProperty("os.name").toLowerCase().startsWith("windows")) {
-                javaBin = new File(App.get().appCase.getAtomicSources().get(0).getModuleDir(), "jre\\bin\\java.exe").getAbsolutePath();
-            }
             List<String> cmd = new ArrayList<>();
-            cmd.addAll(Arrays.asList(javaBin, "-cp", classpath, "-D" + Bootstrap.UI_REPORT_SYS_PROP, //$NON-NLS-1$ //$NON-NLS-2$
-                    Bootstrap.class.getCanonicalName(), "-d", input.getAbsolutePath(), //$NON-NLS-1$
-                    "-o", output)); //$NON-NLS-1$
+            cmd.addAll(Arrays.asList(JavaExecutable.getPath(), "-cp", classpath, "-D" + Bootstrap.UI_REPORT_SYS_PROP,
+                    Bootstrap.class.getCanonicalName(), "-d", input.getAbsolutePath(),
+                    "-o", output));
 
             if (!caseInfo.isEmpty())
                 cmd.addAll(Arrays.asList("-asap", caseInfo)); //$NON-NLS-1$
@@ -377,7 +384,7 @@ public class ReportDialog implements ActionListener, TableModelListener {
                 try {
                     int r = 0;
                     while ((r = process.getInputStream().read(b)) != -1) {
-                        String msg = new String(b, 0, r).trim();
+                        String msg = new String(b, 0, r, CharsetUtil.NATIVE).trim();
                         if (!msg.isEmpty())
                             logger.info(msg);
                     }

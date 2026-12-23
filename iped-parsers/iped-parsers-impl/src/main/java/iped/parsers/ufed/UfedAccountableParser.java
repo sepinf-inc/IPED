@@ -1,7 +1,6 @@
 package iped.parsers.ufed;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
@@ -13,13 +12,14 @@ import org.apache.commons.codec.binary.Base64;
 import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.mime.MediaType;
 import org.apache.tika.parser.AbstractParser;
 import org.apache.tika.parser.ParseContext;
-import org.apache.tika.parser.html.HtmlParser;
+import org.apache.tika.parser.html.JSoupParser;
 import org.apache.tika.sax.XHTMLContentHandler;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -43,6 +43,7 @@ import iped.properties.MediaTypes;
 import iped.search.IItemSearcher;
 import iped.utils.DateUtil;
 
+@TikaComponent(name = "iped-ufed-accountable-parser", spi = false)
 public class UfedAccountableParser extends AbstractParser {
 
     private static final long serialVersionUID = -4738095481615972119L;
@@ -59,7 +60,7 @@ public class UfedAccountableParser extends AbstractParser {
     }
 
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
 
         try {
@@ -71,11 +72,11 @@ public class UfedAccountableParser extends AbstractParser {
 
             Accountable accountable = null;
             if (stream instanceof TikaInputStream) {
-                accountable = (Accountable) TikaInputStream.cast(stream).getOpenContainer();
+                accountable = (Accountable) stream.getOpenContainer();
             }
             if (accountable == null) {
-                // view is already generated — proceed to parse with HtmlParser
-                HtmlParser parser = new HtmlParser();
+                // view is already generated — proceed to parse with JSoupParser
+                JSoupParser parser = new JSoupParser();
                 parser.parse(stream, handler, metadata, context);
                 return;
             }

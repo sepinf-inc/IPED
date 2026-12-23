@@ -1,46 +1,39 @@
 package iped.localization;
 
-import java.util.Enumeration;
+import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.ResourceBundle;
-import java.util.TreeMap;
 
 public class LocalizedProperties {
 
     private static final String BUNDLE_NAME = "iped-properties";
 
-    private static ResourceBundle RESOURCE_BUNDLE;
+    private static final Map<String, String> map = new HashMap<>();
+    private static final Map<String, String> invertedMap = new HashMap<>();
+    private static final Map<String, String> timeEvents = new HashMap<>();
 
-    private static Map<String, String> map = new TreeMap<>();
-    private static Map<String, String> invertedMap = new TreeMap<>();
-
-    private static synchronized void loadLocalizedProps() {
-        if (!map.isEmpty()) {
-            return;
-        }
-        RESOURCE_BUNDLE = iped.localization.Messages.getExternalBundle(BUNDLE_NAME, LocaleResolver.getLocale());
-
-        Enumeration<String> keys = (Enumeration<String>) RESOURCE_BUNDLE.getKeys();
-        while (keys.hasMoreElements()) {
-            String key = keys.nextElement();
-            String value = RESOURCE_BUNDLE.getString(key).trim();
+    static {
+        Locale locale = LocaleResolver.getLocale();
+        ResourceBundle bundle = Messages.getExternalBundle(BUNDLE_NAME, locale);
+        for (String key : bundle.keySet()) {
+            String value = bundle.getString(key).trim();
             map.put(key.trim(), value);
             invertedMap.put(value, key.trim());
+            timeEvents.put(key.trim().toLowerCase(Locale.ROOT), value);
         }
     }
 
     public static String getNonLocalizedField(String localizedField) {
-        if (invertedMap.isEmpty()) {
-            loadLocalizedProps();
-        }
         return invertedMap.getOrDefault(localizedField, localizedField);
     }
 
     public static String getLocalizedField(String nonLocalizedField) {
-        if (map.isEmpty()) {
-            loadLocalizedProps();
-        }
         return map.getOrDefault(nonLocalizedField, nonLocalizedField);
     }
 
+    // IndexItem stores timeline event names in lowercase, unlike Lucene field names.
+    public static String getLocalizedTimeEvent(String event) {
+        return map.getOrDefault(event, timeEvents.getOrDefault(event, event));
+    }
 }

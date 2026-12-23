@@ -20,6 +20,7 @@ import iped.engine.config.Configuration;
 import iped.engine.config.ConfigurationManager;
 import iped.engine.config.LocalConfig;
 import iped.engine.util.DirectMemory;
+import iped.utils.ChildProcessArgs;
 
 public class SleuthkitServer {
 
@@ -52,6 +53,8 @@ public class SleuthkitServer {
 
     public static void main(String args[]) {
 
+        // paths encoded by SleuthkitClient if the command line would change them
+        args = ChildProcessArgs.decodeArgs(args);
         String dbPath = args[0];
         String configPath = args[1];
         String pipePath = args[2];
@@ -142,6 +145,10 @@ public class SleuthkitServer {
 
         } catch (Throwable e) {
             e.printStackTrace();
+            if (out == null) {
+                // the pipe file could not be opened: the client sees this process end
+                return;
+            }
             commitByte(out, 0, FLAGS.ERROR);
             try {
                 if (os != null)

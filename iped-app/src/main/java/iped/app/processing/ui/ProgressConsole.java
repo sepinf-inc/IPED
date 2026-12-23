@@ -66,20 +66,20 @@ public class ProgressConsole implements PropertyChangeListener {
 
         String msg = Messages.getString("ProgressConsole.Starting");
         if (processedItems > 0) {
-            msg = Messages.getString("ProgressConsole.Processing") + processedItems + "/" + totalItems;
+            msg = Messages.getString("ProgressConsole.Processing") + " " + processedItems + "/" + totalItems;
             int percent = discoverEnded && totalVolume != 0 ? (int) Math.round(processedVolume * 100.0 / totalVolume)
                     : 0;
             msg += " (" + percent + "%)" + " " + rate + "GB/h";
         } else if (totalItems > 0) {
-            msg = Messages.getString("ProgressConsole.Found") + totalItems
+            msg = Messages.getString("ProgressConsole.Found") + " " + totalItems + " "
                     + Messages.getString("ProgressConsole.files");
         }
 
         if (discoverEnded && processingStart != 0) {
             long secsToEnd = (totalVolume - processedVolume) * (System.currentTimeMillis() - processingStart)
                     / ((processedVolume + 1) * 1000L);
-            msg += Messages.getString("ProgressConsole.FinishIn") + secsToEnd / 3600 + "h " + (secsToEnd / 60) % 60
-                    + "m " + secsToEnd % 60 + "s";
+            msg += " " + Messages.getString("ProgressConsole.FinishIn") + " " + secsToEnd / 3600 + "h "
+                    + (secsToEnd / 60) % 60 + "m " + secsToEnd % 60 + "s";
         }
         LOGGER.log(MSG, msg);
 

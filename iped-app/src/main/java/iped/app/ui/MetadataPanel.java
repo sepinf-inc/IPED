@@ -1,9 +1,11 @@
 package iped.app.ui;
 
 import java.awt.BorderLayout;
+import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
+import java.awt.Point;
 import java.awt.Toolkit;
 import java.awt.datatransfer.StringSelection;
 import java.awt.event.ActionEvent;
@@ -21,12 +23,14 @@ import java.util.concurrent.Future;
 import java.util.stream.Collectors;
 
 import javax.swing.Box;
+import javax.swing.DefaultListCellRenderer;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JSlider;
+import javax.swing.JViewport;
 import javax.swing.SwingUtilities;
 import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
@@ -84,7 +88,7 @@ public class MetadataPanel extends JPanel implements ActionListener, ListSelecti
     private volatile static LeafReader reader;
 
     JList<ValueCount> list = new JList<ValueCount>();
-    JScrollPane scrollList = new JScrollPane(list);
+    JScrollPane scrollList = createValueScrollPane(list);
     JSlider sort = new JSlider(JSlider.HORIZONTAL, 0, 1, 0);
     private final JLabel labelScale = new JLabel(Messages.getString("MetadataPanel.Scale")); //$NON-NLS-1$
     JComboBox<String> groups;
@@ -107,6 +111,37 @@ public class MetadataPanel extends JPanel implements ActionListener, ListSelecti
 
     private static final long serialVersionUID = 1L;
 
+    static JScrollPane createValueScrollPane(JList<ValueCount> values) {
+        // Keep both dimensions fixed: Swing would otherwise measure up to millions of rows.
+        values.setFixedCellWidth(2000);
+        values.setFixedCellHeight(18);
+        JScrollPane scroll = new JScrollPane();
+        JViewport viewport = new JViewport() {
+            private boolean alignResults = true;
+
+            {
+                values.addPropertyChangeListener("model", e -> alignResults = true);
+            }
+
+            @Override
+            public void doLayout() {
+                super.doLayout();
+                // The list may receive data before its dock is visible. Align only once
+                // per result set so subsequent layouts preserve manual scrolling.
+                if (alignResults && !values.getComponentOrientation().isLeftToRight()
+                        && getWidth() > 0 && values.getModel().getSize() > 0) {
+                    alignResults = false;
+                    Point position = getViewPosition();
+                    position.x = Math.max(0, values.getWidth() - getExtentSize().width);
+                    setViewPosition(position);
+                }
+            }
+        };
+        scroll.setViewport(viewport);
+        viewport.setView(values);
+        return scroll;
+    }
+
     public MetadataPanel() {
         super(new BorderLayout());
 
@@ -127,23 +162,30 @@ public class MetadataPanel extends JPanel implements ActionListener, ListSelecti
         sort.setPreferredSize(new Dimension(30, 15));
         sort.addChangeListener(this);
 
-        update.setIcon(IconUtil.getIcon("refresh", RES_PATH, 16));
+        update.setIcon(IconUtil.getIcon("refresh", RES_PATH, 18));
         update.setToolTipText(Messages.getString("MetadataPanel.Update"));
-        update.setPreferredSize(new Dimension(20, 20));
+        update.setPreferredSize(new Dimension(22, 20));
         update.addActionListener(this);
 
-        copyResultToClipboard.setIcon(IconUtil.getIcon("copy", RES_PATH, 16));
+        copyResultToClipboard.setIcon(IconUtil.getIcon("copy", RES_PATH, 18));
         copyResultToClipboard.setToolTipText(Messages.getString("MetadataPanel.CopyClipboard"));
-        copyResultToClipboard.setPreferredSize(new Dimension(20, 20));
+        copyResultToClipboard.setPreferredSize(new Dimension(22, 20));
         copyResultToClipboard.addActionListener(this);
 
-        reset.setIcon(IconUtil.getIcon("clear", RES_PATH, 16));
+        reset.setIcon(IconUtil.getIcon("clear", RES_PATH, 18));
         reset.setToolTipText(Messages.getString("MetadataPanel.Clear"));
-        reset.setPreferredSize(new Dimension(20, 20));
+        reset.setPreferredSize(new Dimension(22, 20));
         reset.addActionListener(this);
 
-        list.setFixedCellHeight(18);
-        list.setFixedCellWidth(2000);
+        list.setCellRenderer(new DefaultListCellRenderer() {
+            @Override
+            public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean selected, boolean focus) {
+                if (value instanceof ValueCount group) {
+                    value = group.getDisplayText(list.getComponentOrientation().isLeftToRight());
+                }
+                return super.getListCellRendererComponent(list, value, index, selected, focus);
+            }
+        });
         list.addListSelectionListener(this);
 
         JPanel left = new JPanel(new GridLayout(3, 1, 1, 1));
@@ -176,7 +218,7 @@ public class MetadataPanel extends JPanel implements ActionListener, ListSelecti
             }
         });
 
-        JPanel l4 = new JPanel(new FlowLayout(FlowLayout.RIGHT, 1, 1));
+        JPanel l4 = new JPanel(new FlowLayout(FlowLayout.TRAILING, 1, 1));
         l4.add(new JLabel(Messages.getString("MetadataPanel.Sort")));
         l4.add(sort);
         l4.add(Box.createRigidArea(new Dimension(10, 0)));
@@ -191,7 +233,7 @@ public class MetadataPanel extends JPanel implements ActionListener, ListSelecti
 
         JPanel top = new JPanel(new BorderLayout(1, 1));
         top.add(center, BorderLayout.CENTER);
-        top.add(left, BorderLayout.WEST);
+        top.add(left, BorderLayout.LINE_START);
         top.add(l4, BorderLayout.SOUTH);
 
         this.add(top, BorderLayout.NORTH);
@@ -244,8 +286,7 @@ public class MetadataPanel extends JPanel implements ActionListener, ListSelecti
         searchValue = searchValue.toLowerCase();
         ArrayList<ValueCount> filtered = new ArrayList<>();
         for (ValueCount valueCount : values) {
-            String val = valueCount.getVal();
-            if (val != null && val.toLowerCase().contains(searchValue)) {
+            if (valueCount.matchesFilter(searchValue)) {
                 filtered.add(valueCount);
             }
         }

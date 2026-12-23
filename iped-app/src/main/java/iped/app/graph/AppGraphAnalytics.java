@@ -53,6 +53,7 @@ import iped.app.graph.renderers.PeopleNodeRenderer;
 import iped.app.graph.renderers.PersonNodeRenderer;
 import iped.app.graph.renderers.PhoneNodeRenderer;
 import iped.app.ui.Messages;
+import iped.utils.UiUtil;
 import iped.engine.data.ItemId;
 import iped.engine.graph.EdgeQueryListener;
 import iped.engine.graph.GraphConfiguration;
@@ -186,6 +187,7 @@ public class AppGraphAnalytics extends JPanel implements ClearFilterListener {
         this.toolBar = new GraphToolBar(this);
         this.graphPane.getHistory().addListener(toolBar);
         add(this.toolBar, BorderLayout.NORTH);
+        UiUtil.applyOrientation(toolBar, graphStatusBar, sidePanel);
     }
 
     public void initGraphService() {
