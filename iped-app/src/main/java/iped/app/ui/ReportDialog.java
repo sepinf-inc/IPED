@@ -280,6 +280,7 @@ public class ReportDialog implements ActionListener, TableModelListener {
     private static TableCellRenderer getHeaderRenderer(int alignment) {
         return (table, value, isSelected, hasFocus, row, col) -> {
             Component c = table.getTableHeader().getDefaultRenderer().getTableCellRendererComponent(table, value, isSelected, hasFocus, row, col);
+            c.setComponentOrientation(table.getComponentOrientation());
             if (c instanceof JLabel)
                 ((JLabel) c).setHorizontalAlignment(alignment);
             return c;
