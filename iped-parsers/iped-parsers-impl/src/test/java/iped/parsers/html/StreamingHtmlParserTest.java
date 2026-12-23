@@ -20,9 +20,12 @@ import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.parser.ParseContext;
+import org.apache.tika.parser.html.JsoupFilter;
 import org.apache.tika.sax.BodyContentHandler;
 import org.junit.Test;
 import org.xml.sax.SAXException;
+
+import iped.parsers.util.HtmlHeadFilter;
 
 public class StreamingHtmlParserTest {
 
@@ -63,6 +66,30 @@ public class StreamingHtmlParserTest {
         assertFalse(stream.contains("color"));
         assertEquals("The title", streamMetadata.get(TikaCoreProperties.TITLE));
         assertEquals(domMetadata.get(TikaCoreProperties.TITLE), streamMetadata.get(TikaCoreProperties.TITLE));
+    }
+
+    @Test
+    public void testLargeDocumentKeepsTheScripts() throws Exception {
+        String html = HTML.replace("eleventh", "eleventh<script>if (a < b) shown();</script>"
+                + "<svg><script>drawing();</script></svg><script src=\"a.js\"></script>");
+        StreamingHtmlParser parser = new StreamingHtmlParser();
+        parser.setMaxDomSize(10);
+        // only with the filter, like the document that is not read as a stream
+        String text = parse(parser, html, new Metadata());
+        assertFalse(text, text.contains("shown"));
+        assertFalse(text, text.contains("drawing"));
+
+        ParseContext context = new ParseContext();
+        context.set(JsoupFilter.class, HtmlHeadFilter.INSTANCE);
+        BodyContentHandler handler = new BodyContentHandler(-1);
+        try (TikaInputStream tis = TikaInputStream.get(html.getBytes(StandardCharsets.UTF_8))) {
+            parser.parse(tis, handler, new Metadata(), context);
+        }
+        text = handler.toString();
+        assertTrue(text, text.contains("var hidden = 1;"));
+        assertTrue(text, text.contains("\nif (a < b) shown();\n"));
+        assertTrue(text, text.contains("drawing();"));
+        assertFalse(text, text.contains("color"));
     }
 
     @Test
