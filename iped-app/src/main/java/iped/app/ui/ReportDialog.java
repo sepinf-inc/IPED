@@ -34,12 +34,14 @@ import javax.swing.JRadioButton;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
+import javax.swing.SwingConstants;
 import javax.swing.event.TableModelEvent;
 import javax.swing.event.TableModelListener;
 import javax.swing.filechooser.FileFilter;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.JTableHeader;
+import javax.swing.table.TableCellRenderer;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -194,6 +196,9 @@ public class ReportDialog implements ActionListener, TableModelListener {
                 .getTableCellRendererComponent(table, header[2], false, false, -1, 2).getPreferredSize().width + 20;
         table.getColumnModel().getColumn(2).setMinWidth(thumbsOnlyWidth);
         table.getColumnModel().getColumn(2).setMaxWidth(thumbsOnlyWidth);
+        // the default renderer is shared, so the alignment must be set for both columns
+        table.getColumnModel().getColumn(1).setHeaderRenderer(getHeaderRenderer(SwingConstants.LEADING));
+        table.getColumnModel().getColumn(2).setHeaderRenderer(getHeaderRenderer(SwingConstants.CENTER));
         table.setRowHeight(IconManager.getIconSize());
 
         tableModel.addTableModelListener(this);
@@ -239,6 +244,15 @@ public class ReportDialog implements ActionListener, TableModelListener {
 
         selectAll.addActionListener(this);
 
+    }
+
+    private static TableCellRenderer getHeaderRenderer(int alignment) {
+        return (table, value, isSelected, hasFocus, row, col) -> {
+            Component c = table.getTableHeader().getDefaultRenderer().getTableCellRendererComponent(table, value, isSelected, hasFocus, row, col);
+            if (c instanceof JLabel)
+                ((JLabel) c).setHorizontalAlignment(alignment);
+            return c;
+        };
     }
 
     private class TableModel extends DefaultTableModel {
