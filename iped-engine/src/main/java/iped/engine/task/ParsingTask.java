@@ -246,7 +246,8 @@ public class ParsingTask extends ThumbTask implements EmbeddedDocumentExtractor 
         context.set(ArchiveStreamFactory.class, new ArchiveStreamFactory("Cp850")); //$NON-NLS-1$
         // Indexa conteudo de todos os elementos de HTMLs, como script, etc
         context.set(HtmlMapper.class, IdentityHtmlMapper.INSTANCE);
-        // reads the title and the meta tags of HTML that has something before the markup
+        // reads the title and the meta tags of HTML that has something before the markup, and
+        // the scripts of the head
         context.set(JsoupFilter.class, HtmlHeadFilter.INSTANCE);
         // parsers created by other parsers also use the configured encoding detector
         context.set(EncodingDetector.class, TikaManager.getEncodingDetector());

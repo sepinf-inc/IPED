@@ -24,7 +24,6 @@ import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.parser.Parser;
-import org.apache.tika.sax.ToTextContentHandler;
 import org.xml.sax.ContentHandler;
 
 import io.swagger.annotations.Api;
@@ -36,6 +35,7 @@ import iped.data.IIPEDSource;
 import iped.data.IItem;
 import iped.engine.config.ConfigurationManager;
 import iped.engine.data.IPEDSource;
+import iped.engine.io.ParsingReader;
 import iped.engine.task.ParsingTask;
 import iped.engine.util.TikaInitializer;
 import iped.parsers.standard.StandardParser;
@@ -151,7 +151,8 @@ public class Text {
                 // same code point filter used above, over the output of the parser;
                 // the parsing itself does not change and reads the whole document
                 CodePointRangeStream range = ranged ? new CodePointRangeStream(arg0, offset, maxChars) : null;
-                ContentHandler handler = new ToTextContentHandler(range != null ? range : arg0, "UTF-8");
+                Writer writer = new OutputStreamWriter(range != null ? range : arg0, StandardCharsets.UTF_8);
+                ContentHandler handler = ParsingReader.getTextHandler(writer, metadata);
                 try (TikaInputStream is = item.getTikaStream()) {
                     parser.parse(is, handler, metadata, context);
                 } catch (Exception e) {
@@ -274,7 +275,7 @@ public class Text {
         parser.setPrintMetadata(false);
         CapWriter writer = new CapWriter(text, capChars);
         try (TikaInputStream is = item.getTikaStream()) {
-            ContentHandler handler = new ToTextContentHandler(writer);
+            ContentHandler handler = ParsingReader.getTextHandler(writer, metadata);
             parser.parse(is, handler, metadata, context);
         } catch (Exception e) {
             // As in /text, content already produced is used even when the post-processing

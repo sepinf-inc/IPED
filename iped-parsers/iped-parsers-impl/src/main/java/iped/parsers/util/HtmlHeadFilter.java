@@ -15,6 +15,9 @@ import org.jsoup.nodes.Element;
  * the HTML rules, the text opens the body and the head elements that come after
  * it belong to the body. Tika only reads the title and the meta tags of the
  * head, so they were not extracted as metadata.
+ * <p>
+ * It also moves the scripts of the head to the start of the body, because Tika
+ * only writes the text of the body.
  */
 public class HtmlHeadFilter implements JsoupFilter {
 
@@ -24,6 +27,7 @@ public class HtmlHeadFilter implements JsoupFilter {
 
     private static final String TITLE = "title";
     private static final String HEAD_ELEMENTS = TITLE + ", meta";
+    private static final String SCRIPT = "script";
 
     // elements with their own title element, which is not the one of the page
     private static final String FOREIGN_CONTENT = "svg, math";
@@ -32,7 +36,11 @@ public class HtmlHeadFilter implements JsoupFilter {
     public Document filter(Document doc, Metadata metadata, ParseContext context) {
         Element head = doc.head();
         Element body = doc.body();
-        if (head == null || body == null || head.selectFirst(HEAD_ELEMENTS) != null) {
+        if (head == null || body == null) {
+            return doc;
+        }
+        body.insertChildren(0, head.select(SCRIPT));
+        if (head.selectFirst(HEAD_ELEMENTS) != null) {
             // the head was recognized: elements in the body are left where they are
             return doc;
         }

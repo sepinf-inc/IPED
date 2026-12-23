@@ -20,7 +20,10 @@ import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.parser.ParseContext;
+import org.apache.tika.parser.html.HtmlMapper;
+import org.apache.tika.parser.html.IdentityHtmlMapper;
 import org.apache.tika.sax.BodyContentHandler;
+import org.apache.tika.sax.ToXMLContentHandler;
 import org.junit.Test;
 import org.xml.sax.SAXException;
 
@@ -63,6 +66,29 @@ public class StreamingHtmlParserTest {
         assertFalse(stream.contains("color"));
         assertEquals("The title", streamMetadata.get(TikaCoreProperties.TITLE));
         assertEquals(domMetadata.get(TikaCoreProperties.TITLE), streamMetadata.get(TikaCoreProperties.TITLE));
+    }
+
+    @Test
+    public void testLargeDocumentKeepsTheScripts() throws Exception {
+        String html = HTML.replace("eleventh", "eleventh<script>if (a < b) shown();</script>"
+                + "<svg><script>drawing();</script></svg><script src=\"a.js\"></script>");
+        StreamingHtmlParser parser = new StreamingHtmlParser();
+        parser.setMaxDomSize(10);
+        // only if the mapper does not discard them, like the document that is not read as a stream
+        assertFalse(parse(parser, html, new Metadata()).contains("shown"));
+        assertFalse(parse(parser, html, new Metadata()).contains("drawing"));
+
+        ParseContext context = new ParseContext();
+        context.set(HtmlMapper.class, IdentityHtmlMapper.INSTANCE);
+        ToXMLContentHandler handler = new ToXMLContentHandler();
+        try (TikaInputStream tis = TikaInputStream.get(html.getBytes(StandardCharsets.UTF_8))) {
+            parser.parse(tis, handler, new Metadata(), context);
+        }
+        String xml = handler.toString();
+        assertTrue(xml, xml.contains("<script>var hidden = 1;</script>"));
+        assertTrue(xml, xml.contains("<script>if (a &lt; b) shown();</script>"));
+        assertTrue(xml, xml.contains("<script>drawing();</script>"));
+        assertFalse(xml, xml.contains("color"));
     }
 
     @Test

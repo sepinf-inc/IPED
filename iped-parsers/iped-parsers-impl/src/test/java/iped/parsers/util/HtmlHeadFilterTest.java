@@ -2,6 +2,7 @@ package iped.parsers.util;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import java.io.ByteArrayOutputStream;
@@ -15,6 +16,9 @@ import org.apache.tika.parser.ParseContext;
 import org.apache.tika.parser.html.JSoupParser;
 import org.apache.tika.parser.html.JsoupFilter;
 import org.apache.tika.sax.BodyContentHandler;
+import org.jsoup.Jsoup;
+import org.jsoup.nodes.Document;
+import org.jsoup.select.Elements;
 import org.junit.Test;
 
 public class HtmlHeadFilterTest {
@@ -106,6 +110,23 @@ public class HtmlHeadFilterTest {
         Result result = parse(new byte[0], html, true);
         assertTrue(StringUtils.isEmpty(result.metadata.get(TikaCoreProperties.TITLE)));
         assertTrue(result.text.contains("drawing"));
+    }
+
+    @Test
+    public void testScriptsOfTheHeadAreMovedToTheBody() throws Exception {
+        String html = HTML.replace("</head>", "<script>first</script><script src=\"a.js\"></script><script>second</script></head>");
+        Document doc = Jsoup.parse(html);
+        assertSame(doc, HtmlHeadFilter.INSTANCE.filter(doc, new Metadata(), new ParseContext()));
+        assertTrue(doc.head().select("script").isEmpty());
+        assertEquals("Page title", doc.title());
+        Elements scripts = doc.body().select("> script");
+        assertEquals(3, scripts.size());
+        assertSame(doc.body().firstElementChild(), scripts.get(0));
+        assertEquals("first", scripts.get(0).data());
+        assertEquals("a.js", scripts.get(1).attr("src"));
+        assertEquals("second", scripts.get(2).data());
+        // the metadata of the head are the same
+        assertHead(parse(new byte[0], html, true));
     }
 
 }

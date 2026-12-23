@@ -6,6 +6,7 @@ import java.io.Reader;
 import java.nio.charset.Charset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 import org.apache.commons.io.input.CloseShieldInputStream;
@@ -17,8 +18,11 @@ import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.parser.ParseContext;
+import org.apache.tika.parser.html.DefaultHtmlMapper;
+import org.apache.tika.parser.html.HtmlMapper;
 import org.apache.tika.parser.html.JSoupParser;
 import org.apache.tika.sax.XHTMLContentHandler;
+import org.jsoup.nodes.DataNode;
 import org.jsoup.nodes.Element;
 import org.jsoup.nodes.Node;
 import org.jsoup.nodes.TextNode;
@@ -34,8 +38,9 @@ import org.xml.sax.helpers.DefaultHandler;
  * size, and a single HTML table of a database with 1 GB was enough to exhaust
  * the memory of the processing. Those documents are read as a stream instead:
  * the text of each element is written when the element ends, and the element is
- * then dropped. The text, the title and the metadata of the head are extracted
- * in that case.
+ * then dropped. The text, the title, the metadata of the head and, if the
+ * {@link HtmlMapper} does not discard them, the scripts are extracted in that
+ * case.
  */
 @TikaComponent(name = "iped-html-parser", spi = false)
 public class StreamingHtmlParser extends JSoupParser {
@@ -44,6 +49,8 @@ public class StreamingHtmlParser extends JSoupParser {
 
     // elements of the head from which the parser of Tika takes metadata
     private static final Set<String> HEAD_METADATA_ELEMENTS = Set.of("meta", "base");
+
+    private static final String SCRIPT = "script";
 
     // limit of the elements of the head kept to extract their metadata
     private static final int MAX_HEAD_SIZE = 1 << 20;
@@ -96,6 +103,10 @@ public class StreamingHtmlParser extends JSoupParser {
         Charset charset = detectCharset(stream, metadata, context);
         metadata.set(HttpHeaders.CONTENT_ENCODING, charset.name());
 
+        // the names of the elements are in upper case in the mappers of Tika
+        boolean keepScripts = !context.get(HtmlMapper.class, new DefaultHtmlMapper())
+                .isDiscardElement(SCRIPT.toUpperCase(Locale.ROOT));
+
         XHTMLContentHandler xhtml = new XHTMLContentHandler(handler, metadata);
         xhtml.startDocument();
         xhtml.startElement("p");
@@ -128,6 +139,10 @@ public class StreamingHtmlParser extends JSoupParser {
                 if ("title".equals(element.normalName())) {
                     if (metadata.get(TikaCoreProperties.TITLE) == null) {
                         metadata.set(TikaCoreProperties.TITLE, text.toString().strip());
+                    }
+                } else if (SCRIPT.equals(element.normalName())) {
+                    if (keepScripts) {
+                        writeScript(element, xhtml);
                     }
                 } else {
                     write(text.toString(), xhtml);
@@ -177,6 +192,23 @@ public class StreamingHtmlParser extends JSoupParser {
             write(before.get(i).text() + ' ', xhtml);
             before.get(i).remove();
         }
+    }
+
+    /**
+     * Writes the content of a script inside its element, so that the handlers can
+     * tell it from the text of the document.
+     */
+    private static void writeScript(Element element, XHTMLContentHandler xhtml) throws SAXException {
+        xhtml.startElement(SCRIPT);
+        for (Node child : element.childNodes()) {
+            if (child instanceof DataNode) {
+                write(((DataNode) child).getWholeData(), xhtml);
+            } else if (child instanceof TextNode) {
+                // the content of a script inside a drawing is text
+                write(((TextNode) child).getWholeText(), xhtml);
+            }
+        }
+        xhtml.endElement(SCRIPT);
     }
 
     private static void write(String text, XHTMLContentHandler xhtml) throws SAXException {
