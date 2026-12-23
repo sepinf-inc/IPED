@@ -5,13 +5,13 @@ import java.awt.event.ActionListener;
 import java.util.Date;
 
 import javax.swing.JMenuItem;
-import javax.swing.JPopupMenu;
 
 import iped.app.timelinegraph.IpedChartPanel;
 import iped.app.ui.App;
+import iped.app.ui.AppPopupMenu;
 import iped.app.ui.Messages;
 
-public class TimelineFilterSelectionPopupMenu extends JPopupMenu implements ActionListener {
+public class TimelineFilterSelectionPopupMenu extends AppPopupMenu implements ActionListener {
     JMenuItem filterSelection;
     JMenuItem selectItems;
     JMenuItem continueSelection;
