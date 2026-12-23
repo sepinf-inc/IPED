@@ -14,6 +14,7 @@ import java.util.Set;
 import org.apache.commons.io.IOUtils;
 
 import iped.geo.localization.Messages;
+import iped.utils.WebViewText;
 
 abstract public class AbstractMapCanvas extends Canvas {
     /**
@@ -135,7 +136,14 @@ abstract public class AbstractMapCanvas extends Canvas {
             String key = iterator.next();
             if (key.startsWith(prefix)) {
                 int i = html.indexOf("{{" + key + "}}");
-                html.replace(i, i + key.length() + 4, Messages.getString(key));
+                if (i >= 0) {
+                    String label = Messages.getString(key);
+                    // Tooltips are plain attributes. Only use shaped labels in the element body.
+                    if (i > 0 && html.charAt(i - 1) == '>') {
+                        label = WebViewText.label(label);
+                    }
+                    html.replace(i, i + key.length() + 4, label);
+                }
             }
         }
 

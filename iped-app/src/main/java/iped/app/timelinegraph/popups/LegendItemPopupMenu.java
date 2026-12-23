@@ -8,7 +8,6 @@ import java.util.List;
 
 import javax.swing.JList;
 import javax.swing.JMenuItem;
-import javax.swing.JPopupMenu;
 
 import org.jfree.chart.plot.XYPlot;
 import org.jfree.chart.title.LegendItemBlockContainer;
@@ -19,11 +18,12 @@ import iped.app.timelinegraph.IpedCombinedDomainXYPlot;
 import iped.app.timelinegraph.datasets.IpedTimelineDataset;
 import iped.app.timelinegraph.swingworkers.EventPeriodCheckWorker;
 import iped.app.ui.App;
+import iped.app.ui.AppPopupMenu;
 import iped.app.ui.Messages;
 import iped.engine.data.IPEDSource;
 import iped.viewers.api.IMultiSearchResultProvider;
 
-public class LegendItemPopupMenu extends JPopupMenu implements ActionListener {
+public class LegendItemPopupMenu extends AppPopupMenu implements ActionListener {
     IpedChartPanel ipedChartPanel;
     JMenuItem hide;
     JMenuItem show;

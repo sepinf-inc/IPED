@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+    <head>
+        <meta charset="utf-8" />
+        <title>معلومات القضية</title>
+        <link rel="stylesheet" href="res/common.css" />
+        <link rel="stylesheet" href="res/info.css" />
+    </head>
+    <body>
+        <table class="info">
+            <caption><bdi>%HEADER%</bdi></caption>
+            <tr><th scope="row">التقرير</th><td><bdi>%REPORT%</bdi></td></tr>
+            <tr><th scope="row">التاريخ</th><td><bdi dir="ltr">%REPORT_DATE%</bdi></td></tr>
+            <tr><th scope="row">العنوان</th><td><bdi>%TITLE%</bdi></td></tr>
+            <tr><th scope="row">الفاحصون</th><td>%EXAMINERS%</td></tr>
+            <tr>
+                <th scope="row">المراجع</th>
+                <td>
+                    <b><bdi>%INVESTIGATION%</bdi></b><br />
+                    <bdi>%REQUEST_DOC%</bdi> بتاريخ <bdi dir="ltr">%REQUEST_DATE%</bdi><br />
+                    مقدّم الطلب: <bdi>%REQUESTER%</bdi><br />
+                    رقم القضية في المختبر: <bdi>%RECORD%</bdi> بتاريخ <bdi dir="ltr">%RECORD_DATE%</bdi>
+                </td>
+            </tr>
+            <tr><th scope="row">الأدلة التي خضعت للفحص</th><td>%EVIDENCE%</td></tr>
+        </table>
+    </body>
+</html>
