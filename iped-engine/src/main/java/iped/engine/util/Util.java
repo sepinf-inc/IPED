@@ -276,9 +276,7 @@ public class Util {
     }
 
     public static void writeObject(Object obj, String filePath) throws IOException {
-        try (FileOutputStream fileOut = new FileOutputStream(new File(filePath));
-                BufferedOutputStream bufOut = new BufferedOutputStream(fileOut);
-                ObjectOutputStream out = new ObjectOutputStream(bufOut)) {
+        try (ObjectOutputStream out = new ObjectOutputStream(new BufferedOutputStream(new FileOutputStream(filePath)))) {
             out.writeObject(obj);
         }
     }
