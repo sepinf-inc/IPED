@@ -1,8 +1,6 @@
 package iped.parsers.misc;
 
-import java.io.ByteArrayInputStream;
 import java.io.File;
-import java.io.InputStream;
 import java.nio.file.Files;
 import java.util.Arrays;
 
@@ -39,7 +37,7 @@ public class PDFSignaturePerformanceTest extends TestCase {
         metadata.set(TikaCoreProperties.RESOURCE_NAME_KEY, pdf.getName());
         byte[] bytes = fromFile ? null : Files.readAllBytes(pdf.toPath());
         long start = System.nanoTime();
-        try (InputStream in = fromFile ? TikaInputStream.get(pdf.toPath()) : new ByteArrayInputStream(bytes)) {
+        try (TikaInputStream in = fromFile ? TikaInputStream.get(pdf.toPath()) : TikaInputStream.get(bytes)) {
             parser.parse(in, new DefaultHandler(), metadata, new ParseContext());
         }
         return System.nanoTime() - start;

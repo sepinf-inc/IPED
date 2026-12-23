@@ -1,7 +1,7 @@
 package iped.parsers.vlc;
 
-import java.io.InputStream;
 
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.sax.ToTextContentHandler;
@@ -19,7 +19,7 @@ public class VLCIniParserTest extends TestCase {
         Metadata metadata = new Metadata();
         ParseContext context = new ParseContext();
 
-        try (InputStream stream = getClass().getResourceAsStream("/test-files/test_vlcParser.ini");) {
+        try (TikaInputStream stream = TikaInputStream.get(getClass().getResourceAsStream("/test-files/test_vlcParser.ini"));) {
             assertNotNull("Input stream should not be null", stream);
             parser.parse(stream, handler, metadata, context);
             // Asserts

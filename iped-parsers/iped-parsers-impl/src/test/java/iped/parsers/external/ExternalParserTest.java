@@ -7,7 +7,6 @@ import static org.junit.Assume.assumeNotNull;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
@@ -17,6 +16,7 @@ import javax.xml.transform.TransformerException;
 
 import org.apache.commons.lang3.SystemUtils;
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.mime.MediaType;
@@ -143,7 +143,7 @@ public class ExternalParserTest implements ExternalParsersConfigReaderMetKeys {
         String fileName = "test_superfetchAgGlFgAppHistory.db";
         metadata.set(TikaCoreProperties.RESOURCE_NAME_KEY, fileName);
 
-        try (InputStream stream = this.getClass().getResourceAsStream("/test-files/" + fileName)) {
+        try (TikaInputStream stream = TikaInputStream.get(this.getClass().getResourceAsStream("/test-files/" + fileName))) {
             assumeNotNull(superfetchParser);
             superfetchParser.parse(stream, handler, metadata, context);
             String hts = handler.toString();
@@ -165,7 +165,7 @@ public class ExternalParserTest implements ExternalParsersConfigReaderMetKeys {
         String fileName = "test_prefetch.pf";
         metadata.set(TikaCoreProperties.RESOURCE_NAME_KEY, fileName);
 
-        try (InputStream stream = this.getClass().getResourceAsStream("/test-files/" + fileName)) {
+        try (TikaInputStream stream = TikaInputStream.get(this.getClass().getResourceAsStream("/test-files/" + fileName))) {
             assumeNotNull(prefetchParser);
             prefetchParser.parse(stream, handler, metadata, context);
             String hts = handler.toString();
@@ -187,7 +187,7 @@ public class ExternalParserTest implements ExternalParsersConfigReaderMetKeys {
         String fileName = "test_prefetch.pf";
         metadata.set(TikaCoreProperties.RESOURCE_NAME_KEY, fileName);
 
-        try (InputStream stream = this.getClass().getResourceAsStream("/test-files/" + fileName)) {
+        try (TikaInputStream stream = TikaInputStream.get(this.getClass().getResourceAsStream("/test-files/" + fileName))) {
             assumeNotNull(prefetchParser);
             prefetchParser.parse(stream, handler, metadata, context);
             String hts = handler.toString();
@@ -212,7 +212,7 @@ public class ExternalParserTest implements ExternalParsersConfigReaderMetKeys {
         String fileName = "test_recyclebin.png";
         metadata.set(TikaCoreProperties.RESOURCE_NAME_KEY, fileName);
 
-        try (InputStream stream = this.getClass().getResourceAsStream("/test-files/" + fileName)) {
+        try (TikaInputStream stream = TikaInputStream.get(this.getClass().getResourceAsStream("/test-files/" + fileName))) {
             assumeNotNull(recyclebinParser);
             recyclebinParser.parse(stream, handler, metadata, context);
             String hts = handler.toString();
@@ -232,7 +232,7 @@ public class ExternalParserTest implements ExternalParsersConfigReaderMetKeys {
         String fileName = "test_recyclebinINFO2";
         metadata.set(TikaCoreProperties.RESOURCE_NAME_KEY, fileName);
 
-        try (InputStream stream = this.getClass().getResourceAsStream("/test-files/" + fileName)) {
+        try (TikaInputStream stream = TikaInputStream.get(this.getClass().getResourceAsStream("/test-files/" + fileName))) {
             assumeNotNull(recyclebinInfo2Parser);
             recyclebinInfo2Parser.parse(stream, handler, metadata, context);
             String hts = handler.toString();
@@ -258,7 +258,7 @@ public class ExternalParserTest implements ExternalParsersConfigReaderMetKeys {
         String fileName = "test_evtxLog.evtx";
         metadata.set(TikaCoreProperties.RESOURCE_NAME_KEY, fileName);
 
-        try (InputStream stream = this.getClass().getResourceAsStream("/test-files/" + fileName)) {
+        try (TikaInputStream stream = TikaInputStream.get(this.getClass().getResourceAsStream("/test-files/" + fileName))) {
             assumeNotNull(evtxLogParser);
             evtxLogParser.parse(stream, handler, metadata, context);
             String hts = handler.toString();
@@ -284,7 +284,7 @@ public class ExternalParserTest implements ExternalParsersConfigReaderMetKeys {
         String fileName = "test_evtxLog.evtx";
         metadata.set(TikaCoreProperties.RESOURCE_NAME_KEY, fileName);
 
-        try (InputStream stream = this.getClass().getResourceAsStream("/test-files/" + fileName)) {
+        try (TikaInputStream stream = TikaInputStream.get(this.getClass().getResourceAsStream("/test-files/" + fileName))) {
             assumeNotNull(metadataExtractionParser);
             metadataExtractionParser.parse(stream, handler, metadata, context);
             List<String> writtenTimes = Arrays.asList(metadata.getValues("pattern_0"));
@@ -312,7 +312,7 @@ public class ExternalParserTest implements ExternalParsersConfigReaderMetKeys {
         Metadata metadata = new Metadata();
         metadata.set(TikaCoreProperties.RESOURCE_NAME_KEY, "test_evtxLog.evtx");
 
-        try (InputStream stream = this.getClass().getResourceAsStream("/test-files/test_evtxLog.evtx")) {
+        try (TikaInputStream stream = TikaInputStream.get(this.getClass().getResourceAsStream("/test-files/test_evtxLog.evtx"))) {
             parser.parse(stream, new BodyContentHandler(), metadata, new ParseContext());
             fail("A TikaException should be thrown if the external tool can not be started");
         } catch (TikaException e) {

@@ -5,6 +5,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
 
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.detect.apple.BPListDetector;
 import org.apache.tika.mime.MediaType;
 import org.apache.tika.parser.ParseContext;
@@ -14,6 +15,7 @@ import org.xml.sax.SAXException;
 
 import com.dd.plist.NSObject;
 
+@TikaComponent(name = "iped-p-list-parser", spi = false)
 public class PListParser extends AbstractPListParser<Void> {
 
     private static final long serialVersionUID = 3633471688807424828L;

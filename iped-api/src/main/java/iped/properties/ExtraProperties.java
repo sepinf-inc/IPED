@@ -96,9 +96,9 @@ public class ExtraProperties {
 
     public static final String MESSAGE_BODY = MESSAGE_PREFIX + "Body"; //$NON-NLS-1$
 
-    public static final String MESSAGE_IS_ATTACHMENT = Message.MESSAGE_PREFIX + "IsEmailAttachment"; //$NON-NLS-1$
+    public static final String MESSAGE_IS_ATTACHMENT = Message.MESSAGE_PREFIX + "IsEmailAttachment";
 
-    public static final Property MESSAGE_ATTACHMENT_COUNT = Property.internalInteger(Message.MESSAGE_PREFIX + "AttachmentCount"); //$NON-NLS-1$
+    public static final Property MESSAGE_ATTACHMENT_COUNT = Property.internalInteger(Message.MESSAGE_PREFIX + "AttachmentCount");
 
     public static final String CSAM_HASH_HITS = "childPornHashHits"; //$NON-NLS-1$
 
@@ -196,6 +196,13 @@ public class ExtraProperties {
 
     public static final String MOD_TO_INTERNAL_TIME_DIFF = "modToInternalTimeDiff";
 
+    /**
+     * Set on items whose content is a single repeated byte, 0x00 or 0xFF: the
+     * byte in hexadecimal, "00" or "FF". Their content is not parsed, carved or
+     * indexed.
+     */
+    public static final String FILLED_BYTE = "filledByte";
+
     public static final String FACE_COUNT = "face_count";
     public static final String FACE_LOCATIONS = "face_locations";
     public static final String FACE_ENCODINGS = "face_encodings";
@@ -221,6 +228,8 @@ public class ExtraProperties {
     public static final String ANIMATION_FRAMES_PROP = IMAGE_META_PREFIX + "AnimationFrames";
 
     public static final List<String> COMMUNICATION_BASIC_PROPS = Arrays.asList(MESSAGE_SUBJECT, MESSAGE_BODY,
-            Message.MESSAGE_CC, Message.MESSAGE_BCC, Message.MESSAGE_RECIPIENT_ADDRESS, MESSAGE_IS_ATTACHMENT,
+            Message.MESSAGE_CC.getName(), Message.MESSAGE_BCC.getName(),
+            Message.MESSAGE_RECIPIENT_ADDRESS.getName(),
+            MESSAGE_IS_ATTACHMENT,
             MESSAGE_ATTACHMENT_COUNT.getName());
 }

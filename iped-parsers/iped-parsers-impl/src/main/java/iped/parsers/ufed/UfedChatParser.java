@@ -2,17 +2,16 @@ package iped.parsers.ufed;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
-import org.apache.tika.config.Field;
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
-import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
+import org.apache.tika.extractor.EmbeddedDocumentUtil;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
@@ -34,11 +33,13 @@ import iped.parsers.ufed.handler.InstantMessageHandler;
 import iped.parsers.ufed.model.Chat;
 import iped.parsers.ufed.model.ChatActivity;
 import iped.parsers.ufed.model.InstantMessage;
+import iped.parsers.util.EmbeddedDocuments;
 import iped.properties.BasicProps;
 import iped.properties.ExtraProperties;
 import iped.search.IItemSearcher;
 import iped.utils.EmptyInputStream;
 
+@TikaComponent(name = "iped-ufed-chat-parser", spi = false)
 public class UfedChatParser extends AbstractParser {
 
     private static final long serialVersionUID = 1L;
@@ -83,22 +84,18 @@ public class UfedChatParser extends AbstractParser {
         return UFED_CHAT_PREVIEW_MIME;
     }
 
-    @Field
     public void setExtractMessages(boolean extractMessages) {
         this.extractMessages = extractMessages;
     }
 
-    @Field
     public void setExtractActivityLogs(boolean extractActivityLogs) {
         this.extractActivityLogs = extractActivityLogs;
     }
 
-    @Field
     public void setIgnoreEmptyChats(boolean ignoreEmptyChats) {
         this.ignoreEmptyChats = ignoreEmptyChats;
     }
 
-    @Field
     public void setMinChatSplitSize(int minChatSplitSize) {
         this.minChatSplitSize = minChatSplitSize;
     }
@@ -109,14 +106,13 @@ public class UfedChatParser extends AbstractParser {
     }
 
     @Override
-    public void parse(InputStream inputStream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream inputStream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
 
         try {
             IItemSearcher searcher = context.get(IItemSearcher.class);
             IItemReader item = context.get(IItemReader.class);
-            EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class,
-                    new ParsingEmbeddedDocumentExtractor(context));
+            EmbeddedDocumentExtractor extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
 
             if (item == null || searcher == null) {
                 return;
@@ -128,7 +124,7 @@ public class UfedChatParser extends AbstractParser {
 
             Chat chat = null;
             if (inputStream instanceof TikaInputStream) {
-                chat = (Chat) TikaInputStream.cast(inputStream).getOpenContainer();
+                chat = (Chat) inputStream.getOpenContainer();
             }
             if (chat == null) {
                 return;
@@ -149,7 +145,7 @@ public class UfedChatParser extends AbstractParser {
             String virtualId = chat.getId();
             String chatPrefix = chatHandler.getTitle(true, true);
 
-            if (extractor.shouldParseEmbedded(metadata)) {
+            if (extractor.shouldParseEmbedded(metadata, context)) {
                 ReportGenerator reportGenerator = new ReportGenerator(chat, minChatSplitSize);
                 byte[] bytes = reportGenerator.generateNextChatHtml();
                 int frag = 0;
@@ -185,15 +181,15 @@ public class UfedChatParser extends AbstractParser {
                     chatPreviewMeta.set(ExtraProperties.DECODED_DATA, Boolean.toString(true));
 
                     ByteArrayInputStream chatStream = new ByteArrayInputStream(bytes);
-                    extractor.parseEmbedded(chatStream, handler, chatPreviewMeta, false);
+                    EmbeddedDocuments.parseEmbedded(extractor, chatStream, handler, chatPreviewMeta, context, false);
                     bytes = nextBytes;
 
-                    if (extractor.shouldParseEmbedded(metadata)) {
+                    if (extractor.shouldParseEmbedded(metadata, context)) {
                         if (extractMessages) {
-                            extractMessages(subList, virtualId, handler, extractor, chat);
+                            extractMessages(subList, virtualId, handler, extractor, chat, context);
                         }
                         if (extractActivityLogs) {
-                            extractActivityLog(chat, virtualId, handler, extractor);
+                            extractActivityLog(chat, virtualId, handler, extractor, context);
                         }
                     }
                 }
@@ -206,7 +202,7 @@ public class UfedChatParser extends AbstractParser {
     }
 
     private void extractMessages(List<InstantMessage> subList, String chatVirtualId, ContentHandler handler,
-            EmbeddedDocumentExtractor extractor, Chat chat) throws SAXException, IOException {
+            EmbeddedDocumentExtractor extractor, Chat chat, ParseContext context) throws SAXException, IOException {
 
         for (InstantMessage message : subList) {
 
@@ -220,13 +216,13 @@ public class UfedChatParser extends AbstractParser {
 
             TikaInputStream messageInput = TikaInputStream.get(new EmptyInputStream());
             messageInput.setOpenContainer(message);
-            extractor.parseEmbedded(messageInput, handler, messageMeta, false);
+            EmbeddedDocuments.parseEmbedded(extractor, messageInput, handler, messageMeta, context, false);
 
             UfedMessageParser.addChatMessageUfedId(message.getId());
         }
     }
 
-    private void extractActivityLog(Chat chat, String chatVirtualId, ContentHandler handler, EmbeddedDocumentExtractor extractor)
+    private void extractActivityLog(Chat chat, String chatVirtualId, ContentHandler handler, EmbeddedDocumentExtractor extractor, ParseContext context)
             throws SAXException, IOException {
 
         for (ChatActivity activity : chat.getActivityLog()) {
@@ -239,7 +235,7 @@ public class UfedChatParser extends AbstractParser {
             activityMeta.set(ExtraProperties.PARENT_VIRTUAL_ID, chatVirtualId);
             activityMeta.set(BasicProps.LENGTH, "");
 
-            extractor.parseEmbedded(new EmptyInputStream(), handler, activityMeta, false);
+            EmbeddedDocuments.parseEmbedded(extractor, new EmptyInputStream(), handler, activityMeta, context, false);
         }
     }
 

@@ -26,6 +26,7 @@ import javax.swing.Timer;
 import javax.swing.WindowConstants;
 
 import iped.localization.LocaleResolver;
+import iped.utils.UiUtil;
 
 /**
  * Progress window of a copy of many files, with a bar for the whole copy and
@@ -232,6 +233,7 @@ public class CopyProgressDialog extends JDialog {
     }
 
     private void fitToContents() {
+        UiUtil.applyOrientation(this);
         pack();
         setSize(Math.max(WIDTH, getWidth()), getHeight());
         setLocationRelativeTo(getOwner());
