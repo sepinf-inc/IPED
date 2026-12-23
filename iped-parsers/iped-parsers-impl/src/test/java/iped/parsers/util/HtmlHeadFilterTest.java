@@ -113,18 +113,21 @@ public class HtmlHeadFilterTest {
     }
 
     @Test
-    public void testScriptsOfTheHeadAreMovedToTheBody() throws Exception {
-        String html = HTML.replace("</head>", "<script>first</script><script src=\"a.js\"></script><script>second</script></head>");
+    public void testScriptsAreReplacedWithTextInTheBody() throws Exception {
+        String html = HTML.replace("</head>", "<script>first</script><script src=\"a.js\"></script><script>second</script></head>")
+                .replace("</body>", "<svg><script>third</script></svg></body>");
         Document doc = Jsoup.parse(html);
         assertSame(doc, HtmlHeadFilter.INSTANCE.filter(doc, new Metadata(), new ParseContext()));
-        assertTrue(doc.head().select("script").isEmpty());
         assertEquals("Page title", doc.title());
-        Elements scripts = doc.body().select("> script");
+        Elements scripts = doc.body().select("pre");
         assertEquals(3, scripts.size());
         assertSame(doc.body().firstElementChild(), scripts.get(0));
-        assertEquals("first", scripts.get(0).data());
-        assertEquals("a.js", scripts.get(1).attr("src"));
-        assertEquals("second", scripts.get(2).data());
+        assertEquals("first", scripts.get(0).text());
+        assertEquals("second", scripts.get(1).text());
+        assertEquals("third", scripts.get(2).text());
+        // only the one without text is left
+        assertEquals("a.js", doc.select("script").attr("src"));
+        assertEquals(1, doc.select("script").size());
         // the metadata of the head are the same
         assertHead(parse(new byte[0], html, true));
     }

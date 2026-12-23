@@ -21,8 +21,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.Reader;
 import java.io.Writer;
-import java.util.Arrays;
-import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -49,8 +47,6 @@ import iped.parsers.fork.ParsingTimeout;
 import iped.parsers.standard.StandardParser;
 import iped.parsers.util.CorruptedCarvedException;
 import iped.parsers.util.ItemInfo;
-import iped.parsers.util.ToTextWithScriptsContentHandler;
-import iped.properties.MediaTypes;
 
 /**
  * Reader for the text content from a given binary stream. This class uses a
@@ -65,9 +61,6 @@ import iped.properties.MediaTypes;
 public class ParsingReader extends Reader {
 
     private static Logger LOGGER = LoggerFactory.getLogger(ParsingReader.class);
-
-    private static final List<MediaType> HTML_TYPES = Arrays.asList(MediaType.TEXT_HTML,
-            MediaType.application("xhtml+xml"));
 
     /**
      * Parser instance used for parsing the given binary stream.
@@ -107,8 +100,6 @@ public class ParsingReader extends Reader {
     private volatile Throwable throwable;
 
     private FastPipedReader pipedReader;
-
-    private final ContentHandler handler;
 
     /**
      * Creates a reader for the text content of the given binary stream with the
@@ -157,7 +148,6 @@ public class ParsingReader extends Reader {
         pipedReader = new FastPipedReader(128 * 1024, parsingConfig.getTimeOut(), timeOutBySize);
         this.reader = new BufferedReader(pipedReader);
         this.writer = new FastPipedWriter(pipedReader);
-        this.handler = getTextHandler(writer, metadata);
 
         String timeout = metadata.get(StandardParser.INDEXER_TIMEOUT);
         String mediaType = metadata.get(StandardParser.INDEXER_CONTENT_TYPE);
@@ -175,20 +165,6 @@ public class ParsingReader extends Reader {
             ((StandardParser) parser).setCanUseForkParser(true);
         } else
             ((StandardParser) parser).setCanUseForkParser(false);
-    }
-
-    /**
-     * Returns the handler that writes the text to be indexed of an item. The text of
-     * the scripts is written too, except the one of the types derived from HTML,
-     * other than XHTML: they are mostly reports created by the parsers (chats,
-     * contacts, tables...), whose scripts are not content of the evidence.
-     */
-    public static ContentHandler getTextHandler(Writer writer, Metadata metadata) {
-        MediaType type = MediaType.parse(metadata.get(StandardParser.INDEXER_CONTENT_TYPE));
-        if (!HTML_TYPES.contains(type) && MediaTypes.isInstanceOf(type, MediaType.TEXT_HTML)) {
-            return new ToTextContentHandler(writer);
-        }
-        return new ToTextWithScriptsContentHandler(writer);
     }
 
     public void startBackgroundParsing() {
@@ -267,6 +243,7 @@ public class ParsingReader extends Reader {
          */
         @Override
         public void run() {
+            ContentHandler handler = new ToTextContentHandler(writer);
             try {
                 parser.parse(stream, handler, metadata, context);
 

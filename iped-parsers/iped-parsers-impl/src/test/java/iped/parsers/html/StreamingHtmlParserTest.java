@@ -20,12 +20,12 @@ import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.parser.ParseContext;
-import org.apache.tika.parser.html.HtmlMapper;
-import org.apache.tika.parser.html.IdentityHtmlMapper;
+import org.apache.tika.parser.html.JsoupFilter;
 import org.apache.tika.sax.BodyContentHandler;
-import org.apache.tika.sax.ToXMLContentHandler;
 import org.junit.Test;
 import org.xml.sax.SAXException;
+
+import iped.parsers.util.HtmlHeadFilter;
 
 public class StreamingHtmlParserTest {
 
@@ -74,21 +74,22 @@ public class StreamingHtmlParserTest {
                 + "<svg><script>drawing();</script></svg><script src=\"a.js\"></script>");
         StreamingHtmlParser parser = new StreamingHtmlParser();
         parser.setMaxDomSize(10);
-        // only if the mapper does not discard them, like the document that is not read as a stream
-        assertFalse(parse(parser, html, new Metadata()).contains("shown"));
-        assertFalse(parse(parser, html, new Metadata()).contains("drawing"));
+        // only with the filter, like the document that is not read as a stream
+        String text = parse(parser, html, new Metadata());
+        assertFalse(text, text.contains("shown"));
+        assertFalse(text, text.contains("drawing"));
 
         ParseContext context = new ParseContext();
-        context.set(HtmlMapper.class, IdentityHtmlMapper.INSTANCE);
-        ToXMLContentHandler handler = new ToXMLContentHandler();
+        context.set(JsoupFilter.class, HtmlHeadFilter.INSTANCE);
+        BodyContentHandler handler = new BodyContentHandler(-1);
         try (TikaInputStream tis = TikaInputStream.get(html.getBytes(StandardCharsets.UTF_8))) {
             parser.parse(tis, handler, new Metadata(), context);
         }
-        String xml = handler.toString();
-        assertTrue(xml, xml.contains("<script>var hidden = 1;</script>"));
-        assertTrue(xml, xml.contains("<script>if (a &lt; b) shown();</script>"));
-        assertTrue(xml, xml.contains("<script>drawing();</script>"));
-        assertFalse(xml, xml.contains("color"));
+        text = handler.toString();
+        assertTrue(text, text.contains("var hidden = 1;"));
+        assertTrue(text, text.contains("\nif (a < b) shown();\n"));
+        assertTrue(text, text.contains("drawing();"));
+        assertFalse(text, text.contains("color"));
     }
 
     @Test

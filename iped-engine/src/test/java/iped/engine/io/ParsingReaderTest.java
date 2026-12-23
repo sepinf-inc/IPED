@@ -13,6 +13,7 @@ import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.mime.MediaType;
 import org.apache.tika.parser.ParseContext;
+import org.apache.tika.parser.Parser;
 import org.apache.tika.parser.html.HtmlMapper;
 import org.apache.tika.parser.html.IdentityHtmlMapper;
 import org.apache.tika.parser.html.JsoupFilter;
@@ -20,12 +21,21 @@ import org.junit.AfterClass;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
+import com.dd.plist.BinaryPropertyListWriter;
+import com.dd.plist.NSArray;
+import com.dd.plist.NSDictionary;
+import com.dd.plist.NSString;
+import com.dd.plist.UID;
+
 import iped.content.TikaManager;
 import iped.engine.config.ConfigurationManager;
 import iped.engine.config.ParsingTaskConfig;
 import iped.parsers.html.StreamingHtmlParser;
+import iped.parsers.plist.NSKeyedArchiverParser;
+import iped.parsers.plist.detector.PListDetector;
 import iped.parsers.standard.StandardParser;
 import iped.parsers.util.HtmlHeadFilter;
+import iped.properties.MediaTypes;
 
 public class ParsingReaderTest {
 
@@ -58,8 +68,13 @@ public class ParsingReaderTest {
     private static String read(String html, MediaType type, long maxDomSize) throws IOException {
         StreamingHtmlParser htmlParser = new StreamingHtmlParser();
         htmlParser.setMaxDomSize(maxDomSize);
+        return read(html.getBytes(StandardCharsets.UTF_8), type, htmlParser);
+    }
+
+    private static String read(byte[] content, MediaType type, Parser typeParser) throws IOException {
         StandardParser parser = new StandardParser();
-        parser.setParsers(Collections.singletonMap(MediaType.TEXT_HTML, htmlParser));
+        MediaType parserType = MediaTypes.isInstanceOf(type, MediaType.TEXT_HTML) ? MediaType.TEXT_HTML : type;
+        parser.setParsers(Collections.singletonMap(parserType, typeParser));
         parser.setPrintMetadata(false);
 
         // the same of ParsingTask
@@ -69,7 +84,7 @@ public class ParsingReaderTest {
 
         Metadata metadata = new Metadata();
         metadata.set(StandardParser.INDEXER_CONTENT_TYPE, type.toString());
-        TikaInputStream tis = TikaInputStream.get(html.getBytes(StandardCharsets.UTF_8));
+        TikaInputStream tis = TikaInputStream.get(content);
         try (ParsingReader reader = new ParsingReader(parser, tis, metadata, context)) {
             reader.startBackgroundParsing();
             return IOUtils.toString(reader);
@@ -103,6 +118,23 @@ public class ParsingReaderTest {
             assertFalse(text, text.contains("headscript"));
             assertFalse(text, text.contains("bodyscript"));
         }
+    }
+
+    @Test
+    public void testScriptAddedByParserIsNotRead() throws Exception {
+        // NSKeyedArchiverParser adds a script of IPED to its output, which is not HTML evidence
+        NSDictionary top = new NSDictionary();
+        top.put("root", new UID("root", new byte[] { 1 }));
+        NSDictionary plist = new NSDictionary();
+        plist.put("$archiver", "NSKeyedArchiver");
+        plist.put("$version", 100000);
+        plist.put("$top", top);
+        plist.put("$objects", new NSArray(new NSString("$null"), new NSString("plistword")));
+
+        String text = read(BinaryPropertyListWriter.writeToArray(plist), PListDetector.NSKEYEDARCHIVER_PLIST,
+                new NSKeyedArchiverParser());
+        assertTrue(text, text.contains("plistword"));
+        assertFalse(text, text.contains("querySelector"));
     }
 
 }
