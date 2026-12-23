@@ -953,11 +953,11 @@ public class Manager {
     }
 
     private void copyAppFiles() throws IOException {
-        IOUtil.copyDirectory(new File(Configuration.getInstance().appRoot, "lib"), new File(output, "lib"), true); //$NON-NLS-1$ //$NON-NLS-2$
-        IOUtil.copyDirectory(new File(Configuration.getInstance().appRoot, "scripts"), new File(output, "scripts"), true); //$NON-NLS-1$ //$NON-NLS-2$
-        IOUtil.copyDirectory(new File(Configuration.getInstance().appRoot, "jre"), new File(output, "jre"), true); //$NON-NLS-1$ //$NON-NLS-2$
+        IOUtil.copyDirectory(new File(Configuration.getInstance().appRoot, "lib"), new File(output, "lib"), true);
+        IOUtil.copyDirectory(new File(Configuration.getInstance().appRoot, "scripts"), new File(output, "scripts"), true);
+        IOUtil.copyDirectory(new File(Configuration.getInstance().appRoot, "jre"), new File(output, "jre"), true);
         IOUtil.copyDirectory(new File(Configuration.getInstance().appRoot, iped.localization.Messages.BUNDLES_FOLDER),
-                new File(output, iped.localization.Messages.BUNDLES_FOLDER), true); // $NON-NLS-1$ //$NON-NLS-2$
+                new File(output, iped.localization.Messages.BUNDLES_FOLDER), true);
 
         // Copy tools. For now, skip copying mplayer
         File source = new File(Configuration.getInstance().appRoot, "tools");
@@ -965,7 +965,7 @@ public class Manager {
             if (!file.getName().equals("mplayer")) {
                 File dest = new File(output, "tools/" + file.getName());
                 if (file.isDirectory()) {
-                    IOUtil.copyDirectory(file, dest); // $NON-NLS-1$ //$NON-NLS-2$
+                    IOUtil.copyDirectory(file, dest);
                 } else {
                     dest.getParentFile().mkdirs();
                     IOUtil.copyFile(file, dest);
@@ -974,16 +974,16 @@ public class Manager {
         }
 
         if (!analysisConfig.isEmbedLibreOffice()) {
-            new File(output, "tools/libreoffice.zip").delete(); //$NON-NLS-1$
+            new File(output, "tools/libreoffice.zip").delete();
         }
 
-        IOUtil.copyDirectory(new File(Configuration.getInstance().appRoot, "help"), new File(output, "help")); //$NON-NLS-1$ //$NON-NLS-2$
-        IOUtil.copyDirectory(new File(Configuration.getInstance().appRoot, "htmlreport"), //$NON-NLS-1$
-                new File(output, "htmlreport")); //$NON-NLS-1$
+        IOUtil.copyDirectory(new File(Configuration.getInstance().appRoot, "help"), new File(output, "help"));
+        IOUtil.copyDirectory(new File(Configuration.getInstance().appRoot, "htmlreport"),
+                new File(output, "htmlreport"));
 
-        File binDir = new File(Configuration.getInstance().appRoot, "bin"); //$NON-NLS-1$
+        File binDir = new File(Configuration.getInstance().appRoot, "bin");
         if (binDir.exists())
-            IOUtil.copyDirectory(binDir, output.getParentFile()); // $NON-NLS-1$
+            IOUtil.copyDirectory(binDir, output.getParentFile());
         else {
             // Copy only IPED Windows executable (#1698)
             File exe = new File(new File(Configuration.getInstance().appRoot).getParentFile(), appWinExeFileName);

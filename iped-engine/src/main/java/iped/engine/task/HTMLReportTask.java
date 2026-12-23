@@ -100,7 +100,7 @@ public class HTMLReportTask extends AbstractTask {
     private static Logger logger = LoggerFactory.getLogger(HTMLReportTask.class);
 
     private static final Pattern searchHelpLink = Pattern
-            .compile("\\R[ \t]*<p>\\s*<a href=\"\\.\\./iped/help/[^\"]*\"[^>]*>[^<]*</a>\\s*</p>[ \t]*\\R"); //$NON-NLS-1$
+            .compile("\\R[ \t]*<p>\\s*<a href=\"\\.\\./iped/help/[^\"]*\"[^>]*>[^<]*</a>\\s*</p>[ \t]*\\R");
 
     private IPEDSource ipedCase;
 
@@ -1022,7 +1022,7 @@ public class HTMLReportTask extends AbstractTask {
     }
 
     static String removeSearchHelpLink(String contents) {
-        return searchHelpLink.matcher(contents).replaceAll(""); //$NON-NLS-1$
+        return searchHelpLink.matcher(contents).replaceAll("");
     }
 
     private static void replace(StringBuilder sb, String a, String b) {

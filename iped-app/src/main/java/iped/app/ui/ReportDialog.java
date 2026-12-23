@@ -76,9 +76,9 @@ public class ReportDialog implements ActionListener, TableModelListener {
     JCheckBox noAttachs = new JCheckBox(Messages.getString("ReportDialog.NoAttachments")); //$NON-NLS-1$
     JCheckBox noLinkedItems = new JCheckBox(Messages.getString("ReportDialog.noLinkedItems")); //$NON-NLS-1$
     JCheckBox append = new JCheckBox(Messages.getString("ReportDialog.AddToReport")); //$NON-NLS-1$
-    JRadioButton bothReports = new JRadioButton(Messages.getString("ReportDialog.BothReports"), true); //$NON-NLS-1$
-    JRadioButton htmlReportOnly = new JRadioButton(Messages.getString("ReportDialog.HtmlReportOnly")); //$NON-NLS-1$
-    JRadioButton portableCaseOnly = new JRadioButton(Messages.getString("ReportDialog.PortableCaseOnly")); //$NON-NLS-1$
+    JRadioButton bothReports = new JRadioButton(Messages.getString("ReportDialog.BothReports"), true);
+    JRadioButton htmlReportOnly = new JRadioButton(Messages.getString("ReportDialog.HtmlReportOnly"));
+    JRadioButton portableCaseOnly = new JRadioButton(Messages.getString("ReportDialog.PortableCaseOnly"));
     JCheckBox selectAll = new JCheckBox();
 
     HashSet<String> noContent = new HashSet<>();
@@ -91,7 +91,7 @@ public class ReportDialog implements ActionListener, TableModelListener {
 
         Box reportTypePanel = new Box(BoxLayout.PAGE_AXIS);
         reportTypePanel.setBorder(BorderFactory.createEmptyBorder(10, 0, 0, 0));
-        reportTypePanel.add(new JLabel(Messages.getString("ReportDialog.ReportType"))); //$NON-NLS-1$
+        reportTypePanel.add(new JLabel(Messages.getString("ReportDialog.ReportType")));
         ButtonGroup reportTypeGroup = new ButtonGroup();
         for (JRadioButton reportType : Arrays.asList(bothReports, htmlReportOnly, portableCaseOnly)) {
             reportTypeGroup.add(reportType);
