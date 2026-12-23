@@ -130,7 +130,7 @@ public class ReportDialog implements ActionListener, TableModelListener {
         footer3.add(keywordsButton, BorderLayout.LINE_END);
 
         propertiesButton.setToolTipText(Messages.getString("ReportDialog.PropertiesLabel"));
-        infoButton.setToolTipText(Messages.getString("ReportDialog.CaseInfo"));
+        infoButton.setToolTipText(Messages.getString("ReportDialog.CaseInfoToolTip"));
         setSameSize(propertiesButton, infoButton, generate);
 
         Box buttonsPanel = new Box(BoxLayout.LINE_AXIS);
