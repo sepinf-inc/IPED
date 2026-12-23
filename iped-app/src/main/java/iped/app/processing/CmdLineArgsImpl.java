@@ -26,6 +26,7 @@ import iped.data.ICaseData;
 import iped.engine.CmdLineArgs;
 import iped.engine.Version;
 import iped.engine.config.LocalConfig;
+import iped.engine.data.Bookmarks;
 import iped.engine.task.SkipCommitedTask;
 import iped.engine.util.Util;
 import iped.exception.IPEDException;
@@ -460,6 +461,15 @@ public class CmdLineArgsImpl implements CmdLineArgs {
             // the case files are deleted at the end, so never use it with an existing case
             throw new ParameterException("You cannot use " + noPortableCaseOption + " with --append, --continue or --restart.");
         }
+        if ((noHtmlReport || noPortableCase) && !isBookmarksInput()) {
+            throw new ParameterException("You can use " + (noHtmlReport ? noHtmlReportOption : noPortableCaseOption)
+                    + " only when all inputs are *" + Bookmarks.EXT + " files, to create a report from bookmarks.");
+        }
+    }
+
+    private boolean isBookmarksInput() {
+        return datasources != null && !datasources.isEmpty()
+                && datasources.stream().allMatch(f -> f.getName().toLowerCase().endsWith(Bookmarks.EXT));
     }
 
     private void printUsageAndExit(JCommander jc) {
