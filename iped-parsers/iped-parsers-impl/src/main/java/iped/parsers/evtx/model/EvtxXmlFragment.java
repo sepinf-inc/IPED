@@ -51,11 +51,9 @@ public class EvtxXmlFragment {
         }
     }
 
-    public void setTemplateInstance(TemplateInstance templateInstance2) {
-        this.templateInstance = templateInstance2;
+    public void setTemplateInstance(TemplateInstance templateInstance) {
         if (fragObj instanceof EvtxElement) {
-            ((EvtxElement) fragObj).setTemplateInstance(templateInstance2);
+            ((EvtxElement) fragObj).setTemplateInstance(templateInstance);
         }
     }
-
 }

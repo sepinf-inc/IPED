@@ -3,6 +3,7 @@ package iped.engine.search;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
+import org.apache.lucene.index.Term;
 import org.apache.lucene.queryparser.flexible.core.processors.QueryNodeProcessorPipeline;
 import org.apache.lucene.queryparser.flexible.standard.StandardQueryParser;
 import org.apache.lucene.queryparser.flexible.standard.processors.AnalyzerQueryNodeProcessor;
@@ -13,6 +14,10 @@ import org.junit.Test;
 
 import iped.engine.lucene.analysis.AnalyzerVersion;
 import iped.engine.lucene.analysis.StandardASCIIAnalyzer;
+import iped.localization.LocalizedProperties;
+import iped.properties.BasicProps;
+import iped.properties.ExtraProperties;
+import iped.utils.Messages;
 
 public class UnicodeQueryParsingTest {
 
@@ -50,6 +55,40 @@ public class UnicodeQueryParsingTest {
         assertEquals("content:בראשית", parse("בְּרֵאשִׁית").toString());
         assertEquals("content:تقرا", parse("تُقرأ").toString());
         assertEquals("content:моск*", parse("Моск*").toString());
+    }
+
+    @Test
+    public void testLocalizedBooleanTerms() throws Exception {
+        QueryBuilder builder = new QueryBuilder(null);
+        String deleted = LocalizedProperties.getLocalizedField(BasicProps.DELETED);
+        String yes = Messages.getString("Boolean.True");
+        String no = Messages.getString("Boolean.False");
+        assertEquals(parse("deleted:true"), builder.rewriteQuery(parse(deleted + ":" + yes)));
+        assertEquals(parse("deleted:false"), builder.rewriteQuery(parse(deleted + ":\"" + no + "\"")));
+        assertEquals(parse("deleted:true AND isDir:false"),
+                builder.rewriteQuery(parse(deleted + ":" + yes + " AND isDir:" + no)));
+        assertEquals(parse("deleted:false"), builder.rewriteQuery(parse("deleted:false")));
+        assertEquals(parse("name:نعم"), builder.rewriteQuery(parse("name:نعم")));
+        assertEquals(parse("لا"), builder.rewriteQuery(parse("لا")));
+
+        String edited = ExtraProperties.COMMUNICATION_IS_EDITED.getName();
+        assertEquals(new TermQuery(new Term(edited, "true")),
+                builder.rewriteQuery(new TermQuery(new Term(edited, yes))));
+    }
+
+    @Test
+    public void testLocalizedMetadataFields() throws Exception {
+        QueryBuilder builder = new QueryBuilder(null);
+        for (String field : new String[] { "parentId", "image:Height", "image:Exif SubIFD:Date/Time Original",
+                "Message-Subject", "Communication:Date", "common:dc:title", "pdf:docinfo:creator" }) {
+            String label = LocalizedProperties.getLocalizedField(field);
+            assertEquals(field, LocalizedProperties.getNonLocalizedField(label));
+            String escaped = org.apache.lucene.queryparser.classic.QueryParserBase.escape(label).replace(" ", "\\ ");
+            assertEquals(new TermQuery(new Term(field, "sample")), builder.rewriteQuery(parse(escaped + ":sample")));
+        }
+        String event = LocalizedProperties.getLocalizedField("Communication:Date");
+        assertEquals(event.equals("Communication:Date") ? "communication:date" : event,
+                LocalizedProperties.getLocalizedTimeEvent("communication:date"));
     }
 
     @Test

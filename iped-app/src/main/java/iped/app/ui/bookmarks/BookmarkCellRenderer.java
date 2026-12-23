@@ -160,20 +160,23 @@ public class BookmarkCellRenderer {
         return cs;
     }
 
-    public void paint(Graphics2D g, int w, int h) {
+    public void paint(Graphics2D g, int w, int h, boolean leftToRight) {
         RenderingHints saveHints = g.getRenderingHints();
         g.setRenderingHints(renderingHints);
         FontMetrics fm = g.getFontMetrics();
         ClippedString[] cn = getClippedNames(fm, g, w);
         int y = (h - fm.getHeight()) / 2 + fm.getAscent();
-        int x = 0;
+        int x = leftToRight ? 0 : w;
         for (int i = 0; i < cn.length; i++) {
             ClippedString cs = cn[i];
+            if (!leftToRight) {
+                x -= cs.w;
+            }
             g.setColor(colors[i]);
             g.fillRoundRect(x, 1, cs.w, h - 2, h / 2, h / 2);
             g.setColor(foregrounds[i]);
             g.drawString(cs.str, x + 3, y);
-            x += cs.w + 1;
+            x += leftToRight ? cs.w + 1 : -1;
         }
         g.setRenderingHints(saveHints);
     }

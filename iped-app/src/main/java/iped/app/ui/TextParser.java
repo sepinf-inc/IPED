@@ -28,6 +28,8 @@ import java.nio.ByteBuffer;
 import java.nio.channels.ClosedByInterruptException;
 import java.nio.channels.FileChannel;
 import java.util.ArrayList;
+import java.util.BitSet;
+import java.util.Set;
 import java.util.TreeMap;
 
 import org.apache.commons.io.input.CountingInputStream;
@@ -44,8 +46,10 @@ import iped.engine.task.ParsingTask;
 import iped.engine.task.index.IndexItem;
 import iped.engine.task.index.IndexTask;
 import iped.io.IStreamSource;
+import iped.parsers.standard.StandardParser;
 import iped.parsers.util.MetadataUtil;
 import iped.utils.LocalizedFormat;
+import iped.utils.UiUtil;
 import iped.viewers.ATextViewer;
 import iped.viewers.api.CancelableWorker;
 import iped.viewers.api.IProgressMonitor;
@@ -66,6 +70,59 @@ public class TextParser extends CancelableWorker implements ITextParser {
     private TemporaryResources tmp;
     private static FileChannel parsedFile;
     private boolean firstHitAutoSelected = false;
+    private final MetadataRows metadataRows = new MetadataRows();
+
+    @Override
+    public boolean isMetadataRow(int row) {
+        return metadataRows.contains(row);
+    }
+
+    // Each embedded item and the document itself have separate metadata blocks.
+    // Publish only complete blocks, excluding the delimiters and intervening text.
+    static final class MetadataRows {
+        private static final class Titles {
+            static final Set<String> ALL = iped.localization.Messages.getTranslations("iped-parsers-messages", "StandardParser.MetadataTitle");
+            static final int MAX = Math.max(StandardParser.METADATA_FOOTER.length(),
+                    ALL.stream().mapToInt(String::length).max().orElse(StandardParser.METADATA_HEADER.length()));
+        }
+
+        private final BitSet rows = new BitSet();
+        private int firstRow = -1;
+        private String prefix = "";
+
+        synchronized boolean contains(int row) {
+            return rows.get(row);
+        }
+
+        void accept(String fragment, int row) {
+            String header = StandardParser.METADATA_HEADER.strip();
+            String footer = StandardParser.METADATA_FOOTER;
+            String text = fragment.replace(ATextViewer.HIGHLIGHT_START_TAG, "").replace(ATextViewer.HIGHLIGHT_END_TAG, "");
+            int start = 0;
+            for (int end; (end = text.indexOf('\n', start)) >= 0; start = end + 1) {
+                if (prefix != null) {
+                    String line = (prefix + text.substring(start, end)).strip();
+                    if (line.equals(header) || Titles.ALL.contains(line)) {
+                        firstRow = row + 1;
+                    } else if (line.equals(footer) && firstRow >= 0) {
+                        synchronized (this) {
+                            if (firstRow < row) {
+                                rows.set(firstRow, row);
+                            }
+                        }
+                        firstRow = -1;
+                    }
+                }
+                prefix = "";
+                row++;
+            }
+            // Highlight fragments may split a delimiter. Retain only possible prefixes.
+            if (prefix != null && start < text.length()) {
+                String tail = (prefix + text.substring(start)).stripLeading();
+                prefix = tail.stripTrailing().length() <= Titles.MAX ? tail : null;
+            }
+        }
+    }
 
     // contém offset, tamanho, viewRow inicial e viewRow final dos fragemtos com
     // sortedHits
@@ -264,6 +321,7 @@ public class TextParser extends CancelableWorker implements ITextParser {
             long totalRead = 0, lastNewLinePos = 0;
             boolean lineBreak = false;
             viewRows.add(0L);
+            boolean rtl = UiUtil.isRightToLeft();
 
             while (!this.isCancelled()) {
                 if (read == -1) {
@@ -321,6 +379,9 @@ public class TextParser extends CancelableWorker implements ITextParser {
                     // do fragmento
                     lineBreak = false;
                     int startRow = viewRows.size() - 1;
+                    if (rtl && startRow < ATextViewer.MAX_LINES) {
+                        metadataRows.accept(fragment, startRow);
+                    }
                     if (viewRows.size() - 1 < ATextViewer.MAX_LINES) {
                         for (int i = ATextViewer.CHAR_BYTE_COUNT - 1; i < data.length - 1; i += ATextViewer.CHAR_BYTE_COUNT) {
                             if (isLineFeed(data, i)) {
