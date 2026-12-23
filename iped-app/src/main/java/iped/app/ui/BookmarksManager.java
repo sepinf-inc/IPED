@@ -521,18 +521,26 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
     }
 
     private void setAddRemoveText(String items) {
-        butAdd.setText(twoLines(Messages.getString("BookmarksManager.Add"), items));
-        butRemove.setText(twoLines(Messages.getString("BookmarksManager.Remove"), items));
+        butAdd.setText(twoLines(butAdd, Messages.getString("BookmarksManager.Add"), items));
+        butRemove.setText(twoLines(butRemove, Messages.getString("BookmarksManager.Remove"), items));
     }
 
     /**
      * @return the HTML of a text in two centered lines, the second one a little
      *         closer to the first one
      */
-    private static String twoLines(String first, String second) {
-        return "<html><div align=center><nobr>" + escapeHtml(first)
+    private static String twoLines(AbstractButton button, String first, String second) {
+        String body = "<body>";
+        if (UiUtil.isRightToLeft()) {
+            // Swing may round down the width of Arabic text in scaled screens, and then
+            // breaks the lines, even inside words, so a larger width is set
+            FontMetrics fm = button.getFontMetrics(button.getFont());
+            int width = Math.max(fm.stringWidth(first), fm.stringWidth(second)) + fm.getHeight() / 2;
+            body = "<body style='width:" + width + "'>";
+        }
+        return "<html>" + body + "<div align=center><nobr>" + escapeHtml(first)
                 + "</nobr></div><div align=center style='margin-top:-3'><nobr>" + escapeHtml(second)
-                + "</nobr></div></html>";
+                + "</nobr></div></body></html>";
     }
 
     /**
@@ -546,7 +554,7 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
         String best = text;
         int bestWidth = Integer.MAX_VALUE;
         for (int i = text.indexOf(' '); i > 0; i = text.indexOf(' ', i + 1)) {
-            button.setText(twoLines(text.substring(0, i), text.substring(i + 1)));
+            button.setText(twoLines(button, text.substring(0, i), text.substring(i + 1)));
             int w = button.getPreferredSize().width;
             if (w < bestWidth) {
                 bestWidth = w;
