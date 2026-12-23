@@ -6,14 +6,14 @@ import java.awt.event.ActionListener;
 
 import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JMenuItem;
-import javax.swing.JPopupMenu;
 
 import iped.app.timelinegraph.IpedChartPanel;
 import iped.app.timelinegraph.dialog.IntervalDefinitionDialog;
 import iped.app.ui.App;
+import iped.app.ui.AppPopupMenu;
 import iped.app.ui.Messages;
 
-public class ChartPanelPopupMenu extends JPopupMenu implements ActionListener {
+public class ChartPanelPopupMenu extends AppPopupMenu implements ActionListener {
     IpedChartPanel ipedChartPanel;
 
     JCheckBoxMenuItem applyFiltersMenu;

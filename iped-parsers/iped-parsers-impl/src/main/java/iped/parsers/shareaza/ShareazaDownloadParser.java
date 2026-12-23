@@ -16,9 +16,11 @@ import java.util.Date;
 import java.util.HashSet;
 import java.util.Set;
 
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
-import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
+import org.apache.tika.extractor.EmbeddedDocumentUtil;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
@@ -32,6 +34,7 @@ import org.xml.sax.helpers.AttributesImpl;
 
 import iped.data.IItemReader;
 import iped.parsers.util.ChildPornHashLookup;
+import iped.parsers.util.EmbeddedDocuments;
 import iped.parsers.util.Messages;
 import iped.parsers.util.MetadataUtil;
 import iped.parsers.util.P2PUtil;
@@ -40,6 +43,7 @@ import iped.properties.ExtraProperties;
 import iped.search.IItemSearcher;
 import iped.utils.DateUtil;
 
+@TikaComponent(name = "iped-shareaza-download-parser", spi = false)
 public class ShareazaDownloadParser extends AbstractParser {
 
     private static final long serialVersionUID = 1L;
@@ -75,7 +79,7 @@ public class ShareazaDownloadParser extends AbstractParser {
     }
 
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context) throws IOException, SAXException, TikaException {
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context) throws IOException, SAXException, TikaException {
 
         XHTMLContentHandler xhtml = new XHTMLContentHandler(handler, metadata);
         xhtml.startDocument();
@@ -555,8 +559,8 @@ public class ShareazaDownloadParser extends AbstractParser {
                         if (torrentFile != null && torrentFile.length > 0) {
                             Metadata torrentMeta = new Metadata();
                             torrentMeta.set(TikaCoreProperties.TITLE, evidenceName + ".torrent");
-                            EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class, new ParsingEmbeddedDocumentExtractor(context));
-                            extractor.parseEmbedded(new ByteArrayInputStream(torrentFile), handler, torrentMeta, true);
+                            EmbeddedDocumentExtractor extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
+                            EmbeddedDocuments.parseEmbedded(extractor, new ByteArrayInputStream(torrentFile), handler, torrentMeta, context, true);
                         }
                     }
 

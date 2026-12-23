@@ -19,10 +19,11 @@ import java.util.stream.Collectors;
 import org.apache.commons.codec.binary.Base64;
 import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.detect.EncodingDetector;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
-import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
+import org.apache.tika.extractor.EmbeddedDocumentUtil;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
@@ -30,7 +31,7 @@ import org.apache.tika.mime.MediaType;
 import org.apache.tika.parser.AbstractParser;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.parser.html.HtmlMapper;
-import org.apache.tika.parser.html.HtmlParser;
+import org.apache.tika.parser.html.JSoupParser;
 import org.apache.tika.parser.html.IdentityHtmlMapper;
 import org.apache.tika.sax.XHTMLContentHandler;
 import org.apache.tika.sax.xpath.Matcher;
@@ -52,14 +53,17 @@ import iped.parsers.ufed.handler.EmailHandler;
 import iped.parsers.ufed.model.Attachment;
 import iped.parsers.ufed.model.Email;
 import iped.parsers.ufed.model.Party;
+import iped.parsers.util.EmbeddedDocuments;
 import iped.parsers.util.Messages;
 import iped.parsers.util.MetadataUtil;
+import iped.parsers.util.Util;
 import iped.properties.BasicProps;
 import iped.properties.ExtraProperties;
 import iped.properties.MediaTypes;
 import iped.search.IItemSearcher;
 import iped.utils.EmptyInputStream;
 
+@TikaComponent(name = "iped-ufed-email-parser", spi = false)
 public class UfedEmailParser extends AbstractParser {
 
     private static final long serialVersionUID = -4583682558447807906L;
@@ -85,13 +89,13 @@ public class UfedEmailParser extends AbstractParser {
     }
 
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
 
         try {
             IItemReader item = context.get(IItemReader.class);
             IItemSearcher searcher = context.get(IItemSearcher.class);
-            EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class, new ParsingEmbeddedDocumentExtractor(context));
+            EmbeddedDocumentExtractor extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
 
             if (item == null || searcher == null) {
                 return;
@@ -99,13 +103,13 @@ public class UfedEmailParser extends AbstractParser {
 
             final Email email;
             if (stream instanceof TikaInputStream) {
-                email = (Email) TikaInputStream.cast(stream).getOpenContainer();
+                email = (Email) stream.getOpenContainer();
             } else {
                 email = null;
             }
             if (email == null) {
-                // view is already generated — proceed to parse with HtmlParser
-                HtmlParser parser = new HtmlParser();
+                // view is already generated — proceed to parse with JSoupParser
+                JSoupParser parser = new JSoupParser();
                 parser.parse(stream, handler, metadata, context);
                 return;
             }
@@ -116,7 +120,7 @@ public class UfedEmailParser extends AbstractParser {
             emailHandler.addLinkedItemsAndSharedHashes(metadata, searcher);
             emailHandler.updateItemNameWithTitle();
 
-            extractAttachments(email, handler, extractor);
+            extractAttachments(email, handler, extractor, context);
 
             // parse email content into the XHTML handler
             Metadata xhtmlMetadata = MetadataUtil.clone(metadata);
@@ -145,7 +149,7 @@ public class UfedEmailParser extends AbstractParser {
         }
     }
 
-    private void extractAttachments(Email email, ContentHandler handler, EmbeddedDocumentExtractor extractor) throws SAXException, IOException {
+    private void extractAttachments(Email email, ContentHandler handler, EmbeddedDocumentExtractor extractor, ParseContext context) throws SAXException, IOException {
 
         for (Attachment attach : email.getAttachments()) {
 
@@ -165,7 +169,7 @@ public class UfedEmailParser extends AbstractParser {
                 attachMeta.set(BasicProps.LENGTH, "");
             }
 
-            extractor.parseEmbedded(inputStream, handler, attachMeta, false);
+            EmbeddedDocuments.parseEmbedded(extractor, inputStream, handler, attachMeta, context, false);
         }
     }
 
@@ -328,9 +332,9 @@ public class UfedEmailParser extends AbstractParser {
         // The body is always encoded as UTF-8 below, so the encoding must not be
         // detected, otherwise a charset meta tag of the original e-mail or a long
         // ASCII only beginning could lead to a wrong charset.
-        context.set(EncodingDetector.class, (input, metadata) -> StandardCharsets.UTF_8);
+        context.set(EncodingDetector.class, Util.fixedEncodingDetector(StandardCharsets.UTF_8));
 
-        HtmlParser parser = new HtmlParser();
-        parser.parse(new ByteArrayInputStream(body.getBytes(StandardCharsets.UTF_8)), bodyHandler, new Metadata(), context);
+        JSoupParser parser = new JSoupParser();
+        parser.parse(TikaInputStream.get(body.getBytes(StandardCharsets.UTF_8)), bodyHandler, new Metadata(), context);
     }
 }

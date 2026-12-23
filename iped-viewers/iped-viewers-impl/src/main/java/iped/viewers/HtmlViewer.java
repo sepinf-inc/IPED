@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.function.Function;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -30,6 +31,7 @@ import iped.utils.HighlightTermMatcher;
 import iped.utils.IOUtil;
 import iped.utils.JFXPanelErrorFilter;
 import iped.utils.UiUtil;
+import iped.utils.WebViewText;
 import iped.viewers.api.AbstractViewer;
 import iped.viewers.localization.Messages;
 import iped.viewers.search.HitsUpdater;
@@ -84,6 +86,12 @@ public class HtmlViewer extends AbstractViewer {
     WebView htmlViewer;
     WebEngine webEngine;
     boolean enableJavascript = false;
+
+    // Apply visual text decorations after matching. Restore the exact original
+    // text nodes before clearing hits or matching another phrase.
+    Function<WebEngine, Runnable> textDecorator;
+    private Runnable undoDecoration;
+
     FileHandler fileHandler = new FileHandler();
 
     protected volatile File tmpFile;
@@ -457,10 +465,17 @@ public class HtmlViewer extends AbstractViewer {
     protected void onContentWritten() {
     }
 
+    private void decorateText() {
+        if (textDecorator != null) {
+            undoDecoration = textDecorator.apply(webEngine);
+        }
+    }
+
     private void onDocumentLoaded() {
         loadedLoad = currLoad;
         try {
             Object exec = currExec = new Object();
+            undoDecoration = null;
             doc = webEngine.getDocument();
             isNavigableTree = false;
             if (doc != null) {
@@ -484,6 +499,7 @@ public class HtmlViewer extends AbstractViewer {
                     // most pages are done in this first slice
                     new Highlighter(doc, matcher, exec, () -> scrollToPosition()).run();
                 } else {
+                    decorateText();
                     scrollToPosition();
                 }
 
@@ -518,6 +534,10 @@ public class HtmlViewer extends AbstractViewer {
                         if (term != null && !term.isBlank()) {
                             highlightTerms.add(term.toLowerCase());
                         }
+                        if (undoDecoration != null) {
+                            undoDecoration.run();
+                            undoDecoration = null;
+                        }
                         clearNode(doc, exec);
                         if (doc != null && !highlightTerms.isEmpty()) {
                             new Highlighter(doc, new HighlightTermMatcher(highlightTerms), exec, () -> {
@@ -525,6 +545,7 @@ public class HtmlViewer extends AbstractViewer {
                                 updateHits(hitsUpdater);
                             }).run();
                         } else {
+                            decorateText();
                             updateHits(hitsUpdater);
                         }
                     } catch(Exception e) {
@@ -663,6 +684,7 @@ public class HtmlViewer extends AbstractViewer {
             try {
                 while (exec == currExec) {
                     if (visits.isEmpty()) {
+                        decorateText();
                         whenDone.run();
                         return;
                     }
@@ -732,6 +754,9 @@ public class HtmlViewer extends AbstractViewer {
                 termNode.setAttribute("style", totalHits == 0 ? selStyle : hitStyle);
                 termNode.setAttribute("id", "ipedHit-" + totalHits);
                 termNode.appendChild(document.createTextNode(value.substring(matches[i], end)));
+                if (parent instanceof Element label && label.hasAttribute("data-iped-display")) {
+                    highlightOutline(label, termNode, value, matches[i], end, totalHits == 0);
+                }
                 fragment.appendChild(termNode);
                 firstHit |= totalHits == 0;
                 hits.add(termNode);
@@ -746,6 +771,36 @@ public class HtmlViewer extends AbstractViewer {
             if (firstHit && shouldScrollToHit()) {
                 webEngine.executeScript("x = document.getElementById(\"ipedHit-" + ++currentHit + "\"); " + scrollIntoView("x"));
             }
+        }
+    }
+
+    // WebViewText keeps the searchable text transparent over the visible glyphs.
+    private static void highlightOutline(Element label, Element hit, String text, int start, int end, boolean selected) {
+        if (!(label.getPreviousSibling() instanceof Element svg) || !"svg".equalsIgnoreCase(svg.getNodeName())) {
+            return;
+        }
+        String path = WebViewText.highlightPath(label.getAttribute("data-iped-display"), text, start, end);
+        if (!path.isEmpty()) {
+            Element background = label.getOwnerDocument().createElementNS("http://www.w3.org/2000/svg", "path");
+            background.setAttribute("id", "outline-" + hit.getAttribute("id"));
+            background.setAttribute("d", path);
+            background.setAttribute("fill", selected ? "#F79131" : "#FDFE2D");
+            svg.insertBefore(background, svg.getFirstChild());
+        }
+    }
+
+    private static Element hitOutline(Element hit) {
+        if (hit.getParentNode() instanceof Element parent && parent.hasAttribute("data-iped-display")) {
+            return hit.getOwnerDocument().getElementById("outline-" + hit.getAttribute("id"));
+        }
+        return null;
+    }
+
+    private static void styleHit(Element hit, boolean selected) {
+        hit.setAttribute("style", selected ? selStyle : hitStyle);
+        Element background = hitOutline(hit);
+        if (background != null) {
+            background.setAttribute("fill", selected ? "#F79131" : "#FDFE2D");
         }
     }
 
@@ -796,6 +851,10 @@ public class HtmlViewer extends AbstractViewer {
                     node.removeChild(prevSubnode);
                     Node nextSubnode;
                     while (true) {
+                        Element outline = hitOutline((Element) subnode);
+                        if (outline != null) {
+                            outline.getParentNode().removeChild(outline);
+                        }
                         sb.append(subnode.getFirstChild().getNodeValue());
                         nextSubnode = subnode.getNextSibling();
                         node.removeChild(subnode);
@@ -858,13 +917,13 @@ public class HtmlViewer extends AbstractViewer {
                         if (currentHit < totalHits - 1 || (currentHit == totalHits - 1 && wrap)) {
                             if (currentHit >= 0) {
                                 Element termNode = (Element) hits.get(currentHit);
-                                termNode.setAttribute("style", hitStyle);
+                                styleHit(termNode, false);
                             }
                             if (++currentHit >= totalHits) {
                                 currentHit = 0;
                             }
                             Element termNode = (Element) hits.get(currentHit);
-                            termNode.setAttribute("style", selStyle);
+                            styleHit(termNode, true);
                             webEngine.executeScript("x = document.getElementById(\"ipedHit-" + currentHit + "\"); " + scrollIntoView("x"));
                         }
                     } else {
@@ -888,12 +947,12 @@ public class HtmlViewer extends AbstractViewer {
                     if (doc != null) {
                         if (currentHit > 0 || (currentHit == 0 && wrap)) {
                             Element termNode = (Element) hits.get(currentHit);
-                            termNode.setAttribute("style", hitStyle);
+                            styleHit(termNode, false);
                             if (--currentHit < 0) {
                                 currentHit = totalHits - 1;
                             }
                             termNode = (Element) hits.get(currentHit);
-                            termNode.setAttribute("style", selStyle);
+                            styleHit(termNode, true);
                             webEngine.executeScript("x = document.getElementById(\"ipedHit-" + currentHit + "\"); " + scrollIntoView("x"));
                         }
                     } else {
