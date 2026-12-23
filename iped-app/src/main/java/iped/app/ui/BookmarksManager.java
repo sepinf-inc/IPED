@@ -601,7 +601,11 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
             } else {
                 y = (c.getHeight() - fm.getHeight()) / 2 + fm.getAscent();
             }
-            g2.drawString(hint, insets.left, y);
+            int x = insets.left;
+            if (!c.getComponentOrientation().isLeftToRight()) {
+                x = c.getWidth() - insets.right - fm.stringWidth(hint);
+            }
+            g2.drawString(hint, x, y);
         } finally {
             g2.dispose();
         }
