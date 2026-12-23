@@ -454,10 +454,11 @@ public class CmdLineArgsImpl implements CmdLineArgs {
 
     void checkReportTypeArgs() {
         if (noHtmlReport && noPortableCase) {
-            throw new ParameterException("You cannot use " + noHtmlReportOption + " with " + noPortableCaseOption + "."); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+            throw new ParameterException("You cannot use " + noHtmlReportOption + " with " + noPortableCaseOption + ".");
         }
-        if (noPortableCase && appendIndex) {
-            throw new ParameterException("You cannot use " + noPortableCaseOption + " with --append."); //$NON-NLS-1$ //$NON-NLS-2$
+        if (noPortableCase && (appendIndex || isContinue || restart)) {
+            // the case files are deleted at the end, so never use it with an existing case
+            throw new ParameterException("You cannot use " + noPortableCaseOption + " with --append, --continue or --restart.");
         }
     }
 

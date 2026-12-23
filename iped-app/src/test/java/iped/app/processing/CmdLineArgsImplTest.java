@@ -71,4 +71,14 @@ public class CmdLineArgsImplTest {
     public void testNoPortableCaseCannotAppend() {
         parse("--noportablecase", "--append");
     }
+
+    @Test(expected = ParameterException.class)
+    public void testNoPortableCaseCannotContinue() {
+        parse("--noportablecase", "--continue");
+    }
+
+    @Test(expected = ParameterException.class)
+    public void testNoPortableCaseCannotRestart() {
+        parse("--noportablecase", "--restart");
+    }
 }
