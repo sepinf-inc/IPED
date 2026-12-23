@@ -22,6 +22,7 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.ComponentOrientation;
 import java.awt.Dialog;
 import java.awt.Dimension;
 import java.awt.FileDialog;
@@ -119,6 +120,11 @@ import bibliothek.gui.dock.common.event.CDockableLocationEvent;
 import bibliothek.gui.dock.common.event.CDockableLocationListener;
 import bibliothek.gui.dock.common.intern.CDockable;
 import bibliothek.gui.dock.common.theme.ThemeMap;
+import bibliothek.gui.dock.station.stack.tab.DefaultMenuLineLayoutFactory;
+import bibliothek.gui.dock.station.stack.tab.MenuLineLayout;
+import bibliothek.gui.dock.station.stack.tab.MenuLineLayoutOrder;
+import bibliothek.gui.dock.station.stack.tab.MenuLineLayoutOrder.Item;
+import bibliothek.gui.dock.station.stack.tab.TabPane;
 import bibliothek.gui.dock.station.stack.tab.layouting.TabPlacement;
 import bibliothek.gui.dock.themes.basic.action.BasicButtonHandler;
 import bibliothek.gui.dock.themes.basic.action.BasicSelectableHandler;
@@ -579,6 +585,18 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
             return;
         }
 
+        if (UiUtil.isRightToLeft()) {
+            // Swing falls back to English when it has no bundle for this locale.
+            UIManager.put("OptionPane.yesButtonText", Messages.getString("Yes"));
+            UIManager.put("OptionPane.noButtonText", Messages.getString("No"));
+            UIManager.put("OptionPane.okButtonText", Messages.getString("Ok"));
+            UIManager.put("OptionPane.cancelButtonText", Messages.getString("Cancel"));
+            for (String key : Messages.getKeys("FileChooser.")) {
+                UIManager.put(key, Messages.get(key));
+            }
+            // Dialogs inherit the owner's orientation. Docks and viewers are configured separately.
+            setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        }
         String tab = "     "; //$NON-NLS-1$
         this.setTitle(Version.APP_NAME + tab + "[" + Messages.getString("App.Case") + ": " + casesPathFile + "]"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$
         this.setSize(new Dimension(800, 600));
@@ -613,6 +631,10 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
         queryComboBox.setMinimumSize(new Dimension());
         queryComboBox.setToolTipText(SEARCH_TOOL_TIP);
         queryComboBox.setEditable(true);
+        if (UiUtil.isRightToLeft()) {
+            JTextComponent editor = (JTextComponent) queryComboBox.getEditor().getEditorComponent();
+            editor.setDocument(new RtlQueryDocument());
+        }
         queryComboBox.setSelectedItem(SEARCH_TOOL_TIP);
         queryComboBox.setMaximumRowCount(30);
 
@@ -870,18 +892,35 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
         });
 
         dockingControl.putProperty(StackDockStation.TAB_PLACEMENT, TabPlacement.TOP_OF_DOCKABLE);
+        if (UiUtil.isRightToLeft()) {
+            // DockingFrames positions tab strips independently of Swing's component orientation.
+            MenuLineLayout layout = new MenuLineLayout();
+            layout.setFactory(new DefaultMenuLineLayoutFactory() {
+                @Override
+                public MenuLineLayoutOrder createOrder(MenuLineLayout layout, TabPane pane) {
+                    MenuLineLayoutOrder order = new MenuLineLayoutOrder(Item.INFO, Item.MENU, Item.TABS);
+                    // Mirror the default strip, keeping actions on the left and overflow next to the tabs.
+                    order.setConstraints(Item.INFO, 1, 0, 0);
+                    order.setConstraints(Item.MENU, 1, 1, 0);
+                    order.setConstraints(Item.TABS, 0, 1, 0);
+                    return order;
+                }
+            });
+            dockingControl.putProperty(TabPane.LAYOUT_MANAGER, layout);
+        }
         this.getContentPane().add(dockingControl.getContentArea(), BorderLayout.CENTER);
         defaultColor = dockingControl.getController().getColors().get(ColorMap.COLOR_KEY_TAB_BACKGROUND);
         defaultFocusedColor = dockingControl.getController().getColors().get(ColorMap.COLOR_KEY_TAB_BACKGROUND_FOCUSED);
         defaultSelectedColor = dockingControl.getController().getColors().get(ColorMap.COLOR_KEY_TAB_BACKGROUND_SELECTED);
 
-        timelineButton = new CCustomCheckBox(Messages.get("App.ToggleTimelineView"), IconUtil.getToolbarIcon("time", resPath)) {
+        timelineButton = new CCustomCheckBox(Messages.get("App.ToggleTimelineView"), IconUtil.getToolbarIcon("time", resPath),
+                IconUtil.getToolbarIcon("timeon", resPath)) {
             protected void changed() {
                 if (timelineListener != null)
                     timelineListener.setTimelineTableView(isSelected());
             }
         };
-        timelineListener = new TimelineListener(timelineButton, IconUtil.getToolbarIcon("timeon", resPath));
+        timelineListener = new TimelineListener(timelineButton);
 
         if (triageGui) {
             verticalLayout = true;
@@ -900,10 +939,19 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
         dialogBar.setUndecorated(true);
         dialogBar.getContentPane().add(progressBar);
 
+        // Configure each dock's content, including tabs that are not currently showing.
+        // Viewers and charts handle their own content and coordinate systems.
+        UiUtil.applyOrientation(topPanel, categoriesPanel, aiFiltersPanel, bookmarksSplitPane, filtersPanel, metadataPanel,
+                resultsScroll, galleryScroll, hitsScroll, subItemScroll, parentItemScroll, duplicatesScroll,
+                referencesScroll, referencedByScroll);
+        if (evidencePanel != null) {
+            UiUtil.applyOrientation(evidencePanel);
+        }
         adjustLayout(false);
         PanelsLayout.load(dockingControl);
 
         status = new JLabel(" "); //$NON-NLS-1$
+        UiUtil.applyOrientation(status);
 
         this.getContentPane().add(topPanel, BorderLayout.PAGE_START);
         this.getContentPane().add(status, BorderLayout.PAGE_END);
@@ -1223,6 +1271,7 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
     }
 
     private void setupViewerDocks() {
+        boolean rtl = UiUtil.isRightToLeft();
         CCheckBox chkFixed = new CCustomCheckBox(Messages.getString("ViewerController.FixViewer"), IconUtil.getToolbarIcon("pin", resPath)) {
             protected void changed() {
                 viewerController.setFixed(isSelected());
@@ -1284,8 +1333,8 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
                 viewerDock.addAction(copyViewerImage);
             }
 
-            CButton prevHit = new CCustomButton(Messages.getString("ViewerController.PrevHit"), IconUtil.getToolbarIcon("prev", resPath));
-            CButton nextHit = new CCustomButton(Messages.getString("ViewerController.NextHit"), IconUtil.getToolbarIcon("next", resPath));
+            CButton prevHit = new CCustomButton(Messages.getString("ViewerController.PrevHit"), IconUtil.getToolbarIcon(rtl ? "next" : "prev", resPath));
+            CButton nextHit = new CCustomButton(Messages.getString("ViewerController.NextHit"), IconUtil.getToolbarIcon(rtl ? "prev" : "next", resPath));
             prevHit.addActionListener(new ActionListener() {
                 public void actionPerformed(ActionEvent e) {
                     viewer.scrollToNextHit(false);
@@ -1296,8 +1345,8 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
                     viewer.scrollToNextHit(true);
                 }
             });
-            viewerDock.addAction(prevHit);
-            viewerDock.addAction(nextHit);
+            viewerDock.addAction(rtl ? nextHit : prevHit);
+            viewerDock.addAction(rtl ? prevHit : nextHit);
             viewerDock.addAction(chkFixed);
             viewerDock.putAction("prevHit", prevHit);
             viewerDock.putAction("nextHit", nextHit);
@@ -1542,74 +1591,34 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
             viewerController.clear();
             removeAllDockables();
         }
+        boolean rtl = UiUtil.isRightToLeft();
         createAllDockables();
 
-        tableTabDock.setLocation(verticalLayout ? CLocation.base().normalNorth(0.7) : CLocation.base().normalNorth(0.5));
-        tableTabDock.setVisible(true);
+        List<DefaultSingleCDockable> results = new ArrayList<>(Arrays.asList(tableTabDock, galleryTabDock));
+        results.addAll(rsTabDock);
+        results.add(graphDock);
+        placeTabs(CLocation.base().normalNorth(verticalLayout ? 0.7 : 0.5), results);
 
-        galleryTabDock.setLocationsAside(tableTabDock);
-        galleryTabDock.setVisible(true);
-
-        CDockable prevDock = galleryTabDock;
-        for (Iterator<DefaultSingleCDockable> iterator = rsTabDock.iterator(); iterator.hasNext();) {
-            DefaultSingleCDockable tabDock = iterator.next();
-            tabDock.setLocationsAside(prevDock);
-            tabDock.setVisible(true);
-            prevDock = tabDock;
+        CLocation hitsLocation = CLocation.base().normalSouth(0.3);
+        if (!verticalLayout) {
+            hitsLocation = rtl ? CLocation.base().normalSouth(0.5).east(0.4) : CLocation.base().normalSouth(0.5).west(0.4);
         }
-
-        if (graphDock != null) {
-            graphDock.setLocationsAside(prevDock);
-            graphDock.setVisible(true);
-        }
-
-        hitsDock.setLocation(verticalLayout ? CLocation.base().normalSouth(0.3) : CLocation.base().normalSouth(0.5).west(0.4));
-        hitsDock.setVisible(true);
-
-        subitemDock.setLocationsAside(hitsDock);
-        subitemDock.setVisible(true);
-
-        parentDock.setLocationsAside(subitemDock);
-        parentDock.setVisible(true);
-
-        duplicateDock.setLocationsAside(parentDock);
-        duplicateDock.setVisible(true);
-
-        referencesDock.setLocationsAside(duplicateDock);
-        referencesDock.setVisible(true);
-
-        referencedByDock.setLocationsAside(referencesDock);
-        referencedByDock.setVisible(true);
+        placeTabs(hitsLocation, Arrays.asList(hitsDock, subitemDock, parentDock, duplicateDock, referencesDock, referencedByDock));
 
         if (!verticalLayout)
             adjustViewerLayout();
 
-        categoriesTabDock.setLocation(CLocation.base().normalWest(0.20).north(0.5));
-        categoriesTabDock.setVisible(true);
-
-        if (evidenceTabDock != null) {
-            evidenceTabDock.setLocationsAside(categoriesTabDock);
-            evidenceTabDock.setVisible(true);
-        }
-
-        if (filtersTabDock != null) {
-            filtersTabDock.setLocationsAside(evidenceTabDock);
-            filtersTabDock.setVisible(true);
-        }
-
-        bookmarksTabDock.setLocation(CLocation.base().normalWest(0.20).south(0.5));
-        bookmarksTabDock.setVisible(true);
-
-        metadataTabDock.setLocationsAside(bookmarksTabDock);
-        metadataTabDock.setVisible(true);
-
-        aiFiltersTabDock.setLocationsAside(metadataTabDock);
-        aiFiltersTabDock.setVisible(true);
+        var navigation = rtl ? CLocation.base().normalEast(0.20) : CLocation.base().normalWest(0.20);
+        placeTabs(navigation.north(0.5), Arrays.asList(categoriesTabDock, evidenceTabDock, filtersTabDock));
+        placeTabs(navigation.south(0.5), Arrays.asList(bookmarksTabDock, metadataTabDock, aiFiltersTabDock));
 
         if (verticalLayout)
             adjustViewerLayout();
 
         selectDockableTab(viewerDocks.get(viewerDocks.size() - 1));
+        if (rtl) {
+            selectDockableTab(hitsDock);
+        }
         selectDockableTab(categoriesTabDock);
         selectDockableTab(bookmarksTabDock);
         selectDockableTab(tableTabDock);
@@ -1621,15 +1630,30 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
             setGalleryColCount(GalleryModel.defaultColCount);
     }
 
-    private void adjustViewerLayout() {
-        DefaultSingleCDockable prevDock = viewerDocks.get(0);
-        prevDock.setLocation(verticalLayout ? CLocation.base().normalEast(0.35) : CLocation.base().normalSouth(0.5).east(0.6));
-        prevDock.setVisible(true);
-        for (int i = 1; i < viewerDocks.size(); i++) {
-            DefaultSingleCDockable dock = viewerDocks.get(i);
-            dock.setLocationsAside(prevDock);
+    // DockingFrames adds tabs on the right regardless of Swing's component orientation.
+    // Only change the initial placement, keeping the viewer list and saved layouts in logical order.
+    private void placeTabs(CLocation location, List<DefaultSingleCDockable> tabs) {
+        DefaultSingleCDockable previous = null;
+        for (DefaultSingleCDockable dock : UiUtil.isRightToLeft() ? tabs.reversed() : tabs) {
+            if (dock == null) {
+                continue;
+            }
+            if (previous == null) {
+                dock.setLocation(location);
+            } else {
+                dock.setLocationsAside(previous);
+            }
             dock.setVisible(true);
-            prevDock = dock;
+            previous = dock;
+        }
+    }
+
+    private void adjustViewerLayout() {
+        boolean rtl = UiUtil.isRightToLeft();
+        if (verticalLayout) {
+            placeTabs(rtl ? CLocation.base().normalWest(0.35) : CLocation.base().normalEast(0.35), viewerDocks);
+        } else {
+            placeTabs(rtl ? CLocation.base().normalSouth(0.5).west(0.6) : CLocation.base().normalSouth(0.5).east(0.6), viewerDocks);
         }
     }
 

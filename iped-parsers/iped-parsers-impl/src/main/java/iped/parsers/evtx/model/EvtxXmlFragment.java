@@ -52,7 +52,7 @@ public class EvtxXmlFragment {
     }
 
     public void setTemplateInstance(TemplateInstance templateInstance2) {
-        this.templateInstance = templateInstance;
+        this.templateInstance = templateInstance2;
         if (fragObj instanceof EvtxElement) {
             ((EvtxElement) fragObj).setTemplateInstance(templateInstance2);
         }

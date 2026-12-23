@@ -1,9 +1,7 @@
 package iped.parsers.standard;
 
-import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
@@ -11,6 +9,7 @@ import java.util.Arrays;
 import java.util.Random;
 
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.sax.BodyContentHandler;
@@ -24,8 +23,8 @@ import junit.framework.TestCase;
 
 public class RawStringParserTest extends TestCase {
 
-    private static InputStream getStream(String name) {
-        return Thread.currentThread().getContextClassLoader().getResourceAsStream(name);
+    private static TikaInputStream getStream(String name) {
+        return TikaInputStream.get(Thread.currentThread().getContextClassLoader().getResourceAsStream(name));
     }
 
     @Test
@@ -36,7 +35,7 @@ public class RawStringParserTest extends TestCase {
         ContentHandler handler = new BodyContentHandler();
         ParseContext context = new ParseContext();
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_utf8")) {
+        try (TikaInputStream stream = getStream("test-files/test_utf8")) {
             parser.parse(stream, handler, metadata, context);
             String hts = handler.toString();
             assertTrue(hts.contains("issO é OUTR4 stRin8888 codificada em UTF8"));
@@ -54,7 +53,7 @@ public class RawStringParserTest extends TestCase {
         ContentHandler handler = new BodyContentHandler();
         ParseContext context = new ParseContext();
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_utf16")) {
+        try (TikaInputStream stream = getStream("test-files/test_utf16")) {
             parser.parse(stream, handler, metadata, context);
             String hts = handler.toString();
             assertTrue(hts.contains("issO é + um4 stRin8888 codificada em UTF16!!1!"));
@@ -72,7 +71,7 @@ public class RawStringParserTest extends TestCase {
         ContentHandler handler = new BodyContentHandler();
         ParseContext context = new ParseContext();
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_iso8859-1")) {
+        try (TikaInputStream stream = getStream("test-files/test_iso8859-1")) {
             parser.parse(stream, handler, metadata, context);
             String hts = handler.toString();
             assertTrue(hts.contains("ssO é ÜM4 stRin8888 codificada em ISO8859-1."));
@@ -89,7 +88,7 @@ public class RawStringParserTest extends TestCase {
         ContentHandler handler = new BodyContentHandler();
         ParseContext context = new ParseContext();
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_utf8iso88591")) {
+        try (TikaInputStream stream = getStream("test-files/test_utf8iso88591")) {
             parser.parse(stream, handler, metadata, context);
             String hts = handler.toString();
             assertTrue(hts.contains("issO é OUTR4 stRin8888 codificada em UTF8."));
@@ -106,7 +105,7 @@ public class RawStringParserTest extends TestCase {
         ContentHandler handler = new BodyContentHandler();
         ParseContext context = new ParseContext();
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_utf16iso88591")) {
+        try (TikaInputStream stream = getStream("test-files/test_utf16iso88591")) {
             parser.parse(stream, handler, metadata, context);
             String hts = handler.toString();
             assertTrue(hts.contains("Essa p4rte está em ISO8859-1"));
@@ -122,7 +121,7 @@ public class RawStringParserTest extends TestCase {
         ContentHandler handler = new BodyContentHandler();
         ParseContext context = new ParseContext();
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_utf8utf16")) {
+        try (TikaInputStream stream = getStream("test-files/test_utf8utf16")) {
             parser.parse(stream, handler, metadata, context);
             String hts = handler.toString();
             assertTrue(hts.contains("Essa part3 está em UTF8.i\nssO"));
@@ -139,7 +138,7 @@ public class RawStringParserTest extends TestCase {
         ContentHandler handler = new BodyContentHandler();
         ParseContext context = new ParseContext();
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_utf16iso88591utf8")) {
+        try (TikaInputStream stream = getStream("test-files/test_utf16iso88591utf8")) {
             parser.parse(stream, handler, metadata, context);
             String hts = handler.toString();
             assertTrue(hts.contains("Essa p4rte está em ISO8859-1issO"));
@@ -161,7 +160,7 @@ public class RawStringParserTest extends TestCase {
         ContentHandler handler = new ToCSVContentHandler(outStream, "UTF-8");
         ParseContext context = new ParseContext();
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_utf16iso88591utf8")) {
+        try (TikaInputStream stream = getStream("test-files/test_utf16iso88591utf8")) {
             parser.parse(stream, handler, metadata, context);
         }
     }
@@ -174,7 +173,7 @@ public class RawStringParserTest extends TestCase {
         ContentHandler handler = new LimitedContentHandler(500);
         ParseContext context = new ParseContext();
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_utf16iso88591utf8")) {
+        try (TikaInputStream stream = getStream("test-files/test_utf16iso88591utf8")) {
             parser.parse(stream, handler, metadata, context);
             String hts = handler.toString();
             assertTrue(hts.contains("Essa p4rte está em ISO8859-1issO"));
@@ -197,7 +196,7 @@ public class RawStringParserTest extends TestCase {
                 : System.setProperty(RawStringParser.ENCODINGS, encodings);
         try {
             ContentHandler handler = new BodyContentHandler(-1);
-            new RawStringParser(filterRandomBytes).parse(new ByteArrayInputStream(data), handler, new Metadata(),
+            new RawStringParser(filterRandomBytes).parse(TikaInputStream.get(data), handler, new Metadata(),
                     new ParseContext());
             return handler.toString();
         } finally {
@@ -506,7 +505,7 @@ public class RawStringParserTest extends TestCase {
         for (String name : new String[] { "test_utf8", "test_utf16", "test_iso8859-1", "test_utf8iso88591",
                 "test_utf16iso88591", "test_utf8utf16", "test_utf16iso88591utf8" }) {
             byte[] data;
-            try (InputStream stream = getStream("test-files/" + name)) {
+            try (TikaInputStream stream = getStream("test-files/" + name)) {
                 data = stream.readAllBytes();
             }
             assertEquals(name, extract(data, RawStringParser.LATIN1), extract(data, RawStringParser.ALL));

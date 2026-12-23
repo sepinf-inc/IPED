@@ -1,6 +1,7 @@
 package iped.app.ui.bookmarks;
 
 import java.awt.Component;
+import java.awt.ComponentOrientation;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
@@ -24,6 +25,15 @@ public class DividerSplitPane extends JSplitPane {
         super(VERTICAL_SPLIT, true, top, bottom);
         setResizeWeight(1);
         setBorder(null);
+    }
+
+    /**
+     * Swing swaps the components of a right-to-left split pane, even if it is a
+     * vertical one. Only the orientation of the components must change.
+     */
+    @Override
+    public void setComponentOrientation(ComponentOrientation o) {
+        super.setComponentOrientation(ComponentOrientation.LEFT_TO_RIGHT);
     }
 
     @Override

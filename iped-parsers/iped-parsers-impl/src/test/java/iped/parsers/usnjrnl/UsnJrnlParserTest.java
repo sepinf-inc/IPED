@@ -1,7 +1,6 @@
 package iped.parsers.usnjrnl;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.text.DateFormat;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
@@ -10,6 +9,7 @@ import java.util.Locale;
 import java.util.TimeZone;
 
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.sax.ToTextContentHandler;
 import org.junit.Test;
@@ -31,7 +31,7 @@ public class UsnJrnlParserTest extends AbstractPkgTest {
         ContentHandler handler = new ToTextContentHandler();
         parser.setExtractEntries(true);
         parser.getSupportedTypes(usnContext);
-        try (InputStream stream = getStream(testPath)) {
+        try (TikaInputStream stream = getStream(testPath)) {
             parser.parse(stream, handler, new Metadata(), usnContext);
 
             int style = DateFormat.MEDIUM;
@@ -100,7 +100,7 @@ public class UsnJrnlParserTest extends AbstractPkgTest {
         ContentHandler handler = new ToTextContentHandler();
         parser.setExtractEntries(true);
         parser.getSupportedTypes(usnContext);
-        try (InputStream stream = getStream(testPath)) {
+        try (TikaInputStream stream = getStream(testPath)) {
             parser.parse(stream, handler, new Metadata(), usnContext);
 
             int style = DateFormat.MEDIUM;

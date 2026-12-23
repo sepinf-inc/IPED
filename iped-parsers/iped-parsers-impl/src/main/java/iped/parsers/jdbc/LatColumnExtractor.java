@@ -5,7 +5,7 @@ import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
 import java.sql.Types;
 
-import org.apache.tika.metadata.Metadata;
+import org.apache.tika.metadata.Geographic;
 
 import iped.properties.ExtraProperties;
 
@@ -32,6 +32,6 @@ public class LatColumnExtractor extends AbstractMetadataColumnExtractor {
 
     @Override
     public String getMetadataName() {
-        return ExtraProperties.COMMON_META_PREFIX + Metadata.LATITUDE.getName();
+        return ExtraProperties.COMMON_META_PREFIX + Geographic.LATITUDE.getName();
     }
 }

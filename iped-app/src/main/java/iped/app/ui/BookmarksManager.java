@@ -118,6 +118,7 @@ import iped.engine.search.QueryBuilder;
 import iped.engine.task.index.IndexItem;
 import iped.properties.BasicProps;
 import iped.utils.LocalizedFormat;
+import iped.utils.UiUtil;
 import iped.viewers.util.ProgressDialog;
 
 public class BookmarksManager implements ActionListener, ListSelectionListener, KeyListener {
@@ -272,6 +273,7 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
         butColor.setToolTipText(Messages.getString("BookmarksManager.Color.Tip"));
 
         createLayout();
+        UiUtil.applyOrientation(dialog);
 
         addSearchToTermsCheckbox.addActionListener(new ActionListener() {
             @Override

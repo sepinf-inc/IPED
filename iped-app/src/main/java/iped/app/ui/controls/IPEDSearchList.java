@@ -1,6 +1,8 @@
 package iped.app.ui.controls;
 
 import java.awt.BorderLayout;
+import java.awt.Dimension;
+import java.awt.Insets;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.util.ArrayList;
@@ -18,8 +20,10 @@ import javax.swing.ListSelectionModel;
 import javax.swing.ScrollPaneConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.table.AbstractTableModel;
+import javax.swing.table.DefaultTableCellRenderer;
 
 import iped.app.metadata.ValueCount;
+import iped.utils.UiUtil;
 
 public class IPEDSearchList<E> extends JPanel {
     private static final long serialVersionUID = -6552496361510386212L;
@@ -157,6 +161,16 @@ public class IPEDSearchList<E> extends JPanel {
         data = m;
         model = new TableModel(data);
         table = new JTable(model);
+        if (UiUtil.isRightToLeft()) {
+            DefaultTableCellRenderer renderer = new DefaultTableCellRenderer() {
+                @Override
+                protected void setValue(Object value) {
+                    super.setValue(value instanceof ValueCount group ? group.getDisplayText(false) : value);
+                }
+            };
+            UiUtil.applyOrientation(renderer);
+            table.setDefaultRenderer(ValueCount.class, renderer);
+        }
         table.setTableHeader(null);
         table.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
         ((JComponent) table.getDefaultRenderer(Boolean.class)).setOpaque(true);
@@ -175,7 +189,19 @@ public class IPEDSearchList<E> extends JPanel {
             }
         });
 
-        txFilter = new JTextField();
+        txFilter = new JTextField() {
+            @Override
+            public Dimension getPreferredSize() {
+                Dimension size = super.getPreferredSize();
+                // The empty bidi field can report only its border under Nimbus.
+                if (!getComponentOrientation().isLeftToRight()) {
+                    Insets insets = getInsets();
+                    size.height = Math.max(size.height, getFontMetrics(getFont()).getHeight() + insets.top + insets.bottom);
+                }
+                return size;
+            }
+        };
+        UiUtil.applyOrientation(txFilter);
         txFilter.addKeyListener(new KeyAdapter() {
             private IPEDSearchList<E>.FilteredList fl;
 

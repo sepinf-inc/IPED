@@ -57,8 +57,8 @@ public class AppListener implements ActionListener, MouseListener {
 
     public Future<MultiSearchResult> updateFileListing(Query query) {
 
-        App.get().getTextViewer().textTable.scrollRectToVisible(new Rectangle());
-        App.get().hitsTable.scrollRectToVisible(new Rectangle());
+        App.get().getTextViewer().scrollToStart();
+        App.get().hitsTable.scrollToStart();
         Rectangle a = App.get().resultsTable.getVisibleRect();
         a.setBounds(a.x, 0, a.width, a.height);
         App.get().resultsTable.scrollRectToVisible(a);
