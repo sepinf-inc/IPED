@@ -86,7 +86,7 @@ public class ReportDialog implements ActionListener, TableModelListener {
     JButton generate = new JButton(Messages.getString("ReportDialog.Create"), new GearIcon());
     JCheckBox noAttachs = new JCheckBox(Messages.getString("ReportDialog.NoAttachments")); //$NON-NLS-1$
     JCheckBox noLinkedItems = new JCheckBox(Messages.getString("ReportDialog.noLinkedItems")); //$NON-NLS-1$
-    JCheckBox filteredItemsOnly = new JCheckBox(Messages.getString("ReportDialog.FilteredItemsOnly")); //$NON-NLS-1$
+    JCheckBox filteredItemsOnly = new JCheckBox(Messages.getString("ReportDialog.FilteredItemsOnly"));
     JCheckBox append = new JCheckBox(Messages.getString("ReportDialog.AddToReport")); //$NON-NLS-1$
     JRadioButton bothReports = new JRadioButton(Messages.getString("ReportDialog.BothReports"), true);
     JRadioButton htmlReportOnly = new JRadioButton(Messages.getString("ReportDialog.HtmlReportOnly"));
@@ -398,7 +398,7 @@ public class ReportDialog implements ActionListener, TableModelListener {
                 copy.retainOnly(App.get().getResults());
                 if (!copy.hasItemsToReport()) {
                     input.delete();
-                    JOptionPane.showMessageDialog(null, Messages.getString("ReportDialog.NoFilteredItems")); //$NON-NLS-1$
+                    JOptionPane.showMessageDialog(dialog, Messages.getString("ReportDialog.NoFilteredItems"));
                     return;
                 }
                 Util.writeObject(copy, input.getAbsolutePath());
