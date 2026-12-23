@@ -111,6 +111,11 @@ public class ReportDialog implements ActionListener, TableModelListener {
             if (htmlReportOnly.isSelected())
                 append.setSelected(false);
         });
+        portableCaseOnly.addItemListener(e -> {
+            // these options are used just by the HTML report
+            propertiesButton.setEnabled(!portableCaseOnly.isSelected());
+            infoButton.setEnabled(!portableCaseOnly.isSelected());
+        });
 
         JPanel footer1 = new JPanel(new BorderLayout());
         footer1.setBorder(BorderFactory.createEmptyBorder(10, 0, 0, 0));
