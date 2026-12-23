@@ -13,6 +13,8 @@
     <properties>
         <release.dir>${project.parent.build.directory}/release/iped-${project.version}</release.dir>
         <javacpp.ffmpeg.version>8.1.2-1.5.14</javacpp.ffmpeg.version>
+        <!-- the version used by jersey.version, see root pom -->
+        <grizzly.version>2.4.4</grizzly.version>
     </properties>
 
     <dependencies>
@@ -303,6 +305,26 @@
                 </exclusion>
             </exclusions>
 		</dependency>
+        <dependency>
+            <groupId>org.glassfish.grizzly</groupId>
+            <artifactId>grizzly-http-server</artifactId>
+            <version>${grizzly.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.glassfish.grizzly</groupId>
+            <artifactId>grizzly-http-servlet</artifactId>
+            <version>${grizzly.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.glassfish.grizzly</groupId>
+            <artifactId>grizzly-http</artifactId>
+            <version>${grizzly.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.glassfish.grizzly</groupId>
+            <artifactId>grizzly-framework</artifactId>
+            <version>${grizzly.version}</version>
+        </dependency>
 		<dependency>
             <groupId>com.googlecode.libphonenumber</groupId>
             <artifactId>libphonenumber</artifactId>
