@@ -44,6 +44,7 @@ import iped.parsers.util.ItemInfo;
 import iped.properties.ExtraProperties;
 import iped.utils.IOUtil;
 import iped.utils.SimpleHTMLEncoder;
+import java.util.Locale;
 
 @TikaComponent(name = "iped-regripper-parser", spi = false)
 public class RegRipperParser extends AbstractParser {
@@ -80,7 +81,7 @@ public class RegRipperParser extends AbstractParser {
             if (!tested) {
                 try {
                     cmd = new String[] { TOOL_PATH + TOOL_NAME };
-                    if (!System.getProperty("os.name").toLowerCase().startsWith("windows")) //$NON-NLS-1$ //$NON-NLS-2$
+                    if (!System.getProperty("os.name").toLowerCase(Locale.ROOT).startsWith("windows")) //$NON-NLS-1$ //$NON-NLS-2$
                         cmd = new String[] { "perl", "-I", ".", TOOL_NAME + ".pl" }; //$NON-NLS-1$ //$NON-NLS-2$
 
                     ProcessBuilder pb = new ProcessBuilder(cmd);
@@ -260,9 +261,9 @@ public class RegRipperParser extends AbstractParser {
         reportMetadata.set(ExtraProperties.DECODED_DATA, Boolean.TRUE.toString());
 
         if (reportName.contains("SYSTEM_OS")) {
-            String nome = metadata.get(TikaCoreProperties.RESOURCE_NAME_KEY).toUpperCase();
+            String nome = metadata.get(TikaCoreProperties.RESOURCE_NAME_KEY).toUpperCase(Locale.ROOT);
             ItemInfo itemInfo = context.get(ItemInfo.class);
-            String caminho = itemInfo.getPath().toLowerCase().replace("\\", "/");
+            String caminho = itemInfo.getPath().toLowerCase(Locale.ROOT).replace("\\", "/");
             try {
                 extractCaseTimezone(nome, caminho, htmlFile, context);
             } catch (RegistryFileException | IOException e) {

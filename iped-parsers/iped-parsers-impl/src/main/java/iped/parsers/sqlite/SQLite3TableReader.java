@@ -216,7 +216,7 @@ class SQLite3TableReader extends JDBCTableReader {
     protected String handleFloat(ResultSetMetaData rsmd, ResultSet rs, int col, ContentHandler handler)
             throws SQLException, SAXException {
         if (rsmd.getColumnTypeName(col).equals("TIMESTAMP")
-                || rsmd.getColumnName(col).toLowerCase().contains("timestamp")) {
+                || rsmd.getColumnName(col).toLowerCase(Locale.ROOT).contains("timestamp")) {
             return handleTimestampValue(rs, col);
         }
         return super.handleFloat(rsmd, rs, col, handler);

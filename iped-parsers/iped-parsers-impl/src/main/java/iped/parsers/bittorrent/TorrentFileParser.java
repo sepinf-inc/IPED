@@ -39,6 +39,7 @@ import iped.properties.ExtraProperties;
 import iped.search.IItemSearcher;
 import iped.utils.DateUtil;
 import iped.utils.LocalizedFormat;
+import java.util.Locale;
 
 /**
  * Parser for Torrent Files
@@ -165,7 +166,7 @@ public class TorrentFileParser extends AbstractParser {
         int foundInCase = 0;
         int paddingEntries = 0;
         for (FileInTorrent file : files) {
-            if (file.fullPath == null || file.fullPath.toLowerCase().contains(padding)) {
+            if (file.fullPath == null || file.fullPath.toLowerCase(Locale.ROOT).contains(padding)) {
                 paddingEntries++;
             } else if (file.item != null) {
                 include[6] = true;
@@ -225,7 +226,7 @@ public class TorrentFileParser extends AbstractParser {
         int row = 0;
         for (int i = 0; i < files.size(); i++) {
             FileInTorrent file = files.get(i);
-            if (file.fullPath == null || file.fullPath.toLowerCase().contains(padding)) {
+            if (file.fullPath == null || file.fullPath.toLowerCase(Locale.ROOT).contains(padding)) {
                 // Ignore padding entries
                 continue;
             }
@@ -453,7 +454,7 @@ public class TorrentFileParser extends AbstractParser {
             }
             byte[] infoBytes = info.getDictBytes();
             if (infoBytes != null) {
-                torrentInfo.infoHash = DigestUtils.sha1Hex(infoBytes).toUpperCase();
+                torrentInfo.infoHash = DigestUtils.sha1Hex(infoBytes).toUpperCase(Locale.ROOT);
             }
         }
         torrentInfo.announce = dict.getString("announce");

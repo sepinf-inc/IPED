@@ -6,6 +6,7 @@ import java.util.HashSet;
 
 import org.apache.commons.codec.binary.Hex;
 import org.apache.commons.lang3.StringUtils;
+import java.util.Locale;
 
 public class HashUtils {
 
@@ -19,12 +20,12 @@ public class HashUtils {
     ));
 
     private static boolean isZeroLengthHash(String hash) {
-        if (zeroLengthHashes.contains(hash.toLowerCase())) {
+        if (zeroLengthHashes.contains(hash.toLowerCase(Locale.ROOT))) {
             return true;
         }
         try {
             byte[] hashBytes = Base64.getDecoder().decode(hash);
-            return zeroLengthHashes.contains(Hex.encodeHexString(hashBytes).toLowerCase());
+            return zeroLengthHashes.contains(Hex.encodeHexString(hashBytes).toLowerCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
             return false;
         }

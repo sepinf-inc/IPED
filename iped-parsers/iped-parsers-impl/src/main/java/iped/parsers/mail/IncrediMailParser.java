@@ -49,6 +49,7 @@ import iped.parsers.util.EmbeddedDocuments;
 import iped.parsers.util.IgnoreContentHandler;
 import iped.parsers.util.Messages;
 import iped.parsers.util.Util;
+import java.util.Locale;
 
 /**
  * Parser para arquivos do IncrediMail.
@@ -135,7 +136,7 @@ public class IncrediMailParser extends AbstractParser {
 
                                 line2 = reader.readLine();
                                 if (line2 != null) {
-                                    String tmpStr = line2.toLowerCase();
+                                    String tmpStr = line2.toLowerCase(Locale.ROOT);
                                     if (tmpStr.startsWith("return-path:") || tmpStr.startsWith("mime-version:") //$NON-NLS-1$ //$NON-NLS-2$
                                             || tmpStr.startsWith("delivered-to:") || tmpStr.startsWith("message-Id") //$NON-NLS-1$ //$NON-NLS-2$
                                             || tmpStr.startsWith("subject:") || tmpStr.startsWith("from:") //$NON-NLS-1$ //$NON-NLS-2$
@@ -164,7 +165,7 @@ public class IncrediMailParser extends AbstractParser {
                                                                // quebra
                                                                // adicional
                                 if (line2 != null) {
-                                    String tmpStr = line2.trim().toLowerCase();
+                                    String tmpStr = line2.trim().toLowerCase(Locale.ROOT);
 
                                     if (tmpStr.startsWith("return-path:")) { //$NON-NLS-1$
                                         // eh uma nova mensagem
