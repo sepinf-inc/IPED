@@ -233,7 +233,7 @@ public class HexViewerPlus extends AbstractViewer implements KeyListener, MouseL
         selecao_inicial = new CustomTextField();
         selecao_final = new CustomTextField();
 
-        codeArea = new CodeArea();
+        codeArea = UiUtil.isRightToLeft() ? new RtlCodeArea() : new CodeArea();
         // CodeArea starts with the default charset, always UTF-8 since Java 18: use the OS one
         // (e.g. windows-1252) as before, a single byte charset shows text inside binary data
         codeArea.setCharset(CharsetUtil.NATIVE);
@@ -366,8 +366,8 @@ public class HexViewerPlus extends AbstractViewer implements KeyListener, MouseL
 
         bottomPanel1 = new JPanel();
         bottomPanel1.setLayout(new BorderLayout());
-        bottomPanel1.add(bottomPanelLeft, BorderLayout.WEST);
-        bottomPanel1.add(bottomPanelRight, BorderLayout.EAST);
+        bottomPanel1.add(bottomPanelLeft, BorderLayout.LINE_START);
+        bottomPanel1.add(bottomPanelRight, BorderLayout.LINE_END);
 
         bottomPanel2 = new JPanel();
         bottomPanel2.setLayout(new BoxLayout(bottomPanel2, BoxLayout.LINE_AXIS));
@@ -386,6 +386,7 @@ public class HexViewerPlus extends AbstractViewer implements KeyListener, MouseL
         selecao_final.setMaximumSize(new Dimension(200, selecao_final.getMinimumSize().height));
         bottomPanel2.add(selecao_final);
         bottomPanel2.add(new JLabel(" "));
+        UiUtil.applyOrientation(bottomPanel1, bottomPanel2);
 
         Options.addActionListener(new ActionListener() {
             public void actionPerformed(ActionEvent event) {

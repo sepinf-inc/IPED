@@ -221,6 +221,17 @@ public class ResultTableModel extends AbstractTableModel implements SearchResult
     private Document doc;
     private int lastDocRead = -1;
 
+    String rtlPath(int row, String original) {
+        if (doc == null || !original.equals(doc.get(IndexItem.PATH))) {
+            return original;
+        }
+        IItemId item = getSearchResult().getItem(row);
+        if (lastDocRead != app.appCase.getLuceneId(item)) {
+            return original;
+        }
+        return PathRenderer.resolve(app.appCase.getAtomicSourceBySourceId(item.getSourceId()), doc).swingText();
+    }
+
     @Override
     public Object getValueAt(int row, int col) {
 

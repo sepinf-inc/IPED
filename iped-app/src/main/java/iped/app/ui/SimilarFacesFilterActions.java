@@ -87,7 +87,7 @@ public class SimilarFacesFilterActions {
         IItemId itemId = null;
         IItem newSimilarFacesRefItem = null;
         if (external) {
-            JFileChooser fileChooser = new JFileChooser();
+            JFileChooser fileChooser = new AppFileChooser();
             fileChooser.setDialogTitle(Messages.getString("FaceSimilarity.ExternalTitle"));
             fileChooser.setAcceptAllFileFilterUsed(false);
             fileChooser.setFileFilter(new FileFilter() {

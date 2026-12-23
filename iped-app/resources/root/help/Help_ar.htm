@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+    <head>
+        <meta charset="utf-8" />
+        <title>مساعدة IPED</title>
+        <style>
+            body { font-family: Tahoma, Arial, sans-serif; line-height: 1.7; }
+            h1 { font-size: 24px; }
+            h2 { font-size: 18px; }
+            li { margin-bottom: 1em; }
+            code { font-family: inherit; direction: ltr; unicode-bidi: isolate; font-weight: bold; overflow-wrap: anywhere; }
+            code.field { direction: rtl; }
+            code.field bdo { display: inline-block; direction: ltr; unicode-bidi: bidi-override; }
+            code[id] { display: inline-block; font-size: 1.05em; max-width: 100%; user-select: all; }
+        </style>
+    </head>
+    <body class="ipedtheme">
+        <h1>دليل IPED المختصر</h1>
+        <p>تحتاج إلى نظام تشغيل بمعمارية 64 بت لفتح واجهة التحليل. قد يكون التحليل بطيئًا إذا كانت القضية أو التقرير
+            على قرص ضوئي. في هذه الحالة، انسخ مجلد القضية بأكمله إلى القرص الصلب المحلي وافتح تطبيق التحليل من هناك.</p>
+
+        <h2>البحث بالكلمات المفتاحية</h2>
+        <p>يبحث IPED في أسماء الملفات ومحتويات الملفات النصية، مثل مستندات Word وجداول Excel وملفات PDF
+            ورسائل البريد الإلكتروني وصفحات الويب والمحادثات. إذا فُعّلت تقنية التعرف الضوئي على المحارف (OCR)
+            أثناء المعالجة، يمكنك أيضًا البحث في النصوص الموجودة داخل الصور. قد لا تظهر بعض النتائج إذا كانت جودة الصورة
+            أو دقتها منخفضة، أو كانت الخطوط صغيرة أو غير مألوفة.</p>
+        <p>لا يميّز البحث بين الأحرف الكبيرة والصغيرة أو بين الأحرف اللاتينية ذات علامات النبر ونظائرها من دون تلك العلامات.
+            <strong>يُفضّل إدخال علامات النبر كما وردت في النص حتى تُميّز الكلمات بشكل صحيح في علامة التبويب «معاينة».</strong>
+            تجنّب الكلمات الشائعة أو القصيرة جدًا مثل «في».</p>
+
+        <h2>أمثلة على صياغة الاستعلامات</h2>
+        <p>اكتب عوامل البحث مثل <code>AND</code> و<code>OR</code> و<code>TO</code> بأحرف لاتينية كبيرة كما في الأمثلة.</p>
+        <ol>
+            <li><code id="term">عقد</code><br />
+                يبحث عن الكلمة «عقد» ولا يطابق «عقدين».</li>
+            <li><code id="single"><bdi>عقد</bdi>?</code><br />
+                تحل علامة الاستفهام الإنجليزية <code>?</code> محل محرف واحد، كما في «عقده» و«عقدت».</li>
+            <li><code id="prefix"><bdi>عقد</bdi>*</code><br />
+                تطابق النجمة صفرًا أو أكثر من المحارف. يشمل البحث «عقد» و«عقده» و«عقدين».</li>
+            <li><code id="fuzzy">Salim~</code><br />
+                يبحث عن كلمات قريبة في التهجئة، مثل <bdi>Salim</bdi> و<bdi>Salem</bdi>. قد يستغرق وقتًا أطول، ويفيد عند البحث في نصوص مستخرجة بتقنية OCR.</li>
+            <li><code id="phrase">"<bdi>عمر سالم</bdi>"</code><br />
+                يبحث عن الكلمتين متجاورتين وبالترتيب نفسه. لا تعمل الرموز <code>* ? ~</code> كعوامل بحث داخل علامتي الاقتباس.</li>
+            <li><code id="implicit"><bdi>عمر</bdi> <bdi>سالم</bdi></code><br />
+                يبحث عن إحدى الكلمتين أو كلتيهما، كما في المثال التالي.</li>
+            <li><code id="or"><bdi>عمر</bdi> OR <bdi>سالم</bdi></code><br />
+                يستخدم العامل <code>OR</code> صراحةً للبحث عن «عمر» أو «سالم» أو كليهما.</li>
+            <li><code id="and"><bdi>عمر</bdi> AND <bdi>سالم</bdi></code><br />
+                يشترط وجود الكلمتين، بصرف النظر عن ترتيبهما.</li>
+            <li><code id="minus"><bdi>رشوة</bdi> -<bdi>دفعة</bdi></code><br />
+                يشترط وجود «رشوة» ويستبعد الملفات التي تحتوي على «دفعة».</li>
+            <li><code id="not"><bdi>رشوة</bdi> AND NOT <bdi>دفعة</bdi></code><br />
+                يؤدي العامل <code>AND NOT</code> هنا وظيفة علامة الطرح في المثال السابق.</li>
+            <li><code id="group">(<bdi>عمر</bdi> <bdi>سالم</bdi>) &amp;&amp; <bdi>دفعة</bdi></code><br />
+                يشترط وجود «دفعة» مع «عمر» أو «سالم» أو كليهما.</li>
+            <li><code id="near">"<bdi>عمر سالم</bdi>"~5</code><br />
+                يبحث عن الكلمتين متقاربتين. يسمح بخمس حركات كحد أقصى لمطابقة مواضع الكلمات، ويُحسب عكس ترتيب كلمتين متجاورتين بحركتين.</li>
+            <li><code id="minimum">(<bdi>عمر</bdi> <bdi>سالم</bdi> <bdi>علي</bdi>)@2</code><br />
+                يشترط وجود كلمتين على الأقل من الكلمات الثلاث.</li>
+            <li><code id="regex">/inv[0-9]{3}/</code><br />
+                يبحث عن كلمة تبدأ بـ <bdi>inv</bdi> تليها ثلاثة أرقام فقط، مثل <bdi>inv123</bdi>. يوضع التعبير النمطي بين شرطتين مائلتين ويُطبّق على كل كلمة مفهرسة على حدة.</li>
+        </ol>
+        <h2>البحث في حقل محدد</h2>
+        <p>اكتب اسم الحقل أولًا، ثم النقطتين <code>:</code> ثم القيمة. يظهر اسم الحقل على اليمين والقيمة على اليسار.
+            استخدم أسماء الحقول كما تظهر في «إدارة الأعمدة»، وضع شرطة مائلة عكسية <code>\</code> قبل كل مسافة في اسم الحقل.
+            يمكنك كتابة بداية الاسم والضغط على مفتاح <bdi>Tab</bdi> لإكماله تلقائيًا. لا يشمل البحث حقلي الإشارات المرجعية والدرجة.</p>
+        <ol>
+            <li><code id="name" class="field"><bdi dir="rtl">الاسم</bdi>:<bdi dir="ltr">إيصال</bdi></code><br />
+                يبحث عن كلمة «إيصال» في اسم الملف.</li>
+            <li><code id="extension" class="field"><bdi dir="rtl">الامتداد</bdi>:<bdi dir="ltr">eml</bdi></code><br />
+                يبحث عن الملفات ذات الامتداد <bdi>eml</bdi>.</li>
+            <li><code id="subject" class="field"><bdi dir="rtl">موضوع\ الرسالة</bdi>:<bdi dir="ltr">"<bdi>طلب شراء</bdi>"</bdi></code><br />
+                يبحث عن العبارة «طلب شراء» في موضوع الرسالة.</li>
+            <li><code id="category" class="field"><bdi dir="rtl">الفئة</bdi>:<bdi dir="ltr">المستندات</bdi></code><br />
+                يبحث عن العناصر المصنفة ضمن «المستندات» وفئاتها الفرعية.</li>
+            <li><code id="yes" class="field"><bdi dir="rtl">محذوف</bdi>:<bdi dir="ltr">نعم</bdi></code><br />
+                يبحث عن العناصر المحذوفة.</li>
+            <li><code id="no" class="field"><bdi dir="rtl">محذوف</bdi>:<bdi dir="ltr">لا</bdi></code><br />
+                يبحث عن العناصر التي تحمل القيمة «لا» في حقل «محذوف».</li>
+        </ol>
+        <h2>نطاقات الأعداد والتواريخ</h2>
+        <p>يُقرأ النطاق من اليسار إلى اليمين. اكتب الحد الأدنى أولًا، ثم <code>TO</code>، ثم الحد الأعلى.
+            تشمل الأقواس المربعة <code>[]</code> الحدّين وتستبعدهما الأقواس المعقوفة <code>{}</code>.</p>
+        <ol>
+            <li><code id="size" class="field"><bdi dir="rtl">الحجم</bdi>:<bdo dir="ltr">[5000 TO *]</bdo></code><br />
+                يبحث عن الملفات التي يبلغ حجمها 5000 بايت أو أكثر. تعني النجمة هنا عدم تحديد حد أعلى.</li>
+            <li><code id="exclusive" class="field"><bdi dir="rtl">الحجم</bdi>:<bdo dir="ltr">{1000 TO 5000}</bdo></code><br />
+                يبحث عن الملفات الأكبر من 1000 بايت والأصغر من 5000 بايت، من دون الحدّين.</li>
+            <li><code id="width" class="field"><bdi dir="rtl">عرض\ الصورة</bdi>:<bdo dir="ltr">[1 TO 5000]</bdo></code><br />
+                يبحث عن الصور التي يتراوح عرضها بين 1 و5000 بكسل، بما في ذلك الحدّان.</li>
+            <li><code id="modified" class="field"><bdi dir="rtl">تاريخ\ التعديل</bdi>:<bdo dir="ltr">[2015-01-31 TO 2015-03-31T12\:59\:59Z]</bdo></code><br />
+                يبحث عن الملفات المعدّلة من بداية يوم <bdi dir="ltr">2015-01-31</bdi> حتى الساعة <bdi dir="ltr">12:59:59</bdi> من يوم <bdi dir="ltr">2015-03-31</bdi> بالتوقيت العالمي المنسق. ضع شرطة مائلة عكسية قبل كل علامة نقطتين في الوقت.</li>
+        </ol>
+        <p>لمزيد من المعلومات، راجع
+            <a href="https://lucene.apache.org/core/10_6_0/queryparser/org/apache/lucene/queryparser/flexible/standard/StandardQueryParser.html">دليل صياغة الاستعلامات في Apache Lucene</a>.</p>
+    </body>
+</html>
