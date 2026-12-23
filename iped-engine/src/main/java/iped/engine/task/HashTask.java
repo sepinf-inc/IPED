@@ -290,6 +290,11 @@ public class HashTask extends AbstractTask {
         if (countDown.get() != null) {
             countDown.get().await();
         }
+
+        // error in the updates of the last chunk
+        if (ex.get() != null) {
+            throw ex.get();
+        }
     }
 
     /**
