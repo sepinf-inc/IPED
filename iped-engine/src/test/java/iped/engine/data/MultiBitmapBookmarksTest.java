@@ -179,4 +179,27 @@ public class MultiBitmapBookmarksTest {
         bm.setChecked(true, 3);
         assertTrue(multi.hasItemsToReport());
     }
+
+    @Test
+    public void testCheckedItemsDoNotReplaceFilteredOutBookmarks() throws Exception {
+        // the report would have the item 1 of the bookmark, not the checked item
+        BitmapBookmarks case0 = newCase();
+        int b0 = case0.newBookmark("bookmark");
+        case0.setInReport(b0, true);
+        case0.addBookmark(Arrays.asList(1), b0);
+        case0.setChecked(true, 3);
+        // there are no bookmarks in this case, so its checked items would be used
+        BitmapBookmarks case1 = newCase();
+        case1.setChecked(true, 3);
+
+        MultiBitmapBookmarks single = newMulti(case0);
+        MultiBitmapBookmarks copy = serializedCopy(single);
+        copy.retainOnly(filter(new ItemId(0, 3)));
+        assertFalse(copy.hasItemsToReport());
+
+        newMulti(case0, case1).retainOnly(filter(new ItemId(0, 3), new ItemId(1, 3)));
+        assertFalse(case0.hasItemsInReport());
+        assertFalse(case0.isChecked(3));
+        assertTrue(case1.isChecked(3));
+    }
 }
