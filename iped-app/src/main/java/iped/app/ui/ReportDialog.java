@@ -86,7 +86,7 @@ public class ReportDialog implements ActionListener, TableModelListener {
     public ReportDialog() {
 
         dialog.setTitle(Messages.getString("ReportDialog.Title")); //$NON-NLS-1$
-        dialog.setBounds(0, 0, 500, 580);
+        dialog.setBounds(0, 0, 600, 580);
         dialog.setLocationRelativeTo(null);
 
         Box reportTypePanel = new Box(BoxLayout.PAGE_AXIS);
@@ -189,7 +189,11 @@ public class ReportDialog implements ActionListener, TableModelListener {
         TableModel tableModel = new TableModel(data, header);
         table = new JTable(tableModel);
         table.getColumnModel().getColumn(0).setMaxWidth(20);
-        table.getColumnModel().getColumn(2).setMaxWidth(150);
+        // the last column always fits its localized title
+        int thumbsOnlyWidth = table.getTableHeader().getDefaultRenderer()
+                .getTableCellRendererComponent(table, header[2], false, false, -1, 2).getPreferredSize().width + 20;
+        table.getColumnModel().getColumn(2).setMinWidth(thumbsOnlyWidth);
+        table.getColumnModel().getColumn(2).setMaxWidth(thumbsOnlyWidth);
         table.setRowHeight(IconManager.getIconSize());
 
         tableModel.addTableModelListener(this);
