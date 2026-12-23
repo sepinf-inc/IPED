@@ -27,6 +27,10 @@ import javax.script.ScriptEngine;
 import javax.script.ScriptEngineManager;
 import javax.script.ScriptException;
 
+import org.apache.commons.lang3.StringUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import iped.utils.IOUtil;
 import iped.utils.ImageUtil;
 
@@ -40,6 +44,8 @@ import org.bytedeco.javacpp.Loader;
  * @author Wladimir Leite
  */
 public class VideoThumbsMaker {
+
+    private static final Logger logger = LoggerFactory.getLogger(VideoThumbsMaker.class);
 
     private static final boolean isWindows = System.getProperty("os.name").toLowerCase().startsWith("windows");
 
@@ -67,11 +73,45 @@ public class VideoThumbsMaker {
     private static final long tailScanMinLength = 32L << 20;
     // Number of inputs (and so of decoders working at the same time) the FFmpeg thumbs list is split into
     private static final int ffmpegInputs = 1;
+    // On Windows, other programs (e.g. an antivirus) may block the MPlayer
+    // executable for a while
+    private static final int versionAttempts = isWindows ? 5 : 1;
+    private static final int versionRetryInterval = 2000;
 
+    /**
+     * Runs MPlayer to get its version. If it fails, the cause is logged and, on
+     * Windows, it is tried again, as the failure may be temporary.
+     *
+     * @return the version, or null if MPlayer is not working.
+     */
     public String getVersion() {
-        List<String> cmds = new ArrayList<String>(Arrays.asList(new String[] { mplayer }));
+        for (int attempt = 1; attempt <= versionAttempts; attempt++) {
+            long start = System.currentTimeMillis();
+            ExecResult res = run(new String[] { mplayer }, firstCall ? timeoutFirstCall : timeoutInfo, null);
+            String version = findVersion(res);
+            if (version != null) {
+                return version;
+            }
+            logger.warn(
+                    "MPlayer test failed (attempt {} of {}) after {} ms: exit code = {}, timeout = {}, error = {}, output = {}",
+                    attempt, versionAttempts, System.currentTimeMillis() - start, res.exitCode, res.timeout, res.error,
+                    StringUtils.abbreviate(res.output, 1000));
+            if (res.timeout) {
+                break;
+            }
+            if (attempt < versionAttempts) {
+                try {
+                    Thread.sleep(versionRetryInterval);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
+            }
+        }
+        return null;
+    }
 
-        ExecResult res = run(cmds.toArray(new String[0]), firstCall ? timeoutFirstCall : timeoutInfo, null);
+    private static String findVersion(ExecResult res) {
         if (res.exitCode != 0 || res.output == null) {
             return null;
         }
@@ -755,6 +795,7 @@ public class VideoThumbsMaker {
         StringBuilder sb = new StringBuilder();
         int exitCode = -1000;
         boolean isTimeout = false;
+        String error = null;
         Process process = null;
         try {
             final ProcessBuilder pb = new ProcessBuilder(cmds);
@@ -784,9 +825,10 @@ public class VideoThumbsMaker {
                 outputGobbler.join();
             }
             exitCode = process.exitValue();
-            return new ExecResult(exitCode, sb.toString(), isTimeout);
+            return new ExecResult(exitCode, sb.toString(), isTimeout, null);
 
         } catch (Exception e) {
+            error = e.toString();
             if (verbose) {
                 System.err.print("Error running program '"); //$NON-NLS-1$
                 e.printStackTrace();
@@ -803,7 +845,7 @@ public class VideoThumbsMaker {
             if (process != null && process.isAlive())
                 process.destroyForcibly();
         }
-        return new ExecResult(exitCode, null, isTimeout);
+        return new ExecResult(exitCode, null, isTimeout, error);
     }
 
     private String getExtensao(String nome) {
@@ -1038,11 +1080,14 @@ public class VideoThumbsMaker {
         final int exitCode;
         final String output;
         boolean timeout;
+        // Exception thrown when running the process, if any
+        final String error;
 
-        public ExecResult(int exitCode, String output, boolean timeout) {
+        public ExecResult(int exitCode, String output, boolean timeout, String error) {
             this.exitCode = exitCode;
             this.output = output;
             this.timeout = timeout;
+            this.error = error;
         }
     }
 }
