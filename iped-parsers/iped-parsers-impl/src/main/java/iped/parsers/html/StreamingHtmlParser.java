@@ -18,6 +18,7 @@ import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.parser.html.JSoupParser;
+import org.apache.tika.parser.html.JsoupFilter;
 import org.apache.tika.sax.XHTMLContentHandler;
 import org.jsoup.nodes.Element;
 import org.jsoup.nodes.Node;
@@ -28,6 +29,8 @@ import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
 import org.xml.sax.helpers.DefaultHandler;
 
+import iped.parsers.util.HtmlHeadFilter;
+
 /**
  * The HTML parser of Tika, which builds the whole document in memory before
  * reading it, except for large documents. Their DOM takes many times their
@@ -35,7 +38,8 @@ import org.xml.sax.helpers.DefaultHandler;
  * the memory of the processing. Those documents are read as a stream instead:
  * the text of each element is written when the element ends, and the element is
  * then dropped. The text, the title and the metadata of the head are extracted
- * in that case.
+ * in that case. The scripts are written as plain text if {@link HtmlHeadFilter}
+ * is used, which does the same for the other documents.
  */
 @TikaComponent(name = "iped-html-parser", spi = false)
 public class StreamingHtmlParser extends JSoupParser {
@@ -96,6 +100,9 @@ public class StreamingHtmlParser extends JSoupParser {
         Charset charset = detectCharset(stream, metadata, context);
         metadata.set(HttpHeaders.CONTENT_ENCODING, charset.name());
 
+        boolean includeScripts = context.get(JsoupFilter.class) instanceof HtmlHeadFilter
+                && HtmlHeadFilter.isScriptTextIncluded(metadata);
+
         XHTMLContentHandler xhtml = new XHTMLContentHandler(handler, metadata);
         xhtml.startDocument();
         xhtml.startElement("p");
@@ -128,6 +135,13 @@ public class StreamingHtmlParser extends JSoupParser {
                 if ("title".equals(element.normalName())) {
                     if (metadata.get(TikaCoreProperties.TITLE) == null) {
                         metadata.set(TikaCoreProperties.TITLE, text.toString().strip());
+                    }
+                } else if (HtmlHeadFilter.isScript(element)) {
+                    if (includeScripts) {
+                        // the new lines keep the script apart from the words around it
+                        xhtml.newline();
+                        write(HtmlHeadFilter.getScriptText(element), xhtml);
+                        xhtml.newline();
                     }
                 } else {
                     write(text.toString(), xhtml);

@@ -276,11 +276,9 @@ public class Util {
     }
 
     public static void writeObject(Object obj, String filePath) throws IOException {
-        FileOutputStream fileOut = new FileOutputStream(new File(filePath));
-        BufferedOutputStream bufOut = new BufferedOutputStream(fileOut);
-        ObjectOutputStream out = new ObjectOutputStream(bufOut);
-        out.writeObject(obj);
-        out.close();
+        try (ObjectOutputStream out = new ObjectOutputStream(new BufferedOutputStream(new FileOutputStream(filePath)))) {
+            out.writeObject(obj);
+        }
     }
 
     public static Object readObject(String filePath) throws IOException, ClassNotFoundException {
