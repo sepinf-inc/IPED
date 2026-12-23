@@ -53,7 +53,7 @@ public class SimilarImagesFilterActions {
     public static void searchSimilarImages(boolean external) {
         App app = App.get();
         if (external) {
-            JFileChooser fileChooser = new JFileChooser();
+            JFileChooser fileChooser = new AppFileChooser();
             fileChooser.setDialogTitle(Messages.getString("ImageSimilarity.ExternalTitle"));
             fileChooser.setAcceptAllFileFilterUsed(false);
             fileChooser.setFileFilter(new FileFilter() {

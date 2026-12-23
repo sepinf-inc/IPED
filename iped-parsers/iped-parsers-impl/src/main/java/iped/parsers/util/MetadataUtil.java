@@ -81,6 +81,13 @@ public class MetadataUtil {
         return Collections.unmodifiableMap(typesMap);
     }
 
+    public static boolean isBooleanField(String key) {
+        Class<?> type = typesMap.get(key);
+        Property property = Property.get(key);
+        return type == Boolean.class || type == boolean.class
+                || (property != null && property.getValueType() == Property.ValueType.BOOLEAN);
+    }
+
     public static void setMetadataType(String metadataName, Class<?> metadataType) {
         typesMap.put(metadataName, metadataType);
     }

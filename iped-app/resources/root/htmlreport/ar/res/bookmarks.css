@@ -1,0 +1,23 @@
+.bkmkSeparator {
+    border-top: 2px double;
+    margin-top: 1em;
+}
+
+.row {
+    display: grid;
+    grid-template-columns: min(35%, 185px) minmax(0, 1fr);
+}
+
+.bkmkValue {
+    border-bottom: 1px inset;
+    padding: 2px 8px;
+}
+
+.bkmkColLeft {
+    font-weight: bold;
+}
+
+.bkmkColRight {
+    text-align: right;
+    unicode-bidi: plaintext;
+}
