@@ -2173,6 +2173,85 @@ public class MPlayerClientTest {
     }
 
     /**
+     * FFmpeg refuses the whole file because of the table of its sound: MPlayer is
+     * started again with the other tracks hidden. Just once.
+     */
+    @Test
+    public void testRepairedHeader() throws Exception {
+        byte[] bytes;
+        try (InputStream in = getClass().getResourceAsStream("/video/colors_tones.mp4")) {
+            bytes = in.readAllBytes();
+        }
+        int sound = new String(bytes, StandardCharsets.ISO_8859_1).indexOf("smhd");
+        bytes[new String(bytes, StandardCharsets.ISO_8859_1).indexOf("stsd", sound) + 8] = 0x40;
+        // Its name is wrong, but its type was found
+        player.open(MediaStreamServerTest.item(source(bytes, Integer.MAX_VALUE), "mp4"), "a.jpg", 0, true, () -> 7);
+        FakeMPlayer mplayer = process(0);
+        waitFor(() -> mplayer.url() != null);
+        String url = mplayer.url();
+        assertTrue(url, url.endsWith("/media.mp4"));
+        mplayer.tell("ANS_ERROR=PROPERTY_UNAVAILABLE");
+        FakeMPlayer again = process(1);
+        assertTrue(mplayer.killed);
+        waitFor(() -> again.url() != null);
+        assertFalse(url.equals(again.url()));
+        assertTrue(again.url(), again.url().endsWith("/media.mp4"));
+        byte[] seen;
+        try (InputStream in = URI.create(again.url()).toURL().openStream()) {
+            seen = in.readAllBytes();
+        }
+        assertEquals(bytes.length, seen.length);
+        // The track of the sound has another type
+        String text = new String(seen, StandardCharsets.ISO_8859_1);
+        assertEquals(text.indexOf("trak"), text.lastIndexOf("trak"));
+        assertNull(events.failed);
+        again.tell("ID_VIDEO_ID=0", "ID_VIDEO_CODEC=ffh264", "ID_VIDEO_WIDTH=640", "ID_VIDEO_HEIGHT=360",
+                "ID_LENGTH=8.00", "Starting playback...");
+        waitFor(() -> events.info != null);
+        // It is told that there is audio, and that it is not played
+        assertEquals(1, events.info.audioTracks().size());
+        assertEquals(-1, events.info.audioTrack());
+    }
+
+    /**
+     * The table of the sound is in a bad sector: MPlayer gets zeros for it, and what
+     * repairs the header must not give up there.
+     */
+    @Test
+    public void testRepairedHeaderInBadSector() throws Exception {
+        byte[] bytes;
+        try (InputStream in = getClass().getResourceAsStream("/video/colors_tones.mp4")) {
+            bytes = in.readAllBytes();
+        }
+        // The sector begins after the start of the track, with something before it
+        int movie = new String(bytes, StandardCharsets.ISO_8859_1).indexOf("moov") - 4;
+        int sound = new String(bytes, StandardCharsets.ISO_8859_1).lastIndexOf("trak") - 4;
+        int more = 8192 - 300 - sound;
+        ByteBuffer file = ByteBuffer.allocate(bytes.length + more);
+        file.put(bytes, 0, sound).putInt(more).put("free".getBytes(StandardCharsets.US_ASCII));
+        file.position(sound + more).put(bytes, sound, bytes.length - sound);
+        file.putInt(movie, file.getInt(movie) + more);
+        TestSource item = new TestSource(file.array()).unreadable(8192, 8193);
+        player.open(item, "a.mp4", 0, true, () -> 7);
+        FakeMPlayer mplayer = process(0);
+        waitFor(() -> mplayer.url() != null);
+        mplayer.tell("ANS_ERROR=PROPERTY_UNAVAILABLE");
+        FakeMPlayer again = process(1);
+        waitFor(() -> again.url() != null);
+        byte[] seen;
+        try (InputStream in = URI.create(again.url()).toURL().openStream()) {
+            seen = in.readAllBytes();
+        }
+        assertEquals("free", new String(seen, sound + more + 4, 4, StandardCharsets.US_ASCII));
+        assertNull(events.failed);
+        assertEquals(0, item.misused.get());
+        // It can't be opened with it either
+        again.tell("ANS_ERROR=PROPERTY_UNAVAILABLE");
+        waitFor(() -> events.failed != null);
+        assertEquals(2, processes());
+    }
+
+    /**
      * A file for which MPlayer needs more memory than it may use: it is told, and
      * MPlayer is not started again to be refused it once more.
      */
@@ -2811,14 +2890,17 @@ public class MPlayerClientTest {
 
     /**
      * A video whose decoder must hold two frames, with its header not at the
-     * beginning.
+     * beginning, and something in it that can be repaired.
      */
     private static byte[] getFileWithFarHeader(byte[] video) {
         int movie = new String(video, StandardCharsets.ISO_8859_1).indexOf("moov") - 4;
-        ByteBuffer file = ByteBuffer.allocate(video.length + 300000);
+        int length = ByteBuffer.wrap(video).getInt(movie);
+        ByteBuffer file = ByteBuffer.allocate(video.length + 300000 + 16);
         file.put(video, 0, movie);
         file.putInt(300000).put("free".getBytes(StandardCharsets.US_ASCII)).position(movie + 300000);
-        file.put(video, movie, video.length - movie);
+        file.putInt(length + 16).put(video, movie + 4, 4);
+        file.putInt(16).put("udta".getBytes(StandardCharsets.US_ASCII)).putLong(0);
+        file.put(video, movie + 8, video.length - movie - 8);
         return file.array();
     }
 
@@ -2853,6 +2935,39 @@ public class MPlayerClientTest {
         Thread.sleep(200);
         assertEquals(3, processes());
         assertFalse(process(2).killed);
+    }
+
+    /**
+     * MPlayer gets the file with its header repaired, and the address of the item is
+     * withdrawn, before the header was read: it is read from the item itself. A read
+     * of what just the order of the frames needs does not return.
+     */
+    @Test
+    public void testRepairedHeaderIsRead() throws Exception {
+        TestSource item = new TestSource(getFileWithFarHeader(VideoHeaderReaderTest.ambarellaMp4(200000)));
+        int times = new String(item.data, StandardCharsets.ISO_8859_1).indexOf("ctts");
+        CountDownLatch goOn = new CountDownLatch(1);
+        CountDownLatch reached = new CountDownLatch(1);
+        item.before = (position, length) -> {
+            if (position <= times && position + length > times
+                    && Thread.currentThread().getName().equals("MediaReader")) {
+                reached.countDown();
+                TestSource.await(goOn);
+            }
+        };
+        player.open(item, "a.mp4", 0, true, () -> 7);
+        assertTrue(reached.await(10, TimeUnit.SECONDS));
+        FakeMPlayer mplayer = process(0);
+        waitFor(() -> mplayer.url() != null);
+        mplayer.tell("ANS_ERROR=PROPERTY_UNAVAILABLE");
+        FakeMPlayer repaired = process(1);
+        waitFor(() -> repaired.url() != null);
+        assertFalse(mplayer.url().equals(repaired.url()));
+        assertTrue(repaired.arg("-lavdopts").endsWith(":wait_keyframe"));
+        assertTrue(process(2).arg("-lavdopts").endsWith(":wait_keyframe:o=has_b_frames=2"));
+        goOn.countDown();
+        waitFor(() -> item.getOpen() == 1);
+        assertEquals(0, item.misused.get());
     }
 
     /**

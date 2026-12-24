@@ -165,7 +165,8 @@ final class FrameOutput extends VideoOutput {
 
     @Override
     void setColors(VideoColors value) {
-        // Those of the frame shown are already known
+        // Those of the frame shown are already known: what is read to copy it may not
+        // be the item itself, e.g. if its header was repaired
     }
 
     @Override

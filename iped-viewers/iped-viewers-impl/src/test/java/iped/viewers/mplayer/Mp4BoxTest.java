@@ -19,14 +19,14 @@ public class Mp4BoxTest {
 
     @Test
     public void testSizes() {
-        assertEquals(new Mp4Box("moov", 1008, 1100), read("000000646d6f6f76" + "0000006c6d766864"));
+        assertEquals(new Mp4Box("moov", 1000, 1008, 1100), read("000000646d6f6f76" + "0000006c6d766864"));
         // With nothing in it
-        assertEquals(new Mp4Box("free", 1008, 1008), read("0000000866726565" + "0000006c6d766864"));
+        assertEquals(new Mp4Box("free", 1000, 1008, 1008), read("0000000866726565" + "0000006c6d766864"));
         // With a size of 64 bits, and up to the end
-        assertEquals(new Mp4Box("mdat", 1016, 1300), read("000000016d646174" + "000000000000012c"));
-        assertEquals(new Mp4Box("mdat", 1008, 5000), read("000000006d646174" + "000000000000012c"));
+        assertEquals(new Mp4Box("mdat", 1000, 1016, 1300), read("000000016d646174" + "000000000000012c"));
+        assertEquals(new Mp4Box("mdat", 1000, 1008, 5000), read("000000006d646174" + "000000000000012c"));
         // Just its first bytes are there
-        assertEquals(new Mp4Box("free", 1008, 1010), read("0000000a66726565"));
+        assertEquals(new Mp4Box("free", 1000, 1008, 1010), read("0000000a66726565"));
     }
 
     /**
@@ -34,8 +34,8 @@ public class Mp4BoxTest {
      */
     @Test
     public void testWrongSizes() {
-        assertEquals(new Mp4Box("mdat", 1008, 5000), read("ffffffff6d646174" + "0000000000000000"));
-        assertEquals(new Mp4Box("mdat", 1016, 5000), read("000000016d646174" + "7fffffffffffffff"));
+        assertEquals(new Mp4Box("mdat", 1000, 1008, 5000), read("ffffffff6d646174" + "0000000000000000"));
+        assertEquals(new Mp4Box("mdat", 1000, 1016, 5000), read("000000016d646174" + "7fffffffffffffff"));
         for (String hex : new String[] { "000000076d646174", "000000016d646174" + "000000000000000f",
                 "000000016d646174" + "ffffffffffffffff", "000000016d646174", "0000006c6d7668", "" }) {
             assertNull(hex, read(hex));

@@ -124,6 +124,20 @@ public class VideoHeaderReaderTest {
         return avcMp4(AMBARELLA, 0, 4, 2, 1, 3, 8, 6, 5, 7, 9);
     }
 
+    /**
+     * @param around
+     *            bytes before and after the order of the frames: it is not near
+     *            other boxes.
+     */
+    static byte[] ambarellaMp4(int around) {
+        byte[] more = box("free", new byte[around]);
+        byte[] later = {};
+        for (int offset : new int[] { 0, 300, 0, -200, -100 }) {
+            later = join(later, number(1, 4), number(offset, 4));
+        }
+        return avcMp4(AMBARELLA, join(more, box("ctts", new byte[4], number(5, 4), later), more), 6);
+    }
+
     private static int heldFrames(byte[] file) {
         return VideoHeaderReader.readHeader(new BytesStream(file)).heldFrames();
     }

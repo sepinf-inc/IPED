@@ -98,6 +98,12 @@ public class MPlayerClient implements MediaPlayer {
     private static final long SEEK_INTERVAL = 150;
 
     /**
+     * Most time to repair the header of a file that FFmpeg refuses, in
+     * milliseconds: some MB of it may be read.
+     */
+    private static final long REPAIR_TIMEOUT = 10000;
+
+    /**
      * Most time to find a frame, in milliseconds: then the one reached is shown,
      * e.g. if key frames are minutes apart.
      */
@@ -415,9 +421,12 @@ public class MPlayerClient implements MediaPlayer {
      */
     private final class Session {
         final int request;
-        final IStreamSource source;
+        final IStreamSource item;
+        // What MPlayer reads: the item, maybe with its header repaired
+        IStreamSource source;
         final String name;
         String url;
+        boolean repaired;
         final LongSupplier window;
         // Clockwise degrees told by the metadata of the item, or -1
         final int rotationHint;
@@ -463,6 +472,8 @@ public class MPlayerClient implements MediaPlayer {
         boolean trackChosen;
         // If its audio is not played: no audio device, or its format is not supported
         boolean audioLost;
+        // If the file has audio that MPlayer does not see, as its header was repaired
+        boolean audioHidden;
 
         // What is played
         State state;
@@ -496,6 +507,7 @@ public class MPlayerClient implements MediaPlayer {
         Session(int request, IStreamSource source, String name, String url, LongSupplier window, int rotationHint,
                 StartOptions options) {
             this.request = request;
+            this.item = source;
             this.source = source;
             this.name = name;
             this.url = url;
@@ -514,8 +526,10 @@ public class MPlayerClient implements MediaPlayer {
             // As it is shown: with the shape of its pixels, and turned as the file tells
             int shownWidth = picture == null ? width : (int) Math.round(height * picture.shape());
             boolean turned = getFileTurns() % 2 != 0;
+            List<AudioTrack> all = tracks.isEmpty() && audioHidden ? List.of(new AudioTrack(-1, null, null, null))
+                    : List.copyOf(tracks);
             return new Info(duration, turned ? height : shownWidth, turned ? shownWidth : height, frameRate, format,
-                    noPictures ? null : videoCodec, List.copyOf(tracks), track, seekable);
+                    noPictures ? null : videoCodec, all, track, seekable);
         }
 
         private int getFileTurns() {
@@ -973,6 +987,15 @@ public class MPlayerClient implements MediaPlayer {
     private void readHeader(Session s, String url, CompletableFuture<VideoHeaderReader.Header> video)
             throws IOException {
         try (SeekableInputStream in = MediaStreamServer.get().open(url)) {
+            readHeader(s, in, video);
+            return;
+        } catch (IOException e) {
+            if (!isAsked(s)) {
+                throw e;
+            }
+        }
+        // MPlayer gets the item with another header now, which may tell something else
+        try (SeekableInputStream in = s.item.getDirectInputStream()) {
             readHeader(s, in, video);
         }
     }
@@ -1587,6 +1610,22 @@ public class MPlayerClient implements MediaPlayer {
     private boolean isWorkingInVain(Run run, long now) {
         long limit = run.session.options.hasAnotherWay() ? nothingShownTime : giveUpTime;
         return isNothingShown(run) && now - run.playingAt > limit && run.process.getWorkTime() > limit;
+    }
+
+    /**
+     * Makes MPlayer read something else the next time it is started.
+     */
+    private static boolean replaceSource(Session s, IStreamSource source, String extension) {
+        try {
+            String url = MediaStreamServer.get().publish(source, s.name, extension);
+            MediaStreamServer.get().withdraw(s.url);
+            s.source = source;
+            s.url = url;
+            return true;
+        } catch (IOException e) {
+            LOGGER.warn("Error publishing a stream for the media player", e);
+            return false;
+        }
     }
 
     private List<String> getArgs(Session s, Run run) {
@@ -2506,6 +2545,10 @@ public class MPlayerClient implements MediaPlayer {
                 known ? details : addDetails(Messages.getString("MediaPlayer.NotMedia"), details));
         run.kill();
         s.run = null;
+        if (getReadError(s) == null && s.window != null && repair(s)) {
+            startRun(s, s.time);
+            return;
+        }
         tellFailed(s, failure);
     }
 
@@ -2534,8 +2577,40 @@ public class MPlayerClient implements MediaPlayer {
     }
 
     /**
+     * Gives MPlayer the item with its header repaired, if it can be, instead of as
+     * it is.
+     */
+    private boolean repair(Session s) {
+        if (s.repaired) {
+            return false;
+        }
+        s.repaired = true;
+        long limit = System.nanoTime() + REPAIR_TIMEOUT * 1000000;
+        HeaderRepair.RepairedSource repaired;
+        // Withdrawn if another file is asked, also while a read does not return
+        checked = s.url;
+        try (SeekableInputStream in = MediaStreamServer.get().open(s.url)) {
+            repaired = HeaderRepair.repair(s.source, in, () -> System.nanoTime() > limit || !isAsked(s));
+        } catch (IOException e) {
+            return false;
+        } finally {
+            checked = null;
+        }
+        if (repaired == null) {
+            return false;
+        }
+        LOGGER.info("Header repaired to play {}{}", s.name, repaired.isSoundHidden() ? ", without its sound" : "");
+        s.audioHidden = repaired.isSoundHidden();
+        return replaceSource(s, repaired, MediaStreamServer.getExtension(s.item, s.name));
+    }
+
+    /**
      * @return if no other file was asked after one.
      */
+    private boolean isAsked(Session s) {
+        return isAsked(s.request);
+    }
+
     private boolean isAsked(int request) {
         synchronized (tellLock) {
             return request == requests;

@@ -146,12 +146,19 @@ public class MediaStreamServer {
      * @return the address of the stream.
      */
     public String publish(IStreamSource source, String name) {
+        return publish(source, name, getExtension(source, name));
+    }
+
+    /**
+     * @param extension
+     *            for the address, with its dot, or empty.
+     */
+    String publish(IStreamSource source, String name, String extension) {
         byte[] bytes = new byte[16];
         random.nextBytes(bytes);
         String token = HexFormat.of().formatHex(bytes);
         streams.put(token, new Stream(new MediaReader(source, name), ConcurrentHashMap.newKeySet()));
-        return "http://127.0.0.1:" + serverSocket.getLocalPort() + "/" + token + "/media"
-                + getExtension(source, name);
+        return "http://127.0.0.1:" + serverSocket.getLocalPort() + "/" + token + "/media" + extension;
     }
 
     /**
