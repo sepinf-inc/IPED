@@ -92,8 +92,10 @@ public class BookmarksTreeListener implements TreeSelectionListener, TreeExpansi
     /**
      * Updates the active highlighted terms, used only when exactly one bookmark is
      * selected.
+     *
+     * @return true if the terms changed
      */
-    public void updateActiveHighlightedTerms() {
+    public boolean updateActiveHighlightedTerms() {
         String highlightedTerms = null;
         if (selection.size() == 1) {
             Object selected = selection.iterator().next();
@@ -102,7 +104,7 @@ public class BookmarksTreeListener implements TreeSelectionListener, TreeExpansi
                         .getBookmarkHighlightedTerms(selected.toString());
             }
         }
-        App.get().setActiveBookmarkHighlightedTerms(highlightedTerms);
+        return App.get().setActiveBookmarkHighlightedTerms(highlightedTerms);
     }
 
     public void updateModelAndSelection() {
@@ -152,6 +154,11 @@ public class BookmarksTreeListener implements TreeSelectionListener, TreeExpansi
         App.get().filtersPanel.getCombinedFilterer().startSearchResult(App.get().ipedResult);
 
         updatingSelection = false;
+
+        // the selected bookmark may have been renamed or deleted
+        if (updateActiveHighlightedTerms()) {
+            App.get().updateBookmarkHighlight();
+        }
     }
 
     @Override

@@ -50,6 +50,7 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
 
@@ -1864,10 +1865,16 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
     /**
      * Sets the highlighted terms of the only selected bookmark, or null if there
      * are none, and shows them below the bookmarks tree.
+     *
+     * @return true if the terms changed
      */
-    public void setActiveBookmarkHighlightedTerms(String terms) {
+    public boolean setActiveBookmarkHighlightedTerms(String terms) {
+        if (Objects.equals(terms, activeBookmarkHighlightedTerms)) {
+            return false;
+        }
         activeBookmarkHighlightedTerms = terms;
         updateHighlightedTermsPanel();
+        return true;
     }
 
     public void updateHighlightedTermsPanel() {
