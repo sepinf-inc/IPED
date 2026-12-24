@@ -1,9 +1,9 @@
 package iped.parsers.browsers.chrome;
 
 import java.io.IOException;
-import java.io.InputStream;
 
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.mime.MediaType;
 import org.apache.tika.parser.ParseContext;
@@ -17,8 +17,8 @@ import iped.parsers.standard.StandardParser;
 
 public class ChromeSqliteParserTest extends AbstractPkgTest {
 
-    private static InputStream getStream(String name) {
-        return Thread.currentThread().getContextClassLoader().getResourceAsStream(name);
+    private static TikaInputStream getStream(String name) {
+        return TikaInputStream.get(Thread.currentThread().getContextClassLoader().getResourceAsStream(name));
     }
 
     @Test
@@ -30,7 +30,7 @@ public class ChromeSqliteParserTest extends AbstractPkgTest {
         ContentHandler handler = new BodyContentHandler();
         ParseContext context = new ParseContext();
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_historyChrome")) {
+        try (TikaInputStream stream = getStream("test-files/test_historyChrome")) {
             parser.parse(stream, handler, metadata, chromeContext);
 
             assertEquals(73, chrometracker.bookmarktitle.size());

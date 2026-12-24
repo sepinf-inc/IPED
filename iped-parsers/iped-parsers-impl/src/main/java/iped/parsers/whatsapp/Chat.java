@@ -24,12 +24,36 @@ public class Chat {
     private String recoveredFrom;
 
     private Set<WAContact> groupMembers = new HashSet<>();
+    private Set<WAContact> groupAdmins = new HashSet<>();
+
+    private boolean isOwnerAdmin;
 
     public Chat(WAContact remote) {
         this.remote = remote;
         if (remote != null && remote.getFullId().equals(WAContact.waStatusBroadcast)) {
             setBroadcast(true);
         }
+    }
+
+    /**
+     * Creates a copy of a chat, with its own list of messages (the messages
+     * themselves are shared), so the copy can be changed without affecting the
+     * original chat, which may be in use by other threads.
+     */
+    public Chat(Chat other) {
+        this.id = other.id;
+        this.remote = other.remote;
+        this.subject = other.subject;
+        this.messages = new ArrayList<>(other.messages);
+        this.title = other.title;
+        this.isGroupChat = other.isGroupChat;
+        this.isChannelChat = other.isChannelChat;
+        this.isBroadcast = other.isBroadcast;
+        this.isDeleted = other.isDeleted;
+        this.recoveredFrom = other.recoveredFrom;
+        this.groupMembers = new HashSet<>(other.groupMembers);
+        this.groupAdmins = new HashSet<>(other.groupAdmins);
+        this.isOwnerAdmin = other.isOwnerAdmin;
     }
 
     /**
@@ -161,8 +185,16 @@ public class Chat {
         return groupMembers;
     }
 
-    public void setGroupMembers(Set<WAContact> groupmembers) {
-        this.groupMembers = groupmembers;
+    public Set<WAContact> getGroupAdmins() {
+        return groupAdmins;
+    }
+
+    public boolean isOwnerAdmin() {
+        return isOwnerAdmin;
+    }
+
+    public void setOwnerAdmin(boolean isOwnerAdmin) {
+        this.isOwnerAdmin = isOwnerAdmin;
     }
 
     public void setDeleted(boolean isDeleted) {

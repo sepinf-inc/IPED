@@ -1,5 +1,6 @@
 package iped.engine.task.video;
 
+import iped.utils.CharsetUtil;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics2D;
@@ -14,7 +15,6 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -27,6 +27,11 @@ import javax.script.ScriptEngine;
 import javax.script.ScriptEngineManager;
 import javax.script.ScriptException;
 
+import org.apache.commons.lang3.StringUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import iped.utils.IOUtil;
 import iped.utils.ImageUtil;
 
 import org.bytedeco.javacpp.Loader;
@@ -40,9 +45,13 @@ import org.bytedeco.javacpp.Loader;
  */
 public class VideoThumbsMaker {
 
+    private static final Logger logger = LoggerFactory.getLogger(VideoThumbsMaker.class);
+
     private static final boolean isWindows = System.getProperty("os.name").toLowerCase().startsWith("windows");
 
     private String mplayer = "mplayer.exe"; //$NON-NLS-1$
+    // Configuration folder passed to MPlayer, if not null
+    private String mplayerHome;
     private static final String ffmpeg = Loader.load(org.bytedeco.ffmpeg.ffmpeg.class);
     private static final String ffprobe = Loader.load(org.bytedeco.ffmpeg.ffprobe.class);
     private Boolean videoThumbsOriginalDimension = false;
@@ -64,25 +73,56 @@ public class VideoThumbsMaker {
     private static final long tailScanMinLength = 32L << 20;
     // Number of inputs (and so of decoders working at the same time) the FFmpeg thumbs list is split into
     private static final int ffmpegInputs = 1;
+    // On Windows, other programs (e.g. an antivirus) may block the MPlayer
+    // executable for a while
+    private static final int versionAttempts = isWindows ? 5 : 1;
+    private static final int versionRetryInterval = 2000;
 
+    /**
+     * Runs MPlayer to get its version. If it fails, the cause is logged and, on
+     * Windows, it is tried again, as the failure may be temporary.
+     *
+     * @return the version, or null if MPlayer is not working.
+     */
     public String getVersion() {
-        List<String> cmds = new ArrayList<String>(Arrays.asList(new String[] { mplayer }));
+        for (int attempt = 1; attempt <= versionAttempts; attempt++) {
+            long start = System.currentTimeMillis();
+            ExecResult res = run(new String[] { mplayer }, firstCall ? timeoutFirstCall : timeoutInfo, null);
+            String version = findVersion(res);
+            if (version != null) {
+                return version;
+            }
+            logger.warn(
+                    "MPlayer test failed (attempt {} of {}) after {} ms: exit code = {}, timeout = {}, error = {}, output = {}",
+                    attempt, versionAttempts, System.currentTimeMillis() - start, res.exitCode, res.timeout, res.error,
+                    StringUtils.abbreviate(res.output, 1000));
+            if (res.timeout) {
+                break;
+            }
+            if (attempt < versionAttempts) {
+                try {
+                    Thread.sleep(versionRetryInterval);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
+            }
+        }
+        return null;
+    }
 
-        ExecResult res = run(cmds.toArray(new String[0]), firstCall ? timeoutFirstCall : timeoutInfo, null);
-        if (res.exitCode != 0) {
+    private static String findVersion(ExecResult res) {
+        if (res.exitCode != 0 || res.output == null) {
             return null;
         }
-        String info = res.output;
-        if (info != null) {
-            if (info.indexOf("\n") > 0) { //$NON-NLS-1$
-                info = info.substring(0, info.indexOf("\n")); //$NON-NLS-1$
-            }
-            if (info.indexOf("MPlayer") < 0) { //$NON-NLS-1$
-                return null;
+        // The version is not always the first line: on its first run with a new
+        // configuration folder, MPlayer writes "Creating config file: ..." before it
+        for (String line : res.output.split("\n")) {
+            if (line.startsWith("MPlayer")) {
+                return line;
             }
         }
-
-        return info;
+        return null;
     }
 
     public VideoProcessResult getInfo(File inOrg, File tmp) throws Exception {
@@ -97,7 +137,7 @@ public class VideoThumbsMaker {
         List<String> cmds = new ArrayList<String>(Arrays.asList(new String[] { mplayer, "-demuxer", "lavf", "-nosound", "-noautosub", //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$
                 "-noconsolecontrols", "-vo", "null", "-ao", "null", "-frames", "0", "-identify", in.getPath() })); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$ //$NON-NLS-5$ //$NON-NLS-6$ //$NON-NLS-7$ //$NON-NLS-8$
 
-        File subTmp = new File(tmp, prefix + Thread.currentThread().getId() + "_" + System.currentTimeMillis()); //$NON-NLS-1$
+        File subTmp = new File(tmp, prefix + Thread.currentThread().threadId() + "_" + System.currentTimeMillis());
         subTmp.mkdir();
         subTmp.deleteOnExit();
 
@@ -151,7 +191,7 @@ public class VideoThumbsMaker {
                         System.err.println("Using temp file = " + subTmpFile); //$NON-NLS-1$
                     }
                     try {
-                        Files.copy(inOrg.toPath(), subTmpFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                        IOUtil.copyFileToPath(inOrg.toPath(), subTmpFile.toPath());
                         in = subTmpFile;
                         cmds.set(cmds.size() - 1, in.getPath());
                         step--;
@@ -755,9 +795,13 @@ public class VideoThumbsMaker {
         StringBuilder sb = new StringBuilder();
         int exitCode = -1000;
         boolean isTimeout = false;
+        String error = null;
         Process process = null;
         try {
             final ProcessBuilder pb = new ProcessBuilder(cmds);
+            if (mplayerHome != null && cmds[0].equals(mplayer)) {
+                pb.environment().put(VideoThumbTask.MPLAYER_HOME_VAR, mplayerHome);
+            }
             if (lineConsumer == null) {
                 pb.redirectErrorStream(true);
             } else {
@@ -781,9 +825,10 @@ public class VideoThumbsMaker {
                 outputGobbler.join();
             }
             exitCode = process.exitValue();
-            return new ExecResult(exitCode, sb.toString(), isTimeout);
+            return new ExecResult(exitCode, sb.toString(), isTimeout, null);
 
         } catch (Exception e) {
+            error = e.toString();
             if (verbose) {
                 System.err.print("Error running program '"); //$NON-NLS-1$
                 e.printStackTrace();
@@ -800,7 +845,7 @@ public class VideoThumbsMaker {
             if (process != null && process.isAlive())
                 process.destroyForcibly();
         }
-        return new ExecResult(exitCode, null, isTimeout);
+        return new ExecResult(exitCode, null, isTimeout, error);
     }
 
     private String getExtensao(String nome) {
@@ -832,6 +877,15 @@ public class VideoThumbsMaker {
 
     public String getMPlayer() {
         return mplayer;
+    }
+
+    /**
+     * @param mplayerHome
+     *            the configuration folder to pass to MPlayer, or null to let it use
+     *            its default one.
+     */
+    public void setMPlayerHome(String mplayerHome) {
+        this.mplayerHome = mplayerHome;
     }
 
     public void setNumFramesEquation(String numFramesEquation) {
@@ -888,7 +942,7 @@ public class VideoThumbsMaker {
         public void run() {
             BufferedReader br = null;
             try {
-                br = new BufferedReader(new InputStreamReader(is), 4096);
+                br = new BufferedReader(new InputStreamReader(is, CharsetUtil.NATIVE), 4096);
                 String line = null;
                 while ((line = br.readLine()) != null) {
                     if (lineConsumer != null) {
@@ -1026,11 +1080,14 @@ public class VideoThumbsMaker {
         final int exitCode;
         final String output;
         boolean timeout;
+        // Exception thrown when running the process, if any
+        final String error;
 
-        public ExecResult(int exitCode, String output, boolean timeout) {
+        public ExecResult(int exitCode, String output, boolean timeout, String error) {
             this.exitCode = exitCode;
             this.output = output;
             this.timeout = timeout;
+            this.error = error;
         }
     }
 }

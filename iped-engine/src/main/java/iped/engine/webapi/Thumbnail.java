@@ -17,6 +17,8 @@ import org.sleuthkit.datamodel.TskCoreException;
 
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiOperation;
+import io.swagger.annotations.ApiResponse;
+import io.swagger.annotations.ApiResponses;
 import iped.data.IIPEDSource;
 import iped.data.IItem;
 
@@ -25,13 +27,14 @@ import iped.data.IItem;
 public class Thumbnail {
 
     @ApiOperation(value = "Get document's thumbnail")
+    @ApiResponses({ @ApiResponse(code = 404, message = "source or document not found") })
     @GET
     @Produces("image/jpg")
     public StreamingOutput content(@PathParam("sourceID") String sourceID, @PathParam("id") int id)
             throws TskCoreException, IOException, URISyntaxException {
 
         IIPEDSource source = Sources.getSource(sourceID);
-        IItem item = source.getItemByID(id);
+        IItem item = Sources.getItem(source, id);
         final byte[] thumb = item.getThumb() != null ? item.getThumb() : new byte[0];
         return new StreamingOutput() {
             @Override

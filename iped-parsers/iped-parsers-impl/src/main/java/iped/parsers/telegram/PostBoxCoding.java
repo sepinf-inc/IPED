@@ -30,10 +30,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.LongFunction;
 
 import org.apache.commons.codec.binary.Hex;
+import org.apache.commons.codec.digest.MurmurHash3;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 import dpf.ap.gpinf.interfacetelegram.PhotoData;
 
@@ -62,9 +67,39 @@ public class PostBoxCoding {
 
     private static final int minTimestamp = 631152000;
 
+    // Objects are identified by the hash of their class name in Telegram source code.
+    // Reference:
+    // https://github.com/TelegramMessenger/Telegram-iOS/blob/master/submodules/MurMurHash32/Sources/MurMurHash32.m
+    private static final int typeHashSeed = -137723950;
+
+    private static final int editedMessageAttributeHash = typeHash("EditedMessageAttribute");
+    private static final int replyMessageAttributeHash = typeHash("ReplyMessageAttribute");
+    private static final int quotedReplyMessageAttributeHash = typeHash("QuotedReplyMessageAttribute");
+    private static final int reactionsMessageAttributeHash = typeHash("ReactionsMessageAttribute");
+
+    // StoreMessageFlags of Message.swift
+    private static final int FLAG_UNSENT = 1;
+    private static final int FLAG_FAILED = 2;
+    private static final int FLAG_SENDING = 32;
+
+    private static final ObjectMapper jsonMapper = new ObjectMapper();
+
     private byte[] data;
 
     private int offset;
+
+    private LongFunction<Contact> contacts = Contact::new;
+
+    private Contact account;
+
+    // Values of the last message read
+    private Long messageRef;
+    private Long replyRef;
+    private long replyPeerId;
+    private int namespace;
+    private int messageId;
+    private int timestamp;
+    private int flags;
 
     private static final byte header[] = Base64.getDecoder().decode(
             "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDACgcHiMeGSgjISMtKygwPGRBPDc3PHtYXUlkkYCZlo+AjIqgtObDoKrarYqMyP/L2u71////m8H////6/+b9//j/2wBDASstLTw1PHZBQXb4pYyl+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj/wAARCAAAAAADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwA=");
@@ -82,6 +117,102 @@ public class PostBoxCoding {
 
     public void setData(byte[] data) {
         this.data = data;
+    }
+
+    /** Sets how the contacts referenced by the messages (forwards and reactions) are obtained from their ids. */
+    public void setContacts(LongFunction<Contact> contacts) {
+        this.contacts = contacts;
+    }
+
+    /** Sets the owner of the account, used in the reactions of the user that have no author stored. */
+    public void setAccount(Contact account) {
+        this.account = account;
+    }
+
+    /**
+     * Reference of the last message read inside its chat, or null if the key has no message id. It has the same
+     * format of {@link #getReplyRef()}.
+     */
+    public Long getMessageRef() {
+        return messageRef;
+    }
+
+    /** Reference of the message replied by the last message read, or null if it is not a reply to a known message. */
+    public Long getReplyRef() {
+        return replyRef;
+    }
+
+    /** Chat of the message replied by the last message read, or 0 if unknown. */
+    public long getReplyPeerId() {
+        return replyPeerId;
+    }
+
+    /** True if the last message read was not sent: it is waiting to be sent, being sent or failed. */
+    public boolean isUnsent() {
+        return (flags & (FLAG_UNSENT | FLAG_FAILED | FLAG_SENDING)) != 0;
+    }
+
+    /** True if the last message read is before or at the last message read by the other side of the chat. */
+    public Boolean isRead(ReadState state) {
+        return state == null || messageRef == null ? null : state.isRead(namespace, messageId, timestamp);
+    }
+
+    private static long toRef(int namespace, int id) {
+        // Same value written in the "i" field of ReplyMessageAttribute
+        return (namespace & 0xFFFFFFFFL) | ((long) id << 32);
+    }
+
+    /**
+     * Read state of a chat, from MessageHistoryReadStateTable.swift. Cloud messages are compared by id and messages of
+     * secret chats by date.
+     */
+    public static class ReadState {
+        private final Map<Integer, Integer> maxOutgoingReadIds = new HashMap<>();
+        private int maxOutgoingReadTimestamp = -1;
+
+        Boolean isRead(int namespace, int id, int timestamp) {
+            Integer maxId = maxOutgoingReadIds.get(namespace);
+            if (maxId != null) {
+                return id <= maxId;
+            }
+            if (maxOutgoingReadTimestamp >= 0) {
+                return timestamp <= maxOutgoingReadTimestamp;
+            }
+            return null;
+        }
+    }
+
+    /** Reads a value of the read state table. Returns null if it is truncated. */
+    public ReadState readReadState() {
+        ReadState state = new ReadState();
+        int count = readInt32();
+        for (int i = 0; i < count; i++) {
+            if (offset + 5 > data.length) {
+                return null;
+            }
+            int namespaceId = readInt32();
+            byte kind = readNextByte();
+            if (kind == 0) {
+                if (offset + 20 > data.length) {
+                    return null;
+                }
+                // max incoming read id
+                offset += 4;
+                state.maxOutgoingReadIds.put(namespaceId, readInt32());
+                // max known id, count and flags
+                offset += 12;
+            } else {
+                if (offset + 48 > data.length) {
+                    return null;
+                }
+                // max incoming read index: timestamp, peer id, namespace and id
+                offset += 20;
+                state.maxOutgoingReadTimestamp = Math.max(state.maxOutgoingReadTimestamp, readInt32());
+                // rest of the max outgoing read index, count and flags
+                offset += 24;
+            }
+        }
+        return state;
     }
 
     private int readInt32() {
@@ -149,16 +280,34 @@ public class PostBoxCoding {
         return str;
     }
 
+    static int typeHash(String typeName) {
+        byte[] bytes = typeName.getBytes(StandardCharsets.UTF_8);
+        return MurmurHash3.hash32x86(bytes, 0, bytes.length, typeHashSeed);
+    }
+
     private static boolean testbit(int data, int bit) {
         return (data & (1 << bit)) != 0;
     }
 
+    /**
+     * Converts an iOS Postbox peer id to the Telegram user id. The peer id keeps
+     * the 32 low bits of the user id in bits 0-31, the namespace in bits 32-34 and
+     * the high part of the user id from bit 35 on.
+     */
+    public static long peerIdToUserId(long peerId) {
+        long lowBits = peerId & 0xFFFFFFFFL;
+        long highBits = (peerId >>> 35) & 0xFFFFFFFFL;
+        return (highBits << 32) | lowBits;
+    }
+
     @SuppressWarnings("unused")
-    private void readForwardInfo(byte forwardInfoFlags) {
+    private void readForwardInfo(byte forwardInfoFlags, Message m) {
         long forwardAuthorId = readInt64();
         int forwardDate = readInt32();
+        long sourceId = 0;
+        String authorSignature = null;
         if (testbit(forwardInfoFlags, 1)) {
-            long sourceID = readInt64();
+            sourceId = readInt64();
         }
 
         if (testbit(forwardInfoFlags, 2)) {
@@ -168,7 +317,7 @@ public class PostBoxCoding {
         }
 
         if (testbit(forwardInfoFlags, 3)) {
-            String authorSignature = readString();
+            authorSignature = readString();
         }
 
         if (testbit(forwardInfoFlags, 4)) {
@@ -177,6 +326,17 @@ public class PostBoxCoding {
 
         if (testbit(forwardInfoFlags, 5)) {
             int flags = readInt32();
+        }
+
+        m.setForwarded(true);
+        // The author is not stored when it hides its account: only the name (signature) is known
+        long fromId = forwardAuthorId != 0 ? forwardAuthorId : sourceId;
+        if (fromId != 0) {
+            m.setForwardedFrom(contacts.apply(fromId));
+        }
+        m.setForwardedFromName(authorSignature);
+        if (forwardDate > 0) {
+            m.setForwardedDate(Date.from(Instant.ofEpochSecond(forwardDate)));
         }
     }
 
@@ -302,6 +462,152 @@ public class PostBoxCoding {
                 m.setThumb(thumb);
             }
         }
+    }
+
+    private void readAttributes(Message m, List<byte[]> attrs) {
+        // References:
+        // https://github.com/TelegramMessenger/Telegram-iOS/blob/master/submodules/TelegramCore/Sources/SyncCore/SyncCore_EditedMessageAttribute.swift
+        // https://github.com/TelegramMessenger/Telegram-iOS/blob/master/submodules/TelegramCore/Sources/SyncCore/SyncCore_ReplyMessageAttribute.swift
+        // https://github.com/TelegramMessenger/Telegram-iOS/blob/master/submodules/TelegramCore/Sources/SyncCore/SyncCore_ReactionsMessageAttribute.swift
+        for (byte[] b : attrs) {
+            // Each attribute is a root object: key "_", object type and the type hash
+            if (b.length < 11 || b[0] != 1 || b[1] != '_' || b[2] != tObject) {
+                continue;
+            }
+            PostBoxCoding coding = new PostBoxCoding(b);
+            coding.offset = 3;
+            int hash = coding.readInt32();
+            if (hash != editedMessageAttributeHash && hash != replyMessageAttributeHash && hash != quotedReplyMessageAttributeHash
+                    && hash != reactionsMessageAttributeHash) {
+                continue;
+            }
+            coding.offset = 0;
+            PostBoxObject attr = coding.readPostBoxObject(true).getPostBoxObject("_");
+            if (attr == null) {
+                continue;
+            }
+            if (hash == editedMessageAttributeHash) {
+                // Hidden edits are changes not made by the user (e.g. reactions)
+                boolean hidden = attr.getInteger("h") != 0;
+                int date = attr.getInteger("d");
+                if (!hidden && date > 0) {
+                    m.setEditDate(Date.from(Instant.ofEpochSecond(date)));
+                }
+            } else if (hash == replyMessageAttributeHash) {
+                m.setReply(true);
+                if (attr.has("i")) {
+                    replyRef = attr.getLong("i");
+                    replyPeerId = attr.getLong("p");
+                }
+                String quote = readQuoteText(attr);
+                if (attr.getBoolean("iq", quote != null)) {
+                    m.setQuoteText(quote);
+                }
+            } else if (hash == quotedReplyMessageAttributeHash) {
+                // Reply to a message of another chat: only the quoted text is stored
+                m.setReply(true);
+                m.setQuoteText(readQuoteText(attr));
+            } else {
+                readReactions(m, attr);
+            }
+        }
+    }
+
+    /** The quote is stored as the JSON of EngineMessageReplyQuote. */
+    private static String readQuoteText(PostBoxObject attr) {
+        byte[] quote = attr.getBytes("qu");
+        if (quote != null && quote.length > 0) {
+            try {
+                JsonNode text = jsonMapper.readTree(quote).get("t");
+                if (text != null && text.isTextual() && !text.asText().isEmpty()) {
+                    return text.asText();
+                }
+            } catch (Exception e) {
+                logger.warn("Invalid quote of Telegram reply: {}", e.toString());
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Each reaction has its total count, and only the most recent authors are stored: the reactions without a known
+     * author are added as a single entry with the remaining count.
+     */
+    private void readReactions(Message m, PostBoxObject attr) {
+        Map<String, Integer> known = new HashMap<>();
+        Set<String> mine = new HashSet<>();
+        PostBoxObject[] recentPeers = attr.getPostBoxObjectArray("rp");
+        if (recentPeers != null) {
+            for (PostBoxObject peer : recentPeers) {
+                long peerId = peer.getLong("p");
+                if (peerId == 0) {
+                    continue;
+                }
+                int ts = peer.getInteger("ts");
+                Date date = ts > 0 ? Date.from(Instant.ofEpochSecond(ts)) : null;
+                m.addReaction(new Reaction(peer.getString("v"), customEmojiId(peer), isStars(peer), 1, contacts.apply(peerId), date));
+                String key = reactionKey(peer);
+                known.merge(key, 1, Integer::sum);
+                if (peer.getInteger("my") != 0) {
+                    mine.add(key);
+                }
+            }
+        }
+
+        // Authors of paid reactions, with the number of stars of each one
+        int knownStars = 0;
+        PostBoxObject[] topPeers = attr.getPostBoxObjectArray("tp");
+        if (topPeers != null) {
+            for (PostBoxObject peer : topPeers) {
+                int count = peer.getInteger("c");
+                if (count <= 0) {
+                    continue;
+                }
+                long peerId = peer.getLong("p");
+                Contact from = null;
+                if (peerId != 0) {
+                    from = contacts.apply(peerId);
+                } else if (peer.getBoolean("m", false)) {
+                    from = account;
+                }
+                m.addReaction(new Reaction(null, 0, true, count, from, null));
+                knownStars += count;
+            }
+        }
+
+        PostBoxObject[] reactions = attr.getPostBoxObjectArray("r");
+        if (reactions != null) {
+            for (PostBoxObject reaction : reactions) {
+                String key = reactionKey(reaction);
+                boolean stars = isStars(reaction);
+                int remaining = reaction.getInteger("c") - (stars ? knownStars : known.getOrDefault(key, 0));
+                boolean chosen = reaction.has("cord") || reaction.getInteger("s") != 0;
+                if (chosen && !stars && remaining > 0 && account != null && !mine.contains(key)) {
+                    m.addReaction(new Reaction(reaction.getString("v"), customEmojiId(reaction), false, 1, account, null));
+                    remaining--;
+                }
+                if (remaining > 0) {
+                    m.addReaction(new Reaction(reaction.getString("v"), customEmojiId(reaction), stars, remaining, null, null));
+                }
+            }
+        }
+    }
+
+    // A reaction is a Unicode emoji ("v"), a paid reaction ("star") or a custom emoji ("cfid")
+    private static boolean isStars(PostBoxObject reaction) {
+        return reaction.getString("v") == null && reaction.has("star");
+    }
+
+    private static long customEmojiId(PostBoxObject reaction) {
+        return reaction.getString("v") == null && !reaction.has("star") ? reaction.getLong("cfid") : 0;
+    }
+
+    private static String reactionKey(PostBoxObject reaction) {
+        String emoji = reaction.getString("v");
+        if (emoji != null) {
+            return emoji;
+        }
+        return isStars(reaction) ? "star" : "cfid:" + reaction.getLong("cfid");
     }
 
     private void readMedia(Message m) {
@@ -486,6 +792,11 @@ public class PostBoxCoding {
             return;
         }
         this.data = data;
+        this.offset = 0;
+        this.messageRef = null;
+        this.replyRef = null;
+        this.replyPeerId = 0;
+        this.flags = 0;
 
         PostBoxCoding pk = new PostBoxCoding(key);
         long peerKey = pk.readInt64(false);
@@ -493,7 +804,16 @@ public class PostBoxCoding {
         int timestampKey = pk.readInt32(false);
 
         if (timestampKey < minTimestamp && namespaceKey > minTimestamp) {
+            int aux = timestampKey;
             timestampKey = namespaceKey;
+            namespaceKey = aux;
+        }
+
+        if (key.length >= 20) {
+            this.namespace = namespaceKey;
+            this.messageId = pk.readInt32(false);
+            this.timestamp = timestampKey;
+            this.messageRef = toRef(namespace, messageId);
         }
 
         byte type = readNextByte();
@@ -525,12 +845,13 @@ public class PostBoxCoding {
             }
 
             int flags = readInt32();
+            this.flags = flags;
 
             int tags = readInt32();
 
             byte forwardInfoFlags = readNextByte();
             if (forwardInfoFlags != 0) {
-                readForwardInfo(forwardInfoFlags);
+                readForwardInfo(forwardInfoFlags, m);
             }
             byte hasAuthor = readNextByte();
             if (hasAuthor == 1) {
@@ -542,6 +863,7 @@ public class PostBoxCoding {
             m.setData(txt);
 
             List<byte[]> attrs = readArray();
+            readAttributes(m, attrs);
             List<byte[]> embeddedMedia = readArray();
             List<byte[]> referenceMedia = readArray(12);
 

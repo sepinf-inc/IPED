@@ -53,13 +53,13 @@ import org.apache.james.mime4j.stream.Field;
 import org.apache.james.mime4j.stream.MimeConfig;
 import org.apache.james.mime4j.util.CharsetUtil;
 import org.apache.poi.util.ReplacingInputStream;
-import org.apache.tika.Tika;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Message;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.parser.ParseContext;
 
+import iped.content.TikaManager;
 import iped.data.IItem;
 import iped.data.IItemReader;
 import iped.io.IStreamSource;
@@ -71,9 +71,11 @@ import iped.utils.FileContentSource;
 import iped.utils.IOUtil;
 import iped.utils.SimpleHTMLEncoder;
 import iped.utils.StringUtil;
+import iped.utils.UiUtil;
 import iped.viewers.api.AttachmentSearcher;
 import iped.viewers.localization.Messages;
 import iped.viewers.util.LuceneSimpleHTMLEncoder;
+import iped.viewers.util.WebViewContentLoader;
 
 public class EmailViewer extends HtmlLinkViewer {
 
@@ -100,6 +102,7 @@ public class EmailViewer extends HtmlLinkViewer {
         super(attachSearcher);
         this.fileHandler = new AttachmentOpen();
         this.enableJavascript = true;
+        this.textDecorator = ArabicMailBody::decorate;
     }
 
     @Override
@@ -248,23 +251,22 @@ public class EmailViewer extends HtmlLinkViewer {
             writer.write("<head>"); //$NON-NLS-1$
             writer.write("<meta http-equiv=\"content-type\" content=\"text/html; charset=" + charsetUTF8 + "\" />");
             writer.write("</head>"); //$NON-NLS-1$
-            writer.write(
-                    "<body style=\"background-color:white;text-align:left;font-family:arial;color:black;font-size:14px;margin:0px;\">"); //$NON-NLS-1$
-            writer.write("<div class=\"ipedtheme\">");
+            writer.write(ArabicMailBody.startTag());
+            writer.write(UiUtil.isRightToLeft() ? "<div class=\"ipedtheme\" dir=\"rtl\" style=\"text-align:right\">" : "<div class=\"ipedtheme\">");
             
             String[][] names = {
                     { ExtraProperties.MESSAGE_SUBJECT, Messages.getString("EmailViewer.Subject") }, //$NON-NLS-1$
-                    { Message.MESSAGE_FROM, Messages.getString("EmailViewer.From") }, //$NON-NLS-1$
-                    { Message.MESSAGE_TO, Messages.getString("EmailViewer.To") }, //$NON-NLS-1$
-                    { Message.MESSAGE_CC, Messages.getString("EmailViewer.Cc") }, //$NON-NLS-1$
-                    { Message.MESSAGE_BCC, Messages.getString("EmailViewer.Bcc") }, //$NON-NLS-1$
+                    { Message.MESSAGE_FROM.getName(), Messages.getString("EmailViewer.From") },
+                    { Message.MESSAGE_TO.getName(), Messages.getString("EmailViewer.To") },
+                    { Message.MESSAGE_CC.getName(), Messages.getString("EmailViewer.Cc") },
+                    { Message.MESSAGE_BCC.getName(), Messages.getString("EmailViewer.Bcc") },
                     { TikaCoreProperties.CREATED.getName(), Messages.getString("EmailViewer.Date") } }; //$NON-NLS-1$
 
             String text;
             for (String[] name : names) {
 
                 if (metadata.getValues(name[0]).length > 0) {
-                    text = "<b style=\"font-weight:bold\">" + name[1] + ": </b>"; //$NON-NLS-1$ //$NON-NLS-2$
+                    text = "<b style=\"font-weight:bold\">" + HtmlLabel.render(name[1]) + ": </b>"; //$NON-NLS-1$ //$NON-NLS-2$
 
                     if (name[0].equals(names[0][0]))// ||
                     // name[0].equals(names[6][0]))
@@ -276,13 +278,14 @@ public class EmailViewer extends HtmlLinkViewer {
                         String[] values = metadata.getValues(name[0]);
                         for (int i = 0; i < values.length; i++) {
                             // values were already decoded when the header fields were parsed
-                            text += LuceneSimpleHTMLEncoder.htmlEncode(values[i]);
+                            text += UiUtil.isRightToLeft() ? HtmlLabel.headerValue(values[i]) : LuceneSimpleHTMLEncoder.htmlEncode(values[i]);
                             if (i < values.length - 1) {
                                 text += ", "; //$NON-NLS-1$
                             }
                         }
                     } else {
-                        text += dateFormat.format((metadata.getDate(TikaCoreProperties.CREATED)));
+                        String date = dateFormat.format(metadata.getDate(TikaCoreProperties.CREATED));
+                        text += HtmlLabel.date(date);
                     }
 
                     if (name[0].equals(names[0][0]))// ||
@@ -309,7 +312,7 @@ public class EmailViewer extends HtmlLinkViewer {
             for (AttachInfo attach : attachments.values()) {
                 if (attach.name != null) {
                     if (!isPartialEmlx || (attach.tmpFile != null && attach.tmpFile.length() > 0)) {
-                        text += "<a href=\"\" onclick=\"app.open(false," + i + ")\">" + SimpleHTMLEncoder.htmlEncode(attach.name) + "</a><br>";
+                        text += "<a href=\"javascript:void(0)\" onclick=\"app.open(false," + i + ")\">" + SimpleHTMLEncoder.htmlEncode(attach.name) + "</a><br>";
                     } else {
                         String query = null;
                         // handle multiple attachments with same name
@@ -332,7 +335,7 @@ public class EmailViewer extends HtmlLinkViewer {
                             }
                         }
                         if (query != null) {
-                            text += "<a href=\"\" onclick=\"app.open(true,'" + SimpleHTMLEncoder.htmlEncode(query) + "')\">" + SimpleHTMLEncoder.htmlEncode(attach.name) + "</a><br>";
+                            text += "<a href=\"javascript:void(0)\" onclick=\"app.open(true,'" + SimpleHTMLEncoder.htmlEncode(query) + "')\">" + SimpleHTMLEncoder.htmlEncode(attach.name) + "</a><br>";
                         } else {
                             text += SimpleHTMLEncoder.htmlEncode(attach.name) + " <em>" + Messages.getString("EmailViewer.NotFound") + "</em><br>";
                         }
@@ -342,7 +345,7 @@ public class EmailViewer extends HtmlLinkViewer {
                 i++;
             }
             if (count > 0) {
-                text = "<b style=\"font-weight:bold\">" + Messages.getString("EmailViewer.Attachments") + ": (" + count //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+                text = "<b style=\"font-weight:bold\">" + HtmlLabel.render(Messages.getString("EmailViewer.Attachments")) + ": (" + count //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
                         + ")</b><br>" + text; //$NON-NLS-1$
                 writer.write(text);
             }
@@ -365,7 +368,7 @@ public class EmailViewer extends HtmlLinkViewer {
 
             if (isOutlookMacMail) {
                 is = TikaInputStream.get(is);
-                type = new Tika().detect(is);
+                type = TikaManager.getTika().detect(is);
             }
 
             try {
@@ -498,7 +501,8 @@ public class EmailViewer extends HtmlLinkViewer {
                                 tmpFilesList.add(tmpFile);
                                 tmpFile.deleteOnExit();
                             }
-                            String newBody = body.replace(cid, tmpFile.toURI().toString());
+                            String newBody = body.replace(cid,
+                                    WebViewContentLoader.toDataUri(tmpFile, e.getValue().mime));
                             inlined.add(e.getKey());
                             body = newBody;
                         }
@@ -516,8 +520,8 @@ public class EmailViewer extends HtmlLinkViewer {
                             writer.write(attach.name + ":<br>"); //$NON-NLS-1$
                         }
 
-                        writer.write(
-                                "<img src=\"" + attach.tmpFile.toURI().toString() + "\" style=\"max-width:100%;\">"); //$NON-NLS-1$ //$NON-NLS-2$
+                        writer.write("<img src=\"" + WebViewContentLoader.toDataUri(attach.tmpFile, attach.mime)
+                                + "\" style=\"max-width:100%;\">");
 
                     } else if (attach.mime.equalsIgnoreCase("text/plain") //$NON-NLS-1$
                             || attach.mime.equalsIgnoreCase("text/html")) { //$NON-NLS-1$
@@ -585,13 +589,13 @@ public class EmailViewer extends HtmlLinkViewer {
                     metadata.add(ExtraProperties.MESSAGE_SUBJECT, subject);
 
                 } else if (fieldname.equalsIgnoreCase("To")) { //$NON-NLS-1$
-                    processAddressList(parsedField, "To:", Message.MESSAGE_TO); //$NON-NLS-1$
+                    processAddressList(parsedField, "To:", Message.MESSAGE_TO.getName());
 
                 } else if (fieldname.equalsIgnoreCase("CC")) { //$NON-NLS-1$
-                    processAddressList(parsedField, "Cc:", Message.MESSAGE_CC); //$NON-NLS-1$
+                    processAddressList(parsedField, "Cc:", Message.MESSAGE_CC.getName());
 
                 } else if (fieldname.equalsIgnoreCase("BCC")) { //$NON-NLS-1$
-                    processAddressList(parsedField, "Bcc:", Message.MESSAGE_BCC); //$NON-NLS-1$
+                    processAddressList(parsedField, "Bcc:", Message.MESSAGE_BCC.getName());
 
                 } else if (fieldname.equalsIgnoreCase("Date")) { //$NON-NLS-1$
                     DateTimeField dateField = (DateTimeField) parsedField;

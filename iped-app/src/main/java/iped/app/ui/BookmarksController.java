@@ -37,6 +37,7 @@ import iped.engine.data.BookmarksImporter.UnsupportedStateFileException;
 import iped.utils.DateUtil;
 import iped.utils.IOUtil;
 import iped.utils.LocalizedFormat;
+import iped.utils.UiUtil;
 import iped.viewers.bookmarks.IBookmarksController;
 import iped.viewers.util.ProgressDialog;
 
@@ -57,7 +58,7 @@ public class BookmarksController implements IBookmarksController {
 
     private static void setupFileChooser() {
         if (fileChooser == null) {
-            fileChooser = new JFileChooser();
+            fileChooser = new AppFileChooser();
             fileChooser.setCurrentDirectory(App.get().appCase.getCaseDir());
             fileChooser.setFileFilter(new SearchStateFilter());
             fileChooser.setFileSelectionMode(JFileChooser.FILES_ONLY);
@@ -125,9 +126,11 @@ public class BookmarksController implements IBookmarksController {
         SwingUtilities.invokeLater(new Runnable() {
             @Override
             public void run() {
-                App.get().checkBox.setText(LocalizedFormat.format(App.get().appCase.getMultiBookmarks().getTotalChecked()) + " / " //$NON-NLS-1$
-                        + LocalizedFormat.format(App.get().appCase.getTotalItems()));
-                App.get().checkBox.setSelected(App.get().appCase.getMultiBookmarks().getTotalChecked() > 0);
+                int checked = App.get().appCase.getMultiBookmarks().getTotalChecked();
+                String counts = LocalizedFormat.format(checked) + " / " + LocalizedFormat.format(App.get().appCase.getTotalItems()); //$NON-NLS-1$
+                // Embed the pair in RTL so the checked count is on the right without reversing digits.
+                App.get().checkBox.setText(UiUtil.isRightToLeft() ? "\u202b" + counts + "\u202c" : counts);
+                App.get().checkBox.setSelected(checked > 0);
                 App.get().bookmarksListener.updateModelAndSelection();
                 App.get().repaintAllTableViews();
                 BookmarksManager.updateCounters();

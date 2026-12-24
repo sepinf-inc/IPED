@@ -33,11 +33,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.tuple.Pair;
-import org.apache.tika.config.Field;
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
-import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
+import org.apache.tika.extractor.EmbeddedDocumentUtil;
 import org.apache.tika.io.TemporaryResources;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
@@ -55,6 +56,8 @@ import iped.parsers.sqlite.SQLite3DBParser;
 import iped.parsers.sqlite.SQLite3Parser;
 import iped.parsers.standard.StandardParser;
 import iped.parsers.threema.Message.MessageType;
+import iped.parsers.util.ConversationConstants;
+import iped.parsers.util.EmbeddedDocuments;
 import iped.parsers.util.ItemInfo;
 import iped.properties.BasicProps;
 import iped.properties.ExtraProperties;
@@ -67,6 +70,7 @@ import iped.utils.SimpleHTMLEncoder;
  *
  * @author André Rodrigues Costa <andre.arc@pf.gov.br>
  */
+@TikaComponent(name = "iped-threema-parser", spi = false)
 public class ThreemaParser extends SQLite3DBParser {
 
     private static final Logger logger = LoggerFactory.getLogger(ThreemaParser.class);
@@ -108,24 +112,21 @@ public class ThreemaParser extends SQLite3DBParser {
         return SUPPORTED_TYPES;
     }
 
-    @Field
     public void setExtractMessages(boolean extractMessages) {
         this.extractMessages = extractMessages;
     }
 
-    @Field
     public void setExtractMediasAsFiles(boolean extractMediasAsFiles) {
         this.extractMediasAsFiles = extractMediasAsFiles;
     }
 
     // TODO not implemented yet
-    @Field
     public void setRecoverDeletedRecords(boolean recoverDeletedRecords) {
         this.recoverDeletedRecords = recoverDeletedRecords;
     }
 
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context) throws IOException, SAXException, TikaException {
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context) throws IOException, SAXException, TikaException {
 
         try (TemporaryResources tmp = new TemporaryResources()) {
             String mimetype = metadata.get(StandardParser.INDEXER_CONTENT_TYPE);
@@ -145,10 +146,10 @@ public class ThreemaParser extends SQLite3DBParser {
 
     private List<Chat> extractChatList(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context, ExtractorFactory extractorIOSFactory, TemporaryResources tmp) throws IOException, SAXException, TikaException {
 
-        EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class, new ParsingEmbeddedDocumentExtractor(context));
+        EmbeddedDocumentExtractor extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
         IItemSearcher searcher = context.get(IItemSearcher.class);
 
-        if (extractor.shouldParseEmbedded(metadata)) {
+        if (extractor.shouldParseEmbedded(metadata, context)) {
             TikaInputStream tis = null;
             try {
                 String filePath = null;
@@ -159,7 +160,7 @@ public class ThreemaParser extends SQLite3DBParser {
                     filePath = itemInfo.getPath();
                 }
 
-                tis = TikaInputStream.get(stream, tmp);
+                tis = TikaInputStream.get(stream, tmp, null);
                 File tempDbFile = tis.getFile();
                 ThreemaAccount account = getUserAccount(searcher);
 
@@ -183,7 +184,7 @@ public class ThreemaParser extends SQLite3DBParser {
 
     private void extractMediaFilesFromDatabase(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context, ExtractorFactory extractorIOSFactory, TemporaryResources tmp)
             throws IOException, SAXException, TikaException {
-        EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class, new ParsingEmbeddedDocumentExtractor(context));
+        EmbeddedDocumentExtractor extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
         List<Chat> chatList = extractChatList(stream, handler, metadata, context, new ExtractorIOSFactory(), tmp);
         for (Chat c : chatList) {
             // First search for hashes
@@ -211,7 +212,7 @@ public class ThreemaParser extends SQLite3DBParser {
                         embedFileData.set(ExtraProperties.DECODED_DATA, Boolean.TRUE.toString());
                         embedFileData.set(TikaCoreProperties.TITLE, name);
 
-                        extractor.parseEmbedded(is, handler, embedFileData, false);
+                        EmbeddedDocuments.parseEmbedded(extractor, is, handler, embedFileData, context, false);
 
                     } catch (Exception e) {
                         logger.warn("Error trying to parse Threema Database embedded files", e);
@@ -223,12 +224,12 @@ public class ThreemaParser extends SQLite3DBParser {
 
     private void parseThreemaMessages(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context, ExtractorFactory extractorIOSFactory, TemporaryResources tmp) throws TikaException {
         IItemSearcher searcher = context.get(IItemSearcher.class);
-        EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class, new ParsingEmbeddedDocumentExtractor(context));
-        if (extractor.shouldParseEmbedded(metadata)) {
+        EmbeddedDocumentExtractor extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
+        if (extractor.shouldParseEmbedded(metadata, context)) {
             try {
                 ThreemaAccount account = getUserAccount(searcher);
                 List<Chat> chatList = extractChatList(stream, handler, metadata, context, new ExtractorIOSFactory(), tmp);
-                createReport(chatList, searcher, handler, extractor, account);
+                createReport(chatList, searcher, handler, extractor, account, context);
 
             } catch (Exception e) {
                 if (e instanceof TikaException)
@@ -240,7 +241,7 @@ public class ThreemaParser extends SQLite3DBParser {
         }
     }
 
-    private void createReport(List<Chat> chatList, IItemSearcher searcher, ContentHandler handler, EmbeddedDocumentExtractor extractor, ThreemaAccount account) throws Exception {
+    private void createReport(List<Chat> chatList, IItemSearcher searcher, ContentHandler handler, EmbeddedDocumentExtractor extractor, ThreemaAccount account, ParseContext context) throws Exception {
         int chatVirtualId = 0;
         for (Chat c : chatList) {
             searchMediaFilesForMessagesInBatches(c.getMessages(), searcher);
@@ -277,27 +278,37 @@ public class ThreemaParser extends SQLite3DBParser {
                 if (extractMessages && !msgSubset.isEmpty()) {
                     chatMetadata.set(BasicProps.HASCHILD, Boolean.TRUE.toString());
                 }
-                if (account != null) {
-                    String local = account.getFullId();
-                    chatMetadata.add(ExtraProperties.PARTICIPANTS, local);
-                }
-                if (c.isGroupChat()) {
-                    for (ThreemaContact member : c.getParticipants()) {
-                        chatMetadata.add(ExtraProperties.PARTICIPANTS, member.getFullId());
-                    }
-                    chatMetadata.add(ExtraProperties.GROUP_ID, "Conversation_" + c.getId());
-                } else {
-                    if (c.getContact() != null) {
-                        chatMetadata.add(ExtraProperties.PARTICIPANTS, c.getContact().getFullId());
-                    }
+
+                // Conversation:Account
+                if (account != null && !account.isUnknown()) {
+                    addPartyFields(chatMetadata, ExtraProperties.CONVERSATION_ACCOUNT, account);
+                    addPartyFields(chatMetadata, ExtraProperties.CONVERSATION_PARTICIPANTS, account);
                 }
 
+                // Conversation:{Participants, Type}
+                if (c.isGroupChat()) {
+                    for (ThreemaContact member : c.getParticipants()) {
+                        addPartyFields(chatMetadata, ExtraProperties.CONVERSATION_PARTICIPANTS, member);
+                    }
+                    chatMetadata.set(ExtraProperties.CONVERSATION_TYPE, ConversationConstants.TYPE_GROUP);
+                } else {
+                    if (c.getContact() != null) {
+                        addPartyFields(chatMetadata, ExtraProperties.CONVERSATION_PARTICIPANTS, c.getContact());
+                    }
+                    chatMetadata.set(ExtraProperties.CONVERSATION_TYPE, ConversationConstants.TYPE_ONEONONE);
+                }
+
+                // Conversation:{ID, Name, MessagesCount}
+                chatMetadata.set(ExtraProperties.CONVERSATION_ID, Long.toString(c.getId()));
+                chatMetadata.set(ExtraProperties.CONVERSATION_NAME, c.getTitle());
+                chatMetadata.set(ExtraProperties.CONVERSATION_MESSAGES_COUNT, c.getMessages().size());
+
                 ByteArrayInputStream chatStream = new ByteArrayInputStream(bytes);
-                extractor.parseEmbedded(chatStream, handler, chatMetadata, false);
+                EmbeddedDocuments.parseEmbedded(extractor, chatStream, handler, chatMetadata, context, false);
                 bytes = nextBytes;
 
                 if (extractMessages) {
-                    extractMessages(chatName, c, msgSubset, account, chatVirtualId++, handler, extractor);
+                    extractMessages(chatName, c, msgSubset, account, chatVirtualId++, handler, extractor, context);
                 }
             }
             // clear heavy items references (possibly with thumbs loaded)
@@ -335,11 +346,27 @@ public class ThreemaParser extends SQLite3DBParser {
             to += " " + c.getSubject().strip();
         }
         to += " (id:" + c.getId() + ")";
-        meta.add(org.apache.tika.metadata.Message.MESSAGE_TO, to);
+        meta.add(ExtraProperties.COMMUNICATION_TO, to);
         meta.set(ExtraProperties.IS_GROUP_MESSAGE, "true");
     }
 
-    private void extractMessages(String chatName, Chat c, List<Message> messages, ThreemaAccount account, int parentVirtualId, ContentHandler handler, EmbeddedDocumentExtractor extractor) throws SAXException, IOException {
+    private void addPartyFields(Metadata meta, String field, ThreemaContact contact) {
+        if (contact == null) {
+            return;
+        }
+        String fullId = contact.getFullId();
+        if (StringUtils.isNotBlank(fullId)) {
+            meta.add(field, fullId);
+        }
+        if (contact instanceof ThreemaAccount && ((ThreemaAccount) contact).isUnknown()) {
+            return;
+        }
+        if (StringUtils.isNotBlank(contact.getId())) {
+            meta.add(field + ExtraProperties.CONVERSATION_SUFFIX_ID, contact.getId());
+        }
+    }
+
+    private void extractMessages(String chatName, Chat c, List<Message> messages, ThreemaAccount account, int parentVirtualId, ContentHandler handler, EmbeddedDocumentExtractor extractor, ParseContext context) throws SAXException, IOException {
         int msgCount = 0;
         for (Message m : messages) {
 
@@ -353,22 +380,23 @@ public class ThreemaParser extends SQLite3DBParser {
             meta.set(TikaCoreProperties.CREATED, m.getTimeStamp());
             meta.set(ExtraProperties.DECODED_DATA, Boolean.TRUE.toString());
 
-            String local = account.getFullId();
-            String remote = m.getRemoteResource();
-
             if (m.isFromMe()) {
-                meta.set(org.apache.tika.metadata.Message.MESSAGE_FROM, local);
+                meta.set(ExtraProperties.COMMUNICATION_DIRECTION, ConversationConstants.DIRECTION_OUTGOING);
+                addPartyFields(meta, ExtraProperties.COMMUNICATION_FROM, account);
                 if (c.isGroupChat()) {
                     fillGroupRecipients(meta, c);
                 } else {
-                    meta.add(org.apache.tika.metadata.Message.MESSAGE_TO, remote);
+                    addPartyFields(meta, ExtraProperties.COMMUNICATION_TO, c.getContact());
                 }
             } else {
-                meta.set(org.apache.tika.metadata.Message.MESSAGE_FROM, remote);
+                meta.set(ExtraProperties.COMMUNICATION_DIRECTION, ConversationConstants.DIRECTION_INCOMING);
                 if (c.isGroupChat()) {
+                    // for group messages the sender is stored as a display string in the message
+                    meta.set(ExtraProperties.COMMUNICATION_FROM, m.getRemoteResource());
                     fillGroupRecipients(meta, c);
                 } else {
-                    meta.add(org.apache.tika.metadata.Message.MESSAGE_TO, local);
+                    addPartyFields(meta, ExtraProperties.COMMUNICATION_FROM, c.getContact());
+                    addPartyFields(meta, ExtraProperties.COMMUNICATION_TO, account);
                 }
             }
 
@@ -411,7 +439,7 @@ public class ThreemaParser extends SQLite3DBParser {
                 meta.set(ExtraProperties.MESSAGE_BODY, MESSAGE_TYPE_PREFIX + m.getMessageType().toString());
             }
             meta.set(BasicProps.LENGTH, ""); //$NON-NLS-1$
-            extractor.parseEmbedded(new EmptyInputStream(), handler, meta, false);
+            EmbeddedDocuments.parseEmbedded(extractor, new EmptyInputStream(), handler, meta, context, false);
         }
     }
 

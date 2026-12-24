@@ -26,7 +26,6 @@ import java.util.List;
 import javax.swing.JComponent;
 import javax.swing.JMenu;
 import javax.swing.JMenuItem;
-import javax.swing.JPopupMenu;
 import javax.swing.JRadioButtonMenuItem;
 import javax.swing.KeyStroke;
 
@@ -42,7 +41,7 @@ import iped.parsers.vcard.VCardParser;
 import iped.properties.ExtraProperties;
 import iped.properties.MediaTypes;
 
-public class MenuClass extends JPopupMenu {
+public class MenuClass extends AppPopupMenu {
 
     private static final long serialVersionUID = 1L;
 

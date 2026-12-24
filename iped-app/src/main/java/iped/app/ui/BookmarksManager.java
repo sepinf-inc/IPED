@@ -88,6 +88,7 @@ import iped.engine.search.MultiSearchResult;
 import iped.engine.task.index.IndexItem;
 import iped.properties.BasicProps;
 import iped.utils.LocalizedFormat;
+import iped.utils.UiUtil;
 import iped.viewers.util.ProgressDialog;
 
 public class BookmarksManager implements ActionListener, ListSelectionListener, KeyListener {
@@ -127,6 +128,7 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
     }
 
     public static void setVisible() {
+        UiUtil.applyOrientation(instance.dialog);
         instance.dialog.setVisible(true);
         instance.list.clearSelection();
         instance.newBookmark.setText("");

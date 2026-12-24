@@ -129,6 +129,7 @@ import org.json.JSONObject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import fqlite.base.RecordSource;
 import fqlite.base.SqliteRow;
 import iped.parsers.sqlite.SQLite3DBParser;
 import iped.parsers.sqlite.SQLiteRecordValidator;
@@ -150,6 +151,9 @@ public abstract class ExtractorAndroidNew extends Extractor {
     // accepted range for timestamps of recovered deleted records (2009-01-01 to 2047-12-31)
     private static final long MIN_VALID_TIMESTAMP = 1230768000000L;
     private static final long MAX_VALID_TIMESTAMP = 2461449600000L;
+
+    // key each edited message had before its first edit, by message id
+    private final Map<Long, String> editOriginalKeys = new HashMap<>();
 
     public ExtractorAndroidNew(String itemPath, File databaseFile, WAContactsDirectory contacts, WAAccount account,
             boolean recoverDeletedRecords) {
@@ -204,7 +208,7 @@ public abstract class ExtractorAndroidNew extends Extractor {
                     cleanCalls(c.getMessages());
                     Message.sort(c.getMessages());
                     if (c.isGroupChat()) {
-                        setGroupMembers(c, conn, SELECT_GROUP_MEMBERS);
+                        setGroupMembers(c, conn, ExtractorAndroid.SELECT_GROUP_MEMBERS_2);
                     }
                 }
 
@@ -247,6 +251,10 @@ public abstract class ExtractorAndroidNew extends Extractor {
     }
 
     private void updateContactsDirectoryMapping() throws SQLException {
+        // the own LID of the account is usually not in jid_map
+        if (account != null && !account.isUnknown() && account.getLid() != null) {
+            contacts.addContactMapping(account.getLid(), account.getFullId());
+        }
         // Read LID -> JID mapping
         try (Connection conn = getConnection()) {
             if (SQLite3DBParser.containsTable("jid_map", conn)) {
@@ -258,6 +266,20 @@ public abstract class ExtractorAndroidNew extends Extractor {
                             if (jid != null && !jid.isBlank()) {
                                 contacts.addContactMapping(lid, jid);
                             }
+                        }
+                    }
+                }
+            }
+            // usernames of contacts, stored by LID (read after the LID -> JID mapping, so
+            // they are set in the contact of the phone number, if known)
+            if (SQLite3DBParser.containsTable("lid_display_name", conn)
+                    && SQLite3DBParser.checkIfColumnExists(conn, "lid_display_name", "username")) {
+                try (Statement stmt = conn.createStatement(); ResultSet rs = stmt.executeQuery(SELECT_LID_USERNAME)) {
+                    while (rs.next()) {
+                        String lid = rs.getString("lid");
+                        String username = rs.getString("username");
+                        if (lid != null && !lid.isBlank() && username != null && !username.isBlank()) {
+                            contacts.getContact(lid).setUsername(username);
                         }
                     }
                 }
@@ -689,6 +711,10 @@ public abstract class ExtractorAndroidNew extends Extractor {
                 long edit = rs.getLong("editTimestamp");
                 if (edit != 0) {
                     m.setEditTimeStamp(new Date(edit));
+                    String originalKey = rs.getString("editOriginalKey");
+                    if (originalKey != null) {
+                        editOriginalKeys.put(m.getId(), originalKey);
+                    }
                 }
 
                 c.add(m);
@@ -845,6 +871,7 @@ public abstract class ExtractorAndroidNew extends Extractor {
     private void addDeletedMessages(Connection conn, Map<Long, Chat> idToChat,
             Map<Long, List<SqliteRow>> deletedMessages) {
         int recovered = 0;
+        int previousVersions = 0;
         int withoutChat = 0;
         Map<Long, String> jidCache = new HashMap<>();
         for (Entry<Long, List<SqliteRow>> entry : deletedMessages.entrySet()) {
@@ -856,11 +883,13 @@ public abstract class ExtractorAndroidNew extends Extractor {
             }
             Set<MessageWrapperForDuplicateRemoval> knownMessages = new HashSet<>();
             Map<String, Message> activeByUuid = new HashMap<>();
+            EditedMessageVersions versions = new EditedMessageVersions();
             for (Message m : c.getMessages()) {
                 knownMessages.add(new MessageWrapperForDuplicateRemoval(m));
                 if (m.getUuid() != null && !m.getUuid().isEmpty()) {
                     activeByUuid.put(m.getUuid(), m);
                 }
+                versions.addActive(m, editOriginalKeys.get(m.getId()));
             }
             for (SqliteRow row : entry.getValue()) {
                 try {
@@ -880,7 +909,14 @@ public abstract class ExtractorAndroidNew extends Extractor {
                         // status update), not a deleted message, even if its content is truncated.
                         // The edit time is not compared: a recovered record never has it, and an
                         // edit changes the message key, so the content before the edit is in a
-                        // record with another key, which is kept.
+                        // record with another key, handled below.
+                        continue;
+                    }
+                    if (versions.addCandidate(new EditedMessageVersions.Candidate(getIntOrDefault(row, "_id", 0), m.isFromMe(),
+                            m.getTimeStamp().getTime(), m.getUuid(), row.getTextValue("text_data"),
+                            row.getSource() == RecordSource.WAL, row.getOffset()))) {
+                        // old copy of an edited message, not a deleted one
+                        previousVersions++;
                         continue;
                     }
                     knownMessages.add(wrapper);
@@ -890,6 +926,10 @@ public abstract class ExtractorAndroidNew extends Extractor {
                     logger.warn("Error creating undeleted message in " + itemPath, e);
                 }
             }
+            versions.apply();
+        }
+        if (previousVersions > 0) {
+            logger.info("Found " + previousVersions + " old copies of edited messages in database " + itemPath);
         }
         if (recovered > 0) {
             logger.info("Recovered " + recovered + " deleted messages from database " + itemPath); //$NON-NLS-2$
@@ -1556,9 +1596,11 @@ public abstract class ExtractorAndroidNew extends Extractor {
         }
 
         String editCol = "0";
+        String editKeyCol = "null";
         String editTableJoin = "";
         if (SQLite3DBParser.containsTable("message_edit_info", conn)) {
             editCol = "mei.edited_timestamp";
+            editKeyCol = "mei.original_key_id";
             editTableJoin = " left join message_edit_info mei on m._id=mei.message_row_id";
         }
 
@@ -1586,6 +1628,7 @@ public abstract class ExtractorAndroidNew extends Extractor {
                 + " " + sortCol + " as sortId,"
                 + " " + uiElemCol + " as uiElem,"
                 + " " + editCol + " as editTimestamp,"
+                + " " + editKeyCol + " as editOriginalKey,"
                 + " " + titleCol + " as textTitle,"
                 + " " + descCol + " as textDesc"
                 + " from message m"
@@ -1673,10 +1716,14 @@ public abstract class ExtractorAndroidNew extends Extractor {
             + messageTableJoin;
     }
 
-    private static final String SELECT_GROUP_MEMBERS = "select g._id as group_id, g.raw_string as group_name, u._id as user_id, u.raw_string as member "
-            + "FROM group_participant_user gp inner join jid g on g._id=gp.group_jid_row_id inner join jid u on u._id=gp.user_jid_row_id where u.server='s.whatsapp.net' and u.type=0 and group_name=?"; //$NON-NLS-1$
+    @Override
+    protected boolean isOwnerMemberId(String memberId) {
+        return ExtractorAndroid.isAndroidOwnerMemberId(memberId);
+    }
 
     private static final String SELECT_JID_BY_ID = "select raw_string from jid where _id=?";
+
+    private static final String SELECT_LID_USERNAME = "SELECT j.raw_string AS lid, l.username AS username FROM lid_display_name l, jid j WHERE l.lid_row_id = j._id AND l.username IS NOT NULL AND l.username != ''";
 
     private static final String SELECT_JID_MAP = "SELECT a.raw_string AS lid, b.raw_string AS jid FROM jid_map map, jid a, jid b WHERE map.lid_row_id = a._id AND map.jid_row_id = b._id";
 }

@@ -7,8 +7,8 @@ import java.util.Set;
 import javax.swing.JLabel;
 import javax.swing.SwingUtilities;
 
-import org.apache.tika.Tika;
 
+import iped.content.TikaManager;
 import iped.data.IItem;
 import iped.io.IStreamSource;
 import iped.parsers.ares.AresParser;
@@ -31,15 +31,14 @@ import iped.viewers.localization.Messages;
 
 public class ReferencedFileViewer extends AbstractViewer {
 
-    private static final String REFERENCE_NOT_FOUND = Messages.getString("ReferenceViewer.FileNotFound");
-    private static final String REFERENCE_NOT_SUPPORTED = Messages.getString("ReferenceViewer.NotSupported");
+    private static final String REFERENCE_NOT_FOUND = Messages.getString("ReferenceViewer.FileNotFound") + " ";
+    private static final String REFERENCE_NOT_SUPPORTED = Messages.getString("ReferenceViewer.NotSupported") + " ";
 
     private JLabel typeNotSupported;
 
     private MultiViewer multiViewer;
     private AttachmentSearcher attachSearcher;
     private IItem lastItem;
-    private Tika tika;
     private Runnable actionIfNotLoaded;
 
     public ReferencedFileViewer(MultiViewer multiViewer, AttachmentSearcher attachSearcher, Runnable actionIfNotLoaded) {
@@ -146,19 +145,15 @@ public class ReferencedFileViewer extends AbstractViewer {
     }
 
     private String detectType(File file) {
-        if (tika == null)
-            tika = new Tika();
         try {
-            return tika.detect(file);
+            return TikaManager.getTika().detect(file);
         } catch (IOException e) {
             throw new RuntimeException(e);
         }
     }
 
     private String detectTypeByExtension(String fileExtension) {
-        if (tika == null)
-            tika = new Tika();
-        return tika.detect("file." + fileExtension);
+        return TikaManager.getTika().detect("file." + fileExtension);
     }
 
     @Override

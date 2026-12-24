@@ -7,10 +7,11 @@ import static org.junit.Assume.assumeTrue;
 
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
 
 import org.apache.commons.lang3.SystemUtils;
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
+import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.sax.BodyContentHandler;
@@ -58,7 +59,7 @@ public class PythonParserTest {
         metadata.set(StandardParser.INDEXER_CONTENT_TYPE, "text/plain");
         assumeFalse(parser.getSupportedTypes(context).isEmpty());
 
-        try (InputStream stream = this.getClass().getResourceAsStream("/test-files/test_utf8")) {
+        try (TikaInputStream stream = TikaInputStream.get(this.getClass().getResourceAsStream("/test-files/test_utf8"))) {
             parser.parse(stream, handler, metadata, context);
 
             String hts = handler.toString();
@@ -67,7 +68,7 @@ public class PythonParserTest {
             assertTrue(hts.contains("Essa stRin8888G esta´ sendÖOO utilizada n0 P4RSER"));
             assertTrue(hts.contains("do 1P3D para R4W STR1N85...!!111"));
             assertEquals("propertyValueExample", metadata.get("propertyNameExample"));
-            assertEquals("text/plain; charset=UTF-8", metadata.get(Metadata.CONTENT_TYPE));
+            assertEquals("text/plain; charset=UTF-8", metadata.get(HttpHeaders.CONTENT_TYPE));
         }
     }
 

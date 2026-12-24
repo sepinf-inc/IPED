@@ -18,8 +18,6 @@
  */
 package iped.app.ui;
 
-import java.awt.Rectangle;
-
 import javax.swing.ListSelectionModel;
 
 import org.apache.commons.lang3.StringUtils;
@@ -47,7 +45,7 @@ public class DuplicatesTableModel extends BaseTableModel {
     public Object getValueAt(int row, int col) {
         if (col == 3) {
             try {
-                Document doc = App.get().appCase.getSearcher().doc(results.getLuceneIds()[row]);
+                Document doc = App.get().appCase.storedFields().document(results.getLuceneIds()[row]);
                 return doc.get(IndexItem.PATH);
             } catch (Exception e) {
             }
@@ -58,7 +56,7 @@ public class DuplicatesTableModel extends BaseTableModel {
 
     @Override
     public void valueChanged(ListSelectionModel lsm) {
-        App.get().getTextViewer().textTable.scrollRectToVisible(new Rectangle());
+        App.get().getTextViewer().scrollToStart();
 
         FileProcessor parsingTask = new FileProcessor(results.getLuceneIds()[selectedIndex], false);
         parsingTask.execute();
@@ -68,7 +66,8 @@ public class DuplicatesTableModel extends BaseTableModel {
 
     @Override
     public void onListItemsResultsComplete() {
-        App.get().duplicateDock.setTitleText(results.getLength() + Messages.getString("DuplicatesTableModel.Duplicates"));
+        App.get().duplicateDock
+                .setTitleText(results.getLength() + " " + Messages.getString("DuplicatesTableModel.Duplicates"));
     }
 
     @Override

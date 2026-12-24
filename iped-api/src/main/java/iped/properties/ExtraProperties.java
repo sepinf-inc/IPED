@@ -55,7 +55,15 @@ public class ExtraProperties {
 
     public static final String CONVERSATION_PARTICIPANTS = CONVERSATION_PREFIX + "Participants";
 
+    /**
+     * Total number of participants as informed by the app (e.g. Telegram groups and
+     * channels), which may be greater than the participants listed in the database.
+     */
+    public static final Property CONVERSATION_PARTICIPANTS_COUNT = Property.internalInteger(CONVERSATION_PREFIX + "participantsCount");
+
     public static final Property CONVERSATION_MESSAGES_COUNT = Property.internalInteger(CONVERSATION_PREFIX + "messagesCount");
+
+    public static final Property CONVERSATION_IS_EMPTY = Property.internalBoolean(CONVERSATION_PREFIX + "isEmpty");
 
     public static final String CONVERSATION_SUFFIX_ID = ":id";
     public static final String CONVERSATION_SUFFIX_NAME = ":name";
@@ -78,13 +86,19 @@ public class ExtraProperties {
 
     public static final String GROUP_ID = "GroupID";
 
-    public static final String IS_GROUP_MESSAGE = "isGroupMessage";
+    public static final String IS_GROUP_MESSAGE = COMMUNICATION_PREFIX + "isGroupMessage";
+    public static final Property COMMUNICATION_SYSTEM_MESSAGE = Property.internalBoolean(COMMUNICATION_PREFIX + "isSystemMessage");
+    public static final Property COMMUNICATION_IS_EDITED = Property.internalBoolean(COMMUNICATION_PREFIX + "isEdited");
+    public static final Property COMMUNICATION_EDIT_DATE = Property.internalDate(COMMUNICATION_PREFIX + "editDate");
+    // Texts of an edited message before its edits, when they can be recovered
+    public static final String COMMUNICATION_PREVIOUS_VERSIONS = COMMUNICATION_PREFIX + "previousVersions";
+
 
     public static final String MESSAGE_BODY = MESSAGE_PREFIX + "Body"; //$NON-NLS-1$
 
-    public static final String MESSAGE_IS_ATTACHMENT = Message.MESSAGE_PREFIX + "IsEmailAttachment"; //$NON-NLS-1$
+    public static final String MESSAGE_IS_ATTACHMENT = Message.MESSAGE_PREFIX + "IsEmailAttachment";
 
-    public static final Property MESSAGE_ATTACHMENT_COUNT = Property.internalInteger(Message.MESSAGE_PREFIX + "AttachmentCount"); //$NON-NLS-1$
+    public static final Property MESSAGE_ATTACHMENT_COUNT = Property.internalInteger(Message.MESSAGE_PREFIX + "AttachmentCount");
 
     public static final String CSAM_HASH_HITS = "childPornHashHits"; //$NON-NLS-1$
 
@@ -182,11 +196,20 @@ public class ExtraProperties {
 
     public static final String MOD_TO_INTERNAL_TIME_DIFF = "modToInternalTimeDiff";
 
+    /**
+     * Set on items whose content is a single repeated byte, 0x00 or 0xFF: the
+     * byte in hexadecimal, "00" or "FF". Their content is not parsed, carved or
+     * indexed.
+     */
+    public static final String FILLED_BYTE = "filledByte";
+
     public static final String FACE_COUNT = "face_count";
     public static final String FACE_LOCATIONS = "face_locations";
     public static final String FACE_ENCODINGS = "face_encodings";
     public static final String FACE_AGE_LABELS = "faceAge:labels";
 
+    public static final String SUMMARY = "ai:summary";
+    public static final String CHUNK_IDS = "ai:chunkIds";
     public static final String FS_PREFIX = "fs:";
     public static final String OWNER_ID = FS_PREFIX + "ownerID";
     public static final String OWNER_LOGIN = FS_PREFIX + "ownerLogin";
@@ -205,6 +228,8 @@ public class ExtraProperties {
     public static final String ANIMATION_FRAMES_PROP = IMAGE_META_PREFIX + "AnimationFrames";
 
     public static final List<String> COMMUNICATION_BASIC_PROPS = Arrays.asList(MESSAGE_SUBJECT, MESSAGE_BODY,
-            Message.MESSAGE_CC, Message.MESSAGE_BCC, Message.MESSAGE_RECIPIENT_ADDRESS, MESSAGE_IS_ATTACHMENT,
+            Message.MESSAGE_CC.getName(), Message.MESSAGE_BCC.getName(),
+            Message.MESSAGE_RECIPIENT_ADDRESS.getName(),
+            MESSAGE_IS_ATTACHMENT,
             MESSAGE_ATTACHMENT_COUNT.getName());
 }

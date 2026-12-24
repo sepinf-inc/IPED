@@ -46,7 +46,7 @@ ModelFile = auto
 BatchSize = 10
 
 # Minimum image size to be processed, in bytes (use 0 to disable)
-MinimumImageSize = 2048
+MinimumImageSize = 2K
 
 # Minimum file dimension, in pixels (use 0 to disable)
 SkipDimension = 0

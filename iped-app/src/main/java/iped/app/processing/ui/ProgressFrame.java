@@ -70,6 +70,7 @@ import iped.parsers.standard.StandardParser;
 import iped.utils.EmojiUtil;
 import iped.utils.IconUtil;
 import iped.utils.LocalizedFormat;
+import iped.utils.UiUtil;
 
 /**
  * Dialog de progresso do processamento, fornecendo previsão de término,
@@ -81,6 +82,7 @@ public class ProgressFrame extends JFrame implements PropertyChangeListener, Act
     private static final long serialVersionUID = -1130342847618772236L;
     private JProgressBar progressBar;
     private JButton pause, openApp;
+    private final boolean rtl = UiUtil.isRightToLeft();
     private JLabel tasks, itens, stats, parsers;
     private int prevVolume;
     private boolean discoverEnded;
@@ -185,10 +187,11 @@ public class ProgressFrame extends JFrame implements PropertyChangeListener, Act
         JPanel topPanel = new JPanel();
         topPanel.setLayout(new BorderLayout());
         topPanel.add(progressBar, BorderLayout.CENTER);
-        topPanel.add(buttonPanel, BorderLayout.EAST);
+        topPanel.add(buttonPanel, BorderLayout.LINE_END);
 
         this.getContentPane().add(topPanel, BorderLayout.NORTH);
         this.getContentPane().add(scrollPane, BorderLayout.CENTER);
+        UiUtil.applyOrientation(getContentPane());
         this.addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosing(WindowEvent arg0) {
@@ -227,14 +230,14 @@ public class ProgressFrame extends JFrame implements PropertyChangeListener, Act
         itens.setText(getItemList());
         stats.setText(getStats());
         parsers.setText(getParserTimes());
-        if (processedItems > 0)
+        if (processedItems > 0 && !workers[0].manager.isHtmlReportOnly())
             openApp.setEnabled(true);
 
         String msg = progressBar.getString();
         if (processedItems > 0) {
-            msg = Messages.getString("ProgressFrame.Processing") + processedItems + " / " + totalItems;
+            msg = Messages.getString("ProgressFrame.Processing") + " " + processedItems + " / " + totalItems;
         } else if (totalItems > 0) {
-            msg = Messages.getString("ProgressFrame.Found") + totalItems + Messages.getString("ProgressFrame.items");
+            msg = Messages.getString("ProgressFrame.Found") + " " + totalItems + " " + Messages.getString("ProgressFrame.items");
         }
 
         if (discoverEnded && processingStart != 0) {
@@ -243,8 +246,8 @@ public class ProgressFrame extends JFrame implements PropertyChangeListener, Act
             long secsToEndItems = (totalItems - processedItems) * (System.currentTimeMillis() - processingStart)
                     / ((processedItems + 1) * 1000L);
             secsToEnd = Math.max(secsToEndVolume, secsToEndItems);
-            msg += Messages.getString("ProgressFrame.FinishIn") + secsToEnd / 3600 + "h " + (secsToEnd / 60) % 60 + "m "
-                    + secsToEnd % 60 + "s";
+            msg += " " + Messages.getString("ProgressFrame.FinishIn") + " " + secsToEnd / 3600 + "h "
+                    + (secsToEnd / 60) % 60 + "m " + secsToEnd % 60 + "s";
         } else if (decodingDir != null) {
             msg += " - " + decodingDir;
         }
@@ -399,6 +402,9 @@ public class ProgressFrame extends JFrame implements PropertyChangeListener, Act
     }
 
     private String getParserTimes() {
+        if (workers == null || workers.length == 0) {
+            return "";
+        }
         ParsingTask.copyTimesPerParser(timesPerParser);
         if (timesPerParser.isEmpty())
             return "";
@@ -578,7 +584,11 @@ public class ProgressFrame extends JFrame implements PropertyChangeListener, Act
         String titleTextColor = "#FFFFFF";
         String disabledColor = "#BBBBBB";
 
+        // Swing's BasicHTML requires the exact <html> prefix to recognize a label as HTML.
         sb.append("<html><head><style> ");
+        if (rtl) {
+            sb.append("td { text-align: right; } ");
+        }
         sb.append("td { ");
         sb.append("border-bottom: 1px solid ").append(borderColor).append("; ");
         sb.append("border-right: 1px solid ").append(borderColor).append("; ");
@@ -616,7 +626,7 @@ public class ProgressFrame extends JFrame implements PropertyChangeListener, Act
         sb.append("background-color: ").append(cellColor).append("; ");
         sb.append("color: ").append(disabledColor).append("; ");
         sb.append("} ");
-        sb.append("</style></head><body>");
+        sb.append(rtl ? "</style></head><body dir=\"rtl\">" : "</style></head><body>");
         sb.append("<table>");
     }
 
@@ -668,16 +678,19 @@ public class ProgressFrame extends JFrame implements PropertyChangeListener, Act
     }
 
     private void addCell(StringBuilder sb, Object content, Align align) {
-        sb.append("<td");
-        if (align == Align.CENTER)
-            sb.append(" class=c");
-        else if (align == Align.RIGHT)
-            sb.append(" class=r");
-        sb.append(">").append(content).append("</td>");
+        String cellClass = align == Align.CENTER ? " class=c" : align == Align.RIGHT ? " class=r" : "";
+        if (rtl) {
+            // Swing's HTML table view keeps column order LTR even inside an RTL body.
+            int firstCell = sb.lastIndexOf("<tr") + 3;
+            int rowStart = sb.indexOf(">", firstCell) + 1;
+            sb.insert(rowStart, "<td" + cellClass + ">" + content + "</td>");
+        } else {
+            sb.append("<td").append(cellClass).append(">").append(content).append("</td>");
+        }
     }
 
     private void finishTable(StringBuilder sb) {
-        sb.append("</body></table></html>");
+        sb.append("</table></body></html>");
     }
 
     @Override
