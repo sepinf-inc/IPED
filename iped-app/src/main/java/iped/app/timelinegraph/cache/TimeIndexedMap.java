@@ -12,7 +12,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 
-import org.apache.pdfbox.io.RandomAccessBufferedFileInputStream;
 
 import iped.app.timelinegraph.cache.persistance.CachePersistance;
 

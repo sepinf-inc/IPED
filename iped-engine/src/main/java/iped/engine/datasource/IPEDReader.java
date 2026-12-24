@@ -222,9 +222,10 @@ public class IPEDReader extends DataSourceReader {
 
         IIPEDSearcher pesquisa = new IPEDSearcher(ipedCase, new MatchAllDocsQuery());
         SearchResult searchResult = state.filterInReport(pesquisa.search());
-        if (searchResult.getLength() == 0) {
+        // must be set for each case of a multicase
+        extractCheckedItems = searchResult.getLength() == 0;
+        if (extractCheckedItems) {
             searchResult = state.filterChecked(pesquisa.search());
-            extractCheckedItems = true;
         }
 
         LuceneSearchResult result = LuceneSearchResult.get(ipedCase, searchResult);

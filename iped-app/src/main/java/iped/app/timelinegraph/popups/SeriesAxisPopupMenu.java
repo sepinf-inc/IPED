@@ -5,13 +5,13 @@ import java.awt.event.ActionListener;
 
 import javax.swing.ButtonGroup;
 import javax.swing.JMenuItem;
-import javax.swing.JPopupMenu;
 import javax.swing.JRadioButtonMenuItem;
 
 import iped.app.timelinegraph.IpedChartPanel;
+import iped.app.ui.AppPopupMenu;
 import iped.app.ui.Messages;
 
-public class SeriesAxisPopupMenu extends JPopupMenu implements ActionListener {
+public class SeriesAxisPopupMenu extends AppPopupMenu implements ActionListener {
 
     IpedChartPanel ipedChartPanel;
 

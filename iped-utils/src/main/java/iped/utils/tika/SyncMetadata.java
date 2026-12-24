@@ -2,10 +2,10 @@ package iped.utils.tika;
 
 import java.util.Calendar;
 import java.util.Date;
-import java.util.Properties;
 
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.Property;
+import org.apache.tika.metadata.writelimiter.MetadataWriteLimiter;
 
 /**
  * Synchronized wrapper around Tika's Metadata class to avoid concurrent access
@@ -31,6 +31,13 @@ public class SyncMetadata extends Metadata {
     }
 
     /**
+     * Constructs a new, empty metadata that uses the given write limiter.
+     */
+    protected SyncMetadata(MetadataWriteLimiter writeLimiter) {
+        super(writeLimiter);
+    }
+
+    /**
      * Constructs a new synchronized metadata from another metadata.
      * 
      * @param metadata
@@ -41,7 +48,7 @@ public class SyncMetadata extends Metadata {
         for (String key : keys) {
             String[] values = metadata.getValues(key);
             for (String val : values) {
-                this.add(key, val);
+                this.addTrusted(key, val);
             }
         }
     }
@@ -106,10 +113,19 @@ public class SyncMetadata extends Metadata {
         return super.getValues(name);
     }
 
+    /**
+     * The metadata of an item is also filled from the index and from other
+     * metadata objects, so the names reserved by Tika are accepted here.
+     */
     @Override
     public synchronized void add(final String name, final String value) {
+        addTrusted(name, value);
+    }
+
+    @Override
+    public synchronized void addTrusted(final String name, final String value) {
         checkReadOnly();
-        super.add(name, value);
+        super.addTrusted(name, value);
     }
 
     @Override
@@ -119,15 +135,20 @@ public class SyncMetadata extends Metadata {
     }
 
     @Override
-    public synchronized void setAll(Properties properties) {
-        checkReadOnly();
-        super.setAll(properties);
+    public synchronized void set(String name, String value) {
+        setTrusted(name, value);
     }
 
     @Override
-    public synchronized void set(String name, String value) {
+    public synchronized void setTrusted(String name, String value) {
         checkReadOnly();
-        super.set(name, value);
+        super.setTrusted(name, value);
+    }
+
+    @Override
+    public synchronized void putAll(Metadata other) {
+        checkReadOnly();
+        super.putAll(other);
     }
 
     @Override
@@ -144,6 +165,18 @@ public class SyncMetadata extends Metadata {
 
     @Override
     public synchronized void set(Property property, int value) {
+        checkReadOnly();
+        super.set(property, value);
+    }
+
+    @Override
+    public synchronized void set(Property property, long value) {
+        checkReadOnly();
+        super.set(property, value);
+    }
+
+    @Override
+    public synchronized void set(Property property, boolean value) {
         checkReadOnly();
         super.set(property, value);
     }
@@ -178,9 +211,21 @@ public class SyncMetadata extends Metadata {
     }
 
     @Override
+    public synchronized void add(Property property, Calendar date) {
+        checkReadOnly();
+        super.add(property, date);
+    }
+
+    @Override
     public synchronized void remove(String name) {
         checkReadOnly();
         super.remove(name);
+    }
+
+    @Override
+    public synchronized void remove(Property property) {
+        checkReadOnly();
+        super.remove(property);
     }
 
     @Override

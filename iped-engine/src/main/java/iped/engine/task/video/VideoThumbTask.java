@@ -47,6 +47,7 @@ import javax.imageio.stream.ImageInputStream;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.IOUtils;
 import org.apache.tika.metadata.Metadata;
+import org.apache.tika.metadata.TIFF;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.metadata.XMP;
 import org.apache.tika.metadata.XMPDM;
@@ -99,6 +100,23 @@ public class VideoThumbTask extends ThumbTask {
      * Caminho relativo para o MPlayer distribuído para Windows
      */
     public static final String MPLAYER_WIN_PATH = "tools/mplayer/mplayer.exe"; //$NON-NLS-1$
+
+    /**
+     * Relative path of the configuration folder of the MPlayer distributed for
+     * Windows, whose config file turns off the loading of fonts.
+     */
+    private static final String MPLAYER_WIN_HOME = "tools/mplayer/mplayer";
+
+    /**
+     * Environment variable that sets the configuration folder of MPlayer.
+     */
+    public static final String MPLAYER_HOME_VAR = "MPLAYER_HOME";
+
+    /**
+     * Configuration folder passed to MPlayer, set only for the one distributed for
+     * Windows.
+     */
+    private static String mplayerHome;
 
     /**
      * Property to flag frames extracted as subitems from videos.
@@ -190,6 +208,21 @@ public class VideoThumbTask extends ThumbTask {
         return meta;
     }
 
+    /**
+     * Gets the configuration folder of the MPlayer distributed for Windows, to be
+     * passed in the MPLAYER_HOME variable. Otherwise, when the HOME variable is
+     * set (e.g. by Git Bash), MPlayer uses HOME/mplayer: there it creates a config
+     * file on its first run, writing a line before its version, and that config
+     * does not turn off the loading of fonts, which scans all the system fonts
+     * once.
+     *
+     * @param appRoot
+     *            the root folder of the application.
+     */
+    public static String getMPlayerWinHome(String appRoot) {
+        return new File(appRoot, MPLAYER_WIN_HOME).getAbsolutePath();
+    }
+
     public List<Configurable<?>> getConfigurables() {
         return Arrays.asList(new VideoThumbsConfig());
     }
@@ -224,8 +257,10 @@ public class VideoThumbTask extends ThumbTask {
 
                 if (System.getProperty("os.name").toLowerCase().startsWith("windows")) { //$NON-NLS-1$ //$NON-NLS-2$
                     mplayer = Configuration.getInstance().appRoot + "/" + MPLAYER_WIN_PATH; // $NON-NLS-1$
+                    mplayerHome = getMPlayerWinHome(Configuration.getInstance().appRoot);
                 }
                 videoThumbsMaker.setMPlayer(mplayer);
+                videoThumbsMaker.setMPlayerHome(mplayerHome);
 
                 // Testa se o MPlayer está funcionando
                 String vmp = videoThumbsMaker.getVersion();
@@ -251,6 +286,7 @@ public class VideoThumbTask extends ThumbTask {
 
         // Inicializa parâmetros
         videoThumbsMaker.setMPlayer(mplayer);
+        videoThumbsMaker.setMPlayerHome(mplayerHome);
         videoThumbsMaker.setVerbose(videoConfig.isVerbose());
         videoThumbsMaker.setTimeoutFirstCall(videoConfig.getTimeoutFirst());
         videoThumbsMaker.setTimeoutProcess(videoConfig.getTimeoutProcess());
@@ -521,8 +557,8 @@ public class VideoThumbTask extends ThumbTask {
             metadata.set(XMPDM.DURATION.getName(), Double.toString(duration / 1000)); // $NON-NLS-1$
         Dimension d = r.getDimension();
         if (d != null) {
-            metadata.set(Metadata.IMAGE_WIDTH.getName(), Integer.toString(d.width)); // $NON-NLS-1$
-            metadata.set(Metadata.IMAGE_LENGTH.getName(), Integer.toString(d.height)); // $NON-NLS-1$
+            metadata.set(TIFF.IMAGE_WIDTH.getName(), Integer.toString(d.width));
+            metadata.set(TIFF.IMAGE_LENGTH.getName(), Integer.toString(d.height));
         }
         int rot = r.getRotation();
         if (rot > 0) {
@@ -534,7 +570,7 @@ public class VideoThumbTask extends ThumbTask {
             if ("location".equals(key)) {
                 iso6709Converter.populateLocation(metadata, meta.getValue());
             } else {
-                metadata.add(key, meta.getValue());
+                metadata.addTrusted(key, meta.getValue());
             }
         }
 

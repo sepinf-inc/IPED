@@ -44,11 +44,15 @@
         <tools.windows.skip>true</tools.windows.skip>
 
         <!--dependencies-->
-        <tika.version>2.4.0</tika.version><!-- SyncMetadata change done in commit b673cf4 can be reverted when version is upgraded to include solution of https://issues.apache.org/jira/browse/TIKA-4126 -->
-        <tika.core.version>2.4.0-p1</tika.core.version>
-        <pdfbox.version>2.0.27</pdfbox.version>
+        <tika.version>4.3.0</tika.version><!-- SyncMetadata change done in commit b673cf4 can be reverted when version is upgraded to include solution of https://issues.apache.org/jira/browse/TIKA-4126 -->
+        <tika.core.version>4.3.0</tika.core.version>
+        <pdfbox.version>3.0.8</pdfbox.version>
+        <!-- the pdfbox and pdfbox-io jars of pdfbox.version with a patch, built by builds/pdfbox of iped-maven: they
+             parse page contents about as fast as PDFBox 2 (PR #3189). Drop them when PDFBox has the fixes of
+             PDFBOX-6412 and PDFBOX-6413 -->
+        <pdfbox.patched.version>3.0.8-p3</pdfbox.patched.version>
         <lucene.version>10.6.0</lucene.version>
-        <sleuthkit.version>4.15.0-p4</sleuthkit.version>
+        <sleuthkit.version>4.15.0-p5-SNAPSHOT</sleuthkit.version>
         <libreoffice.version>7.2.2</libreoffice.version>
         <slf4j.version>2.0.17</slf4j.version>
         <log4j.version>2.26.1</log4j.version>
@@ -57,7 +61,7 @@
         <icepdf.version>8.0.0</icepdf.version>
         <bouncycastle.version>1.87</bouncycastle.version>
         <jna.version>5.19.1</jna.version>
-        <java.dbx.version>1.1-p6</java.dbx.version>
+        <java.dbx.version>1.1-p8</java.dbx.version>
         <xerial.sqlite.version>3.51.3.0</xerial.sqlite.version>
         <dockingframes.version>1.1.2</dockingframes.version>
         <telegram.version>1.1.0</telegram.version>
@@ -66,7 +70,11 @@
         <!-- aligned with neo4j, which fails with mixed versions -->
         <jackson.version>2.22.3</jackson.version>
         <netty.version>4.2.19.Final</netty.version>
+        <!-- the version of Tika: nashorn-core brings an older one, which the class file parser of Tika does not run with -->
+        <asm.version>9.11.1</asm.version>
         <jersey.version>2.48</jersey.version>
+        <!-- the version of cxf, a Tika dependency -->
+        <jakarta.ws.rs.version>4.0.0</jakarta.ws.rs.version>
         <!-- last JAXB versions with the javax.xml.bind package -->
         <jaxb.api.version>2.3.3</jaxb.api.version>
         <jaxb.runtime.version>2.3.9</jaxb.runtime.version>
@@ -127,11 +135,26 @@
                 <scope>import</scope>
             </dependency>
             <dependency>
+                <groupId>org.ow2.asm</groupId>
+                <artifactId>asm-bom</artifactId>
+                <version>${asm.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
                 <groupId>org.glassfish.jersey</groupId>
                 <artifactId>jersey-bom</artifactId>
                 <version>${jersey.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
+            </dependency>
+            <!-- Up to 2.x this artifact has the javax.ws.rs package, used by Jersey 2 (the web API and neo4j), and
+                 from 3.0 on the jakarta.ws.rs package, used by cxf. Both are needed and only one version of an
+                 artifact is used, so this is the new one and javax.ws.rs comes from javax.ws.rs-api (iped-engine). -->
+            <dependency>
+                <groupId>jakarta.ws.rs</groupId>
+                <artifactId>jakarta.ws.rs-api</artifactId>
+                <version>${jakarta.ws.rs.version}</version>
             </dependency>
             <!-- lucene modules used only by opensearch, kept in the same version of the others -->
             <dependency>
@@ -158,6 +181,15 @@
                 <groupId>jakarta.xml.bind</groupId>
                 <artifactId>jakarta.xml.bind-api</artifactId>
                 <version>${jaxb.api.version}</version>
+                <exclusions>
+                    <!-- Its javax.activation classes also come in com.sun.activation:jakarta.activation, which
+                         jaxb-runtime brings. Its 1.2.2 version would replace the 2.x one, with the
+                         jakarta.activation package, needed by angus-activation (used by cxf, a Tika dependency). -->
+                    <exclusion>
+                        <groupId>jakarta.activation</groupId>
+                        <artifactId>jakarta.activation-api</artifactId>
+                    </exclusion>
+                </exclusions>
             </dependency>
             <dependency>
                 <groupId>org.glassfish.jaxb</groupId>
@@ -173,6 +205,17 @@
                 <groupId>org.apache.commons</groupId>
                 <artifactId>commons-lang3</artifactId>
                 <version>${commons.lang3.version}</version>
+            </dependency>
+            <!-- the patched pdfbox jars, also for the modules that get them from Tika or fontbox -->
+            <dependency>
+                <groupId>org.apache.pdfbox</groupId>
+                <artifactId>pdfbox</artifactId>
+                <version>${pdfbox.patched.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.pdfbox</groupId>
+                <artifactId>pdfbox-io</artifactId>
+                <version>${pdfbox.patched.version}</version>
             </dependency>
             <!-- version asked by commons-jexl3, instead of the older one of ofx4j and httpclient -->
             <dependency>
@@ -244,6 +287,14 @@
                     <version>3.16.0</version>
                     <configuration>
                         <showDeprecation>true</showDeprecation>
+                        <!-- registers the classes annotated with @TikaComponent, so they can be named in ParserConfig.json -->
+                        <annotationProcessorPaths>
+                            <path>
+                                <groupId>org.apache.tika</groupId>
+                                <artifactId>tika-annotation-processor</artifactId>
+                                <version>${tika.version}</version>
+                            </path>
+                        </annotationProcessorPaths>
                     </configuration>
                 </plugin>
                 <plugin>

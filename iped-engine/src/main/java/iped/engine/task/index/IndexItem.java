@@ -67,6 +67,7 @@ import org.apache.lucene.index.IndexableField;
 import org.apache.lucene.util.BytesRef;
 import org.apache.lucene.util.IOUtils;
 import org.apache.lucene.util.NumericUtils;
+import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.mime.MediaType;
@@ -133,6 +134,10 @@ public class IndexItem extends BasicProps {
 
     private static Map<String, SeekableInputStreamFactory> inputStreamFactories = new HashMap<>();
 
+    private static final Set<String> BOOLEAN_FIELDS = Set.of(BasicProps.DELETED, BasicProps.ISDIR, BasicProps.ISROOT,
+            BasicProps.HASCHILD, BasicProps.CARVED, BasicProps.SUBITEM, BasicProps.TIMEOUT, BasicProps.TREENODE,
+            HAS_PREVIEW);
+
     private static Map<String, Class<?>> typesMap = MetadataUtil.getMetadataTypes();
 
     private static FieldType storedTokenizedNoNormsField = new FieldType();
@@ -150,9 +155,9 @@ public class IndexItem extends BasicProps {
         dateField.setTokenized(false);
         dateField.freeze();
 
-        ignoredMetadata.add(Metadata.CONTENT_TYPE);
-        ignoredMetadata.add(Metadata.CONTENT_LENGTH);
-        ignoredMetadata.add(TikaCoreProperties.RESOURCE_NAME_KEY);
+        ignoredMetadata.add(HttpHeaders.CONTENT_TYPE.getName());
+        ignoredMetadata.add(HttpHeaders.CONTENT_LENGTH.getName());
+        ignoredMetadata.add(TikaCoreProperties.RESOURCE_NAME_KEY.getName());
         ignoredMetadata.add(StandardParser.INDEXER_CONTENT_TYPE);
         ignoredMetadata.add(StandardParser.INDEXER_TIMEOUT);
         ignoredMetadata.add(TikaCoreProperties.CONTENT_TYPE_HINT.getName());
@@ -211,6 +216,10 @@ public class IndexItem extends BasicProps {
 
     public static boolean isDouble(String field) {
         return Double.class.equals(typesMap.get(field));
+    }
+
+    public static boolean isBoolean(String field) {
+        return BOOLEAN_FIELDS.contains(field) || MetadataUtil.isBooleanField(field);
     }
 
     public static boolean isNumeric(String field) {
@@ -701,7 +710,7 @@ public class IndexItem extends BasicProps {
     }
 
     private static void addMetadataToDoc(Document doc, Metadata metadata, Set<TimeStampEvent> timeEventSet) {
-        MediaType mimetype = MediaType.parse(metadata.get(Metadata.CONTENT_TYPE));
+        MediaType mimetype = MediaType.parse(metadata.get(HttpHeaders.CONTENT_TYPE));
         if (mimetype != null)
             mimetype = mimetype.getBaseType();
 

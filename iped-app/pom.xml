@@ -311,7 +311,7 @@
                         <configuration>
                             <artifactItems>
                                 <artifactItem>
-                                    <groupId>net.sf</groupId>
+                                    <groupId>com.github.sepinf-inc</groupId>
     								<artifactId>java-dbx</artifactId>
     								<version>${java.dbx.version}</version>
                                     <type>jar</type>
@@ -447,6 +447,8 @@
                             <overWriteSnapshots>false</overWriteSnapshots>
                             <overWriteIfNewer>true</overWriteIfNewer>
                             <excludeScope>provided</excludeScope>
+                            <!-- tika-parsers-standard-package has no jar since Tika 4 -->
+                            <excludeTypes>pom</excludeTypes>
                         </configuration>
                     </execution>
                 </executions>

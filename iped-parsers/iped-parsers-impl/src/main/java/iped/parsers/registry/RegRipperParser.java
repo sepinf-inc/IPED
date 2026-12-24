@@ -18,9 +18,10 @@ import java.util.List;
 import java.util.Set;
 import java.util.TimeZone;
 
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
-import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
+import org.apache.tika.extractor.EmbeddedDocumentUtil;
 import org.apache.tika.io.TemporaryResources;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
@@ -38,11 +39,13 @@ import iped.data.ICaseData;
 import iped.parsers.registry.model.RegistryFileException;
 import iped.parsers.standard.RawStringParser;
 import iped.parsers.standard.StandardParser;
+import iped.parsers.util.EmbeddedDocuments;
 import iped.parsers.util.ItemInfo;
 import iped.properties.ExtraProperties;
 import iped.utils.IOUtil;
 import iped.utils.SimpleHTMLEncoder;
 
+@TikaComponent(name = "iped-regripper-parser", spi = false)
 public class RegRipperParser extends AbstractParser {
 
     /**
@@ -114,22 +117,20 @@ public class RegRipperParser extends AbstractParser {
     }
 
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
 
-        EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class, new ParsingEmbeddedDocumentExtractor(context));
+        EmbeddedDocumentExtractor extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
 
         XHTMLContentHandler xhtml = new XHTMLContentHandler(handler, metadata);
         xhtml.startDocument();
         
         TemporaryResources tmp = new TemporaryResources();
         try {
-            TikaInputStream tis = TikaInputStream.get(stream, tmp);
-
-            File tempFile = tis.getFile();
+            File tempFile = stream.getFile();
 
             // index raw strings (important because not all keys/values are extracted by regripper)
-            rawParser.parse(tis, handler, metadata, context);
+            rawParser.parse(stream, handler, metadata, context);
             
             String filename = metadata.get(TikaCoreProperties.RESOURCE_NAME_KEY);
             if (filename.matches(".*\\.LOG\\d?")) {
@@ -269,9 +270,9 @@ public class RegRipperParser extends AbstractParser {
             }
         }
 
-        if (extractor.shouldParseEmbedded(reportMetadata)) {
+        if (extractor.shouldParseEmbedded(reportMetadata, context)) {
             try (InputStream is = new FileInputStream(htmlFile)) {
-                extractor.parseEmbedded(is, handler, reportMetadata, true);
+                EmbeddedDocuments.parseEmbedded(extractor, is, handler, reportMetadata, context, true);
             }
         }
     }

@@ -1,9 +1,9 @@
 package iped.parsers.emule;
 
 import java.io.IOException;
-import java.io.InputStream;
 
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.sax.BodyContentHandler;
@@ -25,7 +25,7 @@ public class KnownMetParserTest extends BaseItemSearchContext {
         Metadata metadata = new Metadata();
         ContentHandler handler = new BodyContentHandler();
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream(file)) {
+        try (TikaInputStream stream = getStream(file)) {
             parser.parse(stream, handler, metadata, context);
             String hts = handler.toString();
 

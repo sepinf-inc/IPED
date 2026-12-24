@@ -21,6 +21,7 @@ import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import org.apache.tika.metadata.Geographic;
 import org.apache.tika.metadata.Metadata;
 
 /**
@@ -43,8 +44,8 @@ class ISO6709Extractor implements Serializable {
         if (matcher.find()) {
             String lat = getLat(matcher.group(1), matcher.group(2), matcher.group(3));
             String lng = getLng(matcher.group(4), matcher.group(5), matcher.group(6));
-            m.set(Metadata.LATITUDE, lat);
-            m.set(Metadata.LONGITUDE, lng);
+            m.set(Geographic.LATITUDE, lat);
+            m.set(Geographic.LONGITUDE, lng);
         } else {
             // ignore problems for now?
         }

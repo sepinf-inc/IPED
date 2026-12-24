@@ -67,6 +67,7 @@ import org.apache.tika.detect.microsoft.POIFSContainerDetector;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.mime.MediaType;
+import org.apache.tika.parser.ParseContext;
 
 import com.sun.jna.Native;
 
@@ -275,11 +276,9 @@ public class Util {
     }
 
     public static void writeObject(Object obj, String filePath) throws IOException {
-        FileOutputStream fileOut = new FileOutputStream(new File(filePath));
-        BufferedOutputStream bufOut = new BufferedOutputStream(fileOut);
-        ObjectOutputStream out = new ObjectOutputStream(bufOut);
-        out.writeObject(obj);
-        out.close();
+        try (ObjectOutputStream out = new ObjectOutputStream(new BufferedOutputStream(new FileOutputStream(filePath)))) {
+            out.writeObject(obj);
+        }
     }
 
     public static Object readObject(String filePath) throws IOException, ClassNotFoundException {
@@ -573,7 +572,7 @@ public class Util {
 
     public static InputStream getPOIFSInputStream(TikaInputStream tin) throws IOException {
         POIFSContainerDetector oleDetector = new POIFSContainerDetector();
-        MediaType mime = oleDetector.detect(tin, new Metadata());
+        MediaType mime = oleDetector.detect(tin, new Metadata(), new ParseContext());
         if (!MediaType.OCTET_STREAM.equals(mime) && tin.getOpenContainer() != null
                 && tin.getOpenContainer() instanceof DirectoryEntry) {
             try (POIFSFileSystem fs = new POIFSFileSystem()) {

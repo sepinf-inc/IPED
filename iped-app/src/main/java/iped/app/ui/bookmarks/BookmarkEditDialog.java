@@ -23,6 +23,7 @@ import javax.swing.event.DocumentListener;
 import iped.app.ui.BookmarksManager;
 import iped.app.ui.Messages;
 import iped.app.ui.utils.JTextFieldLimited;
+import iped.utils.UiUtil;
 
 public class BookmarkEditDialog extends JDialog {
     private static final long serialVersionUID = -8204366293115657785L;
@@ -57,7 +58,7 @@ public class BookmarkEditDialog extends JDialog {
                 int w = getWidth();
                 int h = getHeight();
                 g2.setFont(getFont());
-                previewRenderer.paint(g2, w, h);
+                previewRenderer.paint(g2, w, h, getComponentOrientation().isLeftToRight());
             }
         };
         previewLabel.setPreferredSize(new Dimension(20, 20));
@@ -192,6 +193,7 @@ public class BookmarkEditDialog extends JDialog {
             }
         });
 
+        UiUtil.applyOrientation(this);
         pack();
     }
 

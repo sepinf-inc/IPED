@@ -2,18 +2,23 @@ package iped.engine.task;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import java.io.BufferedInputStream;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.SequenceInputStream;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.Security;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Random;
 import java.util.function.Predicate;
 
 import org.bouncycastle.jce.provider.BouncyCastleProvider;
@@ -114,6 +119,30 @@ public class HashTaskTest {
                 return null;
             }
             return new BufferedInputStream(new ByteArrayInputStream(content));
+        }
+    }
+
+    /**
+     * An item that can be read only up to some position.
+     */
+    private static class PartiallyReadableItem extends TestItem {
+        private final byte[] readable;
+
+        public PartiallyReadableItem(byte[] readable) {
+            super(readable);
+            this.readable = readable;
+            setLength(readable.length + 1L);
+        }
+
+        @Override
+        public BufferedInputStream getBufferedInputStream() throws IOException {
+            InputStream error = new InputStream() {
+                @Override
+                public int read() throws IOException {
+                    throw new IOException("Simulated read error");
+                }
+            };
+            return new BufferedInputStream(new SequenceInputStream(new ByteArrayInputStream(readable), error));
         }
     }
 
@@ -280,6 +309,72 @@ public class HashTaskTest {
 
         assertEquals("true", item.getExtraAttribute("ioError"));
         assertEquals(1, task.stats.getIoErrors());
+        assertNull(item.getHash());
+    }
+
+    @Test
+    public void testHashAfterReadError() throws Exception {
+        String[] algorithms = { "md5", "sha-1", "sha-256", "sha-512", "edonkey" };
+        byte[] data = new byte[10_000_000];
+        new Random(0).nextBytes(data);
+        // hashed in the worker thread, and in other threads (more than 1 MB)
+        int small = 1000, large = 2_500_000;
+        byte[][] nextContents = { Arrays.copyOf(data, small), Arrays.copyOf(data, large) };
+
+        HashTask task = createHashTask(true, algorithms);
+        // read before the error: less than 1 MB, more than it, so much that the next
+        // item would complete an edonkey chunk, more than an edonkey chunk
+        int ed2kChunk = 9500 * 1024;
+        for (int readable : new int[] { 500, large, ed2kChunk - large, data.length }) {
+            for (byte[] content : nextContents) {
+                TestItem failed = new PartiallyReadableItem(Arrays.copyOf(data, readable));
+                task.process(failed);
+                assertEquals("true", failed.getExtraAttribute("ioError"));
+                assertNull(failed.getHash());
+
+                TestItem next = new TestItem(content);
+                task.process(next);
+                for (String algo : algorithms) {
+                    // the edonkey hash of a single chunk is its MD4
+                    MessageDigest digest = MessageDigest.getInstance(algo.equals("edonkey") ? "MD4" : algo);
+                    assertEquals(algo + " of " + content.length + " bytes, error after " + readable,
+                            HashTask.getHashString(digest.digest(content)), next.getExtraAttribute(algo));
+                }
+            }
+        }
+    }
+
+    @Test
+    public void testInterruptionIsKept() throws Exception {
+        HashTask task = createHashTask(true, "md5");
+        byte[] large = new byte[2_500_000];
+
+        // interrupted while a large item is hashed in other threads
+        TestItem item = new TestItem(large) {
+            @Override
+            public BufferedInputStream getBufferedInputStream() throws IOException {
+                return new BufferedInputStream(new ByteArrayInputStream(large) {
+                    @Override
+                    public synchronized int read(byte[] b, int off, int len) {
+                        if (pos > 0) {
+                            Thread.currentThread().interrupt();
+                        }
+                        return super.read(b, off, len);
+                    }
+                });
+            }
+        };
+        task.process(item);
+        // it also clears the flag, for the next item and test
+        assertTrue(Thread.interrupted());
+        assertNull(item.getHash());
+
+        // interrupted between a large item and the next one
+        task.process(new TestItem(large));
+        Thread.currentThread().interrupt();
+        item = new TestItem(new byte[1000]);
+        task.process(item);
+        assertTrue(Thread.interrupted());
         assertNull(item.getHash());
     }
 
