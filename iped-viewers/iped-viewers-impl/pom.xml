@@ -22,6 +22,11 @@
 			<type>jar</type>
 		</dependency>
 		<dependency>
+			<groupId>net.java.dev.jna</groupId>
+			<artifactId>jna</artifactId>
+			<version>${jna.version}</version>
+		</dependency>
+		<dependency>
     		<groupId>org.exbin.deltahex</groupId>
     		<artifactId>deltahex-core</artifactId>
     		<version>0.1.3</version>
