@@ -363,9 +363,9 @@ public class BookmarksController implements IBookmarksController {
             }
         });
         table.setAutoCreateRowSorter(true);
-        table.getColumnModel().getColumn(0).setPreferredWidth(300);
+        table.getColumnModel().getColumn(0).setPreferredWidth(180);
         JScrollPane scrollPane = new JScrollPane(table);
-        scrollPane.setPreferredSize(new Dimension(700, Math.min(400, 60 + 20 * rows.length)));
+        scrollPane.setPreferredSize(new Dimension(750, Math.min(400, 60 + 20 * rows.length)));
 
         String summary = Messages.getString("BookmarksController.ImportFromAnotherCase.Report.Summary",
                 LocalizedFormat.format(totalFound), LocalizedFormat.format(totalSource), LocalizedFormat.format(created));
