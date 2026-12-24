@@ -28,7 +28,9 @@ public class SimilarFacesSearch {
     public static final String FACE_LOCATIONS = "face_locations";
 
     private static final int LEGACY_MIN_SCORE = 50;
-    private static final int MODERN_MIN_SCORE = 60;
+    // Finds more faces of the same person than the legacy model with its default score,
+    // with fewer false matches (#2820)
+    private static final int MODERN_MIN_SCORE = 40;
 
     private static int defaultMinScore = LEGACY_MIN_SCORE;
     private static Integer customMinScore;

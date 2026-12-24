@@ -105,7 +105,7 @@ public class SimilarFacesSearchTest {
         Item legacy = item(null, new float[128]);
         Item aura = item("auraface", new float[512]);
         assertEquals(50, SimilarFacesSearch.getMinScore(legacy));
-        assertEquals(60, SimilarFacesSearch.getMinScore(aura));
+        assertEquals(40, SimilarFacesSearch.getMinScore(aura));
         // Merely opening/accepting the modern default does not override the legacy
         // default.
         assertEquals(50, SimilarFacesSearch.getMinScore(legacy));
@@ -113,7 +113,7 @@ public class SimilarFacesSearchTest {
         assertEquals(75, SimilarFacesSearch.getMinScore(legacy));
         assertEquals(75, SimilarFacesSearch.getMinScore(aura));
         SimilarFacesSearch.resetMinScore();
-        assertEquals(60, SimilarFacesSearch.getMinScore(aura));
+        assertEquals(40, SimilarFacesSearch.getMinScore(aura));
         assertEquals(50, SimilarFacesSearch.getMinScore(legacy));
     }
 
