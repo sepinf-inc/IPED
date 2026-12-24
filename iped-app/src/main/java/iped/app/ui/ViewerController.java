@@ -146,8 +146,10 @@ public class ViewerController {
             Function<MediaPlayer.Listener, MediaPlayer> players = listener -> new MPlayerClient(mplayer, listener);
             // Before the one of audio: some types of audio are children of types of video
             viewersRepository.addViewer(new VideoViewer(players, ExternalFileOpen::open));
+            viewersRepository.addViewer(new AudioViewer(new AttachmentSearcherImpl(), players, ExternalFileOpen::open));
+        } else {
+            viewersRepository.addViewer(new AudioViewer(new AttachmentSearcherImpl()));
         }
-        viewersRepository.addViewer(new AudioViewer(new AttachmentSearcherImpl()));
         viewersRepository.addViewer(new ReferencedFileViewer(viewersRepository, new AttachmentSearcherImpl(), () -> {
             changeToViewer(metadataViewer);
         }));

@@ -1,7 +1,7 @@
 package iped.viewers;
 
+import java.awt.BorderLayout;
 import java.awt.Color;
-import java.awt.GridLayout;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -10,10 +10,14 @@ import java.nio.file.Files;
 import java.nio.file.StandardOpenOption;
 import java.util.Base64;
 import java.util.Set;
+import java.util.function.Consumer;
+import java.util.function.Function;
 
 import javax.imageio.ImageIO;
+import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 
+import iped.data.IItem;
 import iped.data.IItemReader;
 import iped.io.IStreamSource;
 import iped.properties.BasicProps;
@@ -24,6 +28,8 @@ import iped.utils.SimpleHTMLEncoder;
 import iped.utils.UiUtil;
 import iped.viewers.api.AbstractViewer;
 import iped.viewers.api.AttachmentSearcher;
+import iped.viewers.api.MediaPlayer;
+import iped.viewers.components.MediaPlayerPanel;
 import iped.viewers.localization.Messages;
 import javafx.application.Platform;
 import javafx.embed.swing.JFXPanel;
@@ -39,9 +45,26 @@ public class AudioViewer extends AbstractViewer {
     private JFXPanel jfxPanel;
     private HtmlLinkViewer htmlViewer;
     private String playImgBase64 = "";
+    // Null if the audio can't be played here
+    private final MediaPlayerPanel playerPanel;
+    private final Consumer<IItem> externalOpener;
 
     public AudioViewer(AttachmentSearcher attachmentSearcher) {
-        super(new GridLayout());
+        this(attachmentSearcher, null, null);
+    }
+
+    /**
+     * @param playerFactory
+     *            creates the player, or null if there is none: then the audio is opened
+     *            with an external program.
+     * @param externalOpener
+     *            opens an item with an external program.
+     */
+    public AudioViewer(AttachmentSearcher attachmentSearcher,
+            Function<MediaPlayer.Listener, MediaPlayer> playerFactory, Consumer<IItem> externalOpener) {
+        super(new BorderLayout());
+        this.externalOpener = externalOpener;
+        playerPanel = playerFactory == null ? null : new MediaPlayerPanel(playerFactory, false);
         jfxPanel = new JFXPanel();
         JFXPanelErrorFilter.install();
         htmlViewer = new HtmlLinkViewer(attachmentSearcher);
@@ -56,7 +79,10 @@ public class AudioViewer extends AbstractViewer {
             }
         });
 
-        this.getPanel().add(jfxPanel);
+        this.getPanel().add(jfxPanel, BorderLayout.CENTER);
+        if (playerPanel != null) {
+            this.getPanel().add(playerPanel, BorderLayout.NORTH);
+        }
     }
 
     @Override
@@ -65,8 +91,22 @@ public class AudioViewer extends AbstractViewer {
     }
 
     @Override
+    public boolean needsOriginal() {
+        return playerPanel != null;
+    }
+
+    @Override
     public String getName() {
         return "Audio";
+    }
+
+    /**
+     * Plays the current audio, or pauses it.
+     */
+    public void togglePlay() {
+        if (playerPanel != null) {
+            playerPanel.togglePlay();
+        }
     }
 
     @Override
@@ -84,6 +124,9 @@ public class AudioViewer extends AbstractViewer {
 
     @Override
     public void dispose() {
+        if (playerPanel != null) {
+            SwingUtilities.invokeLater(playerPanel::dispose);
+        }
         htmlViewer.dispose();
     }
 
@@ -94,6 +137,9 @@ public class AudioViewer extends AbstractViewer {
 
     @Override
     public void loadFile(final IStreamSource content, String contentType, final Set<String> terms) {
+        if (playerPanel != null) {
+            SwingUtilities.invokeLater(() -> VideoViewer.setSource(playerPanel, content, externalOpener));
+        }
         Platform.runLater(new Runnable() {
             @Override
             public void run() {
@@ -213,13 +259,15 @@ public class AudioViewer extends AbstractViewer {
         sb.append("<table class=\"t\">");
         sb.append("<tr>");
 
-        sb.append("<td class=\"s1\" width=\"26px\">");
-        sb.append("<a class=\"play\" onclick=\"app.open('");
-        if (item.getHash() != null) {
-            sb.append(BasicProps.HASH).append(':').append(item.getHash());
+        if (playerPanel == null) {
+            sb.append("<td class=\"s1\" width=\"26px\">");
+            sb.append("<a class=\"play\" onclick=\"app.open('");
+            if (item.getHash() != null) {
+                sb.append(BasicProps.HASH).append(':').append(item.getHash());
+            }
+            sb.append("')\"/>");
+            sb.append("</td>");
         }
-        sb.append("')\"/>");
-        sb.append("</td>");
 
         sb.append("<td class=\"s1\">");
         sb.append("<b>").append(SimpleHTMLEncoder.htmlEncode(Messages.getString("AudioViewer.TranscriptionTitle"))).append("</b>");
