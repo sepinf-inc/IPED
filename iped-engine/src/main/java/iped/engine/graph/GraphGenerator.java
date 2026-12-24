@@ -29,6 +29,12 @@ public class GraphGenerator {
 
     private static Logger LOGGER = LoggerFactory.getLogger(GraphGenerator.class);
 
+    /**
+     * Prefix of the temporary folder where the database is created, next to its
+     * final folder, which only exists after the database is complete.
+     */
+    static final String STAGING_PREFIX = "graph-import-";
+
     private static final String CYPHER = "opencypher";
     private static final String EVIDENCE_LABEL = "EVIDENCIA";
 
@@ -51,7 +57,15 @@ public class GraphGenerator {
         if (Files.exists(target)) {
             throw new IOException("Graph database already exists: " + target);
         }
-        Path staging = Files.createTempDirectory(Files.createDirectories(target.getParent()), "graph-import-");
+        Path parent = Files.createDirectories(target.getParent());
+        // left by an import that was interrupted, like when the process was killed
+        File[] leftovers = parent.toFile().listFiles(f -> f.isDirectory() && f.getName().startsWith(STAGING_PREFIX));
+        if (leftovers != null) {
+            for (File leftover : leftovers) {
+                IOUtil.deleteDirectory(leftover, false);
+            }
+        }
+        Path staging = Files.createTempDirectory(parent, STAGING_PREFIX);
         File db = staging.resolve("db").toFile();
         try {
             new GraphImportRunner(listener, input).run(db);

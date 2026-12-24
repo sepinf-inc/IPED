@@ -782,7 +782,12 @@ public class GraphServiceImplTest {
         assertThrows(java.io.IOException.class, () -> generator.generate(target, valid));
         assertFalse(target.exists());
         generator.failPostProcessing = false;
+        // left by an import that did not end, like when the process is killed
+        File leftover = new File(target.getParentFile(), GraphGenerator.STAGING_PREFIX + "leftover/db");
+        assertTrue(leftover.mkdirs());
+        assertTrue(new File(leftover, "file").createNewFile());
         assertTrue(generator.generate(target, valid));
+        assertEquals(List.of(target.getName()), List.of(target.getParentFile().list()));
         assertThrows(java.io.IOException.class, () -> generator.generate(target, valid));
         service.stop();
         service.start(target, true);
