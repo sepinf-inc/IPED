@@ -1,6 +1,7 @@
 package iped.viewers.mplayer;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.text.MessageFormat;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -276,6 +277,12 @@ public class MPlayerClient implements MediaPlayer {
     private static final long GIVE_UP_TIME = 20000;
 
     /**
+     * Most time to wait for the frames of a raw video stream to be found before it
+     * is played, in milliseconds: then the part read is played meanwhile.
+     */
+    private static final long INDEX_TIMEOUT = 1000;
+
+    /**
      * Most time to wait for what the header tells before MPlayer is started, in
      * milliseconds: more than that takes to start it again for that.
      */
@@ -356,6 +363,7 @@ public class MPlayerClient implements MediaPlayer {
     long stuckTime = Watchdog.IDLE_LIMIT;
     long nothingShownTime = NOTHING_SHOWN_TIME;
     long giveUpTime = GIVE_UP_TIME;
+    long indexTimeout = INDEX_TIMEOUT;
     long headerTimeout = HEADER_TIMEOUT;
     long lostQueryTime = LOST_QUERY_TIME;
     long dragTimeout = DRAG_TIMEOUT;
@@ -390,10 +398,11 @@ public class MPlayerClient implements MediaPlayer {
 
     // The file opened, or null
     private Session session;
-    // The last one, and how it was started: it may be opened again, e.g. in another
-    // window
+    // The last one, how it was started, and its index if it is a raw video stream:
+    // it may be opened again, e.g. in another window
     private IStreamSource lastSource;
     private StartOptions lastOptions;
+    private RawVideoIndex lastIndex;
 
     public MPlayerClient(MPlayerSetup setup, Listener listener) {
         this(setup, listener, (args, handler) -> new MPlayerProcess(setup, args, handler));
@@ -422,7 +431,7 @@ public class MPlayerClient implements MediaPlayer {
     private final class Session {
         final int request;
         final IStreamSource item;
-        // What MPlayer reads: the item, maybe with its header repaired
+        // What MPlayer reads: the item, with its header repaired, or with an index
         IStreamSource source;
         final String name;
         String url;
@@ -432,6 +441,12 @@ public class MPlayerClient implements MediaPlayer {
         final int rotationHint;
         // How MPlayer is started for it
         final StartOptions options;
+        // If it is a raw video stream: its index, the part of it that MPlayer reads,
+        // and the time to start at when it is found, or NaN
+        RawVideoIndex index;
+        RawVideoIndex.Part part;
+        double wantedStart = Double.NaN;
+        long durationToldAt;
         // If it was found in the file, as MPlayer does not tell the right one
         boolean durationFound;
 
@@ -505,7 +520,7 @@ public class MPlayerClient implements MediaPlayer {
         Run last;
 
         Session(int request, IStreamSource source, String name, String url, LongSupplier window, int rotationHint,
-                StartOptions options) {
+                StartOptions options, RawVideoIndex index) {
             this.request = request;
             this.item = source;
             this.source = source;
@@ -514,6 +529,7 @@ public class MPlayerClient implements MediaPlayer {
             this.window = window;
             this.rotationHint = rotationHint;
             this.options = options;
+            this.index = index;
         }
 
         Info getInfo() {
@@ -787,7 +803,7 @@ public class MPlayerClient implements MediaPlayer {
     }
 
     private void tellStatus(Session s) {
-        tellStatus(s, s.run != null && !s.run.playing);
+        tellStatus(s, s.run != null ? !s.run.playing : !Double.isNaN(s.wantedStart));
     }
 
     private void tellStatus(Session s, boolean waiting) {
@@ -871,6 +887,7 @@ public class MPlayerClient implements MediaPlayer {
             String refused;
             boolean transportStream = false;
             boolean anyPacket = false;
+            RawVideoIndex index = null;
             try {
                 url = MediaStreamServer.get().publish(source, name);
                 checked = url;
@@ -883,6 +900,9 @@ public class MPlayerClient implements MediaPlayer {
                         refused = start.refused();
                         transportStream = start.transportStream();
                         anyPacket = transportStream || start.programStream();
+                    }
+                    if (refused == null && window != null) {
+                        index = getIndex(source, name, url);
                     }
                 }
             } catch (IOException | RuntimeException | Error e) {
@@ -911,7 +931,8 @@ public class MPlayerClient implements MediaPlayer {
                     lastOptions.setFarPackets();
                 }
             }
-            Session s = new Session(request, source, name, url, window, getRotationHint(source), lastOptions);
+            lastIndex = index;
+            Session s = new Session(request, source, name, url, window, getRotationHint(source), lastOptions, index);
             s.anyPacket = anyPacket;
             s.state = play ? State.PLAYING : State.PAUSED;
             s.time = Math.max(0, time);
@@ -920,6 +941,18 @@ public class MPlayerClient implements MediaPlayer {
             readHeader(s);
             startRun(s, s.time);
         });
+    }
+
+    /**
+     * @return the index of an item, or null if it is not a raw video stream.
+     */
+    private RawVideoIndex getIndex(IStreamSource source, String name, String url) throws IOException {
+        if (source == lastSource && lastIndex != null && lastIndex.isComplete()) {
+            return lastIndex;
+        }
+        try (InputStream in = MediaStreamServer.get().open(url)) {
+            return RawVideoIndex.open(source, name, in);
+        }
     }
 
     /**
@@ -1128,7 +1161,14 @@ public class MPlayerClient implements MediaPlayer {
             boolean ended = s.state == State.ENDED;
             s.time = to;
             s.lastFrameWanted = false;
-            if (ended || s.run == null) {
+            if (!Double.isNaN(s.wantedStart)) {
+                // When that part of the stream is read
+                s.wantedStart = to;
+            } else if (!ended && !isIndexed(s, to)) {
+                if (exact) {
+                    startRun(s, to);
+                }
+            } else if (ended || s.run == null) {
                 s.state = s.state == State.PLAYING ? State.PLAYING : State.PAUSED;
                 if (exact) {
                     startRun(s, to);
@@ -1440,6 +1480,9 @@ public class MPlayerClient implements MediaPlayer {
             s.run = null;
         }
         endLast(s);
+        if (s.index != null) {
+            s.index.close();
+        }
         withdraw(s.url);
     }
 
@@ -1495,6 +1538,7 @@ public class MPlayerClient implements MediaPlayer {
      *            frame near it, with the audio.
      */
     private void startRun(Session s, double start, boolean exact) {
+        s.wantedStart = Double.NaN;
         if (s.run != null) {
             s.run.kill();
             s.run = null;
@@ -1508,6 +1552,11 @@ public class MPlayerClient implements MediaPlayer {
                 tellStatus(s);
                 return;
             }
+        }
+        if (s.index != null && !useIndex(s, start)) {
+            s.wantedStart = start;
+            tellStatus(s, true);
+            return;
         }
         Run run = new Run(s, start, exact && start > 0, windowId);
         s.run = run;
@@ -1569,7 +1618,7 @@ public class MPlayerClient implements MediaPlayer {
      * @return if it is not played anymore as it was.
      */
     private boolean onNothingShown(Session s, Run run) {
-        if (s.options.onNothingShown(!run.noAudio)) {
+        if (s.options.onNothingShown(!run.noAudio) || removeIndex(s)) {
             startAgain(s, run);
             return true;
         }
@@ -1610,6 +1659,68 @@ public class MPlayerClient implements MediaPlayer {
     private boolean isWorkingInVain(Run run, long now) {
         long limit = run.session.options.hasAnotherWay() ? nothingShownTime : giveUpTime;
         return isNothingShown(run) && now - run.playingAt > limit && run.process.getWorkTime() > limit;
+    }
+
+    // Raw video streams
+
+    /**
+     * @return if MPlayer can go to a time in what it reads: of a raw stream, it may
+     *         be the part found when it was started.
+     */
+    private static boolean isIndexed(Session s, double time) {
+        return s.part == null || s.part.complete() || time < s.part.duration();
+    }
+
+    /**
+     * Gives MPlayer a raw stream with the index of what was read of it until now, if
+     * it does not have it already.
+     *
+     * @return false if the time wanted was not reached yet.
+     */
+    private boolean useIndex(Session s, double time) {
+        if (s.part == null) {
+            s.index.await(indexTimeout, () -> !isAsked(s));
+        } else if (s.part.complete() || isIndexed(s, time) && !s.index.isComplete()) {
+            return true;
+        }
+        if (!s.index.isComplete() && s.index.getTimeRead() <= time) {
+            return false;
+        }
+        RawVideoIndex.Part part = s.index.getPart();
+        if (part != null && replaceSource(s, part.source(), ".mp4")) {
+            s.part = part;
+            s.memory = null;
+            s.duration = s.index.getDuration();
+        }
+        return true;
+    }
+
+    /**
+     * Gives MPlayer the raw stream as it is, if it could not play it with its index.
+     *
+     * @return false if it did not have one.
+     */
+    private boolean removeIndex(Session s) {
+        if (s.part == null || !replaceSource(s, s.item, MediaStreamServer.getExtension(s.item, s.name))) {
+            return false;
+        }
+        s.index.close();
+        s.index = null;
+        s.part = null;
+        s.duration = Double.NaN;
+        return true;
+    }
+
+    /**
+     * Tells the duration of a raw stream, better known as it is read.
+     */
+    private void updateDuration(Session s, long now) {
+        double duration = s.index.getDuration();
+        if (duration != s.duration && (s.index.isComplete() || now - s.durationToldAt > WAITING_TIME)) {
+            s.duration = duration;
+            s.durationToldAt = now;
+            tellOpened(s);
+        }
     }
 
     /**
@@ -2003,10 +2114,17 @@ public class MPlayerClient implements MediaPlayer {
         Session s = session;
         long now = System.currentTimeMillis();
         hideExposed();
+        if (s != null && s.part != null && !s.part.complete()) {
+            updateDuration(s, now);
+        }
         if (s != null && now - s.unreadableAt >= UNREADABLE_INTERVAL) {
             // Also after the end: the last parts were read just before it
             s.unreadableAt = now;
             tellUnreadable(s);
+        }
+        if (s != null && !Double.isNaN(s.wantedStart)
+                && (s.index.isComplete() || s.index.getTimeRead() > s.wantedStart)) {
+            startRun(s, s.wantedStart);
         }
         if (s == null || s.run == null) {
             return;
@@ -2175,7 +2293,7 @@ public class MPlayerClient implements MediaPlayer {
             switch (key) {
                 case "LENGTH":
                     double length = Double.parseDouble(value);
-                    if (length > 0 && !s.durationFound) {
+                    if (length > 0 && !s.durationFound && (s.part == null || s.part.complete())) {
                         s.duration = length;
                     }
                     break;
@@ -2290,9 +2408,11 @@ public class MPlayerClient implements MediaPlayer {
             LOGGER.warn("The audio is not played: {}", getMessage(run.errors));
         }
         if (s.memory == null) {
-            s.memory = new FrameSeek.Memory(s.frameRate, s.options.getFrameThreads(), s.anyPacket);
-            if (s.duration > 0) {
-                s.memory.end = s.startTime + s.duration;
+            // With its index a raw stream is as an MP4 file
+            s.memory = new FrameSeek.Memory(s.frameRate, s.options.getFrameThreads(), s.anyPacket && s.part == null);
+            double end = s.part != null ? s.part.duration() : s.duration;
+            if (end > 0) {
+                s.memory.end = s.startTime + end;
             }
             limitEnd(s);
         }
@@ -2545,7 +2665,7 @@ public class MPlayerClient implements MediaPlayer {
                 known ? details : addDetails(Messages.getString("MediaPlayer.NotMedia"), details));
         run.kill();
         s.run = null;
-        if (getReadError(s) == null && s.window != null && repair(s)) {
+        if (getReadError(s) == null && s.window != null && (removeIndex(s) || repair(s))) {
             startRun(s, s.time);
             return;
         }
@@ -2635,6 +2755,11 @@ public class MPlayerClient implements MediaPlayer {
             s.last = run;
         } else {
             run.quit();
+        }
+        if (s.part != null && !s.part.complete()) {
+            // Just of the part of the stream that was found when it started
+            startRun(s, Math.max(s.time, s.part.duration()));
+            return;
         }
         if (isNothingShown(run) && getReadError(s) == null && onNothingShown(s, run)) {
             return;

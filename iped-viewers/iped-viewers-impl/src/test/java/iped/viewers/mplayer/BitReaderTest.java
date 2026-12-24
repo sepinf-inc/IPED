@@ -31,7 +31,7 @@ public class BitReaderTest {
         assertEquals(0b1001, bits.read(4));
         assertEquals(0, bits.read(0));
         bits.skip(6);
-        assertEquals(-1, bits.read(32));
+        assertEquals(0xFFFFFFFFL, bits.readLong());
         assertEquals(14, bits.read(4));
         assertEquals(0x12, bits.read(8));
         checkEnd(bits);

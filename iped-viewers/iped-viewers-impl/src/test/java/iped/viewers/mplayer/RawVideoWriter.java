@@ -60,6 +60,10 @@ final class RawVideoWriter {
         return new BitWriter();
     }
 
+    long position() {
+        return out.size();
+    }
+
     byte[] toBytes() {
         return out.toByteArray();
     }

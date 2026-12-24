@@ -25,21 +25,32 @@ public class SequenceHeaderTest {
         return SequenceHeader.readHevc(new BitReader(b, 2, b.length, true));
     }
 
+    private static void check(SequenceHeader s, int width, int height, long timeScale, long frameTime, int held) {
+        assertEquals(width, s.width);
+        assertEquals(height, s.height);
+        assertEquals(timeScale, s.timeScale);
+        assertEquals(frameTime, s.frameTime);
+        assertEquals(held, s.heldFrames);
+    }
+
     @Test
     public void testAvc() {
         // Of an Ambarella processor
         SequenceHeader s = avc("274d00289a6280a00b76022000007d20003a981d0c002dc8000337ff77971a18005b9000066ffeef2e1f08"
                 + "8451e00000");
-        assertEquals(1, s.heldFrames);
+        check(s, 1280, 720, 120000, 2002, 1);
         assertTrue(s.framesOnly);
+        assertEquals(0, s.id);
         assertEquals(9, s.numberBits);
-        // Of a camera, without the frames held
+        assertEquals(0, s.orderType);
+        assertEquals(4, s.references);
+        // Of a camera, without the times nor the frames held
         s = avc("27640029ac1b2b01e0089f97016e020202040000");
-        assertEquals(0, s.heldFrames);
+        check(s, 1920, 1080, 0, 0, 0);
         assertEquals(new VideoColors(1, 1, 1, 1), s.colors);
         // Of x264
         s = avc("6764001eacd940a02ff9701100001c5800069e560f162d96");
-        assertEquals(2, s.heldFrames);
+        check(s, 640, 360, 433750, 2 * 7256, 2);
     }
 
     /**
@@ -67,14 +78,19 @@ public class SequenceHeaderTest {
         b.flag(true).flag(true).golomb(0, 0, 10, 10, 3, 4).flag(true);
         byte[] bytes = b.toBytes();
         SequenceHeader s = SequenceHeader.readAvc(new BitReader(bytes, 0, bytes.length, false));
-        assertEquals(3, s.heldFrames);
+        check(s, 720 - 3, 34 * 32 - 2 * 4, 50, 2, 3);
+        assertEquals(5, s.id);
         assertTrue(s.separatePlanes);
         assertFalse(s.framesOnly);
         assertEquals(6, s.numberBits);
+        assertEquals(1, s.orderType);
+        assertTrue(s.withoutOrder);
+        assertEquals(4, s.references);
         assertEquals(new VideoColors(9, 16, 9, 1), s.colors);
         // Cut at any place: it can't be read, or what is after its size is not known
         int notRead = 0;
         int withColors = 0;
+        int withTimes = 0;
         for (int length = 0; length < bytes.length; length++) {
             try {
                 s = SequenceHeader.readAvc(new BitReader(bytes, 0, length, false));
@@ -82,12 +98,14 @@ public class SequenceHeaderTest {
                 assertEquals(length, notRead++);
                 continue;
             }
-            assertEquals(6, s.numberBits);
+            assertEquals(717, s.width);
             withColors += s.colors.equals(new VideoColors(9, 16, 9, 1)) ? 1 : 0;
+            withTimes += s.timeScale == 50 && s.frameTime == 2 ? 1 : 0;
             assertEquals(0, s.heldFrames);
         }
         assertTrue(String.valueOf(notRead), notRead > 20);
-        assertTrue(String.valueOf(withColors), withColors > 10 && withColors < bytes.length - notRead);
+        assertTrue(String.valueOf(withTimes), withTimes > 10);
+        assertTrue(String.valueOf(withColors), withColors > withTimes && withColors < bytes.length - notRead);
     }
 
     @Test
@@ -95,9 +113,12 @@ public class SequenceHeaderTest {
         // HDR10
         SequenceHeader s = hevc(HexFormat.of().parseHex("420101022000000300b0000003000003007ba003c0801107cad96bb9324b"
                 + "a9a848804817685094"));
+        check(s, 1920, 1080, 0, 0, 0);
         assertEquals(new VideoColors(9, 16, 9, 0), s.colors);
         byte[] made = new RawVideoWriter().hevcSequence().toBytes();
         s = hevc(Arrays.copyOfRange(made, 4, made.length));
+        check(s, 640, 360, 50, 1, 0);
+        assertEquals(8, s.orderBits);
         assertEquals(new VideoColors(1, 1, 1, 1), s.colors);
         // With other layers, and what is known of each one
         RawVideoWriter.BitWriter b = RawVideoWriter.bits().bits(0, 4).bits(2, 3).flag(true).bits(0, 32).bits(0, 32)
@@ -105,11 +126,13 @@ public class SequenceHeaderTest {
         b.golomb(3, 3).flag(true).golomb(100, 50).flag(true).golomb(1, 2, 3, 4).golomb(0, 0, 4).flag(true);
         b.golomb(1, 1, 1, 2, 2, 2, 3, 3, 3).golomb(0, 0, 0, 0, 0, 0).flag(false).bits(0, 2).flag(false);
         b.golomb(0).flag(false).bits(0, 2);
-        b.flag(true).flag(false).flag(false).flag(true).bits(5, 3).flag(true).flag(true);
-        b.bits(9, 8).bits(18, 8).bits(9, 8);
+        b.flag(true).flag(false).flag(false).flag(false).flag(false).bits(0, 3).flag(false);
+        b.flag(true).bits(1001, 32).bits(24000, 32).flag(false);
         byte[] bytes = b.toBytes();
         s = SequenceHeader.readHevc(new BitReader(bytes, 0, bytes.length, false));
-        assertEquals(new VideoColors(9, 18, 9, 1), s.colors);
+        check(s, 97, 43, 24000, 1001, 0);
+        assertEquals(3, s.id);
+        assertTrue(s.separatePlanes);
 
         // With matrices of each size, one of 4 taken from another, and long-term
         // pictures
@@ -130,6 +153,8 @@ public class SequenceHeaderTest {
         assertEquals(new VideoColors(9, 18, 9, 0), s.colors);
         // Cut there
         s = SequenceHeader.readHevc(new BitReader(bytes, 0, 25, false));
+        check(s, 64, 64, 0, 0, 0);
+        assertEquals(8, s.orderBits);
         assertEquals(VideoColors.UNKNOWN, s.colors);
     }
 
@@ -138,14 +163,20 @@ public class SequenceHeaderTest {
      */
     @Test
     public void testDamaged() {
-        RawVideoWriter.BitWriter number = RawVideoWriter.bits().bits(66, 8).bits(0, 16).golomb(0, 13, 2, 1).flag(false)
+        RawVideoWriter.BitWriter id = RawVideoWriter.bits().bits(66, 8).bits(0, 16).golomb(32, 0, 2, 1).flag(false)
                 .golomb(9, 9).flag(true).bits(0, 3);
-        RawVideoWriter.BitWriter order = RawVideoWriter.bits().bits(66, 8).bits(0, 16).golomb(0, 0, 3, 1).flag(false)
-                .golomb(9, 9).flag(true).bits(0, 3);
-        for (RawVideoWriter.BitWriter bits : new RawVideoWriter.BitWriter[] { number, order }) {
+        RawVideoWriter.BitWriter size = RawVideoWriter.bits().bits(66, 8).bits(0, 16).golomb(0, 0, 2, 1).flag(false)
+                .golomb(1024, 9).flag(true).bits(0, 3);
+        for (RawVideoWriter.BitWriter bits : new RawVideoWriter.BitWriter[] { id, size }) {
             byte[] bytes = bits.toBytes();
             assertThrows(IndexOutOfBoundsException.class,
                     () -> SequenceHeader.readAvc(new BitReader(bytes, 0, bytes.length, false)));
         }
+        // Nothing would be shown
+        byte[] bytes = RawVideoWriter.bits().bits(66, 8).bits(0, 16).golomb(0, 0, 2, 1).flag(false).golomb(9, 9)
+                .flag(true).flag(true).flag(true).golomb(40, 40, 0, 0).flag(false).toBytes();
+        SequenceHeader s = SequenceHeader.readAvc(new BitReader(bytes, 0, bytes.length, false));
+        assertEquals(0, s.width);
+        assertEquals(0, s.height);
     }
 }

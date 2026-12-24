@@ -1,5 +1,6 @@
 package iped.viewers.mplayer;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -2828,25 +2829,20 @@ public class MPlayerClientTest {
         for (long window : new long[] { 7, 0 }) {
             events.info = null;
             int index = processes();
-            TestSource source = new TestSource(MatroskaDurationTest.recording());
-            CountDownLatch goOn = new CountDownLatch(1);
-            source.before = (position, length) -> {
-                if (position + length > 1_000_000) {
-                    TestSource.await(goOn);
-                }
-            };
+            RawVideoIndexTest.SlowSource source = new RawVideoIndexTest.SlowSource(MatroskaDurationTest.recording());
+            source.setLimit(1_000_000);
             player.open(source, "a.webm", 0, true, window == 0 ? null : () -> window);
             FakeMPlayer mplayer = process(index);
             waitFor(() -> mplayer.url() != null);
             // It may be found before MPlayer tells it, or after that
             if (window != 0) {
-                goOn.countDown();
+                source.setLimit(Long.MAX_VALUE);
                 Thread.sleep(200);
             }
             mplayer.tell("ID_VIDEO_ID=0", "ID_AUDIO_ID=0", "ID_LENGTH=73.65", "Starting playback...");
             waitFor(() -> events.info != null);
             assertEquals(window != 0 ? 8.08 : 73.65, events.info.duration(), 0);
-            goOn.countDown();
+            source.setLimit(Long.MAX_VALUE);
             waitFor(() -> events.info.duration() == 8.08);
             mplayer.tell("ID_LENGTH=73.65", "ID_VIDEO_WIDTH=320");
             player.setSpeed(1);
@@ -2859,6 +2855,171 @@ public class MPlayerClientTest {
                 assertTrue(String.valueOf(events.time), events.time < 8.1);
             }
         }
+    }
+
+    private static final double RAW_FRAME = 2002 / 60000.0;
+
+    private static byte[] get(String url) throws IOException {
+        try (InputStream in = URI.create(url).toURL().openStream()) {
+            return in.readAllBytes();
+        }
+    }
+
+    /**
+     * A raw video stream is played with an index made for it.
+     */
+    @Test
+    public void testRawStream() throws Exception {
+        byte[] stream = RawVideoWriter.h264(100, 300);
+        RawVideoIndexTest.SlowSource source = new RawVideoIndexTest.SlowSource(stream);
+        player.open(source, "a.h264", 0, true, () -> 7);
+        FakeMPlayer mplayer = process(0);
+        waitFor(() -> mplayer.url() != null);
+        assertTrue(mplayer.url(), mplayer.url().endsWith("/media.mp4"));
+        byte[] seen = get(mplayer.url());
+        assertTrue(seen.length > stream.length + 1000);
+        assertArrayEquals(stream, Arrays.copyOfRange(seen, seen.length - stream.length, seen.length));
+        mplayer.tell("ID_VIDEO_ID=0", "ID_LENGTH=1004.34", "Audio: no sound", "Starting playback...");
+        waitFor(() -> events.info != null);
+        assertEquals(1004.34, events.info.duration(), 0);
+        player.seek(50, true);
+        waitFor(() -> !events.waiting && Math.abs(events.time - 50) < 0.05);
+        assertEquals(1, processes());
+
+        // It is not read again if it is opened again
+        source.read = 0;
+        player.open(source, "a.h264", 30, false, () -> 7);
+        FakeMPlayer again = process(1);
+        waitFor(() -> again.url() != null);
+        assertTrue(again.url(), again.url().endsWith("/media.mp4"));
+        assertEquals("30.000", again.arg("-ss"));
+        assertTrue(source.read < stream.length / 2);
+
+        // Just the audio is wanted of what is not video
+        player.open(source, "a.h264", 0, true, null);
+        FakeMPlayer audio = process(2);
+        waitFor(() -> audio.url() != null);
+        assertTrue(audio.url(), audio.url().endsWith("/media.h264"));
+    }
+
+    /**
+     * If it takes long to read the stream, the part read is played meanwhile.
+     */
+    @Test
+    public void testPartsOfRawStream() throws Exception {
+        player.indexTimeout = 100;
+        double all = 30100 * RAW_FRAME;
+        RawVideoIndexTest.SlowSource source = new RawVideoIndexTest.SlowSource(RawVideoWriter.h264(100, 300));
+        source.setLimit(3 << 19);
+        player.open(source, "a.h264", 0, true, () -> 7);
+        FakeMPlayer mplayer = process(0);
+        waitFor(() -> mplayer.url() != null);
+        mplayer.tell("ID_VIDEO_ID=0", "ID_LENGTH=300", "Audio: no sound", "Starting playback...");
+        waitFor(() -> events.info != null);
+        // About a third was read. The duration told is that of the whole stream
+        assertEquals(all, events.info.duration(), all / 50);
+        player.seek(200, true);
+        waitFor(() -> !events.waiting && Math.abs(events.time - 200) < 0.05);
+        assertEquals(1, processes());
+        // It was not read yet
+        player.seek(900, true);
+        waitFor(() -> mplayer.killed && events.waiting);
+        Thread.sleep(200);
+        assertEquals(1, processes());
+        assertEquals(900, events.time, 0);
+        player.seek(950, true);
+        source.setLimit(Long.MAX_VALUE);
+        FakeMPlayer other = process(1);
+        assertEquals("950.000", other.arg("-ss"));
+        waitFor(() -> other.url() != null);
+        other.tell("ID_VIDEO_ID=0", "ID_LENGTH=1004.34", "Audio: no sound", "Starting playback...");
+        waitFor(() -> !events.waiting && Math.abs(events.time - 950) < 0.05);
+        waitFor(() -> events.info.duration() == 1004.34);
+        assertEquals(State.PLAYING, events.state);
+        // Just once
+        Thread.sleep(250);
+        assertEquals(2, processes());
+        assertNull(events.failed);
+    }
+
+    /**
+     * The end of the part is not the end of the stream.
+     */
+    @Test
+    public void testEndOfPartOfRawStream() throws Exception {
+        player.indexTimeout = 100;
+        RawVideoIndexTest.SlowSource source = new RawVideoIndexTest.SlowSource(RawVideoWriter.h264(100, 300));
+        source.setLimit(3 << 19);
+        player.open(source, "a.h264", 0, true, () -> 7);
+        FakeMPlayer mplayer = process(0);
+        waitFor(() -> mplayer.url() != null);
+        byte[] file = readPart(source, mplayer.url());
+        double end = new Mp4IndexTest.Mp4(file).duration / 60000.0;
+        assertTrue(String.valueOf(end), end > 200 && end < 500);
+        mplayer.tell("ID_VIDEO_ID=0", "Audio: no sound", "Starting playback...");
+        // All of it is read meanwhile, and its duration is told
+        waitFor(() -> events.info != null && Math.abs(events.info.duration() - 30100 * RAW_FRAME) < 1e-6);
+        mplayer.time = end - 0.03;
+        waitFor(() -> events.time == end - 0.03);
+        mplayer.tell("EOF code: 1");
+        FakeMPlayer next = process(1);
+        assertEquals(end, Double.parseDouble(next.arg("-ss")), 0.001);
+        assertEquals(State.PLAYING, events.state);
+        // Its last frame is shown until then
+        assertFalse(mplayer.killed || mplayer.isQuitting());
+        next.tell("ID_VIDEO_ID=0", "Audio: no sound", "Starting playback...");
+        waitFor(() -> mplayer.killed);
+        waitFor(() -> !events.waiting && Math.abs(events.time - end) < 0.05);
+        next.end = 1004.3;
+        player.seek(1004, true);
+        // It was found, and it plays from it
+        waitFor(() -> Math.abs(next.time - 1004) < 0.05 && !next.paused);
+        next.tell("EOF code: 1");
+        waitFor(() -> events.state == State.ENDED);
+        assertEquals(2, processes());
+    }
+
+    /**
+     * @return the header that goes before a stream of which all can be read now.
+     */
+    private static byte[] readPart(RawVideoIndexTest.SlowSource source, String url) throws IOException {
+        source.setLimit(Long.MAX_VALUE);
+        byte[] file = get(url);
+        return Arrays.copyOf(file, file.length - source.bytes.length);
+    }
+
+    /**
+     * What can't be played with the index is played as it is.
+     */
+    @Test
+    public void testRawStreamWithoutIndex() throws Exception {
+        byte[] stream = RawVideoWriter.h264(3, 24);
+        player.open(MediaStreamServerTest.item(source(stream, Integer.MAX_VALUE), "h264"), "a.jpg", 0, true, () -> 7);
+        FakeMPlayer mplayer = process(0);
+        waitFor(() -> mplayer.url() != null);
+        mplayer.tell("ANS_ERROR=PROPERTY_UNAVAILABLE");
+        FakeMPlayer other = process(1);
+        waitFor(() -> other.url() != null);
+        assertTrue(other.url(), other.url().endsWith("/media.h264"));
+        assertArrayEquals(stream, get(other.url()));
+        assertNull(events.failed);
+        other.tell("ANS_ERROR=PROPERTY_UNAVAILABLE");
+        waitFor(() -> events.failed != null);
+        assertEquals(2, processes());
+
+        // If nothing is shown, not even in the other ways
+        events.failed = null;
+        player.open(source(RawVideoWriter.h264(3, 24), Integer.MAX_VALUE), "b.h264", 0, true, () -> 7);
+        for (int i = 2; i < 5; i++) {
+            FakeMPlayer m = process(i);
+            waitFor(() -> m.url() != null);
+            assertTrue(m.url(), m.url().endsWith(i < 4 ? "/media.mp4" : "/media.h264"));
+            m.pictures = false;
+            m.tell("ID_VIDEO_ID=0", "Audio: no sound", "Starting playback...", "ANS_filename=media");
+        }
+        waitFor(() -> events.failed != null);
+        assertEquals(Messages.getString("MediaPlayer.NothingDecoded"), events.failed);
+        assertEquals(5, processes());
     }
 
     /**

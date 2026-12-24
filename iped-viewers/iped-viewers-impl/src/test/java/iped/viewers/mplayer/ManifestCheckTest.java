@@ -2,6 +2,7 @@ package iped.viewers.mplayer;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -245,7 +246,8 @@ public class ManifestCheckTest {
     }
 
     /**
-     * Raw video streams are not program streams, which have the same start codes.
+     * Raw video streams are not program streams, which have the same start codes: an
+     * index is made for them, and seeks just go to key frames then.
      */
     @Test
     public void testRawVideo() throws IOException {
@@ -259,9 +261,12 @@ public class ManifestCheckTest {
             assertNull(start.refused());
             assertFalse(start.programStream());
             assertFalse(start.transportStream());
+            assertNotNull(RawVideoParser.detect(stream, stream.length, true));
         }
+        // Nor is there an index for a program stream
         byte[] pack = new RawVideoWriter().raw(0, 0, 1, 0xBA, 0x44, 0, 4, 0, 4, 1, 0, 0, 3, 0xF8)
                 .mpegSequence(3, true, false).mpegGroup().mpegPicture(1, 0, 3, false, 400).toBytes();
         assertTrue(ManifestCheck.read(new BytesStream(pack)).programStream());
+        assertNull(RawVideoParser.detect(pack, pack.length, true));
     }
 }

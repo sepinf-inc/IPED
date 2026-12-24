@@ -663,9 +663,8 @@ final class VideoHeaderReader {
             }
             int end = Math.min(data.length, start + 1024);
             if ((code & 0x9F) == 7 && SequenceHeader.isAvcProfile(data[start + 1] & 0xFF)) {
-                SequenceHeader sequence = SequenceHeader.readAvc(new BitReader(data, start + 1, end, true));
-                oneFrame = !sequence.framesOnly && hasTimedFields(data, sequence);
-                return sequence.colors;
+                oneFrame = H264Parser.hasTimedFields(data);
+                return SequenceHeader.readAvc(new BitReader(data, start + 1, end, true)).colors;
             }
             if (code == 0x42 && data[start + 1] == 1) {
                 VideoColors colors = SequenceHeader.readHevc(new BitReader(data, start + 2, end, true)).colors;
@@ -675,45 +674,6 @@ final class VideoHeaderReader {
             }
         }
         return VideoColors.UNKNOWN;
-    }
-
-    /**
-     * @param data
-     *            the packets of video of an MPEG-TS or MPEG-PS file.
-     * @return if there are frames of H.264 whose two fields have a time each.
-     */
-    private static boolean hasTimedFields(byte[] data, SequenceHeader sequence) {
-        // If a packet with a time began after the last slice, and what this one told:
-        // the number of its frame, and if it is a field and which one
-        boolean timed = false;
-        int last = 0;
-        for (int at = 0; at + 7 < data.length; at++) {
-            int code = data[at + 3] & 0xFF;
-            if (data[at] != 0 || data[at + 1] != 0 || data[at + 2] != 1) {
-                continue;
-            }
-            if (code >> 4 == 0xE) {
-                timed |= data[at + 7] < 0;
-            } else if (code < 0x80 && ((code & 0x1F) == 1 || (code & 0x1F) == 5)) {
-                BitReader bits = new BitReader(data, at + 4, Math.min(data.length, at + 1024), true);
-                int slice;
-                try {
-                    bits.skipNumbers(3);
-                    bits.skip(sequence.separatePlanes ? 2 : 0);
-                    slice = bits.read(sequence.numberBits) << 2;
-                    slice |= bits.readFlag() ? 2 | bits.read(1) : 0;
-                } catch (IndexOutOfBoundsException e) {
-                    // Damaged, or cut
-                    slice = 0;
-                }
-                if (timed && (slice & 2) != 0 && slice == (last ^ 1)) {
-                    return true;
-                }
-                last = slice;
-                timed = false;
-            }
-        }
-        return false;
     }
 
     /**

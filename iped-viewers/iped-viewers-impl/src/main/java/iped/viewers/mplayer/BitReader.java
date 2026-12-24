@@ -51,6 +51,13 @@ final class BitReader {
         return value;
     }
 
+    /**
+     * Reads a number of 32 bits without sign.
+     */
+    long readLong() {
+        return read(32) & 0xFFFFFFFFL;
+    }
+
     boolean readFlag() {
         return read(1) != 0;
     }

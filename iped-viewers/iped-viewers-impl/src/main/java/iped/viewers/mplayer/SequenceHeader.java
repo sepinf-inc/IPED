@@ -14,18 +14,38 @@ final class SequenceHeader {
     static final int MAX_HELD = 16;
 
     /**
+     * Most points in a line, and most lines.
+     */
+    private static final int MAX_SIZE = 16384;
+
+    /**
      * Profiles of H.264 that tell the format of the colors.
      */
     private static final Set<Integer> WITH_FORMAT = Set.of(100, 110, 122, 244, 44, 83, 86, 118, 128, 138, 139, 134,
             135);
 
-    // To read the headers of the pictures of H.264
-    boolean separatePlanes;
-    int numberBits;
-    boolean framesOnly;
+    int id;
 
-    // About the use of the video
+    // Zero if they can't be right
+    int width;
+    int height;
+
+    // To read the headers of the pictures
+    boolean separatePlanes;
+    int orderBits;
+
+    // The same, just in H.264
+    int numberBits;
+    int orderType;
+    boolean withoutOrder;
+    boolean framesOnly;
+    int references;
+
+    // About the use of the video. The times are 0 if they are not told: units in a
+    // second, and those of a frame
     VideoColors colors = VideoColors.UNKNOWN;
+    long timeScale;
+    long frameTime;
     // Frames that the decoder of H.264 must hold. If it is not told, it finds it by
     // itself, but leaves out some of the first frames until it does
     int heldFrames;
@@ -44,9 +64,10 @@ final class SequenceHeader {
         SequenceHeader s = new SequenceHeader();
         int profile = bits.read(8);
         bits.skip(16);
-        bits.skipNumbers(1);
+        s.id = bits.readNumber(31);
+        int format = 1;
         if (WITH_FORMAT.contains(profile)) {
-            int format = bits.readNumber(3);
+            format = bits.readNumber(3);
             s.separatePlanes = format == 3 && bits.readFlag();
             bits.skipNumbers(2);
             bits.skip(1);
@@ -59,24 +80,22 @@ final class SequenceHeader {
             }
         }
         s.numberBits = bits.readNumber(12) + 4;
-        // The order of the pictures
-        int order = bits.readNumber(2);
-        if (order == 0) {
-            bits.skipNumbers(1);
-        } else if (order == 1) {
-            bits.skip(1);
+        s.orderType = bits.readNumber(2);
+        if (s.orderType == 0) {
+            s.orderBits = bits.readNumber(12) + 4;
+        } else if (s.orderType == 1) {
+            s.withoutOrder = bits.readFlag();
             bits.skipNumbers(2);
             bits.skipNumbers(bits.readNumber(255));
         }
-        bits.skipNumbers(1);
+        s.references = bits.readNumber(MAX_HELD);
         bits.skip(1);
-        // Their size, and the parts that are not shown
-        bits.skipNumbers(2);
+        int columns = bits.readNumber(MAX_SIZE / 16 - 1) + 1;
+        int rows = bits.readNumber(MAX_SIZE / 16 - 1) + 1;
         s.framesOnly = bits.readFlag();
-        bits.skip(s.framesOnly ? 1 : 2);
-        if (bits.readFlag()) {
-            bits.skipNumbers(4);
-        }
+        int fields = s.framesOnly ? 1 : 2;
+        bits.skip(fields);
+        s.readSize(bits, 16 * columns, 16 * rows * fields, format, fields);
         try {
             s.readUse(bits, true);
         } catch (IndexOutOfBoundsException e) {
@@ -100,17 +119,12 @@ final class SequenceHeader {
             skipped += (bits.readFlag() ? 88 : 0) + (bits.readFlag() ? 8 : 0);
         }
         bits.skip((layers > 0 ? 2 * (8 - layers) : 0) + skipped);
-        bits.skipNumbers(1);
-        if (bits.readNumber(3) == 3) {
-            bits.skip(1);
-        }
-        // The size of the pictures, and the parts that are not shown
+        s.id = bits.readNumber(15);
+        int format = bits.readNumber(3);
+        s.separatePlanes = format == 3 && bits.readFlag();
+        s.readSize(bits, bits.readNumber(MAX_SIZE), bits.readNumber(MAX_SIZE), format, 1);
         bits.skipNumbers(2);
-        if (bits.readFlag()) {
-            bits.skipNumbers(4);
-        }
-        bits.skipNumbers(2);
-        int orderBits = bits.readNumber(12) + 4;
+        s.orderBits = bits.readNumber(12) + 4;
         try {
             bits.skipNumbers(3 * (bits.readFlag() ? layers + 1 : 1));
             bits.skipNumbers(6);
@@ -125,7 +139,7 @@ final class SequenceHeader {
             }
             skipReferences(bits);
             if (bits.readFlag()) {
-                bits.skip(bits.readNumber(32) * (orderBits + 1));
+                bits.skip(bits.readNumber(32) * (s.orderBits + 1));
             }
             bits.skip(2);
             s.readUse(bits, false);
@@ -133,6 +147,32 @@ final class SequenceHeader {
             // What was read before is enough to decode it
         }
         return s;
+    }
+
+    /**
+     * Reads the parts of the pictures that are not shown.
+     *
+     * @param format
+     *            of the colors: 1 if they have half of the points and of the lines,
+     *            2 if just half of the points.
+     */
+    private void readSize(BitReader bits, int codedWidth, int codedHeight, int format, int fields) {
+        int left = 0;
+        int right = 0;
+        int top = 0;
+        int bottom = 0;
+        if (bits.readFlag()) {
+            left = bits.readNumber(MAX_SIZE);
+            right = bits.readNumber(MAX_SIZE);
+            top = bits.readNumber(MAX_SIZE);
+            bottom = bits.readNumber(MAX_SIZE);
+        }
+        int shownWidth = codedWidth - (left + right) * (format == 1 || format == 2 ? 2 : 1);
+        int shownHeight = codedHeight - (top + bottom) * (format == 1 ? 2 : 1) * fields;
+        if (shownWidth > 0 && shownHeight > 0) {
+            width = shownWidth;
+            height = shownHeight;
+        }
     }
 
     /**
@@ -153,15 +193,25 @@ final class SequenceHeader {
         if (bits.readFlag()) {
             colors = readColors(bits);
         }
-        if (!avc) {
-            return;
-        }
-        // Position of the colors, and the frames per second
+        // Position of the colors
         if (bits.readFlag()) {
             bits.skipNumbers(2);
         }
+        if (!avc) {
+            bits.skip(3);
+            if (bits.readFlag()) {
+                bits.skipNumbers(4);
+            }
+        }
         if (bits.readFlag()) {
-            bits.skip(65);
+            long units = bits.readLong();
+            timeScale = bits.readLong();
+            // Those of H.264 are of a field
+            frameTime = avc ? 2 * units : units;
+            bits.skip(1);
+        }
+        if (!avc) {
+            return;
         }
         boolean buffers = false;
         for (int i = 0; i < 2; i++) {
