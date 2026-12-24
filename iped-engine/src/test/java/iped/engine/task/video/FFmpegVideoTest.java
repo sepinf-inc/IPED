@@ -291,6 +291,23 @@ public class FFmpegVideoTest {
         }
     }
 
+    /**
+     * MPEG-4, 64x48, 10 frames per second, 8 seconds, with a keyframe every 2
+     * seconds that starts 0.3 seconds of black, followed by red, lime, blue and
+     * white. The keyframes in the slices, taken after seeking, are black: the
+     * frames 1.5 seconds later are taken, lime and white.
+     */
+    @Test
+    public void testExtractAfterBlack() throws IOException {
+        try (FFmpegVideo video = FFmpegVideo.open(getResource("colors_black.mp4"), 15000)) {
+            assertNotNull(video);
+            List<BufferedImage> frames = new ArrayList<>();
+            FFmpegVideo.ExtractResult result = extract(video, 2, 32, 24, 45000, frames);
+            assertNull(result.error);
+            checkFrames(frames, 32, 24, new int[][] { { 0, 255, 0 }, { 255, 255, 255 } });
+        }
+    }
+
     @Test
     public void testExtractTimeout() throws IOException {
         try (FFmpegVideo video = FFmpegVideo.open(getVideo(), 15000)) {

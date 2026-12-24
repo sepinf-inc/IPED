@@ -281,6 +281,18 @@ final class FFmpegVideo implements Closeable {
     private static final int MAX_PALETTES = 256;
 
     /**
+     * Time decoded after a black frame decoded first after seeking, to take a later
+     * one, in seconds. The decoder of VC-1 image slideshows clears the picture it
+     * had when seeking: the next one fades in from black, in a second.
+     */
+    private static final double BLACK_SKIP = 1.5;
+
+    /**
+     * Highest value of the colors of a black thumb.
+     */
+    private static final int MAX_BLACK = 24;
+
+    /**
      * Lowest average bit rate of a video, in bits per second, below which its time
      * range is taken as wrong, when it is long.
      */
@@ -612,6 +624,11 @@ final class FFmpegVideo implements Closeable {
     // all of them are, and if one was not a keyframe
     private boolean validateKeys;
     private boolean badKeys;
+    // If the frame returned by decodeFrame is the first one decoded after
+    // seeking, and where such a frame is kept if it is black, while a better one
+    // is looked for
+    private boolean thumbFirst;
+    private AVFrame blackThumb;
     // Packets sent to the decoder since the start, and the number before which
     // the frames that others do not need are skipped
     private long sentPackets;
@@ -1525,7 +1542,9 @@ final class FFmpegVideo implements Closeable {
                 result.range += "+sequential";
                 thumb = decodeFrame(from, center, to);
             }
-            if (thumb != null) {
+            if (thumb != null && thumbFirst) {
+                writeUnlessBlack(thumb, to, frameSink);
+            } else if (thumb != null) {
                 writeFrameSafely(thumb, frameSink);
             }
             if (endOfFile && endOfDecoder) {
@@ -1533,6 +1552,98 @@ final class FFmpegVideo implements Closeable {
                 return;
             }
         }
+    }
+
+    /**
+     * Gives a frame decoded first after seeking to the sink, unless it is black, as
+     * the first frames of a VC-1 image slideshow, whose decoder clears the picture
+     * it had when seeking: then the frame decoded BLACK_SKIP later, or the last one
+     * of the slice before it, if it is not black.
+     *
+     * @param to
+     *            end of the slice, in seconds.
+     */
+    private void writeUnlessBlack(AVFrame thumb, double to, FrameSink frameSink) throws IOException {
+        double time = thumb.pts() * timeBase;
+        String keyframe = (thumb.flags() & AV_FRAME_FLAG_KEY) != 0 ? ", keyframe" : "";
+        try {
+            if (!filter(thumb)) {
+                return;
+            }
+        } catch (IOException e) {
+            countError(e);
+            return;
+        } finally {
+            av_frame_unref(thumb);
+        }
+        if (!isBlack(filtered.plane(0, outHeight))) {
+            writeFiltered(filtered, time, keyframe, frameSink);
+            return;
+        }
+        if (blackThumb == null && (blackThumb = av_frame_alloc()) == null) {
+            writeFiltered(filtered, time, keyframe + ", black", frameSink);
+            return;
+        }
+        av_frame_move_ref(blackThumb, filtered);
+        try {
+            // The last frame decoded, kept in candidate, unused here
+            double kept = Double.NaN;
+            // A frame already decoded, after the black one, comes first
+            while (pending || receiveFrame(Double.NEGATIVE_INFINITY)) {
+                pending = false;
+                double next = lastTime;
+                if (next >= to - EPSILON) {
+                    // A frame of a next slice
+                    pending = true;
+                    break;
+                }
+                av_frame_unref(candidate);
+                av_frame_move_ref(candidate, frame);
+                kept = next;
+                if (next - time >= BLACK_SKIP) {
+                    break;
+                }
+            }
+            if (kept > time + EPSILON) {
+                try {
+                    if (filter(candidate)) {
+                        if (!isBlack(filtered.plane(0, outHeight))) {
+                            writeFiltered(filtered, kept, ", after black", frameSink);
+                            return;
+                        }
+                        av_frame_unref(filtered);
+                    }
+                } catch (IOException e) {
+                    countError(e);
+                } finally {
+                    av_frame_unref(candidate);
+                }
+            }
+            // None better
+            writeFiltered(blackThumb, time, keyframe + ", black", frameSink);
+        } finally {
+            av_frame_unref(blackThumb);
+            av_frame_unref(candidate);
+        }
+    }
+
+    /**
+     * @return true if all the pixels of a packed BGR frame are about black,
+     *         sampling some of them.
+     */
+    private boolean isBlack(Plane pixels) {
+        int stepX = Math.max(1, outWidth / 64);
+        int stepY = Math.max(1, outHeight / 64);
+        byte[] row = new byte[outWidth * 3];
+        for (int y = 0; y < outHeight; y += stepY) {
+            pixels.getRow(y, row, 0, row.length);
+            for (int x = 0; x < outWidth * 3; x += 3 * stepX) {
+                if ((row[x] & 0xff) > MAX_BLACK || (row[x + 1] & 0xff) > MAX_BLACK || (row[x + 2] & 0xff) > MAX_BLACK) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     /**
@@ -2039,9 +2150,11 @@ final class FFmpegVideo implements Closeable {
     private AVFrame decodeFrame(double from, double center, double to) throws IOException {
         double limit = to;
         boolean hasCandidate = false;
+        boolean candidateFirst = false;
         while (true) {
             if (!pending && !receiveFrame(center)) {
                 // End of the video, deadline or error
+                thumbFirst = candidateFirst;
                 return hasCandidate ? candidate : null;
             }
             boolean first = firstAfterSeek && !pending;
@@ -2072,21 +2185,25 @@ final class FFmpegVideo implements Closeable {
                     if (hasCandidate) {
                         av_frame_unref(candidate);
                     }
+                    thumbFirst = first;
                     return frame;
                 }
                 // Shown at the center if the next one is after it
                 av_frame_unref(candidate);
                 av_frame_move_ref(candidate, frame);
                 hasCandidate = true;
+                candidateFirst = first;
                 continue;
             }
             if (hasCandidate) {
                 // This one may be the frame of a next slice
                 pending = true;
+                thumbFirst = candidateFirst;
                 return candidate;
             }
             // Or the keyframe seeked to, whose time may be in decoding order (AVI)
             if (time < limit || (first && time <= seekTarget + seekTolerance())) {
+                thumbFirst = first;
                 return frame;
             }
             pending = true;
@@ -2600,6 +2717,10 @@ final class FFmpegVideo implements Closeable {
         if (candidate != null) {
             av_frame_free(candidate);
             candidate = null;
+        }
+        if (blackThumb != null) {
+            av_frame_free(blackThumb);
+            blackThumb = null;
         }
         if (packet != null) {
             av_packet_free(packet);
