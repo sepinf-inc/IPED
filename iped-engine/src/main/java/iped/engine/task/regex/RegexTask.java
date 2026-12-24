@@ -483,6 +483,17 @@ public class RegexTask extends AbstractTask {
         return false;
     }
 
+    // Extending the preference to every longer match would let URL consume
+    // following CSV fields: both comma and semicolon are valid URL characters.
+    private boolean isCompleteEmail(String match) {
+        for (Regex regex : regexList) {
+            if ("EMAIL".equals(regex.name) && regex.pattern.run(match)) {
+                return regexValidator.validate(regex, getHit(regex, match));
+            }
+        }
+        return false;
+    }
+
     @SuppressWarnings("unchecked")
     private void processRegex(IItem evidence, Reader reader) throws IOException {
 
@@ -539,7 +550,7 @@ public class RegexTask extends AbstractTask {
                     }
                     if (nextEnd > end || (nextEnd != -1 && !isValid(fullHit, left, end > off))) {
                         String next = new String(cbuf, alternative, nextEnd - alternative);
-                        if (start < prevEnd || isValid(next, false, nextEnd > off)) {
+                        if (start < prevEnd || (left ? isValid(next, false, nextEnd > off) : isCompleteEmail(next))) {
                             start = alternative;
                             end = nextEnd;
                             fullHit = next;

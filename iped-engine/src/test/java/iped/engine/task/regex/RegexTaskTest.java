@@ -234,7 +234,7 @@ public class RegexTaskTest {
 
     @Test
     public void testCompleteEmailBeforePlateOrCpfCanConsumeItsLocalPart() throws Exception {
-        RegexTask task = createTaskFromShippedConfig("EMAIL", "BR_CAR_PLATE", "BR_CPF");
+        RegexTask task = createTaskFromShippedConfig("EMAIL", "BR_CAR_PLATE", "BR_CPF", "URL");
         for (String email : List.of("abc1234.silva@example.com", "abc1234@example.com", "00000000000@example.com",
                 "90000000680@example.com")) {
             Item item = process(task, "Contato: " + email + " ");
@@ -244,6 +244,9 @@ public class RegexTaskTest {
             assertEquals(Map.of(email, List.of(0L)), getHits(process(task, email), "EMAIL"));
         }
         assertEquals(Map.of("abc1234", List.of(1L)), getHits(process(task, " abc1234 "), "BR_CAR_PLATE"));
+        // A longer URL may include the next field. Only extend the new preference to email.
+        Item csv = process(task, " www1234.com,90000000680 ");
+        assertEquals(Map.of("90000000680", List.of(13L)), getHits(csv, "BR_CPF"));
     }
 
     @Test
