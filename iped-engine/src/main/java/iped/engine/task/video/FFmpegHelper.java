@@ -63,6 +63,11 @@ final class FFmpegHelper {
     private static final int MAX_REQUESTS = 1000;
 
     /**
+     * Most bytes a helper may ask at once for a video that is not a file.
+     */
+    private static final int MAX_READ = 1 << 20;
+
+    /**
      * Failures to start a helper in a row after which no other one is started.
      */
     private static final int MAX_START_FAILURES = 3;
@@ -114,6 +119,9 @@ final class FFmpegHelper {
     private int requests;
     // The token of the exchange running, null between exchanges, or KILLED
     private final AtomicReference<Object> exchange = new AtomicReference<>();
+    // The video open, if it is not a file: the helper reads it through here
+    private FFmpegLibs.Reader reader;
+    private byte[] readBuffer = new byte[0];
 
     /**
      * Thrown when a helper did not answer in time and was killed.
@@ -508,28 +516,98 @@ final class FFmpegHelper {
     FFmpegVideo.Info open(File file, int timeout) throws IOException {
         requests++;
         try {
-            return openInHelper(file, timeout);
+            return withDeadline(timeout + GRACE, () -> {
+                out.writeByte(FFmpegServer.CMD_OPEN);
+                FFmpegServer.writeString(out, file.getAbsolutePath());
+                out.writeInt(timeout);
+                out.writeBoolean(verbose);
+                out.flush();
+                return readInfo();
+            });
         } catch (IOException e) {
             throw count(e);
         }
     }
 
-    private FFmpegVideo.Info openInHelper(File file, int timeout) throws IOException {
-        return withDeadline(timeout + GRACE, () -> {
-            out.writeByte(FFmpegServer.CMD_OPEN);
-            FFmpegServer.writeString(out, file.getAbsolutePath());
-            out.writeInt(timeout);
-            out.writeBoolean(verbose);
+    /**
+     * Opens a video that is not a file in the helper, which reads it through this
+     * client, without a temporary file, until it is closed. Must be followed by
+     * {@link #extract} or {@link #close} if it was opened.
+     *
+     * @param name
+     *            of the video, which helps detecting its format.
+     * @param timeout
+     *            in milliseconds.
+     * @return its information, or null if it could not be opened.
+     */
+    FFmpegVideo.Info open(FFmpegLibs.Reader reader, String name, int timeout) throws IOException {
+        requests++;
+        this.reader = reader;
+        boolean opened = false;
+        try {
+            FFmpegVideo.Info info = withDeadline(timeout + GRACE, () -> {
+                out.writeByte(FFmpegServer.CMD_OPEN_STREAM);
+                FFmpegServer.writeString(out, name);
+                out.writeLong(reader.size());
+                out.writeInt(timeout);
+                out.writeBoolean(verbose);
+                out.flush();
+                return readInfo();
+            });
+            opened = info != null;
+            return info;
+
+        } catch (IOException e) {
+            throw count(e);
+
+        } finally {
+            if (!opened) {
+                this.reader = null;
+            }
+        }
+    }
+
+    private FFmpegVideo.Info readInfo() throws IOException {
+        byte status = readAnswer();
+        if (status == FFmpegServer.NOT_OPENED) {
+            return null;
+        }
+        if (status != FFmpegServer.OPENED) {
+            throw new IOException("Unexpected answer " + status);
+        }
+        return FFmpegVideo.Info.read(in);
+    }
+
+    /**
+     * @return the next answer of the helper, after serving the reads it asks for
+     *         the video open, if it is not a file.
+     */
+    private byte readAnswer() throws IOException {
+        while (true) {
+            byte answer = in.readByte();
+            if (answer != FFmpegServer.READ) {
+                return answer;
+            }
+            long position = in.readLong();
+            int length = in.readInt();
+            int n = -1;
+            if (reader != null && length > 0 && length <= MAX_READ) {
+                if (readBuffer.length < length) {
+                    readBuffer = new byte[length];
+                }
+                try {
+                    n = reader.read(position, readBuffer, length);
+                } catch (IOException e) {
+                    // As the end of the video: what was read is still used
+                    logger.debug("Error reading a video for FFmpeg helper {}: {}", id, e.toString());
+                }
+            }
+            out.writeInt(n);
+            if (n > 0) {
+                out.write(readBuffer, 0, n);
+            }
             out.flush();
-            byte status = in.readByte();
-            if (status == FFmpegServer.NOT_OPENED) {
-                return null;
-            }
-            if (status != FFmpegServer.OPENED) {
-                throw new IOException("Unexpected answer " + status);
-            }
-            return FFmpegVideo.Info.read(in);
-        });
+        }
     }
 
     /**
@@ -540,13 +618,15 @@ final class FFmpegHelper {
             withDeadline(GRACE, () -> {
                 out.writeByte(FFmpegServer.CMD_CLOSE);
                 out.flush();
-                if (in.readByte() != FFmpegServer.CLOSED) {
+                if (readAnswer() != FFmpegServer.CLOSED) {
                     throw new IOException("Unexpected answer");
                 }
                 return null;
             });
         } catch (IOException e) {
             throw count(e);
+        } finally {
+            reader = null;
         }
     }
 
@@ -570,6 +650,8 @@ final class FFmpegHelper {
             return extractInHelper(numThumbs, width, height, timeout, threads, consumer);
         } catch (IOException e) {
             throw count(e);
+        } finally {
+            reader = null;
         }
     }
 
@@ -584,7 +666,7 @@ final class FFmpegHelper {
             out.writeInt(threads);
             out.flush();
             while (true) {
-                byte item = in.readByte();
+                byte item = readAnswer();
                 if (item == FFmpegServer.END) {
                     return FFmpegVideo.ExtractResult.read(in);
                 }

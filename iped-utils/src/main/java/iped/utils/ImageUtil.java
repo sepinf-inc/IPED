@@ -617,30 +617,51 @@ public class ImageUtil {
      * Grava uma imagem JPEG e insere um comentário nos metadados da imagem.
      */
     public static void saveJpegWithMetadata(BufferedImage img, File outFile, String data, int compression) throws IOException {
-        ImageWriter writer = ImageIO.getImageWritersBySuffix("jpeg").next(); //$NON-NLS-1$
+        ImageOutputStream os = ImageIO.createImageOutputStream(outFile);
+        try {
+            writeJpegWithMetadata(img, os, data, compression);
+        } finally {
+            os.close();
+        }
+    }
+
+    /**
+     * Encodes an image as JPEG with a comment in its metadata, as
+     * {@link #saveJpegWithMetadata(BufferedImage, File, String, int)} does, in
+     * memory: no file, not even a cache file.
+     */
+    public static byte[] getJpegWithMetadata(BufferedImage img, String data, int compression) throws IOException {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (ImageOutputStream os = new MemoryCacheImageOutputStream(bytes)) {
+            writeJpegWithMetadata(img, os, data, compression);
+        }
+        return bytes.toByteArray();
+    }
+
+    private static void writeJpegWithMetadata(BufferedImage img, ImageOutputStream os, String data, int compression)
+            throws IOException {
+        ImageWriter writer = ImageIO.getImageWritersBySuffix("jpeg").next();
         ImageWriteParam jpgWriteParam = writer.getDefaultWriteParam();
         jpgWriteParam.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
         jpgWriteParam.setCompressionQuality(compression / 100f);
         IIOMetadata imageMetadata = writer.getDefaultImageMetadata(new ImageTypeSpecifier(img), jpgWriteParam);
 
-        Element tree = (Element) imageMetadata.getAsTree("javax_imageio_jpeg_image_1.0"); //$NON-NLS-1$
-        NodeList comNL = tree.getElementsByTagName("com"); //$NON-NLS-1$
+        Element tree = (Element) imageMetadata.getAsTree("javax_imageio_jpeg_image_1.0");
+        NodeList comNL = tree.getElementsByTagName("com");
         IIOMetadataNode comNode;
         if (comNL.getLength() == 0) {
-            comNode = new IIOMetadataNode("com"); //$NON-NLS-1$
-            Node markerSequenceNode = tree.getElementsByTagName("markerSequence").item(0); //$NON-NLS-1$
+            comNode = new IIOMetadataNode("com");
+            Node markerSequenceNode = tree.getElementsByTagName("markerSequence").item(0);
             markerSequenceNode.insertBefore(comNode, markerSequenceNode.getFirstChild());
         } else {
             comNode = (IIOMetadataNode) comNL.item(0);
         }
-        comNode.setUserObject((data).getBytes("ISO-8859-1")); //$NON-NLS-1$
-        imageMetadata.setFromTree("javax_imageio_jpeg_image_1.0", tree); //$NON-NLS-1$
+        comNode.setUserObject((data).getBytes("ISO-8859-1"));
+        imageMetadata.setFromTree("javax_imageio_jpeg_image_1.0", tree);
 
         IIOImage iioimage = new IIOImage(img, null, imageMetadata);
-        ImageOutputStream os = ImageIO.createImageOutputStream(outFile);
         writer.setOutput(os);
         writer.write(null, iioimage, jpgWriteParam);
-        os.close();
         writer.dispose();
     }
 

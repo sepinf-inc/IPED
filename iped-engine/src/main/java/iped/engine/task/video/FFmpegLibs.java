@@ -3,9 +3,18 @@ package iped.engine.task.video;
 import static iped.engine.task.video.FFmpegApi.av_dict_free;
 import static iped.engine.task.video.FFmpegApi.av_dict_set;
 import static iped.engine.task.video.FFmpegApi.av_find_input_format;
+import static iped.engine.task.video.FFmpegApi.av_free;
 import static iped.engine.task.video.FFmpegApi.av_log_set_level;
+import static iped.engine.task.video.FFmpegApi.av_malloc;
 import static iped.engine.task.video.FFmpegApi.avformat_alloc_context;
+import static iped.engine.task.video.FFmpegApi.avformat_close_input;
 import static iped.engine.task.video.FFmpegApi.avformat_open_input;
+import static iped.engine.task.video.FFmpegApi.avio_alloc_context;
+import static iped.engine.task.video.FFmpegApi.avio_context_free;
+import static iped.engine.task.video.FFmpegHeaders.AVERROR_EIO;
+import static iped.engine.task.video.FFmpegHeaders.AVERROR_EOF;
+import static iped.engine.task.video.FFmpegHeaders.AVSEEK_FORCE;
+import static iped.engine.task.video.FFmpegHeaders.AVSEEK_SIZE;
 import static iped.engine.task.video.FFmpegHeaders.AV_LOG_ERROR;
 import static iped.engine.task.video.FFmpegHeaders.AV_LOG_QUIET;
 import static iped.engine.task.video.FFmpegHeaders.LIBAVCODEC_VERSION_MAJOR;
@@ -15,9 +24,12 @@ import static iped.engine.task.video.FFmpegHeaders.LIBAVUTIL_VERSION_MAJOR;
 import static iped.engine.task.video.FFmpegHeaders.LIBSWRESAMPLE_VERSION_MAJOR;
 import static iped.engine.task.video.FFmpegHeaders.LIBSWSCALE_VERSION_MAJOR;
 import static java.lang.foreign.ValueLayout.ADDRESS;
+import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 import java.io.File;
+import java.io.IOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.Linker;
@@ -38,6 +50,7 @@ import org.slf4j.LoggerFactory;
 import iped.configuration.IConfigurationDirectory;
 import iped.engine.task.video.FFmpegApi.AVDictionary;
 import iped.engine.task.video.FFmpegApi.AVFormatContext;
+import iped.engine.task.video.FFmpegApi.AVIOContext;
 import iped.utils.ChildProcessArgs;
 
 /**
@@ -73,6 +86,52 @@ final class FFmpegLibs {
     private static final String[] NAMES = { "avutil", "swresample", "swscale", "avcodec", "avformat", "avfilter" };
     private static final int[] MAJORS = { LIBAVUTIL_VERSION_MAJOR, LIBSWRESAMPLE_VERSION_MAJOR,
             LIBSWSCALE_VERSION_MAJOR, LIBAVCODEC_VERSION_MAJOR, LIBAVFORMAT_VERSION_MAJOR, LIBAVFILTER_VERSION_MAJOR };
+
+    /**
+     * Size of the reads asked to a {@link Reader}: each may cost a round trip to
+     * the process that has the video.
+     */
+    private static final int READ_SIZE = 1 << 18;
+
+    /**
+     * A video read through calls instead of from a file, e.g. from the process that
+     * has it, so that it needs no temporary file.
+     */
+    interface Reader {
+
+        /**
+         * @return its size, in bytes.
+         */
+        long size();
+
+        /**
+         * Reads bytes of the video.
+         *
+         * @return the number of bytes read, up to length, or -1 at its end.
+         */
+        int read(long position, byte[] buffer, int length) throws IOException;
+    }
+
+    private static final class ReaderInput {
+        final Reader reader;
+        final byte[] buffer = new byte[READ_SIZE];
+        long position;
+        AVIOContext context;
+
+        ReaderInput(Reader reader) {
+            this.reader = reader;
+        }
+    }
+
+    /**
+     * The input each thread reads through a {@link Reader}, for the read and seek
+     * callbacks: a thread has at most one input open.
+     */
+    private static final ThreadLocal<ReaderInput> readers = new ThreadLocal<>();
+
+    // Function pointers to the callbacks, which are never released
+    private static MemorySegment readCallback;
+    private static MemorySegment seekCallback;
 
     /**
      * The libraries call it in the thread that called them, to know if a blocking
@@ -122,6 +181,8 @@ final class FFmpegLibs {
             FFmpegApi.init(lookup);
 
             interruptCallback = upcall("interrupt", FunctionDescriptor.of(JAVA_INT, ADDRESS));
+            readCallback = upcall("read", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, JAVA_INT));
+            seekCallback = upcall("seek", FunctionDescriptor.of(JAVA_LONG, ADDRESS, JAVA_LONG, JAVA_INT));
             loaded = true;
             setLogLevel();
             return true;
@@ -271,13 +332,51 @@ final class FFmpegLibs {
      *            from which the functions that read the input fail, so they do not
      *            block or go on forever. They also fail if the thread is
      *            interrupted.
-     * @return the input, to be closed with avformat_close_input(), or null if it
-     *         could not be opened.
+     * @return the input, to be closed with {@link #closeInput}, or null if it could
+     *         not be opened.
      */
     static AVFormatContext openInput(String url, String format, Map<String, String> options, long deadline) {
         if (!isAvailable()) {
             return null;
         }
+        return openInput(url, null, format, options, deadline);
+    }
+
+    /**
+     * Opens an input read through a {@link Reader}, as
+     * {@link #openInput(String, String, Map, long)} opens a file.
+     *
+     * @param name
+     *            of the video, which helps detecting its format.
+     */
+    static AVFormatContext openInput(Reader reader, String name, String format, Map<String, String> options,
+            long deadline) {
+        if (!isAvailable()) {
+            return null;
+        }
+        // Allocated by FFmpeg, which may replace it
+        MemorySegment buffer = av_malloc(READ_SIZE);
+        if (buffer == null) {
+            return null;
+        }
+        AVIOContext context = avio_alloc_context(buffer, READ_SIZE, 0, MemorySegment.NULL, readCallback,
+                MemorySegment.NULL, seekCallback);
+        if (context == null) {
+            av_free(buffer);
+            return null;
+        }
+        ReaderInput readerInput = new ReaderInput(reader);
+        readerInput.context = context;
+        readers.set(readerInput);
+        AVFormatContext input = openInput(name, context, format, options, deadline);
+        if (input == null) {
+            freeReader();
+        }
+        return input;
+    }
+
+    private static AVFormatContext openInput(String url, AVIOContext context, String format,
+            Map<String, String> options, long deadline) {
         AVFormatContext input = avformat_alloc_context();
         if (input == null) {
             return null;
@@ -285,6 +384,10 @@ final class FFmpegLibs {
         // The callback finds the deadline of the thread
         deadlines.get()[0] = deadline;
         input.interrupt_callback(interruptCallback, MemorySegment.NULL);
+        if (context != null) {
+            // FFmpeg does not free it: see freeReader()
+            input.pb(context);
+        }
 
         AVDictionary dictionary = new AVDictionary();
         for (Map.Entry<String, String> option : options.entrySet()) {
@@ -305,6 +408,30 @@ final class FFmpegLibs {
     }
 
     /**
+     * Closes an input from {@link #openInput}, and frees what reading it through a
+     * {@link Reader} used.
+     */
+    static void closeInput(AVFormatContext input) {
+        ReaderInput readerInput = readers.get();
+        AVIOContext pb = input.pb();
+        boolean read = readerInput != null && pb != null && pb.address() == readerInput.context.address();
+        avformat_close_input(input);
+        if (read) {
+            freeReader();
+        }
+    }
+
+    private static void freeReader() {
+        ReaderInput readerInput = readers.get();
+        if (readerInput != null) {
+            readers.remove();
+            // The buffer given may have been replaced
+            av_free(readerInput.context.buffer());
+            avio_context_free(readerInput.context);
+        }
+    }
+
+    /**
      * The interrupt callback. Must not throw: an exception can't go through the
      * native code that calls it, and would end the JVM.
      */
@@ -314,6 +441,66 @@ final class FFmpegLibs {
             return deadline != NO_DEADLINE && mustStop(deadline) ? 1 : 0;
         } catch (Throwable e) {
             return 1;
+        }
+    }
+
+    /**
+     * Reads the input of the thread through its {@link Reader}. Must not throw.
+     */
+    private static int read(MemorySegment opaque, MemorySegment buf, int size) {
+        try {
+            ReaderInput input = readers.get();
+            if (input == null) {
+                return AVERROR_EIO;
+            }
+            int n = input.reader.read(input.position, input.buffer, Math.min(size, input.buffer.length));
+            if (n <= 0) {
+                return AVERROR_EOF;
+            }
+            MemorySegment.copy(input.buffer, 0, buf.reinterpret(n), JAVA_BYTE, 0, n);
+            input.position += n;
+            return n;
+
+        } catch (Throwable e) {
+            return AVERROR_EIO;
+        }
+    }
+
+    /**
+     * Moves in the input of the thread, or gives its size. Must not throw.
+     */
+    private static long seek(MemorySegment opaque, long offset, int whence) {
+        try {
+            ReaderInput input = readers.get();
+            if (input == null) {
+                return -1;
+            }
+            long size = input.reader.size();
+            if ((whence & AVSEEK_SIZE) != 0) {
+                return size;
+            }
+            long position;
+            switch (whence & ~AVSEEK_FORCE) {
+                case 0: // SEEK_SET
+                    position = offset;
+                    break;
+                case 1: // SEEK_CUR
+                    position = input.position + offset;
+                    break;
+                case 2: // SEEK_END
+                    position = size + offset;
+                    break;
+                default:
+                    return -1;
+            }
+            if (position < 0) {
+                return -1;
+            }
+            input.position = position;
+            return position;
+
+        } catch (Throwable e) {
+            return -1;
         }
     }
 }

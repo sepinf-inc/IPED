@@ -12,6 +12,7 @@ import static org.junit.Assert.fail;
 import java.awt.Dimension;
 import java.awt.image.BufferedImage;
 import java.awt.image.DataBufferByte;
+import java.io.ByteArrayInputStream;
 import java.io.EOFException;
 import java.io.File;
 import java.io.IOException;
@@ -33,6 +34,8 @@ import org.junit.rules.TemporaryFolder;
 
 import iped.engine.config.VideoThumbsConfig;
 import iped.utils.ChildProcessArgs;
+import iped.utils.ImageUtil;
+import iped.utils.SeekableFileInputStream;
 import iped.utils.UTF8Properties;
 
 /**
@@ -165,6 +168,43 @@ public class FFmpegVideoTest {
         }
     }
 
+    // Reads bytes as the client of a helper would read a video that is not a file
+    private static FFmpegLibs.Reader reader(byte[] bytes, int[] reads) {
+        return new FFmpegLibs.Reader() {
+
+            @Override
+            public long size() {
+                return bytes.length;
+            }
+
+            @Override
+            public int read(long position, byte[] buffer, int length) {
+                reads[0]++;
+                if (position >= bytes.length) {
+                    return -1;
+                }
+                int n = (int) Math.min(length, bytes.length - position);
+                System.arraycopy(bytes, (int) position, buffer, 0, n);
+                return n;
+            }
+        };
+    }
+
+    @Test
+    public void testExtractStream() throws IOException {
+        byte[] bytes = Files.readAllBytes(getVideo().toPath());
+        int[] reads = { 0 };
+        try (FFmpegVideo video = FFmpegVideo.open(reader(bytes, reads), "colors.mp4", 15000)) {
+            assertNotNull(video);
+            assertEquals(4000, video.getInfo().durationMs);
+            List<BufferedImage> frames = new ArrayList<>();
+            FFmpegVideo.ExtractResult result = extract(video, 4, 24, 32, 45000, frames);
+            assertNull(result.error);
+            checkFrames(frames, 24, 32);
+        }
+        assertTrue(reads[0] > 0);
+    }
+
     @Test
     public void testExtractTimeout() throws IOException {
         try (FFmpegVideo video = FFmpegVideo.open(getVideo(), 15000)) {
@@ -233,6 +273,29 @@ public class FFmpegVideoTest {
             FFmpegVideo.ExtractResult result = helper.extract(4, 24, 32, 45000, frames::add);
             assertFalse(result.timeout);
             checkFrames(frames, 24, 32);
+            assertNull(helper.open(getText(), 15000));
+            reusable = true;
+        } finally {
+            FFmpegHelper.release(helper, reusable);
+        }
+    }
+
+    @Test
+    public void testHelperStream() throws IOException {
+        byte[] bytes = Files.readAllBytes(getVideo().toPath());
+        int[] reads = { 0 };
+        FFmpegHelper helper = FFmpegHelper.acquire();
+        boolean reusable = false;
+        try {
+            // Read through the pipe of the helper
+            FFmpegVideo.Info info = helper.open(reader(bytes, reads), "colors.mp4", 15000);
+            assertEquals(4000, info.durationMs);
+            List<BufferedImage> frames = new ArrayList<>();
+            FFmpegVideo.ExtractResult result = helper.extract(4, 24, 32, 45000, frames::add);
+            assertNull(result.error);
+            checkFrames(frames, 24, 32);
+            assertTrue(reads[0] > 0);
+            // Then a file
             assertNull(helper.open(getText(), 15000));
             reusable = true;
         } finally {
@@ -351,37 +414,38 @@ public class FFmpegVideoTest {
             assertNotNull(image);
             assertEquals(result.getPreview().getWidth(), image.getWidth());
             assertEquals("Frames=2x2", result.getPreviewComment());
-            // The frames for subitems, as JPEG images in the size of the cells,
-            // few and small: in memory
-            checkFrames(readFrames(result), 24, 32);
-            assertNull(result.getFramesFolder());
+            // Written to the file of the output, not kept
+            assertNull(result.getPreviewJpeg());
+            // The frames for subitems, as JPEG images in the size of the cells
+            List<BufferedImage> frames = new ArrayList<>();
+            for (byte[] frame : result.getFrames()) {
+                frames.add(ImageIO.read(new ByteArrayInputStream(frame)));
+            }
+            checkFrames(frames, 24, 32);
         }
 
-        // Too big for memory: in files, deleted with their folder
-        maker.setMaxFramesInMemory(1);
-        File folder;
+        // An output without a file, as the task does: the preview stays in memory
+        output.setOutFile(null);
         try (VideoProcessResult result = maker.createThumbs(getVideo(), outputs)) {
-            folder = result.getFramesFolder();
-            assertNotNull(folder);
-            assertEquals(4, folder.list().length);
-            checkFrames(readFrames(result), 24, 32);
+            assertTrue(result.isSuccess());
+            Object[] read = ImageUtil.readJpegWithMetaData(new ByteArrayInputStream(result.getPreviewJpeg()));
+            assertEquals(result.getPreview().getWidth(), ((BufferedImage) read[0]).getWidth());
+            assertEquals("Frames=2x2", read[1]);
         }
-        assertFalse(folder.exists());
+
+        // A video that is not a file, read through the helper
+        try (SeekableFileInputStream in = new SeekableFileInputStream(getVideo());
+                VideoProcessResult result = maker.createThumbs(in, in.size(), "colors.mp4", outputs)) {
+            assertTrue(result.isSuccess());
+            assertEquals(4000, result.getVideoDuration());
+            assertEquals(4, result.getFrames().size());
+            assertNotNull(result.getPreviewJpeg());
+        }
 
         try (VideoProcessResult result = maker.createThumbs(getText(), outputs)) {
             assertFalse(result.isSuccess());
-            assertEquals(0, result.getFrameCount());
+            assertTrue(result.getFrames().isEmpty());
         }
-    }
-
-    private static List<BufferedImage> readFrames(VideoProcessResult result) throws IOException {
-        List<BufferedImage> frames = new ArrayList<>();
-        for (int i = 0; i < result.getFrameCount(); i++) {
-            try (InputStream in = result.openFrame(i)) {
-                frames.add(ImageIO.read(in));
-            }
-        }
-        return frames;
     }
 
     @Test

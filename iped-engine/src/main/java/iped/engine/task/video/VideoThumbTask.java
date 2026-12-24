@@ -21,12 +21,11 @@ package iped.engine.task.video;
 import java.awt.Dimension;
 import java.awt.image.BufferedImage;
 import java.io.BufferedInputStream;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -66,9 +65,11 @@ import iped.engine.task.PhotoDNATask;
 import iped.engine.task.ThumbTask;
 import iped.engine.task.FilledByteTask;
 import iped.engine.task.die.DIETask;
+import iped.io.SeekableInputStream;
 import iped.parsers.util.ISO6709Converter;
 import iped.parsers.util.MetadataUtil;
 import iped.properties.ExtraProperties;
+import iped.utils.IOUtil;
 import iped.utils.ImageUtil;
 
 /**
@@ -348,7 +349,6 @@ public class VideoThumbTask extends ThumbTask {
         boolean previewExists = previewRepo.previewExists(evidence);
 
         // Chama o método de extração de cenas
-        Path mainTmpFile = null;
         VideoProcessResult r = null;
         try {
 
@@ -359,9 +359,6 @@ public class VideoThumbTask extends ThumbTask {
                 }
             }
             if (r == null) {
-                mainTmpFile = Files.createTempFile("video-thumbs", ".jpg");
-                mainConfig.setOutFile(mainTmpFile.toFile());
-
                 //Check if it is an animated image
                 boolean isAnimated = MetadataUtil.isImageSequence(evidence.getMediaType().toString());
                 if (!isAnimated) {
@@ -372,7 +369,7 @@ public class VideoThumbTask extends ThumbTask {
                 }
 
                 long t = System.currentTimeMillis();
-                r = videoThumbsMaker.createThumbs(evidence.getTempFile(), configs);
+                r = createThumbs(evidence);
                 t = System.currentTimeMillis() - t;
 
                 if (isAnimated) {
@@ -383,7 +380,8 @@ public class VideoThumbTask extends ThumbTask {
                 if (r.isSuccess()) {
                     try {
                         if (!previewExists) {
-                            previewRepo.storeRawPreview(evidence, Files.newInputStream(mainTmpFile));
+                            // Written in memory, not to a file (mainConfig has none)
+                            previewRepo.storeRawPreview(evidence, new ByteArrayInputStream(r.getPreviewJpeg()));
                         }
                         (isAnimated ? totalAnimatedImagesProcessed : totalVideosProcessed).incrementAndGet();
                     } catch (SQLException | IOException e) {
@@ -402,7 +400,7 @@ public class VideoThumbTask extends ThumbTask {
                 }
 
                 if (r.isSuccess() && videoConfig.getVideoThumbsSubitems()) {
-                    generateSubitems(evidence, r);
+                    generateSubitems(evidence, r.getFrames());
                 }
                 (isAnimated ? totalAnimatedImagesTime : totalVideosTime).addAndGet(t);
             }
@@ -432,8 +430,7 @@ public class VideoThumbTask extends ThumbTask {
                     String comment = r.getPreviewComment();
                     if (fullImg == null) {
                         Object[] read;
-                        try (InputStream previewFileStream = (mainTmpFile != null) ? Files.newInputStream(mainTmpFile)
-                                : previewRepo.readPreview(evidence, false)) {
+                        try (InputStream previewFileStream = previewRepo.readPreview(evidence, false)) {
                             read = ImageUtil.readJpegWithMetaData(previewFileStream);
                         }
                         fullImg = (BufferedImage) read[0];
@@ -471,14 +468,24 @@ public class VideoThumbTask extends ThumbTask {
                 }
             }
 
-            if (mainTmpFile != null) {
-                Files.deleteIfExists(mainTmpFile);
-            }
-
             // TODO: this releases the frames, so the logic to reuse frames from
             // duplicated videos should be updated
             r.close();
 
+        }
+    }
+
+    /**
+     * Makes the thumbs from the file of the item, if it has one, else from its
+     * content, which the helper process reads through this one: a temporary copy
+     * would copy the whole video, of which only some parts are read.
+     */
+    private VideoProcessResult createThumbs(IItem evidence) throws Exception {
+        if (IOUtil.hasFile(evidence) || (evidence instanceof Item && ((Item) evidence).hasTmpFile())) {
+            return videoThumbsMaker.createThumbs(evidence.getTempFile(), configs);
+        }
+        try (SeekableInputStream in = evidence.getSeekableInputStream()) {
+            return videoThumbsMaker.createThumbs(in, in.size(), evidence.getName(), configs);
         }
     }
 
@@ -521,17 +528,16 @@ public class VideoThumbTask extends ThumbTask {
 
     /**
      * @param frames
-     *            the result with the frames extracted, as JPEG images in the size of
-     *            the subitems.
+     *            the frames extracted, as JPEG images in the size of the subitems.
      */
-    private void generateSubitems(IItem item, VideoProcessResult frames) throws IOException {
+    private void generateSubitems(IItem item, List<byte[]> frames) throws IOException {
 
         item.setHasChildren(true);
 
         List<Double> framesNudityScore = new ArrayList<>();
         List<String> framesPhotoDNA = new ArrayList<>();
 
-        for (int i = 0; i < frames.getFrameCount(); i++) {
+        for (int i = 0; i < frames.size(); i++) {
 
             // create a new item and set parent-child relationship
             Item newItem = new Item();
@@ -562,9 +568,8 @@ public class VideoThumbTask extends ThumbTask {
             extractor.setWorker(worker);
 
             // export thumb data to internal database
-            try (InputStream is = frames.openFrame(i)) {
-                extractor.extractFile(is, newItem, item.getLength());
-            }
+            ByteArrayInputStream is = new ByteArrayInputStream(frames.get(i));
+            extractor.extractFile(is, newItem, item.getLength());
 
             Statistics.get().incSubitemsDiscovered();
             // we don't add subitem size to processed items stats

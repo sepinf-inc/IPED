@@ -18,6 +18,7 @@ import javax.script.ScriptException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import iped.io.SeekableInputStream;
 import iped.utils.ImageUtil;
 
 /**
@@ -41,29 +42,72 @@ public class VideoThumbsMaker {
     private int timeoutInfo = 15000;
     private boolean verbose = false;
     private boolean keepFrames = false;
-    private long maxFramesInMemory = VideoProcessResult.MAX_FRAMES_IN_MEMORY;
     // The helper in use, killed if the processing is interrupted
     private volatile FFmpegHelper current;
 
     /**
      * Extracts frames of a video and makes an image with them for each output.
-     * The result must be closed: it may hold frames in temporary files.
      */
     public VideoProcessResult createThumbs(File in, List<VideoThumbsOutputConfig> outs) throws Exception {
-        VideoProcessResult result = new VideoProcessResult(maxFramesInMemory);
-        try {
-            return createThumbs(in, outs, result);
-        } catch (Throwable e) {
-            // The frames written so far are deleted
-            result.close();
-            throw e;
-        }
+        return createThumbs(in, null, in.getName(), outs);
     }
 
-    private VideoProcessResult createThumbs(File in, List<VideoThumbsOutputConfig> outs, VideoProcessResult result)
-            throws Exception {
+    /**
+     * Extracts frames of a video that is not a file and makes an image with them
+     * for each output. The helper process reads the video through this one, only
+     * the parts it needs: no temporary copy of the whole video is made.
+     *
+     * @param size
+     *            of the video, in bytes.
+     * @param name
+     *            of the video, which helps detecting its format.
+     */
+    public VideoProcessResult createThumbs(SeekableInputStream in, long size, String name,
+            List<VideoThumbsOutputConfig> outs) throws Exception {
+        return createThumbs(null, getReader(in, size), name, outs);
+    }
+
+    /**
+     * @return a reader of the stream for the helper process.
+     */
+    private static FFmpegLibs.Reader getReader(SeekableInputStream in, long size) {
+        return new FFmpegLibs.Reader() {
+
+            @Override
+            public long size() {
+                return size;
+            }
+
+            @Override
+            public int read(long position, byte[] buffer, int length) throws IOException {
+                if (position >= size) {
+                    return -1;
+                }
+                if (in.position() != position) {
+                    in.seek(position);
+                }
+                int total = 0;
+                while (total < length) {
+                    int n = in.read(buffer, total, length - total);
+                    if (n < 0) {
+                        break;
+                    }
+                    total += n;
+                }
+                return total > 0 ? total : -1;
+            }
+        };
+    }
+
+    // The video is a file or read through a reader
+    private VideoProcessResult createThumbs(File file, FFmpegLibs.Reader reader, String name,
+            List<VideoThumbsOutputConfig> outs) throws Exception {
 
         long start = System.currentTimeMillis();
+        VideoProcessResult result = new VideoProcessResult();
+        // What the logs show of the video
+        Object in = file != null ? file : name;
+
         int maxThumbs = 0;
         int maxSize = 0;
         for (VideoThumbsOutputConfig config : outs) {
@@ -73,6 +117,7 @@ public class VideoThumbsMaker {
         int cells = maxThumbs;
 
         List<BufferedImage> images = new ArrayList<>();
+        List<byte[]> frames = new ArrayList<>();
         boolean transposed = false;
         FFmpegHelper helper;
         try {
@@ -85,7 +130,8 @@ public class VideoThumbsMaker {
         boolean reusable = false;
         current = helper;
         try {
-            FFmpegVideo.Info info = helper.open(in, timeoutInfo);
+            FFmpegVideo.Info info = file != null ? helper.open(file, timeoutInfo)
+                    : helper.open(reader, name, timeoutInfo);
             if (info == null) {
                 reusable = true;
                 return result;
@@ -116,8 +162,7 @@ public class VideoThumbsMaker {
 
             FFmpegVideo.ExtractResult extract = helper.extract(maxThumbs, width, height, timeoutProcess, image -> {
                 if (subitem != null) {
-                    // Kept in files when they are many (numFramesEquation)
-                    result.addFrame(toJpeg(resize(image, subitem.width, subitem.height)));
+                    frames.add(toJpeg(resize(image, subitem.width, subitem.height)));
                 }
                 if (count[0]++ % step != 0) {
                     return;
@@ -158,6 +203,7 @@ public class VideoThumbsMaker {
         if (transposed) {
             transpose(result.getDimension());
         }
+        result.setFrames(frames);
         for (VideoThumbsOutputConfig config : outs) {
             generateGridImage(config, images, result.getDimension(), result);
         }
@@ -266,7 +312,12 @@ public class VideoThumbsMaker {
         }
         g2.dispose();
         String comment = "Frames=" + config.getRows() + "x" + config.getColumns();
-        ImageUtil.saveJpegWithMetadata(img, config.getOutFile(), comment, compression);
+        if (config.getOutFile() != null) {
+            ImageUtil.saveJpegWithMetadata(img, config.getOutFile(), comment, compression);
+        } else if (result.getPreviewJpeg() == null) {
+            // No file to write it to: kept in memory
+            result.setPreviewJpeg(ImageUtil.getJpegWithMetadata(img, comment, compression));
+        }
         if (result.getPreview() == null) {
             result.setPreview(img, comment);
         }
@@ -322,15 +373,6 @@ public class VideoThumbsMaker {
      */
     public void setKeepFrames(boolean keepFrames) {
         this.keepFrames = keepFrames;
-    }
-
-    /**
-     * @param bytes
-     *            of the frames kept held in memory, beyond which they go to files.
-     *            For tests.
-     */
-    void setMaxFramesInMemory(long bytes) {
-        this.maxFramesInMemory = bytes;
     }
 
     public void setVerbose(boolean verbose) {

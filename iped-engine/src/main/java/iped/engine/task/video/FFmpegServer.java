@@ -23,7 +23,10 @@ import iped.utils.ChildProcessArgs;
  * used by {@link FFmpegHelper}, through its standard input and output, and does
  * one video at a time:
  * <ol>
- * <li>{@link #CMD_OPEN}: opens a video and answers with its information;</li>
+ * <li>{@link #CMD_OPEN}: opens a video file and answers with its information,
+ * or {@link #CMD_OPEN_STREAM}: the same for a video that is not a file, which
+ * the helper reads from the client with {@link #READ} requests, sent before the
+ * answers to this and the next commands;</li>
  * <li>{@link #CMD_EXTRACT}: extracts and sends the frames, then closes it, or
  * {@link #CMD_CLOSE}: just closes it.</li>
  * </ol>
@@ -32,7 +35,7 @@ import iped.utils.ChildProcessArgs;
 public final class FFmpegServer {
 
     static final int MAGIC = 0x49504544;
-    static final int PROTOCOL_VERSION = 1;
+    static final int PROTOCOL_VERSION = 2;
 
     // Sent once when started
     static final byte READY = 1;
@@ -43,6 +46,12 @@ public final class FFmpegServer {
     static final byte CMD_EXTRACT = 2;
     static final byte CMD_CLOSE = 3;
     static final byte CMD_EXIT = 4;
+    static final byte CMD_OPEN_STREAM = 5;
+
+    // Request for bytes of a video opened with CMD_OPEN_STREAM: position (long)
+    // and length (int). The client answers with the number of bytes read (int,
+    // -1 at the end) and the bytes
+    static final byte READ = 9;
 
     // Answers to CMD_OPEN
     static final byte OPENED = 1;
@@ -99,24 +108,29 @@ public final class FFmpegServer {
             if (command < 0 || command == CMD_EXIT) {
                 return;
             }
-            if (command != CMD_OPEN) {
+            if (command != CMD_OPEN && command != CMD_OPEN_STREAM) {
                 throw new IOException("Unexpected command " + command);
             }
-            serve();
+            serve(command == CMD_OPEN_STREAM);
         }
     }
 
     /**
      * Opens a video, answers with its information and waits for the next command.
+     *
+     * @param stream
+     *            if the video is not a file: it is read from the client.
      */
-    private void serve() throws IOException {
-        File file = new File(readString(in));
+    private void serve(boolean stream) throws IOException {
+        String name = readString(in);
+        long size = stream ? in.readLong() : 0;
         int timeoutInfo = in.readInt();
         FFmpegLibs.setVerbose(in.readBoolean());
 
         FFmpegVideo video = null;
         try {
-            video = FFmpegVideo.open(file, timeoutInfo);
+            video = stream ? FFmpegVideo.open(new ClientReader(size), name, timeoutInfo)
+                    : FFmpegVideo.open(new File(name), timeoutInfo);
         } catch (Throwable e) {
             // e.g. out of memory: the video is not opened, the helper goes on
             e.printStackTrace();
@@ -174,6 +188,40 @@ public final class FFmpegServer {
             if (!closed) {
                 video.close();
             }
+        }
+    }
+
+    /**
+     * Reads a video that is not a file from the client, which answers the
+     * {@link #READ} requests while it waits for the answer to a command.
+     */
+    private final class ClientReader implements FFmpegLibs.Reader {
+
+        private final long size;
+
+        ClientReader(long size) {
+            this.size = size;
+        }
+
+        @Override
+        public long size() {
+            return size;
+        }
+
+        @Override
+        public int read(long position, byte[] buffer, int length) throws IOException {
+            out.writeByte(READ);
+            out.writeLong(position);
+            out.writeInt(length);
+            out.flush();
+            int n = in.readInt();
+            if (n > length) {
+                throw new IOException("Read " + n + " bytes instead of at most " + length);
+            }
+            if (n > 0) {
+                in.readFully(buffer, 0, n);
+            }
+            return n;
         }
     }
 
