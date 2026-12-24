@@ -24,6 +24,7 @@ import org.apache.lucene.index.IndexWriter;
 import org.apache.lucene.index.IndexWriterConfig;
 import org.apache.lucene.store.ByteBuffersDirectory;
 import org.apache.lucene.util.BytesRef;
+import org.junit.BeforeClass;
 import org.junit.Test;
 import org.opensearch.client.RestClient;
 import org.opensearch.client.RestHighLevelClient;
@@ -42,6 +43,15 @@ import iped.engine.task.index.IndexItem.KnnVector;
 import iped.properties.ExtraProperties;
 
 public class FaceRecognitionIndexTest {
+
+    /**
+     * The OpenSearch client asserts that Lucene has the exact version it was built
+     * with. IPED uses a newer one, and assertions are enabled only in tests.
+     */
+    @BeforeClass
+    public static void ignoreLuceneVersionAssertion() {
+        RestHighLevelClient.class.getClassLoader().setClassAssertionStatus("org.opensearch.Version", false);
+    }
 
     @Test
     public void modernFaceCanBeAppendedToOriginalLegacyLuceneSchema() throws Exception {
