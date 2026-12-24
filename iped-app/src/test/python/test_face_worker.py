@@ -108,6 +108,32 @@ class WorkerTests(unittest.TestCase):
             self.assertEqual(len(faces), 1)
             np.testing.assert_allclose(faces[0][1], np.full((5, 2), 4 / scale), rtol=1e-5)
 
+    def test_alignment_fits_landmarks_of_any_size_and_rotation(self):
+        center = worker.ARCFACE_REF.mean(axis=0)
+        for size in (0.2, 1, 3.7, 20):
+            for angle in (0, 35, 90, 180):
+                rad = np.radians(angle)
+                turn = size * np.array([[np.cos(rad), -np.sin(rad)], [np.sin(rad), np.cos(rad)]])
+                points = ((worker.ARCFACE_REF - center) @ turn.T + 1500).astype(np.float32)
+                # A gradient in the direction of the eyes must be horizontal in the aligned face
+                y, x = np.mgrid[0:3000, 0:3000].astype(np.float32)
+                along = ((x - 1500) * turn[0, 0] + (y - 1500) * turn[1, 0]) / size ** 2
+                aligned = worker.align_face_5pt(along, points)
+                self.assertEqual(aligned.shape, (112, 112))
+                np.testing.assert_allclose(aligned[60], np.arange(112) - center[0], atol=0.2)
+        self.assertIsNone(worker.align_face_5pt(np.zeros((9, 9, 3), np.uint8), np.ones((5, 2), np.float32)))
+
+    def test_faces_are_taken_from_the_original_image(self):
+        kps = worker.ARCFACE_REF / 10
+        with patch.object(worker, 'detect_faces_retinaface', return_value=[((1, 2, 11, 14), kps, 0.9)]), \
+                patch.object(worker, 'align_face_5pt', return_value=None) as align, \
+                patch.object(worker, 'write_response'), tempfile.TemporaryDirectory() as directory:
+            path = str(pathlib.Path(directory) / 'large.png')
+            Image.new('RGB', (1000, 600)).save(path)
+            worker.process_one_image_auraface(path, '1', None, 'input', 640, None, 'input', 100, 0.5)
+        self.assertEqual(align.call_args[0][0].shape, (600, 1000, 3))
+        np.testing.assert_allclose(align.call_args[0][1], kps * 10, rtol=1e-5)
+
     def test_video_preview_is_not_reduced(self):
         with patch.object(worker, 'detect_faces_retinaface', return_value=[]) as detect, \
                 patch.object(worker, 'write_response'), tempfile.TemporaryDirectory() as directory:

@@ -132,6 +132,9 @@ ARCFACE_REF = np.array([
     [70.7299, 92.2041],   # right mouth corner
 ], dtype=np.float32)
 
+# Larger images are not supported by cv2.warpAffine
+OPENCV_MAX_WARP_SIZE = 32767
+
 RETINAFACE_MIN_SIZES = [[16, 32], [64, 128], [256, 512]]
 RETINAFACE_STEPS = [8, 16, 32]
 RETINAFACE_VARIANCE = [0.1, 0.2]
@@ -295,15 +298,9 @@ def convertToRGB(image):
             image = image.convert('RGBA')
     return image.convert('RGB')
 
-def load_and_preprocess(img_path, code, max_size):
-    """Load image, convert to RGB numpy array, apply rotation and resizing."""
-    if code == video:
-        tiff_orient = 1
-    else:
-        tiff_orient = int(code)
-
-    scale = 1
-    is_video = (code == video)
+def load_image(img_path, code):
+    """Load image, convert to RGB numpy array and apply rotation."""
+    tiff_orient = 1 if code == video else int(code)
 
     # The caller supplies the orientation for originals and 1 for an already
     # oriented preview. Ignore embedded EXIF so that it cannot rotate twice.
@@ -315,24 +312,44 @@ def load_and_preprocess(img_path, code, max_size):
         with PIL.Image.open(img_path) as pil_img:
             img = np.array(convertToRGB(pil_img))
 
-    img = np.ascontiguousarray(rotateImg(img, tiff_orient))
+    return np.ascontiguousarray(rotateImg(img, tiff_orient))
 
-    if not is_video:
-        h, w = img.shape[:2]
-        if max(w, h) > max_size:
-            scale = max_size / max(w, h)
-            new_w, new_h = max(1, int(w * scale)), max(1, int(h * scale))
-            img = cv2.resize(img, (new_w, new_h), interpolation=cv2.INTER_LINEAR)
 
-    return img, scale
+def reduce_image(img, code, max_size):
+    """Return the image limited to max_size, except video previews, and the applied scale."""
+    h, w = img.shape[:2]
+    if code == video or max(w, h) <= max_size:
+        return img, 1
+    scale = max_size / max(w, h)
+    new_w, new_h = max(1, int(w * scale)), max(1, int(h * scale))
+    return cv2.resize(img, (new_w, new_h), interpolation=cv2.INTER_LINEAR), scale
+
+
+def load_and_preprocess(img_path, code, max_size):
+    """Load image, convert to RGB numpy array, apply rotation and resizing."""
+    return reduce_image(load_image(img_path, code), code, max_size)
 
 
 def align_face_5pt(img_rgb, landmarks_5pt):
-    """Align face to 112x112 using 5-point landmarks and similarity transform."""
-    M, _ = cv2.estimateAffinePartial2D(landmarks_5pt, ARCFACE_REF)
-    if M is None:
+    """Align face to 112x112 using the similarity transform that best fits its 5 landmarks (least squares)."""
+    src_mean, ref_mean = landmarks_5pt.mean(axis=0, dtype=np.float64), ARCFACE_REF.mean(axis=0, dtype=np.float64)
+    src, ref = landmarks_5pt - src_mean, ARCFACE_REF - ref_mean
+    norm = (src ** 2).sum()
+    if norm < 1e-6:
         return None
-    return cv2.warpAffine(img_rgb, M, (112, 112))
+    a = (src * ref).sum() / norm
+    b = (src[:, 0] * ref[:, 1] - src[:, 1] * ref[:, 0]).sum() / norm
+    scale = math.hypot(a, b)
+    if scale < 1e-6:
+        return None
+    rotation = np.array([[a, -b], [b, a]])
+    shift = ref_mean - rotation @ src_mean
+
+    # Much larger faces are reduced in two steps, to avoid aliasing
+    factor = min(8, max(1, int(1 / scale)))
+    M = np.column_stack([rotation * factor, shift * factor + (factor - 1) / 2])
+    face = cv2.warpAffine(img_rgb, M, (112 * factor, 112 * factor))
+    return face if factor == 1 else cv2.resize(face, (112, 112), interpolation=cv2.INTER_AREA)
 
 
 def get_auraface_embeddings_batch(session, input_name, aligned_faces_rgb):
@@ -391,7 +408,8 @@ def process_one_image_auraface(img_path, code, det_session, det_input_name, det_
                                rec_session, rec_input_name, max_size, min_det_score):
     """Process one image using standalone RetinaFace detection + AuraFace recognition."""
     try:
-        img_rgb, scale = load_and_preprocess(img_path, code, max_size)
+        original = load_image(img_path, code)
+        img_rgb, scale = reduce_image(original, code, max_size)
     except Exception:
         print(imgError, file=stdout, flush=True)
         return
@@ -407,10 +425,15 @@ def process_one_image_auraface(img_path, code, det_session, det_input_name, det_
         write_response([], [])
         return
 
+    # Faces are taken from the original image, as small ones can't be recognized in the reduced image
+    if max(original.shape) >= OPENCV_MAX_WARP_SIZE:
+        original = img_rgb
+    kps_scale = original.shape[1] / img_rgb.shape[1]
+
     aligned_faces = []
     locations = []
     for bbox, kps, score in faces:
-        aligned = align_face_5pt(img_rgb, kps)
+        aligned = align_face_5pt(original, kps * kps_scale)
         if aligned is None:
             continue
         x1, y1, x2, y2 = bbox

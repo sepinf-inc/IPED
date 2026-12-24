@@ -182,7 +182,7 @@ def test_image_load_failure_is_the_only_image_error(monkeypatch):
     guarded = [worker.GuardedSession(session) for session in raw]
     output = io.StringIO()
     monkeypatch.setattr(worker, 'stdout', output)
-    monkeypatch.setattr(worker, 'load_and_preprocess', lambda *args: (_ for _ in ()).throw(OSError('bad image')))
+    monkeypatch.setattr(worker, 'load_image', lambda *args: (_ for _ in ()).throw(OSError('bad image')))
 
     def process(path, code):
         worker.process_one_image_auraface(path, code, guarded[0], 'input', 640,
