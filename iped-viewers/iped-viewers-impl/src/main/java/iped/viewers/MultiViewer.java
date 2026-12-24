@@ -255,6 +255,20 @@ public class MultiViewer extends AbstractViewer {
         return false;
     }
 
+    /**
+     * Plays an item of audio or video from its start, now if it is shown, else
+     * when it is loaded in its viewer, if it is the next one.
+     */
+    public void playFromStart(IStreamSource content) {
+        for (AbstractViewer viewer : viewerList) {
+            if (viewer instanceof VideoViewer) {
+                ((VideoViewer) viewer).playFromStart(content);
+            } else if (viewer instanceof AudioViewer) {
+                ((AudioViewer) viewer).playFromStart(content);
+            }
+        }
+    }
+
     public void searchInViewer() {
         searchPanel.setVisible(!searchPanel.isVisible());
     }

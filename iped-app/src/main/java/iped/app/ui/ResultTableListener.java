@@ -157,7 +157,10 @@ public class ResultTableListener implements ListSelectionListener, MouseListener
         IItemId itemId = getSelectedItemId();
         if (evt.getClickCount() == 2) {
             int docId = App.get().appCase.getLuceneId(itemId);
-            ExternalFileOpen.open(docId);
+            // Audio and video are played here, the rest with external programs
+            if (!App.get().getViewerController().playMedia(docId)) {
+                ExternalFileOpen.open(docId);
+            }
 
         } else if (evt.isPopupTrigger()) {
             showContextMenu(itemId, evt);

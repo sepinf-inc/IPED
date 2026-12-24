@@ -6,6 +6,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.io.File;
+import java.lang.reflect.Proxy;
 import java.nio.channels.SeekableByteChannel;
 import java.util.ArrayList;
 import java.util.List;
@@ -18,6 +19,7 @@ import javax.swing.SwingUtilities;
 import org.junit.After;
 import org.junit.Test;
 
+import iped.data.IItem;
 import iped.io.IStreamSource;
 import iped.io.SeekableInputStream;
 import iped.viewers.api.MediaPlayer;
@@ -36,6 +38,9 @@ public class MediaPlayerPanelTest {
         final Listener listener;
         final List<String> calls = new ArrayList<>();
         String view = "";
+        double speed = 1;
+        double volume = 1;
+        boolean loop;
 
         FakePlayer(Listener listener) {
             this.listener = listener;
@@ -79,17 +84,17 @@ public class MediaPlayerPanelTest {
 
         @Override
         public void setSpeed(double speed) {
-            // Not tested
+            this.speed = speed;
         }
 
         @Override
         public void setVolume(double volume) {
-            // Not tested
+            this.volume = volume;
         }
 
         @Override
         public void setLoop(boolean loop) {
-            // Not tested
+            this.loop = loop;
         }
 
         @Override
@@ -114,25 +119,72 @@ public class MediaPlayerPanelTest {
         }
     }
 
+    private static final class FakeWindow implements MediaPlayerPanel.PlayerWindow {
+
+        boolean open;
+        final List<String> calls = new ArrayList<>();
+
+        @Override
+        public boolean isOpen() {
+            return open;
+        }
+
+        @Override
+        public void play(IItem item, double from) {
+            calls.add("play " + item.getName() + " " + from);
+            open = true;
+        }
+
+        @Override
+        public void close() {
+            calls.add("close");
+            open = false;
+        }
+    }
+
     /**
-     * An item that must not be read by the panel.
+     * @return a file that must not be read by the panel.
      */
-    private static final IStreamSource SOURCE = new IStreamSource() {
-        @Override
-        public SeekableInputStream getSeekableInputStream() {
-            throw new AssertionError("Not expected");
-        }
+    private static IStreamSource source() {
+        return new IStreamSource() {
+            @Override
+            public SeekableInputStream getSeekableInputStream() {
+                throw new AssertionError("Not expected");
+            }
 
-        @Override
-        public SeekableByteChannel getSeekableByteChannel() {
-            throw new AssertionError("Not expected");
-        }
+            @Override
+            public SeekableByteChannel getSeekableByteChannel() {
+                throw new AssertionError("Not expected");
+            }
 
-        @Override
-        public File getTempFile() {
-            throw new AssertionError("Not expected");
-        }
-    };
+            @Override
+            public File getTempFile() {
+                throw new AssertionError("Not expected");
+            }
+        };
+    }
+
+    private static final IStreamSource SOURCE = source();
+
+    /**
+     * @return an item of the case, of which just the name is read.
+     */
+    private static IItem item(String name) {
+        return (IItem) Proxy.newProxyInstance(IItem.class.getClassLoader(), new Class<?>[] { IItem.class },
+                (proxy, method, args) -> {
+                    switch (method.getName()) {
+                        case "getName":
+                        case "toString":
+                            return name;
+                        case "hashCode":
+                            return System.identityHashCode(proxy);
+                        case "equals":
+                            return proxy == args[0];
+                        default:
+                            throw new AssertionError("Not expected: " + method.getName());
+                    }
+                });
+    }
 
     private static final Info VIDEO = new Info(100, 640, 480, 25, "lavf", "ffh264",
             List.of(new AudioTrack(0, "eng", null, "ffaac")), 0, true);
@@ -165,7 +217,25 @@ public class MediaPlayerPanelTest {
 
     @After
     public void dispose() throws Exception {
-        edt(() -> panels.forEach(MediaPlayerPanel::dispose));
+        edt(() -> {
+            panels.forEach(MediaPlayerPanel::dispose);
+            // Shared by all the panels
+            MediaPlayerPanel.setAutoPlay(false);
+            MediaPlayerPanel.setSpeed(1);
+            MediaPlayerPanel.setLoop(false);
+            MediaPlayerPanel.setVolume(1);
+            MediaPlayerPanel.setMuted(false);
+            MediaPlayerPanel.setFilters(false, false);
+        });
+    }
+
+    /**
+     * Waits for the items to be played as when they are selected.
+     */
+    private static void waitAutoPlay() throws Exception {
+        Thread.sleep(600);
+        edt(() -> {
+        });
     }
 
     @Test
@@ -276,7 +346,7 @@ public class MediaPlayerPanelTest {
         edt(() -> {
             panel.setFilterListener((gray, blur) -> told.add(gray + " " + blur));
             panel.setSource(SOURCE, "a.mp4", 0, null);
-            panel.setFilters(true, true);
+            MediaPlayerPanel.setFilters(true, true);
             panel.play(0);
         });
         assertEquals("open a.mp4 0.0 true grayblur window 7", players.get(0).takeCalls());
@@ -326,30 +396,6 @@ public class MediaPlayerPanelTest {
         edt(first::togglePlay);
         assertTrue(first.isPlaying());
         assertFalse(second.isPlaying());
-    }
-
-    @Test
-    public void testPlayFromPosition() throws Exception {
-        MediaPlayerPanel panel = createPanel();
-        // With the duration known from the metadata
-        edt(() -> {
-            panel.setSource(SOURCE, "a.mp4", 80, null);
-            panel.playFromPosition(0.25);
-        });
-        FakePlayer player = players.get(0);
-        assertEquals("open a.mp4 20.0 true  window 7", player.takeCalls());
-        // And without it
-        edt(() -> {
-            panel.setSource(SOURCE, "b.mp4", 0, null);
-            player.takeCalls();
-            panel.playFromPosition(0.25);
-        });
-        assertEquals("open b.mp4 0.0 true  window 7", player.takeCalls());
-        player.listener.opened(VIDEO);
-        edt(() -> {
-            // Waits for what was told
-        });
-        assertEquals("seek 25.0 true", player.takeCalls());
     }
 
     /**
@@ -436,6 +482,143 @@ public class MediaPlayerPanelTest {
         // Tried again
         edt(panel::togglePlay);
         assertEquals("stop, open a.mp4 0.0 true  window 7", player.takeCalls());
+    }
+
+    /**
+     * The options are the same in all the players, e.g. in a viewer and in the
+     * window.
+     */
+    @Test
+    public void testSharedOptions() throws Exception {
+        MediaPlayerPanel video = createPanel();
+        MediaPlayerPanel audio = createPanel(false);
+        List<String> told = new ArrayList<>();
+        edt(() -> {
+            video.setFilterListener((gray, blur) -> told.add(gray + " " + blur));
+            video.setSource(SOURCE, "a.mp4", 0, null);
+            video.play(0);
+            audio.setSource(SOURCE, "b.mp3", 0, null);
+            audio.play(0);
+        });
+        FakePlayer videoPlayer = players.get(0);
+        FakePlayer audioPlayer = players.get(1);
+        edt(() -> {
+            MediaPlayerPanel.setSpeed(2);
+            MediaPlayerPanel.setLoop(true);
+            MediaPlayerPanel.setVolume(0.5);
+        });
+        for (FakePlayer player : players) {
+            assertEquals(2, player.speed, 0);
+            assertTrue(player.loop);
+            assertEquals(0.5, player.volume, 0);
+        }
+        edt(() -> MediaPlayerPanel.setMuted(true));
+        assertEquals(0, videoPlayer.volume, 0);
+        assertEquals(0, audioPlayer.volume, 0);
+        edt(() -> MediaPlayerPanel.setFilters(true, false));
+        assertEquals("gray", videoPlayer.view);
+        assertEquals(List.of("true false"), told);
+        // Also in those created later
+        MediaPlayerPanel other = createPanel();
+        edt(() -> {
+            other.setSource(SOURCE, "c.mp4", 0, null);
+            other.play(0);
+        });
+        FakePlayer otherPlayer = players.get(2);
+        assertEquals(2, otherPlayer.speed, 0);
+        assertTrue(otherPlayer.loop);
+        assertEquals(0, otherPlayer.volume, 0);
+        assertEquals("open c.mp4 0.0 true gray window 7", otherPlayer.takeCalls());
+    }
+
+    /**
+     * While the window is open, the items selected are played in it, not in the
+     * viewers.
+     */
+    @Test
+    public void testAutoPlayWithWindow() throws Exception {
+        FakeWindow fakeWindow = new FakeWindow();
+        MediaPlayerPanel viewer = createPanel();
+        MediaPlayerPanel inWindow = createPanel();
+        edt(() -> {
+            viewer.setWindow(fakeWindow, false);
+            inWindow.setWindow(fakeWindow, true);
+            MediaPlayerPanel.setAutoPlay(true);
+            fakeWindow.open = true;
+            viewer.setSource(SOURCE, "a.mp4", 0, null);
+            viewer.showFirstFrame();
+        });
+        waitAutoPlay();
+        // At most its first frame, paused
+        assertFalse(viewer.isPlaying());
+        assertTrue(players.isEmpty() || !players.get(0).takeCalls().contains("open a.mp4 0.0 true"));
+        edt(() -> inWindow.setSource(SOURCE, "b.mp4", 0, null));
+        waitAutoPlay();
+        assertTrue(inWindow.isPlaying());
+        // Without it, in the viewer
+        edt(() -> {
+            fakeWindow.open = false;
+            viewer.setSource(SOURCE, "c.mp4", 0, null);
+        });
+        waitAutoPlay();
+        assertTrue(viewer.isPlaying());
+    }
+
+    /**
+     * The item of a viewer is played in the window from where it was, and the
+     * window is closed from the menu of any of them.
+     */
+    @Test
+    public void testPlayInWindow() throws Exception {
+        FakeWindow fakeWindow = new FakeWindow();
+        MediaPlayerPanel viewer = createPanel();
+        edt(() -> {
+            viewer.setWindow(fakeWindow, false);
+            viewer.setSource(item("a.mp4"), "a.mp4", 0, null);
+            viewer.play(0);
+        });
+        FakePlayer player = players.get(0);
+        player.listener.opened(VIDEO);
+        player.listener.status(State.PLAYING, 12.5, false);
+        edt(player::takeCalls);
+        edt(() -> viewer.setPlayInWindow(true));
+        assertEquals(List.of("play a.mp4 12.5"), fakeWindow.calls);
+        assertEquals("stop", player.takeCalls());
+        assertFalse(viewer.isPlaying());
+        fakeWindow.calls.clear();
+        edt(() -> viewer.setPlayInWindow(false));
+        assertEquals(List.of("close"), fakeWindow.calls);
+        assertFalse(fakeWindow.open);
+    }
+
+    /**
+     * Asked to be played from its start before it is set, e.g. double-clicked while
+     * it is loaded.
+     */
+    @Test
+    public void testPlayFromStart() throws Exception {
+        MediaPlayerPanel panel = createPanel();
+        IStreamSource first = source();
+        IStreamSource second = source();
+        edt(() -> {
+            panel.playFromStart(first);
+            panel.setSource(first, "a.mp4", 0, null);
+        });
+        assertTrue(panel.isPlaying());
+        FakePlayer player = players.get(0);
+        assertEquals("open a.mp4 0.0 true  window 7", player.takeCalls());
+        player.listener.opened(VIDEO);
+        player.listener.status(State.PLAYING, 30, false);
+        // Already set: from its start at once
+        edt(() -> panel.playFromStart(first));
+        assertEquals("seek 0.0 true, play", player.takeCalls());
+        // Not if another one is set before it
+        edt(() -> {
+            panel.playFromStart(second);
+            panel.setSource(SOURCE, "b.mp4", 0, null);
+            panel.setSource(second, "c.mp4", 0, null);
+        });
+        assertFalse(panel.isPlaying());
     }
 
     @Test

@@ -68,6 +68,7 @@ import iped.viewers.api.AbstractViewer;
 import iped.viewers.api.MediaPlayer;
 import iped.viewers.api.MessageNavigator;
 import iped.viewers.components.HitsTable;
+import iped.viewers.components.MediaPlayerPanel;
 import iped.viewers.components.MediaPlayerWindow;
 import iped.viewers.mplayer.MPlayerClient;
 import iped.viewers.mplayer.MPlayerSetup;
@@ -97,9 +98,14 @@ public class ViewerController {
     private Set<String> highlightTerms;
     private boolean init;
     private boolean isFixed;
-    private boolean grayFilter;
-    private boolean blurFilter;
     private final Object lock = new Object();
+    // The item shown of the last one selected, with its id in the index (-1 if it
+    // is not one, e.g. the help), and the one to be played from its start when it
+    // is shown. Guarded by playLock
+    private IStreamSource shownFile;
+    private int shownDoc = -1;
+    private int playWhenShown = -1;
+    private final Object playLock = new Object();
 
     public ViewerController() {
         Window owner = App.get();
@@ -151,10 +157,11 @@ public class ViewerController {
         MPlayerSetup mplayer = MPlayerSetup.find(new File(Configuration.getInstance().appRoot));
         if (mplayer != null) {
             Function<MediaPlayer.Listener, MediaPlayer> players = listener -> new MPlayerClient(mplayer, listener);
+            playerWindow = new MediaPlayerWindow(owner, players, ExternalFileOpen::open, this::copyOf);
             // Before the one of audio: some types of audio are children of types of video
-            viewersRepository.addViewer(new VideoViewer(players, ExternalFileOpen::open));
-            viewersRepository.addViewer(new AudioViewer(new AttachmentSearcherImpl(), players, ExternalFileOpen::open));
-            playerWindow = new MediaPlayerWindow(owner, players, ExternalFileOpen::open);
+            viewersRepository.addViewer(new VideoViewer(players, ExternalFileOpen::open, playerWindow));
+            viewersRepository.addViewer(
+                    new AudioViewer(new AttachmentSearcherImpl(), players, ExternalFileOpen::open, playerWindow));
             linkViewer.setMediaOpener(playerWindow::play);
             emailViewer.setMediaOpener(playerWindow::play);
         } else {
@@ -238,10 +245,75 @@ public class ViewerController {
     }
 
     /**
-     * Plays an item in the window of the media player, whatever its type is.
+     * Plays an item of audio or video from its start: in the window of the media
+     * player if it is open, else in the preview, where it is shown, or is going to
+     * be, as it was selected. Must be called from the event dispatch thread.
+     *
+     * @param docId
+     *            of the item in the index.
+     * @return false if it is not of audio or video, or they can't be played.
      */
-    public void playInWindow(IItem item) {
-        playerWindow.tryToPlay(item);
+    public boolean playMedia(int docId) {
+        if (playerWindow == null || docId < 0) {
+            return false;
+        }
+        IItem item = App.get().appCase.getItemByLuceneID(docId);
+        if (!MediaPlayerWindow.isMedia(item)) {
+            return false;
+        }
+        if (playerWindow.isOpen() || !canShow(viewersRepository)) {
+            playerWindow.play(item);
+            return true;
+        }
+        IStreamSource shown;
+        synchronized (playLock) {
+            shown = shownDoc == docId ? shownFile : null;
+            playWhenShown = shown == null ? docId : -1;
+        }
+        if (shown != null) {
+            // After the viewers were given it
+            viewersRepository.playFromStart(shown);
+        }
+        return true;
+    }
+
+    /**
+     * @return if a viewer is shown, or is going to be brought to the front when an
+     *         item of its types is selected.
+     */
+    private boolean canShow(AbstractViewer viewer) {
+        if (viewer.getPanel().isShowing()) {
+            return true;
+        }
+        DefaultSingleCDockable dock = dockPerViewer.get(viewer);
+        return dock != null && !dock.getExtendedMode().equals(ExtendedMode.MINIMIZED) && isContainerVisibleTab(dock);
+    }
+
+    /**
+     * @return another object of an item of the viewers, which dispose of theirs
+     *         when they show another one, while the window of the media player may
+     *         still play it.
+     */
+    private IItem copyOf(IItem item) {
+        int doc;
+        synchronized (playLock) {
+            doc = item == shownFile ? shownDoc : -1;
+        }
+        try {
+            if (doc >= 0) {
+                return App.get().appCase.getItemByLuceneID(doc);
+            }
+            if (item.getDataSource() != null) {
+                IItem copy = new AttachmentSearcherImpl().getItem(IndexItem.ID + ":" + item.getId() + " && "
+                        + IndexItem.EVIDENCE_UUID + ":" + item.getDataSource().getUUID());
+                if (copy != null) {
+                    return copy;
+                }
+            }
+        } catch (RuntimeException e) {
+            e.printStackTrace();
+        }
+        return item;
     }
 
     /**
@@ -251,27 +323,6 @@ public class ViewerController {
     public void togglePlay() {
         if (playerWindow != null && (playerWindow.isFocused() || !viewersRepository.togglePlay())) {
             playerWindow.togglePlay();
-        }
-    }
-
-    /**
-     * Applies a filter to all the images and videos shown.
-     */
-    public void setGrayFilter(boolean enableGray) {
-        viewersRepository.setGrayFilter(enableGray);
-        grayFilter = enableGray;
-        updatePlayerWindow();
-    }
-
-    public void setBlurFilter(boolean enableBlur) {
-        viewersRepository.setBlurFilter(enableBlur);
-        blurFilter = enableBlur;
-        updatePlayerWindow();
-    }
-
-    private void updatePlayerWindow() {
-        if (playerWindow != null) {
-            playerWindow.setFilters(grayFilter, blurFilter);
         }
     }
 
@@ -421,6 +472,33 @@ public class ViewerController {
         isFixed = true;
         loadFile(this.file, this.viewFile, this.contentType, this.highlightTerms);
         isFixed = currFixed;
+    }
+
+    /**
+     * Shows an item selected.
+     *
+     * @param docId
+     *            of the item in the index, or -1 if it is not one, e.g. the help.
+     */
+    public void loadFile(int docId, IStreamSource file, IStreamSource viewFile, String contentType,
+            Set<String> highlightTerms) {
+        loadFile(file, viewFile, contentType, highlightTerms);
+        boolean play;
+        synchronized (playLock) {
+            // After the viewers were given it
+            shownFile = file;
+            shownDoc = docId;
+            play = docId >= 0 && playWhenShown == docId;
+            playWhenShown = -1;
+        }
+        if (play) {
+            viewersRepository.playFromStart(file);
+        } else if (docId >= 0 && playerWindow != null && playerWindow.isOpen() && MediaPlayerPanel.isAutoPlay()
+                && file instanceof IItem && MediaPlayerWindow.isMedia((IItem) file)) {
+            // Played in the window, with an item of its own: this one is disposed when
+            // another is selected
+            playerWindow.select(App.get().appCase.getItemByLuceneID(docId));
+        }
     }
 
     public void loadFile(IStreamSource file, IStreamSource viewFile, String contentType, Set<String> highlightTerms) {
