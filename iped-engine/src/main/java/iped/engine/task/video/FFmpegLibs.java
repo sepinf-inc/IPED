@@ -390,6 +390,10 @@ final class FFmpegLibs {
         }
 
         AVDictionary dictionary = new AVDictionary();
+        // Playlists and other formats refer to other files and network addresses:
+        // those of the evidence must never be opened. Input read through a Reader
+        // needs none
+        av_dict_set(dictionary, "protocol_whitelist", context != null ? "none" : "file", 0);
         for (Map.Entry<String, String> option : options.entrySet()) {
             av_dict_set(dictionary, option.getKey(), option.getValue(), 0);
         }
