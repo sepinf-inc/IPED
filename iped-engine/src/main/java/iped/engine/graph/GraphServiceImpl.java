@@ -97,31 +97,19 @@ public class GraphServiceImpl implements GraphService {
     /**
      * Runs a read only query and gives its rows to the listener, as values that
      * can be used after the query has finished.
-     *
-     * @return the columns of the result, empty if it has no rows
      */
-    private List<String> query(String query, Map<String, Object> params, RowListener listener) {
+    private void query(String query, Map<String, Object> params, RowListener listener) {
         try (ResultSet result = database.query(CYPHER, query, params)) {
-            return read(result, listener);
+            read(result, listener);
         }
     }
 
-    private List<String> read(ResultSet result, RowListener listener) {
-        List<String> columns = new ArrayList<>();
+    private void read(ResultSet result, RowListener listener) {
         Converter converter = new Converter();
         boolean proceed = true;
         while (proceed && result.hasNext()) {
-            Result next = result.next();
-            if (columns.isEmpty()) {
-                columns.addAll(next.getPropertyNames());
-            }
-            Map<String, Object> row = new LinkedHashMap<>();
-            for (String column : next.getPropertyNames()) {
-                row.put(column, converter.toIped((Object) next.getProperty(column)));
-            }
-            proceed = listener.rowFound(row);
+            proceed = listener.rowFound(converter.toRow(result.next()));
         }
-        return columns;
     }
 
     /**
@@ -132,6 +120,14 @@ public class GraphServiceImpl implements GraphService {
     private static class Converter {
 
         private final Map<String, GraphNode> nodes = new HashMap<>();
+
+        Map<String, Object> toRow(Result result) {
+            Map<String, Object> row = new LinkedHashMap<>();
+            for (String column : result.getPropertyNames()) {
+                row.put(column, toIped((Object) result.getProperty(column)));
+            }
+            return row;
+        }
 
         /**
          * Converts the nodes, relationships and paths, also inside lists and maps,
@@ -510,18 +506,26 @@ public class GraphServiceImpl implements GraphService {
 
     @Override
     public void advancedSearch(String query, FreeQueryListener listener) {
-        List<Map<String, Object>> rows = new ArrayList<>();
-        List<String> columns;
-        try {
-            columns = query(query, Collections.emptyMap(), row -> rows.add(row));
+        try (ResultSet result = database.query(CYPHER, query, Collections.emptyMap())) {
+            streamResults(result, listener);
         } catch (QueryNotIdempotentException e) {
             throw new GraphQueryException("Only queries that read the graph are allowed.", e);
         } catch (RuntimeException e) {
             throw new GraphQueryException(e.getLocalizedMessage(), e);
         }
-        listener.columnsFound(columns);
-        for (Map<String, Object> row : rows) {
-            listener.resultFound(row);
+    }
+
+    static void streamResults(Iterator<Result> results, FreeQueryListener listener) {
+        if (!results.hasNext()) {
+            listener.columnsFound(Collections.emptyList());
+            return;
+        }
+        Result row = results.next();
+        listener.columnsFound(new ArrayList<>(row.getPropertyNames()));
+        // Scope the node cache to one row so exports can release detached nodes as well.
+        listener.resultFound(new Converter().toRow(row));
+        while (results.hasNext()) {
+            listener.resultFound(new Converter().toRow(results.next()));
         }
     }
 

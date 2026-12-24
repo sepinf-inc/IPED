@@ -30,6 +30,9 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import com.arcadedb.query.sql.executor.Result;
+import com.arcadedb.query.sql.executor.ResultInternal;
+
 /**
  * Writes the CSVs of two small cases with {@link GraphFileWriter}, imports
  * them into one database with {@link GraphImportRunner}, as it is done for a
@@ -458,6 +461,28 @@ public class GraphServiceImplTest {
         public void resultFound(Map<String, Object> next) {
             rows.add(next);
         }
+    }
+
+    @Test
+    public void advancedSearchDeliversRowsBeforeReadingAhead() {
+        FreeQuery listener = new FreeQuery();
+        var results = java.util.stream.IntStream.range(0, 1000).<Result>mapToObj(i -> {
+            assertEquals(i, listener.rows.size());
+            if (i > 0) {
+                assertEquals(List.of("n"), listener.columns);
+                assertEquals(i - 1, listener.rows.get(i - 1).get("n"));
+            }
+            ResultInternal row = new ResultInternal();
+            row.setProperty("n", i);
+            return row;
+        });
+        GraphServiceImpl.streamResults(results.iterator(), listener);
+        assertEquals(1000, listener.rows.size());
+
+        FreeQuery empty = new FreeQuery();
+        service.advancedSearch("MATCH (n:PERSON) WHERE n.userAccount = 'missing' RETURN n", empty);
+        assertEquals(Collections.emptyList(), empty.columns);
+        assertTrue(empty.rows.isEmpty());
     }
 
     @Test
