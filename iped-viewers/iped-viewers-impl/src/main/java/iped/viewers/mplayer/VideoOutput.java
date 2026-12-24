@@ -61,7 +61,7 @@ abstract class VideoOutput {
     /**
      * Colors of the pictures that MPlayer converts from RGB.
      */
-    private static final VideoColors CONVERTED = new VideoColors(VideoColors.UNSPECIFIED, VideoColors.UNSPECIFIED,
+    static final VideoColors CONVERTED = new VideoColors(VideoColors.UNSPECIFIED, VideoColors.UNSPECIFIED,
             VideoColors.BT601, VideoColors.LIMITED);
 
     final long windowId;
@@ -131,9 +131,31 @@ abstract class VideoOutput {
     }
 
     /**
+     * @param format
+     *            name of a format of MPlayer.
+     */
+    static boolean isGray(String format) {
+        return GRAY.matcher(format).matches();
+    }
+
+    /**
+     * @return if the picture is drawn just as {@link VideoShader} tells.
+     */
+    boolean isExact() {
+        return false;
+    }
+
+    /**
      * MPlayer started playing.
      */
     void started() {
+    }
+
+    /**
+     * The player begins to search a frame, or found it: it is the last one shown.
+     * For the first one of the file there may be no search.
+     */
+    void searching(boolean value) {
     }
 
     /**
@@ -162,7 +184,7 @@ abstract class VideoOutput {
         }
         try {
             String format = matcher.group(6);
-            gray = GRAY.matcher(format).matches();
+            gray = isGray(format);
             Matcher bits = BITS.matcher(format);
             picture = new Picture(Integer.parseInt(matcher.group(2)), Integer.parseInt(matcher.group(3)),
                     Double.parseDouble(matcher.group(4)) / Double.parseDouble(matcher.group(5)),

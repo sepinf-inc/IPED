@@ -6,6 +6,7 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
 import java.io.BufferedReader;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.lang.ProcessBuilder.Redirect;
@@ -15,6 +16,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
 import org.junit.After;
@@ -23,6 +25,7 @@ import org.junit.Test;
 import com.sun.jna.Platform;
 import com.sun.jna.platform.win32.Advapi32;
 import com.sun.jna.platform.win32.Kernel32;
+import com.sun.jna.platform.win32.WinBase;
 import com.sun.jna.platform.win32.WinNT;
 import com.sun.jna.ptr.IntByReference;
 
@@ -120,6 +123,22 @@ public class ChildProcessesTest {
                 done.append(", not written");
             }
             System.out.println(done);
+        }
+    }
+
+    /**
+     * Once told to go on, writes in a pipe, and tells if it could.
+     */
+    public static final class PipeWriter {
+        public static void main(String[] args) throws Exception {
+            System.out.println("ready");
+            System.in.read();
+            try (FileOutputStream out = new FileOutputStream(args[0])) {
+                out.write("frame".getBytes(StandardCharsets.UTF_8));
+                System.out.println("written");
+            } catch (IOException e) {
+                System.out.println("refused");
+            }
         }
     }
 
@@ -254,13 +273,13 @@ public class ChildProcessesTest {
         Path file = Files.writeString(folder.resolve("file"), "read");
         try {
             int[] privileges = new int[1];
-            assertEquals("read, not changed, not written", write(file, privileges));
+            assertEquals("read, not changed, not written", runWithLowRights(Writer.class, file.toString(), privileges));
             // Those of an administrator would let it change what it wants
             assertEquals(1, privileges[0]);
             assertEquals("read", Files.readString(file));
             // The test works: with the rights of the user it can
             System.setProperty(ChildProcesses.LOW_RIGHTS_PROPERTY, "false");
-            assertEquals("read, changed, written", write(file, privileges));
+            assertEquals("read, changed, written", runWithLowRights(Writer.class, file.toString(), privileges));
             assertTrue(String.valueOf(privileges[0]), privileges[0] > 1);
         } finally {
             Files.deleteIfExists(folder.resolve("new"));
@@ -270,11 +289,39 @@ public class ChildProcessesTest {
     }
 
     /**
-     * Starts a {@link Writer} as MPlayer is started.
+     * MPlayer gives a frame through a pipe.
      */
-    private static String write(Path file, int[] privileges) throws Exception {
-        Process process = new ProcessBuilder(java(), "-cp", System.getProperty("java.class.path"),
-                Writer.class.getName(), file.toString()).redirectError(Redirect.DISCARD).start();
+    @Test
+    public void testPipe() throws Exception {
+        assumeTrue(Platform.isWindows());
+        assertEquals("written frame", writeInPipe(ChildProcesses.getPipeSecurity()));
+        assertEquals("written frame", writeInPipe(ChildProcesses.getPipeSecurity()));
+        // The test works: it can't in a usual one
+        assertEquals("refused ", writeInPipe(null));
+    }
+
+    private static String writeInPipe(WinBase.SECURITY_ATTRIBUTES security) throws Exception {
+        String path = "\\\\.\\pipe\\iped-test-" + UUID.randomUUID();
+        WinNT.HANDLE pipe = Kernel32.INSTANCE.CreateNamedPipe(path, WinBase.PIPE_ACCESS_INBOUND,
+                WinBase.PIPE_TYPE_BYTE | WinBase.PIPE_READMODE_BYTE | WinBase.PIPE_WAIT, 1, 0, 4096, 0, security);
+        assertFalse(WinBase.INVALID_HANDLE_VALUE.equals(pipe));
+        try {
+            String told = runWithLowRights(PipeWriter.class, path, new int[1]);
+            byte[] data = new byte[100];
+            IntByReference count = new IntByReference();
+            Kernel32.INSTANCE.ReadFile(pipe, data, data.length, count, null);
+            return told + " " + new String(data, 0, count.getValue(), StandardCharsets.UTF_8);
+        } finally {
+            Kernel32.INSTANCE.CloseHandle(pipe);
+        }
+    }
+
+    /**
+     * Starts a class as MPlayer is started.
+     */
+    private static String runWithLowRights(Class<?> main, String arg, int[] privileges) throws Exception {
+        Process process = new ProcessBuilder(java(), "-cp", System.getProperty("java.class.path"), main.getName(), arg)
+                .redirectError(Redirect.DISCARD).start();
         ChildProcesses.Child child = ChildProcesses.adopt(process);
         try (BufferedReader out = new BufferedReader(
                 new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {

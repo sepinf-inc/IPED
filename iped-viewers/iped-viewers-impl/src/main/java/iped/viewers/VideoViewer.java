@@ -3,6 +3,9 @@ package iped.viewers;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Toolkit;
+import java.awt.datatransfer.Clipboard;
+import java.awt.datatransfer.ClipboardOwner;
+import java.awt.datatransfer.Transferable;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
@@ -36,6 +39,9 @@ public class VideoViewer extends AbstractViewer {
 
     // Changes with the item, to ignore what is done late about another one
     private volatile Object current;
+
+    // Of the last frame copied
+    private FrameCopier lastCopier;
 
     /**
      * Viewer of the image with the frames. Its filters are also those of the video:
@@ -250,12 +256,32 @@ public class VideoViewer extends AbstractViewer {
 
     @Override
     public void copyScreen() {
-        BufferedImage frame = playerPanel.copyFrame();
-        if (frame != null) {
-            TransferableImage transferable = new TransferableImage(frame);
-            Toolkit.getDefaultToolkit().getSystemClipboard().setContents(transferable, transferable);
-        } else {
+        lastCopier = new FrameCopier();
+        if (!playerPanel.copyFrame(lastCopier)) {
             framesViewer.copyScreen();
+        }
+    }
+
+    /**
+     * Puts in the clipboard the images of a frame, each one in the place of the one
+     * before it if nothing else was copied meanwhile.
+     */
+    private final class FrameCopier implements Consumer<BufferedImage>, ClipboardOwner {
+
+        private boolean replaced;
+
+        @Override
+        public void accept(BufferedImage frame) {
+            // If another frame was just copied, that this one was replaced may be told
+            // later than now
+            if (!replaced && this == lastCopier) {
+                Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new TransferableImage(frame), this);
+            }
+        }
+
+        @Override
+        public void lostOwnership(Clipboard clipboard, Transferable contents) {
+            replaced = true;
         }
     }
 

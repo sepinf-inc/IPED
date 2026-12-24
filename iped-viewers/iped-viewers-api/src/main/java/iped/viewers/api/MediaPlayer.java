@@ -1,7 +1,9 @@
 package iped.viewers.api;
 
+import java.awt.image.BufferedImage;
 import java.io.Closeable;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.function.LongSupplier;
 
 import iped.io.IStreamSource;
@@ -70,6 +72,28 @@ public interface MediaPlayer extends Closeable {
         public boolean isVideoLost() {
             return videoCodec == null && width > 0;
         }
+    }
+
+    /**
+     * A frame copied from a video.
+     */
+    interface Frame {
+
+        /**
+         * @return it with all its pixels: turned and without colors, as it was shown,
+         *         but not enlarged.
+         */
+        BufferedImage getImage();
+
+        /**
+         * @param screen
+         *            what is on the screen where the video is.
+         * @param zoom
+         *            with which it is shown, see {@link MediaPlayer#setZoom}.
+         * @return if this is the frame that is seen there: a player may find another
+         *         one, as the times of the frames of some files are wrong.
+         */
+        boolean isSeen(BufferedImage screen, double zoom, double centerX, double centerY);
     }
 
     /**
@@ -209,6 +233,17 @@ public interface MediaPlayer extends Closeable {
      *            see centerX.
      */
     default void setZoom(double zoom, double centerX, double centerY) {
+    }
+
+    /**
+     * Gives the frame shown while it is paused.
+     *
+     * @param consumer
+     *            called later, from another thread, with null if the player can't
+     *            give it.
+     */
+    default void copyFrame(Consumer<Frame> consumer) {
+        consumer.accept(null);
     }
 
     /**

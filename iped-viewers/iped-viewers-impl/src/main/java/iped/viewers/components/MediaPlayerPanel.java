@@ -8,6 +8,7 @@ import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Frame;
 import java.awt.GraphicsConfiguration;
+import java.awt.Image;
 import java.awt.Insets;
 import java.awt.Rectangle;
 import java.awt.Robot;
@@ -18,6 +19,7 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -98,6 +100,11 @@ public class MediaPlayerPanel extends JPanel {
      * Time waiting for something to play, in milliseconds, after which it is told.
      */
     private static final int WAITING_DELAY = 700;
+
+    /**
+     * What is captured around the video when the screen is scaled, to be cut.
+     */
+    private static final int MARGIN = 2;
 
     private static final String VIDEO = "video";
     private static final String IDLE = "idle";
@@ -1163,18 +1170,90 @@ public class MediaPlayerPanel extends JPanel {
     }
 
     /**
-     * @return the video as it is on the screen, or null if no video is shown.
+     * Gives the frame shown: at once as it is on the screen and, if it is paused,
+     * soon after it with all its pixels, as another MPlayer must search it.
+     *
+     * @param consumer
+     *            called from the event dispatch thread, once or twice.
+     * @return false if no video is shown.
      */
-    public BufferedImage copyFrame() {
-        if (canvas == null || !videoShown || !opened || failed || !canvas.isShowing()) {
+    public boolean copyFrame(Consumer<BufferedImage> consumer) {
+        BufferedImage shown = videoShown && opened && !failed ? captureVideo() : null;
+        if (shown == null) {
+            return false;
+        }
+        consumer.accept(shown);
+        if (state == State.PAUSED && !blur) {
+            VideoZoom zoom = canvas.getZoom().copy();
+            player.copyFrame(frame -> {
+                if (frame != null) {
+                    boolean same = isSeen(frame, shown, zoom);
+                    BufferedImage image = frame.getImage();
+                    SwingUtilities.invokeLater(() -> {
+                        if (same || isShown(frame)) {
+                            consumer.accept(image);
+                        } else {
+                            LOGGER.info("The frame found is not the one on the screen: {}", name);
+                        }
+                    });
+                }
+            });
+        }
+        return true;
+    }
+
+    /**
+     * @return if a frame is the one on the screen now: it may still have been
+     *         searched when it was copied.
+     */
+    private boolean isShown(MediaPlayer.Frame frame) {
+        BufferedImage shown = videoShown && state == State.PAUSED ? captureVideo() : null;
+        return shown != null && isSeen(frame, shown, canvas.getZoom());
+    }
+
+    private static boolean isSeen(MediaPlayer.Frame frame, BufferedImage screen, VideoZoom zoom) {
+        return frame.isSeen(screen, zoom.getZoom(), zoom.getCenterX(), zoom.getCenterY());
+    }
+
+    /**
+     * @return what is on the screen where the video is, or null.
+     */
+    BufferedImage captureVideo() {
+        if (canvas == null || !canvas.isShowing()) {
             return null;
         }
         try {
             Rectangle place = new Rectangle(canvas.getLocationOnScreen(), canvas.getSize());
-            return new Robot(canvas.getGraphicsConfiguration().getDevice()).createScreenCapture(place);
+            Rectangle pixels = canvas.getPixelBounds();
+            AffineTransform scale = canvas.getGraphicsConfiguration().getDefaultTransform();
+            boolean cut = pixels != null && !scale.isIdentity();
+            if (cut) {
+                // Its place in the pixels was rounded, and in another way than what is captured
+                place.grow(MARGIN, MARGIN);
+            }
+            // The last one has all the pixels of the screen, also if it is scaled
+            List<Image> images = new Robot(canvas.getGraphicsConfiguration().getDevice())
+                    .createMultiResolutionScreenCapture(place).getResolutionVariants();
+            BufferedImage image = (BufferedImage) images.get(images.size() - 1);
+            return cut ? cut(image, place, scale, pixels) : image;
         } catch (AWTException | RuntimeException e) {
             return null;
         }
+    }
+
+    /**
+     * @param image
+     *            the capture of a place.
+     * @param pixels
+     *            what is wanted of it, in the pixels of the screens.
+     */
+    static BufferedImage cut(BufferedImage image, Rectangle place, AffineTransform scale, Rectangle pixels) {
+        Rectangle wanted = new Rectangle(pixels);
+        // Where Robot begins
+        wanted.translate(-(int) Math.floor(place.x * scale.getScaleX()),
+                -(int) Math.floor(place.y * scale.getScaleY()));
+        wanted = wanted.intersection(new Rectangle(image.getWidth(), image.getHeight()));
+        return image.getSubimage(wanted.x, wanted.y, wanted.width, wanted.height);
     }
 
     private void toggleFullScreen() {

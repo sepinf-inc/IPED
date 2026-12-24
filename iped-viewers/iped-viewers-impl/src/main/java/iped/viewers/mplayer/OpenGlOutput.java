@@ -141,6 +141,11 @@ final class OpenGlOutput extends VideoOutput {
     }
 
     @Override
+    boolean isExact() {
+        return true;
+    }
+
+    @Override
     boolean setView(View wanted) {
         if (blurFilter && !wanted.blur()) {
             return false;

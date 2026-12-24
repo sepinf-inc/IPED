@@ -4,16 +4,20 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.Rectangle;
 import java.awt.event.ComponentEvent;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseWheelEvent;
+import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.lang.reflect.Proxy;
@@ -23,6 +27,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 import java.util.function.LongSupplier;
 import java.util.function.Predicate;
 
@@ -62,6 +68,8 @@ public class MediaPlayerPanelTest {
         double speed = 1;
         double volume = 1;
         boolean loop;
+        Consumer<MediaPlayer.Frame> copier;
+
         FakePlayer(Listener listener) {
             this.listener = listener;
         }
@@ -130,6 +138,12 @@ public class MediaPlayerPanelTest {
         @Override
         public void setZoom(double zoom, double centerX, double centerY) {
             calls.add(String.format(Locale.ROOT, "zoom %.2f %.2f %.2f", zoom, centerX, centerY));
+        }
+
+        @Override
+        public void copyFrame(Consumer<MediaPlayer.Frame> consumer) {
+            calls.add("copy");
+            copier = consumer;
         }
 
         @Override
@@ -905,7 +919,133 @@ public class MediaPlayerPanelTest {
         });
         assertEquals("open a.mp4 3.0 true  window 5", players.get(0).takeCalls());
         // Nothing to copy, as it is not on the screen
-        edt(() -> assertNull(panel.copyFrame()));
+        edt(() -> assertFalse(panel.copyFrame(image -> fail())));
+    }
+
+    private static BufferedImage createImage(int width, int height, Color color) {
+        BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = image.createGraphics();
+        g.setColor(color);
+        g.fillRect(0, 0, width, height);
+        g.dispose();
+        return image;
+    }
+
+    /**
+     * On a screen scaled to 125% the window of a component of 641x361 has 801x451
+     * pixels, and what is captured of its place 802x452.
+     */
+    @Test
+    public void testCut() {
+        Rectangle place = new Rectangle(101, 57, 641, 361);
+        place.grow(2, 2);
+        BufferedImage image = new BufferedImage((int) Math.ceil(645 * 1.25), (int) Math.ceil(365 * 1.25),
+                BufferedImage.TYPE_INT_RGB);
+        // The screen from 123, 68
+        image.setRGB(3, 3, 0xFF0000);
+        image.setRGB(803, 453, 0x00FF00);
+        BufferedImage cut = MediaPlayerPanel.cut(image, place, AffineTransform.getScaleInstance(1.25, 1.25),
+                new Rectangle(126, 71, 801, 451));
+        assertEquals(801, cut.getWidth());
+        assertEquals(451, cut.getHeight());
+        assertEquals(0xFFFF0000, cut.getRGB(0, 0));
+        assertEquals(0xFF00FF00, cut.getRGB(800, 450));
+        // Just what was captured of it
+        cut = MediaPlayerPanel.cut(image, place, AffineTransform.getScaleInstance(1.25, 1.25),
+                new Rectangle(120, 60, 2000, 1000));
+        assertEquals(image.getWidth(), cut.getWidth());
+        assertEquals(image.getHeight(), cut.getHeight());
+    }
+
+    /**
+     * @return a frame that is seen where the screen has the same color.
+     */
+    private static MediaPlayer.Frame copy(BufferedImage image) {
+        return new MediaPlayer.Frame() {
+            @Override
+            public BufferedImage getImage() {
+                return image;
+            }
+
+            @Override
+            public boolean isSeen(BufferedImage screen, double zoom, double centerX, double centerY) {
+                assertEquals("1.0 0.5 0.5", zoom + " " + centerX + " " + centerY);
+                return screen.getRGB(1, 1) == image.getRGB(1, 1);
+            }
+        };
+    }
+
+    /**
+     * What is on the screen is given at once and, if it is paused, the frame with
+     * all its pixels after it.
+     */
+    @Test
+    public void testCopyFrame() throws Exception {
+        BufferedImage screen = createImage(320, 240, Color.GRAY);
+        BufferedImage frame = createImage(640, 480, Color.GRAY);
+        BufferedImage other = createImage(640, 480, Color.WHITE);
+        AtomicReference<BufferedImage> shown = new AtomicReference<>(screen);
+        List<BufferedImage> copied = new ArrayList<>();
+        MediaPlayerPanel[] created = new MediaPlayerPanel[1];
+        edt(() -> {
+            created[0] = new MediaPlayerPanel(this::createPlayer, true, window::get) {
+                private static final long serialVersionUID = 1L;
+
+                @Override
+                BufferedImage captureVideo() {
+                    return shown.get();
+                }
+            };
+            panels.add(created[0]);
+        });
+        MediaPlayerPanel panel = created[0];
+        VideoCanvas canvas = getCanvas(panel);
+        edt(() -> {
+            canvas.setSize(320, 240);
+            canvas.dispatchEvent(new ComponentEvent(canvas, ComponentEvent.COMPONENT_RESIZED));
+            assertFalse(panel.copyFrame(copied::add));
+            panel.setSource(SOURCE, "a.mp4", 0, null);
+            panel.play(0);
+        });
+        FakePlayer player = players.get(0);
+        player.listener.opened(VIDEO);
+        player.listener.status(State.PLAYING, 1, false);
+        edt(player::takeCalls);
+        edt(() -> assertTrue(panel.copyFrame(copied::add)));
+        assertEquals("", player.takeCalls());
+        assertEquals(List.of(screen), copied);
+        player.listener.status(State.PAUSED, 2, false);
+        edt(() -> assertTrue(panel.copyFrame(copied::add)));
+        assertEquals("copy", player.takeCalls());
+        assertEquals(List.of(screen, screen), copied);
+        player.copier.accept(copy(frame));
+        edt(() -> assertEquals(List.of(screen, screen, frame), copied));
+        // The player can't give it
+        edt(() -> assertTrue(panel.copyFrame(copied::add)));
+        player.copier.accept(null);
+        edt(() -> assertEquals(List.of(screen, screen, frame, screen), copied));
+        // Another frame than the one seen, as the times of some files are wrong
+        edt(() -> assertTrue(panel.copyFrame(copied::add)));
+        player.copier.accept(copy(other));
+        edt(() -> assertEquals(5, copied.size()));
+        // It was still searched when it was copied
+        edt(() -> {
+            assertTrue(panel.copyFrame(copied::add));
+            shown.set(createImage(320, 240, Color.WHITE));
+        });
+        player.copier.accept(copy(other));
+        edt(() -> assertEquals(List.of(screen, other), copied.subList(5, copied.size())));
+        shown.set(screen);
+        copied.clear();
+        // Blurred: just what is seen
+        player.takeCalls();
+        edt(() -> {
+            MediaPlayerPanel.setFilters(false, true);
+            assertTrue(panel.copyFrame(copied::add));
+            MediaPlayerPanel.setFilters(false, false);
+        });
+        assertEquals("", player.takeCalls());
+        assertEquals(List.of(screen), copied);
     }
 
     @Test

@@ -6,6 +6,7 @@ import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Point;
+import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
@@ -206,6 +207,15 @@ class VideoCanvas extends Canvas {
      */
     long getWindowId() {
         return windowId;
+    }
+
+    /**
+     * @return its place in the pixels of the screens, which may be scaled, or null
+     *         if it is not known.
+     */
+    Rectangle getPixelBounds() {
+        VideoWindow current = window;
+        return current == null ? null : current.getBounds();
     }
 
     /**

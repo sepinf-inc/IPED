@@ -2,12 +2,16 @@ package iped.viewers.mplayer;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import java.awt.image.BufferedImage;
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URI;
 import java.nio.ByteBuffer;
@@ -17,6 +21,7 @@ import java.nio.file.Files;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
@@ -81,6 +86,13 @@ public class MPlayerClientTest {
         // How far the decoder reads after the frame shown: each thread holds one
         final double ahead;
         volatile long memoryLimit;
+        // Where the frames are written, if they are, when the first one is, and the
+        // last one
+        private final long framesFrom = System.currentTimeMillis() + framesDelay;
+        private OutputStream frames;
+        private double written = -1;
+        // What precedes them
+        private final String header = framesHeader;
         // If it shows pictures when it starts to play
         volatile boolean pictures = true;
         // That the processors worked for it
@@ -119,6 +131,49 @@ public class MPlayerClientTest {
             for (String command : text.split("\n")) {
                 commands.add(command);
                 run(command);
+                writeFrame();
+            }
+        }
+
+        /**
+         * Writes the frame shown now to the file of the output yuv4mpeg, if it is used:
+         * 4x2 pixels with the number of the frame as their brightness, but the first
+         * one, which is white.
+         */
+        private void writeFrame() {
+            if (System.currentTimeMillis() < framesFrom) {
+                return;
+            }
+            String prefix = "yuv4mpeg:file=";
+            String path = args.stream().filter(arg -> arg.startsWith(prefix)).findFirst().orElse(null);
+            if (path == null || !paused || time == written) {
+                return;
+            }
+            written = time;
+            try {
+                if (frames == null) {
+                    frames = new FileOutputStream(path.substring(prefix.length()));
+                    frames.write(header.getBytes(StandardCharsets.US_ASCII));
+                }
+                byte number = (byte) (16 + Math.round(time / FRAME) % 200);
+                byte[] frame = { (byte) 235, number, number, number, number, number, number, number, (byte) 128,
+                        (byte) 128, (byte) 128, (byte) 128 };
+                frames.write("FRAME\n".getBytes(StandardCharsets.US_ASCII));
+                frames.write(frame);
+            } catch (IOException e) {
+                if (header.equals(FRAMES_HEADER)) {
+                    throw new AssertionError(e);
+                }
+            }
+        }
+
+        private void closeFrames() {
+            try {
+                if (frames != null) {
+                    frames.close();
+                }
+            } catch (IOException e) {
+                throw new AssertionError(e);
             }
         }
 
@@ -209,12 +264,14 @@ public class MPlayerClientTest {
         public synchronized void quit() {
             quitting = true;
             commands.add("quit");
+            closeFrames();
         }
 
         @Override
         public synchronized void kill() {
             quitting = true;
             killed = true;
+            closeFrames();
         }
 
         @Override
@@ -369,7 +426,14 @@ public class MPlayerClientTest {
             }
         };
     }
+
+    private static final String FRAMES_HEADER = "YUV4MPEG2 W4 H2 F25:1 Ip A1:1\n";
+
+    // Of the next ones started. The frames are not read if it is not a right one
+    private volatile String framesHeader = FRAMES_HEADER;
     private final List<FakeMPlayer> started = new ArrayList<>();
+    // How long the next ones take to write their first frame, in milliseconds
+    private volatile long framesDelay;
     // If they show nothing after a seek
     private volatile boolean seeksLost;
     private final Events events = new Events();
@@ -431,6 +495,272 @@ public class MPlayerClientTest {
                 "ID_VIDEO_CODEC=ffh264", "Starting playback...");
         waitFor(() -> events.info != null);
         return mplayer;
+    }
+
+    /**
+     * @return what red, green and blue of a gray pixel are.
+     */
+    private static int getGray(BufferedImage image, int x, int y) {
+        int rgb = image.getRGB(x, y);
+        assertEquals(rgb & 0xFF, rgb >> 8 & 0xFF);
+        assertEquals(rgb & 0xFF, rgb >> 16 & 0xFF);
+        return rgb & 0xFF;
+    }
+
+    /**
+     * Another MPlayer searches the frame and gives it instead of showing it.
+     */
+    @Test
+    public void testCopyFrame() throws Exception {
+        List<MediaPlayer.Frame> copied = Collections.synchronizedList(new ArrayList<>());
+        FakeMPlayer mplayer = start(true, 7, "ID_START_TIME=1.40", "VO: [gl_nosw] 4x2 => 4x2 Planar YV12");
+        // Not while it plays
+        player.copyFrame(copied::add);
+        waitFor(() -> copied.size() == 1);
+        assertNull(copied.get(0));
+        player.setView(1, true, false);
+        player.pause();
+        player.seek(5.05, true);
+        // Asked while it is still searched
+        player.copyFrame(copied::add);
+        FakeMPlayer copier = process(1);
+        waitFor(() -> copier.url() != null);
+        assertFalse(copier.args.contains("-wid"));
+        assertEquals("null", copier.args.get(copier.args.indexOf("-ao") + 1));
+        copier.tell("ID_VIDEO_ID=0", "ID_START_TIME=1.40", "ID_LENGTH=58.00", "ID_VIDEO_CODEC=ffh264",
+                "VO: [yuv4mpeg] 4x2 => 4x2 Planar YV12", "Starting playback...");
+        waitFor(() -> copied.size() == 2);
+        assertEquals(5.04, events.time, 1e-6);
+        assertEquals(6.44, copier.time, 1e-6);
+        BufferedImage image = copied.get(1).getImage();
+        // Turned: the pixel that was at the left and top is at the right and top
+        assertEquals(2, image.getWidth());
+        assertEquals(4, image.getHeight());
+        assertEquals(255, getGray(image, 1, 0));
+        assertEquals(161 * 255 / 219.0, getGray(image, 0, 0), 1);
+        assertEquals(161 * 255 / 219.0, getGray(image, 1, 3), 1);
+        waitFor(() -> copier.isQuitting());
+        assertFalse(mplayer.isQuitting());
+        // Blurred: it can't be given
+        player.setView(0, false, true);
+        player.copyFrame(copied::add);
+        waitFor(() -> copied.size() == 3);
+        assertNull(copied.get(2));
+        assertEquals(2, processes());
+    }
+
+    /**
+     * Asked while MPlayer is started again, e.g. to search a frame from the
+     * beginning: it is copied when it is shown.
+     */
+    @Test
+    public void testCopyWhileStarting() throws Exception {
+        List<MediaPlayer.Frame> copied = Collections.synchronizedList(new ArrayList<>());
+        player.open(SOURCE, "a.mp4", 0, false, () -> 7);
+        FakeMPlayer mplayer = process(0);
+        waitFor(() -> mplayer.url() != null);
+        player.copyFrame(copied::add);
+        Thread.sleep(500);
+        assertEquals(1, processes());
+        assertTrue(copied.isEmpty());
+        mplayer.tell("ID_VIDEO_ID=0", "ID_LENGTH=58.00", "ID_VIDEO_CODEC=ffh264",
+                "VO: [gl_nosw] 4x2 => 4x2 Planar YV12", "Starting playback...");
+        FakeMPlayer copier = process(1);
+        waitFor(() -> copier.url() != null);
+        copier.tell("ID_VIDEO_ID=0", "ID_LENGTH=58.00", "ID_VIDEO_CODEC=ffh264",
+                "VO: [yuv4mpeg] 4x2 => 4x2 Planar YV12", "Starting playback...");
+        waitFor(() -> copied.size() == 1);
+        assertNotNull(copied.get(0));
+    }
+
+    /**
+     * Another copy ends the one that is being made, and so does another file: no
+     * MPlayer is left for them.
+     */
+    @Test
+    public void testOneCopyAtATime() throws Exception {
+        List<MediaPlayer.Frame> copied = Collections.synchronizedList(new ArrayList<>());
+        FakeMPlayer mplayer = start(false, 7, "VO: [gl_nosw] 4x2 => 4x2 Planar YV12");
+        player.seek(5.05, true);
+        player.copyFrame(copied::add);
+        FakeMPlayer first = process(1);
+        waitFor(() -> first.url() != null);
+        assertFalse(first.killed);
+        List<MediaPlayer.Frame> again = Collections.synchronizedList(new ArrayList<>());
+        player.copyFrame(again::add);
+        FakeMPlayer second = process(2);
+        waitFor(() -> first.killed);
+        waitFor(() -> copied.size() == 1);
+        assertNull(copied.get(0));
+        waitFor(() -> second.url() != null);
+        second.tell("ID_VIDEO_ID=0", "ID_LENGTH=58.00", "ID_VIDEO_CODEC=ffh264",
+                "VO: [yuv4mpeg] 4x2 => 4x2 Planar YV12", "Starting playback...");
+        waitFor(() -> again.size() == 1);
+        assertNotNull(again.get(0));
+        // Asked, but another file is opened: one that is started, and one still waiting
+        // for the frame to be found
+        player.copyFrame(copied::add);
+        FakeMPlayer third = process(3);
+        waitFor(() -> third.url() != null);
+        mplayer.answerTime = false;
+        player.seek(20, true);
+        player.copyFrame(copied::add);
+        player.open(SOURCE, "b.mp4", 0, false, () -> 7);
+        FakeMPlayer other = process(4);
+        waitFor(() -> third.killed);
+        waitFor(() -> copied.size() == 3);
+        assertNull(copied.get(1));
+        assertNull(copied.get(2));
+        waitFor(() -> other.url() != null);
+        assertTrue(other.args.contains("-wid"));
+        other.tell("ID_VIDEO_ID=0", "ID_LENGTH=58.00", "ID_VIDEO_CODEC=ffh264",
+                "VO: [gl_nosw] 4x2 => 4x2 Planar YV12", "Starting playback...");
+        Thread.sleep(500);
+        assertEquals(5, processes());
+    }
+
+    /**
+     * The frame wanted is still searched: it is not waited for forever.
+     */
+    @Test
+    public void testCopyFrameNotFound() throws Exception {
+        List<MediaPlayer.Frame> copied = Collections.synchronizedList(new ArrayList<>());
+        FakeMPlayer mplayer = start(false, 7, "VO: [gl_nosw] 4x2 => 4x2 Planar YV12");
+        waitFor(() -> events.state == State.PAUSED && !events.waiting);
+        mplayer.answerTime = false;
+        player.copyWait = 400;
+        player.seek(30, true);
+        player.copyFrame(copied::add);
+        Thread.sleep(150);
+        assertTrue(copied.isEmpty());
+        waitFor(() -> copied.size() == 1);
+        assertNull(copied.get(0));
+        assertEquals(1, processes());
+    }
+
+    /**
+     * MPlayer shows it when it starts, without a search. It is waited for: it is
+     * written after MPlayer tells that it plays the file.
+     */
+    @Test
+    public void testCopyFirstFrame() throws Exception {
+        List<MediaPlayer.Frame> copied = Collections.synchronizedList(new ArrayList<>());
+        FakeMPlayer mplayer = start(false, 7, "VO: [gl_nosw] 4x2 => 4x2 Planar YV12");
+        waitFor(() -> events.state == State.PAUSED && !events.waiting);
+        assertEquals(0, events.time, 0);
+        framesDelay = 300;
+        player.copyFrame(copied::add);
+        FakeMPlayer copier = process(1);
+        waitFor(() -> copier.url() != null);
+        copier.tell("ID_VIDEO_ID=0", "ID_LENGTH=58.00", "ID_VIDEO_CODEC=ffh264",
+                "VO: [yuv4mpeg] 4x2 => 4x2 Planar YV12", "Starting playback...");
+        waitFor(() -> copied.size() == 1);
+        assertNotNull(copied.get(0));
+        assertEquals(0, getGray(copied.get(0).getImage(), 3, 1));
+        assertFalse(copier.commands().toString(), copier.commands().toString().contains("seek"));
+        assertFalse(mplayer.isQuitting());
+    }
+
+    /**
+     * It has the colors that the video is shown with, whatever is read again of it.
+     */
+    @Test
+    public void testCopyColors() throws Exception {
+        VideoColors hdr = new VideoColors(9, VideoColors.PQ, VideoColors.BT2020, VideoColors.LIMITED);
+        FrameOutput output = new FrameOutput(VideoShader.View.NORMAL, new VideoShader.Picture(4, 2, 2, 10, false), hdr,
+                null, ended -> {
+                });
+        try {
+            output.setColors(VideoColors.UNKNOWN);
+            assertEquals(hdr, output.getColors());
+        } finally {
+            output.close();
+        }
+    }
+
+    @Test
+    public void testCopyFrameFailed() throws Exception {
+        List<MediaPlayer.Frame> copied = Collections.synchronizedList(new ArrayList<>());
+        FakeMPlayer mplayer = start(true, 7, "VO: [gl_nosw] 4x2 => 4x2 Planar YV12");
+        player.pause();
+        player.seek(5.05, true);
+        waitFor(() -> mplayer.time == 5.04);
+        // It could not be opened
+        player.copyFrame(copied::add);
+        FakeMPlayer first = process(1);
+        waitFor(() -> first.url() != null);
+        first.tell("Error", "ANS_ERROR=PROPERTY_UNAVAILABLE");
+        waitFor(() -> copied.size() == 1);
+        assertNull(copied.get(0));
+        waitFor(() -> first.isQuitting());
+        // It ended while it searched it, each time that it was started again
+        player.copyFrame(copied::add);
+        int started = 2;
+        while (copied.size() < 2) {
+            int index = started;
+            waitFor(() -> processes() > index || copied.size() == 2);
+            if (copied.size() == 2) {
+                break;
+            }
+            started++;
+            FakeMPlayer next = process(index);
+            waitFor(() -> next.url() != null);
+            next.answerTime = false;
+            next.tell("ID_VIDEO_ID=0", "ID_LENGTH=58.00", "ID_VIDEO_CODEC=ffh264",
+                    "VO: [yuv4mpeg] 4x2 => 4x2 Planar YV12", "Starting playback...");
+            waitFor(() -> next.sent(FrameSeek.QUERY));
+            next.closeFrames();
+            next.handler.exited(1);
+        }
+        assertNull(copied.get(1));
+        assertTrue(started > 3);
+        // The same time from another start is another frame
+        player.copyFrame(copied::add);
+        FakeMPlayer other = process(started);
+        waitFor(() -> other.url() != null);
+        other.tell("ID_VIDEO_ID=0", "ID_START_TIME=0.40", "ID_LENGTH=58.00", "ID_VIDEO_CODEC=ffh264",
+                "VO: [yuv4mpeg] 4x2 => 4x2 Planar YV12", "Starting playback...");
+        waitFor(() -> copied.size() == 3);
+        assertNull(copied.get(2));
+        assertEquals(5.44, other.time, 1e-6);
+        // Another one was found: it is not given as the one asked
+        player.copyFrame(copied::add);
+        FakeMPlayer last = process(started + 1);
+        waitFor(() -> last.url() != null);
+        last.end = 4;
+        last.tell("ID_VIDEO_ID=0", "ID_LENGTH=4.00", "ID_VIDEO_CODEC=ffh264",
+                "VO: [yuv4mpeg] 4x2 => 4x2 Planar YV12", "Starting playback...");
+        waitFor(() -> copied.size() == 4);
+        assertNull(copied.get(3));
+        assertEquals(State.PAUSED, events.state);
+        assertNull(events.failed);
+    }
+
+    /**
+     * Its frames can't be read, and it finds the one asked: it is told that there is
+     * none, not nothing.
+     */
+    @Test
+    public void testCopyFrameNotRead() throws Exception {
+        List<MediaPlayer.Frame> copied = Collections.synchronizedList(new ArrayList<>());
+        FakeMPlayer mplayer = start(true, 7, "VO: [gl_nosw] 4x2 => 4x2 Planar YV12");
+        player.pause();
+        player.seek(5.05, true);
+        waitFor(() -> mplayer.time == 5.04);
+        int count = 0;
+        for (String header : new String[] { "YUV4MPEG2 W99998 H99998 F25:1 Ip A1:1\n",
+                "YUV4MPEG2 W99999999999 H2 F25:1 Ip A1:1\n", "Something else\n", "x".repeat(1000) }) {
+            framesHeader = header;
+            player.copyFrame(copied::add);
+            FakeMPlayer copier = process(++count);
+            waitFor(() -> copier.url() != null);
+            copier.tell("ID_VIDEO_ID=0", "ID_LENGTH=58.00", "ID_VIDEO_CODEC=ffh264",
+                    "VO: [yuv4mpeg] 4x2 => 4x2 Planar YV12", "Starting playback...");
+            int expected = count;
+            waitFor(() -> copied.size() == expected);
+            assertNull(header, copied.get(count - 1));
+            waitFor(() -> copier.isQuitting());
+        }
     }
 
     @Test

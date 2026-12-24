@@ -79,29 +79,29 @@ final class VideoShader {
     /**
      * Brightest white that an HDR video may have, in nits.
      */
-    private static final double MAX_PQ = 10000;
+    static final double MAX_PQ = 10000;
 
     /**
      * Brightest white of the screen for which HLG videos are converted, in nits.
      */
-    private static final double MAX_HLG = 1000;
+    static final double MAX_HLG = 1000;
 
     /**
      * Part of the brightness of the screen up to which the HDR videos are shown as
      * they are. What is brighter is compressed in the rest of it.
      */
-    private static final double KNEE = 0.5;
+    static final double KNEE = 0.5;
 
     /**
      * Gamma of the screens for which the videos that are not HDR are made (ITU-R
      * BT.1886).
      */
-    private static final double GAMMA = 2.4;
+    static final double GAMMA = 2.4;
 
     /**
      * Converts the colors of BT.2020, red, green and blue, to those of BT.709.
      */
-    private static final double[][] BT2020_TO_BT709 = { { 1.660491, -0.587641, -0.072850 },
+    static final double[][] BT2020_TO_BT709 = { { 1.660491, -0.587641, -0.072850 },
             { -0.124550, 1.132900, -0.008349 }, { -0.018151, -0.100579, 1.118730 } };
 
     private final Picture picture;
@@ -236,11 +236,18 @@ final class VideoShader {
      * the mean of several points, not to lose thin lines and small letters.
      */
     private void addPicture() {
-        int points = Math.max(2, Math.min(4, (Math.max(picture.width, picture.height) + 639) / 640));
+        int points = getPoints(picture);
         addMean("yuv.r", 0, points, 1);
         // The planes of the colors usually have half of the size
         addMean("yuv.g", 1, points / 2, 2);
         addMean("yuv.b", 2, points / 2, 2);
+    }
+
+    /**
+     * @return how many points in a row, and in a column, are read for each pixel.
+     */
+    static int getPoints(Picture picture) {
+        return Math.max(2, Math.min(4, (Math.max(picture.width, picture.height) + 639) / 640));
     }
 
     /**
@@ -372,7 +379,7 @@ final class VideoShader {
      *         they get of its three planes, whose values are from 0 to 1 too, and
      *         what is added to them.
      */
-    private static double[][] getMatrix(VideoColors colors, int bits) {
+    static double[][] getMatrix(VideoColors colors, int bits) {
         double[] weights = getLumaWeights(colors.matrix());
         double red = weights[0];
         double green = weights[1];
@@ -395,7 +402,7 @@ final class VideoShader {
     /**
      * @return how much red, green and blue are in the brightness.
      */
-    private static double[] getLumaWeights(int matrix) {
+    static double[] getLumaWeights(int matrix) {
         switch (matrix) {
             case VideoColors.BT709:
                 return new double[] { 0.2126, 0.7152, 0.0722 };
@@ -482,7 +489,7 @@ final class VideoShader {
      * @return numbers p, q and r of the curve that compresses the light x from the
      *         knee: it becomes (x + p) / (x + q) * r.
      */
-    private static double[] getCurve() {
+    static double[] getCurve() {
         double max = MAX_PQ / WHITE;
         double p = -KNEE * KNEE * (max - 1) / (KNEE * KNEE - 2 * KNEE + max);
         double q = (KNEE * KNEE - 2 * KNEE * max + max) / (max - 1);

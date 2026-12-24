@@ -1,5 +1,6 @@
 package iped.viewers.components;
 
+import java.awt.Rectangle;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CountDownLatch;
@@ -159,6 +160,14 @@ final class VideoWindow {
 
     long getId() {
         return Pointer.nativeValue(window.getPointer());
+    }
+
+    /**
+     * @return its place in the pixels of the screens, or null if it is not known.
+     */
+    Rectangle getBounds() {
+        RECT place = new RECT();
+        return User32.INSTANCE.GetWindowRect(window, place) ? place.toRectangle() : null;
     }
 
     /**

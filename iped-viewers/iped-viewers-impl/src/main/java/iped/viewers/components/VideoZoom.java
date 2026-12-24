@@ -32,6 +32,20 @@ final class VideoZoom {
     }
 
     /**
+     * @return the same one, not changed anymore.
+     */
+    VideoZoom copy() {
+        VideoZoom copy = new VideoZoom();
+        copy.zoom = zoom;
+        copy.centerX = centerX;
+        copy.centerY = centerY;
+        copy.shape = shape;
+        copy.width = width;
+        copy.height = height;
+        return copy;
+    }
+
+    /**
      * Sets the size of the picture, as it is shown.
      */
     void setPicture(double pictureWidth, double pictureHeight) {

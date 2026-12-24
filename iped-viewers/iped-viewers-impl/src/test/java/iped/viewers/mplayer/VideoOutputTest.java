@@ -1,17 +1,24 @@
 package iped.viewers.mplayer;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
+import java.awt.image.BufferedImage;
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.After;
 import org.junit.Before;
@@ -333,6 +340,90 @@ public class VideoOutputTest {
         }
         assertEquals(-1, getRangeOfGray("rawi420", "Planar YV12", VideoColors.UNKNOWN));
         assertEquals(-1, getRangeOfGray("rawyvu9", "Planar YVU9", VideoColors.UNKNOWN));
+    }
+
+    /**
+     * @return a line of pixels of the copy of a frame, which MPlayer writes after
+     *         telling a line.
+     */
+    private int[] copy(VideoColors colors, String line, int... luma) throws Exception {
+        CountDownLatch ended = new CountDownLatch(1);
+        FrameOutput copy = new FrameOutput(View.NORMAL, null, colors, player, o -> ended.countDown());
+        output = copy;
+        assertEquals("vfilter=7", get(copy.getArgs(), "-msglevel"));
+        copy.onLine(line);
+        copy.onLine("VO: [yuv4mpeg] 4x2 => 4x2 Planar YV12 ");
+        copy.started();
+        writeFrame(copy, luma);
+        assertTrue(ended.await(10, TimeUnit.SECONDS));
+        int[] pixels = copy.getFrame(true).getImage().getRGB(0, 1, 4, 1, null, 0, 4);
+        copy.close();
+        return Arrays.stream(pixels).map(pixel -> pixel >> 8 & 0xFF).toArray();
+    }
+
+    /**
+     * MPlayer can't write a picture with an odd size: what is added to it is not
+     * copied.
+     */
+    @Test
+    public void testCopyOfOddSize() throws Exception {
+        for (Picture shown : List.of(new Picture(3, 1, 3, 8, false), new Picture(4, 2, 2, 8, false),
+                new Picture(1, 3, 1 / 3.0, 8, false))) {
+            CountDownLatch ended = new CountDownLatch(1);
+            FrameOutput copy = new FrameOutput(View.NORMAL, shown, VideoColors.UNKNOWN, player, o -> ended.countDown());
+            output = copy;
+            assertEquals(shown.width() != 4, copy.getArgs().contains("expand=-1:-1:0:0:0:0:2"));
+            copy.onLine("VO: [yuv4mpeg] 4x2 => 4x2 Planar YV12 ");
+            copy.started();
+            writeFrame(copy, 16, 235, 235, 16);
+            assertTrue(ended.await(10, TimeUnit.SECONDS));
+            BufferedImage image = copy.getFrame(true).getImage();
+            // The last one is of another picture: it was not made of it
+            boolean odd = shown.width() == 3;
+            assertEquals(odd ? 3 : 4, image.getWidth());
+            assertEquals(odd ? 1 : 2, image.getHeight());
+            assertEquals(0xFF000000, image.getRGB(0, 0));
+            assertEquals(0xFFFFFFFF, image.getRGB(2, 0));
+            copy.close();
+        }
+    }
+
+    /**
+     * Writes a frame of 4x2 pixels, with two equal rows, as MPlayer does.
+     */
+    private static void writeFrame(FrameOutput copy, int... luma) throws Exception {
+        String file = get(copy.getArgs(), "-vo").substring("yuv4mpeg:file=".length());
+        try (OutputStream out = new FileOutputStream(file)) {
+            out.write("YUV4MPEG2 W4 H2 F25:1 Ip A1:1\nFRAME\n".getBytes(StandardCharsets.US_ASCII));
+            for (int i = 0; i < 8; i++) {
+                out.write(luma[i % 4]);
+            }
+            out.write(new byte[] { (byte) 128, (byte) 128, (byte) 128, (byte) 128 });
+            // It does not close it at once
+            for (int i = 0; i < 1000 && !copy.isFound(); i++) {
+                Thread.sleep(10);
+            }
+        }
+    }
+
+    /**
+     * MPlayer writes gray pictures with less values than they have.
+     */
+    @Test
+    public void testCopyOfGray() throws Exception {
+        VideoColors full = new VideoColors(2, 2, 2, VideoColors.FULL);
+        VideoColors limited = new VideoColors(2, 2, 2, VideoColors.LIMITED);
+        String gray = "SwScale: scaling 4x2 Planar Y800 to 4x2 Planar YV12  ";
+        assertArrayEquals(new int[] { 0, 128, 255, 0 }, copy(full, gray, 16, 126, 235, 10));
+        // Those that it does not convert, and those that are not gray
+        assertArrayEquals(new int[] { 16, 126, 235, 10 }, copy(full, "Starting playback...", 16, 126, 235, 10));
+        assertArrayEquals(new int[] { 16, 126, 235, 10 },
+                copy(full, "SwScale: scaling 4x2 Planar 422P to 4x2 Planar YV12  ", 16, 126, 235, 10));
+        // Also converted to be shown
+        assertArrayEquals(new int[] { 0, 128, 255, 0 }, copy(VideoOutput.CONVERTED, gray, 16, 126, 235, 10));
+        // Gray, but as in videos
+        assertArrayEquals(new int[] { 0, 0, 255, 130 },
+                copy(limited, "SwScale: scaling 4x2 Planar Y16 little-endian to 4x2 Planar YV12  ", 16, 30, 218, 126));
     }
 
     /**

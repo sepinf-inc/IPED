@@ -185,6 +185,40 @@ final class ChildProcesses {
 
         boolean AdjustTokenPrivileges(WinNT.HANDLE token, boolean disableAll, Pointer privileges, int length,
                 Pointer previous, Pointer previousLength);
+
+        boolean ConvertStringSecurityDescriptorToSecurityDescriptor(String text, int revision,
+                PointerByReference descriptor, IntByReference size);
+    }
+
+    /**
+     * Who may use a pipe in which MPlayer writes, and its low level: with the usual
+     * one MPlayer, which has low rights, could not open it. Kept while the
+     * application runs.
+     */
+    private static final class PipeSecurity {
+
+        // The user, as its owner, and the system
+        private static final String TEXT = "D:(A;;GA;;;OW)(A;;GA;;;SY)S:(ML;;NW;;;LW)";
+
+        static final WinBase.SECURITY_ATTRIBUTES ATTRIBUTES = create();
+
+        private static WinBase.SECURITY_ATTRIBUTES create() {
+            PointerByReference descriptor = new PointerByReference();
+            check(Tokens.INSTANCE.ConvertStringSecurityDescriptorToSecurityDescriptor(TEXT, 1, descriptor, null),
+                    "create the security of a pipe");
+            WinBase.SECURITY_ATTRIBUTES attributes = new WinBase.SECURITY_ATTRIBUTES();
+            attributes.lpSecurityDescriptor = descriptor.getValue();
+            attributes.write();
+            return attributes;
+        }
+    }
+
+    /**
+     * @return with what a pipe of Windows must be created for MPlayer to write in
+     * it.
+     */
+    static WinBase.SECURITY_ATTRIBUTES getPipeSecurity() {
+        return PipeSecurity.ATTRIBUTES;
     }
 
     /**

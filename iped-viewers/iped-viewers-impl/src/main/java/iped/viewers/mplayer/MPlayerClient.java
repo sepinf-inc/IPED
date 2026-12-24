@@ -15,6 +15,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
@@ -126,6 +127,12 @@ public class MPlayerClient implements MediaPlayer {
      * may wait for audio forever.
      */
     private static final long STALL_TIME = 700;
+
+    /**
+     * Most time to wait for a frame that is being searched when it is to be copied,
+     * in milliseconds.
+     */
+    private static final long COPY_WAIT = 5000;
 
     /**
      * Number of queries of the time not answered while it plays after which it is
@@ -346,6 +353,7 @@ public class MPlayerClient implements MediaPlayer {
     long headerTimeout = HEADER_TIMEOUT;
     long lostQueryTime = LOST_QUERY_TIME;
     long dragTimeout = DRAG_TIMEOUT;
+    long copyWait = COPY_WAIT;
     long silenceTime = SILENCE_TIME;
 
     // Number of the last file asked to be opened or stopped: what is told about
@@ -367,6 +375,8 @@ public class MPlayerClient implements MediaPlayer {
     private boolean blur;
     // If the picture was told to be hidden
     private boolean hidden;
+    // The last frame copied, or being copied
+    private FrameCopy copy;
     // Of the file opened
     private double zoom = 1;
     private double zoomX = 0.5;
@@ -611,9 +621,7 @@ public class MPlayerClient implements MediaPlayer {
             this.session = session;
             this.start = start;
             this.exact = exact;
-            this.output = windowId == 0 ? null
-                    : VideoOutput.create(setup, session.filterOutput, windowId, session.getView(), session.picture,
-                            session.colors, new OutputPlayer(this));
+            this.output = windowId == 0 ? null : createOutput(windowId, new OutputPlayer(this));
         }
 
         @Override
@@ -1260,6 +1268,52 @@ public class MPlayerClient implements MediaPlayer {
     }
 
     /**
+     * Gives the frame at the time told, which another MPlayer searches: this one
+     * can't give it.
+     */
+    @Override
+    public void copyFrame(Consumer<Frame> consumer) {
+        later(() -> copyFrame(session, consumer, System.currentTimeMillis() + copyWait));
+    }
+
+    private void copyFrame(Session s, Consumer<Frame> consumer, long limit) {
+        long now = System.currentTimeMillis();
+        // If another item was opened, this one has no MPlayer anymore
+        if (s == null || s.state != State.PAUSED || s.run == null || !s.run.hasFrames() || blur || now > limit) {
+            consumer.accept(null);
+        } else if (!s.run.playing || s.run.search != null || s.run.dragging
+                || now < s.stateChangedAt + 3 * POLL_INTERVAL) {
+            // The one to be shown is still searched, maybe by an MPlayer that is starting,
+            // or its time may not be told yet
+            executor.schedule(() -> safely(() -> copyFrame(s, consumer, limit)), POLL_INTERVAL,
+                    TimeUnit.MILLISECONDS);
+        } else {
+            endCopy();
+            copy = new FrameCopy(setup, launcher, s.time, s.startTime, s.getView(), s.run.output, consumer);
+            copy.start(s.source, s.name);
+        }
+    }
+
+    /**
+     * Just one frame is copied at a time, and none of an item that is not open
+     * anymore.
+     */
+    private void endCopy() {
+        if (copy != null) {
+            copy.cancel();
+            copy = null;
+        }
+    }
+
+    /**
+     * @return how the video is shown by an MPlayer.
+     */
+    VideoOutput createOutput(long windowId, VideoOutput.Player player) {
+        return VideoOutput.create(setup, session.filterOutput, windowId, session.getView(), session.picture,
+                session.colors, player);
+    }
+
+    /**
      * Hides the picture if it should be gray or blurred and MPlayer did not do it in
      * time, and shows it again when it did. While another frame is searched it does
      * not wait: MPlayer could show one that was not seen yet as it is.
@@ -1328,6 +1382,7 @@ public class MPlayerClient implements MediaPlayer {
         if (s == null) {
             return;
         }
+        endCopy();
         if (s.run != null) {
             // Not asked to end: the window that it draws in may be about to be destroyed,
             // and Windows waits then for the window of MPlayer, and the interface with it
@@ -1711,6 +1766,9 @@ public class MPlayerClient implements MediaPlayer {
         quiet(run);
         run.search = search;
         run.searchAt = System.currentTimeMillis();
+        if (run.output != null) {
+            run.output.searching(true);
+        }
         double shown = run.shown;
         double about = run.about;
         // Not known anymore after its first seek, until it ends
@@ -1816,6 +1874,9 @@ public class MPlayerClient implements MediaPlayer {
         run.early = false;
         if (searchNext(run)) {
             return;
+        }
+        if (run.output != null) {
+            run.output.searching(false);
         }
         if (s.state == State.PLAYING) {
             if (run.heardThere) {
