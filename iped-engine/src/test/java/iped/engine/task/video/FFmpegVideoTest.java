@@ -76,6 +76,14 @@ public class FFmpegVideoTest {
         return video;
     }
 
+    private File getResource(String name) throws IOException {
+        File video = new File(temporary.getRoot(), name);
+        try (InputStream in = getClass().getResourceAsStream("/video/" + name)) {
+            Files.copy(in, video.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        }
+        return video;
+    }
+
     /**
      * A raw H.264 stream, without timestamps: 64x48, 25 frames per second, 8
      * seconds, one color per second with a keyframe at its start, B-frames.
@@ -88,14 +96,6 @@ public class FFmpegVideoTest {
         File text = temporary.newFile("text.mp4");
         Files.write(text.toPath(), "not a video".getBytes(StandardCharsets.US_ASCII));
         return text;
-    }
-
-    private File getResource(String name) throws IOException {
-        File video = new File(temporary.getRoot(), name);
-        try (InputStream in = getClass().getResourceAsStream("/video/" + name)) {
-            Files.copy(in, video.toPath(), StandardCopyOption.REPLACE_EXISTING);
-        }
-        return video;
     }
 
     private static void checkFrames(List<BufferedImage> frames, int width, int height) {
@@ -254,6 +254,41 @@ public class FFmpegVideoTest {
             checkRawFrames(extract(video, 4, 32, 24, 45000, frames), frames);
         }
         assertTrue(reads[0] > 0);
+    }
+
+    /**
+     * Uncompressed 8-bit colors in AVI, 32x24, 10 frames per second, 4 seconds, one
+     * color per second: the palette comes only with the first packet, so the
+     * decoder gets it again after seeking, or its frames are black.
+     */
+    @Test
+    public void testExtractPalette() throws IOException {
+        try (FFmpegVideo video = FFmpegVideo.open(getResource("colors_pal8.avi"), 15000)) {
+            assertNotNull(video);
+            List<BufferedImage> frames = new ArrayList<>();
+            FFmpegVideo.ExtractResult result = extract(video, 4, 32, 24, 45000, frames);
+            assertNull(result.error);
+            assertTrue(String.valueOf(result.seeks), result.seeks > 0);
+            checkFrames(frames, 32, 24);
+        }
+    }
+
+    /**
+     * A raw H.263 stream, 128x96, 25 frames per second, 4 seconds, one color per
+     * second with a keyframe at its start: all its packets are flagged as
+     * keyframes, so the decoder checks the first frame after seeking, which is not
+     * one, and all the frames are decoded from the start.
+     */
+    @Test
+    public void testExtractDoubtfulKeyframes() throws IOException {
+        try (FFmpegVideo video = FFmpegVideo.open(getResource("colors.h263"), 15000)) {
+            assertNotNull(video);
+            List<BufferedImage> frames = new ArrayList<>();
+            FFmpegVideo.ExtractResult result = extract(video, 4, 32, 24, 45000, frames);
+            assertNull(result.error);
+            assertTrue(result.range, result.range.contains("+badkeys+sequential"));
+            checkFrames(frames, 32, 24);
+        }
     }
 
     @Test

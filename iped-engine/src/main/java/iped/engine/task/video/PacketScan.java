@@ -254,6 +254,20 @@ class PacketScan {
     }
 
     /**
+     * @return the packets read that have a timestamp and are shown.
+     */
+    long getTimedPackets() {
+        return timedPackets;
+    }
+
+    /**
+     * @return the packets read that have a timestamp and are flagged as keyframes.
+     */
+    int getKeyframeCount() {
+        return numKeyframes;
+    }
+
+    /**
      * @return the earliest time of the first packets of the video that have one, in
      *         seconds, or NaN if unknown.
      */

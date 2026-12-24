@@ -24,6 +24,8 @@ import static iped.engine.task.video.FFmpegApi.av_guess_frame_rate;
 import static iped.engine.task.video.FFmpegApi.av_index_search_timestamp;
 import static iped.engine.task.video.FFmpegApi.av_packet_alloc;
 import static iped.engine.task.video.FFmpegApi.av_packet_free;
+import static iped.engine.task.video.FFmpegApi.av_packet_get_side_data;
+import static iped.engine.task.video.FFmpegApi.av_packet_new_side_data;
 import static iped.engine.task.video.FFmpegApi.av_packet_side_data_get;
 import static iped.engine.task.video.FFmpegApi.av_packet_unref;
 import static iped.engine.task.video.FFmpegApi.av_read_frame;
@@ -50,7 +52,9 @@ import static iped.engine.task.video.FFmpegApi.avformat_find_stream_info;
 import static iped.engine.task.video.FFmpegApi.avformat_index_get_entries_count;
 import static iped.engine.task.video.FFmpegApi.avformat_index_get_entry;
 import static iped.engine.task.video.FFmpegApi.avformat_seek_file;
+import static iped.engine.task.video.FFmpegApi.bytes;
 import static iped.engine.task.video.FFmpegApi.ints;
+import static iped.engine.task.video.FFmpegApi.putBytes;
 import static iped.engine.task.video.FFmpegHeaders.AVCOL_PRI_RESERVED;
 import static iped.engine.task.video.FFmpegHeaders.AVCOL_PRI_RESERVED0;
 import static iped.engine.task.video.FFmpegHeaders.AVCOL_PRI_UNSPECIFIED;
@@ -71,6 +75,7 @@ import static iped.engine.task.video.FFmpegHeaders.AVERROR_EXIT;
 import static iped.engine.task.video.FFmpegHeaders.AVFMT_GENERIC_INDEX;
 import static iped.engine.task.video.FFmpegHeaders.AVINDEX_KEYFRAME;
 import static iped.engine.task.video.FFmpegHeaders.AVMEDIA_TYPE_VIDEO;
+import static iped.engine.task.video.FFmpegHeaders.AVPALETTE_SIZE;
 import static iped.engine.task.video.FFmpegHeaders.AVSEEK_FLAG_BACKWARD;
 import static iped.engine.task.video.FFmpegHeaders.AVSEEK_FLAG_BYTE;
 import static iped.engine.task.video.FFmpegHeaders.AV_BUFFERSINK_FLAG_NO_REQUEST;
@@ -100,6 +105,7 @@ import static iped.engine.task.video.FFmpegHeaders.AV_CODEC_ID_VC1;
 import static iped.engine.task.video.FFmpegHeaders.AV_CODEC_ID_WMV1;
 import static iped.engine.task.video.FFmpegHeaders.AV_CODEC_ID_WMV2;
 import static iped.engine.task.video.FFmpegHeaders.AV_CODEC_ID_WMV3;
+import static iped.engine.task.video.FFmpegHeaders.AV_CODEC_PROP_INTRA_ONLY;
 import static iped.engine.task.video.FFmpegHeaders.AV_DISPOSITION_ATTACHED_PIC;
 import static iped.engine.task.video.FFmpegHeaders.AV_DISPOSITION_TIMED_THUMBNAILS;
 import static iped.engine.task.video.FFmpegHeaders.AV_FRAME_CROP_UNALIGNED;
@@ -110,10 +116,12 @@ import static iped.engine.task.video.FFmpegHeaders.AV_PIX_FMT_BGR24;
 import static iped.engine.task.video.FFmpegHeaders.AV_PIX_FMT_NONE;
 import static iped.engine.task.video.FFmpegHeaders.AV_PKT_DATA_DISPLAYMATRIX;
 import static iped.engine.task.video.FFmpegHeaders.AV_PKT_DATA_FRAME_CROPPING;
+import static iped.engine.task.video.FFmpegHeaders.AV_PKT_DATA_PALETTE;
 import static iped.engine.task.video.FFmpegHeaders.AV_PKT_FLAG_DISCARD;
 import static iped.engine.task.video.FFmpegHeaders.AV_PKT_FLAG_KEY;
 import static iped.engine.task.video.FFmpegHeaders.AV_TIME_BASE;
 import static java.lang.foreign.ValueLayout.ADDRESS;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 import java.awt.Dimension;
 import java.io.Closeable;
@@ -122,6 +130,7 @@ import java.io.DataOutput;
 import java.io.File;
 import java.io.IOException;
 import java.lang.foreign.Arena;
+import java.lang.foreign.MemorySegment;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
@@ -265,6 +274,11 @@ final class FFmpegVideo implements Closeable {
      * short slice without a frame.
      */
     private static final int MIN_SLICE_FRAMES = 32;
+
+    /**
+     * Most palettes kept, of a video whose palette changes.
+     */
+    private static final int MAX_PALETTES = 256;
 
     /**
      * Lowest average bit rate of a video, in bits per second, below which its time
@@ -433,6 +447,20 @@ final class FFmpegVideo implements Closeable {
     }
 
     /**
+     * A palette of a video with 8-bit colors, given by the demuxer on a packet, at
+     * a position in the file.
+     */
+    private static final class Palette {
+        final long position;
+        final byte[] colors;
+
+        Palette(long position, byte[] colors) {
+            this.position = position;
+            this.colors = colors;
+        }
+    }
+
+    /**
      * The time range of a video without its gaps longer than a slice, e.g. between
      * the parts of a recording or around a damaged part: the slices in them would
      * show no new frame.
@@ -573,6 +601,17 @@ final class FFmpegVideo implements Closeable {
     // e.g. a recovery point of a video refreshed gradually
     private long seekNumber = -1;
     private boolean lateKeys;
+    // Palettes of the video: the demuxers give one only once, with the first
+    // packet read after opening the file or after a change, so the decoder
+    // gets it again after seeking
+    private final List<Palette> palettes = new ArrayList<>();
+    private boolean needPalette;
+    // Size of the side data of a packet, a native size_t
+    private MemorySegment sideDataSize;
+    // If the packets flagged as keyframes are checked by the decoder, as almost
+    // all of them are, and if one was not a keyframe
+    private boolean validateKeys;
+    private boolean badKeys;
     // Packets sent to the decoder since the start, and the number before which
     // the frames that others do not need are skipped
     private long sentPackets;
@@ -1113,6 +1152,7 @@ final class FFmpegVideo implements Closeable {
             }
             boolean last = false;
             if (packet.stream_index() == streamIndex) {
+                keepPalette();
                 // Those that are not shown are not counted: a tail scan needs one
                 // that is
                 boolean discard = (packet.flags() & AV_PKT_FLAG_DISCARD) != 0;
@@ -1210,6 +1250,45 @@ final class FFmpegVideo implements Closeable {
             };
         }
         return null;
+    }
+
+    /**
+     * @return true if almost all the packets are flagged as keyframes in a video
+     *         whose codec is not intra-only: the flags may tell nothing, e.g. in
+     *         raw H.263 or in AVI files with a broken index. Then the decoder
+     *         checks that the frames decoded after seeking are keyframes. In big
+     *         files, from the index of MOV and AVI files, which have all the
+     *         frames: those of other formats have only keyframes.
+     */
+    private boolean hasDoubtfulKeyframes(PacketScan scan) {
+        AVCodecDescriptor descriptor = avcodec_descriptor_get(stream.codecpar().codec_id());
+        if (descriptor == null || (descriptor.props() & AV_CODEC_PROP_INTRA_ONLY) != 0) {
+            return false;
+        }
+        long keys = 0;
+        long total = 0;
+        if (!scan.isTailOnly() && !scan.isTimeout()) {
+            keys = scan.getKeyframeCount();
+            total = scan.getTimedPackets();
+        } else {
+            String format = input.iformat().name();
+            if (!format.startsWith("mov,") && !format.equals("avi")) {
+                return false;
+            }
+            int entries = avformat_index_get_entries_count(stream);
+            // Some of them in long videos
+            int step = Math.max(1, entries / 10000);
+            for (int i = 0; i < entries; i += step) {
+                AVIndexEntry entry = avformat_index_get_entry(stream, i);
+                if (entry != null) {
+                    total++;
+                    if ((entry.flags() & AVINDEX_KEYFRAME) != 0) {
+                        keys++;
+                    }
+                }
+            }
+        }
+        return total >= 8 && keys >= 0.9 * total;
     }
 
     private boolean isIndexed() {
@@ -1317,6 +1396,7 @@ final class FFmpegVideo implements Closeable {
      */
     private void extractFrames(int numThumbs, Keyframes keyframes, PacketScan scan, FrameSink frameSink)
             throws IOException {
+        validateKeys = hasDoubtfulKeyframes(scan);
         double end = result.start + result.duration;
         // Frames last at least this when their duration is not known
         double minDuration = info.fps > 0 ? 1 / info.fps : 0;
@@ -1433,7 +1513,7 @@ final class FFmpegVideo implements Closeable {
                     return;
                 }
                 sequential = true;
-                result.range += "+sequential";
+                result.range += badKeys ? "+badkeys+sequential" : "+sequential";
                 thumb = decodeFrame(from, center, to);
             } else if (thumb == null && !sequential && result.seeks > seeks && result.decoded == decoded && endOfDecoder
                     && !result.timeout) {
@@ -1901,6 +1981,12 @@ final class FFmpegVideo implements Closeable {
         }
         resetDecoder(result.start);
         fromStart = true;
+        if (badKeys) {
+            // The flags of the packets do not tell where the keyframes are: the
+            // first packets are not skipped, e.g. palettes sent as packets
+            waitKey = false;
+            firstAfterSeek = false;
+        }
         return true;
     }
 
@@ -1939,6 +2025,7 @@ final class FFmpegVideo implements Closeable {
         skipBeforePacket = 0;
         nextNumber = -1;
         frameNumber = -1;
+        needPalette = true;
     }
 
     /**
@@ -1961,12 +2048,16 @@ final class FFmpegVideo implements Closeable {
             firstAfterSeek = false;
             pending = false;
             double time = lastTime;
-            if (first && (time > seekTarget + seekTolerance()
-                    || time < seekKey - Math.max(0.1, info.fps > 0 ? 4 / info.fps : 0))) {
+            // A keyframe of the file that the decoder does not take as one: its
+            // frame would be broken
+            boolean notKey = first && validateKeys && !fromStart && (frame.flags() & AV_FRAME_FLAG_KEY) == 0;
+            if (notKey || (first && (time > seekTarget + seekTolerance()
+                    || time < seekKey - Math.max(0.1, info.fps > 0 ? 4 / info.fps : 0)))) {
                 // Seeking went after the time asked (seen in ASF, MKV), or the
                 // frame is before the keyframe seeked to
                 av_frame_unref(frame);
                 badSeek = true;
+                badKeys |= notKey;
                 return null;
             }
             if (time <= lastWritten + EPSILON) {
@@ -2062,6 +2153,7 @@ final class FFmpegVideo implements Closeable {
                 av_packet_unref(packet);
                 continue;
             }
+            keepPalette();
             if (waitKey) {
                 if ((packet.flags() & AV_PKT_FLAG_KEY) == 0) {
                     if (skipped++ < MAX_WAIT_KEY) {
@@ -2090,9 +2182,68 @@ final class FFmpegVideo implements Closeable {
                 packet.pts(nextNumber >= 0 ? nextNumber++ : AV_NOPTS_VALUE);
                 packet.dts(AV_NOPTS_VALUE);
             }
+            if (needPalette) {
+                attachPalette();
+            }
             // Errors are like corrupt packets: skipped
             avcodec_send_packet(decoder, packet);
             av_packet_unref(packet);
+        }
+    }
+
+    /**
+     * Keeps the palette that the packet read has, if any.
+     */
+    private void keepPalette() {
+        if (packet.side_data_elems() <= 0) {
+            return;
+        }
+        if (sideDataSize == null) {
+            sideDataSize = arena.allocate(JAVA_LONG);
+        }
+        MemorySegment data = av_packet_get_side_data(packet, AV_PKT_DATA_PALETTE, sideDataSize);
+        if (data == null || sideDataSize.get(JAVA_LONG, 0) < AVPALETTE_SIZE) {
+            return;
+        }
+        long position = packet.pos();
+        for (Palette palette : palettes) {
+            if (palette.position == position) {
+                return;
+            }
+        }
+        if (palettes.size() < MAX_PALETTES) {
+            palettes.add(new Palette(position, bytes(data, AVPALETTE_SIZE)));
+        }
+    }
+
+    /**
+     * Gives the first packet sent to the decoder after seeking the palette of its
+     * position, the last one before it, if it has none: without one, the decoder
+     * makes black frames.
+     */
+    private void attachPalette() {
+        needPalette = false;
+        if (palettes.isEmpty()) {
+            return;
+        }
+        if (packet.side_data_elems() > 0) {
+            if (av_packet_get_side_data(packet, AV_PKT_DATA_PALETTE, null) != null) {
+                return;
+            }
+        }
+        long position = packet.pos();
+        Palette chosen = null;
+        for (Palette palette : palettes) {
+            if (palette.position <= position && (chosen == null || palette.position > chosen.position)) {
+                chosen = palette;
+            }
+        }
+        if (chosen == null) {
+            chosen = palettes.get(0);
+        }
+        MemorySegment data = av_packet_new_side_data(packet, AV_PKT_DATA_PALETTE, AVPALETTE_SIZE);
+        if (data != null) {
+            putBytes(data, chosen.colors);
         }
     }
 
