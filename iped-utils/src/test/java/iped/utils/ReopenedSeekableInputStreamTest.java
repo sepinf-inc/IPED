@@ -2,10 +2,13 @@ package iped.utils;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.Arrays;
 import java.util.Random;
 
@@ -70,6 +73,61 @@ public class ReopenedSeekableInputStreamTest {
             assertEquals(SIZE - 16, in.skip(SIZE));
         }
         assertEquals(opened, closed);
+    }
+
+    /**
+     * A position far ahead is reached in steps, without opening the content again.
+     */
+    @Test
+    public void testApproach() throws IOException {
+        long size = 40 << 20;
+        long[] read = new long[1];
+        try (ReopenedSeekableInputStream in = new ReopenedSeekableInputStream(() -> {
+            opened++;
+            return new InputStream() {
+                private long position;
+
+                @Override
+                public int read() {
+                    return position < size ? (int) (position++ * 31 >> 3) & 0xFF : -1;
+                }
+
+                @Override
+                public int read(byte[] b, int off, int len) {
+                    int n = (int) Math.min(len, size - position);
+                    for (int i = 0; i < n; i++) {
+                        b[off + i] = (byte) read();
+                    }
+                    read[0] += Math.max(0, n);
+                    return n <= 0 ? -1 : n;
+                }
+            };
+        }, size)) {
+            assertEquals(0, in.read());
+            long position = 30 << 20;
+            int step = ReopenedSeekableInputStream.APPROACH_STEP;
+            int steps = 0;
+            long left;
+            while ((left = in.approach(position)) > 0) {
+                steps++;
+                assertEquals(position - 1 - (long) steps * step, left);
+                assertTrue(read[0] + " bytes read", read[0] <= 1 + (long) steps * step);
+                // Where it was, until it is told to go there
+                assertEquals(1, in.position());
+            }
+            // It started at 1, and the last one gets there
+            assertEquals((position - 2) / step, steps);
+            in.seek(position);
+            assertEquals((int) (position * 31 >> 3) & 0xFF, in.read());
+            assertEquals(1, opened);
+            // Nothing to wait for
+            assertEquals(0, in.approach(position + 1));
+            assertEquals(0, in.approach(size));
+            // As part of another one
+            LimitedSeekableInputStream part = new LimitedSeekableInputStream(in, 1000, size - 1000);
+            assertTrue(part.approach(position + step + 5000) > 0);
+            assertEquals(0, part.approach(position + step + 5000));
+        }
     }
 
     @Test

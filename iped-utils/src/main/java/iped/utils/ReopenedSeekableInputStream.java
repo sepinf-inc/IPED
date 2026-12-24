@@ -19,6 +19,12 @@ public class ReopenedSeekableInputStream extends SeekableInputStream {
     private static final int MAX_STREAMS = 4;
 
     /**
+     * Most bytes read by a call of {@link #approach(long)}: some milliseconds of
+     * decompression, and less than a second also from a very slow storage.
+     */
+    static final int APPROACH_STEP = 1 << 21;
+
+    /**
      * Opens the content.
      */
     public interface Opener {
@@ -52,13 +58,12 @@ public class ReopenedSeekableInputStream extends SeekableInputStream {
     }
 
     /**
-     * @return a stream at the current position, or null if the content ended before
-     *         it.
+     * @return the stream nearest to a position, not after it.
      */
-    private Source getSource() throws IOException {
+    private Source getNearest(long pos) throws IOException {
         Source nearest = null;
         for (Source source : sources) {
-            if (source.position <= position && (nearest == null || source.position > nearest.position)) {
+            if (source.position <= pos && (nearest == null || source.position > nearest.position)) {
                 nearest = source;
             }
         }
@@ -71,14 +76,23 @@ public class ReopenedSeekableInputStream extends SeekableInputStream {
             sources.remove(nearest);
         }
         sources.add(nearest);
-        while (nearest.position < position) {
-            int n = nearest.in.read(skipped, 0, (int) Math.min(skipped.length, position - nearest.position));
-            if (n < 0) {
-                return null;
-            }
-            nearest.position += n;
-        }
         return nearest;
+    }
+
+    /**
+     * Reads a stream up to a position.
+     *
+     * @return false if the content ended before it.
+     */
+    private boolean skipTo(Source source, long pos) throws IOException {
+        while (source.position < pos) {
+            int n = source.in.read(skipped, 0, (int) Math.min(skipped.length, pos - source.position));
+            if (n < 0) {
+                return false;
+            }
+            source.position += n;
+        }
+        return true;
     }
 
     private void checkIfClosed() throws IOException {
@@ -96,8 +110,8 @@ public class ReopenedSeekableInputStream extends SeekableInputStream {
         if (position >= size) {
             return -1;
         }
-        Source source = getSource();
-        int n = source == null ? -1 : source.in.read(b, off, (int) Math.min(len, size - position));
+        Source source = getNearest(position);
+        int n = skipTo(source, position) ? source.in.read(b, off, (int) Math.min(len, size - position)) : -1;
         if (n > 0) {
             source.position += n;
             position += n;
@@ -121,6 +135,16 @@ public class ReopenedSeekableInputStream extends SeekableInputStream {
         long skip = Math.max(0, Math.min(n, size - position));
         position += skip;
         return skip;
+    }
+
+    @Override
+    public long approach(long pos) throws IOException {
+        checkIfClosed();
+        if (pos < 0 || pos >= size) {
+            return 0;
+        }
+        Source source = getNearest(pos);
+        return skipTo(source, Math.min(pos, source.position + APPROACH_STEP)) ? pos - source.position : 0;
     }
 
     @Override
