@@ -12,6 +12,9 @@ if __name__ == '__main__':
 import os
 import math
 from contextlib import redirect_stdout
+
+# Python embedded in IPED on Windows doesn't include the folder of the script in sys.path
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from FaceRecognitionModelConfig import (
     AURAFACE_REC_URL, AURAFACE_REC_FILE, AURAFACE_SUBDIR,
     RETINAFACE_R50_URL, RETINAFACE_R50_FILE,
