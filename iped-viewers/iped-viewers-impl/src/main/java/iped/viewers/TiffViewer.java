@@ -226,7 +226,7 @@ public class TiffViewer extends ImageViewer {
                 }
 
                 if (currentPage == 1) {
-                    applyHighlightFaces(false);
+                    image = applyHighlightFaces(image);
                 }
 
                 imagePanel.setImage(image);

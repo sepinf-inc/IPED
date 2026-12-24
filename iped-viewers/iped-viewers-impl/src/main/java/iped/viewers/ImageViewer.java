@@ -209,14 +209,15 @@ public class ImageViewer extends AbstractViewer implements ActionListener {
                     }
 
                     drawRectangles(image, highlightTerms, rectColorMainFacesInTerms, true);
-                    originalImage = ImageUtil.cloneImage(image);
 
                     videoComment = ImageUtil.readJpegMetaDataComment(content.getSeekableInputStream());
                     if (!StringUtils.startsWith(videoComment, "Frames=")) {
                         videoComment = null;
                     }
 
-                    applyHighlightFaces(false);
+                    // The last one, as update() works with it from now on
+                    originalImage = ImageUtil.cloneImage(image);
+                    image = applyHighlightFaces(image);
                 }
 
             } catch (Exception e) {
@@ -229,14 +230,7 @@ public class ImageViewer extends AbstractViewer implements ActionListener {
             }
         }
         toolBar.setVisible(image != null && isToolbarVisible());
-        BufferedImage img = image;
-        if (img != null && applyBlurFilter) {
-            img = applyBlur(img);
-        }
-        if (img != null && applyGrayScale) {
-            img = applyGrayScale(img);
-        }
-        updatePanel(img);
+        show(image, originalImage);
     }
 
     private void loadDimension(IStreamSource content) throws IOException {
@@ -338,11 +332,26 @@ public class ImageViewer extends AbstractViewer implements ActionListener {
         g.dispose();
     }
 
-    protected void updatePanel(final BufferedImage img) {
-        SwingUtilities.invokeLater(new Runnable() {
-            @Override
-            public void run() {
-                imagePanel.setImage(img);
+    /**
+     * Shows an image with the filters. It is not seen if the filters changed
+     * meanwhile, as it is made again with them, nor if another one was loaded.
+     *
+     * @param original
+     *            the loaded one, from which it was made.
+     */
+    private void show(BufferedImage img, BufferedImage original) {
+        boolean blur = applyBlurFilter;
+        boolean gray = applyGrayScale;
+        if (img != null && blur) {
+            img = ImageUtil.blur(img, maxBlurDim, blurIntensity);
+        }
+        if (img != null && gray) {
+            img = ImageUtil.grayscale(img);
+        }
+        BufferedImage filtered = img;
+        SwingUtilities.invokeLater(() -> {
+            if (blur == applyBlurFilter && gray == applyGrayScale && original == originalImage) {
+                imagePanel.setImage(filtered);
             }
         });
     }
@@ -582,20 +591,27 @@ public class ImageViewer extends AbstractViewer implements ActionListener {
         }
     }
 
+    /**
+     * Shows the image again after a change. One that is still being loaded, by
+     * another thread, is shown with it when it is ready.
+     */
     private void update() {
-        if (image == null) {
-            updatePanel(null);
-        } else {
-            applyHighlightFaces(true);
-            BufferedImage img = image;
-            img = rotation != 0 ? ImageUtil.rotate(img, rotation) : img;
-            img = applyBlurFilter ? applyBlur(img) : img;
-            img = applyGrayScale ? applyGrayScale(img) : img;
-            updatePanel(img);
+        try {
+            BufferedImage original = originalImage;
+            BufferedImage img = ImageUtil.cloneImage(original);
+            if (img != null) {
+                img = applyHighlightFaces(img);
+                img = rotation != 0 ? ImageUtil.rotate(img, rotation) : img;
+            }
+            show(img, original);
             int factor = sliderBrightness.getValue();
-            if (factor != 0) {
+            if (img != null && factor != 0) {
                 updateBrightness(factor);
             }
+        } catch (RuntimeException | OutOfMemoryError e) {
+            // Not to be seen without the filters, which the other viewers must get too
+            LOGGER.warn("The image can't be shown with the filters", e);
+            imagePanel.setImage(null);
         }
     }
 
@@ -603,19 +619,7 @@ public class ImageViewer extends AbstractViewer implements ActionListener {
         button.setBorderPainted(selected);
     }
 
-    private BufferedImage applyBlur(BufferedImage image) {
-        return ImageUtil.blur(image, maxBlurDim, blurIntensity);
-    }
-
-    private BufferedImage applyGrayScale(BufferedImage image) {
-        return ImageUtil.grayscale(image);
-    }
-
-    protected void applyHighlightFaces(boolean restoreImageBeforeHighlight) {
-        if (restoreImageBeforeHighlight) {
-            image = ImageUtil.cloneImage(originalImage);
-        }
-
+    protected BufferedImage applyHighlightFaces(BufferedImage image) {
         if (applyHighlightFaces) {
             if (faceAgeLabels != null && facesLocations != null && faceAgeLabels.size() == facesLocations.size()) {
                 for (String ageOption : ageOptions) {
@@ -637,6 +641,7 @@ public class ImageViewer extends AbstractViewer implements ActionListener {
         if (videoComment != null) {
             image = ImageUtil.getBestFramesFit(image, videoComment, imagePanel.getWidth(), imagePanel.getHeight());
         }
+        return image;
     }
 
     public void setBlurFilter(boolean enableBlur) {
