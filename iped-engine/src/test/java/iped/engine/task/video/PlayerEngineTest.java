@@ -525,6 +525,19 @@ public class PlayerEngineTest {
         assertTrue("duration " + status.info().duration(), status.info().duration() < 3.2);
     }
 
+    /**
+     * A file whose audio and video can't be decoded is told as such, not as played:
+     * colors_tones.mp4 without its first atom, so that the positions of its data
+     * are wrong.
+     */
+    @Test
+    public void testNothingDecodable() throws Exception {
+        open("colors_tones_no_ftyp.mp4", 0, true);
+        player.await("failure", () -> player.engine.getStatus().failure() != null);
+        assertEquals("Nothing could be decoded", player.engine.getStatus().failure());
+        assertEquals(0, player.count());
+    }
+
     @Test
     public void testNotMedia() throws Exception {
         player = new Player("This is not an audio or video file.".repeat(100).getBytes(), "text.mp4", 0, true);

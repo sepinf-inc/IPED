@@ -561,7 +561,7 @@ final class PlayerEngine implements Closeable {
         if (opened && !closing && failure == null && pendingSeek == null) {
             if (video != null && video.isEmpty() && !showDamaged) {
                 videoUndecodable();
-            } else if ((video == null || video.isEmpty()) && (audio == null || audio.isBroken())) {
+            } else if ((video == null || video.isEmpty()) && (audio == null || audio.isEmpty())) {
                 fail(audio == null || audio.getFailure() == null ? "Nothing could be decoded" : audio.getFailure());
             } else if (!ended && (video == null || video.isFinished()) && (audio == null || audio.isFinished())) {
                 if (loop && playing) {

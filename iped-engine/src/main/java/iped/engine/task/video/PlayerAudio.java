@@ -67,6 +67,8 @@ final class PlayerAudio {
     private PlayerAudioOutput output;
     // If what is written before starting was, since the last seek
     private boolean ready;
+    // If any audio was written to the device
+    private boolean anyWritten;
     // If all was heard
     private boolean finished;
     // If there is no device, or it failed, and why
@@ -148,6 +150,13 @@ final class PlayerAudio {
 
     boolean isBroken() {
         return broken;
+    }
+
+    /**
+     * @return if nothing could be heard, up to the end.
+     */
+    boolean isEmpty() {
+        return broken || (finished && !anyWritten && isActive());
     }
 
     String getFailure() {
@@ -496,6 +505,7 @@ final class PlayerAudio {
                     }
                 }
                 volume = engine.getVolume();
+                anyWritten = true;
             }
             int count = Math.min(length - offset, CHUNK);
             double at = time + offset / PlayerAudioDevice.FRAME_SIZE * speed / PlayerAudioDevice.RATE;
