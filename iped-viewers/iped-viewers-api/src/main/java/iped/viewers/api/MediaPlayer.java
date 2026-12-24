@@ -1,0 +1,175 @@
+package iped.viewers.api;
+
+import java.io.Closeable;
+import java.util.List;
+import java.util.function.LongSupplier;
+
+import iped.io.IStreamSource;
+
+/**
+ * Plays audio and video read from the stream of an item. It plays one file at
+ * a time. The video is drawn by the player in a native window given by the
+ * caller.
+ * <p>
+ * The methods do not block, so they can be called from the event dispatch
+ * thread. What happens is told to the {@link Listener}.
+ */
+public interface MediaPlayer extends Closeable {
+
+    /**
+     * Lowest and highest speeds.
+     */
+    double MIN_SPEED = 0.25;
+    double MAX_SPEED = 4;
+
+    enum State {
+        PAUSED, PLAYING, ENDED
+    }
+
+    /**
+     * An audio stream of a file. What is not known is null.
+     *
+     * @param id
+     *            of the stream for the player.
+     */
+    record AudioTrack(int id, String language, String title, String codec) {
+    }
+
+    /**
+     * What is known about a file.
+     *
+     * @param duration
+     *            in seconds, NaN if it is not known.
+     * @param width
+     *            of the video, 0 if there is none or it is not known.
+     * @param height
+     *            of the video, 0 if there is none or it is not known.
+     * @param frameRate
+     *            in frames per second, 0 if it is not known.
+     * @param videoCodec
+     *            null if there is no video.
+     * @param audioTrack
+     *            index of the one being played, -1 if none.
+     * @param seekable
+     *            if a position can be played without reading what is before it.
+     */
+    record Info(double duration, int width, int height, double frameRate, String format, String videoCodec,
+            List<AudioTrack> audioTracks, int audioTrack, boolean seekable) {
+
+        public boolean hasVideo() {
+            return videoCodec != null;
+        }
+    }
+
+    /**
+     * Told what happens, from threads of the player. Its methods must be fast.
+     */
+    interface Listener {
+
+        /**
+         * The file was opened, or something else is now known about it.
+         */
+        void opened(Info info);
+
+        /**
+         * @param time
+         *            being played, in seconds.
+         * @param waiting
+         *            if it should be playing, but it is still starting.
+         */
+        void status(State state, double time, boolean waiting);
+
+        /**
+         * The file can't be played, or not anymore.
+         */
+        void failed(String message);
+    }
+
+    /**
+     * Starts what is needed to play, so that the first file starts sooner.
+     */
+    void prepare();
+
+    /**
+     * Opens a file, in place of the current one.
+     *
+     * @param name
+     *            of the file, which helps detecting its format.
+     * @param time
+     *            where to start, in seconds.
+     * @param play
+     *            if it must be played at once, else it is paused at its first
+     *            frame.
+     * @param window
+     *            gives the id of the native window where the video is drawn (a
+     *            HWND on Windows, an X11 window elsewhere), 0 if it does not exist
+     *            anymore; or null to play just the audio.
+     */
+    void open(IStreamSource source, String name, double time, boolean play, LongSupplier window);
+
+    /**
+     * Closes the current file, if there is one.
+     */
+    void stop();
+
+    /**
+     * Plays, from the start if it ended.
+     */
+    void play();
+
+    void pause();
+
+    /**
+     * Goes to a time. Players that start decoding only at key frames go to the
+     * nearest one.
+     *
+     * @param exact
+     *            if it is where the user wants to go, else one of many positions
+     *            asked while the user drags the position, which may be skipped.
+     */
+    void seek(double time, boolean exact);
+
+    /**
+     * Shows the next frame, and pauses.
+     */
+    void step();
+
+    /**
+     * @param speed
+     *            1 is the normal one. Kept for the next files.
+     */
+    void setSpeed(double speed);
+
+    /**
+     * @param volume
+     *            from 0 to 1, or more to amplify the audio. Kept for the next
+     *            files.
+     */
+    void setVolume(double volume);
+
+    /**
+     * @param loop
+     *            if it must start again when it ends. Kept for the next files.
+     */
+    void setLoop(boolean loop);
+
+    /**
+     * @param track
+     *            index in {@link Info#audioTracks()}.
+     */
+    void setAudioTrack(int track);
+
+    /**
+     * Tells how the video is shown. Kept for the next files.
+     *
+     * @param rotation
+     *            in clockwise quarter turns, besides that of the file.
+     */
+    void setView(int rotation, boolean gray, boolean blur);
+
+    /**
+     * Ends the player, which can't be used after it.
+     */
+    @Override
+    void close();
+}
