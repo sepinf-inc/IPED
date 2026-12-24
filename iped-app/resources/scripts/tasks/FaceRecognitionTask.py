@@ -24,6 +24,7 @@ detectionModelProp = 'detectionModel'
 detSizeProp = 'detSize'
 minDetScoreProp = 'minDetScore'
 minSizeProp = 'minSize'
+minFaceSizeProp = 'minFaceSize'
 modelDirProp = 'modelDir'
 pythonPathProp = 'pythonPath'
 executionProviderProp = 'executionProvider'
@@ -50,6 +51,7 @@ max_size = 1024
 det_size = 640
 min_det_score = 0.5
 min_size = 48
+min_face_size = 16
 model_dir = None
 execution_provider = 'auto'
 
@@ -186,7 +188,7 @@ def createExternalProcess():
         if proc is None or proc.poll() is not None:
             args_list = [bin, os.path.join(ipedRoot, 'scripts', 'tasks', processScript),
                          str(max_size), model_name, str(det_size), str(min_det_score),
-                         model_dir or '', execution_provider, detection_model]
+                         model_dir or '', execution_provider, detection_model, str(min_face_size)]
             try:
                 proc = subprocess.Popen(args_list,
                                         stdout=subprocess.PIPE, stdin=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True,
@@ -264,7 +266,7 @@ class FaceRecognitionTask:
     # Initialize shared configuration once for each processing/GUI lifecycle.
     def init(self, configuration):
         global activeInstances, maxProcesses, bin, max_size, model_name, detection_model
-        global det_size, min_det_score, min_size, model_dir, execution_provider
+        global det_size, min_det_score, min_size, min_face_size, model_dir, execution_provider
         global processQueue, numCreatedProcs, responseTime
         with initLock:
             if getattr(self, '_initialized', False):
@@ -290,6 +292,7 @@ class FaceRecognitionTask:
                 det_size = int(propertyValue(detSizeProp, 640))
                 min_det_score = float(propertyValue(minDetScoreProp, 0.5))
                 min_size = int(propertyValue(minSizeProp, 48))
+                min_face_size = int(propertyValue(minFaceSizeProp, 16))
                 execution_provider = propertyValue(executionProviderProp, 'auto')
                 if model_name not in ('auraface', 'buffalo_l', 'buffalo_s'):
                     raise ValueError('Unsupported insightFaceModel: ' + model_name)
@@ -297,7 +300,7 @@ class FaceRecognitionTask:
                     raise ValueError('Unsupported detectionModel: ' + detection_model)
                 if execution_provider not in ('auto', 'cpu', 'cuda'):
                     raise ValueError('executionProvider must be auto, cpu or cuda')
-                if maxProcesses < 1 or max_size < 1 or det_size < 1 or min_size < 1:
+                if maxProcesses < 1 or max_size < 1 or det_size < 1 or min_size < 1 or min_face_size < 0:
                     raise ValueError('Face recognition process count and image sizes must be positive')
                 if not math.isfinite(min_det_score) or not 0 <= min_det_score <= 1:
                     raise ValueError('minDetScore must be between 0 and 1')

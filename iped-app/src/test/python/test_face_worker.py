@@ -134,6 +134,17 @@ class WorkerTests(unittest.TestCase):
         self.assertEqual(align.call_args[0][0].shape, (600, 1000, 3))
         np.testing.assert_allclose(align.call_args[0][1], kps * 10, rtol=1e-5)
 
+    def test_faces_too_small_in_the_original_image_are_ignored(self):
+        faces = [((0, 0, w, h), worker.ARCFACE_REF, 0.9) for w, h in ((3, 3), (3, 4), (20, 20))]
+        with patch.object(worker, 'detect_faces_retinaface', return_value=faces), \
+                patch.object(worker, 'get_auraface_embeddings_batch', side_effect=lambda s, i, f: f), \
+                patch.object(worker, 'write_response') as write, tempfile.TemporaryDirectory() as directory:
+            path = str(pathlib.Path(directory) / 'image.png')
+            Image.new('RGB', (400, 400)).save(path)
+            for max_size, expected in ((400, 1), (100, 2)):
+                worker.process_one_image_auraface(path, '1', None, 'input', 640, None, 'input', max_size, 0.5, 16)
+                self.assertEqual(len(write.call_args[0][0]), expected)
+
     def test_video_preview_is_not_reduced(self):
         with patch.object(worker, 'detect_faces_retinaface', return_value=[]) as detect, \
                 patch.object(worker, 'write_response'), tempfile.TemporaryDirectory() as directory:

@@ -255,4 +255,4 @@ def test_process_arguments_always_reserve_model_directory(task_module, monkeypat
     monkeypatch.setattr(module.subprocess, 'Popen', popen)
     monkeypatch.setattr(module.threading.Thread, 'start', lambda self: None)
     assert module.createExternalProcess() is worker
-    assert popen.call_args.args[0][-3:] == ['', 'cuda', 'mobilenetv2']
+    assert popen.call_args.args[0][-4:] == ['', 'cuda', 'mobilenetv2', '16']

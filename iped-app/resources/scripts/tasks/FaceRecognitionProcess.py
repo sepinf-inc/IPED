@@ -405,7 +405,7 @@ def rescale_bbox(x1, y1, x2, y2, scale):
 
 
 def process_one_image_auraface(img_path, code, det_session, det_input_name, det_size,
-                               rec_session, rec_input_name, max_size, min_det_score):
+                               rec_session, rec_input_name, max_size, min_det_score, min_face_size=0):
     """Process one image using standalone RetinaFace detection + AuraFace recognition."""
     try:
         original = load_image(img_path, code)
@@ -433,12 +433,14 @@ def process_one_image_auraface(img_path, code, det_session, det_input_name, det_
     aligned_faces = []
     locations = []
     for bbox, kps, score in faces:
-        aligned = align_face_5pt(original, kps * kps_scale)
-        if aligned is None:
-            continue
         x1, y1, x2, y2 = bbox
         if scale != 1:
             x1, y1, x2, y2 = rescale_bbox(x1, y1, x2, y2, scale)
+        if max(x2 - x1, y2 - y1) < min_face_size:
+            continue
+        aligned = align_face_5pt(original, kps * kps_scale)
+        if aligned is None:
+            continue
         aligned_faces.append(aligned)
         locations.append((y1, x2, y2, x1))
 
@@ -582,6 +584,7 @@ def main():
     model_dir = sys.argv[5] if len(sys.argv) > 5 else None
     execution_provider = sys.argv[6] if len(sys.argv) > 6 else 'auto'
     detection_model = sys.argv[7] if len(sys.argv) > 7 else DEFAULT_DETECTION_MODEL
+    min_face_size = int(sys.argv[8]) if len(sys.argv) > 8 else 0
     validate_options(max_size, model_name, det_size, min_det_score, execution_provider)
     if detection_model not in DETECTION_MODELS:
         raise ValueError('Unsupported detection model: ' + detection_model)
@@ -621,7 +624,7 @@ def main():
 
             def process_image(img_path, code):
                 process_one_image_auraface(img_path, code, det_session, det_input_name, det_size,
-                                           rec_session, rec_input_name, max_size, min_det_score)
+                                           rec_session, rec_input_name, max_size, min_det_score, min_face_size)
             return process_image, [('RetinaFace', det_session), ('AuraFace', rec_session)]
     else:
         # InsightFace mode (buffalo_l, buffalo_s, etc.)

@@ -49,6 +49,10 @@ minDetScore = 0.5
 # Images with either dimension (height or width) smaller than this threshold are ignored by this task.
 minSize = 48
 
+# Minimum size (in pixels of the original image) of the faces found by 'auraface'. Smaller faces are
+# ignored, as they can't be recognized and would take most of the time in images with many people.
+minFaceSize = 16
+
 # Optional: directory for InsightFace model files. Defaults to {iped.root}/models/insightface.
 #modelDir =
 
