@@ -47,14 +47,25 @@ public class VideoViewer extends AbstractViewer {
 
         FramesViewer() {
             imagePanel.addImageMouseListener(new MouseAdapter() {
+                // Frame under the first press of a double click, taken before its clicks
+                // zoom the image
+                private double pressedPosition = -1;
+
+                @Override
+                public void mousePressed(MouseEvent e) {
+                    if (e.getButton() == MouseEvent.BUTTON1 && e.getClickCount() == 1) {
+                        pressedPosition = getFramePosition(e.getPoint());
+                    }
+                }
+
                 @Override
                 public void mouseClicked(MouseEvent e) {
-                    if (e.getButton() == MouseEvent.BUTTON1 && e.getClickCount() == 2) {
-                        double position = getFramePosition(e.getPoint());
-                        if (position >= 0) {
-                            imagePanel.fitToWindow();
-                            playerPanel.playFromPosition(position);
-                        }
+                    if (e.getButton() == MouseEvent.BUTTON1 && e.getClickCount() == 2 && pressedPosition >= 0) {
+                        double position = pressedPosition;
+                        pressedPosition = -1;
+                        // As it was before the clicks
+                        imagePanel.fitToWindow();
+                        playerPanel.playFromPosition(position);
                     }
                 }
             });
