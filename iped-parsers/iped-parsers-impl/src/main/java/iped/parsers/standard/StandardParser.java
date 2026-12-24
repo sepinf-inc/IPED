@@ -125,12 +125,39 @@ public class StandardParser extends CompositeParser {
         this.errorParser = parser;
     }
 
+    /**
+     * Used only to find the parser of an item. Tika caches the map of all parsers
+     * in the context, and building it for each item is expensive.
+     */
+    private transient volatile ParseContext lookupContext;
+
     public static synchronized void incParsingErrors() {
         parsingErrors++;
     }
 
     public Parser getBestParser(Metadata metadata) {
         return super.getParser(metadata);
+    }
+
+    /**
+     * Also used by the other getParser() and by parse() of the superclass.
+     */
+    @Override
+    protected Parser getParser(Metadata metadata, ParseContext context) {
+        ParseContext filled = lookupContext;
+        if (filled == null) {
+            // shared only after Tika fills it, because its maps are not thread safe
+            filled = new ParseContext();
+            super.getParser(new Metadata(), filled);
+            lookupContext = filled;
+        }
+        return super.getParser(metadata, filled);
+    }
+
+    @Override
+    public void setParsers(Map<MediaType, Parser> parsers) {
+        super.setParsers(parsers);
+        lookupContext = null;
     }
 
     public void setPrintMetadata(boolean printMetadata) {
