@@ -10,7 +10,6 @@ import java.io.Reader;
 import java.nio.channels.SeekableByteChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -38,12 +37,12 @@ import iped.data.IHashValue;
 import iped.data.IItem;
 import iped.datasource.IDataSource;
 import iped.engine.core.Statistics;
+import iped.engine.io.MetadataInputStreamFactory;
 import iped.engine.io.ReferencedFile;
 import iped.engine.lucene.analysis.CategoryTokenizer;
 import iped.engine.preview.PreviewInputStreamFactory;
 import iped.engine.preview.PreviewRepositoryManager;
 import iped.engine.task.index.IndexItem;
-import iped.engine.tika.SyncMetadata;
 import iped.engine.util.ParentInfo;
 import iped.engine.util.TextCache;
 import iped.engine.util.Util;
@@ -57,6 +56,7 @@ import iped.utils.ImageUtil;
 import iped.utils.LimitedSeekableInputStream;
 import iped.utils.SeekableByteChannelImpl;
 import iped.utils.SeekableFileInputStream;
+import iped.utils.tika.SyncMetadata;
 
 /**
  * Classe que define um arquivo de evidência, que é um arquivo do caso,
@@ -622,8 +622,8 @@ public class Item implements IItem {
         }
 
         // block 1 (referenciado abaixo)
-        if (tmpFile == null && tis != null && tis.hasFile()) {
-            tmpFile = tis.getFile();
+        if (tmpFile == null) {
+            tmpFile = getFileOfTikaStream();
         }
 
         if (tmpFile != null) {
@@ -652,11 +652,13 @@ public class Item implements IItem {
 
         SeekableInputStream stream = null;
 
-        if (inputStreamFactory != null && idInDataSource != null) {
+        boolean isMetadataStream = inputStreamFactory instanceof MetadataInputStreamFactory;
+
+        if (inputStreamFactory != null && (idInDataSource != null || isMetadataStream)) {
             stream = inputStreamFactory.getSeekableInputStream(idInDataSource);
         }
 
-        if (stream != null && startOffset != -1 && !(inputStreamFactory instanceof PreviewInputStreamFactory)) {
+        if (stream != null && startOffset != -1 && !isMetadataStream && !(inputStreamFactory instanceof PreviewInputStreamFactory)) {
             stream = new LimitedSeekableInputStream(stream, startOffset, length);
         }
 
@@ -721,9 +723,8 @@ public class Item implements IItem {
             return IOUtil.getFile(this);
         }
         if (tmpFile == null) {
-            if (tis != null && tis.hasFile()) {
-                tmpFile = tis.getFile();
-            } else {
+            tmpFile = getFileOfTikaStream();
+            if (tmpFile == null) {
                 try (SeekableInputStream sis = getSeekableInputStream()) {
                     if (sis instanceof SeekableFileInputStream) {
                         File file = ((SeekableFileInputStream) sis).getFile();
@@ -740,7 +741,13 @@ public class Item implements IItem {
                         if (data != null) {
                             Files.write(path, data);
                         } else {
-                            Files.copy(new BufferedInputStream(sis, getBestBufferSize()), path, StandardCopyOption.REPLACE_EXISTING);
+                            try {
+                                IOUtil.copyInputStreamToPath(new BufferedInputStream(sis, getBestBufferSize()), path);
+                            } catch (IOException e) {
+                                // do not leave an incomplete temp file behind
+                                Files.deleteIfExists(path);
+                                throw e;
+                            }
                         }
                         tmpFile = path.toFile();
                     }
@@ -750,6 +757,23 @@ public class Item implements IItem {
             }
         }
         return tmpFile;
+    }
+
+    /**
+     * Returns the file of the last TikaInputStream of this item, or null if it has
+     * none. A stream cached on disk also says it has a file, which it creates by
+     * reading the rest of its source: that fails once the stream was closed, and
+     * then the item must be read again from its source.
+     */
+    private File getFileOfTikaStream() {
+        if (tis != null && tis.hasFile()) {
+            try {
+                return tis.getFile();
+            } catch (IOException e) {
+                LOGGER.debug("No file from the last stream of {}: {}", getPath(), e.toString());
+            }
+        }
+        return null;
     }
 
     public void setTempFile(File tempFile) {
@@ -773,8 +797,8 @@ public class Item implements IItem {
             if (IOUtil.hasFile(this) && (file = IOUtil.getFile(this)).isFile()) {
                 tis = TikaInputStream.get(file.toPath());
             } else {
-                if (tmpFile == null && tis != null && tis.hasFile()) {
-                    tmpFile = tis.getFile();
+                if (tmpFile == null) {
+                    tmpFile = getFileOfTikaStream();
                 }
                 // reset tis, it may have been set (and consumed) by a previous call of this
                 // method

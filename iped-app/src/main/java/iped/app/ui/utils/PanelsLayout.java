@@ -1,5 +1,6 @@
 package iped.app.ui.utils;
 
+import iped.utils.CharsetUtil;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.File;
@@ -29,12 +30,15 @@ import bibliothek.gui.dock.common.mode.ExtendedMode;
 import bibliothek.gui.dock.station.screen.ScreenDockProperty;
 import iped.app.ui.App;
 import iped.utils.IOUtil;
+import iped.utils.UiUtil;
 import iped.viewers.MultiViewer;
 
 public class PanelsLayout {
     private static final File dir = new File(System.getProperty("user.home"), ".iped");
-    private static final File file = new File(dir, "PanelsLayout.dat");
-    private static final File fileExt = new File(dir, "PanelsLayoutExt.dat");
+    // Switching the case language must not replace the user's arrangement for the other direction.
+    private static final String suffix = UiUtil.isRightToLeft() ? "-rtl.dat" : ".dat";
+    private static final File file = new File(dir, "PanelsLayout" + suffix);
+    private static final File fileExt = new File(dir, "PanelsLayoutExt" + suffix);
 
     public static boolean load(CControl control) {
         BufferedReader in = null;
@@ -105,7 +109,7 @@ public class PanelsLayout {
             }
 
             if (fileExt.exists()) {
-                in = new BufferedReader(new FileReader(fileExt));
+                in = new BufferedReader(new FileReader(fileExt, CharsetUtil.NATIVE));
 
                 App app = App.get();
                 int colCount = Integer.parseInt(in.readLine());
@@ -186,7 +190,7 @@ public class PanelsLayout {
 
             control.write(file);
 
-            out = new BufferedWriter(new FileWriter(fileExt));
+            out = new BufferedWriter(new FileWriter(fileExt, CharsetUtil.NATIVE));
 
             App app = App.get();
             out.write("" + app.getGalleryColCount());

@@ -47,6 +47,7 @@ import javax.imageio.stream.ImageInputStream;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.IOUtils;
 import org.apache.tika.metadata.Metadata;
+import org.apache.tika.metadata.TIFF;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.metadata.XMP;
 import org.apache.tika.metadata.XMPDM;
@@ -64,11 +65,11 @@ import iped.engine.data.Item;
 import iped.engine.preview.PreviewRepository;
 import iped.engine.preview.PreviewRepositoryManager;
 import iped.engine.task.ExportFileTask;
-import iped.engine.task.HashDBLookupTask;
 import iped.engine.task.HashTask;
 import iped.engine.task.ImageThumbTask;
 import iped.engine.task.PhotoDNATask;
 import iped.engine.task.ThumbTask;
+import iped.engine.task.FilledByteTask;
 import iped.engine.task.die.DIETask;
 import iped.parsers.util.ISO6709Converter;
 import iped.parsers.util.MetadataUtil;
@@ -101,6 +102,23 @@ public class VideoThumbTask extends ThumbTask {
     public static final String MPLAYER_WIN_PATH = "tools/mplayer/mplayer.exe"; //$NON-NLS-1$
 
     /**
+     * Relative path of the configuration folder of the MPlayer distributed for
+     * Windows, whose config file turns off the loading of fonts.
+     */
+    private static final String MPLAYER_WIN_HOME = "tools/mplayer/mplayer";
+
+    /**
+     * Environment variable that sets the configuration folder of MPlayer.
+     */
+    public static final String MPLAYER_HOME_VAR = "MPLAYER_HOME";
+
+    /**
+     * Configuration folder passed to MPlayer, set only for the one distributed for
+     * Windows.
+     */
+    private static String mplayerHome;
+
+    /**
      * Property to flag frames extracted as subitems from videos.
      */
     private static final String VIDEO_THUMB_PROP = "videoThumbnail"; //$NON-NLS-1$
@@ -121,20 +139,10 @@ public class VideoThumbTask extends ThumbTask {
      */
     private static final AtomicBoolean finished = new AtomicBoolean(false);
 
-    /**
-     * Objeto estático com total de videos processados .
-     */
+    // Statistics for videos
     private static final AtomicLong totalVideosProcessed = new AtomicLong();
-
-    /**
-     * Objeto estático com total de videos que falharam.
-     */
+    private static final AtomicLong totalVideosProcessedFFmpeg = new AtomicLong();
     private static final AtomicLong totalVideosFailed = new AtomicLong();
-
-    /**
-     * Objeto estático com total de tempo gasto no processamento de vídeos, em
-     * milisegundos.
-     */
     private static final AtomicLong totalVideosTime = new AtomicLong();
 
     // Statistics for animated images
@@ -142,6 +150,7 @@ public class VideoThumbTask extends ThumbTask {
     private static final AtomicLong totalAnimatedImagesFailed = new AtomicLong();
     private static final AtomicLong totalAnimatedImagesTime = new AtomicLong();
     
+    // Statistics for thumb gallery creation
     private static final AtomicLong totalTimeGallery = new AtomicLong();
     private static final AtomicLong totalGallery = new AtomicLong();
 
@@ -199,6 +208,21 @@ public class VideoThumbTask extends ThumbTask {
         return meta;
     }
 
+    /**
+     * Gets the configuration folder of the MPlayer distributed for Windows, to be
+     * passed in the MPLAYER_HOME variable. Otherwise, when the HOME variable is
+     * set (e.g. by Git Bash), MPlayer uses HOME/mplayer: there it creates a config
+     * file on its first run, writing a line before its version, and that config
+     * does not turn off the loading of fonts, which scans all the system fonts
+     * once.
+     *
+     * @param appRoot
+     *            the root folder of the application.
+     */
+    public static String getMPlayerWinHome(String appRoot) {
+        return new File(appRoot, MPLAYER_WIN_HOME).getAbsolutePath();
+    }
+
     public List<Configurable<?>> getConfigurables() {
         return Arrays.asList(new VideoThumbsConfig());
     }
@@ -233,8 +257,10 @@ public class VideoThumbTask extends ThumbTask {
 
                 if (System.getProperty("os.name").toLowerCase().startsWith("windows")) { //$NON-NLS-1$ //$NON-NLS-2$
                     mplayer = Configuration.getInstance().appRoot + "/" + MPLAYER_WIN_PATH; // $NON-NLS-1$
+                    mplayerHome = getMPlayerWinHome(Configuration.getInstance().appRoot);
                 }
                 videoThumbsMaker.setMPlayer(mplayer);
+                videoThumbsMaker.setMPlayerHome(mplayerHome);
 
                 // Testa se o MPlayer está funcionando
                 String vmp = videoThumbsMaker.getVersion();
@@ -260,6 +286,7 @@ public class VideoThumbTask extends ThumbTask {
 
         // Inicializa parâmetros
         videoThumbsMaker.setMPlayer(mplayer);
+        videoThumbsMaker.setMPlayerHome(mplayerHome);
         videoThumbsMaker.setVerbose(videoConfig.isVerbose());
         videoThumbsMaker.setTimeoutFirstCall(videoConfig.getTimeoutFirst());
         videoThumbsMaker.setTimeoutProcess(videoConfig.getTimeoutProcess());
@@ -291,8 +318,9 @@ public class VideoThumbTask extends ThumbTask {
                 finished.set(true);
 
                 // Videos statistics
-                logger.info("Total videos processed: " + totalVideosProcessed); //$NON-NLS-1$
-                logger.info("Total videos failed (MPlayer failed to create thumbs): " + totalVideosFailed); //$NON-NLS-1$
+                logger.info("Total videos processed: " + totalVideosProcessed);
+                logger.info("Total videos processed FFmpeg: " + totalVideosProcessedFFmpeg);
+                logger.info("Total videos failed (MPlayer failed to create thumbs): " + totalVideosFailed);
                 long total = totalVideosProcessed.longValue() + totalVideosFailed.longValue();
                 if (total > 0)
                     logger.info("Average video processing time (milliseconds/video): " //$NON-NLS-1$
@@ -331,8 +359,9 @@ public class VideoThumbTask extends ThumbTask {
         }
 
         // Check if evidence type is handled (video or animated image) and has a hash value
-        if ((!MetadataUtil.isVideoType(evidence.getMediaType()) && !checkAnimatedImage(evidence)) || !evidence.isToAddToCase()
-                || evidence.getHashValue() == null) {
+        if (FilledByteTask.isFilled(evidence)
+                || (!MetadataUtil.isVideoType(evidence.getMediaType()) && !checkAnimatedImage(evidence))
+                || !evidence.isToAddToCase() || evidence.getHashValue() == null) {
             return;
         }
 
@@ -409,16 +438,15 @@ public class VideoThumbTask extends ThumbTask {
                     r.setVideoDuration(-1);
                 }
 
-                if (r.isSuccess() && videoConfig.getVideoThumbsSubitems()) {
-                    generateSubitems(evidence, mainConfig, r.getFrames(), r.getDimension());
-                }
-
                 if (r.isSuccess()) {
                     try {
                         if (!previewExists) {
                             previewRepo.storeRawPreview(evidence, Files.newInputStream(mainTmpFile));
                         }
                         (isAnimated ? totalAnimatedImagesProcessed : totalVideosProcessed).incrementAndGet();
+                        if (r.isFFmpeg()) {
+                            totalVideosProcessedFFmpeg.incrementAndGet();
+                        }
                     } catch (SQLException | IOException e) {
                         logger.warn("Error storing videoThumb preview: " + evidence, e);
                         r.setSuccess(false);
@@ -432,6 +460,10 @@ public class VideoThumbTask extends ThumbTask {
                         evidence.setExtraAttribute(ImageThumbTask.THUMB_TIMEOUT, Boolean.toString(true));
                         logger.warn("Timeout creating video thumbs: {} ({} bytes)", evidence.getPath(), evidence.getLength());
                     }
+                }
+
+                if (r.isSuccess() && videoConfig.getVideoThumbsSubitems()) {
+                    generateSubitems(evidence, mainConfig, r.getFrames(), r.getDimension());
                 }
                 (isAnimated ? totalAnimatedImagesTime : totalVideosTime).addAndGet(t);
             }
@@ -525,8 +557,8 @@ public class VideoThumbTask extends ThumbTask {
             metadata.set(XMPDM.DURATION.getName(), Double.toString(duration / 1000)); // $NON-NLS-1$
         Dimension d = r.getDimension();
         if (d != null) {
-            metadata.set(Metadata.IMAGE_WIDTH.getName(), Integer.toString(d.width)); // $NON-NLS-1$
-            metadata.set(Metadata.IMAGE_LENGTH.getName(), Integer.toString(d.height)); // $NON-NLS-1$
+            metadata.set(TIFF.IMAGE_WIDTH.getName(), Integer.toString(d.width));
+            metadata.set(TIFF.IMAGE_LENGTH.getName(), Integer.toString(d.height));
         }
         int rot = r.getRotation();
         if (rot > 0) {
@@ -538,7 +570,7 @@ public class VideoThumbTask extends ThumbTask {
             if ("location".equals(key)) {
                 iso6709Converter.populateLocation(metadata, meta.getValue());
             } else {
-                metadata.add(key, meta.getValue());
+                metadata.addTrusted(key, meta.getValue());
             }
         }
 

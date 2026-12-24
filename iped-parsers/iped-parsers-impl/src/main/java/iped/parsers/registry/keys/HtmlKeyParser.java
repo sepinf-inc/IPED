@@ -15,7 +15,7 @@ import javax.script.ScriptException;
 
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
-import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
+import org.apache.tika.extractor.EmbeddedDocumentUtil;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.parser.ParseContext;
@@ -24,6 +24,7 @@ import org.xml.sax.ContentHandler;
 import iped.parsers.registry.model.KeyNode;
 import iped.parsers.registry.model.KeyValue;
 import iped.parsers.standard.StandardParser;
+import iped.parsers.util.EmbeddedDocuments;
 import iped.parsers.util.EmbeddedParent;
 import iped.properties.BasicProps;
 import iped.properties.ExtraProperties;
@@ -40,9 +41,8 @@ public class HtmlKeyParser implements RegistryKeyParser {
     @Override
     public void parse(KeyNode kn, String title, boolean hasChildren, String keyPath, EmbeddedParent parent,
             ContentHandler handler, Metadata metadata, ParseContext context) throws TikaException {
-        EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class,
-                new ParsingEmbeddedDocumentExtractor(context));
-        if (extractor.shouldParseEmbedded(metadata)) {
+        EmbeddedDocumentExtractor extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
+        if (extractor.shouldParseEmbedded(metadata, context)) {
             try {
                 ByteArrayInputStream keyStream = new ByteArrayInputStream(generateKeyNodeHtml(kn, keyPath));
 
@@ -60,7 +60,7 @@ public class HtmlKeyParser implements RegistryKeyParser {
                 }
 
                 context.set(EmbeddedParent.class, parent);
-                extractor.parseEmbedded(keyStream, handler, kmeta, false);
+                EmbeddedDocuments.parseEmbedded(extractor, keyStream, handler, kmeta, context, false);
 
             } catch (Exception e) {
                 e.printStackTrace();

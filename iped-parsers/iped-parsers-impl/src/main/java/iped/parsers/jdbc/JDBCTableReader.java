@@ -16,11 +16,9 @@ package iped.parsers.jdbc;
  * limitations under the License.
  */
 
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InterruptedIOException;
 import java.sql.Blob;
-import java.sql.Clob;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
@@ -28,18 +26,16 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.sql.Types;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 
 import javax.swing.text.html.HTMLEditorKit.Parser;
 
 import org.apache.commons.codec.binary.Hex;
-import org.apache.tika.config.TikaConfig;
 import org.apache.tika.detect.Detector;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
 import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
-import org.apache.tika.io.FilenameUtils;
 import org.apache.tika.io.TikaInputStream;
-import org.apache.tika.metadata.Database;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.mime.MimeTypes;
@@ -52,7 +48,9 @@ import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
 import org.xml.sax.helpers.AttributesImpl;
 
+import iped.content.TikaManager;
 import iped.utils.IOUtil;
+import iped.parsers.util.EmbeddedDocuments;
 
 /**
  * General base class to iterate through rows of a JDBC table
@@ -62,19 +60,17 @@ public class JDBCTableReader {
     private final static Attributes EMPTY_ATTRIBUTES = new AttributesImpl();
     private final Connection connection;
     private final String tableName;
-    int maxClobLength = 1000000;
     private ResultSet results = null;
     int rows = 0;
-    private TikaConfig tikaConfig = null;
     private Detector detector = null;
     private MimeTypes mimeTypes = null;
     private EmbeddedDocumentExtractor ex;
+    private Date cellDate;
     private static Logger LOGGER = LoggerFactory.getLogger(JDBCTableReader.class);
 
     public JDBCTableReader(Connection connection, String tableName, ParseContext context) {
         this.connection = connection;
         this.tableName = tableName;
-        this.tikaConfig = context.get(TikaConfig.class);
         this.ex = AbstractDBParser.getEmbeddedDocumentExtractor(context);
     }
 
@@ -124,12 +120,16 @@ public class JDBCTableReader {
             ParseContext context, int rows)
             throws SQLException, IOException, SAXException {
         String text = null;
-        switch (rsmd.getColumnType(i)) {
+        cellDate = null;
+
+        int ct = rsmd.getColumnType(i);
+
+        switch (ct) {
             case Types.BLOB:
                 text = handleBlob(tableName, rsmd.getColumnName(i), rows, results, i, handler, context);
                 break;
             case Types.CLOB:
-                text = handleClob(tableName, rsmd.getColumnName(i), rows, results, i, handler, context);
+                // CLOB cells are skipped
                 break;
             case Types.BOOLEAN:
                 text = handleBoolean(results.getBoolean(i), handler);
@@ -138,7 +138,7 @@ public class JDBCTableReader {
                 text = handleDate(results, i, handler);
                 break;
             case Types.TIMESTAMP:
-                text = handleTimeStamp(results, i, handler);
+                text = handleTimestamp(rsmd, results, i, handler);
                 break;
             case Types.INTEGER:
                 text = handleInteger(rsmd, results, i, handler);
@@ -146,16 +146,43 @@ public class JDBCTableReader {
             case Types.FLOAT:
                 // this is necessary to handle rounding issues in presentation
                 // Should we just use getString(i)?
-                text = Float.toString(results.getFloat(i));
+                text = handleFloat(rsmd, results, i, handler);
                 break;
             case Types.DOUBLE:
                 text = Double.toString(results.getDouble(i));
                 break;
             default:
-                text = results.getString(i);
+                text = handleString(rsmd, results, i, handler);
                 break;
         }
         return text;
+    }
+
+    /**
+     * Returns the date held by the last cell read by {@link #handleCell}, or null
+     * if it does not hold a date.
+     */
+    public Date getCellDate() {
+        return cellDate;
+    }
+
+    protected void setCellDate(Date cellDate) {
+        this.cellDate = cellDate;
+    }
+
+    protected String handleString(ResultSetMetaData rsmd, ResultSet results2, int i, ContentHandler handler)
+            throws SQLException, SAXException {
+        return results2.getString(i);
+    }
+
+    protected String handleTimestamp(ResultSetMetaData rsmd, ResultSet results2, int i, ContentHandler handler)
+            throws SQLException, SAXException {
+        return handleInteger(rsmd, results2, i, handler);
+    }
+
+    protected String handleFloat(ResultSetMetaData rsmd, ResultSet results, int i, ContentHandler handler)
+            throws SQLException, SAXException {
+        return Float.toString(results.getFloat(i));
     }
 
     public List<String> getHeaders() throws IOException {
@@ -185,43 +212,11 @@ public class JDBCTableReader {
         return Boolean.toString(aBoolean);
     }
 
-    protected String handleClob(String tableName, String columnName, int rowNum, ResultSet resultSet, int columnIndex,
-            ContentHandler handler, ParseContext context) throws SQLException, IOException, SAXException {
-        Clob clob = resultSet.getClob(columnIndex);
-        boolean truncated = clob.length() > Integer.MAX_VALUE || clob.length() > maxClobLength;
-
-        int readSize = (clob.length() < maxClobLength ? (int) clob.length() : maxClobLength);
-        Metadata m = new Metadata();
-        m.set(Database.TABLE_NAME, tableName);
-        m.set(Database.COLUMN_NAME, columnName);
-        m.set(Database.PREFIX + "ROW_NUM", Integer.toString(rowNum)); //$NON-NLS-1$
-        m.set(Database.PREFIX + "IS_CLOB", "true"); //$NON-NLS-1$ //$NON-NLS-2$
-        m.set(Database.PREFIX + "CLOB_LENGTH", Long.toString(clob.length())); //$NON-NLS-1$
-        m.set(Database.PREFIX + "IS_CLOB_TRUNCATED", Boolean.toString(truncated)); //$NON-NLS-1$
-        m.set(Metadata.CONTENT_TYPE, "text/plain; charset=UTF-8"); //$NON-NLS-1$
-        m.set(Metadata.CONTENT_LENGTH, Integer.toString(readSize));
-        // just in case something screwy is going on with the column name
-        String name = FilenameUtils.normalize(FilenameUtils.getName(columnName + "_" + rowNum + ".txt")); //$NON-NLS-1$ //$NON-NLS-2$
-        m.set(TikaCoreProperties.RESOURCE_NAME_KEY, name);
-        // is there a more efficient way to go from a Reader to an InputStream?
-        String s = clob.getSubString(0, readSize);
-        // EmbeddedDocumentExtractor ex =
-        // AbstractDBParser.getEmbeddedDocumentExtractor(context);
-        ex.parseEmbedded(new ByteArrayInputStream(s.getBytes("UTF-8")), handler, m, false); //$NON-NLS-1$
-        
-        return name;
-    }
-
     protected String handleBlob(String tableName, String columnName, int rowNum, ResultSet resultSet, int columnIndex,
             ContentHandler handler, ParseContext context)
             throws SQLException, IOException, SAXException {
         Blob blob = null;
         Metadata m = new Metadata();
-        /*
-         * m.set(Database.TABLE_NAME, tableName); m.set(Database.COLUMN_NAME,
-         * columnName); m.set(Database.PREFIX + "ROW_NUM", Integer.toString(rowNum));
-         * m.set(Database.PREFIX + "IS_BLOB", "true");
-         */
         TikaInputStream is = getInputStreamFromBlob(resultSet, columnIndex, blob, m);
         if (is != null)
             try {
@@ -233,7 +228,7 @@ public class JDBCTableReader {
                  * "CDATA", Integer.toString(rowNum)); handler.startElement("", "span", "span",
                  * attrs); MediaType mediaType = getDetector().detect(is, new Metadata());
                  * String extension = ""; try { MimeType mimeType =
-                 * getMimeTypes().forName(mediaType.toString()); m.set(Metadata.CONTENT_TYPE,
+                 * getMimeTypes().forName(mediaType.toString()); m.set(HttpHeaders.CONTENT_TYPE,
                  * mimeType.toString()); extension = mimeType.getExtension(); } catch
                  * (MimeTypeException e) { //swallow } //just in case something screwy is going
                  * on with the column name String name =
@@ -246,7 +241,7 @@ public class JDBCTableReader {
                     if (context.get(Parser.class) != null || !(ex instanceof ParsingEmbeddedDocumentExtractor)) {
                         String name = tableName + "_" + columnName + "_" + rowNum + ".data"; //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
                         m.set(TikaCoreProperties.RESOURCE_NAME_KEY, name);
-                        ex.parseEmbedded(is, handler, m, false);
+                        EmbeddedDocuments.parseEmbedded(ex, is, handler, m, context, false);
                     }
                     return "[BLOB]";
 
@@ -270,16 +265,11 @@ public class JDBCTableReader {
     }
 
     protected TikaInputStream getInputStreamFromBlob(ResultSet resultSet, int columnIndex, Blob blob, Metadata metadata)
-            throws SQLException {
+            throws SQLException, IOException {
         return TikaInputStream.get(blob, metadata);
     }
 
     protected String handleDate(ResultSet resultSet, int columnIndex, ContentHandler handler)
-            throws SAXException, SQLException {
-        return resultSet.getString(columnIndex);
-    }
-
-    protected String handleTimeStamp(ResultSet resultSet, int columnIndex, ContentHandler handler)
             throws SAXException, SQLException {
         return resultSet.getString(columnIndex);
     }
@@ -307,6 +297,23 @@ public class JDBCTableReader {
         return results;
     }
 
+    /**
+     * Counts the rows of the table.
+     *
+     * @return the number of rows, or -1 if they could not be counted
+     */
+    public long countRows() {
+        String sql = "SELECT COUNT(*) FROM \"" + tableName.replace("\"", "\"\"") + "\"";
+        try (Statement st = connection.createStatement(); ResultSet rs = st.executeQuery(sql)) {
+            if (rs.next()) {
+                return rs.getLong(1);
+            }
+        } catch (SQLException e) {
+            LOGGER.debug("Error counting rows of table {}", tableName, e);
+        }
+        return -1;
+    }
+
     public void closeReader() throws SQLException {
         if (results != null)
             results.close();
@@ -316,18 +323,11 @@ public class JDBCTableReader {
         return tableName;
     }
 
-    protected TikaConfig getTikaConfig() {
-        if (tikaConfig == null) {
-            tikaConfig = TikaConfig.getDefaultConfig();
-        }
-        return tikaConfig;
-    }
-
     protected Detector getDetector() {
         if (detector != null)
             return detector;
 
-        detector = getTikaConfig().getDetector();
+        detector = TikaManager.getDetector();
         return detector;
     }
 
@@ -335,7 +335,7 @@ public class JDBCTableReader {
         if (mimeTypes != null)
             return mimeTypes;
 
-        mimeTypes = getTikaConfig().getMimeRepository();
+        mimeTypes = TikaManager.getMimeTypes();
         return mimeTypes;
     }
 

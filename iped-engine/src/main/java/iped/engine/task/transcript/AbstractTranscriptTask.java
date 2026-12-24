@@ -41,6 +41,7 @@ import iped.engine.config.ConfigurationManager;
 import iped.engine.io.TimeoutException;
 import iped.engine.task.AbstractTask;
 import iped.engine.task.HashTask;
+import iped.engine.task.FilledByteTask;
 import iped.engine.task.video.VideoThumbTask;
 import iped.exception.IPEDException;
 import iped.properties.ExtraProperties;
@@ -91,7 +92,8 @@ public abstract class AbstractTranscriptTask extends AbstractTask {
 
     protected boolean isToProcess(IItem evidence) {
 
-        if (evidence.getLength() == null || evidence.getLength() == 0 || !evidence.isToAddToCase() || evidence.getMetadata().get(ExtraProperties.TRANSCRIPT_ATTR) != null) {
+        if (evidence.getLength() == null || evidence.getLength() == 0 || !evidence.isToAddToCase() || evidence.getMetadata().get(ExtraProperties.TRANSCRIPT_ATTR) != null
+                || FilledByteTask.isFilled(evidence)) {
             return false;
         }
         if (transcriptConfig.getSkipKnownFiles() && evidence.getExtraAttribute(ExtraProperties.HASHDB_STATUS) != null) {
@@ -265,6 +267,7 @@ public abstract class AbstractTranscriptTask extends AbstractTask {
                 ipedRoot = Configuration.getInstance().appRoot;
             }
             cmd[0] = cmd[0].replace("mplayer", ipedRoot + "/" + mplayerWin);
+            pb.environment().put(VideoThumbTask.MPLAYER_HOME_VAR, VideoThumbTask.getMPlayerWinHome(ipedRoot));
         }
         for (int i = 0; i < cmd.length; i++) {
             cmd[i] = cmd[i].replace("$INPUT", input.getAbsolutePath());

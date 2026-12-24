@@ -18,6 +18,9 @@
  */
 package iped.app.ui;
 
+import java.io.IOException;
+import java.util.Map;
+
 import org.apache.lucene.analysis.TokenStream;
 import org.apache.lucene.analysis.tokenattributes.OffsetAttribute;
 import org.apache.lucene.search.Query;
@@ -29,7 +32,10 @@ import org.apache.lucene.search.highlight.QueryScorer;
 import org.apache.lucene.search.highlight.SimpleHTMLFormatter;
 import org.apache.lucene.search.highlight.TextFragment;
 import org.apache.lucene.search.highlight.TokenSources;
+import org.apache.lucene.search.highlight.WeightedSpanTerm;
+import org.apache.lucene.search.highlight.WeightedSpanTermExtractor;
 
+import iped.engine.search.SegmentRestrictedQuery;
 import iped.viewers.ATextViewer;
 import iped.viewers.util.LuceneSimpleHTMLEncoder;
 
@@ -43,7 +49,7 @@ public class TextHighlighter {
             return new TextFragment[0];
         }
         TokenStream stream = TokenSources.getTokenStream(fieldName, text, App.get().appCase.getAnalyzer());
-        QueryScorer scorer = new QueryScorer(query, fieldName);
+        QueryScorer scorer = newScorer(query, fieldName);
         Fragmenter fragmenter;
         SimpleHTMLFormatter formatter = new SimpleHTMLFormatter(ATextViewer.HIGHLIGHT_START_TAG, ATextViewer.HIGHLIGHT_END_TAG);
         int maxFragments = 1;
@@ -60,6 +66,29 @@ public class TextHighlighter {
         highlighter.setTextFragmenter(fragmenter);
         highlighter.setMaxDocCharsToAnalyze(Integer.MAX_VALUE);
         return highlighter.getBestTextFragments(stream, text, false, maxFragments);
+    }
+
+    /**
+     * @return a scorer of the terms of the query, also of those in a
+     *         SegmentRestrictedQuery, which Lucene's highlighter doesn't know: the
+     *         query of a multicase mixing text analysis versions restricts the
+     *         parse of each version to its cases with it
+     */
+    static QueryScorer newScorer(Query query, String fieldName) {
+        return new QueryScorer(query, fieldName) {
+            @Override
+            protected WeightedSpanTermExtractor newTermExtractor(String defaultField) {
+                return new WeightedSpanTermExtractor(defaultField) {
+                    @Override
+                    protected void extractUnknownQuery(Query query, Map<String, WeightedSpanTerm> terms)
+                            throws IOException {
+                        if (query instanceof SegmentRestrictedQuery) {
+                            extract(((SegmentRestrictedQuery) query).getQuery(), 1, terms);
+                        }
+                    }
+                };
+            }
+        };
     }
 
     private static class TextFragmenter implements Fragmenter {

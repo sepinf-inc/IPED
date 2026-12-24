@@ -9,7 +9,9 @@ import iped.parsers.ufed.model.ChatActivity;
 import iped.parsers.ufed.model.Contact;
 import iped.parsers.ufed.model.ContactEntry;
 import iped.parsers.ufed.model.InstantMessage;
+import iped.parsers.ufed.model.MessageLabel;
 import iped.parsers.ufed.model.Party;
+import iped.parsers.util.ConversationConstants;
 
 /**
  * Builds a small, hand-crafted {@link Chat} model tree used by
@@ -34,6 +36,8 @@ final class UfedChatFixtures {
     static final String SHARED_CONTACT_PHONE = "+55 11 99999-2222";
     static final String ACTIVITY_ID = "activity-1";
     static final String ACTIVITY_SYSTEM_MESSAGE = "Alice Wonder joined the group";
+    static final String EDITED_MSG_ID = "msg-edited";
+    static final String NOT_EDITED_MSG_ID = "msg-not-edited";
 
     private UfedChatFixtures() {
     }
@@ -43,7 +47,7 @@ final class UfedChatFixtures {
         Chat chat = new Chat();
         chat.setId(CHAT_ID);
         chat.setField("Source", Chat.SOURCE_WHATSAPP);
-        chat.setField("ChatType", Chat.TYPE_ONEONONE);
+        chat.setField("ChatType", ConversationConstants.TYPE_ONEONONE);
         chat.setField("StartTime", new Date(1_650_000_000_000L));
 
         Party owner = new Party();
@@ -106,6 +110,43 @@ final class UfedChatFixtures {
     }
 
     /**
+     * A two-message chat: the first message has the "Edited" label (as a
+     * MessageLabel model, like UFED reports before PA 10.10), the second has no
+     * label.
+     */
+    static Chat buildChatWithEditedMessage() {
+
+        Chat chat = new Chat();
+        chat.setId("chat-edited");
+        chat.setField("Source", Chat.SOURCE_WHATSAPP);
+        chat.setField("ChatType", ConversationConstants.TYPE_ONEONONE);
+
+        Party owner = new Party();
+        owner.setId("party-owner");
+        owner.setField("IsPhoneOwner", Boolean.TRUE);
+        chat.getParticipants().add(owner);
+
+        InstantMessage edited = new InstantMessage(chat);
+        edited.setId(EDITED_MSG_ID);
+        edited.setField("Body", "Hello, edited");
+        edited.setField("TimeStamp", new Date(1_650_000_000_000L));
+        edited.setFrom(owner);
+        MessageLabel label = new MessageLabel();
+        label.setField("Label", "Edited");
+        edited.getExtraData().getMessageLabels().add(label);
+        chat.getMessages().add(edited);
+
+        InstantMessage notEdited = new InstantMessage(chat);
+        notEdited.setId(NOT_EDITED_MSG_ID);
+        notEdited.setField("Body", "Hello, not edited");
+        notEdited.setField("TimeStamp", new Date(1_650_000_100_000L));
+        notEdited.setFrom(owner);
+        chat.getMessages().add(notEdited);
+
+        return chat;
+    }
+
+    /**
      * A minimal one-message chat whose single attachment has the given
      * ContentType, for tests that exercise {@code ReportGenerator}'s per-type
      * attachment rendering dispatch.
@@ -115,7 +156,7 @@ final class UfedChatFixtures {
         Chat chat = new Chat();
         chat.setId("chat-attachment");
         chat.setField("Source", Chat.SOURCE_WHATSAPP);
-        chat.setField("ChatType", Chat.TYPE_ONEONONE);
+        chat.setField("ChatType", ConversationConstants.TYPE_ONEONONE);
 
         Party owner = new Party();
         owner.setId("party-owner");
