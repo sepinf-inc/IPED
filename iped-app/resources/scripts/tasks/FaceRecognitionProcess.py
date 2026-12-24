@@ -132,6 +132,9 @@ ARCFACE_REF = np.array([
     [70.7299, 92.2041],   # right mouth corner
 ], dtype=np.float32)
 
+# Larger batches use much more memory and are not faster on CPU
+RECOGNITION_BATCH_SIZE = 4
+
 # Larger images are not supported by cv2.warpAffine
 OPENCV_MAX_WARP_SIZE = 32767
 
@@ -448,7 +451,10 @@ def process_one_image_auraface(img_path, code, det_session, det_input_name, det_
         write_response([], [])
         return
 
-    embeddings = get_auraface_embeddings_batch(rec_session, rec_input_name, aligned_faces)
+    embeddings = []
+    for i in range(0, len(aligned_faces), RECOGNITION_BATCH_SIZE):
+        embeddings += get_auraface_embeddings_batch(rec_session, rec_input_name,
+                                                    aligned_faces[i:i + RECOGNITION_BATCH_SIZE])
 
     write_response(locations, embeddings)
 
@@ -612,6 +618,8 @@ def main():
         sess_opts = onnxruntime.SessionOptions()
         sess_opts.intra_op_num_threads = num_threads
         sess_opts.inter_op_num_threads = 1
+        # The arena keeps the memory used by the largest input, without a gain in speed
+        sess_opts.enable_cpu_mem_arena = False
 
         def factory(selected_providers):
             det_session = GuardedSession(onnxruntime.InferenceSession(
