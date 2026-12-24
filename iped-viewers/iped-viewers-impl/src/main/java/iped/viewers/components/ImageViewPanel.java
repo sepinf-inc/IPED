@@ -11,6 +11,7 @@ import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.event.MouseListener;
 import java.awt.event.MouseWheelEvent;
 import java.awt.image.BufferedImage;
 import java.awt.image.RescaleOp;
@@ -158,6 +159,29 @@ public class ImageViewPanel extends JPanel {
         imgPanel.addMouseWheelListener(mouseListener);
         imgPanel.addMouseMotionListener(mouseListener);
         imgPanel.addMouseListener(mouseListener);
+    }
+
+    /**
+     * Adds a listener of the mouse events of the component that shows the image.
+     */
+    public void addImageMouseListener(MouseListener listener) {
+        imgPanel.addMouseListener(listener);
+    }
+
+    /**
+     * @param point
+     *            of the component that shows the image.
+     * @return the point of the image there, or null if it is out of it.
+     */
+    public Point getImagePoint(Point point) {
+        if (image == null) {
+            return null;
+        }
+        double width = image.getWidth() * zoomFactor;
+        double height = image.getHeight() * zoomFactor;
+        double x = (point.x - (imgPanel.getWidth() - width) / 2) / zoomFactor;
+        double y = (point.y - (imgPanel.getHeight() - height) / 2) / zoomFactor;
+        return x < 0 || y < 0 || x >= image.getWidth() || y >= image.getHeight() ? null : new Point((int) x, (int) y);
     }
 
     /**

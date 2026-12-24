@@ -529,6 +529,60 @@ public class ImageUtil {
         return fit;
     }
 
+    /**
+     * Finds the frame at a point of an image with the frames of a video, which may
+     * have been rearranged by
+     * {@link #getBestFramesFit(BufferedImage, String, int, int)}.
+     *
+     * @param original
+     *            dimension of the image before being rearranged.
+     * @param comment
+     *            of the image, with the number of its rows and columns.
+     * @param current
+     *            dimension of the image.
+     * @return the position in the video of the frame, from 0 to 1, or -1 if there is
+     *         none there.
+     */
+    public static double getFramePosition(Dimension original, String comment, Dimension current, int x, int y) {
+        if (comment == null || !comment.matches("Frames=[0-9]{1,4}x[0-9]{1,4}")) {
+            return -1;
+        }
+        int p = comment.indexOf('x');
+        int rows = Integer.parseInt(comment.substring("Frames=".length(), p));
+        int cols = Integer.parseInt(comment.substring(p + 1));
+        if (rows <= 0 || cols <= 0) {
+            return -1;
+        }
+        int totalFrames = rows * cols;
+        final int border = 2;
+        int frameWidth = (original.width - 2 * border - border * cols) / cols;
+        int frameHeight = (original.height - 2 * border - border * rows) / rows;
+        if (frameWidth <= 0 || frameHeight <= 0) {
+            return -1;
+        }
+        boolean rearranged = !current.equals(original);
+        int gap = rearranged ? 1 : border;
+        int margin = rearranged ? border : border + 1;
+        if (rearranged) {
+            cols = (current.width - 2 * border) / (frameWidth + gap);
+            rows = (current.height - 2 * border) / (frameHeight + gap);
+        }
+        int col = Math.floorDiv(x - margin, frameWidth + gap);
+        int row = Math.floorDiv(y - margin, frameHeight + gap);
+        if (col < 0 || row < 0 || col >= cols || row >= rows) {
+            return -1;
+        }
+        // Added up as when the image was rearranged, for the same rounding errors
+        double rate = totalFrames / (double) (rows * cols);
+        double pos = rate * 0.5;
+        for (int i = row * cols + col; i > 0; i--) {
+            pos += rate;
+        }
+        int frame = Math.min(totalFrames - 1, (int) pos);
+        // Each one is from the center of a slice of the video
+        return (frame + 0.5) / totalFrames;
+    }
+
     public static List<byte[]> getBmpFrames(File videoFramesFile) throws IOException {
         ArrayList<byte[]> result = new ArrayList<>();
         List<BufferedImage> frames = getFrames(videoFramesFile);

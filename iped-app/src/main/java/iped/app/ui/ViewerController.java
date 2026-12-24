@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
@@ -33,6 +34,7 @@ import iped.app.ui.viewers.RtlHelpViewer;
 import iped.app.ui.viewers.TextViewer;
 import iped.engine.config.AgeEstimationConfig;
 import iped.engine.config.AIFiltersConfig;
+import iped.engine.config.Configuration;
 import iped.engine.config.ConfigurationManager;
 import iped.engine.config.FaceRecognitionConfig;
 import iped.engine.data.SimpleFilterNode;
@@ -60,9 +62,13 @@ import iped.viewers.MultiViewer;
 import iped.viewers.ReferencedFileViewer;
 import iped.viewers.SummaryViewer;
 import iped.viewers.TiffViewer;
+import iped.viewers.VideoViewer;
 import iped.viewers.api.AbstractViewer;
+import iped.viewers.api.MediaPlayer;
 import iped.viewers.api.MessageNavigator;
 import iped.viewers.components.HitsTable;
+import iped.viewers.mplayer.MPlayerClient;
+import iped.viewers.mplayer.MPlayerSetup;
 import iped.viewers.util.LibreOfficeFinder;
 
 /**
@@ -135,6 +141,12 @@ public class ViewerController {
         viewersRepository.addViewer(linkViewer);
         viewersRepository.addViewer(new IcePDFViewer());
         viewersRepository.addViewer(new TiffViewer());
+        MPlayerSetup mplayer = MPlayerSetup.find(new File(Configuration.getInstance().appRoot));
+        if (mplayer != null) {
+            Function<MediaPlayer.Listener, MediaPlayer> players = listener -> new MPlayerClient(mplayer, listener);
+            // Before the one of audio: some types of audio are children of types of video
+            viewersRepository.addViewer(new VideoViewer(players, ExternalFileOpen::open));
+        }
         viewersRepository.addViewer(new AudioViewer(new AttachmentSearcherImpl()));
         viewersRepository.addViewer(new ReferencedFileViewer(viewersRepository, new AttachmentSearcherImpl(), () -> {
             changeToViewer(metadataViewer);
@@ -459,7 +471,8 @@ public class ViewerController {
             if (viewer.equals(viewersRepository)) {
                 updateViewType();
                 if (viewer.isSupportedType(viewType, true)) {
-                    viewer.loadFile(viewFile, viewType, highlightTerms);
+                    viewer.loadFile(viewersRepository.needsOriginal(contentType) ? file : viewFile, viewType,
+                            highlightTerms);
                 } else {
                     viewer.loadFile(null);
                 }
@@ -476,7 +489,7 @@ public class ViewerController {
     private void updateViewType() {
         if (viewType != null)
             return;
-        if (!file.equals(viewFile)) {
+        if (!file.equals(viewFile) && !viewersRepository.needsOriginal(contentType)) {
             try {
                 try (TikaInputStream stream = TikaInputStream.get(viewFile.getSeekableInputStream())) {
                     viewType = TikaManager.getTika().detect(stream);
@@ -531,6 +544,15 @@ public class ViewerController {
                 .stream()
                 .filter(ImageViewer.class::isInstance)
                 .map(ImageViewer.class::cast)
+                .forEach(viewer -> {
+                    viewer.setEnableHighlightFacesButton(enableHighlightFacesButton);
+                    viewer.setEnableAgeEstimationCombo(enableAgeEstimationCombo);
+                });
+        viewersRepository
+                .getViewerList()
+                .stream()
+                .filter(VideoViewer.class::isInstance)
+                .map(VideoViewer.class::cast)
                 .forEach(viewer -> {
                     viewer.setEnableHighlightFacesButton(enableHighlightFacesButton);
                     viewer.setEnableAgeEstimationCombo(enableAgeEstimationCombo);

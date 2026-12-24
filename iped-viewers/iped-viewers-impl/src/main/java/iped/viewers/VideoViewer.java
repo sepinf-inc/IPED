@@ -1,0 +1,280 @@
+package iped.viewers;
+
+import java.awt.BorderLayout;
+import java.awt.Component;
+import java.awt.Toolkit;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.awt.image.BufferedImage;
+import java.util.Set;
+import java.util.function.Consumer;
+import java.util.function.Function;
+
+import javax.swing.SwingUtilities;
+
+import iped.data.IItem;
+import iped.data.IItemReader;
+import iped.io.IStreamSource;
+import iped.parsers.util.MetadataUtil;
+import iped.properties.ExtraProperties;
+import iped.utils.FileContentSource;
+import iped.utils.PreviewStreamSource;
+import iped.viewers.api.AbstractViewer;
+import iped.viewers.api.MediaPlayer;
+import iped.viewers.components.MediaPlayerPanel;
+
+/**
+ * Viewer of videos: shows the image with their frames, made when they were
+ * processed, if there is one, and plays them in its place, read directly from
+ * the evidence, without temporary files.
+ */
+public class VideoViewer extends AbstractViewer {
+
+    private final FramesViewer framesViewer = new FramesViewer();
+    private final MediaPlayerPanel playerPanel;
+    private final Consumer<IItem> externalOpener;
+
+    // Changes with the item, to ignore what is done late about another one
+    private volatile Object current;
+
+    /**
+     * Viewer of the image with the frames. Its filters are also those of the video:
+     * one that must not be seen as it is must not be when it is played either.
+     */
+    private final class FramesViewer extends ImageViewer {
+
+        // The video: the faces found in its frames are kept in it
+        private volatile IItemReader item;
+
+        FramesViewer() {
+            imagePanel.addImageMouseListener(new MouseAdapter() {
+                // Frame under the first press of a double click, taken before its clicks
+                // zoom the image
+                private double pressedPosition = -1;
+
+                @Override
+                public void mousePressed(MouseEvent e) {
+                    if (e.getButton() == MouseEvent.BUTTON1 && e.getClickCount() == 1) {
+                        pressedPosition = getFramePosition(e.getPoint());
+                    }
+                }
+
+                @Override
+                public void mouseClicked(MouseEvent e) {
+                    if (e.getButton() == MouseEvent.BUTTON1 && e.getClickCount() == 2 && pressedPosition >= 0) {
+                        double position = pressedPosition;
+                        pressedPosition = -1;
+                        // As it was before the clicks
+                        imagePanel.fitToWindow();
+                        playerPanel.playFromPosition(position);
+                    }
+                }
+            });
+        }
+
+        @Override
+        protected void cleanState(boolean cleanRotation) {
+            super.cleanState(cleanRotation);
+            // Called first when an image is loaded: the frames are not an item
+            IItemReader video = item;
+            if (video != null) {
+                loadFacesAttributes(video);
+            }
+        }
+
+        @Override
+        public void setGrayFilter(boolean enableGray) {
+            super.setGrayFilter(enableGray);
+            updatePlayer();
+        }
+
+        @Override
+        public void setBlurFilter(boolean enableBlur) {
+            super.setBlurFilter(enableBlur);
+            updatePlayer();
+        }
+
+        private void updatePlayer() {
+            SwingUtilities.invokeLater(() -> playerPanel.setFilters(applyGrayScale, applyBlurFilter));
+        }
+
+        private void setFilters(boolean gray, boolean blur) {
+            if (applyGrayScale != gray) {
+                super.setGrayFilter(gray);
+            }
+            if (applyBlurFilter != blur) {
+                super.setBlurFilter(blur);
+            }
+        }
+    }
+
+    /**
+     * @param playerFactory
+     *            creates the player.
+     * @param externalOpener
+     *            opens an item with an external program.
+     */
+    public VideoViewer(Function<MediaPlayer.Listener, MediaPlayer> playerFactory, Consumer<IItem> externalOpener) {
+        super(new BorderLayout());
+        this.externalOpener = externalOpener;
+        playerPanel = new MediaPlayerPanel(playerFactory, true);
+        playerPanel.setIdleComponent(framesViewer.getPanel());
+        playerPanel.setFilterListener(framesViewer::setFilters);
+        getPanel().add(playerPanel, BorderLayout.CENTER);
+    }
+
+    @Override
+    public String getName() {
+        return "Video";
+    }
+
+    @Override
+    public boolean isSupportedType(String contentType) {
+        return MetadataUtil.isVideoType(contentType);
+    }
+
+    @Override
+    public boolean needsOriginal() {
+        return true;
+    }
+
+    @Override
+    public void init() {
+        framesViewer.init();
+    }
+
+    @Override
+    public void dispose() {
+        SwingUtilities.invokeLater(playerPanel::dispose);
+        framesViewer.dispose();
+    }
+
+    @Override
+    public void loadFile(IStreamSource content, Set<String> highlightTerms) {
+        Object token = new Object();
+        current = token;
+        IStreamSource frames = getFrames(content);
+        framesViewer.item = frames != null && content instanceof IItemReader ? (IItemReader) content : null;
+        SwingUtilities.invokeLater(() -> {
+            if (current == token) {
+                setSource(playerPanel, content, externalOpener);
+                if (frames == null) {
+                    playerPanel.showFirstFrame();
+                }
+            }
+        });
+        framesViewer.loadFile(frames, highlightTerms);
+    }
+
+    /**
+     * Gives an item to a player.
+     */
+    static void setSource(MediaPlayerPanel panel, IStreamSource content, Consumer<IItem> externalOpener) {
+        if (content instanceof IItem) {
+            IItem item = (IItem) content;
+            panel.setSource(item, item.getName(), getDuration(item), () -> externalOpener.accept(item));
+        } else {
+            panel.setSource(content, "", 0, null);
+        }
+    }
+
+    /**
+     * @return the duration of an audio or video that its metadata tells, in
+     *         seconds, or 0.
+     */
+    private static double getDuration(IItem item) {
+        for (String prefix : new String[] { ExtraProperties.VIDEO_META_PREFIX, ExtraProperties.AUDIO_META_PREFIX }) {
+            String duration = item.getMetadata() == null ? null : item.getMetadata().get(prefix + "xmpDM:duration");
+            if (duration != null) {
+                try {
+                    return Double.parseDouble(duration.trim());
+                } catch (NumberFormatException e) {
+                    // Known when it is played
+                }
+            }
+        }
+        return 0;
+    }
+
+    /**
+     * @return the image with the frames of a video, or null if it has none.
+     */
+    private static IStreamSource getFrames(IStreamSource content) {
+        if (content instanceof IItem) {
+            IItem item = (IItem) content;
+            if (item.getViewFile() != null) {
+                return new FileContentSource(item.getViewFile());
+            }
+            if (item.hasPreview()) {
+                return new PreviewStreamSource(item);
+            }
+        }
+        return null;
+    }
+
+    public void setBlurFilter(boolean enableBlur) {
+        framesViewer.setBlurFilter(enableBlur);
+    }
+
+    /**
+     * As in the viewer of images, for the faces found in the frames.
+     */
+    public void setEnableHighlightFacesButton(boolean enable) {
+        framesViewer.setEnableHighlightFacesButton(enable);
+    }
+
+    public void setEnableAgeEstimationCombo(boolean enable) {
+        framesViewer.setEnableAgeEstimationCombo(enable);
+    }
+
+    public void setGrayFilter(boolean enableGray) {
+        framesViewer.setGrayFilter(enableGray);
+    }
+
+    /**
+     * Plays the current video, or pauses it.
+     */
+    public void togglePlay() {
+        playerPanel.togglePlay();
+    }
+
+    @Override
+    public void copyScreen() {
+        BufferedImage frame = playerPanel.copyFrame();
+        if (frame != null) {
+            TransferableImage transferable = new TransferableImage(frame);
+            Toolkit.getDefaultToolkit().getSystemClipboard().setContents(transferable, transferable);
+        } else {
+            framesViewer.copyScreen();
+        }
+    }
+
+    @Override
+    protected void copyScreen(Component component) {
+        copyScreen();
+    }
+
+    @Override
+    public void scrollToNextHit(boolean forward) {
+    }
+
+    @Override
+    public int getHitsSupported() {
+        return -1;
+    }
+
+    @Override
+    public int getToolbarSupported() {
+        return framesViewer.getToolbarSupported();
+    }
+
+    @Override
+    public boolean isToolbarVisible() {
+        return framesViewer.isToolbarVisible();
+    }
+
+    @Override
+    public void setToolbarVisible(boolean isVisible) {
+        framesViewer.setToolbarVisible(isVisible);
+    }
+}
