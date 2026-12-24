@@ -20,7 +20,14 @@ package iped.engine.task.video;
 
 import java.awt.Dimension;
 import java.awt.image.BufferedImage;
+import java.io.BufferedInputStream;
+import java.io.ByteArrayInputStream;
 import java.io.Closeable;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -34,6 +41,13 @@ import java.util.Map;
  */
 public class VideoProcessResult implements Closeable {
 
+    /**
+     * Bytes of the frames kept for subitems that are held in memory. Beyond it, all
+     * of them go to files: numFramesEquation may ask for thousands. Up to it, they
+     * stay in memory, because files cost more (an antivirus scans each one).
+     */
+    static final long MAX_FRAMES_IN_MEMORY = 16 << 20;
+
     private long videoDuration;
     private Dimension dimension;
     private int rotation;
@@ -41,12 +55,30 @@ public class VideoProcessResult implements Closeable {
     private long bitRate;
     private String videoFormat, videoCodec;
     private Map<String, String> clipInfos = new HashMap<String, String>();
+    private final long maxFramesInMemory;
     private List<byte[]> frames = new ArrayList<>();
+    private long framesBytes;
+    // Not null once the frames are in files, in framesFolder
+    private List<File> frameFiles;
+    private File framesFolder;
     private BufferedImage preview;
     private String previewComment;
     private boolean success, timeout;
     private long processingTime;
     private FFmpegVideo.ExtractResult extractResult;
+
+    public VideoProcessResult() {
+        this(MAX_FRAMES_IN_MEMORY);
+    }
+
+    /**
+     * @param maxFramesInMemory
+     *            bytes of the frames kept for subitems held in memory, see
+     *            {@link #MAX_FRAMES_IN_MEMORY}.
+     */
+    VideoProcessResult(long maxFramesInMemory) {
+        this.maxFramesInMemory = maxFramesInMemory;
+    }
 
     public long getVideoDuration() {
         return videoDuration;
@@ -101,16 +133,60 @@ public class VideoProcessResult implements Closeable {
     }
 
     /**
-     * @param frames
-     *            the frames extracted, as JPEG images, kept only when they are
-     *            needed as subitems.
+     * Keeps a frame extracted, to be added as a subitem: in memory while they are
+     * small, else in a temporary folder deleted by {@link #close()}.
+     *
+     * @param jpeg
+     *            the frame, as a JPEG image.
      */
-    public void setFrames(List<byte[]> frames) {
-        this.frames = frames;
+    void addFrame(byte[] jpeg) throws IOException {
+        if (frameFiles == null) {
+            if (framesBytes + jpeg.length <= maxFramesInMemory) {
+                frames.add(jpeg);
+                framesBytes += jpeg.length;
+                return;
+            }
+            // Too many for memory: all go to files
+            framesFolder = Files.createTempDirectory("video-frames").toFile();
+            frameFiles = new ArrayList<>();
+            for (byte[] frame : frames) {
+                writeFrame(frame);
+            }
+            frames = new ArrayList<>();
+            framesBytes = 0;
+        }
+        writeFrame(jpeg);
     }
 
-    public List<byte[]> getFrames() {
-        return this.frames;
+    private void writeFrame(byte[] jpeg) throws IOException {
+        File file = new File(framesFolder, String.format("%05d.jpg", frameFiles.size()));
+        Files.write(file.toPath(), jpeg);
+        frameFiles.add(file);
+    }
+
+    /**
+     * @return the number of frames kept, to be added as subitems.
+     */
+    public int getFrameCount() {
+        return frameFiles != null ? frameFiles.size() : frames.size();
+    }
+
+    /**
+     * @return the frame, as a JPEG image.
+     */
+    public InputStream openFrame(int index) throws IOException {
+        if (frameFiles != null) {
+            return new BufferedInputStream(new FileInputStream(frameFiles.get(index)));
+        }
+        return new ByteArrayInputStream(frames.get(index));
+    }
+
+    /**
+     * @return the folder of the frames kept in files, null if they are in memory.
+     *         For tests.
+     */
+    File getFramesFolder() {
+        return framesFolder;
     }
 
     /**
@@ -177,11 +253,23 @@ public class VideoProcessResult implements Closeable {
     }
 
     /**
-     * Releases the images kept in memory.
+     * Releases the images kept in memory and deletes the frames kept in files.
      */
     @Override
     public void close() {
-        frames = new ArrayList<>();
         preview = null;
+        frames = new ArrayList<>();
+        framesBytes = 0;
+        frameFiles = null;
+        if (framesFolder != null) {
+            File[] files = framesFolder.listFiles();
+            if (files != null) {
+                for (File file : files) {
+                    file.delete();
+                }
+            }
+            framesFolder.delete();
+            framesFolder = null;
+        }
     }
 }

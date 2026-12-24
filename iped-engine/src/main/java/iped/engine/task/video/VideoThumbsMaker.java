@@ -41,17 +41,29 @@ public class VideoThumbsMaker {
     private int timeoutInfo = 15000;
     private boolean verbose = false;
     private boolean keepFrames = false;
+    private long maxFramesInMemory = VideoProcessResult.MAX_FRAMES_IN_MEMORY;
     // The helper in use, killed if the processing is interrupted
     private volatile FFmpegHelper current;
 
     /**
      * Extracts frames of a video and makes an image with them for each output.
+     * The result must be closed: it may hold frames in temporary files.
      */
     public VideoProcessResult createThumbs(File in, List<VideoThumbsOutputConfig> outs) throws Exception {
+        VideoProcessResult result = new VideoProcessResult(maxFramesInMemory);
+        try {
+            return createThumbs(in, outs, result);
+        } catch (Throwable e) {
+            // The frames written so far are deleted
+            result.close();
+            throw e;
+        }
+    }
+
+    private VideoProcessResult createThumbs(File in, List<VideoThumbsOutputConfig> outs, VideoProcessResult result)
+            throws Exception {
 
         long start = System.currentTimeMillis();
-        VideoProcessResult result = new VideoProcessResult();
-
         int maxThumbs = 0;
         int maxSize = 0;
         for (VideoThumbsOutputConfig config : outs) {
@@ -61,7 +73,6 @@ public class VideoThumbsMaker {
         int cells = maxThumbs;
 
         List<BufferedImage> images = new ArrayList<>();
-        List<byte[]> frames = new ArrayList<>();
         boolean transposed = false;
         FFmpegHelper helper;
         try {
@@ -105,7 +116,8 @@ public class VideoThumbsMaker {
 
             FFmpegVideo.ExtractResult extract = helper.extract(maxThumbs, width, height, timeoutProcess, image -> {
                 if (subitem != null) {
-                    frames.add(toJpeg(resize(image, subitem.width, subitem.height)));
+                    // Kept in files when they are many (numFramesEquation)
+                    result.addFrame(toJpeg(resize(image, subitem.width, subitem.height)));
                 }
                 if (count[0]++ % step != 0) {
                     return;
@@ -146,7 +158,6 @@ public class VideoThumbsMaker {
         if (transposed) {
             transpose(result.getDimension());
         }
-        result.setFrames(frames);
         for (VideoThumbsOutputConfig config : outs) {
             generateGridImage(config, images, result.getDimension(), result);
         }
@@ -311,6 +322,15 @@ public class VideoThumbsMaker {
      */
     public void setKeepFrames(boolean keepFrames) {
         this.keepFrames = keepFrames;
+    }
+
+    /**
+     * @param bytes
+     *            of the frames kept held in memory, beyond which they go to files.
+     *            For tests.
+     */
+    void setMaxFramesInMemory(long bytes) {
+        this.maxFramesInMemory = bytes;
     }
 
     public void setVerbose(boolean verbose) {

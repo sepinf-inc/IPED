@@ -28,6 +28,7 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -101,12 +102,18 @@ final class FFmpegHelper {
         return t;
     });
 
+    /**
+     * State of a helper killed by the watchdog, which is never used again.
+     */
+    private static final Object KILLED = new Object();
+
     private final int id;
     private final Process process;
     private final DataInputStream in;
     private final DataOutputStream out;
     private int requests;
-    private volatile boolean killedByWatchdog;
+    // The token of the exchange running, null between exchanges, or KILLED
+    private final AtomicReference<Object> exchange = new AtomicReference<>();
 
     /**
      * Thrown when a helper did not answer in time and was killed.
@@ -137,7 +144,7 @@ final class FFmpegHelper {
         void frame(BufferedImage image) throws IOException;
     }
 
-    private interface IOCallable<T> {
+    interface IOCallable<T> {
         T call() throws IOException;
     }
 
@@ -245,7 +252,7 @@ final class FFmpegHelper {
         }
         busy.decrementAndGet();
         synchronized (lock) {
-            if (reusable && !disabled && helper.requests < MAX_REQUESTS && !helper.killedByWatchdog
+            if (reusable && !disabled && helper.requests < MAX_REQUESTS && !helper.isKilled()
                     && helper.process.isAlive()) {
                 idle.addLast(helper);
                 lock.notifyAll();
@@ -406,18 +413,25 @@ final class FFmpegHelper {
 
     /**
      * Runs an exchange with the helper, which is killed if it is not finished in
-     * time.
+     * time. The watchdog and the end of the exchange race for the token of the
+     * exchange: a watchdog that fires late, when cancelling it can no longer stop
+     * it, cannot kill the helper during a later exchange, and a helper killed is
+     * never used again.
      */
-    private <T> T withDeadline(long timeout, IOCallable<T> exchange) throws IOException {
-        ScheduledFuture<?> kill = watchdog.schedule(() -> {
-            killedByWatchdog = true;
-            process.destroyForcibly();
-        }, timeout, TimeUnit.MILLISECONDS);
+    <T> T withDeadline(long timeout, IOCallable<T> call) throws IOException {
+        Object token = new Object();
+        if (!exchange.compareAndSet(null, token)) {
+            if (isKilled()) {
+                throw new HelperTimeoutException("FFmpeg helper " + id + " was killed after a timeout");
+            }
+            throw new IllegalStateException("FFmpeg helper " + id + " is in use");
+        }
+        ScheduledFuture<?> kill = watchdog.schedule(() -> killIfRunning(token), timeout, TimeUnit.MILLISECONDS);
         try {
-            return exchange.call();
+            return call.call();
 
         } catch (IOException e) {
-            if (killedByWatchdog) {
+            if (isKilled()) {
                 throw new HelperTimeoutException("FFmpeg helper " + id + " killed after " + timeout + " ms");
             }
             if (!process.isAlive() || e instanceof EOFException) {
@@ -427,7 +441,37 @@ final class FFmpegHelper {
 
         } finally {
             kill.cancel(false);
+            // Ended, unless the watchdog was first
+            exchange.compareAndSet(token, null);
         }
+    }
+
+    /**
+     * Kills the process if the exchange of the token is still running. Called by
+     * the watchdog, and by tests.
+     *
+     * @return true if it was killed.
+     */
+    boolean killIfRunning(Object token) {
+        if (token != null && token != KILLED && exchange.compareAndSet(token, KILLED)) {
+            process.destroyForcibly();
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * @return the token of the exchange running, for tests.
+     */
+    Object currentExchange() {
+        return exchange.get();
+    }
+
+    /**
+     * @return true if the watchdog killed the helper.
+     */
+    boolean isKilled() {
+        return exchange.get() == KILLED;
     }
 
     /**

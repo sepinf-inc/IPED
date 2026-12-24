@@ -21,7 +21,6 @@ package iped.engine.task.video;
 import java.awt.Dimension;
 import java.awt.image.BufferedImage;
 import java.io.BufferedInputStream;
-import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
@@ -403,7 +402,7 @@ public class VideoThumbTask extends ThumbTask {
                 }
 
                 if (r.isSuccess() && videoConfig.getVideoThumbsSubitems()) {
-                    generateSubitems(evidence, r.getFrames());
+                    generateSubitems(evidence, r);
                 }
                 (isAnimated ? totalAnimatedImagesTime : totalVideosTime).addAndGet(t);
             }
@@ -522,16 +521,17 @@ public class VideoThumbTask extends ThumbTask {
 
     /**
      * @param frames
-     *            the frames extracted, as JPEG images in the size of the subitems.
+     *            the result with the frames extracted, as JPEG images in the size of
+     *            the subitems.
      */
-    private void generateSubitems(IItem item, List<byte[]> frames) throws IOException {
+    private void generateSubitems(IItem item, VideoProcessResult frames) throws IOException {
 
         item.setHasChildren(true);
 
         List<Double> framesNudityScore = new ArrayList<>();
         List<String> framesPhotoDNA = new ArrayList<>();
 
-        for (int i = 0; i < frames.size(); i++) {
+        for (int i = 0; i < frames.getFrameCount(); i++) {
 
             // create a new item and set parent-child relationship
             Item newItem = new Item();
@@ -562,8 +562,9 @@ public class VideoThumbTask extends ThumbTask {
             extractor.setWorker(worker);
 
             // export thumb data to internal database
-            ByteArrayInputStream is = new ByteArrayInputStream(frames.get(i));
-            extractor.extractFile(is, newItem, item.getLength());
+            try (InputStream is = frames.openFrame(i)) {
+                extractor.extractFile(is, newItem, item.getLength());
+            }
 
             Statistics.get().incSubitemsDiscovered();
             // we don't add subitem size to processed items stats

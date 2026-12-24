@@ -4,6 +4,7 @@ import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
@@ -11,6 +12,7 @@ import static org.junit.Assert.fail;
 import java.awt.Dimension;
 import java.awt.image.BufferedImage;
 import java.awt.image.DataBufferByte;
+import java.io.EOFException;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -264,6 +266,68 @@ public class FFmpegVideoTest {
         }
     }
 
+    // Waits until the watchdog kills the helper, then fails as a read from its
+    // process would
+    private static Object waitKilled(FFmpegHelper helper) throws IOException {
+        long end = System.currentTimeMillis() + 30000;
+        while (!helper.isKilled() && System.currentTimeMillis() < end) {
+            try {
+                Thread.sleep(10);
+            } catch (InterruptedException e) {
+                throw new IOException(e);
+            }
+        }
+        throw new EOFException();
+    }
+
+    @Test
+    public void testWatchdog() throws IOException {
+        FFmpegHelper helper = FFmpegHelper.acquire();
+        try {
+            // The watchdog of an exchange that ended fires late, also while the
+            // next exchange runs: nothing is killed
+            Object ended = helper.withDeadline(60000, helper::currentExchange);
+            assertNotNull(ended);
+            assertFalse(helper.killIfRunning(ended));
+            helper.withDeadline(60000, () -> {
+                assertFalse(helper.killIfRunning(ended));
+                return null;
+            });
+            assertFalse(helper.isKilled());
+            assertNull(helper.open(getText(), 15000));
+
+            // It fires while the exchange runs, which still gets its answer: the
+            // helper is killed and never used again
+            Object answer = helper.withDeadline(60000, () -> {
+                assertTrue(helper.killIfRunning(helper.currentExchange()));
+                return "answer";
+            });
+            assertEquals("answer", answer);
+            assertTrue(helper.isKilled());
+            try {
+                helper.withDeadline(60000, () -> null);
+                fail("The helper was killed");
+            } catch (FFmpegHelper.HelperTimeoutException e) {
+                // expected
+            }
+        } finally {
+            FFmpegHelper.release(helper, true);
+        }
+
+        // Not given back to the pool. A real deadline: the exchange ends with a
+        // timeout
+        FFmpegHelper other = FFmpegHelper.acquire();
+        assertNotSame(helper, other);
+        try {
+            other.withDeadline(100, () -> waitKilled(other));
+            fail("The helper was killed");
+        } catch (FFmpegHelper.HelperTimeoutException e) {
+            assertTrue(other.isKilled());
+        } finally {
+            FFmpegHelper.release(other, true);
+        }
+    }
+
     @Test
     public void testCreateThumbs() throws Exception {
         UTF8Properties properties = new UTF8Properties();
@@ -277,20 +341,47 @@ public class FFmpegVideoTest {
 
         VideoThumbsMaker maker = new VideoThumbsMaker();
         maker.setKeepFrames(true);
-        VideoProcessResult result = maker.createThumbs(getVideo(), outputs);
-        assertTrue(result.isSuccess());
-        assertEquals(4000, result.getVideoDuration());
-        // As shown, rotated
-        assertEquals(new Dimension(48, 64), result.getDimension());
-        assertEquals(270, result.getRotation());
-        assertEquals(4, result.getFrames().size());
-        BufferedImage image = ImageIO.read(grid);
-        assertNotNull(image);
-        assertEquals(result.getPreview().getWidth(), image.getWidth());
-        assertEquals("Frames=2x2", result.getPreviewComment());
+        try (VideoProcessResult result = maker.createThumbs(getVideo(), outputs)) {
+            assertTrue(result.isSuccess());
+            assertEquals(4000, result.getVideoDuration());
+            // As shown, rotated
+            assertEquals(new Dimension(48, 64), result.getDimension());
+            assertEquals(270, result.getRotation());
+            BufferedImage image = ImageIO.read(grid);
+            assertNotNull(image);
+            assertEquals(result.getPreview().getWidth(), image.getWidth());
+            assertEquals("Frames=2x2", result.getPreviewComment());
+            // The frames for subitems, as JPEG images in the size of the cells,
+            // few and small: in memory
+            checkFrames(readFrames(result), 24, 32);
+            assertNull(result.getFramesFolder());
+        }
 
-        result = maker.createThumbs(getText(), outputs);
-        assertFalse(result.isSuccess());
+        // Too big for memory: in files, deleted with their folder
+        maker.setMaxFramesInMemory(1);
+        File folder;
+        try (VideoProcessResult result = maker.createThumbs(getVideo(), outputs)) {
+            folder = result.getFramesFolder();
+            assertNotNull(folder);
+            assertEquals(4, folder.list().length);
+            checkFrames(readFrames(result), 24, 32);
+        }
+        assertFalse(folder.exists());
+
+        try (VideoProcessResult result = maker.createThumbs(getText(), outputs)) {
+            assertFalse(result.isSuccess());
+            assertEquals(0, result.getFrameCount());
+        }
+    }
+
+    private static List<BufferedImage> readFrames(VideoProcessResult result) throws IOException {
+        List<BufferedImage> frames = new ArrayList<>();
+        for (int i = 0; i < result.getFrameCount(); i++) {
+            try (InputStream in = result.openFrame(i)) {
+                frames.add(ImageIO.read(in));
+            }
+        }
+        return frames;
     }
 
     @Test
