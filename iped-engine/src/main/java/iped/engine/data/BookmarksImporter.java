@@ -286,7 +286,7 @@ public class BookmarksImporter {
             info.idToTrackIds.values().forEach(neededTrackIds::addAll);
         }
 
-        Map<String, List<IItemId>> trackIdToTargetIds = findTargetItems(neededTrackIds);
+        Map<String, List<TargetItem>> trackIdToTargetItems = findTargetItems(neededTrackIds);
 
         for (ImportedBookmark imported : result.values()) {
             for (SourceBitmap ref : pendingItems.getOrDefault(imported.name, Collections.emptyList())) {
@@ -304,9 +304,9 @@ public class BookmarksImporter {
                     }
                     boolean found = false;
                     for (String trackId : trackIds) {
-                        List<IItemId> targets = trackIdToTargetIds.get(trackId);
+                        List<TargetItem> targets = trackIdToTargetItems.get(trackId);
                         if (targets != null) {
-                            imported.targetIds.addAll(targets);
+                            addTargets(targets, ref.info.idToHash.get(sourceId), imported.targetIds);
                             found = true;
                         }
                     }
@@ -335,6 +335,21 @@ public class BookmarksImporter {
         }
 
         return new ArrayList<>(result.values());
+    }
+
+    /**
+     * Different evidences with the same name can have items with the same trackId.
+     * If more than one item is found, prefer those with the same hash of the source
+     * item. If there is none (e.g. chats decoded by another version), or if the
+     * items have no hash, all of them are added.
+     */
+    private static void addTargets(List<TargetItem> targets, String sourceHash, Set<IItemId> targetIds) {
+        boolean sameHash = targets.stream().anyMatch(t -> t.hash.equals(nonNull(sourceHash)));
+        for (TargetItem target : targets) {
+            if (!sameHash || target.hash.equals(nonNull(sourceHash))) {
+                targetIds.add(target.id);
+            }
+        }
     }
 
     /**
@@ -387,6 +402,19 @@ public class BookmarksImporter {
     }
 
     /**
+     * An item of the current case and its hash, empty if it has no hash.
+     */
+    private static class TargetItem {
+        private final IItemId id;
+        private final String hash;
+
+        private TargetItem(IItemId id, String hash) {
+            this.id = id;
+            this.hash = nonNull(hash);
+        }
+    }
+
+    /**
      * Information read from the index of one source case.
      */
     private static class SourceIndexInfo {
@@ -394,6 +422,7 @@ public class BookmarksImporter {
         private final File indexDir;
         private final RoaringBitmap existingIds = new RoaringBitmap();
         private final Map<Integer, List<String>> idToTrackIds = new HashMap<>();
+        private final Map<Integer, String> idToHash = new HashMap<>();
         private final RoaringBitmap notFoundIds = new RoaringBitmap();
         private final Map<Integer, String> paths = new HashMap<>();
 
@@ -475,6 +504,7 @@ public class BookmarksImporter {
             }
             // may be null in old cases without trackId
             SortedDocValues trackIdValues = leafReader.getSortedDocValues(IndexItem.TRACK_ID);
+            SortedDocValues hashValues = leafReader.getSortedDocValues(IndexItem.HASH);
             Bits liveDocs = leafReader.getLiveDocs();
             for (int doc = 0; doc < leafReader.maxDoc(); doc++) {
                 checkCanceled(doc);
@@ -489,6 +519,10 @@ public class BookmarksImporter {
                 String trackId = trackIdValues != null ? DocValuesUtil.getVal(trackIdValues, doc) : null;
                 if (trackId != null && !trackId.isEmpty()) {
                     info.idToTrackIds.computeIfAbsent(id.intValue(), k -> new ArrayList<>(1)).add(trackId);
+                }
+                String hash = getHash(hashValues, doc);
+                if (hash != null) {
+                    info.idToHash.put(id.intValue(), hash);
                 }
             }
         }
@@ -527,8 +561,8 @@ public class BookmarksImporter {
     /**
      * Finds the items of the current case with the given trackIds.
      */
-    private Map<String, List<IItemId>> findTargetItems(Collection<String> trackIds) throws IOException {
-        Map<String, List<IItemId>> result = new HashMap<>();
+    private Map<String, List<TargetItem>> findTargetItems(Collection<String> trackIds) throws IOException {
+        Map<String, List<TargetItem>> result = new HashMap<>();
         if (trackIds.isEmpty()) {
             return result;
         }
@@ -552,6 +586,7 @@ public class BookmarksImporter {
             }
             // use a new instance to iterate, the lookup one may be positioned
             SortedDocValues trackIdValues = leafReader.getSortedDocValues(IndexItem.TRACK_ID);
+            SortedDocValues hashValues = leafReader.getSortedDocValues(IndexItem.HASH);
             Bits liveDocs = leafReader.getLiveDocs();
             for (int doc = 0; doc < leafReader.maxDoc(); doc++) {
                 checkCanceled(doc);
@@ -566,11 +601,16 @@ public class BookmarksImporter {
                 Long id = DocValuesUtil.get(idValues, doc);
                 if (id != null) {
                     result.computeIfAbsent(trackId, k -> new ArrayList<>(1))
-                            .add(new ItemId(source.getSourceId(), id.intValue()));
+                            .add(new TargetItem(new ItemId(source.getSourceId(), id.intValue()), getHash(hashValues, doc)));
                 }
             }
         }
         return result;
+    }
+
+    private static String getHash(SortedDocValues hashValues, int doc) throws IOException {
+        String hash = hashValues != null ? DocValuesUtil.getVal(hashValues, doc) : null;
+        return hash != null ? hash.toUpperCase() : null;
     }
 
     private void checkCanceled(int doc) {
