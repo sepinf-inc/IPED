@@ -4,6 +4,7 @@ import java.io.BufferedInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 
 import org.apache.tika.detect.Detector;
 import org.apache.tika.io.TikaInputStream;
@@ -69,7 +70,9 @@ public class MP4Detector implements Detector {
         XHTMLContentHandler xhtml = new XHTMLContentHandler(new IgnoreContentHandler(), metadata);
         com.drew.metadata.Metadata mp4Metadata = new com.drew.metadata.Metadata();
         Mp4BoxHandler boxHandler = new TikaMp4BoxHandler(mp4Metadata, metadata, xhtml, context);
-        Mp4Reader.extract(tis, boxHandler);
+        try (InputStream boxes = getSkippingStream(tis)) {
+            Mp4Reader.extract(boxes != null ? boxes : tis, boxHandler);
+        }
 
         boolean hasErrors = false;
         boolean hasAudio = false;
@@ -100,6 +103,24 @@ public class MP4Detector implements Detector {
 
         // fallback to the generic mp4 container mime
         return MediaType.application("mp4");
+    }
+
+    /**
+     * @return another stream of the same file, on which metadata-extractor skips
+     *         the boxes it does not need, as the media data, by seeking: the file,
+     *         or the item that SignatureTask gives as the open container. Null if
+     *         there is none: the TikaInputStream skips by reading, so it would be
+     *         read to its end.
+     */
+    private static InputStream getSkippingStream(TikaInputStream tis) throws IOException {
+        if (tis.hasFile()) {
+            return new BufferedInputStream(Files.newInputStream(tis.getPath()), 1 << 16);
+        }
+        if (tis.getOpenContainer() instanceof SimpleInputStreamFactory) {
+            InputStream item = ((SimpleInputStreamFactory) tis.getOpenContainer()).getInputStream();
+            return new BufferedInputStream(item, 1 << 16);
+        }
+        return null;
     }
 
     private static boolean hasVideoBlock(InputStream is) throws IOException {
