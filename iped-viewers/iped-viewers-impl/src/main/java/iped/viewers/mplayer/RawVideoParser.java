@@ -66,6 +66,14 @@ abstract class RawVideoParser {
     abstract String getCodec();
 
     /**
+     * @return if the order of the frames is the time when they are shown, in units
+     *         of the time scale.
+     */
+    boolean isTimed() {
+        return false;
+    }
+
+    /**
      * @return where the next start code is, or -1.
      */
     int findCode(byte[] block, int from, int to) {
@@ -190,7 +198,11 @@ abstract class RawVideoParser {
         keys[count] = key;
         times[count] = time;
         orders[count] = order;
-        totalTime += time > 0 ? time : frameTime;
+        if (isTimed()) {
+            totalTime = Math.max(totalTime, order - orders[0] + frameTime);
+        } else {
+            totalTime += time > 0 ? time : frameTime;
+        }
         count++;
     }
 
@@ -238,7 +250,10 @@ abstract class RawVideoParser {
             if (code >= 0xB9 && code < 0xF0) {
                 return null;
             }
-            parsers = new RawVideoParser[] { new MpegVideoParser(), new HevcParser(), new H264Parser() };
+            parsers = new RawVideoParser[] { new MpegVideoParser(), new Mpeg4Parser(), new HevcParser(),
+                    new H264Parser() };
+        } else if (first == 2 && (bytes[first] & 0xFC) == 0x80) {
+            parsers = new RawVideoParser[] { new H263Parser() };
         } else {
             return null;
         }

@@ -11,6 +11,11 @@ import java.util.Arrays;
  */
 final class Mp4Index {
 
+    /**
+     * Seconds that a frame may be shown: if they are more, its time is wrong.
+     */
+    private static final int MAX_TIME = 10;
+
     private static final int LARGE_BOX = 16;
 
     private final byte[] header;
@@ -99,6 +104,11 @@ final class Mp4Index {
         for (int k = 0; k < n; k++) {
             int i = from + (int) (shown[k] % n);
             long time = frames.times[i] > 0 ? frames.times[i] : frames.frameTime;
+            if (known && frames.isTimed()) {
+                long next = k + 1 < n ? shown[k + 1] / n + first : getFirst(frames, to);
+                long after = next - (shown[k] / n + first);
+                time = after > 0 && after <= (long) MAX_TIME * frames.timeScale ? after : time;
+            }
             times[from + k] = (int) time;
             begins[k] = total;
             total += time;
@@ -108,6 +118,18 @@ final class Mp4Index {
             offsets[from + i] = (int) (begins[k] - begins[i]);
         }
         return total;
+    }
+
+    /**
+     * @return the time of the first frame shown from a key one to the next, also of
+     *         those that are not used.
+     */
+    private static long getFirst(RawVideoParser frames, int from) {
+        long first = from < frames.count ? frames.orders[from] : Long.MIN_VALUE;
+        for (int i = from + 1; i < frames.count && !frames.keys[i]; i++) {
+            first = Math.min(first, frames.orders[i]);
+        }
+        return first;
     }
 
     /**

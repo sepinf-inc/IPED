@@ -306,6 +306,55 @@ public class RawVideoParserTest {
         assertEquals(2 * 1001, parser.frameTime);
     }
 
+    @Test
+    public void testMpeg4() {
+        RawVideoWriter w = new RawVideoWriter();
+        w.mpeg4Layer(1000, 0).mpeg4Frame(0, 0, 0, 10, 300);
+        long second = w.position();
+        w.mpeg4Frame(1, 0, 900, 10, 200);
+        long third = w.position();
+        w.mpeg4Frame(2, 0, 450, 10, 100);
+        long fourth = w.position();
+        // Later by a second, and those before it by none and by one
+        w.mpeg4Frame(1, 1, 800, 10, 200);
+        long fifth = w.position();
+        w.mpeg4Frame(2, 0, 950, 10, 100);
+        long sixth = w.position();
+        w.mpeg4Frame(2, 1, 350, 10, 100);
+        long seventh = w.position();
+        w.mpeg4Layer(1000, 0).mpeg4Frame(0, 1, 250, 10, 300);
+        RawVideoParser parser = check(w.toBytes(), "mp4v", 0, second, third, fourth, fifth, sixth, seventh);
+        checkKeys(parser, 0, 6);
+        checkOrders(parser, 0, 900, 450, 1800, 950, 1350, 2250);
+        assertTrue(parser.isTimed());
+        assertEquals(352, parser.width);
+        assertEquals(288, parser.height);
+        assertEquals(1000, parser.timeScale);
+        // The last one is shown as usual
+        assertEquals(2250 + 40, parser.totalTime);
+        // Shapes that FFmpeg does not decode
+        assertNull(parse(new RawVideoWriter().mpeg4Layer(25, 2).mpeg4Frame(0, 0, 0, 5, 300).toBytes(), 100));
+    }
+
+    @Test
+    public void testH263() {
+        RawVideoWriter w = new RawVideoWriter();
+        w.h263Frame(true, 254, 300);
+        long second = w.position();
+        w.h263Frame(false, 255, 100);
+        long third = w.position();
+        // The time has 8 bits
+        w.h263Frame(false, 2, 100);
+        long fourth = w.position();
+        w.h263Frame(true, 3, 300);
+        RawVideoParser parser = check(w.toBytes(), "h263", 0, second, third, fourth);
+        checkKeys(parser, 0, 3);
+        assertEquals(176, parser.width);
+        assertEquals(144, parser.height);
+        assertEquals(30000, parser.timeScale);
+        assertArrayEquals(new int[] { 1001, 3003, 1001, 0 }, Arrays.copyOf(parser.times, 4));
+    }
+
     /**
      * Headers with a number that is too large, where others are, also in the first
      * MB, by which the kind of the stream is found: just they are lost.
@@ -394,6 +443,8 @@ public class RawVideoParserTest {
         // Just zeros, and a start code with nothing after it
         assertNull(RawVideoParser.detect(new byte[3000], 3000, true));
         assertNull(RawVideoParser.detect(new byte[] { 0, 0, 1 }, 3, true));
+        // The Chinese standard AVS, which begins as MPEG-4 does
+        assertNull(detect(0, 0, 1, 0xB0, 0x20, 0x42, 0x81, 0x68, 0, 0, 1, 0xB6, 0x10, 0, 0, 1, 1, 9, 9));
         // Bytes at random after a start code
         Random random = new Random(1);
         for (int i = 0; i < 2000; i++) {

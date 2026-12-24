@@ -14,11 +14,11 @@ import iped.io.IStreamSource;
 import iped.io.SeekableInputStream;
 
 /**
- * Gives MPlayer a raw video stream (H.264, HEVC, MPEG-1 or MPEG-2 without a
- * container, as those that video recorders export) as an MP4 file: a header
- * made here, with the place and the time of each frame, and then the bytes of
- * the stream as they are. Without it the duration and the time are not known,
- * it can't seek, and H.264 is played as fast as it can be decoded.
+ * Gives MPlayer a raw video stream (H.264, HEVC, MPEG-1, MPEG-2, MPEG-4 or H.263
+ * without a container, as those that video recorders export) as an MP4 file: a
+ * header made here, with the place and the time of each frame, and then the
+ * bytes of the stream as they are. Without it the duration and the time are not
+ * known, it can't seek, and H.264 is played as fast as it can be decoded.
  * <p>
  * All the stream must be read once to find its frames. It is done in a thread:
  * the part read until a moment can be played meanwhile.
@@ -86,7 +86,7 @@ final class RawVideoIndex {
         while (zeros < length && bytes[zeros] == 0) {
             zeros++;
         }
-        if (zeros < 2 || zeros == length || bytes[zeros] != 1) {
+        if (zeros < 2 || zeros == length || bytes[zeros] != 1 && (bytes[zeros] & 0xFC) != 0x80) {
             // Not a start code: so are most files
             return null;
         }

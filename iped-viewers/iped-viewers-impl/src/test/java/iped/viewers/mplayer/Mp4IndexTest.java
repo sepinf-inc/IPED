@@ -170,6 +170,23 @@ public class Mp4IndexTest {
     }
 
     @Test
+    public void testTimes() {
+        RawVideoWriter w = new RawVideoWriter();
+        w.mpeg4Layer(1000, 0).mpeg4Frame(0, 0, 0, 10, 300).mpeg4Frame(1, 0, 900, 10, 200).mpeg4Frame(2, 0, 400, 10, 100);
+        w.mpeg4Layer(1000, 0).mpeg4Frame(0, 1, 250, 10, 300);
+        // A time that can't be right: after a minute
+        w.mpeg4Frame(1, 60, 0, 10, 200).mpeg4Frame(1, 0, 40, 10, 200);
+        byte[] stream = w.toBytes();
+        RawVideoParser parser = parse(stream);
+        Mp4 file = check(parser, 6, stream);
+        // The third one is shown before the second one: 100 after its place
+        long first = file.times[0];
+        long[] times = Arrays.stream(file.times).map(t -> t - first).toArray();
+        assertArrayEquals(new long[] { 0, 900, 400, 1250, 1290, 1330 }, times);
+        assertEquals(1370, file.duration);
+    }
+
+    @Test
     public void testThreeFields() {
         RawVideoWriter w = new RawVideoWriter();
         w.mpegSequence(4, true, false).mpegGroup().mpegPicture(1, 0, 3, true, 400).mpegPicture(2, 1, 3, false, 100)

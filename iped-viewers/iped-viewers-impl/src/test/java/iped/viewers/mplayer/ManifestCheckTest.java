@@ -254,8 +254,9 @@ public class ManifestCheckTest {
         byte[][] streams = { RawVideoWriter.h264(3, 5),
                 new RawVideoWriter().hevcSequence().hevcPicture().hevcSlice(19, true, 0, 300).toBytes(),
                 new RawVideoWriter().mpegSequence(4, false, false).mpegGroup().mpegPicture(1, 0, 0, false, 400).toBytes(),
-                new RawVideoWriter().mpegSequence(3, true, false).mpegGroup().mpegPicture(1, 0, 3, false, 400)
-                        .toBytes() };
+                new RawVideoWriter().mpegSequence(3, true, false).mpegGroup().mpegPicture(1, 0, 3, false, 400).toBytes(),
+                new RawVideoWriter().mpeg4Layer(25, 0).mpeg4Frame(0, 0, 0, 5, 300).toBytes(),
+                new RawVideoWriter().h263Frame(true, 0, 300).toBytes() };
         for (byte[] stream : streams) {
             ManifestCheck.Start start = ManifestCheck.read(new BytesStream(stream));
             assertNull(start.refused());

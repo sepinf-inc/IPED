@@ -254,4 +254,39 @@ final class RawVideoWriter {
         code(1, bits().bits(1, 5), size / 2);
         return code(2, bits().bits(1, 5), size / 2);
     }
+
+    // MPEG-4
+
+    /**
+     * Header of the layer: 352x288.
+     */
+    RawVideoWriter mpeg4Layer(int resolution, int shape) {
+        code(0xB0, bits().bits(1, 8), 0);
+        code(0xB5, bits().bits(9, 8), 0);
+        code(0, bits(), 0);
+        return code(0x20, bits().bits(1, 9).flag(false).bits(1, 4).flag(false).bits(shape, 2).flag(true)
+                .bits(resolution, 16).flag(true).flag(false).flag(true).bits(352, 13).flag(true).bits(288, 13).flag(true), 0);
+    }
+
+    /**
+     * @param type
+     *            0 for I, 1 for P, 2 for B.
+     * @param seconds
+     *            passed since the last frame that is not B.
+     */
+    RawVideoWriter mpeg4Frame(int type, int seconds, int time, int timeBits, int size) {
+        return code(0xB6, bits().bits(type, 2).bits((1L << seconds) - 1, seconds).flag(false).flag(true)
+                .bits(time, timeBits).flag(true).flag(true), size);
+    }
+
+    // H.263
+
+    /**
+     * A frame of 176x144.
+     */
+    RawVideoWriter h263Frame(boolean key, int time, int size) {
+        raw(0, 0);
+        return write(bits().bits(0x20, 6).bits(time, 8).bits(2, 2).bits(0, 3).bits(2, 3).flag(!key).bits(0, 4).bits(8, 5),
+                false, size);
+    }
 }
