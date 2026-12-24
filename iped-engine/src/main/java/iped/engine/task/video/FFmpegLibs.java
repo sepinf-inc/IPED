@@ -167,6 +167,26 @@ final class FFmpegLibs {
         return Holder.available;
     }
 
+    /**
+     * @return if there are libraries to be loaded, without loading them all, as they
+     *         are used by other processes.
+     */
+    static boolean isInstalled() {
+        if (getLibraryFolder() != null) {
+            return true;
+        }
+        if (IS_WINDOWS) {
+            return false;
+        }
+        // The first one, which is small, where the system finds it
+        try (Arena arena = Arena.ofConfined()) {
+            SymbolLookup.libraryLookup(libraryName(0), arena);
+            return true;
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+    }
+
     private static boolean load() {
         try {
             File folder = getLibraryFolder();
