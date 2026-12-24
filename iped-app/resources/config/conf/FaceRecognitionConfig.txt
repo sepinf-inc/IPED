@@ -54,6 +54,10 @@ minSize = 48
 # ignored, as they can't be recognized and would take most of the time in images with many people.
 minFaceSize = 16
 
+# Ignore images and videos found in the hash database with any of these status values (hashDb:status),
+# separated by commas. Example: known,pedo. Leave it empty to not ignore any item.
+ignoreHashDBStatus = known
+
 # Optional: directory for InsightFace model files. Defaults to {iped.root}/models/insightface.
 #modelDir =
 

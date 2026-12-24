@@ -26,6 +26,7 @@ detSizeProp = 'detSize'
 minDetScoreProp = 'minDetScore'
 minSizeProp = 'minSize'
 minFaceSizeProp = 'minFaceSize'
+ignoreHashDBStatusProp = 'ignoreHashDBStatus'
 modelDirProp = 'modelDir'
 pythonPathProp = 'pythonPath'
 executionProviderProp = 'executionProvider'
@@ -60,6 +61,7 @@ det_size = 640
 min_det_score = 0.5
 min_size = 48
 min_face_size = 16
+ignore_status = frozenset()
 model_dir = None
 execution_provider = 'auto'
 
@@ -82,9 +84,10 @@ TOO_SMALL = 'Too small'
 NO_THUMB = 'Without thumbnail'
 VIDEO_SUBITEMS = 'Frames processed as subitems'
 ALREADY_PROCESSED = 'Already processed'
+HASHDB_STATUS = 'Status in the hash database'
 DUPLICATE = 'Duplicates (result reused)'
 FAILURES = (LOAD_ERROR, PROCESS_ERROR)
-IGNORED = (TOO_SMALL, NO_THUMB, VIDEO_SUBITEMS, ALREADY_PROCESSED)
+IGNORED = (TOO_SMALL, NO_THUMB, VIDEO_SUBITEMS, ALREADY_PROCESSED, HASHDB_STATUS)
 FACE_RANGES = ((0, 0, 'No faces'), (1, 1, '1 face'), (2, 2, '2 faces'), (3, 10, '3 to 10 faces'),
                (11, math.inf, '11 or more faces'))
 
@@ -322,6 +325,18 @@ def readResponse(proc):
         encodings.append(encoding)
     return locations, encodings
 
+
+def parseStatus(values):
+    return frozenset(str(value).strip().lower() for value in values) - {''}
+
+
+def isStatusIgnored(status):
+    """Check if the status of an item, found in the hash database, is one of those configured to be ignored."""
+    if status is None or not ignore_status:
+        return False
+    return not ignore_status.isdisjoint(parseStatus([status] if isinstance(status, str) else status))
+
+
 class FaceRecognitionTask:
 
     enabled = None
@@ -337,7 +352,7 @@ class FaceRecognitionTask:
     # Initialize shared configuration once for each processing/GUI lifecycle.
     def init(self, configuration):
         global activeInstances, maxProcesses, threadsPerProcess, bin, max_size, model_name, detection_model
-        global det_size, min_det_score, min_size, min_face_size, model_dir, execution_provider
+        global det_size, min_det_score, min_size, min_face_size, ignore_status, model_dir, execution_provider
         global processQueue, numCreatedProcs, setupError
         with initLock:
             if getattr(self, '_initialized', False):
@@ -364,6 +379,7 @@ class FaceRecognitionTask:
                 min_det_score = float(propertyValue(minDetScoreProp, 0.5))
                 min_size = int(propertyValue(minSizeProp, 48))
                 min_face_size = int(propertyValue(minFaceSizeProp, 16))
+                ignore_status = parseStatus(propertyValue(ignoreHashDBStatusProp, '').split(','))
                 execution_provider = propertyValue(executionProviderProp, 'auto')
                 if model_name not in ('auraface', 'buffalo_l', 'buffalo_s'):
                     raise ValueError('Unsupported insightFaceModel: ' + model_name)
@@ -468,6 +484,10 @@ class FaceRecognitionTask:
         face_count = item.getExtraAttribute(ExtraProperties.FACE_COUNT)
         if face_count is not None:
             updateStats(kind, ALREADY_PROCESSED)
+            return
+
+        if isStatusIgnored(item.getExtraAttribute(ExtraProperties.HASHDB_STATUS)):
+            updateStats(kind, HASHDB_STATUS)
             return
 
         if isVideo and FaceRecognitionTask.videoSubitems:

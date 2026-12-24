@@ -19,7 +19,8 @@ def task_module(monkeypatch):
     properties = types.ModuleType('iped.properties')
     properties.ExtraProperties = types.SimpleNamespace(
         FACE_COUNT='face_count', FACE_MODEL='face_model', FACE_LOCATIONS='face_locations',
-        FACE_ENCODINGS='face_encodings', IMAGE_META_PREFIX='image:')
+        FACE_ENCODINGS='face_encodings', IMAGE_META_PREFIX='image:',
+        HASHDB_STATUS='hashDb:status')
     monkeypatch.setitem(sys.modules, 'java.lang', java_lang)
     monkeypatch.setitem(sys.modules, 'iped.engine.config', config_module)
     monkeypatch.setitem(sys.modules, 'iped.properties', properties)
@@ -268,6 +269,25 @@ def test_statistics_are_logged_once_and_cleared(task_module, monkeypatch):
     task.init(configuration())
     task.finish()
     module.logger.info.assert_not_called()
+
+
+@pytest.mark.parametrize('value,status,ignored', [
+    (None, ['known'], False), ('', ['known'], False), (' , ', ['known'], False),
+    ('known', None, False), ('known', [], False), ('known', ['known'], True), ('known', 'known', True),
+    ('known', ['pedo'], False), ('known', ['known', 'pedo'], True),
+    ('known,pedo', ['pedo'], True), (' Known , PEDO ', ['known', 'pedo'], True), ('known,pedo', ['other'], False),
+])
+def test_items_are_ignored_by_hash_database_status(task_module, monkeypatch, value, status, ignored):
+    module = task_module
+    task = module.FaceRecognitionTask()
+    init_without_workers(module, task, configuration({'ignoreHashDBStatus': value}))
+    monkeypatch.setattr(module, 'createExternalProcess', Mock(return_value=Worker('ping\n0\n')))
+    item = Item()
+    item.attributes['hashDb:status'] = status
+    task.process(item)
+    assert ('face_count' not in item.attributes) == ignored
+    assert module.itemStats['Images'] == {module.HASHDB_STATUS if ignored else module.SUCCESS: 1}
+    task.finish()
 
 
 def test_failed_setup_is_checked_only_once(task_module):
