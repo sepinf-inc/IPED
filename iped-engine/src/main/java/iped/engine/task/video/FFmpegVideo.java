@@ -81,12 +81,14 @@ import static iped.engine.task.video.FFmpegHeaders.AVSEEK_FLAG_BYTE;
 import static iped.engine.task.video.FFmpegHeaders.AV_BUFFERSINK_FLAG_NO_REQUEST;
 import static iped.engine.task.video.FFmpegHeaders.AV_BUFFERSRC_FLAG_NO_CHECK_FORMAT;
 import static iped.engine.task.video.FFmpegHeaders.AV_BUFFERSRC_FLAG_PUSH;
+import static iped.engine.task.video.FFmpegHeaders.AV_CODEC_CAP_FRAME_THREADS;
 import static iped.engine.task.video.FFmpegHeaders.AV_CODEC_ID_AMV;
 import static iped.engine.task.video.FFmpegHeaders.AV_CODEC_ID_DVVIDEO;
 import static iped.engine.task.video.FFmpegHeaders.AV_CODEC_ID_FLV1;
 import static iped.engine.task.video.FFmpegHeaders.AV_CODEC_ID_H263;
 import static iped.engine.task.video.FFmpegHeaders.AV_CODEC_ID_H263P;
 import static iped.engine.task.video.FFmpegHeaders.AV_CODEC_ID_H264;
+import static iped.engine.task.video.FFmpegHeaders.AV_CODEC_ID_HEVC;
 import static iped.engine.task.video.FFmpegHeaders.AV_CODEC_ID_JPEG2000;
 import static iped.engine.task.video.FFmpegHeaders.AV_CODEC_ID_MJPEG;
 import static iped.engine.task.video.FFmpegHeaders.AV_CODEC_ID_MJPEGB;
@@ -291,6 +293,19 @@ final class FFmpegVideo implements Closeable {
      * Highest value of the colors of a black thumb.
      */
     private static final int MAX_BLACK = 24;
+
+    /**
+     * Frames decoded per thumb, on average, from which the decoding is dense, if
+     * the decoder can have frame threads and its slice threads cannot decode the
+     * frames in parallel: no frame is skipped, and the decoder has frame threads if
+     * it may have several. They decode the frames that follow a keyframe in
+     * parallel, as slice threads cannot in most streams (one slice per frame), but
+     * each seek costs as many frames as threads, decoded and dropped: for videos
+     * whose thumbs are the keyframes seeked to, slice threads are faster. Frame
+     * threads read packets ahead, so they would skip other frames: none are, for
+     * the same thumbs with any number of threads.
+     */
+    private static final double DENSE_MIN = 4;
 
     /**
      * Lowest average bit rate of a video, in bits per second, below which its time
@@ -664,6 +679,21 @@ final class FFmpegVideo implements Closeable {
     private boolean waitKey;
     private int skipped;
     private boolean skipNonRef;
+    // If the decoding of this video may be dense (see DENSE_MIN)
+    private boolean denseAllowed;
+    // Threads given for the decoder, if the decoding is dense (see DENSE_MIN) and
+    // from the next seek if decided while extracting, the frame threads for it, if
+    // the codec can have them and if the decoder open has them
+    private int decoderThreads;
+    private boolean dense;
+    private boolean densePending;
+    private int frameThreadCount;
+    private boolean frameThreadsAllowed;
+    private boolean frameThreads;
+    // If all the packets of the scan have presentation times (see
+    // PacketScan.hasPresentationTimes): needed by frame threads when frames are
+    // extracted by their times
+    private boolean presentationTimes;
     // If the next frame decoded is the first after seeking: it is the keyframe
     // decoding started at, which some decoders do not flag
     private boolean firstAfterSeek;
@@ -908,6 +938,9 @@ final class FFmpegVideo implements Closeable {
     ExtractResult extract(int numThumbs, int width, int height, int timeout, int threads, FrameSink frameSink)
             throws IOException {
         result = new ExtractResult();
+        dense = false;
+        densePending = false;
+        frameThreadCount = 0;
         if (stream == null || numThumbs <= 0 || width <= 0 || height <= 0) {
             return result;
         }
@@ -943,16 +976,21 @@ final class FFmpegVideo implements Closeable {
         begin = System.nanoTime();
         setDeadline(timeout);
         try {
+            boolean byKeys = !byPosition && keyNumbers != null && keyNumbers.length > 1
+                    && totalFrames >= (long) MIN_SLICE_FRAMES * numThumbs;
+            Keyframes keyframes = byPosition || byKeys || totalFrames > 0 ? null : getKeyframes(scan);
+            presentationTimes = scan.hasPresentationTimes();
+            denseAllowed = canFrameThreads(avcodec_find_decoder(stream.codecpar().codec_id())) && !hasWavefronts();
+            setDense(numThumbs, threads, byKeys, keyframes);
             openDecoder(threads);
             if (byPosition) {
                 extractByPosition(numThumbs, frameSink);
-            } else if (keyNumbers != null && keyNumbers.length > 1
-                    && totalFrames >= (long) MIN_SLICE_FRAMES * numThumbs) {
+            } else if (byKeys) {
                 extractByKeyframes(numThumbs, frameSink);
             } else if (totalFrames > 0) {
                 extractByNumber(numThumbs, 0, frameSink);
             } else {
-                extractFrames(numThumbs, getKeyframes(scan), scan, frameSink);
+                extractFrames(numThumbs, keyframes, scan, frameSink);
             }
             if (result.frames == 0 && !result.timeout && !FFmpegLibs.mustStop(deadline)) {
                 extractLastTry(numThumbs, frameSink, threads);
@@ -1374,12 +1412,20 @@ final class FFmpegVideo implements Closeable {
         lowres = lastTry ? 0 : getLowres(codec, parameters);
         decoder.lowres(lowres);
         result.lowres = lowres;
-        skipNonRef = NONREF_CODECS.contains(parameters.codec_id());
+        skipNonRef = !dense && NONREF_CODECS.contains(parameters.codec_id());
+        decoderThreads = threads;
+        // Frame threads delay the first frame after seeking until as many are
+        // decoded: only in dense decoding (see DENSE_MIN), else slice threads
+        frameThreadsAllowed = canFrameThreads(codec);
+        frameThreads = dense && frameThreadsAllowed && frameThreadCount > 1;
         AVDictionary options = new AVDictionary();
-        av_dict_set(options, "threads", threads > 0 ? String.valueOf(threads) : "auto", 0);
-        // Not frame threads: they delay the first frame after seeking until as
-        // many are decoded
-        av_dict_set(options, "thread_type", "slice", 0);
+        if (frameThreads) {
+            av_dict_set(options, "threads", String.valueOf(frameThreadCount), 0);
+            av_dict_set(options, "thread_type", "frame", 0);
+        } else {
+            av_dict_set(options, "threads", threads > 0 ? String.valueOf(threads) : "auto", 0);
+            av_dict_set(options, "thread_type", "slice", 0);
+        }
         if (lastTry) {
             // Also the frames decoded without a keyframe before, or with errors, as
             // older decoders gave: better than no thumbs for a broken video
@@ -1401,6 +1447,149 @@ final class FFmpegVideo implements Closeable {
         if (packet == null || frame == null || candidate == null || filtered == null) {
             throw new IOException("Out of memory");
         }
+    }
+
+    /**
+     * Decides, before the decoder is opened, if the decoding is dense (see
+     * DENSE_MIN): if many frames are expected to be decoded per thumb, as known
+     * from the keyframes or because all are decoded. When the keyframes are not
+     * known, this is decided while extracting.
+     *
+     * @param byKeys
+     *            if the frames are extracted by the numbers of the keyframes.
+     */
+    private void setDense(int numThumbs, int threads, boolean byKeys, Keyframes keyframes) {
+        double perThumb = Double.NaN;
+        boolean seeks = true;
+        if (byPosition || !denseAllowed) {
+            return;
+        }
+        if (byKeys) {
+            // As extractByKeyframes: a keyframe in the slice, else the frames from
+            // the keyframe before its center
+            double sum = 0;
+            for (int i = 0; i < numThumbs; i++) {
+                double from = (i == 0 ? 0.25 : i) * totalFrames / numThumbs;
+                double center = (i + 0.5) * totalFrames / numThumbs;
+                double to = (i + 1.0) * totalFrames / numThumbs;
+                int before = keyBefore(center);
+                int after = before >= 0 && keyNumbers[before] >= center ? before : before + 1;
+                boolean inSlice = (before >= 0 && keyNumbers[before] >= from)
+                        || (after < keyNumbers.length && keyNumbers[after] < to);
+                sum += inSlice || before < 0 ? 1 : center - keyNumbers[before] + 1;
+            }
+            perThumb = sum / numThumbs;
+        } else if (totalFrames > 0) {
+            // All the frames are decoded from the start, unless they are too big to
+            // be kept: then they are taken by the numbers of the packets, which frame
+            // threads would give later
+            if (4L * numThumbs * outWidth * outHeight * 3 > MAX_KEPT_BYTES) {
+                return;
+            }
+            perThumb = (double) totalFrames / numThumbs;
+            seeks = false;
+        } else if (!presentationTimes) {
+            // By their times: frame threads would give frames without presentation
+            // times the decoding times of later packets
+            return;
+        } else if (noIndex) {
+            // All the frames are decoded from the start
+            perThumb = result.duration * (info.fps > 0 ? info.fps : 25) / numThumbs;
+            seeks = false;
+        } else if (keyframes != null) {
+            // As extractFrames, in slices of equal length
+            double fps = info.fps > 0 ? info.fps : 25;
+            double sum = 0;
+            for (int i = 0; i < numThumbs; i++) {
+                double from = result.start + (i == 0 ? 0.25 : i) * result.duration / numThumbs;
+                double center = result.start + (i + 0.5) * result.duration / numThumbs;
+                double to = result.start + (i + 1.0) * result.duration / numThumbs;
+                double before = keyframes.before(center);
+                boolean inSlice = before >= from - EPSILON || keyframes.after(center) < to - EPSILON;
+                sum += inSlice || Double.isNaN(before) ? 1 : (center - before) * fps + 1;
+            }
+            perThumb = sum / numThumbs;
+        }
+        if (perThumb >= DENSE_MIN) {
+            dense = true;
+            frameThreadCount = frameThreadsFor(perThumb, seeks, threads);
+            result.range += "+dense";
+        }
+    }
+
+    /**
+     * @param perThumb
+     *            frames decoded per thumb, on average.
+     * @param seeks
+     *            if the decoder seeks for each thumb. Each seek drops as many
+     *            frames as threads: then they are at most about half the frames
+     *            decoded per thumb.
+     * @param threads
+     *            given for the decoder, 0 or less for as many as the processors.
+     * @return the frame threads for a dense decoding, frame threads if more than
+     *         one.
+     */
+    private static int frameThreadsFor(double perThumb, boolean seeks, int threads) {
+        int available = Math.min(16, threads > 0 ? threads : Runtime.getRuntime().availableProcessors());
+        return seeks ? Math.min(available, 1 + (int) (perThumb / 2)) : available;
+    }
+
+    /**
+     * @return if the decoder can have frame threads: without them, the decoding is
+     *         not dense (see DENSE_MIN), as not skipping frames would just be
+     *         slower.
+     */
+    private boolean canFrameThreads(AVCodec codec) {
+        return !lastTry && codec != null && (codec.capabilities() & AV_CODEC_CAP_FRAME_THREADS) != 0;
+    }
+
+    /**
+     * @return if the video is HEVC with wavefronts (see HevcParameterSets): then
+     *         slice threads decode each frame in parallel, without the cost of
+     *         frame threads at each seek, and the decoding is not dense.
+     */
+    private boolean hasWavefronts() {
+        AVCodecParameters parameters = stream.codecpar();
+        int size = parameters.extradata_size();
+        if (parameters.codec_id() != AV_CODEC_ID_HEVC || parameters.extradata() == null || size <= 0) {
+            return false;
+        }
+        byte[] extradata = bytes(parameters.extradata(), size);
+        return Boolean.TRUE.equals(HevcParameterSets.hasWavefronts(extradata));
+    }
+
+    /**
+     * Applies a dense decoding decided while extracting: no frame skipped, and a
+     * new decoder if it has frame threads, as the threads of a decoder cannot
+     * change once it is open. Called before seeking or rewinding, which reset the
+     * decoder anyway.
+     */
+    private void applyDense() throws IOException {
+        densePending = false;
+        if (!dense) {
+            return;
+        }
+        skipNonRef = false;
+        if (frameThreadsAllowed && frameThreadCount > 1 && !frameThreads) {
+            avcodec_free_context(decoder);
+            openDecoder(decoderThreads);
+        }
+    }
+
+    /**
+     * Before decoding all the frames from the start, in the slices left: dense if
+     * they are many per thumb.
+     */
+    private void prepareSequential(int numThumbs) throws IOException {
+        if (!dense && denseAllowed && presentationTimes) {
+            double perThumb = result.duration * (info.fps > 0 ? info.fps : 25) / numThumbs;
+            if (perThumb >= DENSE_MIN) {
+                dense = true;
+                frameThreadCount = frameThreadsFor(perThumb, false, decoderThreads);
+                result.range += "+dense";
+            }
+        }
+        applyDense();
     }
 
     /**
@@ -1481,7 +1670,9 @@ final class FFmpegVideo implements Closeable {
                 from = timeline.getTime(0.25 / numThumbs);
             }
 
-            boolean canContinue = positioned && !endOfDecoder && lastTime < center - EPSILON;
+            // A dense decoding decided while extracting starts with a seek, whatever
+            // the threads: the same thumbs with any number of them
+            boolean canContinue = !densePending && positioned && !endOfDecoder && lastTime < center - EPSILON;
             double seekTo = Double.NaN;
             if (sequential) {
                 if (!positioned) {
@@ -1525,10 +1716,14 @@ final class FFmpegVideo implements Closeable {
                         "FFmpeg slice %d of %s: %.3f-%.3f, center %.3f, last %.3f, %s", i, name, from, to, center,
                         lastTime, Double.isNaN(seekTo) ? "goes on" : String.format("seeks to %.3f", seekTo)));
             }
+            if (!Double.isNaN(seekTo) && densePending) {
+                applyDense();
+            }
             if (!Double.isNaN(seekTo) && !seek(seekTo)) {
                 // Where reading goes on is not known: seeking without an index
                 // reads packets, also when it fails. Again from the start,
                 // decoding all.
+                prepareSequential(numThumbs);
                 if (!rewind()) {
                     return;
                 }
@@ -1548,6 +1743,7 @@ final class FFmpegVideo implements Closeable {
             }
             if (badSeek && !sequential) {
                 // Again from the start, decoding all
+                prepareSequential(numThumbs);
                 if (!rewind()) {
                     return;
                 }
@@ -1557,6 +1753,7 @@ final class FFmpegVideo implements Closeable {
             } else if (thumb == null && !sequential && result.seeks > seeks && result.decoded == decoded && endOfDecoder
                     && !result.timeout) {
                 // Nothing at all after seeking: again from the start, decoding all
+                prepareSequential(numThumbs);
                 if (!rewind()) {
                     return;
                 }
@@ -1572,6 +1769,17 @@ final class FFmpegVideo implements Closeable {
             if (endOfFile && endOfDecoder) {
                 // Nothing is shown after the last frame
                 return;
+            }
+            if (keyframes == null && !dense && denseAllowed && presentationTimes && !sequential && numThumbs - i > 2) {
+                // How many frames a thumb takes, known only now when the keyframes
+                // are not: dense from the next slice, if many
+                double perThumb = (double) result.decoded / (i + 1);
+                if (perThumb >= DENSE_MIN) {
+                    dense = true;
+                    densePending = true;
+                    frameThreadCount = frameThreadsFor(perThumb, true, decoderThreads);
+                    result.range += "+dense";
+                }
             }
         }
     }
@@ -1707,7 +1915,13 @@ final class FFmpegVideo implements Closeable {
             return;
         }
         if (4L * numThumbs * outWidth * outHeight * 3 > MAX_KEPT_BYTES) {
-            // Too many or too big to be kept
+            // Too many or too big to be kept. By the numbers of the packets, which
+            // frame threads would give later.
+            if (frameThreads) {
+                frameThreadCount = 0;
+                avcodec_free_context(decoder);
+                openDecoder(decoderThreads);
+            }
             extractByPacketNumber(numThumbs, firstSlice, frameSink);
             return;
         }

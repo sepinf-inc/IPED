@@ -39,6 +39,8 @@ class PacketScan {
     // Packets that are shown, i.e. not discarded
     private long shownPackets;
     private long timedPackets;
+    // Of them, the packets with a presentation timestamp
+    private long ptsPackets;
     private boolean firstHasTime;
     private double start = Double.POSITIVE_INFINITY;
     private int startPackets;
@@ -151,6 +153,9 @@ class PacketScan {
         if (startPackets++ < (tailOnly ? 1 : END_PACKETS)) {
             start = Math.min(start, time);
         }
+        if (pts != AV_NOPTS_VALUE) {
+            ptsPackets++;
+        }
         lastEnds[(int) (timedPackets++ % END_PACKETS)] = time + length;
         if (times != null) {
             if (numTimes == times.length) {
@@ -258,6 +263,15 @@ class PacketScan {
      */
     long getTimedPackets() {
         return timedPackets;
+    }
+
+    /**
+     * @return true if all the packets read that are shown have a presentation
+     *         timestamp: the frames have theirs then, also from decoders with frame
+     *         threads, which give a frame the decoding time of a later packet.
+     */
+    boolean hasPresentationTimes() {
+        return timedPackets > 0 && ptsPackets == timedPackets;
     }
 
     /**

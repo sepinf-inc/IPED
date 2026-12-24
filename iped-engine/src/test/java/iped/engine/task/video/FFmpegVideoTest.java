@@ -136,7 +136,12 @@ public class FFmpegVideoTest {
 
     private static FFmpegVideo.ExtractResult extract(FFmpegVideo video, int numThumbs, int width, int height,
             int timeout, List<BufferedImage> frames) throws IOException {
-        return video.extract(numThumbs, width, height, timeout, 1, (w, h, rows) -> {
+        return extract(video, numThumbs, width, height, timeout, 1, frames);
+    }
+
+    private static FFmpegVideo.ExtractResult extract(FFmpegVideo video, int numThumbs, int width, int height,
+            int timeout, int threads, List<BufferedImage> frames) throws IOException {
+        return video.extract(numThumbs, width, height, timeout, threads, (w, h, rows) -> {
             BufferedImage image = new BufferedImage(w, h, BufferedImage.TYPE_3BYTE_BGR);
             byte[] pixels = ((DataBufferByte) image.getRaster().getDataBuffer()).getData();
             for (int y = 0; y < h; y++) {
@@ -305,6 +310,71 @@ public class FFmpegVideoTest {
             FFmpegVideo.ExtractResult result = extract(video, 2, 32, 24, 45000, frames);
             assertNull(result.error);
             checkFrames(frames, 32, 24, new int[][] { { 0, 255, 0 }, { 255, 255, 255 } });
+        }
+    }
+
+    /**
+     * H.264, 64x48, 10 frames per second, 8 seconds, red, lime, blue and white for
+     * 2 seconds each, with a single keyframe: the frames at the centers of the
+     * slices are decoded from it, many per thumb, so the decoding is dense, with
+     * frame threads when the decoder may have several. The same frames with one
+     * thread and with several.
+     */
+    @Test
+    public void testExtractDense() throws IOException {
+        List<List<BufferedImage>> runs = new ArrayList<>();
+        for (int threads : new int[] { 1, 4 }) {
+            try (FFmpegVideo video = FFmpegVideo.open(getResource("colors_onekey.mp4"), 15000)) {
+                assertNotNull(video);
+                List<BufferedImage> frames = new ArrayList<>();
+                FFmpegVideo.ExtractResult result = extract(video, 4, 32, 24, 45000, threads, frames);
+                assertNull(result.error);
+                assertTrue(result.range, result.range.contains("+dense"));
+                checkFrames(frames, 32, 24, COLORS);
+                runs.add(frames);
+            }
+        }
+        for (int i = 0; i < runs.get(0).size(); i++) {
+            byte[] one = ((DataBufferByte) runs.get(0).get(i).getRaster().getDataBuffer()).getData();
+            byte[] several = ((DataBufferByte) runs.get(1).get(i).getRaster().getDataBuffer()).getData();
+            assertArrayEquals("frame " + i, one, several);
+        }
+    }
+
+    /**
+     * MPEG-2 video, 64x48, 25 frames per second, else as colors_onekey.mp4: its
+     * decoder cannot have frame threads, so the decoding is not dense.
+     */
+    @Test
+    public void testExtractNotDense() throws IOException {
+        try (FFmpegVideo video = FFmpegVideo.open(getResource("colors_onekey_mpeg2.mp4"), 15000)) {
+            assertNotNull(video);
+            List<BufferedImage> frames = new ArrayList<>();
+            FFmpegVideo.ExtractResult result = extract(video, 4, 32, 24, 45000, 4, frames);
+            assertNull(result.error);
+            assertFalse(result.range, result.range.contains("+dense"));
+            checkFrames(frames, 32, 24, COLORS);
+        }
+    }
+
+    /**
+     * HEVC, else as colors_onekey.mp4, in Matroska (parameter sets in a
+     * configuration record) and raw (after start codes): the slice threads decode
+     * the frames of the videos with wavefronts in parallel, so their decoding is
+     * not dense, unlike that of the others.
+     */
+    @Test
+    public void testExtractHevcWavefronts() throws IOException {
+        for (String name : new String[] { "colors_onekey_hevc.mkv", "colors_onekey_hevc_wpp.mkv",
+                "colors_onekey_hevc.hevc", "colors_onekey_hevc_wpp.hevc" }) {
+            try (FFmpegVideo video = FFmpegVideo.open(getResource(name), 15000)) {
+                assertNotNull(name, video);
+                List<BufferedImage> frames = new ArrayList<>();
+                FFmpegVideo.ExtractResult result = extract(video, 4, 32, 24, 45000, 4, frames);
+                assertNull(name, result.error);
+                assertEquals(name + ": " + result.range, !name.contains("_wpp"), result.range.contains("+dense"));
+                checkFrames(frames, 32, 24, COLORS);
+            }
         }
     }
 
