@@ -249,22 +249,25 @@ public class MPlayerClientTest {
     }
 
     /**
-     * The demuxer of FFmpeg first, then those of MPlayer, then the error.
+     * Just the demuxers of FFmpeg, which may not open anything else: the
+     * demuxers of MPlayer are not tried, as the one of QuickTime plays what
+     * reference movies name.
      */
     @Test
     public void testLoadFailed() throws Exception {
-        player.open(SOURCE, "a.mp4", 0, true, null);
-        FakeMPlayer first = process(0);
-        assertTrue(first.args.contains("lavf"));
-        first.tell("[mov,mp4,m4a,3gp,3g2,mj2 @ 00007ff6]moov atom not found",
-                "Failed to get value of property 'filename'.", "ANS_ERROR=PROPERTY_UNAVAILABLE");
-        FakeMPlayer second = process(1);
-        assertTrue(first.killed);
-        assertFalse(second.args.contains("lavf"));
-        second.tell("LAVF_header: av_open_input_stream() failed", "ANS_ERROR=PROPERTY_UNAVAILABLE");
+        player.open(SOURCE, "a.mov", 0, true, null);
+        FakeMPlayer mplayer = process(0);
+        int demuxer = mplayer.args.indexOf("-demuxer");
+        assertEquals("lavf", mplayer.args.get(demuxer + 1));
+        assertEquals("o=protocol_whitelist=none", mplayer.args.get(mplayer.args.indexOf("-lavfdopts") + 1));
+        mplayer.tell("[mov,mp4,m4a,3gp,3g2,mj2 @ 00007ff6]moov atom not found",
+                "LAVF: no audio or video headers found - broken file?", "Failed to get value of property 'filename'.",
+                "ANS_ERROR=PROPERTY_UNAVAILABLE");
         waitFor(() -> events.failed != null);
-        assertEquals("LAVF_header: av_open_input_stream() failed", events.failed);
-        assertEquals(2, processes());
+        assertTrue(mplayer.killed);
+        assertEquals("[mov,mp4,m4a,3gp,3g2,mj2] moov atom not found", events.failed);
+        Thread.sleep(300);
+        assertEquals(1, processes());
     }
 
     @Test

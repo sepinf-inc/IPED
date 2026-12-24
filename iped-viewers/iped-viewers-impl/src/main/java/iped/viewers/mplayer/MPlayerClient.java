@@ -29,11 +29,16 @@ import iped.viewers.api.MediaPlayer;
  * <p>
  * Everything is done in a thread of its own. Each time MPlayer is started for a
  * file is a run: it is started again, at the same time, to change what can't be
- * changed while it plays (rotation, blur), when its window is replaced, and
- * when it fails to open a file with the demuxer of FFmpeg, then with the ones
- * of MPlayer. The address of the file is given to MPlayer through its input
- * (it waits for it in idle mode), not to be seen by other users in its command
- * line.
+ * changed while it plays (rotation, blur), and when its window is replaced.
+ * The address of the file is given to MPlayer through its input (it waits for
+ * it in idle mode), not to be seen by other users in its command line.
+ * <p>
+ * MPlayer must open nothing but that address: just the demuxers of FFmpeg are
+ * used, and they may not open other files or addresses. The demuxer of MPlayer
+ * for QuickTime plays the addresses and paths named in "reference movies"
+ * (servers, shared folders, files of this computer, in place of the item), and
+ * the demuxers of FFmpeg for HLS, DASH and SDP open the addresses named in the
+ * file.
  */
 public class MPlayerClient implements MediaPlayer {
 
@@ -96,6 +101,13 @@ public class MPlayerClient implements MediaPlayer {
     private static final int MAX_GAIN = 200;
 
     private static final int THREADS = Math.max(1, Math.min(16, Runtime.getRuntime().availableProcessors()));
+
+    /**
+     * The demuxers of FFmpeg (which also tell the right duration of MPEG-TS and
+     * MPEG-PS files and seek in them), without the protocols they could use to
+     * open other files and addresses.
+     */
+    static final List<String> DEMUXER_ARGS = List.of("-demuxer", "lavf", "-lavfdopts", "o=protocol_whitelist=none");
 
     /**
      * What the player needs of an MPlayer process.
@@ -218,7 +230,6 @@ public class MPlayerClient implements MediaPlayer {
         double time;
         // When it was last asked to play or pause, in milliseconds
         long stateChangedAt;
-        boolean lavf = true;
         int restarts;
         Run run;
 
@@ -681,10 +692,7 @@ public class MPlayerClient implements MediaPlayer {
         // Silent until paused, if it must be
         args.add("-volume");
         args.add(format(s.state == State.PLAYING ? getVolumeValue() : 0));
-        if (s.lavf) {
-            args.add("-demuxer");
-            args.add("lavf");
-        }
+        args.addAll(DEMUXER_ARGS);
         if (speed != 1) {
             args.add("-speed");
             args.add(format(speed));
@@ -1067,13 +1075,7 @@ public class MPlayerClient implements MediaPlayer {
         run.process.kill();
         s.run = null;
         String readError = getReadError(s);
-        if (readError == null && s.lavf) {
-            // Tries the demuxers of MPlayer
-            s.lavf = false;
-            startRun(s, run.start);
-        } else {
-            tellFailed(s, readError != null ? readError : getMessage(run.errors));
-        }
+        tellFailed(s, readError != null ? readError : getMessage(run.errors));
     }
 
     /**
@@ -1137,12 +1139,7 @@ public class MPlayerClient implements MediaPlayer {
         if (!run.playing) {
             // Ended before playing: an error of MPlayer
             String readError = getReadError(s);
-            if (readError == null && s.lavf) {
-                s.lavf = false;
-                startRun(s, run.start);
-            } else {
-                tellFailed(s, readError != null ? readError : getMessage(run.errors));
-            }
+            tellFailed(s, readError != null ? readError : getMessage(run.errors));
             return;
         }
         if ("EOF".equals(run.exit) || (run.exit == null && exitCode == 0)) {
