@@ -31,6 +31,7 @@ import iped.app.ui.viewers.AttachmentSearcherImpl;
 import iped.app.ui.viewers.HexSearcherImpl;
 import iped.app.ui.viewers.RtlHelpViewer;
 import iped.app.ui.viewers.TextViewer;
+import iped.data.IItem;
 import iped.engine.config.AgeEstimationConfig;
 import iped.engine.config.AIFiltersConfig;
 import iped.engine.config.ConfigurationManager;
@@ -65,6 +66,7 @@ import iped.viewers.VideoViewer;
 import iped.viewers.api.AbstractViewer;
 import iped.viewers.api.MessageNavigator;
 import iped.viewers.components.HitsTable;
+import iped.viewers.components.MediaPlayerWindow;
 import iped.viewers.util.LibreOfficeFinder;
 
 /**
@@ -79,6 +81,8 @@ public class ViewerController {
     private final MetadataViewer metadataViewer;
     private final HtmlLinkViewer linkViewer;
     private final MultiViewer viewersRepository;
+    // Null if audio and video can't be played
+    private final MediaPlayerWindow playerWindow;
     private final Map<AbstractViewer, DefaultSingleCDockable> dockPerViewer = new HashMap<>();
     private final Set<AbstractViewer> updatedViewers = new HashSet<>();
     private LibreOfficeViewer officeViewer;
@@ -89,6 +93,8 @@ public class ViewerController {
     private Set<String> highlightTerms;
     private boolean init;
     private boolean isFixed;
+    private boolean grayFilter;
+    private boolean blurFilter;
     private final Object lock = new Object();
 
     public ViewerController() {
@@ -131,7 +137,8 @@ public class ViewerController {
         if (UiUtil.isRightToLeft()) {
             viewersRepository.addViewer(new RtlHelpViewer());
         }
-        viewersRepository.addViewer(new EmailViewer(new AttachmentSearcherImpl()));
+        EmailViewer emailViewer = new EmailViewer(new AttachmentSearcherImpl());
+        viewersRepository.addViewer(emailViewer);
         viewersRepository.addViewer(new MsgViewer());
         linkViewer = new HtmlLinkViewer(new AttachmentSearcherImpl(), new MessageSelectorImpl());
         viewersRepository.addViewer(linkViewer);
@@ -142,7 +149,11 @@ public class ViewerController {
             viewersRepository.addViewer(new VideoViewer(PlayerClient::new, ExternalFileOpen::open));
             viewersRepository
                     .addViewer(new AudioViewer(new AttachmentSearcherImpl(), PlayerClient::new, ExternalFileOpen::open));
+            playerWindow = new MediaPlayerWindow(owner, PlayerClient::new, ExternalFileOpen::open);
+            linkViewer.setMediaOpener(playerWindow::play);
+            emailViewer.setMediaOpener(playerWindow::play);
         } else {
+            playerWindow = null;
             viewersRepository.addViewer(new AudioViewer(new AttachmentSearcherImpl()));
         }
         viewersRepository.addViewer(new ReferencedFileViewer(viewersRepository, new AttachmentSearcherImpl(), () -> {
@@ -212,6 +223,51 @@ public class ViewerController {
 
     public MultiViewer getMultiViewer() {
         return viewersRepository;
+    }
+
+    /**
+     * @return if audio and video can be played.
+     */
+    public boolean hasMediaPlayer() {
+        return playerWindow != null;
+    }
+
+    /**
+     * Plays an item in the window of the media player, whatever its type is.
+     */
+    public void playInWindow(IItem item) {
+        playerWindow.tryToPlay(item);
+    }
+
+    /**
+     * Plays the audio or video being shown, or the one in the window of the media
+     * player, or pauses it.
+     */
+    public void togglePlay() {
+        if (playerWindow != null && (playerWindow.isFocused() || !viewersRepository.togglePlay())) {
+            playerWindow.togglePlay();
+        }
+    }
+
+    /**
+     * Applies a filter to all the images and videos shown.
+     */
+    public void setGrayFilter(boolean enableGray) {
+        viewersRepository.setGrayFilter(enableGray);
+        grayFilter = enableGray;
+        updatePlayerWindow();
+    }
+
+    public void setBlurFilter(boolean enableBlur) {
+        viewersRepository.setBlurFilter(enableBlur);
+        blurFilter = enableBlur;
+        updatePlayerWindow();
+    }
+
+    private void updatePlayerWindow() {
+        if (playerWindow != null) {
+            playerWindow.setFilters(grayFilter, blurFilter);
+        }
     }
 
     public HtmlLinkViewer getHtmlLinkViewer() {
@@ -316,6 +372,9 @@ public class ViewerController {
         while (!viewers.isEmpty()) {
             AbstractViewer viewer = viewers.remove(viewers.size() - 1);
             viewer.dispose();
+        }
+        if (playerWindow != null) {
+            playerWindow.dispose();
         }
     }
 
