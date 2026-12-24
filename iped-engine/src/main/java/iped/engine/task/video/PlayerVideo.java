@@ -439,8 +439,8 @@ final class PlayerVideo {
             time = Double.isNaN(lastTime) ? engine.getSeekTime(serial) : lastTime + lastSeconds;
         }
         double seconds = frame.duration() > 0 ? frame.duration() * timeBase : frameSeconds;
-        if (seconds > MAX_SECONDS) {
-            // Not reliable
+        if (seconds > MAX_SECONDS || seconds * 8 < frameSeconds) {
+            // Not reliable, e.g. 1 unit of the time base of a raw stream
             seconds = frameSeconds;
         }
         lastTime = time;
