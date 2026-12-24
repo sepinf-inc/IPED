@@ -181,6 +181,82 @@ public class RegexTaskTest {
     }
 
     @Test
+    public void testCpfAtInputBoundaries() throws Exception {
+        RegexTask task = createTaskFromShippedConfig("BR_CPF");
+        String cpf = "900.000.011-47";
+        for (String text : List.of(cpf, cpf + " confirmado", "CPF: " + cpf, " " + cpf + " ")) {
+            assertEquals(text, Map.of(cpf, List.of((long) text.indexOf(cpf))), getHits(process(task, text), "BR_CPF"));
+        }
+        assertTrue(getHits(process(task, "a" + cpf + " "), "BR_CPF").isEmpty());
+        assertTrue(getHits(process(task, " " + cpf + "0"), "BR_CPF").isEmpty());
+    }
+
+    @Test
+    public void testCpfAsItemName() throws Exception {
+        RegexTask task = createTaskFromShippedConfig("BR_CPF");
+        String cpf = "900.000.011-47";
+        assertEquals(Map.of(cpf, List.of(0L)), getHits(process(task, cpf, ""), "BR_CPF"));
+    }
+
+    @Test
+    public void testIsolatedIdentifiers() throws Exception {
+        RegexTask task = createTaskFromShippedConfig("IP_V4", "CREDIT_CARD", "BR_CNPJ");
+        assertIsolatedHit(task, "IP_V4", "10.0.0.1");
+        assertIsolatedHit(task, "CREDIT_CARD", "4111 1111 1111 1111");
+        assertIsolatedHit(task, "BR_CNPJ", "11.222.333/0001-81");
+    }
+
+    private void assertIsolatedHit(RegexTask task, String name, String value) throws Exception {
+        assertEquals(Map.of(value, List.of(0L)), getHits(process(task, value), name));
+    }
+
+    @Test
+    public void testCpfAcrossReadBoundary() throws Exception {
+        RegexTask task = createTaskFromShippedConfig("BR_CPF");
+        String cpf = "900.000.011-47";
+        int size = 1 << 20;
+        String text = "|".repeat(size - 7) + cpf + " " + cpf + " ";
+        assertEquals(Map.of(cpf, List.of(size - 7L, size + 8L)), getHits(process(task, text), "BR_CPF"));
+        // A block boundary is not a word boundary.
+        assertTrue(getHits(process(task, "|".repeat(size - cpf.length()) + cpf + "0 "), "BR_CPF").isEmpty());
+        assertTrue(getHits(process(task, "|".repeat(size - 1) + "0" + cpf + " "), "BR_CPF").isEmpty());
+    }
+
+    @Test
+    public void testOnlyWordBoundariesCanMatchMissingCharacters() throws Exception {
+        RegexTask task = createTask("WORD = \\babc\\b\nRAW = abc\nPREFIX, false, 1, 0 = .abc\nSUFFIX, false, 0, 1 = abc.");
+        Item item = process(task, "abc");
+        assertEquals(Map.of("abc", List.of(0L)), getHits(item, "RAW"));
+        assertTrue(getHits(item, "PREFIX").isEmpty());
+        assertTrue(getHits(item, "SUFFIX").isEmpty());
+        assertEquals(Map.of("abc", List.of(0L)), getHits(item, "WORD"));
+    }
+
+    @Test
+    public void testCompleteEmailBeforePlateOrCpfCanConsumeItsLocalPart() throws Exception {
+        RegexTask task = createTaskFromShippedConfig("EMAIL", "BR_CAR_PLATE", "BR_CPF");
+        for (String email : List.of("abc1234.silva@example.com", "abc1234@example.com", "00000000000@example.com",
+                "90000000680@example.com")) {
+            Item item = process(task, "Contato: " + email + " ");
+            assertEquals(Map.of(email, List.of(9L)), getHits(item, "EMAIL"));
+            assertTrue(getHits(item, "BR_CAR_PLATE").isEmpty());
+            assertTrue(getHits(item, "BR_CPF").isEmpty());
+            assertEquals(Map.of(email, List.of(0L)), getHits(process(task, email), "EMAIL"));
+        }
+        assertEquals(Map.of("abc1234", List.of(1L)), getHits(process(task, " abc1234 "), "BR_CAR_PLATE"));
+    }
+
+    @Test
+    public void testCompetingEmailAcrossReadBoundary() throws Exception {
+        RegexTask task = createTaskFromShippedConfig("EMAIL", "BR_CAR_PLATE");
+        String email = "abc1234.silva@example.com";
+        int offset = (1 << 20) - 11;
+        Item item = process(task, "|".repeat(offset) + email + " ");
+        assertEquals(Map.of(email, List.of((long) offset)), getHits(item, "EMAIL"));
+        assertTrue(getHits(item, "BR_CAR_PLATE").isEmpty());
+    }
+
+    @Test
     public void testExplicitPrefixAndSuffix() throws Exception {
         RegexTask task = createTask("TEST, false, 1, 2 = [ ][0-9],[ ]");
         // The space is in the suffix of an item and is the prefix of the next one
