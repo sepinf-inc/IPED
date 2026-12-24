@@ -59,6 +59,9 @@ public class RegexTask extends AbstractTask {
 
     private static final int MAX_RESULTS = 50000; // OOME protection for files with tons of hits
 
+    /** Separators of lists that may also be part of URLs */
+    private static final String LIST_SEPARATORS = ",;|";
+
     private static Logger logger = LoggerFactory.getLogger(RegexTask.class);
 
     /**
@@ -437,9 +440,13 @@ public class RegexTask extends AbstractTask {
         return !Character.isLetterOrDigit(match.charAt(last)) && regex.pattern.run(match.substring(0, last)) ? 1 : 0;
     }
 
-    private static int findFieldSeparator(char[] text, int start, int end) {
+    /**
+     * Returns the index of the first of the given separators, or -1 if there is
+     * none.
+     */
+    private static int findSeparator(char[] text, int start, int end, String separators) {
         for (int i = start; i < end; i++) {
-            if (text[i] == ',' || text[i] == ';') {
+            if (separators.indexOf(text[i]) != -1) {
                 return i;
             }
         }
@@ -493,8 +500,21 @@ public class RegexTask extends AbstractTask {
 
             int start = 0;
             int prevEnd = 0;
+            int listEnd = 0;
+            int fieldEnd = 0;
+            String listSeparator = null;
             while (start < off) {
-                int end = findMatchEnd(regexFull.pattern, cbuf, start, off);
+                int limit = off;
+                if (start < listEnd) {
+                    // Inside a longer match, search each field separately. Otherwise each URL of a
+                    // list could include all the next ones, taking quadratic time and memory.
+                    if (start >= fieldEnd - 1) {
+                        int separator = findSeparator(cbuf, start + 1, listEnd, listSeparator);
+                        fieldEnd = separator == -1 ? off : separator + 1;
+                    }
+                    limit = fieldEnd;
+                }
+                int end = findMatchEnd(regexFull.pattern, cbuf, start, limit);
                 // Also skip matches inside the characters shared with the previous one
                 if (end == -1 || (start < prevEnd && end <= prevEnd)) {
                     start++;
@@ -506,12 +526,12 @@ public class RegexTask extends AbstractTask {
                     // after the separator is better if it is longer, e.g. an email and not only its
                     // first characters, if this one is not valid, or if the separator is not
                     // needed, e.g. before a phone.
-                    int nextEnd = findMatchEnd(regexFull.pattern, cbuf, prevEnd, off);
+                    int nextEnd = findMatchEnd(regexFull.pattern, cbuf, prevEnd, limit);
                     String match = new String(cbuf, start, end - start);
                     if (nextEnd > end || (nextEnd == end ? hasSameHits(match, new String(cbuf, prevEnd, end - prevEnd))
                             : nextEnd != -1 && !isValid(match))) {
                         if (nextEnd > end) {
-                            fieldSeparator = findFieldSeparator(cbuf, prevEnd + 1, nextEnd);
+                            fieldSeparator = findSeparator(cbuf, prevEnd + 1, nextEnd, LIST_SEPARATORS);
                         }
                         start = prevEnd;
                         end = nextEnd;
@@ -543,6 +563,9 @@ public class RegexTask extends AbstractTask {
                 // needed by the second one, so it can't be skipped (issue #3275).
                 if (fieldSeparator != -1) {
                     // A longer match, e.g. an URL, may include the next fields of a list
+                    listSeparator = String.valueOf(cbuf[fieldSeparator]);
+                    listEnd = Math.max(listEnd, end);
+                    fieldEnd = 0;
                     prevEnd = fieldSeparator + 1;
                     start = fieldSeparator;
                 } else {

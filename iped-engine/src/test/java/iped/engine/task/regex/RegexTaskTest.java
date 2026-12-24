@@ -190,21 +190,37 @@ public class RegexTaskTest {
 
     @Test
     public void testFieldsAfterUrlsAreFound() throws Exception {
-        RegexTask task = createTaskFromShippedConfig("BR_CPF", "BR_CAR_PLATE", "EMAIL", "URL");
-        for (String separator : new String[] { ",", ";" }) {
+        RegexTask task = createTaskFromShippedConfig("BR_CPF", "BR_CAR_PLATE", "EMAIL", "URL", "MONEY");
+        for (String separator : new String[] { ",", ";", "|" }) {
             String text = " " + String.join(separator, "90000000680", "90000000760", "www1234.com", "90000000841",
                     "www5678.com", "a1@example.com") + " ";
             Item item = process(task, text);
             assertEquals("[90000000680, 90000000760, 90000000841]", getHits(item, "BR_CPF").keySet().toString());
             assertEquals("[a1@example.com]", getHits(item, "EMAIL").keySet().toString());
-            // The separators may also be part of the URLs
+            // The separators may also be part of the first URL
             Map<String, List<Long>> urls = new TreeMap<>();
-            for (String url : new String[] { "www1234.com", "www5678.com" }) {
-                int start = text.indexOf(url);
-                urls.put(text.substring(start).trim(), Arrays.asList((long) start));
-            }
+            int start = text.indexOf("www1234.com");
+            urls.put(text.substring(start).trim(), Arrays.asList((long) start));
+            urls.put("www5678.com" + separator, Arrays.asList((long) text.indexOf("www5678.com")));
             assertEquals(urls, getHits(item, "URL"));
             assertTrue(getHits(item, "BR_CAR_PLATE").isEmpty());
+        }
+        // The comma is not a separator here
+        Item item = process(task, " 90000000680;www1234.com;3,813.74;90000000841 ");
+        assertEquals("[3,813.74]", getHits(item, "MONEY").keySet().toString());
+    }
+
+    @Test
+    public void testLongListWithUrlsDoesNotTakeQuadraticMemory() throws Exception {
+        RegexTask task = createTaskFromShippedConfig("BR_CPF", "BR_CAR_PLATE", "URL");
+        for (String fields : new String[] { "90000000680,www1234.com,", "90000000680;www1234.com,",
+                "90000000680|www1234.com;90000000680,www1234.com|" }) {
+            String text = " " + fields.repeat(5000);
+            Item item = process(task, text);
+            assertEquals(text.split("90000000680").length - 1, getHits(item, "BR_CPF").get("90000000680").size());
+            int total = getHits(item, "URL").entrySet().stream()
+                    .mapToInt(hit -> hit.getKey().length() * hit.getValue().size()).sum();
+            assertTrue(total < 3 * text.length());
         }
     }
 
