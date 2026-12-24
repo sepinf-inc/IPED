@@ -114,6 +114,26 @@ public class RegexTaskTest {
     }
 
     @Test
+    public void testItemsNextToPhonesAreFound() throws Exception {
+        RegexTask task = createTaskFromShippedConfig("PHONE", "BR_CPF");
+        for (String separator : SEPARATORS) {
+            String text = "\n(61) 99999-9999" + separator + "90000000680" + separator + "(61) 99888-7777\n";
+            Item item = process(task, text);
+            assertEquals("[90000000680]", getHits(item, "BR_CPF").keySet().toString());
+            // A space before the number is part of the phone hit
+            assertEquals("[(61) 99888-7777, (61) 99999-9999]",
+                    getHits(item, "PHONE").keySet().stream().map(String::trim).sorted().toList().toString());
+        }
+    }
+
+    @Test
+    public void testPhoneAlsoMatchedByOtherRegexIsFound() throws Exception {
+        // Without the formatting characters, it has the same number of digits of a CPF
+        RegexTask task = createTaskFromShippedConfig("PHONE", "BR_CPF");
+        assertEquals("[ 61999999999]", getHits(process(task, " 61999999999, "), "PHONE").keySet().toString());
+    }
+
+    @Test
     public void testExplicitPrefixAndSuffix() throws Exception {
         RegexTask task = createTask("TEST, false, 1, 2 = [ ][0-9],[ ]");
         // The space is in the suffix of an item and is the prefix of the next one
