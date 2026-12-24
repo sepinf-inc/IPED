@@ -199,6 +199,8 @@ public class MultiBitmapBookmarks implements Serializable, IMultiBookmarks {
     public void renameBookmark(String oldBookmark, String newBookmark) {
         for (IBookmarks m : map.values())
             m.renameBookmark(m.getBookmarkId(oldBookmark), newBookmark);
+        // the names are used as keys
+        invalidadeCaches();
     }
 
     public void setBookmarkComment(String bookmarkName, String comment) {

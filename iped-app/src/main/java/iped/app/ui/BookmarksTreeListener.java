@@ -2,6 +2,7 @@ package iped.app.ui;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -105,6 +106,18 @@ public class BookmarksTreeListener implements TreeSelectionListener, TreeExpansi
             }
         }
         return App.get().setActiveBookmarkHighlightedTerms(highlightedTerms);
+    }
+
+    /**
+     * Keeps a renamed bookmark selected. The tree itself is updated later, by
+     * {@link #updateModelAndSelection()}.
+     */
+    public void bookmarkRenamed(String oldName, String newName) {
+        if (selection.remove(oldName)) {
+            definedFilters.remove(oldName);
+            selection.add(newName);
+            definedFilters.put(newName, new BookMarkFilter(new HashSet<>(Collections.singleton(newName))));
+        }
     }
 
     public void updateModelAndSelection() {

@@ -1211,6 +1211,7 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
         boolean renamed = !name.equals(oldName);
         if (renamed) {
             multiBookmarks.renameBookmark(oldName, name);
+            App.get().bookmarksListener.bookmarkRenamed(oldName, name);
         }
         if (!Objects.equals(color, origColor)) {
             multiBookmarks.setBookmarkColor(name, color);

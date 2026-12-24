@@ -206,6 +206,21 @@ public class MultiBitmapBookmarksTest {
     }
 
     @Test
+    public void testRenameToNameUsedBefore() throws Exception {
+        BitmapBookmarks bm = newCase();
+        bm.addBookmark(Arrays.asList(1), bm.newBookmark("a"));
+        bm.addBookmark(Arrays.asList(2), bm.newBookmark("b"));
+        MultiBitmapBookmarks multi = newMulti(bm);
+        assertTrue(multi.getBookmarksUnions(Collections.singleton("a"))[0].contains(1));
+
+        multi.renameBookmark("a", "c");
+        multi.renameBookmark("b", "a");
+
+        assertFalse(multi.getBookmarksUnions(Collections.singleton("a"))[0].contains(1));
+        assertTrue(multi.getBookmarksUnions(Collections.singleton("a"))[0].contains(2));
+    }
+
+    @Test
     public void testJoinHighlightedTerms() throws Exception {
         BitmapBookmarks case0 = newCase();
         BitmapBookmarks case1 = newCase();
