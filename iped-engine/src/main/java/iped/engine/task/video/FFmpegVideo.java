@@ -218,7 +218,7 @@ final class FFmpegVideo implements Closeable {
      * the next ones. Not HEVC: a frame of a temporal layer may refer to one that it
      * skips.
      */
-    private static final Set<Integer> NONREF_CODECS = Set.of(AV_CODEC_ID_H264, AV_CODEC_ID_MPEG1VIDEO,
+    static final Set<Integer> NONREF_CODECS = Set.of(AV_CODEC_ID_H264, AV_CODEC_ID_MPEG1VIDEO,
             AV_CODEC_ID_MPEG2VIDEO, AV_CODEC_ID_MPEG4, AV_CODEC_ID_H263, AV_CODEC_ID_H263P, AV_CODEC_ID_FLV1,
             AV_CODEC_ID_MSMPEG4V1, AV_CODEC_ID_MSMPEG4V2, AV_CODEC_ID_MSMPEG4V3, AV_CODEC_ID_WMV1, AV_CODEC_ID_WMV2,
             AV_CODEC_ID_VC1, AV_CODEC_ID_WMV3, AV_CODEC_ID_RV30, AV_CODEC_ID_RV40, AV_CODEC_ID_SVQ3);
@@ -816,10 +816,24 @@ final class FFmpegVideo implements Closeable {
      * among those it can decode.
      */
     private void chooseStream() {
-        // With a pointer for its decoder, it chooses among those that have one
-        int index = av_find_best_stream(input, AVMEDIA_TYPE_VIDEO, -1, -1, arena.allocate(ADDRESS), 0);
+        int index = findVideoStream(input);
+        if (index >= 0) {
+            setStream(index);
+        }
+    }
+
+    /**
+     * @return the index of the video stream that FFmpeg finds best among those it can
+     *         decode, a picture, e.g. a cover, only if there is no video, or a
+     *         negative number if there is none.
+     */
+    static int findVideoStream(AVFormatContext input) {
+        int index;
+        try (Arena arena = Arena.ofConfined()) {
+            // With a pointer for its decoder, it chooses among those that have one
+            index = av_find_best_stream(input, AVMEDIA_TYPE_VIDEO, -1, -1, arena.allocate(ADDRESS), 0);
+        }
         if (index >= 0 && isPicture(input.streams(index))) {
-            // A picture, e.g. a cover, only if there is no video
             for (int i = 0; i < input.nb_streams(); i++) {
                 AVStream other = input.streams(i);
                 if (other.codecpar().codec_type() == AVMEDIA_TYPE_VIDEO && !isPicture(other)
@@ -829,12 +843,10 @@ final class FFmpegVideo implements Closeable {
                 }
             }
         }
-        if (index >= 0) {
-            setStream(index);
-        }
+        return index;
     }
 
-    private static boolean isPicture(AVStream stream) {
+    static boolean isPicture(AVStream stream) {
         return (stream.disposition() & (AV_DISPOSITION_ATTACHED_PIC | AV_DISPOSITION_TIMED_THUMBNAILS)) != 0;
     }
 
@@ -886,7 +898,7 @@ final class FFmpegVideo implements Closeable {
      * @return the clockwise rotation, in degrees from 0 to 359, the stream must be
      *         shown with, 0 if none.
      */
-    private static int getRotation(AVCodecParameters parameters) {
+    static int getRotation(AVCodecParameters parameters) {
         AVPacketSideData matrix = av_packet_side_data_get(parameters.coded_side_data(), parameters.nb_coded_side_data(),
                 AV_PKT_DATA_DISPLAYMATRIX);
         if (matrix == null || matrix.size() < 9 * Integer.BYTES) {
@@ -901,7 +913,7 @@ final class FFmpegVideo implements Closeable {
         return rotation < 0 ? rotation + 360 : rotation;
     }
 
-    private static void putTags(AVDictionary dictionary, Map<String, String> tags) {
+    static void putTags(AVDictionary dictionary, Map<String, String> tags) {
         AVDictionaryEntry entry = null;
         while ((entry = av_dict_iterate(dictionary, entry)) != null) {
             String key = entry.key().trim();
@@ -2735,33 +2747,10 @@ final class FFmpegVideo implements Closeable {
      *         e.g. a frame of only a color in the last try.
      */
     private boolean filter(AVFrame frame) throws IOException {
-        // Reserved or invalid values, which the filters refuse
-        if (frame.colorspace() == AVCOL_SPC_RESERVED || av_color_space_name(frame.colorspace()) == null) {
-            frame.colorspace(AVCOL_SPC_UNSPECIFIED);
-        }
-        if (frame.color_range() < 0 || frame.color_range() >= AVCOL_RANGE_NB) {
-            frame.color_range(AVCOL_RANGE_UNSPECIFIED);
-        }
-        int primaries = frame.color_primaries();
-        if (primaries == AVCOL_PRI_RESERVED || primaries == AVCOL_PRI_RESERVED0
-                || av_color_primaries_name(primaries) == null) {
-            frame.color_primaries(AVCOL_PRI_UNSPECIFIED);
-        }
-        int transfer = frame.color_trc();
-        if (transfer == AVCOL_TRC_RESERVED || transfer == AVCOL_TRC_RESERVED0
-                || av_color_transfer_name(transfer) == null) {
-            frame.color_trc(AVCOL_TRC_UNSPECIFIED);
-        }
         if (sampleAspectRatio.num() != 0) {
             frame.sample_aspect_ratio(sampleAspectRatio);
         }
-        check(av_frame_apply_cropping(frame, AV_FRAME_CROP_UNALIGNED));
-
-        AVFrameSideData sideData = av_frame_get_side_data(frame, AV_FRAME_DATA_DISPLAYMATRIX);
-        int[] frameMatrix = null;
-        if (sideData != null && sideData.size() >= 9 * Integer.BYTES) {
-            frameMatrix = ints(sideData.data(), 9);
-        }
+        int[] frameMatrix = prepareFrame(frame);
         if (graph == null || format != frame.format() || frameWidth != frame.width() || frameHeight != frame.height()
                 || colorSpace != frame.colorspace() || colorRange != frame.color_range()
                 || alphaMode != frame.alpha_mode() || hasMatrix != (frameMatrix != null)
@@ -2788,8 +2777,6 @@ final class FFmpegVideo implements Closeable {
                 throw e;
             }
         }
-        // The filters rotate and flip the frame as the matrix tells
-        av_frame_remove_side_data(frame, AV_FRAME_DATA_DISPLAYMATRIX);
         check(av_buffersrc_add_frame_flags(source, frame, AV_BUFFERSRC_FLAG_PUSH | AV_BUFFERSRC_FLAG_NO_CHECK_FORMAT));
 
         int ret = av_buffersink_get_frame_flags(sink, filtered, AV_BUFFERSINK_FLAG_NO_REQUEST);
@@ -2812,6 +2799,42 @@ final class FFmpegVideo implements Closeable {
                 av_frame_unref(filtered);
             }
         }
+    }
+
+    /**
+     * Prepares a decoded frame to be given to the filters: removes values that they
+     * refuse, and crops it as its codec tells.
+     *
+     * @return its display matrix, which is removed from it, or null if it has none:
+     *         the filters have to rotate and flip it as the matrix tells.
+     */
+    static int[] prepareFrame(AVFrame frame) throws IOException {
+        // Reserved or invalid values
+        if (frame.colorspace() == AVCOL_SPC_RESERVED || av_color_space_name(frame.colorspace()) == null) {
+            frame.colorspace(AVCOL_SPC_UNSPECIFIED);
+        }
+        if (frame.color_range() < 0 || frame.color_range() >= AVCOL_RANGE_NB) {
+            frame.color_range(AVCOL_RANGE_UNSPECIFIED);
+        }
+        int primaries = frame.color_primaries();
+        if (primaries == AVCOL_PRI_RESERVED || primaries == AVCOL_PRI_RESERVED0
+                || av_color_primaries_name(primaries) == null) {
+            frame.color_primaries(AVCOL_PRI_UNSPECIFIED);
+        }
+        int transfer = frame.color_trc();
+        if (transfer == AVCOL_TRC_RESERVED || transfer == AVCOL_TRC_RESERVED0
+                || av_color_transfer_name(transfer) == null) {
+            frame.color_trc(AVCOL_TRC_UNSPECIFIED);
+        }
+        check(av_frame_apply_cropping(frame, AV_FRAME_CROP_UNALIGNED));
+
+        AVFrameSideData sideData = av_frame_get_side_data(frame, AV_FRAME_DATA_DISPLAYMATRIX);
+        int[] frameMatrix = null;
+        if (sideData != null && sideData.size() >= 9 * Integer.BYTES) {
+            frameMatrix = ints(sideData.data(), 9);
+        }
+        av_frame_remove_side_data(frame, AV_FRAME_DATA_DISPLAYMATRIX);
+        return frameMatrix;
     }
 
     /**
@@ -2877,8 +2900,8 @@ final class FFmpegVideo implements Closeable {
         check(avfilter_init_dict(source, null));
         check(avfilter_init_dict(sink, null));
 
-        String filters = getCropFilter() + getRotationFilters() + "scale=" + outWidth + ":" + outHeight
-                + (frame.color_trc() == AVCOL_TRC_LINEAR ? FROM_LINEAR : "") + ",format=bgr24";
+        String filters = getCropFilter(stream.codecpar(), lowres) + getRotationFilters(matrix) + "scale=" + outWidth
+                + ":" + outHeight + (frame.color_trc() == AVCOL_TRC_LINEAR ? FROM_LINEAR : "") + ",format=bgr24";
         AVFilterInOut inputs = new AVFilterInOut();
         AVFilterInOut outputs = new AVFilterInOut();
         try {
@@ -2893,12 +2916,14 @@ final class FFmpegVideo implements Closeable {
     }
 
     /**
+     * @param lowres
+     *            the reduced resolution, as a power of 2, the frames are decoded at.
      * @return the filter that applies the cropping stored in the file, followed by
      *         a comma, or an empty string if there is none.
      */
-    private String getCropFilter() {
-        AVPacketSideData cropping = av_packet_side_data_get(stream.codecpar().coded_side_data(),
-                stream.codecpar().nb_coded_side_data(), AV_PKT_DATA_FRAME_CROPPING);
+    static String getCropFilter(AVCodecParameters parameters, int lowres) {
+        AVPacketSideData cropping = av_packet_side_data_get(parameters.coded_side_data(),
+                parameters.nb_coded_side_data(), AV_PKT_DATA_FRAME_CROPPING);
         if (cropping == null || cropping.size() < 4 * Integer.BYTES) {
             return "";
         }
@@ -2915,10 +2940,12 @@ final class FFmpegVideo implements Closeable {
     }
 
     /**
+     * @param matrix
+     *            display matrix of the frames, or null.
      * @return the filters that rotate and flip the frames as their display matrix
      *         tells, each followed by a comma, as the FFmpeg program does.
      */
-    private String getRotationFilters() {
+    static String getRotationFilters(int[] matrix) {
         if (matrix == null) {
             return "";
         }
