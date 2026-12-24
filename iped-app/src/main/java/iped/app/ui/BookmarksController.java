@@ -4,7 +4,6 @@ import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.io.File;
 import java.io.IOException;
-import java.text.MessageFormat;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.HashSet;
@@ -232,7 +231,7 @@ public class BookmarksController implements IBookmarksController {
 
         } catch (SourceCaseNotFoundException e) {
             LOGGER.error(e.getMessage());
-            showImportError(MessageFormat.format(Messages.getString("BookmarksController.ImportFromAnotherCase.NotValidCase"),
+            showImportError(Messages.getString("BookmarksController.ImportFromAnotherCase.NotValidCase",
                     e.getCaseFolder() != null ? e.getCaseFolder().getAbsolutePath() : stateFile.getAbsolutePath()));
 
         } catch (Exception e) {
@@ -361,8 +360,8 @@ public class BookmarksController implements IBookmarksController {
         JScrollPane scrollPane = new JScrollPane(table);
         scrollPane.setPreferredSize(new Dimension(700, Math.min(400, 60 + 20 * rows.length)));
 
-        String summary = MessageFormat.format(Messages.getString("BookmarksController.ImportFromAnotherCase.Report.Summary"),
-                LocalizedFormat.format(totalFound), LocalizedFormat.format(totalSource), created);
+        String summary = Messages.getString("BookmarksController.ImportFromAnotherCase.Report.Summary",
+                LocalizedFormat.format(totalFound), LocalizedFormat.format(totalSource), LocalizedFormat.format(created));
 
         JPanel panel = new JPanel(new BorderLayout(0, 10));
         panel.add(new JLabel(summary), BorderLayout.NORTH);
@@ -376,9 +375,9 @@ public class BookmarksController implements IBookmarksController {
         }
 
         String notFoundMsg = notFoundReport != null
-                ? MessageFormat.format(Messages.getString("BookmarksController.ImportFromAnotherCase.Report.NotFoundDetails"),
+                ? Messages.getString("BookmarksController.ImportFromAnotherCase.Report.NotFoundDetails",
                         LocalizedFormat.format(totalNotFound), notFoundReport.getAbsolutePath())
-                : MessageFormat.format(Messages.getString("BookmarksController.ImportFromAnotherCase.Report.NotFoundNoDetails"),
+                : Messages.getString("BookmarksController.ImportFromAnotherCase.Report.NotFoundNoDetails",
                         LocalizedFormat.format(totalNotFound));
         JLabel notFoundLabel = new JLabel("<html>" + escapeHtml(notFoundMsg).replace("\n", "<br>") + "</html>");
         panel.add(notFoundLabel, BorderLayout.SOUTH);
