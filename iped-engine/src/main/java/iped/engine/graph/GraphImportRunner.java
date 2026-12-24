@@ -61,6 +61,14 @@ public class GraphImportRunner {
         if (dbDir.exists()) {
             throw new IOException("Graph database already exists: " + dbDir.getAbsolutePath());
         }
+        // checked before the database is created
+        File[][] argsFiles = new File[inputs.length][];
+        for (int i = 0; i < inputs.length; i++) {
+            argsFiles[i] = inputs[i].listFiles(new ArgsFileFilter());
+            if (argsFiles[i] == null) {
+                throw new IOException("Could not list the graph CSVs in " + inputs[i].getAbsolutePath());
+            }
+        }
         output("Importing graph nodes and relationships...");
         try (DatabaseFactory factory = GraphDatabase.getFactory(dbDir);
                 Database database = factory.create()) {
@@ -73,12 +81,9 @@ public class GraphImportRunner {
                     .skipBadRelationships(false);
 
             int groups = 0;
-            for (File input : inputs) {
-                File[] argsFiles = input.listFiles(new ArgsFileFilter());
-                if (argsFiles == null) {
-                    continue;
-                }
-                for (File argsFile : argsFiles) {
+            for (int i = 0; i < inputs.length; i++) {
+                File input = inputs[i];
+                for (File argsFile : argsFiles[i]) {
                     try (BufferedReader reader = new BufferedReader(
                             new InputStreamReader(open(argsFile), StandardCharsets.UTF_8))) {
                         String line;

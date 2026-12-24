@@ -790,6 +790,17 @@ public class GraphServiceImplTest {
     }
 
     @Test
+    public void testImportFromFolderThatCannotBeListedFails() {
+        File db = new File(tempFolder.getRoot(), "missing-input-db");
+        File missing = new File(tempFolder.getRoot(), "missing");
+        java.io.IOException e = assertThrows(java.io.IOException.class,
+                () -> new GraphImportRunner(null, new File(tempFolder.getRoot(), "case1"), missing).run(db));
+        assertTrue(e.getMessage(), e.getMessage().contains(missing.getAbsolutePath()));
+        // found before the database is created
+        assertFalse(db.exists());
+    }
+
+    @Test
     public void testImportIntoExistingDatabaseFails() {
         assertThrows(java.io.IOException.class, () -> new GraphImportRunner(null).run(dbDir));
     }
