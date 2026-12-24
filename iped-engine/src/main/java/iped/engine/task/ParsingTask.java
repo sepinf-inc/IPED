@@ -30,7 +30,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
 import org.apache.commons.compress.archivers.ArchiveStreamFactory;
@@ -166,8 +165,6 @@ public class ParsingTask extends ThumbTask implements EmbeddedDocumentExtractor 
 
     private static Map<Integer, ZipBombStats> zipBombStatsMap = new ConcurrentHashMap<>();
     private static final Set<MediaType> typesToCheckZipBomb = getTypesToCheckZipbomb();
-
-    private static AtomicInteger containersBeingExpanded = new AtomicInteger();
 
     private CategoryToExpandConfig expandConfig;
     private ParsingTaskConfig parsingConfig;
@@ -325,20 +322,23 @@ public class ParsingTask extends ThumbTask implements EmbeddedDocumentExtractor 
                 && ((evidence.getLength() == null || evidence.getLength() < minItemSizeToFragment)
                         || StandardParser.isSpecificParser(parser))) {
             ParsingTask task = null;
+            boolean expanding = false;
             try {
                 task = new ParsingTask(worker, autoParser);
                 task.parsingConfig = this.parsingConfig;
                 task.expandConfig = this.expandConfig;
                 task.evidence = evidence;
                 task.getTikaContext();
-                if (task.extractEmbedded && containersBeingExpanded.incrementAndGet() > max_expanding_containers) {
-                    task.reEnqueueItem(evidence);
-                 } else {
-                    task.safeProcess();
-                 }
+                if (task.extractEmbedded) {
+                    expanding = worker.manager.getProcessingQueues().startExpanding(max_expanding_containers);
+                    if (!expanding) {
+                        task.reEnqueueWaitingContainer(evidence, max_expanding_containers);
+                    }
+                }
+                task.safeProcess();
             } finally {
-                if (task != null && task.extractEmbedded) {
-                    containersBeingExpanded.decrementAndGet();
+                if (expanding) {
+                    worker.manager.getProcessingQueues().finishExpanding(max_expanding_containers);
                 }
                 String parserName = getParserName(parser, evidence.getMetadata().get(HttpHeaders.CONTENT_TYPE));
                 long st = task == null ? 0 : task.subitemsTime;

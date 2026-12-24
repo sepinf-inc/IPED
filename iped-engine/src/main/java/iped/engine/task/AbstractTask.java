@@ -258,6 +258,18 @@ public abstract class AbstractTask {
         throw new ItemReEnqueuedException();
     }
 
+    /**
+     * Like {@link #reEnqueueItem(IItem)}, but the container goes back to the queue
+     * only when it can be expanded.
+     */
+    protected void reEnqueueWaitingContainer(IItem item, int maxContainers) {
+        item.dispose();
+        SkipCommitedTask.checkAgainLaterProcessedParents(item);
+        worker.manager.getProcessingQueues().addWaitingContainer(item, maxContainers);
+        worker.decItemsBeingProcessed();
+        throw new ItemReEnqueuedException();
+    }
+
     private void reEnqueueItem(IItem item, int queue) throws InterruptedException {
         item.dispose();
         SkipCommitedTask.checkAgainLaterProcessedParents(item);

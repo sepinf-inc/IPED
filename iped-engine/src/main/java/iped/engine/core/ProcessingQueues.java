@@ -1,5 +1,6 @@
 package iped.engine.core;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedList;
@@ -28,6 +29,8 @@ public class ProcessingQueues {
     private TreeMap<Integer, LinkedList<IItem>> queuesTop;
     private TreeMap<Integer, ArrayList<IItem>> queuesRest;
 
+    private static final int MIN_QUEUE_SIZE = 1024;
+
     private volatile Integer currentQueuePriority = 0;
 
     private CaseData caseData;
@@ -38,6 +41,11 @@ public class ProcessingQueues {
     private static Logger logger = LogManager.getLogger(ProcessingQueues.class);
 
     private int totalItemsBeingProcessed = 0;
+
+    private int containersBeingExpanded = 0;
+
+    /** Containers out of the queue until another one finishes being expanded */
+    private final ArrayDeque<IItem> waitingContainers = new ArrayDeque<>();
 
     private final SplittableRandom rnd = new SplittableRandom();
 
@@ -59,7 +67,7 @@ public class ProcessingQueues {
             auto = true;
         }
         // Enforce a very minimal size
-        maxQueueSize = Math.max(1024, maxQueueSize);
+        maxQueueSize = Math.max(MIN_QUEUE_SIZE, maxQueueSize);
 
         logger.info("Maximum Processing Queue Size: {}{}", maxQueueSize, auto ? " (auto)" : "");
         logger.info("Processing Queue Random Order: {}", randomOrder ? "enabled" : "disabled");
@@ -118,7 +126,7 @@ public class ProcessingQueues {
                 Thread.sleep(1000);
             }
             synchronized (this) {
-                if (blockIfFull && queuePriority == 0 && q1.size() + q2.size() >= maxQueueSize) {
+                if (blockIfFull && queuePriority == 0 && isFull(q1.size() + q2.size())) {
                     sleep = true;
                     continue;
                 } else {
@@ -139,6 +147,15 @@ public class ProcessingQueues {
         }
     }
 
+    /**
+     * The waiting containers also count, but they can only leave after another one
+     * finishes. If they filled the queue alone, the containers being expanded would
+     * wait forever to add their items.
+     */
+    private boolean isFull(int itemsInQueue) {
+        return itemsInQueue >= MIN_QUEUE_SIZE && itemsInQueue + waitingContainers.size() >= maxQueueSize;
+    }
+
     public synchronized int getItemsBeingProcessed() {
         return totalItemsBeingProcessed;
     }
@@ -152,7 +169,53 @@ public class ProcessingQueues {
     }
 
     public synchronized boolean isNoItemInQueueOrBeingProcessed() {
-        return totalItemsBeingProcessed == 0 && getItemQueueTop().isEmpty() && getItemQueueRest().isEmpty();
+        if (totalItemsBeingProcessed > 0 || !getItemQueueTop().isEmpty() || !getItemQueueRest().isEmpty()) {
+            return false;
+        }
+        if (!waitingContainers.isEmpty()) {
+            // a released container may not be expanded in the end (e.g. it was ignored by a
+            // previous task), but the other ones can not be left behind
+            getItemQueueRest().addAll(waitingContainers);
+            waitingContainers.clear();
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * Must be followed by {@link #finishExpanding(int)} if it returns true, or by
+     * {@link #addWaitingContainer(IItem, int)} otherwise.
+     *
+     * @return false if the maximum number of containers is already being expanded
+     */
+    public synchronized boolean startExpanding(int maxContainers) {
+        if (containersBeingExpanded >= maxContainers) {
+            return false;
+        }
+        containersBeingExpanded++;
+        return true;
+    }
+
+    /**
+     * Keeps the container out of the queue until another one finishes. If it went
+     * back to the queue now, it would be polled and pass through the first tasks
+     * again and again while it waits.
+     */
+    public synchronized void addWaitingContainer(IItem item, int maxContainers) {
+        waitingContainers.add(item);
+        releaseWaitingContainers(maxContainers);
+    }
+
+    public synchronized void finishExpanding(int maxContainers) {
+        containersBeingExpanded--;
+        releaseWaitingContainers(maxContainers);
+    }
+
+    private void releaseWaitingContainers(int maxContainers) {
+        for (int i = containersBeingExpanded; i < maxContainers && !waitingContainers.isEmpty(); i++) {
+            // the next one to be polled, so it takes the place of the one that finished
+            getItemQueueTop().addFirst(waitingContainers.poll());
+        }
     }
 
     public synchronized IItem pollFromCurrentQueue() throws InterruptedException {
@@ -180,7 +243,7 @@ public class ProcessingQueues {
     }
 
     public synchronized int getCurrentQueueSize() {
-        return getItemQueueTop().size() + getItemQueueRest().size();
+        return getItemQueueTop().size() + getItemQueueRest().size() + waitingContainers.size();
     }
 
     public Integer changeToNextQueue() {
