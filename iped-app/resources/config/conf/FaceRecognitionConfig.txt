@@ -1,9 +1,10 @@
 # Face recognition feature
 # Dependencies must be installed in the Python used by the subprocess (see pythonPath below).
 # For 'auraface' (default — fully open-source, MIT + Apache 2.0):
-#   Use environment.yml (GPU) or environment-cpu.yml (CPU); see setup notes below.
-#   Manual setup: pip install numpy "onnxruntime-gpu[cuda,cudnn]" opencv-python pillow
-#   (onnxruntime-gpu includes CPU fallback; use plain 'onnxruntime' for CPU-only machines)
+#   CPU: pip install numpy onnxruntime opencv-python pillow
+#   GPU: pip install numpy "onnxruntime-gpu[cuda,cudnn]" opencv-python pillow (includes CPU fallback)
+#   Tested on GPU with Python 3.10, onnxruntime-gpu 1.22.0 and nvidia-cudnn-cu12 9.10.2.21. Newer versions
+#   of cuDNN do not support Pascal GPUs, such as the Quadro P620.
 # For 'buffalo_l'/'buffalo_s' (non-commercial InsightFace models):
 #   pip install "numpy>=1.26,<2" insightface onnxruntime pillow
 # See https://github.com/sepinf-inc/IPED/wiki/User-Manual#facerecognition
@@ -59,7 +60,3 @@ minFaceSize = 16
 # Optional: path to the Python executable. On Windows, defaults to the bundled {iped.root}/python/python.
 # Set this to use a custom Python environment (e.g. a conda env) with the required dependencies.
 #pythonPath =
-
-# Recommended setup: conda env create -f environment.yml (GPU), or environment-cpu.yml.
-# Set pythonPath to the environment's absolute Python executable; activating a shell
-# does not override Windows' bundled Python. See docs/face-recognition.md in the source.
