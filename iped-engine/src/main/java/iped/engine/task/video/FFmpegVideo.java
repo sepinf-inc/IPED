@@ -456,6 +456,13 @@ final class FFmpegVideo implements Closeable {
         double before(double time);
 
         double after(double time);
+
+        /**
+         * @return the time to seek to, so that decoding starts at a keyframe.
+         */
+        default double seekTime(double keyframe) {
+            return keyframe;
+        }
     }
 
     /**
@@ -1254,6 +1261,7 @@ final class FFmpegVideo implements Closeable {
         boolean incomplete = input.iformat().name().startsWith("mov,") && info.fps > 0
                 && entries < 0.5 * result.duration * info.fps;
         if (isIndexed() && entries > 1 && !incomplete) {
+            boolean mov = input.iformat().name().startsWith("mov,");
             return new Keyframes() {
                 @Override
                 public double before(double time) {
@@ -1263,6 +1271,20 @@ final class FFmpegVideo implements Closeable {
                 @Override
                 public double after(double time) {
                     return getIndexTime((long) Math.ceil(time / timeBase - EPSILON), 0);
+                }
+
+                @Override
+                public double seekTime(double keyframe) {
+                    if (!mov) {
+                        return keyframe;
+                    }
+                    // The index of MOV and MP4 files has decoding times, but their
+                    // demuxer seeks by presentation times, to the last keyframe shown
+                    // at or before the time asked. A keyframe followed by B-frames is
+                    // shown after its decoding time, so that time would seek to the
+                    // keyframe before it. Just before the next keyframe, it is this one.
+                    double next = after(keyframe + EPSILON);
+                    return Double.isNaN(next) ? keyframe + MAX_CONTINUE : Math.max(keyframe, next - timeBase);
                 }
             };
         }
@@ -1484,7 +1506,7 @@ final class FFmpegVideo implements Closeable {
                     // Decodes just that keyframe, unless the decoder is already
                     // past it or close to it
                     if (!canContinue || inSlice > lastTime + near) {
-                        seekTo = inSlice;
+                        seekTo = keyframes.seekTime(inSlice);
                     }
                 } else if (!canContinue || (!Double.isNaN(before) && before > lastTime + near)) {
                     // Seeking goes to a keyframe after the current position
