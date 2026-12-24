@@ -598,6 +598,43 @@ public class GraphServiceImplTest {
     }
 
     @Test
+    public void failedGenerationDoesNotPublishPartialGraphAndCanBeRetried() throws Exception {
+        File csv = tempFolder.newFolder("invalid");
+        try (GraphFileWriter writer = new GraphFileWriter(csv, null)) {
+            writer.writeNode(PERSON, ACCOUNT, "alice");
+            writer.writeNode(PERSON, ACCOUNT, "bob");
+            writeRelationship(writer, "alice", "bob", "message", 1, EVIDENCE_1);
+            writeRelationship(writer, "alice", "missing", "message", 2, EVIDENCE_1);
+        }
+        File target = new File(tempFolder.getRoot(), "graph/db");
+        File valid = new File(tempFolder.getRoot(), "case1");
+        class TestGenerator extends GraphGenerator {
+            boolean failPostProcessing = true;
+
+            @Override
+            void runPostImportOps(File db) throws java.io.IOException {
+                assertFalse(target.exists());
+                assertTrue(db.isDirectory());
+                if (failPostProcessing) {
+                    throw new java.io.IOException("Post-processing failed");
+                }
+            }
+
+        }
+        TestGenerator generator = new TestGenerator();
+        assertThrows(java.io.IOException.class, () -> generator.generate(target, csv));
+        assertFalse(target.exists());
+        assertThrows(java.io.IOException.class, () -> generator.generate(target, valid));
+        assertFalse(target.exists());
+        generator.failPostProcessing = false;
+        assertTrue(generator.generate(target, valid));
+        assertThrows(java.io.IOException.class, () -> generator.generate(target, valid));
+        service.stop();
+        service.start(target, true);
+        assertEquals(1, service.search(PERSON, Map.of(ACCOUNT, "alice")).size());
+    }
+
+    @Test
     public void testImportIntoExistingDatabaseFails() {
         assertThrows(java.io.IOException.class, () -> new GraphImportRunner(null).run(dbDir));
     }

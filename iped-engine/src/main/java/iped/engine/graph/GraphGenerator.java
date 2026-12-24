@@ -2,6 +2,9 @@ package iped.engine.graph;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -20,6 +23,7 @@ import com.arcadedb.query.sql.executor.ResultSet;
 
 import iped.engine.config.ConfigurationManager;
 import iped.engine.graph.GraphImportRunner.ImportListener;
+import iped.utils.IOUtil;
 
 public class GraphGenerator {
 
@@ -43,16 +47,27 @@ public class GraphGenerator {
     }
 
     public boolean generate(ImportListener listener, File output, File... input) throws IOException {
-        boolean imported = importDB(listener, output, input);
-
-        if (imported) {
-            runPostImportOps(output);
+        Path target = output.toPath().toAbsolutePath();
+        if (Files.exists(target)) {
+            throw new IOException("Graph database already exists: " + target);
         }
-
-        return imported;
+        Path staging = Files.createTempDirectory(Files.createDirectories(target.getParent()), "graph-import-");
+        File db = staging.resolve("db").toFile();
+        try {
+            new GraphImportRunner(listener, input).run(db);
+            runPostImportOps(db);
+            Files.move(db.toPath(), target, StandardCopyOption.ATOMIC_MOVE);
+            return true;
+        } finally {
+            try {
+                IOUtil.deleteDirectory(staging.toFile(), false);
+            } catch (IOException e) {
+                LOGGER.warn("Could not remove temporary graph directory " + staging, e);
+            }
+        }
     }
 
-    private void runPostImportOps(File output) throws IOException {
+    void runPostImportOps(File output) throws IOException {
         GraphService graphService = null;
         try {
             graphService = GraphServiceFactoryImpl.getInstance().getGraphService();
@@ -68,17 +83,6 @@ public class GraphGenerator {
             if (graphService != null) {
                 graphService.stop();
             }
-        }
-    }
-
-    private boolean importDB(ImportListener listener, File output, File... input) {
-        try {
-            GraphImportRunner runner = new GraphImportRunner(listener, input);
-            runner.run(output);
-            return true;
-        } catch (Exception e) {
-            LOGGER.error("Error generating database.", e);
-            return false;
         }
     }
 
