@@ -211,7 +211,7 @@ def createExternalProcess():
             stopExternalProcess(proc)
             proc = None
 
-    raise Exception("Error creating external face recognition process! Check that '" + str(bin) + "' has the required dependencies (onnxruntime, opencv-python, numpy, pillow).")
+    raise Exception("Error creating external face recognition process! Check that '" + str(bin) + "' has the required dependencies (onnxruntime, opencv-python, numpy, pillow) and that the models are in '" + str(model_dir) + "' or can be downloaded. See the subprocess messages in the log.")
 
 def pingExternalProcess(proc):
     try:
