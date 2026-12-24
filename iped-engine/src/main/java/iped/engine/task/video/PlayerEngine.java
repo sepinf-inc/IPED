@@ -245,6 +245,8 @@ final class PlayerEngine implements Closeable {
     private long[] keyPositions;
     // If only the start of the file was read to find its duration
     private boolean durationEstimatedFromPart;
+    // Lowest decoding timestamp of the main stream read to find the duration
+    private long firstTimestamp = AV_NOPTS_VALUE;
 
     /**
      * @param name
@@ -811,8 +813,7 @@ final class PlayerEngine implements Closeable {
         origin = input.start_time() == AV_NOPTS_VALUE ? 0 : input.start_time() / (double) AV_TIME_BASE;
         boolean known = input.duration() != AV_NOPTS_VALUE && input.duration() > 0
                 && input.duration_estimation_method() != AVFMT_DURATION_FROM_BITRATE;
-        double seconds = known ? input.duration() / (double) AV_TIME_BASE
-                : findDuration(openVideo != null ? openVideo.index : openAudio.index);
+        double seconds = known ? input.duration() / (double) AV_TIME_BASE : findDuration(openVideo, openAudio);
         synchronized (lock) {
             duration = seconds;
             durationEstimated = !known;
@@ -939,7 +940,8 @@ final class PlayerEngine implements Closeable {
      *            of the main stream.
      * @return the duration, in seconds, or NaN if it is not found.
      */
-    private double findDuration(int index) {
+    private double findDuration(PlayerVideo openVideo, PlayerAudio openAudio) throws IOException {
+        int index = openVideo != null ? openVideo.index : openAudio.index;
         AVStream stream = input.streams(index);
         double timeBase = stream.time_base().num() / (double) stream.time_base().den();
         double frameRate = getFrameRate(stream);
@@ -958,6 +960,10 @@ final class PlayerEngine implements Closeable {
                 break;
             }
             if (packet.stream_index() == index) {
+                long order = packet.dts() != AV_NOPTS_VALUE ? packet.dts() : packet.pts();
+                if (order != AV_NOPTS_VALUE && (firstTimestamp == AV_NOPTS_VALUE || order < firstTimestamp)) {
+                    firstTimestamp = order;
+                }
                 long timestamp = packet.pts() != AV_NOPTS_VALUE ? packet.pts() : packet.dts();
                 if (timestamp != AV_NOPTS_VALUE) {
                     double time = getTime((timestamp + Math.max(0, packet.duration())) * timeBase);
@@ -986,7 +992,7 @@ final class PlayerEngine implements Closeable {
             keyTimes = Arrays.copyOf(times, keys);
             keyPositions = Arrays.copyOf(positions, keys);
         }
-        rewind(index);
+        rewind(index, openVideo, openAudio);
         if (!end && position > 0 && last > 0) {
             // As if the rest was like its start
             last *= size / (double) position;
@@ -995,12 +1001,47 @@ final class PlayerEngine implements Closeable {
         return last > 0 ? last : Double.NaN;
     }
 
-    private void rewind(int index) {
-        // Without timestamps, seeking to a time would read all the file to look for it
-        if (keyTimes != null || (avformat_seek_file(input, index, Long.MIN_VALUE, 0, 0, 0) < 0
-                && avformat_seek_file(input, index, Long.MIN_VALUE, 0, Long.MAX_VALUE, 0) < 0)) {
-            avformat_seek_file(input, -1, Long.MIN_VALUE, 0, Long.MAX_VALUE, AVSEEK_FLAG_BYTE);
+    /**
+     * Goes back to the start of the file: to the first timestamp read, e.g. -1 in a
+     * raw Dirac stream, whose packet has the sequence header. Files without
+     * timestamps, in which seeking to a time would read all the file to look for
+     * it, and formats that can't seek, e.g. those of many games, are opened again.
+     */
+    private void rewind(int index, PlayerVideo openVideo, PlayerAudio openAudio) throws IOException {
+        long first = firstTimestamp == AV_NOPTS_VALUE ? 0 : Math.min(0, firstTimestamp);
+        if (keyTimes != null || (avformat_seek_file(input, index, Long.MIN_VALUE, first, first, 0) < 0
+                && avformat_seek_file(input, index, Long.MIN_VALUE, first, Long.MAX_VALUE, 0) < 0)) {
+            reopenInput(openVideo, openAudio);
         }
+    }
+
+    /**
+     * Opens the file again, at its start.
+     */
+    private void reopenInput(PlayerVideo openVideo, PlayerAudio openAudio) throws IOException {
+        int[] used = { openVideo == null ? -1 : openVideo.index, openAudio == null ? -1 : openAudio.index };
+        int[] codecs = new int[used.length];
+        for (int i = 0; i < used.length; i++) {
+            codecs[i] = getCodecId(used[i]);
+        }
+        FFmpegLibs.closeInput(input);
+        input = null;
+        openInput();
+        for (int i = 0; i < used.length; i++) {
+            // Some formats, e.g. FLV, add their streams as their packets are read
+            int codec = getCodecId(used[i]);
+            if (codec >= 0 && codec != codecs[i]) {
+                throw new IOException("It could not be read again");
+            }
+        }
+        chooseStreams(openVideo, openAudio);
+    }
+
+    /**
+     * @return the codec of a stream, or -1 if there is no such stream.
+     */
+    private int getCodecId(int index) {
+        return index >= 0 && index < input.nb_streams() ? input.streams(index).codecpar().codec_id() : -1;
     }
 
     private void read() throws IOException, InterruptedException {
@@ -1132,16 +1173,9 @@ final class PlayerEngine implements Closeable {
             if (asked.attempt > 0) {
                 // Some formats do not go back to the first packet, or do not recover from
                 // seeking to a position after the end of a truncated file
-                int streams = input.nb_streams();
-                FFmpegLibs.closeInput(input);
-                input = null;
-                openInput();
-                if (input.nb_streams() < streams) {
-                    throw new IOException("It could not be read again");
-                }
-                chooseStreams(video, audio);
+                reopenInput(video, audio);
             } else {
-                rewind(index);
+                rewind(index, video, audio);
             }
             return 0;
         }
