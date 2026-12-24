@@ -22,6 +22,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.cos.COSArray;
 import org.apache.pdfbox.cos.COSBase;
 import org.apache.pdfbox.cos.COSDictionary;
@@ -36,6 +37,7 @@ import org.apache.pdfbox.pdmodel.interactive.digitalsignature.PDSignature;
 import org.apache.pdfbox.pdmodel.interactive.form.PDAcroForm;
 import org.apache.pdfbox.pdmodel.interactive.form.PDField;
 import org.apache.pdfbox.pdmodel.interactive.form.PDSignatureField;
+import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.mime.MediaType;
@@ -390,7 +392,7 @@ public class PdfSignatureExtractor {
         pdf.write(object, start + OBJ.length, object.length - start - OBJ.length);
         pdf.write("\n>>\nendobj\n2 0 obj\n<</Type/Pages/Kids[]/Count 0>>\nendobj\ntrailer\n<</Root 1 0 R>>\n%%EOF\n"
                 .getBytes(StandardCharsets.ISO_8859_1));
-        try (PDDocument holder = PDDocument.load(pdf.toByteArray())) {
+        try (PDDocument holder = Loader.loadPDF(pdf.toByteArray())) {
             COSBase value = holder.getDocumentCatalog().getCOSObject().getDictionaryObject(COSName.getPDFName(LOOSE_KEY));
             return value instanceof COSDictionary ? (COSDictionary) value : null;
         }
@@ -482,7 +484,7 @@ public class PdfSignatureExtractor {
     public static Metadata subitemMetadata(SignatureInfo info) {
         Metadata metadata = new Metadata();
         metadata.set(TikaCoreProperties.RESOURCE_NAME_KEY, subitemName(info));
-        metadata.set(Metadata.CONTENT_TYPE, PKCS7_SIGNATURE.toString());
+        metadata.set(HttpHeaders.CONTENT_TYPE, PKCS7_SIGNATURE.toString());
         metadata.set(StandardParser.INDEXER_CONTENT_TYPE, PKCS7_SIGNATURE.toString());
         metadata.set(SignatureMetadata.COUNT, "1");
         addSignatureFields(info, metadata);

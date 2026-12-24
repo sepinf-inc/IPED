@@ -18,7 +18,7 @@ import javax.swing.SortOrder;
 
 import org.apache.commons.text.StringEscapeUtils;
 import org.apache.lucene.document.Document;
-import org.apache.tika.metadata.Metadata;
+import org.apache.tika.metadata.Geographic;
 import org.roaringbitmap.RoaringBitmap;
 
 import iped.data.IItemId;
@@ -305,7 +305,7 @@ public class GetResultsJSWorker extends iped.viewers.api.CancelableWorker<KMLRes
     }
 
     static public String resolveAltitude(Document doc) {
-        String alt = doc.get(ExtraProperties.COMMON_META_PREFIX + Metadata.ALTITUDE.getName());
+        String alt = doc.get(ExtraProperties.COMMON_META_PREFIX + Geographic.ALTITUDE.getName());
         return alt;
     }
 

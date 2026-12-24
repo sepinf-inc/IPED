@@ -10,6 +10,8 @@ import java.awt.Rectangle;
 import java.awt.Toolkit;
 import java.awt.datatransfer.Clipboard;
 import java.util.ArrayList;
+import java.util.Enumeration;
+import java.util.ResourceBundle;
 import java.util.Set;
 
 import javax.swing.JComponent;
@@ -61,6 +63,31 @@ public class IcePDFViewer extends AbstractViewer {
         return "Pdf";
     }
 
+    // Override toolbar tooltips only. ICEpdf supplies all other messages.
+    private static final class PdfMessages extends ResourceBundle {
+        private final ResourceBundle viewer = Messages.getBundle();
+
+        PdfMessages() {
+            setParent(ResourceBundle.getBundle("org.icepdf.ri.resources.MessageBundle"));
+        }
+
+        @Override
+        protected Object handleGetObject(String key) {
+            if (key.startsWith("viewer.toolbar.") && key.endsWith(".tooltip")) {
+                String externalKey = "PDFViewer." + key.substring("viewer.".length());
+                if (viewer.containsKey(externalKey)) {
+                    return viewer.getString(externalKey);
+                }
+            }
+            return null;
+        }
+
+        @Override
+        public Enumeration<String> getKeys() {
+            return parent.getKeys();
+        }
+    }
+
     public IcePDFViewer() {
         super(new BorderLayout());
         long t = System.currentTimeMillis();
@@ -80,7 +107,7 @@ public class IcePDFViewer extends AbstractViewer {
         this.labelMsg.setVisible(false);
         this.labelMsg.setPreferredSize(new Dimension(0, 50));
 
-        pdfController = new SwingController() {
+        pdfController = new SwingController(new PdfMessages()) {
             // Override openDocument to avoid opening modal dialog messages
             @Override
             public void openDocument(String pathname) {

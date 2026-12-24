@@ -201,8 +201,10 @@ public final class SlowCompositeReaderWrapper extends LeafReader {
         SortedDocValues dv = MultiDocValues.getSortedValues(in, field);
         if (dv instanceof MultiSortedDocValues) {
           map = ((MultiSortedDocValues)dv).mapping;
+          // the MultiReader of a multicase has no cache helper, but the map
+          // is always built from in, which never changes: cache it too
           IndexReader.CacheHelper cacheHelper = getReaderCacheHelper();
-          if (cacheHelper != null && map.owner == cacheHelper.getKey()) {
+          if (cacheHelper == null || map.owner == cacheHelper.getKey()) {
             cachedOrdMaps.put(field, map);
           }
         }
@@ -243,8 +245,10 @@ public final class SlowCompositeReaderWrapper extends LeafReader {
         SortedSetDocValues dv = MultiDocValues.getSortedSetValues(in, field);
         if (dv instanceof MultiDocValues.MultiSortedSetDocValues) {
           map = ((MultiDocValues.MultiSortedSetDocValues)dv).mapping;
+          // the MultiReader of a multicase has no cache helper, but the map
+          // is always built from in, which never changes: cache it too
           IndexReader.CacheHelper cacheHelper = getReaderCacheHelper();
-          if (cacheHelper != null && map.owner == cacheHelper.getKey()) {
+          if (cacheHelper == null || map.owner == cacheHelper.getKey()) {
             cachedOrdMaps.put(field, map);
           }
         }

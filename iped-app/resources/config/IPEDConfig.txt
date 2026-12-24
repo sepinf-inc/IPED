@@ -55,6 +55,12 @@ exportFileProps = true
 # Processes file signatures.
 processFileSignatures = true
 
+# Detects files whose content is a single repeated byte, 00 or FF, like cloud placeholders (OneDrive files on demand),
+# wiped files, deleted files trimmed by SSDs or erased flash memory. They get the property "filledByte" (00 or FF) and
+# the category "Files Filled with 00 or FF", besides their usual type and categories. Their content is not parsed, carved,
+# indexed or used for thumbnails and previews.
+enableFilledByteDetection = true
+
 # Enables parsing of file contents. It's necessary for several functions like
 # container expansion, detection of encrypted content, metadata indexing, preview generation, etc.
 enableFileParsing = true
@@ -145,6 +151,11 @@ enableImageSimilarity = false
 # Advanced configuration options can be found in "conf/FaceRecognitionConfig.txt".
 # If enabled, you can search for faces from the analysis interface (check the options menu).
 enableFaceRecognition = false
+
+# Enables AI Summarization task with LLM models using a remote server.
+# When enabled, summaries will be generated for supported files and displayed in the analysis interface.
+# Configuration options can be found in conf/AISummarizationConfig.txt.
+enableAISummarization = false
 
 # Enables the age estimation feature.
 # You must install Python and some dependencies; see https://github.com/sepinf-inc/IPED/wiki/User-Manual#AgeEstimation

@@ -1,0 +1,43 @@
+body {
+    direction: rtl;
+    font: 14px/1.6 Tahoma, Arial, sans-serif;
+    overflow-wrap: anywhere;
+}
+
+table {
+    border-collapse: collapse;
+}
+
+th, td {
+    text-align: right;
+    vertical-align: top;
+    padding: 4px 8px;
+}
+
+.clrBkgrnd {
+    background-color: #f2f0e6;
+}
+
+.columnHead, .bkmkLblFiles {
+    border-block: 2px groove;
+    padding: 4px 8px;
+    background-color: #d2c8ae;
+    font-size: 16px;
+    font-weight: bold;
+    color: #21536a;
+}
+
+a {
+    color: #0066cc;
+    text-decoration: none;
+    unicode-bidi: isolate;
+}
+
+a:hover {
+    text-decoration: underline;
+}
+
+img {
+    max-width: 100%;
+    height: auto;
+}

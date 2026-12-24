@@ -11,7 +11,9 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.mime.MediaType;
 import org.apache.tika.parser.AbstractParser;
@@ -31,6 +33,7 @@ import jep.MainInterpreter;
 import jep.PyConfig;
 import jep.SharedInterpreter;
 
+@TikaComponent(name = "iped-python-parser", spi = false)
 public class PythonParser extends AbstractParser {
 
     /**
@@ -259,7 +262,7 @@ public class PythonParser extends AbstractParser {
     }
 
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
 
         MediaType type = MediaType.parse(metadata.get(StandardParser.INDEXER_CONTENT_TYPE));

@@ -26,7 +26,7 @@ import org.apache.commons.jexl3.ObjectContext;
 import org.apache.commons.jexl3.introspection.JexlPermissions;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
-import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
+import org.apache.tika.extractor.EmbeddedDocumentUtil;
 import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
@@ -133,8 +133,8 @@ public class BeanMetadataExtraction {
             }
         }
 
-        EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class, new ParsingEmbeddedDocumentExtractor(context));
-        if (extractor.shouldParseEmbedded(metadata)) {
+        EmbeddedDocumentExtractor extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
+        if (extractor.shouldParseEmbedded(metadata, context)) {
             try {
                 Metadata entryMetadata = new Metadata();
                 entryMetadata.set(StandardParser.INDEXER_CONTENT_TYPE, mimeType);
@@ -272,7 +272,7 @@ public class BeanMetadataExtraction {
 
                 entryMetadata.set(ExtraProperties.PARENT_VIRTUAL_ID, Integer.toString(parentSeq));
                 entryMetadata.set(ExtraProperties.ITEM_VIRTUAL_ID, Integer.toString(seq));
-                extractor.parseEmbedded(new EmptyInputStream(), handler, entryMetadata, true);
+                EmbeddedDocuments.parseEmbedded(extractor, new EmptyInputStream(), handler, entryMetadata, context, true);
 
                 int childSeq = seq;
                 int count = 0;
