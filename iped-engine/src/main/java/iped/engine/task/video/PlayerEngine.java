@@ -1016,6 +1016,8 @@ final class PlayerEngine implements Closeable {
                 // Frame threads give a frame only after reading as many others as threads:
                 // late if they are far apart, and at the end of the file if there are less
                 av_dict_set(options, "thread_type", "slice", 0);
+                // That of the AV1 decoder, whose threads are others
+                av_dict_set(options, "max_frame_delay", "1", 0);
             }
             if (damaged) {
                 av_dict_set(options, "flags", "+output_corrupt", 0);
