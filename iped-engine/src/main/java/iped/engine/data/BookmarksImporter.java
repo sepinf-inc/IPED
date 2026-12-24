@@ -191,6 +191,9 @@ public class BookmarksImporter {
     private final IPEDMultiSource targetCase;
     private final BooleanSupplier isCanceled;
 
+    // true for files saved by the "Save bookmarks" menu
+    private boolean savedByUser;
+
     /**
      * @param stateFile
      *            the bookmarks file to import: the default state file of a case,
@@ -207,8 +210,8 @@ public class BookmarksImporter {
     }
 
     /**
-     * @return the source case folder if the file is in its module folder or in
-     *         its backup folder, otherwise null
+     * @return the source case folder if the file is in it, in its module folder or
+     *         in its backup folder, otherwise null
      */
     public static File getCaseFolderFromStateFile(File file) {
         File parent = file.getAbsoluteFile().getParentFile();
@@ -220,6 +223,9 @@ public class BookmarksImporter {
             if (caseFolder != null && IPEDSource.checkIfIsCaseFolder(caseFolder)) {
                 return caseFolder;
             }
+        }
+        if (parent != null && IPEDSource.checkIfIsCaseFolder(parent)) {
+            return parent;
         }
         return null;
     }
@@ -446,6 +452,7 @@ public class BookmarksImporter {
         }
         if (obj instanceof MultiBitmapBookmarks) {
             // file saved by the "Save bookmarks" menu, maybe from a multicase
+            savedByUser = true;
             List<BitmapBookmarks> list = new ArrayList<>();
             for (Object single : ((MultiBitmapBookmarks) obj).map.values()) {
                 if (!(single instanceof BitmapBookmarks)) {
@@ -460,21 +467,23 @@ public class BookmarksImporter {
     }
 
     private File resolveSourceCaseFolder(BitmapBookmarks state, boolean singleState) {
-        // If the file is inside a case folder, that case is the source, even if the
-        // case was moved after the state was saved
-        if (singleState) {
-            File caseFolder = getCaseFolderFromStateFile(stateFile);
-            if (caseFolder != null) {
-                return caseFolder;
-            }
+        // If the default state file, or a backup, is inside a case folder, that case is
+        // the source, even if the case was moved after the state was saved. Files saved
+        // by the user can be in the folder of another case, so for them the case path
+        // stored in the file comes first
+        File enclosingCase = singleState ? getCaseFolderFromStateFile(stateFile) : null;
+        if (enclosingCase != null && !savedByUser) {
+            return enclosingCase;
         }
-        // otherwise, use the case path stored in the state file
         File indexDir = state.getIndexDir();
         File caseFolder = indexDir != null && indexDir.getParentFile() != null
                 ? indexDir.getParentFile().getParentFile()
                 : null;
         if (caseFolder != null && IPEDSource.checkIfIsCaseFolder(caseFolder)) {
             return caseFolder;
+        }
+        if (enclosingCase != null) {
+            return enclosingCase;
         }
         throw new SourceCaseNotFoundException(caseFolder);
     }
