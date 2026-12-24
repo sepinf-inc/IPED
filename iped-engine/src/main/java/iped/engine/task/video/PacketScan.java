@@ -11,7 +11,7 @@ import java.util.List;
  * range and where its keyframes are. Besides the keyframes and the durations
  * stored in the file, only the first and the last packets with a timestamp are
  * kept, and in a scan of the whole video the times of all the packets, to find
- * the gaps between them.
+ * the gaps between them, and the numbers and positions of the key packets.
  */
 class PacketScan {
 
@@ -26,6 +26,12 @@ class PacketScan {
      * Most packets whose times are kept to find gaps: about 12 MB.
      */
     private static final int MAX_TIMES = 1 << 20;
+
+    /**
+     * Most key packets whose numbers and positions are kept: 1 MB. When there are
+     * more, every other one is dropped.
+     */
+    private static final int MAX_KEYS = 1 << 16;
 
     private final boolean tailOnly;
     private boolean timeout;
@@ -59,6 +65,15 @@ class PacketScan {
     private float[] durations;
     private int numTimes;
     private long[] sorted;
+    // Numbers, counted from 0 in the order the packets are read, and positions
+    // in the file of the key packets, in a scan of the whole video: every
+    // keyStride-th one. Null if their positions are not known or not in order.
+    private long[] keyNumbers;
+    private long[] keyPositions;
+    private int numKeys;
+    private long keyPackets;
+    private int keyStride = 1;
+    private long lastKeyPosition = -1;
 
     /**
      * @param tailOnly
@@ -70,6 +85,8 @@ class PacketScan {
         if (!tailOnly) {
             times = new double[1024];
             durations = new float[1024];
+            keyNumbers = new long[64];
+            keyPositions = new long[64];
         }
     }
 
@@ -151,15 +168,53 @@ class PacketScan {
     }
 
     /**
-     * Adds where a packet is in the file.
+     * Adds where a packet is in the file, after {@link #addPacket} for the same
+     * packet.
      *
      * @param position
      *            of the packet, -1 if unknown.
+     * @param keyframe
+     *            if the packet has a keyframe.
      */
-    void addPosition(long position, int size) {
+    void addPosition(long position, int size, boolean keyframe) {
         if (position >= 0) {
             endPosition = Math.max(endPosition, position + size);
         }
+        if (keyframe && keyNumbers != null) {
+            addKey(packets - 1, position);
+        }
+    }
+
+    private void addKey(long number, long position) {
+        if (position <= lastKeyPosition) {
+            // The key packets cannot be found by their positions
+            keyNumbers = null;
+            keyPositions = null;
+            return;
+        }
+        lastKeyPosition = position;
+        if (keyPackets++ % keyStride != 0) {
+            return;
+        }
+        if (numKeys == keyNumbers.length) {
+            if (numKeys < MAX_KEYS) {
+                keyNumbers = Arrays.copyOf(keyNumbers, numKeys * 2);
+                keyPositions = Arrays.copyOf(keyPositions, numKeys * 2);
+            } else {
+                // Every other one, still at regular intervals
+                for (int i = 0; i < numKeys / 2; i++) {
+                    keyNumbers[i] = keyNumbers[2 * i];
+                    keyPositions[i] = keyPositions[2 * i];
+                }
+                numKeys /= 2;
+                keyStride *= 2;
+                if ((keyPackets - 1) % keyStride != 0) {
+                    return;
+                }
+            }
+        }
+        keyNumbers[numKeys] = number;
+        keyPositions[numKeys++] = position;
     }
 
     /**
@@ -276,6 +331,30 @@ class PacketScan {
         double[] times = Arrays.copyOf(keyframes, numKeyframes);
         Arrays.sort(times);
         return times;
+    }
+
+    /**
+     * @return the numbers of key packets, counted from 0 in the order the packets
+     *         are read, in order, or null if the whole video was not read or the
+     *         positions of its packets are not known. Not all of them if there are
+     *         many, but some at regular intervals.
+     */
+    long[] getKeyNumbers() {
+        if (tailOnly || timeout || keyNumbers == null) {
+            return null;
+        }
+        return Arrays.copyOf(keyNumbers, numKeys);
+    }
+
+    /**
+     * @return the positions in the file of the key packets of
+     *         {@link #getKeyNumbers()}, or null if they are not known.
+     */
+    long[] getKeyPositions() {
+        if (tailOnly || timeout || keyPositions == null) {
+            return null;
+        }
+        return Arrays.copyOf(keyPositions, numKeys);
     }
 
     /**

@@ -245,6 +245,28 @@ final class FFmpegVideo implements Closeable {
     private static final Set<String> BYTE_SEEK_FORMATS = Set.of("mpegts", "mpegtsraw", "mpeg");
 
     /**
+     * Formats of raw video streams, which are read from any position: their frames
+     * are found by their start codes. Seeking by time reads them from the start, as
+     * they have no index. Without timestamps, their frames are taken by their
+     * numbers, seeking to the positions of the keyframes.
+     */
+    private static final Set<String> RAW_FORMATS = Set.of("h264", "hevc", "vvc", "mpegvideo", "m4v", "h261", "h263");
+
+    /**
+     * Frames this close, when they are taken by their numbers, are decoded rather
+     * than seeked to.
+     */
+    private static final int NEAR_FRAMES = 4;
+
+    /**
+     * Fewest frames per slice of a raw stream for which its frames are taken by
+     * seeking to its keyframes, instead of decoding all. Seeking to a keyframe
+     * skips the frames decoded after it but shown before it, which could leave a
+     * short slice without a frame.
+     */
+    private static final int MIN_SLICE_FRAMES = 32;
+
+    /**
      * Lowest average bit rate of a video, in bits per second, below which its time
      * range is taken as wrong, when it is long.
      */
@@ -530,6 +552,27 @@ final class FFmpegVideo implements Closeable {
     // Number of frames of a video without a usable time range, from which the
     // frames are taken by their numbers: 0 if it has one
     private long totalFrames;
+    // Numbers and positions in the file of key packets of a raw stream whose
+    // frames are taken by their numbers, to seek to them: null if it cannot
+    private long[] keyNumbers;
+    private long[] keyPositions;
+    // If the packets sent to the decoder are given their numbers, which the
+    // frames decoded from them get, and the number of the next one: -1 if it is
+    // not known
+    private boolean numbered;
+    private long nextNumber = -1;
+    // Number of the last frame decoded, -1 if it is not known, of the frame
+    // returned by decodeNumbered, and of the last frame extracted
+    private long frameNumber = -1;
+    private long thumbNumber;
+    private long lastWrittenNumber = -1;
+    // If a frame without a number was decoded when the packets are numbered
+    private boolean numberLost;
+    // Number of the key packet seeked to, -1 if none, and if the first frame
+    // decoded after it was far after it: its keyframe is not decoded at once,
+    // e.g. a recovery point of a video refreshed gradually
+    private long seekNumber = -1;
+    private boolean lateKeys;
     // Packets sent to the decoder since the start, and the number before which
     // the frames that others do not need are skipped
     private long sentPackets;
@@ -840,8 +883,11 @@ final class FFmpegVideo implements Closeable {
             openDecoder(threads);
             if (byPosition) {
                 extractByPosition(numThumbs, frameSink);
+            } else if (keyNumbers != null && keyNumbers.length > 1
+                    && totalFrames >= (long) MIN_SLICE_FRAMES * numThumbs) {
+                extractByKeyframes(numThumbs, frameSink);
             } else if (totalFrames > 0) {
-                extractByNumber(numThumbs, frameSink);
+                extractByNumber(numThumbs, 0, frameSink);
             } else {
                 extractFrames(numThumbs, getKeyframes(scan), scan, frameSink);
             }
@@ -873,7 +919,9 @@ final class FFmpegVideo implements Closeable {
      */
     private PacketScan readTimeRange() {
         PacketScan scan;
-        if (length < TAIL_SCAN_MIN_LENGTH) {
+        boolean raw = isRaw();
+        if (length < TAIL_SCAN_MIN_LENGTH || raw) {
+            // Seeking to the end of a raw stream would read all of it
             scan = scan(false);
             result.range = "full";
         } else {
@@ -921,7 +969,8 @@ final class FFmpegVideo implements Closeable {
                     "FFmpeg packets of %s: %d, %.3f-%.3f s, from the first keyframe %.3f, %d timestamps back", name,
                     scan.getPackets(), start, end, scan.getKeyStart(), scan.getBackward()));
         }
-        if ((!valid || !isPlausible(end - start, scan)) && canSeekBytes()) {
+        // Also a raw stream too long to be read in time
+        if ((!valid || !isPlausible(end - start, scan)) && (canSeekBytes() || (raw && scan.isTimeout()))) {
             byPosition = true;
             result.range += "+positions";
             result.duration = length;
@@ -943,6 +992,10 @@ final class FFmpegVideo implements Closeable {
             totalFrames = scan.getPackets();
             result.range += "+frames";
             result.duration = totalFrames;
+            if (raw) {
+                keyNumbers = scan.getKeyNumbers();
+                keyPositions = scan.getKeyPositions();
+            }
         } else if (info.durationMs > 0) {
             result.start = Double.isNaN(start) ? 0 : start;
             result.duration = info.durationMs / 1000.0;
@@ -995,6 +1048,10 @@ final class FFmpegVideo implements Closeable {
             }
         }
         return false;
+    }
+
+    private boolean isRaw() {
+        return RAW_FORMATS.contains(input.iformat().name());
     }
 
     /**
@@ -1061,9 +1118,9 @@ final class FFmpegVideo implements Closeable {
                 boolean discard = (packet.flags() & AV_PKT_FLAG_DISCARD) != 0;
                 last = count >= maxPackets;
                 if (!last) {
-                    scan.addPacket(packet.pts(), packet.dts(), packet.duration(), timeBase,
-                            (packet.flags() & AV_PKT_FLAG_KEY) != 0, discard);
-                    scan.addPosition(packet.pos(), packet.size());
+                    boolean keyframe = (packet.flags() & AV_PKT_FLAG_KEY) != 0;
+                    scan.addPacket(packet.pts(), packet.dts(), packet.duration(), timeBase, keyframe, discard);
+                    scan.addPosition(packet.pos(), packet.size(), keyframe);
                     if (!discard) {
                         count++;
                     }
@@ -1417,7 +1474,7 @@ final class FFmpegVideo implements Closeable {
         }
         totalFrames = scan.getPackets();
         result.range += "+lasttry";
-        extractByNumber(numThumbs, frameSink);
+        extractByNumber(numThumbs, 0, frameSink);
     }
 
     /**
@@ -1427,14 +1484,18 @@ final class FFmpegVideo implements Closeable {
      * frames, and frames come out of the decoder later than their packets go in.
      * Until then, frames at regular intervals are kept, scaled, at most four times
      * as many as the thumbs.
+     *
+     * @param firstSlice
+     *            the first slice whose frame is extracted: those of the slices
+     *            before it already were.
      */
-    private void extractByNumber(int numThumbs, FrameSink frameSink) throws IOException {
+    private void extractByNumber(int numThumbs, int firstSlice, FrameSink frameSink) throws IOException {
         if (!rewind()) {
             return;
         }
         if (4L * numThumbs * outWidth * outHeight * 3 > MAX_KEPT_BYTES) {
             // Too many or too big to be kept
-            extractByPacketNumber(numThumbs, frameSink);
+            extractByPacketNumber(numThumbs, firstSlice, frameSink);
             return;
         }
         List<AVFrame> kept = new ArrayList<>();
@@ -1473,7 +1534,7 @@ final class FFmpegVideo implements Closeable {
             // For each slice, the frame kept nearest to its center, not after it
             // nor taken already
             int k = 0;
-            for (int i = 0; i < numThumbs && k < kept.size(); i++) {
+            for (int i = firstSlice; i < numThumbs && k < kept.size(); i++) {
                 double center = (i + 0.5) * count / numThumbs;
                 double to = (i + 1.0) * count / numThumbs;
                 if (numbers.get(k) >= to) {
@@ -1497,10 +1558,10 @@ final class FFmpegVideo implements Closeable {
      * Extracts the frames by the numbers of the packets sent to the decoder, which
      * may give them later or drop some, without keeping frames.
      */
-    private void extractByPacketNumber(int numThumbs, FrameSink frameSink) throws IOException {
+    private void extractByPacketNumber(int numThumbs, int firstSlice, FrameSink frameSink) throws IOException {
         // By the packets sent to the decoder: a frame may have two, one per field
         long taken = -1;
-        for (int i = 0; i < numThumbs; i++) {
+        for (int i = firstSlice; i < numThumbs; i++) {
             long wanted = (long) ((i + 0.5) * totalFrames / numThumbs);
             if (wanted <= taken) {
                 // Fewer frames than thumbs: this one was already taken
@@ -1518,6 +1579,240 @@ final class FFmpegVideo implements Closeable {
             }
             taken = sentPackets - 1;
             writeFrameSafely(frame, frameSink);
+        }
+    }
+
+    /**
+     * Extracts the frames at the centers of equal slices of a raw stream by their
+     * numbers, as {@link #extractFrames} does by their times: a keyframe inside a
+     * slice is taken instead of the frame at its center, and the decoder seeks to
+     * the position of the keyframe before a frame, unless it is near. The packets
+     * sent to the decoder get the numbers the scan counted, from the key packet
+     * seeked to, found by its position, and the frames get those of their packets.
+     * If a frame has none, all the frames are decoded from the start.
+     */
+    private void extractByKeyframes(int numThumbs, FrameSink frameSink) throws IOException {
+        numbered = true;
+        result.range += "+keys";
+        try {
+            boolean sequential = false;
+            // Number of the first packet sent since the decoder was reset
+            long firstNumber = 0;
+            for (int i = 0; i < numThumbs; i++) {
+                if (FFmpegLibs.mustStop(deadline)) {
+                    result.timeout = FFmpegLibs.isExpired(deadline);
+                    return;
+                }
+                // The slice, in frames: not the very first frame, which is often
+                // black
+                double from = (i == 0 ? 0.25 : i) * totalFrames / numThumbs;
+                double center = (i + 0.5) * totalFrames / numThumbs;
+                double to = (i + 1.0) * totalFrames / numThumbs;
+
+                boolean canContinue = positioned && !endOfDecoder && nextNumber >= 0 && frameNumber < center;
+                int seekTo = -1;
+                if (sequential) {
+                    if (!positioned) {
+                        // Nothing more after the end
+                        return;
+                    }
+                } else if (!pending) {
+                    int before = keyBefore(center);
+                    int after = before >= 0 && keyNumbers[before] >= center ? before : before + 1;
+                    boolean beforeInSlice = before >= 0 && keyNumbers[before] >= from;
+                    boolean afterInSlice = after < keyNumbers.length && keyNumbers[after] < to;
+                    int inSlice = -1;
+                    if (beforeInSlice && (!afterInSlice || center - keyNumbers[before] <= keyNumbers[after] - center)) {
+                        inSlice = before;
+                    } else if (afterInSlice) {
+                        inSlice = after;
+                    }
+                    if (inSlice >= 0) {
+                        // Decodes just that keyframe, unless the decoder is already
+                        // past it or near it
+                        if (!canContinue || keyNumbers[inSlice] > nextNumber + NEAR_FRAMES) {
+                            seekTo = inSlice;
+                        }
+                    } else if (!canContinue || (before >= 0 && keyNumbers[before] > nextNumber + NEAR_FRAMES)) {
+                        // The keyframe before the center, or the first one
+                        seekTo = Math.max(before, 0);
+                    }
+                }
+                if (FFmpegLibs.isVerbose()) {
+                    System.err.println(String.format(Locale.ROOT,
+                            "FFmpeg slice %d of %s: frames %.1f-%.1f, center %.1f, next %d, %s", i, name, from, to,
+                            center, nextNumber, seekTo < 0 ? "goes on" : "seeks to " + keyNumbers[seekTo]));
+                }
+                if (seekTo >= 0) {
+                    if (seekToKey(seekTo)) {
+                        firstNumber = keyNumbers[seekTo];
+                    } else {
+                        // Again from the start, decoding all
+                        if (!rewind()) {
+                            return;
+                        }
+                        seekNumber = -1;
+                        firstNumber = keyNumbers[0];
+                        sequential = true;
+                        result.range += "+sequential";
+                    }
+                }
+                if (!pending) {
+                    // The frames that others do not need are skipped until near
+                    // the center
+                    skipBeforePacket = (long) center - 2L * Math.max(1, decoder.has_b_frames() + 1) - firstNumber;
+                }
+
+                AVFrame thumb = decodeNumbered(from, center, to);
+                if (numberLost) {
+                    // The packets are not where the scan found them: all the
+                    // frames are decoded from the start, for the slices left
+                    numbered = false;
+                    result.range += "+unnumbered";
+                    extractByNumber(numThumbs, i, frameSink);
+                    return;
+                }
+                if (thumb != null) {
+                    writeNumbered(thumb, frameSink);
+                }
+                if (endOfFile && endOfDecoder) {
+                    // Nothing is shown after the last frame
+                    return;
+                }
+                if (lateKeys && !sequential) {
+                    // Seeking would leave slices without frames: decoding goes on
+                    // from here, without seeking
+                    sequential = true;
+                    result.range += "+sequential";
+                }
+            }
+        } finally {
+            numbered = false;
+        }
+    }
+
+    /**
+     * Seeks to a key packet of a raw stream, by its position in the file.
+     *
+     * @param key
+     *            index of the packet in {@link #keyNumbers}.
+     */
+    private boolean seekToKey(int key) {
+        result.seeks++;
+        if (avformat_seek_file(input, -1, Long.MIN_VALUE, keyPositions[key], Long.MAX_VALUE, AVSEEK_FLAG_BYTE) < 0) {
+            return false;
+        }
+        resetDecoder(0);
+        fromStart = false;
+        seekNumber = keyNumbers[key];
+        return true;
+    }
+
+    /**
+     * @return the index in {@link #keyNumbers} of the last key packet whose number
+     *         is not after a number, or -1 if there is none.
+     */
+    private int keyBefore(double number) {
+        int i = Arrays.binarySearch(keyNumbers, (long) Math.floor(number));
+        return i >= 0 ? i : -i - 2;
+    }
+
+    /**
+     * @return true if a frame decoded from a raw stream is a keyframe, which not
+     *         all decoders flag: the scan found a key packet with its number.
+     */
+    private boolean isKeyframe(AVFrame frame, long number) {
+        return (frame.flags() & AV_FRAME_FLAG_KEY) != 0 || Arrays.binarySearch(keyNumbers, number) >= 0;
+    }
+
+    /**
+     * Decodes until the frame of a slice, by the numbers of the frames, as
+     * {@link #decodeFrame} does by their times: a keyframe in it, up to its center,
+     * or the frame shown at its center. If none was decoded before the center since
+     * seeking, the first one after it in the slice.
+     *
+     * @return the frame, {@link #frame} or {@link #candidate}, whose number is put
+     *         in {@link #thumbNumber}, or null if there is none in time or a frame
+     *         has no number.
+     */
+    private AVFrame decodeNumbered(double from, double center, double to) throws IOException {
+        boolean hasCandidate = false;
+        long candidateNumber = -1;
+        while (true) {
+            if (!pending && !receiveFrame(Double.NEGATIVE_INFINITY)) {
+                // End of the video, deadline or error
+                thumbNumber = candidateNumber;
+                return hasCandidate ? candidate : null;
+            }
+            // The first frame after seeking is where decoding starts, as a
+            // keyframe
+            boolean first = firstAfterSeek && !pending;
+            firstAfterSeek = false;
+            pending = false;
+            long number = frameNumber;
+            if (number < 0) {
+                av_frame_unref(frame);
+                if (hasCandidate) {
+                    av_frame_unref(candidate);
+                }
+                numberLost = true;
+                return null;
+            }
+            if (first && seekNumber >= 0 && number > seekNumber + NEAR_FRAMES) {
+                lateKeys = true;
+            }
+            if (number <= lastWrittenNumber) {
+                // Already extracted, or before it
+                av_frame_unref(frame);
+                continue;
+            }
+            if (number <= center) {
+                // A frame lasts until the next number
+                if ((number >= from && (first || isKeyframe(frame, number))) || number + 1 > center) {
+                    if (hasCandidate) {
+                        av_frame_unref(candidate);
+                    }
+                    thumbNumber = number;
+                    return frame;
+                }
+                // Shown at the center if the next one is after it
+                av_frame_unref(candidate);
+                av_frame_move_ref(candidate, frame);
+                candidateNumber = number;
+                hasCandidate = true;
+                continue;
+            }
+            if (hasCandidate) {
+                // This one may be the frame of a next slice
+                pending = true;
+                thumbNumber = candidateNumber;
+                return candidate;
+            }
+            if (number < to) {
+                thumbNumber = number;
+                return frame;
+            }
+            pending = true;
+            return null;
+        }
+    }
+
+    /**
+     * Gives a frame taken by its number, {@link #thumbNumber}, through the filters
+     * to the sink, and frees it.
+     */
+    private void writeNumbered(AVFrame thumb, FrameSink frameSink) {
+        long number = thumbNumber;
+        lastWrittenNumber = number;
+        try {
+            String keyframe = isKeyframe(thumb, number) ? ", keyframe" : "";
+            if (filter(thumb)) {
+                writeFiltered(filtered, Double.NEGATIVE_INFINITY, ", number " + number + keyframe, frameSink);
+            }
+        } catch (IOException e) {
+            countError(e);
+        } finally {
+            av_frame_unref(thumb);
         }
     }
 
@@ -1642,6 +1937,8 @@ final class FFmpegVideo implements Closeable {
         skipped = 0;
         sentPackets = 0;
         skipBeforePacket = 0;
+        nextNumber = -1;
+        frameNumber = -1;
     }
 
     /**
@@ -1720,6 +2017,16 @@ final class FFmpegVideo implements Closeable {
             int ret = avcodec_receive_frame(decoder, frame);
             if (ret >= 0) {
                 result.decoded++;
+                if (numbered && frame.pts() != AV_NOPTS_VALUE) {
+                    // The number of its packet, which the decoder gives the frame.
+                    // The frames come in the order they are shown, which differs
+                    // from that of their packets: those that come after a frame
+                    // get higher numbers, at most a few frames away from those of
+                    // their packets.
+                    frameNumber = frameNumber < 0 ? frame.pts() : Math.max(frame.pts(), frameNumber + 1);
+                } else {
+                    frameNumber = -1;
+                }
                 setFrameTime();
                 return true;
             }
@@ -1765,14 +2072,24 @@ final class FFmpegVideo implements Closeable {
                 }
                 waitKey = false;
                 keyPosition = packet.pos();
+                if (numbered) {
+                    // Numbered from the key packet the scan found at its position
+                    int key = Arrays.binarySearch(keyPositions, keyPosition);
+                    nextNumber = key >= 0 ? keyNumbers[key] : -1;
+                }
             }
             // Frames long before the one wanted are decoded only if others need
-            // them
+            // them. Not the first one, the keyframe decoding starts at.
             long ts = packet.pts() != AV_NOPTS_VALUE ? packet.pts() : packet.dts();
             boolean early = skipNonRef && ((ts != AV_NOPTS_VALUE && ts * timeBase < wanted - SKIP_NONREF)
-                    || sentPackets < skipBeforePacket);
+                    || (sentPackets > 0 && sentPackets < skipBeforePacket));
             decoder.skip_frame(early ? AVDISCARD_NONREF : AVDISCARD_DEFAULT);
             sentPackets++;
+            if (numbered) {
+                // In place of timestamps, which do not tell where the frames are
+                packet.pts(nextNumber >= 0 ? nextNumber++ : AV_NOPTS_VALUE);
+                packet.dts(AV_NOPTS_VALUE);
+            }
             // Errors are like corrupt packets: skipped
             avcodec_send_packet(decoder, packet);
             av_packet_unref(packet);
