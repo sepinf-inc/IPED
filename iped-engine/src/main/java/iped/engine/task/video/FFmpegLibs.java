@@ -244,6 +244,7 @@ final class FFmpegLibs {
                 lookup = lookup == null ? library : lookup.or(library);
             }
             FFmpegApi.init(lookup);
+            ignoreInvalidArguments();
             FFmpegApi.av_max_alloc(Long.getLong(MAX_ALLOC_PROPERTY, MAX_ALLOC));
 
             interruptCallback = upcall("interrupt", FunctionDescriptor.of(JAVA_INT, ADDRESS));
@@ -256,6 +257,32 @@ final class FFmpegLibs {
         } catch (Throwable e) {
             logger.warn("FFmpeg libraries could not be loaded, they will not be used for videos", e);
             return false;
+        }
+    }
+
+    /**
+     * On Windows, a function of the C library that is given an invalid argument
+     * ends the process at once. FFmpeg does it with the date of a damaged MLV file,
+     * which it does not check. With this the function just fails, as in other
+     * systems, and the file is opened, or refused, as any other one.
+     */
+    private static void ignoreInvalidArguments() {
+        if (!IS_WINDOWS) {
+            return;
+        }
+        try {
+            // The handler of such arguments is a function that does nothing. It can
+            // ignore what it is given: in the x64 convention the caller frees it
+            MemorySegment nothing = SymbolLookup.libraryLookup("kernel32.dll", Arena.global())
+                    .findOrThrow("GetLastError");
+            MethodHandle setHandler = Linker.nativeLinker().downcallHandle(
+                    SymbolLookup.libraryLookup("ucrtbase.dll", Arena.global())
+                            .findOrThrow("_set_invalid_parameter_handler"),
+                    FunctionDescriptor.of(ADDRESS, ADDRESS));
+            MemorySegment previous = (MemorySegment) setHandler.invokeExact(nothing);
+            logger.debug("Handler of invalid arguments set, before {}", previous);
+        } catch (Throwable e) {
+            logger.debug("Handler of invalid arguments not set", e);
         }
     }
 
