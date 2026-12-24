@@ -13,7 +13,7 @@ import iped.viewers.mplayer.VideoShader.View;
 /**
  * Shows the video with OpenGL and a program for the graphics card
  * ({@link VideoShader}), which does all that is not decoding: the colors, also
- * of HDR videos, the rotation, the gray and the blur. Nothing is
+ * of HDR videos, the rotation, the zoom, the gray and the blur. Nothing is
  * converted by the processor, and all of it can be changed at any time, also
  * paused, without another frame.
  * <p>

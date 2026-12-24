@@ -30,8 +30,8 @@ public class VideoOutputTest {
     private static final String CONFIGURED = "VO: [gl_nosw] 1440x1080 => 1920x1080 Planar 420P 10-bit little-endian ";
     private static final Picture PICTURE = new Picture(1440, 1080, 16 / 9.0, 10, false);
 
-    private static final View GRAY = new View(0, true, false);
-    private static final View BLUR = new View(0, false, true);
+    private static final View GRAY = new View(0, true, false, 1, 0.5, 0.5);
+    private static final View BLUR = new View(0, false, true, 1, 0.5, 0.5);
 
     /**
      * Keeps what is asked.
@@ -151,22 +151,22 @@ public class VideoOutputTest {
         player.take();
         assertTrue(output.setView(GRAY));
         assertTrue(output.setView(BLUR));
-        View all = new View(1, true, true);
-        assertTrue(output.setView(all));
+        View zoom = new View(1, true, true, 4, 0.2, 0.3);
+        assertTrue(output.setView(zoom));
         assertEquals("", player.take());
         assertProgram(PICTURE, VideoColors.UNKNOWN, View.NORMAL);
         assertTrue(output.onLine("ANS_panscan=1.000000"));
         assertEquals(UPDATE, player.take());
-        assertProgram(PICTURE, VideoColors.UNKNOWN, all);
+        assertProgram(PICTURE, VideoColors.UNKNOWN, zoom);
         output.onLine("ANS_panscan=1.000000");
         assertEquals("", player.take());
         // Nothing changes
-        assertTrue(output.setView(all));
+        assertTrue(output.setView(zoom));
         assertEquals("", player.take());
         VideoColors hdr = new VideoColors(9, VideoColors.PQ, 9, 0);
         output.setColors(hdr);
         assertEquals(UPDATE, player.take());
-        assertProgram(PICTURE, hdr, all);
+        assertProgram(PICTURE, hdr, zoom);
     }
 
     /**
@@ -192,7 +192,7 @@ public class VideoOutputTest {
         assertTrue(get(output.getArgs(), "-vf").endsWith(",scale=64:-2,boxblur=1:1"));
         output.onLine("VO: [gl_nosw] 64x36 => 1920x1080 Planar YV12");
         assertProgram(new Picture(64, 36, 16 / 9.0, 8, false), VideoColors.UNKNOWN, BLUR);
-        assertTrue(output.setView(new View(1, true, true)));
+        assertTrue(output.setView(new View(1, true, true, 1, 0.5, 0.5)));
         // Can't be undone without starting again
         assertFalse(output.setView(View.NORMAL));
         output.onLine("ANS_panscan=1.000000");
@@ -281,7 +281,7 @@ public class VideoOutputTest {
         output.setView(View.NORMAL);
         output.onLine(answer);
         // The first answer is about another update
-        output.setView(new View(1, false, false));
+        output.setView(new View(1, false, false, 1, 0.5, 0.5));
         assertExposed(false);
         output.setView(BLUR);
         assertExposed(true);
@@ -296,7 +296,7 @@ public class VideoOutputTest {
         // Since it was asked, though it is also turned later
         long asked = System.currentTimeMillis();
         Thread.sleep(20);
-        output.setView(new View(1, true, false));
+        output.setView(new View(1, true, false, 1, 0.5, 0.5));
         assertTrue(output.isExposedSince(asked));
         // Not wanted anymore
         output.setView(View.NORMAL);
@@ -433,11 +433,16 @@ public class VideoOutputTest {
         assertEquals("again: saturation -100 1", player.take());
         assertTrue(output.setView(View.NORMAL));
         assertEquals("again: saturation 0 1", player.take());
+        // Not needed for the zoom, which it does not have
+        assertTrue(output.setView(new View(0, false, false, 2, 0.5, 0.5)));
+        assertEquals("", player.take());
         // Needs to be started again
         assertFalse(output.setView(BLUR));
         assertFalse(output.setView(View.NORMAL.withRotation(1)));
         create(View.NORMAL.withRotation(1), null, VideoColors.UNKNOWN);
         assertEquals("rotate=1,eq2", get(output.getArgs(), "-vf"));
+        output.onLine("VO: [direct3d] 1080x1440 => 1080x1920 Planar YV12");
+        assertEquals(new Picture(1440, 1080, 16 / 9.0, 8, false), player.pictures.get(0));
         assertEquals("flip,mirror,eq2=1:1:0:0", FilterOutput.getFilters(GRAY.withRotation(2)));
         assertEquals("rotate=2,eq2,scale=64:-2,boxblur=1:1", FilterOutput.getFilters(BLUR.withRotation(-1)));
     }

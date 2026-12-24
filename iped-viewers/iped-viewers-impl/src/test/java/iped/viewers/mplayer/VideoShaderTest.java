@@ -176,6 +176,20 @@ public class VideoShaderTest {
         assertColor(64, 64, 64, draw(flipped, SDR, turned, 0.375, 0.5, ramp(false)), 1);
     }
 
+    @Test
+    public void testZoom() {
+        // The point at 3/4 of its width at the center of the window
+        View view = new View(0, false, false, 4, 0.75, 0.5);
+        assertColor(191, 191, 191, draw(picture(8), SDR, view, 0.5, 0.5, ramp(true)), 1);
+        // The window has 1/4 of its width, and all the window is covered
+        assertColor(255 * 0.65, 255 * 0.65, 255 * 0.65, draw(picture(8), SDR, view, 0.1, 0.1, ramp(true)), 1);
+        // The center is of the picture as it is shown, turned
+        view = new View(1, false, false, 4, 0.5, 0.75);
+        assertColor(191, 191, 191, draw(picture(8), SDR, view, 0.5, 0.5, ramp(true)), 1);
+        view = new View(1, false, false, 4, 0.25, 0.5);
+        assertColor(191, 191, 191, draw(picture(8), SDR, view, 0.5, 0.5, ramp(false)), 1);
+    }
+
     /**
      * Pure red, as each standard codes it.
      */
@@ -265,7 +279,7 @@ public class VideoShaderTest {
 
     @Test
     public void testGray() {
-        View gray = new View(0, true, false);
+        View gray = new View(0, true, false, 1, 0.5, 0.5);
         // The brightness of the picture
         double wanted = (63 - 16) * 255 / 219.0;
         assertColor(wanted, wanted, wanted, draw(picture(8), SDR, gray, 0.5, 0.5, plain(63, 102, 240, 255)), 1.5);
@@ -315,7 +329,7 @@ public class VideoShaderTest {
      */
     @Test
     public void testBlur() {
-        View blur = new View(0, false, true);
+        View blur = new View(0, false, true, 1, 0.5, 0.5);
         for (int y = 26; y < 74; y += 7) {
             for (int x = 1; x < 100; x += 13) {
                 assertColor(255, 0, 0, draw(picture(8), SDR, blur, x / 100.0, y / 100.0, plain(63, 102, 240, 255)), 1.5);

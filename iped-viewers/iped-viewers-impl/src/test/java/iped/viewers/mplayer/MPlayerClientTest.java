@@ -1903,7 +1903,8 @@ public class MPlayerClientTest {
                 "VO: [gl_nosw] 1440x1080 => 1920x1080 Planar YV12");
         String update = "pausing_keep_force gamma 0 1";
         waitFor(() -> mplayer.count(update) == 1);
-        waitFor(() -> events.info != null && events.info.width() == 1440 && events.info.height() == 1080);
+        // As it is shown
+        waitFor(() -> events.info != null && events.info.width() == 1080 && events.info.height() == 1920);
         player.pause();
         waitFor(() -> mplayer.paused);
         double at = mplayer.time;
@@ -1911,6 +1912,8 @@ public class MPlayerClientTest {
         waitFor(() -> mplayer.count(update) == 2);
         player.setView(1, true, true);
         waitFor(() -> mplayer.count(update) == 3);
+        player.setZoom(2, 0.3, 0.3);
+        waitFor(() -> mplayer.count(update) == 4);
         assertEquals(at, mplayer.time, 0);
         assertTrue(mplayer.paused);
         assertEquals(1, processes());
@@ -2000,7 +2003,7 @@ public class MPlayerClientTest {
      */
     private static boolean isProgram(FakeMPlayer mplayer, boolean gray, boolean blur) {
         String program = VideoShader.write(new VideoShader.Picture(4, 2, 2, 8, false), VideoColors.UNKNOWN,
-                new VideoShader.View(0, gray, blur));
+                new VideoShader.View(0, gray, blur, 1, 0.5, 0.5));
         // It has empty lines to have always the same size
         return readProgram(mplayer).replaceAll("\n+", "\n").equals(program);
     }
@@ -2016,6 +2019,24 @@ public class MPlayerClientTest {
         } catch (IOException e) {
             throw new AssertionError(e);
         }
+    }
+
+    /**
+     * Another file is seen whole.
+     */
+    @Test
+    public void testZoom() throws Exception {
+        String enlarged = "MUL fit, fit, {0.250000000, 0.250000000";
+        FakeMPlayer mplayer = start(true, 7, "VO: [gl_nosw] 4x2 => 4x2 Planar YV12");
+        player.setZoom(4, 0.5, 0.5);
+        waitFor(() -> readProgram(mplayer).contains(enlarged));
+        player.open(SOURCE, "b.mp4", 0, true, () -> 7);
+        FakeMPlayer next = process(1);
+        waitFor(() -> next.url() != null);
+        next.tell("ID_VIDEO_ID=0", "ID_VIDEO_CODEC=ffh264", "VO: [gl_nosw] 4x2 => 4x2 Planar YV12",
+                "Starting playback...");
+        waitFor(() -> readProgram(next).contains("MUL fit, fit"));
+        assertFalse(readProgram(next).contains(enlarged));
     }
 
     /**
@@ -2480,7 +2501,7 @@ public class MPlayerClientTest {
                 "ID_LENGTH=58.00", "VO: [gl_nosw] 640x360 => 640x360 Planar YV12", "Starting playback...");
         waitFor(() -> events.info != null && "ffh264".equals(events.info.videoCodec()));
         // The rotation of the first one is not its rotation
-        assertFalse(readProgram(other).contains("SWZ pos"));
+        assertEquals(640, events.info.width());
         assertEquals(2, processes());
     }
 
@@ -2851,15 +2872,15 @@ public class MPlayerClientTest {
         waitFor(() -> events.time == 57.96);
         mplayer.tell("EOF code: 1");
         waitFor(() -> events.state == State.ENDED);
-        player.setView(1, false, false);
-        FakeMPlayer turned = startAtEnd(1, 57.96);
+        player.setZoom(2, 0.5, 0.5);
+        FakeMPlayer enlarged = startAtEnd(1, 57.96);
         assertFalse(mplayer.killed);
         // Asked while it starts, and after it
-        player.setView(2, false, false);
-        turned.tell("Starting playback...");
-        waitFor(() -> turned.time == 57.96 && !events.waiting);
+        player.setZoom(3, 0.5, 0.5);
+        enlarged.tell("Starting playback...");
+        waitFor(() -> enlarged.time == 57.96 && !events.waiting);
         assertTrue(mplayer.killed);
-        player.setView(3, false, false);
+        player.setZoom(4, 0.5, 0.5);
         player.setView(0, true, false);
         Thread.sleep(200);
         assertEquals(2, processes());

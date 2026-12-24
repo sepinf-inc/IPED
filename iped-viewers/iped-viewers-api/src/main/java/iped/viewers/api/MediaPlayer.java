@@ -42,9 +42,10 @@ public interface MediaPlayer extends Closeable {
      * @param duration
      *            in seconds, NaN if it is not known.
      * @param width
-     *            of the video, 0 if there is none or it is not known.
+     *            of the video as it is shown, turned as the file tells, 0 if there
+     *            is none or it is not known.
      * @param height
-     *            of the video, 0 if there is none or it is not known.
+     *            of the video as it is shown, 0 if there is none or it is not known.
      * @param frameRate
      *            in frames per second, 0 if it is not known.
      * @param videoCodec
@@ -194,6 +195,21 @@ public interface MediaPlayer extends Closeable {
      *            in clockwise quarter turns, besides that of the file.
      */
     void setView(int rotation, boolean gray, boolean blur);
+
+    /**
+     * Enlarges the video in its window, if the player can. Not kept for the next
+     * files.
+     *
+     * @param zoom
+     *            1 to show it all.
+     * @param centerX
+     *            point of the picture, as it is shown, at the center of the window,
+     *            from 0 to 1.
+     * @param centerY
+     *            see centerX.
+     */
+    default void setZoom(double zoom, double centerX, double centerY) {
+    }
 
     /**
      * Ends the player, which can't be used after it.

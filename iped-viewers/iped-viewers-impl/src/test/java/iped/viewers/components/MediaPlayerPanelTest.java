@@ -9,13 +9,18 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Graphics;
+import java.awt.event.ComponentEvent;
+import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
+import java.awt.event.MouseEvent;
+import java.awt.event.MouseWheelEvent;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.lang.reflect.Proxy;
 import java.nio.channels.SeekableByteChannel;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.LongSupplier;
@@ -120,6 +125,11 @@ public class MediaPlayerPanelTest {
         @Override
         public void setView(int rotation, boolean gray, boolean blur) {
             view = (gray ? "gray" : "") + (blur ? "blur" : "") + (rotation != 0 ? "rotation" + rotation : "");
+        }
+
+        @Override
+        public void setZoom(double zoom, double centerX, double centerY) {
+            calls.add(String.format(Locale.ROOT, "zoom %.2f %.2f %.2f", zoom, centerX, centerY));
         }
 
         @Override
@@ -681,6 +691,92 @@ public class MediaPlayerPanelTest {
             panel.play(0);
         });
         assertTrue(player.takeCalls().endsWith("open b.mp4 0.0 true  window 7"));
+    }
+
+    /**
+     * @return the component where the video is.
+     */
+    private static VideoCanvas getCanvas(Container container) {
+        for (Component child : container.getComponents()) {
+            VideoCanvas found = child instanceof VideoCanvas ? (VideoCanvas) child
+                    : child instanceof Container ? getCanvas((Container) child) : null;
+            if (found != null) {
+                return found;
+            }
+        }
+        return null;
+    }
+
+    private static void wheel(VideoCanvas canvas, int notches, int x, int y) {
+        canvas.dispatchEvent(new MouseWheelEvent(canvas, MouseEvent.MOUSE_WHEEL, 0, 0, x, y, x, y, 0, false,
+                MouseWheelEvent.WHEEL_UNIT_SCROLL, 3, notches, notches));
+    }
+
+    private static void mouse(VideoCanvas canvas, int id, int button, int x, int y) {
+        int modifiers = button == MouseEvent.BUTTON1 ? InputEvent.BUTTON1_DOWN_MASK : InputEvent.BUTTON3_DOWN_MASK;
+        canvas.dispatchEvent(new MouseEvent(canvas, id, 0, modifiers, x, y, 1, false,
+                id == MouseEvent.MOUSE_DRAGGED ? MouseEvent.NOBUTTON : button));
+    }
+
+    /**
+     * Enlarged with the mouse wheel and dragged, until another file is set.
+     */
+    @Test
+    public void testZoom() throws Exception {
+        MediaPlayerPanel panel = createPanel();
+        VideoCanvas canvas = getCanvas(panel);
+        edt(() -> {
+            canvas.setSize(640, 480);
+            canvas.dispatchEvent(new ComponentEvent(canvas, ComponentEvent.COMPONENT_RESIZED));
+            panel.setSource(SOURCE, "a.mp4", 0, null);
+            panel.play(0);
+        });
+        FakePlayer player = players.get(0);
+        player.takeCalls();
+        // There is no video yet
+        edt(() -> wheel(canvas, -1, 320, 240));
+        assertEquals("", player.takeCalls());
+        player.listener.opened(VIDEO);
+        player.listener.status(State.PLAYING, 1, false);
+        edt(() -> {
+        });
+        edt(() -> {
+            // All of it is seen: nothing to move
+            mouse(canvas, MouseEvent.MOUSE_PRESSED, MouseEvent.BUTTON1, 0, 0);
+            mouse(canvas, MouseEvent.MOUSE_DRAGGED, MouseEvent.BUTTON1, 50, 50);
+            mouse(canvas, MouseEvent.MOUSE_RELEASED, MouseEvent.BUTTON1, 50, 50);
+            wheel(canvas, 2, 320, 240);
+        });
+        assertEquals("", player.takeCalls());
+        edt(() -> wheel(canvas, -4, 320, 240));
+        assertEquals("zoom 2.07 0.50 0.50", player.takeCalls());
+        edt(() -> {
+            mouse(canvas, MouseEvent.MOUSE_PRESSED, MouseEvent.BUTTON1, 300, 200);
+            mouse(canvas, MouseEvent.MOUSE_DRAGGED, MouseEvent.BUTTON1, 433, 200);
+            mouse(canvas, MouseEvent.MOUSE_DRAGGED, MouseEvent.BUTTON1, 433, 101);
+            mouse(canvas, MouseEvent.MOUSE_RELEASED, MouseEvent.BUTTON1, 433, 101);
+        });
+        assertEquals("zoom 2.07 0.40 0.50, zoom 2.07 0.40 0.60", player.takeCalls());
+        // The menu button does not
+        edt(() -> {
+            mouse(canvas, MouseEvent.MOUSE_PRESSED, MouseEvent.BUTTON3, 300, 200);
+            mouse(canvas, MouseEvent.MOUSE_DRAGGED, MouseEvent.BUTTON3, 400, 300);
+        });
+        assertEquals("", player.takeCalls());
+        // Kept when the window of the video is replaced
+        edt(() -> {
+            window.set(0);
+            panel.windowDestroyed();
+            window.set(9);
+            panel.windowCreated();
+        });
+        assertEquals("stop, open a.mp4 1.0 true  window 9, zoom 2.07 0.40 0.60", player.takeCalls());
+        edt(() -> {
+            panel.setSource(SOURCE, "b.mp4", 0, null);
+            panel.play(0);
+        });
+        assertEquals("stop, open b.mp4 0.0 true  window 9", player.takeCalls());
+        assertEquals(1, canvas.getZoom().getZoom(), 0);
     }
 
     @Test

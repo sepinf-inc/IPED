@@ -10,7 +10,7 @@ import iped.viewers.mplayer.VideoShader.View;
  * Shows the video with Direct3D, or with what works in the computer, where
  * {@link OpenGlOutput} does not, e.g. in virtual machines. Filters of MPlayer
  * turn and blur the pictures and remove their colors, for which it must be
- * started again, except for the colors.
+ * started again, except for the colors. The pictures can't be enlarged.
  */
 final class FilterOutput extends VideoOutput {
 
@@ -91,5 +91,14 @@ final class FilterOutput extends VideoOutput {
     void started() {
         started = true;
         updateGray();
+    }
+
+    @Override
+    void configured() {
+        if (view.rotation() % 2 != 0) {
+            // It was turned by the filter
+            picture = new Picture(picture.height(), picture.width(), 1 / picture.shape(), picture.bits(),
+                    picture.flipped());
+        }
     }
 }

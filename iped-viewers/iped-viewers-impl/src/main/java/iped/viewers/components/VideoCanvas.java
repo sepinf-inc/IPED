@@ -5,9 +5,13 @@ import java.awt.Color;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Point;
 import java.awt.RenderingHints;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.awt.event.MouseWheelEvent;
 
 import javax.swing.Icon;
 import javax.swing.SwingUtilities;
@@ -25,8 +29,8 @@ import com.sun.jna.Native;
  * screen: on Windows the player gets a {@link VideoWindow} in it, which is moved
  * to the new one. Shows a message or an icon while there is no video.
  * <p>
- * The window of the player in it is disabled, so the events of the mouse come
- * here.
+ * The video can be enlarged with the mouse wheel and dragged. The window of the
+ * player in it is disabled, so the events of the mouse come here.
  */
 class VideoCanvas extends Canvas {
 
@@ -46,6 +50,11 @@ class VideoCanvas extends Canvas {
          * Called before it is destroyed.
          */
         void windowDestroyed();
+
+        /**
+         * The user changed the part of the video that is seen.
+         */
+        void zoomChanged(VideoZoom zoom);
     }
 
     /**
@@ -70,12 +79,45 @@ class VideoCanvas extends Canvas {
     // If this component is to be seen, though it is hidden while there is no window
     // to hide in it
     private boolean visible = true;
+    private final VideoZoom zoom = new VideoZoom();
+
     VideoCanvas(Listener listener) {
         this.listener = listener;
         setBackground(Color.BLACK);
         setForeground(new Color(0xD0D0D0));
         // The keys are taken by the panel
         setFocusable(false);
+        MouseAdapter mouse = new MouseAdapter() {
+            private Point last;
+
+            @Override
+            public void mousePressed(MouseEvent e) {
+                last = SwingUtilities.isLeftMouseButton(e) ? e.getPoint() : null;
+            }
+
+            @Override
+            public void mouseDragged(MouseEvent e) {
+                if (last != null && videoActive && zoom.getZoom() > 1) {
+                    zoom.move(e.getX() - last.x, e.getY() - last.y);
+                    listener.zoomChanged(zoom);
+                }
+                last = last == null ? null : e.getPoint();
+            }
+
+            @Override
+            public void mouseWheelMoved(MouseWheelEvent e) {
+                double before = zoom.getZoom();
+                if (videoActive) {
+                    zoom.zoom(Math.pow(1.2, -e.getPreciseWheelRotation()), e.getX(), e.getY());
+                }
+                if (zoom.getZoom() != before) {
+                    listener.zoomChanged(zoom);
+                }
+            }
+        };
+        addMouseListener(mouse);
+        addMouseMotionListener(mouse);
+        addMouseWheelListener(mouse);
         awayTimer.setRepeats(false);
         addComponentListener(new ComponentAdapter() {
             @Override
@@ -83,8 +125,16 @@ class VideoCanvas extends Canvas {
                 if (window != null && componentId != 0) {
                     window.resize(componentId);
                 }
+                zoom.setPlace(getWidth(), getHeight());
+                if (zoom.getZoom() > 1) {
+                    listener.zoomChanged(zoom);
+                }
             }
         });
+    }
+
+    VideoZoom getZoom() {
+        return zoom;
     }
 
     @Override

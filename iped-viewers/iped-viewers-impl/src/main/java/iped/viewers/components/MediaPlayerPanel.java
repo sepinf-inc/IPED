@@ -264,6 +264,11 @@ public class MediaPlayerPanel extends JPanel {
                 public void windowDestroyed() {
                     MediaPlayerPanel.this.windowDestroyed();
                 }
+
+                @Override
+                public void zoomChanged(VideoZoom zoom) {
+                    updateZoom();
+                }
             });
             canvas.addMouseListener(new MouseAdapter() {
                 @Override
@@ -735,7 +740,7 @@ public class MediaPlayerPanel extends JPanel {
         this.externalOpener = externalOpener;
         rotation = 0;
         setUnreadable(null);
-        showVideo(false);
+        clearVideo();
         boolean play = source != null && source == toPlay;
         if (source != null) {
             toPlay = null;
@@ -805,6 +810,13 @@ public class MediaPlayerPanel extends JPanel {
         }
     }
 
+    private void clearVideo() {
+        showVideo(false);
+        if (canvas != null) {
+            canvas.getZoom().reset();
+        }
+    }
+
     private MediaPlayer getPlayer() {
         if (player == null) {
             player = factory.apply(new PlayerListener());
@@ -864,6 +876,10 @@ public class MediaPlayerPanel extends JPanel {
                 // The rotation is of each file
                 updateView();
                 p.open(source, name, from, play, window);
+                if (canvas != null && canvas.getZoom().getZoom() > 1) {
+                    // Opened again in another window
+                    updateZoom();
+                }
             }
         }
         state = play ? State.PLAYING : State.PAUSED;
@@ -972,7 +988,7 @@ public class MediaPlayerPanel extends JPanel {
 
     private void stop() {
         close();
-        showVideo(false);
+        clearVideo();
         updateControls();
     }
 
@@ -1127,11 +1143,22 @@ public class MediaPlayerPanel extends JPanel {
     void rotate(int quarterTurns) {
         rotation = (rotation + quarterTurns) & 3;
         updateView();
+        if (canvas != null) {
+            canvas.getZoom().turn(quarterTurns);
+            updateZoom();
+        }
     }
 
     private void updateView() {
         if (player != null && canvas != null) {
             player.setView(rotation, gray, blur);
+        }
+    }
+
+    private void updateZoom() {
+        if (player != null) {
+            VideoZoom zoom = canvas.getZoom();
+            player.setZoom(zoom.getZoom(), zoom.getCenterX(), zoom.getCenterY());
         }
     }
 
@@ -1260,6 +1287,9 @@ public class MediaPlayerPanel extends JPanel {
                     if (info.isVideoLost() && message == null) {
                         setMessage(null, null);
                     }
+                    boolean turned = rotation % 2 != 0;
+                    canvas.getZoom().setPicture(turned ? info.height() : info.width(),
+                            turned ? info.width() : info.height());
                 }
                 updateControls();
             });

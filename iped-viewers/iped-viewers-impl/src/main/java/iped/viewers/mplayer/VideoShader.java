@@ -9,7 +9,7 @@ import java.util.Locale;
  * cards support.
  * <p>
  * It is run for each pixel of the window: it finds the point of the picture
- * that goes there (with its shape and rotation), reads it from the
+ * that goes there (with its shape, rotation and zoom), reads it from the
  * textures with the planes of the picture, converts its colors to those of the
  * screen, and removes them or blurs the picture if wanted.
  */
@@ -38,13 +38,20 @@ final class VideoShader {
      *
      * @param rotation
      *            in clockwise quarter turns.
+     * @param zoom
+     *            how many times it is enlarged, from 1.
+     * @param centerX
+     *            point of the picture, as it is shown, at the center of the window,
+     *            from 0 to 1.
+     * @param centerY
+     *            see centerX.
      */
-    record View(int rotation, boolean gray, boolean blur) {
+    record View(int rotation, boolean gray, boolean blur, double zoom, double centerX, double centerY) {
 
-        static final View NORMAL = new View(0, false, false);
+        static final View NORMAL = new View(0, false, false, 1, 0.5, 0.5);
 
         View withRotation(int value) {
-            return new View(Math.floorMod(value, 4), gray, blur);
+            return new View(Math.floorMod(value, 4), gray, blur, zoom, centerX, centerY);
         }
     }
 
@@ -195,10 +202,11 @@ final class VideoShader {
         add("MAX fit.x, b.y, one;");
         add("MAX fit.y, b.x, one;");
         add("MOV fit.zw, one;");
+        add("MUL fit, fit, " + vector(1 / view.zoom, 1 / view.zoom) + ";");
         add("MUL pixel.xy, pixel, fit;");
         // The point of the picture, from its center
         add("SUB window, window, half;");
-        add("MUL pos, window, fit;");
+        add("MAD pos, window, fit, " + vector(view.centerX - 0.5, view.centerY - 0.5) + ";");
         add("ABS a, pos;");
         add("SUB a, half, a;");
         add("MIN inside.x, a.x, a.y;");

@@ -367,6 +367,11 @@ public class MPlayerClient implements MediaPlayer {
     private boolean blur;
     // If the picture was told to be hidden
     private boolean hidden;
+    // Of the file opened
+    private double zoom = 1;
+    private double zoomX = 0.5;
+    private double zoomY = 0.5;
+
     // The file opened, or null
     private Session session;
     // The last one, and how it was started: it may be opened again, e.g. in another
@@ -494,8 +499,11 @@ public class MPlayerClient implements MediaPlayer {
                     track = i;
                 }
             }
-            return new Info(duration, width, height, frameRate, format, noPictures ? null : videoCodec,
-                    List.copyOf(tracks), track, seekable);
+            // As it is shown: with the shape of its pixels, and turned as the file tells
+            int shownWidth = picture == null ? width : (int) Math.round(height * picture.shape());
+            boolean turned = getFileTurns() % 2 != 0;
+            return new Info(duration, turned ? height : shownWidth, turned ? shownWidth : height, frameRate, format,
+                    noPictures ? null : videoCodec, List.copyOf(tracks), track, seekable);
         }
 
         private int getFileTurns() {
@@ -503,7 +511,7 @@ public class MPlayerClient implements MediaPlayer {
         }
 
         View getView() {
-            return new View(Math.floorMod(getFileTurns() + rotation, 4), gray, blur);
+            return new View(Math.floorMod(getFileTurns() + rotation, 4), gray, blur, zoom, zoomX, zoomY);
         }
     }
 
@@ -710,7 +718,11 @@ public class MPlayerClient implements MediaPlayer {
 
         @Override
         public void pictureKnown(Picture picture) {
+            boolean changed = !picture.equals(run.session.picture);
             run.session.picture = picture;
+            if (changed && run.playing) {
+                tellOpened(run.session);
+            }
         }
 
         @Override
@@ -880,6 +892,7 @@ public class MPlayerClient implements MediaPlayer {
             s.state = play ? State.PLAYING : State.PAUSED;
             s.time = Math.max(0, time);
             session = s;
+            zoom = 1;
             readHeader(s);
             startRun(s, s.time);
         });
@@ -1232,6 +1245,16 @@ public class MPlayerClient implements MediaPlayer {
             rotation = Math.floorMod(quarterTurns, 4);
             gray = grayValue;
             blur = blurValue;
+            updateView();
+        });
+    }
+
+    @Override
+    public void setZoom(double value, double centerX, double centerY) {
+        later(() -> {
+            zoom = Math.max(1, value);
+            zoomX = centerX;
+            zoomY = centerY;
             updateView();
         });
     }
