@@ -1,0 +1,586 @@
+package iped.engine.task.video;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.SocketTimeoutException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.function.BooleanSupplier;
+
+import org.junit.After;
+import org.junit.Assume;
+import org.junit.BeforeClass;
+import org.junit.Test;
+
+import iped.engine.task.video.FFmpegApi.Plane;
+import iped.engine.task.video.PlayerEngine.Status;
+import iped.engine.task.video.PlayerVideoFilter.View;
+import iped.viewers.api.MediaPlayer.Info;
+import iped.viewers.api.MediaPlayer.State;
+
+/**
+ * Tests the engine of the media player, in this process, without sound. Most
+ * use a video of 64x48, 10 frames per second and 4 seconds, with one color per
+ * second (red, lime, blue and white), and an audio with one tone per second
+ * (400, 600, 800 and 1000 Hz). Its keyframes are not at the start of each
+ * color.
+ */
+public class PlayerEngineTest {
+
+    private static final int[][] COLORS = { { 255, 0, 0 }, { 0, 255, 0 }, { 0, 0, 255 }, { 255, 255, 255 } };
+    private static final int[] TONES = { 400, 600, 800, 1000 };
+
+    private static final double FRAME = 0.1;
+
+    private Player player;
+
+    @BeforeClass
+    public static void checkLibs() {
+        Assume.assumeTrue("FFmpeg libraries not available", FFmpegLibs.isAvailable());
+    }
+
+    @After
+    public void close() {
+        if (player != null) {
+            player.engine.close();
+        }
+    }
+
+    private record Frame(double time, int width, int height, int[] color) {
+    }
+
+    /**
+     * A silent device that keeps what it plays.
+     */
+    private static final class RecordingDevice extends PlayerAudioDevice.SilentDevice {
+
+        private final ByteArrayOutputStream recorded = new ByteArrayOutputStream();
+        private int starts;
+
+        RecordingDevice(int bufferSize) {
+            super(bufferSize);
+        }
+
+        @Override
+        public synchronized int write(byte[] data, int offset, int length) {
+            int n = super.write(data, offset, length);
+            recorded.write(data, offset, n);
+            return n;
+        }
+
+        synchronized byte[] takeRecorded() {
+            byte[] bytes = recorded.toByteArray();
+            recorded.reset();
+            return bytes;
+        }
+
+        @Override
+        public synchronized void start() {
+            super.start();
+            starts++;
+        }
+
+        synchronized int getStarts() {
+            return starts;
+        }
+    }
+
+    private static final class Player implements PlayerEngine.Output {
+
+        final PlayerEngine engine;
+        final List<Frame> frames = new ArrayList<>();
+        RecordingDevice device;
+
+        Player(byte[] media, String name, double time, boolean play) {
+            engine = new PlayerEngine(new FFmpegLibs.Reader() {
+                @Override
+                public long size() {
+                    return media.length;
+                }
+
+                @Override
+                public int read(long position, byte[] buffer, int length) {
+                    int n = (int) Math.min(length, media.length - position);
+                    if (n <= 0) {
+                        return -1;
+                    }
+                    System.arraycopy(media, (int) position, buffer, 0, n);
+                    return n;
+                }
+            }, name, time, play, 0, this);
+            engine.setAudioOpener(millis -> {
+                RecordingDevice opened = new RecordingDevice(
+                        PlayerAudioDevice.RATE * millis / 1000 * PlayerAudioDevice.FRAME_SIZE);
+                synchronized (this) {
+                    device = opened;
+                }
+                return opened;
+            });
+            engine.start();
+        }
+
+        @Override
+        public synchronized void frame(double time, int width, int height, Plane pixels) {
+            byte[] row = new byte[4 * width];
+            pixels.getRow(height / 2, row, 0, row.length);
+            int x = width / 2 * 4;
+            frames.add(
+                    new Frame(time, width, height, new int[] { row[x + 2] & 0xff, row[x + 1] & 0xff, row[x] & 0xff }));
+            notifyAll();
+        }
+
+        @Override
+        public void changed() {
+            // Asked when needed
+        }
+
+        synchronized int count() {
+            return frames.size();
+        }
+
+        synchronized Frame last() {
+            return frames.get(frames.size() - 1);
+        }
+
+        synchronized byte[] takeRecorded() {
+            return device.takeRecorded();
+        }
+
+        void await(String what, BooleanSupplier condition) throws InterruptedException {
+            long deadline = System.nanoTime() + 20000000000L;
+            while (!condition.getAsBoolean()) {
+                assertTrue("Timeout waiting for " + what + ": " + engine.getStatus(), System.nanoTime() < deadline);
+                Thread.sleep(2);
+            }
+        }
+
+        void awaitFrame(int count) throws InterruptedException {
+            await("frame " + count, () -> count() >= count);
+        }
+
+        /**
+         * Seeks, and gives the frame shown.
+         */
+        Frame seek(int id, double time, boolean exact) throws InterruptedException {
+            engine.seek(id, time, exact);
+            await("seek to " + time, () -> engine.getStatus().seekId() == id);
+            return last();
+        }
+    }
+
+    private static byte[] getResource(String name) throws IOException {
+        try (InputStream in = PlayerEngineTest.class.getResourceAsStream("/video/" + name)) {
+            return in.readAllBytes();
+        }
+    }
+
+    private Player open(String name, double time, boolean play) throws Exception {
+        player = new Player(getResource(name), name, time, play);
+        return player;
+    }
+
+    private static void checkColor(Frame frame) {
+        int[] expected = COLORS[(int) Math.min(3, frame.time() + 0.001)];
+        for (int i = 0; i < 3; i++) {
+            assertEquals("color of the frame at " + frame.time(), expected[i], frame.color()[i], 24);
+        }
+    }
+
+    /**
+     * @return the frequency of the sound, without the parts next to its start and
+     *         its end.
+     */
+    private static double getFrequency(byte[] samples) {
+        int count = samples.length / PlayerAudioDevice.FRAME_SIZE;
+        int margin = count / 5;
+        int crossings = 0;
+        int previous = 0;
+        for (int i = margin; i < count - margin; i++) {
+            int at = i * PlayerAudioDevice.FRAME_SIZE;
+            int sample = (samples[at] & 0xff) | (samples[at + 1] << 8);
+            if (sample != 0) {
+                if (previous < 0 && sample > 0) {
+                    crossings++;
+                }
+                previous = sample;
+            }
+        }
+        return crossings * (double) PlayerAudioDevice.RATE / (count - 2 * margin);
+    }
+
+    @Test
+    public void testOpen() throws Exception {
+        open("colors_tones.mp4", 0, false);
+        player.awaitFrame(1);
+        Status status = player.engine.getStatus();
+        Info info = status.info();
+        assertNull(status.failure());
+        assertEquals(State.PAUSED, status.state());
+        assertEquals(4, info.duration(), 0.05);
+        assertEquals(64, info.width());
+        assertEquals(48, info.height());
+        assertEquals(10, info.frameRate(), 0.01);
+        assertEquals("mpeg4", info.videoCodec());
+        assertEquals(1, info.audioTracks().size());
+        assertEquals("aac", info.audioTracks().get(0).codec());
+        assertEquals(16000, info.audioTracks().get(0).sampleRate());
+        assertEquals(0, info.audioTrack());
+        Frame frame = player.last();
+        assertEquals(0, frame.time(), 0.001);
+        assertEquals(64, frame.width());
+        assertEquals(48, frame.height());
+        checkColor(frame);
+        // Paused: no other frame
+        Thread.sleep(300);
+        assertEquals(1, player.count());
+    }
+
+    @Test
+    public void testPlay() throws Exception {
+        open("colors_tones.mp4", 0, true);
+        player.engine.setSpeed(2);
+        long begin = System.nanoTime();
+        player.await("the end", () -> player.engine.getStatus().state() == State.ENDED);
+        double seconds = (System.nanoTime() - begin) * 1e-9;
+        assertTrue("4 seconds at double speed took " + seconds, seconds > 1.8 && seconds < 8);
+        assertEquals(4, player.engine.getStatus().time(), 0.15);
+        double last = -1;
+        for (Frame frame : player.frames) {
+            assertTrue("frame at " + frame.time() + " after the one at " + last, frame.time() > last);
+            last = frame.time();
+            checkColor(frame);
+        }
+        assertEquals(3.9, last, 0.001);
+        // Some may be skipped in a busy computer
+        assertTrue("frames " + player.count(), player.count() > 20 && player.count() <= 40);
+    }
+
+    @Test
+    public void testPlayAgainAfterEnd() throws Exception {
+        open("colors_tones.mp4", 3.5, true);
+        player.await("the end", () -> player.engine.getStatus().state() == State.ENDED);
+        assertTrue(player.frames.get(0).time() >= 3.4);
+        int count = player.count();
+        player.engine.play();
+        player.awaitFrame(count + 2);
+        assertEquals(State.PLAYING, player.engine.getStatus().state());
+        assertEquals(0, player.frames.get(count).time(), 0.001);
+    }
+
+    @Test
+    public void testLoop() throws Exception {
+        open("colors_tones.mp4", 3.6, true);
+        player.engine.setLoop(true);
+        player.await("the second time", () -> player.count() > 8 && player.last().time() < 3);
+        assertEquals(State.PLAYING, player.engine.getStatus().state());
+    }
+
+    @Test
+    public void testExactSeeks() throws Exception {
+        open("colors_tones.mp4", 0, false);
+        player.awaitFrame(1);
+        int id = 0;
+        // Forwards and backwards, at a frame and between two
+        for (double time : new double[] { 2.35, 1.0, 3.99, 0.05, 2.0, 1.95, 3.2, 0 }) {
+            Frame frame = player.seek(++id, time, true);
+            double expected = Math.floor(time / FRAME + 0.01) * FRAME;
+            assertEquals("seek to " + time, expected, frame.time(), 0.001);
+            checkColor(frame);
+        }
+        // After the end: the last frame
+        assertEquals(3.9, player.seek(++id, 100, true).time(), 0.001);
+    }
+
+    @Test
+    public void testFastSeek() throws Exception {
+        open("colors_tones.mp4", 0, false);
+        player.awaitFrame(1);
+        // To a keyframe near it, whose time is then told
+        double time = player.seek(1, 2.8, false).time();
+        assertTrue("seek to " + time, Math.abs(time - 2.1) < 0.001 || Math.abs(time - 3) < 0.001);
+        assertEquals(time, player.engine.getStatus().time(), 0.001);
+    }
+
+    @Test
+    public void testOpenAtTime() throws Exception {
+        open("colors_tones.mp4", 2.5, false);
+        player.awaitFrame(1);
+        assertEquals(1, player.count());
+        assertEquals(2.5, player.last().time(), 0.001);
+        checkColor(player.last());
+    }
+
+    @Test
+    public void testSteps() throws Exception {
+        open("colors_tones.mp4", 0, false);
+        player.awaitFrame(1);
+        player.seek(1, 1.1, true);
+        int count = player.count();
+        for (double expected : new double[] { 1.2, 1.3, 1.4 }) {
+            player.engine.step(true);
+            player.awaitFrame(++count);
+            assertEquals(expected, player.last().time(), 0.001);
+            player.await("time", () -> Math.abs(player.engine.getStatus().time() - expected) < 0.001);
+        }
+        // Over a keyframe too
+        for (double expected : new double[] { 1.3, 1.2, 1.1, 1.0, 0.9 }) {
+            player.engine.step(false);
+            player.awaitFrame(++count);
+            assertEquals(expected, player.last().time(), 0.001);
+            player.await("time", () -> Math.abs(player.engine.getStatus().time() - expected) < 0.001);
+        }
+        assertEquals(State.PAUSED, player.engine.getStatus().state());
+        // Plays from there
+        player.engine.play();
+        player.awaitFrame(count + 3);
+        assertTrue(player.last().time() > 1.0 && player.last().time() < 2);
+    }
+
+    @Test
+    public void testSound() throws Exception {
+        open("colors_tones.mp4", 0, true);
+        for (int second : new int[] { 2, 0, 3, 1 }) {
+            player.engine.seek(second + 1, second + 0.1, true);
+            player.await("seek", () -> player.engine.getStatus().seekId() == second + 1);
+            player.await("sound", () -> player.engine.getStatus().time() > second + 0.6);
+            player.engine.pause();
+            byte[] sound = player.takeRecorded();
+            // That of the seek before it, which was still to be played, comes first
+            sound = Arrays.copyOfRange(sound, sound.length / 2 / 4 * 4, sound.length);
+            assertEquals("tone at second " + second, TONES[second], getFrequency(sound), TONES[second] * 0.04);
+            player.engine.play();
+        }
+    }
+
+    @Test
+    public void testSpeedKeepsPitch() throws Exception {
+        for (double speed : new double[] { 0.5, 2 }) {
+            open("colors_tones.mp4", 1.05, false);
+            player.engine.setSpeed(speed);
+            player.awaitFrame(1);
+            player.engine.play();
+            player.await("sound", () -> player.engine.getStatus().time() > 1.6);
+            byte[] sound = player.takeRecorded();
+            double written = sound.length / (double) PlayerAudioDevice.FRAME_SIZE / PlayerAudioDevice.RATE;
+            sound = Arrays.copyOf(sound, (int) (0.6 / speed / written * sound.length) / 4 * 4);
+            assertEquals("tone at speed " + speed, TONES[1], getFrequency(sound), TONES[1] * 0.06);
+            close();
+        }
+        player = null;
+    }
+
+    @Test
+    public void testVolume() throws Exception {
+        open("colors_tones.mp4", 0, false);
+        player.engine.setVolume(0);
+        player.awaitFrame(1);
+        player.engine.play();
+        player.await("sound", () -> player.engine.getStatus().time() > 0.3);
+        for (byte b : player.takeRecorded()) {
+            assertEquals(0, b);
+        }
+    }
+
+    @Test
+    public void testView() throws Exception {
+        open("colors_tones.mp4", 0, false);
+        player.awaitFrame(1);
+        // Shown again, reduced, when the size changes while it is paused
+        player.engine.setView(new View(32, 100, 0, false, false));
+        player.awaitFrame(2);
+        assertEquals(32, player.last().width());
+        assertEquals(24, player.last().height());
+        assertEquals(0, player.last().time(), 0.001);
+        checkColor(player.last());
+        // Never enlarged
+        player.engine.setView(new View(1000, 1000, 1, false, false));
+        player.awaitFrame(3);
+        assertEquals(48, player.last().width());
+        assertEquals(64, player.last().height());
+        checkColor(player.last());
+        for (boolean blur : new boolean[] { false, true }) {
+            int count = player.count();
+            player.engine.setView(new View(1000, 1000, 0, true, blur));
+            player.awaitFrame(count + 1);
+            int[] color = player.last().color();
+            assertEquals(color[0], color[1], 2);
+            assertEquals(color[0], color[2], 2);
+            assertTrue("gray " + color[0], color[0] > 40 && color[0] < 120);
+        }
+    }
+
+    @Test
+    public void testRotatedVideo() throws Exception {
+        open("colors.mp4", 0, false);
+        player.awaitFrame(1);
+        Info info = player.engine.getStatus().info();
+        assertEquals(48, info.width());
+        assertEquals(64, info.height());
+        assertTrue(info.audioTracks().isEmpty());
+        assertEquals(48, player.last().width());
+        assertEquals(64, player.last().height());
+        assertEquals(1.5, player.seek(1, 1.5, true).time(), 0.001);
+        checkColor(player.last());
+    }
+
+    /**
+     * A raw H.264 stream, without timestamps nor duration: 25 frames per second, 8
+     * seconds, with a keyframe at the start of each one.
+     */
+    @Test
+    public void testRawStream() throws Exception {
+        open("colors.264", 0, false);
+        player.awaitFrame(1);
+        assertEquals(8, player.engine.getStatus().info().duration(), 0.05);
+        assertEquals(5.4, player.seek(1, 5.41, true).time(), 0.001);
+        assertEquals(2.0, player.seek(2, 2.0, true).time(), 0.001);
+        // Blue, the third color
+        assertTrue(player.last().color()[2] > 200 && player.last().color()[0] < 50);
+        assertEquals(6.0, player.seek(3, 6.9, false).time(), 0.001);
+        player.engine.setSpeed(4);
+        player.engine.play();
+        player.await("the end", () -> player.engine.getStatus().state() == State.ENDED);
+        assertEquals(8, player.engine.getStatus().time(), 0.1);
+    }
+
+    @Test
+    public void testPaletteAfterSeek() throws Exception {
+        open("colors_pal8.avi", 0, false);
+        player.awaitFrame(1);
+        Frame first = player.last();
+        player.seek(1, player.engine.getStatus().info().duration() - 0.01, true);
+        Frame again = player.seek(2, 0, true);
+        for (int i = 0; i < 3; i++) {
+            assertEquals(first.color()[i], again.color()[i], 2);
+        }
+    }
+
+    @Test
+    public void testTruncatedFile() throws Exception {
+        byte[] media = getResource("colors_tones.mp4");
+        player = new Player(Arrays.copyOf(media, media.length * 6 / 10), "truncated.mp4", 0, false);
+        player.awaitFrame(1);
+        assertEquals(4, player.engine.getStatus().info().duration(), 0.05);
+        // The last frame there is
+        Frame last = player.seek(1, 3.5, true);
+        assertTrue("last frame at " + last.time(), last.time() > 1 && last.time() < 3);
+        checkColor(last);
+        player.seek(2, 1, true);
+        player.engine.play();
+        player.await("the end", () -> player.engine.getStatus().state() == State.ENDED);
+        Status status = player.engine.getStatus();
+        assertNull(status.failure());
+        // Now its duration is known
+        assertTrue("duration " + status.info().duration(), status.info().duration() < 3.2);
+    }
+
+    @Test
+    public void testNotMedia() throws Exception {
+        player = new Player("This is not an audio or video file.".repeat(100).getBytes(), "text.mp4", 0, true);
+        player.await("failure", () -> player.engine.getStatus().failure() != null);
+        assertNull(player.engine.getStatus().info());
+        assertEquals(0, player.count());
+    }
+
+    /**
+     * Playing a file must not make the libraries connect to the addresses in it.
+     */
+    @Test
+    public void testPlaylistDoesNotConnect() throws Exception {
+        try (ServerSocket server = new ServerSocket(0, 10, InetAddress.getLoopbackAddress())) {
+            server.setSoTimeout(500);
+            String address = "http://127.0.0.1:" + server.getLocalPort();
+            String playlist = "#EXTM3U\n#EXT-X-TARGETDURATION:10\n#EXTINF:10,\n" + address + "/1.ts\n#EXTINF:10,\n"
+                    + address + "/2.ts\n#EXT-X-ENDLIST\n";
+            for (String name : new String[] { "list.m3u8", "list.mp4" }) {
+                player = new Player(playlist.getBytes(), name, 0, true);
+                player.await("failure", () -> player.engine.getStatus().failure() != null);
+                assertThrows("connection made", SocketTimeoutException.class, server::accept);
+                close();
+            }
+            player = null;
+        }
+    }
+
+    /**
+     * The audio goes on being played without breaks after the video ends, which is
+     * not waited for. A file with 3 s of video and 30 s of audio.
+     */
+    @Test
+    public void testVideoEndsFirst() throws Exception {
+        // Not at the end of the video: what is read before it plays is not all
+        open("short_video_long_audio.mp4", 1, true);
+        player.await("the audio", () -> player.engine.getStatus().time() > 1.5);
+        int starts = player.device.getStarts();
+        player.await("the time after the video", () -> player.engine.getStatus().time() > 3.8);
+        assertEquals("audio restarts", starts, player.device.getStarts());
+        Status status = player.engine.getStatus();
+        assertEquals(State.PLAYING, status.state());
+        assertFalse(status.waiting());
+        // The decoder has the last ones until the end of the file is read
+        assertTrue("last frame " + player.last().time(), player.last().time() > 2.5);
+    }
+
+    @Test
+    public void testNoAudioDevice() throws Exception {
+        byte[] media = getResource("colors_tones.mp4");
+        player = new Player(media, "colors_tones.mp4", 3, false);
+        // The thread that opens it needs the video to be found before
+        player.engine.setAudioOpener(millis -> {
+            throw new IOException("No audio device");
+        });
+        player.awaitFrame(1);
+        player.engine.play();
+        player.await("the end", () -> player.engine.getStatus().state() == State.ENDED);
+        assertNull(player.engine.getStatus().failure());
+        assertTrue("frames " + player.count(), player.count() > 4);
+    }
+
+    @Test
+    public void testCloseWhileOpeningAndPlaying() throws Exception {
+        byte[] media = getResource("colors_tones.mp4");
+        for (int i = 0; i < 20; i++) {
+            Player p = new Player(media, "colors_tones.mp4", i % 4, i % 2 == 0);
+            Thread.sleep(i * 5);
+            p.engine.seek(1, 1, true);
+            p.engine.close();
+            int count = p.count();
+            Thread.sleep(5);
+            assertEquals("frames after closing", count, p.count());
+        }
+    }
+
+    @Test
+    public void testManySeeksWhilePlaying() throws Exception {
+        open("colors_tones.mp4", 0, true);
+        for (int i = 1; i <= 200; i++) {
+            player.engine.seek(i, i * 0.37 % 4, i % 3 != 0);
+            if (i % 5 == 0) {
+                player.engine.setSpeed(i % 10 == 0 ? 8 : 1);
+            }
+            if (i % 7 == 0) {
+                player.engine.step(i % 2 == 0);
+                player.engine.play();
+            }
+            Thread.sleep(i % 4);
+        }
+        player.engine.setSpeed(1);
+        Frame frame = player.seek(201, 0.5, true);
+        assertNotNull(frame);
+        assertFalse(player.engine.getStatus().state() == State.ENDED);
+        int count = player.count();
+        player.awaitFrame(count + 3);
+        assertTrue(player.last().time() >= 0.5 && player.last().time() < 2);
+    }
+}

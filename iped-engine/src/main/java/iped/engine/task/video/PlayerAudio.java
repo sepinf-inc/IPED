@@ -1,0 +1,539 @@
+package iped.engine.task.video;
+
+import static iped.engine.task.video.FFmpegApi.av_channel_layout_describe;
+import static iped.engine.task.video.FFmpegApi.av_frame_alloc;
+import static iped.engine.task.video.FFmpegApi.av_frame_free;
+import static iped.engine.task.video.FFmpegApi.av_frame_unref;
+import static iped.engine.task.video.FFmpegApi.av_get_sample_fmt_name;
+import static iped.engine.task.video.FFmpegApi.avcodec_flush_buffers;
+import static iped.engine.task.video.FFmpegApi.avcodec_free_context;
+import static iped.engine.task.video.FFmpegApi.avcodec_receive_frame;
+import static iped.engine.task.video.FFmpegApi.avcodec_send_packet;
+import static iped.engine.task.video.FFmpegHeaders.AV_CHANNEL_ORDER_UNSPEC;
+import static iped.engine.task.video.FFmpegHeaders.AV_NOPTS_VALUE;
+import static java.lang.foreign.ValueLayout.JAVA_BYTE;
+
+import java.io.IOException;
+import java.lang.foreign.MemorySegment;
+import java.util.Map;
+
+import iped.engine.task.video.FFmpegApi.AVCodecContext;
+import iped.engine.task.video.FFmpegApi.AVFrame;
+import iped.engine.task.video.FFmpegApi.AVRational;
+import iped.engine.task.video.FFmpegApi.AVStream;
+
+/**
+ * Decodes the audio of the media player and writes it to the device, in a
+ * thread of its own. The clock of the player follows what is heard.
+ */
+final class PlayerAudio {
+
+    /**
+     * Highest speed at which the audio is heard. It keeps its pitch, so speech is
+     * understood well above the normal speed, but not beyond this.
+     */
+    static final double MAX_SPEED = 4;
+
+    /**
+     * Bytes given to the device at once: 20 ms, so that changes of the volume do
+     * not take longer than what it has to play.
+     */
+    private static final int CHUNK = PlayerAudioDevice.RATE / 50 * PlayerAudioDevice.FRAME_SIZE;
+
+    /**
+     * Difference, in seconds, between the timestamp of a frame and the end of the
+     * one before it, from which they are not taken as continuous.
+     */
+    private static final double MAX_GAP = 0.1;
+
+    /**
+     * Longest gap filled with silence, in seconds. After longer ones, e.g. because
+     * of wrong timestamps, the time just jumps.
+     */
+    private static final double MAX_SILENCE = 30;
+
+    private final PlayerEngine engine;
+    private final Object lock;
+    final int index;
+    private final double timeBase;
+    private final AVRational streamTimeBase;
+    private AVCodecContext decoder;
+    private AVFrame frame;
+    private AVFrame filtered;
+    private Thread thread;
+
+    // Guarded by the lock of the engine
+    final PlayerPackets packets = new PlayerPackets();
+    private PlayerAudioOutput output;
+    // If what is written before starting was, since the last seek
+    private boolean ready;
+    // If all was heard
+    private boolean finished;
+    // If there is no device, or it failed, and why
+    private boolean broken;
+    private String failure;
+
+    // Of the thread
+    private int serial = -1;
+    private int generation;
+    private PlayerFilterGraph graph;
+    private int rate;
+    private int format;
+    private int channels;
+    private double speed;
+    // Time of the end of the last frame decoded, of the end of the last one given
+    // to
+    // the filters, and of the first sample that they will give
+    private double decodedTime = Double.NaN;
+    private double inputTime = Double.NaN;
+    private double outputTime = Double.NaN;
+    private byte[] samples = new byte[CHUNK];
+
+    /**
+     * @param decoder
+     *            open, freed when this is closed.
+     */
+    PlayerAudio(PlayerEngine engine, AVStream stream, int index, AVCodecContext decoder) {
+        this.engine = engine;
+        this.lock = engine.lock;
+        this.index = index;
+        this.decoder = decoder;
+        streamTimeBase = stream.time_base();
+        timeBase = streamTimeBase.num() / (double) streamTimeBase.den();
+    }
+
+    void start() {
+        thread = new Thread(this::run, "PlayerAudio");
+        thread.setDaemon(true);
+        thread.setPriority(Thread.MAX_PRIORITY);
+        thread.start();
+    }
+
+    /**
+     * Waits for the thread to end, after the engine is closing or this is not its
+     * audio anymore, and frees all.
+     */
+    void close() throws InterruptedException {
+        PlayerAudioOutput open;
+        synchronized (lock) {
+            broken = true;
+            open = output;
+            lock.notifyAll();
+        }
+        if (open != null) {
+            // Ends a write waiting for space
+            open.flush();
+        }
+        if (thread != null) {
+            thread.join();
+        }
+        synchronized (lock) {
+            packets.clear();
+        }
+        if (decoder != null) {
+            avcodec_free_context(decoder);
+            decoder = null;
+        }
+    }
+
+    // Called with the lock held
+
+    /**
+     * @return if it is being decoded and heard: the player waits for it, and its
+     *         clock follows it.
+     */
+    boolean isActive() {
+        return !broken && engine.getSpeed() <= MAX_SPEED;
+    }
+
+    boolean isBroken() {
+        return broken;
+    }
+
+    String getFailure() {
+        return failure;
+    }
+
+    /**
+     * @return if it can start being heard.
+     */
+    boolean isReady() {
+        return ready || finished || !isActive();
+    }
+
+    boolean isFinished() {
+        return finished || !isActive();
+    }
+
+    /**
+     * Discards all because of a seek.
+     */
+    void reset() {
+        packets.clear();
+        ready = false;
+        finished = false;
+        if (output != null) {
+            output.flush();
+        }
+    }
+
+    void setRunning(boolean running) {
+        if (output != null && !broken) {
+            if (running) {
+                output.start();
+            } else {
+                output.stop();
+            }
+        }
+    }
+
+    // The thread
+
+    private void run() {
+        PlayerAudioOutput opened = null;
+        try {
+            // Opening the device may take long: the video does not wait for it to
+            // show its first frame
+            opened = new PlayerAudioOutput(engine.getAudioOpener().open(PlayerAudioOutput.BUFFER));
+            synchronized (lock) {
+                output = opened;
+            }
+            frame = av_frame_alloc();
+            filtered = av_frame_alloc();
+            if (frame == null || filtered == null) {
+                throw new IOException("Out of memory");
+            }
+            decode();
+        } catch (InterruptedException e) {
+            // closing
+        } catch (IOException | RuntimeException e) {
+            FFmpegLibs.log("Audio failed", e);
+            synchronized (lock) {
+                failure = e.getMessage();
+            }
+        } finally {
+            synchronized (lock) {
+                // Goes on without it
+                broken = true;
+                output = null;
+                packets.clear();
+                engine.update();
+            }
+            if (opened != null) {
+                opened.close();
+            }
+            if (graph != null) {
+                graph.close();
+            }
+            av_frame_free(frame);
+            av_frame_free(filtered);
+        }
+    }
+
+    private void decode() throws IOException, InterruptedException {
+        while (true) {
+            PlayerPackets.Entry entry = take();
+            if (entry == null) {
+                return;
+            }
+            try {
+                if (entry.serial() != serial) {
+                    avcodec_flush_buffers(decoder);
+                    closeGraph();
+                    serial = entry.serial();
+                    generation = output.getGeneration();
+                    decodedTime = Double.NaN;
+                    inputTime = Double.NaN;
+                }
+                // Errors are like corrupt packets: skipped
+                avcodec_send_packet(decoder, entry.packet());
+                boolean wanted = true;
+                while (wanted && avcodec_receive_frame(decoder, frame) >= 0) {
+                    try {
+                        wanted = play(frame);
+                    } finally {
+                        av_frame_unref(frame);
+                    }
+                }
+                if (wanted && entry.isEnd()) {
+                    finishGraph();
+                    finish();
+                }
+                if (entry.isEnd()) {
+                    // To decode again after a seek
+                    avcodec_flush_buffers(decoder);
+                }
+            } finally {
+                entry.free();
+            }
+        }
+    }
+
+    /**
+     * @return the next packet, or null if this is closing.
+     */
+    private PlayerPackets.Entry take() throws IOException, InterruptedException {
+        while (true) {
+            synchronized (lock) {
+                if (broken || engine.isClosing()) {
+                    return null;
+                }
+                PlayerPackets.Entry entry = packets.poll();
+                if (entry != null) {
+                    lock.notifyAll();
+                    if (isActive() || entry.isEnd()) {
+                        return entry;
+                    }
+                    // Too fast to be heard
+                    entry.free();
+                    continue;
+                }
+                if (engine.isRunning() && isActive()) {
+                    if (output.isDrained()) {
+                        engine.startBuffering();
+                    }
+                    lock.wait(20);
+                } else {
+                    lock.wait();
+                }
+            }
+            checkOutput();
+        }
+    }
+
+    private void checkOutput() throws IOException {
+        if (!output.updateClock(engine.clock)) {
+            throw new IOException("The audio device stopped playing");
+        }
+    }
+
+    /**
+     * Writes a frame to the device.
+     *
+     * @return false if it is not wanted anymore, after a seek.
+     */
+    private boolean play(AVFrame frame) throws IOException, InterruptedException {
+        int count = frame.nb_samples();
+        int frameRate = frame.sample_rate();
+        if (count <= 0 || frameRate <= 0) {
+            return true;
+        }
+        double start = engine.waitStart(serial);
+        if (Double.isNaN(start)) {
+            return false;
+        }
+        double seconds = count / (double) frameRate;
+        long pts = frame.best_effort_timestamp();
+        double time = pts == AV_NOPTS_VALUE ? Double.NaN : engine.getTime(pts * timeBase);
+        if (Double.isNaN(time)) {
+            // As the frames of a packet after its first one
+            time = Double.isNaN(decodedTime) ? start : decodedTime;
+        }
+        decodedTime = time + seconds;
+        boolean first = Double.isNaN(inputTime);
+        if (first) {
+            if (time + seconds <= start) {
+                // Before the time seeked to
+                return true;
+            }
+            if (time - start > MAX_GAP && time - start <= MAX_SILENCE && !silence(start, time - start)) {
+                return false;
+            }
+        } else if (time - inputTime > MAX_GAP) {
+            if (time - inputTime <= MAX_SILENCE) {
+                finishGraph();
+                if (!silence(inputTime, time - inputTime)) {
+                    return false;
+                }
+            }
+            outputTime = Double.NaN;
+        } else if (inputTime - time > MAX_GAP) {
+            if (time + seconds <= inputTime && inputTime - time <= MAX_SILENCE) {
+                // Heard already
+                return true;
+            }
+            outputTime = Double.NaN;
+        }
+
+        double wantedSpeed;
+        synchronized (lock) {
+            wantedSpeed = Math.min(MAX_SPEED, engine.getSpeed());
+        }
+        if (graph == null || frameRate != rate || frame.format() != format
+                || frame.ch_layout().nb_channels() != channels || wantedSpeed != speed) {
+            finishGraph();
+            buildGraph(frame, wantedSpeed);
+        }
+        if (Double.isNaN(outputTime)) {
+            outputTime = time;
+        } else if (!first) {
+            // The timestamps may drift from the count of samples
+            outputTime += (time - inputTime) / 10;
+        }
+        inputTime = time + seconds;
+        graph.add(frame);
+        return writeFiltered();
+    }
+
+    private void buildGraph(AVFrame frame, double speed) throws IOException {
+        rate = frame.sample_rate();
+        format = frame.format();
+        channels = frame.ch_layout().nb_channels();
+        this.speed = speed;
+        String formatName = av_get_sample_fmt_name(format);
+        // The default layout of that many channels, if it is not known
+        String layout = frame.ch_layout().order() == AV_CHANNEL_ORDER_UNSPEC ? channels + "c"
+                : av_channel_layout_describe(frame.ch_layout());
+        if (formatName == null || layout == null) {
+            throw new IOException("Unknown audio format");
+        }
+        StringBuilder filters = new StringBuilder();
+        // Each filter from 0.5 to 2: it skips samples above it
+        double left = speed;
+        while (Math.abs(left - 1) > 1e-6) {
+            double tempo = Math.max(0.5, Math.min(2, left));
+            filters.append("atempo=").append(tempo).append(',');
+            left /= tempo;
+        }
+        filters.append("aresample=").append(PlayerAudioDevice.RATE);
+        filters.append(",aformat=sample_fmts=s16:channel_layouts=stereo:sample_rates=");
+        filters.append(PlayerAudioDevice.RATE);
+        graph = new PlayerFilterGraph(false,
+                Map.of("time_base", streamTimeBase.num() + "/" + streamTimeBase.den(), "sample_rate",
+                        String.valueOf(rate), "sample_fmt", formatName, "channel_layout", layout),
+                filters.toString(), 1);
+    }
+
+    private void closeGraph() {
+        if (graph != null) {
+            graph.close();
+            graph = null;
+        }
+        outputTime = Double.NaN;
+    }
+
+    /**
+     * Writes what the filters still have, and closes them.
+     */
+    private void finishGraph() throws IOException, InterruptedException {
+        if (graph != null) {
+            graph.add(null);
+            writeFiltered();
+            double time = outputTime;
+            closeGraph();
+            outputTime = time;
+        }
+    }
+
+    /**
+     * Writes to the device what the filters give.
+     *
+     * @return false if it is not wanted anymore, after a seek.
+     */
+    private boolean writeFiltered() throws IOException, InterruptedException {
+        boolean wanted = true;
+        while (wanted && graph.get(filtered)) {
+            int length = filtered.nb_samples() * PlayerAudioDevice.FRAME_SIZE;
+            MemorySegment data = filtered.data(0);
+            if (data != null && length > 0) {
+                if (samples.length < length) {
+                    samples = new byte[length];
+                }
+                MemorySegment.copy(data.reinterpret(length), JAVA_BYTE, 0, samples, 0, length);
+                wanted = write(samples, length, outputTime, speed);
+                outputTime += filtered.nb_samples() * speed / PlayerAudioDevice.RATE;
+            }
+            av_frame_unref(filtered);
+        }
+        return wanted;
+    }
+
+    /**
+     * Writes silence for a time without audio.
+     *
+     * @return false if it is not wanted anymore, after a seek.
+     */
+    private boolean silence(double time, double seconds) throws IOException, InterruptedException {
+        double silenceSpeed;
+        synchronized (lock) {
+            silenceSpeed = Math.min(MAX_SPEED, engine.getSpeed());
+        }
+        long left = (long) (seconds / silenceSpeed * PlayerAudioDevice.RATE) * PlayerAudioDevice.FRAME_SIZE;
+        byte[] zeros = new byte[CHUNK];
+        double at = time;
+        while (left > 0) {
+            int length = (int) Math.min(left, CHUNK);
+            if (!write(zeros, length, at, silenceSpeed)) {
+                return false;
+            }
+            left -= length;
+            at += length / PlayerAudioDevice.FRAME_SIZE * silenceSpeed / PlayerAudioDevice.RATE;
+        }
+        return true;
+    }
+
+    /**
+     * Writes samples to the device, waiting while it is full.
+     *
+     * @return false if they are not wanted anymore, after a seek.
+     */
+    private boolean write(byte[] data, int length, double time, double speed) throws IOException, InterruptedException {
+        int offset = 0;
+        while (offset < length) {
+            double volume;
+            synchronized (lock) {
+                while (true) {
+                    if (broken || engine.isStale(serial) || !isActive()) {
+                        return false;
+                    }
+                    if (engine.isRunning() || !output.isFull()) {
+                        break;
+                    }
+                    // It has what is needed to start
+                    setReady();
+                    if (!engine.isRunning()) {
+                        lock.wait();
+                    }
+                }
+                volume = engine.getVolume();
+            }
+            int count = Math.min(length - offset, CHUNK);
+            double at = time + offset / PlayerAudioDevice.FRAME_SIZE * speed / PlayerAudioDevice.RATE;
+            int n = output.write(data, offset, count, at, speed, volume, generation);
+            offset += n;
+            if (n == 0) {
+                Thread.sleep(5);
+            }
+            checkOutput();
+        }
+        return true;
+    }
+
+    private void setReady() {
+        if (!ready) {
+            ready = true;
+            engine.update();
+        }
+    }
+
+    /**
+     * Waits for the end of the audio to be heard.
+     */
+    private void finish() throws IOException, InterruptedException {
+        while (true) {
+            synchronized (lock) {
+                if (broken || engine.isStale(serial)) {
+                    return;
+                }
+                setReady();
+                if (output.isDrained()) {
+                    finished = true;
+                    engine.update();
+                    return;
+                }
+                lock.wait(engine.isRunning() ? 10 : 0);
+            }
+            checkOutput();
+        }
+    }
+}

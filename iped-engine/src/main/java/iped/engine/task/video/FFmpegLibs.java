@@ -279,6 +279,31 @@ final class FFmpegLibs {
         return verbose;
     }
 
+    /**
+     * Prints a message to the standard error output, which is the log of the helper
+     * processes.
+     *
+     * @param e
+     *            or null.
+     */
+    static void log(String message, Throwable e) {
+        System.err.println(e == null ? message : message + ": " + e);
+        if (e != null && (verbose || e instanceof RuntimeException || e instanceof Error)) {
+            e.printStackTrace();
+        }
+    }
+
+    /**
+     * @param ret
+     *            what a function of the libraries returned: an error if it is
+     *            negative.
+     */
+    static void check(int ret) throws IOException {
+        if (ret < 0) {
+            throw new IOException("FFmpeg error: " + FFmpegApi.av_strerror(ret));
+        }
+    }
+
     private static void setLogLevel() {
         av_log_set_level(verbose ? AV_LOG_ERROR : AV_LOG_QUIET);
     }

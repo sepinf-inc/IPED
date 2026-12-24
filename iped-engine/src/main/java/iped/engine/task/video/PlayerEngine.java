@@ -1,0 +1,1253 @@
+package iped.engine.task.video;
+
+import static iped.engine.task.video.FFmpegApi.av_dict_free;
+import static iped.engine.task.video.FFmpegApi.av_dict_set;
+import static iped.engine.task.video.FFmpegApi.av_find_best_stream;
+import static iped.engine.task.video.FFmpegApi.av_guess_frame_rate;
+import static iped.engine.task.video.FFmpegApi.av_packet_alloc;
+import static iped.engine.task.video.FFmpegApi.av_packet_free;
+import static iped.engine.task.video.FFmpegApi.av_packet_move_ref;
+import static iped.engine.task.video.FFmpegApi.av_packet_unref;
+import static iped.engine.task.video.FFmpegApi.av_read_frame;
+import static iped.engine.task.video.FFmpegApi.avcodec_alloc_context3;
+import static iped.engine.task.video.FFmpegApi.avcodec_descriptor_get;
+import static iped.engine.task.video.FFmpegApi.avcodec_find_decoder;
+import static iped.engine.task.video.FFmpegApi.avcodec_free_context;
+import static iped.engine.task.video.FFmpegApi.avcodec_open2;
+import static iped.engine.task.video.FFmpegApi.avcodec_parameters_to_context;
+import static iped.engine.task.video.FFmpegApi.avformat_find_stream_info;
+import static iped.engine.task.video.FFmpegApi.avformat_seek_file;
+import static iped.engine.task.video.FFmpegHeaders.AVDISCARD_ALL;
+import static iped.engine.task.video.FFmpegHeaders.AVERROR_EOF;
+import static iped.engine.task.video.FFmpegHeaders.AVDISCARD_DEFAULT;
+import static iped.engine.task.video.FFmpegHeaders.AVFMT_DURATION_FROM_BITRATE;
+import static iped.engine.task.video.FFmpegHeaders.AVFMT_NO_BYTE_SEEK;
+import static iped.engine.task.video.FFmpegHeaders.AVMEDIA_TYPE_AUDIO;
+import static iped.engine.task.video.FFmpegHeaders.AVSEEK_FLAG_BYTE;
+import static iped.engine.task.video.FFmpegHeaders.AV_NOPTS_VALUE;
+import static iped.engine.task.video.FFmpegHeaders.AV_PKT_FLAG_KEY;
+import static iped.engine.task.video.FFmpegHeaders.AV_TIME_BASE;
+import static java.lang.foreign.ValueLayout.ADDRESS;
+
+import java.io.Closeable;
+import java.io.IOException;
+import java.lang.foreign.Arena;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import iped.engine.task.video.FFmpegApi.AVCodec;
+import iped.engine.task.video.FFmpegApi.AVCodecContext;
+import iped.engine.task.video.FFmpegApi.AVCodecDescriptor;
+import iped.engine.task.video.FFmpegApi.AVCodecParameters;
+import iped.engine.task.video.FFmpegApi.AVDictionary;
+import iped.engine.task.video.FFmpegApi.AVFormatContext;
+import iped.engine.task.video.FFmpegApi.AVFrame;
+import iped.engine.task.video.FFmpegApi.AVPacket;
+import iped.engine.task.video.FFmpegApi.AVRational;
+import iped.engine.task.video.FFmpegApi.AVStream;
+import iped.engine.task.video.FFmpegApi.Plane;
+import iped.engine.task.video.PlayerVideoFilter.View;
+import iped.viewers.api.MediaPlayer.AudioTrack;
+import iped.viewers.api.MediaPlayer.Info;
+import iped.viewers.api.MediaPlayer.State;
+
+/**
+ * Plays an audio or video file with the FFmpeg libraries, read through a
+ * {@link FFmpegLibs.Reader}, so that it needs no temporary file.
+ * <p>
+ * A thread reads its packets, {@link PlayerVideo} and {@link PlayerAudio}
+ * decode them in others, and each frame is given to the {@link Output} when it
+ * must be shown, by the {@link PlayerClock}, which follows the audio being
+ * heard.
+ * <p>
+ * After each seek, the packets and frames read before it are discarded: they
+ * are known by the serial number of the seek. Nothing is played until the first
+ * frame is shown and there is audio to start with. The methods do not block,
+ * but {@link #close()}.
+ */
+final class PlayerEngine implements Closeable {
+
+    /**
+     * Where what is played goes to.
+     */
+    interface Output {
+
+        /**
+         * A frame must be shown. Called without the lock.
+         *
+         * @param time
+         *            of the frame, in seconds.
+         * @param pixels
+         *            packed BGR and a byte of padding, only valid during the call.
+         */
+        void frame(double time, int width, int height, Plane pixels);
+
+        /**
+         * What {@link PlayerEngine#getStatus()} gives changed. Called with the lock, so
+         * it must not block.
+         */
+        void changed();
+    }
+
+    /**
+     * @param info
+     *            about the file, null until it is opened.
+     * @param failure
+     *            why it can't be played, or null.
+     * @param time
+     *            being played, in seconds.
+     * @param waiting
+     *            if it is not paused, but waits for something to play.
+     * @param seekId
+     *            the last seek whose first frame was shown, or that can be heard.
+     */
+    record Status(Info info, String failure, State state, double time, boolean waiting, int seekId) {
+    }
+
+    /**
+     * A change of the position.
+     */
+    private static final class Seek {
+        // Number given by who asked for it
+        final int id;
+        final int serial;
+        // Where to play from
+        final double time;
+        // If it must be exactly there, not at the keyframe before it
+        final boolean exact;
+        // Where to look for a keyframe from, before time if other attempts found
+        // one after it
+        double readTime;
+        int attempt;
+        // Time of what was found, for files without timestamps
+        double foundTime;
+        // If what is wanted is the frame found, not to play from the time
+        boolean toFrame;
+
+        Seek(int id, int serial, double time, boolean exact) {
+            this.id = id;
+            this.serial = serial;
+            this.time = time;
+            this.exact = exact;
+            this.readTime = time;
+            this.foundTime = time;
+        }
+    }
+
+    private static final int OPEN_TIMEOUT = 60000;
+
+    /**
+     * Errors in a row reading packets after which a file is taken as ended: after
+     * one, some formats go on with the next packet.
+     */
+    private static final int MAX_READ_ERRORS = 100;
+
+    /**
+     * Most bytes of the packets read ahead.
+     */
+    private static final long MAX_BYTES = 48L << 20;
+
+    /**
+     * Most seconds read ahead, for files with a stream of few packets, which never
+     * has enough.
+     */
+    private static final double MAX_AHEAD = 10;
+
+    /**
+     * Seconds read ahead from which a stream that has nothing to play is not waited
+     * for: what it lacks is not still to be read, e.g. its video ended before its
+     * audio.
+     */
+    private static final double MAX_WAITED_AHEAD = MAX_AHEAD / 2;
+
+    /**
+     * Size up to which all the packets of a file are read, when it is opened, to
+     * know its duration, if it does not tell it. The duration of bigger ones is
+     * estimated from the start.
+     */
+    private static final long MAX_SCAN_SIZE = 256L << 20;
+    private static final long MAX_SCAN_NANOS = 2000000000L;
+
+    private static final int MAX_SEEK_ATTEMPTS = 8;
+
+    /**
+     * Most keyframes whose positions are kept, of a file without timestamps.
+     */
+    private static final int MAX_KEYS = 1 << 20;
+
+    private static final int CPUS = Runtime.getRuntime().availableProcessors();
+
+    /**
+     * Threads of the decoders: enough for 4K videos in usual computers. Each one
+     * holds a frame.
+     */
+    private static final int DECODER_THREADS = Math.max(1, Math.min(8, CPUS));
+
+    private static final int FILTER_THREADS = Math.max(1, Math.min(4, CPUS / 2));
+
+    private static final Map<String, String> OPTIONS = Map.of(
+            // To find all the streams of MPEG transport streams
+            "scan_all_pmts", "1",
+            // Incomplete packets, e.g. at the end of truncated videos, would
+            // only give broken frames
+            "fflags", "+discardcorrupt");
+
+    final Object lock = new Object();
+    final PlayerClock clock = new PlayerClock();
+
+    private final FFmpegLibs.Reader reader;
+    private final String name;
+    private final Output output;
+    private final Thread thread;
+    private PlayerAudioDevice.Opener audioOpener = PlayerAudioDevice::open;
+
+    // Guarded by the lock
+    private boolean opened;
+    private boolean closing;
+    private boolean playing;
+    private boolean running;
+    private boolean buffering;
+    private boolean ended;
+    private boolean loop;
+    // If the frame shown is not where the audio is, after stepping
+    private boolean outOfSync;
+    private double speed = 1;
+    private double volume = 1;
+    private View view = new View(1920, 1080, 0, false, false);
+    private Seek seek;
+    private Seek pendingSeek;
+    private int doneSeekId;
+    // Where to play from after the last seek, NaN if not known yet
+    private double start = Double.NaN;
+    private boolean endOfFile;
+    private double readTime = Double.NaN;
+    private int wantedAudio = -1;
+    private double duration = Double.NaN;
+    private boolean durationEstimated;
+    private Info info;
+    private String failure;
+    private PlayerVideo video;
+    private PlayerAudio audio;
+
+    // Of the thread that reads, the first ones only set when opening
+    private AVFormatContext input;
+    private AVPacket packet;
+    private double origin;
+    private final List<Integer> audioStreams = new ArrayList<>();
+    private int readSerial;
+    private int readErrors;
+    // Times and positions of the keyframes of a file without timestamps, as raw
+    // video streams, if they were read
+    private double[] keyTimes;
+    private long[] keyPositions;
+    // If only the start of the file was read to find its duration
+    private boolean durationEstimatedFromPart;
+
+    /**
+     * @param name
+     *            of the file, which helps detecting its format.
+     * @param time
+     *            where to start, in seconds.
+     */
+    PlayerEngine(FFmpegLibs.Reader reader, String name, double time, boolean play, int seekId, Output output) {
+        this.reader = reader;
+        this.name = name;
+        this.output = output;
+        playing = play;
+        seek = new Seek(seekId, 1, Math.max(0, time), true);
+        thread = new Thread(this::run, "PlayerReader");
+        thread.setDaemon(true);
+    }
+
+    /**
+     * Sets what opens the audio device, before starting, for tests.
+     */
+    void setAudioOpener(PlayerAudioDevice.Opener opener) {
+        audioOpener = opener;
+    }
+
+    PlayerAudioDevice.Opener getAudioOpener() {
+        return audioOpener;
+    }
+
+    void start() {
+        thread.start();
+    }
+
+    /**
+     * Stops all, and waits for it. Must not be called with the lock.
+     */
+    @Override
+    public void close() {
+        abort();
+        boolean interrupted = false;
+        while (true) {
+            try {
+                thread.join();
+                break;
+            } catch (InterruptedException e) {
+                interrupted = true;
+            }
+        }
+        if (interrupted) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    /**
+     * Makes all stop as soon as possible, without waiting for it.
+     */
+    void abort() {
+        synchronized (lock) {
+            closing = true;
+            updateRunning();
+            lock.notifyAll();
+        }
+        // Ends what it is reading
+        thread.interrupt();
+    }
+
+    // What is asked
+
+    void play() {
+        synchronized (lock) {
+            if (playing && !ended) {
+                return;
+            }
+            playing = true;
+            if (ended) {
+                startSeek(seek.id, 0, true);
+            } else if (outOfSync) {
+                startSeek(seek.id, clock.get(), true);
+            }
+            update();
+        }
+    }
+
+    void pause() {
+        synchronized (lock) {
+            playing = false;
+            update();
+        }
+    }
+
+    /**
+     * @param id
+     *            number to know when it is done, see {@link Status#seekId()}.
+     * @param exact
+     *            if the frame shown at that time is wanted, else the keyframe
+     *            before it, which is faster to show.
+     */
+    void seek(int id, double time, boolean exact) {
+        synchronized (lock) {
+            double end = Double.isNaN(duration) ? Double.MAX_VALUE : duration;
+            startSeek(id, Math.max(0, Math.min(end, time)), exact);
+        }
+    }
+
+    /**
+     * Shows the next or the previous frame, and pauses.
+     */
+    void step(boolean forward) {
+        synchronized (lock) {
+            playing = false;
+            if (!opened || video == null || Double.isNaN(video.getShownTime())) {
+                update();
+                return;
+            }
+            update();
+            if (forward) {
+                if (!ended) {
+                    video.step();
+                }
+            } else {
+                // The last frame before the one shown
+                Seek back = new Seek(seek.id, seek.serial + 1, Math.max(0, video.getShownTime() - 0.001), true);
+                back.toFrame = true;
+                startSeek(back);
+            }
+        }
+    }
+
+    void setSpeed(double speed) {
+        synchronized (lock) {
+            if (!(speed > 0)) {
+                return;
+            }
+            boolean wasHeard = audio != null && audio.isActive();
+            double time = clock.get();
+            // Without video it would be played without being heard
+            this.speed = opened && video == null ? Math.min(PlayerAudio.MAX_SPEED, speed) : speed;
+            boolean heard = audio != null && audio.isActive();
+            setClockSpeed();
+            if (opened && !ended && heard != wasHeard) {
+                // The audio is decoded again, or discarded
+                startSeek(seek.id, time, true);
+            }
+            lock.notifyAll();
+        }
+    }
+
+    void setVolume(double volume) {
+        synchronized (lock) {
+            this.volume = Math.max(0, volume);
+        }
+    }
+
+    void setLoop(boolean loop) {
+        synchronized (lock) {
+            this.loop = loop;
+        }
+    }
+
+    void setView(View view) {
+        synchronized (lock) {
+            this.view = view;
+            lock.notifyAll();
+        }
+    }
+
+    /**
+     * @param track
+     *            index in {@link Info#audioTracks()}.
+     */
+    void setAudioTrack(int track) {
+        synchronized (lock) {
+            if (opened && track >= 0 && track < audioStreams.size()) {
+                wantedAudio = audioStreams.get(track);
+                startSeek(seek.id, ended ? 0 : clock.get(), true);
+            }
+        }
+    }
+
+    Status getStatus() {
+        synchronized (lock) {
+            State state = ended ? State.ENDED : playing ? State.PLAYING : State.PAUSED;
+            double time = clock.get();
+            if (time > duration) {
+                if (running && durationEstimated) {
+                    setDuration(time);
+                } else {
+                    time = duration;
+                }
+            }
+            return new Status(info, failure, state, time, playing && !running && !ended, doneSeekId);
+        }
+    }
+
+    /**
+     * @return counts of the frames shown and skipped for being late, for tests.
+     */
+    long[] getFrameCounts() {
+        synchronized (lock) {
+            return video == null ? new long[2] : new long[] { video.getShownCount(), video.getDroppedCount() };
+        }
+    }
+
+    // Used by the audio and the video. These need the lock
+
+    boolean isClosing() {
+        return closing;
+    }
+
+    /**
+     * @return if it is not paused, nor waiting for something.
+     */
+    boolean isRunning() {
+        return running;
+    }
+
+    /**
+     * @return if what was read after a seek is not wanted anymore.
+     */
+    boolean isStale(int serial) {
+        return closing || serial != seek.serial;
+    }
+
+    double getSpeed() {
+        return speed;
+    }
+
+    double getVolume() {
+        return volume;
+    }
+
+    View getView() {
+        return view;
+    }
+
+    /**
+     * @return if there is audio being heard, whose time the clock follows.
+     */
+    boolean isHeard() {
+        return audio != null && !audio.isFinished();
+    }
+
+    /**
+     * Waits for the file to be read, if there is nothing to play and it is not at
+     * its end.
+     */
+    void startBuffering() {
+        if (!buffering && !endOfFile && !isFull()
+                && !(readTime - clock.get() > MAX_WAITED_AHEAD * Math.max(1, speed))) {
+            buffering = true;
+            updateRunning();
+            lock.notifyAll();
+        }
+    }
+
+    /**
+     * The first frame after a seek was shown.
+     *
+     * @param time
+     *            of the frame, NaN if there is none.
+     * @param seconds
+     *            its duration.
+     */
+    void videoStarted(double time, double seconds) {
+        if (Double.isNaN(start)) {
+            // At the keyframe found
+            start = Double.isNaN(time) ? seek.time : time;
+            clock.set(start);
+        } else if (seek.toFrame && !Double.isNaN(time)) {
+            stepped(time);
+        } else if (!playing && seek.time > time && seek.time - time < 2 * seconds) {
+            // The time told while paused is that of the frame shown
+            clock.set(time);
+        }
+        doneSeekId = seek.id;
+    }
+
+    /**
+     * Another frame was shown while paused.
+     */
+    void stepped(double time) {
+        clock.set(time);
+        outOfSync = true;
+    }
+
+    /**
+     * Starts, stops or ends playing, after something changed.
+     */
+    void update() {
+        if (opened && !closing && failure == null && pendingSeek == null) {
+            if ((video == null || video.isEmpty()) && (audio == null || audio.isBroken())) {
+                fail(audio == null || audio.getFailure() == null ? "Nothing could be decoded" : audio.getFailure());
+            } else if (!ended && (video == null || video.isFinished()) && (audio == null || audio.isFinished())) {
+                if (loop && playing) {
+                    startSeek(seek.id, 0, true);
+                } else {
+                    ended = true;
+                    playing = false;
+                    double time = clock.get();
+                    if (durationEstimated || (time < duration - 1 && time > seek.time + 0.5)) {
+                        // It ended before, e.g. it is truncated
+                        setDuration(time);
+                    }
+                }
+            }
+            if (video == null && isReady()) {
+                doneSeekId = seek.id;
+            }
+        }
+        updateRunning();
+        output.changed();
+        lock.notifyAll();
+    }
+
+    private void fail(String message) {
+        failure = message;
+        playing = false;
+    }
+
+    private void setDuration(double duration) {
+        this.duration = duration;
+        if (info != null) {
+            info = new Info(duration, info.width(), info.height(), info.frameRate(), info.format(), info.videoCodec(),
+                    info.audioTracks(), info.audioTrack());
+        }
+    }
+
+    /**
+     * @return if there is something of all the streams to start with, or so much
+     *         was read that they are not waited for.
+     */
+    private boolean isReady() {
+        return ((video == null || video.isReady()) && (audio == null || audio.isReady())) || getBytes() >= MAX_BYTES;
+    }
+
+    private long getBytes() {
+        return (video == null ? 0 : video.packets.getBytes()) + (audio == null ? 0 : audio.packets.getBytes());
+    }
+
+    private void updateRunning() {
+        boolean run = opened && playing && !ended && !buffering && !closing && failure == null && pendingSeek == null
+                && isReady();
+        setClockSpeed();
+        if (run != running) {
+            running = run;
+            clock.setRunning(run);
+            if (audio != null) {
+                audio.setRunning(run);
+            }
+        }
+    }
+
+    /**
+     * The clock has the speed of the audio being heard, which changes a bit after
+     * it is asked, or else the one asked.
+     */
+    private void setClockSpeed() {
+        if (audio == null || audio.isFinished()) {
+            clock.setSpeed(speed);
+        }
+    }
+
+    private void startSeek(int id, double time, boolean exact) {
+        startSeek(new Seek(id, seek.serial + 1, time, exact));
+    }
+
+    private void startSeek(Seek newSeek) {
+        if (closing) {
+            return;
+        }
+        seek = newSeek;
+        pendingSeek = newSeek;
+        start = newSeek.exact || video == null ? newSeek.time : Double.NaN;
+        ended = false;
+        buffering = false;
+        outOfSync = false;
+        updateRunning();
+        if (video != null) {
+            video.reset();
+        }
+        if (audio != null) {
+            audio.reset();
+        }
+        clock.set(newSeek.time);
+        output.changed();
+        lock.notifyAll();
+    }
+
+    // Used by the audio and the video, without the lock
+
+    /**
+     * @return the time in seconds, from the start, of a timestamp in seconds.
+     */
+    double getTime(double timestamp) {
+        return timestamp - origin;
+    }
+
+    boolean isStaleNow(int serial) {
+        synchronized (lock) {
+            return isStale(serial);
+        }
+    }
+
+    /**
+     * @return the time until which the frames decoded after a seek are not shown,
+     *         or NaN if all are.
+     */
+    double getSkipTime(int serial) {
+        synchronized (lock) {
+            return !isStale(serial) && seek.exact && seek.time > 0 ? seek.time : Double.NaN;
+        }
+    }
+
+    /**
+     * @return the time of the first frame after a seek, if it has no timestamp.
+     */
+    double getSeekTime(int serial) {
+        synchronized (lock) {
+            return isStale(serial) ? 0 : seek.foundTime;
+        }
+    }
+
+    /**
+     * @return if what is read after a seek is from the start of the file.
+     */
+    boolean isAtStart(int serial) {
+        synchronized (lock) {
+            return !isStale(serial) && seek.readTime <= 0;
+        }
+    }
+
+    /**
+     * Seeks again, to an earlier position, because what was found is after the time
+     * asked.
+     *
+     * @return false if there were too many attempts.
+     */
+    boolean seekEarlier(int serial) {
+        synchronized (lock) {
+            if (isStale(serial)) {
+                return true;
+            }
+            if (seek.attempt >= MAX_SEEK_ATTEMPTS || seek.readTime <= 0) {
+                return false;
+            }
+            Seek earlier = new Seek(seek.id, seek.serial + 1, seek.time, seek.exact);
+            earlier.attempt = seek.attempt + 1;
+            // 2, 8, 32 seconds... before, and at last the start
+            earlier.readTime = earlier.attempt >= MAX_SEEK_ATTEMPTS ? 0
+                    : Math.max(0, seek.time - Math.pow(4, earlier.attempt) / 2);
+            earlier.foundTime = earlier.readTime;
+            earlier.toFrame = seek.toFrame;
+            startSeek(earlier);
+            return true;
+        }
+    }
+
+    /**
+     * Waits until it is known from which time to play after a seek.
+     *
+     * @return the time, or NaN if it is not wanted anymore.
+     */
+    double waitStart(int serial) throws InterruptedException {
+        synchronized (lock) {
+            while (!isStale(serial) && Double.isNaN(start)) {
+                lock.wait();
+            }
+            return isStale(serial) ? Double.NaN : start;
+        }
+    }
+
+    /**
+     * Shows a picture made from the frame of a time.
+     */
+    void show(AVFrame picture, double time) {
+        output.frame(time, picture.width(), picture.height(), picture.plane(0, picture.height()));
+    }
+
+    // The thread that reads
+
+    private void run() {
+        try {
+            open();
+            read();
+        } catch (InterruptedException e) {
+            // closing
+        } catch (Throwable e) {
+            synchronized (lock) {
+                if (!closing) {
+                    FFmpegLibs.log("Can't play " + name, e);
+                    fail(e.getMessage() == null ? e.toString() : e.getMessage());
+                    update();
+                }
+            }
+        } finally {
+            release();
+        }
+    }
+
+    private void openInput() throws IOException {
+        input = FFmpegLibs.openInput(reader, name, null, OPTIONS, FFmpegLibs.deadline(OPEN_TIMEOUT));
+        if (input == null) {
+            throw new IOException("Not an audio or video file, or it is damaged");
+        }
+        // What it does not find may be found when decoding
+        avformat_find_stream_info(input);
+        FFmpegLibs.setDeadline(FFmpegLibs.deadline(Integer.MAX_VALUE));
+    }
+
+    private void open() throws IOException, InterruptedException {
+        openInput();
+        packet = av_packet_alloc();
+        if (packet == null) {
+            throw new IOException("Out of memory");
+        }
+
+        PlayerVideo openVideo = null;
+        PlayerAudio openAudio = null;
+        try {
+            int videoIndex = FFmpegVideo.findVideoStream(input);
+            if (videoIndex >= 0 && !FFmpegVideo.isPicture(input.streams(videoIndex))) {
+                AVStream stream = input.streams(videoIndex);
+                try {
+                    openVideo = new PlayerVideo(this, stream, videoIndex, openDecoder(stream, DECODER_THREADS),
+                            getFrameRate(stream), FILTER_THREADS);
+                } catch (IOException e) {
+                    FFmpegLibs.log("Video of " + name + " not decoded", e);
+                }
+            }
+            open(openVideo, openAudio = findAudio(openVideo));
+        } catch (IOException | RuntimeException e) {
+            boolean given;
+            synchronized (lock) {
+                given = video == openVideo && audio == openAudio;
+            }
+            // Else release() closes them, which may have been started
+            if (!given) {
+                closeAll(openVideo, openAudio);
+            }
+            throw e;
+        }
+    }
+
+    private PlayerAudio findAudio(PlayerVideo openVideo) {
+        int audioIndex;
+        try (Arena arena = Arena.ofConfined()) {
+            audioIndex = av_find_best_stream(input, AVMEDIA_TYPE_AUDIO, -1, openVideo == null ? -1 : openVideo.index,
+                    arena.allocate(ADDRESS), 0);
+        }
+        for (int i = 0; i < input.nb_streams(); i++) {
+            AVCodecParameters parameters = input.streams(i).codecpar();
+            if (parameters.codec_type() == AVMEDIA_TYPE_AUDIO && avcodec_find_decoder(parameters.codec_id()) != null) {
+                audioStreams.add(i);
+            }
+        }
+        return audioIndex < 0 ? null : openAudio(audioIndex);
+    }
+
+    private void open(PlayerVideo openVideo, PlayerAudio openAudio) throws IOException {
+        if (openVideo == null && openAudio == null) {
+            throw new IOException("No audio or video that can be decoded");
+        }
+        chooseStreams(openVideo, openAudio);
+
+        origin = input.start_time() == AV_NOPTS_VALUE ? 0 : input.start_time() / (double) AV_TIME_BASE;
+        boolean known = input.duration() != AV_NOPTS_VALUE && input.duration() > 0
+                && input.duration_estimation_method() != AVFMT_DURATION_FROM_BITRATE;
+        double seconds = known ? input.duration() / (double) AV_TIME_BASE
+                : findDuration(openVideo != null ? openVideo.index : openAudio.index);
+        synchronized (lock) {
+            duration = seconds;
+            durationEstimated = !known;
+            video = openVideo;
+            audio = openAudio;
+            wantedAudio = openAudio == null ? -1 : openAudio.index;
+            if (video == null) {
+                speed = Math.min(PlayerAudio.MAX_SPEED, speed);
+            }
+            info = getInfo();
+            opened = true;
+            if (!Double.isNaN(duration) && seek.time > duration) {
+                seek = new Seek(seek.id, seek.serial, 0, true);
+            }
+            start = seek.exact || video == null ? seek.time : Double.NaN;
+            clock.set(seek.time);
+            if (seek.time > 0 || pendingSeek != null) {
+                pendingSeek = seek;
+            }
+            readSerial = seek.serial;
+            if (video != null) {
+                video.start();
+            }
+            if (audio != null) {
+                audio.start();
+            }
+            update();
+        }
+    }
+
+    private void chooseStreams(PlayerVideo video, PlayerAudio audio) {
+        for (int i = 0; i < input.nb_streams(); i++) {
+            boolean used = (video != null && i == video.index) || (audio != null && i == audio.index);
+            input.streams(i).discard(used ? AVDISCARD_DEFAULT : AVDISCARD_ALL);
+        }
+    }
+
+    private PlayerAudio openAudio(int index) {
+        AVStream stream = input.streams(index);
+        try {
+            return new PlayerAudio(this, stream, index, openDecoder(stream, 1));
+        } catch (IOException e) {
+            FFmpegLibs.log("Audio of " + name + " not decoded", e);
+            return null;
+        }
+    }
+
+    private static AVCodecContext openDecoder(AVStream stream, int threads) throws IOException {
+        AVCodecParameters parameters = stream.codecpar();
+        AVCodec codec = avcodec_find_decoder(parameters.codec_id());
+        AVCodecContext decoder = codec == null ? null : avcodec_alloc_context3(codec);
+        if (decoder == null) {
+            throw new IOException("No decoder");
+        }
+        AVDictionary options = new AVDictionary();
+        boolean ok = false;
+        try {
+            FFmpegLibs.check(avcodec_parameters_to_context(decoder, parameters));
+            decoder.pkt_timebase(stream.time_base());
+            // The frames are cropped later, not limited by the alignment of the data
+            decoder.apply_cropping(0);
+            av_dict_set(options, "threads", String.valueOf(threads), 0);
+            FFmpegLibs.check(avcodec_open2(decoder, codec, options));
+            ok = true;
+            return decoder;
+        } finally {
+            av_dict_free(options);
+            if (!ok) {
+                avcodec_free_context(decoder);
+            }
+        }
+    }
+
+    private double getFrameRate(AVStream stream) {
+        AVRational rate = av_guess_frame_rate(input, stream, null);
+        return rate.num() > 0 && rate.den() > 0 ? rate.num() / (double) rate.den() : 0;
+    }
+
+    private Info getInfo() {
+        int width = 0;
+        int height = 0;
+        double frameRate = 0;
+        String videoCodec = null;
+        if (video != null) {
+            AVStream stream = input.streams(video.index);
+            AVCodecParameters parameters = stream.codecpar();
+            AVRational ratio = stream.sample_aspect_ratio();
+            width = parameters.width();
+            height = parameters.height();
+            if (ratio.num() > 0 && ratio.den() > 0) {
+                width = (int) Math.max(1, Math.round(width * (double) ratio.num() / ratio.den()));
+            }
+            if (FFmpegVideo.getRotation(parameters) % 180 == 90) {
+                int w = width;
+                width = height;
+                height = w;
+            }
+            frameRate = getFrameRate(stream);
+            videoCodec = getCodec(parameters);
+        }
+        List<AudioTrack> tracks = new ArrayList<>();
+        for (int index : audioStreams) {
+            AVStream stream = input.streams(index);
+            AVCodecParameters parameters = stream.codecpar();
+            Map<String, String> tags = new HashMap<>();
+            FFmpegVideo.putTags(stream.metadata(), tags);
+            tracks.add(new AudioTrack(tags.get("language"), tags.get("title"), getCodec(parameters),
+                    parameters.ch_layout().nb_channels(), parameters.sample_rate()));
+        }
+        return new Info(duration, width, height, frameRate, input.iformat().name(), videoCodec, tracks,
+                audio == null ? -1 : audioStreams.indexOf(audio.index));
+    }
+
+    private static String getCodec(AVCodecParameters parameters) {
+        AVCodecDescriptor descriptor = avcodec_descriptor_get(parameters.codec_id());
+        return descriptor == null ? null : descriptor.name();
+    }
+
+    /**
+     * Finds the duration of a file that does not tell it, e.g. raw streams and
+     * videos recorded by browsers, by reading its packets.
+     *
+     * @param index
+     *            of the main stream.
+     * @return the duration, in seconds, or NaN if it is not found.
+     */
+    private double findDuration(int index) {
+        AVStream stream = input.streams(index);
+        double timeBase = stream.time_base().num() / (double) stream.time_base().den();
+        double frameRate = getFrameRate(stream);
+        long size = reader.size();
+        long begin = System.nanoTime();
+        double last = Double.NaN;
+        long position = 0;
+        long count = 0;
+        double[] times = new double[256];
+        long[] positions = new long[256];
+        int keys = 0;
+        boolean end = false;
+        while (true) {
+            if (av_read_frame(input, packet) < 0) {
+                end = true;
+                break;
+            }
+            if (packet.stream_index() == index) {
+                long timestamp = packet.pts() != AV_NOPTS_VALUE ? packet.pts() : packet.dts();
+                if (timestamp != AV_NOPTS_VALUE) {
+                    double time = getTime((timestamp + Math.max(0, packet.duration())) * timeBase);
+                    last = Double.isNaN(last) ? time : Math.max(last, time);
+                }
+                if ((packet.flags() & AV_PKT_FLAG_KEY) != 0 && frameRate > 0 && packet.pos() >= 0 && keys < MAX_KEYS) {
+                    if (keys == times.length) {
+                        times = Arrays.copyOf(times, 2 * keys);
+                        positions = Arrays.copyOf(positions, 2 * keys);
+                    }
+                    times[keys] = count / frameRate;
+                    positions[keys++] = packet.pos();
+                }
+                position = Math.max(position, packet.pos());
+                count++;
+            }
+            av_packet_unref(packet);
+            if ((size > MAX_SCAN_SIZE && position > MAX_SCAN_SIZE / 16) || System.nanoTime() - begin > MAX_SCAN_NANOS
+                    || Thread.currentThread().isInterrupted()) {
+                break;
+            }
+        }
+        if (Double.isNaN(last) && count > 0 && frameRate > 0) {
+            // No timestamps: the frames are counted
+            last = count / frameRate;
+            keyTimes = Arrays.copyOf(times, keys);
+            keyPositions = Arrays.copyOf(positions, keys);
+        }
+        rewind(index);
+        if (!end && position > 0 && last > 0) {
+            // As if the rest was like its start
+            last *= size / (double) position;
+            durationEstimatedFromPart = true;
+        }
+        return last > 0 ? last : Double.NaN;
+    }
+
+    private void rewind(int index) {
+        // Without timestamps, seeking to a time would read all the file to look for it
+        if (keyTimes != null || (avformat_seek_file(input, index, Long.MIN_VALUE, 0, 0, 0) < 0
+                && avformat_seek_file(input, index, Long.MIN_VALUE, 0, Long.MAX_VALUE, 0) < 0)) {
+            avformat_seek_file(input, -1, Long.MIN_VALUE, 0, Long.MAX_VALUE, AVSEEK_FLAG_BYTE);
+        }
+    }
+
+    private void read() throws IOException, InterruptedException {
+        while (true) {
+            Seek asked;
+            boolean changeAudio;
+            synchronized (lock) {
+                while (!closing && pendingSeek == null && (endOfFile || isFull())) {
+                    lock.wait();
+                }
+                if (closing) {
+                    return;
+                }
+                asked = pendingSeek;
+                changeAudio = asked != null && wantedAudio >= 0 && (audio == null || wantedAudio != audio.index);
+            }
+            if (changeAudio) {
+                changeAudio();
+                // Another seek may have been asked meanwhile
+                continue;
+            }
+            if (asked != null) {
+                double found = seekInput(asked);
+                synchronized (lock) {
+                    if (pendingSeek == asked) {
+                        asked.foundTime = found;
+                        pendingSeek = null;
+                        readSerial = asked.serial;
+                        endOfFile = false;
+                        readTime = Double.NaN;
+                        update();
+                    }
+                }
+                continue;
+            }
+            readPacket();
+        }
+    }
+
+    /**
+     * Called with the lock held.
+     *
+     * @return if enough was read.
+     */
+    private boolean isFull() {
+        if (getBytes() >= MAX_BYTES) {
+            return true;
+        }
+        boolean enough = true;
+        boolean any = false;
+        if (video != null && !video.isFailed()) {
+            enough &= video.packets.isEnough(speed);
+            any |= !video.packets.isEmpty();
+        }
+        if (audio != null && audio.isActive()) {
+            enough &= audio.packets.isEnough(speed);
+            any |= !audio.packets.isEmpty();
+        }
+        return enough || (any && isReady() && readTime - clock.get() > MAX_AHEAD * Math.max(1, speed));
+    }
+
+    private void readPacket() {
+        int ret = av_read_frame(input, packet);
+        if (ret < 0 && ret != AVERROR_EOF && ++readErrors < MAX_READ_ERRORS) {
+            return;
+        }
+        readErrors = 0;
+        if (ret < 0) {
+            synchronized (lock) {
+                if (pendingSeek != null || closing) {
+                    return;
+                }
+                endOfFile = true;
+                buffering = false;
+                PlayerPackets.Entry end = new PlayerPackets.Entry(null, readSerial, Double.NaN, 0);
+                if (video != null) {
+                    video.packets.add(end);
+                }
+                if (audio != null) {
+                    audio.packets.add(end);
+                }
+                update();
+            }
+            return;
+        }
+        int index = packet.stream_index();
+        boolean ofVideo = video != null && index == video.index;
+        boolean ofAudio = audio != null && index == audio.index;
+        if ((!ofVideo && !ofAudio) || packet.size() == 0) {
+            // An empty packet would tell the decoder that the input ended
+            av_packet_unref(packet);
+            return;
+        }
+        AVRational base = input.streams(index).time_base();
+        double timeBase = base.num() / (double) base.den();
+        long timestamp = packet.pts() != AV_NOPTS_VALUE ? packet.pts() : packet.dts();
+        double time = timestamp == AV_NOPTS_VALUE ? Double.NaN : getTime(timestamp * timeBase);
+        AVPacket copy = av_packet_alloc();
+        if (copy == null) {
+            throw new IllegalStateException("Out of memory");
+        }
+        av_packet_move_ref(copy, packet);
+        PlayerPackets.Entry entry = new PlayerPackets.Entry(copy, readSerial, time,
+                Math.max(0, copy.duration()) * timeBase);
+        synchronized (lock) {
+            if (pendingSeek != null || closing || (ofVideo ? video.isFailed() : audio.isBroken())) {
+                entry.free();
+                return;
+            }
+            (ofVideo ? video.packets : audio.packets).add(entry);
+            if (!Double.isNaN(time)) {
+                readTime = Double.isNaN(readTime) ? time : Math.max(readTime, time);
+            }
+            if (buffering && isFull()) {
+                buffering = false;
+                update();
+            }
+            lock.notifyAll();
+        }
+    }
+
+    /**
+     * @return the time of what was found, which only matters if it has no
+     *         timestamps.
+     */
+    private double seekInput(Seek asked) throws IOException {
+        int index = video != null ? video.index : audio.index;
+        if (asked.readTime <= 0) {
+            if (asked.attempt > 0) {
+                // Some formats do not go back to the first packet, or do not recover from
+                // seeking to a position after the end of a truncated file
+                int streams = input.nb_streams();
+                FFmpegLibs.closeInput(input);
+                input = null;
+                openInput();
+                if (input.nb_streams() < streams) {
+                    throw new IOException("It could not be read again");
+                }
+                chooseStreams(video, audio);
+            } else {
+                rewind(index);
+            }
+            return 0;
+        }
+        if (keyTimes != null && keyTimes.length > 0) {
+            int key = Arrays.binarySearch(keyTimes, asked.readTime);
+            key = key >= 0 ? key : Math.max(0, -key - 2);
+            // After the last one read, the position is estimated below
+            if ((key < keyTimes.length - 1 || !durationEstimatedFromPart) && avformat_seek_file(input, -1,
+                    Long.MIN_VALUE, keyPositions[key], Long.MAX_VALUE, AVSEEK_FLAG_BYTE) >= 0) {
+                return keyTimes[key];
+            }
+        }
+        AVRational base = input.streams(index).time_base();
+        long timestamp = (long) Math.floor((asked.readTime + origin) * base.den() / base.num());
+        int ret = keyTimes != null ? -1 : avformat_seek_file(input, index, Long.MIN_VALUE, timestamp, timestamp, 0);
+        if (ret < 0 && keyTimes == null) {
+            ret = avformat_seek_file(input, index, Long.MIN_VALUE, timestamp, Long.MAX_VALUE, 0);
+        }
+        if (ret < 0 && !Double.isNaN(duration) && duration > 0 && (input.iformat().flags() & AVFMT_NO_BYTE_SEEK) == 0) {
+            // As if all its parts had the same bit rate
+            long position = (long) (reader.size() * Math.min(1, asked.readTime / duration));
+            ret = avformat_seek_file(input, -1, Long.MIN_VALUE, position, Long.MAX_VALUE, AVSEEK_FLAG_BYTE);
+        }
+        if (ret < 0) {
+            FFmpegLibs.log("Seek to " + asked.time + " failed in " + name, null);
+        }
+        return asked.readTime;
+    }
+
+    /**
+     * Opens the decoder of another audio stream in place of the current one.
+     */
+    private void changeAudio() throws InterruptedException {
+        int index;
+        PlayerAudio old;
+        synchronized (lock) {
+            index = wantedAudio;
+            old = audio;
+            audio = null;
+        }
+        if (closeAll(null, old)) {
+            // Closing
+            throw new InterruptedException();
+        }
+        PlayerAudio other = openAudio(index);
+        chooseStreams(video, other);
+        synchronized (lock) {
+            if (other == null) {
+                wantedAudio = -1;
+            }
+            audio = other;
+            info = getInfo();
+            if (other != null) {
+                other.start();
+            }
+        }
+    }
+
+    /**
+     * Closes video and audio decoders, waiting for their threads even if
+     * interrupted.
+     *
+     * @return if it was interrupted.
+     */
+    private static boolean closeAll(PlayerVideo video, PlayerAudio audio) {
+        boolean interrupted = false;
+        while (video != null || audio != null) {
+            try {
+                if (audio != null) {
+                    audio.close();
+                    audio = null;
+                }
+                if (video != null) {
+                    video.close();
+                    video = null;
+                }
+            } catch (InterruptedException e) {
+                interrupted = true;
+            }
+        }
+        return interrupted;
+    }
+
+    private void release() {
+        // To wait for the other threads, even if closing interrupted this one
+        boolean interrupted = Thread.interrupted();
+        PlayerVideo oldVideo;
+        PlayerAudio oldAudio;
+        synchronized (lock) {
+            closing = true;
+            updateRunning();
+            oldVideo = video;
+            oldAudio = audio;
+            lock.notifyAll();
+        }
+        interrupted |= closeAll(oldVideo, oldAudio);
+        if (packet != null) {
+            av_packet_free(packet);
+            packet = null;
+        }
+        if (input != null) {
+            FFmpegLibs.closeInput(input);
+            input = null;
+        }
+        if (interrupted) {
+            Thread.currentThread().interrupt();
+        }
+    }
+}
