@@ -114,12 +114,24 @@ public class GraphServiceImpl implements GraphService {
 
     /**
      * Converts the values of the result of one query to values that can be used
-     * after it has finished. A node is read only once, even if it is returned
-     * many times, like the node shared by the relationships of a neighbourhood.
+     * after it has finished. A node is not read again while it is being returned,
+     * like the node shared by the relationships of a neighbourhood: reading it
+     * takes a time proportional to its number of relationships.
      */
     private static class Converter {
 
-        private final Map<String, GraphNode> nodes = new HashMap<>();
+        /** Nodes kept to be used again, so the memory used does not grow with the size of the result. */
+        private static final int MAX_CACHED_NODES = 10000;
+
+        // most recently used nodes
+        private final Map<String, GraphNode> nodes = new LinkedHashMap<>(16, 0.75f, true) {
+            private static final long serialVersionUID = 1L;
+
+            @Override
+            protected boolean removeEldestEntry(Entry<String, GraphNode> eldest) {
+                return size() > MAX_CACHED_NODES;
+            }
+        };
 
         Map<String, Object> toRow(Result result) {
             Map<String, Object> row = new LinkedHashMap<>();
@@ -522,10 +534,11 @@ public class GraphServiceImpl implements GraphService {
         }
         Result row = results.next();
         listener.columnsFound(new ArrayList<>(row.getPropertyNames()));
-        // Scope the node cache to one row so exports can release detached nodes as well.
-        listener.resultFound(new Converter().toRow(row));
+        // rows are delivered as they are read, and the converter keeps a limited number of nodes
+        Converter converter = new Converter();
+        listener.resultFound(converter.toRow(row));
         while (results.hasNext()) {
-            listener.resultFound(new Converter().toRow(results.next()));
+            listener.resultFound(converter.toRow(results.next()));
         }
     }
 

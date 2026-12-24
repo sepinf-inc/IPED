@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
@@ -507,6 +508,23 @@ public class GraphServiceImplTest {
 
         assertThrows(GraphQueryException.class, () -> service.advancedSearch("MATCH (n) RETURN m", new FreeQuery()));
         assertThrows(GraphQueryException.class, () -> service.advancedSearch("not a query", new FreeQuery()));
+    }
+
+    /**
+     * A node returned in many rows is read only once: reading it takes a time
+     * proportional to its number of relationships.
+     */
+    @Test
+    public void testAdvancedSearchReadsRepeatedNodeOnce() {
+        FreeQuery result = new FreeQuery();
+        service.advancedSearch("MATCH (n)-[r]->(m) WHERE n.userAccount = 'alice' RETURN n, r, m", result);
+        assertEquals(3, result.rows.size());
+        Object node = result.rows.get(0).get("n");
+        assertEquals(alice, ((GraphNode) node).getId());
+        for (Map<String, Object> row : result.rows) {
+            assertSame(node, row.get("n"));
+            assertSame(node, ((GraphRelationship) row.get("r")).getStartNode());
+        }
     }
 
     @Test
