@@ -217,9 +217,9 @@ public class BookmarksController implements IBookmarksController {
         try {
             BookmarksImporter importer = new BookmarksImporter(stateFile, App.get().appCase, progress::isCanceled);
             List<ImportedBookmark> imported = importer.computeImport();
-            File notFoundReport = writeNotFoundReport(imported, stateFile);
             progress.close();
             if (!progress.isCanceled()) {
+                File notFoundReport = writeNotFoundReport(imported, stateFile);
                 SwingUtilities.invokeLater(() -> applyImport(imported, notFoundReport));
             }
 
