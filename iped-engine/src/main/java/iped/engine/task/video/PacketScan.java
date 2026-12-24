@@ -2,30 +2,63 @@ package iped.engine.task.video;
 
 import static iped.engine.task.video.FFmpegHeaders.AV_NOPTS_VALUE;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 
 /**
  * Result of a scan of the packets of a video stream, used to get its real time
- * range and where its keyframes are. Only the first and the last packets with a
- * timestamp are kept, besides the keyframes and the durations stored in the
- * file.
+ * range and where its keyframes are. Besides the keyframes and the durations
+ * stored in the file, only the first and the last packets with a timestamp are
+ * kept, and in a scan of the whole video the times of all the packets, to find
+ * the gaps between them.
  */
 class PacketScan {
+
+    /**
+     * Packets at each end of the video among which the earliest start and the
+     * latest end are taken: in decoding order, frames shown earlier (B-frames) come
+     * after the keyframe they refer to.
+     */
+    private static final int END_PACKETS = 16;
+
+    /**
+     * Most packets whose times are kept to find gaps: about 12 MB.
+     */
+    private static final int MAX_TIMES = 1 << 20;
 
     private final boolean tailOnly;
     private boolean timeout;
     private long packets;
+    // Packets that are shown, i.e. not discarded
+    private long shownPackets;
     private long timedPackets;
     private boolean firstHasTime;
-    private long firstPts;
-    private double firstTimeBase;
-    private long lastPts;
-    private long lastDuration;
-    private double lastTimeBase;
+    private double start = Double.POSITIVE_INFINITY;
+    private int startPackets;
+    // Ends of the last packets read, in a ring
+    private final double[] lastEnds = new double[END_PACKETS];
     private double streamDuration = Double.NaN;
     private double formatDuration = Double.NaN;
     private double[] keyframes = new double[16];
     private int numKeyframes;
+    // Earliest time of the first keyframe and the packets after it, which may be
+    // shown before it (B-frames)
+    private double keyStart = Double.NaN;
+    private int keyStartPackets;
+    // Times out of order: decoding times that go back, or times far before
+    // others when there are no decoding times
+    private long backward;
+    private long lastDts = AV_NOPTS_VALUE;
+    private double maxTime = Double.NEGATIVE_INFINITY;
+    // End of the last packet in the file, -1 if unknown
+    private long endPosition = -1;
+    // Start and duration of each packet, for the gaps, and the packets sorted by
+    // time, made at the first search
+    private double[] times;
+    private float[] durations;
+    private int numTimes;
+    private long[] sorted;
 
     /**
      * @param tailOnly
@@ -34,6 +67,10 @@ class PacketScan {
      */
     PacketScan(boolean tailOnly) {
         this.tailOnly = tailOnly;
+        if (!tailOnly) {
+            times = new double[1024];
+            durations = new float[1024];
+        }
     }
 
     /**
@@ -41,33 +78,95 @@ class PacketScan {
      *
      * @param pts
      *            presentation timestamp, AV_NOPTS_VALUE if it has none.
+     * @param dts
+     *            decoding timestamp, AV_NOPTS_VALUE if it has none: the time of the
+     *            packet when it has no presentation timestamp, as in raw streams
+     *            (MPEG video, VC-1) and AVI with B-frames.
      * @param duration
      *            0 if unknown.
      * @param timeBase
-     *            unit of both, in seconds.
+     *            unit of the timestamps, in seconds.
      * @param keyframe
      *            if the packet has a keyframe.
+     * @param discard
+     *            if the packet is decoded but not shown, e.g. before the start of
+     *            the edit list of a MOV or MP4 file.
      */
-    void addPacket(long pts, long duration, double timeBase, boolean keyframe) {
-        boolean hasTime = pts != AV_NOPTS_VALUE;
-        if (packets++ == 0) {
+    void addPacket(long pts, long dts, long duration, double timeBase, boolean keyframe, boolean discard) {
+        long ts = pts != AV_NOPTS_VALUE ? pts : dts;
+        boolean hasTime = ts != AV_NOPTS_VALUE;
+        packets++;
+        if (!discard && shownPackets++ == 0) {
             firstHasTime = hasTime;
         }
-        if (hasTime) {
-            if (timedPackets++ == 0) {
-                firstPts = pts;
-                firstTimeBase = timeBase;
-            }
-            lastPts = pts;
-            lastDuration = duration;
-            lastTimeBase = timeBase;
-            if (keyframe) {
-                if (numKeyframes == keyframes.length) {
-                    keyframes = Arrays.copyOf(keyframes, numKeyframes * 2);
-                }
-                keyframes[numKeyframes++] = FFmpegVideo.seconds(pts, timeBase);
-            }
+        if (!hasTime) {
+            return;
         }
+        double time = FFmpegVideo.seconds(ts, timeBase);
+        if (keyframe) {
+            if (numKeyframes == keyframes.length) {
+                keyframes = Arrays.copyOf(keyframes, numKeyframes * 2);
+            }
+            keyframes[numKeyframes++] = time;
+        }
+        if (Double.isNaN(time)) {
+            return;
+        }
+        if (numKeyframes > 0 && !discard && keyStartPackets++ < END_PACKETS) {
+            keyStart = Double.isNaN(keyStart) ? time : Math.min(keyStart, time);
+        }
+        if (discard) {
+            return;
+        }
+        double length = duration > 0 ? FFmpegVideo.seconds(duration, timeBase) : 0;
+        if (dts != AV_NOPTS_VALUE && lastDts != AV_NOPTS_VALUE) {
+            if (dts < lastDts) {
+                backward++;
+            }
+        } else if (pts != AV_NOPTS_VALUE && time < maxTime - 1) {
+            backward++;
+        }
+        if (dts != AV_NOPTS_VALUE) {
+            lastDts = dts;
+        }
+        maxTime = Math.max(maxTime, time);
+        // A tail scan reads only one packet at the start
+        if (startPackets++ < (tailOnly ? 1 : END_PACKETS)) {
+            start = Math.min(start, time);
+        }
+        lastEnds[(int) (timedPackets++ % END_PACKETS)] = time + length;
+        if (times != null) {
+            if (numTimes == times.length) {
+                if (numTimes >= MAX_TIMES) {
+                    times = null;
+                    durations = null;
+                    return;
+                }
+                times = Arrays.copyOf(times, numTimes * 2);
+                durations = Arrays.copyOf(durations, numTimes * 2);
+            }
+            times[numTimes] = time;
+            durations[numTimes++] = (float) length;
+        }
+    }
+
+    /**
+     * Adds where a packet is in the file.
+     *
+     * @param position
+     *            of the packet, -1 if unknown.
+     */
+    void addPosition(long position, int size) {
+        if (position >= 0) {
+            endPosition = Math.max(endPosition, position + size);
+        }
+    }
+
+    /**
+     * @return where the last packet read ends in the file, -1 if unknown.
+     */
+    long getEndPosition() {
+        return endPosition;
     }
 
     /**
@@ -100,7 +199,7 @@ class PacketScan {
     }
 
     /**
-     * @return the timestamp of the first packet of the video that has one, in
+     * @return the earliest time of the first packets of the video that have one, in
      *         seconds, or NaN if unknown.
      */
     double getStart() {
@@ -108,19 +207,22 @@ class PacketScan {
         if (timedPackets == 0 || (tailOnly && !firstHasTime)) {
             return Double.NaN;
         }
-        return FFmpegVideo.seconds(firstPts, firstTimeBase);
+        return start;
     }
 
     /**
-     * @return the end of the last packet read that has a timestamp, in seconds, or
-     *         NaN if there is none.
+     * @return the latest end of the last packets read that have a time, in seconds,
+     *         or NaN if there is none.
      */
     double getEnd() {
         if (timedPackets == 0) {
             return Double.NaN;
         }
-        double end = FFmpegVideo.seconds(lastPts, lastTimeBase);
-        return lastDuration == 0 ? end : end + FFmpegVideo.seconds(lastDuration, lastTimeBase);
+        double end = Double.NEGATIVE_INFINITY;
+        for (int i = 0; i < Math.min(timedPackets, END_PACKETS); i++) {
+            end = Math.max(end, lastEnds[i]);
+        }
+        return end;
     }
 
     /**
@@ -151,6 +253,19 @@ class PacketScan {
     }
 
     /**
+     * @return true if many timestamps go back, so that they do not tell where the
+     *         frames are: broken timestamps, as in some raw MPEG-4 streams, or
+     *         fuzzed files.
+     */
+    boolean isDisordered() {
+        return backward > Math.max(2, timedPackets / 20);
+    }
+
+    long getBackward() {
+        return backward;
+    }
+
+    /**
      * @return the times of all the keyframes of the video, in seconds and in order,
      *         or null if the whole video was not read.
      */
@@ -161,5 +276,73 @@ class PacketScan {
         double[] times = Arrays.copyOf(keyframes, numKeyframes);
         Arrays.sort(times);
         return times;
+    }
+
+    /**
+     * @return the earliest time of the first keyframe read and of the packets after
+     *         it, NaN if unknown. Decoding starts at a keyframe, so nothing before
+     *         it is shown, except the frames decoded after it that are shown before
+     *         it.
+     */
+    double getKeyStart() {
+        return keyStart;
+    }
+
+    /**
+     * Finds the gaps of a video: times without frames, e.g. between the parts of a
+     * recording or around a damaged part of a file.
+     *
+     * @param start
+     *            of the time range, in seconds.
+     * @param end
+     *            of the time range, in seconds.
+     * @param minDuration
+     *            the frames last at least this, in seconds, when their duration is
+     *            not known.
+     * @param minGap
+     *            shortest gap returned, in seconds. Not shorter than 10 frames: the
+     *            decoder may give times between those of the packets.
+     * @return the gaps inside the time range, in order, each as its start and end,
+     *         or an empty list if the times of all the packets were not kept.
+     */
+    List<double[]> getGaps(double start, double end, double minDuration, double minGap) {
+        List<double[]> gaps = new ArrayList<>();
+        if (times == null || timeout || numTimes < 2) {
+            return gaps;
+        }
+        if (sorted == null) {
+            // Each key holds the time, in a unit that fits, and the index of the
+            // packet
+            double min = Double.POSITIVE_INFINITY;
+            double max = Double.NEGATIVE_INFINITY;
+            for (int i = 0; i < numTimes; i++) {
+                min = Math.min(min, times[i]);
+                max = Math.max(max, times[i]);
+            }
+            double unit = 1e-6;
+            while ((max - min) / unit >= 0x1p42) {
+                unit *= 10;
+            }
+            sorted = new long[numTimes];
+            for (int i = 0; i < numTimes; i++) {
+                sorted[i] = ((long) ((times[i] - min) / unit) << 21) | i;
+            }
+            Arrays.sort(sorted);
+        }
+        minGap = Math.max(minGap, 10 * minDuration);
+        double shownUntil = Double.NEGATIVE_INFINITY;
+        for (long key : sorted) {
+            int i = (int) (key & ((1 << 21) - 1));
+            double time = times[i];
+            if (shownUntil > Double.NEGATIVE_INFINITY && time - shownUntil >= minGap) {
+                double from = Math.max(start, shownUntil);
+                double to = Math.min(end, time);
+                if (to - from >= minGap) {
+                    gaps.add(new double[] { from, to });
+                }
+            }
+            shownUntil = Math.max(shownUntil, time + Math.max(durations[i], minDuration));
+        }
+        return gaps;
     }
 }

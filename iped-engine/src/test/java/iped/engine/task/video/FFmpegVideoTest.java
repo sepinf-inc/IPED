@@ -158,8 +158,9 @@ public class FFmpegVideoTest {
             assertNull(result.error);
             assertEquals("full", result.range);
             assertEquals(0, result.start, 0);
-            // The last packet read is not the last frame shown (B-frames)
-            assertEquals(3.9, result.duration, 1e-9);
+            // To the end of the last frame shown, although the last packet read
+            // is a B-frame shown before it
+            assertEquals(4, result.duration, 1e-9);
             checkFrames(frames, 24, 32);
             // A keyframe in each slice, taken instead of the frame at its center,
             // except in the first one, where the frame at 0 is not taken: frames

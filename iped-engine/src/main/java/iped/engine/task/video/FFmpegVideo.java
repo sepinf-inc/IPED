@@ -110,6 +110,7 @@ import static iped.engine.task.video.FFmpegHeaders.AV_PIX_FMT_BGR24;
 import static iped.engine.task.video.FFmpegHeaders.AV_PIX_FMT_NONE;
 import static iped.engine.task.video.FFmpegHeaders.AV_PKT_DATA_DISPLAYMATRIX;
 import static iped.engine.task.video.FFmpegHeaders.AV_PKT_DATA_FRAME_CROPPING;
+import static iped.engine.task.video.FFmpegHeaders.AV_PKT_FLAG_DISCARD;
 import static iped.engine.task.video.FFmpegHeaders.AV_PKT_FLAG_KEY;
 import static iped.engine.task.video.FFmpegHeaders.AV_TIME_BASE;
 import static java.lang.foreign.ValueLayout.ADDRESS;
@@ -123,8 +124,11 @@ import java.io.IOException;
 import java.lang.foreign.Arena;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -215,6 +219,12 @@ final class FFmpegVideo implements Closeable {
     private static final Set<String> INDEXED_FORMATS = Set.of("mov", "matroska", "avi", "flv", "asf");
 
     /**
+     * Most memory for the frames kept until the number of frames is known, when
+     * they are taken by their numbers, in bytes.
+     */
+    private static final long MAX_KEPT_BYTES = 64L << 20;
+
+    /**
      * Packets read after seeking, at most, before decoding without waiting for a
      * keyframe.
      */
@@ -254,6 +264,14 @@ final class FFmpegVideo implements Closeable {
     private static final Map<String, String> LAST_TRY_OPTIONS = Map.of( //
             "scan_all_pmts", "1", //
             "ignore_editlist", "1");
+
+    /**
+     * Options for an AVI file whose index has fewer frames than its header, e.g.
+     * the OpenDML index of an interrupted recording: the chunks are read instead.
+     */
+    private static final Map<String, String> NO_INDEX_OPTIONS = Map.of( //
+            "scan_all_pmts", "1", //
+            "fflags", "+discardcorrupt+ignidx");
 
     /**
      * Information about a video, sent by the helper process.
@@ -392,6 +410,78 @@ final class FFmpegVideo implements Closeable {
         double after(double time);
     }
 
+    /**
+     * The time range of a video without its gaps longer than a slice, e.g. between
+     * the parts of a recording or around a damaged part: the slices in them would
+     * show no new frame.
+     */
+    private static final class Timeline {
+        // Parts of the time range that are kept, in seconds
+        private final double[] starts;
+        private final double[] ends;
+        private final double length;
+
+        /**
+         * @param scan
+         *            the packets read, which tell where the gaps are, or null.
+         * @param minDuration
+         *            the frames last at least this, in seconds, when their duration is
+         *            not known.
+         */
+        Timeline(double start, double end, PacketScan scan, double minDuration, int numThumbs) {
+            List<double[]> gaps = List.of();
+            double length = end - start;
+            if (scan != null) {
+                // Without a gap, the slices are shorter: some gaps that were not
+                // longer than a slice may be now
+                for (int round = 0; round < 4; round++) {
+                    List<double[]> found = scan.getGaps(start, end, minDuration, length / numThumbs);
+                    double left = end - start;
+                    for (double[] gap : found) {
+                        left -= gap[1] - gap[0];
+                    }
+                    if (left < (end - start) / 1000 || found.size() == gaps.size()) {
+                        // Almost nothing left: frames without a duration that are
+                        // far apart, not gaps
+                        break;
+                    }
+                    gaps = found;
+                    length = left;
+                }
+            }
+            starts = new double[gaps.size() + 1];
+            ends = new double[gaps.size() + 1];
+            starts[0] = start;
+            for (int i = 0; i < gaps.size(); i++) {
+                ends[i] = gaps.get(i)[0];
+                starts[i + 1] = gaps.get(i)[1];
+            }
+            ends[gaps.size()] = end;
+            this.length = length;
+        }
+
+        boolean hasGaps() {
+            return starts.length > 1;
+        }
+
+        /**
+         * @param fraction
+         *            of the time range without its gaps, from 0 to 1.
+         * @return the time at that fraction, in seconds.
+         */
+        double getTime(double fraction) {
+            double position = fraction * length;
+            for (int i = 0; i < starts.length - 1; i++) {
+                double part = ends[i] - starts[i];
+                if (position <= part) {
+                    return starts[i] + position;
+                }
+                position -= part;
+            }
+            return Math.min(starts[starts.length - 1] + position, ends[ends.length - 1]);
+        }
+    }
+
     // The video is a file, or read through a reader
     private final File file;
     private final FFmpegLibs.Reader reader;
@@ -405,6 +495,8 @@ final class FFmpegVideo implements Closeable {
     private double timeBase;
     private final Info info = new Info();
     private boolean lastTry;
+    // If the index of the file is ignored, as it lacks frames
+    private boolean noIndex;
 
     // Extraction
     private ExtractResult result;
@@ -438,13 +530,16 @@ final class FFmpegVideo implements Closeable {
     // Number of frames of a video without a usable time range, from which the
     // frames are taken by their numbers: 0 if it has one
     private long totalFrames;
-    // If the frames are taken at equal distances in the file, because its time
-    // range is wrong
-    private boolean byPosition;
     // Packets sent to the decoder since the start, and the number before which
     // the frames that others do not need are skipped
     private long sentPackets;
     private long skipBeforePacket;
+    // If the frames are taken at equal distances in the file, because its time
+    // range is wrong
+    private boolean byPosition;
+    // Where the keyframes are, null if it is not known, and the first one
+    private Keyframes keyframes;
+    private double firstKeyframe = Double.NaN;
 
     // Decoding position
     private boolean positioned;
@@ -477,6 +572,15 @@ final class FFmpegVideo implements Closeable {
     private double seekTarget = Double.NaN;
     // If the last seek went after the time asked
     private boolean badSeek;
+    // Time of the keyframe the last seek goes to, which the first frame decoded
+    // must not be before, NaN if it is not checked
+    private double seekKey = Double.NaN;
+    // If decoding started at the start of the video, without seeking
+    private boolean fromStart;
+    // Time range of the packets, NaN if it was not read from them: a frame
+    // decoded far outside it has a wrong timestamp
+    private double packetStart = Double.NaN;
+    private double packetEnd = Double.NaN;
 
     private FFmpegVideo(File file, FFmpegLibs.Reader reader, String name, long length) {
         this.file = file;
@@ -548,7 +652,11 @@ final class FFmpegVideo implements Closeable {
     }
 
     private boolean openInput(long deadline) {
-        Map<String, String> options = lastTry ? LAST_TRY_OPTIONS : OPTIONS;
+        Map<String, String> options = lastTry ? LAST_TRY_OPTIONS : noIndex ? NO_INDEX_OPTIONS : OPTIONS;
+        if (lastTry && noIndex) {
+            options = new HashMap<>(options);
+            options.put("fflags", "+ignidx");
+        }
         input = file != null ? FFmpegLibs.openInput(FFmpegLibs.url(file), null, options, deadline)
                 : FFmpegLibs.openInput(reader, name, null, options, deadline);
         if (input == null) {
@@ -735,7 +843,7 @@ final class FFmpegVideo implements Closeable {
             } else if (totalFrames > 0) {
                 extractByNumber(numThumbs, frameSink);
             } else {
-                extractFrames(numThumbs, getKeyframes(scan), frameSink);
+                extractFrames(numThumbs, getKeyframes(scan), scan, frameSink);
             }
             if (result.frames == 0 && !result.timeout && !FFmpegLibs.mustStop(deadline)) {
                 extractLastTry(numThumbs, frameSink, threads);
@@ -784,14 +892,49 @@ final class FFmpegVideo implements Closeable {
                 result.range = "tail+full";
             }
         }
+        if (isIndexShort(scan) && !FFmpegLibs.mustStop(deadline)) {
+            // The chunks of the file are read instead of its index
+            noIndex = true;
+            if (!reopen()) {
+                return scan;
+            }
+            PacketScan chunks = scan(false);
+            if (chunks.getPackets() > scan.getPackets()) {
+                scan = chunks;
+                result.range += "+noindex";
+            } else {
+                noIndex = false;
+                if (!reopen()) {
+                    return scan;
+                }
+            }
+        }
         double start = scan.getStart();
         double end = scan.isComplete() ? scan.getEnd() : Double.NaN;
         boolean valid = !Double.isNaN(start) && end > start;
+        // Timestamps that go back and forth do not tell where the frames are,
+        // except in MPEG transport and program streams, whose discontinuities
+        // are taken as they come
+        boolean disordered = !scan.isTailOnly() && scan.isDisordered() && !canSeekBytes();
+        if (FFmpegLibs.isVerbose()) {
+            System.err.println(String.format(Locale.ROOT,
+                    "FFmpeg packets of %s: %d, %.3f-%.3f s, from the first keyframe %.3f, %d timestamps back", name,
+                    scan.getPackets(), start, end, scan.getKeyStart(), scan.getBackward()));
+        }
         if ((!valid || !isPlausible(end - start, scan)) && canSeekBytes()) {
             byPosition = true;
             result.range += "+positions";
             result.duration = length;
-        } else if (valid) {
+        } else if (valid && !disordered) {
+            packetStart = start;
+            packetEnd = end;
+            // Decoding starts at a keyframe: nothing is shown before the first
+            // one, except the frames shown before it but decoded after it, e.g.
+            // in a video cut from a longer one
+            double keyStart = scan.getKeyStart();
+            if (!scan.isTailOnly() && keyStart > start && keyStart < end) {
+                start = keyStart;
+            }
             result.start = start;
             result.duration = end - start;
         } else if (!scan.isTailOnly() && !scan.isTimeout() && scan.getPackets() > 0) {
@@ -821,6 +964,19 @@ final class FFmpegVideo implements Closeable {
             return duration <= Math.max(3600, 50 * scan.getPackets() / info.fps);
         }
         return true;
+    }
+
+    /**
+     * @return true if an AVI file was read through an index that has much fewer
+     *         frames than its header tells and that ends long before the file, e.g.
+     *         the OpenDML index of an interrupted recording, whose other frames are
+     *         in the file.
+     */
+    private boolean isIndexShort(PacketScan scan) {
+        if (noIndex || scan.isTailOnly() || scan.isTimeout() || !input.iformat().name().equals("avi")) {
+            return false;
+        }
+        return stream.nb_frames() > 2 * scan.getPackets() + 2 && scan.getEndPosition() < length / 2;
     }
 
     private boolean isFragmented(PacketScan scan) {
@@ -900,9 +1056,17 @@ final class FFmpegVideo implements Closeable {
             }
             boolean last = false;
             if (packet.stream_index() == streamIndex) {
-                last = count++ >= maxPackets;
+                // Those that are not shown are not counted: a tail scan needs one
+                // that is
+                boolean discard = (packet.flags() & AV_PKT_FLAG_DISCARD) != 0;
+                last = count >= maxPackets;
                 if (!last) {
-                    scan.addPacket(packet.pts(), packet.duration(), timeBase, (packet.flags() & AV_PKT_FLAG_KEY) != 0);
+                    scan.addPacket(packet.pts(), packet.dts(), packet.duration(), timeBase,
+                            (packet.flags() & AV_PKT_FLAG_KEY) != 0, discard);
+                    scan.addPosition(packet.pos(), packet.size());
+                    if (!discard) {
+                        count++;
+                    }
                 }
             }
             av_packet_unref(packet);
@@ -1094,9 +1258,21 @@ final class FFmpegVideo implements Closeable {
     /**
      * Extracts a frame for each slice of the video, in order.
      */
-    private void extractFrames(int numThumbs, Keyframes keyframes, FrameSink frameSink) throws IOException {
-        double start = result.start;
-        double duration = result.duration;
+    private void extractFrames(int numThumbs, Keyframes keyframes, PacketScan scan, FrameSink frameSink)
+            throws IOException {
+        double end = result.start + result.duration;
+        // Frames last at least this when their duration is not known
+        double minDuration = info.fps > 0 ? 1 / info.fps : 0;
+        // The gaps are known if the time range is that of the packets
+        if (Double.isNaN(packetStart)) {
+            scan = null;
+        }
+        Timeline timeline = new Timeline(result.start, end, scan, minDuration, numThumbs);
+        if (timeline.hasGaps()) {
+            result.range += "+gaps";
+        }
+        this.keyframes = keyframes;
+        firstKeyframe = keyframes == null ? Double.NaN : keyframes.after(Double.NEGATIVE_INFINITY);
         imprecise = !isIndexed() && (input.iformat().flags() & AVFMT_GENERIC_INDEX) == 0;
         // Frames this close are decoded rather than seeked to: seeking costs
         // the frames dropped after it, e.g. B-frames that refer to earlier ones
@@ -1104,18 +1280,29 @@ final class FFmpegVideo implements Closeable {
         // Seeking may not work in broken files: then the video is decoded from the
         // start, without seeking
         boolean sequential = false;
+        if (noIndex) {
+            // Without its index, an AVI file does not tell which frames are
+            // keyframes: seeking would start decoding anywhere
+            if (!rewind()) {
+                return;
+            }
+            sequential = true;
+        }
+        // If the slices were made again from the first frame decoded
+        boolean restarted = false;
         for (int i = 0; i < numThumbs; i++) {
             if (FFmpegLibs.mustStop(deadline)) {
                 result.timeout = FFmpegLibs.isExpired(deadline);
                 return;
             }
-            // The slice of the video and its center
-            double from = start + duration * i / numThumbs;
-            double center = start + duration * (i + 0.5) / numThumbs;
-            double to = start + duration * (i + 1) / numThumbs;
+            // The slice of the video and its center, in the time range without
+            // its gaps
+            double from = timeline.getTime((double) i / numThumbs);
+            double center = timeline.getTime((i + 0.5) / numThumbs);
+            double to = timeline.getTime((i + 1.0) / numThumbs);
             if (i == 0) {
                 // Not the very first frame, which is often black
-                from = (from + center) / 2;
+                from = timeline.getTime(0.25 / numThumbs);
             }
 
             boolean canContinue = positioned && !endOfDecoder && lastTime < center - EPSILON;
@@ -1162,14 +1349,27 @@ final class FFmpegVideo implements Closeable {
                         "FFmpeg slice %d of %s: %.3f-%.3f, center %.3f, last %.3f, %s", i, name, from, to, center,
                         lastTime, Double.isNaN(seekTo) ? "goes on" : String.format("seeks to %.3f", seekTo)));
             }
-            if (!Double.isNaN(seekTo) && !seek(seekTo) && !canContinue) {
-                // Cannot seek and cannot go on
+            if (!Double.isNaN(seekTo) && !seek(seekTo)) {
+                // Where reading goes on is not known: seeking without an index
+                // reads packets, also when it fails. Again from the start,
+                // decoding all.
                 if (!rewind()) {
                     return;
                 }
                 sequential = true;
+                result.range += "+sequential";
             }
             AVFrame thumb = decodeFrame(from, center, to);
+            if (thumb == null && pending && fromStart && !restarted && result.frames == 0 && lastTime > to
+                    && lastTime < end) {
+                // Nothing before this frame could be decoded, e.g. frames that
+                // refer to a keyframe that was cut off: the slices start at it
+                timeline = new Timeline(lastTime, end, scan, minDuration, numThumbs);
+                restarted = true;
+                result.range += "+restart";
+                i = -1;
+                continue;
+            }
             if (badSeek && !sequential) {
                 // Again from the start, decoding all
                 if (!rewind()) {
@@ -1222,12 +1422,82 @@ final class FFmpegVideo implements Closeable {
 
     /**
      * Extracts the frames at the centers of equal slices of the video, by their
-     * numbers: decodes all from the start.
+     * numbers: decodes all from the start. How many frames there are is known only
+     * at the end: a frame may have two packets, one per field, decoders drop broken
+     * frames, and frames come out of the decoder later than their packets go in.
+     * Until then, frames at regular intervals are kept, scaled, at most four times
+     * as many as the thumbs.
      */
     private void extractByNumber(int numThumbs, FrameSink frameSink) throws IOException {
         if (!rewind()) {
             return;
         }
+        if (4L * numThumbs * outWidth * outHeight * 3 > MAX_KEPT_BYTES) {
+            // Too many or too big to be kept
+            extractByPacketNumber(numThumbs, frameSink);
+            return;
+        }
+        List<AVFrame> kept = new ArrayList<>();
+        List<Long> numbers = new ArrayList<>();
+        try {
+            long step = 1;
+            long count = 0;
+            while (receiveFrame(Double.NEGATIVE_INFINITY)) {
+                long number = count++;
+                try {
+                    if (number % step == 0 && filter(frame)) {
+                        AVFrame thumb = av_frame_alloc();
+                        if (thumb == null) {
+                            av_frame_unref(filtered);
+                            throw new IOException("Out of memory");
+                        }
+                        av_frame_move_ref(thumb, filtered);
+                        kept.add(thumb);
+                        numbers.add(number);
+                    }
+                } catch (IOException e) {
+                    countError(e);
+                } finally {
+                    av_frame_unref(frame);
+                }
+                if (kept.size() > 4 * numThumbs) {
+                    step *= 2;
+                    for (int k = kept.size() - 1; k >= 0; k--) {
+                        if (numbers.get(k) % step != 0) {
+                            av_frame_free(kept.remove(k));
+                            numbers.remove(k);
+                        }
+                    }
+                }
+            }
+            // For each slice, the frame kept nearest to its center, not after it
+            // nor taken already
+            int k = 0;
+            for (int i = 0; i < numThumbs && k < kept.size(); i++) {
+                double center = (i + 0.5) * count / numThumbs;
+                double to = (i + 1.0) * count / numThumbs;
+                if (numbers.get(k) >= to) {
+                    continue;
+                }
+                while (k + 1 < kept.size() && numbers.get(k + 1) < to
+                        && Math.abs(numbers.get(k + 1) - center) <= Math.abs(numbers.get(k) - center)) {
+                    k++;
+                }
+                writeFiltered(kept.get(k), Double.NEGATIVE_INFINITY, ", number " + numbers.get(k), frameSink);
+                k++;
+            }
+        } finally {
+            for (AVFrame thumb : kept) {
+                av_frame_free(thumb);
+            }
+        }
+    }
+
+    /**
+     * Extracts the frames by the numbers of the packets sent to the decoder, which
+     * may give them later or drop some, without keeping frames.
+     */
+    private void extractByPacketNumber(int numThumbs, FrameSink frameSink) throws IOException {
         // By the packets sent to the decoder: a frame may have two, one per field
         long taken = -1;
         for (int i = 0; i < numThumbs; i++) {
@@ -1302,8 +1572,10 @@ final class FFmpegVideo implements Closeable {
         if (imprecise) {
             time -= SEEK_MARGIN;
         }
-        if (time <= result.start + EPSILON || time < 0) {
-            // The start: some demuxers do not seek to negative times (MKV)
+        if (time <= result.start + EPSILON || time < 0
+                || (!Double.isNaN(firstKeyframe) && !(keyframes.before(time) > firstKeyframe + EPSILON))) {
+            // The start: some demuxers do not seek to negative times (MKV), or
+            // give other timestamps after seeking (AVI with a broken index)
             result.seeks++;
             return rewind();
         }
@@ -1317,6 +1589,11 @@ final class FFmpegVideo implements Closeable {
         // Seeking goes to a keyframe before the time asked, except in formats
         // without an index
         seekTarget = imprecise ? Double.NaN : time;
+        // Formats without an index of their own seek to the keyframe before the
+        // time asked, which the scan found. Some give the frames after it other
+        // timestamps (TMV starts them again).
+        seekKey = imprecise || isIndexed() || keyframes == null ? Double.NaN : keyframes.before(time);
+        fromStart = false;
         return true;
     }
 
@@ -1328,6 +1605,7 @@ final class FFmpegVideo implements Closeable {
             return false;
         }
         resetDecoder(result.start);
+        fromStart = true;
         return true;
     }
 
@@ -1343,6 +1621,7 @@ final class FFmpegVideo implements Closeable {
     private void resetDecoder(double time) {
         avcodec_flush_buffers(decoder);
         seekTarget = Double.NaN;
+        seekKey = Double.NaN;
         badSeek = false;
         if (pending) {
             av_frame_unref(frame);
@@ -1385,8 +1664,10 @@ final class FFmpegVideo implements Closeable {
             firstAfterSeek = false;
             pending = false;
             double time = lastTime;
-            if (first && time > seekTarget + seekTolerance()) {
-                // Seeking went after the time asked (seen in ASF, MKV)
+            if (first && (time > seekTarget + seekTolerance()
+                    || time < seekKey - Math.max(0.1, info.fps > 0 ? 4 / info.fps : 0))) {
+                // Seeking went after the time asked (seen in ASF, MKV), or the
+                // frame is before the keyframe seeked to
                 av_frame_unref(frame);
                 badSeek = true;
                 return null;
@@ -1487,9 +1768,9 @@ final class FFmpegVideo implements Closeable {
             }
             // Frames long before the one wanted are decoded only if others need
             // them
-            boolean early = skipNonRef
-                    && ((packet.pts() != AV_NOPTS_VALUE && packet.pts() * timeBase < wanted - SKIP_NONREF)
-                            || sentPackets < skipBeforePacket);
+            long ts = packet.pts() != AV_NOPTS_VALUE ? packet.pts() : packet.dts();
+            boolean early = skipNonRef && ((ts != AV_NOPTS_VALUE && ts * timeBase < wanted - SKIP_NONREF)
+                    || sentPackets < skipBeforePacket);
             decoder.skip_frame(early ? AVDISCARD_NONREF : AVDISCARD_DEFAULT);
             sentPackets++;
             // Errors are like corrupt packets: skipped
@@ -1504,6 +1785,14 @@ final class FFmpegVideo implements Closeable {
     private void setFrameTime() {
         frame.time_base(stream.time_base());
         long pts = frame.best_effort_timestamp();
+        if (pts != AV_NOPTS_VALUE && !Double.isNaN(packetStart)) {
+            double tolerance = Math.max(1, info.fps > 0 ? 10 / info.fps : 0);
+            if (pts * timeBase < packetStart - tolerance || pts * timeBase > packetEnd + tolerance) {
+                // Far outside the time range of the packets: a wrong timestamp,
+                // e.g. in a damaged file. It would hold the frames after it.
+                pts = AV_NOPTS_VALUE;
+            }
+        }
         if (pts == AV_NOPTS_VALUE && lastPts != AV_NOPTS_VALUE) {
             // No timestamp: follows the previous frame
             pts = lastPts + lastDuration;
@@ -1559,104 +1848,140 @@ final class FFmpegVideo implements Closeable {
         try {
             writeFrame(frame, frameSink);
         } catch (IOException e) {
-            // A frame the filters do not take, e.g. from a broken video: the next
-            // ones may be fine
-            result.errors++;
-            if (result.error == null) {
-                result.error = e.getMessage();
-            }
+            countError(e);
+        }
+    }
+
+    /**
+     * Counts a frame the filters do not take, e.g. from a broken video: the next
+     * ones may be fine.
+     */
+    private void countError(IOException e) {
+        result.errors++;
+        if (result.error == null) {
+            result.error = e.getMessage();
         }
     }
 
     private void writeFrame(AVFrame frame, FrameSink frameSink) throws IOException {
         try {
-            // Reserved or invalid values, which the filters refuse
-            if (frame.colorspace() == AVCOL_SPC_RESERVED || av_color_space_name(frame.colorspace()) == null) {
-                frame.colorspace(AVCOL_SPC_UNSPECIFIED);
-            }
-            if (frame.color_range() < 0 || frame.color_range() >= AVCOL_RANGE_NB) {
-                frame.color_range(AVCOL_RANGE_UNSPECIFIED);
-            }
-            int primaries = frame.color_primaries();
-            if (primaries == AVCOL_PRI_RESERVED || primaries == AVCOL_PRI_RESERVED0
-                    || av_color_primaries_name(primaries) == null) {
-                frame.color_primaries(AVCOL_PRI_UNSPECIFIED);
-            }
-            int transfer = frame.color_trc();
-            if (transfer == AVCOL_TRC_RESERVED || transfer == AVCOL_TRC_RESERVED0
-                    || av_color_transfer_name(transfer) == null) {
-                frame.color_trc(AVCOL_TRC_UNSPECIFIED);
-            }
-            if (sampleAspectRatio.num() != 0) {
-                frame.sample_aspect_ratio(sampleAspectRatio);
-            }
-            check(av_frame_apply_cropping(frame, AV_FRAME_CROP_UNALIGNED));
-
-            AVFrameSideData sideData = av_frame_get_side_data(frame, AV_FRAME_DATA_DISPLAYMATRIX);
-            int[] frameMatrix = null;
-            if (sideData != null && sideData.size() >= 9 * Integer.BYTES) {
-                frameMatrix = ints(sideData.data(), 9);
-            }
-            if (graph == null || format != frame.format() || frameWidth != frame.width()
-                    || frameHeight != frame.height() || colorSpace != frame.colorspace()
-                    || colorRange != frame.color_range() || alphaMode != frame.alpha_mode()
-                    || hasMatrix != (frameMatrix != null) || (hasMatrix && !Arrays.equals(matrix, frameMatrix))) {
-                format = frame.format();
-                frameWidth = frame.width();
-                frameHeight = frame.height();
-                colorSpace = frame.colorspace();
-                colorRange = frame.color_range();
-                alphaMode = frame.alpha_mode();
-                hasMatrix = frameMatrix != null;
-                // When the matrix is gone, the last one goes on being used
-                if (hasMatrix) {
-                    matrix = frameMatrix;
-                }
-                try {
-                    buildGraph(frame);
-                } catch (IOException e) {
-                    // Built again for the next frame
-                    if (graph != null) {
-                        avfilter_graph_free(graph);
-                        graph = null;
-                    }
-                    throw e;
-                }
-            }
-            // The filters rotate and flip the frame as the matrix tells
-            av_frame_remove_side_data(frame, AV_FRAME_DATA_DISPLAYMATRIX);
             double time = frame.pts() * timeBase;
             boolean keyframe = (frame.flags() & AV_FRAME_FLAG_KEY) != 0;
-            check(av_buffersrc_add_frame_flags(source, frame,
-                    AV_BUFFERSRC_FLAG_PUSH | AV_BUFFERSRC_FLAG_NO_CHECK_FORMAT));
-
-            int ret = av_buffersink_get_frame_flags(sink, filtered, AV_BUFFERSINK_FLAG_NO_REQUEST);
-            if (ret == AVERROR_EAGAIN || ret == AVERROR_EOF) {
-                return;
-            }
-            check(ret);
-            try {
-                if (filtered.format() != AV_PIX_FMT_BGR24 || filtered.width() != outWidth
-                        || filtered.height() != outHeight) {
-                    throw new IOException("Unexpected frame " + filtered.width() + "x" + filtered.height());
-                }
-                if (lastTry && isFlat(filtered.plane(0, outHeight))) {
-                    // Only a color: what decoders give for frames they could not
-                    // decode, e.g. encrypted
-                    return;
-                }
-                frameSink.frame(outWidth, outHeight, filtered.plane(0, outHeight));
-                result.frames++;
-                lastWritten = Math.max(lastWritten, time);
-                if (FFmpegLibs.isVerbose()) {
-                    System.err.println(String.format(Locale.ROOT, "FFmpeg frame %d of %s at %.3f s%s", result.frames,
-                            name, time, keyframe ? ", keyframe" : ""));
-                }
-            } finally {
-                av_frame_unref(filtered);
+            if (filter(frame)) {
+                writeFiltered(filtered, time, keyframe ? ", keyframe" : "", frameSink);
             }
         } finally {
             av_frame_unref(frame);
+        }
+    }
+
+    /**
+     * Gives a frame that went through the filters to the sink, and frees it.
+     *
+     * @param time
+     *            of the frame, in seconds, for the frames not to be extracted
+     *            twice.
+     * @param description
+     *            of the frame, for the log.
+     */
+    private void writeFiltered(AVFrame thumb, double time, String description, FrameSink frameSink) {
+        try {
+            frameSink.frame(outWidth, outHeight, thumb.plane(0, outHeight));
+            result.frames++;
+            lastWritten = Math.max(lastWritten, time);
+            if (FFmpegLibs.isVerbose()) {
+                System.err.println(String.format(Locale.ROOT, "FFmpeg frame %d of %s at %s%s", result.frames, name,
+                        Double.isFinite(time) ? String.format(Locale.ROOT, "%.3f s", time) : "?", description));
+            }
+        } finally {
+            av_frame_unref(thumb);
+        }
+    }
+
+    /**
+     * Sends a decoded frame through the filters, which rotate and scale it. The
+     * frame is not freed.
+     *
+     * @return true if the result is in {@link #filtered}, false if there is none,
+     *         e.g. a frame of only a color in the last try.
+     */
+    private boolean filter(AVFrame frame) throws IOException {
+        // Reserved or invalid values, which the filters refuse
+        if (frame.colorspace() == AVCOL_SPC_RESERVED || av_color_space_name(frame.colorspace()) == null) {
+            frame.colorspace(AVCOL_SPC_UNSPECIFIED);
+        }
+        if (frame.color_range() < 0 || frame.color_range() >= AVCOL_RANGE_NB) {
+            frame.color_range(AVCOL_RANGE_UNSPECIFIED);
+        }
+        int primaries = frame.color_primaries();
+        if (primaries == AVCOL_PRI_RESERVED || primaries == AVCOL_PRI_RESERVED0
+                || av_color_primaries_name(primaries) == null) {
+            frame.color_primaries(AVCOL_PRI_UNSPECIFIED);
+        }
+        int transfer = frame.color_trc();
+        if (transfer == AVCOL_TRC_RESERVED || transfer == AVCOL_TRC_RESERVED0
+                || av_color_transfer_name(transfer) == null) {
+            frame.color_trc(AVCOL_TRC_UNSPECIFIED);
+        }
+        if (sampleAspectRatio.num() != 0) {
+            frame.sample_aspect_ratio(sampleAspectRatio);
+        }
+        check(av_frame_apply_cropping(frame, AV_FRAME_CROP_UNALIGNED));
+
+        AVFrameSideData sideData = av_frame_get_side_data(frame, AV_FRAME_DATA_DISPLAYMATRIX);
+        int[] frameMatrix = null;
+        if (sideData != null && sideData.size() >= 9 * Integer.BYTES) {
+            frameMatrix = ints(sideData.data(), 9);
+        }
+        if (graph == null || format != frame.format() || frameWidth != frame.width() || frameHeight != frame.height()
+                || colorSpace != frame.colorspace() || colorRange != frame.color_range()
+                || alphaMode != frame.alpha_mode() || hasMatrix != (frameMatrix != null)
+                || (hasMatrix && !Arrays.equals(matrix, frameMatrix))) {
+            format = frame.format();
+            frameWidth = frame.width();
+            frameHeight = frame.height();
+            colorSpace = frame.colorspace();
+            colorRange = frame.color_range();
+            alphaMode = frame.alpha_mode();
+            hasMatrix = frameMatrix != null;
+            // When the matrix is gone, the last one goes on being used
+            if (hasMatrix) {
+                matrix = frameMatrix;
+            }
+            try {
+                buildGraph(frame);
+            } catch (IOException e) {
+                // Built again for the next frame
+                if (graph != null) {
+                    avfilter_graph_free(graph);
+                    graph = null;
+                }
+                throw e;
+            }
+        }
+        // The filters rotate and flip the frame as the matrix tells
+        av_frame_remove_side_data(frame, AV_FRAME_DATA_DISPLAYMATRIX);
+        check(av_buffersrc_add_frame_flags(source, frame, AV_BUFFERSRC_FLAG_PUSH | AV_BUFFERSRC_FLAG_NO_CHECK_FORMAT));
+
+        int ret = av_buffersink_get_frame_flags(sink, filtered, AV_BUFFERSINK_FLAG_NO_REQUEST);
+        if (ret == AVERROR_EAGAIN || ret == AVERROR_EOF) {
+            return false;
+        }
+        check(ret);
+        boolean ok = false;
+        try {
+            if (filtered.format() != AV_PIX_FMT_BGR24 || filtered.width() != outWidth
+                    || filtered.height() != outHeight) {
+                throw new IOException("Unexpected frame " + filtered.width() + "x" + filtered.height());
+            }
+            // Only a color: what decoders give for frames they could not
+            // decode, e.g. encrypted
+            ok = !lastTry || !isFlat(filtered.plane(0, outHeight));
+            return ok;
+        } finally {
+            if (!ok) {
+                av_frame_unref(filtered);
+            }
         }
     }
 
