@@ -172,6 +172,23 @@ public class RegexTaskTest {
     }
 
     @Test
+    public void testRepeatedPhoneIsASingleHit() throws Exception {
+        RegexTask task = createTaskFromShippedConfig("PHONE");
+        String phone = "(61) 99999-9999 ";
+        Map<String, List<Long>> expected = new TreeMap<>();
+        expected.put(phone, Arrays.asList(0L, 16L, 32L));
+        assertEquals(expected, getHits(process(task, phone.repeat(3)), "PHONE"));
+    }
+
+    @Test
+    public void testSharedSeparatorIsKeptIfARegexNeedsIt() throws Exception {
+        // Both match the second number, but only one of them without the separator
+        RegexTask task = createTask("BR_CPF = \\b[0-9]{11}\\b\nTEST = [0-9]{11} ");
+        Item item = process(task, " 90000000680 90000000760 ");
+        assertEquals("[90000000680, 90000000760]", getHits(item, "BR_CPF").keySet().toString());
+    }
+
+    @Test
     public void testMatchAfterSharedSeparatorIsUsedIfTheOtherIsNotValid() throws Exception {
         RegexTask task = createTask("BR_CPF = \\b[0-9]{11}\\b\nTEST = [0-9]{8}");
         // The second number is not a valid CPF, but the other regex matches its beginning

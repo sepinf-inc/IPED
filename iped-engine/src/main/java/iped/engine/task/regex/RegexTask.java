@@ -451,6 +451,21 @@ public class RegexTask extends AbstractTask {
         return false;
     }
 
+    /**
+     * Returns true if all regexes with a valid hit in a match also have it in the
+     * match that begins after the shared separator.
+     */
+    private boolean hasSameHits(String match, String next) {
+        for (Regex regex : regexList) {
+            if (regex.pattern.run(match)
+                    && !(regex.pattern.run(next) && regexValidator.validate(regex, getHit(regex, next)))
+                    && regexValidator.validate(regex, getHit(regex, match))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     @SuppressWarnings("unchecked")
     private void processRegex(IItem evidence, Reader reader) throws IOException {
 
@@ -479,9 +494,12 @@ public class RegexTask extends AbstractTask {
                 if (start < prevEnd) {
                     // This match begins with a separator shared with the previous one. The match
                     // after the separator is better if it is longer, e.g. an email and not only its
-                    // first characters, or if this one is not valid.
+                    // first characters, if this one is not valid, or if the separator is not needed,
+                    // e.g. before a phone.
                     int nextEnd = findMatchEnd(regexFull.pattern, cbuf, prevEnd, off);
-                    if (nextEnd > end || (nextEnd != -1 && !isValid(new String(cbuf, start, end - start)))) {
+                    String match = new String(cbuf, start, end - start);
+                    if (nextEnd > end || (nextEnd == end ? hasSameHits(match, new String(cbuf, prevEnd, end - prevEnd))
+                            : nextEnd != -1 && !isValid(match))) {
                         start = prevEnd;
                         end = nextEnd;
                     }
