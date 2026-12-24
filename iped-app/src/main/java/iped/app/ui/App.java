@@ -972,6 +972,14 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
                         }
                         return true;
                     }
+                    if (e.getKeyCode() == KeyEvent.VK_K && viewerController != null
+                            && viewerController.hasMediaPlayer()) {
+                        if (e.getID() == KeyEvent.KEY_RELEASED) {
+                            // Plays the audio or video being viewed, or pauses it
+                            viewerController.togglePlay();
+                        }
+                        return true;
+                    }
                 }
                 return false;
             }
@@ -983,7 +991,7 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
         galleryModel.setBlurFilter(enableBlur);
         galleryBlurButton.setSelected(enableBlur);
         gallery.repaint();
-        viewerController.getMultiViewer().setBlurFilter(enableBlur);
+        viewerController.setBlurFilter(enableBlur);
     }
 
     protected void toggleGlobalGrayScale() {
@@ -991,7 +999,7 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
         galleryModel.setGrayFilter(enableGray);
         galleryGrayButton.setSelected(enableGray);
         gallery.repaint();
-        viewerController.getMultiViewer().setGrayFilter(enableGray);
+        viewerController.setGrayFilter(enableGray);
     }
 
     public void updateUI(boolean refresh) {

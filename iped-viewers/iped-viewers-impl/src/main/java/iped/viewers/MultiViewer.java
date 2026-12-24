@@ -238,6 +238,23 @@ public class MultiViewer extends AbstractViewer {
         }
     }
 
+    /**
+     * Plays the audio or video being shown, or pauses it.
+     *
+     * @return false if something else is being shown.
+     */
+    public boolean togglePlay() {
+        if (currentViewer instanceof VideoViewer) {
+            ((VideoViewer) currentViewer).togglePlay();
+            return true;
+        }
+        if (currentViewer instanceof AudioViewer) {
+            ((AudioViewer) currentViewer).togglePlay();
+            return true;
+        }
+        return false;
+    }
+
     public void searchInViewer() {
         searchPanel.setVisible(!searchPanel.isVisible());
     }

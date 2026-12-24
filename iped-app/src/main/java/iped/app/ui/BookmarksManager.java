@@ -616,8 +616,10 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
         }
 
         // Avoid conflict with CTRL+A (select all), CTRL+B (Open bookmarks manager
-        // window) and CTRL+C (copy selected table cell content).
-        if (e.isControlDown() && (e.getKeyCode() == 'B' || e.getKeyCode() == 'C')) {
+        // window), CTRL+C (copy selected table cell content) and CTRL+K (play or
+        // pause the media being viewed).
+        if (e.isControlDown() && (e.getKeyCode() == 'B' || e.getKeyCode() == 'C' || e.getKeyCode() == 'K'
+                && App.get().getViewerController() != null && App.get().getViewerController().hasMediaPlayer())) {
             showMessage(Messages.getString("BookmarksManager.KeyStrokeAlert4"));
             e.consume();
             return;
