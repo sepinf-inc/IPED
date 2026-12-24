@@ -217,14 +217,26 @@ public class MultiBookmarks implements Serializable, IMultiBookmarks {
     }
 
     /**
-     * @return the highlighted terms of the bookmark in the cases. If they differ
-     *         between the cases, their lines are joined in the order of the cases,
-     *         without repetitions.
+     * @return the highlighted terms of the bookmark in the cases, joined in the
+     *         order of the cases.
      */
     static String joinHighlightedTerms(Map<Integer, IBookmarks> map, String bookmarkName) {
-        List<String> caseTerms = new ArrayList<>();
+        List<String> termsList = new ArrayList<>();
         for (IBookmarks m : new TreeMap<>(map).values()) {
-            String terms = m.getBookmarkHighlightedTerms(m.getBookmarkId(bookmarkName));
+            termsList.add(m.getBookmarkHighlightedTerms(m.getBookmarkId(bookmarkName)));
+        }
+        return joinHighlightedTerms(termsList);
+    }
+
+    /**
+     * Joins the highlighted terms of the same bookmark in different cases. If they
+     * differ, their lines are joined in the given order, without repetitions.
+     *
+     * @return the joined terms, or null if there are none
+     */
+    public static String joinHighlightedTerms(List<String> termsList) {
+        List<String> caseTerms = new ArrayList<>();
+        for (String terms : termsList) {
             if (terms != null && !terms.isBlank() && !caseTerms.contains(terms)) {
                 caseTerms.add(terms);
             }

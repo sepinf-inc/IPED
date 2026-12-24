@@ -1,7 +1,9 @@
 package iped.engine.data;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.io.File;
@@ -201,5 +203,20 @@ public class MultiBitmapBookmarksTest {
         assertFalse(case0.hasItemsInReport());
         assertFalse(case0.isChecked(3));
         assertTrue(case1.isChecked(3));
+    }
+
+    @Test
+    public void testJoinHighlightedTerms() throws Exception {
+        BitmapBookmarks case0 = newCase();
+        BitmapBookmarks case1 = newCase();
+        BitmapBookmarks case2 = newCase(); // does not have the bookmark
+        case0.setBookmarkHighlightedTerms(case0.newBookmark("bookmark"), "b\na");
+        case1.setBookmarkHighlightedTerms(case1.newBookmark("bookmark"), "a\nc");
+        MultiBitmapBookmarks multi = newMulti(case0, case1, case2);
+
+        assertEquals("b\na\nc", multi.getBookmarkHighlightedTerms("bookmark"));
+        assertNull(multi.getBookmarkHighlightedTerms("other"));
+        assertNull(MultiBookmarks.joinHighlightedTerms(Arrays.asList(null, " ")));
+        assertEquals("a", MultiBookmarks.joinHighlightedTerms(Arrays.asList(null, "a")));
     }
 }
