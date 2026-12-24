@@ -541,7 +541,10 @@ public class Manager {
 
         // Delete relations from graph source CSV
         LOGGER.log(CONSOLE, "Deleting connections from graph CSVs...");
-        int deletions = GraphFileWriter.removeDeletedRelationships(evidenceUUID, GraphTask.getCsvDir(output));
+        int deletions = 0;
+        for (File csv : GraphTask.getCsvDirs(output)) {
+            deletions += GraphFileWriter.removeDeletedRelationships(evidenceUUID, csv);
+        }
         LOGGER.log(CONSOLE, "Deleted {} CSV connections.", deletions);
 
         status.removeEvidence(evidenceName);

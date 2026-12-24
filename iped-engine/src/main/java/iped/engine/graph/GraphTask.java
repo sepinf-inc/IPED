@@ -122,10 +122,8 @@ public class GraphTask extends AbstractTask {
             configuration = config.getConfiguration();
 
             if (graphFileWriter == null) {
-                if (new File(output, LEGACY_CSVS_PATH).exists() && !new File(output, CSVS_PATH).exists()) {
-                    logger.warn("The graph of this case was created by a previous version, with another graph database: "
-                            + "the new graph will only have the evidences processed now, and the application in the "
-                            + "case, which is not updated, will keep showing the old graph.");
+                if (new File(output, LEGACY_CSVS_PATH).isDirectory()) {
+                    logger.warn("Including legacy graph CSVs. The older application in the case will still show only the old graph.");
                 }
                 graphFileWriter = new GraphFileWriter(new File(output, CSVS_PATH),
                         configuration.getDefaultEntity());
@@ -155,13 +153,12 @@ public class GraphTask extends AbstractTask {
     /**
      * @param moduleDir
      *            module folder of a case
-     * @return the folder with the graph CSVs of the case, also if it was processed
-     *         by a version that used neo4j. It may not exist.
+     * @return all graph inputs, including pre-append relationships in legacy cases.
+     *         Prefer current node properties when an ID occurs in both directories.
      */
-    public static File getCsvDir(File moduleDir) {
-        File csvDir = new File(moduleDir, CSVS_PATH);
-        File legacyCsvDir = new File(moduleDir, LEGACY_CSVS_PATH);
-        return !csvDir.exists() && legacyCsvDir.exists() ? legacyCsvDir : csvDir;
+    public static File[] getCsvDirs(File moduleDir) {
+        return Arrays.stream(new String[] { CSVS_PATH, LEGACY_CSVS_PATH })
+                .map(path -> new File(moduleDir, path)).filter(File::isDirectory).toArray(File[]::new);
     }
 
     public static void commit() throws IOException {
@@ -176,9 +173,8 @@ public class GraphTask extends AbstractTask {
         UIPropertyListenerProvider.getInstance().firePropertyChange("mensagem", "", "Generating graph database...");
         logger.info("Generating graph database...");
         File graphDb = new File(output, DB_DATA_PATH);
-        File graphCSVs = new File(output, CSVS_PATH);
         GraphGenerator graphGenerator = new GraphGenerator();
-        graphGenerator.generate(graphDb, graphCSVs);
+        graphGenerator.generate(graphDb, getCsvDirs(output));
         logger.info("Generating graph database finished.");
     }
 
@@ -191,14 +187,23 @@ public class GraphTask extends AbstractTask {
             // TODO merge multicase nodes, copying nodes from single case reports for now
             if (caseData.isIpedReport() && srcCases != null && srcCases.size() == 1) {
                 graphFileWriter.close(true);
-                File prevCSVRoot = getCsvDir(new File(srcCases.get(0), IPEDSource.MODULE_DIR));
-                if (prevCSVRoot.exists() && prevCSVRoot.isDirectory()) {
+                File[] sources = getCsvDirs(new File(srcCases.get(0), IPEDSource.MODULE_DIR));
+                for (int i = 0; i < sources.length; i++) {
+                    File prevCSVRoot = sources[i];
+                    // Keep the second set of nodes separate so equal filenames cannot overwrite each other.
+                    File destination = new File(output, i == 0 ? CSVS_PATH : LEGACY_CSVS_PATH);
+                    java.nio.file.Files.createDirectories(destination.toPath());
                     for (File file : prevCSVRoot.listFiles()) {
-                        File target = new File(output, CSVS_PATH + "/" + file.getName());
+                        File target = new File(destination, file.getName());
                         if (file.getName().startsWith(GraphFileWriter.NODE_CSV_PREFIX)
                                 || file.getName().startsWith(GraphFileWriter.REPLACE_NAME)) {
                             IOUtil.copyFile(file, target);
                         }
+                    }
+                    if (i > 0) {
+                        GraphFileWriter nodes = new GraphFileWriter(destination, null);
+                        nodes.close();
+                        nodes.compressGeneratedCSVFiles();
                     }
                 }
                 graphFileWriter = new GraphFileWriter(new File(output, CSVS_PATH), configuration.getDefaultEntity());

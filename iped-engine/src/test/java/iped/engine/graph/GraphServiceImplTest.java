@@ -587,6 +587,40 @@ public class GraphServiceImplTest {
     }
 
     @Test
+    public void legacyAppendKeepsBothSourcesAcrossRebuildsAndRemoval() throws Exception {
+        File module = tempFolder.newFolder("mixed");
+        File legacy = new File(module, GraphTask.LEGACY_CSVS_PATH);
+        File current = new File(module, GraphTask.CSVS_PATH);
+        for (File dir : List.of(legacy, current)) {
+            GraphFileWriter writer = new GraphFileWriter(dir, null);
+            try (writer) {
+                writer.writeNode(PERSON, ACCOUNT, "bob");
+                String name = dir.equals(legacy) ? "alice" : "carol";
+                writer.writeNode(PERSON, ACCOUNT, name);
+                writeRelationship(writer, name, "bob", "message", 1, dir.equals(legacy) ? EVIDENCE_1 : EVIDENCE_2);
+            }
+            writer.compressGeneratedCSVFiles();
+        }
+        for (int run = 0; run < 3; run++) {
+            service.stop();
+            File target = new File(module, "db-" + run);
+            new GraphImportRunner(null, GraphTask.getCsvDirs(module)).run(target);
+            service.start(target, true);
+            FreeQuery result = new FreeQuery();
+            service.advancedSearch("MATCH (a)-[r]->(b) RETURN a.userAccount AS name ORDER BY name", result);
+            assertEquals(run == 2 ? List.of("carol") : List.of("alice", "carol"),
+                    result.rows.stream().map(row -> row.get("name")).toList());
+            if (run == 1) {
+                int removed = 0;
+                for (File dir : GraphTask.getCsvDirs(module)) {
+                    removed += GraphFileWriter.removeDeletedRelationships(EVIDENCE_1, dir);
+                }
+                assertEquals(1, removed);
+            }
+        }
+    }
+
+    @Test
     public void testImportMissingNodeFails() throws Exception {
         File csv = tempFolder.newFolder("bad");
         try (GraphFileWriter writer = new GraphFileWriter(csv, null)) {

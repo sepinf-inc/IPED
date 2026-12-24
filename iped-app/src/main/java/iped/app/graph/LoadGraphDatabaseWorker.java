@@ -91,7 +91,7 @@ class LoadGraphDatabaseWorker extends SwingWorker<Void, Void> {
      * @return the folders with the graph CSVs of the cases that have them
      */
     private static File[] getCsvDirs(List<IPEDSource> cases) {
-        return cases.stream().map(c -> GraphTask.getCsvDir(c.getModuleDir())).filter(File::isDirectory)
+        return cases.stream().flatMap(c -> Arrays.stream(GraphTask.getCsvDirs(c.getModuleDir())))
                 .toArray(File[]::new);
     }
 
