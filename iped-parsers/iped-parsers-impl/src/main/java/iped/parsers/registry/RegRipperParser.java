@@ -1,5 +1,6 @@
 package iped.parsers.registry;
 
+import java.io.Closeable;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -17,6 +18,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Set;
 import java.util.TimeZone;
+import java.util.concurrent.TimeUnit;
 
 import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
@@ -157,23 +159,37 @@ public class RegRipperParser extends AbstractParser {
             } else {
                 command.addAll(Arrays.asList("-a", "-r", tempFile.getAbsolutePath()));
             }
-            String reportName = filename + FULL_REPORT_SUFFIX;
-            runCmdAndCreateReport(command, reportName, xhtml, extractor, tmp, metadata, context);
+            // the full report takes about the same time of all the other ones together, so
+            // it runs at the same time
+            List<Report> reports = new ArrayList<>();
+            reports.add(new Report(filename + FULL_REPORT_SUFFIX, tmp.createTemporaryFile()));
+            ReportCommand fullReport = new ReportCommand(command, reports.get(0).file);
+            try {
+                // run specific profiles for each hive
+                String profiles = "profiles/" + regType;
+                File dir = new File(pluginsDir, profiles);
+                File[] directoryListing = regType != null ? dir.listFiles() : null;
+                if (directoryListing != null) {
+                    for (File child : directoryListing) {
+                        command = new ArrayList<>(Arrays.asList(cmd));
+                        command.addAll(Arrays.asList("-f", profiles + "/" + child.getName(), "-r", tempFile.getAbsolutePath()));
 
-            // run specific profiles for each hive
-            String profiles = "profiles/" + regType;
-            File dir = new File(pluginsDir, profiles);
-            File[] directoryListing = regType != null ? dir.listFiles() : null;
-            if (directoryListing != null) {
-                for (File child : directoryListing) {
-                    command = new ArrayList<>(Arrays.asList(cmd));
-                    command.addAll(Arrays.asList("-f", profiles + "/" + child.getName(), "-r", tempFile.getAbsolutePath()));
-                    
-                    reportName = filename + "_" + child.getName().replace("_", "") + "_Report";
-                    runCmdAndCreateReport(command, reportName, xhtml, extractor, tmp, metadata, context);
+                        String reportName = filename + "_" + child.getName().replace("_", "") + "_Report";
+                        Report report = new Report(reportName, tmp.createTemporaryFile());
+                        runCmd(command, report.file, xhtml);
+                        reports.add(report);
+                    }
                 }
+                fullReport.waitFor(xhtml);
+            } finally {
+                fullReport.close();
             }
-           
+
+            // always in the same order
+            for (Report report : reports) {
+                createReport(report, xhtml, extractor, tmp, metadata, context);
+            }
+
         } finally {
             xhtml.endDocument();
             tmp.close();
@@ -222,33 +238,59 @@ public class RegRipperParser extends AbstractParser {
         }
     }
 
-    private void runCmdAndCreateReport(List<String> command, String reportName, ContentHandler handler, EmbeddedDocumentExtractor extractor, TemporaryResources tmp, Metadata metadata, ParseContext context) throws IOException, TikaException, SAXException {
-        ProcessBuilder pb = new ProcessBuilder(command);
-        if (!TOOL_PATH.isEmpty()) {
-            pb.directory(new File(TOOL_PATH));
+    private record Report(String name, File file) {
+    }
+
+    /** A RegRipper process that writes to the end of a file, started by the constructor. */
+    private class ReportCommand implements Closeable {
+
+        private final OutputStream os;
+        private final Process process;
+        private final Thread reader;
+        private final ContainerVolatile msg = new ContainerVolatile();
+
+        private ReportCommand(List<String> command, File outFile) throws IOException {
+            os = new FileOutputStream(outFile, true);
+            try {
+                ProcessBuilder pb = new ProcessBuilder(command);
+                if (!TOOL_PATH.isEmpty()) {
+                    pb.directory(new File(TOOL_PATH));
+                }
+                process = pb.start();
+            } catch (IOException e) {
+                os.close();
+                throw e;
+            }
+            readStream(process.getErrorStream(), null, null);
+            reader = readStream(process.getInputStream(), os, msg);
         }
-        Process p = pb.start();
 
-        readStream(p.getErrorStream(), null, null);
-
-        File outFile = tmp.createTemporaryFile();
-        OutputStream os = new FileOutputStream(outFile);
-        try {
-            ContainerVolatile msg = new ContainerVolatile();
-            Thread thread = readStream(p.getInputStream(), os, msg);
-            waitFor(p, handler, msg);
-            // p.waitFor();
-            thread.join();
-
-        } catch (InterruptedException e) {
-            p.destroyForcibly();
-            throw new TikaException(this.getClass().getSimpleName() + " interrupted", e); //$NON-NLS-1$
-
-        } finally {
+        private void waitFor(ContentHandler handler) throws TikaException, IOException {
+            try {
+                RegRipperParser.this.waitFor(process, handler, msg);
+                reader.join();
+            } catch (InterruptedException e) {
+                throw new TikaException(RegRipperParser.class.getSimpleName() + " interrupted", e); //$NON-NLS-1$
+            }
             os.close();
         }
 
-        File htmlFile = getHtml(outFile, tmp);
+        @Override
+        public void close() throws IOException {
+            process.destroyForcibly();
+            os.close();
+        }
+    }
+
+    private void runCmd(List<String> command, File outFile, ContentHandler handler) throws IOException, TikaException {
+        try (ReportCommand cmd = new ReportCommand(command, outFile)) {
+            cmd.waitFor(handler);
+        }
+    }
+
+    private void createReport(Report report, ContentHandler handler, EmbeddedDocumentExtractor extractor, TemporaryResources tmp, Metadata metadata, ParseContext context) throws IOException, TikaException, SAXException {
+        String reportName = report.name;
+        File htmlFile = getHtml(report.file, tmp);
         if (htmlFile == null) {
             // ignores empty reports
             return;
@@ -348,12 +390,7 @@ public class RegRipperParser extends AbstractParser {
 
     private void waitFor(Process p, ContentHandler handler, ContainerVolatile msg) throws InterruptedException {
 
-        while (true) {
-            try {
-                p.exitValue();
-                break;
-            } catch (Exception e) {
-            }
+        while (!p.waitFor(1, TimeUnit.SECONDS)) {
 
             if (msg.progress == true && handler != null)
                 try {
@@ -363,9 +400,6 @@ public class RegRipperParser extends AbstractParser {
                 }
 
             msg.progress = false;
-
-            Thread.sleep(1000);
-
         }
     }
 

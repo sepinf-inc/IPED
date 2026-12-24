@@ -1,10 +1,16 @@
 package iped.parsers.registry;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
+import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.extractor.EmbeddedDocumentExtractor;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
@@ -108,6 +114,48 @@ public class RegRipperParserTest {
             assertTrue(hts.contains("C:\\Windows\\system32\\svchost.exe"));
             assertTrue(hts.contains("C:\\Windows\\system32\\lsass.exe"));
             assertTrue(hts.contains("C:\\ProgramData\\VMware\\RawdskCompatibility"));
+        }
+    }
+
+    @Test
+    public void testReportsAreAlwaysInTheSameOrder() throws IOException, SAXException, TikaException {
+
+        List<String> names = new ArrayList<>();
+        List<String> contents = new ArrayList<>();
+        ParseContext context = new ParseContext();
+        context.set(EmbeddedDocumentExtractor.class, new EmbeddedDocumentExtractor() {
+            @Override
+            public boolean shouldParseEmbedded(Metadata metadata, ParseContext context) {
+                return true;
+            }
+
+            @Override
+            public void parseEmbedded(TikaInputStream stream, ContentHandler handler, Metadata metadata,
+                    ParseContext context, boolean outputHtml) throws IOException {
+                names.add(metadata.get(TikaCoreProperties.RESOURCE_NAME_KEY));
+                contents.add(new String(stream.readAllBytes(), StandardCharsets.UTF_8));
+            }
+        });
+        RegRipperParser parser = new RegRipperParser();
+        parser.getSupportedTypes(context);
+        Metadata metadata = new Metadata();
+        metadata.set(TikaCoreProperties.RESOURCE_NAME_KEY, "security");
+        try (TikaInputStream stream = getStream("test-files/test_security")) {
+            parser.parse(stream, new BodyContentHandler(-1), metadata, context);
+        }
+
+        // the full report first, even if the other ones finish before it
+        List<String> expected = new ArrayList<>();
+        expected.add("security" + RegRipperParser.FULL_REPORT_SUFFIX);
+        for (File profile : new File(TestTools.dir("regripper"), "plugins/profiles/security").listFiles()) {
+            expected.add("security_" + profile.getName().replace("_", "") + "_Report");
+        }
+        expected.retainAll(names);
+        assertEquals(expected, names);
+        assertTrue(names.size() > 1);
+        assertEquals(expected.get(0), names.get(0));
+        for (String content : contents) {
+            assertTrue(content.startsWith("<html>") && content.endsWith("</html>"));
         }
     }
 
