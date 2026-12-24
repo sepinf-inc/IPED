@@ -26,7 +26,6 @@ import org.apache.commons.compress.archivers.zip.ZipArchiveEntry;
 import org.apache.commons.compress.archivers.zip.ZipArchiveOutputStream;
 import org.apache.commons.io.IOUtils;
 import org.apache.commons.io.output.CountingOutputStream;
-import org.apache.tika.Tika;
 import org.apache.tika.io.TemporaryResources;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -41,6 +40,7 @@ import io.minio.PutObjectArgs.Builder;
 import io.minio.StatObjectArgs;
 import io.minio.errors.ErrorResponseException;
 import iped.configuration.Configurable;
+import iped.content.TikaManager;
 import iped.data.ICaseData;
 import iped.data.IItem;
 import iped.engine.CmdLineArgs;
@@ -78,7 +78,6 @@ public class MinIOTask extends AbstractTask {
     private static String accessKey = null;
     private static String secretKey = null;
 
-    private static Tika tika;
 
     private MinIOConfig minIOConfig;
     private MinioClient minioClient;
@@ -398,14 +397,7 @@ public class MinIOTask extends AbstractTask {
     }
 
     private static String getMimeType(String name) {
-        if (tika == null) {
-            synchronized (MinIOTask.class) {
-                if (tika == null) {
-                    tika = new Tika();
-                }
-            }
-        }
-        return tika.detect(name);
+        return TikaManager.getTika().detect(name);
     }
 
     @Override

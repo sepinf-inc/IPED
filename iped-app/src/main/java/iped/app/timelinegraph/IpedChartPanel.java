@@ -3,7 +3,6 @@ package iped.app.timelinegraph;
 import java.awt.AlphaComposite;
 import java.awt.BasicStroke;
 import java.awt.Color;
-import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
@@ -69,6 +68,7 @@ import iped.app.ui.themes.ThemeManager;
 import iped.jfextensions.chart.ChartPanel;
 import iped.jfextensions.model.Minute;
 import iped.utils.IconUtil;
+import iped.utils.UiUtil;
 
 public class IpedChartPanel extends ChartPanel implements KeyListener {
     private Rectangle2D filterIntervalRectangle; // represents the filter selection rectangle while drawing/defining a interval
@@ -113,7 +113,7 @@ public class IpedChartPanel extends ChartPanel implements KeyListener {
     boolean splitByBookmark = true;
     boolean splitByCategory = false;
 
-    private boolean zoomingStart;
+    private Double zoomStartX;
 
     boolean isClearing;
 
@@ -157,7 +157,7 @@ public class IpedChartPanel extends ChartPanel implements KeyListener {
 
         IpedChartPanel self = this;
 
-        this.setLayout(new FlowLayout(FlowLayout.LEFT));
+        this.setLayout(new FlowLayout(UiUtil.isRightToLeft() ? FlowLayout.RIGHT : FlowLayout.LEFT));
         ImageIcon icon = new ImageIcon(IconUtil.class.getResource(resPath + "down.png"));
         Image img = icon.getImage();
         apllyFilters = new JButton(new ImageIcon(img.getScaledInstance(12, 12, java.awt.Image.SCALE_SMOOTH)));
@@ -165,7 +165,8 @@ public class IpedChartPanel extends ChartPanel implements KeyListener {
         apllyFilters.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
-                chartPanelPopupMenu.show(apllyFilters, apllyFilters.getX() - 2, apllyFilters.getY() + apllyFilters.getHeight() - 8);
+                int x = UiUtil.isRightToLeft() ? apllyFilters.getWidth() - chartPanelPopupMenu.getPreferredSize().width : apllyFilters.getX() - 2;
+                chartPanelPopupMenu.show(apllyFilters, x, apllyFilters.getY() + apllyFilters.getHeight() - 8);
             }
         });
         this.add(apllyFilters);
@@ -180,7 +181,7 @@ public class IpedChartPanel extends ChartPanel implements KeyListener {
 
                 if (ce instanceof PlotEntity) {
                     if ((mods & self.filterMask) == self.filterMask) {
-                        setCursor(Cursor.getPredefinedCursor(Cursor.E_RESIZE_CURSOR));
+                        setCursor(Cursor.getPredefinedCursor(ipedChartsPanel.domainAxis.isInverted() ? Cursor.W_RESIZE_CURSOR : Cursor.E_RESIZE_CURSOR));
                     } else {
                         setCursor(Cursor.getDefaultCursor());
                     }
@@ -273,7 +274,7 @@ public class IpedChartPanel extends ChartPanel implements KeyListener {
                     }
                 }
                 if (ce instanceof JFreeChartEntity) {
-                    if (event.getTrigger().getX() < self.getScreenDataArea().getMinX()) {
+                    if (ipedChartsPanel.domainAxis.isInverted() ? x > self.getScreenDataArea().getMaxX() : x < self.getScreenDataArea().getMinX()) {
                         seriesAxisPopupMenu.show(event.getTrigger().getComponent(), event.getTrigger().getX(), event.getTrigger().getY());
                     }
                 }
@@ -316,7 +317,7 @@ public class IpedChartPanel extends ChartPanel implements KeyListener {
         int mods = e.getModifiersEx();
         if (((mods & MouseEvent.BUTTON1_DOWN_MASK) == MouseEvent.BUTTON1_DOWN_MASK)) {
             if ((mods & this.filterMask) == this.filterMask) {
-                setCursor(Cursor.getPredefinedCursor(Cursor.E_RESIZE_CURSOR));
+                setCursor(Cursor.getPredefinedCursor(ipedChartsPanel.domainAxis.isInverted() ? Cursor.W_RESIZE_CURSOR : Cursor.E_RESIZE_CURSOR));
 
                 if (this.filterIntervalRectangle == null) {
                     startFilterDate = new Date((long) ipedChartsPanel.domainAxis.java2DToValue(e.getX(), this.getScreenDataArea(), ipedChartsPanel.combinedPlot.getDomainAxisEdge()));
@@ -339,8 +340,8 @@ public class IpedChartPanel extends ChartPanel implements KeyListener {
                 }
                 return;
             } else {
-                if ((mods & this.panMask) != this.panMask) {
-                    zoomingStart = true;
+                if ((mods & this.panMask) != this.panMask && zoomPoint != null) {
+                    zoomStartX = zoomPoint.getX();
                 }
             }
         }
@@ -372,9 +373,10 @@ public class IpedChartPanel extends ChartPanel implements KeyListener {
 
             int x = (int) ipedChartsPanel.domainAxis.dateToJava2D(endFilterDate, this.getScreenDataArea(), ipedChartsPanel.combinedPlot.getDomainAxisEdge());
 
-            double xmax = Math.min(x, scaledDataArea.getMaxX());
-
-            this.filterIntervalRectangle = new Rectangle2D.Double(this.filterIntervalPoint.getX(), scaledDataArea.getMinY(), xmax - this.filterIntervalPoint.getX(), scaledDataArea.getHeight());
+            double anchor = filterIntervalPoint.getX();
+            double left = ipedChartsPanel.domainAxis.isInverted() ? Math.max(x, scaledDataArea.getMinX()) : anchor;
+            double right = ipedChartsPanel.domainAxis.isInverted() ? anchor : Math.min(x, scaledDataArea.getMaxX());
+            this.filterIntervalRectangle = new Rectangle2D.Double(left, scaledDataArea.getMinY(), right - left, scaledDataArea.getHeight());
 
             // Draw the new zoom rectangle...
             if (this.useBuffer) {
@@ -390,16 +392,22 @@ public class IpedChartPanel extends ChartPanel implements KeyListener {
             return;
         }
 
-        if (zoomingStart) {
-            // tricks the parent event handler with a new mouse event where the Y is the
-            // bottom of the chart ((int)scaledDataArea.getMaxY())
-            Rectangle2D scaledDataArea = getScreenDataArea((int) e.getX(), (int) e.getY());
-            zoomPoint.setLocation(zoomPoint.getX(), e.getY());
-            MouseEvent en = new MouseEvent((Component) e.getSource(), e.getID(), e.getWhen(), e.getModifiers(), e.getX(), (int) scaledDataArea.getMaxY(), e.getClickCount(), e.isPopupTrigger(), e.getButton());
-            super.mouseDragged(en);
+        if (zoomStartX != null) {
+            // ChartPanel treats a leftward drag as a reset. Keep the original anchor
+            // so crossing it during a drag still produces a positive-width selection.
+            Rectangle2D area = getScreenDataArea(e.getX(), e.getY());
+            Point2D cursor = getPointInRectangle(e.getX(), e.getY(), area);
+            zoomPoint.setLocation(Math.min(zoomStartX, cursor.getX()), cursor.getY());
+            int right = (int) Math.max(zoomStartX, cursor.getX());
+            super.mouseDragged(zoomEvent(e, right, (int) area.getMaxY()));
         } else {
             super.mouseDragged(e);
         }
+    }
+
+    private MouseEvent zoomEvent(MouseEvent e, int x, int y) {
+        return new MouseEvent(e.getComponent(), e.getID(), e.getWhen(), e.getModifiersEx(), x, y,
+                e.getClickCount(), e.isPopupTrigger(), e.getButton());
     }
 
     @Override
@@ -410,7 +418,12 @@ public class IpedChartPanel extends ChartPanel implements KeyListener {
     @Override
     public void mouseReleased(MouseEvent e) {
         int mods = e.getModifiersEx();
-        zoomingStart = false;
+        if (zoomStartX != null) {
+            // Use the same left-to-right coordinates for the parent's zoom threshold.
+            int right = (int) Math.max(zoomStartX, e.getX());
+            e = zoomEvent(e, right, (int) zoomPoint.getY());
+            zoomStartX = null;
+        }
 
         if ((mods & this.filterMask) != this.filterMask) {
             super.mouseReleased(e);
@@ -432,10 +445,7 @@ public class IpedChartPanel extends ChartPanel implements KeyListener {
             boolean filterTrigger1 = Math.abs(e.getX() - this.filterIntervalPoint.getX()) >= this.filterTriggerDistance;
 
             if (filterTrigger1) {
-                if ((e.getX() < this.filterIntervalPoint.getX())) {
-                    // do nothing (the firt date should be lower than the last)
-                    // restoreAutoBounds();
-                } else {
+                if (ipedChartsPanel.domainAxis.isInverted() ? e.getX() <= filterIntervalPoint.getX() : e.getX() >= filterIntervalPoint.getX()) {
                     Date[] filterDates = new Date[2];
                     filterDates[0] = startFilterDate;
                     filterDates[1] = endFilterDate;
@@ -552,7 +562,7 @@ public class IpedChartPanel extends ChartPanel implements KeyListener {
             at.scale(1 / 0.8, 1 / 0.8);
             bg2.setFont(g2.getFont().deriveFont(at));// rotate text 90
             bg2.setStroke(this.filterLimitStroke);
-            bg2.drawString(strStartDate, 0, 0);
+            bg2.drawString(ipedChartsPanel.domainAxis.isInverted() ? strEndDate : strStartDate, 0, 0);
             bg2.setComposite(AlphaComposite.getInstance(AlphaComposite.DST_OVER));
 
             bg2.dispose();
@@ -566,7 +576,7 @@ public class IpedChartPanel extends ChartPanel implements KeyListener {
             g2.setStroke(this.filterLimitStroke);
             g2.setFont(g2.getFont().deriveFont(at));// rotate text 90
             g2.drawLine((int) this.filterIntervalRectangle.getMaxX(), (int) this.filterIntervalRectangle.getMinY(), (int) this.filterIntervalRectangle.getMaxX(), (int) this.filterIntervalRectangle.getMaxY());
-            g2.drawString(strEndDate, (int) this.filterIntervalRectangle.getMaxX() + 2, (int) this.filterIntervalRectangle.getMinY() + g2.getFontMetrics().getHeight() + 2);
+            g2.drawString(ipedChartsPanel.domainAxis.isInverted() ? strStartDate : strEndDate, (int) this.filterIntervalRectangle.getMaxX() + 2, (int) this.filterIntervalRectangle.getMinY() + g2.getFontMetrics().getHeight() + 2);
             if (xor) {
                 // Reset to the default 'overwrite' mode
                 g2.setPaintMode();
@@ -584,7 +594,7 @@ public class IpedChartPanel extends ChartPanel implements KeyListener {
             e.printStackTrace();
         }
 
-        return new Date(1999, 0, 1);
+        return DateUtil.newLocalDate(1999, 0, 1);
     }
 
     public Date removeFromDatePart(Date date) {
@@ -596,7 +606,7 @@ public class IpedChartPanel extends ChartPanel implements KeyListener {
             e.printStackTrace();
         }
 
-        return new Date(1999, 0, 1);
+        return DateUtil.newLocalDate(1999, 0, 1);
     }
 
     public Date removeFromDatePart(Date date, int fromDatePart) {
@@ -621,7 +631,7 @@ public class IpedChartPanel extends ChartPanel implements KeyListener {
             e.printStackTrace();
         }
 
-        return new Date(1999, 0, 1);
+        return DateUtil.newLocalDate(1999, 0, 1);
     }
 
     public Date lastdateFromDatePart(Date date, int fromDatePart) {
@@ -711,9 +721,9 @@ public class IpedChartPanel extends ChartPanel implements KeyListener {
         double maxX = screenDataArea.getMaxX();
         double maxY = screenDataArea.getMaxY();
 
-        int x = (int) Math.max(minX, xstart);
+        int x = (int) Math.max(minX, Math.min(xstart, xend));
         int y = (int) screenDataArea.getMinY();
-        int w = (int) Math.min(xend - x, maxX - x);
+        int w = (int) Math.min(Math.max(xstart, xend) - x, maxX - x);
         double h = screenDataArea.getHeight();
 
         Rectangle2D rectangle2d = new Rectangle2D.Double(x, y, w, h);
@@ -721,8 +731,8 @@ public class IpedChartPanel extends ChartPanel implements KeyListener {
         g2.setPaint(Color.BLACK);
         g2.setStroke(this.filterLimitStroke);
         g2.setFont(g2.getFont().deriveFont(affineTransform));// rotate text 90
-        g2.drawString(strStartDate, (int) rectangle2d.getMinX() + 2, (int) rectangle2d.getMinY() + g2.getFontMetrics().getHeight() + 2);
-        g2.drawString(strEndDate, (int) rectangle2d.getMaxX() + 2, (int) rectangle2d.getMinY() + g2.getFontMetrics().getHeight() + 2);
+        g2.drawString(xstart > xend ? strEndDate : strStartDate, (int) rectangle2d.getMinX() + 2, (int) rectangle2d.getMinY() + g2.getFontMetrics().getHeight() + 2);
+        g2.drawString(xstart > xend ? strStartDate : strEndDate, (int) rectangle2d.getMaxX() + 2, (int) rectangle2d.getMinY() + g2.getFontMetrics().getHeight() + 2);
 
         if (xor) {
             // Reset to the default 'overwrite' mode
@@ -780,7 +790,7 @@ public class IpedChartPanel extends ChartPanel implements KeyListener {
         for (Date[] dates : definedFilters) {
             int xstart = (int) ipedChartsPanel.domainAxis.dateToJava2D(dates[0], this.getScreenDataArea(), ipedChartsPanel.combinedPlot.getDomainAxisEdge());
             int xend = (int) ipedChartsPanel.domainAxis.dateToJava2D(dates[1], this.getScreenDataArea(), ipedChartsPanel.combinedPlot.getDomainAxisEdge());
-            if ((xstart <= x) && (x <= xend)) {
+            if (Math.min(xstart, xend) <= x && x <= Math.max(xstart, xend)) {
                 return dates;
             }
         }
@@ -815,7 +825,7 @@ public class IpedChartPanel extends ChartPanel implements KeyListener {
     @Override
     public void keyPressed(KeyEvent e) {
         if (e.getKeyCode() == KeyEvent.VK_SHIFT) {
-            setCursor(Cursor.getPredefinedCursor(Cursor.E_RESIZE_CURSOR));
+            setCursor(Cursor.getPredefinedCursor(ipedChartsPanel.domainAxis.isInverted() ? Cursor.W_RESIZE_CURSOR : Cursor.E_RESIZE_CURSOR));
         }
     }
 

@@ -567,8 +567,7 @@ public abstract class ParallelRowSorter<M, I> extends RowSorter<M> {
             }
         } else {
             // sort the data
-            // patch
-            Arrays.parallelSort(viewToModel, new RowComparator(this));
+            sortViewToModel();
 
             // Update the modelToView array
             setModelToViewFromViewToModel(false);
@@ -620,8 +619,7 @@ public abstract class ParallelRowSorter<M, I> extends RowSorter<M> {
             }
 
             // sort them
-            // patch
-            Arrays.parallelSort(viewToModel, new RowComparator(this));
+            sortViewToModel();
 
             // Update the modelToView array
             setModelToViewFromViewToModel(false);
@@ -629,6 +627,45 @@ public abstract class ParallelRowSorter<M, I> extends RowSorter<M> {
         fireRowSorterChanged(lastViewToModel);
 
         sortingUpdated = true;
+    }
+
+    /**
+     * Sorts viewToModel with {@link #sortModelIndexes} if it can, otherwise
+     * with the comparators.
+     */
+    private void sortViewToModel() {
+        int[] modelIndexes = new int[viewToModel.length];
+        boolean ascending = true;
+        for (int i = 0; i < modelIndexes.length; i++) {
+            modelIndexes[i] = viewToModel[i].modelIndex;
+            ascending &= i == 0 || modelIndexes[i - 1] < modelIndexes[i];
+        }
+        if (!ascending) {
+            Arrays.parallelSort(modelIndexes);
+        }
+        int[] sorted = sortModelIndexes(modelIndexes, cachedSortKeys);
+        if (sorted != null) {
+            for (int i = 0; i < sorted.length; i++) {
+                viewToModel[i].modelIndex = sorted[i];
+            }
+        } else {
+            Arrays.parallelSort(viewToModel, new RowComparator(this));
+        }
+    }
+
+    /**
+     * Lets subclasses sort faster than with the comparators: returns the given
+     * model indexes, which are in increasing order, sorted by the given sort
+     * keys, ties in model order, or null to sort with the comparators.
+     *
+     * @param modelIndexes
+     *            the model indexes to sort, in increasing order
+     * @param sortKeys
+     *            the sort keys, in priority order
+     * @return the sorted model indexes or null
+     */
+    protected int[] sortModelIndexes(int[] modelIndexes, SortKey[] sortKeys) {
+        return null;
     }
 
     /**

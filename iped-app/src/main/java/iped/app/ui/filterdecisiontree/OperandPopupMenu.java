@@ -4,11 +4,12 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 
 import javax.swing.JMenuItem;
-import javax.swing.JPopupMenu;
 import javax.swing.JSeparator;
 import javax.swing.JTree;
 
 import iped.app.ui.App;
+import iped.app.ui.AppPopupMenu;
+import iped.app.ui.CombinedFilterTreeModel;
 import iped.app.ui.FiltererMenu;
 import iped.app.ui.Messages;
 import iped.app.ui.SliderMenuItem;
@@ -18,7 +19,7 @@ import iped.viewers.api.IFilter;
 import iped.viewers.api.IItemRef;
 import iped.viewers.api.IQuantifiableFilter;
 
-public class OperandPopupMenu extends JPopupMenu implements ActionListener {
+public class OperandPopupMenu extends AppPopupMenu implements ActionListener {
     private JMenuItem orMenuitem;
     private JMenuItem andMenuitem;
     private JMenuItem changeOperandMenuitem;
@@ -95,9 +96,12 @@ public class OperandPopupMenu extends JPopupMenu implements ActionListener {
             }
         }
         if (e.getSource() == removeMenuitem) {
-            ((DecisionNode) op).getParent().remove(op);
+            ((DecisionNode) op).getParent().remove(op);            
             if (op instanceof FilterNode) {
-                logicFilterer.removePreCachedFilter((IFilter) ((FilterNode) op).getFilter());
+                if (!((CombinedFilterTreeModel) filtersTree.getModel())
+                        .hasFilter((IFilter) ((FilterNode) op).getFilter())) {
+                    logicFilterer.removePreCachedFilter((IFilter) ((FilterNode) op).getFilter());
+                }
             }
         }
         if (e.getSource() == inverMenuitem) {

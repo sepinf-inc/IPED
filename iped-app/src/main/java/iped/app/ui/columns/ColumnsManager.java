@@ -257,7 +257,7 @@ public class ColumnsManager implements Serializable, IColumnsManager {
             if (progress.isCanceled())
                 return null;
             try {
-                Document doc = App.get().appCase.getReader().document(docs[i]);
+                Document doc = App.get().appCase.storedFields().document(docs[i]);
                 for (String field : indexFields) {
                     if (doc.getField(field) != null)
                         dinamicFields.add(field);
@@ -330,7 +330,7 @@ public class ColumnsManager implements Serializable, IColumnsManager {
                 p2pFields.add(f);
             else if (f.startsWith(ExtraProperties.UFED_META_PREFIX))
                 ufedFields.add(f);
-            else if (StringUtils.startsWithAny(f, Message.MESSAGE_PREFIX, ExtraProperties.CONVERSATION_PREFIX, ExtraProperties.COMMUNICATION_PREFIX) || ExtraProperties.COMMUNICATION_BASIC_PROPS.contains(f))
+            else if (StringUtils.startsWithAny(f, ExtraProperties.MESSAGE_PREFIX, Message.MESSAGE_PREFIX, ExtraProperties.CONVERSATION_PREFIX, ExtraProperties.COMMUNICATION_PREFIX) || ExtraProperties.COMMUNICATION_BASIC_PROPS.contains(f))
                 communicationFields.add(f);
             else if (f.startsWith(ExtraProperties.COMMON_META_PREFIX))
                 commonFields.add(f);

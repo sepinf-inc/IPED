@@ -146,8 +146,9 @@ public class SimilarFacesSearch {
                             String candidateModel = modelValues != null && modelValues.advanceExact(luceneId)
                                     ? modelValues.lookupOrd(modelValues.ordValue()).utf8ToString() : null;
                             boolean hasVal = similarityFeaturesValues.advanceExact(luceneId);
-                            while (hasVal && (ordinal = similarityFeaturesValues
-                                    .nextOrd()) != SortedSetDocValues.NO_MORE_ORDS) {
+                            for (int ordIdx = 0, ordCnt = hasVal ? similarityFeaturesValues.docValueCount()
+                                    : 0; ordIdx < ordCnt; ordIdx++) {
+                                ordinal = similarityFeaturesValues.nextOrd();
                                 BytesRef bytesRef = similarityFeaturesValues.lookupOrd(ordinal);
                                 float[] currentFeatures = convToFloatVec(bytesRef);
                                 if (!refModel.equals(FaceRecognitionModels.resolve(candidateModel, currentFeatures.length))) {

@@ -1,7 +1,6 @@
 package iped.parsers.usnjrnl;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.text.DateFormat;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
@@ -10,6 +9,7 @@ import java.util.Locale;
 import java.util.TimeZone;
 
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.sax.ToTextContentHandler;
 import org.junit.Test;
@@ -19,16 +19,7 @@ import org.xml.sax.SAXException;
 public class UsnJrnlParserTest extends AbstractPkgTest {
 
     private static int getVersion() {
-        String version = System.getProperty("java.version");
-        if (version.startsWith("1.")) {
-            version = version.substring(2, 3);
-        } else {
-            int dot = version.indexOf(".");
-            if (dot != -1) {
-                version = version.substring(0, dot);
-            }
-        }
-        return Integer.parseInt(version);
+        return Runtime.version().feature();
     }
 
     @Test
@@ -40,12 +31,12 @@ public class UsnJrnlParserTest extends AbstractPkgTest {
         ContentHandler handler = new ToTextContentHandler();
         parser.setExtractEntries(true);
         parser.getSupportedTypes(usnContext);
-        try (InputStream stream = getStream(testPath)) {
+        try (TikaInputStream stream = getStream(testPath)) {
             parser.parse(stream, handler, new Metadata(), usnContext);
 
             int style = DateFormat.MEDIUM;
             DateFormat df;
-            df = DateFormat.getDateTimeInstance(style, style, new Locale("pt", "BR"));
+            df = DateFormat.getDateTimeInstance(style, style, Locale.of("pt", "BR"));
             df.setTimeZone(TimeZone.getTimeZone("America/Sao_Paulo"));
 
             assertEquals(3, usntracker.contenttype.size());
@@ -109,12 +100,12 @@ public class UsnJrnlParserTest extends AbstractPkgTest {
         ContentHandler handler = new ToTextContentHandler();
         parser.setExtractEntries(true);
         parser.getSupportedTypes(usnContext);
-        try (InputStream stream = getStream(testPath)) {
+        try (TikaInputStream stream = getStream(testPath)) {
             parser.parse(stream, handler, new Metadata(), usnContext);
 
             int style = DateFormat.MEDIUM;
             DateFormat df;
-            df = DateFormat.getDateTimeInstance(style, style, new Locale("pt", "BR"));
+            df = DateFormat.getDateTimeInstance(style, style, Locale.of("pt", "BR"));
             df.setTimeZone(TimeZone.getTimeZone("America/Sao_Paulo"));
 
             assertEquals(3, usntracker.contenttype.size());

@@ -1,0 +1,6 @@
+/target/
+/dependency-reduced-pom.xml
+nbactions.xml
+/.settings/
+/.classpath
+/.project

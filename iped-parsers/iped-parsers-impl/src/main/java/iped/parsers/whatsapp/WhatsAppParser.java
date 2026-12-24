@@ -20,6 +20,7 @@ package iped.parsers.whatsapp;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.CharConversionException;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
@@ -34,6 +35,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -49,19 +51,20 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import org.apache.commons.io.IOUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.tuple.Pair;
-import org.apache.tika.config.Field;
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
-import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
+import org.apache.tika.extractor.EmbeddedDocumentUtil;
 import org.apache.tika.io.TemporaryResources;
 import org.apache.tika.io.TikaInputStream;
+import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.mime.MediaType;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.sax.XHTMLContentHandler;
-import org.apache.xerces.impl.io.MalformedByteSequenceException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.xml.sax.ContentHandler;
@@ -70,10 +73,13 @@ import org.xml.sax.SAXException;
 import iped.data.IItem;
 import iped.data.IItemReader;
 import iped.io.SeekableInputStream;
+import iped.parsers.chat.WhatsAppPartyStringBuilder;
 import iped.parsers.plist.detector.PListDetector;
 import iped.parsers.sqlite.SQLite3DBParser;
 import iped.parsers.sqlite.SQLite3Parser;
 import iped.parsers.standard.StandardParser;
+import iped.parsers.util.ConversationConstants;
+import iped.parsers.util.EmbeddedDocuments;
 import iped.parsers.util.ItemInfo;
 import iped.parsers.util.PhoneParsingConfig;
 import iped.parsers.vcard.VCardParser;
@@ -90,6 +96,7 @@ import iped.utils.SimpleHTMLEncoder;
  *
  * @author Fabio Melo Pfeifer <pfeifer.fmp@pf.gov.br>
  */
+@TikaComponent(name = "iped-whatsapp-parser", spi = false)
 public class WhatsAppParser extends SQLite3DBParser {
 
     private static Logger logger = LoggerFactory.getLogger(WhatsAppParser.class);
@@ -130,6 +137,8 @@ public class WhatsAppParser extends SQLite3DBParser {
     public static final String HASH_TASK_ENABLED_SYSPROP = "IsHashTaskEnabled";
 
     public static final String DOWNLOAD_MEDIA_FILES_PROP = "downloadWhatsAppMediaProp";
+
+    public static final String UNKNOWN_ACCOUNT = "unknownAccount";
 
     // TODO: Once #2286 is merged, use some property to identify WhatsApp Status chats/messages 
     // private static final String STATUS_PROP = ExtraProperties.COMMUNICATION_PREFIX + "isStatus";
@@ -192,47 +201,38 @@ public class WhatsAppParser extends SQLite3DBParser {
         return SUPPORTED_TYPES;
     }
 
-    @Field
     public void setExtractMessages(boolean extractMessages) {
         this.extractMessages = extractMessages;
     }
 
-    @Field
     public void setMergeBackups(boolean mergeBackups) {
         this.mergeBackups = mergeBackups;
     }
 
-    @Field
     public void setLinkMediasByNameAndApproxSizeFallback(boolean linkMediasByNameAndApproxSizeFallback) {
         this.linkMediasByNameAndApproxSizeFallback = linkMediasByNameAndApproxSizeFallback;
     }
 
-    @Field
     public void setLinkMediasByLongPathFallback(int linkMediasByLongPathFallback) {
         this.linkMediasByLongPathFallback = linkMediasByLongPathFallback;
     }
 
-    @Field
     public void setDownloadConnectionTimeout(int downloadConnectionTimeout) {
         this.downloadConnectionTimeout = downloadConnectionTimeout;
     }
 
-    @Field
     public void setDownloadReadTimeout(int downloadReadTimeout) {
         this.downloadReadTimeout = downloadReadTimeout;
     }
 
-    @Field
     public void setRecoverDeletedRecords(boolean recoverDeletedRecords) {
         this.recoverDeletedRecords = recoverDeletedRecords;
     }
 
-    @Field
     public void setRecoverDeletedRecordsFromBackups(boolean recoverDeletedRecordsFromBackups) {
         this.recoverDeletedRecordsFromBackups = recoverDeletedRecordsFromBackups;
     }
 
-    @Field
     public void setMinChatSplitSize(int minChatSplitSize) {
         this.minChatSplitSize = minChatSplitSize;
     }
@@ -242,7 +242,7 @@ public class WhatsAppParser extends SQLite3DBParser {
     }
 
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
 
         IItemReader item = context.get(IItemReader.class);
@@ -252,11 +252,9 @@ public class WhatsAppParser extends SQLite3DBParser {
 
         String mimetype = metadata.get(StandardParser.INDEXER_CONTENT_TYPE);
         if (mimetype == null) {
-            mimetype = metadata.get(Metadata.CONTENT_TYPE);
+            mimetype = metadata.get(HttpHeaders.CONTENT_TYPE);
         }
-        try (TemporaryResources tmp = new TemporaryResources()) {
-            stream = TikaInputStream.get(stream, tmp);
-
+        try {
             if (mimetype.equals(WA_USER_PLIST.toString())) {
                 parseWhatsAppAccount(stream, context, handler, false);
             } else if (mimetype.equals(MSG_STORE.toString())) {
@@ -282,7 +280,7 @@ public class WhatsAppParser extends SQLite3DBParser {
 
         } catch (Exception e) {
             // log all whatsapp exceptions
-            if (e.getCause() != null && (e.getCause() instanceof MalformedByteSequenceException)) {
+            if (e.getCause() != null && (e.getCause() instanceof CharConversionException)) {
                 logger.warn("Possibly corrupted file: {} > {}", item, e.getMessage());
             } else {
                 logger.error("Error parsing WhatsApp: " + item, e);
@@ -299,6 +297,16 @@ public class WhatsAppParser extends SQLite3DBParser {
         // Expand broadcast chat, from a single chat to one per contact
         expandBroadcastChat(chatList, contacts);        
 
+        // Check if the account owner is admin of group chats (done here to cover all
+        // paths that create reports, including merged backups)
+        if (account != null && !account.isUnknown()) {
+            for (Chat c : chatList) {
+                if (c.getGroupAdmins().stream().map(WAContact::getFullId).anyMatch(account.getFullId()::equals)) {
+                    c.setOwnerAdmin(true);
+                }
+            }
+        }
+
         int chatVirtualId = 0;
         HashMap<String, String> cache = new HashMap<>();
         for (Chat c : chatList) {
@@ -306,14 +314,15 @@ public class WhatsAppParser extends SQLite3DBParser {
             Message.sort(c.getMessages());
 
             getAvatar(searcher, c.getRemote());
-            searchMediaFilesForMessagesInBatches(c.getMessages(), searcher, handler, extractor, dbPath, context, null);
+            searchMediaFilesForMessagesInBatches(c.getMessages(), searcher, handler, extractor, dbPath, context, null, null);
             int frag = 0;
             int firstMsg = 0;
+            int messagesCount = (int) c.getMessages().stream().filter(m -> !m.isSystemMessage()).count();
             ReportGenerator reportGenerator = new ReportGenerator();
             reportGenerator.setMinChatSplitSize(this.minChatSplitSize);
-            StringBuilder histFrag = new StringBuilder();
             int histFragCount = 0;
-            byte[] bytes = reportGenerator.generateNextChatHtml(c, contacts, account, histFragCount, histFrag);
+            Map<String, Integer> fragFromId = new HashMap<>();
+            byte[] bytes = reportGenerator.generateNextChatHtml(c, contacts, account, histFragCount, fragFromId);
             while (bytes != null) {
                 histFragCount++;
                 Metadata chatMetadata = new Metadata();
@@ -327,7 +336,7 @@ public class WhatsAppParser extends SQLite3DBParser {
                     storeLocations(msgSubset, chatMetadata);
                 }
                 firstMsg = nextMsg;
-                byte[] nextBytes = reportGenerator.generateNextChatHtml(c, contacts, account, histFragCount, histFrag);
+                byte[] nextBytes = reportGenerator.generateNextChatHtml(c, contacts, account, histFragCount, fragFromId);
 
                 String chatName = c.getTitle();
                 if (frag > 0 || nextBytes != null)
@@ -345,23 +354,48 @@ public class WhatsAppParser extends SQLite3DBParser {
                 if (extractMessages && msgSubset.size() > 0) {
                     chatMetadata.set(BasicProps.HASCHILD, Boolean.TRUE.toString());
                 }
-                if (account != null) {
-                    String local = formatContact(account, cache);
-                    chatMetadata.add(ExtraProperties.PARTICIPANTS, local);
-                }
-                if (c.isGroupChat()) {
+                if (c.isGroupOrChannelChat()) {
                     for (WAContact member : c.getGroupMembers()) {
-                        chatMetadata.add(ExtraProperties.PARTICIPANTS, formatContact(member, cache));
+                        addPartyFields(chatMetadata, ExtraProperties.CONVERSATION_PARTICIPANTS, member);
                     }
                     // string formatted as {creator's phone number}-{creation time}@g.us
-                    chatMetadata.add(ExtraProperties.GROUP_ID, c.getRemote().getFullId());
+                    for (WAContact admin : c.getGroupAdmins()) {
+                        addPartyFields(chatMetadata, ExtraProperties.CONVERSATION_ADMINS, admin);
+                    }
+                    chatMetadata.set(ExtraProperties.CONVERSATION_TYPE, c.isGroupChat() ? ConversationConstants.TYPE_GROUP : ConversationConstants.TYPE_BROADCAST);
                 } else {
                     if (c.getRemote() != null) {
-                        chatMetadata.add(ExtraProperties.PARTICIPANTS, formatContact(c.getRemote(), cache));
+                        addPartyFields(chatMetadata, ExtraProperties.CONVERSATION_PARTICIPANTS, c.getRemote());
                     }
+                    if (account != null) {
+                        addPartyFields(chatMetadata, ExtraProperties.CONVERSATION_PARTICIPANTS, account);
+                    }
+                    // broadcast lists (<id>@broadcast) send the same message to many contacts
+                    boolean isBroadcastList = c.getRemote() != null
+                            && c.getRemote().getFullId().endsWith(WAContact.waBroadcastSuffix);
+                    chatMetadata.set(ExtraProperties.CONVERSATION_TYPE,
+                            isBroadcastList ? ConversationConstants.TYPE_BROADCAST : ConversationConstants.TYPE_ONEONONE);
                 }
-                if (c.isBroadcast()) {
-                    // TODO: chatMetadata.set(STATUS_PROP, Boolean.TRUE.toString());
+
+                // Communication:{ID, Name, Account, MessagesCount, isEmpty} 
+                chatMetadata.set(ExtraProperties.CONVERSATION_ID, c.getRemote() != null ? c.getRemote().getFullId() : c.getPrintId());
+                // group and channel names are stored in the chat subject, as shown by the app
+                String conversationName = null;
+                if (c.isGroupOrChannelChat()) {
+                    conversationName = StringUtils.stripToNull(c.getSubject());
+                }
+                if (conversationName == null && c.getRemote() != null) {
+                    conversationName = c.getRemote().getName();
+                }
+                chatMetadata.set(ExtraProperties.CONVERSATION_NAME, conversationName != null ? conversationName : "<NA>");
+                if (account != null) {
+                    addPartyFields(chatMetadata, ExtraProperties.CONVERSATION_ACCOUNT, account);
+                }
+                chatMetadata.set(ExtraProperties.CONVERSATION_MESSAGES_COUNT, messagesCount);
+                chatMetadata.set(ExtraProperties.CONVERSATION_IS_EMPTY, (messagesCount == 0));
+
+                if (c.isOwnerAdmin()) {
+                    chatMetadata.set(ExtraProperties.CONVERSATION_IS_OWNER_ADMIN, true);
                 }
 
                 // Set created and modified dates based on the first and last messages dates
@@ -372,23 +406,13 @@ public class WhatsAppParser extends SQLite3DBParser {
                     chatMetadata.set(TikaCoreProperties.MODIFIED, last.getTimeStamp());
                 }
 
-                // "isEmpty" = the chat is empty or contains only system messages
-                boolean isEmpty = true;
-                for (Message m : msgSubset) {
-                    if (!m.isSystemMessage()) {
-                        isEmpty = false;
-                        break;
-                    }
-                }
-                chatMetadata.set(ExtraProperties.COMMUNICATION_PREFIX + "isEmpty", Boolean.valueOf(isEmpty).toString());
-
                 ByteArrayInputStream chatStream = new ByteArrayInputStream(bytes);
-                extractor.parseEmbedded(chatStream, handler, chatMetadata, false);
+                EmbeddedDocuments.parseEmbedded(extractor, chatStream, handler, chatMetadata, context, false);
                 bytes = nextBytes;
 
                 if (extractMessages) {
                     extractMessages(chatName, c, msgSubset, account, contacts, chatVirtualId++, handler, extractor,
-                            cache);
+                            cache, context);
                 }
             }
             // clear heavy items references (possibly with thumbs loaded)
@@ -397,16 +421,42 @@ public class WhatsAppParser extends SQLite3DBParser {
 
     }
 
-    private void parseWhatsAppMessages(InputStream stream, ContentHandler handler, Metadata metadata,
+    private void addPartyFields(Metadata chatMetadata, String field, WAContact member) {
+        if (member == null) {
+            return;
+        }
+        // only phone based JIDs carry the phone number (not @lid, @g.us, @newsletter...)
+        String phoneNumber = null;
+        if (StringUtils.endsWithAny(member.getFullId(), WAContact.waSuffix, WAContact.waStatusSuffix)) {
+            // displayed phone number has the "+" prefix (ids keep the JID format)
+            phoneNumber = "+" + StringUtils.substringBefore(member.getFullId(), "@");
+        }
+        chatMetadata.add(field, new WhatsAppPartyStringBuilder()
+                .withName(member.getName())
+                .withUserId(member.getFullId())
+                .withPhoneNumber(phoneNumber)
+                .withUsername(member.getUsername())
+                .build());
+
+        if (member instanceof WAAccount && ((WAAccount) member).isUnknown()) {
+            return;
+        }
+
+        chatMetadata.add(field + ExtraProperties.CONVERSATION_SUFFIX_ID, member.getFullId());
+        chatMetadata.add(field + ExtraProperties.CONVERSATION_SUFFIX_NAME, member.getName());
+        chatMetadata.add(field + ExtraProperties.CONVERSATION_SUFFIX_PHONE, phoneNumber);
+        chatMetadata.add(field + ExtraProperties.CONVERSATION_SUFFIX_USERNAME, member.getUsername());
+    }
+
+    private void parseWhatsAppMessages(TikaInputStream stream, ContentHandler handler, Metadata metadata,
             ParseContext context, ExtractorFactory extFactory) throws IOException, SAXException, TikaException {
 
-        EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class,
-                new ParsingEmbeddedDocumentExtractor(context));
+        EmbeddedDocumentExtractor extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
         IItemSearcher searcher = context.get(IItemSearcher.class);
-        TemporaryResources tmp = new TemporaryResources();
 
-        if (extractor.shouldParseEmbedded(metadata)) {
-            TikaInputStream tis = TikaInputStream.get(stream, tmp);
+        if (extractor.shouldParseEmbedded(metadata, context)) {
+            // holds the copy of the database used to recover deleted records
+            TemporaryResources tmp = new TemporaryResources();
             try {
                 ItemInfo itemInfo = context.get(ItemInfo.class);
                 String filePath = null;
@@ -418,22 +468,27 @@ public class WhatsAppParser extends SQLite3DBParser {
                 String dbPath = ((ItemInfo) context.get(ItemInfo.class)).getPath();
                 WAAccount account = getUserAccount(searcher, dbPath, extFactory instanceof ExtractorAndroidFactory);
 
-                File tempDbFile = tis.getFile();
-                extFactory.setConnectionParams(tis, metadata, context, this);
+                File tempDbFile = stream.getFile();
+                extFactory.setConnectionParams(stream, metadata, context, this);
+                boolean recoverDeleted = shouldRecoverDeletedRecords(filePath);
+                if (recoverDeleted) {
+                    // the recovery also reads the WAL, that connections apply to the database file and delete
+                    tempDbFile = getFileForRecovery(tempDbFile, context, tmp);
+                }
                 Extractor waExtractor = extFactory.createMessageExtractor(filePath, tempDbFile, contacts, account,
-                        shouldRecoverDeletedRecords(filePath));
+                        recoverDeleted);
                 List<Chat> chatList = waExtractor.getChatList();
-                createReport(chatList, searcher, contacts, handler, extractor, account, tis.getFile(), context);
+                createReport(chatList, searcher, contacts, handler, extractor, account, stream.getFile(), context);
 
             } catch (Exception e) {
-                sqliteParser.parse(tis, handler, metadata, context);
+                sqliteParser.parse(stream, handler, metadata, context);
                 if (e instanceof TikaException)
                     throw (TikaException) e;
                 else
                     throw new TikaException("WAExtractorException Exception", e); //$NON-NLS-1$
 
             } finally {
-                tmp.dispose();
+                tmp.close();
             }
         }
     }
@@ -534,7 +589,7 @@ public class WhatsAppParser extends SQLite3DBParser {
         }
     }
 
-    private void parseAndCheckIfIsMainDb(InputStream stream, ContentHandler handler, Metadata metadata,
+    private void parseAndCheckIfIsMainDb(TikaInputStream stream, ContentHandler handler, Metadata metadata,
             ParseContext context, ExtractorFactory extFactory) throws IOException, SAXException, TikaException {
 
         WhatsAppContext wcontext = new WhatsAppContext(false, context.get(IItemReader.class));
@@ -546,14 +601,14 @@ public class WhatsAppParser extends SQLite3DBParser {
             throw e;
         }
         if (isDownloadMediaFilesEnabled()) {
-            EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class,
-                    new ParsingEmbeddedDocumentExtractor(context));
+            EmbeddedDocumentExtractor extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
             IItemSearcher searcher = context.get(IItemSearcher.class);
             ArrayList<Future<?>> futures = new ArrayList<>();
             AtomicInteger downloadedFiles = new AtomicInteger(0);
+            AtomicInteger expiredLinks = new AtomicInteger(0);
             for (Chat c : wcontext.getChalist()) {
                 futures.addAll(searchMediaFilesForMessagesInBatches(c.getMessages(), searcher, handler, extractor,
-                        wcontext.getItem().getTempFile(), context, downloadedFiles));
+                        wcontext.getItem().getTempFile(), context, downloadedFiles, expiredLinks));
             }
             if (futures.size() > 0) {
                 handler.startDocument();
@@ -569,6 +624,9 @@ public class WhatsAppParser extends SQLite3DBParser {
             }
             if (downloadedFiles.get() > 0) {
                 logger.info("Downloaded {} files from {}", downloadedFiles.get(), wcontext.getItem().getName());
+            }
+            if (expiredLinks.get() > 0) {
+                logger.info("{} expired media links from {} were not requested", expiredLinks.get(), wcontext.getItem().getName());
             }
         }
 
@@ -617,15 +675,20 @@ public class WhatsAppParser extends SQLite3DBParser {
             ParseContext context, WAContactsDirectory contacts, WAAccount account)
             throws WAExtractorException, IOException, SQLException {
         try (TemporaryResources tmp = new TemporaryResources()) {
-            TikaInputStream tis = TikaInputStream.get(wcontext.getItem().getSeekableInputStream(), tmp);
+            TikaInputStream tis = TikaInputStream.get(wcontext.getItem().getSeekableInputStream(), tmp, null);
             File tempFile = tis.getFile();
 
             String filePath = null;
             filePath = wcontext.getItem().getPath();
 
             extFactory.setConnectionParams(tis, metadata, context, this);
+            boolean recoverDeleted = shouldRecoverDeletedRecords(filePath);
+            if (recoverDeleted) {
+                // the recovery also reads the WAL, that connections apply to the database file and delete
+                tempFile = getFileForRecovery(tempFile, context, tmp);
+            }
             Extractor waExtractor = extFactory.createMessageExtractor(filePath, tempFile, contacts, account,
-                    shouldRecoverDeletedRecords(filePath));
+                    recoverDeleted);
             return waExtractor.getChatList();
         }
     }
@@ -655,7 +718,7 @@ public class WhatsAppParser extends SQLite3DBParser {
         xhtml.endDocument();
     }
 
-    private void mergeParsedDBsAndOutputResults(InputStream stream, ContentHandler handler, Metadata metadata,
+    private void mergeParsedDBsAndOutputResults(TikaInputStream stream, ContentHandler handler, Metadata metadata,
             ParseContext context, ExtractorFactory extFactory) throws IOException, SAXException, TikaException {
 
         IItemReader DB = context.get(IItemReader.class);
@@ -721,22 +784,21 @@ public class WhatsAppParser extends SQLite3DBParser {
             return;
         }
 
-        try (TemporaryResources tmp = new TemporaryResources()) {
+        try {
 
             WAContactsDirectory contacts = getWAContactsDirectoryForPath(DB.getPath(), searcher, extFactory.getClass());
 
             boolean isAndroid = extFactory instanceof ExtractorAndroidFactory;
             WAAccount account = getUserAccount(searcher, DB.getPath(), isAndroid);
 
-            File tmpDB = TikaInputStream.get(stream, tmp).getFile();
+            File tmpDB = stream.getFile();
 
             stream.skip(wcontext.getItem().getLength());
 
             List<Chat> dbChatList = wcontext.getChalist();
             // if merge is not enable create a report for every db
             if (!mergeBackups) {
-                EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class,
-                        new ParsingEmbeddedDocumentExtractor(context));
+                EmbeddedDocumentExtractor extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
                 createReport(dbChatList, searcher, contacts, handler, extractor, account, tmpDB, context);
 
                 dbsFound.remove(DB.getId());
@@ -807,9 +869,8 @@ public class WhatsAppParser extends SQLite3DBParser {
                     }
                 }
             }
-            EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class,
-                    new ParsingEmbeddedDocumentExtractor(context));
-            if (!extractor.shouldParseEmbedded(metadata)) {
+            EmbeddedDocumentExtractor extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
+            if (!extractor.shouldParseEmbedded(metadata, context)) {
                 return;
             }
 
@@ -876,13 +937,12 @@ public class WhatsAppParser extends SQLite3DBParser {
             meta.set(ExtraProperties.THUMBNAIL_BASE64, Base64.getEncoder().encodeToString(account.getAvatar()));
         }
 
-        EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class,
-                new ParsingEmbeddedDocumentExtractor(context));
+        EmbeddedDocumentExtractor extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
         ReportGenerator reportGenerator = new ReportGenerator();
 
-        if (extractor.shouldParseEmbedded(meta)) {
+        if (extractor.shouldParseEmbedded(meta, context)) {
             ByteArrayInputStream bais = new ByteArrayInputStream(reportGenerator.generateAccountHtml(account));
-            extractor.parseEmbedded(bais, handler, meta, false);
+            EmbeddedDocuments.parseEmbedded(extractor, bais, handler, meta, context, false);
         }
     }
 
@@ -944,7 +1004,7 @@ public class WhatsAppParser extends SQLite3DBParser {
     }
 
     private WAAccount getUserAccount(IItemSearcher searcher, String dbPath, boolean isAndroid) {
-        WAAccount account = new WAAccount("unknownAccount");
+        WAAccount account = new WAAccount(UNKNOWN_ACCOUNT);
         account.setUnknown(true);
         if (searcher != null) {
             StringBuilder query = new StringBuilder();
@@ -980,6 +1040,12 @@ public class WhatsAppParser extends SQLite3DBParser {
                         }
                         if (account.getStatus() == null && a.getStatus() != null) {
                             account.setStatus(a.getStatus());
+                        }
+                        if (account.getUsername() == null && a.getUsername() != null) {
+                            account.setUsername(a.getUsername());
+                        }
+                        if (account.getLid() == null && a.getLid() != null) {
+                            account.setLid(a.getLid());
                         }
                     }
                 } catch (Exception e) {
@@ -1027,44 +1093,25 @@ public class WhatsAppParser extends SQLite3DBParser {
         return path.contains(".w4b") || path.contains("WhatsApp Business");
     }
 
-    private String formatContact(WAContact contact, Map<String, String> cache) {
-        String result = cache.get(contact.getId());
-        if (result == null) {
-            result = contact.getName();
-            String number = contact.getFullId();
-            if (number.endsWith(WAContact.lidSuffix)) {
-                number = contact.getId();
-            }
-            if (number.endsWith(WAContact.waSuffix)) {
-                number = number.substring(0, number.length() - WAContact.waSuffix.length());
-            }
-            result = result == null ? "" : result.trim();
-            number = number == null ? "" : number.trim();
-            if (!number.isEmpty()) {
-                if (result.isEmpty()) {
-                    result = number;
-                } else if (!number.equals(result)) {
-                    result += " (" + number + ")";
-                }
-            }
-            cache.put(contact.getId(), result);
+    /**
+     * Sets the isEdited and editDate metadata if the message has an edit
+     * timestamp; otherwise adds nothing. It has package visibility, instead of
+     * private, so it can be tested directly: the test databases have no edited
+     * messages.
+     */
+    static void addEditMetadata(Metadata meta, iped.parsers.whatsapp.Message m) {
+        if (m.getEditTimeStamp() != null) {
+            meta.set(ExtraProperties.COMMUNICATION_IS_EDITED, true);
+            meta.set(ExtraProperties.COMMUNICATION_EDIT_DATE, m.getEditTimeStamp());
         }
-        return result;
-    }
-
-    private void fillGroupRecipients(Metadata meta, Chat c) {
-        String to = c.isChannelChat() ? "Channel " : "Group ";
-        if (c.getSubject() != null) {
-            to += c.getSubject().strip();
+        for (String previous : m.getPreviousVersions()) {
+            meta.add(ExtraProperties.COMMUNICATION_PREVIOUS_VERSIONS, previous);
         }
-        to += " (id:" + c.getId() + ")";
-        meta.add(org.apache.tika.metadata.Message.MESSAGE_TO, to);
-        meta.set(ExtraProperties.IS_GROUP_MESSAGE, "true");
     }
 
     private void extractMessages(String chatName, Chat c, List<Message> messages, WAAccount account,
             WAContactsDirectory contacts, int parentVirtualId, ContentHandler handler,
-            EmbeddedDocumentExtractor extractor, Map<String, String> cache) throws SAXException, IOException {
+            EmbeddedDocumentExtractor extractor, Map<String, String> cache, ParseContext context) throws SAXException, IOException {
         int msgCount = 0;
         for (iped.parsers.whatsapp.Message m : messages) {
 
@@ -1074,37 +1121,30 @@ public class WhatsAppParser extends SQLite3DBParser {
             meta.set(ExtraProperties.PARENT_VIRTUAL_ID, Integer.toString(parentVirtualId));
             meta.set(ExtraProperties.PARENT_VIEW_POSITION, String.valueOf(m.getUniqueId()));
             meta.set(ExtraProperties.USER_ACCOUNT_TYPE, WHATSAPP);
-            meta.set(ExtraProperties.MESSAGE_DATE, m.getTimeStamp());
+            meta.set(ExtraProperties.COMMUNICATION_DATE, m.getTimeStamp());
             meta.set(TikaCoreProperties.CREATED, m.getTimeStamp());
             meta.set(ExtraProperties.DECODED_DATA, Boolean.TRUE.toString());
             if (m.isDeleted()) {
                 meta.set(ExtraProperties.DELETED, Boolean.toString(true));
             }
+            addEditMetadata(meta, m);
 
-            if (!m.isSystemMessage()) {
-                String local = formatContact(account, cache);
+            if (m.isSystemMessage()) {
+                meta.set(ExtraProperties.COMMUNICATION_SYSTEM_MESSAGE, true);
+            } else {
                 String remote = m.getRemoteResource();
-                if (remote != null) {
-                    WAContact contact = contacts.getContact(remote);
-                    remote = contact == null ? remote : formatContact(contact, cache);
-                }
+                WAContact contact = remote != null ? contacts.getContact(remote) : null;
                 if (m.isFromMe()) {
-                    meta.set(org.apache.tika.metadata.Message.MESSAGE_FROM, local);
-                    if (c.isGroupOrChannelChat()) {
-                        fillGroupRecipients(meta, c);
-                    } else {
-                        meta.add(org.apache.tika.metadata.Message.MESSAGE_TO, remote);
-                    }
+                    meta.set(ExtraProperties.COMMUNICATION_DIRECTION, ConversationConstants.DIRECTION_OUTGOING);
+                    addPartyFields(meta, ExtraProperties.COMMUNICATION_FROM, account);
+                    addPartyFields(meta, ExtraProperties.COMMUNICATION_TO, c.isGroupOrChannelChat() ? c.getRemote() : contact);
                 } else {
-                    meta.set(org.apache.tika.metadata.Message.MESSAGE_FROM, remote);
-                    if (c.isGroupOrChannelChat()) {
-                        fillGroupRecipients(meta, c);
-                    } else {
-                        meta.add(org.apache.tika.metadata.Message.MESSAGE_TO, local);
-                    }
+                    meta.set(ExtraProperties.COMMUNICATION_DIRECTION, ConversationConstants.DIRECTION_INCOMING);
+                    addPartyFields(meta, ExtraProperties.COMMUNICATION_FROM, contact);
+                    addPartyFields(meta, ExtraProperties.COMMUNICATION_TO, c.isGroupOrChannelChat() ? c.getRemote() : account);
                 }
-                if (c.isBroadcast()) {
-                    // TODO: meta.set(STATUS_PROP, Boolean.TRUE.toString());
+                if (c.isGroupOrChannelChat()) {
+                    meta.set(ExtraProperties.IS_GROUP_MESSAGE, Boolean.toString(true));
                 }
             }
             meta.set(ExtraProperties.MESSAGE_BODY, m.getData());
@@ -1152,14 +1192,14 @@ public class WhatsAppParser extends SQLite3DBParser {
                 meta.set(StandardParser.INDEXER_CONTENT_TYPE, VCardParser.VCARD_MIME.toString());
                 for (String vcard : m.getVcards()) {
                     if (vcard != null) {
-                        extractor.parseEmbedded(new ByteArrayInputStream(vcard.getBytes(StandardCharsets.UTF_8)),
-                                handler, meta, false);
+                        EmbeddedDocuments.parseEmbedded(extractor, new ByteArrayInputStream(vcard.getBytes(StandardCharsets.UTF_8)),
+                                handler, meta, context, false);
                     }
 
                 }
             } else {
                 meta.set(BasicProps.LENGTH, ""); //$NON-NLS-1$
-                extractor.parseEmbedded(new EmptyInputStream(), handler, meta, false);
+                EmbeddedDocuments.parseEmbedded(extractor, new EmptyInputStream(), handler, meta, context, false);
             }
         }
     }
@@ -1300,18 +1340,15 @@ public class WhatsAppParser extends SQLite3DBParser {
         }
     }
 
-    private void parseWhatsAppContacts(InputStream stream, ContentHandler handler, Metadata metadata,
+    private void parseWhatsAppContacts(TikaInputStream stream, ContentHandler handler, Metadata metadata,
             ParseContext context, ExtractorFactory extFactory) throws IOException, SAXException, TikaException {
 
         extFactory.setConnectionParams(stream, metadata, context, this);
-        EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class,
-                new ParsingEmbeddedDocumentExtractor(context));
+        EmbeddedDocumentExtractor extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
         IItemSearcher searcher = context.get(IItemSearcher.class);
-        TemporaryResources tmp = new TemporaryResources();
 
-        if (extractor.shouldParseEmbedded(metadata)) {
-            TikaInputStream tis = TikaInputStream.get(stream, tmp);
-            File contactDbFile = tis.getFile();
+        if (extractor.shouldParseEmbedded(metadata, context)) {
+            File contactDbFile = stream.getFile();
             try {
                 WAContactsExtractor waExtractor = extFactory.createContactsExtractor(contactDbFile,
                         recoverDeletedRecords);
@@ -1355,10 +1392,10 @@ public class WhatsAppParser extends SQLite3DBParser {
                                 Base64.getEncoder().encodeToString(c.getAvatar()));
                     }
 
-                    if (extractor.shouldParseEmbedded(cMetadata)) {
+                    if (extractor.shouldParseEmbedded(cMetadata, context)) {
                         ByteArrayInputStream chatStream = new ByteArrayInputStream(
                                 reportGenerator.generateContactHtml(c));
-                        extractor.parseEmbedded(chatStream, handler, cMetadata, false);
+                        EmbeddedDocuments.parseEmbedded(extractor, chatStream, handler, cMetadata, context, false);
                     }
                 }
 
@@ -1369,11 +1406,9 @@ public class WhatsAppParser extends SQLite3DBParser {
                 }
 
             } catch (Exception e) {
-                sqliteParser.parse(tis, handler, metadata, context);
+                sqliteParser.parse(stream, handler, metadata, context);
                 throw new TikaException("WAExtractorException Exception", e); //$NON-NLS-1$
 
-            } finally {
-                tmp.dispose();
             }
         }
     }
@@ -1541,7 +1576,7 @@ public class WhatsAppParser extends SQLite3DBParser {
 
     private List<Future<?>> searchMediaFilesForMessagesInBatches(List<Message> messages, IItemSearcher searcher,
             ContentHandler handler, EmbeddedDocumentExtractor extractor, File dbPath, ParseContext context,
-            AtomicInteger downloadedFiles) {
+            AtomicInteger downloadedFiles, AtomicInteger expiredLinks) {
 
         if (searcher == null) {
             return Collections.emptyList();
@@ -1568,7 +1603,7 @@ public class WhatsAppParser extends SQLite3DBParser {
         ArrayList<Future<?>> futures = new ArrayList<>();
         for (List<Message> listToProcess : listsToProcess) {
             futures.addAll(searchMediaFilesForMessages(listToProcess, searcher, handler, extractor, dbPath, context,
-                    downloadedFiles));
+                    downloadedFiles, expiredLinks));
         }
         return futures;
     }
@@ -1587,7 +1622,7 @@ public class WhatsAppParser extends SQLite3DBParser {
 
     private List<Future<?>> searchMediaFilesForMessages(List<Message> messages, IItemSearcher searcher,
             ContentHandler handler, EmbeddedDocumentExtractor extractor, File dbPath, ParseContext context,
-            AtomicInteger downloadedFiles) {
+            AtomicInteger downloadedFiles, AtomicInteger expiredLinks) {
 
         // just save heavy item refs if creating report, per chat, not per database
         boolean saveItemRef = downloadedFiles == null;
@@ -1799,41 +1834,63 @@ public class WhatsAppParser extends SQLite3DBParser {
                     return futures;
                 }
 
+                // A media may have more than one URL, and signed URLs expire
+                Map<String, List<LinkDownloader>> linksPerHash = new LinkedHashMap<>();
+                int expired = 0;
                 for (LinkDownloader ld : links) {
-                    if (ld == null || ld.getHash() == null || !hashesDownloaded.add(ld.getHash())) {
+                    if (ld == null || ld.getHash() == null) {
                         continue;
                     }
+                    if (ld.isExpired()) {
+                        expired++;
+                        continue;
+                    }
+                    linksPerHash.computeIfAbsent(ld.getHash(), k -> new ArrayList<>()).add(ld);
+                }
+                if (expiredLinks != null) {
+                    expiredLinks.addAndGet(expired);
+                }
+
+                for (Map.Entry<String, List<LinkDownloader>> entry : linksPerHash.entrySet()) {
+                    if (!hashesDownloaded.add(entry.getKey())) {
+                        continue;
+                    }
+                    List<LinkDownloader> candidates = entry.getValue();
 
                     Runnable r = new Runnable() {
 
                         @Override
                         public void run() {
 
-                            try (TemporaryResources tmp = new TemporaryResources()) {
+                            // try each URL of the media, until one works
+                            for (LinkDownloader ld : candidates) {
+                                try (TemporaryResources tmp = new TemporaryResources()) {
 
-                                File f = tmp.createTemporaryFile(), fout = tmp.createTemporaryFile();
+                                    File f = tmp.createTemporaryFile(), fout = tmp.createTemporaryFile();
 
-                                ld.downloadUsingStream(f);
+                                    ld.downloadUsingStream(f);
 
-                                ld.decript(f, fout);
+                                    ld.decript(f, fout);
 
-                                Metadata downloadMetadata = new Metadata();
+                                    Metadata downloadMetadata = new Metadata();
 
-                                downloadMetadata.set(ExtraProperties.DOWNLOADED_DATA, "true");
-                                downloadMetadata.set(TikaCoreProperties.TITLE,
-                                        "Dowloaded_item_" + downloadedFiles.incrementAndGet());
+                                    downloadMetadata.set(ExtraProperties.DOWNLOADED_DATA, "true");
+                                    downloadMetadata.set(TikaCoreProperties.TITLE,
+                                            "Downloaded_item_" + downloadedFiles.incrementAndGet());
 
-                                try (FileInputStream out = new FileInputStream(fout)) {
-                                    synchronized (extractor) {
-                                        extractor.parseEmbedded(out, handler, downloadMetadata, false);
+                                    try (FileInputStream out = new FileInputStream(fout)) {
+                                        synchronized (extractor) {
+                                            EmbeddedDocuments.parseEmbedded(extractor, out, handler, downloadMetadata, context, false);
+                                        }
                                     }
+                                    break;
+
+                                } catch (URLnotFound ex) {
+                                    // do not log this error as it is expected
+
+                                } catch (Exception e) {
+                                    logger.warn("Error trying to download medias referenced by " + dbPath, e);
                                 }
-
-                            } catch (URLnotFound ex) {
-                                // do not log this error as it is expected
-
-                            } catch (Exception e) {
-                                logger.warn("Error trying to download medias referenced by " + dbPath, e);
                             }
 
                         }

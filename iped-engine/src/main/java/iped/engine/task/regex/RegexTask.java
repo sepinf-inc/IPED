@@ -2,17 +2,22 @@ package iped.engine.task.regex;
 
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.io.Reader;
 import java.io.Serializable;
 import java.io.StringReader;
+import java.nio.file.DirectoryIteratorException;
+import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -23,7 +28,6 @@ import java.util.Map;
 import java.util.Set;
 
 import org.apache.commons.codec.digest.DigestUtils;
-import org.nustaq.serialization.FSTConfiguration;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -58,13 +62,19 @@ public class RegexTask extends AbstractTask {
 
     private static Logger logger = LoggerFactory.getLogger(RegexTask.class);
 
-    private static final File cacheFile = new File(System.getProperty("user.home"), ".iped/regexAutomata.cache");
+    /**
+     * Not regexAutomata.cache, the file of IPED 4.3.x and older: it has another
+     * format, and those versions fail to start if they find this one in its place.
+     * Both may be used in the same computer.
+     */
+    private static final File DEFAULT_CACHE_FILE = new File(System.getProperty("user.home"),
+            ".iped/regexAutomata-v2.cache");
+
+    private final File cacheFile;
 
     private static List<Regex> regexList;
 
     private static Regex regexFull;
-
-    private static FSTConfiguration fastSerializer = FSTConfiguration.createDefaultConfiguration();
 
     private static final Set<String> ignoredKeys = new HashSet<String>();
     static {
@@ -92,6 +102,14 @@ public class RegexTask extends AbstractTask {
 
     private RegexTaskConfig regexConfig;
 
+    public RegexTask() {
+        this(DEFAULT_CACHE_FILE);
+    }
+
+    RegexTask(File cacheFile) {
+        this.cacheFile = cacheFile;
+    }
+
     static class Regex implements Serializable {
 
         /**
@@ -101,7 +119,8 @@ public class RegexTask extends AbstractTask {
 
         String name;
         int prefix, sufix;
-        Automaton automaton;
+        // only needed to build the union of all regexes, not cached nor kept after that
+        transient Automaton automaton;
         RunAutomaton pattern;
         boolean ignoreCases;
 
@@ -207,8 +226,18 @@ public class RegexTask extends AbstractTask {
                 regexFull = new Regex("FULL", automata); //$NON-NLS-1$
                 logger.info("Created the unique automaton for all regexes.");
 
-                writeCache(regexConfig, exportConfig);
-                logger.info("Regex cache saved to {}", cacheFile.getAbsolutePath());
+                // matching only uses the RunAutomaton, free the automata graphs
+                for (Regex regex : regexList) {
+                    regex.automaton = null;
+                }
+                regexFull.automaton = null;
+
+                try {
+                    writeCache(regexConfig, exportConfig);
+                    logger.info("Regex cache saved to {}", cacheFile.getAbsolutePath());
+                } catch (IOException | RuntimeException | StackOverflowError e) {
+                    logger.warn("Could not save regex cache to {}; continuing without it", cacheFile, e);
+                }
             }
 
             initValidators(new File(output, "scripts"));
@@ -217,42 +246,112 @@ public class RegexTask extends AbstractTask {
     }
 
     private void writeCache(RegexTaskConfig regexConfig, ExportByKeywordsConfig exportConfig) throws IOException {
-        cacheFile.getParentFile().mkdirs();
-        try (BufferedOutputStream bos = new BufferedOutputStream(new FileOutputStream(cacheFile));
-                DataOutputStream dos = new DataOutputStream(bos)) {
-            byte[] md5 = getMd5FromConfigs(regexConfig, exportConfig);
-            byte[] list = fastSerializer.asByteArray(regexList);
-            byte[] full = fastSerializer.asByteArray(regexFull);
-            dos.write(md5);
-            dos.writeInt(list.length);
-            dos.write(list);
-            dos.writeInt(full.length);
-            dos.write(full);
+        Path target = cacheFile.toPath().toAbsolutePath();
+        Files.createDirectories(target.getParent());
+        deleteOldTempFiles(target.getParent());
+        Path temporary = Files.createTempFile(target.getParent(), "regexAutomata-", ".tmp");
+        try {
+            try (DataOutputStream dos = new DataOutputStream(
+                    new BufferedOutputStream(Files.newOutputStream(temporary)))) {
+                byte[] md5 = getMd5FromConfigs(regexConfig, exportConfig);
+                byte[] list = serializeCache(regexList);
+                byte[] full = serializeCache(regexFull);
+                dos.write(md5);
+                dos.writeInt(list.length);
+                dos.write(list);
+                dos.writeInt(full.length);
+                dos.write(full);
+            }
+            // This cache is optional: if atomic replacement is unsupported, keep the old cache.
+            Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        } finally {
+            try {
+                Files.deleteIfExists(temporary);
+            } catch (IOException e) {
+                logger.warn("Could not remove temporary regex cache {}", temporary, e);
+            }
         }
     }
 
-    private boolean loadCache(RegexTaskConfig regexConfig, ExportByKeywordsConfig exportConfig)
-            throws IOException, ClassNotFoundException {
+    /**
+     * Deletes temporary files left by processes killed while saving the cache.
+     * Recent ones are kept, as another process may be writing them.
+     */
+    private static void deleteOldTempFiles(Path dir) {
+        long limit = System.currentTimeMillis() - 24 * 60 * 60 * 1000L;
+        try (DirectoryStream<Path> files = Files.newDirectoryStream(dir, "regexAutomata-*.tmp")) {
+            for (Path file : files) {
+                if (Files.getLastModifiedTime(file).toMillis() < limit) {
+                    Files.deleteIfExists(file);
+                }
+            }
+        } catch (IOException | DirectoryIteratorException e) {
+            logger.warn("Could not delete old temporary regex cache files in {}", dir, e);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private boolean loadCache(RegexTaskConfig regexConfig, ExportByKeywordsConfig exportConfig) {
         if (!cacheFile.exists()) {
             return false;
         }
-        try (DataInputStream dis = new DataInputStream(
-                new BufferedInputStream(Files.newInputStream(cacheFile.toPath())))) {
-            byte[] md5 = getMd5FromConfigs(regexConfig, exportConfig);
-            byte[] cacheMd5 = new byte[16];
-            dis.readFully(cacheMd5);
-            if (!new String(md5).equals(new String(cacheMd5))) {
-                return false;
+        try {
+            List<Regex> loadedList;
+            Regex loadedFull;
+            try (DataInputStream dis = new DataInputStream(
+                    new BufferedInputStream(Files.newInputStream(cacheFile.toPath())))) {
+                long size = Files.size(cacheFile.toPath());
+                byte[] md5 = getMd5FromConfigs(regexConfig, exportConfig);
+                byte[] cacheMd5 = new byte[16];
+                dis.readFully(cacheMd5);
+                if (!Arrays.equals(md5, cacheMd5)) {
+                    return false;
+                }
+                // Bound both allocations by the file size, excluding the digest and length fields.
+                int listLen = dis.readInt();
+                if (listLen < 0 || listLen > size - 24) {
+                    throw new IOException("Invalid regex list cache length: " + listLen);
+                }
+                byte[] list = new byte[listLen];
+                dis.readFully(list);
+                loadedList = (List<Regex>) deserialize(list);
+                int fullLen = dis.readInt();
+                if (fullLen < 0 || fullLen > size - 24 - listLen) {
+                    throw new IOException("Invalid combined regex cache length: " + fullLen);
+                }
+                byte[] full = new byte[fullLen];
+                dis.readFully(full);
+                loadedFull = (Regex) deserialize(full);
+                if (loadedList == null || loadedFull == null || loadedFull.pattern == null) {
+                    throw new IOException("Incomplete regex cache");
+                }
+                for (Regex regex : loadedList) {
+                    if (regex == null || regex.pattern == null) {
+                        throw new IOException("Incomplete regex list cache");
+                    }
+                }
             }
-            int listLen = dis.readInt();
-            byte[] list = new byte[listLen];
-            dis.readFully(list);
-            regexList = (List<Regex>) fastSerializer.asObject(list);
-            int fullLen = dis.readInt();
-            byte[] full = new byte[fullLen];
-            dis.readFully(full);
-            regexFull = (Regex) fastSerializer.asObject(full);
+            // Never publish half a cache if reading or deserializing the second part fails.
+            regexList = loadedList;
+            regexFull = loadedFull;
             return true;
+        } catch (Exception | StackOverflowError e) {
+            logger.warn("Could not load regex cache from {}; rebuilding it", cacheFile, e);
+            return false;
+        }
+    }
+
+    byte[] serializeCache(Object obj) throws IOException {
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        try (ObjectOutputStream oos = new ObjectOutputStream(baos)) {
+            oos.writeObject(obj);
+        }
+        return baos.toByteArray();
+    }
+
+    private static Object deserialize(byte[] bytes) throws IOException, ClassNotFoundException {
+        try (ObjectInputStream ois = new ObjectInputStream(new ByteArrayInputStream(bytes))) {
+            return ois.readObject();
         }
     }
 
@@ -333,8 +432,9 @@ public class RegexTask extends AbstractTask {
                 for (Regex regex : regexList) {
                     if (regex.pattern.run(fullHit)) {
                         String hit = fullHit.substring(regex.prefix, fullHit.length() - regex.sufix);
-                        if (regex.ignoreCases)
+                        if (regex.ignoreCases && regexConfig.isConvertMatchesToLowerCase()) {
                             hit = hit.toLowerCase();
+                        }
                         if (regexValidator.validate(regex, hit)) {
                             if (regexConfig.isFormatRegexMatches()) {
                                 hit = regexValidator.format(regex, hit);

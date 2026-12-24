@@ -12,15 +12,19 @@ import bibliothek.gui.dock.common.action.CCheckBox;
 
 public abstract class CCustomCheckBox extends CCheckBox {
     public CCustomCheckBox(String text, Icon icon) {
+        this(text, icon, icon);
+    }
+
+    public CCustomCheckBox(String text, Icon icon, Icon selectedIcon) {
         super(text, icon);
         Icon disabled = new TranslucentIcon(icon, 0.1f);
         setDisabledHoverIcon(disabled);
         setDisabledIcon(disabled);
         setDisabledPressedIcon(disabled);
 
-        setSelectedIcon(new SelectedHighlightIcon(icon, 100));
-        setSelectedHoverIcon(new SelectedHighlightIcon(icon, 130));
-        setSelectedPressedIcon(new SelectedHighlightIcon(icon, 160));
+        setSelectedIcon(new SelectedHighlightIcon(selectedIcon, 100));
+        setSelectedHoverIcon(new SelectedHighlightIcon(selectedIcon, 130));
+        setSelectedPressedIcon(new SelectedHighlightIcon(selectedIcon, 160));
 
         setDisabledSelectedHoverIcon(disabled);
         setDisabledSelectedPressedIcon(disabled);

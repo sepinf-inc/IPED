@@ -7,7 +7,7 @@
 # For 'buffalo_l'/'buffalo_s' (non-commercial InsightFace models):
 #   pip install "numpy>=1.26,<2" insightface onnxruntime pillow
 # See https://github.com/sepinf-inc/IPED/wiki/User-Manual#facerecognition
-# If enabled, you can search for faces from the analysis interface, check the options menu.
+# If enabled, you can search for faces from the analysis interface (check the options menu).
 
 # Number of external face recognition processes. Default is min(4, numThreads/2).
 # Each process loads ~370MB of models; actual RAM/VRAM use is higher.
@@ -17,7 +17,7 @@
 #numFaceRecognitionProcesses = 4
 
 # Max width or height used to resize images before face detection. This dramatically reduces
-# the time of face detection on high resolution images, although small faces are lost.
+# face detection time on high-resolution images, although small faces may be missed.
 maxResolution = 1024
 
 # Face recognition model. Auto-downloaded on first use.

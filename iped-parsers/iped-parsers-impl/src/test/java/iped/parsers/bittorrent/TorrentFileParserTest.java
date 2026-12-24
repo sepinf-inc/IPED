@@ -1,9 +1,10 @@
 package iped.parsers.bittorrent;
 
 import java.io.IOException;
-import java.io.InputStream;
 
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
+import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.sax.BodyContentHandler;
@@ -18,11 +19,11 @@ public class TorrentFileParserTest extends TorrentTestCase {
 
         TorrentFileParser parser = new TorrentFileParser();
         Metadata metadata = new Metadata();
-        metadata.add(Metadata.CONTENT_TYPE, TorrentFileParser.TORRENT_FILE_MIME_TYPE.toString());
+        metadata.add(HttpHeaders.CONTENT_TYPE, TorrentFileParser.TORRENT_FILE_MIME_TYPE.toString());
         ContentHandler handler = new BodyContentHandler(-1);
         ParseContext context = new ParseContext();
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_torrentSimple.torrent")) {
+        try (TikaInputStream stream = getStream("test-files/test_torrentSimple.torrent")) {
             parser.parse(stream, handler, metadata, context);
 
             String res = clean(handler.toString());
@@ -37,11 +38,11 @@ public class TorrentFileParserTest extends TorrentTestCase {
 
         TorrentFileParser parser = new TorrentFileParser();
         Metadata metadata = new Metadata();
-        metadata.add(Metadata.CONTENT_TYPE, TorrentFileParser.TORRENT_FILE_MIME_TYPE.toString());
+        metadata.add(HttpHeaders.CONTENT_TYPE, TorrentFileParser.TORRENT_FILE_MIME_TYPE.toString());
         ContentHandler handler = new BodyContentHandler(-1);
         ParseContext context = new ParseContext();
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_torrentMultiple.torrent")) {
+        try (TikaInputStream stream = getStream("test-files/test_torrentMultiple.torrent")) {
             parser.parse(stream, handler, metadata, context);
 
             String res = clean(handler.toString());

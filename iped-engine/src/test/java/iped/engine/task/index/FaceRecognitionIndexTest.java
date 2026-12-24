@@ -17,7 +17,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
 
 import org.apache.lucene.document.Document;
-import org.apache.lucene.document.KnnVectorField;
+import org.apache.lucene.document.KnnFloatVectorField;
 import org.apache.lucene.document.SortedSetDocValuesField;
 import org.apache.lucene.document.StoredField;
 import org.apache.lucene.document.SortedDocValuesField;
@@ -28,7 +28,7 @@ import org.apache.lucene.index.IndexReader;
 import org.apache.lucene.store.ByteBuffersDirectory;
 import org.apache.lucene.util.BytesRef;
 import org.junit.Test;
-import org.apache.http.HttpHost;
+import org.apache.hc.core5.http.HttpHost;
 import org.opensearch.client.RestClient;
 import org.opensearch.client.RestHighLevelClient;
 
@@ -55,7 +55,7 @@ public class FaceRecognitionIndexTest {
                 // Original IPED used the same field name for all three representations.
                 original.add(new SortedSetDocValuesField(ExtraProperties.FACE_ENCODINGS, new BytesRef(bytes)));
                 original.add(new StoredField(ExtraProperties.FACE_ENCODINGS, bytes));
-                original.add(new KnnVectorField(ExtraProperties.FACE_ENCODINGS, oldVector));
+                original.add(new KnnFloatVectorField(ExtraProperties.FACE_ENCODINGS, oldVector));
                 writer.addDocument(original);
             }
             try (IndexWriter writer = new IndexWriter(directory, new IndexWriterConfig())) {
@@ -124,7 +124,7 @@ public class FaceRecognitionIndexTest {
             writer.addDocument(modern);
             try (DirectoryReader reader = DirectoryReader.open(writer)) {
                 IPEDMultiSource source = sourceForStoredItemTests(reader);
-                IItem item = IndexItem.getItem(reader.document(0), source, false);
+                IItem item = IndexItem.getItem(reader.storedFields().document(0), source, false);
                 List<byte[]> features = storedFeatures(item);
                 assertEquals(2, features.size());
                 assertArrayEquals(IndexItem.convFloatArrayToByteArray(IndexItem.convDoubleToFloatArray(first.getArray())), features.get(0));
@@ -160,8 +160,8 @@ public class FaceRecognitionIndexTest {
             writer.addDocument(unknown);
             try (DirectoryReader reader = DirectoryReader.open(writer)) {
                 assertEquals(5, reader.numDocs());
-                assertEquals(128 * 4, reader.document(0).getBinaryValue(ExtraProperties.FACE_ENCODINGS).length);
-                assertEquals(512 * 4, reader.document(4)
+                assertEquals(128 * 4, reader.storedFields().document(0).getBinaryValue(ExtraProperties.FACE_ENCODINGS).length);
+                assertEquals(512 * 4, reader.storedFields().document(4)
                         .getBinaryValue(FaceRecognitionModels.storageField(null, 512)).length);
             }
         }
@@ -193,7 +193,7 @@ public class FaceRecognitionIndexTest {
         AtomicReference<String> request = new AtomicReference<>();
         HttpServer server = mappingServer(200, "{\"acknowledged\":true}", request);
         try (RestHighLevelClient client = new RestHighLevelClient(RestClient.builder(
-                new HttpHost("127.0.0.1", server.getAddress().getPort(), "http")))) {
+                new HttpHost("http", "127.0.0.1", server.getAddress().getPort())))) {
             ElasticSearchIndexTask.updateFaceMappings(client, "existing-case");
             JsonNode properties = new ObjectMapper().readTree(request.get()).path("properties");
             assertEquals(1, properties.size());
@@ -219,7 +219,7 @@ public class FaceRecognitionIndexTest {
                 "{\"error\":{\"type\":\"illegal_argument_exception\",\"reason\":\"cannot change vector dimensions\"},\"status\":400}",
                 new AtomicReference<>());
         try (RestHighLevelClient client = new RestHighLevelClient(RestClient.builder(
-                new HttpHost("127.0.0.1", server.getAddress().getPort(), "http")))) {
+                new HttpHost("http", "127.0.0.1", server.getAddress().getPort())))) {
             IOException error = assertThrows(IOException.class,
                     () -> ElasticSearchIndexTask.updateFaceMappings(client, "existing-case"));
             assertTrue(error.getMessage().contains("Reindex into a new index"));
@@ -233,7 +233,7 @@ public class FaceRecognitionIndexTest {
     public void unacknowledgedElasticMappingAbortsAppend() throws Exception {
         HttpServer server = mappingServer(200, "{\"acknowledged\":false}", new AtomicReference<>());
         try (RestHighLevelClient client = new RestHighLevelClient(RestClient.builder(
-                new HttpHost("127.0.0.1", server.getAddress().getPort(), "http")))) {
+                new HttpHost("http", "127.0.0.1", server.getAddress().getPort())))) {
             IOException error = assertThrows(IOException.class,
                     () -> ElasticSearchIndexTask.updateFaceMappings(client, "existing-case"));
             assertTrue(error.getMessage().contains("append/continue processing was aborted"));
@@ -299,7 +299,7 @@ public class FaceRecognitionIndexTest {
 
     private static Document storedDocument(DirectoryReader reader, String name) throws Exception {
         for (int i = 0; i < reader.maxDoc(); i++) {
-            Document doc = reader.document(i);
+            Document doc = reader.storedFields().document(i);
             if (name.equals(doc.get("name"))) {
                 return doc;
             }

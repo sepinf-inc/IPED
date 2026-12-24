@@ -149,7 +149,7 @@ def checkDependencies():
     try:
         # This is a noninteractive probe; never inherit the JVM launcher's input pipe.
         result = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, universal_newlines=True,
-                                env=buildSubprocessEnv(), timeout=60)
+                                encoding='utf-8', errors='replace', env=buildSubprocessEnv(), timeout=60)
         if result.returncode != 0:
             raise RuntimeError((result.stderr or result.stdout or
                                 'dependency check exited with status ' + str(result.returncode)).strip())
@@ -161,7 +161,8 @@ def checkDependencies():
 # Build subprocess environment: inherit current env but prepend conda/venv Library\bin and Scripts
 # so that CUDA/cuDNN DLLs next to the configured python executable are found by onnxruntime.
 def buildSubprocessEnv():
-    env = os.environ.copy()
+    # UTF-8 pipes on both ends: the default (Windows ANSI code page) cannot pass all file paths
+    env = dict(os.environ, PYTHONUTF8='1', PYTHONIOENCODING='utf-8')
     if bin and bin != 'python' and bin != 'python3':
         python_dir = os.path.dirname(os.path.abspath(bin))
         extra_paths = [
@@ -187,7 +188,7 @@ def createExternalProcess():
             try:
                 proc = subprocess.Popen(args_list,
                                         stdout=subprocess.PIPE, stdin=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True,
-                                        env=env)
+                                        encoding='utf-8', errors='replace', env=env)
             except Exception as e:
                 logger.error("[FaceRecognitionTask] Failed to launch subprocess (attempt " + str(i+1) + "): " + str(e))
                 logger.error("[FaceRecognitionTask] Command: " + str(args_list))
