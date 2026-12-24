@@ -5,7 +5,6 @@ import java.io.Closeable;
 import java.io.File;
 import java.io.IOException;
 import java.net.NoRouteToHostException;
-import java.nio.file.Files;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -16,6 +15,7 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
@@ -26,23 +26,23 @@ import javax.sound.sampled.AudioSystem;
 
 import org.apache.tika.io.TemporaryResources;
 import org.apache.tika.mime.MediaType;
-import org.apache.tika.utils.SystemUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.sqlite.SQLiteConfig;
 import org.sqlite.SQLiteConfig.SynchronousMode;
 
 import iped.configuration.Configurable;
-import iped.configuration.IConfigurationDirectory;
 import iped.data.IItem;
 import iped.engine.config.AudioTranscriptConfig;
-import iped.engine.config.Configuration;
 import iped.engine.config.ConfigurationManager;
+import iped.engine.data.Item;
 import iped.engine.io.TimeoutException;
 import iped.engine.task.AbstractTask;
 import iped.engine.task.HashTask;
 import iped.engine.task.FilledByteTask;
+import iped.engine.task.video.AudioConverter;
 import iped.exception.IPEDException;
+import iped.io.SeekableInputStream;
 import iped.properties.ExtraProperties;
 import iped.utils.IOUtil;
 
@@ -51,19 +51,6 @@ public abstract class AbstractTranscriptTask extends AbstractTask {
     private static Logger LOGGER = LoggerFactory.getLogger(AbstractTranscriptTask.class);
 
     protected static final MediaType wav = MediaType.audio("vnd.wave");
-
-    /**
-     * Relative path of the MPlayer distributed for Windows, used to convert audio.
-     */
-    private static final String MPLAYER_WIN_PATH = "tools/mplayer/mplayer.exe";
-
-    /**
-     * Relative path of its configuration folder, whose config file turns off the
-     * loading of fonts. If it is not given and the HOME variable is set (e.g. by Git
-     * Bash), MPlayer uses HOME/mplayer: there it creates a config file on its first
-     * run, which does not turn it off, so all the system fonts are scanned once.
-     */
-    private static final String MPLAYER_WIN_HOME = "tools/mplayer/mplayer";
 
     private static final String TEXT_STORAGE = "text/transcriptions.db"; //$NON-NLS-1$
 
@@ -92,6 +79,10 @@ public abstract class AbstractTranscriptTask extends AbstractTask {
     private static final AtomicInteger transcriptionSuccess = new AtomicInteger();
     private static final AtomicInteger transcriptionFail = new AtomicInteger();
     private static final AtomicLong transcriptionChars = new AtomicLong();
+
+    private static final AtomicBoolean converterChecked = new AtomicBoolean();
+
+    private final AudioConverter audioConverter = new AudioConverter();
 
     private Connection conn;
 
@@ -205,6 +196,34 @@ public abstract class AbstractTranscriptTask extends AbstractTask {
 
         if (transcriptConfig.isEnabled()) {
             checkDependency(HashTask.class);
+            if (convertsToWav()) {
+                checkAudioConverter();
+            }
+        }
+    }
+
+    /**
+     * @return true if the audio is converted to WAV here, before it is transcribed.
+     */
+    protected boolean convertsToWav() {
+        return true;
+    }
+
+    private void checkAudioConverter() {
+        if (!converterChecked.compareAndSet(false, true)) {
+            return;
+        }
+        try {
+            LOGGER.info("FFmpeg version: {}", AudioConverter.checkAvailable());
+        } catch (IOException e) {
+            converterChecked.set(false);
+            String msg = "Audio can't be converted to be transcribed: " + e.getMessage();
+            if (!hasIpedDatasource()) {
+                throw new IPEDException(msg, e);
+            }
+            // Possibly generating a report from a case without the FFmpeg libraries
+            transcriptConfig.setEnabled(false);
+            LOGGER.warn(msg);
         }
     }
 
@@ -266,68 +285,61 @@ public abstract class AbstractTranscriptTask extends AbstractTask {
         return splitFiles;
     }
 
-    protected File getWavFile(File itemFile, String itemPath) throws IOException, InterruptedException {
-        File input = itemFile;
-        File tmpFile = File.createTempFile("iped", ".wav");
-        Files.delete(tmpFile.toPath());
-        ProcessBuilder pb = new ProcessBuilder();
-        String[] cmd = transcriptConfig.getConvertCmd().split(" ");
-        if (SystemUtils.IS_OS_WINDOWS) {
-            String mplayerWin = MPLAYER_WIN_PATH;
-            String ipedRoot = System.getProperty(IConfigurationDirectory.IPED_ROOT);
-            if (ipedRoot == null) {
-                ipedRoot = Configuration.getInstance().appRoot;
-            }
-            cmd[0] = cmd[0].replace("mplayer", ipedRoot + "/" + mplayerWin);
-            pb.environment().put("MPLAYER_HOME", new File(ipedRoot, MPLAYER_WIN_HOME).getAbsolutePath());
+    private interface WavConversion {
+        boolean run(File wavFile, long timeoutMillis) throws IOException;
+    }
+
+    /**
+     * Converts an audio file to a temporary WAV file.
+     *
+     * @return null if it could not be converted.
+     * @throws TimeoutException
+     *             if it takes too long.
+     */
+    protected File getWavFile(File file, String itemPath) throws IOException {
+        return getWavFile(file.length(), itemPath,
+                (wavFile, timeout) -> audioConverter.toWav(file, wavFile, timeout));
+    }
+
+    private File getWavFile(IItem item) throws IOException {
+        if (IOUtil.hasFile(item) || (item instanceof Item && ((Item) item).hasTmpFile())) {
+            return getWavFile(item.getTempFile(), item.getPath());
         }
-        for (int i = 0; i < cmd.length; i++) {
-            cmd[i] = cmd[i].replace("$INPUT", input.getAbsolutePath());
-            cmd[i] = cmd[i].replace("$OUTPUT", tmpFile.getName());
+        try (SeekableInputStream in = item.getSeekableInputStream()) {
+            return getWavFile(in.size(), item.getPath(),
+                    (wavFile, timeout) -> audioConverter.toWav(in, item.getName(), wavFile, timeout));
         }
-        pb.command(cmd);
-        if (tmpFile.getParentFile() != null) {
-            pb.directory(tmpFile.getParentFile());
-        }
-        pb.redirectErrorStream(true);
-        Process p = pb.start();
-        IOUtil.ignoreInputStream(p);
-        long timeoutSecs = MIN_TIMEOUT / 3 + TIMEOUT_PER_MB * input.length() / (1 << 20);
-        boolean finished = p.waitFor(timeoutSecs, TimeUnit.SECONDS);
-        if (!finished) {
+    }
+
+    private File getWavFile(long length, String itemPath, WavConversion conversion) throws IOException {
+        File wavFile = File.createTempFile("iped", ".wav");
+        boolean converted = false;
+        long timeoutSecs = MIN_TIMEOUT / 3 + TIMEOUT_PER_MB * length / (1 << 20);
+        try {
+            converted = conversion.run(wavFile, TimeUnit.SECONDS.toMillis(timeoutSecs));
+        } catch (TimeoutException e) {
             LOGGER.warn("Timeout after {}s converting to wav: {}", timeoutSecs, itemPath);
-            LOGGER.warn("Trying to kill mplayer process...");
-            p.destroy();
-            p.waitFor(3, TimeUnit.SECONDS);
-            if (p.isAlive()) {
-                LOGGER.warn("Trying to forcibly kill mplayer process...");
-                p.destroyForcibly();
-                p.waitFor(3, TimeUnit.SECONDS);
+            throw e;
+        } finally {
+            if (!converted) {
+                wavFile.delete();
             }
         }
-        int exit = p.exitValue();
-        if (exit != 0) {
-            tmpFile.delete();
-            LOGGER.warn("Error converting to wav exitCode={} item={}", exit, itemPath);
-            tmpFile = null;
-        } else {
-            if (!tmpFile.exists()) {
-                LOGGER.warn("Conversion to wav failed, no wav generated: {} ", itemPath);
-                tmpFile = null;
-            } else if (tmpFile.length() == 0) {
-                tmpFile.delete();
-                LOGGER.warn("Conversion to wav failed, empty wav generated: {} ", itemPath);
-                tmpFile = null;
-            }
+        if (!converted) {
+            LOGGER.warn("Conversion to wav failed: {}", itemPath);
+            return null;
         }
-        if (!finished) {
-            throw new TimeoutException("Timeout while converting audio to wav.");
-        }
-        return tmpFile;
+        return wavFile;
+    }
+
+    @Override
+    public void interrupted() {
+        audioConverter.interrupt();
     }
 
     @Override
     public void finish() throws Exception {
+        AudioConverter.shutdown();
         if (conn != null) {
             conn.close();
             conn = null;
@@ -356,11 +368,14 @@ public abstract class AbstractTranscriptTask extends AbstractTask {
         }
     }
 
-    protected File getTempFileToTranscript(IItem evidence, TemporaryResources tmp) throws IOException, InterruptedException {
+    /**
+     * @return the file to be transcribed, or null if there is none, which is logged.
+     */
+    protected File getTempFileToTranscript(IItem evidence, TemporaryResources tmp) throws IOException {
         long t = System.currentTimeMillis();
         File tempWav = null;
         try {
-            tempWav = getWavFile(evidence.getTempFile(), evidence.getPath());
+            tempWav = getWavFile(evidence);
         } catch (TimeoutException e) {
             evidence.setTimeOut(true);
             stats.incTimeouts();
@@ -402,15 +417,14 @@ public abstract class AbstractTranscriptTask extends AbstractTask {
             return;
         }
 
+        TemporaryResources tmp = new TemporaryResources();
+        File tmpFile;
         try {
-            evidence.getTempFile();
+            tmpFile = getTempFileToTranscript(evidence, tmp);
         } catch (IOException e) {
-            LOGGER.warn("Error creating temp file {} ({} bytes) {}", evidence.getPath(), evidence.getLength(), e.toString());
+            LOGGER.warn("Error reading or converting {} ({} bytes) {}", evidence.getPath(), evidence.getLength(), e.toString());
             return;
         }
-
-        TemporaryResources tmp = new TemporaryResources();
-        File tmpFile = getTempFileToTranscript(evidence, tmp);
         if (tmpFile == null) {
             return;
         }

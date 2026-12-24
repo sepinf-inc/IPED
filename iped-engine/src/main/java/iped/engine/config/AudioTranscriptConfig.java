@@ -6,10 +6,15 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import iped.localization.LocaleResolver;
 import iped.utils.UTF8Properties;
 
 public class AudioTranscriptConfig extends AbstractTaskPropertiesConfig {
+
+    private static final Logger logger = LoggerFactory.getLogger(AudioTranscriptConfig.class);
 
     private static final long serialVersionUID = 1L;
     public static final String CONF_FILE = "AudioTranscriptConfig.txt";
@@ -20,7 +25,7 @@ public class AudioTranscriptConfig extends AbstractTaskPropertiesConfig {
     private static final String TIMEOUT_PER_SEC_KEY = "timeoutPerSec";
     private static final String LANG_KEY = "language";
     private static final String MIMES_KEY = "mimesToProcess";
-    private static final String CONVERT_CMD_KEY = "convertCommand";
+    private static final String OLD_CONVERT_CMD_KEY = "convertCommand";
     private static final String REQUEST_INTERVAL_KEY = "requestIntervalMillis";
     private static final String MAX_REQUESTS_KEY = "maxConcurrentRequests";
     private static final String MIN_WORD_SCORE = "minWordScore";
@@ -41,7 +46,6 @@ public class AudioTranscriptConfig extends AbstractTaskPropertiesConfig {
     private String serviceRegion;
     private int minTimeout = 180; // seconds
     private int timeoutPerSec = 3; // seconds
-    private String convertCmd;
     private int requestIntervalMillis = 0;
     private int maxConcurrentRequests;
     private float minWordScore = 0.7f;
@@ -106,10 +110,6 @@ public class AudioTranscriptConfig extends AbstractTaskPropertiesConfig {
         return minTimeout;
     }
 
-    public String getConvertCmd() {
-        return convertCmd;
-    }
-
     public float getMinWordScore() {
         return minWordScore;
     }
@@ -159,7 +159,11 @@ public class AudioTranscriptConfig extends AbstractTaskPropertiesConfig {
 
         className = properties.getProperty(IMPL_CLASS_KEY).trim();
         serviceRegion = properties.getProperty(REGION_KEY).trim();
-        convertCmd = properties.getProperty(CONVERT_CMD_KEY).trim();
+        if (properties.getProperty(OLD_CONVERT_CMD_KEY) != null) {
+            // In a profile made for an older version
+            logger.warn("Option '{}' of {} is not used anymore: audio is converted by the FFmpeg libraries.",
+                    OLD_CONVERT_CMD_KEY, CONF_FILE);
+        }
         requestIntervalMillis = properties.getIntProperty(REQUEST_INTERVAL_KEY);
         maxConcurrentRequests = properties.getIntProperty(MAX_REQUESTS_KEY);
         minWordScore = Float.valueOf(properties.getProperty(MIN_WORD_SCORE).trim());

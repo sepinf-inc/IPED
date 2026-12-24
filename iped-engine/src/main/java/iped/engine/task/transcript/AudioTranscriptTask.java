@@ -37,6 +37,13 @@ public class AudioTranscriptTask extends AbstractTask {
     }
 
     @Override
+    public void interrupted() {
+        if (impl != null) {
+            impl.interrupted();
+        }
+    }
+
+    @Override
     protected void process(IItem evidence) throws Exception {
         impl.process(evidence);
     }

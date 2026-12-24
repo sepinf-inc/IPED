@@ -979,12 +979,12 @@ public class Manager {
         IOUtil.copyDirectory(new File(Configuration.getInstance().appRoot, iped.localization.Messages.BUNDLES_FOLDER),
                 new File(output, iped.localization.Messages.BUNDLES_FOLDER), true);
 
-        // Copy tools. For now, skip copying mplayer
+        // Copy tools
         File source = new File(Configuration.getInstance().appRoot, "tools");
         for (File file : source.listFiles()) {
             if (file.getName().equals("ffmpeg")) {
                 copyFFmpeg(file, new File(output, "tools/ffmpeg"));
-            } else if (!file.getName().equals("mplayer")) {
+            } else {
                 File dest = new File(output, "tools/" + file.getName());
                 if (file.isDirectory()) {
                     IOUtil.copyDirectory(file, dest);
