@@ -43,8 +43,8 @@
         <tools.unpack.phase>none</tools.unpack.phase>
         <tools.windows.skip>true</tools.windows.skip>
         <!-- FFmpeg shared libraries for Windows and Linux x86-64 (see the README.txt of the zip), called
-             in-process through FFM by iped-engine's video thumbs: unpacked by iped-app into the release
-             and by iped-engine for its tests -->
+             in-process through FFM by iped-engine's video thumbs and media player: unpacked by iped-app
+             into the release and by iped-engine for its tests -->
         <ffmpeg.zip.version>9.1-54-lgpl-shared</ffmpeg.zip.version>
 
         <!--dependencies-->

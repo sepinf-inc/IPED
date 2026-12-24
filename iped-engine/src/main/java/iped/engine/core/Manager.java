@@ -33,6 +33,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.apache.commons.lang3.SystemUtils;
 import org.apache.lucene.document.IntPoint;
 import org.apache.lucene.index.ConcurrentMergeScheduler;
 import org.apache.lucene.index.DirectoryReader;
@@ -952,6 +953,25 @@ public class Manager {
 
     }
 
+    /**
+     * Copies the FFmpeg libraries, used by the media player of the analysis
+     * interface. They are big: those for Linux are only copied when processing
+     * there.
+     */
+    private void copyFFmpeg(File source, File dest) throws IOException {
+        if (!analysisConfig.isEmbedMediaPlayer()) {
+            return;
+        }
+        for (File file : source.listFiles()) {
+            if (!file.isDirectory()) {
+                dest.mkdirs();
+                IOUtil.copyFile(file, new File(dest, file.getName()));
+            } else if (!file.getName().startsWith("linux") || SystemUtils.IS_OS_LINUX) {
+                IOUtil.copyDirectory(file, new File(dest, file.getName()));
+            }
+        }
+    }
+
     private void copyAppFiles() throws IOException {
         IOUtil.copyDirectory(new File(Configuration.getInstance().appRoot, "lib"), new File(output, "lib"), true);
         IOUtil.copyDirectory(new File(Configuration.getInstance().appRoot, "scripts"), new File(output, "scripts"), true);
@@ -959,11 +979,12 @@ public class Manager {
         IOUtil.copyDirectory(new File(Configuration.getInstance().appRoot, iped.localization.Messages.BUNDLES_FOLDER),
                 new File(output, iped.localization.Messages.BUNDLES_FOLDER), true);
 
-        // Copy tools. For now, skip copying mplayer, and the FFmpeg libraries, which
-        // only the processing uses, to make the video thumbs
+        // Copy tools. For now, skip copying mplayer
         File source = new File(Configuration.getInstance().appRoot, "tools");
         for (File file : source.listFiles()) {
-            if (!file.getName().equals("mplayer") && !file.getName().equals("ffmpeg")) {
+            if (file.getName().equals("ffmpeg")) {
+                copyFFmpeg(file, new File(output, "tools/ffmpeg"));
+            } else if (!file.getName().equals("mplayer")) {
                 File dest = new File(output, "tools/" + file.getName());
                 if (file.isDirectory()) {
                     IOUtil.copyDirectory(file, dest);

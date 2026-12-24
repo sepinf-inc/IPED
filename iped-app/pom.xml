@@ -206,7 +206,8 @@
                         </configuration>
                     </execution>
                     <execution>
-                        <!-- tools/ffmpeg/{windows-x86_64,linux-x86_64}: the FFmpeg libraries of the video thumbs -->
+                        <!-- tools/ffmpeg/{windows-x86_64,linux-x86_64}: the FFmpeg libraries of the video thumbs
+                             and of the media player -->
                         <id>unpack-ffmpeg</id>
                         <phase>package</phase>
                         <goals>

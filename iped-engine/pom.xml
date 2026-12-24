@@ -414,8 +414,8 @@
 
     <build>
         <plugins>
-            <!-- The FFmpeg libraries, called by the video thumbs, for the tests: iped-app puts them in the
-                 release -->
+            <!-- The FFmpeg libraries, called by the video thumbs and the media player, for the tests:
+                 iped-app puts them in the release -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-dependency-plugin</artifactId>
