@@ -31,6 +31,7 @@ import iped.data.IMultiBookmarks;
 import iped.engine.data.Bookmarks;
 import iped.engine.data.BookmarksImporter;
 import iped.engine.data.BookmarksImporter.ImportedBookmark;
+import iped.engine.data.BookmarksImporter.IncompatibleSourceCaseException;
 import iped.engine.data.BookmarksImporter.SourceCaseNotFoundException;
 import iped.engine.data.BookmarksImporter.UnsupportedStateFileException;
 import iped.utils.DateUtil;
@@ -233,6 +234,11 @@ public class BookmarksController implements IBookmarksController {
             LOGGER.error(e.getMessage());
             showImportError(Messages.getString("BookmarksController.ImportFromAnotherCase.NotValidCase",
                     e.getCaseFolder() != null ? e.getCaseFolder().getAbsolutePath() : stateFile.getAbsolutePath()));
+
+        } catch (IncompatibleSourceCaseException e) {
+            LOGGER.error(e.getMessage());
+            showImportError(Messages.getString("BookmarksController.ImportFromAnotherCase.IncompatibleCase",
+                    e.getCaseFolder().getAbsolutePath()));
 
         } catch (Exception e) {
             LOGGER.error("Error importing bookmarks from " + stateFile.getAbsolutePath(), e);

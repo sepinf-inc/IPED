@@ -238,6 +238,8 @@ public class BookmarksImporter {
      *             if the file is not a supported bookmarks file
      * @throws SourceCaseNotFoundException
      *             if a source case folder referenced by the file can't be found
+     * @throws IncompatibleSourceCaseException
+     *             if the item ids of the file are not the ones of the source case
      * @throws CancellationException
      *             if canceled
      */
@@ -283,6 +285,13 @@ public class BookmarksImporter {
             }
 
             SourceIndexInfo info = readSourceTrackIds(entry.getValue(), allBookmarked);
+            // The source case may have been processed again, with other ids. Files saved by
+            // the user must match exactly, as when they are loaded by the source case. The
+            // default state file may be older than items appended to the case
+            if (!allBookmarked.isEmpty()
+                    && (savedByUser ? state.getLastId() != info.lastId : state.getLastId() > info.lastId)) {
+                throw new IncompatibleSourceCaseException(entry.getValue());
+            }
             sourceInfos.add(info);
 
             for (Map.Entry<String, RoaringBitmap> bitmap : bitmaps.entrySet()) {
@@ -426,6 +435,7 @@ public class BookmarksImporter {
     private static class SourceIndexInfo {
         private final File caseFolder;
         private final File indexDir;
+        private int lastId = -1;
         private final RoaringBitmap existingIds = new RoaringBitmap();
         private final Map<Integer, List<String>> idToTrackIds = new HashMap<>();
         private final Map<Integer, String> idToHash = new HashMap<>();
@@ -521,7 +531,11 @@ public class BookmarksImporter {
                     continue;
                 }
                 Long id = DocValuesUtil.get(idValues, doc);
-                if (id == null || !ids.contains(id.intValue())) {
+                if (id == null) {
+                    continue;
+                }
+                info.lastId = Math.max(info.lastId, id.intValue());
+                if (!ids.contains(id.intValue())) {
                     continue;
                 }
                 info.existingIds.add(id.intValue());
@@ -634,6 +648,22 @@ public class BookmarksImporter {
 
         public UnsupportedStateFileException(File file, Throwable cause) {
             super("Unsupported bookmarks file: " + file.getAbsolutePath(), cause);
+        }
+    }
+
+    public static class IncompatibleSourceCaseException extends RuntimeException {
+
+        private static final long serialVersionUID = 1L;
+
+        private final File caseFolder;
+
+        public IncompatibleSourceCaseException(File caseFolder) {
+            super("Bookmarks file does not match the source case: " + caseFolder);
+            this.caseFolder = caseFolder;
+        }
+
+        public File getCaseFolder() {
+            return caseFolder;
         }
     }
 
