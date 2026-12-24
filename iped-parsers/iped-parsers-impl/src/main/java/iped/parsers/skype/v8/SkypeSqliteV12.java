@@ -37,7 +37,7 @@ public class SkypeSqliteV12 implements SkypeStorage {
     private String skypeName;
     private Hashtable<String, SkypeConversation> conversations = null;
 
-    SimpleDateFormat sdf = new SimpleDateFormat("YYYY-MM-DD");
+    SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd");
 
     SkypeAccount account;
     JSONParser jp;
@@ -331,7 +331,7 @@ public class SkypeSqliteV12 implements SkypeStorage {
         String firstName = (String) json.get("firstName");
         String fullName = firstName;
         String lastName = (String) json.get("lastName");
-        if (lastName != null && "".contentEquals(lastName)) {
+        if (lastName != null && !lastName.isEmpty()) {
             fullName = firstName + " " + lastName;
         }
         c.setFullName(fullName); // $NON-NLS-1$
