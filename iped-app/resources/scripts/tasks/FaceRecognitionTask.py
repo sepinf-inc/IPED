@@ -13,6 +13,7 @@ import traceback
 import platform
 import math
 import ast
+from collections import Counter
 
 # configuration properties
 enableProp = 'enableFaceRecognition'
@@ -71,9 +72,76 @@ video = 'video'
 processQueue = None
 cache = {}
 
-timeLock = threading.Lock()
 initLock = threading.Lock()
-responseTime = 0
+
+# Statistics of images and videos, shown in the log when the processing finishes
+SUCCESS = 'Processed successfully'
+LOAD_ERROR = 'Could not be loaded'
+PROCESS_ERROR = 'Processing error'
+TOO_SMALL = 'Too small'
+NO_THUMB = 'Without thumbnail'
+VIDEO_SUBITEMS = 'Frames processed as subitems'
+ALREADY_PROCESSED = 'Already processed'
+DUPLICATE = 'Duplicates (result reused)'
+FAILURES = (LOAD_ERROR, PROCESS_ERROR)
+IGNORED = (TOO_SMALL, NO_THUMB, VIDEO_SUBITEMS, ALREADY_PROCESSED)
+FACE_RANGES = ((0, 0, 'No faces'), (1, 1, '1 face'), (2, 2, '2 faces'), (3, 10, '3 to 10 faces'),
+               (11, math.inf, '11 or more faces'))
+
+statsLock = threading.Lock()
+itemStats = {'Images': Counter(), 'Videos': Counter()}
+timeStats = {'Images': Counter(), 'Videos': Counter()}
+faceStats = {'Images': Counter(), 'Videos': Counter()}
+
+
+def updateStats(kind, result, elapsed=0, faces=None):
+    with statsLock:
+        itemStats[kind][result] += 1
+        timeStats[kind][result] += elapsed
+        if faces is not None:
+            faceStats[kind][faces] += 1
+
+
+def logStats():
+    """Log the statistics of all processed items and clear them."""
+    with statsLock:
+        for kind in itemStats:
+            items, times, faces = itemStats[kind], timeStats[kind], faceStats[kind]
+            total = sum(items.values())
+            if total == 0:
+                continue
+
+            def log(level, label, value):
+                logger.info('[FaceRecognitionTask] ' + '  ' * level + label + ': ' + str(value))
+
+            def logGroup(label, results):
+                log(1, label, sum(items[result] for result in results))
+                for result in results:
+                    if items[result]:
+                        log(2, result, items[result])
+
+            def logAverage(label, results):
+                count = sum(items[result] for result in results)
+                if count:
+                    log(1, label, round(1000 * sum(times[result] for result in results) / count))
+
+            log(0, 'Total ' + kind.lower(), total)
+            log(1, SUCCESS, items[SUCCESS])
+            logGroup('Failed', FAILURES)
+            logGroup('Ignored', IGNORED)
+            log(1, DUPLICATE, items[DUPLICATE])
+            # These times do not include the wait for an available subprocess
+            logAverage('Average time when successful (ms)', (SUCCESS,))
+            logAverage('Average time when failed (ms)', FAILURES)
+            log(1, 'Total subprocess time (s)', round(sum(times.values()), 1))
+            if items[SUCCESS]:
+                log(1, 'Faces found', sum(count * found for count, found in faces.items()))
+                for first, last, label in FACE_RANGES:
+                    found = sum(found for count, found in faces.items() if first <= count <= last)
+                    log(2, kind + ' with ' + label.lower(), f'{found} ({100 * found / items[SUCCESS]:.1f}%)')
+            for counter in (items, times, faces):
+                counter.clear()
+
 
 def log_stderr(proc):
     for line in iter(proc.stderr.readline, ''):
@@ -270,7 +338,7 @@ class FaceRecognitionTask:
     def init(self, configuration):
         global activeInstances, maxProcesses, threadsPerProcess, bin, max_size, model_name, detection_model
         global det_size, min_det_score, min_size, min_face_size, model_dir, execution_provider
-        global processQueue, numCreatedProcs, responseTime, setupError
+        global processQueue, numCreatedProcs, setupError
         with initLock:
             if getattr(self, '_initialized', False):
                 return
@@ -331,7 +399,6 @@ class FaceRecognitionTask:
                 videoConfig = configuration.findObject(VideoThumbsConfig)
                 FaceRecognitionTask.videoSubitems = videoConfig.getVideoThumbsSubitems()
                 cache.clear()
-                responseTime = 0
                 processQueue = queue.Queue(maxProcesses)
                 processQueue.put(firstProcess)
                 numCreatedProcs = 1
@@ -341,7 +408,6 @@ class FaceRecognitionTask:
     # The last initialized instance owns shutdown, including a single GUI instance.
     def finish(self):
         global activeInstances, processQueue, numCreatedProcs, maxProcesses
-        global responseTime
         with initLock:
             if not getattr(self, '_initialized', False):
                 return
@@ -357,9 +423,7 @@ class FaceRecognitionTask:
                 stopExternalProcess(proc, graceful=True)
             with numCreatedProcsLock:
                 numCreatedProcs = 0
-            with timeLock:
-                logger.info('[FaceRecognitionTask] Accumulated subprocess response time(s): ' + str(responseTime))
-                responseTime = 0
+            logStats()
             processQueue = None
             maxProcesses = None
             cache.clear()
@@ -374,9 +438,17 @@ class FaceRecognitionTask:
     # This function is executed on all case items
     def process(self, item):
 
+        # Only images and videos are processed
+        mediaType = item.getMediaType()
+        mediaType = '' if mediaType is None else mediaType.toString()
+        isVideo = mediaType.startswith('video')
+        if not isVideo and not mediaType.startswith('image'):
+            return
+        kind = 'Videos' if isVideo else 'Images'
+
         hash = item.getHash()
-        # Only image type items are processed
         if hash is None or not item.getExtraAttribute('hasThumb'):
+            updateStats(kind, NO_THUMB)
             return
 
         from iped.properties import ExtraProperties
@@ -385,14 +457,21 @@ class FaceRecognitionTask:
         try:
             width = int(item.getMetadata().get(ExtraProperties.IMAGE_META_PREFIX + 'Width'))
             height = int(item.getMetadata().get(ExtraProperties.IMAGE_META_PREFIX + 'Height'))
-            if width < min_size or height < min_size:
-                return
+            tooSmall = width < min_size or height < min_size
         except:
-            pass
+            tooSmall = False
+        if tooSmall:
+            updateStats(kind, TOO_SMALL)
+            return
 
         # don't process it again (in the report generation for example)
         face_count = item.getExtraAttribute(ExtraProperties.FACE_COUNT)
         if face_count is not None:
+            updateStats(kind, ALREADY_PROCESSED)
+            return
+
+        if isVideo and FaceRecognitionTask.videoSubitems:
+            updateStats(kind, VIDEO_SUBITEMS)
             return
 
         # reuse cached results
@@ -400,6 +479,7 @@ class FaceRecognitionTask:
         face_encodings = cache.get(hash + '_encodings')
         face_count = cache.get(hash + '_count')
         if face_count is not None:
+            updateStats(kind, DUPLICATE)
             if face_count >= 0:
                 item.setExtraAttribute(ExtraProperties.FACE_COUNT, face_count)
                 item.setExtraAttribute(ExtraProperties.FACE_MODEL, model_name)
@@ -416,54 +496,48 @@ class FaceRecognitionTask:
             # If item has no tiff:Orientation attribute
             tiff_orient = 1
 
-        # Load absolute path
-        img_path = None
-        mediaType = item.getMediaType().toString()
-        if item.getViewFile() is not None and os.path.exists(item.getViewFile().getAbsolutePath()):
-            img_path = item.getViewFile().getAbsolutePath()
-        elif item.hasPreview():
-            from iped.engine.preview import PreviewRepositoryManager
-            img_path = PreviewRepositoryManager.get(moduleDir).readPreview(item, True).getFile().getAbsolutePath()
-
-        isVideo = False
-        if mediaType.startswith('image'):
+        proc = None
+        t1 = None
+        try:
+            # Load absolute path
+            img_path = None
+            if item.getViewFile() is not None and os.path.exists(item.getViewFile().getAbsolutePath()):
+                img_path = item.getViewFile().getAbsolutePath()
+            elif item.hasPreview():
+                from iped.engine.preview import PreviewRepositoryManager
+                img_path = PreviewRepositoryManager.get(moduleDir).readPreview(item, True).getFile().getAbsolutePath()
             if img_path is not None:
                 tiff_orient = 1
+            elif isVideo:
+                updateStats(kind, NO_THUMB)
+                return
             else:
                 img_path = item.getTempFile().getAbsolutePath()
-        elif mediaType.startswith('video') and not FaceRecognitionTask.videoSubitems:
-            if img_path is None:
-                return
-            isVideo = True
-        else:
-            return
 
-        proc = None
-        try:
             proc = acquireExternalProcess()
             if not pingExternalProcess(proc):
                 discardExternalProcess(proc)
                 proc = None
                 proc = acquireExternalProcess()
 
+            t1 = time.monotonic()
             print(img_path, file=proc.stdin, flush=True)
             print(video if isVideo else str(tiff_orient), file=proc.stdin, flush=True)
-            t1 = time.time()
             response = readResponse(proc)
             if response is None:
+                updateStats(kind, LOAD_ERROR, time.monotonic() - t1)
                 logger.info('[FaceRecognitionTask] Error loading image ' + str(item.getPath()))
                 self.cacheResults(hash, [], [], -1)
                 return
             face_locations, face_encodings = response
             face_encodings = list(map(javaConverter.toKnnVector, face_encodings))
             face_count = len(face_locations)
-            with timeLock:
-                global responseTime
-                responseTime += time.time() - t1
+            elapsed = time.monotonic() - t1
         except Exception as exc:
             if proc is not None:
                 discardExternalProcess(proc)
                 proc = None
+            updateStats(kind, PROCESS_ERROR, 0 if t1 is None else time.monotonic() - t1)
             logger.error('[FaceRecognitionTask] Face recognition failed for ' +
                          str(item.getPath()) + ': ' + str(exc))
             return
@@ -477,3 +551,4 @@ class FaceRecognitionTask:
         item.setExtraAttribute(ExtraProperties.FACE_COUNT, face_count)
         item.setExtraAttribute(ExtraProperties.FACE_MODEL, model_name)
         self.cacheResults(hash, face_locations, face_encodings, face_count)
+        updateStats(kind, SUCCESS, elapsed, face_count)

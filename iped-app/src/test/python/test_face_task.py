@@ -225,6 +225,51 @@ def test_image_load_error_keeps_worker_and_caches_failure(task_module, monkeypat
     task.finish()
 
 
+def test_statistics_are_logged_once_and_cleared(task_module, monkeypatch):
+    module = task_module
+    task = module.FaceRecognitionTask()
+    init_without_workers(module, task, configuration({'numFaceRecognitionProcesses': '1'}))
+    counts = (0, 0, 1, 2, 3, 10, 11, 40)
+    responses = ''.join('ping\n%d\n' % n + '(0, 10, 10, 0)\n' * n + embedding() * n for n in counts)
+    healthy, broken = Worker(responses + 'ping\nimage_error\n'), Worker('ping\n-1\n')
+    monkeypatch.setattr(module, 'createExternalProcess', Mock(return_value=healthy))
+    for i in range(len(counts) + 1):
+        task.process(Item('image%d' % i))
+    task.process(Item('image0'))
+    module.processQueue.get_nowait()
+    module.processQueue.put(broken)
+    task.process(Item('broken'))
+
+    small, no_thumb, no_hash, done = Item('small'), Item('no-thumb'), Item(None), Item('done')
+    small.getMetadata = lambda: {'image:Width': '10', 'image:Height': '100'}
+    no_thumb.attributes['hasThumb'] = False
+    done.attributes['face_count'] = 1
+    text, unknown, video = Item('text'), Item('unknown'), Item('video')
+    text.getMediaType = lambda: types.SimpleNamespace(toString=lambda: 'text/plain')
+    unknown.getMediaType = lambda: None
+    video.getMediaType = lambda: types.SimpleNamespace(toString=lambda: 'video/mp4')
+    for item in (small, no_thumb, no_hash, done, text, unknown, video):
+        task.process(item)
+    module.logger.info.reset_mock()
+    task.finish()
+
+    lines = [call.args[0].replace('[FaceRecognitionTask] ', '').strip() for call in module.logger.info.call_args_list]
+    assert [line for line in lines if ' time ' not in line] == [
+        'Total images: 15', 'Processed successfully: 8', 'Failed: 2', 'Could not be loaded: 1', 'Processing error: 1',
+        'Ignored: 4', 'Too small: 1', 'Without thumbnail: 2', 'Already processed: 1', 'Duplicates (result reused): 1',
+        'Faces found: 67', 'Images with no faces: 2 (25.0%)', 'Images with 1 face: 1 (12.5%)',
+        'Images with 2 faces: 1 (12.5%)', 'Images with 3 to 10 faces: 2 (25.0%)',
+        'Images with 11 or more faces: 2 (25.0%)',
+        'Total videos: 1', 'Processed successfully: 0', 'Failed: 0', 'Ignored: 1', 'Without thumbnail: 1',
+        'Duplicates (result reused): 0']
+    assert len([line for line in lines if line.startswith('Average time when')]) == 2
+
+    module.logger.info.reset_mock()
+    task.init(configuration())
+    task.finish()
+    module.logger.info.assert_not_called()
+
+
 def test_failed_setup_is_checked_only_once(task_module):
     module = task_module
     module.checkDependencies.side_effect = RuntimeError('missing onnxruntime')
