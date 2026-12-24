@@ -80,11 +80,14 @@ public class TextHighlighter {
             protected WeightedSpanTermExtractor newTermExtractor(String defaultField) {
                 return new WeightedSpanTermExtractor(defaultField) {
                     @Override
-                    protected void extractUnknownQuery(Query query, Map<String, WeightedSpanTerm> terms)
+                    protected void extract(Query query, float boost, Map<String, WeightedSpanTerm> terms)
                             throws IOException {
+                        // must be done before the query is rewritten: wildcards, regular
+                        // expressions and ranges lose their terms by that
                         if (query instanceof SegmentRestrictedQuery) {
-                            extract(((SegmentRestrictedQuery) query).getQuery(), 1, terms);
+                            query = ((SegmentRestrictedQuery) query).getQuery();
                         }
+                        super.extract(query, boost, terms);
                     }
                 };
             }
