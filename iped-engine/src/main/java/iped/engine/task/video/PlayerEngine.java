@@ -126,6 +126,9 @@ final class PlayerEngine implements Closeable {
         double foundTime;
         // If what is wanted is the frame found, not to play from the time
         boolean toFrame;
+        // When it can be done, as System.nanoTime(), or 0: to repeat a file that
+        // ends at once
+        long notBefore;
 
         Seek(int id, int serial, double time, boolean exact) {
             this.id = id;
@@ -151,6 +154,12 @@ final class PlayerEngine implements Closeable {
     private static final long MAX_BYTES = 48L << 20;
 
     /**
+     * Most memory that they take, which is much more than their bytes if they are
+     * tiny.
+     */
+    private static final long MAX_MEMORY = 4 * MAX_BYTES;
+
+    /**
      * Most seconds read ahead, for files with a stream of few packets, which never
      * has enough.
      */
@@ -172,6 +181,24 @@ final class PlayerEngine implements Closeable {
     private static final long MAX_SCAN_NANOS = 2000000000L;
 
     private static final int MAX_SEEK_ATTEMPTS = 8;
+
+    /**
+     * Least time between the starts of a file that is repeated, in nanoseconds: a
+     * damaged one may have nothing to play but a frame.
+     */
+    private static final long MIN_LOOP_NANOS = 100000000;
+
+    /**
+     * Seconds played after the duration that the file tells from which it is taken
+     * as wrong. Less is usual: the audio and the video seldom end together.
+     */
+    private static final double MAX_AFTER_END = 0.5;
+
+    /**
+     * Seconds before the start of the file from which a time can't be right: it is
+     * damaged, or that of the start is.
+     */
+    private static final double MAX_BEFORE_START = 30;
 
     /**
      * Most keyframes whose positions are kept, of a file without timestamps.
@@ -219,6 +246,8 @@ final class PlayerEngine implements Closeable {
     private boolean buffering;
     private boolean ended;
     private boolean loop;
+    // When it can be repeated again
+    private long nextLoop = System.nanoTime();
     // If the frame shown is not where the audio is, after stepping
     private boolean outOfSync;
     private double speed = 1;
@@ -230,6 +259,9 @@ final class PlayerEngine implements Closeable {
     // Where to play from after the last seek, NaN if not known yet
     private double start = Double.NaN;
     private boolean endOfFile;
+    // If so much was read after the last seek that the streams that have nothing
+    // to play yet are not waited for
+    private boolean readEnough;
     private double readTime = Double.NaN;
     private int wantedAudio = -1;
     private double duration = Double.NaN;
@@ -241,6 +273,10 @@ final class PlayerEngine implements Closeable {
     // If the video is decoded showing the frames with errors, or without the
     // keyframes before them, as a last try when nothing else could be shown
     private boolean showDamaged;
+    // If the video must be decoded without frame threads, as its pictures did not come,
+    // and if its decoder is already open like that
+    private boolean withoutFrameThreads;
+    private boolean openWithoutFrameThreads;
 
     // Of the thread that reads, the first ones only set when opening
     private AVFormatContext input;
@@ -269,7 +305,7 @@ final class PlayerEngine implements Closeable {
         this.name = name;
         this.output = output;
         playing = play;
-        seek = new Seek(seekId, 1, Math.max(0, time), true);
+        seek = new Seek(seekId, 1, time > 0 ? time : 0, true);
         thread = new Thread(this::run, "PlayerReader");
         thread.setDaemon(true);
     }
@@ -356,7 +392,7 @@ final class PlayerEngine implements Closeable {
     void seek(int id, double time, boolean exact) {
         synchronized (lock) {
             double end = Double.isNaN(duration) ? Double.MAX_VALUE : duration;
-            startSeek(id, Math.max(0, Math.min(end, time)), exact);
+            startSeek(id, time > 0 ? Math.max(0, Math.min(end, time)) : 0, exact);
         }
     }
 
@@ -440,7 +476,12 @@ final class PlayerEngine implements Closeable {
             State state = ended ? State.ENDED : playing ? State.PLAYING : State.PAUSED;
             double time = clock.get();
             if (time > duration) {
-                if (running && durationEstimated) {
+                double after = time - duration;
+                // Not if it jumped there, e.g. because of a damaged timestamp, nor if only the
+                // clock goes on, e.g. while the last frames of a heavy video are decoded
+                if (running && (durationEstimated || (after > MAX_AFTER_END
+                        && after < MAX_AFTER_END + 2 * Math.max(1, speed) && isPlayingAfter(duration)))) {
+                    durationEstimated = true;
                     setDuration(time);
                 } else {
                     time = duration;
@@ -448,6 +489,15 @@ final class PlayerEngine implements Closeable {
             }
             return new Status(info, failure, state, time, playing && !running && !ended, doneSeekId);
         }
+    }
+
+    /**
+     * Called with the lock held.
+     *
+     * @return if what is heard or shown is of after a time, in seconds.
+     */
+    private boolean isPlayingAfter(double time) {
+        return isHeard() || (video != null && video.getShownTime() > time);
     }
 
     /**
@@ -504,7 +554,7 @@ final class PlayerEngine implements Closeable {
      */
     void startBuffering() {
         if (!buffering && !endOfFile && !isFull()
-                && !(readTime - clock.get() > MAX_WAITED_AHEAD * Math.max(1, speed))) {
+                && !(getAhead() > MAX_WAITED_AHEAD * Math.max(1, speed))) {
             buffering = true;
             updateRunning();
             lock.notifyAll();
@@ -559,25 +609,42 @@ final class PlayerEngine implements Closeable {
      */
     void update() {
         if (opened && !closing && failure == null && pendingSeek == null) {
+            if (video != null && video.isFailed() && Double.isNaN(start)) {
+                // The frame that would tell it will never come: only the audio goes on
+                start = seek.time;
+            }
             if (video != null && video.isEmpty() && !showDamaged) {
                 videoUndecodable();
             } else if ((video == null || video.isEmpty()) && (audio == null || audio.isEmpty())) {
                 fail(audio == null || audio.getFailure() == null ? "Nothing could be decoded" : audio.getFailure());
             } else if (!ended && (video == null || video.isFinished()) && (audio == null || audio.isFinished())) {
                 if (loop && playing) {
-                    startSeek(seek.id, 0, true);
+                    Seek again = new Seek(seek.id, seek.serial + 1, 0, true);
+                    long now = System.nanoTime();
+                    if (nextLoop - now > 0) {
+                        again.notBefore = nextLoop;
+                    }
+                    nextLoop = Math.max(0, nextLoop - now) + now + MIN_LOOP_NANOS;
+                    startSeek(again);
                 } else {
                     ended = true;
                     playing = false;
                     double time = clock.get();
                     if (durationEstimated || (time < duration - 1 && time > seek.time + 0.5)) {
-                        // It ended before, e.g. it is truncated
-                        setDuration(time);
+                        // It ended before, e.g. it is truncated. Never before where it was
+                        // played from, if its times go back
+                        setDuration(Math.max(time, seek.time));
                     }
                 }
             }
-            if (video == null && isReady()) {
+            if ((video == null || video.isFailed()) && isReady()) {
                 doneSeekId = seek.id;
+            }
+            if (audio != null && audio.getFailure() != null && info.audioTrack() >= 0) {
+                // The video goes on without sound, e.g. there is no audio device: that must
+                // be known, or the file seems to have none
+                info = new Info(info.duration(), info.width(), info.height(), info.frameRate(), info.format(),
+                        info.videoCodec(), info.audioTracks(), -1);
             }
         }
         updateRunning();
@@ -603,7 +670,11 @@ final class PlayerEngine implements Closeable {
      *         was read that they are not waited for.
      */
     private boolean isReady() {
-        return ((video == null || video.isReady()) && (audio == null || audio.isReady())) || getBytes() >= MAX_BYTES;
+        return readEnough || ((video == null || video.isReady()) && (audio == null || audio.isReady()));
+    }
+
+    private long getMemory() {
+        return (video == null ? 0 : video.packets.getMemory()) + (audio == null ? 0 : audio.packets.getMemory());
     }
 
     private long getBytes() {
@@ -646,6 +717,7 @@ final class PlayerEngine implements Closeable {
         start = newSeek.exact || video == null ? newSeek.time : Double.NaN;
         ended = false;
         buffering = false;
+        readEnough = false;
         outOfSync = false;
         updateRunning();
         if (video != null) {
@@ -662,10 +734,12 @@ final class PlayerEngine implements Closeable {
     // Used by the audio and the video, without the lock
 
     /**
-     * @return the time in seconds, from the start, of a timestamp in seconds.
+     * @return the time in seconds, from the start, of a timestamp in seconds, or NaN
+     *         if it can't be right, as if there was none.
      */
     double getTime(double timestamp) {
-        return timestamp - origin;
+        double time = timestamp - origin;
+        return time < -MAX_BEFORE_START ? Double.NaN : time;
     }
 
     boolean isStaleNow(int serial) {
@@ -729,6 +803,32 @@ final class PlayerEngine implements Closeable {
     }
 
     /**
+     * Opens the file again to read it from its start, because after seeking to it
+     * nothing could be decoded, although something was before: in a damaged file
+     * that seek may not find what is read when it is opened.
+     *
+     * @return false if it was already done.
+     */
+    boolean reopenAtStart(int serial) {
+        synchronized (lock) {
+            if (isStale(serial)) {
+                return true;
+            }
+            if (seek.attempt > 0 || seek.readTime > 0 || video == null || !video.isAnyShown()) {
+                return false;
+            }
+            Seek again = new Seek(seek.id, seek.serial + 1, seek.time, seek.exact);
+            // Not just a seek, see seekInput
+            again.attempt = 1;
+            again.readTime = 0;
+            again.foundTime = 0;
+            again.toFrame = seek.toFrame;
+            startSeek(again);
+            return true;
+        }
+    }
+
+    /**
      * Waits until it is known from which time to play after a seek.
      *
      * @return the time, or NaN if it is not wanted anymore.
@@ -738,7 +838,8 @@ final class PlayerEngine implements Closeable {
             while (!isStale(serial) && Double.isNaN(start)) {
                 lock.wait();
             }
-            return isStale(serial) ? Double.NaN : start;
+            // If it was not waited for, from where it already is
+            return isStale(serial) ? Double.NaN : readEnough && running ? Math.max(start, clock.get()) : start;
         }
     }
 
@@ -896,7 +997,7 @@ final class PlayerEngine implements Closeable {
      *            if the frames with errors, and those without the keyframes before
      *            them, are wanted.
      */
-    private static AVCodecContext openDecoder(AVStream stream, int threads, boolean damaged) throws IOException {
+    private AVCodecContext openDecoder(AVStream stream, int threads, boolean damaged) throws IOException {
         AVCodecParameters parameters = stream.codecpar();
         AVCodec codec = avcodec_find_decoder(parameters.codec_id());
         AVCodecContext decoder = codec == null ? null : avcodec_alloc_context3(codec);
@@ -911,6 +1012,11 @@ final class PlayerEngine implements Closeable {
             // The frames are cropped later, not limited by the alignment of the data
             decoder.apply_cropping(0);
             av_dict_set(options, "threads", String.valueOf(threads), 0);
+            if (threads > 1 && (withoutFrameThreads || hasFewFrames(stream))) {
+                // Frame threads give a frame only after reading as many others as threads:
+                // late if they are far apart, and at the end of the file if there are less
+                av_dict_set(options, "thread_type", "slice", 0);
+            }
             if (damaged) {
                 av_dict_set(options, "flags", "+output_corrupt", 0);
                 av_dict_set(options, "flags2", "+showall", 0);
@@ -924,6 +1030,17 @@ final class PlayerEngine implements Closeable {
                 avcodec_free_context(decoder);
             }
         }
+    }
+
+    /**
+     * @return if a video has less than 2 frames per second or, if that is known, so few
+     *         that the threads of the decoder would hold them all, e.g. a picture with a
+     *         song.
+     */
+    private static boolean hasFewFrames(AVStream stream) {
+        AVRational rate = stream.avg_frame_rate();
+        return (rate.num() > 0 && rate.den() > 0 && rate.num() < 2L * rate.den())
+                || (stream.nb_frames() > 0 && stream.nb_frames() <= 2 * DECODER_THREADS);
     }
 
     private double getFrameRate(AVStream stream) {
@@ -943,7 +1060,7 @@ final class PlayerEngine implements Closeable {
             width = parameters.width();
             height = parameters.height();
             if (ratio.num() > 0 && ratio.den() > 0) {
-                width = (int) Math.max(1, Math.round(width * (double) ratio.num() / ratio.den()));
+                width = Math.clamp(Math.round(width * (double) ratio.num() / ratio.den()), 1, Integer.MAX_VALUE);
             }
             if (FFmpegVideo.getRotation(parameters) % 180 == 90) {
                 int w = width;
@@ -1006,7 +1123,9 @@ final class PlayerEngine implements Closeable {
                 long timestamp = packet.pts() != AV_NOPTS_VALUE ? packet.pts() : packet.dts();
                 if (timestamp != AV_NOPTS_VALUE) {
                     double time = getTime((timestamp + Math.max(0, packet.duration())) * timeBase);
-                    last = Double.isNaN(last) ? time : Math.max(last, time);
+                    if (!Double.isNaN(time)) {
+                        last = Double.isNaN(last) ? time : Math.max(last, time);
+                    }
                 }
                 if ((packet.flags() & AV_PKT_FLAG_KEY) != 0 && frameRate > 0 && packet.pos() >= 0 && keys < MAX_KEYS) {
                     if (keys == times.length) {
@@ -1096,8 +1215,15 @@ final class PlayerEngine implements Closeable {
                     return;
                 }
                 asked = pendingSeek;
+                long wait = asked == null || asked.notBefore == 0 ? 0 : asked.notBefore - System.nanoTime();
+                if (wait > 0) {
+                    // Ends if something else is asked
+                    lock.wait(wait / 1000000 + 1);
+                    continue;
+                }
                 changeAudio = asked != null && wantedAudio >= 0 && (audio == null || wantedAudio != audio.index);
-                changeVideo = asked != null && video != null && showDamaged && !video.showsDamaged();
+                changeVideo = asked != null && video != null && ((showDamaged && !video.showsDamaged())
+                        || (withoutFrameThreads && !openWithoutFrameThreads));
             }
             if (changeVideo) {
                 changeVideo();
@@ -1129,10 +1255,24 @@ final class PlayerEngine implements Closeable {
     /**
      * Called with the lock held.
      *
+     * @return if the next frame of the video is too far to wait for it: after as much as
+     *         it may read, and beyond the time seeked to, there was nothing else of it.
+     */
+    boolean isNextFrameFar() {
+        return readEnough && isFull() && readTime >= seek.time;
+    }
+
+    private boolean isFullOfBytes() {
+        return getBytes() >= MAX_BYTES || getMemory() >= MAX_MEMORY;
+    }
+
+    /**
+     * Called with the lock held.
+     *
      * @return if enough was read.
      */
     private boolean isFull() {
-        if (getBytes() >= MAX_BYTES) {
+        if (isFullOfBytes()) {
             return true;
         }
         boolean enough = true;
@@ -1145,7 +1285,19 @@ final class PlayerEngine implements Closeable {
             enough &= audio.packets.isEnough(speed);
             any |= !audio.packets.isEmpty();
         }
-        return enough || (any && isReady() && readTime - clock.get() > MAX_AHEAD * Math.max(1, speed));
+        return enough || (any && isReady() && getAhead() > MAX_AHEAD * Math.max(1, speed));
+    }
+
+    /**
+     * Called with the lock held.
+     *
+     * @return how many seconds are read and not decoded yet: by how long the packets
+     *         last, if it is known, as a damaged timestamp would stop the reading.
+     */
+    private double getAhead() {
+        double seconds = Math.max(video == null ? 0 : video.packets.getSeconds(),
+                audio == null ? 0 : audio.packets.getSeconds());
+        return seconds > 0 ? seconds : readTime - clock.get();
     }
 
     private void readPacket() {
@@ -1189,8 +1341,9 @@ final class PlayerEngine implements Closeable {
             throw new IllegalStateException("Out of memory");
         }
         av_packet_move_ref(copy, packet);
+        // Durations may be wrong too
         PlayerPackets.Entry entry = new PlayerPackets.Entry(copy, readSerial, time,
-                Math.max(0, copy.duration()) * timeBase);
+                Math.min(MAX_AHEAD, Math.max(0, copy.duration()) * timeBase));
         synchronized (lock) {
             if (pendingSeek != null || closing || (ofVideo ? video.isFailed() : audio.isBroken())) {
                 entry.free();
@@ -1200,7 +1353,21 @@ final class PlayerEngine implements Closeable {
             if (!Double.isNaN(time)) {
                 readTime = Double.isNaN(readTime) ? time : Math.max(readTime, time);
             }
-            if (buffering && isFull()) {
+            if (!readEnough && isFullOfBytes()) {
+                if (!withoutFrameThreads && video != null && video.isWaiting()
+                        && !hasFewFrames(input.streams(video.index))) {
+                    // The frame threads of the decoder keep the last pictures given to it until
+                    // others come, and there are none near: again without them
+                    withoutFrameThreads = true;
+                    Seek again = new Seek(seek.id, seek.serial + 1, seek.time, seek.exact);
+                    again.toFrame = seek.toFrame;
+                    startSeek(again);
+                } else {
+                    readEnough = true;
+                    buffering = false;
+                    update();
+                }
+            } else if (buffering && isFull()) {
                 buffering = false;
                 update();
             }
@@ -1251,13 +1418,17 @@ final class PlayerEngine implements Closeable {
     }
 
     /**
-     * Opens the decoder of the video again, to show its damaged frames.
+     * Opens the decoder of the video again, to show its damaged frames or without
+     * frame threads.
      */
     private void changeVideo() throws InterruptedException, IOException {
         PlayerVideo old;
+        boolean damaged;
         synchronized (lock) {
             old = video;
             video = null;
+            damaged = showDamaged;
+            openWithoutFrameThreads = withoutFrameThreads;
         }
         if (closeAll(old, null)) {
             // Closing
@@ -1266,8 +1437,8 @@ final class PlayerEngine implements Closeable {
         AVStream stream = input.streams(old.index);
         PlayerVideo other = null;
         try {
-            other = new PlayerVideo(this, stream, old.index, openDecoder(stream, DECODER_THREADS, true),
-                    getFrameRate(stream), FILTER_THREADS, true);
+            other = new PlayerVideo(this, stream, old.index, openDecoder(stream, DECODER_THREADS, damaged),
+                    getFrameRate(stream), FILTER_THREADS, damaged);
         } catch (IOException e) {
             FFmpegLibs.log("Video of " + name + " not decoded", e);
         }

@@ -54,9 +54,12 @@ final class FFmpegHelper {
     private static final int MAX_READ = 1 << 20;
 
     /**
-     * Failures to start a helper in a row after which no other one is started.
+     * Failures to start a helper in a row, and time since the first of them, after
+     * which no other one is started: several workers may fail at once because of
+     * something that does not last, e.g. the computer is short of memory.
      */
     private static final int MAX_START_FAILURES = 3;
+    private static final long MAX_START_FAILURES_NANOS = 60000000000L;
 
     private static final int CPUS = Runtime.getRuntime().availableProcessors();
 
@@ -66,6 +69,7 @@ final class FFmpegHelper {
     private static final AtomicInteger busy = new AtomicInteger();
     private static final AtomicInteger ids = new AtomicInteger();
     private static int startFailures;
+    private static long firstStartFailure;
     private static boolean disabled;
     // Helpers being started, which count in the maximum
     private static int starting;
@@ -128,6 +132,18 @@ final class FFmpegHelper {
 
         HelperCrashException(String message, Throwable cause) {
             super(message, cause);
+        }
+    }
+
+    /**
+     * Thrown when what a helper answers is not of the protocol: it crashed, as the
+     * JVM then writes a message to the standard output, whatever its options are.
+     */
+    private static class UnexpectedAnswerException extends IOException {
+        private static final long serialVersionUID = 1L;
+
+        UnexpectedAnswerException(String message) {
+            super(message);
         }
     }
 
@@ -213,7 +229,12 @@ final class FFmpegHelper {
         } catch (IOException e) {
             logger.warn(e.getMessage());
             synchronized (lock) {
-                if (++startFailures >= MAX_START_FAILURES && !disabled) {
+                long now = System.nanoTime();
+                if (startFailures++ == 0) {
+                    firstStartFailure = now;
+                }
+                if (startFailures >= MAX_START_FAILURES && now - firstStartFailure > MAX_START_FAILURES_NANOS
+                        && !disabled) {
                     disabled = true;
                     logger.error("FFmpeg helper process failed to start {} times in a row, video thumbs disabled.",
                             startFailures);
@@ -359,7 +380,7 @@ final class FFmpegHelper {
             if (isKilled()) {
                 throw new HelperTimeoutException("FFmpeg helper " + id + " killed after " + timeout + " ms");
             }
-            if (!process.isAlive() || e instanceof EOFException) {
+            if (e instanceof EOFException || e instanceof UnexpectedAnswerException || hasEnded()) {
                 throw new HelperCrashException("FFmpeg helper " + id + " ended unexpectedly" + getExitCode(), e);
             }
             throw e;
@@ -409,6 +430,19 @@ final class FFmpegHelper {
             crashed.incrementAndGet();
         }
         return e;
+    }
+
+    /**
+     * @return if the process ended, or does so in a moment: writing to it fails
+     *         just before it is told as ended.
+     */
+    private boolean hasEnded() {
+        try {
+            return process.waitFor(1, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return !process.isAlive();
+        }
     }
 
     private String getExitCode() {
@@ -490,7 +524,7 @@ final class FFmpegHelper {
             return null;
         }
         if (status != FFmpegServer.OPENED) {
-            throw new IOException("Unexpected answer " + status);
+            throw new UnexpectedAnswerException("Unexpected answer " + status);
         }
         return FFmpegVideo.Info.read(in);
     }
@@ -536,7 +570,7 @@ final class FFmpegHelper {
                 out.writeByte(FFmpegServer.CMD_CLOSE);
                 out.flush();
                 if (readAnswer() != FFmpegServer.CLOSED) {
-                    throw new IOException("Unexpected answer");
+                    throw new UnexpectedAnswerException("Unexpected answer");
                 }
                 return null;
             });
@@ -588,15 +622,19 @@ final class FFmpegHelper {
                     return FFmpegVideo.ExtractResult.read(in);
                 }
                 if (item != FFmpegServer.FRAME) {
-                    throw new IOException("Unexpected answer " + item);
+                    throw new UnexpectedAnswerException("Unexpected answer " + item);
                 }
                 int w = in.readInt();
                 int h = in.readInt();
                 if (w != width || h != height) {
-                    throw new IOException("Frame of " + w + "x" + h + " instead of " + width + "x" + height);
+                    throw new UnexpectedAnswerException(
+                            "Frame of " + w + "x" + h + " instead of " + width + "x" + height);
                 }
                 BufferedImage image = new BufferedImage(w, h, BufferedImage.TYPE_3BYTE_BGR);
                 in.readFully(((DataBufferByte) image.getRaster().getDataBuffer()).getData());
+                if (in.readInt() != FFmpegServer.FRAME_END) {
+                    throw new UnexpectedAnswerException("Frame without its end");
+                }
                 consumer.frame(image);
             }
         });

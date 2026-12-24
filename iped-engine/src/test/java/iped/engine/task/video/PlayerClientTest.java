@@ -11,6 +11,8 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.channels.SeekableByteChannel;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 
@@ -45,6 +47,7 @@ public class PlayerClientTest {
     // What the player told, guarded by this
     private Info info;
     private State state;
+    private final List<Told> told = new ArrayList<>();
     private double time = Double.NaN;
     private String failure;
     private BufferedImage image;
@@ -98,6 +101,7 @@ public class PlayerClientTest {
                 synchronized (PlayerClientTest.this) {
                     state = newState;
                     time = newTime;
+                    told.add(new Told(newState, newTime));
                 }
             }
 
@@ -114,6 +118,19 @@ public class PlayerClientTest {
     public void closeClient() throws InterruptedException {
         client.close();
         await("streams closed", () -> openStreams.get() == 0);
+    }
+
+    /**
+     * A status that was told.
+     */
+    private record Told(State state, double time) {
+        boolean isOf(State expected, double from) {
+            return state == expected && time > from - 0.001 && time < from + 0.5;
+        }
+    }
+
+    private synchronized int getToldCount() {
+        return told.size();
     }
 
     /**
@@ -271,18 +288,23 @@ public class PlayerClientTest {
         await("playing", () -> state == State.PLAYING && time > 0.1);
         for (int i = 0; i < 60; i++) {
             double to = i % 2 == 0 ? 3 : 0.5;
+            State expected = i % 4 < 2 ? State.PAUSED : State.PLAYING;
+            int before = getToldCount();
             client.seek(to, true);
-            if (i % 4 < 2) {
+            if (expected == State.PAUSED) {
                 client.pause();
             } else {
                 client.play();
             }
-            State expected = i % 4 < 2 ? State.PAUSED : State.PLAYING;
-            reset();
-            await("a status", () -> state != null);
+            int after = getToldCount();
+            // It may have been told before the count above, e.g. in a computer with few
+            // processors, and while paused nothing else is told
+            await("a status", () -> told.subList(before, told.size()).stream().anyMatch(t -> t.isOf(expected, to)));
             synchronized (this) {
-                assertEquals(expected, state);
-                assertTrue("time " + time + " after seeking to " + to, time > to - 0.001 && time < to + 0.5);
+                if (told.size() > after) {
+                    Told first = told.get(after);
+                    assertTrue(first + " after asking for " + expected + " at " + to, first.isOf(expected, to));
+                }
             }
             Thread.sleep(i % 7 * 10);
         }

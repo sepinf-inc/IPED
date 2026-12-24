@@ -52,6 +52,13 @@ final class PlayerAudio {
      */
     private static final double MAX_SILENCE = 30;
 
+    /**
+     * How far back, in seconds, the timestamps go when a part is repeated, which is
+     * not heard again. If more, what follows is something else, e.g. another
+     * recording in the same file.
+     */
+    private static final double MAX_REPEATED = 2;
+
     private final PlayerEngine engine;
     private final Object lock;
     final int index;
@@ -88,6 +95,8 @@ final class PlayerAudio {
     // the filters, and of the first sample that they will give
     private double decodedTime = Double.NaN;
     private double inputTime = Double.NaN;
+    // If what was decoded after a seek reached the time asked, by its timestamps
+    private boolean reached;
     private double outputTime = Double.NaN;
     private byte[] samples = new byte[CHUNK];
 
@@ -253,13 +262,14 @@ final class PlayerAudio {
                     generation = output.getGeneration();
                     decodedTime = Double.NaN;
                     inputTime = Double.NaN;
+                    reached = false;
                 }
                 // Errors are like corrupt packets: skipped
                 avcodec_send_packet(decoder, entry.packet());
                 boolean wanted = true;
                 while (wanted && avcodec_receive_frame(decoder, frame) >= 0) {
                     try {
-                        wanted = play(frame);
+                        wanted = play(frame, entry.time());
                     } finally {
                         av_frame_unref(frame);
                     }
@@ -319,9 +329,11 @@ final class PlayerAudio {
     /**
      * Writes a frame to the device.
      *
+     * @param packetTime
+     *            that of the last packet given to the decoder, in seconds.
      * @return false if it is not wanted anymore, after a seek.
      */
-    private boolean play(AVFrame frame) throws IOException, InterruptedException {
+    private boolean play(AVFrame frame, double packetTime) throws IOException, InterruptedException {
         int count = frame.nb_samples();
         int frameRate = frame.sample_rate();
         if (count <= 0 || frameRate <= 0) {
@@ -334,9 +346,21 @@ final class PlayerAudio {
         double seconds = count / (double) frameRate;
         long pts = frame.best_effort_timestamp();
         double time = pts == AV_NOPTS_VALUE ? Double.NaN : engine.getTime(pts * timeBase);
+        if (time + seconds > start && time - start <= MAX_SILENCE) {
+            reached = true;
+        }
         if (Double.isNaN(time)) {
-            // As the frames of a packet after its first one
-            time = Double.isNaN(decodedTime) ? start : decodedTime;
+            // As the frames of a packet after its first one. The first one after a seek
+            // is not after its packet, which may be long before the time seeked to
+            time = !Double.isNaN(decodedTime) ? decodedTime : packetTime < start ? packetTime : start;
+        }
+        if (Math.abs(time - inputTime) > MAX_GAP) {
+            synchronized (lock) {
+                if (packets.goOnFrom(inputTime + seconds, MAX_GAP)) {
+                    // Those after it are as if there was no gap: only its timestamp is wrong
+                    time = inputTime;
+                }
+            }
         }
         decodedTime = time + seconds;
         boolean first = Double.isNaN(inputTime);
@@ -357,8 +381,9 @@ final class PlayerAudio {
             }
             outputTime = Double.NaN;
         } else if (inputTime - time > MAX_GAP) {
-            if (time + seconds <= inputTime && inputTime - time <= MAX_SILENCE) {
-                // Heard already
+            if (reached ? time + seconds <= inputTime && inputTime - time <= MAX_REPEATED : time + seconds <= start) {
+                // Heard already, or before the time seeked to, which is not known of the first
+                // frame if it has no timestamp
                 return true;
             }
             outputTime = Double.NaN;

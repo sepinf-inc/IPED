@@ -50,6 +50,9 @@ class PacketScan {
     private double formatDuration = Double.NaN;
     private double[] keyframes = new double[16];
     private int numKeyframes;
+    // Every keyframeStride-th one is kept, if they are more than MAX_TIMES
+    private int keyframeStride = 1;
+    private long keyframeCount;
     // Earliest time of the first keyframe and the packets after it, which may be
     // shown before it (B-frames)
     private double keyStart = Double.NaN;
@@ -123,10 +126,7 @@ class PacketScan {
         }
         double time = FFmpegVideo.seconds(ts, timeBase);
         if (keyframe) {
-            if (numKeyframes == keyframes.length) {
-                keyframes = Arrays.copyOf(keyframes, numKeyframes * 2);
-            }
-            keyframes[numKeyframes++] = time;
+            addKeyframe(time);
         }
         if (Double.isNaN(time)) {
             return;
@@ -170,6 +170,28 @@ class PacketScan {
             times[numTimes] = time;
             durations[numTimes++] = (float) length;
         }
+    }
+
+    private void addKeyframe(double time) {
+        if (keyframeCount++ % keyframeStride != 0) {
+            return;
+        }
+        if (numKeyframes == keyframes.length) {
+            if (numKeyframes < MAX_TIMES) {
+                keyframes = Arrays.copyOf(keyframes, numKeyframes * 2);
+            } else {
+                // Every other one, still at regular intervals
+                for (int i = 0; i < numKeyframes / 2; i++) {
+                    keyframes[i] = keyframes[2 * i];
+                }
+                numKeyframes /= 2;
+                keyframeStride *= 2;
+                if ((keyframeCount - 1) % keyframeStride != 0) {
+                    return;
+                }
+            }
+        }
+        keyframes[numKeyframes++] = time;
     }
 
     /**
@@ -277,8 +299,8 @@ class PacketScan {
     /**
      * @return the packets read that have a timestamp and are flagged as keyframes.
      */
-    int getKeyframeCount() {
-        return numKeyframes;
+    long getKeyframeCount() {
+        return keyframeCount;
     }
 
     /**

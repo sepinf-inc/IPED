@@ -72,6 +72,21 @@ public final class PlayerClient implements MediaPlayer {
      */
     private static final int DAMAGED_UNIT = 4096;
 
+    /**
+     * Reads in a row that give no bytes, from a stream with a problem, taken as an
+     * error.
+     */
+    private static final int MAX_EMPTY_READS = 1000;
+
+    /**
+     * Time reading again the parts of a request, after which the rest of it is taken
+     * as zeros, and requests in a row that reach it after which the file is taken as
+     * unreadable: in damaged compressed data each attempt opens and decompresses it
+     * from its start.
+     */
+    private static final long MAX_RETRY_NANOS = 2000000000L;
+    private static final int MAX_SLOW_FAILURES = 5;
+
     private static final int MAX_PICTURE_SIZE = 1 << 14;
 
     /**
@@ -220,6 +235,12 @@ public final class PlayerClient implements MediaPlayer {
         }
         if (old != null) {
             old.close();
+            // Not only by the thread of the commands, which may be waiting for a process
+            // that does not answer
+            Helper h = old.helper;
+            if (h != null) {
+                h.watchClosing(old);
+            }
             execute(() -> closeInHelper(old));
         }
         if (next != null) {
@@ -442,6 +463,11 @@ public final class PlayerClient implements MediaPlayer {
             return;
         }
         media.helper = helper;
+        long now = System.nanoTime();
+        media.progress = now;
+        media.readingNanos = 0;
+        // Before the command, which may block if the process does not answer
+        checkOpening(media, helper, now);
         send(media, PlayerServer.CMD_OPEN, out -> {
             FFmpegServer.writeString(out, media.name);
             out.writeLong(media.size);
@@ -449,10 +475,6 @@ public final class PlayerClient implements MediaPlayer {
             out.writeBoolean(media.play);
             out.writeInt(media.lastSeek);
         });
-        long now = System.nanoTime();
-        media.progress = now;
-        media.readingNanos = 0;
-        checkOpening(media, helper, now);
     }
 
     private static void checkOpening(Media media, Helper helper, long start) {
@@ -492,16 +514,11 @@ public final class PlayerClient implements MediaPlayer {
 
     private void closeInHelper(Media media) throws IOException {
         Helper h = media.helper;
-        if (h == null || h != helper) {
+        if (h == null || h != helper || h.ended) {
             return;
         }
         startIdleTimer();
-        ScheduledFuture<?> kill = watchdog.schedule(() -> {
-            logger.warn("The player did not close {} in time, its process is killed", media.name);
-            h.abandoned = true;
-            h.process.destroyForcibly();
-        }, CLOSE_TIMEOUT, TimeUnit.MILLISECONDS);
-        h.closing.put(media.id, kill);
+        h.watchClosing(media);
         h.send(PlayerServer.CMD_CLOSE, out -> out.writeInt(media.id));
     }
 
@@ -542,13 +559,19 @@ public final class PlayerClient implements MediaPlayer {
         volatile long readingNanos;
         // Where it is, NaN if not known yet
         volatile double shownTime = Double.NaN;
+        // If the process asked for its data
+        volatile boolean answered;
         private final BlockingQueue<Request> requests = new LinkedBlockingQueue<>();
         // Of the thread that reads it
         private SeekableInputStream in;
         private long size;
+        // Requests in a row whose parts took too long to be read again
+        private int slowFailures;
 
-        // Number of the last command asked. Guarded by the callbacks lock
+        // Number of the last command asked, and if it was opened again in another
+        // process, because the first one ended. Guarded by the callbacks lock
         int asked;
+        boolean reopened;
 
         // Of the thread of the commands. The first one is the number of the last one
         // taken by it
@@ -622,7 +645,8 @@ public final class PlayerClient implements MediaPlayer {
                 }
             } catch (InterruptedException e) {
                 // Never interrupted
-            } catch (IOException | RuntimeException e) {
+            } catch (Throwable e) {
+                // Also the errors, e.g. out of memory: else nothing would be told
                 logger.warn("Error reading {} to play it", name, e);
                 if (!closed) {
                     fail(this, e.getMessage() == null ? e.toString() : e.getMessage());
@@ -672,11 +696,17 @@ public final class PlayerClient implements MediaPlayer {
             }
             int total = 0;
             int zeros = 0;
+            long begin = System.nanoTime();
+            boolean slow = false;
             while (total < request.length() && !closed) {
                 long position = request.position() + total;
-                int length = Math.min(DAMAGED_UNIT, request.length() - total);
+                slow = zeros > 0 && System.nanoTime() - begin > MAX_RETRY_NANOS;
+                int length = slow ? request.length() - total : Math.min(DAMAGED_UNIT, request.length() - total);
                 int n;
                 try {
+                    if (slow) {
+                        throw new IOException("Too slow");
+                    }
                     n = readFully(position, buffer, total, length);
                 } catch (IOException | RuntimeException e) {
                     reopenStream();
@@ -693,6 +723,10 @@ public final class PlayerClient implements MediaPlayer {
                 logger.warn("Error reading {} at {} to play it: {} bytes taken as zeros", name, request.position(),
                         zeros);
             }
+            slowFailures = slow ? slowFailures + 1 : 0;
+            if (slowFailures >= MAX_SLOW_FAILURES) {
+                throw new IOException("The file can't be read from " + request.position() + " on");
+            }
             return total;
         }
 
@@ -708,10 +742,16 @@ public final class PlayerClient implements MediaPlayer {
                 in.seek(position);
             }
             int total = 0;
-            while (total < length) {
+            int empty = 0;
+            while (total < length && !closed) {
                 int n = in.read(buffer, offset + total, length - total);
                 if (n < 0) {
                     break;
+                }
+                if (n > 0) {
+                    empty = 0;
+                } else if (++empty >= MAX_EMPTY_READS) {
+                    throw new IOException("Nothing was read at " + (position + total));
                 }
                 total += n;
             }
@@ -725,6 +765,7 @@ public final class PlayerClient implements MediaPlayer {
     private static final class Helper {
 
         private static final int MAX_POOL = 3;
+        private static final int MAX_TELL_ATTEMPTS = 120;
 
         final PlayerClient client;
         final Process process;
@@ -809,6 +850,19 @@ public final class PlayerClient implements MediaPlayer {
             });
         }
 
+        /**
+         * Kills the process if it does not close a file in time.
+         */
+        void watchClosing(Media media) {
+            closing.computeIfAbsent(media.id, id -> watchdog.schedule(() -> {
+                if (!ended) {
+                    logger.warn("The player did not close {} in time, its process is killed", media.name);
+                    abandoned = true;
+                    process.destroyForcibly();
+                }
+            }, CLOSE_TIMEOUT, TimeUnit.MILLISECONDS));
+        }
+
         private String getExitCode() {
             try {
                 if (process.waitFor(1, TimeUnit.SECONDS)) {
@@ -821,7 +875,7 @@ public final class PlayerClient implements MediaPlayer {
         }
 
         private void read() {
-            String error = null;
+            Throwable error = null;
             try {
                 while (true) {
                     int message = in.read();
@@ -830,19 +884,46 @@ public final class PlayerClient implements MediaPlayer {
                     }
                     read(message);
                 }
-            } catch (IOException | RuntimeException e) {
-                error = e.toString();
+            } catch (Throwable e) {
+                // Also the errors, e.g. out of memory: else the process would seem fine.
+                // Nothing is allocated before it is marked as ended
+                error = e;
             }
             ended = true;
+            if (error instanceof Error) {
+                process.destroyForcibly();
+            }
+            for (int i = 0; i < MAX_TELL_ATTEMPTS; i++) {
+                try {
+                    tellEnd(error);
+                    return;
+                } catch (OutOfMemoryError e) {
+                    // There may be memory again later
+                    try {
+                        Thread.sleep(500);
+                    } catch (InterruptedException e1) {
+                        return;
+                    }
+                }
+            }
+        }
+
+        /**
+         * Tells that the process ended, if it had the current file.
+         */
+        private void tellEnd(Throwable error) {
+            // A file still being closed may be what ended it
+            boolean others = !closing.isEmpty();
             closing.values().forEach(kill -> kill.cancel(false));
             String exitCode = getExitCode();
             process.destroyForcibly();
-            logger.debug("Player ended, exit code {}: {}", exitCode, error);
+            logger.debug("Player ended, exit code {}: {}", exitCode, String.valueOf(error));
             synchronized (client.callbacks) {
                 Media media = client.current;
                 if (media != null && media.helper == this) {
                     logger.warn("The player ended with {}, exit code {}", media.name, exitCode);
-                    if (abandoned) {
+                    if (abandoned || (!media.reopened && (others || !media.answered))) {
+                        media.reopened = true;
                         client.execute(() -> client.reopen(media));
                     } else {
                         media.close();
@@ -867,6 +948,7 @@ public final class PlayerClient implements MediaPlayer {
                         media = client.current;
                     }
                     if (media != null && media.id == id) {
+                        media.answered = true;
                         media.progress = System.nanoTime();
                         media.request(requestId, position, length);
                     }
@@ -937,7 +1019,7 @@ public final class PlayerClient implements MediaPlayer {
                 if (media != null && media.id == id) {
                     try {
                         call.call(media);
-                    } catch (RuntimeException e) {
+                    } catch (RuntimeException | Error e) {
                         // Of the listener: the process is fine
                         logger.warn("Error telling what the player did", e);
                     }

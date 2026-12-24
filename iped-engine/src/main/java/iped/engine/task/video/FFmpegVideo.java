@@ -243,6 +243,13 @@ final class FFmpegVideo implements Closeable {
     private static final int MAX_WAIT_KEY = 600;
 
     /**
+     * Errors in a row after which reading the packets stops. A demuxer gives an
+     * error at a damaged part of a file, and may find the packets after it if it
+     * goes on.
+     */
+    private static final int MAX_READ_ERRORS = 100;
+
+    /**
      * Time before the one wanted to which formats without an index seek, in
      * seconds: their seeking lands on any packet near it, maybe after the keyframe
      * wanted.
@@ -291,6 +298,11 @@ final class FFmpegVideo implements Closeable {
     private static final double BLACK_SKIP = 1.5;
 
     /**
+     * Most bytes of a tag that are used, e.g. of the lyrics of a song.
+     */
+    private static final int MAX_TAG = 1 << 20;
+
+    /**
      * Highest value of the colors of a black thumb.
      */
     private static final int MAX_BLACK = 24;
@@ -307,6 +319,12 @@ final class FFmpegVideo implements Closeable {
      * the same thumbs with any number of threads.
      */
     private static final double DENSE_MIN = 4;
+
+    /**
+     * Most memory for the pictures that the frame threads of a decoder have at the
+     * same time, in bytes: 16 threads up to 8K.
+     */
+    private static final long MAX_THREADS_BYTES = 1L << 31;
 
     /**
      * Lowest average bit rate of a video, in bits per second, below which its time
@@ -335,6 +353,11 @@ final class FFmpegVideo implements Closeable {
     private static final Map<String, String> LAST_TRY_OPTIONS = Map.of( //
             "scan_all_pmts", "1", //
             "ignore_editlist", "1");
+
+    /**
+     * Options for a file in which most of the packets were discarded as corrupt.
+     */
+    private static final Map<String, String> KEEP_CORRUPT_OPTIONS = Map.of("scan_all_pmts", "1");
 
     /**
      * Options for an AVI file whose index has fewer frames than its header, e.g.
@@ -489,6 +512,31 @@ final class FFmpegVideo implements Closeable {
     }
 
     /**
+     * The keyframes whose times are given, in order.
+     */
+    private static class KeyframeTimes implements Keyframes {
+        private final double[] times;
+
+        KeyframeTimes(double[] times) {
+            this.times = times;
+        }
+
+        @Override
+        public double before(double time) {
+            int i = Arrays.binarySearch(times, time + EPSILON);
+            i = i >= 0 ? i : -i - 2;
+            return i >= 0 ? times[i] : Double.NaN;
+        }
+
+        @Override
+        public double after(double time) {
+            int i = Arrays.binarySearch(times, time - EPSILON);
+            i = i >= 0 ? i : -i - 1;
+            return i < times.length ? times[i] : Double.NaN;
+        }
+    }
+
+    /**
      * A palette of a video with 8-bit colors, given by the demuxer on a packet, at
      * a position in the file.
      */
@@ -574,8 +622,8 @@ final class FFmpegVideo implements Closeable {
         }
     }
 
-    // The video is a file, or read through a reader
-    private final File file;
+    // Closed with the video, if it is a file, else null
+    private final Closeable file;
     private final FFmpegLibs.Reader reader;
     private final String name;
     private final long length;
@@ -589,6 +637,8 @@ final class FFmpegVideo implements Closeable {
     private boolean lastTry;
     // If the index of the file is ignored, as it lacks frames
     private boolean noIndex;
+    // If the packets flagged as corrupt are read too, as they are most of them
+    private boolean keepCorrupt;
 
     // Extraction
     private ExtractResult result;
@@ -674,6 +724,8 @@ final class FFmpegVideo implements Closeable {
     private boolean positioned;
     private boolean endOfInput;
     private boolean endOfFile;
+    // Errors in a row reading the packets
+    private int readErrors;
     private boolean endOfDecoder;
     private boolean pending;
     private double lastTime = Double.NEGATIVE_INFINITY;
@@ -726,7 +778,7 @@ final class FFmpegVideo implements Closeable {
     private double packetStart = Double.NaN;
     private double packetEnd = Double.NaN;
 
-    private FFmpegVideo(File file, FFmpegLibs.Reader reader, String name, long length) {
+    private FFmpegVideo(Closeable file, FFmpegLibs.Reader reader, String name, long length) {
         this.file = file;
         this.reader = reader;
         this.name = name;
@@ -741,7 +793,14 @@ final class FFmpegVideo implements Closeable {
      * @return null if it could not be opened, e.g. it is not a video.
      */
     static FFmpegVideo open(File file, int timeout) {
-        return open(new FFmpegVideo(file, null, file.getName(), file.length()), timeout);
+        FFmpegLibs.FileReader reader;
+        try {
+            reader = new FFmpegLibs.FileReader(file);
+        } catch (IOException e) {
+            FFmpegLibs.log("Not opened", e);
+            return null;
+        }
+        return open(new FFmpegVideo(reader, reader, file.getName(), reader.size()), timeout);
     }
 
     /**
@@ -768,6 +827,10 @@ final class FFmpegVideo implements Closeable {
             }
             video.chooseStream();
             video.readInfo();
+            if (video.info.width <= 0 || video.info.height <= 0) {
+                // Maybe because all that tells it was discarded as corrupt
+                video.reopenForLastTry(deadline);
+            }
             ok = true;
             if (FFmpegLibs.isVerbose()) {
                 System.err.println("FFmpeg info of " + video.name + ": stream " + video.streamIndex + ", duration "
@@ -796,13 +859,13 @@ final class FFmpegVideo implements Closeable {
     }
 
     private boolean openInput(long deadline) {
-        Map<String, String> options = lastTry ? LAST_TRY_OPTIONS : noIndex ? NO_INDEX_OPTIONS : OPTIONS;
+        Map<String, String> options = lastTry ? LAST_TRY_OPTIONS : noIndex ? NO_INDEX_OPTIONS
+                : keepCorrupt ? KEEP_CORRUPT_OPTIONS : OPTIONS;
         if (lastTry && noIndex) {
             options = new HashMap<>(options);
             options.put("fflags", "+ignidx");
         }
-        input = file != null ? FFmpegLibs.openInput(FFmpegLibs.url(file), null, options, deadline)
-                : FFmpegLibs.openInput(reader, name, null, options, deadline);
+        input = FFmpegLibs.openInput(reader, name, null, options, deadline);
         if (input == null) {
             return false;
         }
@@ -889,6 +952,27 @@ final class FFmpegVideo implements Closeable {
         }
     }
 
+    /**
+     * Opens the file again without discarding anything, for a file in which no
+     * video was found, or whose size is not known: then it goes on so, if a video
+     * is found.
+     */
+    private void reopenForLastTry(long deadline) {
+        if (FFmpegLibs.mustStop(deadline)) {
+            return;
+        }
+        FFmpegLibs.closeInput(input);
+        input = null;
+        stream = null;
+        streamIndex = -1;
+        lastTry = true;
+        if (openInput(deadline)) {
+            info.tags.clear();
+            chooseStream();
+            readInfo();
+        }
+    }
+
     private static long getMillis(long ts, double timeBase) {
         double seconds = seconds(ts, timeBase);
         return Double.isNaN(seconds) || seconds < 0 ? -1 : (long) (1000 * seconds);
@@ -917,7 +1001,7 @@ final class FFmpegVideo implements Closeable {
         AVDictionaryEntry entry = null;
         while ((entry = av_dict_iterate(dictionary, entry)) != null) {
             String key = entry.key().trim();
-            String value = entry.value().trim();
+            String value = entry.value(MAX_TAG).trim();
             if (!key.isEmpty() && !value.isEmpty()) {
                 tags.put(key, value);
             }
@@ -989,12 +1073,23 @@ final class FFmpegVideo implements Closeable {
         }
         PacketScan scan = readTimeRange();
         result.rangeMs = (System.nanoTime() - begin) / 1000000;
-        if (!(result.duration > 0) || input == null) {
+        if (input == null) {
             return result;
         }
 
         begin = System.nanoTime();
         setDeadline(timeout);
+        if (!(result.duration > 0)) {
+            if (!lastTry && !scan.isTimeout()) {
+                // Maybe because all the packets were discarded as corrupt
+                try {
+                    extractLastTry(numThumbs, frameSink, threads);
+                } finally {
+                    result.extractMs = (System.nanoTime() - begin) / 1000000;
+                }
+            }
+            return result;
+        }
         try {
             boolean byKeys = !byPosition && keyNumbers != null && keyNumbers.length > 1
                     && totalFrames >= (long) MIN_SLICE_FRAMES * numThumbs;
@@ -1012,7 +1107,7 @@ final class FFmpegVideo implements Closeable {
             } else {
                 extractFrames(numThumbs, keyframes, scan, frameSink);
             }
-            if (result.frames == 0 && !result.timeout && !FFmpegLibs.mustStop(deadline)) {
+            if (result.frames == 0 && !lastTry && !result.timeout && !FFmpegLibs.mustStop(deadline)) {
                 extractLastTry(numThumbs, frameSink, threads);
             }
         } finally {
@@ -1073,6 +1168,24 @@ final class FFmpegVideo implements Closeable {
                 result.range += "+noindex";
             } else {
                 noIndex = false;
+                if (!reopen()) {
+                    return scan;
+                }
+            }
+        }
+        if (isCutShort(scan) && !FFmpegLibs.mustStop(deadline)) {
+            // Maybe because the others were discarded as corrupt: e.g. one sample
+            // of a damaged size takes the rest of the file with it
+            keepCorrupt = true;
+            if (!reopen()) {
+                return scan;
+            }
+            PacketScan all = scan(false);
+            if (all.getPackets() > 1.2 * scan.getPackets() + 2) {
+                scan = all;
+                result.range += "+corrupt";
+            } else {
+                keepCorrupt = false;
                 if (!reopen()) {
                     return scan;
                 }
@@ -1153,6 +1266,15 @@ final class FFmpegVideo implements Closeable {
         return stream.nb_frames() > 2 * scan.getPackets() + 2 && scan.getEndPosition() < length / 2;
     }
 
+    /**
+     * @return true if all the packets were read and they end long before the
+     *         duration stored in the file.
+     */
+    private boolean isCutShort(PacketScan scan) {
+        return !lastTry && !noIndex && !scan.isTailOnly() && !scan.isTimeout() && info.durationMs > 0
+                && scan.getTimedPackets() > 0 && scan.getEnd() - scan.getStart() < 0.5 * info.durationMs / 1000.0;
+    }
+
     private boolean isFragmented(PacketScan scan) {
         if (!input.iformat().name().startsWith("mov,") || info.fps <= 0) {
             return false;
@@ -1224,14 +1346,20 @@ final class FFmpegVideo implements Closeable {
             return true;
         }
         long count = 0;
+        int errors = 0;
         while (true) {
             if (FFmpegLibs.mustStop(deadline)) {
                 return true;
             }
             int ret = av_read_frame(input, packet);
             if (ret < 0) {
-                return isStopped(ret);
+                if (isStopped(ret) || ++errors > MAX_READ_ERRORS || isEnd(ret)) {
+                    return isStopped(ret);
+                }
+                // A damaged part: there may be packets after it
+                continue;
             }
+            errors = 0;
             boolean last = false;
             if (packet.stream_index() == streamIndex) {
                 keepPalette();
@@ -1266,6 +1394,16 @@ final class FFmpegVideo implements Closeable {
     }
 
     /**
+     * @return true if the error means that there is nothing more to read. The
+     *         demuxer of MOV and MP4 files also gives AVERROR_EOF for a sample
+     *         whose position is after the end of the file, in a damaged index: those
+     *         after it may be fine. At the end it gives it again and again.
+     */
+    private boolean isEnd(int ret) {
+        return ret == AVERROR_EOF && !input.iformat().name().startsWith("mov,");
+    }
+
+    /**
      * Opens the file again, to read it from the start.
      */
     private boolean reopen() {
@@ -1296,57 +1434,59 @@ final class FFmpegVideo implements Closeable {
     private Keyframes getKeyframes(PacketScan scan) {
         double[] times = scan.getKeyframes();
         if (times != null && times.length > 0) {
-            return new Keyframes() {
-                @Override
-                public double before(double time) {
-                    int i = Arrays.binarySearch(times, time + EPSILON);
-                    i = i >= 0 ? i : -i - 2;
-                    return i >= 0 ? times[i] : Double.NaN;
-                }
-
-                @Override
-                public double after(double time) {
-                    int i = Arrays.binarySearch(times, time - EPSILON);
-                    i = i >= 0 ? i : -i - 1;
-                    return i < times.length ? times[i] : Double.NaN;
-                }
-            };
+            return new KeyframeTimes(times);
         }
         // An index read from the file, not one built while reading it. That of
         // MOV and MP4 files has all the frames, unless the file is fragmented: then
         // only those of the fragments read.
         int entries = avformat_index_get_entries_count(stream);
-        boolean incomplete = input.iformat().name().startsWith("mov,") && info.fps > 0
-                && entries < 0.5 * result.duration * info.fps;
+        boolean mov = input.iformat().name().startsWith("mov,");
+        boolean incomplete = mov && info.fps > 0 && entries < 0.5 * result.duration * info.fps;
         if (isIndexed() && entries > 1 && !incomplete) {
-            boolean mov = input.iformat().name().startsWith("mov,");
-            return new Keyframes() {
-                @Override
-                public double before(double time) {
-                    return getIndexTime((long) Math.floor(time / timeBase + EPSILON), AVSEEK_FLAG_BACKWARD);
-                }
-
-                @Override
-                public double after(double time) {
-                    return getIndexTime((long) Math.ceil(time / timeBase - EPSILON), 0);
-                }
-
-                @Override
-                public double seekTime(double keyframe) {
-                    if (!mov) {
-                        return keyframe;
+            // Its keyframes are kept: the file is opened again to go back to its
+            // start, and then some demuxers, as that of Matroska, read its index
+            // only when they seek
+            double[] indexed = getIndexKeyframes(entries);
+            if (indexed.length > 0) {
+                return new KeyframeTimes(indexed) {
+                    @Override
+                    public double seekTime(double keyframe) {
+                        if (!mov) {
+                            return keyframe;
+                        }
+                        // The index of MOV and MP4 files has decoding times, but their
+                        // demuxer seeks by presentation times, to the last keyframe shown
+                        // at or before the time asked. A keyframe followed by B-frames is
+                        // shown after its decoding time, so that time would seek to the
+                        // keyframe before it. Just before the next keyframe, it is this one.
+                        double next = after(keyframe + 2 * EPSILON);
+                        return Double.isNaN(next) ? keyframe + MAX_CONTINUE : Math.max(keyframe, next - timeBase);
                     }
-                    // The index of MOV and MP4 files has decoding times, but their
-                    // demuxer seeks by presentation times, to the last keyframe shown
-                    // at or before the time asked. A keyframe followed by B-frames is
-                    // shown after its decoding time, so that time would seek to the
-                    // keyframe before it. Just before the next keyframe, it is this one.
-                    double next = after(keyframe + EPSILON);
-                    return Double.isNaN(next) ? keyframe + MAX_CONTINUE : Math.max(keyframe, next - timeBase);
-                }
-            };
+                };
+            }
         }
         return null;
+    }
+
+    /**
+     * @return the times of the keyframes in the index of the file, in seconds and
+     *         in order.
+     */
+    private double[] getIndexKeyframes(int entries) {
+        double[] times = new double[Math.min(entries, 1024)];
+        int count = 0;
+        for (int i = 0; i < entries; i++) {
+            AVIndexEntry entry = avformat_index_get_entry(stream, i);
+            if (entry != null && (entry.flags() & AVINDEX_KEYFRAME) != 0) {
+                if (count == times.length) {
+                    times = Arrays.copyOf(times, count * 2);
+                }
+                times[count++] = entry.timestamp() * timeBase;
+            }
+        }
+        times = Arrays.copyOf(times, count);
+        Arrays.sort(times);
+        return times;
     }
 
     /**
@@ -1399,18 +1539,6 @@ final class FFmpegVideo implements Closeable {
             }
         }
         return false;
-    }
-
-    private double getIndexTime(long ts, int flags) {
-        int index = av_index_search_timestamp(stream, ts, flags);
-        if (index < 0) {
-            return Double.NaN;
-        }
-        AVIndexEntry entry = avformat_index_get_entry(stream, index);
-        if (entry == null || (entry.flags() & AVINDEX_KEYFRAME) == 0) {
-            return Double.NaN;
-        }
-        return entry.timestamp() * timeBase;
     }
 
     private void openDecoder(int threads) throws IOException {
@@ -1549,8 +1677,11 @@ final class FFmpegVideo implements Closeable {
      * @return the frame threads for a dense decoding, frame threads if more than
      *         one.
      */
-    private static int frameThreadsFor(double perThumb, boolean seeks, int threads) {
+    private int frameThreadsFor(double perThumb, boolean seeks, int threads) {
         int available = Math.min(16, threads > 0 ? threads : Runtime.getRuntime().availableProcessors());
+        // Each one decodes a whole picture, which a small file may have of any size
+        long picture = 4L * Math.max(1, info.width) * Math.max(1, info.height);
+        available = (int) Math.min(available, Math.max(1, MAX_THREADS_BYTES / picture));
         return seeks ? Math.min(available, 1 + (int) (perThumb / 2)) : available;
     }
 
@@ -2379,6 +2510,7 @@ final class FFmpegVideo implements Closeable {
         positioned = true;
         endOfInput = false;
         endOfFile = false;
+        readErrors = 0;
         endOfDecoder = false;
         lastTime = Double.NEGATIVE_INFINITY;
         lastPts = AV_NOPTS_VALUE;
@@ -2515,12 +2647,17 @@ final class FFmpegVideo implements Closeable {
                     result.timeout = FFmpegLibs.isExpired(deadline);
                     return false;
                 }
+                if (++readErrors <= MAX_READ_ERRORS && !isEnd(ret)) {
+                    // A damaged part: there may be packets after it
+                    continue;
+                }
                 // The frames still in the decoder are taken
                 endOfInput = true;
                 endOfFile = ret == AVERROR_EOF;
                 avcodec_send_packet(decoder, null);
                 continue;
             }
+            readErrors = 0;
             if (packet.stream_index() != streamIndex || packet.size() == 0) {
                 // An empty packet would tell the decoder that the input ended
                 av_packet_unref(packet);
@@ -2813,6 +2950,11 @@ final class FFmpegVideo implements Closeable {
         if (frame.colorspace() == AVCOL_SPC_RESERVED || av_color_space_name(frame.colorspace()) == null) {
             frame.colorspace(AVCOL_SPC_UNSPECIFIED);
         }
+        // Those that the scaler can't convert, e.g. YCgCo and ICtCp: the colors are then a
+        // bit wrong, but the picture is seen
+        if (frame.colorspace() == 8 || frame.colorspace() >= 10) {
+            frame.colorspace(AVCOL_SPC_UNSPECIFIED);
+        }
         if (frame.color_range() < 0 || frame.color_range() >= AVCOL_RANGE_NB) {
             frame.color_range(AVCOL_RANGE_UNSPECIFIED);
         }
@@ -2822,7 +2964,8 @@ final class FFmpegVideo implements Closeable {
             frame.color_primaries(AVCOL_PRI_UNSPECIFIED);
         }
         int transfer = frame.color_trc();
-        if (transfer == AVCOL_TRC_RESERVED || transfer == AVCOL_TRC_RESERVED0
+        // The logarithmic ones, 9 and 10, are refused too
+        if (transfer == AVCOL_TRC_RESERVED || transfer == AVCOL_TRC_RESERVED0 || transfer == 9 || transfer == 10
                 || av_color_transfer_name(transfer) == null) {
             frame.color_trc(AVCOL_TRC_UNSPECIFIED);
         }
@@ -2936,7 +3079,12 @@ final class FFmpegVideo implements Closeable {
         long bottom = Integer.toUnsignedLong(crop[1]) >> lowres;
         long left = Integer.toUnsignedLong(crop[2]) >> lowres;
         long right = Integer.toUnsignedLong(crop[3]) >> lowres;
-        return "crop=w=iw-" + left + "-" + right + ":h=ih-" + top + "-" + bottom + ":x=" + left + ":y=" + top + ",";
+        // Only if something is left: the frames may not have the size that the file
+        // tells. Less than 2 pixels can't be cropped in most formats
+        String fitsWidth = "if(gt(iw," + (left + right + 1) + "),";
+        String fitsHeight = "if(gt(ih," + (top + bottom + 1) + "),";
+        return "crop=w='" + fitsWidth + "iw-" + (left + right) + ",iw)':h='" + fitsHeight + "ih-" + (top + bottom)
+                + ",ih)':x='" + fitsWidth + left + ",0)':y='" + fitsHeight + top + ",0)',";
     }
 
     /**
@@ -3004,6 +3152,13 @@ final class FFmpegVideo implements Closeable {
         if (input != null) {
             FFmpegLibs.closeInput(input);
             input = null;
+        }
+        if (file != null) {
+            try {
+                file.close();
+            } catch (IOException e) {
+                // It was only read
+            }
         }
         arena.close();
     }

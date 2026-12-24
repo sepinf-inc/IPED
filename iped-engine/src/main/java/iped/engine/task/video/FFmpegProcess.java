@@ -30,6 +30,12 @@ import iped.utils.JvmFlags;
  */
 final class FFmpegProcess {
 
+    /**
+     * Most memory of a helper, in bytes. An 8K video of 10 bits with 16 reference
+     * pictures takes 3.4 GB in the player, with 8 threads.
+     */
+    private static final long MAX_MEMORY = Long.getLong(MemoryLimit.PROPERTY, 4L << 30);
+
     private FFmpegProcess() {
     }
 
@@ -82,7 +88,8 @@ final class FFmpegProcess {
         cmd.add("-XX:ReservedCodeCacheSize=32m");
         cmd.add("-XX:-UsePerfData");
         // The standard output carries the protocol: what the JVM prints (logs given
-        // in JAVA_TOOL_OPTIONS, thread dumps) goes to the standard error
+        // in JAVA_TOOL_OPTIONS, thread dumps) goes to the standard error. But not the
+        // message it writes when it crashes, which the clients must expect
         cmd.add("-XX:+DisplayVMOutputToStderr");
         cmd.add("-Xlog:disable");
         cmd.add("-Xlog:all=warning:stderr");
@@ -92,16 +99,25 @@ final class FFmpegProcess {
         if (ChildProcessArgs.canPassOnCommandLine(errorFile)) {
             cmd.add("-XX:ErrorFile=" + errorFile);
         }
+        // A video can't take the memory of the other processes
+        cmd.add("-D" + MemoryLimit.PROPERTY + "=" + MAX_MEMORY);
         // Where the libraries are
         File libraries = FFmpegLibs.getFolder();
         if (libraries != null) {
             cmd.add(ChildProcessArgs.systemPropertyArg(FFmpegLibs.PATH_PROPERTY, libraries.getAbsolutePath()));
+        }
+        String maxAlloc = System.getProperty(FFmpegLibs.MAX_ALLOC_PROPERTY);
+        if (maxAlloc != null) {
+            cmd.add("-D" + FFmpegLibs.MAX_ALLOC_PROPERTY + "=" + maxAlloc);
         }
         cmd.addAll(ChildProcessArgs.tempDirArgs(System.getProperty("java.io.tmpdir"), env));
         cmd.addAll(getClasspathArgs(classpath));
         cmd.add(main.getName());
 
         ProcessBuilder builder = new ProcessBuilder(cmd);
+        // Options given for other JVMs may conflict with the ones above, e.g. another
+        // garbage collector, and this one would not start
+        builder.environment().keySet().removeAll(List.of("JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS", "JDK_JAVA_OPTIONS"));
         builder.environment().putAll(env);
         return builder;
     }

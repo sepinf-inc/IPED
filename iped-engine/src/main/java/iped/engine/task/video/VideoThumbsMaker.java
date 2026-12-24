@@ -33,6 +33,12 @@ public class VideoThumbsMaker {
 
     private static final Logger logger = LoggerFactory.getLogger(VideoThumbsMaker.class);
 
+    /**
+     * Reads in a row that give no bytes, from a stream with a problem, taken as an
+     * error.
+     */
+    private static final int MAX_EMPTY_READS = 1000;
+
     private Boolean videoThumbsOriginalDimension = false;
     private int maxDimensionSize = 1024;
     private int compression = 50;
@@ -87,10 +93,16 @@ public class VideoThumbsMaker {
                     in.seek(position);
                 }
                 int total = 0;
+                int empty = 0;
                 while (total < length) {
                     int n = in.read(buffer, total, length - total);
                     if (n < 0) {
                         break;
+                    }
+                    if (n > 0) {
+                        empty = 0;
+                    } else if (++empty >= MAX_EMPTY_READS) {
+                        throw new IOException("Nothing was read at " + (position + total));
                     }
                     total += n;
                 }

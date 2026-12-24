@@ -138,6 +138,7 @@ final class FFmpegApi {
         static final MethodHandle avutil_version = handle("avutil_version", FunctionDescriptor.of(JAVA_INT));
         static final MethodHandle av_version_info = handle("av_version_info", FunctionDescriptor.of(ADDRESS));
         static final MethodHandle av_log_set_level = handle("av_log_set_level", FunctionDescriptor.ofVoid(JAVA_INT));
+        static final MethodHandle av_max_alloc = handle("av_max_alloc", FunctionDescriptor.ofVoid(JAVA_LONG));
         static final MethodHandle av_malloc = handle("av_malloc", FunctionDescriptor.of(ADDRESS, JAVA_LONG));
         static final MethodHandle av_free = handle("av_free", FunctionDescriptor.ofVoid(ADDRESS));
         static final MethodHandle av_dict_set = handle("av_dict_set",
@@ -369,6 +370,18 @@ final class FFmpegApi {
     static String av_version_info() {
         try {
             return string((MemorySegment) H.av_version_info.invokeExact());
+        } catch (Throwable e) {
+            throw rethrow(e);
+        }
+    }
+
+    /**
+     * @param max
+     *            most bytes of each allocation made by the libraries.
+     */
+    static void av_max_alloc(long max) {
+        try {
+            H.av_max_alloc.invokeExact(max);
         } catch (Throwable e) {
             throw rethrow(e);
         }
@@ -1723,6 +1736,31 @@ final class FFmpegApi {
 
         String value() {
             return getString(AVDictionaryEntry_value);
+        }
+
+        /**
+         * @return the value, cut if it has more bytes than these: files may have tags of
+         *         many MB, which the memory of this process would not hold.
+         */
+        String value(int maxBytes) {
+            MemorySegment pointer = getPointer(AVDictionaryEntry_value);
+            if (isNull(pointer)) {
+                return null;
+            }
+            MemorySegment text = pointer.reinterpret(Long.MAX_VALUE);
+            int length = 0;
+            while (length < maxBytes && text.get(JAVA_BYTE, length) != 0) {
+                length++;
+            }
+            if (length == maxBytes) {
+                // Not in the middle of a character
+                while (length > 0 && (text.get(JAVA_BYTE, length) & 0xC0) == 0x80) {
+                    length--;
+                }
+            }
+            byte[] bytes = new byte[length];
+            MemorySegment.copy(text, JAVA_BYTE, 0, bytes, 0, length);
+            return new String(bytes, StandardCharsets.UTF_8);
         }
     }
 

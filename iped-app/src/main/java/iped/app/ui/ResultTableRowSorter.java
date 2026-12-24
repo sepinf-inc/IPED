@@ -152,6 +152,13 @@ public class ResultTableRowSorter extends ParallelTableRowSorter<ResultTableSort
      */
     private boolean rowsJustSorted;
 
+    /**
+     * Set while the rows were sorted and the selection, which the table empties, was
+     * not restored yet: the item selected is still the same. Only used by the event
+     * thread.
+     */
+    static boolean restoringSelection;
+
     @Override
     public void allRowsChanged() {
         if (rowsJustSorted) {
@@ -212,11 +219,20 @@ public class ResultTableRowSorter extends ParallelTableRowSorter<ResultTableSort
         @Override
         public void done() {
             progressMonitor.close();
+            try {
+                showSorted();
+            } finally {
+                restoringSelection = false;
+            }
+        }
+
+        private void showSorted() {
             int idx = App.get().resultsTable.getSelectionModel().getLeadSelectionIndex();
             if (idx != -1) {
                 idx = App.get().resultsTable.convertRowIndexToModel(idx);
             }
 
+            restoringSelection = idx != -1;
             RowSorter oldSorter = App.get().resultsTable.getRowSorter();
             App.get().resultsTable.setRowSorter(null);
 

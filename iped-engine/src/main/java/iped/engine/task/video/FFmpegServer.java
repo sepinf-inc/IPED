@@ -35,7 +35,7 @@ import iped.utils.ChildProcessArgs;
 public final class FFmpegServer {
 
     static final int MAGIC = 0x49504544;
-    static final int PROTOCOL_VERSION = 2;
+    static final int PROTOCOL_VERSION = 3;
 
     // Sent once when started
     static final byte READY = 1;
@@ -61,6 +61,12 @@ public final class FFmpegServer {
     static final byte FRAME = 1;
     static final byte END = 2;
 
+    /**
+     * Sent after the pixels of each frame: if the JVM crashes, the message it
+     * writes may fall among them, and the rest of the frame would be shifted.
+     */
+    static final int FRAME_END = 0x46454E44;
+
     // Answer to CMD_CLOSE
     static final byte CLOSED = 1;
 
@@ -75,6 +81,7 @@ public final class FFmpegServer {
 
     public static void main(String[] args) throws IOException {
         ChildProcessArgs.decodeAllSystemProperties();
+        MemoryLimit.apply();
         // The standard output carries the protocol: whatever else is printed
         // goes to the standard error
         FileOutputStream stdout = new FileOutputStream(FileDescriptor.out);
@@ -91,6 +98,10 @@ public final class FFmpegServer {
             out.flush();
             System.exit(1);
         }
+        // If the client ends while a video is decoded, which is only seen when
+        // something is sent to it
+        ProcessHandle.current().parent()
+                .ifPresent(client -> client.onExit().thenRun(() -> Runtime.getRuntime().halt(1)));
         // What loading the libraries left in the heap: the helper needs little
         System.gc();
         out.writeByte(READY);
@@ -241,6 +252,7 @@ public final class FFmpegServer {
                 pixels.getRow(y, row, 0, rowLength);
                 out.write(row, 0, rowLength);
             }
+            out.writeInt(FRAME_END);
         } catch (IOException e) {
             throw new FrameWriteException(e);
         }

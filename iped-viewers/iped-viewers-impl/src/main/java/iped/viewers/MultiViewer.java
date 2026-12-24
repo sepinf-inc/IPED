@@ -239,6 +239,14 @@ public class MultiViewer extends AbstractViewer {
     }
 
     /**
+     * @return if audio or video is being played here.
+     */
+    public boolean isPlaying() {
+        return currentViewer instanceof VideoViewer && ((VideoViewer) currentViewer).isPlaying()
+                || currentViewer instanceof AudioViewer && ((AudioViewer) currentViewer).isPlaying();
+    }
+
+    /**
      * Plays the audio or video being shown, or pauses it.
      *
      * @return false if something else is being shown.

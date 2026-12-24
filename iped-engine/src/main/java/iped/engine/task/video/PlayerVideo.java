@@ -78,6 +78,13 @@ final class PlayerVideo {
     private static final double MAX_GAP = 30;
 
     /**
+     * Difference between the time of a frame and the one being played, in seconds at
+     * normal speed, from which they are not of the same timeline: e.g. its timestamp
+     * is damaged, or the file has several recordings, each with its own times.
+     */
+    private static final double MAX_DIFFERENCE = 10;
+
+    /**
      * Longest time, in nanoseconds, decoding frames that are not shown after
      * seeking. After it they are, even if before the time seeked to.
      */
@@ -95,6 +102,8 @@ final class PlayerVideo {
         final int[] matrix;
         // First one after seeking or opening: shown at once
         boolean first;
+        // If since the last seek the times went back, before it or with it
+        boolean back;
 
         Frame(AVFrame frame, int serial, double time, double seconds, int[] matrix) {
             this.frame = frame;
@@ -136,6 +145,8 @@ final class PlayerVideo {
     private double shownTime = Double.NaN;
     private boolean anyShown;
     private boolean failed;
+    // If the decoder was given any packet since the last seek
+    private boolean given;
     // If it is closed while the engine goes on, e.g. replaced by another one
     private boolean stopped;
     private long shownCount;
@@ -157,6 +168,8 @@ final class PlayerVideo {
     private int withoutFrames;
     private double lastTime = Double.NaN;
     private double lastSeconds;
+    // If since the last seek the times went back, to those of another timeline
+    private boolean wentBack;
     private int[] lastMatrix;
     // Of the first frame of the file, if it was decoded
     private double startTime = Double.NaN;
@@ -244,6 +257,21 @@ final class PlayerVideo {
     }
 
     /**
+     * @return if the decoder has all that was read of the video since the last seek,
+     *         and there is nothing to show yet.
+     */
+    boolean isWaiting() {
+        return given && packets.isEmpty() && !isReady();
+    }
+
+    /**
+     * @return if any frame was shown since the file was opened.
+     */
+    boolean isAnyShown() {
+        return anyShown;
+    }
+
+    /**
      * @return the time of the frame shown, or NaN if there is none.
      */
     double getShownTime() {
@@ -267,6 +295,7 @@ final class PlayerVideo {
         ready = false;
         finished = false;
         step = false;
+        given = false;
     }
 
     private void clearFrames() {
@@ -341,7 +370,7 @@ final class PlayerVideo {
     /**
      * @return the next packet, or null if the engine is closing.
      */
-    private PlayerPackets.Entry take() throws InterruptedException {
+    private PlayerPackets.Entry take() throws IOException, InterruptedException {
         synchronized (lock) {
             while (true) {
                 if (engine.isClosing() || failed || stopped) {
@@ -349,10 +378,17 @@ final class PlayerVideo {
                 }
                 PlayerPackets.Entry entry = packets.poll();
                 if (entry != null) {
+                    given |= !entry.isEnd();
                     lock.notifyAll();
                     return entry;
                 }
-                lock.wait();
+                if (heldFrame != null && engine.isNextFrameFar()) {
+                    // The last one before the time seeked to is the one to show
+                    skipTo = Double.NaN;
+                    putHeld();
+                } else {
+                    lock.wait();
+                }
             }
         }
     }
@@ -370,6 +406,7 @@ final class PlayerVideo {
             firstOfSerial = true;
             withoutFrames = 0;
             lastTime = Double.NaN;
+            wentBack = false;
         }
         if (!entry.isEnd()) {
             int discard = chooseDiscard(entry);
@@ -409,6 +446,8 @@ final class PlayerVideo {
             } else if (!Double.isNaN(skipTo) && engine.seekEarlier(serial)) {
                 // There is nothing so near the end, e.g. in a truncated file
                 return;
+            } else if (firstOfSerial && engine.reopenAtStart(serial)) {
+                return;
             }
             put(new Frame(null, serial, Double.isNaN(lastTime) ? 0 : lastTime + lastSeconds, 0, null));
             // To decode again after a seek
@@ -447,11 +486,18 @@ final class PlayerVideo {
         if (!running || firstOfSerial || Double.isNaN(lastTime)) {
             return AVDISCARD_DEFAULT;
         }
-        double now = engine.clock.get();
-        if (intraOnly) {
-            return !Double.isNaN(time) && now - time > LATE * speed ? Integer.MAX_VALUE : AVDISCARD_DEFAULT;
+        if (time < lastTime - MAX_DIFFERENCE) {
+            wentBack = true;
         }
-        double late = now - lastTime;
+        double now = engine.clock.get();
+        double late = now - (intraOnly ? time : lastTime);
+        if (wentBack && late > MAX_DIFFERENCE * speed) {
+            // Not late: of another timeline
+            return AVDISCARD_DEFAULT;
+        }
+        if (intraOnly) {
+            return late > LATE * speed ? Integer.MAX_VALUE : AVDISCARD_DEFAULT;
+        }
         if (late > VERY_LATE * speed) {
             return AVDISCARD_NONKEY;
         }
@@ -477,6 +523,9 @@ final class PlayerVideo {
             // Not reliable, e.g. 1 unit of the time base of a raw stream
             seconds = frameSeconds;
         }
+        if (time < lastTime - MAX_DIFFERENCE) {
+            wentBack = true;
+        }
         lastTime = time;
         lastSeconds = seconds;
         if (Double.isNaN(startTime) && fromStart) {
@@ -489,6 +538,10 @@ final class PlayerVideo {
         }
 
         if (!Double.isNaN(skipTo)) {
+            if (time > skipTo + MAX_DIFFERENCE && heldFrame != null && isFollowedBy(time - MAX_DIFFERENCE / 2)) {
+                // A wrong time, not yet the one seeked to
+                return !engine.isStaleNow(serial);
+            }
             if (time <= skipTo + EPSILON && System.nanoTime() - skippingSince < MAX_SKIPPING) {
                 // Shown if the next one is after the time seeked to
                 av_frame_unref(held);
@@ -532,6 +585,7 @@ final class PlayerVideo {
      */
     private boolean put(Frame frame) throws InterruptedException {
         frame.first = firstOfSerial;
+        frame.back = wentBack;
         firstOfSerial = false;
         synchronized (lock) {
             while (!engine.isStale(serial) && !failed && !stopped && frames.size() >= MAX_FRAMES) {
@@ -574,7 +628,7 @@ final class PlayerVideo {
                             break;
                         }
                         frame = frames.peekFirst();
-                        long wait = getWait(frame, cost);
+                        long wait = getWait(frame, cost, lastNanos);
                         if (wait == 0) {
                             frames.pollFirst();
                             lock.notifyAll();
@@ -645,10 +699,12 @@ final class PlayerVideo {
      *            the next one, or null if there is none yet.
      * @param cost
      *            time that showing it takes, in seconds.
+     * @param lastNanos
+     *            when the last one was shown.
      * @return 0 if it must be taken now, else how long to wait, in milliseconds, or
      *         -1 to wait until something changes.
      */
-    private long getWait(Frame frame, double cost) {
+    private long getWait(Frame frame, double cost, long lastNanos) {
         boolean running = engine.isRunning();
         if (frame == null) {
             if (running && isStarving()) {
@@ -662,11 +718,41 @@ final class PlayerVideo {
         if (!running) {
             return -1;
         }
-        if (frame.time - engine.clock.get() > MAX_GAP && !engine.isHeard()) {
+        double speed = engine.clock.getSpeed();
+        double difference = frame.time - engine.clock.get();
+        double delay = difference / speed - cost;
+        boolean behind = frame.back && difference < -MAX_DIFFERENCE * Math.max(1, speed);
+        if (difference > MAX_DIFFERENCE * Math.max(1, speed) ? goesBack(frame) : behind && engine.isHeard()) {
+            // Its time can't be compared to that being heard: after the one before it
+            delay = frame.seconds / speed - (System.nanoTime() - lastNanos) * 1e-9 - cost;
+        } else if ((behind || difference > MAX_GAP) && !engine.isHeard()) {
             engine.clock.set(frame.time);
+            delay = 0;
         }
-        double delay = (frame.time - engine.clock.get()) / engine.clock.getSpeed() - cost;
         return delay < 0.0005 ? 0 : Math.max(1, (long) (delay * 1000));
+    }
+
+    /**
+     * @return if there is something before a time in what was read.
+     */
+    private boolean isFollowedBy(double time) {
+        synchronized (lock) {
+            return packets.hasBefore(time);
+        }
+    }
+
+    /**
+     * @return if what comes after a frame is long before it, so that its time is
+     *         wrong, instead of there being none for a long time before it.
+     */
+    private boolean goesBack(Frame frame) {
+        double limit = frame.time - MAX_DIFFERENCE / 2;
+        for (Frame other : frames) {
+            if (other.frame != null && other.time < limit) {
+                return true;
+            }
+        }
+        return packets.hasBefore(limit);
     }
 
     /**
@@ -684,7 +770,10 @@ final class PlayerVideo {
             if (interval < MIN_INTERVAL && next != null && next.frame != null) {
                 return true;
             }
-            if (next == null || next.frame == null || next.time > engine.clock.get() + cost * engine.clock.getSpeed()) {
+            double speed = engine.clock.getSpeed();
+            double late = next == null ? 0 : engine.clock.get() + cost * speed - next.time;
+            if (next == null || next.frame == null || late < 0
+                    || next.back && late > MAX_DIFFERENCE * Math.max(1, speed)) {
                 return false;
             }
             droppedCount++;

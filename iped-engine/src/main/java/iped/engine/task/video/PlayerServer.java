@@ -119,6 +119,7 @@ public final class PlayerServer {
 
     public static void main(String[] args) throws IOException {
         ChildProcessArgs.decodeAllSystemProperties();
+        MemoryLimit.apply();
         // The standard output carries the protocol: whatever else is printed
         // goes to the standard error
         FileOutputStream stdout = new FileOutputStream(FileDescriptor.out);
@@ -535,8 +536,12 @@ public final class PlayerServer {
             request = requests.remove(id);
         }
         if (request == null || length > request.buffer.length) {
-            // Not wanted anymore
-            in.skipNBytes(Math.max(0, length));
+            // Not wanted anymore. Read, not skipped: on Windows, to skip bytes of a pipe
+            // does nothing but says that it did, and they would be taken as commands
+            byte[] unused = new byte[Math.max(0, Math.min(length, 1 << 16))];
+            for (int left = length; left > 0; left -= unused.length) {
+                in.readFully(unused, 0, Math.min(left, unused.length));
+            }
             return;
         }
         if (length > 0) {

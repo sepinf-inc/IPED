@@ -20,6 +20,11 @@ final class PlayerPackets {
     private static final double ENOUGH_SECONDS = 1;
 
     /**
+     * What a packet takes besides its data, about.
+     */
+    private static final int OVERHEAD = 1024;
+
+    /**
      * A packet, or the end of the stream.
      *
      * @param packet
@@ -74,8 +79,62 @@ final class PlayerPackets {
         return entries.isEmpty();
     }
 
+    /**
+     * @param time
+     *            in seconds.
+     * @param tolerance
+     *            in seconds.
+     * @return if one of the next packets is where it would be if the first of them was
+     *         at that time.
+     */
+    boolean goOnFrom(double time, double tolerance) {
+        double expected = time;
+        int count = 0;
+        for (Entry entry : entries) {
+            if (Math.abs(entry.time() - expected) < tolerance) {
+                return true;
+            }
+            if (!(entry.seconds() > 0)) {
+                // How long it lasts is not known, as in ASF files, nor where the next
+                // ones would be: one of them may be there by chance
+                return false;
+            }
+            expected += entry.seconds();
+            if (++count == 8) {
+                break;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * @return if there is any packet of before a time, in seconds.
+     */
+    boolean hasBefore(double time) {
+        for (Entry entry : entries) {
+            if (entry.time() < time) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     long getBytes() {
         return bytes;
+    }
+
+    /**
+     * @return the memory that they take, about: files may have millions of tiny ones.
+     */
+    long getMemory() {
+        return bytes + (long) entries.size() * OVERHEAD;
+    }
+
+    /**
+     * @return how long they last, 0 if it is not known.
+     */
+    double getSeconds() {
+        return Math.max(0, seconds);
     }
 
     /**

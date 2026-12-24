@@ -106,6 +106,10 @@ public class AudioViewer extends AbstractViewer {
         return "Audio";
     }
 
+    public boolean isPlaying() {
+        return playerPanel != null && playerPanel.isPlaying();
+    }
+
     /**
      * Plays the current audio, or pauses it.
      */

@@ -221,6 +221,10 @@ public class VideoViewer extends AbstractViewer {
         framesViewer.setGrayFilter(enableGray);
     }
 
+    public boolean isPlaying() {
+        return playerPanel.isPlaying();
+    }
+
     /**
      * Plays the current video, or pauses it.
      */

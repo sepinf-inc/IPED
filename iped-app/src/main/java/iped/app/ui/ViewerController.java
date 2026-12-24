@@ -264,6 +264,11 @@ public class ViewerController {
             shown = shownDoc == docId ? shownFile : null;
             playWhenShown = shown == null ? docId : -1;
         }
+        if (!viewersRepository.getPanel().isShowing()) {
+            // Another tab is in front: the item was already selected, or the viewers
+            // are fixed
+            changeToViewer(viewersRepository);
+        }
         if (shown != null) {
             // After the viewers were given it
             viewersRepository.playFromStart(shown);
@@ -315,8 +320,11 @@ public class ViewerController {
      * player, or pauses it.
      */
     public void togglePlay() {
-        if (playerWindow != null && (playerWindow.isFocused() || !viewersRepository.togglePlay())) {
+        // The window plays the items selected while it is open
+        if (playerWindow != null && playerWindow.isOpen() && !viewersRepository.isPlaying()) {
             playerWindow.togglePlay();
+        } else {
+            viewersRepository.togglePlay();
         }
     }
 
@@ -429,7 +437,19 @@ public class ViewerController {
     }
 
     public void clear() {
+        itemSelected();
         loadFile(null, null, null, null);
+    }
+
+    /**
+     * Another item is going to be shown, or none: the object of the last one is not
+     * used by the viewers anymore, even if the same item is selected again.
+     */
+    void itemSelected() {
+        synchronized (playLock) {
+            shownFile = null;
+            shownDoc = -1;
+        }
     }
 
     public void validateViewers() {
