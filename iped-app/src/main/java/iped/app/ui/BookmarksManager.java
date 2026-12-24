@@ -271,6 +271,7 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
         butDelete.setToolTipText(Messages.getString("BookmarksManager.Delete.Tip"));
         butAddSearch.setToolTipText(Messages.getString("BookmarksManager.AddSearch.Tip"));
         butColor.setToolTipText(Messages.getString("BookmarksManager.Color.Tip"));
+        addSearchToTermsCheckbox.setToolTipText(Messages.getString("BookmarksManager.AddSearchToHighlightedTerms.Tip"));
 
         createLayout();
         UiUtil.applyOrientation(dialog);
@@ -416,6 +417,7 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
         options.add(highlighted);
         options.add(checked);
         options.add(duplicates);
+        options.add(addSearchToTermsCheckbox);
 
         JPanel addRemove = new JPanel(new GridLayout(0, 1, 0, gap));
         addRemove.add(butAdd);
@@ -451,10 +453,6 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
         JPanel termsButtons = new JPanel(new BorderLayout());
         termsButtons.add(butAddSearch, BorderLayout.NORTH);
 
-        JPanel termsOptions = new JPanel(new GridLayout(0, 1));
-        termsOptions.add(addSearchToTermsCheckbox);
-        termsOptions.add(showHighlightedTermsCheckbox);
-
         // the fields of the bookmark are closer
         Insets fieldLeftInsets = new Insets(0, 0, gap / 2, gap * 2);
         Insets fieldInsets = new Insets(0, 0, gap / 2, 0);
@@ -465,7 +463,7 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
         bottom.add(commentScroll, constraints(1, 1, 1, 0, fieldInsets));
         bottom.add(termsButtons, constraints(0, 2, 0, 0, fieldLeftInsets));
         bottom.add(highlightedTermsScroll, constraints(1, 2, 1, 1, new Insets(0, 0, 0, 0)));
-        bottom.add(termsOptions, constraints(1, 3, 1, 0, new Insets(0, 0, 0, 0)));
+        bottom.add(showHighlightedTermsCheckbox, constraints(1, 3, 1, 0, new Insets(0, 0, 0, 0)));
         bottom.add(Box.createHorizontalStrut(leftWidth), constraints(0, 4, 0, 0, new Insets(0, 0, 0, gap * 2)));
         bottom.setBorder(BorderFactory.createEmptyBorder(gap, 0, 0, 0));
 
