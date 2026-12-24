@@ -414,9 +414,10 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
         Insets rightInsets = new Insets(0, 0, gap, 0);
 
         JPanel options = new JPanel(new GridLayout(2, 2, gap, gap / 2));
+        // first column: the dataset, second one: what else to include
         options.add(highlighted);
-        options.add(checked);
         options.add(duplicates);
+        options.add(checked);
         options.add(addSearchToTermsCheckbox);
 
         JPanel addRemove = new JPanel(new GridLayout(0, 1, 0, gap));
