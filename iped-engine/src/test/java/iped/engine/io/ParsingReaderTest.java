@@ -1,5 +1,6 @@
 package iped.engine.io;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -137,4 +138,13 @@ public class ParsingReaderTest {
         assertFalse(text, text.contains("querySelector"));
     }
 
+    @Test
+    public void testPipeSizeFollowsTheItemSize() {
+        assertEquals(8 * 1024, ParsingReader.getPipeSize(0));
+        assertEquals(8 * 1024, ParsingReader.getPipeSize(100));
+        assertEquals(50000, ParsingReader.getPipeSize(50000));
+        assertEquals(128 * 1024, ParsingReader.getPipeSize(Long.MAX_VALUE));
+        // unknown size
+        assertEquals(128 * 1024, ParsingReader.getPipeSize(-1));
+    }
 }
