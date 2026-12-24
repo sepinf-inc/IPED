@@ -1,6 +1,7 @@
 package iped.viewers.mplayer;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -38,7 +39,9 @@ import iped.viewers.api.MediaPlayer;
  * for QuickTime plays the addresses and paths named in "reference movies"
  * (servers, shared folders, files of this computer, in place of the item), and
  * the demuxers of FFmpeg for HLS, DASH and SDP open the addresses named in the
- * file.
+ * file. As some FFmpeg builds ignore the protocol whitelist (the system MPlayer
+ * of Linux uses the system FFmpeg), playlists and stream descriptions are not
+ * given to MPlayer at all ({@link ManifestCheck}).
  */
 public class MPlayerClient implements MediaPlayer {
 
@@ -394,6 +397,19 @@ public class MPlayerClient implements MediaPlayer {
             session = null;
             String url;
             try {
+                String refused;
+                try (InputStream in = source.getDirectInputStream()) {
+                    refused = ManifestCheck.check(in);
+                }
+                if (refused != null) {
+                    LOGGER.info("Not given to MPlayer: {}: {}", name, refused);
+                    synchronized (tellLock) {
+                        if (request == requests) {
+                            listener.failed(refused);
+                        }
+                    }
+                    return;
+                }
                 url = MediaStreamServer.get().publish(source, name);
             } catch (IOException e) {
                 synchronized (tellLock) {

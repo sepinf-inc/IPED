@@ -37,49 +37,6 @@ public class MediaStreamServerTest {
         }
     }
 
-    /**
-     * Stream of bytes in memory.
-     */
-    private static class BytesStream extends SeekableInputStream {
-        private final byte[] data;
-        private int pos;
-
-        BytesStream(byte[] data) {
-            this.data = data;
-        }
-
-        @Override
-        public void seek(long position) {
-            pos = (int) position;
-        }
-
-        @Override
-        public long position() {
-            return pos;
-        }
-
-        @Override
-        public long size() {
-            return data.length;
-        }
-
-        @Override
-        public int read() {
-            return pos < data.length ? data[pos++] & 0xff : -1;
-        }
-
-        @Override
-        public int read(byte[] b, int off, int len) {
-            if (pos >= data.length) {
-                return -1;
-            }
-            int n = Math.min(len, data.length - pos);
-            System.arraycopy(data, pos, b, off, n);
-            pos += n;
-            return n;
-        }
-    }
-
     private static final IStreamSource SOURCE = new IStreamSource() {
         @Override
         public SeekableInputStream getSeekableInputStream() {
@@ -234,15 +191,7 @@ public class MediaStreamServerTest {
 
             @Override
             public SeekableInputStream getDirectInputStream() {
-                return new BytesStream(DATA) {
-                    @Override
-                    public int read(byte[] b, int off, int len) {
-                        if (position() >= 1000) {
-                            throw new java.io.UncheckedIOException(new IOException("Bad sector"));
-                        }
-                        return super.read(b, off, (int) Math.min(len, 1000 - position()));
-                    }
-                };
+                return new BytesStream(DATA, 1000);
             }
 
             @Override
@@ -303,6 +252,11 @@ public class MediaStreamServerTest {
         assertEquals("", MediaStreamServer.getExtension("a.m p4"));
         assertEquals("", MediaStreamServer.getExtension("a./x"));
         assertEquals("", MediaStreamServer.getExtension(null));
+        // Playlists: FFmpeg could choose their demuxers by the extension
+        assertEquals("", MediaStreamServer.getExtension("list.M3U8"));
+        assertEquals("", MediaStreamServer.getExtension("list.m3u"));
+        assertEquals("", MediaStreamServer.getExtension("a.mpd"));
+        assertEquals("", MediaStreamServer.getExtension("a.sdp"));
     }
 
     @Test

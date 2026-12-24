@@ -14,6 +14,7 @@ import java.security.SecureRandom;
 import java.util.HexFormat;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -32,6 +33,8 @@ import iped.io.SeekableInputStream;
 public class MediaStreamServer {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(MediaStreamServer.class);
+
+    private static final Set<String> PLAYLIST_EXTENSIONS = Set.of("m3u8", "m3u", "mpd", "sdp");
 
     /**
      * Bytes that may be read ahead of the player, kept in the socket.
@@ -109,13 +112,18 @@ public class MediaStreamServer {
         readErrors.put(token, e.toString());
     }
 
+    /**
+     * @return the extension of a name for the address, with its dot, or "": not
+     *         those of playlists, by which FFmpeg could choose a demuxer that opens
+     *         other files or addresses.
+     */
     static String getExtension(String name) {
         int dot = name == null ? -1 : name.lastIndexOf('.');
         if (dot < 0) {
             return "";
         }
         String extension = name.substring(dot + 1).toLowerCase(Locale.ROOT);
-        return extension.matches("[a-z0-9]{1,8}") ? "." + extension : "";
+        return extension.matches("[a-z0-9]{1,8}") && !PLAYLIST_EXTENSIONS.contains(extension) ? "." + extension : "";
     }
 
     /**

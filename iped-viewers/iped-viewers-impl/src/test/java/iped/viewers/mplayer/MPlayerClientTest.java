@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
 import java.nio.channels.SeekableByteChannel;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BooleanSupplier;
@@ -129,22 +130,39 @@ public class MPlayerClientTest {
         }
     }
 
-    private static final IStreamSource SOURCE = new IStreamSource() {
-        @Override
-        public SeekableInputStream getSeekableInputStream() throws IOException {
-            throw new IOException("Not read in these tests");
-        }
+    // The start of an MP4
+    private static final byte[] MEDIA = { 0, 0, 0, 0x18, 'f', 't', 'y', 'p', 'i', 's', 'o', 'm', 0, 0, 2, 0, 'i', 's',
+            'o', 'm', 'i', 's', 'o', '2' };
 
-        @Override
-        public SeekableByteChannel getSeekableByteChannel() throws IOException {
-            throw new IOException("Not read in these tests");
-        }
+    private static final IStreamSource SOURCE = source(MEDIA, Integer.MAX_VALUE);
 
-        @Override
-        public File getTempFile() throws IOException {
-            throw new IOException("No temporary files");
-        }
-    };
+    /**
+     * @param failAt
+     *            position from which reads fail.
+     */
+    private static IStreamSource source(byte[] data, int failAt) {
+        return new IStreamSource() {
+            @Override
+            public SeekableInputStream getSeekableInputStream() throws IOException {
+                throw new AssertionError("Must be read directly");
+            }
+
+            @Override
+            public SeekableInputStream getDirectInputStream() throws IOException {
+                return new BytesStream(data, failAt);
+            }
+
+            @Override
+            public SeekableByteChannel getSeekableByteChannel() throws IOException {
+                throw new IOException("Not read in these tests");
+            }
+
+            @Override
+            public File getTempFile() throws IOException {
+                throw new IOException("No temporary files");
+            }
+        };
+    }
 
     private final List<FakeMPlayer> started = new ArrayList<>();
     private final Events events = new Events();
@@ -426,27 +444,8 @@ public class MPlayerClientTest {
      */
     @Test
     public void testReadError() throws Exception {
-        IStreamSource broken = new IStreamSource() {
-            @Override
-            public SeekableInputStream getSeekableInputStream() throws IOException {
-                throw new AssertionError("Must be read directly");
-            }
-
-            @Override
-            public SeekableInputStream getDirectInputStream() throws IOException {
-                throw new IOException("Bad sector");
-            }
-
-            @Override
-            public SeekableByteChannel getSeekableByteChannel() throws IOException {
-                throw new IOException();
-            }
-
-            @Override
-            public File getTempFile() throws IOException {
-                throw new IOException("No temporary files");
-            }
-        };
+        // Its start is read, not what comes after
+        IStreamSource broken = source(MEDIA, 16);
         player.open(broken, "a.mp4", 0, true, null);
         FakeMPlayer mplayer = process(0);
         waitFor(() -> mplayer.url() != null);
@@ -461,6 +460,30 @@ public class MPlayerClientTest {
         assertTrue(events.failed, events.failed.contains("Bad sector"));
         // Not tried with other demuxers: the item can't be read
         assertEquals(1, processes());
+    }
+
+    /**
+     * Playlists and stream descriptions are not given to MPlayer: some FFmpeg
+     * builds would open what they name despite the protocol whitelist.
+     */
+    @Test
+    public void testManifest() throws Exception {
+        byte[] dash = ("<?xml version=\"1.0\"?><MPD profiles=\"urn:mpeg:dash:profile:isoff-live:2011\">"
+                + "<BaseURL>http://example.com/</BaseURL></MPD>").getBytes(StandardCharsets.US_ASCII);
+        player.open(source(dash, Integer.MAX_VALUE), "a.mp4", 0, true, null);
+        waitFor(() -> events.failed != null);
+        assertTrue(events.failed, events.failed.startsWith("DASH manifest"));
+        Thread.sleep(300);
+        assertEquals(0, processes());
+    }
+
+    @Test
+    public void testStartNotRead() throws Exception {
+        player.open(source(MEDIA, 0), "a.mp4", 0, true, null);
+        waitFor(() -> events.failed != null);
+        assertTrue(events.failed, events.failed.contains("Bad sector"));
+        Thread.sleep(300);
+        assertEquals(0, processes());
     }
 
     @Test
