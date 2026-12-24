@@ -396,6 +396,10 @@ def process_one_image_auraface(img_path, code, det_session, det_input_name, det_
         print(imgError, file=stdout, flush=True)
         return
 
+    if code == video:
+        # The preview has many frames, so it can't be reduced to the size used for a single image
+        det_size = max(det_size, *img_rgb.shape[:2])
+
     img_bgr = img_rgb[:, :, ::-1]
     faces = detect_faces_retinaface(det_session, det_input_name, img_bgr, det_size, min_det_score)
 

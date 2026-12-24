@@ -108,6 +108,15 @@ class WorkerTests(unittest.TestCase):
             self.assertEqual(len(faces), 1)
             np.testing.assert_allclose(faces[0][1], np.full((5, 2), 4 / scale), rtol=1e-5)
 
+    def test_video_preview_is_not_reduced(self):
+        with patch.object(worker, 'detect_faces_retinaface', return_value=[]) as detect, \
+                patch.object(worker, 'write_response'), tempfile.TemporaryDirectory() as directory:
+            path = str(pathlib.Path(directory) / 'preview.png')
+            Image.new('RGB', (1300, 900)).save(path)
+            for code, det_size in ((worker.video, 1300), ('1', 640)):
+                worker.process_one_image_auraface(path, code, None, 'input', 640, None, 'input', 1024, 0.5)
+                self.assertEqual(detect.call_args[0][3], det_size)
+
     def test_all_passed_orientations_match_pillow_on_both_loaders(self):
         pixels = np.arange(3 * 5 * 3, dtype=np.uint8).reshape((3, 5, 3))
         transposes = [None, Image.Transpose.FLIP_LEFT_RIGHT, Image.Transpose.ROTATE_180,
