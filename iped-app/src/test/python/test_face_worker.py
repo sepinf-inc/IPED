@@ -19,6 +19,12 @@ import numpy as np
 from PIL import Image
 
 
+def mock_session(provider='CPUExecutionProvider'):
+    session = Mock()
+    session.get_providers.return_value = [provider]
+    return session
+
+
 class WorkerTests(unittest.TestCase):
     def test_explicit_cpu_never_requests_cuda(self):
         runtime = SimpleNamespace(get_available_providers=lambda: ['CUDAExecutionProvider', 'CPUExecutionProvider'])
@@ -49,6 +55,36 @@ class WorkerTests(unittest.TestCase):
             worker.preload_runtime_dlls(runtime, 'cpu')
         expose.assert_not_called()
         runtime.preload_dlls.assert_not_called()
+
+    def test_input_size_is_fixed_on_gpu_only(self):
+        for provider, shape in (('CUDAExecutionProvider', (1, 3, 640, 640)), ('CPUExecutionProvider', (1, 3, 320, 640))):
+            session = mock_session(provider)
+            session.run.side_effect = StopIteration
+            with self.subTest(provider=provider), self.assertRaises(StopIteration):
+                worker.detect_faces_retinaface(session, 'input', np.zeros((300, 640, 3), np.uint8), 640, .5)
+            self.assertEqual(session.run.call_args.args[1]['input'].shape, shape)
+
+    def test_detection_in_tiles_finds_each_face_once(self):
+        # Each face is a rectangle of a single color. Return the visible part of them, as the detector does.
+        faces = {10: (5, 5, 45, 45), 20: (300, 310, 350, 360), 30: (900, 1500, 960, 1560), 40: (100, 700, 600, 1300)}
+        image = np.zeros((1600, 1000, 3), np.uint8)
+        for color, (x1, y1, x2, y2) in faces.items():
+            image[y1:y2, x1:x2] = color
+
+        def detect(session, input_name, img, det_size, score_thresh):
+            found = []
+            for color in faces:
+                y, x = np.nonzero(img[:, :, 0] == color)
+                if len(x):
+                    box = np.array([x.min(), y.min(), x.max() + 1, y.max() + 1])
+                    found.append((box, np.array([box[:2]] * 5), .9))
+            return found
+
+        with patch.object(worker, 'detect_faces_retinaface', detect):
+            found = worker.detect_faces_in_tiles(None, 'input', image, 640, .5)
+        self.assertEqual(sorted(tuple(int(v) for v in box) for box, _, _ in found), sorted(faces.values()))
+        for box, kps, _ in found:
+            self.assertEqual(kps.tolist(), [box[:2].tolist()] * 5)
 
     def test_invalid_options(self):
         for options in [(0, 'auraface', 640, .5, 'cpu'), (1024, 'typo', 640, .5, 'cpu'),
@@ -95,7 +131,7 @@ class WorkerTests(unittest.TestCase):
     def test_detection_input_is_not_square_nor_enlarged_too_much(self):
         for (height, width), expected in [((768, 1024), (480, 640)), ((1024, 300), (640, 192)),
                                           ((100, 60), (224, 128)), ((640, 640), (640, 640))]:
-            session = Mock()
+            session = mock_session()
             anchors = len(worker.generate_prior_boxes(*expected))
             conf = np.zeros((1, anchors, 2), dtype=np.float32)
             conf[0, 0, 1] = 0.9
@@ -142,17 +178,26 @@ class WorkerTests(unittest.TestCase):
             path = str(pathlib.Path(directory) / 'image.png')
             Image.new('RGB', (400, 400)).save(path)
             for max_size, expected in ((400, 1), (100, 2)):
-                worker.process_one_image_auraface(path, '1', None, 'input', 640, None, 'input', max_size, 0.5, 16)
+                worker.process_one_image_auraface(path, '1', mock_session(), 'input', 640, mock_session(), 'input',
+                                                  max_size, 0.5, 16)
                 self.assertEqual(len(write.call_args[0][0]), expected)
 
     def test_video_preview_is_not_reduced(self):
         with patch.object(worker, 'detect_faces_retinaface', return_value=[]) as detect, \
+                patch.object(worker, 'detect_faces_in_tiles', return_value=[]) as detect_in_tiles, \
                 patch.object(worker, 'write_response'), tempfile.TemporaryDirectory() as directory:
             path = str(pathlib.Path(directory) / 'preview.png')
             Image.new('RGB', (1300, 900)).save(path)
             for code, det_size in ((worker.video, 1300), ('1', 640)):
-                worker.process_one_image_auraface(path, code, None, 'input', 640, None, 'input', 1024, 0.5)
+                worker.process_one_image_auraface(path, code, mock_session(), 'input', 640, mock_session(), 'input',
+                                                  1024, 0.5)
                 self.assertEqual(detect.call_args[0][3], det_size)
+            detect_in_tiles.assert_not_called()
+            gpu_session = mock_session('CUDAExecutionProvider')
+            worker.process_one_image_auraface(path, worker.video, gpu_session, 'input', 640, gpu_session, 'input',
+                                              1024, 0.5)
+            self.assertEqual(detect_in_tiles.call_args[0][2].shape, (900, 1300, 3))
+            self.assertEqual(detect_in_tiles.call_args[0][3], 640)
 
     def test_all_passed_orientations_match_pillow_on_both_loaders(self):
         pixels = np.arange(3 * 5 * 3, dtype=np.uint8).reshape((3, 5, 3))

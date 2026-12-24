@@ -132,7 +132,7 @@ ARCFACE_REF = np.array([
     [70.7299, 92.2041],   # right mouth corner
 ], dtype=np.float32)
 
-# Larger batches use much more memory and are not faster on CPU
+# Larger batches use much more memory and are not faster on CPU. On GPU, batches of variable size are very slow.
 RECOGNITION_BATCH_SIZE = 4
 
 # Larger images are not supported by cv2.warpAffine
@@ -216,6 +216,33 @@ def nms(dets, thresh):
     return keep
 
 
+def uses_gpu(session):
+    return 'CUDAExecutionProvider' in session.get_providers()
+
+
+def detect_faces_in_tiles(session, input_name, img_bgr, det_size, score_thresh):
+    """Run the detection in overlapping tiles, for images that should not be reduced to det_size.
+    Returns the same as detect_faces_retinaface()."""
+    h, w = img_bgr.shape[:2]
+    overlap = det_size // 2
+    # Faces larger than the overlap may not be complete in any tile, so take them from the reduced image
+    faces = [face for face in detect_faces_retinaface(session, input_name, img_bgr, det_size, score_thresh)
+             if max(face[0][2] - face[0][0], face[0][3] - face[0][1]) > overlap]
+    for top in range(0, max(1, h - overlap), det_size - overlap):
+        for left in range(0, max(1, w - overlap), det_size - overlap):
+            tile = img_bgr[top:top + det_size, left:left + det_size]
+            tile_h, tile_w = tile.shape[:2]
+            for (x1, y1, x2, y2), kps, score in detect_faces_retinaface(session, input_name, tile, det_size, score_thresh):
+                # Faces cut by the limits of this tile are complete in another one
+                if ((x1 > 0 or left == 0) and (y1 > 0 or top == 0) and
+                        (x2 < tile_w or left + tile_w == w) and (y2 < tile_h or top + tile_h == h)):
+                    faces.append((np.array([x1 + left, y1 + top, x2 + left, y2 + top]), kps + (left, top), score))
+    if not faces:
+        return []
+    dets = np.array([(*bbox, score) for bbox, _, score in faces], dtype=np.float32)
+    return [faces[i] for i in nms(dets, RETINAFACE_NMS_THRESH)]
+
+
 def detect_faces_retinaface(session, input_name, img_bgr, det_size, score_thresh):
     """Run standalone RetinaFace detection.
     Returns list of (bbox_xyxy, landmarks_5x2, score) tuples."""
@@ -227,8 +254,9 @@ def detect_faces_retinaface(session, input_name, img_bgr, det_size, score_thresh
     new_h = max(1, int(orig_h * scale_ratio))
     resized = cv2.resize(img_bgr, (new_w, new_h), interpolation=cv2.INTER_LINEAR)
 
-    # Pad only to a multiple of the largest step, as the cost is proportional to the input area
-    step = RETINAFACE_STEPS[-1]
+    # Pad only to a multiple of the largest step, as the cost is proportional to the input area.
+    # But a GPU needs a fixed size, as each change of the input size may take more than one second.
+    step = det_size if uses_gpu(session) else RETINAFACE_STEPS[-1]
     pad_w = (new_w + step - 1) // step * step
     pad_h = (new_h + step - 1) // step * step
     padded = np.zeros((pad_h, pad_w, 3), dtype=np.float32)
@@ -417,12 +445,15 @@ def process_one_image_auraface(img_path, code, det_session, det_input_name, det_
         print(imgError, file=stdout, flush=True)
         return
 
+    img_bgr = img_rgb[:, :, ::-1]
+    detect = detect_faces_retinaface
     if code == video:
         # The preview has many frames, so it can't be reduced to the size used for a single image
-        det_size = max(det_size, *img_rgb.shape[:2])
-
-    img_bgr = img_rgb[:, :, ::-1]
-    faces = detect_faces_retinaface(det_session, det_input_name, img_bgr, det_size, min_det_score)
+        if uses_gpu(det_session):
+            detect = detect_faces_in_tiles
+        else:
+            det_size = max(det_size, *img_rgb.shape[:2])
+    faces = detect(det_session, det_input_name, img_bgr, det_size, min_det_score)
 
     if not faces:
         write_response([], [])
@@ -452,9 +483,9 @@ def process_one_image_auraface(img_path, code, det_session, det_input_name, det_
         return
 
     embeddings = []
-    for i in range(0, len(aligned_faces), RECOGNITION_BATCH_SIZE):
-        embeddings += get_auraface_embeddings_batch(rec_session, rec_input_name,
-                                                    aligned_faces[i:i + RECOGNITION_BATCH_SIZE])
+    batch_size = 1 if uses_gpu(rec_session) else RECOGNITION_BATCH_SIZE
+    for i in range(0, len(aligned_faces), batch_size):
+        embeddings += get_auraface_embeddings_batch(rec_session, rec_input_name, aligned_faces[i:i + batch_size])
 
     write_response(locations, embeddings)
 
