@@ -38,11 +38,6 @@ threadsPerProcess = 1
 numCreatedProcs = 0
 numCreatedProcsLock = threading.Lock()
 
-# The first process may download the models, so the other ones wait for it. If it can't start, the task is disabled.
-firstProcessLock = threading.Lock()
-firstProcessStarted = False
-startError = None
-
 # Initialized task instances sharing the subprocess pool
 activeInstances = 0
 
@@ -133,7 +128,7 @@ def acquireExternalProcess():
                 numCreatedProcs += 1
         if create:
             try:
-                return startExternalProcess()
+                return createExternalProcess()
             except Exception:
                 with numCreatedProcsLock:
                     numCreatedProcs -= 1
@@ -145,23 +140,6 @@ def acquireExternalProcess():
             return processQueue.get(timeout=min(1, remaining))
         except queue.Empty:
             continue
-
-
-def startExternalProcess():
-    global firstProcessStarted, startError
-    with firstProcessLock:
-        if startError is not None:
-            raise startError
-        if not firstProcessStarted:
-            try:
-                proc = createExternalProcess()
-            except Exception as exc:
-                startError = exc
-                logger.error('[FaceRecognitionTask] Face recognition disabled, as its first process could not start: ' + str(exc))
-                raise
-            firstProcessStarted = True
-            return proc
-    return createExternalProcess()
 
 
 def checkDependencies():
@@ -334,30 +312,33 @@ class FaceRecognitionTask:
                     raise setupError
                 try:
                     provider = checkDependencies()
+                    if maxProcesses < 1:
+                        maxProcesses = max(1, numThreads // 2)
+                        if provider != 'CPUExecutionProvider':
+                            # A few processes are enough to use the GPU, and its memory is limited
+                            maxProcesses = min(4, maxProcesses)
+                    threadsPerProcess = max(1, min(4, numThreads // 2 // maxProcesses))
+                    # The first process may download the models, which can be slow, so start it before
+                    # processing the items. If it fails, the task is disabled.
+                    firstProcess = createExternalProcess()
                 except Exception as exc:
                     setupError = exc
                     raise
-                if maxProcesses < 1:
-                    maxProcesses = max(1, numThreads // 2)
-                    if provider != 'CPUExecutionProvider':
-                        # A few processes are enough to use the GPU, and its memory is limited
-                        maxProcesses = min(4, maxProcesses)
-                threadsPerProcess = max(1, min(4, numThreads // 2 // maxProcesses))
                 from iped.engine.config import VideoThumbsConfig
                 videoConfig = configuration.findObject(VideoThumbsConfig)
                 FaceRecognitionTask.videoSubitems = videoConfig.getVideoThumbsSubitems()
-                processQueue = None
-                numCreatedProcs = 0
                 cache.clear()
                 responseTime = 0
                 processQueue = queue.Queue(maxProcesses)
+                processQueue.put(firstProcess)
+                numCreatedProcs = 1
             activeInstances += 1
             self._initialized = True
 
     # The last initialized instance owns shutdown, including a single GUI instance.
     def finish(self):
         global activeInstances, processQueue, numCreatedProcs, maxProcesses
-        global responseTime, firstProcessStarted, startError
+        global responseTime
         with initLock:
             if not getattr(self, '_initialized', False):
                 return
@@ -378,8 +359,6 @@ class FaceRecognitionTask:
                 responseTime = 0
             processQueue = None
             maxProcesses = None
-            firstProcessStarted = False
-            startError = None
             cache.clear()
             FaceRecognitionTask.enabled = None
             FaceRecognitionTask.videoSubitems = False
@@ -394,7 +373,7 @@ class FaceRecognitionTask:
 
         hash = item.getHash()
         # Only image type items are processed
-        if startError is not None or hash is None or not item.getExtraAttribute('hasThumb'):
+        if hash is None or not item.getExtraAttribute('hasThumb'):
             return
 
         from iped.properties import ExtraProperties

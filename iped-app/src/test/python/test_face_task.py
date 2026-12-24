@@ -3,8 +3,6 @@ import importlib.util
 import io
 import subprocess
 import sys
-import threading
-import time
 import types
 from pathlib import Path
 from unittest.mock import Mock
@@ -33,7 +31,16 @@ def task_module(monkeypatch):
     module.numThreads = 8
     module.javaConverter = types.SimpleNamespace(toKnnVector=lambda values: values)
     monkeypatch.setattr(module, 'checkDependencies', Mock(return_value='CPUExecutionProvider'))
+    module.originalCreateExternalProcess = module.createExternalProcess
+    monkeypatch.setattr(module, 'createExternalProcess', Mock(side_effect=lambda: Worker()))
     return module
+
+
+def init_without_workers(module, task, config):
+    """Initialize a task and remove its first worker, for tests that use their own workers."""
+    task.init(config)
+    module.processQueue.get_nowait()
+    module.numCreatedProcs = 0
 
 
 def configuration(values=None, enabled=True):
@@ -108,6 +115,7 @@ def test_last_initialized_instance_drains_every_worker_and_resets(task_module):
     tasks = [module.FaceRecognitionTask() for _ in range(3)]
     for task in tasks:
         task.init(configuration({'maxResolution': '2048', 'insightFaceModel': 'buffalo_s'}))
+    module.processQueue.get_nowait()
     assert module.checkDependencies.call_count == 1
     workers = [Worker(), Worker(), Worker()]
     for worker in workers:
@@ -122,7 +130,7 @@ def test_last_initialized_instance_drains_every_worker_and_resets(task_module):
     assert module.processQueue is None and module.numCreatedProcs == 0
     assert module.FaceRecognitionTask.enabled is None
     gui_task = module.FaceRecognitionTask()
-    gui_task.init(configuration({'numFaceRecognitionProcesses': '1'}))
+    init_without_workers(module, gui_task, configuration({'numFaceRecognitionProcesses': '1'}))
     assert module.max_size == 1024 and module.model_name == 'auraface'
     assert module.checkDependencies.call_count == 2
     worker = Worker()
@@ -170,7 +178,7 @@ def test_invalid_configuration_fails_before_dependencies(task_module, values):
 def test_bad_protocol_discards_worker_and_next_item_recovers(task_module, monkeypatch, response):
     module = task_module
     task = module.FaceRecognitionTask()
-    task.init(configuration({'numFaceRecognitionProcesses': '1'}))
+    init_without_workers(module, task, configuration({'numFaceRecognitionProcesses': '1'}))
     broken, healthy = Worker('ping\n' + response), Worker('ping\n0\n')
     monkeypatch.setattr(module, 'createExternalProcess', Mock(side_effect=[broken, healthy]))
     failed = Item('bad')
@@ -189,7 +197,7 @@ def test_bad_protocol_discards_worker_and_next_item_recovers(task_module, monkey
 def test_valid_embeddings_and_cached_results_keep_model_tag(task_module, monkeypatch):
     module = task_module
     task = module.FaceRecognitionTask()
-    task.init(configuration())
+    init_without_workers(module, task, configuration())
     worker = Worker('ping\n1\n(0, 10, 10, 0)\n' + embedding())
     monkeypatch.setattr(module, 'createExternalProcess', Mock(return_value=worker))
     original, duplicate = Item(), Item()
@@ -206,7 +214,7 @@ def test_valid_embeddings_and_cached_results_keep_model_tag(task_module, monkeyp
 def test_image_load_error_keeps_worker_and_caches_failure(task_module, monkeypatch):
     module = task_module
     task = module.FaceRecognitionTask()
-    task.init(configuration())
+    init_without_workers(module, task, configuration())
     worker = Worker('ping\nimage_error\n')
     monkeypatch.setattr(module, 'createExternalProcess', Mock(return_value=worker))
     item = Item()
@@ -226,42 +234,32 @@ def test_failed_setup_is_checked_only_once(task_module):
     assert module.checkDependencies.call_count == 1 and module.activeInstances == 0
 
 
-def test_task_is_disabled_if_the_first_worker_cannot_start(task_module, monkeypatch):
+def test_task_is_disabled_if_the_first_worker_cannot_start(task_module):
     module = task_module
-    task = module.FaceRecognitionTask()
-    task.init(configuration())
-    create = Mock(side_effect=OSError('no models'))
-    monkeypatch.setattr(module, 'createExternalProcess', create)
-    for name in ('first', 'second'):
-        task.process(Item(name))
-    assert create.call_count == 1 and module.numCreatedProcs == 0
-    task.finish()
-    assert module.startError is None
+    module.createExternalProcess.side_effect = OSError('no models')
+    for _ in range(3):
+        with pytest.raises(OSError, match='no models'):
+            module.FaceRecognitionTask().init(configuration())
+    assert module.createExternalProcess.call_count == 1 and module.activeInstances == 0
 
 
-def test_other_workers_wait_for_the_first_one(task_module, monkeypatch):
+def test_first_worker_is_started_only_once_before_the_items(task_module):
     module = task_module
-    events = []
-
-    def create():
-        events.append('start')
-        time.sleep(0.05)
-        events.append('end')
-        return Worker()
-
-    monkeypatch.setattr(module, 'createExternalProcess', create)
-    threads = [threading.Thread(target=module.startExternalProcess) for _ in range(4)]
-    for thread in threads:
-        thread.start()
-    for thread in threads:
-        thread.join()
-    assert events[:2] == ['start', 'end'] and events.count('end') == 4
+    tasks = [module.FaceRecognitionTask() for _ in range(3)]
+    for task in tasks:
+        task.init(configuration())
+    assert module.createExternalProcess.call_count == 1
+    assert module.numCreatedProcs == 1 and module.processQueue.qsize() == 1
+    worker = module.processQueue.queue[0]
+    for task in tasks:
+        task.finish()
+    assert worker.waited
 
 
 def test_failed_worker_creation_releases_reserved_slot(task_module, monkeypatch):
     module = task_module
     task = module.FaceRecognitionTask()
-    task.init(configuration({'numFaceRecognitionProcesses': '1'}))
+    init_without_workers(module, task, configuration({'numFaceRecognitionProcesses': '1'}))
     monkeypatch.setattr(module, 'createExternalProcess', Mock(side_effect=OSError('cannot launch python')))
     item = Item()
     task.process(item)
@@ -312,5 +310,5 @@ def test_process_arguments_always_reserve_model_directory(task_module, monkeypat
     popen = Mock(return_value=worker)
     monkeypatch.setattr(module.subprocess, 'Popen', popen)
     monkeypatch.setattr(module.threading.Thread, 'start', lambda self: None)
-    assert module.createExternalProcess() is worker
+    assert module.originalCreateExternalProcess() is worker
     assert popen.call_args.args[0][-5:] == ['', 'cuda', 'mobilenetv2', '16', '1']
