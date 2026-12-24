@@ -21,6 +21,7 @@ package iped.engine.data;
 import java.awt.Color;
 import java.io.File;
 import java.io.IOException;
+import java.io.ObjectInputStream;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -504,6 +505,14 @@ public class BitmapBookmarks implements IBookmarks {
         }
     }
 
+    private void readObject(ObjectInputStream in) throws IOException, ClassNotFoundException {
+        in.defaultReadObject();
+        // null in states saved before bookmark highlighted terms were added
+        if (bookmarkHighlightedTerms == null) {
+            bookmarkHighlightedTerms = new TreeMap<>();
+        }
+    }
+
     public synchronized void loadState(File file) throws IOException, ClassNotFoundException {
         try {
             BitmapBookmarks state = load(file);
@@ -524,9 +533,7 @@ public class BitmapBookmarks implements IBookmarks {
             this.typedWords = state.typedWords;
             this.bookmarkNames = state.bookmarkNames;
             this.bookmarkComments = state.bookmarkComments;
-            // null in states saved before bookmark highlighted terms were added
-            this.bookmarkHighlightedTerms = state.bookmarkHighlightedTerms != null ? state.bookmarkHighlightedTerms
-                    : new TreeMap<>();
+            this.bookmarkHighlightedTerms = state.bookmarkHighlightedTerms;
             this.bookmarkKeyStrokes = state.bookmarkKeyStrokes;
             this.reportBookmarks = state.reportBookmarks;
             this.bookmarkColors = state.bookmarkColors;
@@ -562,9 +569,7 @@ public class BitmapBookmarks implements IBookmarks {
             this.typedWords = state.typedWords;
             this.bookmarkNames = state.bookmarkNames;
             this.bookmarkComments = state.bookmarkComments;
-            // null in states saved before bookmark highlighted terms were added
-            this.bookmarkHighlightedTerms = state.bookmarkHighlightedTerms != null ? state.bookmarkHighlightedTerms
-                    : new TreeMap<>();
+            this.bookmarkHighlightedTerms = state.bookmarkHighlightedTerms;
             this.bookmarkKeyStrokes = state.bookmarkKeyStrokes;
             this.reportBookmarks = state.reportBookmarks;
             this.bookmarkColors = state.bookmarkColors;

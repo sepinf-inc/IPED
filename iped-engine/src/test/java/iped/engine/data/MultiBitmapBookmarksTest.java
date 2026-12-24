@@ -7,6 +7,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.io.File;
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -50,6 +51,29 @@ public class MultiBitmapBookmarksTest {
         File file = tempFolder.newFile();
         Util.writeObject(original, file.getAbsolutePath());
         return (MultiBitmapBookmarks) Util.readObject(file.getAbsolutePath());
+    }
+
+    /** Files saved before the highlighted terms were added don't have them. */
+    @Test
+    public void testLoadFileWithoutHighlightedTerms() throws Exception {
+        BitmapBookmarks bitmapCase = newCase();
+        Bookmarks oldFormatCase = new Bookmarks(10, 10, tempFolder.newFolder());
+        for (IBookmarks oldCase : new IBookmarks[] { bitmapCase, oldFormatCase }) {
+            oldCase.newBookmark("bookmark");
+            Field field = oldCase.getClass().getDeclaredField("bookmarkHighlightedTerms");
+            field.setAccessible(true);
+            field.set(oldCase, null);
+            File file = tempFolder.newFile();
+            new MultiBitmapBookmarks(new HashMap<>(Map.of(0, oldCase))).saveState(file);
+
+            MultiBitmapBookmarks multi = newMulti(newCase());
+            multi.loadState(file);
+            assertNull(multi.getBookmarkHighlightedTerms("bookmark"));
+            multi.setBookmarkHighlightedTerms("bookmark", "a");
+            assertEquals("a", multi.getBookmarkHighlightedTerms("bookmark"));
+            multi.newBookmark("other");
+            multi.delBookmark("bookmark");
+        }
     }
 
     /**
