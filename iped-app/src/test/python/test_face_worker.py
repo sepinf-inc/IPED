@@ -92,6 +92,22 @@ class WorkerTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 worker.get_auraface_embeddings_batch(session, 'input', [face])
 
+    def test_detection_input_is_not_square_nor_enlarged_too_much(self):
+        for (height, width), expected in [((768, 1024), (480, 640)), ((1024, 300), (640, 192)),
+                                          ((100, 60), (224, 128)), ((640, 640), (640, 640))]:
+            session = Mock()
+            anchors = len(worker.generate_prior_boxes(*expected))
+            conf = np.zeros((1, anchors, 2), dtype=np.float32)
+            conf[0, 0, 1] = 0.9
+            session.run.return_value = [np.zeros((1, anchors, 4)), conf, np.zeros((1, anchors, 10))]
+            image = np.zeros((height, width, 3), dtype=np.uint8)
+            faces = worker.detect_faces_retinaface(session, 'input', image, 640, 0.5)
+            self.assertEqual(session.run.call_args[0][1]['input'].shape, (1, 3) + expected)
+            # The first anchor is centered at (4, 4) in the input
+            scale = min(640 / width, 640 / height, 2)
+            self.assertEqual(len(faces), 1)
+            np.testing.assert_allclose(faces[0][1], np.full((5, 2), 4 / scale), rtol=1e-5)
+
     def test_all_passed_orientations_match_pillow_on_both_loaders(self):
         pixels = np.arange(3 * 5 * 3, dtype=np.uint8).reshape((3, 5, 3))
         transposes = [None, Image.Transpose.FLIP_LEFT_RIGHT, Image.Transpose.ROTATE_180,

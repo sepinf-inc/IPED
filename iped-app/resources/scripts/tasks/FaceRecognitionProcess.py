@@ -137,6 +137,8 @@ RETINAFACE_STEPS = [8, 16, 32]
 RETINAFACE_VARIANCE = [0.1, 0.2]
 RETINAFACE_NMS_THRESH = 0.4
 RETINAFACE_MEAN = np.array([104.0, 117.0, 123.0], dtype=np.float32)
+# Enlarging small images more than this is expensive and mostly adds faces too small to be recognized
+RETINAFACE_MAX_UPSCALE = 2
 
 # Cache for prior boxes keyed by (height, width)
 _prior_box_cache = {}
@@ -149,20 +151,13 @@ def generate_prior_boxes(h, w):
         return _prior_box_cache[key]
 
     anchors = []
-    for k, step in enumerate(RETINAFACE_STEPS):
-        feat_h = (h + step - 1) // step
-        feat_w = (w + step - 1) // step
-        min_sizes = RETINAFACE_MIN_SIZES[k]
-        for i in range(feat_h):
-            for j in range(feat_w):
-                for min_size in min_sizes:
-                    s_kx = min_size / w
-                    s_ky = min_size / h
-                    cx = (j + 0.5) * step / w
-                    cy = (i + 0.5) * step / h
-                    anchors.append([cx, cy, s_kx, s_ky])
+    for step, min_sizes in zip(RETINAFACE_STEPS, RETINAFACE_MIN_SIZES):
+        rows = (np.arange((h + step - 1) // step) + 0.5) * step / h
+        cols = (np.arange((w + step - 1) // step) + 0.5) * step / w
+        cy, cx, size = np.meshgrid(rows, cols, min_sizes, indexing='ij')
+        anchors.append(np.stack([cx, cy, size / w, size / h], axis=-1).reshape(-1, 4))
 
-    priors = np.array(anchors, dtype=np.float32)
+    priors = np.concatenate(anchors).astype(np.float32)
     _prior_box_cache[key] = priors
     return priors
 
@@ -216,18 +211,21 @@ def nms(dets, thresh):
 
 
 def detect_faces_retinaface(session, input_name, img_bgr, det_size, score_thresh):
-    """Run standalone RetinaFace-R50 detection.
+    """Run standalone RetinaFace detection.
     Returns list of (bbox_xyxy, landmarks_5x2, score) tuples."""
     orig_h, orig_w = img_bgr.shape[:2]
 
-    # Letterbox resize to det_size x det_size
-    scale_ratio = min(det_size / orig_w, det_size / orig_h)
+    # Resize to fit in det_size x det_size
+    scale_ratio = min(det_size / orig_w, det_size / orig_h, RETINAFACE_MAX_UPSCALE)
     new_w = max(1, int(orig_w * scale_ratio))
     new_h = max(1, int(orig_h * scale_ratio))
     resized = cv2.resize(img_bgr, (new_w, new_h), interpolation=cv2.INTER_LINEAR)
 
-    # Pad to det_size x det_size
-    padded = np.zeros((det_size, det_size, 3), dtype=np.float32)
+    # Pad only to a multiple of the largest step, as the cost is proportional to the input area
+    step = RETINAFACE_STEPS[-1]
+    pad_w = (new_w + step - 1) // step * step
+    pad_h = (new_h + step - 1) // step * step
+    padded = np.zeros((pad_h, pad_w, 3), dtype=np.float32)
     padded[:new_h, :new_w, :] = resized.astype(np.float32)
 
     # Normalize: subtract mean
@@ -240,28 +238,23 @@ def detect_faces_retinaface(session, input_name, img_bgr, det_size, score_thresh
     outputs = session.run(None, {input_name: blob})
     loc, conf, landms = outputs[0][0], outputs[1][0], outputs[2][0]
 
-    # Generate priors for the padded size
-    priors = generate_prior_boxes(det_size, det_size)
-
-    # Decode
-    boxes = decode_bboxes(loc, priors, RETINAFACE_VARIANCE)
+    # Filter by score
     scores = conf[:, 1]
-    landmarks = decode_landmarks(landms, priors, RETINAFACE_VARIANCE)
+    mask = scores > score_thresh
+    if not mask.any():
+        return []
+    scores = scores[mask]
+
+    # Decode, using the priors for the padded size
+    priors = generate_prior_boxes(pad_h, pad_w)[mask]
+    boxes = decode_bboxes(loc[mask], priors, RETINAFACE_VARIANCE)
+    landmarks = decode_landmarks(landms[mask], priors, RETINAFACE_VARIANCE)
 
     # Scale boxes and landmarks to padded image coords
-    boxes[:, 0::2] *= det_size
-    boxes[:, 1::2] *= det_size
-    landmarks[:, 0::2] *= det_size
-    landmarks[:, 1::2] *= det_size
-
-    # Filter by score
-    mask = scores > score_thresh
-    boxes = boxes[mask]
-    scores = scores[mask]
-    landmarks = landmarks[mask]
-
-    if len(boxes) == 0:
-        return []
+    boxes[:, 0::2] *= pad_w
+    boxes[:, 1::2] *= pad_h
+    landmarks[:, 0::2] *= pad_w
+    landmarks[:, 1::2] *= pad_h
 
     # NMS
     dets = np.hstack([boxes, scores[:, np.newaxis]])
