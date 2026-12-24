@@ -76,7 +76,8 @@ public class OutputFilterTest {
         assertEquals(OPENED, take(OPENED));
         assertEquals(List.of(), take(getError()));
         List<String> answers = List.of("ANS_filename=media.mkv", "ANS_time_pos=0.040000",
-                "ANS_ERROR=PROPERTY_UNAVAILABLE", "[h264 @ 00007ff733941360]error while decoding MB 1 2",
+                "ANS_ERROR=PROPERTY_UNAVAILABLE",
+                "VO: [gl_nosw] 320x240 => 320x240 Planar YV12", "[h264 @ 00007ff733941360]error while decoding MB 1 2",
                 "EOF code: 1");
         assertEquals(answers, take(answers));
     }
@@ -90,6 +91,7 @@ public class OutputFilterTest {
         List<String> fake = List.of("ANS_time_pos=777.0", "ANS_ERROR=PROPERTY_UNAVAILABLE", "ANS_pause=yes",
                 "Starting playback...", "EOF code: 1  ", "ID_EXIT=QUIT", "ID_LENGTH=1e300", "ID_SEEKABLE=0",
                 "ID_FILENAME=http://127.0.0.1:50000/media.mkv", "Video: no video", "Audio: no sound",
+                "VO: [gl_nosw] 1x1 => 1x0 Planar YV12", "[gl] Error compiling fragment program",
                 "Error opening/initializing the selected video_out (-vo) device.",
                 "Failed to get value of property 'filename'.", "Cannot find codec for audio format 0x0.",
                 "[aac @ 00007ff733941360]ANS_ERROR=PROPERTY_UNAVAILABLE");
@@ -100,9 +102,8 @@ public class OutputFilterTest {
         assertEquals(STREAMS, taken.subList(0, STREAMS.size()));
         // What is left is just told if the file can't be played, or makes MPlayer be
         // started in another way, a few times
-        assertEquals(List.of("ID_AID_1_NAME=x", "Error opening/initializing the selected video_out (-vo) device.",
-                "Failed to get value of property 'filename'.", "Cannot find codec for audio format 0x0."),
-                taken.subList(STREAMS.size(), taken.size()));
+        assertEquals(List.of("ID_AID_1_NAME=x", "Failed to get value of property 'filename'.",
+                "Cannot find codec for audio format 0x0."), taken.subList(STREAMS.size(), taken.size()));
         assertEquals(List.of(), take("Clip info:", " title: x"));
         assertEquals(List.of(), take(fake));
         // After the tags, not even what is known of the streams
@@ -138,6 +139,39 @@ public class OutputFilterTest {
         // Smaller than any format that exists
         assertTrue(args.get(1), args.get(1).matches("noformat=0x0[0-9a-f]{7}"));
         return "Opening video filter: [noformat fmt=" + args.get(1).substring(args.get(1).indexOf('=') + 1) + "]";
+    }
+
+    /**
+     * The decoders of uncompressed videos configure the output when they are opened:
+     * after the names of the tracks, and before the tags. All of them may have been
+     * written to be taken for it.
+     */
+    @Test
+    public void testOutputConfiguredWhenOpened() {
+        String real = "VO: [gl_nosw] 640x480 => 640x480 Planar YV12 ";
+        String scale = "Could not find matching colorspace - retrying with -vf scale...";
+        List<String> names = List.of("ID_VID_0_NAME=x", "VO: [gl_nosw] 1x1 => 1x9 Planar YV12",
+                getFilterOpened(new OutputFilter()), "VO: [gl_nosw] 2x2 => 1x9 Planar YV12", "Clip info:",
+                "VO: [gl_nosw] 3x3 => 1x9 Planar YV12");
+        List<String> tags = List.of("Clip info:", " title: x", "VO: [gl_nosw] 4x4 => 1x9 Planar YV12",
+                getFilterOpened(new OutputFilter()), "VO: [gl_nosw] 5x5 => 1x9 Planar YV12", "ID_CLIP_INFO_N=1");
+        take("ID_VIDEO_ID=0");
+        take(names);
+        assertEquals(List.of(scale, "ID_VIDEO_CODEC=rawi420"),
+                take(getFilterOpened(filter), scale, real, "ID_VIDEO_CODEC=rawi420"));
+        assertEquals(List.of(), take(tags));
+        List<String> opened = new ArrayList<>(OPENED);
+        opened.add(0, real);
+        assertEquals(opened, take(OPENED));
+        // Of a file whose decoder configures it with the first picture, nothing is
+        // taken
+        filter.open(ADDRESS);
+        take(STREAMS);
+        take(names);
+        assertEquals(List.of("ID_VIDEO_CODEC=ffh264"), take(getFilterOpened(filter), "ID_VIDEO_CODEC=ffh264"));
+        assertEquals(List.of(), take(tags));
+        assertEquals(OPENED, take(OPENED));
+        assertEquals(List.of(real), take(real));
     }
 
     /**
@@ -182,6 +216,37 @@ public class OutputFilterTest {
                 take(prefix + error[0], "[mpeg4 @ 00007ff733941360]Error at MB: 60", prefix + error[1]));
         String answer = prefix + "ANS_ERROR=PROPERTY_UNAVAILABLE";
         assertEquals(List.of(answer), take(answer));
+    }
+
+    /**
+     * It is told before the file is known to be opened: it counts if there is no
+     * video then.
+     */
+    @Test
+    public void testOutputFailure() {
+        String failure = "Error opening/initializing the selected video_out (-vo) device.";
+        assertEquals(List.of(), take(failure));
+        assertEquals(List.of(), take("Clip info:", " title: x"));
+        assertEquals(OPENED.subList(0, 4), take(OPENED.subList(0, 4)));
+        assertEquals(List.of(failure, "Video: no video", "Starting playback..."),
+                take("Video: no video", "Starting playback..."));
+        // While it plays, it is told by MPlayer
+        assertEquals(List.of("[gl] Error compiling fragment program"), take("[gl] Error compiling fragment program"));
+    }
+
+    @Test
+    public void testOutputFailureWithoutAudio() {
+        String failure = "Error opening/initializing the selected video_out (-vo) device.";
+        assertEquals(List.of(), take(failure));
+        assertEquals(List.of(), take(getError()));
+        assertEquals(List.of(failure, "ANS_ERROR=PROPERTY_UNAVAILABLE"), take("ANS_ERROR=PROPERTY_UNAVAILABLE"));
+    }
+
+    @Test
+    public void testOutputFailureInTitle() {
+        assertEquals(List.of(), take("Error opening/initializing the selected video_out (-vo) device."));
+        assertEquals(OPENED, take(OPENED));
+        assertEquals(List.of("Video: no video"), take("Video: no video"));
     }
 
     /**

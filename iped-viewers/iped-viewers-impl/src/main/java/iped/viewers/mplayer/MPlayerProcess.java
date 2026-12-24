@@ -75,10 +75,11 @@ final class MPlayerProcess implements MPlayerClient.Instance {
         command.addAll(args);
         command.addAll(filter.getArgs());
         ProcessBuilder builder = new ProcessBuilder(command);
-        // Never the current folder: it may be in the disk of an evidence, and MPlayer
-        // reads its options also from a file in the root of the current disk
-        // (/invalid/etc/mplayer/mplayer.conf)
-        builder.directory(new File(setup.getExecutable()).getParentFile());
+        // Where the programs of its video output are. Never the current folder: it may
+        // be in the disk of an evidence, and MPlayer reads its options also from a file
+        // in the root of the current disk (/invalid/etc/mplayer/mplayer.conf)
+        File folder = ProgramFile.getFolder();
+        builder.directory(folder != null ? folder : new File(setup.getExecutable()).getParentFile());
         Map<String, String> env = builder.environment();
         // MPlayer would send the requests to the address of the item to a proxy
         env.remove("http_proxy");

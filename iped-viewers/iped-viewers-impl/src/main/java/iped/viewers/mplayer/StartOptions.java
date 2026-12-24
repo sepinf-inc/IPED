@@ -126,6 +126,7 @@ final class StartOptions {
     // If the frame threads are off, if they must be with this file, and if it was
     // already tried after a failure
     private boolean oneFrame;
+    private boolean oneFrameNeeded;
     private boolean oneFrameTried;
     private boolean waitKeyFrame = true;
     private boolean moreCodecs;
@@ -235,7 +236,7 @@ final class StartOptions {
     boolean setHeader(VideoHeaderReader.Header header) {
         boolean changed = heldFrames != header.heldFrames();
         heldFrames = header.heldFrames();
-        return header.oneFrame() && removeFrameThreads() || changed;
+        return header.oneFrame() && needOneFrame() || changed;
     }
 
     /**
@@ -272,7 +273,7 @@ final class StartOptions {
                 add(audios, line.substring(AUDIO_ID.length()).trim());
             } else if (line.startsWith(VIDEO_CODEC)) {
                 codec = line.substring(VIDEO_CODEC.length()).trim();
-                return ONE_FRAME.contains(codec) && removeFrameThreads();
+                return ONE_FRAME.contains(codec) && needOneFrame();
             } else if (line.startsWith(COVER_RATE)) {
                 // Some audio files have several covers: the first one is shown then
                 return COVERS.contains(codec.replaceFirst("^ff", "")) && chooseNextVideo(covers);
@@ -385,6 +386,19 @@ final class StartOptions {
             return false;
         }
         oneFrameTried = true;
+        return removeFrameThreads();
+    }
+
+    /**
+     * The video is shown in another way, as it failed: if it did also without frame
+     * threads they were not the reason.
+     */
+    void onOutputChanged() {
+        oneFrame = oneFrameNeeded;
+    }
+
+    private boolean needOneFrame() {
+        oneFrameNeeded = true;
         return removeFrameThreads();
     }
 

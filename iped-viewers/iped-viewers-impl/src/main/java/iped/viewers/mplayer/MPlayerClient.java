@@ -29,7 +29,8 @@ import iped.io.SeekableInputStream;
 import iped.properties.ExtraProperties;
 import iped.viewers.api.MediaPlayer;
 import iped.viewers.localization.Messages;
-import iped.viewers.mplayer.FilterOutput.View;
+import iped.viewers.mplayer.VideoShader.Picture;
+import iped.viewers.mplayer.VideoShader.View;
 
 /**
  * Plays audio and video with MPlayer, an external process controlled in slave
@@ -40,7 +41,7 @@ import iped.viewers.mplayer.FilterOutput.View;
  * file is a run: it is started again, at the same time, if it ended or does not
  * answer, if the file needs other options ({@link StartOptions}), if its window
  * is replaced, and to change what its video output can't while it plays
- * (rotation and blur). The address of the file is given to
+ * (rotation and blur, without OpenGL). The address of the file is given to
  * MPlayer through its input (it waits for it in idle mode), not to be seen by
  * other users in its command line.
  * <p>
@@ -71,6 +72,12 @@ public class MPlayerClient implements MediaPlayer {
      * milliseconds.
      */
     private static final long UNREADABLE_INTERVAL = 500;
+
+    /**
+     * Most time that a picture is seen as it was after it was asked to be gray or
+     * blurred, in milliseconds: then it is hidden, until it is so.
+     */
+    private static final long EXPOSED_TIME = 300;
 
     /**
      * Time without an answer after which it is told that the player waits, in
@@ -358,6 +365,8 @@ public class MPlayerClient implements MediaPlayer {
     private int rotation;
     private boolean gray;
     private boolean blur;
+    // If the picture was told to be hidden
+    private boolean hidden;
     // The file opened, or null
     private Session session;
     // The last one, and how it was started: it may be opened again, e.g. in another
@@ -416,6 +425,11 @@ public class MPlayerClient implements MediaPlayer {
         // What was told about the parts that can't be read, and when it was looked at
         String unreadable;
         long unreadableAt;
+        // Null until MPlayer shows one
+        Picture picture;
+        VideoColors colors = VideoColors.UNKNOWN;
+        // If the best output of the video did not work with it
+        boolean filterOutput;
         double frameRate;
         String format;
         String videoCodec;
@@ -511,7 +525,7 @@ public class MPlayerClient implements MediaPlayer {
         // If the frame at the start is searched, else it starts at a key frame near it
         final boolean exact;
         // Null if just the audio is played
-        final FilterOutput output;
+        final VideoOutput output;
         Instance process;
         final long startedAt = System.currentTimeMillis();
 
@@ -590,7 +604,8 @@ public class MPlayerClient implements MediaPlayer {
             this.start = start;
             this.exact = exact;
             this.output = windowId == 0 ? null
-                    : new FilterOutput(setup.isWindows(), windowId, session.getView(), this::sendAndShowAgain);
+                    : VideoOutput.create(setup, session.filterOutput, windowId, session.getView(), session.picture,
+                            session.colors, new OutputPlayer(this));
         }
 
         @Override
@@ -632,23 +647,6 @@ public class MPlayerClient implements MediaPlayer {
         }
 
         /**
-         * Sends a command that changes how the next frames are shown and, if it is
-         * paused, shows the current one again.
-         */
-        private void sendAndShowAgain(String command) {
-            if (!hasFrames()) {
-                return;
-            }
-            if (paused && search == null) {
-                heardThere = false;
-                startSearch(this, FrameSeek.again("pausing_keep " + command, session.startTime, session.memory));
-            } else {
-                // A frame that is being searched is still to be shown
-                send("pausing_keep_force " + command);
-            }
-        }
-
-        /**
          * @return for how long an answer is missing, in milliseconds: to the file given
          *         when it was started, or to the oldest query of the time.
          */
@@ -666,10 +664,62 @@ public class MPlayerClient implements MediaPlayer {
 
         void quit() {
             process.quit();
+            closeOutput();
         }
 
         void kill() {
             process.kill();
+            closeOutput();
+        }
+
+        void closeOutput() {
+            if (output != null) {
+                output.close();
+            }
+        }
+    }
+
+    /**
+     * What the output of the video needs.
+     */
+    private final class OutputPlayer implements VideoOutput.Player {
+        private final Run run;
+
+        OutputPlayer(Run run) {
+            this.run = run;
+        }
+
+        @Override
+        public void send(String command) {
+            run.send(command);
+        }
+
+        @Override
+        public void sendAndShowAgain(String command) {
+            if (!run.hasFrames()) {
+                return;
+            }
+            if (run.paused && run.search == null) {
+                run.heardThere = false;
+                startSearch(run, FrameSeek.again("pausing_keep " + command, run.session.startTime, run.session.memory));
+            } else {
+                // A frame that is being searched is still to be shown
+                run.send("pausing_keep_force " + command);
+            }
+        }
+
+        @Override
+        public void pictureKnown(Picture picture) {
+            run.session.picture = picture;
+        }
+
+        @Override
+        public void outputFailed(String reason) {
+            if (run.isCurrent()) {
+                run.session.filterOutput = true;
+                run.session.options.onOutputChanged();
+                restart(run.session);
+            }
         }
     }
 
@@ -836,9 +886,9 @@ public class MPlayerClient implements MediaPlayer {
     }
 
     /**
-     * Finds what must be told to the decoder of the video. In a thread of its own, as
-     * some items are slow to read. Others take some milliseconds, and are waited for:
-     * MPlayer is started just once then.
+     * Finds how the colors of the video are coded, and what must be told to its
+     * decoder. In a thread of its own, as some items are slow to read. Others take
+     * some milliseconds, and are waited for: MPlayer is started just once then.
      */
     private void readHeader(Session s) {
         if (s.window == null) {
@@ -865,8 +915,12 @@ public class MPlayerClient implements MediaPlayer {
     }
 
     private void onHeader(Session s, VideoHeaderReader.Header header) {
+        s.colors = header.colors();
         s.videoEnd = header.videoEnd();
         limitEnd(s);
+        if (s.run != null && s.run.output != null) {
+            s.run.output.setColors(s.colors);
+        }
         if (s.options.setHeader(header) && s.run != null) {
             startAgain(s, s.run);
         }
@@ -1182,6 +1236,24 @@ public class MPlayerClient implements MediaPlayer {
         });
     }
 
+    /**
+     * Hides the picture if it should be gray or blurred and MPlayer did not do it in
+     * time, and shows it again when it did. While another frame is searched it does
+     * not wait: MPlayer could show one that was not seen yet as it is.
+     */
+    private void hideExposed() {
+        Run run = session == null ? null : session.run;
+        boolean value = false;
+        if (run != null && run.output != null) {
+            long wait = run.search != null || run.dragging ? 0 : EXPOSED_TIME;
+            value = run.output.isExposedSince(System.currentTimeMillis() - wait);
+        }
+        if (hidden != value) {
+            hidden = value;
+            listener.hidePicture(value);
+        }
+    }
+
     private void updateView() {
         Session s = session;
         if (s == null) {
@@ -1191,17 +1263,18 @@ public class MPlayerClient implements MediaPlayer {
             if (!s.run.output.setView(s.getView())) {
                 restart(s);
             }
+            hideExposed();
         } else if (s.run != null) {
             // Just the audio is played, after the video
-            if (s.last != null && !s.getView().equals(s.last.output.getView())) {
+            if (s.last != null && !s.getView().equals(s.last.output.view)) {
                 endLast(s);
             }
-        } else if (s.last != null && !s.getView().equals(s.last.output.getView())) {
+        } else if (s.last != null && !s.getView().equals(s.last.output.view)) {
             // Without a file MPlayer can't show its last frame in another way
             restart(s);
         }
         if (s.last != null) {
-            View shown = s.last.output.getView();
+            View shown = s.last.output.view;
             View wanted = s.getView();
             if (wanted.blur() && !shown.blur() || wanted.gray() && !shown.gray()) {
                 // Not to be seen as it is anymore, not even until another MPlayer starts
@@ -1216,6 +1289,7 @@ public class MPlayerClient implements MediaPlayer {
         later(() -> {
             close(session);
             session = null;
+            hideExposed();
             executor.shutdown();
         });
     }
@@ -1317,6 +1391,7 @@ public class MPlayerClient implements MediaPlayer {
             run.process = launcher.start(getArgs(s, run), run);
         } catch (IOException | RuntimeException | Error e) {
             LOGGER.warn("Error starting MPlayer", e);
+            run.closeOutput();
             s.run = null;
             tellFailed(s, e.toString());
             return;
@@ -1777,6 +1852,7 @@ public class MPlayerClient implements MediaPlayer {
     private void poll() {
         Session s = session;
         long now = System.currentTimeMillis();
+        hideExposed();
         if (s != null && now - s.unreadableAt >= UNREADABLE_INTERVAL) {
             // Also after the end: the last parts were read just before it
             s.unreadableAt = now;
@@ -1896,6 +1972,9 @@ public class MPlayerClient implements MediaPlayer {
         if (s.options.mustRestart(line)) {
             LOGGER.debug("MPlayer: {} {}", s.url, line);
             startAgain(s, run);
+        } else if (run.output != null && run.output.onLine(line)) {
+            LOGGER.debug("MPlayer: {} {}", s.url, line);
+            hideExposed();
         } else if (!run.playing && line.equals("Failed to open " + s.url + ".")) {
             // Then it forgets the query sent after the file
             onLoadFailed(run);
@@ -2547,6 +2626,7 @@ public class MPlayerClient implements MediaPlayer {
             return;
         }
         Session s = run.session;
+        run.closeOutput();
         s.run = null;
         if (run.process.isQuitting()) {
             return;
@@ -2554,6 +2634,13 @@ public class MPlayerClient implements MediaPlayer {
         if (run.exit == null && exitCode != 0 && s.options.onCrash()) {
             LOGGER.warn("MPlayer ended with code {}", exitCode);
             startAgain(s, run);
+            return;
+        }
+        if (run.output != null && run.output.crashed()) {
+            LOGGER.warn("MPlayer ended with code {}, starting it again with another video output", exitCode);
+            s.filterOutput = true;
+            s.options.onOutputChanged();
+            restart(s);
             return;
         }
         if (!run.playing) {

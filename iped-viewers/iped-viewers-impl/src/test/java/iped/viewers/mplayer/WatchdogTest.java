@@ -198,6 +198,11 @@ public class WatchdogTest {
         }
 
         @Override
+        public void hidePicture(boolean hide) {
+            // Not used
+        }
+
+        @Override
         public void failed(String message) {
             failed = message;
         }

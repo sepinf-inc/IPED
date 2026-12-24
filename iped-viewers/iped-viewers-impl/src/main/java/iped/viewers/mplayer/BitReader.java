@@ -1,23 +1,29 @@
 package iped.viewers.mplayer;
 
 /**
- * Reads the numbers in a header of H.264, which do not begin at whole bytes. A
- * byte 3 after two zeros is not part of it: it is there so that nothing is taken
- * as a start code. An {@link IndexOutOfBoundsException} tells that there is no
- * more of it, or that a number can't be right: it is cut or damaged.
+ * Reads the numbers in the header of a video, which do not begin at whole bytes.
+ * An {@link IndexOutOfBoundsException} tells that there is no more of it, or
+ * that a number can't be right: it is cut or damaged.
  */
 final class BitReader {
 
     private final byte[] bytes;
     private final int end;
+    private final boolean escaped;
     private int next;
     private int zeros;
     private int current;
     private int left;
 
-    BitReader(byte[] bytes, int start, int end) {
+    /**
+     * @param escaped
+     *            if a byte 3 after two zeros is not part of the header, as in H.264
+     *            and H.265: it is there so that nothing is taken as a start code.
+     */
+    BitReader(byte[] bytes, int start, int end, boolean escaped) {
         this.bytes = bytes;
         this.end = end;
+        this.escaped = escaped;
         next = start;
     }
 
@@ -29,7 +35,7 @@ final class BitReader {
         int value = 0;
         for (int i = 0; i < bits; i++) {
             if (left == 0) {
-                if (zeros >= 2 && next < end && bytes[next] == 3) {
+                if (escaped && zeros >= 2 && next < end && bytes[next] == 3) {
                     next++;
                     zeros = 0;
                 }

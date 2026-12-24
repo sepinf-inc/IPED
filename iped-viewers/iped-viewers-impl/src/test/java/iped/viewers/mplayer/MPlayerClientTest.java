@@ -13,6 +13,7 @@ import java.net.URI;
 import java.nio.ByteBuffer;
 import java.nio.channels.SeekableByteChannel;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -61,6 +62,8 @@ public class MPlayerClientTest {
         volatile double time;
         volatile boolean paused;
         volatile boolean answerTime = true;
+        // If it does not take what is asked about the picture
+        volatile boolean busy;
         // Of its last frame, and if the file ends when another one is asked
         volatile double end = 1000;
         volatile boolean endsFile = true;
@@ -150,6 +153,10 @@ public class MPlayerClientTest {
                 handler.line("ANS_pause=" + (paused ? "yes" : "no"));
             } else if (command.endsWith("get_property osdlevel")) {
                 handler.line("ANS_osdlevel=0");
+            } else if (command.endsWith("get_property panscan")) {
+                if (!busy) {
+                    handler.line("ANS_panscan=1.000000");
+                }
             } else if (command.equals("frame_step") || command.startsWith("pausing_keep saturation")) {
                 if (lost) {
                     // Nothing else is shown
@@ -278,6 +285,9 @@ public class MPlayerClientTest {
         volatile double time = -1;
         volatile boolean waiting;
         volatile String failed;
+        // If the picture must not be seen, and since when
+        volatile boolean hidden;
+        volatile long hiddenAt;
         // Done when it is told
         volatile Runnable onFailed;
         final List<String> all = new ArrayList<>();
@@ -300,6 +310,13 @@ public class MPlayerClientTest {
         @Override
         public void unreadable(String message) {
             unreadable.add(message);
+        }
+
+        @Override
+        public void hidePicture(boolean hide) {
+            assertTrue(hidden != hide);
+            hidden = hide;
+            hiddenAt = System.currentTimeMillis();
         }
 
         @Override
@@ -364,9 +381,15 @@ public class MPlayerClientTest {
         return fake;
     });
 
+    @Before
+    public void reset() {
+        OpenGlOutput.reset(true);
+    }
+
     @After
     public void close() {
         player.close();
+        OpenGlOutput.reset(true);
     }
 
     private static void waitFor(BooleanSupplier condition) throws InterruptedException {
@@ -1055,6 +1078,7 @@ public class MPlayerClientTest {
      */
     @Test
     public void testPlayWhileShownAgain() throws Exception {
+        OpenGlOutput.reset(false);
         FakeMPlayer mplayer = startAt(20.9);
         player.pause();
         waitFor(() -> mplayer.paused && events.state == State.PAUSED);
@@ -1867,6 +1891,170 @@ public class MPlayerClientTest {
     }
 
     /**
+     * With OpenGL, how the video is shown is changed without starting MPlayer again
+     * nor showing another frame, also as the file tells.
+     */
+    @Test
+    public void testView() throws Exception {
+        player.open(SOURCE, "a.mp4", 0, true, () -> 7);
+        FakeMPlayer mplayer = process(0);
+        mplayer.tell("ID_VIDEO_ID=0", "ID_VID_0_ROTATE=90.000000", "ID_VIDEO_WIDTH=1440", "ID_VIDEO_HEIGHT=1080",
+                "ID_VIDEO_CODEC=ffh264", "Starting playback...",
+                "VO: [gl_nosw] 1440x1080 => 1920x1080 Planar YV12");
+        String update = "pausing_keep_force gamma 0 1";
+        waitFor(() -> mplayer.count(update) == 1);
+        waitFor(() -> events.info != null && events.info.width() == 1440 && events.info.height() == 1080);
+        player.pause();
+        waitFor(() -> mplayer.paused);
+        double at = mplayer.time;
+        player.setView(1, true, false);
+        waitFor(() -> mplayer.count(update) == 2);
+        player.setView(1, true, true);
+        waitFor(() -> mplayer.count(update) == 3);
+        assertEquals(at, mplayer.time, 0);
+        assertTrue(mplayer.paused);
+        assertEquals(1, processes());
+    }
+
+    /**
+     * OpenGL does not work: MPlayer is started again with another output, and with
+     * it from the start for the next files.
+     */
+    @Test
+    public void testOutputFailed() throws Exception {
+        player.open(SOURCE, "a.mp4", 3, true, () -> 7);
+        FakeMPlayer mplayer = process(0);
+        mplayer.tell("Starting playback...", "[gl] fragment program functions missing!");
+        FakeMPlayer other = process(1);
+        assertTrue(mplayer.killed);
+        assertEquals("direct3d,gl,", other.args.get(other.args.indexOf("-vo") + 1));
+        assertEquals("3.000", other.args.get(other.args.indexOf("-ss") + 1));
+        assertNull(events.failed);
+        player.open(SOURCE, "b.mp4", 0, true, () -> 7);
+        FakeMPlayer next = process(2);
+        assertEquals("direct3d,gl,", next.args.get(next.args.indexOf("-vo") + 1));
+    }
+
+    /**
+     * MPlayer does not take any command while it waits for the item: the picture
+     * that must be blurred is hidden meanwhile.
+     */
+    @Test
+    public void testBlurWhileBusy() throws Exception {
+        FakeMPlayer mplayer = start(true, 7, "VO: [gl_nosw] 4x2 => 4x2 Planar YV12");
+        waitFor(() -> events.time == 0);
+        // Usually it is done at once
+        player.setView(0, false, true);
+        waitFor(() -> isProgram(mplayer, false, true));
+        player.setView(0, false, false);
+        waitFor(() -> isProgram(mplayer, false, false));
+        Thread.sleep(500);
+        assertFalse(events.hidden);
+        mplayer.busy = true;
+        long askedAt = System.currentTimeMillis();
+        player.setView(0, false, true);
+        waitFor(() -> events.hidden);
+        assertTrue(events.hiddenAt - askedAt + " ms", events.hiddenAt - askedAt >= 300);
+        Thread.sleep(300);
+        assertTrue(events.hidden);
+        assertEquals(1, processes());
+        mplayer.busy = false;
+        mplayer.tell("ANS_panscan=1.000000");
+        waitFor(() -> !events.hidden);
+        // While another frame is searched, at once
+        player.setView(0, false, false);
+        waitFor(() -> isProgram(mplayer, false, false));
+        mplayer.busy = true;
+        mplayer.answerTime = false;
+        player.seek(20, true);
+        askedAt = System.currentTimeMillis();
+        player.setView(0, false, true);
+        waitFor(() -> events.hidden);
+        assertTrue(events.hiddenAt - askedAt + " ms", events.hiddenAt - askedAt < 250);
+        mplayer.busy = false;
+        mplayer.answerTime = true;
+        mplayer.tell("ANS_time_pos=" + mplayer.time, "ANS_panscan=1.000000");
+        waitFor(() -> !events.hidden);
+        // Another file, before it answers
+        player.setView(0, false, false);
+        waitFor(() -> isProgram(mplayer, false, false));
+        mplayer.busy = true;
+        player.setView(0, true, false);
+        waitFor(() -> events.hidden);
+        player.open(SOURCE, "b.mp4", 0, true, () -> 7);
+        waitFor(() -> !events.hidden);
+        // Not more hidden than it was
+        FakeMPlayer next = process(1);
+        waitFor(() -> next.url() != null);
+        next.tell("ID_VIDEO_ID=0", "ID_VIDEO_CODEC=ffh264", "VO: [gl_nosw] 4x2 => 4x2 Planar YV12",
+                "Starting playback...");
+        next.busy = true;
+        player.setView(0, false, false);
+        Thread.sleep(600);
+        assertFalse(events.hidden);
+    }
+
+    /**
+     * @return if the program given to MPlayer shows a picture of 4x2 pixels in this
+     *         way.
+     */
+    private static boolean isProgram(FakeMPlayer mplayer, boolean gray, boolean blur) {
+        String program = VideoShader.write(new VideoShader.Picture(4, 2, 2, 8, false), VideoColors.UNKNOWN,
+                new VideoShader.View(0, gray, blur));
+        // It has empty lines to have always the same size
+        return readProgram(mplayer).replaceAll("\n+", "\n").equals(program);
+    }
+
+    /**
+     * @return the program with which a video is shown.
+     */
+    private static String readProgram(FakeMPlayer mplayer) {
+        String output = mplayer.arg("-vo");
+        try {
+            return Files.readString(
+                    new File(ProgramFile.getFolder(), output.substring(output.lastIndexOf('=') + 1)).toPath());
+        } catch (IOException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    /**
+     * OpenGL worked before: just the video that fails is shown in the other way.
+     */
+    @Test
+    public void testOutputFailedWithOneVideo() throws Exception {
+        FakeMPlayer mplayer = start(true, 7, "VO: [gl_nosw] 4x2 => 4x2 Planar YV12");
+        waitFor(() -> mplayer.sent("pausing_keep_force get_property panscan"));
+        mplayer.tell("[gl] Error compiling fragment program, make sure your card supports");
+        assertEquals("direct3d,gl,", process(1).arg("-vo"));
+        assertNull(events.failed);
+        player.open(SOURCE, "b.mp4", 0, true, () -> 7);
+        assertTrue(process(2).arg("-vo").startsWith("gl_nosw"));
+    }
+
+    /**
+     * MPlayer ends when it first uses OpenGL, e.g. for an error of its driver.
+     */
+    @Test
+    public void testOutputCrashed() throws Exception {
+        player.open(SOURCE, "a.mp4", 0, true, () -> 7);
+        FakeMPlayer mplayer = process(0);
+        waitFor(() -> mplayer.url() != null);
+        mplayer.handler.exited(-1073741819);
+        // It may be the decoder: first without frame threads
+        FakeMPlayer again = process(1);
+        assertEquals(mplayer.arg("-vo").split("=")[0], again.arg("-vo").split("=")[0]);
+        assertEquals(mplayer.arg("-lavdopts") + ":o=flags=+low_delay", again.arg("-lavdopts"));
+        waitFor(() -> again.url() != null);
+        again.handler.exited(-1073741819);
+        // It was not
+        FakeMPlayer other = process(2);
+        assertEquals("direct3d,gl,", other.arg("-vo"));
+        assertEquals(mplayer.arg("-lavdopts"), other.arg("-lavdopts"));
+        assertNull(events.failed);
+    }
+
+    /**
      * How a file is played the first time, and what tells when pictures are shown.
      */
     @Test
@@ -2116,6 +2304,7 @@ public class MPlayerClientTest {
         FakeMPlayer again = process(1);
         assertTrue(again.arg("-lavdopts"), again.arg("-lavdopts").endsWith(":o=flags=+low_delay"));
         assertEquals("12.520", again.arg("-ss"));
+        assertTrue(again.arg("-vo").startsWith("gl_nosw:"));
         assertNull(events.failed);
         // The next time that file is opened it starts like that
         player.open(SOURCE, "a.mp4", 0, true, () -> 7);
@@ -2280,18 +2469,18 @@ public class MPlayerClientTest {
         player.open(SOURCE, "a.mp4", 0, true, () -> 7);
         FakeMPlayer mplayer = process(0);
         waitFor(() -> mplayer.url() != null);
-        mplayer.tell("ID_VIDEO_ID=0", "ID_VIDEO_ID=3", "ID_AUDIO_ID=1", "ID_VIDEO_CODEC=ffpng",
-                "ID_VIDEO_WIDTH=600", "ID_VIDEO_FPS=90000.000", "ID_LENGTH=58.00",
+        mplayer.tell("ID_VIDEO_ID=0", "ID_VID_0_ROTATE=90.000000", "ID_VIDEO_ID=3", "ID_AUDIO_ID=1",
+                "ID_VIDEO_CODEC=ffpng", "ID_VIDEO_WIDTH=600", "ID_VIDEO_FPS=90000.000", "ID_LENGTH=58.00",
                 "Starting playback...");
         FakeMPlayer other = process(1);
         assertEquals("3", other.arg("-vid"));
         waitFor(() -> other.url() != null);
         other.tell("ID_VIDEO_ID=0", "ID_VID_0_ROTATE=90.000000", "ID_VIDEO_ID=3", "ID_AUDIO_ID=1",
                 "ID_VIDEO_CODEC=ffh264", "ID_VIDEO_WIDTH=640", "ID_VIDEO_HEIGHT=360", "ID_VIDEO_FPS=25.000",
-                "ID_LENGTH=58.00", "Starting playback...");
+                "ID_LENGTH=58.00", "VO: [gl_nosw] 640x360 => 640x360 Planar YV12", "Starting playback...");
         waitFor(() -> events.info != null && "ffh264".equals(events.info.videoCodec()));
         // The rotation of the first one is not its rotation
-        assertEquals("eq2", other.arg("-vf"));
+        assertFalse(readProgram(other).contains("SWZ pos"));
         assertEquals(2, processes());
     }
 
@@ -2300,6 +2489,7 @@ public class MPlayerClientTest {
      */
     @Test
     public void testGrayWhileStarting() throws Exception {
+        OpenGlOutput.reset(false);
         player.open(SOURCE, "a.mp4", 0, true, () -> 7);
         FakeMPlayer mplayer = process(0);
         assertEquals("eq2", mplayer.args.get(mplayer.args.indexOf("-vf") + 1));
@@ -2323,6 +2513,7 @@ public class MPlayerClientTest {
      */
     @Test
     public void testGrayWhilePaused() throws Exception {
+        OpenGlOutput.reset(false);
         FakeMPlayer mplayer = start(true, 7);
         mplayer.time = 5.4;
         waitFor(() -> events.time == 5.4);
@@ -2617,6 +2808,7 @@ public class MPlayerClientTest {
      */
     @Test
     public void testFiltersAfterEnd() throws Exception {
+        OpenGlOutput.reset(false);
         FakeMPlayer mplayer = start(true, 7, "ID_VIDEO_FPS=25.000");
         mplayer.end = 57.96;
         mplayer.time = 57.96;
@@ -2649,8 +2841,8 @@ public class MPlayerClientTest {
     }
 
     /**
-     * An idle MPlayer can't change how its last frame is shown. It is not taken away
-     * until there is another one, unless it must not be seen.
+     * With OpenGL too, as an idle MPlayer can't change how its last frame is shown.
+     * It is not taken away until there is another one, unless it must not be seen.
      */
     @Test
     public void testViewAfterEnd() throws Exception {
@@ -2662,9 +2854,14 @@ public class MPlayerClientTest {
         player.setView(1, false, false);
         FakeMPlayer turned = startAtEnd(1, 57.96);
         assertFalse(mplayer.killed);
+        // Asked while it starts, and after it
+        player.setView(2, false, false);
         turned.tell("Starting playback...");
         waitFor(() -> turned.time == 57.96 && !events.waiting);
         assertTrue(mplayer.killed);
+        player.setView(3, false, false);
+        player.setView(0, true, false);
+        Thread.sleep(200);
         assertEquals(2, processes());
         assertEquals(State.ENDED, events.state);
         // Played to its end again
@@ -2694,9 +2891,10 @@ public class MPlayerClientTest {
         mplayer.tell("EOF code: 1");
         waitFor(() -> events.state == State.ENDED);
         player.play();
-        // With and without frame threads
+        // With and without frame threads, and without OpenGL
         process(1).handler.exited(1);
         process(2).handler.exited(1);
+        process(3).handler.exited(1);
         waitFor(() -> events.failed != null);
         assertTrue(mplayer.killed);
     }
@@ -2743,6 +2941,7 @@ public class MPlayerClientTest {
      */
     @Test
     public void testRotation() throws Exception {
+        OpenGlOutput.reset(false);
         player.open(SOURCE, "a.mp4", 0, true, () -> 7);
         FakeMPlayer mplayer = process(0);
         assertEquals("eq2", mplayer.args.get(mplayer.args.indexOf("-vf") + 1));

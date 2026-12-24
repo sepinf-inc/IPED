@@ -19,9 +19,10 @@ import java.util.regex.Pattern;
  * told, just the lines that are expected before are taken.
  * <p>
  * Between the names of the tracks and the tags, MPlayer opens the decoder of the
- * video, and tells the filters that it opens before it. One of them, given to it
- * here, has a number that the file can't know: what seemed to be the tags before
- * it was written in a name.
+ * video. Those of uncompressed videos configure the video output just then, and
+ * it is not told again. To know that it was not told by the file, a filter with
+ * a number that it can't know is given to MPlayer, which tells the filters that
+ * it opens before the decoder.
  * <p>
  * It also limits the lines taken: a file may have millions of them in its tags,
  * and a damaged one makes the decoders print thousands of errors per second.
@@ -57,6 +58,8 @@ final class OutputFilter {
 
     private static final String FILTER = "Opening video filter: ";
     private static final String TAGS = "Clip info:";
+    private static final String OUTPUT = "VO: [";
+
     private static final SecureRandom RANDOM = new SecureRandom();
 
     // A format that does not exist: those that do have a letter in the first byte
@@ -68,6 +71,10 @@ final class OutputFilter {
     private String unknown;
 
     private boolean opening;
+    // The decoder of the video is being opened: nothing comes from the file
+    private boolean decoder;
+    // How the output was configured then
+    private String configured;
     // The tags are being told
     private boolean tags;
     // What came after the last beginning of the tags and seems to be about streams
@@ -80,6 +87,10 @@ final class OutputFilter {
     private int otherLines;
     // Not taken, unless MPlayer opened the file and did not tell it as expected
     private final List<String> held = new ArrayList<>();
+    // The first line that tells that the video output does not work. If it is from
+    // MPlayer, the video is not shown
+    private String outputFailure;
+
     private long second = System.nanoTime();
     private int rate;
 
@@ -103,10 +114,12 @@ final class OutputFilter {
         opened = "ID_FILENAME=" + address;
         unknown = "Failed to get value of property '" + property + "'.";
         opening = true;
-        tags = error = asked = false;
+        tags = error = asked = decoder = false;
         streamLines = otherLines = 0;
         held.clear();
         doubtful.clear();
+        outputFailure = null;
+        configured = null;
         return "pausing_keep_force get_property " + property;
     }
 
@@ -139,10 +152,11 @@ final class OutputFilter {
         if (line.endsWith(opened)) {
             opening = false;
             held.clear();
-            return List.of(line);
+            return configured == null ? List.of(line) : List.of(configured, line);
         }
         if (text.startsWith(FILTER) && text.contains(mark)) {
             // Whatever the names of the chapters and tracks were
+            decoder = true;
             tags = false;
             streamLines = otherLines = 0;
             return takeDoubtful();
@@ -153,16 +167,27 @@ final class OutputFilter {
             List<String> taken = new ArrayList<>();
             if (!text.startsWith("ANS_ERROR")) {
                 taken.addAll(held);
+            } else if (outputFailure != null) {
+                taken.add(outputFailure);
             }
             held.clear();
+            outputFailure = null;
             taken.add(line);
             return taken;
         }
         if (text.startsWith(TAGS)) {
             tags = true;
+            decoder = false;
             return takeDoubtful();
         }
-        if (STREAM.matcher(text).matches() || StartOptions.isReason(text)) {
+        if (decoder && text.contains(OUTPUT)) {
+            configured = line;
+        }
+        if (OpenGlOutput.isFailure(text)) {
+            if (outputFailure == null) {
+                outputFailure = line;
+            }
+        } else if (STREAM.matcher(text).matches() || StartOptions.isReason(text)) {
             if (tags) {
                 if (doubtful.size() < MAX_STREAM_LINES) {
                     doubtful.add(line);
@@ -191,7 +216,19 @@ final class OutputFilter {
     }
 
     private List<String> takePlaying(String line, String text) {
-        return isExpected(text) || text.startsWith(MPlayerClient.PICTURE) || isAllowed() ? List.of(line) : List.of();
+        if (outputFailure != null) {
+            String failure = outputFailure;
+            if (text.startsWith("Video: no video")) {
+                outputFailure = null;
+                return List.of(failure, line);
+            }
+            if (text.startsWith("Starting playback")) {
+                outputFailure = null;
+            }
+        }
+        return isExpected(text) || text.startsWith(MPlayerClient.PICTURE) || OpenGlOutput.isFailure(text) || isAllowed()
+                ? List.of(line)
+                : List.of();
     }
 
     /**
@@ -201,6 +238,7 @@ final class OutputFilter {
         return text.startsWith("ANS_") || text.startsWith("ID_") || text.startsWith("EOF code:")
                 || text.startsWith("Starting playback") || text.startsWith("Video: no ")
                 || text.startsWith("Audio: no ") || text.startsWith("Could not open/initialize audio device")
+                || text.contains(OUTPUT)
                 || text.startsWith(MPlayerClient.NO_PICTURES_AHEAD) || text.contains(MPlayerClient.PICTURE)
                 || StartOptions.isReason(text);
     }

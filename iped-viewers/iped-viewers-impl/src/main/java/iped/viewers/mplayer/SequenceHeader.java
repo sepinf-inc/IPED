@@ -3,8 +3,8 @@ package iped.viewers.mplayer;
 import java.util.Set;
 
 /**
- * What the header of a sequence of pictures of H.264 tells (its "sequence
- * parameter set").
+ * What the header of a sequence of pictures of H.264 or H.265 tells (its
+ * "sequence parameter set").
  */
 final class SequenceHeader {
 
@@ -14,18 +14,20 @@ final class SequenceHeader {
     static final int MAX_HELD = 16;
 
     /**
-     * Profiles that tell the format of the colors.
+     * Profiles of H.264 that tell the format of the colors.
      */
     private static final Set<Integer> WITH_FORMAT = Set.of(100, 110, 122, 244, 44, 83, 86, 118, 128, 138, 139, 134,
             135);
 
-    // To read the headers of the pictures
+    // To read the headers of the pictures of H.264
     boolean separatePlanes;
     int numberBits;
     boolean framesOnly;
 
-    // Frames that the decoder must hold. If it is not told, it finds it by itself,
-    // but leaves out some of the first frames until it does
+    // About the use of the video
+    VideoColors colors = VideoColors.UNKNOWN;
+    // Frames that the decoder of H.264 must hold. If it is not told, it finds it by
+    // itself, but leaves out some of the first frames until it does
     int heldFrames;
 
     private SequenceHeader() {
@@ -36,7 +38,7 @@ final class SequenceHeader {
     }
 
     /**
-     * Reads it, after its first byte.
+     * Reads that of H.264, after its first byte.
      */
     static SequenceHeader readAvc(BitReader bits) {
         SequenceHeader s = new SequenceHeader();
@@ -76,7 +78,57 @@ final class SequenceHeader {
             bits.skipNumbers(4);
         }
         try {
-            s.readUse(bits);
+            s.readUse(bits, true);
+        } catch (IndexOutOfBoundsException e) {
+            // What was read before is enough to decode it
+        }
+        return s;
+    }
+
+    /**
+     * Reads that of H.265, after its first two bytes.
+     */
+    static SequenceHeader readHevc(BitReader bits) {
+        SequenceHeader s = new SequenceHeader();
+        bits.skip(4);
+        int layers = bits.read(3);
+        bits.skip(1);
+        // Profile and level, also of each layer
+        bits.skip(96);
+        int skipped = 0;
+        for (int i = 0; i < layers; i++) {
+            skipped += (bits.readFlag() ? 88 : 0) + (bits.readFlag() ? 8 : 0);
+        }
+        bits.skip((layers > 0 ? 2 * (8 - layers) : 0) + skipped);
+        bits.skipNumbers(1);
+        if (bits.readNumber(3) == 3) {
+            bits.skip(1);
+        }
+        // The size of the pictures, and the parts that are not shown
+        bits.skipNumbers(2);
+        if (bits.readFlag()) {
+            bits.skipNumbers(4);
+        }
+        bits.skipNumbers(2);
+        int orderBits = bits.readNumber(12) + 4;
+        try {
+            bits.skipNumbers(3 * (bits.readFlag() ? layers + 1 : 1));
+            bits.skipNumbers(6);
+            if (bits.readFlag() && bits.readFlag()) {
+                skipScaling(bits);
+            }
+            bits.skip(2);
+            if (bits.readFlag()) {
+                bits.skip(8);
+                bits.skipNumbers(2);
+                bits.skip(1);
+            }
+            skipReferences(bits);
+            if (bits.readFlag()) {
+                bits.skip(bits.readNumber(32) * (orderBits + 1));
+            }
+            bits.skip(2);
+            s.readUse(bits, false);
         } catch (IndexOutOfBoundsException e) {
             // What was read before is enough to decode it
         }
@@ -86,7 +138,7 @@ final class SequenceHeader {
     /**
      * Reads the information about the use of the video.
      */
-    private void readUse(BitReader bits) {
+    private void readUse(BitReader bits, boolean avc) {
         if (!bits.readFlag()) {
             return;
         }
@@ -98,10 +150,11 @@ final class SequenceHeader {
         if (bits.readFlag()) {
             bits.skip(1);
         }
-        // Format, range and colors
         if (bits.readFlag()) {
-            bits.skip(4);
-            bits.skip(bits.readFlag() ? 24 : 0);
+            colors = readColors(bits);
+        }
+        if (!avc) {
+            return;
         }
         // Position of the colors, and the frames per second
         if (bits.readFlag()) {
@@ -126,7 +179,20 @@ final class SequenceHeader {
     }
 
     /**
-     * Skips what it tells about the buffers of a decoder.
+     * Reads the type of the signal, which is the same in MPEG-4: its format, range,
+     * and colors.
+     */
+    static VideoColors readColors(BitReader bits) {
+        bits.skip(3);
+        int range = bits.read(1);
+        if (!bits.readFlag()) {
+            return new VideoColors(VideoColors.UNSPECIFIED, VideoColors.UNSPECIFIED, VideoColors.UNSPECIFIED, range);
+        }
+        return new VideoColors(bits.read(8), bits.read(8), bits.read(8), range);
+    }
+
+    /**
+     * Skips what a sequence of H.264 tells about the buffers of a decoder.
      */
     private static void skipBuffers(BitReader bits) {
         int count = bits.readNumber(31) + 1;
@@ -144,6 +210,43 @@ final class SequenceHeader {
         for (int i = 0; i < size && next != 0; i++) {
             next = last + bits.readSigned() & 0xFF;
             last = next;
+        }
+    }
+
+    private static void skipScaling(BitReader bits) {
+        for (int size = 0; size < 4; size++) {
+            for (int matrix = 0; matrix < 6; matrix += size == 3 ? 3 : 1) {
+                bits.skipNumbers(bits.readFlag() ? Math.min(64, 1 << 4 + 2 * size) + (size > 1 ? 1 : 0) : 1);
+            }
+        }
+    }
+
+    /**
+     * Skips the sets of short-term reference pictures.
+     */
+    private static void skipReferences(BitReader bits) {
+        int sets = bits.readNumber(64);
+        int pictures = 0;
+        for (int set = 0; set < sets; set++) {
+            if (set > 0 && bits.readFlag()) {
+                // Told by the differences to the one before it
+                bits.skip(1);
+                bits.skipNumbers(1);
+                int before = pictures;
+                pictures = 0;
+                for (int i = 0; i <= before; i++) {
+                    // Used by the current picture, or by the next ones
+                    if (bits.readFlag() || bits.readFlag()) {
+                        pictures++;
+                    }
+                }
+            } else {
+                pictures = bits.readNumber(MAX_HELD) + bits.readNumber(MAX_HELD);
+                for (int i = 0; i < pictures; i++) {
+                    bits.skipNumbers(1);
+                    bits.skip(1);
+                }
+            }
         }
     }
 }

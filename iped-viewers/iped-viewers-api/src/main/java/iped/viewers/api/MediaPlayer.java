@@ -101,6 +101,13 @@ public interface MediaPlayer extends Closeable {
         }
 
         /**
+         * The picture on the screen must not be seen, or can be seen again: it was asked
+         * to be gray or blurred, and the player could not do it yet, e.g. as it waits
+         * for the file. Called from any thread.
+         */
+        void hidePicture(boolean hide);
+
+        /**
          * The file can't be played, or not anymore.
          */
         void failed(String message);

@@ -16,6 +16,7 @@ import java.lang.reflect.Proxy;
 import java.nio.channels.SeekableByteChannel;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.LongSupplier;
 import java.util.function.Predicate;
@@ -432,6 +433,41 @@ public class MediaPlayerPanelTest {
             assertTrue(isShown(panel, some));
             panel.setSource(source(), "b.mp4", 0, null);
             assertFalse(isShown(panel, some));
+        });
+    }
+
+    /**
+     * A picture that must not be seen is covered at once, also while the interface
+     * is busy. Without a window of the player that can be hidden, all of it is.
+     */
+    @Test
+    public void testPictureHidden() throws Exception {
+        MediaPlayerPanel panel = createPanel();
+        edt(() -> {
+            panel.setSource(SOURCE, "a.mp4", 0, null);
+            panel.play(0);
+        });
+        VideoCanvas canvas = find(panel, VideoCanvas.class, c -> true);
+        FakePlayer player = players.get(0);
+        player.listener.opened(VIDEO);
+        player.listener.status(State.PLAYING, 1, false);
+        edt(() -> assertFalse(isPainted(canvas)));
+        edt(() -> {
+            CompletableFuture.runAsync(() -> player.listener.hidePicture(true)).join();
+            assertTrue(isPainted(canvas));
+        });
+        edt(() -> {
+            assertFalse(canvas.isVisible());
+            // Shown again with its panel
+            canvas.setVisible(true);
+            assertFalse(canvas.isVisible());
+        });
+        player.listener.status(State.PLAYING, 1.1, false);
+        edt(() -> assertTrue(isPainted(canvas)));
+        player.listener.hidePicture(false);
+        edt(() -> {
+            assertFalse(isPainted(canvas));
+            assertTrue(canvas.isVisible());
         });
     }
 

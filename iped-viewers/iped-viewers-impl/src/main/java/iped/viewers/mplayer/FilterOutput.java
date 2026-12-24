@@ -2,18 +2,17 @@ package iped.viewers.mplayer;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Consumer;
+
+import iped.viewers.mplayer.VideoShader.Picture;
+import iped.viewers.mplayer.VideoShader.View;
 
 /**
- * How an MPlayer process shows the video in the window given to it, with
- * Direct3D or with what works in the computer: the arguments to start it, and
- * what is asked to it to change that while it plays. Filters of MPlayer turn
- * and blur the pictures and remove their colors, for which it must be started
- * again, except for the colors.
- * <p>
- * It is used from the thread of the player.
+ * Shows the video with Direct3D, or with what works in the computer, where
+ * {@link OpenGlOutput} does not, e.g. in virtual machines. Filters of MPlayer
+ * turn and blur the pictures and remove their colors, for which it must be
+ * started again, except for the colors.
  */
-final class FilterOutput {
+final class FilterOutput extends VideoOutput {
 
     /**
      * Width of the frames, in pixels, before they are enlarged to be shown, to
@@ -21,40 +20,20 @@ final class FilterOutput {
      */
     private static final int BLUR_WIDTH = 64;
 
-    /**
-     * How the picture is shown.
-     *
-     * @param rotation
-     *            in clockwise quarter turns.
-     */
-    record View(int rotation, boolean gray, boolean blur) {
-    }
+    static final String BLUR = "scale=" + BLUR_WIDTH + ":-2,boxblur=1:1";
 
     private final boolean windows;
-    private final long windowId;
-    // Sends a command that changes how the next frames are shown and, if it is
-    // paused, shows the current one again. It has no prefix
-    private final Consumer<String> sender;
-    private View view;
     private boolean started;
     // If the colors are removed now
     private boolean gray;
 
-    FilterOutput(boolean windows, long windowId, View view, Consumer<String> sender) {
+    FilterOutput(boolean windows, long windowId, View view, Picture picture, VideoColors colors, Player player) {
+        super(windowId, view, picture, colors, player);
         this.windows = windows;
-        this.windowId = windowId;
-        this.view = view;
-        this.sender = sender;
         this.gray = view.gray();
     }
 
-    View getView() {
-        return view;
-    }
-
-    /**
-     * @return the arguments of MPlayer to show the video.
-     */
+    @Override
     List<String> getArgs() {
         List<String> args = new ArrayList<>(List.of("-wid", String.valueOf(windowId)));
         if (windows) {
@@ -83,16 +62,12 @@ final class FilterOutput {
         // Always there, so that the colors can be removed while it plays
         filters.append(view.gray() ? "eq2=1:1:0:0" : "eq2");
         if (view.blur()) {
-            filters.append(",scale=").append(BLUR_WIDTH).append(":-2,boxblur=1:1");
+            filters.append(',').append(BLUR);
         }
         return filters.toString();
     }
 
-    /**
-     * Changes how the video is shown.
-     *
-     * @return false if MPlayer must be started again for it.
-     */
+    @Override
     boolean setView(View wanted) {
         if (wanted.rotation() != view.rotation() || wanted.blur() != view.blur()) {
             return false;
@@ -108,13 +83,11 @@ final class FilterOutput {
     private void updateGray() {
         if (gray != view.gray()) {
             gray = view.gray();
-            sender.accept("saturation " + (gray ? -100 : 0) + " 1");
+            player.sendAndShowAgain("saturation " + (gray ? -100 : 0) + " 1");
         }
     }
 
-    /**
-     * MPlayer started playing.
-     */
+    @Override
     void started() {
         started = true;
         updateGray();

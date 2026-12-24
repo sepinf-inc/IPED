@@ -158,6 +158,7 @@ public class PlayerUseTest {
 
     @Test
     public void testRandomUse() throws Exception {
+        OpenGlOutput.reset(true);
         List<User> users = new ArrayList<>();
         for (int i = 0; i < 6; i++) {
             users.add(new User("usual", () -> Video.constant(25, 3600, 50), true, -1, i));

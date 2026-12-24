@@ -10,6 +10,7 @@ import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 
 import javax.swing.Icon;
+import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 
 import org.slf4j.Logger;
@@ -57,7 +58,7 @@ class VideoCanvas extends Canvas {
     // Of the component itself, 0 if there is none
     private long componentId;
     // Inside it, null if it can't be used
-    private VideoWindow window;
+    private volatile VideoWindow window;
     // The one given to the player
     private volatile long windowId;
     private final Timer awayTimer = new Timer(AWAY_TIME, e -> onAway());
@@ -65,6 +66,10 @@ class VideoCanvas extends Canvas {
     private Icon icon;
     // If the player draws the video in it, and if it must not be seen
     private volatile boolean videoActive;
+    private volatile boolean covered;
+    // If this component is to be seen, though it is hidden while there is no window
+    // to hide in it
+    private boolean visible = true;
     VideoCanvas(Listener listener) {
         this.listener = listener;
         setBackground(Color.BLACK);
@@ -103,9 +108,7 @@ class VideoCanvas extends Canvas {
                 disposeWindow();
             }
         }
-        if (window != null) {
-            window.setVisible(videoActive);
-        }
+        showWindow();
         if (windowId == 0 && componentId != 0) {
             windowId = window != null ? window.getId() : componentId;
             listener.windowCreated();
@@ -184,13 +187,35 @@ class VideoCanvas extends Canvas {
     void setVideoActive(boolean active) {
         if (videoActive != active) {
             videoActive = active;
-            if (window != null) {
-                window.setVisible(active);
-            }
+            showWindow();
             if (!active) {
                 repaint();
             }
         }
+    }
+
+    /**
+     * Hides the video, whatever the player does, or shows it again. Can be called
+     * from any thread.
+     */
+    void setCovered(boolean value) {
+        covered = value;
+        showWindow();
+        repaint();
+        SwingUtilities.invokeLater(() -> setVisible(visible));
+    }
+
+    private synchronized void showWindow() {
+        VideoWindow current = window;
+        if (current != null) {
+            current.setVisible(videoActive && !covered);
+        }
+    }
+
+    @Override
+    public void setVisible(boolean value) {
+        visible = value;
+        super.setVisible(value && !(covered && window == null));
     }
 
     @Override
@@ -201,7 +226,7 @@ class VideoCanvas extends Canvas {
 
     @Override
     public void paint(Graphics g) {
-        if (videoActive) {
+        if (videoActive && !covered) {
             return;
         }
         Graphics2D g2 = (Graphics2D) g.create();

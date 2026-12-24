@@ -17,9 +17,29 @@ import org.junit.Test;
  */
 public class VideoHeaderReaderTest {
 
+    private static final VideoColors HDR10 = new VideoColors(9, VideoColors.PQ, VideoColors.BT2020,
+            VideoColors.LIMITED);
+
+    // hvcC of a HDR10 video
+    private static final byte[] HEVC = hex("010220000000b000000000007bf000fcfdfafa00000f03a00001001740010c01ffff022000000300b000"
+            + "0003000003007bac09a100010027420101022000000300b0000003000003007ba003c0801107cad96bb9"
+            + "324ba9a848804817685094a20001000a4401c1e30f8941ef6128");
+
     // avcC of a camera that uses all the values from 0 to 255
     private static final byte[] AVC = hex(
             "01640029ffe1001427640029ac1b2b01e0089f97016e02020204000001000828de010e2c000000");
+
+    // av1C of a 4K HDR10 video
+    private static final byte[] AV1 = hex("810c4e000a0f00000062efbfe1bc02f85091009440");
+
+    // esds of a camera with MPEG-4 and all the values from 0 to 255
+    private static final byte[] MPEG4 = hex("00000000033900011f043120110249f0003d0900001e84800522000001b0f3000001b50ee0"
+            + "c0c0cf000001000000012000845d4c307d314043c1443f060102");
+
+    // Sequence headers of H.265 in a TV recording, and the message that tells HLG
+    private static final byte[] HLG = hex("000000014201010220000003009000000300000300"
+            + "1ea010204936592a4932b9a84870482000007d00000c3501000000014401c172b42240000000014e01930112800000012801af1d"
+            + "80c4fef10cc6341f47e4ae76e254fb3bfc49e32c4b7295c08c4296fe65e1fc2fe18911c74a5b");
 
     // Sequences of H.264: of an Ambarella processor, which declares that a frame
     // must be held, of a camera that declares nothing, and of an encoder that
@@ -117,6 +137,37 @@ public class VideoHeaderReaderTest {
         return movieAtEnd ? join(start, media, movie) : join(start, movie, media);
     }
 
+    private static byte[] colr(String kind, int primaries, int transfer, int matrix, int... range) {
+        return box("colr", kind.getBytes(StandardCharsets.ISO_8859_1), number(primaries, 2), number(transfer, 2),
+                number(matrix, 2), range.length > 0 ? number(range[0] << 7, 1) : new byte[0]);
+    }
+
+    private static VideoColors read(byte[] file) {
+        return VideoHeaderReader.readHeader(new BytesStream(file)).colors();
+    }
+
+    @Test
+    public void testMp4() {
+        byte[] sound = track("soun", colr("nclx", 9, 18, 9, 1));
+        for (boolean movieAtEnd : new boolean[] { false, true }) {
+            assertEquals(new VideoColors(9, VideoColors.HLG, 9, 0),
+                    read(mp4(movieAtEnd, sound, track("vide", box("pasp", new byte[8]), colr("nclx", 9, 18, 9, 0)))));
+        }
+        // Of QuickTime, without the range
+        assertEquals(new VideoColors(1, 1, 1, -1), read(mp4(false, track("vide", colr("nclc", 1, 1, 1)))));
+        assertEquals(HDR10, read(mp4(false, track("vide", box("hvcC", HEVC)))));
+        assertEquals(HDR10, read(mp4(false, track("vide", box("av1C", AV1)))));
+        assertEquals(new VideoColors(1, 1, 1, 1), read(mp4(false, track("vide", box("avcC", AVC)))));
+        assertEquals(new VideoColors(6, 6, 6, 1), read(mp4(false, track("vide", box("esds", MPEG4)))));
+        assertEquals(VideoColors.UNKNOWN, read(mp4(false, track("vide"))));
+        assertEquals(VideoColors.UNKNOWN, read(mp4(false, sound)));
+        // The stream prevails, as in the decoders, but for what it does not tell
+        assertEquals(HDR10,
+                read(mp4(false, track("vide", colr("nclx", 1, 1, 1, 1), box("hvcC", HEVC)))));
+        assertEquals(new VideoColors(9, 16, 9, 1),
+                new VideoColors(2, 2, 2, 1).or(new VideoColors(9, 16, 9, 0)));
+    }
+
     /**
      * The frames that the decoder must hold are told if it would hold less.
      */
@@ -139,7 +190,8 @@ public class VideoHeaderReaderTest {
         order[1501] = 1500;
         order[1502] = 1501;
         assertEquals(1, heldFrames(avcMp4(CANON, order)));
-        // It is not known in Matroska
+        // Other codecs
+        assertEquals(0, heldFrames(mp4(false, track("vide", box("hvcC", HEVC)))));
         assertEquals(0, heldFrames(matroska(element(0x86, 1, "V_MPEG4/ISO/AVC".getBytes(StandardCharsets.ISO_8859_1)),
                 element(0x63A2, 2, AVC))));
     }
@@ -197,11 +249,14 @@ public class VideoHeaderReaderTest {
 
     @Test
     public void testDamagedTimes() {
+        VideoColors colors = read(avcMp4(CANON, 0, 1));
+        assertEquals(1, colors.matrix());
         // More frames, or more pairs, than there are, and a table cut
         byte[] many = box("ctts", new byte[4], number(1, 4), number(-1, 4), number(100, 4));
         byte[] pairs = box("ctts", new byte[4], number(Integer.MAX_VALUE, 4), number(3, 4), number(100, 4));
         for (byte[] later : new byte[][] { many, pairs, box("ctts", new byte[4]), box("ctts") }) {
             assertEquals(0, heldFrames(avcMp4(CANON, later, 5)));
+            assertEquals(colors, read(avcMp4(CANON, later, 5)));
         }
         // More pairs than there are, but the ones that are there are right
         byte[] later = {};
@@ -247,20 +302,74 @@ public class VideoHeaderReaderTest {
         int[] reads = new int[1];
         for (byte[] file : new byte[][] { mp4(false, empty), join(join(empty), mp4(false)), mp4(false, join(empty)) }) {
             reads[0] = 0;
-            assertTrue(Double.isNaN(VideoHeaderReader.readHeader(new BytesStream(file) {
+            assertEquals(VideoColors.UNKNOWN, VideoHeaderReader.readHeader(new BytesStream(file) {
                 @Override
                 public void seek(long position) {
                     reads[0]++;
                     super.seek(position);
                 }
-            }).videoEnd()));
+            }).colors());
             assertTrue(String.valueOf(reads[0]), reads[0] <= 10_001);
         }
         // Usual files have much less
+        byte[] sound = track("soun", colr("nclx", 9, 18, 9, 1));
         byte[][] tracks = new byte[500][];
-        Arrays.fill(tracks, track("soun"));
-        tracks[499] = getVp9Track();
-        assertTrue(isOneFrame(mp4(true, tracks)));
+        Arrays.fill(tracks, sound);
+        tracks[499] = track("vide", colr("nclx", 9, 18, 9, 0));
+        assertEquals(new VideoColors(9, VideoColors.HLG, 9, 0), read(mp4(true, tracks)));
+    }
+
+    @Test
+    public void testMatroska() {
+        byte[] colour = element(0x55B0, 1, element(0x55B1, 1, number(9, 1)), element(0x55B9, 1, number(1, 1)),
+                element(0x55BA, 1, number(16, 1)), element(0x55BB, 1, number(9, 1)));
+        byte[] vp9 = element(0x86, 1, "V_VP9".getBytes(StandardCharsets.ISO_8859_1));
+        assertEquals(HDR10, read(matroska(vp9, element(0xE0, 1, element(0xB0, 2, number(3840, 2)), colour))));
+        assertEquals(HDR10,
+                read(matroska(element(0x86, 1, "V_MPEGH/ISO/HEVC".getBytes(StandardCharsets.ISO_8859_1)),
+                        element(0x63A2, 2, HEVC))));
+        assertEquals(new VideoColors(1, 1, 1, 1),
+                read(matroska(element(0x86, 1, "V_MPEG4/ISO/AVC".getBytes(StandardCharsets.ISO_8859_1)),
+                        element(0x63A2, 2, AVC))));
+        assertEquals(VideoColors.UNKNOWN, read(matroska(vp9)));
+    }
+
+    /**
+     * Streams alone, and in files of other kinds.
+     */
+    @Test
+    public void testStreams() {
+        byte[] avc = join(hex("00000001 09F0 000001".replace(" ", "")), Arrays.copyOfRange(AVC, 8, 8 + 20),
+                new byte[100]);
+        assertEquals(new VideoColors(1, 1, 1, 1), read(avc));
+        assertEquals(new VideoColors(1, 1, 1, 1),
+                read(join("RIFF    AVI LIST".getBytes(StandardCharsets.ISO_8859_1), new byte[3000], avc)));
+        // The configuration of FLV files
+        assertEquals(new VideoColors(1, 1, 1, 1),
+                read(join("FLV".getBytes(StandardCharsets.ISO_8859_1), new byte[50], AVC, new byte[100])));
+        // Hidden HLG of TV channels
+        assertEquals(new VideoColors(9, VideoColors.HLG, 9, 0), read(join(HLG, new byte[50])));
+        // MPEG-2, whose slices look like headers of H.264
+        byte[] mpeg2 = hex("000001B31E01E0230000000000000001B5148200010000000001B5230101010F01E00000010767640029");
+        assertEquals(new VideoColors(1, 1, 1, 0), read(join(mpeg2, new byte[50])));
+    }
+
+    /**
+     * In packets of 188 bytes, with 4 bytes before each one as cameras do, or not.
+     * The header is divided in two of them.
+     */
+    @Test
+    public void testTransportStream() {
+        for (int before : new int[] { 0, 4 }) {
+            byte[] stream = join(new byte[150], HLG, new byte[600]);
+            byte[] file = {};
+            for (int at = 0; at + 184 <= stream.length; at += 184) {
+                file = join(file, new byte[before], hex("474100" + "10"), Arrays.copyOfRange(stream, at, at + 184));
+                // One with just an adaptation field
+                file = join(file, new byte[before], hex("474100" + "20" + "B7"), new byte[183]);
+            }
+            assertEquals(new VideoColors(9, VideoColors.HLG, 9, 0), read(file));
+        }
     }
 
     /**
@@ -284,13 +393,6 @@ public class VideoHeaderReaderTest {
         int[] values = new int[bytes.length];
         Arrays.setAll(values, i -> bytes[i] & 0xFF);
         return values;
-    }
-
-    private static byte[] getVp9Track() {
-        byte[] track = track("vide");
-        int entry = new String(track, StandardCharsets.ISO_8859_1).lastIndexOf("test");
-        System.arraycopy("vp09".getBytes(StandardCharsets.ISO_8859_1), 0, track, entry, 4);
-        return track;
     }
 
     private static boolean isOneFrame(byte[] file) {
@@ -346,10 +448,12 @@ public class VideoHeaderReaderTest {
 
         assertTrue(isOneFrame(matroska(element(0x86, 1, "V_VP9".getBytes(StandardCharsets.ISO_8859_1)))));
         assertFalse(isOneFrame(matroska(element(0x86, 1, "V_VP8".getBytes(StandardCharsets.ISO_8859_1)))));
-        assertTrue(isOneFrame(mp4(false, track("soun"), getVp9Track())));
-        assertFalse(isOneFrame(mp4(false, track("soun"), track("vide"))));
-        // MPEG-2 has codes as those of H.264
-        assertFalse(isOneFrame(join(hex("000001B31E01E0230000000000000000"), getFields(true, time, time))));
+        for (String type : new String[] { "vp09", "avc1" }) {
+            byte[] file = mp4(false, track("soun"), track("vide"));
+            int entry = new String(file, StandardCharsets.ISO_8859_1).lastIndexOf("test");
+            System.arraycopy(type.getBytes(StandardCharsets.ISO_8859_1), 0, file, entry, 4);
+            assertEquals(type.equals("vp09"), isOneFrame(file));
+        }
     }
 
     /**
@@ -357,10 +461,11 @@ public class VideoHeaderReaderTest {
      */
     @Test
     public void testDamaged() {
-        byte[] time = hex("000001E000008080052100010001");
-        byte[][] files = { ambarellaMp4(), getMovie(new int[] { 1000, 40 }, new long[] { 600 }),
-                matroska(element(0x86, 1, "V_VP9".getBytes(StandardCharsets.ISO_8859_1))),
-                getFields(true, time, time) };
+        byte[][] files = { mp4(true, track("vide", colr("nclx", 9, 16, 9, 0), box("hvcC", HEVC))),
+                mp4(false, track("vide", box("av1C", AV1), box("esds", MPEG4), box("avcC", AVC))),
+                matroska(element(0x86, 1, "V_MPEGH/ISO/HEVC".getBytes(StandardCharsets.ISO_8859_1)),
+                        element(0x63A2, 2, HEVC)),
+                join(HLG, new byte[50]) };
         Random random = new Random(1);
         int found = 0;
         for (byte[] file : files) {
@@ -369,14 +474,21 @@ public class VideoHeaderReaderTest {
                 for (int n = random.nextInt(6); n > 0 && damaged.length > 0; n--) {
                     damaged[random.nextInt(damaged.length)] = (byte) random.nextInt(256);
                 }
-                VideoHeaderReader.Header header = VideoHeaderReader.readHeader(new BytesStream(damaged));
-                found += header.heldFrames() == 2 || header.oneFrame() || header.videoEnd() == 40.25 ? 1 : 0;
+                found += read(damaged).isHdr() ? 1 : 0;
             }
         }
         assertTrue(String.valueOf(found), found > 1000);
         // It can't be read
-        assertEquals(new VideoHeaderReader.Header(0, false, Double.NaN),
-                VideoHeaderReader.readHeader(new BytesStream(files[0], 100)));
-        assertEquals(0, heldFrames(new byte[0]));
+        assertEquals(VideoColors.UNKNOWN, VideoHeaderReader.readHeader(new BytesStream(files[0], 100)).colors());
+        assertEquals(VideoColors.UNKNOWN, read(new byte[0]));
+    }
+
+    @Test
+    public void testUsualColors() {
+        assertEquals(new VideoColors(6, 2, 6, 0), VideoColors.UNKNOWN.complete(640, 480));
+        assertEquals(new VideoColors(1, 2, 1, 0), VideoColors.UNKNOWN.complete(1280, 720));
+        assertEquals(new VideoColors(1, 2, 1, 0), VideoColors.UNKNOWN.complete(608, 1080));
+        assertEquals(new VideoColors(9, 16, 9, 0), new VideoColors(2, 16, 2, -1).complete(640, 480));
+        assertEquals(new VideoColors(5, 1, 5, 1), new VideoColors(5, 1, 5, 1).complete(1920, 1080));
     }
 }

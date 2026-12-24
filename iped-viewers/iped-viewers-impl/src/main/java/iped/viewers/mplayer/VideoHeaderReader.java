@@ -8,10 +8,13 @@ import java.util.Arrays;
 import iped.io.SeekableInputStream;
 
 /**
- * Finds in the headers of a video what must be told to the decoder so that
- * MPlayer shows all the frames at their times, and when the video ends. It is in
- * those of MP4, QuickTime and Matroska files, and in the H.264 streams of files
- * of any other kind, found by their start codes.
+ * Finds how the colors of a video are coded, which MPlayer does not tell. It is
+ * in the headers of MP4, QuickTime and Matroska files, and in those of H.264,
+ * H.265, AV1, MPEG-4 and MPEG-2 streams, which, but those of AV1, are found in
+ * files of any other kind by their start codes.
+ * <p>
+ * Also finds, in the same headers, what must be told to the decoder so that
+ * MPlayer shows all the frames at their times.
  */
 final class VideoHeaderReader {
 
@@ -44,6 +47,13 @@ final class VideoHeaderReader {
     private static final int TRACK_ENTRY = 0xAE;
     private static final int TRACK_TYPE = 0x83;
     private static final int CODEC_ID = 0x86;
+    private static final int CODEC_PRIVATE = 0x63A2;
+    private static final int VIDEO = 0xE0;
+    private static final int COLOUR = 0x55B0;
+    private static final int MATRIX = 0x55B1;
+    private static final int RANGE = 0x55B9;
+    private static final int TRANSFER = 0x55BA;
+    private static final int PRIMARIES = 0x55BB;
 
     /**
      * Longest table with the times of the frames that is read, in bytes.
@@ -85,7 +95,7 @@ final class VideoHeaderReader {
      *            seconds after which there are no more frames, or NaN if it is not
      *            known. The audio may go on much longer, e.g. with a still picture.
      */
-    record Header(int heldFrames, boolean oneFrame, double videoEnd) {
+    record Header(VideoColors colors, int heldFrames, boolean oneFrame, double videoEnd) {
     }
 
     private VideoHeaderReader(SeekableInputStream in) throws IOException {
@@ -99,26 +109,27 @@ final class VideoHeaderReader {
     static Header readHeader(SeekableInputStream in) {
         try {
             VideoHeaderReader reader = new VideoHeaderReader(in);
-            reader.read();
-            return new Header(reader.heldFrames, reader.oneFrame, reader.videoEnd);
+            return new Header(reader.read(), reader.heldFrames, reader.oneFrame, reader.videoEnd);
         } catch (IOException | IndexOutOfBoundsException e) {
             // Damaged, or not what it seemed
-            return new Header(0, false, Double.NaN);
+            return new Header(VideoColors.UNKNOWN, 0, false, Double.NaN);
         }
     }
 
-    private void read() throws IOException {
+    private VideoColors read() throws IOException {
         byte[] start = read(0, (int) Math.min(size, 16));
         if (start.length < 16) {
-            return;
+            return VideoColors.UNKNOWN;
         }
         if (getInt(start, 0) == EBML) {
-            readMatroska();
-        } else if (getType(start, 4).matches("ftyp|moov|mdat|free|skip|wide|pnot|styp")) {
-            readMp4();
-        } else {
-            readStream(getPayload(read(0, (int) Math.min(size, BEGINNING))));
+            return readMatroska();
         }
+        String type = getType(start, 4);
+        if (type.matches("ftyp|moov|mdat|free|skip|wide|pnot|styp")) {
+            return readMp4();
+        }
+        byte[] beginning = read(0, (int) Math.min(size, BEGINNING));
+        return findInStream(getPayload(beginning));
     }
 
     /**
@@ -182,7 +193,7 @@ final class VideoHeaderReader {
         }
     }
 
-    private void readMp4() throws IOException {
+    private VideoColors readMp4() throws IOException {
         Mp4Box movie = findBox("moov", 0, size);
         long position = movie == null ? size : movie.content();
         for (Mp4Box track; movie != null
@@ -198,14 +209,15 @@ final class VideoHeaderReader {
             }
             Mp4Box box = tables == null ? null : findBox("stsd", tables);
             if (box != null) {
-                readSampleDescription(readContent(box, MAX_HEADER));
+                VideoColors colors = readSampleDescription(readContent(box, MAX_HEADER));
                 if (sequence != null) {
                     readHeldFrames(tables);
                 }
                 readVideoEnd(movie, track, media, tables);
-                return;
+                return colors;
             }
         }
+        return VideoColors.UNKNOWN;
     }
 
     private byte[] readContent(Mp4Box box, int most) throws IOException {
@@ -338,7 +350,9 @@ final class VideoHeaderReader {
      * @param data
      *            content of a stsd box: version, number of descriptions, and them.
      */
-    private void readSampleDescription(byte[] data) {
+    private VideoColors readSampleDescription(byte[] data) {
+        VideoColors ofFile = VideoColors.UNKNOWN;
+        VideoColors ofStream = VideoColors.UNKNOWN;
         oneFrame = getType(data, 12).equals("vp09");
         int end = Math.min(data.length, 8 + getInt(data, 8));
         // The boxes come after 86 bytes of the first one
@@ -347,11 +361,41 @@ final class VideoHeaderReader {
             if (length < 8 || length > end - at) {
                 break;
             }
-            if (getType(data, at + 4).equals("avcC")) {
-                sequence = readAvcConfiguration(Arrays.copyOfRange(data, at + 8, at + length));
+            byte[] content = Arrays.copyOfRange(data, at + 8, at + length);
+            switch (getType(data, at + 4)) {
+                case "colr":
+                    String kind = getType(content, 0);
+                    if (kind.equals("nclx") || kind.equals("nclc")) {
+                        ofFile = new VideoColors(getShort(content, 4), getShort(content, 6), getShort(content, 8),
+                                kind.equals("nclx") && content.length > 10 ? (content[10] & 0xFF) >> 7 : -1);
+                    }
+                    break;
+                case "vpcC":
+                    // After version, profile and level
+                    ofFile = new VideoColors(content[7] & 0xFF, content[8] & 0xFF, content[9] & 0xFF, content[6] & 1);
+                    break;
+                case "avcC":
+                    sequence = readAvcConfiguration(content);
+                    ofStream = getColors(sequence);
+                    break;
+                case "hvcC":
+                    ofStream = readHevcConfiguration(content);
+                    break;
+                case "av1C":
+                    ofStream = readAv1Configuration(content);
+                    break;
+                case "esds":
+                    ofStream = findInStream(content);
+                    break;
+                default:
             }
             at += length;
         }
+        return ofStream.or(ofFile);
+    }
+
+    private static VideoColors getColors(SequenceHeader sequence) {
+        return sequence == null ? VideoColors.UNKNOWN : sequence.colors;
     }
 
     /**
@@ -361,7 +405,30 @@ final class VideoHeaderReader {
      */
     private static SequenceHeader readAvcConfiguration(byte[] data) {
         return data.length < 8 || (data[5] & 0x1F) == 0 ? null
-                : SequenceHeader.readAvc(new BitReader(data, 9, Math.min(data.length, 8 + getShort(data, 6))));
+                : SequenceHeader.readAvc(
+                        new BitReader(data, 9, Math.min(data.length, 8 + getShort(data, 6)), true));
+    }
+
+    /**
+     * @param data
+     *            HEVCDecoderConfigurationRecord.
+     */
+    private static VideoColors readHevcConfiguration(byte[] data) {
+        int at = 23;
+        for (int arrays = data.length > 22 ? data[22] & 0xFF : 0; arrays > 0; arrays--) {
+            boolean sequence = (data[at] & 0x3F) == 33;
+            int count = getShort(data, at + 1);
+            at += 3;
+            for (; count > 0; count--) {
+                int length = getShort(data, at);
+                if (sequence) {
+                    return SequenceHeader.readHevc(
+                            new BitReader(data, at + 4, Math.min(data.length, at + 2 + length), true)).colors;
+                }
+                at += 2 + length;
+            }
+        }
+        return VideoColors.UNKNOWN;
     }
 
     // Matroska and WebM
@@ -428,7 +495,7 @@ final class VideoHeaderReader {
         }
     }
 
-    private void readMatroska() throws IOException {
+    private VideoColors readMatroska() throws IOException {
         long position = 0;
         while (position < size) {
             countElement();
@@ -439,16 +506,16 @@ final class VideoHeaderReader {
             }
             long start = position + element.start;
             if (element.id == TRACKS) {
-                readTracks(read(start, (int) Math.min(MAX_HEADER, Math.min(element.length, size - start))));
-                return;
+                return readTracks(read(start, (int) Math.min(MAX_HEADER, Math.min(element.length, size - start))));
             }
             // Those of the segment come after its header
             position = element.id == SEGMENT ? start
                     : element.length > size - start ? size : start + element.length;
         }
+        return VideoColors.UNKNOWN;
     }
 
-    private void readTracks(byte[] data) {
+    private VideoColors readTracks(byte[] data) {
         Elements entries = new Elements(data, 0, data.length);
         while (entries.next()) {
             if (entries.id != TRACK_ENTRY) {
@@ -456,19 +523,70 @@ final class VideoHeaderReader {
             }
             int type = 0;
             String codec = "";
+            VideoColors ofFile = VideoColors.UNKNOWN;
+            byte[] configuration = {};
             Elements track = new Elements(data, entries.start, entries.getEnd());
             while (track.next()) {
                 if (track.id == TRACK_TYPE) {
                     type = track.getValue();
                 } else if (track.id == CODEC_ID) {
                     codec = new String(data, track.start, track.getEnd() - track.start, StandardCharsets.ISO_8859_1);
+                } else if (track.id == CODEC_PRIVATE) {
+                    configuration = Arrays.copyOfRange(data, track.start, track.getEnd());
+                } else if (track.id == VIDEO) {
+                    ofFile = readVideo(data, track.start, track.getEnd());
                 }
             }
             if (type == 1) {
                 oneFrame = codec.equals("V_VP9");
-                return;
+                VideoColors ofStream = VideoColors.UNKNOWN;
+                if (codec.startsWith("V_MPEG4/ISO/AVC")) {
+                    ofStream = getColors(readAvcConfiguration(configuration));
+                } else if (codec.startsWith("V_MPEGH/ISO/HEVC")) {
+                    ofStream = readHevcConfiguration(configuration);
+                } else if (codec.startsWith("V_AV1")) {
+                    ofStream = readAv1Configuration(configuration);
+                } else if (codec.startsWith("V_MPEG")) {
+                    ofStream = findInStream(configuration);
+                }
+                return ofStream.or(ofFile);
             }
         }
+        return VideoColors.UNKNOWN;
+    }
+
+    private static VideoColors readVideo(byte[] data, int start, int end) {
+        int primaries = VideoColors.UNSPECIFIED;
+        int transfer = VideoColors.UNSPECIFIED;
+        int matrix = VideoColors.UNSPECIFIED;
+        int range = -1;
+        Elements video = new Elements(data, start, end);
+        while (video.next()) {
+            if (video.id != COLOUR) {
+                continue;
+            }
+            Elements colour = new Elements(data, video.start, video.getEnd());
+            while (colour.next()) {
+                switch (colour.id) {
+                    case PRIMARIES:
+                        primaries = colour.getValue();
+                        break;
+                    case TRANSFER:
+                        transfer = colour.getValue();
+                        break;
+                    case MATRIX:
+                        matrix = colour.getValue();
+                        break;
+                    case RANGE:
+                        // 1 is limited, 2 is full
+                        int value = colour.getValue();
+                        range = value == 1 || value == 2 ? value - 1 : -1;
+                        break;
+                    default:
+                }
+            }
+        }
+        return new VideoColors(primaries, transfer, matrix, range);
     }
 
     // Streams
@@ -512,26 +630,39 @@ final class VideoHeaderReader {
         return data;
     }
 
-    /**
-     * Finds the first header of H.264, if it is what the stream has.
-     */
-    private void readStream(byte[] data) {
+    private VideoColors findInStream(byte[] data) {
         for (int at = 0; at + 12 < data.length; at++) {
+            if (data[at] == 1 && (data[at + 4] & 0xFC) == 0xFC && (data[at + 5] & 0xFF) == 0xE1
+                    && (data[at + 8] & 0x1F) == 7 && data[at + 9] == data[at + 1] && data[at + 11] == data[at + 3]) {
+                // The configuration of H.264, e.g. in FLV
+                return getColors(
+                        readAvcConfiguration(Arrays.copyOfRange(data, at, Math.min(data.length, at + 1024))));
+            }
             if (data[at] != 0 || data[at + 1] != 0 || data[at + 2] != 1) {
                 continue;
             }
             int code = data[at + 3] & 0xFF;
-            if (code == 0xB3 || code == 0xB0 || code == 0x42 && data[at + 4] == 1) {
-                // MPEG-2, whose slices look like headers of H.264, MPEG-4 and H.265
-                return;
+            int start = at + 3;
+            if (code == 0xB3) {
+                return findInMpeg2(data, start);
             }
-            if ((code & 0x9F) == 7 && SequenceHeader.isAvcProfile(data[at + 4] & 0xFF)) {
-                int end = Math.min(data.length, at + 4 + 1024);
-                SequenceHeader sequence = SequenceHeader.readAvc(new BitReader(data, at + 4, end));
+            if (code == 0xB0) {
+                return findInMpeg4(data, start);
+            }
+            int end = Math.min(data.length, start + 1024);
+            if ((code & 0x9F) == 7 && SequenceHeader.isAvcProfile(data[start + 1] & 0xFF)) {
+                SequenceHeader sequence = SequenceHeader.readAvc(new BitReader(data, start + 1, end, true));
                 oneFrame = !sequence.framesOnly && hasTimedFields(data, sequence);
-                return;
+                return sequence.colors;
+            }
+            if (code == 0x42 && data[start + 1] == 1) {
+                VideoColors colors = SequenceHeader.readHevc(new BitReader(data, start + 2, end, true)).colors;
+                int transfer = findHevcTransfer(data, start);
+                return transfer < 0 ? colors
+                        : new VideoColors(colors.primaries(), transfer, colors.matrix(), colors.range());
             }
         }
+        return VideoColors.UNKNOWN;
     }
 
     /**
@@ -552,7 +683,7 @@ final class VideoHeaderReader {
             if (code >> 4 == 0xE) {
                 timed |= data[at + 7] < 0;
             } else if (code < 0x80 && ((code & 0x1F) == 1 || (code & 0x1F) == 5)) {
-                BitReader bits = new BitReader(data, at + 4, Math.min(data.length, at + 1024));
+                BitReader bits = new BitReader(data, at + 4, Math.min(data.length, at + 1024), true);
                 int slice;
                 try {
                     bits.skipNumbers(3);
@@ -571,5 +702,166 @@ final class VideoHeaderReader {
             }
         }
         return false;
+    }
+
+    /**
+     * Finds the message after a sequence header of H.265 with which TV channels tell
+     * that the video is HLG, hidden from the receivers that do not know it.
+     *
+     * @return its transfer characteristics, or -1.
+     */
+    private static int findHevcTransfer(byte[] data, int from) {
+        for (int at = from; at + 7 < data.length && at < from + 4096; at++) {
+            // A message of type 147 and length 1
+            if (data[at] == 0 && data[at + 1] == 0 && data[at + 2] == 1 && data[at + 3] == 0x4E
+                    && (data[at + 5] & 0xFF) == 147 && data[at + 6] == 1) {
+                return data[at + 7] & 0xFF;
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * Finds the extension with the colors after a sequence header of MPEG-2.
+     */
+    private static VideoColors findInMpeg2(byte[] data, int from) {
+        for (int at = from; at + 8 < data.length && at < from + 1024; at++) {
+            if (data[at] == 0 && data[at + 1] == 0 && data[at + 2] == 1 && (data[at + 3] & 0xFF) == 0xB5
+                    && (data[at + 4] & 0xF1) == 0x21) {
+                return new VideoColors(data[at + 5] & 0xFF, data[at + 6] & 0xFF, data[at + 7] & 0xFF,
+                        VideoColors.LIMITED);
+            }
+        }
+        return VideoColors.UNKNOWN;
+    }
+
+    /**
+     * Finds the header with the colors, that of the visual object, after the start
+     * of a MPEG-4 stream (DivX, Xvid and others).
+     */
+    private static VideoColors findInMpeg4(byte[] data, int from) {
+        for (int at = from; at + 8 < data.length && at < from + 256; at++) {
+            if (data[at] == 0 && data[at + 1] == 0 && data[at + 2] == 1 && (data[at + 3] & 0xFF) == 0xB5) {
+                BitReader bits = new BitReader(data, at + 4, Math.min(data.length, at + 32), false);
+                if (bits.readFlag()) {
+                    bits.skip(7);
+                }
+                // Of video, with the type of its signal
+                return bits.read(4) == 1 && bits.readFlag() ? SequenceHeader.readColors(bits) : VideoColors.UNKNOWN;
+            }
+        }
+        return VideoColors.UNKNOWN;
+    }
+
+    /**
+     * @param data
+     *            AV1CodecConfigurationRecord: 4 bytes, and the headers of the
+     *            stream.
+     */
+    private static VideoColors readAv1Configuration(byte[] data) {
+        int at = 4;
+        while (at + 2 < data.length) {
+            int type = data[at] >> 3 & 15;
+            boolean extension = (data[at] & 4) != 0;
+            boolean withLength = (data[at] & 2) != 0;
+            at += extension ? 2 : 1;
+            int length = data.length - at;
+            if (withLength) {
+                length = 0;
+                for (int shift = 0; shift < 28; shift += 7) {
+                    int b = data[at++];
+                    length |= (b & 0x7F) << shift;
+                    if (b >= 0) {
+                        break;
+                    }
+                }
+            }
+            if (type == 1) {
+                return readAv1Sequence(new BitReader(data, at, data.length, false));
+            }
+            at += length;
+        }
+        return VideoColors.UNKNOWN;
+    }
+
+    /**
+     * Reads a sequence header of AV1.
+     */
+    private static VideoColors readAv1Sequence(BitReader bits) {
+        int profile = bits.read(3);
+        bits.skip(1);
+        boolean reduced = bits.readFlag();
+        if (reduced) {
+            bits.skip(5);
+        } else {
+            boolean model = false;
+            int delayBits = 0;
+            if (bits.readFlag()) {
+                // Times between the pictures, and the decoder model
+                bits.skip(64);
+                if (bits.readFlag()) {
+                    bits.skipNumbers(1);
+                }
+                model = bits.readFlag();
+                if (model) {
+                    delayBits = bits.read(5) + 1;
+                    bits.skip(32 + 5 + 5);
+                }
+            }
+            boolean delays = bits.readFlag();
+            for (int points = bits.read(5); points >= 0; points--) {
+                bits.skip(12);
+                if (bits.read(5) > 7) {
+                    bits.skip(1);
+                }
+                if (model && bits.readFlag()) {
+                    bits.skip(2 * delayBits + 1);
+                }
+                if (delays && bits.readFlag()) {
+                    bits.skip(4);
+                }
+            }
+        }
+        int widthBits = bits.read(4) + 1;
+        int heightBits = bits.read(4) + 1;
+        bits.skip(widthBits + heightBits);
+        if (!reduced && bits.readFlag()) {
+            bits.skip(4 + 3);
+        }
+        bits.skip(3);
+        if (!reduced) {
+            bits.skip(4);
+            boolean order = bits.readFlag();
+            if (order) {
+                bits.skip(2);
+            }
+            // Tools for the contents of screens, chosen for each picture or not
+            boolean screen = bits.readFlag() || bits.readFlag();
+            if (screen && !bits.readFlag()) {
+                bits.skip(1);
+            }
+            if (order) {
+                bits.skip(3);
+            }
+        }
+        bits.skip(3);
+        // The colors
+        boolean deep = bits.readFlag();
+        if (profile == 2 && deep) {
+            bits.skip(1);
+        }
+        if (profile != 1) {
+            // Without colors
+            bits.skip(1);
+        }
+        int primaries = VideoColors.UNSPECIFIED;
+        int transfer = VideoColors.UNSPECIFIED;
+        int matrix = VideoColors.UNSPECIFIED;
+        if (bits.readFlag()) {
+            primaries = bits.read(8);
+            transfer = bits.read(8);
+            matrix = bits.read(8);
+        }
+        return new VideoColors(primaries, transfer, matrix, matrix == 0 ? VideoColors.FULL : bits.read(1));
     }
 }

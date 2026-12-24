@@ -1296,6 +1296,14 @@ public class MediaPlayerPanel extends JPanel {
         }
 
         @Override
+        public void hidePicture(boolean hide) {
+            // At once, whatever else is done now
+            if (canvas != null) {
+                canvas.setCovered(hide);
+            }
+        }
+
+        @Override
         public void failed(String details) {
             later(() -> {
                 failed = true;

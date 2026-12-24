@@ -204,6 +204,9 @@ public class StartOptionsTest {
         assertEquals("threads=8:wait_keyframe:o=flags=+low_delay", arg("-lavdopts"));
         assertEquals(1, options.getFrameThreads());
         tell("ID_VIDEO_CODEC=ffdv");
+        // The decoder needs it whatever shows the video
+        options.onOutputChanged();
+        assertEquals(1, options.getFrameThreads());
         // It crashes anyway: there is nothing else to try
         assertFalse(options.onCrash());
         // There are none with one thread
@@ -224,6 +227,12 @@ public class StartOptionsTest {
         assertEquals("threads=8:wait_keyframe:o=flags=+low_delay", arg("-lavdopts"));
         tell("ID_VIDEO_CODEC=ffh264");
         assertFalse(options.onCrash());
+        // It was not because of them
+        options.onOutputChanged();
+        assertEquals(USUAL, options.getArgs());
+        tell("ID_VIDEO_CODEC=ffh264");
+        assertFalse(options.onCrash());
+        assertEquals(USUAL, options.getArgs());
     }
 
     /**
@@ -235,7 +244,7 @@ public class StartOptionsTest {
         tell("ID_VIDEO_CODEC=ffffv1");
         tellAndRestart(line);
         assertEquals("threads=8:wait_keyframe:o=flags=+low_delay", arg("-lavdopts"));
-        // Just once
+        // Then it is for the output
         tell(line);
     }
 
@@ -264,7 +273,7 @@ public class StartOptionsTest {
     }
 
     private static VideoHeaderReader.Header header(int heldFrames, boolean oneFrame) {
-        return new VideoHeaderReader.Header(heldFrames, oneFrame, Double.NaN);
+        return new VideoHeaderReader.Header(VideoColors.UNKNOWN, heldFrames, oneFrame, Double.NaN);
     }
 
     /**
@@ -278,6 +287,8 @@ public class StartOptionsTest {
         assertEquals("threads=8:wait_keyframe:o=flags=+low_delay", arg("-lavdopts"));
         assertEquals(1, options.getFrameThreads());
         tell("ID_VIDEO_CODEC=ffvp9");
+        options.onOutputChanged();
+        assertEquals(1, options.getFrameThreads());
         // MPlayer told it before
         StartOptions other = new StartOptions(8, CODECS);
         other.getArgs();

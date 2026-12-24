@@ -9,14 +9,14 @@ import org.junit.Test;
 
 public class BitReaderTest {
 
-    private static BitReader reader(int... bytes) {
+    private static BitReader reader(boolean escaped, int... bytes) {
         byte[] b = new byte[bytes.length + 2];
         for (int i = 0; i < bytes.length; i++) {
             b[i + 1] = (byte) bytes[i];
         }
         // What is around must not be read
         b[0] = b[b.length - 1] = -1;
-        return new BitReader(b, 1, b.length - 1);
+        return new BitReader(b, 1, b.length - 1, escaped);
     }
 
     private static void checkEnd(BitReader bits) {
@@ -25,7 +25,7 @@ public class BitReaderTest {
 
     @Test
     public void testNumbers() {
-        BitReader bits = reader(0xA5, 0x0F, 0xFF, 0xFF, 0xFF, 0xFE, 0x12);
+        BitReader bits = reader(false, 0xA5, 0x0F, 0xFF, 0xFF, 0xFF, 0xFE, 0x12);
         assertTrue(bits.readFlag());
         assertFalse(bits.readFlag());
         assertEquals(0b1001, bits.read(4));
@@ -40,7 +40,7 @@ public class BitReaderTest {
     @Test
     public void testNumbersOfVariableLength() {
         byte[] b = RawVideoWriter.bits().golomb(0, 1, 2, 3, 4, 255, 256, 0, 5, 6, 65535, 1000).toBytes();
-        BitReader bits = new BitReader(b, 0, b.length);
+        BitReader bits = new BitReader(b, 0, b.length, false);
         assertEquals(0, bits.readNumber(0));
         assertEquals(1, bits.readNumber(1));
         assertEquals(-1, bits.readSigned());
@@ -64,14 +64,14 @@ public class BitReaderTest {
         // 2^31 - 1, and the largest one
         int[] least = { 0, 0, 0, 1, 0, 0, 0, 0 };
         int[] most = { 0, 0, 0, 1, 255, 255, 255, 254 };
-        assertEquals(Integer.MAX_VALUE, reader(least).readNumber(Integer.MAX_VALUE));
-        assertEquals(1 << 30, reader(least).readSigned());
-        assertThrows(IndexOutOfBoundsException.class, () -> reader(most).readNumber(Integer.MAX_VALUE));
-        assertEquals(-Integer.MAX_VALUE, reader(most).readSigned());
-        reader(most).skipNumbers(1);
+        assertEquals(Integer.MAX_VALUE, reader(false, least).readNumber(Integer.MAX_VALUE));
+        assertEquals(1 << 30, reader(false, least).readSigned());
+        assertThrows(IndexOutOfBoundsException.class, () -> reader(false, most).readNumber(Integer.MAX_VALUE));
+        assertEquals(-Integer.MAX_VALUE, reader(false, most).readSigned());
+        reader(false, most).skipNumbers(1);
         assertThrows(IndexOutOfBoundsException.class,
-                () -> reader(0, 0, 0, 0, 255, 255, 255, 255, 255).skipNumbers(1));
-        assertThrows(IndexOutOfBoundsException.class, () -> reader(0, 0).skipNumbers(1));
+                () -> reader(false, 0, 0, 0, 0, 255, 255, 255, 255, 255).skipNumbers(1));
+        assertThrows(IndexOutOfBoundsException.class, () -> reader(false, 0, 0).skipNumbers(1));
     }
 
     /**
@@ -79,10 +79,16 @@ public class BitReaderTest {
      */
     @Test
     public void testEscaped() {
-        BitReader bits = reader(0, 0, 3, 1, 3, 0, 3, 0, 0, 3, 0, 3, 0, 0, 3);
+        int[] bytes = { 0, 0, 3, 1, 3, 0, 3, 0, 0, 3, 0, 3, 0, 0, 3 };
+        BitReader bits = reader(true, bytes);
         for (int expected : new int[] { 0, 0, 1, 3, 0, 3, 0, 0, 0, 3, 0, 0 }) {
             assertEquals(expected, bits.read(8));
         }
         checkEnd(bits);
+        BitReader others = reader(false, bytes);
+        for (int expected : bytes) {
+            assertEquals(expected, others.read(8));
+        }
+        checkEnd(others);
     }
 }
