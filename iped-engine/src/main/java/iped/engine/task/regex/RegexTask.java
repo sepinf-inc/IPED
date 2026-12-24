@@ -95,7 +95,8 @@ public class RegexTask extends AbstractTask {
         ignoredKeys.add(PhotoDNALookup.PHOTO_DNA_NEAREAST_HASH);
     }
 
-    private char[] cbuf = new char[1 << 20];
+    // One spare position at each end for the virtual word boundaries of the reader.
+    private final char[] cbuf = new char[(1 << 20) + 2];
 
     private static RegexValidator regexValidator;
 
@@ -122,6 +123,7 @@ public class RegexTask extends AbstractTask {
         transient Automaton automaton;
         RunAutomaton pattern;
         boolean ignoreCases;
+        boolean leadingBoundary, trailingBoundary;
 
         public Regex(String name, int prefix, int sufix, boolean ignoreCases, boolean ignoreDiacritics, String regex) {
             this(name, new RegExp(regex).toAutomaton(new DatatypesAutomatonProvider()), ignoreCases, ignoreDiacritics);
@@ -203,8 +205,11 @@ public class RegexTask extends AbstractTask {
             } else {
                 regexList = new ArrayList<Regex>();
                 for (RegexEntry e : regexConfig.getRegexList()) {
-                    regexList.add(new Regex(e.getRegexName(), e.getPrefix(), e.getSuffix(), e.isIgnoreCase(), false,
-                            e.getRegex()));
+                    Regex regex = new Regex(e.getRegexName(), e.getPrefix(), e.getSuffix(), e.isIgnoreCase(), false,
+                            e.getRegex());
+                    regex.leadingBoundary = e.hasLeadingBoundary();
+                    regex.trailingBoundary = e.hasTrailingBoundary();
+                    regexList.add(regex);
                 }
                 int num = regexList.size();
                 logger.info("Created {} automata for each regex configured.", num);
@@ -404,21 +409,48 @@ public class RegexTask extends AbstractTask {
         return new StringReader(sb.toString());
     }
 
+    private static final int NEED_MORE = -2;
+
+    // A virtual character may only satisfy an actual \\b, never e.g. the optional
+    // character after a phone, a wildcard, a keyword or a configured literal prefix.
+    private static boolean matches(Regex regex, String match, boolean left, boolean right) {
+        return (!left || regex.leadingBoundary) && (!right || regex.trailingBoundary) && regex.pattern.run(match);
+    }
+
+    private static boolean hasBoundaryMatch(String match, boolean left, boolean right) {
+        for (Regex regex : regexList) {
+            if (matches(regex, match, left, right)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /**
-     * Returns the end (exclusive) of the longest match beginning exactly at the
-     * given start, or -1 if there is none.
+     * Longest match at start. A live automaton at the end of a block can still
+     * extend even if a shorter match has already been accepted.
      */
-    private static int findMatchEnd(RunAutomaton pattern, char[] text, int start, int length) {
+    private int findMatchEnd(int start, int length, boolean eof, boolean canRefill, boolean left) {
+        RunAutomaton pattern = regexFull.pattern;
         int state = pattern.getInitialState();
         int end = pattern.isAccept(state) ? start : -1;
         for (int i = start; i < length; i++) {
-            state = pattern.step(state, text[i]);
+            state = pattern.step(state, cbuf[i]);
             if (state == -1) {
-                break;
+                return end;
             }
             if (pattern.isAccept(state)) {
                 end = i + 1;
             }
+        }
+        if (!eof) {
+            return canRefill ? NEED_MORE : end;
+        }
+        // Only the true end of the input can supply a missing trailing boundary.
+        int last = pattern.step(state, cbuf[length]);
+        if (last != -1 && pattern.isAccept(last)
+                && hasBoundaryMatch(new String(cbuf, start, length + 1 - start), left, true)) {
+            return length + 1;
         }
         return end;
     }
@@ -442,9 +474,9 @@ public class RegexTask extends AbstractTask {
         return regex.ignoreCases && regexConfig.isConvertMatchesToLowerCase() ? hit.toLowerCase() : hit;
     }
 
-    private boolean isValid(String match) {
+    private boolean isValid(String match, boolean left, boolean right) {
         for (Regex regex : regexList) {
-            if (regex.pattern.run(match) && regexValidator.validate(regex, getHit(regex, match))) {
+            if (matches(regex, match, left, right) && regexValidator.validate(regex, getHit(regex, match))) {
                 return true;
             }
         }
@@ -454,13 +486,22 @@ public class RegexTask extends AbstractTask {
     @SuppressWarnings("unchecked")
     private void processRegex(IItem evidence, Reader reader) throws IOException {
 
-        int k = 0;
-        long totalOffset = 0;
-        while (k != -1) {
-            int off = 0;
-            k = 0;
-            while (k != -1 && (off += k) < cbuf.length)
-                k = reader.read(cbuf, off, cbuf.length - off);
+        long totalOffset = -1;
+        int off = 1;
+        int prevEnd = 0;
+        int carried = 0;
+        cbuf[0] = '\0';
+        boolean eof = false;
+        while (!eof) {
+            while (off < cbuf.length - 1) {
+                int n = reader.read(cbuf, off, cbuf.length - 1 - off);
+                if (n == -1) {
+                    eof = true;
+                    break;
+                }
+                off += n;
+            }
+            cbuf[off] = '\0';
 
             List<Map<String, RegexHits>> hitList = new ArrayList<Map<String, RegexHits>>();
             for (int i = 0; i < regexList.size(); i++) {
@@ -468,31 +509,61 @@ public class RegexTask extends AbstractTask {
             }
 
             int start = 0;
-            int prevEnd = 0;
             while (start < off) {
-                int end = findMatchEnd(regexFull.pattern, cbuf, start, off);
+                boolean left = totalOffset + start == -1;
+                // If a single candidate fills the entire buffer, keep the previous
+                // length limit rather than growing memory without bound.
+                int end = findMatchEnd(start, off, eof, start > 0, left);
+                if (end == NEED_MORE) {
+                    break;
+                }
                 // Also skip matches inside the characters shared with the previous one
                 if (end == -1 || (start < prevEnd && end <= prevEnd)) {
                     start++;
                     continue;
                 }
-                if (start < prevEnd) {
-                    // This match begins with a separator shared with the previous one. The match
-                    // after the separator is better if it is longer, e.g. an email and not only its
-                    // first characters, or if this one is not valid.
-                    int nextEnd = findMatchEnd(regexFull.pattern, cbuf, prevEnd, off);
-                    if (nextEnd > end || (nextEnd != -1 && !isValid(new String(cbuf, start, end - start)))) {
-                        start = prevEnd;
-                        end = nextEnd;
+                String fullHit = new String(cbuf, start, end - start);
+                boolean boundary = (left || !Character.isLetterOrDigit(cbuf[start]))
+                        && hasBoundaryMatch(fullHit, true, end > off);
+                if (left && !boundary) {
+                    start++;
+                    continue;
+                }
+                // Even without a previous hit, a plate or CPF starting on the
+                // separator may consume the local part of a longer email (#3281).
+                int alternative = start < prevEnd ? prevEnd : start + 1;
+                if ((start < prevEnd || boundary) && alternative < off) {
+                    int nextEnd = findMatchEnd(alternative, off, eof, start > 0, false);
+                    if (nextEnd == NEED_MORE) {
+                        break;
+                    }
+                    if (nextEnd > end || (nextEnd != -1 && !isValid(fullHit, left, end > off))) {
+                        String next = new String(cbuf, alternative, nextEnd - alternative);
+                        if (start < prevEnd || isValid(next, false, nextEnd > off)) {
+                            start = alternative;
+                            end = nextEnd;
+                            fullHit = next;
+                            left = false;
+                        }
                     }
                 }
-                String fullHit = new String(cbuf, start, end - start);
                 int shared = 0;
                 int i = 0;
+                // A real match (e.g. PHONE) can end alongside a rule requiring
+                // a virtual trailing boundary. Keep both without leaking the NUL.
                 for (Regex regex : regexList) {
-                    if (regex.pattern.run(fullHit)) {
-                        shared = Math.max(shared, getSharedLength(regex, fullHit));
-                        String hit = getHit(regex, fullHit);
+                    int skip = left && !regex.leadingBoundary ? 1 : 0;
+                    int limit = fullHit.length() - (end > off && !regex.trailingBoundary ? 1 : 0);
+                    String match = fullHit.substring(skip, limit);
+                    if (regex.pattern.run(match)) {
+                        int overlap = getSharedLength(regex, match);
+                        shared = Math.max(shared, overlap);
+                        // Preserve the original value when only an optional
+                        // separator after a complete hit came from the next read.
+                        if (start < carried && end == carried + 1 && end <= off && regex.sufix == 0 && overlap == 1) {
+                            match = match.substring(0, match.length() - 1);
+                        }
+                        String hit = getHit(regex, match);
                         if (regexValidator.validate(regex, hit)) {
                             if (regexConfig.isFormatRegexMatches()) {
                                 hit = regexValidator.format(regex, hit);
@@ -503,7 +574,7 @@ public class RegexTask extends AbstractTask {
                                 hits = new RegexHits(hit);
                                 hitMap.put(hit, hits);
                             }
-                            hits.addOffset(totalOffset + start + regex.prefix);
+                            hits.addOffset(totalOffset + start + skip + regex.prefix);
                         }
                     }
                     i++;
@@ -540,7 +611,15 @@ public class RegexTask extends AbstractTask {
                         evidence.setToExtract(true);
                 }
             }
-            totalOffset += off;
+            if (!eof) {
+                // Retry the incomplete candidate (including its separator) in
+                // the next block. Only committed hits contribute offsets.
+                off -= start;
+                carried = off;
+                System.arraycopy(cbuf, start, cbuf, 0, off);
+                totalOffset += start;
+                prevEnd = Math.max(0, prevEnd - start);
+            }
         }
     }
 

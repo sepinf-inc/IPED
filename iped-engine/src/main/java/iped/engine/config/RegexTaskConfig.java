@@ -19,7 +19,7 @@ import iped.utils.SizeParser;
 
 public class RegexTaskConfig extends AbstractTaskConfig<Pair<Boolean, List<iped.engine.config.RegexTaskConfig.RegexEntry>>> implements Externalizable {
 
-    private static final long serialVersionUID = 3L;
+    private static final long serialVersionUID = 4L;
 
     private static final String CONFIG_FILE = "RegexConfig.txt"; //$NON-NLS-1$
     private static final String ENABLE_PARAM = "enableRegexSearch"; //$NON-NLS-1$
@@ -49,6 +49,7 @@ public class RegexTaskConfig extends AbstractTaskConfig<Pair<Boolean, List<iped.
         private String regexName;
         private int prefix, suffix;
         private boolean ignoreCase;
+        private boolean leadingBoundary, trailingBoundary;
         private String regex;
 
         public String getRegexName() {
@@ -65,6 +66,14 @@ public class RegexTaskConfig extends AbstractTaskConfig<Pair<Boolean, List<iped.
 
         public boolean isIgnoreCase() {
             return ignoreCase;
+        }
+
+        public boolean hasLeadingBoundary() {
+            return leadingBoundary;
+        }
+
+        public boolean hasTrailingBoundary() {
+            return trailingBoundary;
         }
 
         public String getRegex() {
@@ -100,10 +109,12 @@ public class RegexTaskConfig extends AbstractTaskConfig<Pair<Boolean, List<iped.
         if (entry.regex.startsWith("\\b")) {
             entry.regex = "[^0-9a-zA-Z_]" + entry.regex.substring(2);
             entry.prefix++;
+            entry.leadingBoundary = true;
         }
         if (entry.regex.endsWith("\\b")) {
             entry.regex = entry.regex.substring(0, entry.regex.length() - 2) + "[^0-9a-zA-Z_]";
             entry.suffix++;
+            entry.trailingBoundary = true;
         }
     }
 
@@ -196,6 +207,8 @@ public class RegexTaskConfig extends AbstractTaskConfig<Pair<Boolean, List<iped.
             e.prefix = in.readInt();
             e.suffix = in.readInt();
             e.ignoreCase = in.readBoolean();
+            e.leadingBoundary = in.readBoolean();
+            e.trailingBoundary = in.readBoolean();
             e.regex = in.readUTF();
             regexList.add(e);
         }
@@ -212,6 +225,8 @@ public class RegexTaskConfig extends AbstractTaskConfig<Pair<Boolean, List<iped.
             out.writeInt(e.prefix);
             out.writeInt(e.suffix);
             out.writeBoolean(e.ignoreCase);
+            out.writeBoolean(e.leadingBoundary);
+            out.writeBoolean(e.trailingBoundary);
             out.writeUTF(e.regex);
         }
     }
