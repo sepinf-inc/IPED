@@ -9,9 +9,7 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.nio.file.Path;
 import java.util.Collections;
-
 import java.util.List;
-
 import java.util.function.Predicate;
 
 import org.apache.lucene.analysis.core.KeywordAnalyzer;
@@ -121,7 +119,6 @@ public class DuplicateTaskTest {
         assertFalse(item.isToIgnore());
         assertEquals("true", item.getTempAttribute(DuplicateTask.class.getName() + "_EXECUTED"));
 
-        @SuppressWarnings("unchecked")
         HashIndex map = (HashIndex) caseData.getCaseObject(DuplicateTask.HASH_MAP);
         assertNotNull(map);
         assertTrue(map.contains(new HashValue(HASH_1)));
@@ -242,7 +239,6 @@ public class DuplicateTaskTest {
         assertEquals("true", itemNull.getTempAttribute(DuplicateTask.class.getName() + "_EXECUTED"));
         assertEquals("true", itemEmpty.getTempAttribute(DuplicateTask.class.getName() + "_EXECUTED"));
 
-        @SuppressWarnings("unchecked")
         HashIndex map = (HashIndex) caseData.getCaseObject(DuplicateTask.HASH_MAP);
         assertEquals(0, map.size());
     }
@@ -294,7 +290,6 @@ public class DuplicateTaskTest {
         item.setHash(HASH_1);
         task.process(item);
 
-        @SuppressWarnings("unchecked")
         HashIndex map = (HashIndex) caseData.getCaseObject(DuplicateTask.HASH_MAP);
         assertEquals(1, map.size());
 
@@ -343,7 +338,6 @@ public class DuplicateTaskTest {
             Worker worker = createWorkerStub(writer, caseData);
             DuplicateTask task = createDuplicateTask(true, caseData, worker);
 
-            @SuppressWarnings("unchecked")
             HashIndex map = (HashIndex) caseData.getCaseObject(DuplicateTask.HASH_MAP);
             assertNotNull(map);
             assertEquals(2, map.size());
