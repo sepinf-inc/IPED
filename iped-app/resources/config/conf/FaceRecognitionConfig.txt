@@ -22,12 +22,16 @@ maxResolution = 1024
 
 # Face recognition model. Auto-downloaded on first use.
 # Options:
-#   'auraface'  - RetinaFace-R50 detection (MIT) + AuraFace-v1 recognition (Apache 2.0) (~365MB) — default
+#   'auraface'  - RetinaFace detection (MIT) + AuraFace-v1 recognition (Apache 2.0) (~275MB) — default
 #   'buffalo_l' - InsightFace pipeline (non-commercial license, ~300MB)
 #   'buffalo_s' - InsightFace full pipeline (non-commercial license, smaller/faster)
 # 'auraface' is fully open-source (MIT + Apache 2.0), no insightface package needed.
 # 'buffalo_l'/'buffalo_s' require the insightface package (non-commercial license).
 insightFaceModel = auraface
+
+# Face detection model used by 'auraface'. Possible values: 'mobilenetv2' or 'resnet50'.
+# Both find about the same faces, but the former is many times faster on CPU.
+detectionModel = mobilenetv2
 
 # Execution provider: 'auto' prefers CUDA and logs CPU fallback; 'cpu' forces CPU;
 # 'cuda' requires CUDA for both detection and recognition and fails if unavailable.

@@ -1,5 +1,5 @@
 '''
-# Python face recognition feature based on RetinaFace-R50 (MIT) + AuraFace-v1 (Apache 2.0)
+# Python face recognition feature based on RetinaFace (MIT) + AuraFace-v1 (Apache 2.0)
 # FaceRecognitionTask.py - Originally by Rui Sant'Ana Junior and Luis Nassif, updated for ONNX-based detection + recognition
 # Requirements: See https://github.com/sepinf-inc/IPED/wiki/User-Manual#facerecognition
 # If enabled, you can search for faces from the analysis interface, check the options menu.
@@ -20,6 +20,7 @@ configFile = 'FaceRecognitionConfig.txt'
 numFaceRecognitionProcessesProp = 'numFaceRecognitionProcesses'
 maxResolutionProp = 'maxResolution'
 insightFaceModelProp = 'insightFaceModel'
+detectionModelProp = 'detectionModel'
 detSizeProp = 'detSize'
 minDetScoreProp = 'minDetScore'
 minSizeProp = 'minSize'
@@ -44,6 +45,7 @@ ipedRoot = System.getProperty('iped.root')
 bin = 'python' if platform.system().lower() == 'windows' else 'python3'
 
 model_name = 'auraface'
+detection_model = 'mobilenetv2'
 max_size = 1024
 det_size = 640
 min_det_score = 0.5
@@ -184,7 +186,7 @@ def createExternalProcess():
         if proc is None or proc.poll() is not None:
             args_list = [bin, os.path.join(ipedRoot, 'scripts', 'tasks', processScript),
                          str(max_size), model_name, str(det_size), str(min_det_score),
-                         model_dir or '', execution_provider]
+                         model_dir or '', execution_provider, detection_model]
             try:
                 proc = subprocess.Popen(args_list,
                                         stdout=subprocess.PIPE, stdin=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True,
@@ -261,7 +263,7 @@ class FaceRecognitionTask:
 
     # Initialize shared configuration once for each processing/GUI lifecycle.
     def init(self, configuration):
-        global activeInstances, maxProcesses, bin, max_size, model_name
+        global activeInstances, maxProcesses, bin, max_size, model_name, detection_model
         global det_size, min_det_score, min_size, model_dir, execution_provider
         global processQueue, numCreatedProcs, responseTime
         with initLock:
@@ -284,12 +286,15 @@ class FaceRecognitionTask:
                                                 max(1, min(4, numThreads // 2))))
                 max_size = int(propertyValue(maxResolutionProp, 1024))
                 model_name = propertyValue(insightFaceModelProp, 'auraface')
+                detection_model = propertyValue(detectionModelProp, 'mobilenetv2')
                 det_size = int(propertyValue(detSizeProp, 640))
                 min_det_score = float(propertyValue(minDetScoreProp, 0.5))
                 min_size = int(propertyValue(minSizeProp, 48))
                 execution_provider = propertyValue(executionProviderProp, 'auto')
                 if model_name not in ('auraface', 'buffalo_l', 'buffalo_s'):
                     raise ValueError('Unsupported insightFaceModel: ' + model_name)
+                if detection_model not in ('mobilenetv2', 'resnet50'):
+                    raise ValueError('Unsupported detectionModel: ' + detection_model)
                 if execution_provider not in ('auto', 'cpu', 'cuda'):
                     raise ValueError('executionProvider must be auto, cpu or cuda')
                 if maxProcesses < 1 or max_size < 1 or det_size < 1 or min_size < 1:

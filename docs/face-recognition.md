@@ -1,6 +1,7 @@
 # Face recognition setup and validation
 
-The default pipeline uses RetinaFace-R50 detection and AuraFace-v1 recognition.
+The default pipeline uses RetinaFace detection and AuraFace-v1 recognition. The
+detector can be MobileNetV2 (default) or ResNet-50 (`detectionModel = resnet50`).
 GPU acceleration is recommended. CPU processing is supported, but has a substantial
 throughput cost. Detection counts alone do not measure recognition accuracy.
 

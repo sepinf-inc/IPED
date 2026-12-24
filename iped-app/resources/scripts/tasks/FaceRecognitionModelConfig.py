@@ -13,6 +13,18 @@ and download_insightface_models.py.
 RETINAFACE_R50_URL = 'https://github.com/Zeyi-Lin/HivisionIDPhotos/releases/download/pretrained-model/retinaface-resnet50.onnx'
 RETINAFACE_R50_FILE = 'retinaface-resnet50.onnx'
 
+# RetinaFace-MobileNetV2 detection model (MIT license), much faster on CPU
+# Source: https://github.com/yakhyo/retinaface-pytorch
+RETINAFACE_MV2_URL = 'https://github.com/yakhyo/retinaface-pytorch/releases/download/v0.0.1/retinaface_mv2.onnx'
+RETINAFACE_MV2_FILE = 'retinaface_mv2.onnx'
+
+# Detection models of the auraface mode: name -> (URL, file, label)
+DEFAULT_DETECTION_MODEL = 'mobilenetv2'
+DETECTION_MODELS = {
+    'mobilenetv2': (RETINAFACE_MV2_URL, RETINAFACE_MV2_FILE, 'RetinaFace-MobileNetV2 detection model (~12 MB)'),
+    'resnet50': (RETINAFACE_R50_URL, RETINAFACE_R50_FILE, 'RetinaFace-R50 detection model (~104 MB)'),
+}
+
 # AuraFace-v1 recognition model (Apache 2.0 license)
 # Source: https://huggingface.co/fal/AuraFace-v1
 AURAFACE_REC_URL = 'https://huggingface.co/fal/AuraFace-v1/resolve/main/glintr100.onnx'
@@ -28,6 +40,7 @@ EXECUTION_PROVIDERS = ('auto', 'cpu', 'cuda')
 # replaced download must never be accepted as a model on the next startup.
 MODEL_INTEGRITY = {
     RETINAFACE_R50_FILE: (109458296, '40f825cf7dd0a88b26fb61db9a3aaedc2cad35162091113f4017b3c26a4f792d'),
+    RETINAFACE_MV2_FILE: (12506811, '3ca44c045651cabeed1193a1fae8946ad1f3a55da8fa74b341feab5a8319f757'),
     AURAFACE_REC_FILE: (260694151, 'a7933ea5330113b01c9b60351d8f4c33003f145d8470ac5f0e52ee2effe25c60'),
 }
 

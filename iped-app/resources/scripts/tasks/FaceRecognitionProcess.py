@@ -1,7 +1,7 @@
 '''
 # External process used by FaceRecognitionTask.py for face detection + recognition.
 # Supports two modes:
-#   - 'auraface': Standalone RetinaFace-R50 detection (MIT) + AuraFace recognition (Apache 2.0)
+#   - 'auraface': Standalone RetinaFace detection (MIT) + AuraFace recognition (Apache 2.0)
 #   - 'buffalo_l'/'buffalo_s': InsightFace full pipeline (non-commercial license)
 '''
 import sys
@@ -17,7 +17,7 @@ from contextlib import redirect_stdout
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from FaceRecognitionModelConfig import (
     AURAFACE_REC_URL, AURAFACE_REC_FILE, AURAFACE_SUBDIR,
-    RETINAFACE_R50_URL, RETINAFACE_R50_FILE,
+    DETECTION_MODELS, DEFAULT_DETECTION_MODEL,
     SUPPORTED_MODELS, EXECUTION_PROVIDERS, download_file,
 )
 
@@ -554,22 +554,23 @@ def main():
     min_det_score = float(sys.argv[4])
     model_dir = sys.argv[5] if len(sys.argv) > 5 else None
     execution_provider = sys.argv[6] if len(sys.argv) > 6 else 'auto'
+    detection_model = sys.argv[7] if len(sys.argv) > 7 else DEFAULT_DETECTION_MODEL
     validate_options(max_size, model_name, det_size, min_det_score, execution_provider)
+    if detection_model not in DETECTION_MODELS:
+        raise ValueError('Unsupported detection model: ' + detection_model)
     preload_runtime_dlls(onnxruntime, execution_provider)
     providers = requested_providers(onnxruntime, execution_provider)
 
     use_auraface = (model_name == 'auraface')
 
     if use_auraface:
-        # Standalone RetinaFace-R50 (MIT) + AuraFace recognition (Apache 2.0)
+        # Standalone RetinaFace (MIT) + AuraFace recognition (Apache 2.0)
         models_dest = os.path.join(model_dir, 'models', AURAFACE_SUBDIR) if model_dir else '.'
         os.makedirs(models_dest, exist_ok=True)
 
-        # Download RetinaFace-R50 detection model on first use
-        det_path = download_file(
-            RETINAFACE_R50_URL,
-            os.path.join(models_dest, RETINAFACE_R50_FILE),
-            'RetinaFace-R50 detection model (~104 MB)')
+        # Download RetinaFace detection model on first use
+        det_url, det_file, det_label = DETECTION_MODELS[detection_model]
+        det_path = download_file(det_url, os.path.join(models_dest, det_file), det_label)
 
         # Download AuraFace recognition model on first use
         rec_path = download_file(
@@ -621,7 +622,7 @@ def main():
     if use_auraface:
         det_providers = pipeline.sessions[0][1].get_providers()
         rec_providers = pipeline.sessions[1][1].get_providers()
-        sys.stderr.write('AuraFace mode: RetinaFace-R50 (MIT) + AuraFace (Apache 2.0)\n')
+        sys.stderr.write(f'AuraFace mode: RetinaFace {detection_model} (MIT) + AuraFace (Apache 2.0)\n')
         sys.stderr.write(f'Providers: det={det_providers}, rec={rec_providers}\n')
     else:
         providers_used = [session.get_providers() for _, session in pipeline.sessions]
