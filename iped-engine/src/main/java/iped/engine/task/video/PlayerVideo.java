@@ -61,6 +61,12 @@ final class PlayerVideo {
     private static final double VERY_LATE = 1.5;
 
     /**
+     * Packets after which a video of which no frame could be decoded is taken as
+     * damaged: more than in the longest usual interval between keyframes.
+     */
+    private static final int MAX_WITHOUT_FRAMES = 600;
+
+    /**
      * Longest duration of a frame that is believed, in seconds.
      */
     private static final double MAX_SECONDS = 60;
@@ -112,6 +118,7 @@ final class PlayerVideo {
     private final double frameSeconds;
     private final boolean canSkipNonRef;
     private final boolean intraOnly;
+    private final boolean damaged;
     private final PlayerVideoFilter filter;
     private AVCodecContext decoder;
     private Thread decoderThread;
@@ -129,6 +136,8 @@ final class PlayerVideo {
     private double shownTime = Double.NaN;
     private boolean anyShown;
     private boolean failed;
+    // If it is closed while the engine goes on, e.g. replaced by another one
+    private boolean stopped;
     private long shownCount;
     private long droppedCount;
 
@@ -144,6 +153,8 @@ final class PlayerVideo {
     // packets do not need others: decoded if there are no more
     private PlayerPackets.Entry skipped;
     private boolean firstOfSerial;
+    // Packets given to the decoder since the last seek without any frame
+    private int withoutFrames;
     private double lastTime = Double.NaN;
     private double lastSeconds;
     private int[] lastMatrix;
@@ -155,10 +166,13 @@ final class PlayerVideo {
      *            open, freed when this is closed.
      * @param frameRate
      *            0 if it is not known.
+     * @param damaged
+     *            if the decoder shows the damaged frames.
      */
     PlayerVideo(PlayerEngine engine, AVStream stream, int index, AVCodecContext decoder, double frameRate,
-            int filterThreads) {
+            int filterThreads, boolean damaged) {
         this.engine = engine;
+        this.damaged = damaged;
         this.lock = engine.lock;
         this.index = index;
         this.decoder = decoder;
@@ -185,9 +199,13 @@ final class PlayerVideo {
     }
 
     /**
-     * Waits for the threads to end, after the engine is closing, and frees all.
+     * Stops the threads, waits for them to end and frees all.
      */
     void close() throws InterruptedException {
+        synchronized (lock) {
+            stopped = true;
+            lock.notifyAll();
+        }
         if (decoderThread != null) {
             decoderThread.join();
         }
@@ -202,6 +220,10 @@ final class PlayerVideo {
             avcodec_free_context(decoder);
             decoder = null;
         }
+    }
+
+    boolean showsDamaged() {
+        return damaged;
     }
 
     // Called with the lock held
@@ -322,7 +344,7 @@ final class PlayerVideo {
     private PlayerPackets.Entry take() throws InterruptedException {
         synchronized (lock) {
             while (true) {
-                if (engine.isClosing() || failed) {
+                if (engine.isClosing() || failed || stopped) {
                     return null;
                 }
                 PlayerPackets.Entry entry = packets.poll();
@@ -346,6 +368,7 @@ final class PlayerVideo {
             skippingSince = System.nanoTime();
             fromStart = engine.isAtStart(serial);
             firstOfSerial = true;
+            withoutFrames = 0;
             lastTime = Double.NaN;
         }
         if (!entry.isEnd()) {
@@ -361,6 +384,15 @@ final class PlayerVideo {
         setSkipped(null);
         // Errors are like corrupt packets: skipped
         avcodec_send_packet(decoder, entry.packet());
+        if (!entry.isEnd() && withoutFrames >= 0 && ++withoutFrames > MAX_WITHOUT_FRAMES && !damaged) {
+            // Not even when the end of the file is far: e.g. there is audio
+            synchronized (lock) {
+                if (!engine.isStale(serial)) {
+                    engine.videoUndecodable();
+                }
+            }
+            return;
+        }
         while (avcodec_receive_frame(decoder, frame) >= 0) {
             try {
                 if (!decoded(frame)) {
@@ -432,6 +464,8 @@ final class PlayerVideo {
      * @return false if it is not wanted anymore, after a seek.
      */
     private boolean decoded(AVFrame frame) throws IOException, InterruptedException {
+        // Decodable
+        withoutFrames = -1;
         long pts = frame.best_effort_timestamp();
         double time = pts == AV_NOPTS_VALUE ? Double.NaN : engine.getTime(pts * timeBase);
         if (Double.isNaN(time)) {
@@ -500,10 +534,10 @@ final class PlayerVideo {
         frame.first = firstOfSerial;
         firstOfSerial = false;
         synchronized (lock) {
-            while (!engine.isStale(serial) && !failed && frames.size() >= MAX_FRAMES) {
+            while (!engine.isStale(serial) && !failed && !stopped && frames.size() >= MAX_FRAMES) {
                 lock.wait();
             }
-            if (engine.isStale(serial) || failed) {
+            if (engine.isStale(serial) || failed || stopped) {
                 frame.free();
                 return false;
             }
@@ -531,7 +565,7 @@ final class PlayerVideo {
                 View view;
                 synchronized (lock) {
                     while (true) {
-                        if (engine.isClosing() || failed) {
+                        if (engine.isClosing() || failed || stopped) {
                             return;
                         }
                         view = engine.getView();

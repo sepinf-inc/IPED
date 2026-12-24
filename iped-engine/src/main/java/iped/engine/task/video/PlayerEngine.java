@@ -195,6 +195,13 @@ final class PlayerEngine implements Closeable {
             // only give broken frames
             "fflags", "+discardcorrupt");
 
+    /**
+     * Options for a damaged video, nothing of which could be shown: nothing is
+     * discarded, not even the frames that the edit list of a MOV or MP4 file hides,
+     * as in the last try of the video thumbs.
+     */
+    private static final Map<String, String> DAMAGED_OPTIONS = Map.of("scan_all_pmts", "1", "ignore_editlist", "1");
+
     final Object lock = new Object();
     final PlayerClock clock = new PlayerClock();
 
@@ -231,6 +238,9 @@ final class PlayerEngine implements Closeable {
     private String failure;
     private PlayerVideo video;
     private PlayerAudio audio;
+    // If the video is decoded showing the frames with errors, or without the
+    // keyframes before them, as a last try when nothing else could be shown
+    private boolean showDamaged;
 
     // Of the thread that reads, the first ones only set when opening
     private AVFormatContext input;
@@ -524,6 +534,19 @@ final class PlayerEngine implements Closeable {
     }
 
     /**
+     * Nothing of the video could be shown: it is decoded again from where it was
+     * asked, showing the frames with errors, and those without the keyframes before
+     * them, as the video thumbs do, which is better than nothing for a damaged
+     * file.
+     */
+    void videoUndecodable() {
+        if (!showDamaged && !closing) {
+            showDamaged = true;
+            startSeek(new Seek(seek.id, seek.serial + 1, seek.time, true));
+        }
+    }
+
+    /**
      * Another frame was shown while paused.
      */
     void stepped(double time) {
@@ -536,7 +559,9 @@ final class PlayerEngine implements Closeable {
      */
     void update() {
         if (opened && !closing && failure == null && pendingSeek == null) {
-            if ((video == null || video.isEmpty()) && (audio == null || audio.isBroken())) {
+            if (video != null && video.isEmpty() && !showDamaged) {
+                videoUndecodable();
+            } else if ((video == null || video.isEmpty()) && (audio == null || audio.isBroken())) {
                 fail(audio == null || audio.getFailure() == null ? "Nothing could be decoded" : audio.getFailure());
             } else if (!ended && (video == null || video.isFinished()) && (audio == null || audio.isFinished())) {
                 if (loop && playing) {
@@ -746,7 +771,12 @@ final class PlayerEngine implements Closeable {
     }
 
     private void openInput() throws IOException {
-        input = FFmpegLibs.openInput(reader, name, null, OPTIONS, FFmpegLibs.deadline(OPEN_TIMEOUT));
+        boolean damaged;
+        synchronized (lock) {
+            damaged = showDamaged;
+        }
+        input = FFmpegLibs.openInput(reader, name, null, damaged ? DAMAGED_OPTIONS : OPTIONS,
+                FFmpegLibs.deadline(OPEN_TIMEOUT));
         if (input == null) {
             throw new IOException("Not an audio or video file, or it is damaged");
         }
@@ -769,8 +799,8 @@ final class PlayerEngine implements Closeable {
             if (videoIndex >= 0 && !FFmpegVideo.isPicture(input.streams(videoIndex))) {
                 AVStream stream = input.streams(videoIndex);
                 try {
-                    openVideo = new PlayerVideo(this, stream, videoIndex, openDecoder(stream, DECODER_THREADS),
-                            getFrameRate(stream), FILTER_THREADS);
+                    openVideo = new PlayerVideo(this, stream, videoIndex, openDecoder(stream, DECODER_THREADS, false),
+                            getFrameRate(stream), FILTER_THREADS, false);
                 } catch (IOException e) {
                     FFmpegLibs.log("Video of " + name + " not decoded", e);
                 }
@@ -854,14 +884,19 @@ final class PlayerEngine implements Closeable {
     private PlayerAudio openAudio(int index) {
         AVStream stream = input.streams(index);
         try {
-            return new PlayerAudio(this, stream, index, openDecoder(stream, 1));
+            return new PlayerAudio(this, stream, index, openDecoder(stream, 1, false));
         } catch (IOException e) {
             FFmpegLibs.log("Audio of " + name + " not decoded", e);
             return null;
         }
     }
 
-    private static AVCodecContext openDecoder(AVStream stream, int threads) throws IOException {
+    /**
+     * @param damaged
+     *            if the frames with errors, and those without the keyframes before
+     *            them, are wanted.
+     */
+    private static AVCodecContext openDecoder(AVStream stream, int threads, boolean damaged) throws IOException {
         AVCodecParameters parameters = stream.codecpar();
         AVCodec codec = avcodec_find_decoder(parameters.codec_id());
         AVCodecContext decoder = codec == null ? null : avcodec_alloc_context3(codec);
@@ -876,6 +911,10 @@ final class PlayerEngine implements Closeable {
             // The frames are cropped later, not limited by the alignment of the data
             decoder.apply_cropping(0);
             av_dict_set(options, "threads", String.valueOf(threads), 0);
+            if (damaged) {
+                av_dict_set(options, "flags", "+output_corrupt", 0);
+                av_dict_set(options, "flags2", "+showall", 0);
+            }
             FFmpegLibs.check(avcodec_open2(decoder, codec, options));
             ok = true;
             return decoder;
@@ -1048,6 +1087,7 @@ final class PlayerEngine implements Closeable {
         while (true) {
             Seek asked;
             boolean changeAudio;
+            boolean changeVideo;
             synchronized (lock) {
                 while (!closing && pendingSeek == null && (endOfFile || isFull())) {
                     lock.wait();
@@ -1057,6 +1097,11 @@ final class PlayerEngine implements Closeable {
                 }
                 asked = pendingSeek;
                 changeAudio = asked != null && wantedAudio >= 0 && (audio == null || wantedAudio != audio.index);
+                changeVideo = asked != null && video != null && showDamaged && !video.showsDamaged();
+            }
+            if (changeVideo) {
+                changeVideo();
+                continue;
             }
             if (changeAudio) {
                 changeAudio();
@@ -1203,6 +1248,38 @@ final class PlayerEngine implements Closeable {
             FFmpegLibs.log("Seek to " + asked.time + " failed in " + name, null);
         }
         return asked.readTime;
+    }
+
+    /**
+     * Opens the decoder of the video again, to show its damaged frames.
+     */
+    private void changeVideo() throws InterruptedException, IOException {
+        PlayerVideo old;
+        synchronized (lock) {
+            old = video;
+            video = null;
+        }
+        if (closeAll(old, null)) {
+            // Closing
+            throw new InterruptedException();
+        }
+        AVStream stream = input.streams(old.index);
+        PlayerVideo other = null;
+        try {
+            other = new PlayerVideo(this, stream, old.index, openDecoder(stream, DECODER_THREADS, true),
+                    getFrameRate(stream), FILTER_THREADS, true);
+        } catch (IOException e) {
+            FFmpegLibs.log("Video of " + name + " not decoded", e);
+        }
+        // Read again with the options for damaged files
+        reopenInput(other, audio);
+        synchronized (lock) {
+            video = other;
+            info = getInfo();
+            if (other != null) {
+                other.start();
+            }
+        }
     }
 
     /**

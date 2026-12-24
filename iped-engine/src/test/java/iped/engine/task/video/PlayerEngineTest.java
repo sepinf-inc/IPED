@@ -478,6 +478,22 @@ public class PlayerEngineTest {
         assertTrue("last frame " + player.last().time(), player.last().time() > 1.9);
     }
 
+    /**
+     * A video without keyframes, as some damaged ones: its frames are shown as the
+     * decoder can make them, as the video thumbs do, instead of nothing.
+     */
+    @Test
+    public void testDamagedVideo() throws Exception {
+        open("colors_no_keyframes.264", 0, false);
+        player.engine.setSpeed(8);
+        player.engine.play();
+        player.await("the end",
+                () -> player.engine.getStatus().state() == State.ENDED || player.engine.getStatus().failure() != null);
+        assertNull(player.engine.getStatus().failure());
+        assertTrue("frames " + player.count(), player.count() > 10);
+        assertTrue("last frame " + player.last().time(), player.last().time() > 7);
+    }
+
     @Test
     public void testPaletteAfterSeek() throws Exception {
         open("colors_pal8.avi", 0, false);
