@@ -9,8 +9,9 @@
 # See https://github.com/sepinf-inc/IPED/wiki/User-Manual#facerecognition
 # If enabled, you can search for faces from the analysis interface (check the options menu).
 
-# Number of external face recognition processes. Default is min(4, numThreads/2).
-# Each process loads ~370MB of models; actual RAM/VRAM use is higher.
+# Number of external face recognition processes. Default is half of the number of processing threads
+# (numThreads in LocalConfig.txt) or, with a GPU, at most 4 processes.
+# Each process loads ~275MB of models; actual RAM/VRAM use is higher.
 # executionProvider controls GPU selection; multiple processes also overlap image I/O.
 # Set to 1 if GPU memory is limited.
 # Start with 1 process on a 2GB GPU such as the Quadro P620 and validate on that device.

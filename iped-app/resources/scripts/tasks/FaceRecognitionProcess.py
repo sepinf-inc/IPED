@@ -85,7 +85,7 @@ def check_dependencies(model_name, execution_provider):
         importlib.import_module('insightface.app')
     runtime = importlib.import_module('onnxruntime')
     preload_runtime_dlls(runtime, execution_provider)
-    requested_providers(runtime, execution_provider)
+    return requested_providers(runtime, execution_provider)[0]
 
 
 if __name__ == '__main__' and '--check-dependencies' in sys.argv:
@@ -96,7 +96,7 @@ if __name__ == '__main__' and '--check-dependencies' in sys.argv:
     parser.add_argument('--execution-provider', choices=EXECUTION_PROVIDERS, default='auto')
     args = parser.parse_args()
     try:
-        check_dependencies(args.model, args.execution_provider)
+        print(check_dependencies(args.model, args.execution_provider), file=stdout)
     except Exception as error:
         package = 'onnxruntime' if args.execution_provider == 'cpu' else 'onnxruntime-gpu'
         extra = ' insightface' if args.model != 'auraface' else ''
@@ -585,6 +585,7 @@ def main():
     execution_provider = sys.argv[6] if len(sys.argv) > 6 else 'auto'
     detection_model = sys.argv[7] if len(sys.argv) > 7 else DEFAULT_DETECTION_MODEL
     min_face_size = int(sys.argv[8]) if len(sys.argv) > 8 else 0
+    num_threads = int(sys.argv[9]) if len(sys.argv) > 9 else 2
     validate_options(max_size, model_name, det_size, min_det_score, execution_provider)
     if detection_model not in DETECTION_MODELS:
         raise ValueError('Unsupported detection model: ' + detection_model)
@@ -609,7 +610,7 @@ def main():
             'AuraFace-v1 recognition model (~261 MB)')
 
         sess_opts = onnxruntime.SessionOptions()
-        sess_opts.intra_op_num_threads = 2
+        sess_opts.intra_op_num_threads = num_threads
         sess_opts.inter_op_num_threads = 1
 
         def factory(selected_providers):

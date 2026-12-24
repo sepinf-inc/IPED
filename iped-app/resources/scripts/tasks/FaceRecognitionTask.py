@@ -34,13 +34,14 @@ processScript = 'FaceRecognitionProcess.py'
 
 # Maximum number of face recognition processes to run simultaneously
 maxProcesses = None
+threadsPerProcess = 1
 numCreatedProcs = 0
 numCreatedProcsLock = threading.Lock()
 
 # Initialized task instances sharing the subprocess pool
 activeInstances = 0
 
-from java.lang import Runtime, System
+from java.lang import System
 ipedRoot = System.getProperty('iped.root')
 
 bin = 'python' if platform.system().lower() == 'windows' else 'python3'
@@ -67,17 +68,6 @@ cache = {}
 timeLock = threading.Lock()
 initLock = threading.Lock()
 responseTime = 0
-
-def createProcessQueue():
-    global processQueue, maxProcesses
-    if processQueue is None:
-        if maxProcesses is None:
-            numThreads = Runtime.getRuntime().availableProcessors()
-            # Default to min(4, numThreads/2). Each process loads ~300MB model.
-            # With GPU (auto-detected by onnxruntime), even 1 process is fast;
-            # multiple processes help on CPU-only machines.
-            maxProcesses = int(max(1, min(4, numThreads / 2)))
-        processQueue = queue.Queue(maxProcesses)
 
 def log_stderr(proc):
     for line in iter(proc.stderr.readline, ''):
@@ -157,6 +147,8 @@ def checkDependencies():
         if result.returncode != 0:
             raise RuntimeError((result.stderr or result.stdout or
                                 'dependency check exited with status ' + str(result.returncode)).strip())
+        # The last word is the execution provider
+        return (result.stdout.split() or [''])[-1]
     except Exception as exc:
         raise RuntimeError("Face recognition Python setup failed for '" + str(bin) +
                            "'. Configure pythonPath to the intended conda/virtual environment "
@@ -188,7 +180,8 @@ def createExternalProcess():
         if proc is None or proc.poll() is not None:
             args_list = [bin, os.path.join(ipedRoot, 'scripts', 'tasks', processScript),
                          str(max_size), model_name, str(det_size), str(min_det_score),
-                         model_dir or '', execution_provider, detection_model, str(min_face_size)]
+                         model_dir or '', execution_provider, detection_model, str(min_face_size),
+                         str(threadsPerProcess)]
             try:
                 proc = subprocess.Popen(args_list,
                                         stdout=subprocess.PIPE, stdin=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True,
@@ -265,7 +258,7 @@ class FaceRecognitionTask:
 
     # Initialize shared configuration once for each processing/GUI lifecycle.
     def init(self, configuration):
-        global activeInstances, maxProcesses, bin, max_size, model_name, detection_model
+        global activeInstances, maxProcesses, threadsPerProcess, bin, max_size, model_name, detection_model
         global det_size, min_det_score, min_size, min_face_size, model_dir, execution_provider
         global processQueue, numCreatedProcs, responseTime
         with initLock:
@@ -283,9 +276,9 @@ class FaceRecognitionTask:
                     value = extraProps.getProperty(name)
                     return default if value is None or not str(value).strip() else str(value).strip()
 
-                numThreads = Runtime.getRuntime().availableProcessors()
-                maxProcesses = int(propertyValue(numFaceRecognitionProcessesProp,
-                                                max(1, min(4, numThreads // 2))))
+                maxProcesses = int(propertyValue(numFaceRecognitionProcessesProp, 0))
+                if maxProcesses < 1 and propertyValue(numFaceRecognitionProcessesProp, None) is not None:
+                    raise ValueError('Face recognition process count must be positive')
                 max_size = int(propertyValue(maxResolutionProp, 1024))
                 model_name = propertyValue(insightFaceModelProp, 'auraface')
                 detection_model = propertyValue(detectionModelProp, 'mobilenetv2')
@@ -300,15 +293,21 @@ class FaceRecognitionTask:
                     raise ValueError('Unsupported detectionModel: ' + detection_model)
                 if execution_provider not in ('auto', 'cpu', 'cuda'):
                     raise ValueError('executionProvider must be auto, cpu or cuda')
-                if maxProcesses < 1 or max_size < 1 or det_size < 1 or min_size < 1 or min_face_size < 0:
-                    raise ValueError('Face recognition process count and image sizes must be positive')
+                if max_size < 1 or det_size < 1 or min_size < 1 or min_face_size < 0:
+                    raise ValueError('Face recognition image sizes must be positive')
                 if not math.isfinite(min_det_score) or not 0 <= min_det_score <= 1:
                     raise ValueError('minDetScore must be between 0 and 1')
                 defaultPython = (os.path.join(ipedRoot, 'python', 'python')
                                  if platform.system().lower() == 'windows' else 'python3')
                 bin = propertyValue(pythonPathProp, defaultPython)
                 model_dir = propertyValue(modelDirProp, os.path.join(ipedRoot, 'models', 'insightface'))
-                checkDependencies()
+                provider = checkDependencies()
+                if maxProcesses < 1:
+                    maxProcesses = max(1, numThreads // 2)
+                    if provider != 'CPUExecutionProvider':
+                        # A few processes are enough to use the GPU, and its memory is limited
+                        maxProcesses = min(4, maxProcesses)
+                threadsPerProcess = max(1, min(4, numThreads // 2 // maxProcesses))
                 from iped.engine.config import VideoThumbsConfig
                 videoConfig = configuration.findObject(VideoThumbsConfig)
                 FaceRecognitionTask.videoSubitems = videoConfig.getVideoThumbsSubitems()
@@ -316,7 +315,7 @@ class FaceRecognitionTask:
                 numCreatedProcs = 0
                 cache.clear()
                 responseTime = 0
-                createProcessQueue()
+                processQueue = queue.Queue(maxProcesses)
             activeInstances += 1
             self._initialized = True
 

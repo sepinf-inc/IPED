@@ -13,7 +13,6 @@ import pytest
 @pytest.fixture
 def task_module(monkeypatch):
     java_lang = types.ModuleType('java.lang')
-    java_lang.Runtime = types.SimpleNamespace(getRuntime=lambda: types.SimpleNamespace(availableProcessors=lambda: 8))
     java_lang.System = types.SimpleNamespace(getProperty=lambda name: 'test-iped')
     config_module = types.ModuleType('iped.engine.config')
     config_module.VideoThumbsConfig = object()
@@ -29,8 +28,9 @@ def task_module(monkeypatch):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     module.logger = Mock()
+    module.numThreads = 8
     module.javaConverter = types.SimpleNamespace(toKnnVector=lambda values: values)
-    monkeypatch.setattr(module, 'checkDependencies', Mock())
+    monkeypatch.setattr(module, 'checkDependencies', Mock(return_value='CPUExecutionProvider'))
     return module
 
 
@@ -128,6 +128,21 @@ def test_last_initialized_instance_drains_every_worker_and_resets(task_module):
     module.numCreatedProcs = 1
     gui_task.finish()
     assert worker.waited and module.activeInstances == 0
+
+
+@pytest.mark.parametrize('threads,provider,value,processes,threads_per_process', [
+    (48, 'CPUExecutionProvider', None, 24, 1), (8, 'CPUExecutionProvider', None, 4, 1),
+    (1, 'CPUExecutionProvider', None, 1, 1), (48, 'CUDAExecutionProvider', None, 4, 4),
+    (8, 'CPUExecutionProvider', '2', 2, 2), (48, 'CPUExecutionProvider', '1', 1, 4),
+])
+def test_default_processes_and_threads(task_module, threads, provider, value, processes, threads_per_process):
+    task_module.numThreads = threads
+    task_module.checkDependencies.return_value = provider
+    task = task_module.FaceRecognitionTask()
+    task.init(configuration({'numFaceRecognitionProcesses': value}))
+    assert task_module.maxProcesses == task_module.processQueue.maxsize == processes
+    assert task_module.threadsPerProcess == threads_per_process
+    task.finish()
 
 
 @pytest.mark.parametrize('values', [
@@ -233,10 +248,10 @@ def test_dependency_check_command_timeout_and_actionable_failure(task_module, mo
     function = next(node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == 'checkDependencies')
     exec(compile(ast.Module(body=[function], type_ignores=[]), str(source), 'exec'), module.__dict__, namespace)
     check = namespace['checkDependencies']
-    run = Mock(return_value=types.SimpleNamespace(returncode=0, stdout='', stderr=''))
+    run = Mock(return_value=types.SimpleNamespace(returncode=0, stdout='CPUExecutionProvider\n', stderr=''))
     monkeypatch.setattr(module.subprocess, 'run', run)
     module.execution_provider = 'cpu'
-    check()
+    assert check() == 'CPUExecutionProvider'
     command = run.call_args.args[0]
     assert command[-4:] == ['--model', 'auraface', '--execution-provider', 'cpu']
     assert run.call_args.kwargs['timeout'] == 60
@@ -255,4 +270,4 @@ def test_process_arguments_always_reserve_model_directory(task_module, monkeypat
     monkeypatch.setattr(module.subprocess, 'Popen', popen)
     monkeypatch.setattr(module.threading.Thread, 'start', lambda self: None)
     assert module.createExternalProcess() is worker
-    assert popen.call_args.args[0][-4:] == ['', 'cuda', 'mobilenetv2', '16']
+    assert popen.call_args.args[0][-5:] == ['', 'cuda', 'mobilenetv2', '16', '1']
