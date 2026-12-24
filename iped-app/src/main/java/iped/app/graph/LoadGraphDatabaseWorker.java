@@ -1,13 +1,18 @@
 package iped.app.graph;
 
 import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.security.MessageDigest;
+import java.util.Arrays;
 import java.util.List;
-import java.util.stream.Collectors;
 
 import javax.swing.JOptionPane;
 import javax.swing.SwingWorker;
 
+import org.apache.commons.codec.binary.Hex;
 import org.apache.commons.codec.digest.DigestUtils;
 
 import iped.app.ui.App;
@@ -54,7 +59,8 @@ class LoadGraphDatabaseWorker extends SwingWorker<Void, Void> {
         if (caseGraphDb != null && caseGraphDb.exists()) {
             loaded = initGraphService(caseGraphDb);
         } else {
-            if (getCsvDirs(cases).length == 0) {
+            File[] csvDirs = getCsvDirs(cases);
+            if (csvDirs.length == 0) {
                 AppGraphAnalytics.LOGGER.error("Graph data not found in {}",
                         cases.size() == 1 ? cases.get(0).getModuleDir() : "any case");
                 return null;
@@ -65,15 +71,13 @@ class LoadGraphDatabaseWorker extends SwingWorker<Void, Void> {
                 AppGraphAnalytics.LOGGER.warn("Graph database of the case created by an older version, "
                         + "a new one will be created like for multiple cases: {}", cases.get(0).getModuleDir());
             }
-            String caseNames = cases.stream().map(c -> c.getCaseDir().getName()).sorted()
-                    .collect(Collectors.joining("-"));
-            String hash = DigestUtils.md5Hex(caseNames);
+            String hash = cacheKey(csvDirs);
             String suffix = "iped-multicases/multicase-" + hash + "/graph";
             File multiCaseGraphPath = new File(App.get().casesPathFile.getParentFile(), suffix);
             if (!multiCaseGraphPath.getParentFile().exists() && !multiCaseGraphPath.getParentFile().mkdirs()) {
                 multiCaseGraphPath = new File(System.getProperty("java.io.basetmpdir"), suffix);
             }
-            createMultiCaseGraph(cases, multiCaseGraphPath);
+            createMultiCaseGraph(csvDirs, multiCaseGraphPath);
             File graphDb = new File(multiCaseGraphPath, GraphTask.DB_DATA_DIR);
             if (graphDb.exists()) {
                 loaded = initGraphService(graphDb);
@@ -91,11 +95,31 @@ class LoadGraphDatabaseWorker extends SwingWorker<Void, Void> {
                 .toArray(File[]::new);
     }
 
+    // Import order matters when different cases contain the same node.
+    static String cacheKey(File... csvDirs) throws IOException {
+        MessageDigest digest = DigestUtils.getSha256Digest();
+        for (File dir : csvDirs) {
+            File[] files = dir.listFiles(File::isFile);
+            if (files == null) {
+                throw new IOException("Cannot list graph inputs in " + dir);
+            }
+            Arrays.sort(files);
+            for (File file : files) {
+                digest.update(file.getCanonicalPath().getBytes(StandardCharsets.UTF_8));
+                digest.update((byte) 0);
+                try (InputStream in = Files.newInputStream(file.toPath())) {
+                    digest.update(DigestUtils.sha256(in));
+                }
+            }
+        }
+        return Hex.encodeHexString(digest.digest());
+    }
+
     /**
      * Creates the graph of the cases from their CSVs, if it was not created yet.
      * A graph created by a version that used another graph database is replaced.
      */
-    private void createMultiCaseGraph(List<IPEDSource> cases, File multiCaseGraphPath) {
+    private void createMultiCaseGraph(File[] csvDirs, File multiCaseGraphPath) {
         File graphDb = new File(multiCaseGraphPath, GraphTask.DB_DATA_DIR);
         if (!graphDb.exists()) {
             int option = JOptionPane.showConfirmDialog(App.get(), Messages.getString("GraphAnalysis.CreateMultiGraph"));
@@ -107,7 +131,7 @@ class LoadGraphDatabaseWorker extends SwingWorker<Void, Void> {
                 File graphHomeTemp = new File(multiCaseGraphPath.getAbsolutePath() + "_temp");
                 if (graphHomeTemp.exists())
                     IOUtil.deleteDirectory(graphHomeTemp, false);
-                ImportWorker importer = new ImportWorker(cases, graphHomeTemp);
+                ImportWorker importer = new ImportWorker(csvDirs, graphHomeTemp);
                 importer.execute();
                 if (importer.get()) {
                     Files.move(graphHomeTemp.toPath(), multiCaseGraphPath.toPath());
@@ -124,12 +148,12 @@ class LoadGraphDatabaseWorker extends SwingWorker<Void, Void> {
 
     private class ImportWorker extends CancelableWorker<Boolean, Void> implements ImportListener {
 
-        List<IPEDSource> cases;
+        final File[] csvDirs;
         File graphHome;
         ProgressDialog progress;
 
-        private ImportWorker(List<IPEDSource> cases, File graphHome) {
-            this.cases = cases;
+        private ImportWorker(File[] csvDirs, File graphHome) {
+            this.csvDirs = csvDirs;
             this.graphHome = graphHome;
             this.progress = new ProgressDialog(App.get(), this);
             progress.setIndeterminate(true);
@@ -149,7 +173,7 @@ class LoadGraphDatabaseWorker extends SwingWorker<Void, Void> {
             try {
                 // the CSVs are read from the cases, where they are not changed
                 GraphGenerator graphGenerator = new GraphGenerator();
-                return graphGenerator.generate(this, new File(graphHome, GraphTask.DB_DATA_DIR), getCsvDirs(cases));
+                return graphGenerator.generate(this, new File(graphHome, GraphTask.DB_DATA_DIR), csvDirs);
             } finally {
                 progress.close();
             }
