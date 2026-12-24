@@ -493,6 +493,19 @@
     ],
 
     /*
+     * All the detectors, but the Ogg one of Tika, which reads whole files and
+     * copies those that are not files, e.g. in disk images, to memory or, above
+     * 1 MB, to temporary files: iped.parsers.video.OggDetector replaces it.
+     */
+    "detectors": [
+        {
+            "default-detector": {
+                "exclude": ["ogg-detector"]
+            }
+        }
+    ],
+
+    /*
      * All the detectors before the last one give their candidates and the last one
      * chooses, by the text that each candidate decodes. A declared encoding (the
      * meta tag of an HTML, the known encoding of an e-mail body) is one of the
