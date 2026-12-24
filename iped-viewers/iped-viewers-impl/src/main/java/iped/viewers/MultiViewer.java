@@ -7,9 +7,13 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import iped.io.IStreamSource;
 import iped.viewers.api.AbstractViewer;
@@ -21,6 +25,8 @@ import iped.viewers.search.SearchListener;
 import iped.viewers.search.SearchPanel;
 
 public class MultiViewer extends AbstractViewer {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(MultiViewer.class);
 
     private JPanel cardViewer = new JPanel(new CardLayout());
     private ArrayList<AbstractViewer> viewerList = new ArrayList<AbstractViewer>();
@@ -219,21 +225,27 @@ public class MultiViewer extends AbstractViewer {
     }
 
     public void setBlurFilter(boolean enableBlur) {
-        for (AbstractViewer viewer : viewerList) {
-            if (viewer instanceof ImageViewer) {
-                ((ImageViewer) viewer).setBlurFilter(enableBlur);
-            } else if (viewer instanceof VideoViewer) {
-                ((VideoViewer) viewer).setBlurFilter(enableBlur);
-            }
-        }
+        setFilter(viewer -> viewer.setBlurFilter(enableBlur), viewer -> viewer.setBlurFilter(enableBlur));
     }
 
     public void setGrayFilter(boolean enableGray) {
+        setFilter(viewer -> viewer.setGrayFilter(enableGray), viewer -> viewer.setGrayFilter(enableGray));
+    }
+
+    /**
+     * Sets a filter in all the viewers of images and videos, also if one of them
+     * fails.
+     */
+    private void setFilter(Consumer<ImageViewer> images, Consumer<VideoViewer> videos) {
         for (AbstractViewer viewer : viewerList) {
-            if (viewer instanceof ImageViewer) {
-                ((ImageViewer) viewer).setGrayFilter(enableGray);
-            } else if (viewer instanceof VideoViewer) {
-                ((VideoViewer) viewer).setGrayFilter(enableGray);
+            try {
+                if (viewer instanceof ImageViewer) {
+                    images.accept((ImageViewer) viewer);
+                } else if (viewer instanceof VideoViewer) {
+                    videos.accept((VideoViewer) viewer);
+                }
+            } catch (RuntimeException | OutOfMemoryError e) {
+                LOGGER.warn("Error setting a filter in the viewer " + viewer.getName(), e);
             }
         }
     }
