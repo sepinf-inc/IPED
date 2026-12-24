@@ -1,16 +1,19 @@
 package iped.viewers.mplayer;
 
 import java.io.BufferedReader;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
@@ -46,12 +49,19 @@ final class MPlayerProcess implements MPlayerClient.Instance {
     }
 
     private final Process process;
+    // Ends it with the application, and limits its memory
+    private final ChildProcesses.Child child;
     private final OutputStream input;
     // Commands to be written, by a thread of its own: MPlayer does not read them
     // while it waits for its stream
     private final BlockingQueue<String> commands = new LinkedBlockingQueue<>();
     private final Thread writer;
+    // Once it started, which its first line tells, and may be given a file
+    private final CountDownLatch ready = new CountDownLatch(1);
+    private final OutputFilter filter = new OutputFilter();
     private volatile boolean quitting;
+    // If a file was given to it and its streams are not known yet
+    private volatile boolean opening;
 
     /**
      * Starts MPlayer.
@@ -63,7 +73,12 @@ final class MPlayerProcess implements MPlayerClient.Instance {
         List<String> command = new ArrayList<>(ChildProcesses.getPrefix());
         command.add(setup.getExecutable());
         command.addAll(args);
+        command.addAll(filter.getArgs());
         ProcessBuilder builder = new ProcessBuilder(command);
+        // Never the current folder: it may be in the disk of an evidence, and MPlayer
+        // reads its options also from a file in the root of the current disk
+        // (/invalid/etc/mplayer/mplayer.conf)
+        builder.directory(new File(setup.getExecutable()).getParentFile());
         Map<String, String> env = builder.environment();
         // MPlayer would send the requests to the address of the item to a proxy
         env.remove("http_proxy");
@@ -79,7 +94,7 @@ final class MPlayerProcess implements MPlayerClient.Instance {
             LOGGER.debug("Starting {}", String.join(" ", command));
         }
         process = builder.start();
-        ChildProcesses.adopt(process);
+        child = ChildProcesses.adopt(process);
         ALIVE.add(this);
         if (ending) {
             // Started while the others were ended
@@ -99,13 +114,23 @@ final class MPlayerProcess implements MPlayerClient.Instance {
                 new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
             String line;
             while ((line = reader.readLine()) != null) {
+                if (ready.getCount() > 0) {
+                    child.started();
+                    ready.countDown();
+                }
                 // Status lines end with a carriage return
                 int cr = line.lastIndexOf('\r');
                 if (cr >= 0) {
                     line = line.substring(cr + 1);
                 }
+                if (opening && (line.startsWith("ID_VIDEO_ID=") || line.startsWith("ID_AUDIO_ID=")
+                        || line.startsWith("Starting playback"))) {
+                    // The tables of the file were read: from now on it is played
+                    opening = false;
+                    child.setOpening(false);
+                }
                 if (!line.isEmpty()) {
-                    handler.line(line);
+                    filter.take(line).forEach(handler::line);
                 }
             }
         } catch (IOException e) {
@@ -118,12 +143,14 @@ final class MPlayerProcess implements MPlayerClient.Instance {
             Thread.currentThread().interrupt();
         }
         ALIVE.remove(this);
+        child.close();
         writer.interrupt();
         handler.exited(exitCode);
     }
 
     private void write() {
         try {
+            ready.await();
             while (true) {
                 String command = commands.take();
                 input.write((command + "\n").getBytes(StandardCharsets.UTF_8));
@@ -139,6 +166,12 @@ final class MPlayerProcess implements MPlayerClient.Instance {
     @Override
     public void send(String command) {
         if (process.isAlive()) {
+            int load = command.indexOf(MPlayerClient.LOAD_FILE);
+            if (load >= 0) {
+                child.setOpening(true);
+                opening = true;
+                command += "\n" + filter.open(command.substring(load + MPlayerClient.LOAD_FILE.length()));
+            }
             commands.add(command);
         }
     }
@@ -163,5 +196,15 @@ final class MPlayerProcess implements MPlayerClient.Instance {
     @Override
     public boolean isQuitting() {
         return quitting;
+    }
+
+    @Override
+    public long getMemoryLimitReached() {
+        return child.getMemoryLimitReached();
+    }
+
+    @Override
+    public long getWorkTime() {
+        return process.info().totalCpuDuration().map(Duration::toMillis).orElse(0L);
     }
 }

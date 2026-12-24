@@ -36,11 +36,28 @@ enum MediaIcon implements Icon {
             g.fill(new Rectangle2D.Double(3, 3, 10, 10));
         }
     },
+    PREVIOUS_FRAME {
+        @Override
+        void draw(Graphics2D g) {
+            fill(g, 10, 3, 3, 8, 10, 13);
+            g.fill(new Rectangle2D.Double(11, 3, 2, 10));
+        }
+    },
     NEXT_FRAME {
         @Override
         void draw(Graphics2D g) {
             fill(g, 6, 3, 13, 8, 6, 13);
             g.fill(new Rectangle2D.Double(3, 3, 2, 10));
+        }
+    },
+    WARNING {
+        @Override
+        void draw(Graphics2D g) {
+            line(g, 8, 2, 14.5, 13.5);
+            line(g, 14.5, 13.5, 1.5, 13.5);
+            line(g, 1.5, 13.5, 8, 2);
+            line(g, 8, 6.5, 8, 9);
+            line(g, 8, 11.5, 8, 11.5);
         }
     },
     VOLUME {

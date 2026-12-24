@@ -107,6 +107,13 @@ public class AudioViewer extends AbstractViewer {
     }
 
     /**
+     * @return if the last audio or video played, in any player, is the current one.
+     */
+    public boolean isLastPlayed() {
+        return playerPanel != null && playerPanel.isLastPlayed();
+    }
+
+    /**
      * Plays the current audio, or pauses it.
      */
     public void togglePlay() {

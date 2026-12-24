@@ -9,9 +9,9 @@ import java.awt.Dimension;
 import java.awt.Frame;
 import java.awt.GraphicsConfiguration;
 import java.awt.Insets;
-import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.Robot;
+import java.awt.Window;
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
@@ -33,6 +33,7 @@ import java.util.function.LongSupplier;
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
+import javax.swing.BoxLayout;
 import javax.swing.ButtonGroup;
 import javax.swing.Icon;
 import javax.swing.JButton;
@@ -47,10 +48,15 @@ import javax.swing.JPopupMenu;
 import javax.swing.JRadioButtonMenuItem;
 import javax.swing.JToolBar;
 import javax.swing.KeyStroke;
+import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import javax.swing.UIManager;
 import javax.swing.border.BevelBorder;
+import javax.swing.plaf.basic.BasicHTML;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import iped.data.IItem;
 import iped.io.IStreamSource;
@@ -71,9 +77,11 @@ public class MediaPlayerPanel extends JPanel {
 
     private static final long serialVersionUID = 1L;
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(MediaPlayerPanel.class);
+
     private static final String RES_PATH = "/iped/viewers/res/";
 
-    private static final double[] SPEEDS = { 0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 3, 4 };
+    private static final double[] SPEEDS = { 0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 3, 4, 8, 16 };
 
     /**
      * Volume at the end of its bar: it can be amplified, e.g. for faint recordings.
@@ -148,9 +156,12 @@ public class MediaPlayerPanel extends JPanel {
     private PlayerWindow window;
     // If it is the panel of the window
     private boolean inWindow;
+    // What was told of the parts of the file that can't be read, or null
+    private String unreadable;
 
     private final JButton playButton;
     private final JButton stopButton;
+    private final JButton previousButton;
     private final JButton nextButton;
     private final JButton speedButton;
     private final JButton muteButton;
@@ -160,6 +171,9 @@ public class MediaPlayerPanel extends JPanel {
     private final JButton menuButton;
     private final MediaBar positionBar;
     private final MediaBar volumeBar;
+    // In place of the volume, if the audio of the file can't be played
+    private final JLabel noAudioLabel = new JLabel(Messages.getString("MediaPlayer.NoAudio"));
+    private final JLabel unreadableLabel = new JLabel(MediaIcon.WARNING, SwingConstants.LEFT);
     private final JLabel timeLabel = new JLabel();
     private final JLabel durationLabel = new JLabel();
 
@@ -219,7 +233,8 @@ public class MediaPlayerPanel extends JPanel {
 
         playButton = createButton(MediaIcon.PLAY, "MediaPlayer.Play", null, e -> togglePlay());
         stopButton = createButton(MediaIcon.STOP, "MediaPlayer.Stop", null, e -> stop());
-        nextButton = createButton(MediaIcon.NEXT_FRAME, "MediaPlayer.NextFrame", ".", e -> step());
+        previousButton = createButton(MediaIcon.PREVIOUS_FRAME, "MediaPlayer.PreviousFrame", ",", e -> step(false));
+        nextButton = createButton(MediaIcon.NEXT_FRAME, "MediaPlayer.NextFrame", ".", e -> step(true));
         speedButton = createButton(null, "MediaPlayer.Speed", "- +", e -> showSpeeds());
         muteButton = createButton(MediaIcon.VOLUME, "MediaPlayer.Mute", "M", e -> setMuted(!muted));
         grayButton = createButton(IconUtil.getIcon("gray-scale", RES_PATH, MediaIcon.SIZE), "ImageViewer.GrayScale",
@@ -324,17 +339,25 @@ public class MediaPlayerPanel extends JPanel {
         position.add(durationLabel, BorderLayout.EAST);
 
         JToolBar bar = new JToolBar();
+        // Its own layout never makes a component smaller
+        bar.setLayout(new BoxLayout(bar, BoxLayout.X_AXIS));
         bar.setFloatable(false);
         bar.setBorder(BorderFactory.createEmptyBorder(0, 2, 2, 2));
         bar.add(playButton);
         bar.add(stopButton);
         if (canvas != null) {
+            bar.add(previousButton);
             bar.add(nextButton);
         }
         bar.add(speedButton);
         bar.add(muteButton);
+        // These two get smaller in a narrow viewer, not to push the last buttons out
+        volumeBar.setMinimumSize(new Dimension(20, 18));
         volumeBar.setMaximumSize(new Dimension(80, 18));
         bar.add(volumeBar);
+        noAudioLabel.setToolTipText(Messages.getString("MediaPlayer.NoAudioReason"));
+        noAudioLabel.setMinimumSize(new Dimension(0, noAudioLabel.getPreferredSize().height));
+        bar.add(noAudioLabel);
         bar.add(Box.createHorizontalGlue());
         if (canvas != null) {
             for (JButton button : List.of(grayButton, blurButton)) {
@@ -345,10 +368,36 @@ public class MediaPlayerPanel extends JPanel {
         }
         bar.add(menuButton);
 
+        unreadableLabel.setBorder(BorderFactory.createEmptyBorder(3, 6, 1, 6));
+        unreadableLabel.setVisible(false);
+
         JPanel controls = new JPanel(new BorderLayout());
+        controls.add(unreadableLabel, BorderLayout.NORTH);
         controls.add(position, BorderLayout.CENTER);
         controls.add(bar, BorderLayout.SOUTH);
         return controls;
+    }
+
+    /**
+     * Shows that parts of the file can't be read, until another one is set or it is
+     * played again.
+     *
+     * @param text
+     *            or null if there are none.
+     */
+    private void setUnreadable(String text) {
+        unreadable = text;
+        unreadableLabel.setText(getPlainText(text));
+        unreadableLabel.setToolTipText(getPlainText(text));
+        unreadableLabel.setVisible(text != null);
+        if (text != null && inWindow && (canvas == null || !cardPanel.isVisible())) {
+            // The window of audio has just the size of the controls
+            Window dialog = SwingUtilities.getWindowAncestor(content);
+            int missing = content.getPreferredSize().height - content.getHeight();
+            if (dialog != null && missing > 0) {
+                dialog.setSize(dialog.getWidth(), dialog.getHeight() + missing);
+            }
+        }
     }
 
     private void createShortcuts() {
@@ -371,7 +420,8 @@ public class MediaPlayerPanel extends JPanel {
         addShortcut(KeyEvent.VK_EQUALS, 0, () -> changeSpeed(1));
         addShortcut(KeyEvent.VK_ADD, 0, () -> changeSpeed(1));
         if (canvas != null) {
-            addShortcut(KeyEvent.VK_PERIOD, 0, this::step);
+            addShortcut(KeyEvent.VK_COMMA, 0, () -> step(false));
+            addShortcut(KeyEvent.VK_PERIOD, 0, () -> step(true));
             addShortcut(KeyEvent.VK_F, 0, this::toggleFullScreen);
             addShortcut(KeyEvent.VK_ESCAPE, 0, this::exitFullScreen);
         }
@@ -402,15 +452,26 @@ public class MediaPlayerPanel extends JPanel {
     }
 
     private void showSpeeds() {
+        createSpeedMenu().show(speedButton, 0, speedButton.getHeight());
+    }
+
+    JPopupMenu createSpeedMenu() {
         JPopupMenu menu = createPopupMenu();
         ButtonGroup group = new ButtonGroup();
         for (double value : SPEEDS) {
-            JRadioButtonMenuItem item = new JRadioButtonMenuItem(formatSpeed(value), value == speed);
+            if (value > getMaxSpeed()) {
+                break;
+            }
+            JRadioButtonMenuItem item = new JRadioButtonMenuItem(formatSpeed(value), value == getShownSpeed());
+            if (value > MediaPlayer.MAX_AUDIO_SPEED) {
+                // Without audio
+                item.setIcon(MediaIcon.MUTED);
+            }
             item.addActionListener(e -> setSpeed(value));
             group.add(item);
             menu.add(item);
         }
-        menu.show(speedButton, 0, speedButton.getHeight());
+        return menu;
     }
 
     private JPopupMenu createMenu() {
@@ -484,12 +545,18 @@ public class MediaPlayerPanel extends JPanel {
         playButton.setToolTipText(Messages.getString(playing ? "MediaPlayer.Pause" : "MediaPlayer.Play"));
         playButton.setEnabled(any);
         stopButton.setEnabled(opened || resume);
-        nextButton.setEnabled(opened && !failed && info != null && info.hasVideo() && state != State.ENDED);
+        boolean frames = opened && !failed && info != null && info.hasVideo();
+        previousButton.setEnabled(frames);
+        nextButton.setEnabled(frames && state != State.ENDED);
         fullScreenButton.setEnabled(any);
         menuButton.setEnabled(any);
-        speedButton.setText(formatSpeed(speed));
-        muteButton.setIcon(muted || volume == 0 ? MediaIcon.MUTED : MediaIcon.VOLUME);
+        speedButton.setText(formatSpeed(getShownSpeed()));
+        boolean audioLost = isAudioLost();
+        muteButton.setIcon(muted || volume == 0 || audioLost ? MediaIcon.MUTED : MediaIcon.VOLUME);
+        muteButton.setEnabled(!audioLost);
         volumeBar.setValue(muted ? 0 : volume / MAX_VOLUME);
+        volumeBar.setVisible(!audioLost);
+        noAudioLabel.setVisible(audioLost);
         grayButton.setBorderPainted(gray);
         blurButton.setBorderPainted(blur);
         positionBar.setEnabled(any && !failed && getDuration() > 0 && (info == null || info.seekable()));
@@ -497,14 +564,24 @@ public class MediaPlayerPanel extends JPanel {
     }
 
     private void updateTime() {
+        // Then nothing else can be shown in its place. After the end, its last frame
+        boolean videoActive = opened && !failed && info != null && info.hasVideo();
         if (canvas != null) {
-            canvas.setVideoActive(opened && !failed && info != null && info.hasVideo() && state != State.ENDED);
+            canvas.setVideoActive(videoActive);
         }
         double duration = getDuration();
-        boolean withVideo = canvas != null && cardPanel.isVisible();
-        timeLabel.setText(message != null && (failed || !withVideo) ? message : formatTime(time, true));
+        boolean messageInVideo = canvas != null && cardPanel.isVisible() && !videoActive;
+        timeLabel.setText(message != null && (failed || !messageInVideo) ? message : formatTime(time, true));
         durationLabel.setText(duration > 0 ? formatTime(duration, false) : "");
         positionBar.setValue(duration > 0 ? time / duration : 0);
+    }
+
+    /**
+     * @return if the file has audio that can't be played, e.g. as there is no audio
+     *         device: that must be told, or the file seems to have none.
+     */
+    boolean isAudioLost() {
+        return opened && !failed && info != null && !info.audioTracks().isEmpty() && info.audioTrack() < 0;
     }
 
     /**
@@ -512,6 +589,13 @@ public class MediaPlayerPanel extends JPanel {
      */
     double getTime() {
         return time;
+    }
+
+    /**
+     * @return what is shown in the place of the time: it, or a message.
+     */
+    String getTimeText() {
+        return timeLabel.getText();
     }
 
     private double getDuration() {
@@ -522,6 +606,15 @@ public class MediaPlayerPanel extends JPanel {
         long ms = Math.max(0, Math.round(seconds * 1000));
         String text = String.format(Locale.ROOT, "%02d:%02d:%02d", ms / 3600000, ms / 60000 % 60, ms / 1000 % 60);
         return millis ? text + String.format(Locale.ROOT, ".%03d", ms % 1000) : text;
+    }
+
+    /**
+     * Swing shows a text that begins with "<html>" as a page, and loads the images
+     * that it names, also from the network. What is told about a file may have text
+     * written in it.
+     */
+    static String getPlainText(String text) {
+        return BasicHTML.isHTMLString(text) ? " " + text : text;
     }
 
     private static String formatSpeed(double speed) {
@@ -569,7 +662,7 @@ public class MediaPlayerPanel extends JPanel {
             exitFullScreen();
         }
         cardPanel.setVisible(visible);
-        for (Component c : new Component[] { nextButton, grayButton, blurButton, fullScreenButton }) {
+        for (Component c : new Component[] { previousButton, nextButton, grayButton, blurButton, fullScreenButton }) {
             c.setVisible(visible);
         }
     }
@@ -641,7 +734,8 @@ public class MediaPlayerPanel extends JPanel {
         this.knownDuration = duration;
         this.externalOpener = externalOpener;
         rotation = 0;
-        clearVideo();
+        setUnreadable(null);
+        showVideo(false);
         boolean play = source != null && source == toPlay;
         if (source != null) {
             toPlay = null;
@@ -711,10 +805,6 @@ public class MediaPlayerPanel extends JPanel {
         }
     }
 
-    private void clearVideo() {
-        showVideo(false);
-    }
-
     private MediaPlayer getPlayer() {
         if (player == null) {
             player = factory.apply(new PlayerListener());
@@ -758,6 +848,7 @@ public class MediaPlayerPanel extends JPanel {
             }
         } else {
             close();
+            setUnreadable(null);
             time = from;
             // Just the audio, if the place of the video is hidden
             LongSupplier window = cardPanel.isVisible() ? windows : null;
@@ -785,9 +876,11 @@ public class MediaPlayerPanel extends JPanel {
      * is shown.
      */
     void windowDestroyed() {
-        if (opened && !failed && state != State.ENDED) {
+        if (opened && !failed && (state != State.ENDED || info != null && info.hasVideo())) {
             boolean playing = isPlaying();
-            double at = time;
+            // If it ended, at the last frame
+            double at = state != State.ENDED ? time
+                    : Math.max(0, time - 0.5 / (info.frameRate() > 0 ? info.frameRate() : 25));
             close();
             resume = true;
             resumeTime = at;
@@ -804,7 +897,10 @@ public class MediaPlayerPanel extends JPanel {
     void windowCreated() {
         if (resume && source != null && videoShown) {
             resume = false;
+            // For the user it is the same file: until its parts are read again
+            String known = unreadable;
             open(resumeTime, resumePlaying);
+            setUnreadable(known);
         }
     }
 
@@ -840,6 +936,10 @@ public class MediaPlayerPanel extends JPanel {
         } else {
             setActive();
             showVideo(true);
+            if (state == State.ENDED) {
+                // From the start
+                time = 0;
+            }
             ask(MediaPlayer::play);
             state = State.PLAYING;
             updateControls();
@@ -848,6 +948,14 @@ public class MediaPlayerPanel extends JPanel {
 
     public boolean isPlaying() {
         return opened && !failed && state == State.PLAYING || resume && resumePlaying;
+    }
+
+    /**
+     * @return if the last file played, in any panel, is the current one: it is
+     *         played, or was paused or ended.
+     */
+    public boolean isLastPlayed() {
+        return active == this && (opened && !failed || resume);
     }
 
     public void pause() {
@@ -864,13 +972,16 @@ public class MediaPlayerPanel extends JPanel {
 
     private void stop() {
         close();
-        clearVideo();
+        showVideo(false);
         updateControls();
     }
 
-    private void step() {
-        if (opened && !failed && state != State.ENDED) {
-            ask(MediaPlayer::step);
+    private void step(boolean forward) {
+        // After the end, back to the last frames. The keys are also there for audio
+        boolean frames = info == null || info.hasVideo();
+        if (opened && !failed && frames && (state != State.ENDED || !forward)) {
+            showVideo(true);
+            ask(p -> p.step(forward));
             state = State.PAUSED;
             updateControls();
         }
@@ -903,6 +1014,23 @@ public class MediaPlayerPanel extends JPanel {
     }
 
     /**
+     * @return the highest speed of the file: audio alone is not played faster than
+     *         it can be heard.
+     */
+    private double getMaxSpeed() {
+        boolean video = canvas != null && cardPanel.isVisible() && (info == null || info.hasVideo());
+        return video ? MediaPlayer.MAX_SPEED : MediaPlayer.MAX_AUDIO_SPEED;
+    }
+
+    /**
+     * @return the speed of the file: the one chosen, which may be of a video in
+     *         another panel, if it can have it.
+     */
+    double getShownSpeed() {
+        return Math.min(getMaxSpeed(), speed);
+    }
+
+    /**
      * Does something in all the panels, to apply an option changed in one of them.
      */
     private static void forEachPanel(Consumer<MediaPlayerPanel> action) {
@@ -929,11 +1057,11 @@ public class MediaPlayerPanel extends JPanel {
 
     private void changeSpeed(int direction) {
         int index = 0;
-        while (index < SPEEDS.length - 1 && SPEEDS[index] < speed) {
+        while (index < SPEEDS.length - 1 && SPEEDS[index] < getShownSpeed()) {
             index++;
         }
         index += direction;
-        if (index >= 0 && index < SPEEDS.length) {
+        if (index >= 0 && index < SPEEDS.length && SPEEDS[index] <= getMaxSpeed()) {
             setSpeed(SPEEDS[index]);
         }
     }
@@ -1008,18 +1136,15 @@ public class MediaPlayerPanel extends JPanel {
     }
 
     /**
-     * Gives what is shown of the video, as it is on the screen.
-     *
-     * @return null if it is not shown.
+     * @return the video as it is on the screen, or null if no video is shown.
      */
     public BufferedImage copyFrame() {
         if (canvas == null || !videoShown || !opened || failed || !canvas.isShowing()) {
             return null;
         }
         try {
-            Point location = canvas.getLocationOnScreen();
-            return new Robot(canvas.getGraphicsConfiguration().getDevice())
-                    .createScreenCapture(new Rectangle(location, canvas.getSize()));
+            Rectangle place = new Rectangle(canvas.getLocationOnScreen(), canvas.getSize());
+            return new Robot(canvas.getGraphicsConfiguration().getDevice()).createScreenCapture(place);
         } catch (AWTException | RuntimeException e) {
             return null;
         }
@@ -1034,7 +1159,8 @@ public class MediaPlayerPanel extends JPanel {
         if (configuration == null || source == null || !cardPanel.isVisible()) {
             return;
         }
-        // The video is played again in its new window
+        // The player goes on in its new window, or plays it again where it can't be
+        // moved
         remove(content);
         repaint();
         fullScreenFrame = new JFrame(name, configuration);
@@ -1089,9 +1215,11 @@ public class MediaPlayerPanel extends JPanel {
     private void setMessage(String text, String details) {
         message = text;
         if (canvas != null) {
-            canvas.setMessage(details == null ? text : text + "\n" + details);
+            boolean videoLost = text == null && info != null && info.isVideoLost();
+            canvas.setMessage(videoLost ? Messages.getString("MediaPlayer.NoPictures")
+                    : details == null ? text : text + "\n" + details);
         }
-        timeLabel.setToolTipText(details);
+        timeLabel.setToolTipText(getPlainText(details));
         updateTime();
     }
 
@@ -1126,16 +1254,14 @@ public class MediaPlayerPanel extends JPanel {
         @Override
         public void opened(Info newInfo) {
             later(() -> {
-                boolean first = info == null;
                 info = newInfo;
                 if (canvas != null) {
                     canvas.setIcon(info.hasVideo() ? null : MediaIcon.VOLUME);
+                    if (info.isVideoLost() && message == null) {
+                        setMessage(null, null);
+                    }
                 }
-                if (first) {
-                    updateControls();
-                } else {
-                    updateTime();
-                }
+                updateControls();
             });
         }
 
@@ -1151,8 +1277,8 @@ public class MediaPlayerPanel extends JPanel {
                 state = newState;
                 time = newTime;
                 setWaiting(isWaiting);
-                if (changed && state == State.ENDED) {
-                    // The player and its window are gone: the image of the frames again
+                if (changed && state == State.ENDED && (info == null || !info.hasVideo())) {
+                    // There is no last frame to go on seeing
                     exitFullScreen();
                     showVideo(false);
                 }
@@ -1162,6 +1288,11 @@ public class MediaPlayerPanel extends JPanel {
                     updateTime();
                 }
             });
+        }
+
+        @Override
+        public void unreadable(String text) {
+            later(() -> setUnreadable(text));
         }
 
         @Override

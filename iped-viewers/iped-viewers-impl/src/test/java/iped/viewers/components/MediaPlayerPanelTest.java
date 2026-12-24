@@ -5,6 +5,12 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.Container;
+import java.awt.Graphics;
+import java.awt.event.KeyEvent;
+import java.awt.image.BufferedImage;
 import java.io.File;
 import java.lang.reflect.Proxy;
 import java.nio.channels.SeekableByteChannel;
@@ -12,9 +18,17 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.LongSupplier;
+import java.util.function.Predicate;
 
+import javax.swing.JButton;
+import javax.swing.JComponent;
+import javax.swing.JLabel;
+import javax.swing.JMenuItem;
 import javax.swing.JPanel;
+import javax.swing.KeyStroke;
+import javax.swing.MenuElement;
 import javax.swing.SwingUtilities;
+import javax.swing.plaf.basic.BasicHTML;
 
 import org.junit.After;
 import org.junit.Test;
@@ -26,6 +40,7 @@ import iped.viewers.api.MediaPlayer;
 import iped.viewers.api.MediaPlayer.AudioTrack;
 import iped.viewers.api.MediaPlayer.Info;
 import iped.viewers.api.MediaPlayer.State;
+import iped.viewers.localization.Messages;
 
 /**
  * Tests what the panel of the media player asks to the player, with one that
@@ -41,7 +56,6 @@ public class MediaPlayerPanelTest {
         double speed = 1;
         double volume = 1;
         boolean loop;
-
         FakePlayer(Listener listener) {
             this.listener = listener;
         }
@@ -78,8 +92,8 @@ public class MediaPlayerPanelTest {
         }
 
         @Override
-        public void step() {
-            calls.add("step");
+        public void step(boolean forward) {
+            calls.add("step " + forward);
         }
 
         @Override
@@ -207,12 +221,14 @@ public class MediaPlayerPanelTest {
     }
 
     private MediaPlayerPanel createPanel(boolean withVideo) throws Exception {
-        edt(() -> panels.add(new MediaPlayerPanel(listener -> {
-            FakePlayer player = new FakePlayer(listener);
-            players.add(player);
-            return player;
-        }, withVideo, window::get)));
+        edt(() -> panels.add(new MediaPlayerPanel(this::createPlayer, withVideo, window::get)));
         return panels.get(panels.size() - 1);
+    }
+
+    private MediaPlayer createPlayer(MediaPlayer.Listener listener) {
+        FakePlayer player = new FakePlayer(listener);
+        players.add(player);
+        return player;
     }
 
     @After
@@ -262,11 +278,263 @@ public class MediaPlayerPanelTest {
         assertEquals("play", player.takeCalls());
         player.listener.status(State.ENDED, 100, false);
         edt(() -> assertFalse(panel.isPlaying()));
-        // The image of the frames is shown when it ends
-        edt(() -> assertFalse(panel.isVideoShown()));
+        // Its last frame goes on being shown
+        edt(() -> assertTrue(panel.isVideoShown()));
         edt(() -> panel.play(20));
         assertEquals("seek 20.0 true, play", player.takeCalls());
+    }
+
+    /**
+     * The keys of the frames do nothing in a file without video, e.g. audio typed as
+     * video: it goes on playing.
+     */
+    @Test
+    public void testStepWithoutVideo() throws Exception {
+        MediaPlayerPanel panel = createPanel();
+        edt(() -> {
+            panel.setSource(SOURCE, "a.3gp", 0, null);
+            panel.play(0);
+        });
+        FakePlayer player = players.get(0);
+        player.listener.opened(new Info(100, 0, 0, 0, "lavf", null, VIDEO.audioTracks(), 0, true));
+        player.listener.status(State.PLAYING, 1.5, false);
+        edt(player::takeCalls);
+        edt(() -> {
+            press(panel, KeyEvent.VK_COMMA);
+            press(panel, KeyEvent.VK_PERIOD);
+        });
+        assertEquals("", player.takeCalls());
+        assertTrue(panel.isPlaying());
+    }
+
+    /**
+     * @return the first component of a type that has something, or null.
+     */
+    private static <T extends Component> T find(Container parent, Class<T> type, Predicate<T> filter) {
+        for (Component c : parent.getComponents()) {
+            if (type.isInstance(c) && filter.test(type.cast(c))) {
+                return type.cast(c);
+            }
+            T inside = c instanceof Container container ? find(container, type, filter) : null;
+            if (inside != null) {
+                return inside;
+            }
+        }
+        return null;
+    }
+
+    private static JButton button(MediaPlayerPanel panel, String tooltipKey) {
+        return find(panel, JButton.class,
+                b -> b.getToolTipText() != null && b.getToolTipText().startsWith(Messages.getString(tooltipKey)));
+    }
+
+    /**
+     * @return if a text can be seen in the controls.
+     */
+    private static boolean isShown(MediaPlayerPanel panel, String text) {
+        return find(panel, JLabel.class, label -> label.isVisible() && text.equals(label.getText())) != null;
+    }
+
+    /**
+     * @return if the interface paints where the video is, over what the player
+     * draws.
+     */
+    private static boolean isPainted(Component canvas) {
+        BufferedImage image = new BufferedImage(8, 8, BufferedImage.TYPE_INT_RGB);
+        Graphics g = image.getGraphics();
+        g.setColor(Color.MAGENTA);
+        g.fillRect(0, 0, 8, 8);
+        canvas.setSize(8, 8);
+        canvas.paint(g);
+        g.dispose();
+        return image.getRGB(1, 1) != Color.MAGENTA.getRGB();
+    }
+
+    /**
+     * After the end of a video its last frame can still be seen, and it is played
+     * again from the start.
+     */
+    @Test
+    public void testEnd() throws Exception {
+        MediaPlayerPanel panel = createPanel();
+        edt(() -> {
+            panel.setIdleComponent(new JPanel());
+            panel.setSource(SOURCE, "a.mp4", 0, null);
+            panel.play(0);
+        });
+        VideoCanvas canvas = find(panel, VideoCanvas.class, c -> true);
+        edt(() -> assertTrue(isPainted(canvas)));
+        FakePlayer player = players.get(0);
+        player.listener.opened(VIDEO);
+        player.listener.status(State.PLAYING, 99, false);
+        edt(() -> assertFalse(isPainted(canvas)));
+        player.listener.status(State.ENDED, 100, false);
+        edt(() -> {
+            assertTrue(panel.isVideoShown());
+            assertFalse(isPainted(canvas));
+            assertTrue(isShown(panel, MediaPlayerPanel.formatTime(100, true)));
+            player.takeCalls();
+            panel.togglePlay();
+            assertEquals("play", player.takeCalls());
+            // Before the player tells it
+            assertTrue(isShown(panel, MediaPlayerPanel.formatTime(0, true)));
+        });
+    }
+
+    /**
+     * That parts of a file can't be read is told for as long as it is open: when
+     * they are read, after them, after the end, and if the video goes to another
+     * window.
+     */
+    @Test
+    public void testUnreadable() throws Exception {
+        MediaPlayerPanel panel = createPanel();
+        String some = "Parts of this file could not be read (8 KB): Data error";
+        String more = "Parts of this file could not be read (72 KB): Data error";
+        edt(() -> {
+            panel.setSource(SOURCE, "a.mp4", 0, null);
+            panel.play(0);
+        });
+        FakePlayer player = players.get(0);
+        player.listener.opened(VIDEO);
+        player.listener.status(State.PLAYING, 1.5, false);
+        // Nor an empty line
+        Predicate<JLabel> warning = label -> label.getIcon() == MediaIcon.WARNING && label.isVisible();
+        edt(() -> assertNull(find(panel, JLabel.class, warning)));
+        player.listener.unreadable(some);
+        edt(() -> assertEquals(some, find(panel, JLabel.class, warning).getText()));
+        player.listener.unreadable(more);
+        player.listener.status(State.ENDED, 100, false);
+        edt(() -> {
+            assertFalse(isShown(panel, some));
+            assertTrue(isShown(panel, more));
+            window.set(0);
+            panel.windowDestroyed();
+            assertTrue(isShown(panel, more));
+            window.set(9);
+            panel.windowCreated();
+            assertTrue(isShown(panel, more));
+        });
+        // They could be read after all
+        player.listener.unreadable(null);
+        edt(() -> assertNull(find(panel, JLabel.class, warning)));
+        player.listener.unreadable(some);
+        edt(() -> {
+            assertTrue(isShown(panel, some));
+            // Stopped, it is still the item open. Then it is read again from the start
+            button(panel, "MediaPlayer.Stop").doClick(0);
+            assertTrue(isShown(panel, some));
+            panel.play(0);
+            assertFalse(isShown(panel, some));
+        });
+        player.listener.unreadable(some);
+        edt(() -> {
+            assertTrue(isShown(panel, some));
+            panel.setSource(source(), "b.mp4", 0, null);
+            assertFalse(isShown(panel, some));
+        });
+    }
+
+    /**
+     * If no picture of a video can be decoded, it is told while its sound is played.
+     */
+    @Test
+    public void testVideoLost() throws Exception {
+        MediaPlayerPanel panel = createPanel();
+        edt(() -> {
+            panel.setSource(SOURCE, "a.mp4", 0, null);
+            panel.play(0);
+        });
+        VideoCanvas canvas = find(panel, VideoCanvas.class, c -> true);
+        FakePlayer player = players.get(0);
+        player.listener.opened(VIDEO);
+        edt(() -> assertNull(canvas.getMessage()));
+        player.listener.opened(new Info(100, 640, 480, 25, "lavf", null, VIDEO.audioTracks(), 0, true));
+        player.listener.status(State.PLAYING, 1.5, false);
+        edt(() -> assertEquals(Messages.getString("MediaPlayer.NoPictures"), canvas.getMessage()));
+        // Also after it had to wait
+        player.listener.status(State.PLAYING, 1.5, true);
+        waitMessage();
+        edt(() -> assertEquals(Messages.getString("MediaPlayer.Loading"), canvas.getMessage()));
+        player.listener.status(State.PLAYING, 1.6, false);
+        edt(() -> assertEquals(Messages.getString("MediaPlayer.NoPictures"), canvas.getMessage()));
+        // Audio typed as video has no pictures to be lost
+        player.listener.opened(new Info(100, 0, 0, 0, "lavf", null, VIDEO.audioTracks(), 0, true));
+        edt(() -> {
+            panel.setSource(SOURCE, "b.3gp", 0, null);
+            panel.play(0);
+        });
+        player.listener.opened(new Info(100, 0, 0, 0, "lavf", null, VIDEO.audioTracks(), 0, true));
+        edt(() -> assertNull(canvas.getMessage()));
+    }
+
+    /**
+     * After the end of a file without video, the image of the frames is shown
+     * again.
+     */
+    @Test
+    public void testEndWithoutVideo() throws Exception {
+        MediaPlayerPanel panel = createPanel();
+        edt(() -> {
+            panel.setIdleComponent(new JPanel());
+            panel.setSource(SOURCE, "a.mp4", 0, null);
+            panel.play(0);
+        });
+        FakePlayer player = players.get(0);
+        player.listener.opened(new Info(100, 0, 0, 0, "lavf", null, VIDEO.audioTracks(), 0, true));
+        player.listener.status(State.PLAYING, 1.5, false);
         edt(() -> assertTrue(panel.isVideoShown()));
+        player.listener.status(State.ENDED, 100, false);
+        edt(() -> assertFalse(panel.isVideoShown()));
+    }
+
+    /**
+     * Uses a key as when a component of the panel has the focus.
+     */
+    private static void press(MediaPlayerPanel panel, int key) {
+        JComponent content = (JComponent) panel.getComponent(0);
+        Object action = content.getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT)
+                .get(KeyStroke.getKeyStroke(key, 0));
+        content.getActionMap().get(action).actionPerformed(null);
+    }
+
+    @Test
+    public void testStep() throws Exception {
+        MediaPlayerPanel panel = createPanel();
+        edt(() -> {
+            panel.setIdleComponent(new JPanel());
+            panel.setSource(SOURCE, "a.mp4", 0, null);
+            // Nothing is opened just to show its next frame
+            press(panel, KeyEvent.VK_PERIOD);
+            press(panel, KeyEvent.VK_COMMA);
+        });
+        assertTrue(players.isEmpty());
+        edt(() -> panel.play(0));
+        FakePlayer player = players.get(0);
+        player.listener.opened(VIDEO);
+        player.listener.status(State.PLAYING, 1.5, false);
+        edt(player::takeCalls);
+        edt(() -> press(panel, KeyEvent.VK_COMMA));
+        assertEquals("step false", player.takeCalls());
+        assertFalse(panel.isPlaying());
+        edt(() -> press(panel, KeyEvent.VK_PERIOD));
+        assertEquals("step true", player.takeCalls());
+        JButton previous = button(panel, "MediaPlayer.PreviousFrame");
+        JButton next = button(panel, "MediaPlayer.NextFrame");
+        edt(() -> previous.doClick(0));
+        assertEquals("step false", player.takeCalls());
+        edt(() -> next.doClick(0));
+        assertEquals("step true", player.takeCalls());
+        // After the end there is no next frame, but the last ones can be seen
+        player.listener.status(State.ENDED, 100, false);
+        edt(() -> {
+            assertTrue(previous.isEnabled());
+            assertFalse(next.isEnabled());
+        });
+        edt(() -> press(panel, KeyEvent.VK_PERIOD));
+        assertEquals("", player.takeCalls());
+        edt(() -> press(panel, KeyEvent.VK_COMMA));
+        assertEquals("step false", player.takeCalls());
     }
 
     @Test
@@ -399,6 +667,36 @@ public class MediaPlayerPanelTest {
     }
 
     /**
+     * What Ctrl+K pauses, and goes on with after it.
+     */
+    @Test
+    public void testLastPlayed() throws Exception {
+        MediaPlayerPanel viewer = createPanel();
+        MediaPlayerPanel inWindow = createPanel();
+        edt(() -> {
+            viewer.setSource(SOURCE, "a.mp4", 0, null);
+            inWindow.setSource(SOURCE, "b.mp4", 0, null);
+        });
+        assertFalse(viewer.isLastPlayed());
+        edt(() -> viewer.play(0));
+        edt(viewer::pause);
+        assertTrue(viewer.isLastPlayed());
+        assertFalse(inWindow.isLastPlayed());
+        edt(() -> inWindow.play(0));
+        assertFalse(viewer.isLastPlayed());
+        assertTrue(inWindow.isLastPlayed());
+        edt(viewer::togglePlay);
+        assertTrue(viewer.isLastPlayed());
+        // Not another item shown in its place, nor one that failed
+        edt(() -> viewer.setSource(SOURCE, "c.mp4", 0, null));
+        assertFalse(viewer.isLastPlayed());
+        edt(() -> viewer.play(0));
+        assertTrue(viewer.isLastPlayed());
+        players.get(0).listener.failed("error");
+        edt(() -> assertFalse(viewer.isLastPlayed()));
+    }
+
+    /**
      * The window of the video is replaced when the viewer is moved: the player is
      * stopped and started again in the new one, where it was.
      */
@@ -444,6 +742,16 @@ public class MediaPlayerPanelTest {
             panel.windowCreated();
         });
         assertEquals("stop, open a.mp4 13.0 false  window 10", player.takeCalls());
+        // After the end, the last frame
+        player.listener.opened(VIDEO);
+        player.listener.status(State.ENDED, 100, false);
+        edt(() -> {
+            window.set(0);
+            panel.windowDestroyed();
+            window.set(11);
+            panel.windowCreated();
+        });
+        assertEquals("stop, open a.mp4 99.98 false  window 11", player.takeCalls());
     }
 
     /**
@@ -482,6 +790,102 @@ public class MediaPlayerPanelTest {
         // Tried again
         edt(panel::togglePlay);
         assertEquals("stop, open a.mp4 0.0 true  window 7", player.takeCalls());
+    }
+
+    /**
+     * What the file wrote in an error must not load images from the network.
+     */
+    @Test
+    public void testErrorIsNotShownAsPage() throws Exception {
+        MediaPlayerPanel panel = createPanel();
+        edt(() -> {
+            panel.setSource(SOURCE, "a.mp4", 0, null);
+            panel.play(0);
+        });
+        players.get(0).listener.failed("<HTML><img src=\"http://localhost/a.png\">error");
+        edt(() -> {
+            String tip = getToolTips(panel).stream().filter(t -> t.contains("a.png")).findFirst().orElseThrow();
+            assertFalse(tip, BasicHTML.isHTMLString(tip));
+        });
+        assertEquals("error", MediaPlayerPanel.getPlainText("error"));
+        assertNull(MediaPlayerPanel.getPlainText(null));
+    }
+
+    private static List<String> getToolTips(Container container) {
+        List<String> tips = new ArrayList<>();
+        for (Component c : container.getComponents()) {
+            if (c instanceof JComponent && ((JComponent) c).getToolTipText() != null) {
+                tips.add(((JComponent) c).getToolTipText());
+            }
+            if (c instanceof Container) {
+                tips.addAll(getToolTips((Container) c));
+            }
+        }
+        return tips;
+    }
+
+    /**
+     * That the evidence is slow to read is told also over a video, where nothing can
+     * be shown but the video itself.
+     */
+    @Test
+    public void testWaiting() throws Exception {
+        String loading = Messages.getString("MediaPlayer.Loading");
+        MediaPlayerPanel panel = createPanel();
+        edt(() -> {
+            panel.setSource(SOURCE, "a.mp4", 0, null);
+            panel.play(0);
+        });
+        FakePlayer player = players.get(0);
+        // While it starts, in the place of the video
+        waitMessage();
+        edt(() -> assertEquals("00:00:00.000", panel.getTimeText()));
+        player.listener.opened(VIDEO);
+        player.listener.status(State.PLAYING, 5, false);
+        edt(() -> assertEquals("00:00:05.000", panel.getTimeText()));
+        player.listener.status(State.PLAYING, 5, true);
+        // Not at once
+        edt(() -> assertEquals("00:00:05.000", panel.getTimeText()));
+        waitMessage();
+        edt(() -> assertEquals(loading, panel.getTimeText()));
+        player.listener.status(State.PLAYING, 5.5, false);
+        edt(() -> assertEquals("00:00:05.500", panel.getTimeText()));
+    }
+
+    /**
+     * A file whose audio can't be played is not shown as one without audio.
+     */
+    @Test
+    public void testAudioLost() throws Exception {
+        MediaPlayerPanel panel = createPanel();
+        edt(() -> {
+            panel.setSource(SOURCE, "a.mp4", 0, null);
+            panel.play(0);
+            assertFalse(panel.isAudioLost());
+        });
+        FakePlayer player = players.get(0);
+        player.listener.opened(new Info(100, 640, 480, 25, "lavf", "ffh264", VIDEO.audioTracks(), -1, true));
+        JButton mute = button(panel, "MediaPlayer.Mute");
+        edt(() -> {
+            assertTrue(panel.isAudioLost());
+            assertTrue(isShown(panel, Messages.getString("MediaPlayer.NoAudio")));
+            assertFalse(mute.isEnabled());
+        });
+        // Another track could be played
+        player.listener.opened(VIDEO);
+        edt(() -> {
+            assertFalse(panel.isAudioLost());
+            assertFalse(isShown(panel, Messages.getString("MediaPlayer.NoAudio")));
+            assertTrue(mute.isEnabled());
+        });
+        player.listener.opened(new Info(100, 640, 480, 25, "lavf", "ffh264", List.of(), -1, true));
+        edt(() -> assertFalse(panel.isAudioLost()));
+    }
+
+    private static void waitMessage() throws Exception {
+        Thread.sleep(1000);
+        edt(() -> {
+        });
     }
 
     /**
@@ -529,6 +933,60 @@ public class MediaPlayerPanelTest {
         assertTrue(otherPlayer.loop);
         assertEquals(0, otherPlayer.volume, 0);
         assertEquals("open c.mp4 0.0 true gray window 7", otherPlayer.takeCalls());
+    }
+
+    private static String getSpeeds(MediaPlayerPanel panel) {
+        List<String> speeds = new ArrayList<>();
+        for (MenuElement element : panel.createSpeedMenu().getSubElements()) {
+            JMenuItem item = (JMenuItem) element;
+            speeds.add(item.getText() + (item.getIcon() == MediaIcon.MUTED ? " muted" : ""));
+        }
+        return speeds.toString();
+    }
+
+    /**
+     * Audio alone is not played faster than it can be heard, also if a video was.
+     */
+    @Test
+    public void testSpeeds() throws Exception {
+        MediaPlayerPanel video = createPanel();
+        MediaPlayerPanel audio = createPanel(false);
+        edt(() -> {
+            video.setSource(SOURCE, "a.mp4", 0, null);
+            audio.setSource(SOURCE, "b.mp3", 0, null);
+            for (int i = 0; i < 20; i++) {
+                press(audio, KeyEvent.VK_PLUS);
+            }
+            assertEquals(MediaPlayer.MAX_AUDIO_SPEED, video.getShownSpeed(), 0);
+            for (int i = 0; i < 20; i++) {
+                press(video, KeyEvent.VK_PLUS);
+            }
+            assertEquals(MediaPlayer.MAX_SPEED, video.getShownSpeed(), 0);
+            assertEquals(MediaPlayer.MAX_AUDIO_SPEED, audio.getShownSpeed(), 0);
+            // From the speed that it has
+            press(audio, KeyEvent.VK_MINUS);
+            assertEquals(3, audio.getShownSpeed(), 0);
+            assertEquals(3, video.getShownSpeed(), 0);
+        });
+        edt(() -> {
+            // Those without audio are marked, and those that audio can't have are not there
+            String heard = "0.25x, 0.5x, 0.75x, 1x, 1.25x, 1.5x, 1.75x, 2x, 3x, 4x";
+            assertEquals("[" + heard + ", 8x muted, 16x muted]", getSpeeds(video));
+            assertEquals("[" + heard + "]", getSpeeds(audio));
+        });
+        // A file of audio in the player of videos, and in its window without the video
+        edt(() -> {
+            MediaPlayerPanel.setSpeed(8);
+            video.play(0);
+        });
+        players.get(0).listener.opened(new Info(100, 0, 0, 0, "lavf", null, List.of(), -1, true));
+        edt(() -> {
+            assertEquals(MediaPlayer.MAX_AUDIO_SPEED, video.getShownSpeed(), 0);
+            video.setSource(SOURCE, "c.mp4", 0, null);
+            assertEquals(8, video.getShownSpeed(), 0);
+            video.setVideoVisible(false);
+            assertEquals(MediaPlayer.MAX_AUDIO_SPEED, video.getShownSpeed(), 0);
+        });
     }
 
     /**
@@ -619,6 +1077,13 @@ public class MediaPlayerPanelTest {
             panel.setSource(second, "c.mp4", 0, null);
         });
         assertFalse(panel.isPlaying());
+        // But the viewer may be emptied before
+        edt(() -> {
+            panel.playFromStart(first);
+            panel.setSource(null, null, 0, null);
+            panel.setSource(first, "a.mp4", 0, null);
+        });
+        assertTrue(panel.isPlaying());
     }
 
     @Test

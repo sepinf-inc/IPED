@@ -6,8 +6,11 @@ import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 
 import javax.swing.Icon;
+import javax.swing.Timer;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -17,8 +20,12 @@ import com.sun.jna.Native;
 /**
  * Where the video is drawn by the player, an external process: a native
  * component, whose window is given to the player. Its window is replaced when
- * it is moved to another one, e.g. by the docking of the viewers. Shows a
- * message or an icon while there is no video.
+ * it is moved to another one, e.g. by the docking of the viewers or for the full
+ * screen: on Windows the player gets a {@link VideoWindow} in it, which is moved
+ * to the new one. Shows a message or an icon while there is no video.
+ * <p>
+ * The window of the player in it is disabled, so the events of the mouse come
+ * here.
  */
 class VideoCanvas extends Canvas {
 
@@ -40,31 +47,67 @@ class VideoCanvas extends Canvas {
         void windowDestroyed();
     }
 
+    /**
+     * How long the player goes on without a component to show the video, in
+     * milliseconds, as it may be on its way to another place.
+     */
+    private static final int AWAY_TIME = 1000;
+
     private final Listener listener;
+    // Of the component itself, 0 if there is none
+    private long componentId;
+    // Inside it, null if it can't be used
+    private VideoWindow window;
+    // The one given to the player
     private volatile long windowId;
+    private final Timer awayTimer = new Timer(AWAY_TIME, e -> onAway());
     private String message;
     private Icon icon;
-    // If the player draws the video in it
+    // If the player draws the video in it, and if it must not be seen
     private volatile boolean videoActive;
-
     VideoCanvas(Listener listener) {
         this.listener = listener;
         setBackground(Color.BLACK);
         setForeground(new Color(0xD0D0D0));
         // The keys are taken by the panel
         setFocusable(false);
+        awayTimer.setRepeats(false);
+        addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentResized(ComponentEvent e) {
+                if (window != null && componentId != 0) {
+                    window.resize(componentId);
+                }
+            }
+        });
     }
 
     @Override
     public void addNotify() {
         super.addNotify();
+        awayTimer.stop();
         try {
-            windowId = Native.getComponentID(this);
+            componentId = Native.getComponentID(this);
         } catch (RuntimeException | UnsatisfiedLinkError e) {
             LOGGER.warn("Window of the video not found", e);
-            windowId = 0;
+            componentId = 0;
         }
-        if (windowId != 0) {
+        if (window == null && componentId != 0) {
+            window = VideoWindow.create();
+        }
+        if (window != null && !window.enter(componentId)) {
+            LOGGER.warn("The window of the video was not moved");
+            if (windowId != 0) {
+                onDestroyed();
+            } else {
+                disposeWindow();
+            }
+        }
+        if (window != null) {
+            window.setVisible(videoActive);
+        }
+        if (windowId == 0 && componentId != 0) {
+            windowId = window != null ? window.getId() : componentId;
             listener.windowCreated();
         }
     }
@@ -72,10 +115,36 @@ class VideoCanvas extends Canvas {
     @Override
     public void removeNotify() {
         if (windowId != 0) {
-            windowId = 0;
-            listener.windowDestroyed();
+            if (window != null && window.leave()) {
+                awayTimer.restart();
+            } else {
+                onDestroyed();
+            }
         }
+        componentId = 0;
         super.removeNotify();
+    }
+
+    /**
+     * It is in no window since some time ago.
+     */
+    private void onAway() {
+        if (windowId != 0 && !isDisplayable()) {
+            onDestroyed();
+        }
+    }
+
+    private void onDestroyed() {
+        windowId = 0;
+        listener.windowDestroyed();
+        disposeWindow();
+    }
+
+    private void disposeWindow() {
+        if (window != null) {
+            window.dispose();
+            window = null;
+        }
     }
 
     /**
@@ -92,6 +161,10 @@ class VideoCanvas extends Canvas {
     void setMessage(String text) {
         message = text;
         repaint();
+    }
+
+    String getMessage() {
+        return message;
     }
 
     /**
@@ -111,6 +184,9 @@ class VideoCanvas extends Canvas {
     void setVideoActive(boolean active) {
         if (videoActive != active) {
             videoActive = active;
+            if (window != null) {
+                window.setVisible(active);
+            }
             if (!active) {
                 repaint();
             }

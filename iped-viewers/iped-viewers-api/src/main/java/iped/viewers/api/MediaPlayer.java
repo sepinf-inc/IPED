@@ -17,10 +17,11 @@ import iped.io.IStreamSource;
 public interface MediaPlayer extends Closeable {
 
     /**
-     * Lowest and highest speeds.
+     * Lowest and highest speeds, and the highest one at which the audio is heard.
      */
     double MIN_SPEED = 0.25;
-    double MAX_SPEED = 4;
+    double MAX_SPEED = 16;
+    double MAX_AUDIO_SPEED = 4;
 
     enum State {
         PAUSED, PLAYING, ENDED
@@ -49,7 +50,8 @@ public interface MediaPlayer extends Closeable {
      * @param videoCodec
      *            null if there is no video.
      * @param audioTrack
-     *            index of the one being played, -1 if none.
+     *            index of the one being played, -1 if none: if there are some, they
+     *            can't be played.
      * @param seekable
      *            if a position can be played without reading what is before it.
      */
@@ -58,6 +60,14 @@ public interface MediaPlayer extends Closeable {
 
         public boolean hasVideo() {
             return videoCodec != null;
+        }
+
+        /**
+         * @return if there is a video, but none of its pictures could be decoded: just
+         *         the audio is played.
+         */
+        public boolean isVideoLost() {
+            return videoCodec == null && width > 0;
         }
     }
 
@@ -78,6 +88,17 @@ public interface MediaPlayer extends Closeable {
          *            if it should be playing, but it is still starting.
          */
         void status(State state, double time, boolean waiting);
+
+        /**
+         * Some parts of the file can't be read: it is played without them, so what is
+         * seen and heard may not be all that it has.
+         *
+         * @param message
+         *            that tells how much, as far as it was read. It is told again when
+         *            it changes. Null if all of it can be read after all.
+         */
+        default void unreadable(String message) {
+        }
 
         /**
          * The file can't be played, or not anymore.
@@ -120,19 +141,19 @@ public interface MediaPlayer extends Closeable {
     void pause();
 
     /**
-     * Goes to a time. Players that start decoding only at key frames go to the
-     * nearest one.
+     * Goes to a time.
      *
      * @param exact
-     *            if it is where the user wants to go, else one of many positions
-     *            asked while the user drags the position, which may be skipped.
+     *            if the frame shown at that time is wanted, else one near it, which
+     *            is faster to show: one of many positions asked while the user drags
+     *            the position, which may be skipped.
      */
     void seek(double time, boolean exact);
 
     /**
-     * Shows the next frame, and pauses.
+     * Shows the next or the previous frame, and pauses.
      */
-    void step();
+    void step(boolean forward);
 
     /**
      * @param speed
