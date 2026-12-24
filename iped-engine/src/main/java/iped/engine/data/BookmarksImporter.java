@@ -27,6 +27,7 @@ import org.apache.lucene.index.DirectoryReader;
 import org.apache.lucene.index.LeafReader;
 import org.apache.lucene.index.NumericDocValues;
 import org.apache.lucene.index.SortedDocValues;
+import org.apache.lucene.index.StoredFields;
 import org.apache.lucene.util.Bits;
 import org.apache.lucene.util.BytesRef;
 import org.roaringbitmap.RoaringBitmap;
@@ -505,6 +506,7 @@ public class BookmarksImporter {
         try (DirectoryReader reader = DirectoryReader.open(ConfiguredFSDirectory.open(info.indexDir))) {
             LeafReader leafReader = SlowCompositeReaderWrapper.wrap(reader);
             NumericDocValues idValues = leafReader.getNumericDocValues(IndexItem.ID);
+            StoredFields storedFields = leafReader.storedFields();
             Bits liveDocs = leafReader.getLiveDocs();
             for (int doc = 0; doc < leafReader.maxDoc(); doc++) {
                 checkCanceled(doc);
@@ -516,7 +518,7 @@ public class BookmarksImporter {
                         || info.paths.containsKey(id.intValue())) {
                     continue;
                 }
-                Document document = leafReader.document(doc, fieldsToLoad);
+                Document document = storedFields.document(doc, fieldsToLoad);
                 info.paths.put(id.intValue(), document.get(BasicProps.PATH));
             }
         }
