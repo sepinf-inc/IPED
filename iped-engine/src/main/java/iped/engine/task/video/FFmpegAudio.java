@@ -43,6 +43,8 @@ import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.Objects;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
@@ -76,6 +78,25 @@ final class FFmpegAudio implements Closeable {
     private static final double MIN_MIX = 0.04;
 
     /**
+     * Two channels are mixed in pieces of a second divided by this, each one as its
+     * content needs: a noise in another part of the recording does not matter.
+     */
+    private static final int PIECES_PER_SECOND = 10;
+
+    /**
+     * Samples in which the second channel is turned around, so that it makes no
+     * click.
+     */
+    private static final int TURN = 80;
+
+    /**
+     * Other data may come before the header of a WAV file: how much of a file of no
+     * known format is searched for it.
+     */
+    private static final int MAX_WAV_START = 1 << 15;
+    private static final Pattern WAV_HEADER = Pattern.compile("RIFF.{4}WAVE", Pattern.DOTALL);
+
+    /**
      * The decoder of iLBC starts with a loud noise of up to 60 ms, which costs the
      * first word: it gets the first packet some times before, and what it gives for
      * them is not used. It is fixed in FFmpeg since November 2026, not in 9.1.
@@ -92,8 +113,6 @@ final class FFmpegAudio implements Closeable {
 
     private final long deadline;
     private final int sampleRate;
-    // Which one of two channels is used, or -1 to mix them
-    private final int channel;
     private AVFormatContext input;
     private AVCodecContext decoder;
     private AVPacket packet;
@@ -103,10 +122,11 @@ final class FFmpegAudio implements Closeable {
     // How many times the first packet is still decoded without using it
     private int warmUp;
     private float[] samples = new float[0];
-    // Of two channels and of their mix: sums of the squares of the samples
-    private double left;
-    private double right;
-    private double mix;
+    // Samples of two channels to be mixed, and how many there are
+    private final float[] piece;
+    private int pieceLength;
+    // If the second channel is subtracted instead of added
+    private boolean opposite;
 
     // Converts the frames of this format, or null if they can't be converted
     private PlayerFilterGraph graph;
@@ -226,10 +246,10 @@ final class FFmpegAudio implements Closeable {
         }
     }
 
-    private FFmpegAudio(int sampleRate, int channel, long deadline) {
+    private FFmpegAudio(int sampleRate, long deadline) {
         this.sampleRate = sampleRate;
-        this.channel = channel;
         this.deadline = deadline;
+        piece = new float[sampleRate / PIECES_PER_SECOND * 2];
     }
 
     /**
@@ -246,24 +266,52 @@ final class FFmpegAudio implements Closeable {
      */
     static Result convert(FFmpegLibs.Reader reader, String name, File output, int sampleRate, int timeout)
             throws IOException {
-        long deadline = FFmpegLibs.deadline(timeout);
-        int louder;
-        try (FFmpegAudio audio = new FFmpegAudio(sampleRate, -1, deadline)) {
-            Result result = audio.convert(reader, name, output);
-            boolean cancelled = audio.mix < MIN_MIX * Math.max(audio.left, audio.right);
-            if (result.timeout || !cancelled) {
-                return result;
-            }
-            louder = audio.left >= audio.right ? 0 : 1;
-        }
-        try (FFmpegAudio audio = new FFmpegAudio(sampleRate, louder, deadline)) {
+        try (FFmpegAudio audio = new FFmpegAudio(sampleRate, FFmpegLibs.deadline(timeout))) {
             return audio.convert(reader, name, output);
         }
+    }
+
+    /**
+     * @return the position of the first header of a WAV file, or -1.
+     */
+    private static int findWav(FFmpegLibs.Reader reader) throws IOException {
+        StringBuilder start = new StringBuilder();
+        byte[] buffer = new byte[MAX_WAV_START];
+        int n;
+        while (start.length() < MAX_WAV_START && (n = reader.read(start.length(), buffer, buffer.length)) > 0) {
+            start.append(new String(buffer, 0, n, StandardCharsets.ISO_8859_1));
+        }
+        Matcher header = WAV_HEADER.matcher(start);
+        return header.find() ? header.start() : -1;
+    }
+
+    /**
+     * @return a reader of what the file has from a position on.
+     */
+    private static FFmpegLibs.Reader from(FFmpegLibs.Reader reader, int start) {
+        return new FFmpegLibs.Reader() {
+
+            @Override
+            public long size() {
+                return reader.size() - start;
+            }
+
+            @Override
+            public int read(long position, byte[] buffer, int length) throws IOException {
+                return reader.read(start + position, buffer, length);
+            }
+        };
     }
 
     private Result convert(FFmpegLibs.Reader reader, String name, File output) throws IOException {
         Result result = new Result();
         input = FFmpegLibs.openInput(reader, name, null, OPTIONS, deadline);
+        if (input == null && !FFmpegLibs.mustStop(deadline)) {
+            int start = findWav(reader);
+            if (start > 0) {
+                input = FFmpegLibs.openInput(from(reader, start), name, null, OPTIONS, deadline);
+            }
+        }
         int index = input == null ? -1 : openStream();
         if (index < 0) {
             result.timeout = FFmpegLibs.mustStop(deadline);
@@ -455,6 +503,7 @@ final class FFmpegAudio implements Closeable {
         if (graph != null) {
             graph.add(null);
             writeFiltered();
+            writePiece();
             graph.close();
             graph = null;
         }
@@ -474,9 +523,10 @@ final class FFmpegAudio implements Closeable {
                     MemorySegment.copy(data.reinterpret((long) length * Float.BYTES), JAVA_FLOAT, 0, samples, 0,
                             length);
                     if (channels == 2) {
-                        mix(count);
+                        addToPiece(length);
+                    } else {
+                        wav.write(samples, count);
                     }
-                    wav.write(samples, count);
                 }
             } finally {
                 av_frame_unref(filtered);
@@ -485,18 +535,53 @@ final class FFmpegAudio implements Closeable {
     }
 
     /**
-     * Leaves one channel in the samples, which have two.
+     * Adds the samples of two channels to the piece, and writes it when it is
+     * complete.
      */
-    private void mix(int count) {
-        for (int i = 0; i < count; i++) {
-            float l = samples[2 * i];
-            float r = samples[2 * i + 1];
-            float both = (l + r) / 2;
-            left += l * l;
-            right += r * r;
-            mix += both * both;
-            samples[i] = channel < 0 ? both : channel == 0 ? l : r;
+    private void addToPiece(int length) throws IOException {
+        int added = 0;
+        while (added < length) {
+            int n = Math.min(length - added, piece.length - pieceLength);
+            System.arraycopy(samples, added, piece, pieceLength, n);
+            added += n;
+            pieceLength += n;
+            if (pieceLength == piece.length) {
+                writePiece();
+            }
         }
+    }
+
+    /**
+     * Mixes the two channels of the piece and writes it. The second one is turned
+     * around where they would cancel each other, until they are clearly alike again.
+     */
+    private void writePiece() throws IOException {
+        // Sums of the squares of the samples
+        double left = 0;
+        double right = 0;
+        double mix = 0;
+        for (int i = 0; i < pieceLength; i += 2) {
+            float both = (piece[i] + piece[i + 1]) / 2;
+            left += piece[i] * piece[i];
+            right += piece[i + 1] * piece[i + 1];
+            mix += both * both;
+        }
+        float before = opposite ? -1 : 1;
+        if (mix < MIN_MIX * Math.max(left, right)) {
+            opposite = true;
+        } else if (3 * mix > left + right) {
+            // Louder than their difference: it has the rest of (left + right) / 2, less
+            // than half of what the mix has
+            opposite = false;
+        }
+        float after = opposite ? -1 : 1;
+        int count = pieceLength / 2;
+        for (int i = 0; i < count; i++) {
+            float sign = i < TURN ? before + (after - before) * i / TURN : after;
+            piece[i] = (piece[2 * i] + sign * piece[2 * i + 1]) / 2;
+        }
+        pieceLength = 0;
+        wav.write(piece, count);
     }
 
     @Override

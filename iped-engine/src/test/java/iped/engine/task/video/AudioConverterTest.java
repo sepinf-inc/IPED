@@ -18,6 +18,8 @@ import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Arrays;
+import java.util.Random;
+import java.util.function.IntPredicate;
 import java.util.function.IntToDoubleFunction;
 import java.util.stream.IntStream;
 
@@ -179,7 +181,28 @@ public class AudioConverterTest {
         short[] samples = convert(
                 write("opposite.wav", wav(16000, tone(500, 16000, LEVEL), tone(500, 16000, -LEVEL * 0.9))));
         assertEquals(RATE, samples.length);
-        assertLevel(LEVEL, samples, 500);
+        assertLevel(LEVEL * 0.95, samples, 500);
+    }
+
+    /**
+     * Just some of the recording: a noise, which is not the same in both channels,
+     * or damage does not matter for the rest of it.
+     */
+    @Test
+    public void testPartlyOppositeChannels() throws Exception {
+        IntToDoubleFunction tone = tone(500, RATE, LEVEL);
+        Random random = new Random(1);
+        IntPredicate noise = i -> i >= 4000 && i < 4500;
+        IntPredicate alike = i -> i >= 9000 && i < 13000;
+        short[] samples = convert(write("partly.wav",
+                wav(RATE, i -> noise.test(i) ? random.nextDouble() : tone.applyAsDouble(i),
+                        i -> noise.test(i) ? random.nextDouble() : (alike.test(i) ? 1 : -1) * tone.applyAsDouble(i))));
+        // Where it changes, up to 0.1 s may be lost
+        for (int[] range : new int[][] { { 100, 3200 }, { 4900, 9000 }, { 9700, 12800 }, { 14500, RATE } }) {
+            for (int i = range[0]; i < range[1]; i++) {
+                assertEquals("Sample " + i, tone.applyAsDouble(i) * Short.MAX_VALUE, samples[i], 2);
+            }
+        }
     }
 
     /**
@@ -285,6 +308,21 @@ public class AudioConverterTest {
     /**
      * Without its end, what there is of it is converted.
      */
+    @Test
+    public void testOtherDataBeforeWavHeader() throws Exception {
+        byte[] wav = wav(RATE, tone(500, RATE, LEVEL));
+        byte[] bytes = new byte[5000 + wav.length];
+        new Random(1).nextBytes(bytes);
+        System.arraycopy(wav, 0, bytes, 5000, wav.length);
+        short[] samples = convert(write("later.wav", bytes));
+        assertEquals(RATE, samples.length);
+        assertLevel(LEVEL, samples, 500);
+
+        // Just the names of the format
+        Arrays.fill(bytes, 5012, bytes.length, (byte) 'x');
+        assertFalse(converter.toWav(write("other.wav", bytes), newOutput(), TIMEOUT));
+    }
+
     @Test
     public void testTruncated() throws Exception {
         byte[] wav = wav(16000, tone(300, 16000, LEVEL));
