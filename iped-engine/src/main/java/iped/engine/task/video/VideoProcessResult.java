@@ -19,9 +19,8 @@
 package iped.engine.task.video;
 
 import java.awt.Dimension;
+import java.awt.image.BufferedImage;
 import java.io.Closeable;
-import java.io.File;
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -35,7 +34,6 @@ import java.util.Map;
  */
 public class VideoProcessResult implements Closeable {
 
-    private String videoStream;
     private long videoDuration;
     private Dimension dimension;
     private int rotation;
@@ -43,14 +41,12 @@ public class VideoProcessResult implements Closeable {
     private long bitRate;
     private String videoFormat, videoCodec;
     private Map<String, String> clipInfos = new HashMap<String, String>();
-    private List<File> frames = new ArrayList<>();
-    private boolean success, timeout, usedFFmpeg;
+    private List<byte[]> frames = new ArrayList<>();
+    private BufferedImage preview;
+    private String previewComment;
+    private boolean success, timeout;
     private long processingTime;
-    private File subTmp;
-
-    public VideoProcessResult(File subTmp) {
-        this.subTmp = subTmp;
-    }
+    private FFmpegVideo.ExtractResult extractResult;
 
     public long getVideoDuration() {
         return videoDuration;
@@ -84,14 +80,6 @@ public class VideoProcessResult implements Closeable {
         this.success = success;
     }
 
-    public boolean isFFmpeg() {
-        return usedFFmpeg;
-    }
-
-    public void setFFmpeg(boolean usedFFmpeg) {
-        this.usedFFmpeg = usedFFmpeg;
-    }
-
     public boolean isTimeout() {
         return timeout;
     }
@@ -104,224 +92,56 @@ public class VideoProcessResult implements Closeable {
         return rotation;
     }
 
-    public String getVideoStream() {
-        return videoStream;
-    }
-
-    public void setVideoStream(String videoStream) {
-        this.videoStream = videoStream;
+    public void setRotation(int rotation) {
+        this.rotation = rotation;
     }
 
     public Map<String, String> getClipInfos() {
         return this.clipInfos;
     }
 
-    public void setFrames(List<File> frames) {
+    /**
+     * @param frames
+     *            the frames extracted, as JPEG images, kept only when they are
+     *            needed as subitems.
+     */
+    public void setFrames(List<byte[]> frames) {
         this.frames = frames;
     }
 
-    public List<File> getFrames() {
+    public List<byte[]> getFrames() {
         return this.frames;
     }
 
-    public void setVideoInfo(String info) throws Exception {
-        if (info == null)
-            return;
-
-        videoDuration = getDuration(info, "ID_LENGTH=");
-        dimension = getDimension(info, "ID_VIDEO_WIDTH=", "ID_VIDEO_HEIGHT=");
-        videoStream = getVideoStream(info, false, false);
-        if (videoStream == null) {
-            videoStream = getVideoStream(info, true, false);
-        }
-        rotation = getRotation(info, "_ROTATE=");
-
-        setFPS(getFPS(info, "ID_VIDEO_FPS="));
-        setBitRate(getBitRate(info, "ID_VIDEO_BITRATE="));
-        setVideoFormat(getStringInfo(info, "ID_VIDEO_FORMAT"));
-        setVideoCodec(getStringInfo(info, "ID_VIDEO_CODEC"));
-
-        getClipInfos(info);
-
+    /**
+     * @param preview
+     *            the image with the frames of the video, as it was written to the
+     *            preview file, before its compression.
+     * @param comment
+     *            the comment written in the preview file with it.
+     */
+    public void setPreview(BufferedImage preview, String comment) {
+        this.preview = preview;
+        this.previewComment = comment;
     }
 
-    public void setVideoInfoFFprobe(String info) throws Exception {
-        if (info == null)
-            return;
-
-        videoDuration = getDuration(info, "duration=");
-        dimension = getDimension(info, "coded_width=", "coded_height=");
-        videoStream = getVideoStream(info, false, true);
-        if (videoStream == null) {
-            videoStream = getVideoStream(info, true, true);
-        }
-        rotation = getRotation(info, "rotation=");
-
-        setFPS(getFPS(info, "avg_frame_rate="));
-        setBitRate(getBitRate(info, "bit_rate="));
-        setVideoFormat(getStringInfo(info, "codec_name"));
-        setVideoCodec(getStringInfo(info, "codec_long_name"));
-
-        getClipTags(info);
+    public BufferedImage getPreview() {
+        return preview;
     }
 
-    private void getClipInfos(String info) throws Exception {
-        String nameKey = "ID_CLIP_INFO_NAME"; //$NON-NLS-1$
-        String valueKey = "ID_CLIP_INFO_VALUE"; //$NON-NLS-1$
-        int i = 0;
-        while (true) {
-            String s1 = nameKey + i + "="; //$NON-NLS-1$
-            int p1 = info.indexOf(s1);
-            if (p1 == -1)
-                break;
-            int p2 = info.indexOf('\n', p1);
-            String name = info.substring(p1 + s1.length(), p2).trim();
-
-            s1 = valueKey + i + "="; //$NON-NLS-1$
-            p1 = info.indexOf(s1);
-            if (p1 == -1)
-                break;
-            p2 = info.indexOf('\n', p1);
-            String value = info.substring(p1 + s1.length(), p2).trim();
-
-            if (!value.isEmpty())
-                clipInfos.put(name, value);
-            i++;
-        }
+    public String getPreviewComment() {
+        return previewComment;
     }
 
-    private void getClipTags(String info) throws Exception {
-        String nameKey = "TAG:";
-        int p1 = -1;
-        while (true) {
-            p1 = info.indexOf(nameKey, p1);
-            if (p1 == -1)
-                break;
-            int p2 = info.indexOf('\n', p1);
-            String[] nameValue = info.substring(p1 + nameKey.length(), p2).trim().split("=");
-
-            if (nameValue.length == 2) clipInfos.put(nameValue[0], nameValue[1]);
-            p1++;
-        }
+    /**
+     * @return what the extraction of the frames did, null if it was not done.
+     */
+    FFmpegVideo.ExtractResult getExtractResult() {
+        return extractResult;
     }
 
-    private long getDuration(String info, String s1) throws Exception {
-        int p1 = info.indexOf(s1);
-        if (p1 < 0) {
-            return -1;
-        }
-        int p2 = info.indexOf('\n', p1);
-        String s = info.substring(p1 + s1.length(), p2);
-        try {
-            return (long) (1000 * Double.parseDouble(s.trim()));
-
-        } catch (NumberFormatException e) {
-            return -1;
-        }
-    }
-
-    private float getFPS(String info, String s1) throws Exception {
-        int p1 = info.indexOf(s1);
-        if (p1 < 0) {
-            return -1;
-        }
-        int p2 = info.indexOf('\n', p1);
-        String[] s = info.substring(p1 + s1.length(), p2).trim().split("/");
-        try {
-            if (s.length > 1)
-                return Float.parseFloat(s[0]) / Float.parseFloat(s[1]);
-            if (s.length == 1)
-                return Float.parseFloat(s[0]);
-            return -1;
-
-        } catch (NumberFormatException e) {
-            return -1;
-        }
-    }
-
-    private int getRotation(String info, String s1) throws Exception {
-        int p1 = info.indexOf(s1);
-        if (p1 < 0) {
-            return 0;
-        }
-        int p2 = info.indexOf('\n', p1);
-        String s = info.substring(p1 + s1.length(), p2);
-        try {
-            int rot = (int) -Math.round(Double.parseDouble(s.trim()));
-            if (rot < 0) {
-                rot += 360;
-            }
-            return rot;
-        } catch (NumberFormatException e) {
-            return 0;
-        }
-    }
-
-    private String getStringInfo(String info, String s1) throws Exception {
-        s1 += "="; //$NON-NLS-1$
-        int p1 = info.indexOf(s1);
-        if (p1 < 0) {
-            return null;
-        }
-        int p2 = info.indexOf('\n', p1);
-        String s = info.substring(p1 + s1.length(), p2);
-        return s.trim();
-    }
-
-    private long getBitRate(String info, String s1) throws Exception {
-        int p1 = info.indexOf(s1);
-        if (p1 < 0) {
-            return -1;
-        }
-        int p2 = info.indexOf('\n', p1);
-        String s = info.substring(p1 + s1.length(), p2);
-        try {
-            return Long.parseLong(s.trim());
-
-        } catch (NumberFormatException e) {
-            return -1;
-        }
-    }
-
-    private String getVideoStream(String info, boolean alt, boolean useFFprobe) throws Exception {
-        String s1 = useFFprobe ? "index=" : alt ? ", -vid " : "Video stream found, -vid ";
-        int p1 = info.indexOf(s1);
-        if (p1 < 0) {
-            return null;
-        }
-        int p2 = info.indexOf('\n', p1);
-        if (p2 < 0) {
-            return null;
-        }
-        String s = info.substring(p1 + s1.length(), p2);
-        if (s.length() != 1) {
-            return null;
-        }
-        if (!Character.isDigit(s.charAt(0))) {
-            return null;
-        }
-        return s;
-    }
-
-    private Dimension getDimension(String info, String s1, String s3) throws Exception {
-        int p1 = info.indexOf(s1);
-        if (p1 < 0) {
-            return null;
-        }
-        int p2 = info.indexOf('\n', p1);
-        if (p2 < 0) {
-            return null;
-        }
-        int p3 = info.indexOf(s3);
-        if (p3 < 0) {
-            return null;
-        }
-        int p4 = info.indexOf('\n', p3);
-        if (p4 < 0) {
-            return null;
-        }
-        return new Dimension(Integer.parseInt(info.substring(p1 + s1.length(), p2).trim()),
-                Integer.parseInt(info.substring(p3 + s3.length(), p4).trim()));
+    void setExtractResult(FFmpegVideo.ExtractResult extractResult) {
+        this.extractResult = extractResult;
     }
 
     public float getFPS() {
@@ -356,16 +176,12 @@ public class VideoProcessResult implements Closeable {
         this.videoFormat = videoFormat;
     }
 
+    /**
+     * Releases the images kept in memory.
+     */
     @Override
-    public void close() throws IOException {
-        if (subTmp != null) {
-            File[] files = subTmp.listFiles();
-            if (files != null) {
-                for (File file : files) {
-                    file.delete();
-                }
-            }
-            subTmp.delete();
-        }
+    public void close() {
+        frames = new ArrayList<>();
+        preview = null;
     }
 }

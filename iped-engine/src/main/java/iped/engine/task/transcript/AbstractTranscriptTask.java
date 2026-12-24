@@ -42,7 +42,6 @@ import iped.engine.io.TimeoutException;
 import iped.engine.task.AbstractTask;
 import iped.engine.task.HashTask;
 import iped.engine.task.FilledByteTask;
-import iped.engine.task.video.VideoThumbTask;
 import iped.exception.IPEDException;
 import iped.properties.ExtraProperties;
 import iped.utils.IOUtil;
@@ -52,6 +51,19 @@ public abstract class AbstractTranscriptTask extends AbstractTask {
     private static Logger LOGGER = LoggerFactory.getLogger(AbstractTranscriptTask.class);
 
     protected static final MediaType wav = MediaType.audio("vnd.wave");
+
+    /**
+     * Relative path of the MPlayer distributed for Windows, used to convert audio.
+     */
+    private static final String MPLAYER_WIN_PATH = "tools/mplayer/mplayer.exe";
+
+    /**
+     * Relative path of its configuration folder, whose config file turns off the
+     * loading of fonts. If it is not given and the HOME variable is set (e.g. by Git
+     * Bash), MPlayer uses HOME/mplayer: there it creates a config file on its first
+     * run, which does not turn it off, so all the system fonts are scanned once.
+     */
+    private static final String MPLAYER_WIN_HOME = "tools/mplayer/mplayer";
 
     private static final String TEXT_STORAGE = "text/transcriptions.db"; //$NON-NLS-1$
 
@@ -261,13 +273,13 @@ public abstract class AbstractTranscriptTask extends AbstractTask {
         ProcessBuilder pb = new ProcessBuilder();
         String[] cmd = transcriptConfig.getConvertCmd().split(" ");
         if (SystemUtils.IS_OS_WINDOWS) {
-            String mplayerWin = VideoThumbTask.MPLAYER_WIN_PATH;
+            String mplayerWin = MPLAYER_WIN_PATH;
             String ipedRoot = System.getProperty(IConfigurationDirectory.IPED_ROOT);
             if (ipedRoot == null) {
                 ipedRoot = Configuration.getInstance().appRoot;
             }
             cmd[0] = cmd[0].replace("mplayer", ipedRoot + "/" + mplayerWin);
-            pb.environment().put(VideoThumbTask.MPLAYER_HOME_VAR, VideoThumbTask.getMPlayerWinHome(ipedRoot));
+            pb.environment().put("MPLAYER_HOME", new File(ipedRoot, MPLAYER_WIN_HOME).getAbsolutePath());
         }
         for (int i = 0; i < cmd.length; i++) {
             cmd[i] = cmd[i].replace("$INPUT", input.getAbsolutePath());

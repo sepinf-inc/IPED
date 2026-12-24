@@ -12,7 +12,6 @@
 
     <properties>
         <release.dir>${project.parent.build.directory}/release/iped-${project.version}</release.dir>
-        <javacpp.ffmpeg.version>8.1.2-1.5.14</javacpp.ffmpeg.version>
         <!-- read by the unpacking of the FFmpeg libraries for the tests, set by -DskipTests -->
         <skipTests>false</skipTests>
         <!-- the version used by jersey.version, see root pom -->
@@ -410,24 +409,6 @@
             <groupId>com.zaxxer</groupId>
             <artifactId>HikariCP</artifactId>
             <version>7.0.2</version>
-        </dependency>
-
-        <dependency>
-            <groupId>org.bytedeco</groupId>
-            <artifactId>ffmpeg</artifactId>
-            <version>${javacpp.ffmpeg.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>org.bytedeco</groupId>
-            <artifactId>ffmpeg</artifactId>
-            <version>${javacpp.ffmpeg.version}</version>
-            <classifier>windows-x86_64</classifier>
-		</dependency>
-        <dependency>
-            <groupId>org.bytedeco</groupId>
-            <artifactId>ffmpeg</artifactId>
-            <version>${javacpp.ffmpeg.version}</version>
-            <classifier>linux-x86_64</classifier>
         </dependency>
      </dependencies>
 
