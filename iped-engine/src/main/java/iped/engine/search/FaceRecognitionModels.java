@@ -4,7 +4,10 @@ import java.util.List;
 
 import iped.properties.ExtraProperties;
 
-/** Identifies incompatible face embedding spaces, including cases predating model tags. */
+/**
+ * Identifies incompatible face embedding spaces, including cases predating
+ * model tags.
+ */
 public final class FaceRecognitionModels {
 
     public static final String DLIB = "dlib";

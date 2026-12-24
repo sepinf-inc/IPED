@@ -58,9 +58,8 @@ public class SimilarFacesSearchTest {
 
     @Test
     public void docValueDecodingRespectsBytesRefOffsetAndLength() {
-        byte[] encoded = IndexItem.convFloatArrayToByteArray(new float[] {99, 1, 2, 3, 88});
-        assertArrayEquals(new float[] {1, 2, 3},
-                SimilarFacesSearch.convToFloatVec(new BytesRef(encoded, 4, 12)), 0);
+        byte[] encoded = IndexItem.convFloatArrayToByteArray(new float[] { 99, 1, 2, 3, 88 });
+        assertArrayEquals(new float[] { 1, 2, 3 }, SimilarFacesSearch.convToFloatVec(new BytesRef(encoded, 4, 12)), 0);
     }
 
     @Test
@@ -107,7 +106,8 @@ public class SimilarFacesSearchTest {
         Item aura = item("auraface", new float[512]);
         assertEquals(50, SimilarFacesSearch.getMinScore(legacy));
         assertEquals(60, SimilarFacesSearch.getMinScore(aura));
-        // Merely opening/accepting the modern default does not override the legacy default.
+        // Merely opening/accepting the modern default does not override the legacy
+        // default.
         assertEquals(50, SimilarFacesSearch.getMinScore(legacy));
         SimilarFacesSearch.setMinScore(75);
         assertEquals(75, SimilarFacesSearch.getMinScore(legacy));

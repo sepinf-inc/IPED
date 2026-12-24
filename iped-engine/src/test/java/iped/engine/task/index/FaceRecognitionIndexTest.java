@@ -2,42 +2,42 @@ package iped.engine.task.index;
 
 import static org.junit.Assert.*;
 
-import java.util.Map;
-import java.util.Collections;
-import java.util.List;
-import java.util.Arrays;
 import java.io.File;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
+
+import org.apache.hc.core5.http.HttpHost;
+import org.apache.lucene.document.Document;
+import org.apache.lucene.document.KnnFloatVectorField;
+import org.apache.lucene.document.SortedDocValuesField;
+import org.apache.lucene.document.SortedSetDocValuesField;
+import org.apache.lucene.document.StoredField;
+import org.apache.lucene.index.DirectoryReader;
+import org.apache.lucene.index.IndexReader;
+import org.apache.lucene.index.IndexWriter;
+import org.apache.lucene.index.IndexWriterConfig;
+import org.apache.lucene.store.ByteBuffersDirectory;
+import org.apache.lucene.util.BytesRef;
+import org.junit.Test;
+import org.opensearch.client.RestClient;
+import org.opensearch.client.RestHighLevelClient;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
 
-import org.apache.lucene.document.Document;
-import org.apache.lucene.document.KnnFloatVectorField;
-import org.apache.lucene.document.SortedSetDocValuesField;
-import org.apache.lucene.document.StoredField;
-import org.apache.lucene.document.SortedDocValuesField;
-import org.apache.lucene.index.DirectoryReader;
-import org.apache.lucene.index.IndexWriter;
-import org.apache.lucene.index.IndexWriterConfig;
-import org.apache.lucene.index.IndexReader;
-import org.apache.lucene.store.ByteBuffersDirectory;
-import org.apache.lucene.util.BytesRef;
-import org.junit.Test;
-import org.apache.hc.core5.http.HttpHost;
-import org.opensearch.client.RestClient;
-import org.opensearch.client.RestHighLevelClient;
-
-import iped.engine.search.FaceRecognitionModels;
-import iped.engine.search.SimilarFacesSearch;
-import iped.engine.search.LoadIndexFields;
+import iped.data.IItem;
 import iped.engine.data.IPEDMultiSource;
 import iped.engine.data.Item;
-import iped.data.IItem;
+import iped.engine.search.FaceRecognitionModels;
+import iped.engine.search.LoadIndexFields;
+import iped.engine.search.SimilarFacesSearch;
 import iped.engine.task.index.IndexItem.KnnVector;
 import iped.properties.ExtraProperties;
 
@@ -77,14 +77,14 @@ public class FaceRecognitionIndexTest {
                     Document modernStored = storedDocument(reader, "modern");
                     assertEquals(128 * 4, oldStored.getBinaryValue(ExtraProperties.FACE_ENCODINGS).length);
                     assertNull(modernStored.getBinaryValue(ExtraProperties.FACE_ENCODINGS));
-                    assertEquals(512 * 4, modernStored
-                            .getBinaryValue(FaceRecognitionModels.storageField("auraface", 512)).length);
+                    assertEquals(512 * 4,
+                            modernStored.getBinaryValue(FaceRecognitionModels.storageField("auraface", 512)).length);
                     assertEquals(128, reader.leaves().get(0).reader().getFieldInfos()
                             .fieldInfo(ExtraProperties.FACE_ENCODINGS).getVectorDimension());
                     assertEquals(512, reader.leaves().get(0).reader().getFieldInfos()
                             .fieldInfo(FaceRecognitionModels.vectorField("auraface", 512)).getVectorDimension());
-                    assertEquals(128, reader.leaves().get(0).reader().getFieldInfos()
-                            .fieldInfo("face_encodings1").getVectorDimension());
+                    assertEquals(128, reader.leaves().get(0).reader().getFieldInfos().fieldInfo("face_encodings1")
+                            .getVectorDimension());
                     IPEDMultiSource source = sourceForStoredItemTests();
                     IItem oldItem = IndexItem.getItem(oldStored, source, false);
                     IItem modernItem = IndexItem.getItem(modernStored, source, false);
@@ -95,7 +95,8 @@ public class FaceRecognitionIndexTest {
                     assertEquals("auraface", modernItem.getExtraAttribute(ExtraProperties.FACE_MODEL));
                     SimilarFacesSearch.validateReference(oldItem);
                     SimilarFacesSearch.validateReference(modernItem);
-                    // IPEDReader's separate case import path uses this same physical-to-logical restore.
+                    // IPEDReader's separate case import path uses this same physical-to-logical
+                    // restore.
                     Item importedItem = new Item();
                     IndexItem.restoreFaceEncodings(modernStored, importedItem);
                     assertArrayEquals(storedFeatures(modernItem).get(0), storedFeatures(importedItem).get(0));
@@ -127,8 +128,11 @@ public class FaceRecognitionIndexTest {
                 IItem item = IndexItem.getItem(reader.storedFields().document(0), source, false);
                 List<byte[]> features = storedFeatures(item);
                 assertEquals(2, features.size());
-                assertArrayEquals(IndexItem.convFloatArrayToByteArray(IndexItem.convDoubleToFloatArray(first.getArray())), features.get(0));
-                assertArrayEquals(IndexItem.convFloatArrayToByteArray(IndexItem.convDoubleToFloatArray(other)), features.get(1));
+                assertArrayEquals(
+                        IndexItem.convFloatArrayToByteArray(IndexItem.convDoubleToFloatArray(first.getArray())),
+                        features.get(0));
+                assertArrayEquals(IndexItem.convFloatArrayToByteArray(IndexItem.convDoubleToFloatArray(other)),
+                        features.get(1));
                 List<String> fields = Arrays.asList(LoadIndexFields.getFields(Collections.singletonList(source)));
                 assertTrue(fields.contains(ExtraProperties.FACE_ENCODINGS));
                 assertFalse(fields.contains(FaceRecognitionModels.storageField("auraface", 512)));
@@ -154,13 +158,15 @@ public class FaceRecognitionIndexTest {
                 assertNotNull(modern.getField(FaceRecognitionModels.vectorField(model, 512) + "_1"));
                 writer.addDocument(modern);
             }
-            // Untagged 512-d case imports retain bytes, but cannot impersonate a known model.
+            // Untagged 512-d case imports retain bytes, but cannot impersonate a known
+            // model.
             Document unknown = new Document();
             IndexItem.addFaceVector(unknown, vector(512), null);
             writer.addDocument(unknown);
             try (DirectoryReader reader = DirectoryReader.open(writer)) {
                 assertEquals(5, reader.numDocs());
-                assertEquals(128 * 4, reader.storedFields().document(0).getBinaryValue(ExtraProperties.FACE_ENCODINGS).length);
+                assertEquals(128 * 4,
+                        reader.storedFields().document(0).getBinaryValue(ExtraProperties.FACE_ENCODINGS).length);
                 assertEquals(512 * 4, reader.storedFields().document(4)
                         .getBinaryValue(FaceRecognitionModels.storageField(null, 512)).length);
             }
@@ -192,8 +198,8 @@ public class FaceRecognitionIndexTest {
     public void existingElasticIndexReceivesOnlyFaceMappingUpdate() throws Exception {
         AtomicReference<String> request = new AtomicReference<>();
         HttpServer server = mappingServer(200, "{\"acknowledged\":true}", request);
-        try (RestHighLevelClient client = new RestHighLevelClient(RestClient.builder(
-                new HttpHost("http", "127.0.0.1", server.getAddress().getPort())))) {
+        try (RestHighLevelClient client = new RestHighLevelClient(
+                RestClient.builder(new HttpHost("http", "127.0.0.1", server.getAddress().getPort())))) {
             ElasticSearchIndexTask.updateFaceMappings(client, "existing-case");
             JsonNode properties = new ObjectMapper().readTree(request.get()).path("properties");
             assertEquals(1, properties.size());
@@ -218,8 +224,8 @@ public class FaceRecognitionIndexTest {
         HttpServer server = mappingServer(400,
                 "{\"error\":{\"type\":\"illegal_argument_exception\",\"reason\":\"cannot change vector dimensions\"},\"status\":400}",
                 new AtomicReference<>());
-        try (RestHighLevelClient client = new RestHighLevelClient(RestClient.builder(
-                new HttpHost("http", "127.0.0.1", server.getAddress().getPort())))) {
+        try (RestHighLevelClient client = new RestHighLevelClient(
+                RestClient.builder(new HttpHost("http", "127.0.0.1", server.getAddress().getPort())))) {
             IOException error = assertThrows(IOException.class,
                     () -> ElasticSearchIndexTask.updateFaceMappings(client, "existing-case"));
             assertTrue(error.getMessage().contains("Reindex into a new index"));
@@ -232,8 +238,8 @@ public class FaceRecognitionIndexTest {
     @Test
     public void unacknowledgedElasticMappingAbortsAppend() throws Exception {
         HttpServer server = mappingServer(200, "{\"acknowledged\":false}", new AtomicReference<>());
-        try (RestHighLevelClient client = new RestHighLevelClient(RestClient.builder(
-                new HttpHost("http", "127.0.0.1", server.getAddress().getPort())))) {
+        try (RestHighLevelClient client = new RestHighLevelClient(
+                RestClient.builder(new HttpHost("http", "127.0.0.1", server.getAddress().getPort())))) {
             IOException error = assertThrows(IOException.class,
                     () -> ElasticSearchIndexTask.updateFaceMappings(client, "existing-case"));
             assertTrue(error.getMessage().contains("append/continue processing was aborted"));
@@ -242,7 +248,8 @@ public class FaceRecognitionIndexTest {
         }
     }
 
-    private static HttpServer mappingServer(int status, String response, AtomicReference<String> request) throws IOException {
+    private static HttpServer mappingServer(int status, String response, AtomicReference<String> request)
+            throws IOException {
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/existing-case/_mapping", exchange -> {
             if (!"PUT".equals(exchange.getRequestMethod())) {

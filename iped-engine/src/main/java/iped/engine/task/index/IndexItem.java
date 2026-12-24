@@ -491,7 +491,8 @@ public class IndexItem extends BasicProps {
             if (entry.getValue() instanceof Collection) {
                 for (Object val : (Collection<?>) entry.getValue()) {
                     if (ExtraProperties.FACE_ENCODINGS.equals(entry.getKey()) && val instanceof KnnVector) {
-                        addFaceVector(doc, (KnnVector) val, (String) evidence.getExtraAttribute(ExtraProperties.FACE_MODEL));
+                        addFaceVector(doc, (KnnVector) val,
+                                (String) evidence.getExtraAttribute(ExtraProperties.FACE_MODEL));
                         continue;
                     }
                     if (typesMap.get(entry.getKey()) == null) {
@@ -501,7 +502,8 @@ public class IndexItem extends BasicProps {
                 }
             } else {
                 if (ExtraProperties.FACE_ENCODINGS.equals(entry.getKey()) && entry.getValue() instanceof KnnVector) {
-                    addFaceVector(doc, (KnnVector) entry.getValue(), (String) evidence.getExtraAttribute(ExtraProperties.FACE_MODEL));
+                    addFaceVector(doc, (KnnVector) entry.getValue(),
+                            (String) evidence.getExtraAttribute(ExtraProperties.FACE_MODEL));
                     continue;
                 }
                 if (typesMap.get(entry.getKey()) == null) {
@@ -524,8 +526,10 @@ public class IndexItem extends BasicProps {
     static void addFaceVector(Document doc, KnnVector vector, String model) {
         float[] floats = convDoubleToFloatArray(vector.getArray());
         byte[] bytes = convFloatArrayToByteArray(floats);
-        // Lucene requires a field's vector schema to remain unchanged even for stored/docvalue-only fields.
-        // Preserve the original dlib field; namespace every representation of modern embeddings together.
+        // Lucene requires a field's vector schema to remain unchanged even for
+        // stored/docvalue-only fields.
+        // Preserve the original dlib field; namespace every representation of modern
+        // embeddings together.
         String storageKey = FaceRecognitionModels.storageField(model, floats.length);
         String vectorKey = FaceRecognitionModels.vectorField(model, floats.length);
         if (vectorKey != null) {
@@ -540,7 +544,10 @@ public class IndexItem extends BasicProps {
         doc.add(new StoredField(storageKey, bytes));
     }
 
-    /** Restore physical model fields to the logical item attribute used by UI and case import/export. */
+    /**
+     * Restore physical model fields to the logical item attribute used by UI and
+     * case import/export.
+     */
     public static void restoreFaceEncodings(Document doc, IItem item) {
         List<byte[]> encodings = new ArrayList<>();
         for (IndexableField field : doc.getFields()) {

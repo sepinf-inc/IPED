@@ -65,7 +65,10 @@ public class SimilarFacesSearch {
         return customMinScore != null ? customMinScore : defaultMinScore;
     }
 
-    /** Default for this reference's embedding space, unless the user chose a custom threshold. */
+    /**
+     * Default for this reference's embedding space, unless the user chose a custom
+     * threshold.
+     */
     public static int getMinScore(IItem reference) {
         validateReference(reference);
         String model = getModel(reference, getFaceFeatures(reference, null));
@@ -144,14 +147,16 @@ public class SimilarFacesSearch {
                         Arrays.fill(distsPerFace, distanceLimit + 1);
                         try {
                             String candidateModel = modelValues != null && modelValues.advanceExact(luceneId)
-                                    ? modelValues.lookupOrd(modelValues.ordValue()).utf8ToString() : null;
+                                    ? modelValues.lookupOrd(modelValues.ordValue()).utf8ToString()
+                                    : null;
                             boolean hasVal = similarityFeaturesValues.advanceExact(luceneId);
                             for (int ordIdx = 0, ordCnt = hasVal ? similarityFeaturesValues.docValueCount()
                                     : 0; ordIdx < ordCnt; ordIdx++) {
                                 ordinal = similarityFeaturesValues.nextOrd();
                                 BytesRef bytesRef = similarityFeaturesValues.lookupOrd(ordinal);
                                 float[] currentFeatures = convToFloatVec(bytesRef);
-                                if (!refModel.equals(FaceRecognitionModels.resolve(candidateModel, currentFeatures.length))) {
+                                if (!refModel.equals(
+                                        FaceRecognitionModels.resolve(candidateModel, currentFeatures.length))) {
                                     continue;
                                 }
                                 int faceIdx = -1;
@@ -258,7 +263,8 @@ public class SimilarFacesSearch {
         }
         float squared = 0;
         int i = 0;
-        // Retain the original four-float loop and early cutoff used for legacy case searches.
+        // Retain the original four-float loop and early cutoff used for legacy case
+        // searches.
         for (; i + 3 < a.length && squared <= cut;) {
             float d = a[i] - b[i++];
             squared += d * d + (d = a[i] - b[i++]) * d + (d = a[i] - b[i++]) * d + (d = a[i] - b[i++]) * d;
@@ -277,12 +283,14 @@ public class SimilarFacesSearch {
         }
     }
 
-    /** Check model terms before an external-image search, without reading every stored vector. */
+    /**
+     * Check model terms before an external-image search, without reading every
+     * stored vector.
+     */
     public static void validateCaseCompatibility(LeafReader reader, IItem reference) throws IOException {
         validateReference(reference);
         String model = getModel(reference, getFaceFeatures(reference, null));
-        if (FaceRecognitionModels.DLIB.equals(model)
-                && reader.getSortedSetDocValues(FACE_FEATURES) != null) {
+        if (FaceRecognitionModels.DLIB.equals(model) && reader.getSortedSetDocValues(FACE_FEATURES) != null) {
             return;
         }
         SortedDocValues models = reader.getSortedDocValues(ExtraProperties.FACE_MODEL);
@@ -298,7 +306,8 @@ public class SimilarFacesSearch {
         Object tag = item.getExtraAttribute(ExtraProperties.FACE_MODEL);
         String model = FaceRecognitionModels.resolve(tag instanceof String ? (String) tag : null, features[0].length);
         for (float[] feature : features) {
-            if (model == null || !model.equals(FaceRecognitionModels.resolve(tag instanceof String ? (String) tag : null, feature.length))) {
+            if (model == null || !model.equals(
+                    FaceRecognitionModels.resolve(tag instanceof String ? (String) tag : null, feature.length))) {
                 return null;
             }
         }

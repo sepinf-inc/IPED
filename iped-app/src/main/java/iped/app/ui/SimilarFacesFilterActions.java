@@ -177,7 +177,8 @@ public class SimilarFacesFilterActions {
                 return;
             }
             int initialMinScore = SimilarFacesSearch.getMinScore(newSimilarFacesRefItem);
-            SimilarFacesOptionsDialog opt = new SimilarFacesOptionsDialog(app, newSimilarFacesRefItem, initialMinScore, mode);
+            SimilarFacesOptionsDialog opt = new SimilarFacesOptionsDialog(app, newSimilarFacesRefItem, initialMinScore,
+                    mode);
             opt.setVisible(true);
             if (opt.isOk()) {
                 if (opt.getMinScore() != initialMinScore) {

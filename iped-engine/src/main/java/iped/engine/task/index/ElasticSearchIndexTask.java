@@ -306,7 +306,8 @@ public class ElasticSearchIndexTask extends AbstractTask {
                     Map.of("type", "knn_vector", "dimension", FaceRecognitionModels.MODERN_DIMENSIONS, "method",
                             Map.of("name", "hnsw", "space_type", "cosinesimil", "engine", "nmslib")));
         }
-        // Preserve unidentified imported embeddings without indexing them in a known model's space.
+        // Preserve unidentified imported embeddings without indexing them in a known
+        // model's space.
         mappings.put("face_encoding_unknown", Collections.singletonMap("type", "float"));
         mappings.put(ExtraProperties.FACE_MODEL, Collections.singletonMap("type", "keyword"));
         mappings.put("face_location", Collections.singletonMap("type", "short"));
@@ -323,8 +324,8 @@ public class ElasticSearchIndexTask extends AbstractTask {
     }
 
     static PutMappingRequest faceMappingUpdate(String index) {
-        return new PutMappingRequest(index).source(Map.of("properties",
-                Map.of("faces", Map.of("type", "nested", "properties", faceMappings()))));
+        return new PutMappingRequest(index)
+                .source(Map.of("properties", Map.of("faces", Map.of("type", "nested", "properties", faceMappings()))));
     }
 
     static void updateFaceMappings(RestHighLevelClient targetClient, String index) throws IOException {
@@ -333,7 +334,8 @@ public class ElasticSearchIndexTask extends AbstractTask {
             response = targetClient.indices().putMapping(faceMappingUpdate(index), RequestOptions.DEFAULT);
         } catch (OpenSearchStatusException error) {
             if (error.status() == RestStatus.BAD_REQUEST) {
-                throw new IOException("Cannot update face recognition mappings in existing ElasticSearch index '" + index
+                throw new IOException("Cannot update face recognition mappings in existing ElasticSearch index '"
+                        + index
                         + "'. Its face vector schema may be incompatible (including an experimental 512-dimensional "
                         + "face_encoding field). Reindex into a new index; vector dimensions and field types cannot "
                         + "be changed in place.", error);
