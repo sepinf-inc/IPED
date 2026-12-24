@@ -450,6 +450,13 @@ final class FFmpegLibs {
             }
             input = openReader(reader, "", null, options, deadline);
         }
+        if (format == null && input == null && !mustStop(deadline)) {
+            // It may be refused because of a damaged part that the pictures do not need
+            Reader repaired = HeaderRepair.repair(reader, deadline);
+            if (repaired != null) {
+                input = openReader(repaired, "", null, options, deadline);
+            }
+        }
         return input;
     }
 
