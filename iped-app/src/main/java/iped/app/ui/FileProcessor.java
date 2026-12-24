@@ -65,6 +65,7 @@ public class FileProcessor extends CancelableWorker<Void, Void> implements IFile
 
     private Document doc;
     private int docId;
+    private int selection;
     private RtlPath rtlPath;
     private boolean rtlHelp;
     private boolean listRelated;
@@ -82,6 +83,7 @@ public class FileProcessor extends CancelableWorker<Void, Void> implements IFile
         newest = this;
 
         App.get().setLastSelectedDoc(docId);
+        selection = App.get().getViewerController().itemSelected();
 
         if (docId >= 0) {
             try {
@@ -212,7 +214,7 @@ public class FileProcessor extends CancelableWorker<Void, Void> implements IFile
             item.setTempAttribute(RtlHelpViewer.CONTENT_TYPE, Boolean.TRUE);
             contentType = RtlHelpViewer.CONTENT_TYPE;
         }
-        App.get().getViewerController().loadFile(docId, item, viewItem, contentType, highlights);
+        App.get().getViewerController().loadFile(docId, selection, item, viewItem, contentType, highlights);
 
         if (listRelated) {
             App.get().subItemModel.listItems(doc);

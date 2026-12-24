@@ -80,6 +80,11 @@ public class ResultTableListener implements ListSelectionListener, MouseListener
         BookmarksManager.updateCounters();
 
         if (App.get().resultsTable.getSelectedRowCount() == 0) {
+            if (ResultTableRowSorter.restoringSelection) {
+                // The same item is going to be selected again: what the viewers show, or
+                // play, goes on
+                return;
+            }
             App.get().setEnableGalleryFaceSearchButton(false);
             App.get().setEnableGallerySimSearchButton(false);
             App.get().setLastSelectedDoc(-1);

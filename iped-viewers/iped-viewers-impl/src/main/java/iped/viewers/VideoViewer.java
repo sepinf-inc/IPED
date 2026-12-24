@@ -71,16 +71,20 @@ public class VideoViewer extends AbstractViewer {
 
         @Override
         public void setGrayFilter(boolean enableGray) {
-            super.setGrayFilter(enableGray);
             updatePlayer();
+            super.setGrayFilter(enableGray);
         }
 
         @Override
         public void setBlurFilter(boolean enableBlur) {
-            super.setBlurFilter(enableBlur);
             updatePlayer();
+            super.setBlurFilter(enableBlur);
         }
 
+        /**
+         * Gives the player the filters that are being set. Asked before them, as it must
+         * get them even if the image fails.
+         */
         private void updatePlayer() {
             SwingUtilities.invokeLater(() -> MediaPlayerPanel.setFilters(applyGrayScale, applyBlurFilter));
         }

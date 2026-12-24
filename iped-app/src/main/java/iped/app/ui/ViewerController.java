@@ -105,6 +105,9 @@ public class ViewerController {
     private IStreamSource shownFile;
     private int shownDoc = -1;
     private int playWhenShown = -1;
+    // Number of the last selection: one before it, maybe of the same item, may still
+    // be loaded
+    private int selection;
     private final Object playLock = new Object();
 
     public ViewerController() {
@@ -270,6 +273,11 @@ public class ViewerController {
             shown = shownDoc == docId ? shownFile : null;
             playWhenShown = shown == null ? docId : -1;
         }
+        if (!viewersRepository.getPanel().isShowing()) {
+            // Another tab is in front: the item was already selected, or the viewers
+            // are fixed
+            changeToViewer(viewersRepository);
+        }
         if (shown != null) {
             // After the viewers were given it
             viewersRepository.playFromStart(shown);
@@ -321,8 +329,13 @@ public class ViewerController {
      * player, or pauses it.
      */
     public void togglePlay() {
-        if (playerWindow != null && (playerWindow.isFocused() || !viewersRepository.togglePlay())) {
+        // The window plays the items selected while it is open, unless the user
+        // played one in the preview after it
+        if (playerWindow != null && playerWindow.isOpen()
+                && (playerWindow.isFocused() || !viewersRepository.isLastPlayed())) {
             playerWindow.togglePlay();
+        } else {
+            viewersRepository.togglePlay();
         }
     }
 
@@ -435,7 +448,22 @@ public class ViewerController {
     }
 
     public void clear() {
+        itemSelected();
         loadFile(null, null, null, null);
+    }
+
+    /**
+     * Another item is going to be shown, or none: the object of the last one is not
+     * used by the viewers anymore, even if the same item is selected again.
+     *
+     * @return the number of this selection.
+     */
+    int itemSelected() {
+        synchronized (playLock) {
+            shownFile = null;
+            shownDoc = -1;
+            return ++selection;
+        }
     }
 
     public void validateViewers() {
@@ -479,12 +507,18 @@ public class ViewerController {
      *
      * @param docId
      *            of the item in the index, or -1 if it is not one, e.g. the help.
+     * @param number
+     *            of its selection, see {@link #itemSelected}.
      */
-    public void loadFile(int docId, IStreamSource file, IStreamSource viewFile, String contentType,
+    public void loadFile(int docId, int number, IStreamSource file, IStreamSource viewFile, String contentType,
             Set<String> highlightTerms) {
         loadFile(file, viewFile, contentType, highlightTerms);
         boolean play;
         synchronized (playLock) {
+            if (number != selection) {
+                // There is a newer one, maybe of the same item: that is the one to be played
+                return;
+            }
             // After the viewers were given it
             shownFile = file;
             shownDoc = docId;
