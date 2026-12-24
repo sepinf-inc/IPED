@@ -28,7 +28,8 @@ final class MPlayerProcess implements MPlayerClient.Instance {
     /**
      * The processes alive, ended with the application: MPlayer does not end when
      * its input is closed, and a paused one does not notice that the stream it
-     * reads is gone.
+     * reads is gone. When the application does not end normally, the system ends
+     * them ({@link ChildProcesses}).
      */
     private static final Set<MPlayerProcess> ALIVE = ConcurrentHashMap.newKeySet();
 
@@ -59,7 +60,7 @@ final class MPlayerProcess implements MPlayerClient.Instance {
         if (ending) {
             throw new IOException("The application is ending");
         }
-        List<String> command = new ArrayList<>();
+        List<String> command = new ArrayList<>(ChildProcesses.getPrefix());
         command.add(setup.getExecutable());
         command.addAll(args);
         ProcessBuilder builder = new ProcessBuilder(command);
@@ -78,6 +79,7 @@ final class MPlayerProcess implements MPlayerClient.Instance {
             LOGGER.debug("Starting {}", String.join(" ", command));
         }
         process = builder.start();
+        ChildProcesses.adopt(process);
         ALIVE.add(this);
         if (ending) {
             // Started while the others were ended
