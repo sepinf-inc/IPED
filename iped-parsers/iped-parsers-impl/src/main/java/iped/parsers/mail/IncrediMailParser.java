@@ -84,7 +84,8 @@ public class IncrediMailParser extends AbstractParser {
 
         String name = metadata.get(TikaCoreProperties.RESOURCE_NAME_KEY);
 
-        String charsetName = "windows-1252"; //$NON-NLS-1$
+        // unlike windows-1252, it keeps all the byte values when decoding and encoding back
+        String charsetName = "ISO-8859-1";
         InputStreamReader isr = new InputStreamReader(stream, charsetName);
         BufferedReader reader = new BufferedReader(isr, 100000);
 
