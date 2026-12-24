@@ -327,6 +327,21 @@ final class FFmpegVideo implements Closeable {
     private static final long MAX_THREADS_BYTES = 1L << 31;
 
     /**
+     * Pixels decoded for all the thumbs of a video, at most, for which its decoder
+     * has one thread: about a second of work. Several threads may conceal the
+     * errors of a damaged video in another way each time, and it also changes with
+     * how many they are, which depends on what else is being processed: its thumbs
+     * would not be the same when the evidence is processed again.
+     */
+    private static final double ONE_THREAD_PIXELS = 200e6;
+
+    /**
+     * Codecs that may have any threads: no damaged video was seen to change with
+     * them, as their decoders conceal nothing, and they are slow with just one.
+     */
+    private static final Set<String> MANY_THREADS_CODECS = Set.of("av1", "vvc");
+
+    /**
      * Lowest average bit rate of a video, in bits per second, below which its time
      * range is taken as wrong, when it is long.
      */
@@ -1096,6 +1111,7 @@ final class FFmpegVideo implements Closeable {
             Keyframes keyframes = byPosition || byKeys || totalFrames > 0 ? null : getKeyframes(scan);
             presentationTimes = scan.hasPresentationTimes();
             denseAllowed = canFrameThreads(avcodec_find_decoder(stream.codecpar().codec_id())) && !hasWavefronts();
+            threads = limitThreads(numThumbs, threads, byKeys, keyframes, scan);
             setDense(numThumbs, threads, byKeys, keyframes);
             openDecoder(threads);
             if (byPosition) {
@@ -1613,20 +1629,7 @@ final class FFmpegVideo implements Closeable {
             return;
         }
         if (byKeys) {
-            // As extractByKeyframes: a keyframe in the slice, else the frames from
-            // the keyframe before its center
-            double sum = 0;
-            for (int i = 0; i < numThumbs; i++) {
-                double from = (i == 0 ? 0.25 : i) * totalFrames / numThumbs;
-                double center = (i + 0.5) * totalFrames / numThumbs;
-                double to = (i + 1.0) * totalFrames / numThumbs;
-                int before = keyBefore(center);
-                int after = before >= 0 && keyNumbers[before] >= center ? before : before + 1;
-                boolean inSlice = (before >= 0 && keyNumbers[before] >= from)
-                        || (after < keyNumbers.length && keyNumbers[after] < to);
-                sum += inSlice || before < 0 ? 1 : center - keyNumbers[before] + 1;
-            }
-            perThumb = sum / numThumbs;
+            perThumb = getExpectedFrames(numThumbs, byKeys, keyframes) / numThumbs;
         } else if (totalFrames > 0) {
             // All the frames are decoded from the start, unless they are too big to
             // be kept: then they are taken by the numbers of the packets, which frame
@@ -1640,14 +1643,46 @@ final class FFmpegVideo implements Closeable {
             // By their times: frame threads would give frames without presentation
             // times the decoding times of later packets
             return;
-        } else if (noIndex) {
-            // All the frames are decoded from the start
-            perThumb = result.duration * (info.fps > 0 ? info.fps : 25) / numThumbs;
-            seeks = false;
-        } else if (keyframes != null) {
+        } else if (noIndex || keyframes != null) {
+            perThumb = getExpectedFrames(numThumbs, byKeys, keyframes) / numThumbs;
+            seeks = !noIndex;
+        }
+        if (perThumb >= DENSE_MIN) {
+            dense = true;
+            frameThreadCount = frameThreadsFor(perThumb, seeks, threads);
+            result.range += "+dense";
+        }
+    }
+
+    /**
+     * @return how many frames are expected to be decoded, at most if the keyframes
+     *         are not known.
+     */
+    private double getExpectedFrames(int numThumbs, boolean byKeys, Keyframes keyframes) {
+        double fps = info.fps > 0 ? info.fps : 25;
+        double sum = 0;
+        if (byKeys) {
+            // As extractByKeyframes: a keyframe in the slice, else the frames from
+            // the keyframe before its center
+            for (int i = 0; i < numThumbs; i++) {
+                double from = (i == 0 ? 0.25 : i) * totalFrames / numThumbs;
+                double center = (i + 0.5) * totalFrames / numThumbs;
+                double to = (i + 1.0) * totalFrames / numThumbs;
+                int before = keyBefore(center);
+                int after = before >= 0 && keyNumbers[before] >= center ? before : before + 1;
+                boolean inSlice = (before >= 0 && keyNumbers[before] >= from)
+                        || (after < keyNumbers.length && keyNumbers[after] < to);
+                sum += inSlice || before < 0 ? 1 : center - keyNumbers[before] + 1;
+            }
+            return sum;
+        }
+        double all = totalFrames > 0 ? totalFrames : result.duration * fps;
+        if (totalFrames > 0 || noIndex) {
+            // Decoded from the start
+            return all;
+        }
+        if (keyframes != null) {
             // As extractFrames, in slices of equal length
-            double fps = info.fps > 0 ? info.fps : 25;
-            double sum = 0;
             for (int i = 0; i < numThumbs; i++) {
                 double from = result.start + (i == 0 ? 0.25 : i) * result.duration / numThumbs;
                 double center = result.start + (i + 0.5) * result.duration / numThumbs;
@@ -1656,13 +1691,36 @@ final class FFmpegVideo implements Closeable {
                 boolean inSlice = before >= from - EPSILON || keyframes.after(center) < to - EPSILON;
                 sum += inSlice || Double.isNaN(before) ? 1 : (center - before) * fps + 1;
             }
-            perThumb = sum / numThumbs;
+            return sum;
         }
-        if (perThumb >= DENSE_MIN) {
-            dense = true;
-            frameThreadCount = frameThreadsFor(perThumb, seeks, threads);
-            result.range += "+dense";
+        return Math.min(all, 2 * MAX_CONTINUE * fps * numThumbs);
+    }
+
+    /**
+     * @return the threads of the decoder: one if the work is small, whatever else is
+     *         being done (see ONE_THREAD_PIXELS).
+     */
+    private int limitThreads(int numThumbs, int threads, boolean byKeys, Keyframes keyframes, PacketScan scan) {
+        if (info.format != null && MANY_THREADS_CODECS.contains(info.format)) {
+            return threads;
         }
+        double frames = getExpectedFrames(numThumbs, byKeys, keyframes);
+        if (!scan.isTailOnly() && !scan.isTimeout() && scan.getPackets() > 0) {
+            // The frame rate told by a damaged file may be a thousand times the right one
+            frames = Math.min(frames, scan.getPackets());
+        }
+        return limitThreads(frames, info.width, info.height, threads);
+    }
+
+    static int limitThreads(double frames, int width, int height, int threads) {
+        return frames * width * height <= ONE_THREAD_PIXELS ? 1 : threads;
+    }
+
+    /**
+     * @return the threads given to the decoder in the last extraction.
+     */
+    int getDecoderThreads() {
+        return decoderThreads;
     }
 
     /**
@@ -2039,12 +2097,13 @@ final class FFmpegVideo implements Closeable {
         // Without reduced resolution (some videos, e.g. lossless JPEG, are decoded
         // only at full size) and showing all the frames
         avcodec_free_context(decoder);
-        openDecoder(threads);
+        decoder = null;
         PacketScan scan = scan(false);
         if (scan.isTimeout() || scan.getPackets() == 0) {
             return;
         }
         totalFrames = scan.getPackets();
+        openDecoder(limitThreads(numThumbs, threads, false, null, scan));
         result.range += "+lasttry";
         extractByNumber(numThumbs, 0, frameSink);
     }

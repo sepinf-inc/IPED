@@ -249,6 +249,27 @@ public class FFmpegVideoTest {
         }
     }
 
+    /**
+     * Several threads may conceal the errors of a damaged video in another way each
+     * time, and how many are given depends on what else is being processed: a small
+     * one has just one, so its thumbs are always the same.
+     */
+    @Test
+    public void testThreadsOfSmallVideo() throws IOException {
+        for (String name : new String[] { "colors.mp4", "colors.264", "colors.h263", "colors_tones.mp4" }) {
+            try (FFmpegVideo video = FFmpegVideo.open(getResource(name), 15000)) {
+                List<BufferedImage> frames = new ArrayList<>();
+                extract(video, 4, 32, 24, 45000, 8, frames);
+                assertEquals(name, 4, frames.size());
+                assertEquals(name, 1, video.getDecoderThreads());
+            }
+        }
+        // By the work, not by how long the video is
+        assertEquals(1, FFmpegVideo.limitThreads(20, 1920, 1080, 8));
+        assertEquals(8, FFmpegVideo.limitThreads(1000, 1920, 1080, 8));
+        assertEquals(8, FFmpegVideo.limitThreads(20, 7680, 4320, 8));
+    }
+
     @Test
     public void testExtractRawStream() throws IOException {
         byte[] bytes = Files.readAllBytes(getRawVideo().toPath());
