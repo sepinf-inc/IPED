@@ -5,6 +5,8 @@ import iped.utils.JavaExecutable;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.ComponentOrientation;
+import java.awt.Dimension;
+import java.awt.Insets;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.MouseAdapter;
@@ -21,6 +23,7 @@ import java.util.List;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
+import javax.swing.ButtonGroup;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComponent;
@@ -29,15 +32,18 @@ import javax.swing.JFileChooser;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JRadioButton;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
+import javax.swing.SwingConstants;
 import javax.swing.event.TableModelEvent;
 import javax.swing.event.TableModelListener;
 import javax.swing.filechooser.FileFilter;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.JTableHeader;
+import javax.swing.table.TableCellRenderer;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -46,13 +52,20 @@ import iped.app.bootstrap.Bootstrap;
 import iped.app.processing.CmdLineArgsImpl;
 import iped.app.ui.bookmarks.BookmarkIcon;
 import iped.app.ui.columns.ColumnsSelectReportUI;
+import iped.app.ui.utils.GearIcon;
 import iped.data.IMultiBookmarks;
+import iped.engine.data.MultiBitmapBookmarks;
+import iped.engine.util.Util;
 import iped.io.URLUtil;
 import iped.utils.UiUtil;
 
 public class ReportDialog implements ActionListener, TableModelListener {
 
     private static Logger logger = LoggerFactory.getLogger(ReportDialog.class);
+
+    // for the buttons that open another dialog
+    private static final String ELLIPSIS = "...";
+    private static final int MIN_VISIBLE_ROWS = 3;
 
     JDialog dialog = new JDialog(App.get());
     ReportInfoDialog caseInfo = new ReportInfoDialog(dialog);
@@ -63,17 +76,21 @@ public class ReportDialog implements ActionListener, TableModelListener {
     JPanel panel = new JPanel(new BorderLayout());
     JTable table;
     JScrollPane scrollPane;
+    Box footer = new Box(BoxLayout.PAGE_AXIS);
     JTextField output = new JTextField();
     JTextField keywords = new JTextField();
     JButton outButton = new JButton("..."); //$NON-NLS-1$
-    JButton infoButton = new JButton(Messages.getString("ReportDialog.FillInfo")); //$NON-NLS-1$
-    JButton propertiesButton = new JButton(Messages.getString("ReportDialog.PropertiesButton"));
-    JButton propertiesLabel = new JButton(Messages.getString("ReportDialog.PropertiesLabel"));
+    JButton infoButton = new JButton(Messages.getString("ReportDialog.FillInfo") + ELLIPSIS);
+    JButton propertiesButton = new JButton(Messages.getString("ReportDialog.PropertiesButton") + ELLIPSIS);
     JButton keywordsButton = new JButton("..."); //$NON-NLS-1$
-    JButton generate = new JButton(Messages.getString("ReportDialog.Create")); //$NON-NLS-1$
+    JButton generate = new JButton(Messages.getString("ReportDialog.Create"), new GearIcon());
     JCheckBox noAttachs = new JCheckBox(Messages.getString("ReportDialog.NoAttachments")); //$NON-NLS-1$
     JCheckBox noLinkedItems = new JCheckBox(Messages.getString("ReportDialog.noLinkedItems")); //$NON-NLS-1$
+    JCheckBox filteredItemsOnly = new JCheckBox(Messages.getString("ReportDialog.FilteredItemsOnly"));
     JCheckBox append = new JCheckBox(Messages.getString("ReportDialog.AddToReport")); //$NON-NLS-1$
+    JRadioButton bothReports = new JRadioButton(Messages.getString("ReportDialog.BothReports"), true);
+    JRadioButton htmlReportOnly = new JRadioButton(Messages.getString("ReportDialog.HtmlReportOnly"));
+    JRadioButton portableCaseOnly = new JRadioButton(Messages.getString("ReportDialog.PortableCaseOnly"));
     JCheckBox selectAll = new JCheckBox();
 
     HashSet<String> noContent = new HashSet<>();
@@ -81,8 +98,27 @@ public class ReportDialog implements ActionListener, TableModelListener {
     public ReportDialog() {
 
         dialog.setTitle(Messages.getString("ReportDialog.Title")); //$NON-NLS-1$
-        dialog.setBounds(0, 0, 500, 500);
+        dialog.setBounds(0, 0, 600, 580);
         dialog.setLocationRelativeTo(null);
+
+        Box reportTypePanel = new Box(BoxLayout.PAGE_AXIS);
+        reportTypePanel.setBorder(BorderFactory.createEmptyBorder(10, 0, 0, 0));
+        reportTypePanel.add(new JLabel(Messages.getString("ReportDialog.ReportType")));
+        ButtonGroup reportTypeGroup = new ButtonGroup();
+        for (JRadioButton reportType : Arrays.asList(bothReports, htmlReportOnly, portableCaseOnly)) {
+            reportTypeGroup.add(reportType);
+            reportTypePanel.add(reportType);
+        }
+        htmlReportOnly.addItemListener(e -> {
+            append.setEnabled(!htmlReportOnly.isSelected());
+            if (htmlReportOnly.isSelected())
+                append.setSelected(false);
+        });
+        portableCaseOnly.addItemListener(e -> {
+            // these options are used just by the HTML report
+            propertiesButton.setEnabled(!portableCaseOnly.isSelected());
+            infoButton.setEnabled(!portableCaseOnly.isSelected());
+        });
 
         JPanel footer1 = new JPanel(new BorderLayout());
         footer1.setBorder(BorderFactory.createEmptyBorder(10, 0, 0, 0));
@@ -90,41 +126,35 @@ public class ReportDialog implements ActionListener, TableModelListener {
         footer1.add(output, BorderLayout.CENTER);
         footer1.add(outButton, BorderLayout.LINE_END);
 
-        JPanel footer2 = new JPanel(new BorderLayout());
-        footer2.setBorder(BorderFactory.createEmptyBorder(10, 0, 0, 0));
-        footer2.add(new JLabel(Messages.getString("ReportDialog.CaseInfo")), BorderLayout.CENTER); //$NON-NLS-1$
-        JPanel bpanel = new JPanel(new BorderLayout());
-        bpanel.add(infoButton, BorderLayout.LINE_START);
-        footer2.add(bpanel, BorderLayout.SOUTH);
-
-        JPanel propertiesFooter = new JPanel(new BorderLayout());
-        propertiesFooter.setBorder(BorderFactory.createEmptyBorder(10, 0, 0, 0));
-        propertiesFooter.add(new JLabel(Messages.getString("ReportDialog.PropertiesLabel")), BorderLayout.CENTER); //$NON-NLS-1$
-        bpanel = new JPanel(new BorderLayout());
-        bpanel.add(propertiesButton, BorderLayout.LINE_START);
-        propertiesFooter.add(bpanel, BorderLayout.SOUTH);
-
         JPanel footer3 = new JPanel(new BorderLayout());
         footer3.setBorder(BorderFactory.createEmptyBorder(10, 0, 0, 0));
         footer3.add(new JLabel(Messages.getString("ReportDialog.KeywordsFile")), BorderLayout.NORTH); //$NON-NLS-1$
         footer3.add(keywords, BorderLayout.CENTER);
         footer3.add(keywordsButton, BorderLayout.LINE_END);
 
-        JPanel okPanel = new JPanel(new BorderLayout());
-        okPanel.setBorder(BorderFactory.createEmptyBorder(10, 0, 0, 0));
-        okPanel.add(generate, BorderLayout.LINE_END);
+        propertiesButton.setToolTipText(Messages.getString("ReportDialog.PropertiesLabel"));
+        infoButton.setToolTipText(Messages.getString("ReportDialog.CaseInfoToolTip"));
+        setSameSize(propertiesButton, infoButton, generate);
+
+        Box buttonsPanel = new Box(BoxLayout.LINE_AXIS);
+        buttonsPanel.setBorder(BorderFactory.createEmptyBorder(15, 0, 0, 0));
+        buttonsPanel.add(propertiesButton);
+        buttonsPanel.add(Box.createHorizontalStrut(5));
+        buttonsPanel.add(infoButton);
+        buttonsPanel.add(Box.createHorizontalStrut(5));
+        buttonsPanel.add(Box.createHorizontalGlue());
+        buttonsPanel.add(generate);
 
         append.setToolTipText(Messages.getString("ReportDialog.AppendWarning"));
 
-        Box footer = new Box(BoxLayout.PAGE_AXIS);
         footer.add(noAttachs);
         footer.add(noLinkedItems);
+        footer.add(filteredItemsOnly);
+        footer.add(reportTypePanel);
         footer.add(footer1);
         footer.add(append);
         footer.add(footer3);
-        footer.add(propertiesFooter);
-        footer.add(footer2);
-        footer.add(okPanel);
+        footer.add(buttonsPanel);
 
         for (Component c : footer.getComponents())
             ((JComponent) c).setAlignmentX(0);
@@ -145,13 +175,45 @@ public class ReportDialog implements ActionListener, TableModelListener {
         dialog.getContentPane().add(panel);
     }
 
+    private static void setSameSize(JButton... buttons) {
+        Dimension size = new Dimension();
+        for (JButton button : buttons) {
+            Dimension d = button.getPreferredSize();
+            size.setSize(Math.max(size.width, d.width), Math.max(size.height, d.height));
+        }
+        // the text may need some more pixels in scaled screens
+        size.width += 10;
+        for (JButton button : buttons) {
+            button.setPreferredSize(size);
+            button.setMinimumSize(size);
+            button.setMaximumSize(size);
+        }
+    }
+
     public void setVisible() {
         UiUtil.applyOrientation(dialog);
         if (UiUtil.isRightToLeft()) {
             output.setComponentOrientation(ComponentOrientation.LEFT_TO_RIGHT);
             keywords.setComponentOrientation(ComponentOrientation.LEFT_TO_RIGHT);
         }
+        updateMinimumSize();
         dialog.setVisible(true);
+    }
+
+    /**
+     * Does not allow the dialog to be so small that components overlap or are cut.
+     */
+    void updateMinimumSize() {
+        // the size of the window frame is known only after the native window is created
+        dialog.addNotify();
+        Insets frame = dialog.getInsets();
+        Insets border = panel.getInsets();
+        Insets scroll = scrollPane.getInsets();
+        int width = Math.max(footer.getPreferredSize().width, top.getPreferredSize().width);
+        int height = footer.getPreferredSize().height + top.getPreferredSize().height
+                + table.getTableHeader().getPreferredSize().height + table.getRowHeight() * MIN_VISIBLE_ROWS + scroll.top + scroll.bottom;
+        dialog.setMinimumSize(new Dimension(width + border.left + border.right + frame.left + frame.right,
+                height + border.top + border.bottom + frame.top + frame.bottom));
     }
 
     public void updateList() {
@@ -169,7 +231,14 @@ public class ReportDialog implements ActionListener, TableModelListener {
         TableModel tableModel = new TableModel(data, header);
         table = new JTable(tableModel);
         table.getColumnModel().getColumn(0).setMaxWidth(20);
-        table.getColumnModel().getColumn(2).setMaxWidth(150);
+        // the last column always fits its localized title
+        int thumbsOnlyWidth = table.getTableHeader().getDefaultRenderer()
+                .getTableCellRendererComponent(table, header[2], false, false, -1, 2).getPreferredSize().width + 20;
+        table.getColumnModel().getColumn(2).setMinWidth(thumbsOnlyWidth);
+        table.getColumnModel().getColumn(2).setMaxWidth(thumbsOnlyWidth);
+        // the default renderer is shared, so the alignment must be set for both columns
+        table.getColumnModel().getColumn(1).setHeaderRenderer(getHeaderRenderer(SwingConstants.LEADING));
+        table.getColumnModel().getColumn(2).setHeaderRenderer(getHeaderRenderer(SwingConstants.CENTER));
         table.setRowHeight(IconManager.getIconSize());
 
         tableModel.addTableModelListener(this);
@@ -215,6 +284,16 @@ public class ReportDialog implements ActionListener, TableModelListener {
 
         selectAll.addActionListener(this);
 
+    }
+
+    private static TableCellRenderer getHeaderRenderer(int alignment) {
+        return (table, value, isSelected, hasFocus, row, col) -> {
+            Component c = table.getTableHeader().getDefaultRenderer().getTableCellRendererComponent(table, value, isSelected, hasFocus, row, col);
+            c.setComponentOrientation(table.getComponentOrientation());
+            if (c instanceof JLabel)
+                ((JLabel) c).setHorizontalAlignment(alignment);
+            return c;
+        };
     }
 
     private class TableModel extends DefaultTableModel {
@@ -313,6 +392,18 @@ public class ReportDialog implements ActionListener, TableModelListener {
             File input = File.createTempFile("report", ".iped"); //$NON-NLS-1$ //$NON-NLS-2$
             App.get().appCase.getMultiBookmarks().saveState(input);
 
+            if (filteredItemsOnly.isSelected()) {
+                // filter a copy, the user bookmarks must not be changed
+                MultiBitmapBookmarks copy = (MultiBitmapBookmarks) Util.readObject(input.getAbsolutePath());
+                copy.retainOnly(App.get().getResults());
+                if (!copy.hasItemsToReport()) {
+                    input.delete();
+                    JOptionPane.showMessageDialog(dialog, Messages.getString("ReportDialog.NoFilteredItems"));
+                    return;
+                }
+                Util.writeObject(copy, input.getAbsolutePath());
+            }
+
             List<String> cmd = new ArrayList<>();
             cmd.addAll(Arrays.asList(JavaExecutable.getPath(), "-cp", classpath, "-D" + Bootstrap.UI_REPORT_SYS_PROP,
                     Bootstrap.class.getCanonicalName(), "-d", input.getAbsolutePath(),
@@ -332,6 +423,12 @@ public class ReportDialog implements ActionListener, TableModelListener {
 
             if (append.isSelected())
                 cmd.add("--append"); //$NON-NLS-1$
+
+            if (htmlReportOnly.isSelected())
+                cmd.add(CmdLineArgsImpl.noPortableCaseOption);
+
+            if (portableCaseOnly.isSelected())
+                cmd.add(CmdLineArgsImpl.noHtmlReportOption);
 
             for (String label : noContent) {
                 cmd.add("-nocontent"); //$NON-NLS-1$
