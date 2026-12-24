@@ -143,6 +143,7 @@ def acquireExternalProcess():
 
 
 def checkDependencies():
+    """Check the Python used by the processes and return the memory (MB) of the GPU, or 0 to use the CPU."""
     command = [bin, os.path.join(ipedRoot, 'scripts', 'tasks', processScript),
                '--check-dependencies', '--model', model_name,
                '--execution-provider', execution_provider]
@@ -154,8 +155,10 @@ def checkDependencies():
         if result.returncode != 0:
             raise RuntimeError((result.stderr or result.stdout or
                                 'dependency check exited with status ' + str(result.returncode)).strip())
-        # The last word is the execution provider
-        return (result.stdout.split() or [''])[-1]
+        # The last words are the execution provider and the memory of the GPU
+        provider, gpuMemory = result.stdout.split()[-2:]
+        logger.info('[FaceRecognitionTask] Using ' + provider + ', GPU memory: ' + gpuMemory + ' MB')
+        return int(gpuMemory)
     except Exception as exc:
         raise RuntimeError("Face recognition Python setup failed for '" + str(bin) +
                            "'. Configure pythonPath to the intended conda/virtual environment "
@@ -311,12 +314,12 @@ class FaceRecognitionTask:
                 if setupError is not None:
                     raise setupError
                 try:
-                    provider = checkDependencies()
+                    gpuMemory = checkDependencies()
                     if maxProcesses < 1:
                         maxProcesses = max(1, numThreads // 2)
-                        if provider != 'CPUExecutionProvider':
-                            # A few processes are enough to use the GPU, and its memory is limited
-                            maxProcesses = min(4, maxProcesses)
+                        if gpuMemory > 0:
+                            # A few processes are enough to use the GPU, and each one needs almost 1 GB of its memory
+                            maxProcesses = min(4, maxProcesses, max(1, round(gpuMemory / 2048)))
                     threadsPerProcess = max(1, min(4, numThreads // 2 // maxProcesses))
                     # The first process may download the models, which can be slow, so start it before
                     # processing the items. If it fails, the task is disabled.

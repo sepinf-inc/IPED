@@ -30,7 +30,7 @@ def task_module(monkeypatch):
     module.logger = Mock()
     module.numThreads = 8
     module.javaConverter = types.SimpleNamespace(toKnnVector=lambda values: values)
-    monkeypatch.setattr(module, 'checkDependencies', Mock(return_value='CPUExecutionProvider'))
+    monkeypatch.setattr(module, 'checkDependencies', Mock(return_value=0))
     module.originalCreateExternalProcess = module.createExternalProcess
     monkeypatch.setattr(module, 'createExternalProcess', Mock(side_effect=lambda: Worker()))
     return module
@@ -140,14 +140,14 @@ def test_last_initialized_instance_drains_every_worker_and_resets(task_module):
     assert worker.waited and module.activeInstances == 0
 
 
-@pytest.mark.parametrize('threads,provider,value,processes,threads_per_process', [
-    (48, 'CPUExecutionProvider', None, 24, 1), (8, 'CPUExecutionProvider', None, 4, 1),
-    (1, 'CPUExecutionProvider', None, 1, 1), (48, 'CUDAExecutionProvider', None, 4, 4),
-    (8, 'CPUExecutionProvider', '2', 2, 2), (48, 'CPUExecutionProvider', '1', 1, 4),
+@pytest.mark.parametrize('threads,gpu_memory,value,processes,threads_per_process', [
+    (48, 0, None, 24, 1), (8, 0, None, 4, 1), (1, 0, None, 1, 1), (8, 0, '2', 2, 2), (48, 0, '1', 1, 4),
+    (48, 1024, None, 1, 4), (48, 2048, None, 1, 4), (48, 4095, None, 2, 4), (48, 24564, None, 4, 4),
+    (4, 24564, None, 2, 1), (48, 2048, '3', 3, 4),
 ])
-def test_default_processes_and_threads(task_module, threads, provider, value, processes, threads_per_process):
+def test_default_processes_and_threads(task_module, threads, gpu_memory, value, processes, threads_per_process):
     task_module.numThreads = threads
-    task_module.checkDependencies.return_value = provider
+    task_module.checkDependencies.return_value = gpu_memory
     task = task_module.FaceRecognitionTask()
     task.init(configuration({'numFaceRecognitionProcesses': value}))
     assert task_module.maxProcesses == task_module.processQueue.maxsize == processes
@@ -289,14 +289,16 @@ def test_dependency_check_command_timeout_and_actionable_failure(task_module, mo
     function = next(node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == 'checkDependencies')
     exec(compile(ast.Module(body=[function], type_ignores=[]), str(source), 'exec'), module.__dict__, namespace)
     check = namespace['checkDependencies']
-    run = Mock(return_value=types.SimpleNamespace(returncode=0, stdout='CPUExecutionProvider\n', stderr=''))
+    run = Mock(return_value=types.SimpleNamespace(returncode=0, stdout='CPUExecutionProvider 0\n', stderr=''))
     monkeypatch.setattr(module.subprocess, 'run', run)
     module.execution_provider = 'cpu'
-    assert check() == 'CPUExecutionProvider'
+    assert check() == 0
     command = run.call_args.args[0]
     assert command[-4:] == ['--model', 'auraface', '--execution-provider', 'cpu']
     assert run.call_args.kwargs['timeout'] == 60
     assert run.call_args.kwargs['stdin'] == subprocess.DEVNULL
+    run.return_value.stdout = 'other output\nCUDAExecutionProvider 2048\n'
+    assert check() == 2048
     run.return_value = types.SimpleNamespace(returncode=1, stdout='', stderr='missing onnxruntime')
     with pytest.raises(RuntimeError, match='pythonPath.*missing onnxruntime'):
         check()

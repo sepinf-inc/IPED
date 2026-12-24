@@ -22,10 +22,9 @@ required. ONNX Runtime loads these libraries before creating model sessions.
 
 The GPU environment pins cuDNN 9.10.2.21 to retain documented Pascal support
 (including the Quadro P620's compute capability 6.1). Newer cuDNN versions dropped
-that architecture. This is a software-compatibility choice, not a claim of testing
-on a P620. See NVIDIA's [GPU list](https://developer.nvidia.com/cuda/gpus/legacy)
+that architecture. It was tested on a P620. See NVIDIA's [GPU list](https://developer.nvidia.com/cuda/gpus/legacy)
 and [cuDNN support matrix](https://docs.nvidia.com/deeplearning/cudnn/backend/v9.10.2/reference/support-matrix.html).
-Start with `numFaceRecognitionProcesses = 1` on a 2GB card. Systems with only ASPEED
+By default, one process is used for each 2GB of GPU memory (at most 4). Systems with only ASPEED
 graphics should use the CPU environment. The local laptop's CPU timings do not
 predict the performance of unspecified workstation/server CPUs.
 
@@ -42,7 +41,7 @@ insightFaceModel = auraface
 executionProvider = auto
 ```
 
-- `auto`: prefers CUDA and logs CPU fallback.
+- `auto`: uses CUDA if a GPU is available, and logs CPU fallback.
 - `cpu`: requests only `CPUExecutionProvider`, even with the GPU package installed.
 - `cuda`: requires CUDA to load for both detection and recognition; provider failure
   is an error rather than a valid GPU measurement.

@@ -56,16 +56,32 @@ def preload_runtime_dlls(runtime, execution_provider):
             runtime.preload_dlls()
 
 
+def get_gpu_memory():
+    """Return the total memory (MB) of the first CUDA device, or 0 if there is no device available."""
+    import ctypes
+    try:
+        cuda = ctypes.CDLL('nvcuda.dll' if os.name == 'nt' else 'libcuda.so.1')
+        device, memory = ctypes.c_int(), ctypes.c_size_t()
+        if (cuda.cuInit(0) == 0 and cuda.cuDeviceGet(ctypes.byref(device), 0) == 0 and
+                cuda.cuDeviceTotalMem_v2(ctypes.byref(memory), device) == 0):
+            return memory.value >> 20
+    except (OSError, AttributeError):
+        pass
+    return 0
+
+
 def requested_providers(runtime, execution_provider):
     if execution_provider not in EXECUTION_PROVIDERS:
         raise ValueError('executionProvider must be auto, cpu or cuda')
     available = runtime.get_available_providers()
     if execution_provider == 'cpu':
         return ['CPUExecutionProvider']
-    if 'CUDAExecutionProvider' in available:
+    # The provider is listed whenever the GPU package is installed, even if there is no GPU
+    if 'CUDAExecutionProvider' in available and get_gpu_memory() > 0:
         return ['CUDAExecutionProvider', 'CPUExecutionProvider']
     if execution_provider == 'cuda':
-        raise RuntimeError('CUDA execution requested, but CUDAExecutionProvider is unavailable; install onnxruntime-gpu and its CUDA/cuDNN dependencies')
+        raise RuntimeError('CUDA execution requested, but CUDAExecutionProvider or the GPU is unavailable; '
+                           'check the NVIDIA driver and install onnxruntime-gpu and its CUDA/cuDNN dependencies')
     print('CUDA unavailable; using CPUExecutionProvider.', file=sys.stderr, flush=True)
     return ['CPUExecutionProvider']
 
@@ -76,6 +92,7 @@ def session_provider_options(providers):
 
 
 def check_dependencies(model_name, execution_provider):
+    """Return the provider that will be used and the total memory (MB) of the GPU, or 0 on CPU."""
     import importlib
     if model_name not in SUPPORTED_MODELS:
         raise ValueError('Unsupported face model: ' + model_name)
@@ -85,7 +102,8 @@ def check_dependencies(model_name, execution_provider):
         importlib.import_module('insightface.app')
     runtime = importlib.import_module('onnxruntime')
     preload_runtime_dlls(runtime, execution_provider)
-    return requested_providers(runtime, execution_provider)[0]
+    provider = requested_providers(runtime, execution_provider)[0]
+    return provider, get_gpu_memory() if provider == 'CUDAExecutionProvider' else 0
 
 
 if __name__ == '__main__' and '--check-dependencies' in sys.argv:
@@ -96,7 +114,7 @@ if __name__ == '__main__' and '--check-dependencies' in sys.argv:
     parser.add_argument('--execution-provider', choices=EXECUTION_PROVIDERS, default='auto')
     args = parser.parse_args()
     try:
-        print(check_dependencies(args.model, args.execution_provider), file=stdout)
+        print(*check_dependencies(args.model, args.execution_provider), file=stdout)
     except Exception as error:
         package = 'onnxruntime' if args.execution_provider == 'cpu' else 'onnxruntime-gpu'
         extra = ' insightface' if args.model != 'auraface' else ''

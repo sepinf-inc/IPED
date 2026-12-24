@@ -30,6 +30,16 @@ class WorkerTests(unittest.TestCase):
         runtime = SimpleNamespace(get_available_providers=lambda: ['CUDAExecutionProvider', 'CPUExecutionProvider'])
         self.assertEqual(worker.requested_providers(runtime, 'cpu'), ['CPUExecutionProvider'])
 
+    def test_cuda_is_requested_only_if_there_is_a_gpu(self):
+        runtime = SimpleNamespace(get_available_providers=lambda: ['CUDAExecutionProvider', 'CPUExecutionProvider'])
+        with patch.object(worker, 'get_gpu_memory', return_value=2048):
+            for provider in ('auto', 'cuda'):
+                self.assertEqual(worker.requested_providers(runtime, provider)[0], 'CUDAExecutionProvider')
+        with patch.object(worker, 'get_gpu_memory', return_value=0):
+            self.assertEqual(worker.requested_providers(runtime, 'auto'), ['CPUExecutionProvider'])
+            with self.assertRaises(RuntimeError):
+                worker.requested_providers(runtime, 'cuda')
+
     def test_cuda_requires_available_and_loaded_provider(self):
         with self.assertRaises(RuntimeError):
             worker.requested_providers(SimpleNamespace(get_available_providers=lambda: ['CPUExecutionProvider']), 'cuda')
