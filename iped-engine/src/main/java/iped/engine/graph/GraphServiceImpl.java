@@ -345,7 +345,9 @@ public class GraphServiceImpl implements GraphService {
     @Override
     public void findConnections(String id, ConnectionQueryListener listener) {
         Map<String, Integer> accum = new HashMap<>();
-        query("MATCH (n)--(m) WHERE elementId(n) = $param RETURN DISTINCT m as neighbour, LABELS(m) AS labels",
+        // only the ids and the labels of the neighbours are read, not their properties and relationships
+        query("MATCH (n)--(m) WHERE elementId(n) = $param RETURN DISTINCT elementId(m) AS neighbour, "
+                + "LABELS(m) AS labels",
                 Map.of("param", id), row -> {
                     for (Object label : (Collection<?>) row.get("labels")) {
                         accum.merge(label.toString(), 1, Integer::sum);
@@ -360,8 +362,9 @@ public class GraphServiceImpl implements GraphService {
     @Override
     public void findRelationships(String id, ConnectionQueryListener listener) {
         Map<String, Integer> accum = new HashMap<>();
-        query("MATCH (n)-[r]-() WHERE elementId(n) = $param RETURN r as edge", Map.of("param", id), row -> {
-            accum.merge(((GraphRelationship) row.get("edge")).getType(), 1, Integer::sum);
+        // only the types are read, not the relationships and their nodes
+        query("MATCH (n)-[r]-() WHERE elementId(n) = $param RETURN type(r) AS type", Map.of("param", id), row -> {
+            accum.merge((String) row.get("type"), 1, Integer::sum);
             return true;
         });
         for (Entry<String, Integer> entry : accum.entrySet()) {
