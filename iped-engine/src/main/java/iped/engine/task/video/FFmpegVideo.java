@@ -62,6 +62,7 @@ import static iped.engine.task.video.FFmpegHeaders.AVCOL_RANGE_NB;
 import static iped.engine.task.video.FFmpegHeaders.AVCOL_RANGE_UNSPECIFIED;
 import static iped.engine.task.video.FFmpegHeaders.AVCOL_SPC_RESERVED;
 import static iped.engine.task.video.FFmpegHeaders.AVCOL_SPC_UNSPECIFIED;
+import static iped.engine.task.video.FFmpegHeaders.AVCOL_TRC_LINEAR;
 import static iped.engine.task.video.FFmpegHeaders.AVCOL_TRC_RESERVED;
 import static iped.engine.task.video.FFmpegHeaders.AVCOL_TRC_RESERVED0;
 import static iped.engine.task.video.FFmpegHeaders.AVCOL_TRC_UNSPECIFIED;
@@ -312,6 +313,13 @@ final class FFmpegVideo implements Closeable {
      * range is taken as wrong, when it is long.
      */
     private static final double MIN_BIT_RATE = 16000;
+
+    /**
+     * Option of the scale filter that converts the frames of linear light, as those
+     * of the ProRes RAW decoder since FFmpeg 9, to the transfer function of usual
+     * screens. Without it they look almost black.
+     */
+    private static final String FROM_LINEAR = ":out_transfer=bt709";
 
     private static final Map<String, String> OPTIONS = Map.of(
             // To find all the streams of MPEG transport streams, as FFprobe does
@@ -2870,7 +2878,7 @@ final class FFmpegVideo implements Closeable {
         check(avfilter_init_dict(sink, null));
 
         String filters = getCropFilter() + getRotationFilters() + "scale=" + outWidth + ":" + outHeight
-                + ",format=bgr24";
+                + (frame.color_trc() == AVCOL_TRC_LINEAR ? FROM_LINEAR : "") + ",format=bgr24";
         AVFilterInOut inputs = new AVFilterInOut();
         AVFilterInOut outputs = new AVFilterInOut();
         try {

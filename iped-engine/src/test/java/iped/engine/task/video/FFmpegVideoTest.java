@@ -266,6 +266,23 @@ public class FFmpegVideoTest {
      * color per second: the palette comes only with the first packet, so the
      * decoder gets it again after seeking, or its frames are black.
      */
+    /**
+     * The raw stream of {@link #getRawVideo()}, tagged as having linear light, as
+     * the ProRes RAW decoder tags its frames since FFmpeg 9: they are converted to
+     * the transfer function of screens, which makes the gray brighter.
+     */
+    @Test
+    public void testExtractLinear() throws IOException {
+        try (FFmpegVideo video = FFmpegVideo.open(getResource("colors_linear.264"), 15000)) {
+            assertNotNull(video);
+            List<BufferedImage> frames = new ArrayList<>();
+            FFmpegVideo.ExtractResult result = extract(video, 4, 32, 24, 45000, frames);
+            assertNull(result.error);
+            checkFrames(frames, 32, 24,
+                    new int[][] { { 0, 255, 0 }, { 255, 255, 255 }, { 0, 255, 255 }, { 192, 192, 192 } });
+        }
+    }
+
     @Test
     public void testExtractPalette() throws IOException {
         try (FFmpegVideo video = FFmpegVideo.open(getResource("colors_pal8.avi"), 15000)) {

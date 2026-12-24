@@ -195,6 +195,7 @@ final class FFmpegHeaders {
     static final int AVCOL_TRC_RESERVED0 = 0;
     static final int AVCOL_TRC_UNSPECIFIED = 2;
     static final int AVCOL_TRC_RESERVED = 3;
+    static final int AVCOL_TRC_LINEAR = 8;
     static final int AVCOL_SPC_UNSPECIFIED = 2;
     static final int AVCOL_SPC_RESERVED = 3;
     static final int AV_FRAME_FLAG_KEY = 2;
