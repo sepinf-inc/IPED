@@ -611,38 +611,116 @@ public class GraphServiceImplTest {
         }
     }
 
-    @Test
-    public void legacyAppendKeepsBothSourcesAcrossRebuildsAndRemoval() throws Exception {
-        File module = tempFolder.newFolder("mixed");
-        File legacy = new File(module, GraphTask.LEGACY_CSVS_PATH);
-        File current = new File(module, GraphTask.CSVS_PATH);
-        for (File dir : List.of(legacy, current)) {
-            GraphFileWriter writer = new GraphFileWriter(dir, null);
-            try (writer) {
-                writer.writeNode(PERSON, ACCOUNT, "bob");
-                String name = dir.equals(legacy) ? "alice" : "carol";
-                writer.writeNode(PERSON, ACCOUNT, name);
-                writeRelationship(writer, name, "bob", "message", 1, dir.equals(legacy) ? EVIDENCE_1 : EVIDENCE_2);
-            }
+    /**
+     * First evidence: the owner has a contact with two accounts, and sent a message
+     * to the second one.
+     *
+     * @param finished
+     *            if false, the processing was interrupted after a commit
+     */
+    private static void writeFirstEvidence(File csv, boolean finished) throws Exception {
+        GraphFileWriter writer = new GraphFileWriter(csv, null);
+        writer.writeNode(PERSON, ACCOUNT, "owner1", new HashMap<>(Map.of("userName", "Owner 1")));
+        String contact = writer.writeNode(PERSON, ACCOUNT, "111",
+                new HashMap<>(Map.of("userName", "Contact in evidence 1")));
+        writer.writeNodeReplace(PERSON, ACCOUNT, "222", contact);
+        writer.writeNode(PERSON, ACCOUNT, "222");
+        writeRelationship(writer, "owner1", "222", "message", 1, EVIDENCE_1);
+        if (finished) {
+            writer.close();
             writer.compressGeneratedCSVFiles();
+        } else {
+            writer.close(true);
         }
-        for (int run = 0; run < 3; run++) {
-            service.stop();
-            File target = new File(module, "db-" + run);
-            new GraphImportRunner(null, GraphTask.getCsvDirs(module)).run(target);
-            service.start(target, true);
-            FreeQuery result = new FreeQuery();
-            service.advancedSearch("MATCH (a)-[r]->(b) RETURN a.userAccount AS name ORDER BY name", result);
-            assertEquals(run == 2 ? List.of("carol") : List.of("alice", "carol"),
-                    result.rows.stream().map(row -> row.get("name")).toList());
-            if (run == 1) {
-                int removed = 0;
-                for (File dir : GraphTask.getCsvDirs(module)) {
-                    removed += GraphFileWriter.removeDeletedRelationships(EVIDENCE_1, dir);
-                }
-                assertEquals(1, removed);
-            }
+    }
+
+    /**
+     * Second evidence: another owner sent a message to the second account of the
+     * contact of the first evidence, and has its first account with another name.
+     */
+    private static void writeSecondEvidence(File csv) throws Exception {
+        GraphFileWriter writer = new GraphFileWriter(csv, null);
+        writer.writeNode(PERSON, ACCOUNT, "owner2", new HashMap<>(Map.of("userName", "Owner 2")));
+        writer.writeNode(PERSON, ACCOUNT, "222");
+        writeRelationship(writer, "owner2", "222", "message", 2, EVIDENCE_2);
+        writer.writeNode(PERSON, ACCOUNT, "111", new HashMap<>(Map.of("userName", "Contact in evidence 2")));
+        writeRelationship(writer, "owner2", "111", "contact", 3, EVIDENCE_2);
+        writer.close();
+        writer.compressGeneratedCSVFiles();
+    }
+
+    /**
+     * @return the nodes and the relationships of the graph imported from the CSVs
+     */
+    private List<String> importAndList(File csv) throws Exception {
+        File db = new File(tempFolder.newFolder(), "db");
+        new GraphImportRunner(null, csv).run(db);
+        GraphServiceImpl imported = new GraphServiceImpl();
+        imported.start(db, true);
+        try {
+            FreeQuery nodes = new FreeQuery();
+            imported.advancedSearch("MATCH (n) RETURN n.userAccount AS account, n.userName AS name", nodes);
+            FreeQuery relationships = new FreeQuery();
+            imported.advancedSearch("MATCH (a)-[r]->(b) RETURN a.userAccount AS from, type(r) AS type, "
+                    + "b.userAccount AS to, r.dataSource AS dataSource", relationships);
+            List<String> list = new ArrayList<>();
+            nodes.rows.forEach(row -> list.add(row.toString()));
+            relationships.rows.forEach(row -> list.add(row.toString()));
+            Collections.sort(list);
+            return list;
+        } finally {
+            imported.stop();
         }
+    }
+
+    /**
+     * Evidences added to a case of a previous version, which has its CSVs in
+     * another folder: the graph must be the same as the one of evidences added to
+     * a case of the current version, where the nodes of the evidences are merged.
+     */
+    @Test
+    public void testAppendToCaseOfPreviousVersion() throws Exception {
+        File current = tempFolder.newFolder("current");
+        assertFalse(GraphTask.copyLegacyCsvs(current));
+        writeFirstEvidence(new File(current, GraphTask.CSVS_PATH), true);
+        assertFalse(GraphTask.copyLegacyCsvs(current));
+        writeSecondEvidence(new File(current, GraphTask.CSVS_PATH));
+
+        File previous = tempFolder.newFolder("previous");
+        File previousCsv = new File(previous, GraphTask.LEGACY_CSVS_PATH);
+        writeFirstEvidence(previousCsv, true);
+        assertEquals(previousCsv, GraphTask.getCsvDir(previous));
+        Set<String> previousFiles = Set.of(previousCsv.list());
+        assertTrue(GraphTask.copyLegacyCsvs(previous));
+        assertFalse(GraphTask.copyLegacyCsvs(previous));
+        assertEquals(new File(previous, GraphTask.CSVS_PATH), GraphTask.getCsvDir(previous));
+        writeSecondEvidence(GraphTask.getCsvDir(previous));
+        // the CSVs of the previous version are not changed
+        assertEquals(previousFiles, Set.of(previousCsv.list()));
+
+        // a processing of the previous version that was interrupted and is continued
+        File interrupted = tempFolder.newFolder("interrupted");
+        writeFirstEvidence(new File(interrupted, GraphTask.LEGACY_CSVS_PATH), false);
+        assertTrue(GraphTask.copyLegacyCsvs(interrupted));
+        writeSecondEvidence(GraphTask.getCsvDir(interrupted));
+
+        List<String> expected = List.of( //
+                "{account=111;222, name=Contact in evidence 1;Contact in evidence 2}", //
+                "{account=owner1, name=Owner 1}", //
+                "{account=owner2, name=Owner 2}", //
+                "{from=owner1, type=message, to=111;222, dataSource=" + EVIDENCE_1 + "}", //
+                "{from=owner2, type=contact, to=111;222, dataSource=" + EVIDENCE_2 + "}", //
+                "{from=owner2, type=message, to=111;222, dataSource=" + EVIDENCE_2 + "}");
+        assertEquals(expected, importAndList(GraphTask.getCsvDir(current)));
+        assertEquals(expected, importAndList(GraphTask.getCsvDir(previous)));
+        assertEquals(expected, importAndList(GraphTask.getCsvDir(interrupted)));
+
+        // the first evidence alone, as it is still in the CSVs of the previous version
+        assertEquals(List.of( //
+                "{account=111;222, name=Contact in evidence 1}", //
+                "{account=owner1, name=Owner 1}", //
+                "{from=owner1, type=message, to=111;222, dataSource=" + EVIDENCE_1 + "}"),
+                importAndList(previousCsv));
     }
 
     @Test

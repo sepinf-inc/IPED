@@ -541,11 +541,14 @@ public class Manager {
 
         // Delete relations from graph source CSV
         LOGGER.log(CONSOLE, "Deleting connections from graph CSVs...");
-        int deletions = 0;
-        for (File csv : GraphTask.getCsvDirs(output)) {
-            deletions += GraphFileWriter.removeDeletedRelationships(evidenceUUID, csv);
-        }
+        File graphCsvDir = GraphTask.getCsvDir(output);
+        int deletions = GraphFileWriter.removeDeletedRelationships(evidenceUUID, graphCsvDir);
         LOGGER.log(CONSOLE, "Deleted {} CSV connections.", deletions);
+        // the CSVs of a previous version are kept when evidences are added to its case
+        File legacyGraphCsvDir = new File(output, GraphTask.LEGACY_CSVS_PATH);
+        if (!legacyGraphCsvDir.equals(graphCsvDir)) {
+            GraphFileWriter.removeDeletedRelationships(evidenceUUID, legacyGraphCsvDir);
+        }
 
         status.removeEvidence(evidenceName);
         status.save();
