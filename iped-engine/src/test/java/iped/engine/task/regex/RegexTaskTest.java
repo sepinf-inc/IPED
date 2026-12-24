@@ -1,6 +1,7 @@
 package iped.engine.task.regex;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 import java.io.File;
 import java.lang.reflect.Field;
@@ -150,6 +151,33 @@ public class RegexTaskTest {
         Map<String, List<Long>> expected = new TreeMap<>();
         expected.put(phone, Arrays.asList((long) start));
         assertEquals(expected, getHits(process(task, "|".repeat(start) + phone + "\nabc"), "PHONE"));
+    }
+
+    @Test
+    public void testLongerMatchAfterSharedSeparatorIsPreferred() throws Exception {
+        RegexTask task = createTaskFromShippedConfig("BR_CPF", "BR_CAR_PLATE", "IP_V4", "EMAIL", "URL");
+        // They begin like a car plate or a CPF, valid or not
+        for (String email : new String[] { "abc1234@example.com", "abc1234.silva@example.com",
+                "90000000760@example.com", "00000000000@example.com" }) {
+            for (String previous : new String[] { "90000000680", "10.0.0.1" }) {
+                Item item = process(task, " " + previous + "," + email + ",90000000841 ");
+                assertEquals("[" + email + "]", getHits(item, "EMAIL").keySet().toString());
+                assertTrue(getHits(item, "BR_CPF").containsKey("90000000841"));
+                assertTrue(getHits(item, "BR_CAR_PLATE").isEmpty());
+            }
+        }
+        Item item = process(task, " 90000000680 www1234.com ");
+        assertEquals("[www1234.com]", getHits(item, "URL").keySet().toString());
+        assertTrue(getHits(item, "BR_CAR_PLATE").isEmpty());
+    }
+
+    @Test
+    public void testMatchAfterSharedSeparatorIsUsedIfTheOtherIsNotValid() throws Exception {
+        RegexTask task = createTask("BR_CPF = \\b[0-9]{11}\\b\nTEST = [0-9]{8}");
+        // The second number is not a valid CPF, but the other regex matches its beginning
+        Item item = process(task, " 90000000680 90000000761 ");
+        assertEquals("[90000000680]", getHits(item, "BR_CPF").keySet().toString());
+        assertEquals("[90000000]", getHits(item, "TEST").keySet().toString());
     }
 
     @Test

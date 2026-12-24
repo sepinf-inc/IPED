@@ -425,8 +425,9 @@ public class RegexTask extends AbstractTask {
 
     /**
      * Returns how many characters at the end of a match may also be the beginning
-     * of the next one: the suffix, which is not part of the hit, or an optional last
-     * character that is not a letter or digit, e.g. the separator after a phone.
+     * of the next one: the suffix, which is not part of the hit, or an optional
+     * last character that is not a letter or digit, e.g. the separator after a
+     * phone.
      */
     private static int getSharedLength(Regex regex, String match) {
         if (regex.sufix > 0 || match.isEmpty()) {
@@ -434,6 +435,20 @@ public class RegexTask extends AbstractTask {
         }
         int last = match.length() - 1;
         return !Character.isLetterOrDigit(match.charAt(last)) && regex.pattern.run(match.substring(0, last)) ? 1 : 0;
+    }
+
+    private static String getHit(Regex regex, String match) {
+        String hit = match.substring(regex.prefix, match.length() - regex.sufix);
+        return regex.ignoreCases ? hit.toLowerCase() : hit;
+    }
+
+    private static boolean isValid(String match) {
+        for (Regex regex : regexList) {
+            if (regex.pattern.run(match) && regexValidator.validate(regex, getHit(regex, match))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @SuppressWarnings("unchecked")
@@ -461,15 +476,23 @@ public class RegexTask extends AbstractTask {
                     start++;
                     continue;
                 }
+                if (start < prevEnd) {
+                    // This match begins with a separator shared with the previous one. The match
+                    // after the separator is better if it is longer, e.g. an email and not only its
+                    // first characters, or if this one is not valid.
+                    int nextEnd = findMatchEnd(regexFull.pattern, cbuf, prevEnd, off);
+                    if (nextEnd > end || (nextEnd != -1 && !isValid(new String(cbuf, start, end - start)))) {
+                        start = prevEnd;
+                        end = nextEnd;
+                    }
+                }
                 String fullHit = new String(cbuf, start, end - start);
                 int shared = 0;
                 int i = 0;
                 for (Regex regex : regexList) {
                     if (regex.pattern.run(fullHit)) {
                         shared = Math.max(shared, getSharedLength(regex, fullHit));
-                        String hit = fullHit.substring(regex.prefix, fullHit.length() - regex.sufix);
-                        if (regex.ignoreCases)
-                            hit = hit.toLowerCase();
+                        String hit = getHit(regex, fullHit);
                         if (regexValidator.validate(regex, hit)) {
                             if (regexConfig.isFormatRegexMatches()) {
                                 hit = regexValidator.format(regex, hit);
@@ -485,8 +508,8 @@ public class RegexTask extends AbstractTask {
                     }
                     i++;
                 }
-                // The separator between two hits may be consumed by the first one, but be needed
-                // by the second one, so it can't be skipped (issue #3275).
+                // The separator between two hits may be consumed by the first one, but be
+                // needed by the second one, so it can't be skipped (issue #3275).
                 prevEnd = end;
                 start = Math.max(start + 1, end - shared);
             }
