@@ -1,0 +1,319 @@
+package iped.engine.task.video;
+
+import static iped.engine.task.video.FFmpegApi.av_dict_free;
+import static iped.engine.task.video.FFmpegApi.av_dict_set;
+import static iped.engine.task.video.FFmpegApi.av_find_input_format;
+import static iped.engine.task.video.FFmpegApi.av_log_set_level;
+import static iped.engine.task.video.FFmpegApi.avformat_alloc_context;
+import static iped.engine.task.video.FFmpegApi.avformat_open_input;
+import static iped.engine.task.video.FFmpegHeaders.AV_LOG_ERROR;
+import static iped.engine.task.video.FFmpegHeaders.AV_LOG_QUIET;
+import static iped.engine.task.video.FFmpegHeaders.LIBAVCODEC_VERSION_MAJOR;
+import static iped.engine.task.video.FFmpegHeaders.LIBAVFILTER_VERSION_MAJOR;
+import static iped.engine.task.video.FFmpegHeaders.LIBAVFORMAT_VERSION_MAJOR;
+import static iped.engine.task.video.FFmpegHeaders.LIBAVUTIL_VERSION_MAJOR;
+import static iped.engine.task.video.FFmpegHeaders.LIBSWRESAMPLE_VERSION_MAJOR;
+import static iped.engine.task.video.FFmpegHeaders.LIBSWSCALE_VERSION_MAJOR;
+import static java.lang.foreign.ValueLayout.ADDRESS;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+
+import java.io.File;
+import java.lang.foreign.Arena;
+import java.lang.foreign.FunctionDescriptor;
+import java.lang.foreign.Linker;
+import java.lang.foreign.MemorySegment;
+import java.lang.foreign.SymbolLookup;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.net.URISyntaxException;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
+import java.security.CodeSource;
+import java.util.Locale;
+import java.util.Map;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import iped.configuration.IConfigurationDirectory;
+import iped.engine.task.video.FFmpegApi.AVDictionary;
+import iped.engine.task.video.FFmpegApi.AVFormatContext;
+import iped.utils.ChildProcessArgs;
+
+/**
+ * Loads the FFmpeg libraries, which are called in-process through the Foreign
+ * Function and Memory API (see {@link FFmpegApi}), and has what their users
+ * here share.
+ * <p>
+ * They are loaded from the folder given by the {@link #PATH_PROPERTY} system
+ * property, else from the tools/ffmpeg folder of the application, else, if that
+ * has none for this platform, where the system finds them (Linux). A folder may
+ * have a subfolder per platform, as tools/ffmpeg has: windows-x86_64 and
+ * linux-x86_64.
+ */
+final class FFmpegLibs {
+
+    private static final Logger logger = LoggerFactory.getLogger(FFmpegLibs.class);
+
+    /**
+     * System property with the folder of the libraries.
+     */
+    static final String PATH_PROPERTY = "iped.ffmpeg.path";
+
+    private static final String TOOLS_FOLDER = "tools/ffmpeg";
+
+    private static final boolean IS_WINDOWS = System.getProperty("os.name", "").toLowerCase(Locale.ROOT)
+            .startsWith("windows");
+
+    /**
+     * The libraries and their major versions, in the order they are loaded: each
+     * after those it needs, which the system then finds among the libraries loaded,
+     * without searching their folder.
+     */
+    private static final String[] NAMES = { "avutil", "swresample", "swscale", "avcodec", "avformat", "avfilter" };
+    private static final int[] MAJORS = { LIBAVUTIL_VERSION_MAJOR, LIBSWRESAMPLE_VERSION_MAJOR,
+            LIBSWSCALE_VERSION_MAJOR, LIBAVCODEC_VERSION_MAJOR, LIBAVFORMAT_VERSION_MAJOR, LIBAVFILTER_VERSION_MAJOR };
+
+    /**
+     * The libraries call it in the thread that called them, to know if a blocking
+     * operation must be aborted.
+     */
+    private static MemorySegment interruptCallback;
+
+    private static volatile boolean verbose;
+
+    private static volatile boolean loaded;
+
+    private static final long NO_DEADLINE = Long.MIN_VALUE;
+
+    /**
+     * Deadline (see {@link #deadline}) of the operation each thread is doing, read
+     * by the interrupt callback.
+     */
+    private static final ThreadLocal<long[]> deadlines = ThreadLocal.withInitial(() -> new long[] { NO_DEADLINE });
+
+    private FFmpegLibs() {
+    }
+
+    private static class Holder {
+        static final boolean available = load();
+    }
+
+    /**
+     * Loads the libraries on the first call.
+     *
+     * @return false if they could not be loaded, e.g. on a platform without them.
+     */
+    static boolean isAvailable() {
+        return Holder.available;
+    }
+
+    private static boolean load() {
+        try {
+            File folder = getLibraryFolder();
+            SymbolLookup lookup = null;
+            for (int i = 0; i < NAMES.length; i++) {
+                String name = libraryName(i);
+                SymbolLookup library = folder != null
+                        ? SymbolLookup.libraryLookup(new File(folder, name).toPath(), Arena.global())
+                        : SymbolLookup.libraryLookup(name, Arena.global());
+                lookup = lookup == null ? library : lookup.or(library);
+            }
+            FFmpegApi.init(lookup);
+
+            interruptCallback = upcall("interrupt", FunctionDescriptor.of(JAVA_INT, ADDRESS));
+            loaded = true;
+            setLogLevel();
+            return true;
+
+        } catch (Throwable e) {
+            logger.warn("FFmpeg libraries could not be loaded, they will not be used for videos", e);
+            return false;
+        }
+    }
+
+    /**
+     * @return a function pointer to a static method of this class, which is never
+     *         released.
+     */
+    private static MemorySegment upcall(String method, FunctionDescriptor descriptor)
+            throws ReflectiveOperationException {
+        MethodHandle target = MethodHandles.lookup().findStatic(FFmpegLibs.class, method, descriptor.toMethodType());
+        return Linker.nativeLinker().upcallStub(target, descriptor, Arena.global());
+    }
+
+    /**
+     * @return the folder the libraries are loaded from, null if they are loaded
+     *         from where the system finds them.
+     */
+    static File getLibraryFolder() {
+        File folder = getFolder();
+        if (folder == null || !folder.isDirectory()) {
+            return null;
+        }
+        String arch = System.getProperty("os.arch", "").toLowerCase(Locale.ROOT);
+        arch = arch.equals("amd64") ? "x86_64" : arch.equals("aarch64") ? "arm64" : arch;
+        File platform = new File(folder, (IS_WINDOWS ? "windows-" : "linux-") + arch);
+        if (platform.isDirectory()) {
+            return platform;
+        }
+        // Else the libraries in the folder itself, if they are there
+        return new File(folder, libraryName(0)).isFile() ? folder : null;
+    }
+
+    /**
+     * @return the file name of a library of {@link #NAMES}.
+     */
+    private static String libraryName(int i) {
+        return IS_WINDOWS ? NAMES[i] + "-" + MAJORS[i] + ".dll" : "lib" + NAMES[i] + ".so." + MAJORS[i];
+    }
+
+    /**
+     * @return the folder given for the libraries, which may have a subfolder per
+     *         platform, to be given to other processes in {@link #PATH_PROPERTY}.
+     *         Null if none is given and the application has none.
+     */
+    static File getFolder() {
+        String path = System.getProperty(PATH_PROPERTY);
+        if (path != null) {
+            return new File(path);
+        }
+        String appRoot = System.getProperty(IConfigurationDirectory.IPED_APP_ROOT);
+        if (appRoot != null) {
+            return new File(appRoot, TOOLS_FOLDER);
+        }
+        // Run from the jars in the lib folder of the application
+        try {
+            CodeSource source = FFmpegLibs.class.getProtectionDomain().getCodeSource();
+            if (source != null) {
+                File jar = new File(source.getLocation().toURI());
+                File lib = jar.getParentFile();
+                if (jar.isFile() && lib != null && lib.getParentFile() != null) {
+                    File folder = new File(lib.getParentFile(), TOOLS_FOLDER);
+                    if (folder.isDirectory()) {
+                        return folder;
+                    }
+                }
+            }
+        } catch (URISyntaxException | SecurityException e) {
+            // Not found there
+        }
+        return null;
+    }
+
+    /**
+     * @param verbose
+     *            if true, the libraries print their error messages to the standard
+     *            error output and what is done is printed there. By default nothing
+     *            is printed.
+     */
+    static void setVerbose(boolean verbose) {
+        FFmpegLibs.verbose = verbose;
+        if (loaded) {
+            setLogLevel();
+        }
+    }
+
+    static boolean isVerbose() {
+        return verbose;
+    }
+
+    private static void setLogLevel() {
+        av_log_set_level(verbose ? AV_LOG_ERROR : AV_LOG_QUIET);
+    }
+
+    /**
+     * @return the URL the libraries take for a file, whatever characters its name
+     *         has.
+     */
+    static String url(File file) {
+        return "file:" + file.getAbsolutePath();
+    }
+
+    /**
+     * @param timeout
+     *            in milliseconds, from now.
+     * @return the deadline to give to {@link #openInput} and {@link #isExpired}.
+     */
+    static long deadline(int timeout) {
+        return System.nanoTime() + timeout * 1000000L;
+    }
+
+    /**
+     * Sets the deadline of the operation the thread is doing on the input it
+     * opened, from which the functions that read it fail.
+     */
+    static void setDeadline(long deadline) {
+        deadlines.get()[0] = deadline;
+    }
+
+    static boolean isExpired(long deadline) {
+        return System.nanoTime() - deadline > 0;
+    }
+
+    /**
+     * @return true if the deadline passed or the thread was interrupted, as when
+     *         the processing is aborted. The interruption is kept, so the caller
+     *         can see it.
+     */
+    static boolean mustStop(long deadline) {
+        return isExpired(deadline) || Thread.currentThread().isInterrupted();
+    }
+
+    /**
+     * Opens an input for reading. The thread must not have another input open.
+     *
+     * @param format
+     *            name of its format, or null to detect it.
+     * @param options
+     *            of the format.
+     * @param deadline
+     *            from which the functions that read the input fail, so they do not
+     *            block or go on forever. They also fail if the thread is
+     *            interrupted.
+     * @return the input, to be closed with avformat_close_input(), or null if it
+     *         could not be opened.
+     */
+    static AVFormatContext openInput(String url, String format, Map<String, String> options, long deadline) {
+        if (!isAvailable()) {
+            return null;
+        }
+        AVFormatContext input = avformat_alloc_context();
+        if (input == null) {
+            return null;
+        }
+        // The callback finds the deadline of the thread
+        deadlines.get()[0] = deadline;
+        input.interrupt_callback(interruptCallback, MemorySegment.NULL);
+
+        AVDictionary dictionary = new AVDictionary();
+        for (Map.Entry<String, String> option : options.entrySet()) {
+            av_dict_set(dictionary, option.getKey(), option.getValue(), 0);
+        }
+        // On Windows the libraries take file names in UTF-8, elsewhere they pass
+        // them to the system as they are
+        Charset charset = IS_WINDOWS ? StandardCharsets.UTF_8 : ChildProcessArgs.commandLineCharset();
+        try {
+            // When it fails, it frees the input
+            int ret = avformat_open_input(input, url, charset, format == null ? null : av_find_input_format(format),
+                    dictionary);
+            return ret < 0 ? null : input;
+
+        } finally {
+            av_dict_free(dictionary);
+        }
+    }
+
+    /**
+     * The interrupt callback. Must not throw: an exception can't go through the
+     * native code that calls it, and would end the JVM.
+     */
+    private static int interrupt(MemorySegment opaque) {
+        try {
+            long deadline = deadlines.get()[0];
+            return deadline != NO_DEADLINE && mustStop(deadline) ? 1 : 0;
+        } catch (Throwable e) {
+            return 1;
+        }
+    }
+}

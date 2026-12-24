@@ -13,6 +13,8 @@
     <properties>
         <release.dir>${project.parent.build.directory}/release/iped-${project.version}</release.dir>
         <javacpp.ffmpeg.version>8.1.2-1.5.14</javacpp.ffmpeg.version>
+        <!-- read by the unpacking of the FFmpeg libraries for the tests, set by -DskipTests -->
+        <skipTests>false</skipTests>
         <!-- the version used by jersey.version, see root pom -->
         <grizzly.version>2.4.4</grizzly.version>
     </properties>
@@ -428,4 +430,45 @@
             <classifier>linux-x86_64</classifier>
         </dependency>
      </dependencies>
+
+    <build>
+        <plugins>
+            <!-- The FFmpeg libraries, called by the video thumbs, for the tests: iped-app puts them in the
+                 release -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>unpack-ffmpeg-for-tests</id>
+                        <phase>generate-test-resources</phase>
+                        <goals>
+                            <goal>unpack</goal>
+                        </goals>
+                        <configuration>
+                            <skip>${skipTests}</skip>
+                            <artifactItems>
+                                <artifactItem>
+                                    <groupId>org.ffmpeg</groupId>
+                                    <artifactId>ffmpeg-zip</artifactId>
+                                    <version>${ffmpeg.zip.version}</version>
+                                    <type>zip</type>
+                                    <outputDirectory>${project.build.directory}</outputDirectory>
+                                </artifactItem>
+                            </artifactItems>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <systemPropertyVariables>
+                        <iped.ffmpeg.path>${project.build.directory}/ffmpeg</iped.ffmpeg.path>
+                    </systemPropertyVariables>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
 </project>
