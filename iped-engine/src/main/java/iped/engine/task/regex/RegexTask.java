@@ -437,12 +437,12 @@ public class RegexTask extends AbstractTask {
         return !Character.isLetterOrDigit(match.charAt(last)) && regex.pattern.run(match.substring(0, last)) ? 1 : 0;
     }
 
-    private static String getHit(Regex regex, String match) {
+    private String getHit(Regex regex, String match) {
         String hit = match.substring(regex.prefix, match.length() - regex.sufix);
-        return regex.ignoreCases ? hit.toLowerCase() : hit;
+        return regex.ignoreCases && regexConfig.isConvertMatchesToLowerCase() ? hit.toLowerCase() : hit;
     }
 
-    private static boolean isValid(String match) {
+    private boolean isValid(String match) {
         for (Regex regex : regexList) {
             if (regex.pattern.run(match) && regexValidator.validate(regex, getHit(regex, match))) {
                 return true;

@@ -11,6 +11,7 @@ import java.awt.datatransfer.StringSelection;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -39,12 +40,22 @@ import javax.swing.event.DocumentListener;
 import javax.swing.event.ListSelectionEvent;
 import javax.swing.event.ListSelectionListener;
 
+import org.apache.lucene.analysis.Analyzer;
+import org.apache.lucene.analysis.TokenStream;
+import org.apache.lucene.analysis.tokenattributes.CharTermAttribute;
+import org.apache.lucene.analysis.tokenattributes.PositionIncrementAttribute;
 import org.apache.lucene.index.LeafReader;
-import org.apache.lucene.queryparser.complexPhrase.ComplexPhraseQueryParser;
+import org.apache.lucene.index.Term;
+import org.apache.lucene.queries.spans.SpanMultiTermQueryWrapper;
+import org.apache.lucene.queries.spans.SpanNearQuery;
+import org.apache.lucene.queries.spans.SpanQuery;
+import org.apache.lucene.queries.spans.SpanTermQuery;
+import org.apache.lucene.queryparser.classic.QueryParserBase;
 import org.apache.lucene.search.BooleanClause.Occur;
 import org.apache.lucene.search.BooleanQuery;
 import org.apache.lucene.search.BooleanQuery.Builder;
 import org.apache.lucene.search.Query;
+import org.apache.lucene.search.WildcardQuery;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -57,7 +68,6 @@ import iped.app.metadata.ValueCountQueryFilter;
 import iped.app.ui.controls.HintTextField;
 import iped.app.ui.controls.HoverButton;
 import iped.engine.search.MultiSearchResult;
-import iped.engine.search.QueryBuilder;
 import iped.engine.search.SimilarFacesSearch;
 import iped.engine.task.NamedEntityTask;
 import iped.engine.task.index.IndexItem;
@@ -481,42 +491,64 @@ public class MetadataPanel extends JPanel implements ActionListener, ListSelecti
             return null;
         }
 
-        QueryBuilder stdParser = new QueryBuilder(App.get().appCase);
-        ComplexPhraseQueryParser complexPhraseParser = new ComplexPhraseQueryParser(IndexItem.CONTENT, App.get().appCase.getAnalyzer());
-        stdParser.setAllowLeadingWildcard(true);
-        complexPhraseParser.setAllowLeadingWildcard(true);
-
         Builder builder = new BooleanQuery.Builder();
         for (String term : terms) {
-            try {
-                String queryStr = "*" + removeIllegalChars(term).trim() + "*";
-                Query query;
-                if (queryStr.contains(" ")) {
-                    query = complexPhraseParser.parse("\"" + queryStr + "\"");
-                } else {
-                    query = stdParser.getQuery(queryStr);
-                }
+            Query query = createHighlightQuery(term, App.get().appCase.getAnalyzer());
+            if (query != null) {
                 builder.add(query, Occur.SHOULD);
-
-            } catch (Exception e) {
-                e.printStackTrace();
             }
         }
 
         return builder.build();
     }
 
-    private String removeIllegalChars(String s) {
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < s.length(); i++) {
-            int c = s.codePointAt(i);
-            if (!Character.isLetterOrDigit(c)) {
-                sb.append(' ');
-            } else {
-                sb.appendCodePoint(c);
+    /**
+     * Creates a query that matches a value in the texts, where it may start and end
+     * in the middle of a term. The value is split into terms by the analyzer, as
+     * the texts are.
+     *
+     * @return null if the value has no terms
+     */
+    static Query createHighlightQuery(String value, Analyzer analyzer) {
+        List<String> terms = new ArrayList<>();
+        int gaps = 0;
+        try (TokenStream stream = analyzer.tokenStream(IndexItem.CONTENT, value)) {
+            CharTermAttribute term = stream.addAttribute(CharTermAttribute.class);
+            PositionIncrementAttribute increment = stream.addAttribute(PositionIncrementAttribute.class);
+            stream.reset();
+            while (stream.incrementToken()) {
+                if (!terms.isEmpty()) {
+                    // terms removed by the analyzer, e.g. too long ones, leave a gap
+                    gaps += increment.getPositionIncrement() - 1;
+                }
+                terms.add(term.toString());
             }
+            stream.end();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
         }
-        return sb.toString();
+        if (terms.isEmpty()) {
+            return null;
+        }
+        int last = terms.size() - 1;
+        String start = "*" + QueryParserBase.escape(terms.get(0));
+        if (last == 0) {
+            // also in the names of the items
+            return new BooleanQuery.Builder()
+                    .add(new WildcardQuery(new Term(IndexItem.NAME, start + "*")), Occur.SHOULD)
+                    .add(new WildcardQuery(new Term(IndexItem.CONTENT, start + "*")), Occur.SHOULD).build();
+        }
+        SpanQuery[] words = new SpanQuery[terms.size()];
+        words[0] = createSpanWildcard(start);
+        for (int i = 1; i < last; i++) {
+            words[i] = new SpanTermQuery(new Term(IndexItem.CONTENT, terms.get(i)));
+        }
+        words[last] = createSpanWildcard(QueryParserBase.escape(terms.get(last)) + "*");
+        return new SpanNearQuery(words, gaps, true);
+    }
+
+    private static SpanQuery createSpanWildcard(String word) {
+        return new SpanMultiTermQueryWrapper<>(new WildcardQuery(new Term(IndexItem.CONTENT, word)));
     }
 
     @Override
