@@ -28,6 +28,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -51,7 +52,7 @@ public class Bookmarks implements IBookmarks {
 
     private static Logger LOGGER = LoggerFactory.getLogger(Bookmarks.class);
 
-    public static String EXT = "." + Version.APP_EXT.toLowerCase(); //$NON-NLS-1$
+    public static String EXT = "." + Version.APP_EXT.toLowerCase(Locale.ROOT); //$NON-NLS-1$
     public static String STATEFILENAME = "bookmarks" + EXT; //$NON-NLS-1$
 
     static int bookmarkBits = Byte.SIZE;
