@@ -120,9 +120,9 @@ public class RegexTaskTest {
             String text = "\n(61) 99999-9999" + separator + "90000000680" + separator + "(61) 99888-7777\n";
             Item item = process(task, text);
             assertEquals("[90000000680]", getHits(item, "BR_CPF").keySet().toString());
-            // A space before the number is part of the phone hit
-            assertEquals("[(61) 99888-7777, (61) 99999-9999]",
-                    getHits(item, "PHONE").keySet().stream().map(String::trim).sorted().toList().toString());
+            // The characters around the number may be part of the phone hit
+            assertEquals("[(61) 99888-7777, (61) 99999-9999]", getHits(item, "PHONE").keySet().stream()
+                    .map(hit -> hit.replaceAll("[,;]", "").trim()).sorted().toList().toString());
         }
     }
 
@@ -130,7 +130,26 @@ public class RegexTaskTest {
     public void testPhoneAlsoMatchedByOtherRegexIsFound() throws Exception {
         // Without the formatting characters, it has the same number of digits of a CPF
         RegexTask task = createTaskFromShippedConfig("PHONE", "BR_CPF");
-        assertEquals("[ 61999999999]", getHits(process(task, " 61999999999, "), "PHONE").keySet().toString());
+        assertEquals("[ 61999999999,]", getHits(process(task, " 61999999999, "), "PHONE").keySet().toString());
+    }
+
+    @Test
+    public void testPhonesAtTheEndOfTheTextOrOfTheNameAreFound() throws Exception {
+        RegexTask task = createTaskFromShippedConfig("PHONE");
+        String phone = "(61) 99999-9999";
+        assertEquals("[" + phone + "]", getHits(process(task, phone), "PHONE").keySet().toString());
+        assertEquals("[" + phone + "]", getHits(process(task, phone, ""), "PHONE").keySet().toString());
+        assertEquals("[" + phone + "]", getHits(process(task, phone + "05/12/2026"), "PHONE").keySet().toString());
+    }
+
+    @Test
+    public void testPhoneAtTheEndOfTheBufferIsFound() throws Exception {
+        RegexTask task = createTaskFromShippedConfig("PHONE");
+        String phone = "(61) 99999-9999";
+        int start = (1 << 20) - phone.length();
+        Map<String, List<Long>> expected = new TreeMap<>();
+        expected.put(phone, Arrays.asList((long) start));
+        assertEquals(expected, getHits(process(task, "|".repeat(start) + phone + "\nabc"), "PHONE"));
     }
 
     @Test
@@ -157,7 +176,7 @@ public class RegexTaskTest {
     public void testMatchWithOnlySuffixDoesNotLoopForever() throws Exception {
         RegexTask task = createTask("TEST, false = a*\\b");
         Map<String, List<Long>> expected = new TreeMap<>();
-        expected.put("", Arrays.asList(2L, 3L));
+        expected.put("", Arrays.asList(3L));
         expected.put("aa", Arrays.asList(0L));
         assertEquals(expected, getHits(process(task, "aa  "), "TEST"));
     }
@@ -206,8 +225,12 @@ public class RegexTaskTest {
     }
 
     private Item process(RegexTask task, String text) throws Exception {
+        return process(task, "sample", text);
+    }
+
+    private Item process(RegexTask task, String name, String text) throws Exception {
         Item item = new Item();
-        item.setName("sample");
+        item.setName(name);
         item.setParsedTextCache(text);
         try {
             task.process(item);

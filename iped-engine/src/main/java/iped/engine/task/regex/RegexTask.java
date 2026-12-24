@@ -423,6 +423,19 @@ public class RegexTask extends AbstractTask {
         return end;
     }
 
+    /**
+     * Returns how many characters at the end of a match may also be the beginning
+     * of the next one: the suffix, which is not part of the hit, or an optional last
+     * character that is not a letter or digit, e.g. the separator after a phone.
+     */
+    private static int getSharedLength(Regex regex, String match) {
+        if (regex.sufix > 0 || match.isEmpty()) {
+            return regex.sufix;
+        }
+        int last = match.length() - 1;
+        return !Character.isLetterOrDigit(match.charAt(last)) && regex.pattern.run(match.substring(0, last)) ? 1 : 0;
+    }
+
     @SuppressWarnings("unchecked")
     private void processRegex(IItem evidence, Reader reader) throws IOException {
 
@@ -440,18 +453,20 @@ public class RegexTask extends AbstractTask {
             }
 
             int start = 0;
+            int prevEnd = 0;
             while (start < off) {
                 int end = findMatchEnd(regexFull.pattern, cbuf, start, off);
-                if (end == -1) {
+                // Also skip matches inside the characters shared with the previous one
+                if (end == -1 || (start < prevEnd && end <= prevEnd)) {
                     start++;
                     continue;
                 }
                 String fullHit = new String(cbuf, start, end - start);
-                int maxSufix = 0;
+                int shared = 0;
                 int i = 0;
                 for (Regex regex : regexList) {
                     if (regex.pattern.run(fullHit)) {
-                        maxSufix = Math.max(maxSufix, regex.sufix);
+                        shared = Math.max(shared, getSharedLength(regex, fullHit));
                         String hit = fullHit.substring(regex.prefix, fullHit.length() - regex.sufix);
                         if (regex.ignoreCases)
                             hit = hit.toLowerCase();
@@ -470,9 +485,10 @@ public class RegexTask extends AbstractTask {
                     }
                     i++;
                 }
-                // The suffix is not part of the hit and may be the prefix of the next one, e.g.
-                // the separator between two hits, so it can't be skipped (issue #3275).
-                start = Math.max(start + 1, end - maxSufix);
+                // The separator between two hits may be consumed by the first one, but be needed
+                // by the second one, so it can't be skipped (issue #3275).
+                prevEnd = end;
+                start = Math.max(start + 1, end - shared);
             }
             for (int i = 0; i < regexList.size(); i++) {
                 if (hitList.get(i).size() > 0) {
