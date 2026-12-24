@@ -1073,10 +1073,8 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
             origComments = commentsTextArea.getText();
             origTerms = highlightedTermsTextArea.getText();
             origColor = color;
-            boolean create = mode == Mode.CREATE;
-            butSave.setText(Messages.getString(create ? "BookmarksManager.Create" : "BookmarksManager.Save"));
-            butSave.setToolTipText(
-                    Messages.getString(create ? "BookmarksManager.Create.Tip" : "BookmarksManager.Save.Tip"));
+            butSave.setText(Messages
+                    .getString(mode == Mode.CREATE ? "BookmarksManager.Create" : "BookmarksManager.Save"));
             updateColorButton();
         } finally {
             loadingFields = false;
@@ -1270,12 +1268,26 @@ public class BookmarksManager implements ActionListener, ListSelectionListener, 
                 Messages.getString(nameExists ? "BookmarksManager.AlreadyExists" : "BookmarksManager.NewBookmark.Tip"));
         butNew.setEnabled(mode != Mode.CREATE || isDirty());
         butSave.setEnabled(editable && !name.isEmpty() && !nameExists && (mode == Mode.CREATE || isDirty()));
+        butSave.setToolTipText(Messages.getString(getSaveTooltipKey(numItems)));
         nameField.setEnabled(editable);
         butColor.setEnabled(editable);
         commentsTextArea.setEnabled(editable);
         highlightedTermsTextArea.setEnabled(editable);
         butAddSearch.setEnabled(editable
                 && appendTerm(highlightedTermsTextArea.getText(), App.get().appletListener.getSearchText()) != null);
+    }
+
+    /**
+     * A new bookmark also receives the items of the selected dataset, if any.
+     */
+    private String getSaveTooltipKey(int numItems) {
+        if (mode != Mode.CREATE) {
+            return "BookmarksManager.Save.Tip";
+        }
+        if (numItems == 0) {
+            return "BookmarksManager.Create.Tip";
+        }
+        return checked.isSelected() ? "BookmarksManager.Create.Tip.Checked" : "BookmarksManager.Create.Tip.Highlighted";
     }
 
     /**
