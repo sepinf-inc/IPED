@@ -604,6 +604,15 @@ public class ViewerController {
                     viewer.setEnableHighlightFacesButton(enableHighlightFacesButton);
                     viewer.setEnableAgeEstimationCombo(enableAgeEstimationCombo);
                 });
+        viewersRepository
+                .getViewerList()
+                .stream()
+                .filter(VideoViewer.class::isInstance)
+                .map(VideoViewer.class::cast)
+                .forEach(viewer -> {
+                    viewer.setEnableHighlightFacesButton(enableHighlightFacesButton);
+                    viewer.setEnableAgeEstimationCombo(enableAgeEstimationCombo);
+                });
 
         // Remove Summary viewer and dock if no summary was found.
         boolean hasSummaryInIndex = App.get().appCase.getLeafReader().getFieldInfos()

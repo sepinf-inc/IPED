@@ -12,6 +12,7 @@ import java.util.function.Function;
 import javax.swing.SwingUtilities;
 
 import iped.data.IItem;
+import iped.data.IItemReader;
 import iped.io.IStreamSource;
 import iped.parsers.util.MetadataUtil;
 import iped.properties.ExtraProperties;
@@ -41,6 +42,9 @@ public class VideoViewer extends AbstractViewer {
      */
     private final class FramesViewer extends ImageViewer {
 
+        // The video: the faces found in its frames are kept in it
+        private volatile IItemReader item;
+
         FramesViewer() {
             imagePanel.addImageMouseListener(new MouseAdapter() {
                 @Override
@@ -54,6 +58,16 @@ public class VideoViewer extends AbstractViewer {
                     }
                 }
             });
+        }
+
+        @Override
+        protected void cleanState(boolean cleanRotation) {
+            super.cleanState(cleanRotation);
+            // Called first when an image is loaded: the frames are not an item
+            IItemReader video = item;
+            if (video != null) {
+                loadFacesAttributes(video);
+            }
         }
 
         @Override
@@ -128,6 +142,7 @@ public class VideoViewer extends AbstractViewer {
         Object token = new Object();
         current = token;
         IStreamSource frames = getFrames(content);
+        framesViewer.item = frames != null && content instanceof IItemReader ? (IItemReader) content : null;
         SwingUtilities.invokeLater(() -> {
             if (current == token) {
                 setSource(playerPanel, content, externalOpener);
@@ -187,6 +202,17 @@ public class VideoViewer extends AbstractViewer {
 
     public void setBlurFilter(boolean enableBlur) {
         framesViewer.setBlurFilter(enableBlur);
+    }
+
+    /**
+     * As in the viewer of images, for the faces found in the frames.
+     */
+    public void setEnableHighlightFacesButton(boolean enable) {
+        framesViewer.setEnableHighlightFacesButton(enable);
+    }
+
+    public void setEnableAgeEstimationCombo(boolean enable) {
+        framesViewer.setEnableAgeEstimationCombo(enable);
     }
 
     public void setGrayFilter(boolean enableGray) {
