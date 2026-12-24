@@ -13,6 +13,7 @@ import java.awt.Dimension;
 import java.awt.image.BufferedImage;
 import java.awt.image.DataBufferByte;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.EOFException;
 import java.io.File;
 import java.io.IOException;
@@ -294,6 +295,25 @@ public class FFmpegVideoTest {
      * the ProRes RAW decoder tags its frames since FFmpeg 9: they are converted to
      * the transfer function of screens, which makes the gray brighter.
      */
+    /**
+     * FFmpeg knows MNG pictures just by the name of the file.
+     */
+    @Test
+    public void testExtractMng() throws IOException {
+        ByteArrayOutputStream png = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(64, 48, BufferedImage.TYPE_3BYTE_BGR), "png", png);
+        byte[] mng = png.toByteArray();
+        mng[0] = (byte) 0x8a;
+        mng[1] = 'M';
+        try (FFmpegVideo video = FFmpegVideo.open(reader(mng, new int[1]), "picture.mng", 15000)) {
+            assertNotNull(video);
+            List<BufferedImage> frames = new ArrayList<>();
+            extract(video, 4, 32, 24, 45000, frames);
+            assertEquals(1, frames.size());
+        }
+        assertNull(FFmpegVideo.open(reader(mng, new int[1]), "picture", 15000));
+    }
+
     @Test
     public void testExtractLinear() throws IOException {
         try (FFmpegVideo video = FFmpegVideo.open(getResource("colors_linear.264"), 15000)) {

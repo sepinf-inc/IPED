@@ -470,7 +470,8 @@ final class FFmpegLibs {
     static AVFormatContext openInput(Reader reader, String name, String format, Map<String, String> options,
             long deadline) {
         AVFormatContext input = openReader(reader, name, format, options, deadline);
-        if (format == null && !name.isEmpty() && (input == null || isChosenByName(input)) && !mustStop(deadline)) {
+        boolean chosenByName = format == null && input != null && isChosenByName(input);
+        if (format == null && !name.isEmpty() && (input == null || chosenByName) && !mustStop(deadline)) {
             // Detected just by its content
             if (input != null) {
                 closeInput(input);
@@ -483,6 +484,10 @@ final class FFmpegLibs {
             if (repaired != null) {
                 input = openReader(repaired, "", null, options, deadline);
             }
+        }
+        if (input == null && chosenByName && !mustStop(deadline)) {
+            // Nothing else knows its content: pictures as MNG are known just by the name
+            input = openReader(reader, name, null, options, deadline);
         }
         return input;
     }
