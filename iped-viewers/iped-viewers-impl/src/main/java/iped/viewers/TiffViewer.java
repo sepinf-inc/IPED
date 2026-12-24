@@ -229,7 +229,7 @@ public class TiffViewer extends ImageViewer {
                     image = applyHighlightFaces(image);
                 }
 
-                imagePanel.setImage(image);
+                show(image, originalImage);
 
                 refreshGUI();
             }
