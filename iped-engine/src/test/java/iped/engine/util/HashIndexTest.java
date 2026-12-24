@@ -2,7 +2,6 @@ package iped.engine.util;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import java.util.HashSet;
@@ -72,16 +71,6 @@ public class HashIndexTest {
         byte[] missing = new byte[16];
         missing[0] = 1;
         assertFalse(index.contains(missing));
-    }
-
-    @Test
-    public void sameHashGetsSameLock() {
-        HashIndex index = new HashIndex();
-        assertSame(index.lockFor(new HashValue(MD5)), index.lockFor(new HashValue(MD5)));
-        index.add(new HashValue(MD5));
-        assertSame(index.lockFor(new HashValue(MD5)), index.lockFor(new HashValue(MD5)));
-        index.clear();
-        assertSame(index.lockFor(new HashValue(MD5)), index.lockFor(new HashValue(MD5)));
     }
 
     @Test

@@ -92,7 +92,6 @@ import iped.engine.preview.PreviewConstants;
 import iped.engine.preview.PreviewRepository;
 import iped.engine.preview.PreviewRepositoryManager;
 import iped.engine.task.index.IndexItem;
-import iped.engine.util.HashIndex;
 import iped.engine.util.UIPropertyListenerProvider;
 import iped.engine.util.Util;
 import iped.exception.IPEDException;
@@ -159,7 +158,6 @@ public class ExportFileTask extends AbstractTask {
     private static ExportFileTask lastInstance = null;
     private static LockManager<String> lockManager;
 
-    private HashIndex hashIndex;
     private List<String> noContentLabels;
     private ExportByCategoriesConfig exportByCategories;
     private ExportByKeywordsConfig exportByKeywords;
@@ -540,9 +538,9 @@ public class ExportFileTask extends AbstractTask {
             if (!hashFile.getParentFile().exists()) {
                 hashFile.getParentFile().mkdirs();
             }
-            Object hashLock = hashIndex.lockFor(new HashValue(hash));
-
-            synchronized (hashLock) {
+            ReentrantLock hashLock = lockManager.getLock(hash);
+            hashLock.lock();
+            try {
                 if (!hashFile.exists()) {
                     try {
                         Files.move(file.toPath(), hashFile.toPath());
@@ -571,6 +569,8 @@ public class ExportFileTask extends AbstractTask {
                         LOGGER.warn("{} Error Deleting {}", Thread.currentThread().getName(), file.getAbsolutePath()); //$NON-NLS-1$
                     }
                 }
+            } finally {
+                hashLock.unlock();
             }
 
         }
@@ -614,7 +614,7 @@ public class ExportFileTask extends AbstractTask {
 
         String hash = null;
         File outputFile = null;
-        Object hashLock = new Object();
+        ReentrantLock hashLock = new ReentrantLock();
 
         String ext = ""; //$NON-NLS-1$
         if (evidence.getType() != null) {
@@ -641,7 +641,7 @@ public class ExportFileTask extends AbstractTask {
             outputFile = new File(getSubDir(extractDir), Util.getValidFilename(counter.getAndIncrement() + ext));
         } else if ((hash = evidence.getHash()) != null && !hash.isEmpty()) {
             outputFile = getHashFile(hash, ext);
-            hashLock = hashIndex.lockFor(new HashValue(hash));
+            hashLock = lockManager.getLock(hash);
 
         } else {
             outputFile = new File(extractDir, Util.getValidFilename("0" + counter.getAndIncrement() + ext)); //$NON-NLS-1$
@@ -649,7 +649,8 @@ public class ExportFileTask extends AbstractTask {
 
         boolean fileExists = false;
 
-        synchronized (hashLock) {
+        hashLock.lock();
+        try {
             if (hash == null || !(fileExists = outputFile.exists())) {
                 BufferedOutputStream bos = null;
                 try (TemporaryResources tmp = new TemporaryResources()) {
@@ -722,6 +723,8 @@ public class ExportFileTask extends AbstractTask {
                     }
                 }
             }
+        } finally {
+            hashLock.unlock();
         }
 
         if (fileExists) {
@@ -841,7 +844,6 @@ public class ExportFileTask extends AbstractTask {
                 new ExportByKeywordsConfig());
     }
 
-    @SuppressWarnings("unchecked")
     @Override
     public void init(ConfigurationManager configurationManager) throws Exception {
 
@@ -869,14 +871,11 @@ public class ExportFileTask extends AbstractTask {
         itensExtracted.set(0);
         subDirCounter = 0;
 
-        hashIndex = (HashIndex) caseData.getCaseObject(DuplicateTask.HASH_MAP);
-
         initLockManager();
     }
 
     @Override
     public void finish() throws Exception {
-        hashIndex.clear();
         if (storageCon.get(output) != null) {
             for (Entry<Integer, Connection> entry : storageCon.get(output).entrySet()) {
                 Connection con = entry.getValue();

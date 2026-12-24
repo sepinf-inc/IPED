@@ -10,28 +10,16 @@ import iped.data.IHashValue;
  * Each hash is represented by its first 16 bytes (shorter hashes are padded
  * with zeros). That is the full value of an MD5, and for longer hashes (SHA-1,
  * SHA-256) a 128 bit prefix, where an accidental match is not realistic.
- *
- * It also hands out a fixed set of lock objects, chosen from the hash value, so
- * the same hash always gets the same lock without keeping one object per hash.
  */
 public class HashIndex {
 
     private static final int INITIAL_SLOTS = 1 << 10;
-    private static final int NUM_LOCKS = 1 << 12;
-
-    private final Object[] locks = new Object[NUM_LOCKS];
 
     // two longs (high, low) per slot, an all zero slot is empty
     private long[] table = new long[2 * INITIAL_SLOTS];
     private int mask = INITIAL_SLOTS - 1;
     private int size = 0;
     private boolean hasZeroKey = false;
-
-    public HashIndex() {
-        for (int i = 0; i < NUM_LOCKS; i++) {
-            locks[i] = new Object();
-        }
-    }
 
     private static long word(byte[] bytes, int start) {
         long v = 0;
@@ -138,18 +126,6 @@ public class HashIndex {
         mask = INITIAL_SLOTS - 1;
         size = 0;
         hasZeroKey = false;
-    }
-
-    /**
-     * Returns the lock object for a hash. The same hash always gets the same lock,
-     * different hashes may share it.
-     */
-    public Object lockFor(byte[] bytes) {
-        return locks[slotOf(word(bytes, 0), word(bytes, 8)) & (NUM_LOCKS - 1)];
-    }
-
-    public Object lockFor(IHashValue hash) {
-        return lockFor(hash.getBytes());
     }
 
     @Override
