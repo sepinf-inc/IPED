@@ -32,7 +32,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import dk.brics.automaton.Automaton;
-import dk.brics.automaton.AutomatonMatcher;
 import dk.brics.automaton.BasicOperations;
 import dk.brics.automaton.DatatypesAutomatonProvider;
 import dk.brics.automaton.RegExp;
@@ -405,6 +404,25 @@ public class RegexTask extends AbstractTask {
         return new StringReader(sb.toString());
     }
 
+    /**
+     * Returns the end (exclusive) of the longest match beginning exactly at the
+     * given start, or -1 if there is none.
+     */
+    private static int findMatchEnd(RunAutomaton pattern, char[] text, int start, int length) {
+        int state = pattern.getInitialState();
+        int end = pattern.isAccept(state) ? start : -1;
+        for (int i = start; i < length; i++) {
+            state = pattern.step(state, text[i]);
+            if (state == -1) {
+                break;
+            }
+            if (pattern.isAccept(state)) {
+                end = i + 1;
+            }
+        }
+        return end;
+    }
+
     @SuppressWarnings("unchecked")
     private void processRegex(IItem evidence, Reader reader) throws IOException {
 
@@ -416,21 +434,24 @@ public class RegexTask extends AbstractTask {
             while (k != -1 && (off += k) < cbuf.length)
                 k = reader.read(cbuf, off, cbuf.length - off);
 
-            String text = new String(cbuf, 0, off);
-
             List<Map<String, RegexHits>> hitList = new ArrayList<Map<String, RegexHits>>();
             for (int i = 0; i < regexList.size(); i++) {
                 hitList.add(new HashMap<>());
             }
 
-            AutomatonMatcher fullMatcher = regexFull.pattern.newMatcher(text);
-            while (fullMatcher.find()) {
-                int start = fullMatcher.start();
-                int end = fullMatcher.end();
-                String fullHit = text.substring(start, end);
+            int start = 0;
+            while (start < off) {
+                int end = findMatchEnd(regexFull.pattern, cbuf, start, off);
+                if (end == -1) {
+                    start++;
+                    continue;
+                }
+                String fullHit = new String(cbuf, start, end - start);
+                int maxSufix = 0;
                 int i = 0;
                 for (Regex regex : regexList) {
                     if (regex.pattern.run(fullHit)) {
+                        maxSufix = Math.max(maxSufix, regex.sufix);
                         String hit = fullHit.substring(regex.prefix, fullHit.length() - regex.sufix);
                         if (regex.ignoreCases)
                             hit = hit.toLowerCase();
@@ -449,6 +470,9 @@ public class RegexTask extends AbstractTask {
                     }
                     i++;
                 }
+                // The suffix is not part of the hit and may be the prefix of the next one, e.g.
+                // the separator between two hits, so it can't be skipped (issue #3275).
+                start = Math.max(start + 1, end - maxSufix);
             }
             for (int i = 0; i < regexList.size(); i++) {
                 if (hitList.get(i).size() > 0) {
