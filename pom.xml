@@ -53,7 +53,7 @@
         <pdfbox.patched.version>3.0.8-p3</pdfbox.patched.version>
         <lucene.version>10.6.0</lucene.version>
         <arcadedb.version>26.12.1</arcadedb.version>
-        <sleuthkit.version>4.15.0-p5-SNAPSHOT</sleuthkit.version>
+        <sleuthkit.version>4.15.0-p5</sleuthkit.version>
         <libreoffice.version>7.2.2</libreoffice.version>
         <slf4j.version>2.0.17</slf4j.version>
         <log4j.version>2.26.1</log4j.version>
