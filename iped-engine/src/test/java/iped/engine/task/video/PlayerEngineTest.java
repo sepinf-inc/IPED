@@ -455,6 +455,21 @@ public class PlayerEngineTest {
     }
 
     /**
+     * The raw stream of testRawStream, tagged as having linear light, as the ProRes
+     * RAW decoder tags its frames since FFmpeg 9: they are converted to the
+     * transfer function of screens, which makes its last color, gray, brighter.
+     */
+    @Test
+    public void testLinearLight() throws Exception {
+        open("colors_linear.264", 0, false);
+        player.awaitFrame(1);
+        int[] color = player.seek(1, 7.5, true).color();
+        for (int i = 0; i < 3; i++) {
+            assertEquals("gray", 192, color[i], 24);
+        }
+    }
+
+    /**
      * A format that can't seek and does not tell its duration, as those of many
      * games: it is read again from its start. Red for 1 s, then lime for 1 s, at 30
      * frames per second.

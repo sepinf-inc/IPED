@@ -2,6 +2,7 @@ package iped.engine.task.video;
 
 import static iped.engine.task.video.FFmpegApi.av_display_rotation_get;
 import static iped.engine.task.video.FFmpegHeaders.AVCOL_TRC_ARIB_STD_B67;
+import static iped.engine.task.video.FFmpegHeaders.AVCOL_TRC_LINEAR;
 import static iped.engine.task.video.FFmpegHeaders.AVCOL_TRC_SMPTE2084;
 import static iped.engine.task.video.FFmpegHeaders.AV_PIX_FMT_BGR0;
 
@@ -32,7 +33,8 @@ final class PlayerVideoFilter implements Closeable {
     /**
      * Options of the scale filter that convert the colors of HDR videos, as those
      * of many phones, to those of usual screens. Without them they look dark and
-     * faded.
+     * faded. Also for the frames of linear light, as those of the ProRes RAW
+     * decoder since FFmpeg 9, which would look almost black.
      */
     private static final String FROM_HDR = ":out_primaries=bt709:out_transfer=bt709:out_range=pc";
 
@@ -154,7 +156,8 @@ final class PlayerVideoFilter implements Closeable {
 
         StringBuilder filters = new StringBuilder(cropFilter);
         filters.append("scale=").append(scaledWidth).append(':').append(scaledHeight);
-        if (colorTransfer == AVCOL_TRC_SMPTE2084 || colorTransfer == AVCOL_TRC_ARIB_STD_B67) {
+        if (colorTransfer == AVCOL_TRC_SMPTE2084 || colorTransfer == AVCOL_TRC_ARIB_STD_B67
+                || colorTransfer == AVCOL_TRC_LINEAR) {
             filters.append(FROM_HDR);
         }
         if (view.gray()) {
