@@ -76,7 +76,7 @@ public class VideoThumbsMaker {
     /**
      * @return a reader of the stream for the helper process.
      */
-    private static FFmpegLibs.Reader getReader(SeekableInputStream in, long size) {
+    static FFmpegLibs.Reader getReader(SeekableInputStream in, long size) {
         return new FFmpegLibs.Reader() {
 
             @Override

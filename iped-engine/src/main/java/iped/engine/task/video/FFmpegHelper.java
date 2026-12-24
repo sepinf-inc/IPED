@@ -26,8 +26,9 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Client of an {@link FFmpegServer} helper process, and the pool of them. Each
- * helper does one video at a time, so the processing workers take one each:
- * there are never more helpers than workers making thumbs at the same time.
+ * helper does one video, or audio, at a time, so the processing workers take one
+ * each: there are never more helpers than workers making thumbs or converting
+ * audio at the same time.
  * <p>
  * A helper that crashes, or does not answer in the time its own deadlines
  * allow, is killed and replaced by a new one for the next video.
@@ -73,6 +74,9 @@ final class FFmpegHelper {
     private static boolean disabled;
     // Helpers being started, which count in the maximum
     private static int starting;
+    // Threads waiting for a helper, and most of them for each one
+    private static int waiting;
+    private static final int MAX_WAITING = 4;
 
     /**
      * Most helpers at the same time; the other workers wait for one. More would not
@@ -189,6 +193,18 @@ final class FFmpegHelper {
      * @return an idle helper, or a new one.
      */
     static FFmpegHelper acquire() throws IOException {
+        return acquire(0);
+    }
+
+    /**
+     * @param patience
+     *            how long to wait for a helper in use before starting another one, in
+     *            milliseconds: for short tasks, as starting it takes seconds. Another
+     *            one is started anyway if too many are waiting.
+     * @return an idle helper, or a new one.
+     */
+    static FFmpegHelper acquire(int patience) throws IOException {
+        long start = System.nanoTime();
         synchronized (lock) {
             if (disabled) {
                 throw new IOException("FFmpeg helper processes could not be started, see the errors above");
@@ -206,16 +222,23 @@ final class FFmpegHelper {
                     }
                     helper.destroy();
                 }
+                long wait = 0;
                 if (all.size() + starting < maxHelpers) {
-                    starting++;
-                    break;
+                    wait = patience - (System.nanoTime() - start) / 1000000;
+                    if (wait <= 0 || waiting >= MAX_WAITING * (all.size() + starting)) {
+                        starting++;
+                        break;
+                    }
                 }
-                // As many as allowed: waits for one to be released
+                // As many as allowed (0 waits until one is released), or one may be soon
+                waiting++;
                 try {
-                    lock.wait();
+                    lock.wait(wait);
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                     throw new IOException("Interrupted waiting for an FFmpeg helper", e);
+                } finally {
+                    waiting--;
                 }
                 if (disabled) {
                     throw new IOException("FFmpeg helper processes could not be started, see the errors above");
@@ -236,8 +259,8 @@ final class FFmpegHelper {
                 if (startFailures >= MAX_START_FAILURES && now - firstStartFailure > MAX_START_FAILURES_NANOS
                         && !disabled) {
                     disabled = true;
-                    logger.error("FFmpeg helper process failed to start {} times in a row, video thumbs disabled.",
-                            startFailures);
+                    logger.error("FFmpeg helper process failed to start {} times in a row: no more video thumbs are "
+                            + "made nor audio converted.", startFailures);
                 }
             }
             throw e;
@@ -317,7 +340,7 @@ final class FFmpegHelper {
         boolean ok = false;
         try {
             helper.logStdErr();
-            helper.withDeadline(startTimeout, () -> {
+            String failure = helper.withDeadline(startTimeout, () -> {
                 if (helper.in.readInt() != FFmpegServer.MAGIC) {
                     throw new IOException("Not an FFmpeg helper");
                 }
@@ -328,11 +351,14 @@ final class FFmpegHelper {
                 byte status = helper.in.readByte();
                 String text = FFmpegServer.readString(helper.in);
                 if (status != FFmpegServer.READY) {
-                    throw new IOException(text);
+                    return text;
                 }
                 version = text;
                 return null;
             });
+            if (failure != null) {
+                throw new IOException(failure);
+            }
             started.incrementAndGet();
             ok = true;
             return helper;
@@ -421,7 +447,7 @@ final class FFmpegHelper {
     }
 
     /**
-     * Counts the helpers killed or crashed while working on a video.
+     * Counts the helpers killed or crashed while working on a video or audio.
      */
     private static IOException count(IOException e) {
         if (e instanceof HelperTimeoutException) {
@@ -550,7 +576,7 @@ final class FFmpegHelper {
                     n = reader.read(position, readBuffer, length);
                 } catch (IOException e) {
                     // As the end of the video: what was read is still used
-                    logger.debug("Error reading a video for FFmpeg helper {}: {}", id, e.toString());
+                    logger.debug("Error reading the input of FFmpeg helper {}: {}", id, e.toString());
                 }
             }
             out.writeInt(n);
@@ -638,6 +664,53 @@ final class FFmpegHelper {
                 consumer.frame(image);
             }
         });
+    }
+
+    /**
+     * Converts audio to a WAV file of one channel, with samples of 16 bits.
+     *
+     * @param file
+     *            with the audio, or null if it is read through this client, without a
+     *            temporary file.
+     * @param reader
+     *            of the audio, if it is not a file.
+     * @param name
+     *            of the audio, if it is not a file, which helps detecting its format.
+     * @param wav
+     *            written by the helper.
+     * @param timeout
+     *            in milliseconds.
+     */
+    FFmpegAudio.Result convertAudio(File file, FFmpegLibs.Reader reader, String name, File wav, int sampleRate,
+            int timeout) throws IOException {
+        requests++;
+        this.reader = reader;
+        try {
+            return withDeadline((long) timeout + GRACE, () -> {
+                out.writeByte(FFmpegServer.CMD_CONVERT_AUDIO);
+                out.writeBoolean(file == null);
+                if (file != null) {
+                    FFmpegServer.writeString(out, file.getAbsolutePath());
+                } else {
+                    FFmpegServer.writeString(out, name);
+                    out.writeLong(reader.size());
+                }
+                FFmpegServer.writeString(out, wav.getAbsolutePath());
+                out.writeInt(sampleRate);
+                out.writeInt(timeout);
+                out.writeBoolean(verbose);
+                out.flush();
+                byte answer = readAnswer();
+                if (answer != FFmpegServer.CONVERTED) {
+                    throw new UnexpectedAnswerException("Unexpected answer " + answer);
+                }
+                return FFmpegAudio.Result.read(in);
+            });
+        } catch (IOException e) {
+            throw count(e);
+        } finally {
+            this.reader = null;
+        }
     }
 
     /**

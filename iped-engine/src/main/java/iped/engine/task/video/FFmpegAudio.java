@@ -1,0 +1,518 @@
+package iped.engine.task.video;
+
+import static iped.engine.task.video.FFmpegApi.av_channel_layout_describe;
+import static iped.engine.task.video.FFmpegApi.av_dict_free;
+import static iped.engine.task.video.FFmpegApi.av_dict_set;
+import static iped.engine.task.video.FFmpegApi.av_find_best_stream;
+import static iped.engine.task.video.FFmpegApi.av_frame_alloc;
+import static iped.engine.task.video.FFmpegApi.av_frame_free;
+import static iped.engine.task.video.FFmpegApi.av_frame_unref;
+import static iped.engine.task.video.FFmpegApi.av_get_sample_fmt_name;
+import static iped.engine.task.video.FFmpegApi.av_packet_alloc;
+import static iped.engine.task.video.FFmpegApi.av_packet_free;
+import static iped.engine.task.video.FFmpegApi.av_packet_unref;
+import static iped.engine.task.video.FFmpegApi.av_read_frame;
+import static iped.engine.task.video.FFmpegApi.avcodec_alloc_context3;
+import static iped.engine.task.video.FFmpegApi.avcodec_descriptor_get;
+import static iped.engine.task.video.FFmpegApi.avcodec_find_decoder;
+import static iped.engine.task.video.FFmpegApi.avcodec_free_context;
+import static iped.engine.task.video.FFmpegApi.avcodec_open2;
+import static iped.engine.task.video.FFmpegApi.avcodec_parameters_to_context;
+import static iped.engine.task.video.FFmpegApi.avcodec_receive_frame;
+import static iped.engine.task.video.FFmpegApi.avcodec_send_packet;
+import static iped.engine.task.video.FFmpegApi.avformat_find_stream_info;
+import static iped.engine.task.video.FFmpegHeaders.AVDISCARD_ALL;
+import static iped.engine.task.video.FFmpegHeaders.AVERROR_EAGAIN;
+import static iped.engine.task.video.FFmpegHeaders.AVERROR_EOF;
+import static iped.engine.task.video.FFmpegHeaders.AVERROR_EXIT;
+import static iped.engine.task.video.FFmpegHeaders.AVMEDIA_TYPE_AUDIO;
+import static iped.engine.task.video.FFmpegHeaders.AV_CHANNEL_ORDER_UNSPEC;
+import static java.lang.foreign.ValueLayout.ADDRESS;
+import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
+
+import java.io.Closeable;
+import java.io.DataInput;
+import java.io.DataOutput;
+import java.io.File;
+import java.io.IOException;
+import java.io.RandomAccessFile;
+import java.lang.foreign.Arena;
+import java.lang.foreign.MemorySegment;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.charset.StandardCharsets;
+import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+
+import iped.engine.task.video.FFmpegApi.AVChannelLayout;
+import iped.engine.task.video.FFmpegApi.AVCodec;
+import iped.engine.task.video.FFmpegApi.AVCodecContext;
+import iped.engine.task.video.FFmpegApi.AVCodecDescriptor;
+import iped.engine.task.video.FFmpegApi.AVDictionary;
+import iped.engine.task.video.FFmpegApi.AVFormatContext;
+import iped.engine.task.video.FFmpegApi.AVFrame;
+import iped.engine.task.video.FFmpegApi.AVPacket;
+import iped.engine.task.video.FFmpegApi.AVStream;
+
+/**
+ * Converts the audio of a file to a WAV file with the FFmpeg libraries, as
+ * speech recognizers take it: one channel, with samples of 16 bits.
+ */
+final class FFmpegAudio implements Closeable {
+
+    /**
+     * Errors in a row reading packets after which a file is taken as ended: after
+     * one, some formats go on with the next packet.
+     */
+    private static final int MAX_READ_ERRORS = 100;
+
+    /**
+     * Least energy of the mix of two channels, as a part of that of the louder one:
+     * with less they cancel each other, e.g. those of two microphones, one of them
+     * wired the other way round. If just one has sound, it is a quarter.
+     */
+    private static final double MIN_MIX = 0.04;
+
+    /**
+     * The decoder of iLBC starts with a loud noise of up to 60 ms, which costs the
+     * first word: it gets the first packet some times before, and what it gives for
+     * them is not used. It is fixed in FFmpeg since November 2026, not in 9.1.
+     */
+    private static final String ILBC = "ilbc";
+    private static final int ILBC_WARM_UP = 4;
+
+    /**
+     * Damaged packets are not discarded: what can be decoded of them is used.
+     */
+    private static final Map<String, String> OPTIONS = Map.of(
+            // To find all the streams of MPEG transport streams
+            "scan_all_pmts", "1");
+
+    private final long deadline;
+    private final int sampleRate;
+    // Which one of two channels is used, or -1 to mix them
+    private final int channel;
+    private AVFormatContext input;
+    private AVCodecContext decoder;
+    private AVPacket packet;
+    private AVFrame frame;
+    private AVFrame filtered;
+    private WavWriter wav;
+    // How many times the first packet is still decoded without using it
+    private int warmUp;
+    private float[] samples = new float[0];
+    // Of two channels and of their mix: sums of the squares of the samples
+    private double left;
+    private double right;
+    private double mix;
+
+    // Converts the frames of this format, or null if they can't be converted
+    private PlayerFilterGraph graph;
+    private int rate;
+    private int format;
+    private String layout;
+
+    /**
+     * What a conversion gave.
+     */
+    static final class Result {
+
+        /**
+         * Bytes of the samples written, 0 if there is no audio that can be decoded.
+         */
+        long length;
+
+        /**
+         * If the time given ended before the audio.
+         */
+        boolean timeout;
+
+        /**
+         * Why it failed, or null.
+         */
+        String error;
+
+        void write(DataOutput out) throws IOException {
+            out.writeLong(length);
+            out.writeBoolean(timeout);
+            FFmpegServer.writeString(out, error);
+        }
+
+        static Result read(DataInput in) throws IOException {
+            Result result = new Result();
+            result.length = in.readLong();
+            result.timeout = in.readBoolean();
+            result.error = FFmpegServer.readString(in);
+            return result;
+        }
+
+        @Override
+        public String toString() {
+            return length + " bytes" + (timeout ? ", timeout" : "") + (error != null ? ", " + error : "");
+        }
+    }
+
+    /**
+     * Writes a WAV file of one channel, with samples of 16 bits.
+     */
+    private static final class WavWriter implements Closeable {
+
+        private static final int HEADER_SIZE = 44;
+        private static final int SAMPLE_SIZE = 2;
+
+        /**
+         * Most bytes of samples, whose number has 32 bits in the file: 37 hours at 16
+         * kHz.
+         */
+        private static final long MAX_LENGTH = 0xfffff000L;
+
+        private final RandomAccessFile out;
+        private final int sampleRate;
+        private final byte[] buffer = new byte[1 << 16];
+        private int buffered;
+        private long length;
+
+        WavWriter(File file, int sampleRate) throws IOException {
+            this.sampleRate = sampleRate;
+            out = new RandomAccessFile(file, "rw");
+            out.setLength(0);
+            // The header has the length: it is written at the end
+            buffered = HEADER_SIZE;
+        }
+
+        boolean isFull() {
+            return length >= MAX_LENGTH;
+        }
+
+        /**
+         * @param samples
+         *            from -1 to 1.
+         */
+        void write(float[] samples, int count) throws IOException {
+            for (int i = 0; i < count && !isFull(); i++) {
+                int sample = Math.clamp(Math.round(samples[i] * -Short.MIN_VALUE), Short.MIN_VALUE, Short.MAX_VALUE);
+                buffer[buffered++] = (byte) sample;
+                buffer[buffered++] = (byte) (sample >> 8);
+                length += SAMPLE_SIZE;
+                if (buffered == buffer.length) {
+                    flush();
+                }
+            }
+        }
+
+        private void flush() throws IOException {
+            out.write(buffer, 0, buffered);
+            buffered = 0;
+        }
+
+        void finish() throws IOException {
+            flush();
+            ByteBuffer header = ByteBuffer.allocate(HEADER_SIZE).order(ByteOrder.LITTLE_ENDIAN);
+            header.put("RIFF".getBytes(StandardCharsets.US_ASCII)).putInt((int) (HEADER_SIZE - 8 + length));
+            header.put("WAVEfmt ".getBytes(StandardCharsets.US_ASCII)).putInt(16);
+            // PCM of one channel
+            header.putShort((short) 1).putShort((short) 1).putInt(sampleRate).putInt(sampleRate * SAMPLE_SIZE);
+            header.putShort((short) SAMPLE_SIZE).putShort((short) (8 * SAMPLE_SIZE));
+            header.put("data".getBytes(StandardCharsets.US_ASCII)).putInt((int) length);
+            out.seek(0);
+            out.write(header.array());
+        }
+
+        @Override
+        public void close() throws IOException {
+            out.close();
+        }
+    }
+
+    private FFmpegAudio(int sampleRate, int channel, long deadline) {
+        this.sampleRate = sampleRate;
+        this.channel = channel;
+        this.deadline = deadline;
+    }
+
+    /**
+     * Converts the audio of a file: the track that would be played, if it has many,
+     * with all its channels mixed.
+     *
+     * @param name
+     *            of the file, which helps detecting its format.
+     * @param output
+     *            the WAV file, which is complete only if something was decoded before
+     *            the timeout.
+     * @param timeout
+     *            in milliseconds.
+     */
+    static Result convert(FFmpegLibs.Reader reader, String name, File output, int sampleRate, int timeout)
+            throws IOException {
+        long deadline = FFmpegLibs.deadline(timeout);
+        int louder;
+        try (FFmpegAudio audio = new FFmpegAudio(sampleRate, -1, deadline)) {
+            Result result = audio.convert(reader, name, output);
+            boolean cancelled = audio.mix < MIN_MIX * Math.max(audio.left, audio.right);
+            if (result.timeout || !cancelled) {
+                return result;
+            }
+            louder = audio.left >= audio.right ? 0 : 1;
+        }
+        try (FFmpegAudio audio = new FFmpegAudio(sampleRate, louder, deadline)) {
+            return audio.convert(reader, name, output);
+        }
+    }
+
+    private Result convert(FFmpegLibs.Reader reader, String name, File output) throws IOException {
+        Result result = new Result();
+        input = FFmpegLibs.openInput(reader, name, null, OPTIONS, deadline);
+        int index = input == null ? -1 : openStream();
+        if (index < 0) {
+            result.timeout = FFmpegLibs.mustStop(deadline);
+            result.error = "No audio that can be decoded";
+            return result;
+        }
+        packet = av_packet_alloc();
+        frame = av_frame_alloc();
+        filtered = av_frame_alloc();
+        if (packet == null || frame == null || filtered == null) {
+            throw new IOException("Out of memory");
+        }
+        wav = new WavWriter(output, sampleRate);
+        result.timeout = !decode(index);
+        wav.finish();
+        result.length = wav.length;
+        if (result.length == 0) {
+            result.error = "Nothing could be decoded";
+        }
+        return result;
+    }
+
+    /**
+     * Opens the decoder of the audio.
+     *
+     * @return its stream, or -1 if there is none.
+     */
+    private int openStream() throws IOException {
+        // What it does not find may be found when decoding
+        avformat_find_stream_info(input);
+        int index;
+        try (Arena arena = Arena.ofConfined()) {
+            // Just of those with a decoder
+            index = av_find_best_stream(input, AVMEDIA_TYPE_AUDIO, -1, -1, arena.allocate(ADDRESS), 0);
+        }
+        if (index < 0) {
+            return -1;
+        }
+        for (int i = 0; i < input.nb_streams(); i++) {
+            if (i != index) {
+                input.streams(i).discard(AVDISCARD_ALL);
+            }
+        }
+        AVStream stream = input.streams(index);
+        AVCodec codec = avcodec_find_decoder(stream.codecpar().codec_id());
+        decoder = codec == null ? null : avcodec_alloc_context3(codec);
+        if (decoder == null) {
+            throw new IOException("No decoder");
+        }
+        AVDictionary options = new AVDictionary();
+        try {
+            FFmpegLibs.check(avcodec_parameters_to_context(decoder, stream.codecpar()));
+            decoder.pkt_timebase(stream.time_base());
+            av_dict_set(options, "threads", "1", 0);
+            FFmpegLibs.check(avcodec_open2(decoder, codec, options));
+        } finally {
+            av_dict_free(options);
+        }
+        AVCodecDescriptor descriptor = avcodec_descriptor_get(stream.codecpar().codec_id());
+        warmUp = descriptor != null && ILBC.equals(descriptor.name()) ? ILBC_WARM_UP : 0;
+        return index;
+    }
+
+    /**
+     * @return false if the time ended before.
+     */
+    private boolean decode(int index) throws IOException {
+        // The end of the samples of a MOV or MP4 file may be just that of a damaged
+        // position in its index: those after it may be fine. At the end of the file it
+        // is told again and again
+        boolean goOnAfterEnd = input.iformat().name().startsWith("mov,");
+        int errors = 0;
+        while (!wav.isFull()) {
+            if (FFmpegLibs.mustStop(deadline)) {
+                return false;
+            }
+            int ret = av_read_frame(input, packet);
+            if (ret < 0) {
+                if (ret == AVERROR_EXIT) {
+                    return false;
+                }
+                if (++errors > MAX_READ_ERRORS || (ret == AVERROR_EOF && !goOnAfterEnd)) {
+                    break;
+                }
+                continue;
+            }
+            errors = 0;
+            try {
+                // An empty packet would tell the decoder that the input ended
+                if (packet.stream_index() == index && packet.size() > 0) {
+                    for (; warmUp > 0; warmUp--) {
+                        decode(packet);
+                    }
+                    decode(packet);
+                }
+            } finally {
+                av_packet_unref(packet);
+            }
+        }
+        decode(null);
+        finishGraph();
+        return !FFmpegLibs.mustStop(deadline);
+    }
+
+    /**
+     * @param packet
+     *            null at the end, for the frames that the decoder still has.
+     */
+    private void decode(AVPacket packet) throws IOException {
+        // Damaged packets are skipped
+        avcodec_send_packet(decoder, packet);
+        while (true) {
+            int ret = avcodec_receive_frame(decoder, frame);
+            if (ret == AVERROR_EAGAIN || ret == AVERROR_EOF || FFmpegLibs.mustStop(deadline)) {
+                return;
+            }
+            if (ret >= 0) {
+                try {
+                    addFrame();
+                } finally {
+                    av_frame_unref(frame);
+                }
+            }
+        }
+    }
+
+    /**
+     * Converts the frame decoded and writes what it gives.
+     */
+    private void addFrame() throws IOException {
+        if (warmUp > 0 || frame.nb_samples() <= 0 || frame.sample_rate() <= 0) {
+            return;
+        }
+        AVChannelLayout channels = frame.ch_layout();
+        boolean known = channels.order() != AV_CHANNEL_ORDER_UNSPEC;
+        String frameLayout = known ? av_channel_layout_describe(channels) : channels.nb_channels() + "C";
+        if (frame.sample_rate() != rate || frame.format() != format || !Objects.equals(layout, frameLayout)) {
+            finishGraph();
+            rate = frame.sample_rate();
+            format = frame.format();
+            layout = frameLayout;
+            try {
+                buildGraph(channels.nb_channels(), known);
+            } catch (IOException e) {
+                // As that of damaged packets, which may tell anything: just what has this
+                // format is skipped
+                FFmpegLibs.log("Audio of " + rate + " Hz, " + layout + " not converted", e);
+            }
+        }
+        if (graph != null) {
+            graph.add(frame);
+            writeFiltered();
+        }
+    }
+
+    private void buildGraph(int channels, boolean known) throws IOException {
+        String formatName = av_get_sample_fmt_name(format);
+        if (formatName == null || layout == null) {
+            throw new IOException("Unknown audio format");
+        }
+        // The mix of more than two channels is as loud as the loudest can be, as for
+        // samples that are integers: it is not clipped
+        String output = "aresample=" + sampleRate + ":rematrix_maxval=1,aformat=sample_fmts=flt:channel_layouts="
+                + (channels == 1 ? "mono" : "stereo");
+        if (known || channels <= 2) {
+            try {
+                graph = buildGraph(formatName, known ? layout : channels + "c", output);
+                return;
+            } catch (IOException e) {
+                // FFmpeg does not know how to mix those channels
+            }
+        }
+        // It is not known which channels they are, e.g. those of a recorder with many
+        // microphones: the same of each one. The usual ones when there are that many
+        // could include one for bass, which would be left out
+        String all = IntStream.range(0, channels).mapToObj(i -> "c" + i).collect(Collectors.joining("+"));
+        graph = buildGraph(formatName, layout, "pan=stereo|c0<" + all + "|c1<" + all + "," + output);
+    }
+
+    private PlayerFilterGraph buildGraph(String formatName, String layout, String filters) throws IOException {
+        return new PlayerFilterGraph(false, Map.of("time_base", "1/" + rate, "sample_rate", String.valueOf(rate),
+                "sample_fmt", formatName, "channel_layout", layout), filters, 1);
+    }
+
+    /**
+     * Writes what the filters still have, and closes them.
+     */
+    private void finishGraph() throws IOException {
+        if (graph != null) {
+            graph.add(null);
+            writeFiltered();
+            graph.close();
+            graph = null;
+        }
+    }
+
+    private void writeFiltered() throws IOException {
+        while (graph.get(filtered)) {
+            try {
+                int count = filtered.nb_samples();
+                int channels = filtered.ch_layout().nb_channels();
+                MemorySegment data = filtered.data(0);
+                if (data != null && count > 0) {
+                    int length = Math.multiplyExact(count, channels);
+                    if (samples.length < length) {
+                        samples = new float[length];
+                    }
+                    MemorySegment.copy(data.reinterpret((long) length * Float.BYTES), JAVA_FLOAT, 0, samples, 0,
+                            length);
+                    if (channels == 2) {
+                        mix(count);
+                    }
+                    wav.write(samples, count);
+                }
+            } finally {
+                av_frame_unref(filtered);
+            }
+        }
+    }
+
+    /**
+     * Leaves one channel in the samples, which have two.
+     */
+    private void mix(int count) {
+        for (int i = 0; i < count; i++) {
+            float l = samples[2 * i];
+            float r = samples[2 * i + 1];
+            float both = (l + r) / 2;
+            left += l * l;
+            right += r * r;
+            mix += both * both;
+            samples[i] = channel < 0 ? both : channel == 0 ? l : r;
+        }
+    }
+
+    @Override
+    public void close() throws IOException {
+        if (graph != null) {
+            graph.close();
+        }
+        av_packet_free(packet);
+        av_frame_free(frame);
+        av_frame_free(filtered);
+        avcodec_free_context(decoder);
+        if (input != null) {
+            FFmpegLibs.closeInput(input);
+        }
+        if (wav != null) {
+            wav.close();
+        }
+    }
+}

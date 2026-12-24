@@ -1,0 +1,468 @@
+package iped.engine.task.video;
+
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
+
+import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.Arrays;
+import java.util.function.IntToDoubleFunction;
+import java.util.stream.IntStream;
+
+import javax.sound.sampled.AudioFormat;
+import javax.sound.sampled.AudioInputStream;
+import javax.sound.sampled.AudioSystem;
+
+import org.junit.AfterClass;
+import org.junit.Assume;
+import org.junit.BeforeClass;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+
+import iped.configuration.IConfigurationDirectory;
+import iped.engine.io.TimeoutException;
+import iped.io.SeekableInputStream;
+import iped.utils.SeekableFileInputStream;
+
+/**
+ * Tests the conversion of audio to the WAV files that are transcribed, with
+ * tones: which ones are in the result tells what became of each channel.
+ */
+public class AudioConverterTest {
+
+    private static final int RATE = 16000;
+    private static final int TIMEOUT = 60000;
+    private static final double LEVEL = 0.3;
+
+    @Rule
+    public TemporaryFolder temporary = new TemporaryFolder();
+
+    private final AudioConverter converter = new AudioConverter();
+
+    @BeforeClass
+    public static void checkLibs() {
+        Assume.assumeTrue("FFmpeg libraries not available", FFmpegLibs.isAvailable());
+    }
+
+    @AfterClass
+    public static void stopHelpers() {
+        AudioConverter.shutdown();
+    }
+
+    /**
+     * @param channels
+     *            the sample of each channel at a time, from -1 to 1, by its number.
+     * @return a WAV file with a second of them.
+     */
+    private static byte[] wav(int rate, IntToDoubleFunction... channels) {
+        int size = rate * channels.length * 2;
+        ByteBuffer wav = ByteBuffer.allocate(44 + size).order(ByteOrder.LITTLE_ENDIAN);
+        wav.put("RIFF".getBytes(StandardCharsets.US_ASCII)).putInt(36 + size);
+        wav.put("WAVEfmt ".getBytes(StandardCharsets.US_ASCII)).putInt(16).putShort((short) 1);
+        wav.putShort((short) channels.length).putInt(rate).putInt(rate * channels.length * 2);
+        wav.putShort((short) (channels.length * 2)).putShort((short) 16);
+        wav.put("data".getBytes(StandardCharsets.US_ASCII)).putInt(size);
+        for (int i = 0; i < rate; i++) {
+            for (IntToDoubleFunction channel : channels) {
+                wav.putShort((short) Math.round(channel.applyAsDouble(i) * Short.MAX_VALUE));
+            }
+        }
+        return wav.array();
+    }
+
+    private static IntToDoubleFunction tone(int frequency, int rate, double level) {
+        return i -> level * Math.sin(2 * Math.PI * frequency * i / rate);
+    }
+
+    private File write(String name, byte[] content) throws IOException {
+        File file = new File(temporary.getRoot(), name);
+        Files.write(file.toPath(), content);
+        return file;
+    }
+
+    private File getResource(String name) throws IOException {
+        try (InputStream in = getClass().getResourceAsStream(name)) {
+            return write(new File(name).getName(), in.readAllBytes());
+        }
+    }
+
+    private File newOutput() throws IOException {
+        return temporary.newFile();
+    }
+
+    /**
+     * @return the samples of a WAV file as the transcription needs it.
+     */
+    private static short[] read(File wav) throws Exception {
+        try (AudioInputStream in = AudioSystem.getAudioInputStream(wav)) {
+            AudioFormat format = in.getFormat();
+            assertEquals(AudioFormat.Encoding.PCM_SIGNED, format.getEncoding());
+            assertEquals(1, format.getChannels());
+            assertEquals(16, format.getSampleSizeInBits());
+            assertEquals(RATE, format.getSampleRate(), 0);
+            assertFalse(format.isBigEndian());
+            byte[] bytes = in.readAllBytes();
+            assertEquals(in.getFrameLength() * 2, bytes.length);
+            assertEquals(wav.length(), bytes.length + 44);
+            short[] samples = new short[bytes.length / 2];
+            ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(samples);
+            return samples;
+        }
+    }
+
+    private short[] convert(File audio) throws Exception {
+        File wav = newOutput();
+        assertTrue(converter.toWav(audio, wav, TIMEOUT));
+        return read(wav);
+    }
+
+    /**
+     * @return how loud a tone is, from 0 to 1, in half a second of the samples.
+     */
+    private static double level(short[] samples, double startSeconds, int frequency) {
+        int start = (int) (startSeconds * RATE);
+        int count = RATE / 2;
+        double sin = 0;
+        double cos = 0;
+        for (int i = 0; i < count; i++) {
+            double angle = 2 * Math.PI * frequency * i / RATE;
+            sin += samples[start + i] * Math.sin(angle);
+            cos += samples[start + i] * Math.cos(angle);
+        }
+        return 2 * Math.hypot(sin, cos) / count / Short.MAX_VALUE;
+    }
+
+    private static void assertLevel(double expected, short[] samples, int frequency) {
+        assertEquals(frequency + " Hz", expected, level(samples, 0.25, frequency), 0.01);
+    }
+
+    @Test
+    public void testMono() throws Exception {
+        short[] samples = convert(write("mono.wav", wav(8000, tone(300, 8000, LEVEL))));
+        assertEquals(RATE, samples.length);
+        assertLevel(LEVEL, samples, 300);
+        assertLevel(0, samples, 500);
+    }
+
+    @Test
+    public void testStereo() throws Exception {
+        short[] samples = convert(write("a call.wav", wav(44100, tone(300, 44100, LEVEL), tone(500, 44100, LEVEL))));
+        assertEquals(RATE, samples.length, 1);
+        assertLevel(LEVEL / 2, samples, 300);
+        assertLevel(LEVEL / 2, samples, 500);
+    }
+
+    @Test
+    public void testOneChannelSilent() throws Exception {
+        short[] samples = convert(write("right.wav", wav(16000, i -> 0, tone(500, 16000, LEVEL))));
+        assertLevel(LEVEL / 2, samples, 500);
+    }
+
+    /**
+     * Their mix would be silence.
+     */
+    @Test
+    public void testOppositeChannels() throws Exception {
+        short[] samples = convert(
+                write("opposite.wav", wav(16000, tone(500, 16000, LEVEL), tone(500, 16000, -LEVEL * 0.9))));
+        assertEquals(RATE, samples.length);
+        assertLevel(LEVEL, samples, 500);
+    }
+
+    /**
+     * Samples that are not numbers, in one channel of a damaged recording, do not
+     * silence the other one.
+     */
+    @Test
+    public void testNotNumbers() throws Exception {
+        ByteBuffer wav = ByteBuffer.allocate(44 + RATE * 8).order(ByteOrder.LITTLE_ENDIAN);
+        wav.put(wav(RATE, i -> 0, i -> 0), 0, 44);
+        // 32 bits floating point
+        wav.putInt(4, 36 + RATE * 8).putShort(20, (short) 3).putInt(28, RATE * 8).putShort(32, (short) 8);
+        wav.putShort(34, (short) 32).putInt(40, RATE * 8);
+        IntToDoubleFunction left = tone(300, RATE, LEVEL);
+        IntToDoubleFunction right = tone(500, RATE, LEVEL);
+        for (int i = 0; i < RATE; i++) {
+            wav.putFloat((float) left.applyAsDouble(i)).putFloat(i == 100 ? Float.NaN : (float) right.applyAsDouble(i));
+        }
+        short[] samples = convert(write("float.wav", wav.array()));
+        assertLevel(LEVEL / 2, samples, 300);
+        assertLevel(LEVEL / 2, samples, 500);
+    }
+
+    @Test
+    public void testSilence() throws Exception {
+        assertEquals(RATE, convert(write("silence.wav", wav(16000, i -> 0, i -> 0))).length);
+    }
+
+    /**
+     * The file does not tell which channels they are: 6 may be those of a cinema or
+     * just microphones, and there are no usual ones when there are 11.
+     */
+    @Test
+    public void testManyChannels() throws Exception {
+        for (int count : new int[] { 3, 6, 11 }) {
+            IntToDoubleFunction[] channels = new IntToDoubleFunction[count];
+            for (int i = 0; i < count; i++) {
+                channels[i] = tone(300 + 100 * i, 16000, 0.9);
+            }
+            short[] samples = convert(write(count + ".wav", wav(16000, channels)));
+            for (int i = 0; i < count; i++) {
+                assertLevel(0.9 / count, samples, 300 + 100 * i);
+            }
+        }
+    }
+
+    /**
+     * One second of 300 Hz in one channel at 22050 Hz, then one of 500 Hz in two
+     * channels at 44100 Hz.
+     */
+    @Test
+    public void testFormatChange() throws Exception {
+        short[] samples = convert(getResource("/audio/format_change.aac"));
+        assertEquals(2 * RATE, samples.length, RATE / 5);
+        assertTrue(level(samples, 0.25, 300) > 0.05);
+        assertEquals(0, level(samples, 0.25, 500), 0.005);
+        assertTrue(level(samples, 1.25, 500) > 0.05);
+        assertEquals(0, level(samples, 1.25, 300), 0.005);
+    }
+
+    /**
+     * The same sound all the time: it does not start with a loud noise.
+     */
+    @Test
+    public void testIlbc() throws Exception {
+        for (int size : new int[] { 38, 50 }) {
+            // Packets of 20 or 30 ms
+            ByteBuffer audio = ByteBuffer.allocate(9 + 60 * size);
+            audio.put((size == 38 ? "#!iLBC20\n" : "#!iLBC30\n").getBytes(StandardCharsets.US_ASCII));
+            while (audio.hasRemaining()) {
+                for (int i = 0; i < size - 1; i++) {
+                    audio.put((byte) (i * 73 + 41));
+                }
+                audio.put((byte) 0);
+            }
+            short[] samples = convert(write(size + ".lbc", audio.array()));
+            assertEquals(60 * (size == 38 ? 0.02 : 0.03) * RATE, samples.length, RATE / 50);
+            int start = peak(samples, 0, RATE / 10);
+            int rest = peak(samples, RATE / 10, samples.length);
+            assertTrue(start + " " + rest, rest > 100 && start <= 1.5 * rest);
+        }
+    }
+
+    private static int peak(short[] samples, int from, int to) {
+        return IntStream.range(from, to).map(i -> Math.abs(samples[i])).max().getAsInt();
+    }
+
+    @Test
+    public void testAudioOfVideo() throws Exception {
+        assertTrue(convert(getResource("/video/short_video_long_audio.mp4")).length > RATE);
+    }
+
+    @Test
+    public void testNoAudio() throws Exception {
+        long crashed = FFmpegHelper.getCrashedCount();
+        assertFalse(converter.toWav(getResource("/video/colors.mp4"), newOutput(), TIMEOUT));
+        assertFalse(converter.toWav(write("text.mp3", "no audio".getBytes(StandardCharsets.US_ASCII)), newOutput(),
+                TIMEOUT));
+        assertFalse(converter.toWav(write("empty.amr", new byte[0]), newOutput(), TIMEOUT));
+        assertEquals(crashed, FFmpegHelper.getCrashedCount());
+    }
+
+    /**
+     * Without its end, what there is of it is converted.
+     */
+    @Test
+    public void testTruncated() throws Exception {
+        byte[] wav = wav(16000, tone(300, 16000, LEVEL));
+        short[] samples = convert(write("truncated.wav", Arrays.copyOf(wav, 44 + RATE * 2 * 3 / 4 + 1)));
+        assertEquals(RATE * 3 / 4, samples.length);
+        assertLevel(LEVEL, samples, 300);
+    }
+
+    @Test
+    public void testStream() throws Exception {
+        File audio = getResource("/audio/format_change.aac");
+        File wav = newOutput();
+        try (SeekableInputStream in = new SeekableFileInputStream(audio)) {
+            assertTrue(converter.toWav(in, "item.aac", wav, TIMEOUT));
+        }
+        assertArrayEquals(convert(audio), read(wav));
+    }
+
+    @Test
+    public void testTimeout() throws Exception {
+        File audio = write("mono.wav", wav(8000, tone(300, 8000, LEVEL)));
+        try (FFmpegLibs.FileReader reader = new FFmpegLibs.FileReader(audio)) {
+            assertTrue(FFmpegAudio.convert(reader, "mono.wav", newOutput(), RATE, 0).timeout);
+        }
+        try {
+            converter.toWav(audio, newOutput(), 0);
+            fail("No timeout");
+        } catch (TimeoutException e) {
+            // expected
+        }
+        // The helper can be used again
+        assertLevel(LEVEL, convert(audio), 300);
+    }
+
+    /**
+     * An audio that aborts its own conversion when it is read.
+     */
+    private SeekableInputStream aborting(byte[] content, int[] reads) {
+        return new SeekableInputStream() {
+
+            private final ByteArrayInputStream in = new ByteArrayInputStream(content);
+            private long position;
+
+            @Override
+            public void seek(long pos) {
+                in.reset();
+                in.skip(position = pos);
+            }
+
+            @Override
+            public long position() {
+                return position;
+            }
+
+            @Override
+            public long size() {
+                return content.length;
+            }
+
+            @Override
+            public int read() {
+                position++;
+                return in.read();
+            }
+
+            @Override
+            public int read(byte[] b, int off, int len) {
+                if (reads[0]++ == 0) {
+                    converter.interrupt();
+                }
+                int n = in.read(b, off, len);
+                position += Math.max(0, n);
+                return n;
+            }
+        };
+    }
+
+    /**
+     * As when a file crashes the libraries, or the processing is interrupted: just
+     * that conversion fails.
+     */
+    @Test
+    public void testAborted() throws Exception {
+        byte[] audio = wav(16000, tone(300, 16000, LEVEL));
+        long crashed = FFmpegHelper.getCrashedCount();
+        int[] reads = { 0 };
+        assertFalse(converter.toWav(aborting(audio, reads), "audio.wav", newOutput(), TIMEOUT));
+        assertTrue(reads[0] > 0);
+        assertEquals(crashed + 1, FFmpegHelper.getCrashedCount());
+        assertLevel(LEVEL, convert(write("audio.wav", audio)), 300);
+    }
+
+    /**
+     * A helper in use is waited for, but not for long.
+     */
+    @Test
+    public void testHelperInUse() throws Exception {
+        AudioConverter.shutdown();
+        FFmpegHelper helper = FFmpegHelper.acquire();
+        Thread release = new Thread(() -> {
+            try {
+                Thread.sleep(100);
+            } catch (InterruptedException e) {
+                // releases it
+            }
+            FFmpegHelper.release(helper, true);
+        });
+        release.start();
+        FFmpegHelper same = FFmpegHelper.acquire(60000);
+        release.join();
+        try {
+            assertSame(helper, same);
+            FFmpegHelper other = FFmpegHelper.acquire(100);
+            FFmpegHelper.release(other, true);
+            assertNotSame(helper, other);
+        } finally {
+            FFmpegHelper.release(same, true);
+        }
+    }
+
+    /**
+     * A case may not have the libraries: those of the installation are used to make
+     * a report from it.
+     */
+    @Test
+    public void testLibrariesOfInstallation() throws IOException {
+        File caseFolder = temporary.newFolder("case");
+        File installation = temporary.newFolder("installation");
+        File libraries = new File(installation, "tools/ffmpeg");
+        assertTrue(libraries.mkdirs());
+        String[] keys = { FFmpegLibs.PATH_PROPERTY, IConfigurationDirectory.IPED_APP_ROOT,
+                IConfigurationDirectory.IPED_ROOT };
+        String[] values = new String[keys.length];
+        for (int i = 0; i < keys.length; i++) {
+            values[i] = System.clearProperty(keys[i]);
+        }
+        try {
+            System.setProperty(IConfigurationDirectory.IPED_APP_ROOT, caseFolder.getPath());
+            System.setProperty(IConfigurationDirectory.IPED_ROOT, installation.getPath());
+            assertEquals(libraries, FFmpegProcess.getLibraries());
+            // The player of the case does not use them
+            assertEquals(new File(caseFolder, "tools/ffmpeg"), FFmpegLibs.getFolder());
+            File own = new File(caseFolder, "tools/ffmpeg");
+            assertTrue(own.mkdirs());
+            assertEquals(own, FFmpegProcess.getLibraries());
+        } finally {
+            for (int i = 0; i < keys.length; i++) {
+                if (values[i] == null) {
+                    System.clearProperty(keys[i]);
+                } else {
+                    System.setProperty(keys[i], values[i]);
+                }
+            }
+        }
+        assertNotNull(FFmpegProcess.getBuilder(FFmpegServer.class));
+    }
+
+    /**
+     * It is told why they can't be used. Those of the system are used just on Linux.
+     */
+    @Test
+    public void testLibrariesMissing() throws IOException {
+        Assume.assumeTrue(System.getProperty("os.name").startsWith("Windows"));
+        AudioConverter.shutdown();
+        File empty = temporary.newFolder("empty");
+        String path = System.setProperty(FFmpegLibs.PATH_PROPERTY, empty.getPath());
+        try {
+            AudioConverter.checkAvailable();
+            fail("Libraries found");
+        } catch (IOException e) {
+            assertTrue(e.getMessage(), e.getMessage().contains("Not found in " + empty));
+        } finally {
+            if (path == null) {
+                System.clearProperty(FFmpegLibs.PATH_PROPERTY);
+            } else {
+                System.setProperty(FFmpegLibs.PATH_PROPERTY, path);
+            }
+        }
+        assertNotNull(AudioConverter.checkAvailable());
+    }
+}

@@ -76,7 +76,7 @@ final class FFmpegLibs {
      */
     static final String PATH_PROPERTY = "iped.ffmpeg.path";
 
-    private static final String TOOLS_FOLDER = "tools/ffmpeg";
+    static final String TOOLS_FOLDER = "tools/ffmpeg";
 
     /**
      * Most bytes of each allocation of the libraries: more than those of the
@@ -188,6 +188,9 @@ final class FFmpegLibs {
 
     private static volatile boolean loaded;
 
+    // Why they could not be loaded
+    private static volatile String loadError;
+
     private static final long NO_DEADLINE = Long.MIN_VALUE;
 
     /**
@@ -213,6 +216,13 @@ final class FFmpegLibs {
     }
 
     /**
+     * @return why the libraries are not available, or null if they are.
+     */
+    static String getLoadError() {
+        return loadError;
+    }
+
+    /**
      * @return if there are libraries to be loaded, without loading them all, as they
      *         are used by other processes.
      */
@@ -235,6 +245,10 @@ final class FFmpegLibs {
     private static boolean load() {
         try {
             File folder = getLibraryFolder();
+            if (folder == null && IS_WINDOWS) {
+                // Those that the system may find in its search path are others
+                throw new UnsatisfiedLinkError("Not found in " + getFolder());
+            }
             SymbolLookup lookup = null;
             for (int i = 0; i < NAMES.length; i++) {
                 String name = libraryName(i);
@@ -255,7 +269,8 @@ final class FFmpegLibs {
             return true;
 
         } catch (Throwable e) {
-            logger.warn("FFmpeg libraries could not be loaded, they will not be used for videos", e);
+            logger.warn("FFmpeg libraries could not be loaded, they will not be used", e);
+            loadError = e.toString();
             return false;
         }
     }

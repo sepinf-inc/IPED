@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 
+import iped.configuration.IConfigurationDirectory;
 import iped.io.URLUtil;
 import iped.utils.CharsetUtil;
 import iped.utils.ChildProcessArgs;
@@ -25,8 +26,9 @@ import iped.utils.JvmFlags;
 /**
  * Command line of the helper JVMs that use the FFmpeg libraries, so that a
  * crash or a hang in them does not affect this process: {@link FFmpegServer},
- * which makes the video thumbs, and {@link PlayerServer}, which plays audio and
- * video. They are used through their standard input and output.
+ * which makes the video thumbs and converts the audio to transcribe, and
+ * {@link PlayerServer}, which plays audio and video. They are used through their
+ * standard input and output.
  */
 final class FFmpegProcess {
 
@@ -102,7 +104,7 @@ final class FFmpegProcess {
         // A video can't take the memory of the other processes
         cmd.add("-D" + MemoryLimit.PROPERTY + "=" + MAX_MEMORY);
         // Where the libraries are
-        File libraries = FFmpegLibs.getFolder();
+        File libraries = getLibraries();
         if (libraries != null) {
             cmd.add(ChildProcessArgs.systemPropertyArg(FFmpegLibs.PATH_PROPERTY, libraries.getAbsolutePath()));
         }
@@ -120,6 +122,23 @@ final class FFmpegProcess {
         builder.environment().keySet().removeAll(List.of("JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS", "JDK_JAVA_OPTIONS"));
         builder.environment().putAll(env);
         return builder;
+    }
+
+    /**
+     * @return the folder of the libraries, or null if it is not known. A case may not
+     *         have them: when it is processed to make a report, they are those of the
+     *         application that the user ran last.
+     */
+    static File getLibraries() {
+        File folder = FFmpegLibs.getFolder();
+        String root = System.getProperty(IConfigurationDirectory.IPED_ROOT);
+        if (root != null && (folder == null || !folder.isDirectory())) {
+            File installed = new File(root, FFmpegLibs.TOOLS_FOLDER);
+            if (installed.isDirectory()) {
+                return installed;
+            }
+        }
+        return folder;
     }
 
     private static List<String> getClasspathArgs(String classpath) throws IOException {

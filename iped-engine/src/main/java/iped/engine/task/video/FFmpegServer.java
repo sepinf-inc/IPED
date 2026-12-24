@@ -18,10 +18,10 @@ import iped.engine.task.video.FFmpegApi.Plane;
 import iped.utils.ChildProcessArgs;
 
 /**
- * Helper process that makes the video thumbs with the FFmpeg libraries, so that
- * a crash or a hang in them does not affect the processing. It is started and
- * used by {@link FFmpegHelper}, through its standard input and output, and does
- * one video at a time:
+ * Helper process that makes the video thumbs and converts audio with the FFmpeg
+ * libraries, so that a crash or a hang in them does not affect the processing.
+ * It is started and used by {@link FFmpegHelper}, through its standard input and
+ * output, and does one video at a time:
  * <ol>
  * <li>{@link #CMD_OPEN}: opens a video file and answers with its information,
  * or {@link #CMD_OPEN_STREAM}: the same for a video that is not a file, which
@@ -30,12 +30,13 @@ import iped.utils.ChildProcessArgs;
  * <li>{@link #CMD_EXTRACT}: extracts and sends the frames, then closes it, or
  * {@link #CMD_CLOSE}: just closes it.</li>
  * </ol>
+ * or one conversion ({@link #CMD_CONVERT_AUDIO}), which is just one command.
  * Its standard error has the messages of the libraries and the verbose output.
  */
 public final class FFmpegServer {
 
     static final int MAGIC = 0x49504544;
-    static final int PROTOCOL_VERSION = 3;
+    static final int PROTOCOL_VERSION = 4;
 
     // Sent once when started
     static final byte READY = 1;
@@ -47,10 +48,11 @@ public final class FFmpegServer {
     static final byte CMD_CLOSE = 3;
     static final byte CMD_EXIT = 4;
     static final byte CMD_OPEN_STREAM = 5;
+    static final byte CMD_CONVERT_AUDIO = 6;
 
-    // Request for bytes of a video opened with CMD_OPEN_STREAM: position (long)
-    // and length (int). The client answers with the number of bytes read (int,
-    // -1 at the end) and the bytes
+    // Request for bytes of a video opened with CMD_OPEN_STREAM, or of audio that is
+    // not a file: position (long) and length (int). The client answers with the
+    // number of bytes read (int, -1 at the end) and the bytes
     static final byte READ = 9;
 
     // Answers to CMD_OPEN
@@ -69,6 +71,9 @@ public final class FFmpegServer {
 
     // Answer to CMD_CLOSE
     static final byte CLOSED = 1;
+
+    // Answer to CMD_CONVERT_AUDIO
+    static final byte CONVERTED = 1;
 
     private final DataInputStream in;
     private final DataOutputStream out;
@@ -94,7 +99,7 @@ public final class FFmpegServer {
         out.writeInt(PROTOCOL_VERSION);
         if (!FFmpegLibs.isAvailable()) {
             out.writeByte(START_FAILED);
-            writeString(out, "FFmpeg libraries could not be loaded, see the errors above");
+            writeString(out, "FFmpeg libraries could not be loaded: " + FFmpegLibs.getLoadError());
             out.flush();
             System.exit(1);
         }
@@ -119,10 +124,13 @@ public final class FFmpegServer {
             if (command < 0 || command == CMD_EXIT) {
                 return;
             }
-            if (command != CMD_OPEN && command != CMD_OPEN_STREAM) {
+            if (command == CMD_CONVERT_AUDIO) {
+                convertAudio();
+            } else if (command == CMD_OPEN || command == CMD_OPEN_STREAM) {
+                serve(command == CMD_OPEN_STREAM);
+            } else {
                 throw new IOException("Unexpected command " + command);
             }
-            serve(command == CMD_OPEN_STREAM);
         }
     }
 
@@ -200,6 +208,40 @@ public final class FFmpegServer {
                 video.close();
             }
         }
+    }
+
+    /**
+     * Converts the audio of a file, or of what is read from the client, to a WAV
+     * file and answers with the result.
+     */
+    private void convertAudio() throws IOException {
+        boolean stream = in.readBoolean();
+        String name = readString(in);
+        long size = stream ? in.readLong() : 0;
+        File wav = new File(readString(in));
+        int sampleRate = in.readInt();
+        int timeout = in.readInt();
+        FFmpegLibs.setVerbose(in.readBoolean());
+
+        FFmpegAudio.Result result;
+        try {
+            if (stream) {
+                result = FFmpegAudio.convert(new ClientReader(size), name, wav, sampleRate, timeout);
+            } else {
+                File file = new File(name);
+                try (FFmpegLibs.FileReader reader = new FFmpegLibs.FileReader(file)) {
+                    result = FFmpegAudio.convert(reader, file.getName(), wav, sampleRate, timeout);
+                }
+            }
+        } catch (Throwable e) {
+            // e.g. out of memory or of disk space: the helper goes on
+            e.printStackTrace();
+            result = new FFmpegAudio.Result();
+            result.error = e.toString();
+        }
+        out.writeByte(CONVERTED);
+        result.write(out);
+        out.flush();
     }
 
     /**
