@@ -8,8 +8,12 @@ import java.util.Collections;
 import org.apache.lucene.index.Term;
 import org.apache.lucene.search.BooleanClause.Occur;
 import org.apache.lucene.search.BooleanQuery;
+import org.apache.lucene.search.PrefixQuery;
 import org.apache.lucene.search.Query;
+import org.apache.lucene.search.RegexpQuery;
 import org.apache.lucene.search.TermQuery;
+import org.apache.lucene.search.TermRangeQuery;
+import org.apache.lucene.search.WildcardQuery;
 import org.apache.lucene.search.highlight.Highlighter;
 import org.apache.lucene.search.highlight.QueryScorer;
 import org.apache.lucene.search.highlight.SimpleHTMLFormatter;
@@ -43,5 +47,14 @@ public class TextHighlighterTest {
 
         Highlighter iped = new Highlighter(formatter, TextHighlighter.newScorer(query, "content"));
         assertEquals("Новогодняя [ёлка] в Москве", iped.getBestFragment(analyzer, "content", text));
+
+        Query[] queries = { new PrefixQuery(new Term("content", "елк")),
+                new WildcardQuery(new Term("content", "*лка")), new RegexpQuery(new Term("content", "елк[аи]")),
+                TermRangeQuery.newStringRange("content", "ел", "ем", true, true) };
+        for (Query q : queries) {
+            query = new SegmentRestrictedQuery(q, Collections.singleton("new case"));
+            iped = new Highlighter(formatter, TextHighlighter.newScorer(query, "content"));
+            assertEquals("Новогодняя [ёлка] в Москве", iped.getBestFragment(analyzer, "content", text));
+        }
     }
 }
