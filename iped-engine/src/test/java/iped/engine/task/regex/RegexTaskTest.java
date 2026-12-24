@@ -189,6 +189,26 @@ public class RegexTaskTest {
     }
 
     @Test
+    public void testFieldsAfterUrlsAreFound() throws Exception {
+        RegexTask task = createTaskFromShippedConfig("BR_CPF", "BR_CAR_PLATE", "EMAIL", "URL");
+        for (String separator : new String[] { ",", ";" }) {
+            String text = " " + String.join(separator, "90000000680", "90000000760", "www1234.com", "90000000841",
+                    "www5678.com", "a1@example.com") + " ";
+            Item item = process(task, text);
+            assertEquals("[90000000680, 90000000760, 90000000841]", getHits(item, "BR_CPF").keySet().toString());
+            assertEquals("[a1@example.com]", getHits(item, "EMAIL").keySet().toString());
+            // The separators may also be part of the URLs
+            Map<String, List<Long>> urls = new TreeMap<>();
+            for (String url : new String[] { "www1234.com", "www5678.com" }) {
+                int start = text.indexOf(url);
+                urls.put(text.substring(start).trim(), Arrays.asList((long) start));
+            }
+            assertEquals(urls, getHits(item, "URL"));
+            assertTrue(getHits(item, "BR_CAR_PLATE").isEmpty());
+        }
+    }
+
+    @Test
     public void testMatchAfterSharedSeparatorIsUsedIfTheOtherIsNotValid() throws Exception {
         RegexTask task = createTask("BR_CPF = \\b[0-9]{11}\\b\nTEST = [0-9]{8}");
         // The second number is not a valid CPF, but the other regex matches its beginning

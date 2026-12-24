@@ -437,6 +437,15 @@ public class RegexTask extends AbstractTask {
         return !Character.isLetterOrDigit(match.charAt(last)) && regex.pattern.run(match.substring(0, last)) ? 1 : 0;
     }
 
+    private static int findFieldSeparator(char[] text, int start, int end) {
+        for (int i = start; i < end; i++) {
+            if (text[i] == ',' || text[i] == ';') {
+                return i;
+            }
+        }
+        return -1;
+    }
+
     private String getHit(Regex regex, String match) {
         String hit = match.substring(regex.prefix, match.length() - regex.sufix);
         return regex.ignoreCases && regexConfig.isConvertMatchesToLowerCase() ? hit.toLowerCase() : hit;
@@ -491,15 +500,19 @@ public class RegexTask extends AbstractTask {
                     start++;
                     continue;
                 }
+                int fieldSeparator = -1;
                 if (start < prevEnd) {
                     // This match begins with a separator shared with the previous one. The match
                     // after the separator is better if it is longer, e.g. an email and not only its
-                    // first characters, if this one is not valid, or if the separator is not needed,
-                    // e.g. before a phone.
+                    // first characters, if this one is not valid, or if the separator is not
+                    // needed, e.g. before a phone.
                     int nextEnd = findMatchEnd(regexFull.pattern, cbuf, prevEnd, off);
                     String match = new String(cbuf, start, end - start);
                     if (nextEnd > end || (nextEnd == end ? hasSameHits(match, new String(cbuf, prevEnd, end - prevEnd))
                             : nextEnd != -1 && !isValid(match))) {
+                        if (nextEnd > end) {
+                            fieldSeparator = findFieldSeparator(cbuf, prevEnd + 1, nextEnd);
+                        }
                         start = prevEnd;
                         end = nextEnd;
                     }
@@ -528,8 +541,14 @@ public class RegexTask extends AbstractTask {
                 }
                 // The separator between two hits may be consumed by the first one, but be
                 // needed by the second one, so it can't be skipped (issue #3275).
-                prevEnd = end;
-                start = Math.max(start + 1, end - shared);
+                if (fieldSeparator != -1) {
+                    // A longer match, e.g. an URL, may include the next fields of a list
+                    prevEnd = fieldSeparator + 1;
+                    start = fieldSeparator;
+                } else {
+                    prevEnd = end;
+                    start = Math.max(start + 1, end - shared);
+                }
             }
             for (int i = 0; i < regexList.size(); i++) {
                 if (hitList.get(i).size() > 0) {
