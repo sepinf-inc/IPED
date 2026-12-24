@@ -2740,6 +2740,49 @@ public class MPlayerClientTest {
     }
 
     /**
+     * MPlayer estimates the duration of the files that do not tell it.
+     */
+    @Test
+    public void testDurationFound() throws Exception {
+        // It is not waited for: just what is known of the video
+        player.headerTimeout = 60000;
+        for (long window : new long[] { 7, 0 }) {
+            events.info = null;
+            int index = processes();
+            TestSource source = new TestSource(MatroskaDurationTest.recording());
+            CountDownLatch goOn = new CountDownLatch(1);
+            source.before = (position, length) -> {
+                if (position + length > 1_000_000) {
+                    TestSource.await(goOn);
+                }
+            };
+            player.open(source, "a.webm", 0, true, window == 0 ? null : () -> window);
+            FakeMPlayer mplayer = process(index);
+            waitFor(() -> mplayer.url() != null);
+            // It may be found before MPlayer tells it, or after that
+            if (window != 0) {
+                goOn.countDown();
+                Thread.sleep(200);
+            }
+            mplayer.tell("ID_VIDEO_ID=0", "ID_AUDIO_ID=0", "ID_LENGTH=73.65", "Starting playback...");
+            waitFor(() -> events.info != null);
+            assertEquals(window != 0 ? 8.08 : 73.65, events.info.duration(), 0);
+            goOn.countDown();
+            waitFor(() -> events.info.duration() == 8.08);
+            mplayer.tell("ID_LENGTH=73.65", "ID_VIDEO_WIDTH=320");
+            player.setSpeed(1);
+            Thread.sleep(150);
+            assertEquals(8.08, events.info.duration(), 0);
+            if (window != 0) {
+                // Not after it
+                player.seek(60, true);
+                waitFor(() -> mplayer.commands().stream().anyMatch(c -> c.startsWith("pausing_keep seek 7.")));
+                assertTrue(String.valueOf(events.time), events.time < 8.1);
+            }
+        }
+    }
+
+    /**
      * The first audio stream may have other data.
      */
     @Test

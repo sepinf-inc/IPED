@@ -423,6 +423,8 @@ public class MPlayerClient implements MediaPlayer {
         final int rotationHint;
         // How MPlayer is started for it
         final StartOptions options;
+        // If it was found in the file, as MPlayer does not tell the right one
+        boolean durationFound;
 
         // What is known
         double duration = Double.NaN;
@@ -907,25 +909,26 @@ public class MPlayerClient implements MediaPlayer {
     }
 
     /**
-     * Finds how the colors of the video are coded, and what must be told to its
-     * decoder. In a thread of its own, as some items are slow to read. Others take
-     * some milliseconds, and are waited for: MPlayer is started just once then.
+     * Finds how the colors of the video are coded, what must be told to its decoder,
+     * and the duration if MPlayer can just estimate it. In a thread of its own, as
+     * some items are slow to read. Others take some milliseconds, and are waited
+     * for: MPlayer is started just once then.
      */
     private void readHeader(Session s) {
-        if (s.window == null) {
-            return;
-        }
         String url = s.url;
         CompletableFuture<VideoHeaderReader.Header> video = new CompletableFuture<>();
         Thread thread = new Thread(() -> {
             try {
-                readHeader(url, video);
+                readHeader(s, url, video);
             } catch (IOException | RuntimeException e) {
                 LOGGER.debug("Header not read", e);
             }
         }, "MPlayerClient-header");
         thread.setDaemon(true);
         thread.start();
+        if (s.window == null) {
+            return;
+        }
         VideoHeaderReader.Header header = video.copy().completeOnTimeout(null, headerTimeout, TimeUnit.MILLISECONDS)
                 .join();
         if (header != null) {
@@ -947,6 +950,17 @@ public class MPlayerClient implements MediaPlayer {
         }
     }
 
+    private void onDuration(Session s, double duration) {
+        s.duration = duration;
+        s.durationFound = true;
+        if (s.memory != null && !s.memory.endPassed) {
+            s.memory.end = s.startTime + duration;
+        }
+        if (s.run != null && s.run.playing) {
+            tellOpened(s);
+        }
+    }
+
     /**
      * Reads the header with what is read for MPlayer, which needs it too: the item
      * is opened just once, and it is not read anymore when it is not played anymore.
@@ -956,12 +970,25 @@ public class MPlayerClient implements MediaPlayer {
      * @param video
      *            given what the header tells about the video.
      */
-    private void readHeader(String url, CompletableFuture<VideoHeaderReader.Header> video) throws IOException {
-        // The size can't be read if the item was withdrawn: neither what is before it
+    private void readHeader(Session s, String url, CompletableFuture<VideoHeaderReader.Header> video)
+            throws IOException {
         try (SeekableInputStream in = MediaStreamServer.get().open(url)) {
+            readHeader(s, in, video);
+        }
+    }
+
+    private void readHeader(Session s, SeekableInputStream in, CompletableFuture<VideoHeaderReader.Header> video)
+            throws IOException {
+        // The size can't be read if the item was withdrawn: neither what is before it
+        if (s.window != null) {
             VideoHeaderReader.Header header = VideoHeaderReader.readHeader(in);
             in.size();
             video.complete(header);
+        }
+        double duration = MatroskaDuration.read(in);
+        in.size();
+        if (duration > 0) {
+            later(() -> onDuration(s, duration));
         }
     }
 
@@ -2109,7 +2136,7 @@ public class MPlayerClient implements MediaPlayer {
             switch (key) {
                 case "LENGTH":
                     double length = Double.parseDouble(value);
-                    if (length > 0) {
+                    if (length > 0 && !s.durationFound) {
                         s.duration = length;
                     }
                     break;

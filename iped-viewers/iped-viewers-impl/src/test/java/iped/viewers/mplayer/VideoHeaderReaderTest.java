@@ -55,7 +55,7 @@ public class VideoHeaderReaderTest {
         return HexFormat.of().parseHex(text);
     }
 
-    private static byte[] join(byte[]... parts) {
+    static byte[] join(byte[]... parts) {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         for (byte[] part : parts) {
             out.writeBytes(part);
@@ -63,7 +63,7 @@ public class VideoHeaderReaderTest {
         return out.toByteArray();
     }
 
-    private static byte[] number(long value, int bytes) {
+    static byte[] number(long value, int bytes) {
         byte[] result = new byte[bytes];
         for (int i = 0; i < bytes; i++) {
             result[i] = (byte) (value >> 8 * (bytes - 1 - i));
@@ -274,7 +274,7 @@ public class VideoHeaderReaderTest {
      * @param sizeBytes
      *            in which its size is written, 0 if it is not known.
      */
-    private static byte[] element(int id, int sizeBytes, byte[]... content) {
+    static byte[] element(int id, int sizeBytes, byte[]... content) {
         byte[] data = join(content);
         int idBytes = id > 0xFFFFFF || id < 0 ? 4 : id > 0xFFFF ? 3 : id > 0xFF ? 2 : 1;
         byte[] size = sizeBytes == 0 ? hex("01FFFFFFFFFFFFFF") : number(data.length, sizeBytes);

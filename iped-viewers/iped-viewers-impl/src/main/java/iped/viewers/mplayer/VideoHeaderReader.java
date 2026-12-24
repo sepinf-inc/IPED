@@ -436,7 +436,7 @@ final class VideoHeaderReader {
     /**
      * Reads the elements of a part of a Matroska file.
      */
-    private static final class Elements {
+    static final class Elements {
         private final byte[] data;
         private final int end;
         private int next;
@@ -491,7 +491,19 @@ final class VideoHeaderReader {
         }
 
         int getValue() {
-            return (int) getNumber(start, Math.min(8, next - start));
+            return (int) getNumber();
+        }
+
+        long getNumber() {
+            return getNumber(start, (int) Math.min(8, next - start));
+        }
+
+        /**
+         * @return the time of a block, from that of its cluster: it is after the number
+         *         of its track.
+         */
+        int getBlockTime() {
+            return (short) getShort(data, start + Integer.numberOfLeadingZeros(data[start] & 0xFF) - 23);
         }
     }
 
