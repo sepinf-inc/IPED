@@ -2,6 +2,7 @@ package iped.app.ui;
 
 import java.awt.BorderLayout;
 import java.awt.Dimension;
+import java.awt.GridLayout;
 import java.io.File;
 import java.io.IOException;
 import java.text.SimpleDateFormat;
@@ -376,20 +377,24 @@ public class BookmarksController implements IBookmarksController {
         long totalNotFound = totalSource - totalFound;
         String title = Messages.getString("BookmarksController.ImportFromAnotherCase.Report.Title");
         if (totalNotFound == 0) {
-            JOptionPane.showMessageDialog(App.get(), panel, title, JOptionPane.INFORMATION_MESSAGE);
+            showDialog(new JOptionPane(panel, JOptionPane.INFORMATION_MESSAGE), title);
             return;
         }
 
         String notFoundMsg = notFoundReport != null
                 ? Messages.getString("BookmarksController.ImportFromAnotherCase.Report.NotFoundDetails",
-                        LocalizedFormat.format(totalNotFound), notFoundReport.getAbsolutePath())
+                        LocalizedFormat.format(totalNotFound), leftToRight(notFoundReport.getAbsolutePath()))
                 : Messages.getString("BookmarksController.ImportFromAnotherCase.Report.NotFoundNoDetails",
                         LocalizedFormat.format(totalNotFound));
-        JLabel notFoundLabel = new JLabel("<html>" + escapeHtml(notFoundMsg).replace("\n", "<br>") + "</html>");
-        panel.add(notFoundLabel, BorderLayout.SOUTH);
+        // one label per line, as an HTML label can break a path inside a right to left text
+        JPanel notFoundPanel = new JPanel(new GridLayout(0, 1));
+        for (String line : notFoundMsg.split("\n")) {
+            notFoundPanel.add(new JLabel(line));
+        }
+        panel.add(notFoundPanel, BorderLayout.SOUTH);
 
         if (notFoundReport == null) {
-            JOptionPane.showMessageDialog(App.get(), panel, title, JOptionPane.WARNING_MESSAGE);
+            showDialog(new JOptionPane(panel, JOptionPane.WARNING_MESSAGE), title);
             return;
         }
         // buttons as components, so opening the log does not close the dialog
@@ -400,12 +405,19 @@ public class BookmarksController implements IBookmarksController {
                 new Object[] { openLogButton, closeButton }, closeButton);
         // setting the value closes the dialog
         closeButton.addActionListener(e -> optionPane.setValue(closeButton));
+        showDialog(optionPane, title);
+    }
+
+    private static void showDialog(JOptionPane optionPane, String title) {
         JDialog dialog = optionPane.createDialog(App.get(), title);
+        // must be done after creating the dialog, as JOptionPane sets the orientation of its content
+        UiUtil.applyOrientation(dialog);
         dialog.setVisible(true);
         dialog.dispose();
     }
 
-    private static String escapeHtml(String text) {
-        return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+    /** Keeps the order of the parts of a path inside a right to left text. */
+    private static String leftToRight(String path) {
+        return UiUtil.isRightToLeft() ? "\u202a" + path + "\u202c" : path;
     }
 }
