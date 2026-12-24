@@ -3,6 +3,8 @@ import importlib.util
 import io
 import subprocess
 import sys
+import threading
+import time
 import types
 from pathlib import Path
 from unittest.mock import Mock
@@ -213,6 +215,47 @@ def test_image_load_error_keeps_worker_and_caches_failure(task_module, monkeypat
     assert module.cache['image_count'] == -1
     assert not worker.killed and module.processQueue.qsize() == 1
     task.finish()
+
+
+def test_failed_setup_is_checked_only_once(task_module):
+    module = task_module
+    module.checkDependencies.side_effect = RuntimeError('missing onnxruntime')
+    for _ in range(3):
+        with pytest.raises(RuntimeError, match='missing onnxruntime'):
+            module.FaceRecognitionTask().init(configuration())
+    assert module.checkDependencies.call_count == 1 and module.activeInstances == 0
+
+
+def test_task_is_disabled_if_the_first_worker_cannot_start(task_module, monkeypatch):
+    module = task_module
+    task = module.FaceRecognitionTask()
+    task.init(configuration())
+    create = Mock(side_effect=OSError('no models'))
+    monkeypatch.setattr(module, 'createExternalProcess', create)
+    for name in ('first', 'second'):
+        task.process(Item(name))
+    assert create.call_count == 1 and module.numCreatedProcs == 0
+    task.finish()
+    assert module.startError is None
+
+
+def test_other_workers_wait_for_the_first_one(task_module, monkeypatch):
+    module = task_module
+    events = []
+
+    def create():
+        events.append('start')
+        time.sleep(0.05)
+        events.append('end')
+        return Worker()
+
+    monkeypatch.setattr(module, 'createExternalProcess', create)
+    threads = [threading.Thread(target=module.startExternalProcess) for _ in range(4)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert events[:2] == ['start', 'end'] and events.count('end') == 4
 
 
 def test_failed_worker_creation_releases_reserved_slot(task_module, monkeypatch):

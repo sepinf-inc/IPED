@@ -38,11 +38,22 @@ threadsPerProcess = 1
 numCreatedProcs = 0
 numCreatedProcsLock = threading.Lock()
 
+# The first process may download the models, so the other ones wait for it. If it can't start, the task is disabled.
+firstProcessLock = threading.Lock()
+firstProcessStarted = False
+startError = None
+
 # Initialized task instances sharing the subprocess pool
 activeInstances = 0
 
+# Error found in the setup of the first instance, to not repeat the check in all the other ones
+setupError = None
+
 from java.lang import System
 ipedRoot = System.getProperty('iped.root')
+
+# Do not open console windows on Windows
+creationFlags = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 
 bin = 'python' if platform.system().lower() == 'windows' else 'python3'
 
@@ -122,7 +133,7 @@ def acquireExternalProcess():
                 numCreatedProcs += 1
         if create:
             try:
-                return createExternalProcess()
+                return startExternalProcess()
             except Exception:
                 with numCreatedProcsLock:
                     numCreatedProcs -= 1
@@ -136,6 +147,23 @@ def acquireExternalProcess():
             continue
 
 
+def startExternalProcess():
+    global firstProcessStarted, startError
+    with firstProcessLock:
+        if startError is not None:
+            raise startError
+        if not firstProcessStarted:
+            try:
+                proc = createExternalProcess()
+            except Exception as exc:
+                startError = exc
+                logger.error('[FaceRecognitionTask] Face recognition disabled, as its first process could not start: ' + str(exc))
+                raise
+            firstProcessStarted = True
+            return proc
+    return createExternalProcess()
+
+
 def checkDependencies():
     command = [bin, os.path.join(ipedRoot, 'scripts', 'tasks', processScript),
                '--check-dependencies', '--model', model_name,
@@ -143,7 +171,8 @@ def checkDependencies():
     try:
         # This is a noninteractive probe; never inherit the JVM launcher's input pipe.
         result = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, universal_newlines=True,
-                                encoding='utf-8', errors='replace', env=buildSubprocessEnv(), timeout=60)
+                                encoding='utf-8', errors='replace', env=buildSubprocessEnv(), timeout=60,
+                                creationflags=creationFlags)
         if result.returncode != 0:
             raise RuntimeError((result.stderr or result.stdout or
                                 'dependency check exited with status ' + str(result.returncode)).strip())
@@ -185,7 +214,7 @@ def createExternalProcess():
             try:
                 proc = subprocess.Popen(args_list,
                                         stdout=subprocess.PIPE, stdin=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True,
-                                        encoding='utf-8', errors='replace', env=env)
+                                        encoding='utf-8', errors='replace', env=env, creationflags=creationFlags)
             except Exception as e:
                 logger.error("[FaceRecognitionTask] Failed to launch subprocess (attempt " + str(i+1) + "): " + str(e))
                 logger.error("[FaceRecognitionTask] Command: " + str(args_list))
@@ -260,7 +289,7 @@ class FaceRecognitionTask:
     def init(self, configuration):
         global activeInstances, maxProcesses, threadsPerProcess, bin, max_size, model_name, detection_model
         global det_size, min_det_score, min_size, min_face_size, model_dir, execution_provider
-        global processQueue, numCreatedProcs, responseTime
+        global processQueue, numCreatedProcs, responseTime, setupError
         with initLock:
             if getattr(self, '_initialized', False):
                 return
@@ -301,7 +330,13 @@ class FaceRecognitionTask:
                                  if platform.system().lower() == 'windows' else 'python3')
                 bin = propertyValue(pythonPathProp, defaultPython)
                 model_dir = propertyValue(modelDirProp, os.path.join(ipedRoot, 'models', 'insightface'))
-                provider = checkDependencies()
+                if setupError is not None:
+                    raise setupError
+                try:
+                    provider = checkDependencies()
+                except Exception as exc:
+                    setupError = exc
+                    raise
                 if maxProcesses < 1:
                     maxProcesses = max(1, numThreads // 2)
                     if provider != 'CPUExecutionProvider':
@@ -322,7 +357,7 @@ class FaceRecognitionTask:
     # The last initialized instance owns shutdown, including a single GUI instance.
     def finish(self):
         global activeInstances, processQueue, numCreatedProcs, maxProcesses
-        global responseTime
+        global responseTime, firstProcessStarted, startError
         with initLock:
             if not getattr(self, '_initialized', False):
                 return
@@ -343,6 +378,8 @@ class FaceRecognitionTask:
                 responseTime = 0
             processQueue = None
             maxProcesses = None
+            firstProcessStarted = False
+            startError = None
             cache.clear()
             FaceRecognitionTask.enabled = None
             FaceRecognitionTask.videoSubitems = False
@@ -357,7 +394,7 @@ class FaceRecognitionTask:
 
         hash = item.getHash()
         # Only image type items are processed
-        if hash is None or not item.getExtraAttribute('hasThumb'):
+        if startError is not None or hash is None or not item.getExtraAttribute('hasThumb'):
             return
 
         from iped.properties import ExtraProperties
