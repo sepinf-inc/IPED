@@ -26,6 +26,7 @@ import iped.data.ICaseData;
 import iped.engine.CmdLineArgs;
 import iped.engine.Version;
 import iped.engine.config.LocalConfig;
+import iped.engine.data.Bookmarks;
 import iped.engine.task.SkipCommitedTask;
 import iped.engine.util.Util;
 import iped.exception.IPEDException;
@@ -121,6 +122,14 @@ public class CmdLineArgsImpl implements CmdLineArgs {
     public static final String noLinkedItemsOption = "--nolinkeditems";
     @Parameter(names = noLinkedItemsOption, description = "do not export automatically to report items linked to chats")
     private boolean noLinkedItems = false;
+
+    public static final String noHtmlReportOption = "--nohtmlreport";
+    @Parameter(names = noHtmlReportOption, description = "do not create the HTML report when creating a report from bookmarks")
+    private boolean noHtmlReport;
+
+    public static final String noPortableCaseOption = "--noportablecase";
+    @Parameter(names = noPortableCaseOption, description = "create just the HTML report, without the portable case, when creating a report from bookmarks")
+    private boolean noPortableCase;
 
     @Parameter(names = "--portable", description = "use relative references to forensic images, so case can be moved to other machines if the images are on the same volume")
     private boolean portable;
@@ -244,6 +253,16 @@ public class CmdLineArgsImpl implements CmdLineArgs {
     @Override
     public boolean isNoLinkedItems() {
         return noLinkedItems;
+    }
+
+    @Override
+    public boolean isNoHtmlReport() {
+        return noHtmlReport;
+    }
+
+    @Override
+    public boolean isNoPortableCase() {
+        return noPortableCase;
     }
 
     @Override
@@ -434,6 +453,25 @@ public class CmdLineArgsImpl implements CmdLineArgs {
         }
     }
 
+    void checkReportTypeArgs() {
+        if (noHtmlReport && noPortableCase) {
+            throw new ParameterException("You cannot use " + noHtmlReportOption + " with " + noPortableCaseOption + ".");
+        }
+        if (noPortableCase && (appendIndex || isContinue || restart)) {
+            // the case files are deleted at the end, so never use it with an existing case
+            throw new ParameterException("You cannot use " + noPortableCaseOption + " with --append, --continue or --restart.");
+        }
+        if ((noHtmlReport || noPortableCase) && !isBookmarksInput()) {
+            throw new ParameterException("You can use " + (noHtmlReport ? noHtmlReportOption : noPortableCaseOption)
+                    + " only when all inputs are *" + Bookmarks.EXT + " files, to create a report from bookmarks.");
+        }
+    }
+
+    private boolean isBookmarksInput() {
+        return datasources != null && !datasources.isEmpty()
+                && datasources.stream().allMatch(f -> f.getName().toLowerCase().endsWith(Bookmarks.EXT));
+    }
+
     private void printUsageAndExit(JCommander jc) {
         System.out.println(Version.APP_NAME);
         jc.usage();
@@ -497,6 +535,8 @@ public class CmdLineArgsImpl implements CmdLineArgs {
             }
             file = file.getParentFile();
         }
+
+        checkReportTypeArgs();
 
         if ((appendIndex || isContinue || restart) && !(new File(outputDir, "iped").exists())) {
             throw new IPEDException(

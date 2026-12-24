@@ -158,7 +158,6 @@ public class ExportFileTask extends AbstractTask {
     private static ExportFileTask lastInstance = null;
     private static LockManager<String> lockManager;
 
-    private HashMap<IHashValue, IHashValue> hashMap;
     private List<String> noContentLabels;
     private ExportByCategoriesConfig exportByCategories;
     private ExportByKeywordsConfig exportByKeywords;
@@ -349,9 +348,7 @@ public class ExportFileTask extends AbstractTask {
                 // store references to -nocontent items to be deleted from sqlite storages
                 IHashValue hashValue = evidence.getHashValue();
                 if (hashValue != null) {
-                    synchronized (hashMap) {
-                        // this uses less memory reusing a previous stored reference
-                        hashValue = hashMap.get(hashValue);
+                    synchronized (noContentHashes) {
                         noContentHashes.add(hashValue);
                     }
                 }
@@ -541,13 +538,9 @@ public class ExportFileTask extends AbstractTask {
             if (!hashFile.getParentFile().exists()) {
                 hashFile.getParentFile().mkdirs();
             }
-            IHashValue hashVal = new HashValue(hash);
-            IHashValue hashLock;
-            synchronized (hashMap) {
-                hashLock = hashMap.get(hashVal);
-            }
-
-            synchronized (hashLock) {
+            ReentrantLock hashLock = lockManager.getLock(hash);
+            hashLock.lock();
+            try {
                 if (!hashFile.exists()) {
                     try {
                         Files.move(file.toPath(), hashFile.toPath());
@@ -576,6 +569,8 @@ public class ExportFileTask extends AbstractTask {
                         LOGGER.warn("{} Error Deleting {}", Thread.currentThread().getName(), file.getAbsolutePath()); //$NON-NLS-1$
                     }
                 }
+            } finally {
+                hashLock.unlock();
             }
 
         }
@@ -619,7 +614,7 @@ public class ExportFileTask extends AbstractTask {
 
         String hash = null;
         File outputFile = null;
-        Object hashLock = new Object();
+        ReentrantLock hashLock = new ReentrantLock();
 
         String ext = ""; //$NON-NLS-1$
         if (evidence.getType() != null) {
@@ -646,10 +641,7 @@ public class ExportFileTask extends AbstractTask {
             outputFile = new File(getSubDir(extractDir), Util.getValidFilename(counter.getAndIncrement() + ext));
         } else if ((hash = evidence.getHash()) != null && !hash.isEmpty()) {
             outputFile = getHashFile(hash, ext);
-            IHashValue hashVal = new HashValue(hash);
-            synchronized (hashMap) {
-                hashLock = hashMap.get(hashVal);
-            }
+            hashLock = lockManager.getLock(hash);
 
         } else {
             outputFile = new File(extractDir, Util.getValidFilename("0" + counter.getAndIncrement() + ext)); //$NON-NLS-1$
@@ -657,12 +649,13 @@ public class ExportFileTask extends AbstractTask {
 
         boolean fileExists = false;
 
-        synchronized (hashLock) {
+        hashLock.lock();
+        try {
             if (hash == null || !(fileExists = outputFile.exists())) {
                 BufferedOutputStream bos = null;
                 try (TemporaryResources tmp = new TemporaryResources()) {
 
-                    TikaInputStream tis = TikaInputStream.get(inputStream, tmp);
+                    TikaInputStream tis = TikaInputStream.get(inputStream, tmp, null);
                     InputStream poiInputStream = Util.getPOIFSInputStream(tis);
                     inputStream = poiInputStream != null ? poiInputStream : tis;
 
@@ -730,6 +723,8 @@ public class ExportFileTask extends AbstractTask {
                     }
                 }
             }
+        } finally {
+            hashLock.unlock();
         }
 
         if (fileExists) {
@@ -849,7 +844,6 @@ public class ExportFileTask extends AbstractTask {
                 new ExportByKeywordsConfig());
     }
 
-    @SuppressWarnings("unchecked")
     @Override
     public void init(ConfigurationManager configurationManager) throws Exception {
 
@@ -877,14 +871,11 @@ public class ExportFileTask extends AbstractTask {
         itensExtracted.set(0);
         subDirCounter = 0;
 
-        hashMap = (HashMap<IHashValue, IHashValue>) caseData.getCaseObject(DuplicateTask.HASH_MAP);
-
         initLockManager();
     }
 
     @Override
     public void finish() throws Exception {
-        hashMap.clear();
         if (storageCon.get(output) != null) {
             for (Entry<Integer, Connection> entry : storageCon.get(output).entrySet()) {
                 Connection con = entry.getValue();

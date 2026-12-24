@@ -6,7 +6,7 @@
       {"name": "PDF Documents", "mimes": ["application/pdf"]},
       {"name": "HTML Documents", "mimes": ["text/html", "application/xhtml+xml", "application/vnd.wap.xhtml+xml", "application/x-asp", "text/asp", "text/aspdotnet"]},
       {"name": "Text Documents", "mimes": ["application/vnd.ms-wordml", "application/x-tika-ooxml-protected-docx", "application/vnd.apple.pages", "application/vnd.apple.pages.13", "application/vnd.apple.pages.18", "application/msword", "application/msword2", "application/msword5", "application/vnd.ms-word.document.macroenabled.12", "application/vnd.ms-word.template.macroenabled.12", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/vnd.openxmlformats-officedocument.wordprocessingml.template", "application/vnd.oasis.opendocument.text", "application/vnd.oasis.opendocument.text-master", "application/vnd.oasis.opendocument.text-template", "application/vnd.oasis.opendocument.text-web", "application/vnd.sun.xml.writer", "application/vnd.sun.xml.writer.global", "application/vnd.sun.xml.writer.template", "application/vnd.stardivision.writer", "application/vnd.oasis.opendocument.flat.text"]},
-      {"name": "Other Documents", "mimes": ["application/vnd.ms-xpsdocument", "application/vnd.visio", "application/vnd.ms-visio.drawing", "application/vnd.ms-project", "application/x-project", "application/vnd.ms-works", "application/x-quattro-pro", "application/sldworks", "application/x-tika-ooxml-protected", "application/onenote", "application/x-msmoney", "application/x-mspublisher", "application/x-ms-owner", "model/vnd.dwfx+xps", "application/vnd.ms-graph", "application/postscript", "application/vnd.apple.iwork"]}
+      {"name": "Other Documents", "mimes": ["application/vnd.ms-xpsdocument", "application/vnd.visio", "application/vnd.ms-visio.drawing", "application/vnd.ms-project", "application/x-project", "application/vnd.ms-works", "application/x-quattro-pro", "application/sldworks", "application/x-tika-ooxml-protected", "application/onenote", "application/x-onenote-package", "application/x-msmoney", "application/x-mspublisher", "application/x-ms-owner", "model/vnd.dwfx+xps", "application/vnd.ms-graph", "application/postscript", "application/vnd.apple.iwork"]}
     ]},
     {"name": "XML Files", "mimes": ["application/xml", "application/rdf+xml", "application/rss+xml"]},
     {"name": "Georeferenced Files", "mimes": ["application/vnd.google-earth.kml+xml", "application/gpx"]},
@@ -113,6 +113,7 @@
       {"name": "Other Texts"}
     ]},
     {"name": "Other files", "mimes": ["application/octet-stream", "application/x-nls"]},
+    {"name": "Files Filled with 00 or FF"},
     {"name": "Peer-to-peer", "categories":[
       {"name": "Ares Galaxy", "mimes": ["application/x-ares-galaxy","application/x-ares-galaxy-entry"]},
       {"name": "E-Mule", "mimes": ["application/x-emule-known-met", "application/x-emule-collection", "application/x-emule-part-met", "application/x-emule-searches", "application/x-emule-preferences-ini", "application/x-emule-preferences-dat", "application/x-emule-known-met-entry", "application/x-emule-part-met-entry"]},

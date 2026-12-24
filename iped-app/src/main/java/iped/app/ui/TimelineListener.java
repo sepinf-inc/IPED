@@ -4,8 +4,6 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
-import javax.swing.Icon;
-import javax.swing.RowSorter;
 import javax.swing.RowSorter.SortKey;
 import javax.swing.SortOrder;
 
@@ -23,15 +21,12 @@ import iped.viewers.api.IResultSetFilterer;
 
 public class TimelineListener implements IResultSetFilterer {
 
-    private CCheckBox timelineButton;
-    private Icon defaultIcon, filteredIcon;
+    private final CCheckBox timelineButton;
     private boolean timelineViewEnabled = false;
     private List<? extends SortKey> timelinePrevSortKeys;
 
-    public TimelineListener(CCheckBox timelineButton, Icon filteredIcon) {
+    public TimelineListener(CCheckBox timelineButton) {
         this.timelineButton = timelineButton;
-        this.defaultIcon = timelineButton.getIcon();
-        this.filteredIcon = filteredIcon;
     }
 
     public boolean isTimelineViewEnabled() {
@@ -56,10 +51,8 @@ public class TimelineListener implements IResultSetFilterer {
 
     private void updateGUI(boolean updateResults) {
         if (timelineViewEnabled) {
-            timelineButton.setIcon(filteredIcon);
             ColumnsManagerUI.getInstance().moveTimelineColumns(5);
         } else {
-            timelineButton.setIcon(defaultIcon);
             ColumnsManagerUI.getInstance().moveTimelineColumns(14);
         }
         List<? extends SortKey> sortKeys = getNewSortKeys();
@@ -84,29 +77,31 @@ public class TimelineListener implements IResultSetFilterer {
      * replaced when it is turned off, or null to keep the current ones.
      */
     private List<? extends SortKey> getNewSortKeys() {
-        int timeStampColIdx = -1;
-        for (int i = 0; i < App.get().resultsTable.getModel().getColumnCount(); i++) {
-            String colName = App.get().resultsTable.getModel().getColumnName(i);
-            if (BasicProps.TIMESTAMP.equalsIgnoreCase(colName)) {
-                timeStampColIdx = i;
-            }
-        }
-        if (timeStampColIdx == -1) {
+        SortKey timelineKey = getTimelineSortKey(App.get().resultsModel);
+        if (timelineKey == null) {
             return null;
         }
+        int timeStampColIdx = timelineKey.getColumn();
         List<? extends SortKey> sortKeys = App.get().resultsTable.getRowSorter().getSortKeys();
         if (timelineViewEnabled) {
             if (sortKeys == null || sortKeys.isEmpty() || sortKeys.get(0).getColumn() != timeStampColIdx) {
                 timelinePrevSortKeys = sortKeys;
-                ArrayList<RowSorter.SortKey> sortScore = new ArrayList<RowSorter.SortKey>();
-                sortScore.add(new RowSorter.SortKey(timeStampColIdx, SortOrder.ASCENDING));
-                return sortScore;
+                return List.of(timelineKey);
             }
         } else if (timelinePrevSortKeys != null) {
             List<? extends SortKey> prevSortKeys = timelinePrevSortKeys;
             timelinePrevSortKeys = null;
             if (sortKeys != null && !sortKeys.isEmpty() && sortKeys.get(0).getColumn() == timeStampColIdx) {
                 return prevSortKeys;
+            }
+        }
+        return null;
+    }
+
+    static SortKey getTimelineSortKey(ResultTableModel model) {
+        for (int i = ResultTableModel.fixedCols.length; i < model.getColumnCount(); i++) {
+            if (BasicProps.TIMESTAMP.equalsIgnoreCase(model.getColumnFieldName(i))) {
+                return new SortKey(i, SortOrder.ASCENDING);
             }
         }
         return null;

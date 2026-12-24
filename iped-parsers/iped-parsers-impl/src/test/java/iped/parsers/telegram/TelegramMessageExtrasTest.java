@@ -283,13 +283,13 @@ public class TelegramMessageExtrasTest {
         assertFalse(html.contains("goToAnchorId(99)"));
 
         // forwards
-        assertEquals(2, html.split("<img class=\"fwd\">", -1).length - 1);
+        assertEquals(2, html.split("<i class=\"em fwd\"></i>", -1).length - 1);
         assertTrue(html.contains(" Hidden ["));
 
         // status of the 4 outgoing messages
-        assertEquals(2, html.split("<div class=\"viewed\">", -1).length - 1);
-        assertEquals(1, html.split("<div class=\"sent\">", -1).length - 1);
-        assertEquals(1, html.split("<div class=\"unsent\">", -1).length - 1);
+        assertEquals(2, html.split("<i class=\"viewed\">", -1).length - 1);
+        assertEquals(1, html.split("<i class=\"sent\">", -1).length - 1);
+        assertEquals(1, html.split("<i class=\"unsent\">", -1).length - 1);
     }
 
     private static class FakeDecoder implements DecoderTelegramInterface {

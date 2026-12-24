@@ -366,7 +366,7 @@ public class AppMapPanel extends JPanel implements Consumer<Object[]> {
         }
     }
 
-    private void syncSelectedItems() {
+    void syncSelectedItems() {
         int[] selected = resultsTable.getSelectedRows();
         IMultiSearchResult results = resultsProvider.getResults();
         HashMap<String, Boolean> selecoes = new HashMap<String, Boolean>();
@@ -378,7 +378,10 @@ public class AppMapPanel extends JPanel implements Consumer<Object[]> {
 
         mapViewer.updateMapLeadCursor();
 
-        browserCanvas.sendSelection(selecoes);
+        browserCanvas.clearSelection();
+        if (!selecoes.isEmpty()) {
+            browserCanvas.sendSelection(selecoes);
+        }
     }
 
     public void addSelection(HashMap<String, Boolean> selecoes, IItemId item) {

@@ -30,7 +30,7 @@ public class ExportIndexedTerms extends CancelableWorker<Boolean, Integer> imple
     }
 
     public void export() {
-        JFileChooser fileChooser = new JFileChooser();
+        JFileChooser fileChooser = new AppFileChooser();
         fileChooser.setFileFilter(null);
         fileChooser.setFileSelectionMode(JFileChooser.FILES_ONLY);
         File moduleDir = App.get().appCase.getAtomicSourceBySourceId(0).getModuleDir();
