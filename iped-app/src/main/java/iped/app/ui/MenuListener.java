@@ -415,11 +415,6 @@ public class MenuListener implements ActionListener {
                 }
             }
 
-        } else if (menu.playMedia != null && e.getSource() == menu.playMedia) {
-            int selIdx = App.get().resultsTable.getSelectedRow();
-            IItemId itemId = App.get().ipedResult.getItem(App.get().resultsTable.convertRowIndexToModel(selIdx));
-            App.get().getViewerController().playInWindow(App.get().appCase.getItemByItemId(itemId));
-
         } else if (e.getSource() == menu.openBfacClient) {
             // Check if BFAC Client is enabled before opening dialog
             BFACClientConfig bfacClientConfig = ConfigurationManager.get().findObject(BFACClientConfig.class);

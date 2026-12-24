@@ -212,7 +212,7 @@ public class FileProcessor extends CancelableWorker<Void, Void> implements IFile
             item.setTempAttribute(RtlHelpViewer.CONTENT_TYPE, Boolean.TRUE);
             contentType = RtlHelpViewer.CONTENT_TYPE;
         }
-        App.get().getViewerController().loadFile(item, viewItem, contentType, highlights);
+        App.get().getViewerController().loadFile(docId, item, viewItem, contentType, highlights);
 
         if (listRelated) {
             App.get().subItemModel.listItems(doc);

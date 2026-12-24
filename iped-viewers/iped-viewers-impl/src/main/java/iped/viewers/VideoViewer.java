@@ -47,25 +47,12 @@ public class VideoViewer extends AbstractViewer {
 
         FramesViewer() {
             imagePanel.addImageMouseListener(new MouseAdapter() {
-                // Frame under the first press of a double click, taken before its clicks
-                // zoom the image
-                private double pressedPosition = -1;
-
-                @Override
-                public void mousePressed(MouseEvent e) {
-                    if (e.getButton() == MouseEvent.BUTTON1 && e.getClickCount() == 1) {
-                        pressedPosition = getFramePosition(e.getPoint());
-                    }
-                }
-
                 @Override
                 public void mouseClicked(MouseEvent e) {
-                    if (e.getButton() == MouseEvent.BUTTON1 && e.getClickCount() == 2 && pressedPosition >= 0) {
-                        double position = pressedPosition;
-                        pressedPosition = -1;
+                    if (e.getButton() == MouseEvent.BUTTON1 && e.getClickCount() == 2) {
                         // As it was before the clicks
                         imagePanel.fitToWindow();
-                        playerPanel.playFromPosition(position);
+                        playerPanel.play(0);
                     }
                 }
             });
@@ -94,7 +81,7 @@ public class VideoViewer extends AbstractViewer {
         }
 
         private void updatePlayer() {
-            SwingUtilities.invokeLater(() -> playerPanel.setFilters(applyGrayScale, applyBlurFilter));
+            SwingUtilities.invokeLater(() -> MediaPlayerPanel.setFilters(applyGrayScale, applyBlurFilter));
         }
 
         private void setFilters(boolean gray, boolean blur) {
@@ -112,11 +99,15 @@ public class VideoViewer extends AbstractViewer {
      *            creates the player.
      * @param externalOpener
      *            opens an item with an external program.
+     * @param window
+     *            where the items can be played instead, or null.
      */
-    public VideoViewer(Function<MediaPlayer.Listener, MediaPlayer> playerFactory, Consumer<IItem> externalOpener) {
+    public VideoViewer(Function<MediaPlayer.Listener, MediaPlayer> playerFactory, Consumer<IItem> externalOpener,
+            MediaPlayerPanel.PlayerWindow window) {
         super(new BorderLayout());
         this.externalOpener = externalOpener;
         playerPanel = new MediaPlayerPanel(playerFactory, true);
+        playerPanel.setWindow(window, false);
         playerPanel.setIdleComponent(framesViewer.getPanel());
         playerPanel.setFilterListener(framesViewer::setFilters);
         getPanel().add(playerPanel, BorderLayout.CENTER);
@@ -235,6 +226,14 @@ public class VideoViewer extends AbstractViewer {
      */
     public void togglePlay() {
         playerPanel.togglePlay();
+    }
+
+    /**
+     * Plays an item from its start, now if it is in the viewer, else when it is
+     * loaded, if it is the next one.
+     */
+    public void playFromStart(IStreamSource content) {
+        SwingUtilities.invokeLater(() -> playerPanel.playFromStart(content));
     }
 
     @Override

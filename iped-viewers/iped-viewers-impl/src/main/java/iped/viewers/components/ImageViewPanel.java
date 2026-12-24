@@ -169,22 +169,6 @@ public class ImageViewPanel extends JPanel {
     }
 
     /**
-     * @param point
-     *            of the component that shows the image.
-     * @return the point of the image there, or null if it is out of it.
-     */
-    public Point getImagePoint(Point point) {
-        if (image == null) {
-            return null;
-        }
-        double width = image.getWidth() * zoomFactor;
-        double height = image.getHeight() * zoomFactor;
-        double x = (point.x - (imgPanel.getWidth() - width) / 2) / zoomFactor;
-        double y = (point.y - (imgPanel.getHeight() - height) / 2) / zoomFactor;
-        return x < 0 || y < 0 || x >= image.getWidth() || y >= image.getHeight() ? null : new Point((int) x, (int) y);
-    }
-
-    /**
      * Altera imagem que está sendo exibida.
      *
      * @param img

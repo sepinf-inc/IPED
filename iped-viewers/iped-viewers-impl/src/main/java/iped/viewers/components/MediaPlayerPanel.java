@@ -15,8 +15,12 @@ import java.awt.event.MouseEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.awt.image.BufferedImage;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import java.util.WeakHashMap;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -43,6 +47,7 @@ import javax.swing.Timer;
 import javax.swing.UIManager;
 import javax.swing.border.BevelBorder;
 
+import iped.data.IItem;
 import iped.io.IStreamSource;
 import iped.utils.IconUtil;
 import iped.utils.UiUtil;
@@ -95,12 +100,44 @@ public class MediaPlayerPanel extends JPanel {
     private static final String VIDEO = "video";
     private static final String IDLE = "idle";
 
-    // Shared, as they depend on the place and the equipment
+    // The options, the same in all the players: in the viewers and in the window.
+    // Changed in one of them, they are changed in all
     private static double volume = 1;
     private static boolean muted;
+    private static volatile boolean autoPlay;
+    private static double speed = 1;
+    private static boolean loop;
+    private static boolean gray;
+    private static boolean blur;
+
+    // All of them, to show the options changed in another one
+    private static final Set<MediaPlayerPanel> panels = Collections
+            .synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
 
     // The last one that played: just one does at a time
     private static MediaPlayerPanel active;
+
+    /**
+     * The window of the media player, which plays the items of the viewers when it
+     * is open.
+     */
+    public interface PlayerWindow {
+
+        /**
+         * @return if it is shown.
+         */
+        boolean isOpen();
+
+        /**
+         * Plays in it, from a time in seconds, the item that a viewer had.
+         */
+        void play(IItem item, double from);
+
+        /**
+         * Closes it, which ends what it plays.
+         */
+        void close();
+    }
 
     private final Function<MediaPlayer.Listener, MediaPlayer> factory;
     private final VideoSurface surface;
@@ -111,6 +148,10 @@ public class MediaPlayerPanel extends JPanel {
     private Component idleComponent;
     private boolean videoShown = true;
     private BiConsumer<Boolean, Boolean> filterListener;
+    // Null if there is none
+    private PlayerWindow window;
+    // If it is the panel of the window
+    private boolean inWindow;
 
     private final JButton playButton;
     private final JButton stopButton;
@@ -138,9 +179,8 @@ public class MediaPlayerPanel extends JPanel {
     private String name;
     private double knownDuration = Double.NaN;
     private Runnable externalOpener;
-
-    // Where to play from when the duration is known, from 0 to 1, or NaN
-    private double wantedPosition = Double.NaN;
+    // To be played from its start when it is set, or null
+    private IStreamSource toPlay;
 
     // If the player has it, and what it told
     private boolean opened;
@@ -156,12 +196,8 @@ public class MediaPlayerPanel extends JPanel {
     // considered
     private volatile int commands;
 
-    private double speed = 1;
-    private boolean loop;
-    private boolean autoPlay;
+    // Of the file played
     private int rotation;
-    private boolean gray;
-    private boolean blur;
 
     // A frame with its original size was asked to be copied. Guarded by it
     private final Object copyLock = new Object();
@@ -196,7 +232,7 @@ public class MediaPlayerPanel extends JPanel {
 
         viewTimer = new Timer(80, e -> updateView());
         viewTimer.setRepeats(false);
-        autoPlayTimer = new Timer(AUTO_PLAY_DELAY, e -> open(0, autoPlay));
+        autoPlayTimer = new Timer(AUTO_PLAY_DELAY, e -> open(0, isAutoPlayHere()));
         autoPlayTimer.setRepeats(false);
         waitingTimer = new Timer(WAITING_DELAY, e -> setMessage(Messages.getString("MediaPlayer.Loading"), null));
         waitingTimer.setRepeats(false);
@@ -247,6 +283,7 @@ public class MediaPlayerPanel extends JPanel {
         });
         createShortcuts();
         updateControls();
+        panels.add(this);
     }
 
     // The controls
@@ -360,9 +397,13 @@ public class MediaPlayerPanel extends JPanel {
 
     private JPopupMenu createMenu() {
         JPopupMenu menu = new JPopupMenu();
-        addCheck(menu, "MediaPlayer.AutoPlay", autoPlay, value -> autoPlay = value);
-        addCheck(menu, "MediaPlayer.Repeat", loop, this::setLoop);
-        if (surface != null) {
+        addCheck(menu, "MediaPlayer.AutoPlay", autoPlay, MediaPlayerPanel::setAutoPlay);
+        addCheck(menu, "MediaPlayer.Repeat", loop, MediaPlayerPanel::setLoop);
+        if (window != null) {
+            addCheck(menu, "MediaPlayer.PlayInWindow", window.isOpen(), this::setPlayInWindow)
+                    .setEnabled(inWindow || window.isOpen() || source instanceof IItem);
+        }
+        if (surface != null && cardPanel.isVisible()) {
             menu.addSeparator();
             addItem(menu, "MediaPlayer.RotateLeft", () -> rotate(-1));
             addItem(menu, "MediaPlayer.RotateRight", () -> rotate(1));
@@ -397,10 +438,11 @@ public class MediaPlayerPanel extends JPanel {
         menu.add(item);
     }
 
-    private static void addCheck(JPopupMenu menu, String key, boolean selected, Consumer<Boolean> action) {
+    private static JMenuItem addCheck(JPopupMenu menu, String key, boolean selected, Consumer<Boolean> action) {
         JCheckBoxMenuItem item = new JCheckBoxMenuItem(Messages.getString(key), selected);
         item.addActionListener(e -> action.accept(item.isSelected()));
         menu.add(item);
+        return item;
     }
 
     private static String getDescription(int index, AudioTrack track) {
@@ -527,6 +569,32 @@ public class MediaPlayerPanel extends JPanel {
         return videoShown;
     }
 
+    /**
+     * @param window
+     *            where the items can be played instead, or null.
+     * @param inWindow
+     *            if it is the panel of the window.
+     */
+    public void setWindow(PlayerWindow window, boolean inWindow) {
+        this.window = window;
+        this.inWindow = inWindow;
+    }
+
+    /**
+     * Plays the item in the window, from the time it was played here, or closes
+     * the window.
+     */
+    void setPlayInWindow(boolean value) {
+        if (!value) {
+            window.close();
+        } else if (!inWindow && source instanceof IItem) {
+            IItem item = (IItem) source;
+            double from = opened && !failed && state != State.ENDED ? time : 0;
+            stop();
+            window.play(item, from);
+        }
+    }
+
     // What is played
 
     /**
@@ -547,15 +615,50 @@ public class MediaPlayerPanel extends JPanel {
         this.externalOpener = externalOpener;
         rotation = 0;
         clearVideo();
+        boolean play = source != null && source == toPlay;
+        if (source != null) {
+            toPlay = null;
+        }
         if (source == null) {
             exitFullScreen();
-        } else if (isShowing() && player != null || autoPlay) {
+        } else if (!play && (isShowing() && player != null || isAutoPlayHere())) {
             getPlayer().prepare();
         }
-        if (source != null && autoPlay) {
+        if (play) {
+            play(0);
+        } else if (source != null && isAutoPlayHere()) {
             autoPlayTimer.restart();
         }
         updateControls();
+    }
+
+    /**
+     * @return if the items are played here when they are selected: not in the
+     *         viewers while the window plays them.
+     */
+    private boolean isAutoPlayHere() {
+        return autoPlay && (inWindow || window == null || !window.isOpen());
+    }
+
+    /**
+     * @return if the items are played when they are selected. Can be called from
+     *         any thread.
+     */
+    public static boolean isAutoPlay() {
+        return autoPlay;
+    }
+
+    /**
+     * Plays a file from its start: now, if it is the one set, else when it is set,
+     * if it is the next one.
+     */
+    public void playFromStart(IStreamSource source) {
+        if (source != null && source == this.source) {
+            toPlay = null;
+            play(0);
+        } else {
+            toPlay = source;
+        }
     }
 
     /**
@@ -572,7 +675,6 @@ public class MediaPlayerPanel extends JPanel {
         info = null;
         state = State.PAUSED;
         time = 0;
-        wantedPosition = Double.NaN;
         failed = false;
         setWaiting(false);
         setMessage(null, null);
@@ -605,18 +707,6 @@ public class MediaPlayerPanel extends JPanel {
      */
     public void play(double from) {
         open(from, true);
-    }
-
-    /**
-     * Plays the file from a position, from 0 to 1.
-     */
-    public void playFromPosition(double position) {
-        if (getDuration() > 0) {
-            open(position * getDuration(), true);
-        } else {
-            open(0, true);
-            wantedPosition = position;
-        }
     }
 
     /**
@@ -748,12 +838,29 @@ public class MediaPlayerPanel extends JPanel {
         return info != null && !info.hasVideo() ? Math.min(MediaPlayer.MAX_AUDIO_SPEED, speed) : speed;
     }
 
-    private void setSpeed(double speed) {
-        this.speed = speed;
-        if (player != null) {
-            player.setSpeed(speed);
+    /**
+     * Does something in all the panels, to apply an option changed in one of them.
+     */
+    private static void forEachPanel(Consumer<MediaPlayerPanel> action) {
+        List<MediaPlayerPanel> list;
+        synchronized (panels) {
+            list = new ArrayList<>(panels);
         }
-        updateControls();
+        list.forEach(action);
+    }
+
+    static void setAutoPlay(boolean value) {
+        autoPlay = value;
+    }
+
+    static void setSpeed(double value) {
+        speed = value;
+        forEachPanel(p -> {
+            if (p.player != null) {
+                p.player.setSpeed(value);
+            }
+            p.updateControls();
+        });
     }
 
     private void changeSpeed(int direction) {
@@ -773,40 +880,46 @@ public class MediaPlayerPanel extends JPanel {
         return Math.abs(v - 1) < 0.06 ? 1 : v;
     }
 
-    private void setVolume(double value) {
+    static void setVolume(double value) {
         volume = Math.max(0, Math.min(MAX_VOLUME, getVolume(value / MAX_VOLUME)));
         setMuted(false);
     }
 
-    private void setMuted(boolean value) {
+    static void setMuted(boolean value) {
         muted = value;
-        if (player != null) {
-            player.setVolume(muted ? 0 : volume);
-        }
-        updateControls();
+        forEachPanel(p -> {
+            if (p.player != null) {
+                p.player.setVolume(muted ? 0 : volume);
+            }
+            p.updateControls();
+        });
     }
 
-    private void setLoop(boolean loop) {
-        this.loop = loop;
-        if (player != null) {
-            player.setLoop(loop);
-        }
+    static void setLoop(boolean value) {
+        loop = value;
+        forEachPanel(p -> {
+            if (p.player != null) {
+                p.player.setLoop(value);
+            }
+        });
     }
 
     // How the video is shown
 
     /**
-     * Shows the video without colors, or blurred.
+     * Shows the videos without colors, or blurred, in all the players.
      */
-    public void setFilters(boolean gray, boolean blur) {
-        if (this.gray != gray || this.blur != blur) {
-            this.gray = gray;
-            this.blur = blur;
-            updateView();
-            updateControls();
-            if (filterListener != null) {
-                filterListener.accept(gray, blur);
-            }
+    public static void setFilters(boolean grayValue, boolean blurValue) {
+        if (gray != grayValue || blur != blurValue) {
+            gray = grayValue;
+            blur = blurValue;
+            forEachPanel(p -> {
+                p.updateView();
+                p.updateControls();
+                if (p.filterListener != null) {
+                    p.filterListener.accept(grayValue, blurValue);
+                }
+            });
         }
     }
 
@@ -977,11 +1090,6 @@ public class MediaPlayerPanel extends JPanel {
             later(() -> {
                 boolean first = info == null;
                 info = newInfo;
-                if (!Double.isNaN(wantedPosition) && info.duration() > 0) {
-                    double wanted = wantedPosition;
-                    wantedPosition = Double.NaN;
-                    seek(wanted * info.duration(), false);
-                }
                 if (first) {
                     if (surface != null && !info.hasVideo()) {
                         surface.setIcon(MediaIcon.VOLUME);

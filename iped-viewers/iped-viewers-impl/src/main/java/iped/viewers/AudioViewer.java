@@ -50,7 +50,7 @@ public class AudioViewer extends AbstractViewer {
     private final Consumer<IItem> externalOpener;
 
     public AudioViewer(AttachmentSearcher attachmentSearcher) {
-        this(attachmentSearcher, null, null);
+        this(attachmentSearcher, null, null, null);
     }
 
     /**
@@ -59,12 +59,18 @@ public class AudioViewer extends AbstractViewer {
      *            with an external program.
      * @param externalOpener
      *            opens an item with an external program.
+     * @param window
+     *            where the items can be played instead, or null.
      */
     public AudioViewer(AttachmentSearcher attachmentSearcher,
-            Function<MediaPlayer.Listener, MediaPlayer> playerFactory, Consumer<IItem> externalOpener) {
+            Function<MediaPlayer.Listener, MediaPlayer> playerFactory, Consumer<IItem> externalOpener,
+            MediaPlayerPanel.PlayerWindow window) {
         super(new BorderLayout());
         this.externalOpener = externalOpener;
         playerPanel = playerFactory == null ? null : new MediaPlayerPanel(playerFactory, false);
+        if (playerPanel != null) {
+            playerPanel.setWindow(window, false);
+        }
         jfxPanel = new JFXPanel();
         JFXPanelErrorFilter.install();
         htmlViewer = new HtmlLinkViewer(attachmentSearcher);
@@ -106,6 +112,16 @@ public class AudioViewer extends AbstractViewer {
     public void togglePlay() {
         if (playerPanel != null) {
             playerPanel.togglePlay();
+        }
+    }
+
+    /**
+     * Plays an item from its start, now if it is in the viewer, else when it is
+     * loaded, if it is the next one.
+     */
+    public void playFromStart(IStreamSource content) {
+        if (playerPanel != null) {
+            SwingUtilities.invokeLater(() -> playerPanel.playFromStart(content));
         }
     }
 

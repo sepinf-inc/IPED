@@ -8,7 +8,6 @@ import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Insets;
-import java.awt.Point;
 import java.awt.RenderingHints;
 import java.awt.Stroke;
 import java.awt.Toolkit;
@@ -643,23 +642,6 @@ public class ImageViewer extends AbstractViewer implements ActionListener {
             image = ImageUtil.getBestFramesFit(image, videoComment, imagePanel.getWidth(), imagePanel.getHeight());
         }
         return image;
-    }
-
-    /**
-     * @param point
-     *            of the component that shows the image.
-     * @return the position in the video, from 0 to 1, of the frame there, if this is
-     *         the image with the frames of a video, or -1 if there is none.
-     */
-    protected double getFramePosition(Point point) {
-        BufferedImage frames = originalImage;
-        BufferedImage shown = image;
-        Point imagePoint = imagePanel.getImagePoint(point);
-        if (videoComment == null || frames == null || shown == null || imagePoint == null || rotation != 0) {
-            return -1;
-        }
-        return ImageUtil.getFramePosition(new Dimension(frames.getWidth(), frames.getHeight()), videoComment,
-                new Dimension(shown.getWidth(), shown.getHeight()), imagePoint.x, imagePoint.y);
     }
 
     public void setBlurFilter(boolean enableBlur) {
