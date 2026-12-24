@@ -188,7 +188,8 @@ public class BookmarksImporter {
     }
 
     private final File stateFile;
-    private final IPEDMultiSource targetCase;
+    // index of each target case by source id
+    private final Map<Integer, LeafReader> targetIndexes;
     private final BooleanSupplier isCanceled;
 
     // true for files saved by the "Save bookmarks" menu
@@ -204,9 +205,21 @@ public class BookmarksImporter {
      *            checked periodically to abort the import
      */
     public BookmarksImporter(File stateFile, IPEDMultiSource targetCase, BooleanSupplier isCanceled) {
+        this(stateFile, getIndexes(targetCase), isCanceled);
+    }
+
+    BookmarksImporter(File stateFile, Map<Integer, LeafReader> targetIndexes, BooleanSupplier isCanceled) {
         this.stateFile = stateFile;
-        this.targetCase = targetCase;
+        this.targetIndexes = targetIndexes;
         this.isCanceled = isCanceled;
+    }
+
+    private static Map<Integer, LeafReader> getIndexes(IPEDMultiSource multiSource) {
+        Map<Integer, LeafReader> indexes = new LinkedHashMap<>();
+        for (IPEDSource source : multiSource.getAtomicSources()) {
+            indexes.put(source.getSourceId(), source.getLeafReader());
+        }
+        return indexes;
     }
 
     /**
@@ -589,8 +602,8 @@ public class BookmarksImporter {
         if (trackIds.isEmpty()) {
             return result;
         }
-        for (IPEDSource source : targetCase.getAtomicSources()) {
-            LeafReader leafReader = source.getLeafReader();
+        for (Map.Entry<Integer, LeafReader> target : targetIndexes.entrySet()) {
+            LeafReader leafReader = target.getValue();
             NumericDocValues idValues = leafReader.getNumericDocValues(IndexItem.ID);
             SortedDocValues trackIdLookup = leafReader.getSortedDocValues(IndexItem.TRACK_ID);
             if (idValues == null || trackIdLookup == null) {
@@ -624,7 +637,7 @@ public class BookmarksImporter {
                 Long id = DocValuesUtil.get(idValues, doc);
                 if (id != null) {
                     result.computeIfAbsent(trackId, k -> new ArrayList<>(1))
-                            .add(new TargetItem(new ItemId(source.getSourceId(), id.intValue()), getHash(hashValues, doc)));
+                            .add(new TargetItem(new ItemId(target.getKey(), id.intValue()), getHash(hashValues, doc)));
                 }
             }
         }
