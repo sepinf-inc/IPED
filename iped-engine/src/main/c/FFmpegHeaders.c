@@ -29,11 +29,13 @@
 #include <libavformat/avio.h>
 #include <libavformat/version.h>
 #include <libavutil/avutil.h>
+#include <libavutil/channel_layout.h>
 #include <libavutil/dict.h>
 #include <libavutil/display.h>
 #include <libavutil/error.h>
 #include <libavutil/frame.h>
 #include <libavutil/pixfmt.h>
+#include <libavutil/samplefmt.h>
 #include <libavutil/version.h>
 #include <libswresample/version.h>
 #include <libswscale/version.h>
@@ -87,9 +89,11 @@ int main(void) {
     OFF(AVFormatContext, pb);
     OFF(AVFormatContext, nb_streams);
     OFF(AVFormatContext, streams);
+    OFF(AVFormatContext, start_time);
     OFF(AVFormatContext, duration);
     OFF(AVFormatContext, metadata);
     OFF(AVFormatContext, interrupt_callback);
+    OFF(AVFormatContext, duration_estimation_method);
     SIZE(AVFormatContext);
     OFF(AVIOInterruptCB, callback);
     OFF(AVIOInterruptCB, opaque);
@@ -111,6 +115,7 @@ int main(void) {
     OFF(AVStream, disposition);
     OFF(AVStream, discard);
     OFF(AVStream, sample_aspect_ratio);
+    OFF(AVStream, metadata);
     OFF(AVStream, avg_frame_rate);
     OFF(AVStream, attached_pic);
     OFF(AVStream, r_frame_rate);
@@ -126,7 +131,14 @@ int main(void) {
     OFF(AVCodecParameters, bit_rate);
     OFF(AVCodecParameters, width);
     OFF(AVCodecParameters, height);
+    OFF(AVCodecParameters, ch_layout);
+    OFF(AVCodecParameters, sample_rate);
     SIZE(AVCodecParameters);
+
+    SECTION("AVChannelLayout");
+    OFF(AVChannelLayout, order);
+    OFF(AVChannelLayout, nb_channels);
+    SIZE(AVChannelLayout);
 
     SECTION("AVPacketSideData");
     OFF(AVPacketSideData, data);
@@ -172,16 +184,19 @@ int main(void) {
     OFF(AVFrame, linesize);
     OFF(AVFrame, width);
     OFF(AVFrame, height);
+    OFF(AVFrame, nb_samples);
     OFF(AVFrame, format);
     OFF(AVFrame, sample_aspect_ratio);
     OFF(AVFrame, pts);
     OFF(AVFrame, time_base);
+    OFF(AVFrame, sample_rate);
     OFF(AVFrame, flags);
     OFF(AVFrame, color_range);
     OFF(AVFrame, color_primaries);
     OFF(AVFrame, color_trc);
     OFF(AVFrame, colorspace);
     OFF(AVFrame, best_effort_timestamp);
+    OFF(AVFrame, ch_layout);
     OFF(AVFrame, duration);
     OFF(AVFrame, alpha_mode);
     SIZE(AVFrame);
@@ -259,8 +274,11 @@ int main(void) {
     INT(AV_LOG_QUIET);
     INT(AV_LOG_ERROR);
     INT(AVMEDIA_TYPE_VIDEO);
+    INT(AVMEDIA_TYPE_AUDIO);
     INT(AV_PIX_FMT_NONE);
     INT(AV_PIX_FMT_BGR24);
+    INT(AV_PIX_FMT_BGR0);
+    INT(AV_CHANNEL_ORDER_UNSPEC);
     INT(AVCOL_RANGE_UNSPECIFIED);
     INT(AVCOL_RANGE_NB);
     INT(AVCOL_PRI_RESERVED0);
@@ -270,6 +288,8 @@ int main(void) {
     INT(AVCOL_TRC_UNSPECIFIED);
     INT(AVCOL_TRC_RESERVED);
     INT(AVCOL_TRC_LINEAR);
+    INT(AVCOL_TRC_SMPTE2084);
+    INT(AVCOL_TRC_ARIB_STD_B67);
     INT(AVCOL_SPC_UNSPECIFIED);
     INT(AVCOL_SPC_RESERVED);
     INT(AV_FRAME_FLAG_KEY);
@@ -284,10 +304,13 @@ int main(void) {
     INT(AVDISCARD_NONE);
     INT(AVDISCARD_DEFAULT);
     INT(AVDISCARD_NONREF);
+    INT(AVDISCARD_NONKEY);
     INT(AVDISCARD_ALL);
     INT(AV_CODEC_CAP_FRAME_THREADS);
     INT(AV_CODEC_PROP_INTRA_ONLY);
+    INT(AVFMT_DURATION_FROM_BITRATE);
     INT(AVFMT_GENERIC_INDEX);
+    INT(AVFMT_NO_BYTE_SEEK);
     INT(AVINDEX_KEYFRAME);
     INT(AV_DISPOSITION_ATTACHED_PIC);
     INT(AV_DISPOSITION_TIMED_THUMBNAILS);
@@ -297,6 +320,7 @@ int main(void) {
     INT(AVSEEK_FORCE);
     INT(AV_BUFFERSRC_FLAG_NO_CHECK_FORMAT);
     INT(AV_BUFFERSRC_FLAG_PUSH);
+    INT(AV_BUFFERSRC_FLAG_KEEP_REF);
     INT(AV_BUFFERSINK_FLAG_NO_REQUEST);
 
     SECTION("Codecs");

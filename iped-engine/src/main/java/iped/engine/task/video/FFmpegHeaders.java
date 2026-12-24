@@ -35,9 +35,11 @@ final class FFmpegHeaders {
     static final long AVFormatContext_pb = 32;
     static final long AVFormatContext_nb_streams = 44;
     static final long AVFormatContext_streams = 48;
+    static final long AVFormatContext_start_time = 96;
     static final long AVFormatContext_duration = 104;
     static final long AVFormatContext_metadata = 192;
     static final long AVFormatContext_interrupt_callback = 216;
+    static final long AVFormatContext_duration_estimation_method = 300;
     static final long AVFormatContext_SIZE = 488;
     static final long AVIOInterruptCB_callback = 0;
     static final long AVIOInterruptCB_opaque = 8;
@@ -59,6 +61,7 @@ final class FFmpegHeaders {
     static final long AVStream_disposition = 64;
     static final long AVStream_discard = 68;
     static final long AVStream_sample_aspect_ratio = 72;
+    static final long AVStream_metadata = 80;
     static final long AVStream_avg_frame_rate = 88;
     static final long AVStream_attached_pic = 96;
     static final long AVStream_r_frame_rate = 204;
@@ -74,7 +77,14 @@ final class FFmpegHeaders {
     static final long AVCodecParameters_bit_rate = 48;
     static final long AVCodecParameters_width = 72;
     static final long AVCodecParameters_height = 76;
+    static final long AVCodecParameters_ch_layout = 128;
+    static final long AVCodecParameters_sample_rate = 152;
     static final long AVCodecParameters_SIZE = 184;
+
+    // AVChannelLayout
+    static final long AVChannelLayout_order = 0;
+    static final long AVChannelLayout_nb_channels = 4;
+    static final long AVChannelLayout_SIZE = 24;
 
     // AVPacketSideData
     static final long AVPacketSideData_data = 0;
@@ -120,16 +130,19 @@ final class FFmpegHeaders {
     static final long AVFrame_linesize = 64;
     static final long AVFrame_width = 104;
     static final long AVFrame_height = 108;
+    static final long AVFrame_nb_samples = 112;
     static final long AVFrame_format = 116;
     static final long AVFrame_sample_aspect_ratio = 124;
     static final long AVFrame_pts = 136;
     static final long AVFrame_time_base = 152;
+    static final long AVFrame_sample_rate = 180;
     static final long AVFrame_flags = 276;
     static final long AVFrame_color_range = 280;
     static final long AVFrame_color_primaries = 284;
     static final long AVFrame_color_trc = 288;
     static final long AVFrame_colorspace = 292;
     static final long AVFrame_best_effort_timestamp = 304;
+    static final long AVFrame_ch_layout = 384;
     static final long AVFrame_duration = 408;
     static final long AVFrame_alpha_mode = 416;
     static final long AVFrame_SIZE = 424;
@@ -185,8 +198,11 @@ final class FFmpegHeaders {
     static final int AV_LOG_QUIET = -8;
     static final int AV_LOG_ERROR = 16;
     static final int AVMEDIA_TYPE_VIDEO = 0;
+    static final int AVMEDIA_TYPE_AUDIO = 1;
     static final int AV_PIX_FMT_NONE = -1;
     static final int AV_PIX_FMT_BGR24 = 3;
+    static final int AV_PIX_FMT_BGR0 = 121;
+    static final int AV_CHANNEL_ORDER_UNSPEC = 0;
     static final int AVCOL_RANGE_UNSPECIFIED = 0;
     static final int AVCOL_RANGE_NB = 3;
     static final int AVCOL_PRI_RESERVED0 = 0;
@@ -196,6 +212,8 @@ final class FFmpegHeaders {
     static final int AVCOL_TRC_UNSPECIFIED = 2;
     static final int AVCOL_TRC_RESERVED = 3;
     static final int AVCOL_TRC_LINEAR = 8;
+    static final int AVCOL_TRC_SMPTE2084 = 16;
+    static final int AVCOL_TRC_ARIB_STD_B67 = 18;
     static final int AVCOL_SPC_UNSPECIFIED = 2;
     static final int AVCOL_SPC_RESERVED = 3;
     static final int AV_FRAME_FLAG_KEY = 2;
@@ -210,10 +228,13 @@ final class FFmpegHeaders {
     static final int AVDISCARD_NONE = -16;
     static final int AVDISCARD_DEFAULT = 0;
     static final int AVDISCARD_NONREF = 8;
+    static final int AVDISCARD_NONKEY = 32;
     static final int AVDISCARD_ALL = 48;
     static final int AV_CODEC_CAP_FRAME_THREADS = 4096;
     static final int AV_CODEC_PROP_INTRA_ONLY = 1;
+    static final int AVFMT_DURATION_FROM_BITRATE = 2;
     static final int AVFMT_GENERIC_INDEX = 256;
+    static final int AVFMT_NO_BYTE_SEEK = 32768;
     static final int AVINDEX_KEYFRAME = 1;
     static final int AV_DISPOSITION_ATTACHED_PIC = 1024;
     static final int AV_DISPOSITION_TIMED_THUMBNAILS = 2048;
@@ -223,6 +244,7 @@ final class FFmpegHeaders {
     static final int AVSEEK_FORCE = 131072;
     static final int AV_BUFFERSRC_FLAG_NO_CHECK_FORMAT = 1;
     static final int AV_BUFFERSRC_FLAG_PUSH = 4;
+    static final int AV_BUFFERSRC_FLAG_KEEP_REF = 8;
     static final int AV_BUFFERSINK_FLAG_NO_REQUEST = 2;
 
     // Codecs

@@ -20,11 +20,11 @@ import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 
 /**
- * The part of the C API of the FFmpeg libraries used for the video thumbs,
- * called in-process through the Foreign Function and Memory API, with the names
- * of the C API: its functions, and classes that wrap the pointers to the
- * structs whose fields are read or written, with methods named after the
- * fields. The constants are in {@link FFmpegHeaders}.
+ * The part of the C API of the FFmpeg libraries used for the video thumbs and by
+ * the media player, called in-process through the Foreign Function and Memory
+ * API, with the names of the C API: its functions, and classes that wrap the
+ * pointers to the structs whose fields are read or written, with methods named
+ * after the fields. The constants are in {@link FFmpegHeaders}.
  * <p>
  * A NULL pointer to a struct is a null object. The functions that take a
  * pointer to a pointer, e.g. to free a struct and set the pointer to NULL,
@@ -40,6 +40,11 @@ final class FFmpegApi {
 
     private static final StructLayout AV_RATIONAL = MemoryLayout.structLayout(JAVA_INT.withName("num"),
             JAVA_INT.withName("den"));
+
+    // As av_make_error_string() of the C API
+    private static final int AV_ERROR_MAX_STRING_SIZE = 64;
+
+    private static final int MAX_LAYOUT_NAME = 1024;
 
     private static SymbolLookup symbols;
 
@@ -155,6 +160,12 @@ final class FFmpegApi {
                 FunctionDescriptor.of(JAVA_DOUBLE, ADDRESS));
         static final MethodHandle av_rescale = handle("av_rescale",
                 FunctionDescriptor.of(JAVA_LONG, JAVA_LONG, JAVA_LONG, JAVA_LONG));
+        static final MethodHandle av_strerror = handle("av_strerror",
+                FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS, JAVA_LONG));
+        static final MethodHandle av_get_sample_fmt_name = handle("av_get_sample_fmt_name",
+                FunctionDescriptor.of(ADDRESS, JAVA_INT));
+        static final MethodHandle av_channel_layout_describe = handle("av_channel_layout_describe",
+                FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, JAVA_LONG));
         static final MethodHandle av_color_space_name = handle("av_color_space_name",
                 FunctionDescriptor.of(ADDRESS, JAVA_INT));
         static final MethodHandle av_color_primaries_name = handle("av_color_primaries_name",
@@ -167,6 +178,8 @@ final class FFmpegApi {
         static final MethodHandle av_packet_alloc = handle("av_packet_alloc", FunctionDescriptor.of(ADDRESS));
         static final MethodHandle av_packet_free = handle("av_packet_free", FunctionDescriptor.ofVoid(ADDRESS));
         static final MethodHandle av_packet_unref = handle("av_packet_unref", FunctionDescriptor.ofVoid(ADDRESS));
+        static final MethodHandle av_packet_move_ref = handle("av_packet_move_ref",
+                FunctionDescriptor.ofVoid(ADDRESS, ADDRESS));
         static final MethodHandle av_packet_get_side_data = handle("av_packet_get_side_data",
                 FunctionDescriptor.of(ADDRESS, ADDRESS, JAVA_INT, ADDRESS));
         static final MethodHandle av_packet_new_side_data = handle("av_packet_new_side_data",
@@ -501,6 +514,45 @@ final class FFmpegApi {
         }
     }
 
+    /**
+     * @return the description of an error code.
+     */
+    static String av_strerror(int error) {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment text = arena.allocate(AV_ERROR_MAX_STRING_SIZE);
+            // It describes unknown errors too
+            int ret = (int) H.av_strerror.invokeExact(error, text, text.byteSize());
+            return ret < 0 ? "Error number " + error : text.getString(0, StandardCharsets.UTF_8);
+        } catch (Throwable e) {
+            throw rethrow(e);
+        }
+    }
+
+    /**
+     * @return the name of a sample format, or null if it is not known.
+     */
+    static String av_get_sample_fmt_name(int format) {
+        try {
+            return string((MemorySegment) H.av_get_sample_fmt_name.invokeExact(format));
+        } catch (Throwable e) {
+            throw rethrow(e);
+        }
+    }
+
+    /**
+     * @return the name of a channel layout, e.g. stereo, or null if it is not
+     *         valid.
+     */
+    static String av_channel_layout_describe(AVChannelLayout layout) {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment text = arena.allocate(MAX_LAYOUT_NAME);
+            int ret = (int) H.av_channel_layout_describe.invokeExact(layout.segment(), text, text.byteSize());
+            return ret < 0 || ret > text.byteSize() ? null : text.getString(0, StandardCharsets.UTF_8);
+        } catch (Throwable e) {
+            throw rethrow(e);
+        }
+    }
+
     static String av_color_space_name(int space) {
         try {
             return string((MemorySegment) H.av_color_space_name.invokeExact(space));
@@ -553,6 +605,14 @@ final class FFmpegApi {
     static void av_packet_unref(AVPacket packet) {
         try {
             H.av_packet_unref.invokeExact(packet.segment());
+        } catch (Throwable e) {
+            throw rethrow(e);
+        }
+    }
+
+    static void av_packet_move_ref(AVPacket dst, AVPacket src) {
+        try {
+            H.av_packet_move_ref.invokeExact(dst.segment(), src.segment());
         } catch (Throwable e) {
             throw rethrow(e);
         }
@@ -1099,8 +1159,16 @@ final class FFmpegApi {
             return AVStream.of(streams.getAtIndex(ADDRESS, i));
         }
 
+        long start_time() {
+            return getLong(AVFormatContext_start_time);
+        }
+
         long duration() {
             return getLong(AVFormatContext_duration);
+        }
+
+        int duration_estimation_method() {
+            return getInt(AVFormatContext_duration_estimation_method);
         }
 
         AVDictionary metadata() {
@@ -1191,6 +1259,10 @@ final class FFmpegApi {
             return getRational(AVStream_sample_aspect_ratio);
         }
 
+        AVDictionary metadata() {
+            return AVDictionary.of(getPointer(AVStream_metadata));
+        }
+
         AVRational avg_frame_rate() {
             return getRational(AVStream_avg_frame_rate);
         }
@@ -1254,6 +1326,32 @@ final class FFmpegApi {
 
         int height() {
             return getInt(AVCodecParameters_height);
+        }
+
+        AVChannelLayout ch_layout() {
+            return new AVChannelLayout(segment().asSlice(AVCodecParameters_ch_layout, AVChannelLayout_SIZE));
+        }
+
+        int sample_rate() {
+            return getInt(AVCodecParameters_sample_rate);
+        }
+    }
+
+    /**
+     * A channel layout, inside another struct.
+     */
+    static final class AVChannelLayout extends Struct {
+
+        private AVChannelLayout(MemorySegment pointer) {
+            super(pointer, AVChannelLayout_SIZE);
+        }
+
+        int order() {
+            return getInt(AVChannelLayout_order);
+        }
+
+        int nb_channels() {
+            return getInt(AVChannelLayout_nb_channels);
         }
     }
 
@@ -1478,6 +1576,10 @@ final class FFmpegApi {
             return getInt(AVFrame_height);
         }
 
+        int nb_samples() {
+            return getInt(AVFrame_nb_samples);
+        }
+
         int format() {
             return getInt(AVFrame_format);
         }
@@ -1504,6 +1606,14 @@ final class FFmpegApi {
 
         void time_base(AVRational timeBase) {
             setRational(AVFrame_time_base, timeBase);
+        }
+
+        int sample_rate() {
+            return getInt(AVFrame_sample_rate);
+        }
+
+        AVChannelLayout ch_layout() {
+            return new AVChannelLayout(segment().asSlice(AVFrame_ch_layout, AVChannelLayout_SIZE));
         }
 
         int flags() {
