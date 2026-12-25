@@ -74,7 +74,7 @@ public class EventTimestampCache implements Runnable {
                                     Date date = null;
                                     long[] cache = parsedDateCache.get(timePeriodClass.getSimpleName());
                                     if (cache == null) {
-                                        date = DateUtil.ISO8601DateParse(timePeriodClass, values.lookupOrd(ord).bytes);
+                                        date = DateUtil.ISO8601DateParse(timePeriodClass, values.lookupOrd(ord).bytes, timeStampCache.getCacheTimeZone());
                                     } else {
                                         date = new Date(cache[ord]);
                                     }
@@ -103,7 +103,7 @@ public class EventTimestampCache implements Runnable {
                                 Date date = null;
                                 long[] cache = parsedDateCache.get(timePeriodClass.getSimpleName());
                                 if (cache == null) {
-                                    date = DateUtil.ISO8601DateParse(timePeriodClass, values.lookupOrd(ord).bytes);
+                                    date = DateUtil.ISO8601DateParse(timePeriodClass, values.lookupOrd(ord).bytes, timeStampCache.getCacheTimeZone());
                                 } else {
                                     date = new Date(cache[ord]);
                                 }
@@ -155,7 +155,7 @@ public class EventTimestampCache implements Runnable {
             while (bref != null) {
                 long ord = lenum.ord();
                 if (bref.bytes.length > 10) {
-                    Date date = DateUtil.ISO8601DateParse(timePeriodClass, bref.bytes);
+                    Date date = DateUtil.ISO8601DateParse(timePeriodClass, bref.bytes, timeStampCache.getCacheTimeZone());
                     a[(int) ord] = date.getTime();
                 }
 

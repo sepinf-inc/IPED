@@ -130,10 +130,6 @@ public class DateUtil {
         return Messages.getString("TimeLineGraph." + tpclass.getSimpleName());
     }
 
-    public static Date ISO8601DateParse(Class<? extends TimePeriod> timePeriodClass, byte[] b) {
-        return ISO8601DateParse(timePeriodClass, b, TimeZone.getDefault());
-    }
-
     /**
      * Start of the time period, in the given time zone, that contains a date stored
      * in the index.
