@@ -42,7 +42,7 @@ public class TimeIndexedMap extends HashMap<String, Set<CacheTimePeriodEntry>> {
         try (RandomAccessBufferedFileInputStream lcacheSfis = new RandomAccessBufferedFileInputStream(cacheFile); DataInputStream lcacheDis = new DataInputStream(lcacheSfis)) {
             committed = lcacheDis.readShort();
         }
-        if (committed != 1) {
+        if (committed != CachePersistance.COMMITTED) {
             String msg = "File not committed:" + f.getName();
             throw new IOException(msg);
         }

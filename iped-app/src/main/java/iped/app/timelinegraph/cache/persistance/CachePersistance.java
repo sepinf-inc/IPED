@@ -48,6 +48,14 @@ import iped.utils.IOUtil;
  */
 
 public class CachePersistance {
+
+    /**
+     * First value of a cache file that was completely written. It must be changed
+     * when the content changes, so that the caches of older versions are created
+     * again: the ones with 1 have wrong periods for some time zones.
+     */
+    public static final short COMMITTED = 2;
+
     File baseDir;
 
     HashMap<String, String> pathsToCheck = new HashMap<String, String>();
@@ -150,7 +158,7 @@ public class CachePersistance {
         try (DataInputStream dis = new DataInputStream(
                 new BufferedInputStream(new FileInputStream(indexFile)))) {
 
-            if (dis.readShort() != 1) {
+            if (dis.readShort() != COMMITTED) {
                 return null;
             }
 
@@ -332,7 +340,7 @@ public class CachePersistance {
         if (commit) {
             try (DataOutputStream dos = new DataOutputStream(
                     Files.newOutputStream(indexFile.toPath(), StandardOpenOption.WRITE))) {
-                dos.writeShort(1);
+                dos.writeShort(COMMITTED);
             } catch (IOException e) {
                 e.printStackTrace();
             }
