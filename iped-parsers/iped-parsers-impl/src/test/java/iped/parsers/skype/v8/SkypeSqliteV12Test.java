@@ -74,6 +74,7 @@ public class SkypeSqliteV12Test {
 
     @Test
     public void testFullName() {
+        assertEquals("Ana Souza", storage.getAccount().getFullname());
         assertEquals("Ana Souza", contacts.get("owner").getFullName());
         assertEquals("Bruno", contacts.get("december").getFullName());
         assertEquals("Carla", contacts.get("nobirthday").getFullName());

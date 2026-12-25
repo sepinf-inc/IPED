@@ -98,7 +98,7 @@ public class SkypeSqliteV12 implements SkypeStorage {
             account.setId(accountContact.getId()); // $NON-NLS-1$
             account.setAbout(accountContact.getAbout()); // $NON-NLS-1$
             account.setMood(accountContact.getAbout()); // $NON-NLS-1$
-            account.setFullname((String) json.get("fullname")); //$NON-NLS-1$
+            account.setFullname(accountContact.getFullName());
             account.setPhoneHome((String) json.get("phone_home")); //$NON-NLS-1$
             account.setPhoneMobile((String) json.get("phone_mobile")); //$NON-NLS-1$
             account.setPhoneOffice((String) json.get("phone_office")); //$NON-NLS-1$
