@@ -37,6 +37,9 @@ public class SkypeSqliteV12Test {
             insert(conn, "profilecachev8", "C8:owner", "{\"mri\":\"8:owner\",\"firstName\":\"Ana\",\"lastName\":\"Souza\",\"birthday\":\"1996-10-24\"}");
             insert(conn, "profilecachev8", "C8:december", "{\"mri\":\"8:december\",\"firstName\":\"Bruno\",\"lastName\":\"\",\"birthday\":\"1985-12-30\"}");
             insert(conn, "profilecachev8", "C8:nobirthday", "{\"mri\":\"8:nobirthday\",\"firstName\":\"Carla\"}");
+            insert(conn, "profilecachev8", "C8:onlylast", "{\"mri\":\"8:onlylast\",\"lastName\":\"Lima\"}");
+            insert(conn, "profilecachev8", "C8:onlyfull", "{\"mri\":\"8:onlyfull\",\"fullName\":\"Davi Rocha\"}");
+            insert(conn, "profilecachev8", "C8:noname", "{\"mri\":\"8:noname\",\"displayNameOverride\":\"Nickname\"}");
         }
 
         storage = new SkypeSqliteV12(db, db.getAbsolutePath());
@@ -74,6 +77,10 @@ public class SkypeSqliteV12Test {
         assertEquals("Ana Souza", contacts.get("owner").getFullName());
         assertEquals("Bruno", contacts.get("december").getFullName());
         assertEquals("Carla", contacts.get("nobirthday").getFullName());
+        assertEquals("Lima", contacts.get("onlylast").getFullName());
+        assertEquals("Davi Rocha", contacts.get("onlyfull").getFullName());
+        assertEquals(null, contacts.get("noname").getFullName());
+        assertEquals("Nickname", contacts.get("noname").getBestName());
     }
 
 }

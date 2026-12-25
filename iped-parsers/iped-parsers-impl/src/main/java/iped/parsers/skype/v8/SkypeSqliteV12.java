@@ -15,6 +15,7 @@ import java.util.Hashtable;
 import java.util.Iterator;
 import java.util.List;
 
+import org.apache.commons.lang3.StringUtils;
 import org.json.simple.JSONArray;
 import org.json.simple.JSONObject;
 import org.json.simple.parser.JSONParser;
@@ -329,10 +330,10 @@ public class SkypeSqliteV12 implements SkypeStorage {
         String mri = (String) json.get("mri");
         c.setId(mri); // $NON-NLS-1$
         String firstName = (String) json.get("firstName");
-        String fullName = firstName;
         String lastName = (String) json.get("lastName");
-        if (lastName != null && !lastName.isEmpty()) {
-            fullName = firstName + " " + lastName;
+        String fullName = (StringUtils.defaultString(firstName) + " " + StringUtils.defaultString(lastName)).trim();
+        if (fullName.isEmpty()) {
+            fullName = (String) json.get("fullName");
         }
         c.setFullName(fullName); // $NON-NLS-1$
 
