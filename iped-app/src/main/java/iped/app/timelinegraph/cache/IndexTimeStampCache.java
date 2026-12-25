@@ -1,5 +1,6 @@
 package iped.app.timelinegraph.cache;
 
+import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Date;
@@ -21,6 +22,7 @@ import org.jfree.data.time.TimePeriod;
 import org.roaringbitmap.RoaringBitmap;
 
 import iped.app.timelinegraph.IpedChartsPanel;
+import iped.app.timelinegraph.cache.persistance.CacheFolders;
 import iped.app.timelinegraph.cache.persistance.CachePersistance;
 import iped.engine.core.Manager;
 import iped.viewers.api.IMultiSearchResultProvider;
@@ -67,83 +69,14 @@ public class IndexTimeStampCache implements TimeStampCache {
                 return;
             }
 
-            boolean cacheExists = false;
-
             if (periodClassesToCache.size() == 0) {
                 periodClassesToCache.add(ipedChartsPanel.getTimePeriodClass());
             }
-            for (Class periodClasses : periodClassesToCache) {
-                CachePersistance cp = CachePersistance.getInstance();
-                try {
-                    TimeIndexedMap c = cp.loadNewCache(periodClasses, getCacheTimeZone());
-                    if (c != null) {
-                        cacheExists = true;
-                    }
-                } catch (IOException e) {
-                    e.printStackTrace();
+            // if the same cache is already being created, waits and uses it
+            synchronized (CachePersistance.getInstance().getCacheFolders().getLock(periodClassesToCache.get(0), timezone)) {
+                if (!loadCache()) {
+                    createCache();
                 }
-            }
-
-            if (!cacheExists) {
-                Date d1 = new Date();
-                logger.info("Starting to build time cache of [{}]...", periodClassesToCache.toString());
-
-                ArrayList<EventTimestampCache> cacheLoaders = new ArrayList<EventTimestampCache>();
-
-                String[] cachedEventNames = ipedChartsPanel.getOrdToEventName();
-
-                int ord = 0;
-                while (ord < cachedEventNames.length) {
-                    String eventType = cachedEventNames[ord];
-                    if (eventType != null && !eventType.isEmpty()) {
-                        cacheLoaders.add(new EventTimestampCache(ipedChartsPanel, resultsProvider, this,
-                                cachedEventNames[ord], ord));
-                    }
-                    ord++;
-                }
-                running.set(cacheLoaders.size());
-
-                ExecutorService threadPool = Executors.newFixedThreadPool(1);
-                for (EventTimestampCache cacheLoader : cacheLoaders) {
-                    threadPool.execute(cacheLoader);
-                }
-
-                try {
-                    synchronized (monitor) {
-                        monitor.wait();
-
-                        if (Manager.getInstance() != null && Manager.getInstance().isProcessingFinished()) {
-                        }
-                        CachePersistance cp = CachePersistance.getInstance();
-                        cp.saveNewCache(this);
-
-                        cacheLoaders.clear();
-
-                        newCache = null;// liberates data used to create indexes for garbage collection
-
-                        newCache = new TimeIndexedMap(timelineCache);
-                        for (Class periodClasses : periodClassesToCache) {
-                            newCache.setIndexFile(periodClasses.getSimpleName(), cp.getBaseDir());
-                            LinkedHashSet<CacheTimePeriodEntry> times = new LinkedHashSet<CacheTimePeriodEntry>();
-                            newCache.put(periodClasses.getSimpleName(), times);
-                        }
-
-                        newCache.createOrLoadUpperPeriodIndex(this);
-
-                        Date d2 = new Date();
-                        logger.info("Time to build timeline index of [{}]: {}ms", periodClassesToCache.toString(),
-                                (d2.getTime() - d1.getTime()));
-                    }
-                } catch (InterruptedException e) {
-                    e.printStackTrace();
-                }
-
-            } else {
-                CachePersistance cp = CachePersistance.getInstance();
-                for (Class periodClasses : periodClassesToCache) {
-                    newCache.setIndexFile(periodClasses.getSimpleName(), cp.getBaseDir());
-                }
-                newCache.createOrLoadUpperPeriodIndex(this);
             }
             ipedChartsPanel.getIpedTimelineDatasetManager().setCacheLoaded(true);
         } catch (Exception e) {
@@ -152,6 +85,82 @@ public class IndexTimeStampCache implements TimeStampCache {
             Thread.currentThread().setPriority(oldPriority);
             timeStampCacheSemaphore.release();
         }
+    }
+
+    /**
+     * Uses the caches already saved, if all of them exist.
+     */
+    private boolean loadCache() throws IOException {
+        CacheFolders cacheFolders = CachePersistance.getInstance().getCacheFolders();
+        TimeIndexedMap savedCache = new TimeIndexedMap(timelineCache);
+        for (Class<? extends TimePeriod> periodClass : periodClassesToCache) {
+            File folder = cacheFolders.findCache(periodClass, timezone);
+            if (folder == null) {
+                return false;
+            }
+            savedCache.setIndexFile(periodClass.getSimpleName(), folder);
+        }
+        savedCache.createOrLoadUpperPeriodIndex(this);
+        newCache = savedCache;
+        return true;
+    }
+
+    private void createCache() throws IOException {
+        Date d1 = new Date();
+        logger.info("Starting to build time cache of [{}]...", periodClassesToCache.toString());
+
+        ArrayList<EventTimestampCache> cacheLoaders = new ArrayList<EventTimestampCache>();
+
+        String[] cachedEventNames = ipedChartsPanel.getOrdToEventName();
+
+        int ord = 0;
+        while (ord < cachedEventNames.length) {
+            String eventType = cachedEventNames[ord];
+            if (eventType != null && !eventType.isEmpty()) {
+                cacheLoaders.add(new EventTimestampCache(ipedChartsPanel, resultsProvider, this,
+                        cachedEventNames[ord], ord));
+            }
+            ord++;
+        }
+        running.set(cacheLoaders.size());
+
+        ExecutorService threadPool = Executors.newFixedThreadPool(1);
+        for (EventTimestampCache cacheLoader : cacheLoaders) {
+            threadPool.execute(cacheLoader);
+        }
+
+        try {
+            synchronized (monitor) {
+                while (running.get() > 0) {
+                    monitor.wait();
+                }
+
+                if (Manager.getInstance() != null && Manager.getInstance().isProcessingFinished()) {
+                }
+                CachePersistance cp = CachePersistance.getInstance();
+                cp.saveNewCache(this);
+
+                cacheLoaders.clear();
+
+                newCache = null;// liberates data used to create indexes for garbage collection
+
+                newCache = new TimeIndexedMap(timelineCache);
+                for (Class periodClasses : periodClassesToCache) {
+                    newCache.setIndexFile(periodClasses.getSimpleName(), cp.getCacheFolders().getFolder(timezone));
+                    LinkedHashSet<CacheTimePeriodEntry> times = new LinkedHashSet<CacheTimePeriodEntry>();
+                    newCache.put(periodClasses.getSimpleName(), times);
+                }
+
+                newCache.createOrLoadUpperPeriodIndex(this);
+
+                Date d2 = new Date();
+                logger.info("Time to build timeline index of [{}]: {}ms", periodClassesToCache.toString(),
+                        (d2.getTime() - d1.getTime()));
+            }
+        } catch (InterruptedException e) {
+            e.printStackTrace();
+        }
+
     }
 
     public void addTimePeriodClassToCache(Class<? extends TimePeriod> timePeriodClass) {

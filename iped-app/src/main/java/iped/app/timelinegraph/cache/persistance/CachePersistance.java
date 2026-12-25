@@ -24,10 +24,8 @@ import java.util.Iterator;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Set;
-import java.util.TreeMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.TimeZone;
 
 import org.apache.commons.codec.digest.DigestUtils;
 import org.jfree.data.time.TimePeriod;
@@ -39,7 +37,6 @@ import iped.app.timelinegraph.cache.CacheTimePeriodEntry;
 import iped.app.timelinegraph.cache.PersistedArrayList;
 import iped.app.timelinegraph.cache.TimeIndexedMap;
 import iped.app.timelinegraph.cache.TimeStampCache;
-import iped.app.timelinegraph.cache.TimelineCache;
 import iped.app.ui.App;
 import iped.utils.IOUtil;
 
@@ -57,6 +54,8 @@ public class CachePersistance {
     public static final short COMMITTED = 2;
 
     File baseDir;
+
+    private CacheFolders cacheFolders;
 
     HashMap<String, String> pathsToCheck = new HashMap<String, String>();
 
@@ -93,6 +92,7 @@ public class CachePersistance {
         bitstreamSerialize = bitstreamSerializeFile.exists();
 
         getTempBaseDir(startDir);
+        cacheFolders = new CacheFolders(baseDir);
     }
 
     public void getTempBaseDir(File startDir) {
@@ -144,46 +144,6 @@ public class CachePersistance {
         }
     }
 
-    public TimeIndexedMap loadNewCache(
-            Class<? extends TimePeriod> className,
-            TimeZone timezone) throws IOException {
-
-        File f = new File(baseDir, className.getSimpleName());
-        File indexFile = new File(f, "0");
-
-        if (!indexFile.isFile()) {
-            return null;
-        }
-
-        try (DataInputStream dis = new DataInputStream(
-                new BufferedInputStream(new FileInputStream(indexFile)))) {
-
-            if (dis.readShort() != COMMITTED) {
-                return null;
-            }
-
-            String savedTimeZone = dis.readUTF();
-            if (!savedTimeZone.equals(timezone.getID())
-                    && !hasSamePeriods(className, TimeZone.getTimeZone(savedTimeZone), timezone)) {
-                return null;
-            }
-        }
-
-        TimeIndexedMap newCache = new TimeIndexedMap(new TimelineCache());
-        newCache.setIndexFile(className.getSimpleName(), baseDir);
-
-        return newCache;
-    }
-
-    /**
-     * If the saved cache would be the same in the other time zone.
-     */
-    private boolean hasSamePeriods(Class<? extends TimePeriod> className, TimeZone saved, TimeZone other) {
-        TreeMap<Long, Long> days = new TreeMap<>();
-        loadUpperPeriodIndex(className.getSimpleName(), days, new HashMap<>());
-        return DateUtil.hasSamePeriods(className, saved, other, days.keySet());
-    }
-
     public void saveNewCache(TimeStampCache timeStampCache) {
         if (bitstreamSerializeAsDefault) {
             try {
@@ -197,29 +157,10 @@ public class CachePersistance {
         }
 
         TimeIndexedMap newCache = (TimeIndexedMap) timeStampCache.getNewCache();
+        File folder = cacheFolders.getFolder(timeStampCache.getCacheTimeZone());
 
         for (Entry<String, Set<CacheTimePeriodEntry>> entry : newCache.entrySet()) {
-            savePeriodNewCache(timeStampCache, entry.getValue(), new File(baseDir, entry.getKey()));
-        }
-    }
-
-    public void saveUpperPeriodIndex(HashMap<String, TreeMap<Date, Long>> upperPeriodIndex,
-            Map<Long, Integer> positionsIndexes, String timePeriodName) {
-        Map<Date, Long> dates = (TreeMap<Date, Long>) upperPeriodIndex.get(timePeriodName);
-
-        baseDir.mkdirs();
-        File upperPeriodFile = new File(new File(baseDir, timePeriodName), "1");
-
-        try (DataOutputStream dos = new DataOutputStream(
-                new BufferedOutputStream(Files.newOutputStream(upperPeriodFile.toPath())))) {
-            for (Iterator iterator2 = dates.entrySet().iterator(); iterator2.hasNext();) {
-                Entry dateEntry = (Entry) iterator2.next();
-                dos.writeLong(((Date) dateEntry.getKey()).getTime());
-                dos.writeLong(((Long) dateEntry.getValue()));
-                dos.writeInt(positionsIndexes.get(((Long) dateEntry.getValue())));
-            }
-        } catch (IOException e) {
-            e.printStackTrace();
+            savePeriodNewCache(timeStampCache, entry.getValue(), new File(folder, entry.getKey()));
         }
     }
 
@@ -275,8 +216,8 @@ public class CachePersistance {
 
     private void savePeriodNewCache(TimeStampCache timeStampCache, Set<CacheTimePeriodEntry> entry, File file) {
         file.mkdirs();
-        File indexFile = new File(file, "0");
-        File upperPeriodIndexFile = new File(file, "1");
+        File indexFile = new File(file, CacheFolders.CACHE_FILE);
+        File upperPeriodIndexFile = new File(file, CacheFolders.UPPER_PERIOD_INDEX_FILE);
 
         boolean commit = false;
         try (PositionOutputStream pos = new PositionOutputStream(Files.newOutputStream(indexFile.toPath()));
@@ -366,23 +307,8 @@ public class CachePersistance {
         return baseDir;
     }
 
-    public void loadUpperPeriodIndex(String ev, TreeMap<Long, Long> datesPos, Map<Long, Integer> positionsIndexes) {
-        File upperPeriodFile = new File(new File(baseDir, ev), "1");
-        try (DataInputStream dis = new DataInputStream(new BufferedInputStream(new FileInputStream(upperPeriodFile)))) {
-            try {
-                while (true) {
-                    long d = dis.readLong();
-                    long pos = dis.readLong();
-                    int index = dis.readInt();
-                    datesPos.put(d, pos);
-                    positionsIndexes.put(pos, index);
-                }
-            } catch (EOFException e) {
-                // ignores
-            }
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
+    public CacheFolders getCacheFolders() {
+        return cacheFolders;
     }
 
     public boolean isBitstreamSerialize() {

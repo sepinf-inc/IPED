@@ -13,6 +13,7 @@ import java.util.Set;
 import java.util.TreeMap;
 
 
+import iped.app.timelinegraph.cache.persistance.CacheFolders;
 import iped.app.timelinegraph.cache.persistance.CachePersistance;
 
 public class TimeIndexedMap extends HashMap<String, Set<CacheTimePeriodEntry>> {
@@ -246,7 +247,6 @@ public class TimeIndexedMap extends HashMap<String, Set<CacheTimePeriodEntry>> {
     };
 
     public void createOrLoadUpperPeriodIndex(IndexTimeStampCache indexTimeStampCache) {
-        CachePersistance cp = CachePersistance.getInstance();
         if (upperPeriodIndex.size() == 0) {
             for (Iterator iterator = indexTimeStampCache.getPeriodClassesToCache().iterator(); iterator.hasNext();) {
                 String ev = (String) ((Class) iterator.next()).getSimpleName();
@@ -255,9 +255,11 @@ public class TimeIndexedMap extends HashMap<String, Set<CacheTimePeriodEntry>> {
                 Map<Long, Integer> positionsIndexes = timelineCache.getCachesIndexes(ev);
                 try {
                     if (f.exists()) {
-                        cp.loadUpperPeriodIndex(ev, datesPos, positionsIndexes);
+                        CacheFolders.loadUpperPeriodIndex(f, datesPos, positionsIndexes);
                         upperPeriodIndex.put(ev, datesPos);
                     }
+                } catch (IOException e) {
+                    e.printStackTrace();
                 } finally {
                     timelineCache.liberateCachesIndexes(ev);
                 }
