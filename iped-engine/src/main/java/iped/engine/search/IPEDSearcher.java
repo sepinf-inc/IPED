@@ -20,13 +20,14 @@ package iped.engine.search;
 
 import java.io.IOException;
 import java.io.InterruptedIOException;
+import java.util.Arrays;
 
 import org.apache.lucene.index.Term;
 import org.apache.lucene.search.BooleanClause.Occur;
 import org.apache.lucene.search.BooleanQuery;
+import org.apache.lucene.search.IndexSearcher;
 import org.apache.lucene.search.MatchAllDocsQuery;
 import org.apache.lucene.search.Query;
-import org.apache.lucene.search.ScoreDoc;
 import org.apache.lucene.search.Sort;
 import org.apache.lucene.search.SortField;
 import org.apache.lucene.search.TermQuery;
@@ -34,6 +35,7 @@ import org.apache.lucene.search.TermQuery;
 import iped.engine.data.IPEDMultiSource;
 import iped.engine.data.IPEDSource;
 import iped.engine.lucene.NoScoringCollector;
+import iped.engine.lucene.ScoringCollector;
 import iped.engine.task.index.IndexItem;
 import iped.exception.ParseException;
 import iped.exception.QueryNodeException;
@@ -47,7 +49,9 @@ public class IPEDSearcher implements IIPEDSearcher {
     IPEDSource ipedCase;
     Query query;
     boolean treeQuery, noScore, rewriteQuery = true;
-    NoScoringCollector collector;
+    volatile NoScoringCollector collector;
+    private volatile ScoringCollector scoringCollector;
+    private int[] scoredDocs;
     Sort sort;
 
     private volatile boolean canceled;
@@ -120,6 +124,8 @@ public class IPEDSearcher implements IIPEDSearcher {
         canceled = true;
         if (collector != null)
             collector.cancel();
+        if (scoringCollector != null)
+            scoringCollector.cancel();
     }
 
     public SearchResult searchFirst() throws IOException {
@@ -161,47 +167,56 @@ public class IPEDSearcher implements IIPEDSearcher {
             query = getNonTreeQuery(query);
         }
 
-        collector = new NoScoringCollector(ipedCase.getReader().maxDoc());
-        try {
-            ipedCase.getSearcher().search(query, collector);
+        return search(ipedCase.getSearcher(), query, MAX_SIZE_TO_SCORE);
+    }
 
-        } catch (InterruptedIOException e) {
-            // e.printStackTrace();
+    LuceneSearchResult search(IndexSearcher searcher, Query query, int maxSizeToScore) throws IOException {
+
+        int maxDoc = searcher.getIndexReader().maxDoc();
+
+        // if the index is small, all the items found are always scored, so there is no
+        // need to count them before
+        if (noScore || maxDoc > maxSizeToScore) {
+            collector = new NoScoringCollector(maxDoc);
+            if (canceled)
+                collector.cancel();
+            try {
+                searcher.search(query, collector);
+
+            } catch (InterruptedIOException e) {
+                // e.printStackTrace();
+            }
+            // do not compute scores (slow) when result set is large
+            if (noScore || collector.getTotalHits() > maxSizeToScore || canceled)
+                return collector.getSearchResults();
         }
-        // do not compute scores (slow) when result set is large
-        if (noScore || collector.getTotalHits() > MAX_SIZE_TO_SCORE || canceled)
-            return collector.getSearchResults();
 
         // otherwise get results computing score
-        LuceneSearchResult searchResult = new LuceneSearchResult(0);
-
-        // sort by index doc order: needed by features using docValues that iterate over results
-        Sort sort = null;
-        if (this.sort != null) {
-            sort = this.sort;
-        } else {
-            sort = new Sort(SortField.FIELD_DOC);
+        if (sort != null) {
+            return new LuceneSearchResult(0).addResults(searcher.search(query, maxSizeToScore, sort, true).scoreDocs);
         }
-        
-        int maxResults = MAX_SIZE_TO_SCORE;
-        ScoreDoc[] scoreDocs = null;
-        do {
-            ScoreDoc lastScoreDoc = null;
-            if (scoreDocs != null)
-                lastScoreDoc = scoreDocs[scoreDocs.length - 1];
 
-            scoreDocs = ipedCase.getSearcher().searchAfter(lastScoreDoc, query, maxResults, sort, true).scoreDocs;
+        // sorted by index doc order: needed by features using docValues that iterate over results
+        scoringCollector = new ScoringCollector();
+        if (canceled)
+            scoringCollector.cancel();
+        try {
+            searcher.search(query, scoringCollector);
 
-            searchResult = searchResult.addResults(scoreDocs);
-
-        } while (scoreDocs.length > 0 && !canceled);
-
-        return searchResult;
+        } catch (InterruptedIOException e) {
+            // canceled
+        }
+        LuceneSearchResult result = scoringCollector.getSearchResults();
+        scoredDocs = result.getLuceneIds();
+        return result;
     }
-    
+
     public boolean hasDocId(int docId) {
         if (collector != null) {
             return collector.bits.get(docId);
+        }
+        if (scoredDocs != null) {
+            return Arrays.binarySearch(scoredDocs, docId) >= 0;
         }
         return true;
     }
