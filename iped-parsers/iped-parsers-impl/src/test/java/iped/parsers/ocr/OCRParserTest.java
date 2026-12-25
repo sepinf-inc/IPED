@@ -5,6 +5,12 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
+import java.awt.Color;
+import java.awt.Font;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
@@ -12,6 +18,8 @@ import java.sql.SQLException;
 import java.util.BitSet;
 import java.util.List;
 import java.util.Properties;
+
+import javax.imageio.ImageIO;
 
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.lang3.SystemUtils;
@@ -492,4 +500,45 @@ public class OCRParserTest {
         }
     }
 
+    private String readWord(int width, int height, int minImageSide) throws Exception {
+        BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = image.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        g.setColor(Color.WHITE);
+        g.fillRect(0, 0, width, height);
+        g.setColor(Color.BLACK);
+        g.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 14));
+        g.drawString(width == height ? "PDF" : "Pedido enviado", 2, height / 2 + 5);
+        g.dispose();
+        ByteArrayOutputStream png = new ByteArrayOutputStream();
+        ImageIO.write(image, "png", png);
+
+        Metadata metadata = new Metadata();
+        metadata.add(StandardParser.INDEXER_CONTENT_TYPE, "image/png");
+        ParseContext context = new ParseContext();
+        context.set(ItemInfo.class, new ItemInfo(0, "icon" + width + "x" + height + "-" + minImageSide, null, null, testName.getMethodName(), false));
+        context.set(OCROutputFolder.class, new OCROutputFolder(new File(OCR_OUTPUT_FOLDER_NAME)));
+        System.setProperty(OCRParser.LANGUAGE_PROP, "por");
+        System.setProperty(OCRParser.MIN_SIZE_PROP, "0");
+        System.setProperty(OCRParser.MIN_IMAGE_SIDE_PROP, String.valueOf(minImageSide));
+        ContentHandler handler = new BodyContentHandler();
+        try (OCRParser parser = new OCRParser(); TikaInputStream stream = TikaInputStream.get(png.toByteArray())) {
+            assumeTrue(parser.isEnabled());
+            parser.parse(stream, handler, metadata, context);
+        } finally {
+            System.clearProperty(OCRParser.MIN_SIZE_PROP);
+            System.clearProperty(OCRParser.MIN_IMAGE_SIDE_PROP);
+        }
+        assertEquals(String.valueOf(handler.toString().length()), metadata.get(OCRParser.OCR_CHAR_COUNT));
+        return handler.toString();
+    }
+
+    @Test
+    public void testIconsAreSkippedOnlyIfConfigured() throws Exception {
+        assertEquals("", readWord(32, 32, 40));
+        assertTrue(readWord(32, 32, 0).contains("PDF"));
+        // the limit is of the longest side
+        assertTrue(readWord(40, 40, 40).contains("PDF"));
+        assertTrue(readWord(120, 20, 40).contains("Pedido enviado"));
+    }
 }

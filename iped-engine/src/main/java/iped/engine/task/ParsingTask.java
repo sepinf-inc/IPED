@@ -888,6 +888,7 @@ public class ParsingTask extends ThumbTask implements EmbeddedDocumentExtractor 
             System.setProperty(OCRParser.SKIP_KNOWN_FILES_PROP, String.valueOf(ocrConfig.isSkipKnownFiles()));
             System.setProperty(OCRParser.MIN_SIZE_PROP, String.valueOf(ocrConfig.getMinFileSize2OCR()));
             System.setProperty(OCRParser.MAX_SIZE_PROP, String.valueOf(ocrConfig.getMaxFileSize2OCR()));
+            System.setProperty(OCRParser.MIN_IMAGE_SIDE_PROP, String.valueOf(ocrConfig.getMinImageSide2OCR()));
             System.setProperty(OCRParser.PAGE_SEGMODE_PROP, String.valueOf(ocrConfig.getPageSegMode()));
             System.setProperty(PDFToImage.RESOLUTION_PROP, String.valueOf(ocrConfig.getPdfToImgResolution()));
             System.setProperty(PDFToImage.PDFLIB_PROP, ocrConfig.getPdfToImgLib());
