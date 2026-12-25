@@ -39,6 +39,7 @@ public class IpedTimelineDatasetManager {
 
     List<TimeStampCache> timeStampCaches = new ArrayList<>();
     volatile boolean isCacheLoaded = false;
+    private volatile boolean cancelled = false;
     TimeStampCache selectedTimeStampCache;
 
     public IpedTimelineDatasetManager(IpedChartsPanel ipedChartsPanel) {
@@ -79,6 +80,10 @@ public class IpedTimelineDatasetManager {
             e.printStackTrace();
         }
 
+        if (cancelled) {
+            return;
+        }
+
         int poolSize = 1;
         int totalItems = ipedChartsPanel.getResultsProvider().getIPEDSource().getTotalItems();
         if (getAvailableMemory() > totalItems * 100) {
@@ -105,6 +110,16 @@ public class IpedTimelineDatasetManager {
             threadPool.awaitTermination(12, TimeUnit.HOURS);
         } catch (InterruptedException e) {
             e.printStackTrace();
+        }
+    }
+
+    /**
+     * Stops the creation of the caches. The complete ones are kept.
+     */
+    public void cancelCacheCreation() {
+        cancelled = true;
+        for (TimeStampCache timeStampCache : timeStampCaches) {
+            timeStampCache.cancel();
         }
     }
 

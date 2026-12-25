@@ -215,6 +215,12 @@ public class CachePersistance {
     }
 
     private void savePeriodNewCache(TimeStampCache timeStampCache, Set<CacheTimePeriodEntry> entry, File file) {
+        if (timeStampCache.isCancelled()) {
+            deleteIncompleteCache(file);
+            ((PersistedArrayList) entry).removeFlushes();
+            return;
+        }
+
         file.mkdirs();
         File indexFile = new File(file, CacheFolders.CACHE_FILE);
         File upperPeriodIndexFile = new File(file, CacheFolders.UPPER_PERIOD_INDEX_FILE);
@@ -241,6 +247,9 @@ public class CachePersistance {
                 newCache.getTimelineCache().getCaches().put("Day", cache);
             }
             for (CacheTimePeriodEntry ct : entry) {
+                if (timeStampCache.isCancelled()) {
+                    break;
+                }
                 dos.writeLong(ct.date);
                 CacheEventEntry[] events = ct.getEvents();
                 for (int j = 0; j < events.length; j++) {
@@ -286,7 +295,7 @@ public class CachePersistance {
                 lastPos = pos.position;
             }
 
-            commit = true;
+            commit = !timeStampCache.isCancelled();
         } catch (IOException e) {
             e.printStackTrace();
         }
@@ -305,10 +314,18 @@ public class CachePersistance {
             } catch (IOException e) {
                 e.printStackTrace();
             }
+        } else {
+            deleteIncompleteCache(file);
         }
 
         // removes intermediary flush files if exists
         ((PersistedArrayList) entry).removeFlushes();
+    }
+
+    private static void deleteIncompleteCache(File periodFolder) {
+        new File(periodFolder, CacheFolders.CACHE_FILE).delete();
+        new File(periodFolder, CacheFolders.UPPER_PERIOD_INDEX_FILE).delete();
+        periodFolder.delete();
     }
 
     public File getBaseDir() {

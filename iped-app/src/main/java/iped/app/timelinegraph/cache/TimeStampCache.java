@@ -20,4 +20,11 @@ public interface TimeStampCache extends Runnable {
     public Map<String, Set<CacheTimePeriodEntry>> getNewCache();
 
     public TimeZone getCacheTimeZone();
+
+    /**
+     * Stops the creation of the cache, if it is not complete, and deletes its files.
+     */
+    public void cancel();
+
+    public boolean isCancelled();
 }

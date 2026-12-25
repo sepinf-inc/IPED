@@ -41,6 +41,7 @@ public class IndexTimeStampCache implements TimeStampCache {
 
     private final TimelineCache timelineCache;
     TimeIndexedMap newCache;
+    private volatile boolean cancelled = false;
 
     public IndexTimeStampCache(IpedChartsPanel ipedChartsPanel, IMultiSearchResultProvider resultsProvider,
             TimelineCache timelineCache) {
@@ -74,11 +75,13 @@ public class IndexTimeStampCache implements TimeStampCache {
             }
             // if the same cache is already being created, waits and uses it
             synchronized (CachePersistance.getInstance().getCacheFolders().getLock(periodClassesToCache.get(0), timezone)) {
-                if (!loadCache()) {
+                if (!cancelled && !loadCache()) {
                     createCache();
                 }
             }
-            ipedChartsPanel.getIpedTimelineDatasetManager().setCacheLoaded(true);
+            if (!cancelled) {
+                ipedChartsPanel.getIpedTimelineDatasetManager().setCacheLoaded(true);
+            }
         } catch (Exception e) {
             e.printStackTrace();
         } finally {
@@ -128,6 +131,7 @@ public class IndexTimeStampCache implements TimeStampCache {
         for (EventTimestampCache cacheLoader : cacheLoaders) {
             threadPool.execute(cacheLoader);
         }
+        threadPool.shutdown();
 
         try {
             synchronized (monitor) {
@@ -141,6 +145,13 @@ public class IndexTimeStampCache implements TimeStampCache {
                 cp.saveNewCache(this);
 
                 cacheLoaders.clear();
+
+                if (cancelled) {
+                    logger.info("Creation of time cache of [{}] for {} cancelled", periodClassesToCache.toString(),
+                            timezone.getID());
+                    newCache = new TimeIndexedMap(timelineCache);
+                    return;
+                }
 
                 newCache = null;// liberates data used to create indexes for garbage collection
 
@@ -293,6 +304,16 @@ public class IndexTimeStampCache implements TimeStampCache {
     @Override
     public TimeZone getCacheTimeZone() {
         return this.timezone;
+    }
+
+    @Override
+    public void cancel() {
+        cancelled = true;
+    }
+
+    @Override
+    public boolean isCancelled() {
+        return cancelled;
     }
 
     public void add(Class<? extends TimePeriod> timePeriodClass, Date t, Integer eventInternalOrd, int doc) {

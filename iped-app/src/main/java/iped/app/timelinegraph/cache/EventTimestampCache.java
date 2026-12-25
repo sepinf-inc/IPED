@@ -47,12 +47,14 @@ public class EventTimestampCache implements Runnable {
     }
 
     public void run() {
-        LeafReader reader = resultsProvider.getIPEDSource().getLeafReader();
-
         IndexTimeStampCache timeStampCache = (IndexTimeStampCache) this.timeStampCache;
 
         DocIdSetIterator timeStampValues;
         try {
+            if (timeStampCache.isCancelled()) {
+                return;
+            }
+            LeafReader reader = resultsProvider.getIPEDSource().getLeafReader();
             String eventField = ipedChartsPanel.getTimeEventColumnName(eventType).trim();
             if (eventField != null) {
                 timeStampValues = reader.getSortedDocValues(eventField);
@@ -66,7 +68,7 @@ public class EventTimestampCache implements Runnable {
                     Map<String, long[]> parsedDateCache = getParsedCache(tenum, (int) values.getValueCount());
 
                     int doc = values.nextDoc();
-                    while (doc != DocIdSetIterator.NO_MORE_DOCS) {
+                    while (doc != DocIdSetIterator.NO_MORE_DOCS && !timeStampCache.isCancelled()) {
                         for (int ordIdx = 0, ordCnt = values.docValueCount(); ordIdx < ordCnt; ordIdx++) {
                             int ord = (int) values.nextOrd();
                             if (emptyValueOrd == null || ord != emptyValueOrd) {
@@ -96,7 +98,7 @@ public class EventTimestampCache implements Runnable {
                     Map<String, long[]> parsedDateCache = getParsedCache(tenum, values.getValueCount());
 
                     int doc = values.nextDoc();
-                    while (doc != DocIdSetIterator.NO_MORE_DOCS) {
+                    while (doc != DocIdSetIterator.NO_MORE_DOCS && !timeStampCache.isCancelled()) {
                         int ord = values.ordValue();
                         if (emptyValueOrd == null || ord != emptyValueOrd) {
                             for (Class<? extends TimePeriod> timePeriodClass : timeStampCache.getPeriodClassesToCache()) {
@@ -152,7 +154,7 @@ public class EventTimestampCache implements Runnable {
 
             BytesRef bref = lenum.next();
 
-            while (bref != null) {
+            while (bref != null && !timeStampCache.isCancelled()) {
                 long ord = lenum.ord();
                 if (bref.bytes.length > 10) {
                     Date date = DateUtil.ISO8601DateParse(timePeriodClass, bref.bytes, timeStampCache.getCacheTimeZone());

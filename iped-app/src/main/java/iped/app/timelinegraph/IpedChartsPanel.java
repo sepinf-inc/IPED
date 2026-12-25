@@ -1016,6 +1016,7 @@ public class IpedChartsPanel extends JPanel
         this.timeZone = timezone;
         domainAxis.setTimeZone(timezone);
 
+        ipedTimelineDatasetManager.cancelCacheCreation();
         notifyCaseDataChanged();
         new Thread(ipedTimelineDatasetManager::startCacheCreation).start();
 
