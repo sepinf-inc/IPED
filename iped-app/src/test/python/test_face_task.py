@@ -195,6 +195,24 @@ def test_bad_protocol_discards_worker_and_next_item_recovers(task_module, monkey
     task.finish()
 
 
+def test_all_finished_workers_in_the_queue_are_replaced(task_module, monkeypatch):
+    module = task_module
+    task = module.FaceRecognitionTask()
+    init_without_workers(module, task, configuration({'numFaceRecognitionProcesses': '3'}))
+    finished, healthy = [Worker() for _ in range(3)], Worker('ping\n0\n')
+    for worker in finished:
+        module.processQueue.put(worker)
+    module.numCreatedProcs = 3
+    monkeypatch.setattr(module, 'createExternalProcess', Mock(return_value=healthy))
+    item = Item()
+    task.process(item)
+    assert item.attributes['face_count'] == 0
+    assert module.itemStats['Images'] == {module.SUCCESS: 1}
+    assert all(worker.waited for worker in finished)
+    assert module.numCreatedProcs == 1 and module.processQueue.qsize() == 1
+    task.finish()
+
+
 def test_valid_embeddings_and_cached_results_keep_model_tag(task_module, monkeypatch):
     module = task_module
     task = module.FaceRecognitionTask()

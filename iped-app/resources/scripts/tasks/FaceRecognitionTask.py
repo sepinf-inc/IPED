@@ -303,6 +303,8 @@ def readResponse(proc):
     line = proc.stdout.readline().strip()
     if line == imgError:
         return None
+    if not line:
+        raise RuntimeError('The subprocess finished without a response')
     count = int(line)
     if count < 0 or count > 100000:
         raise ValueError('Invalid face count: ' + line)
@@ -535,7 +537,8 @@ class FaceRecognitionTask:
                 img_path = item.getTempFile().getAbsolutePath()
 
             proc = acquireExternalProcess()
-            if not pingExternalProcess(proc):
+            # Other processes in the queue may also have finished, after reaching their limit of images
+            while not pingExternalProcess(proc):
                 discardExternalProcess(proc)
                 proc = None
                 proc = acquireExternalProcess()
