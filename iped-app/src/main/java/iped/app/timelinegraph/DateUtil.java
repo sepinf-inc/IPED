@@ -183,6 +183,40 @@ public class DateUtil {
     }
 
     /**
+     * If the periods of the dates start at the same instants in both time zones.
+     * Hours do when the offsets differ by whole hours, minutes and seconds almost
+     * always. Offsets change along the years (e.g. they had seconds in the start of
+     * the 20th century), so they are compared only where there are dates.
+     *
+     * @param days
+     *            starts of the days, or of shorter intervals, that have the dates
+     */
+    public static boolean hasSamePeriods(Class<? extends TimePeriod> timePeriodClass, TimeZone a, TimeZone b,
+            Iterable<Long> days) {
+        if (a.hasSameRules(b)) {
+            return true;
+        }
+        long unitMillis;
+        if (timePeriodClass == Second.class) {
+            unitMillis = 1000L;
+        } else if (timePeriodClass == Minute.class) {
+            unitMillis = 60 * 1000L;
+        } else if (timePeriodClass == Hour.class) {
+            unitMillis = 60 * 60 * 1000L;
+        } else {
+            return false; // days and longer periods start at the midnight of each time zone
+        }
+        final long longestDay = 25 * 60 * 60 * 1000L; // when daylight saving ends
+        for (long day : days) {
+            if ((a.getOffset(day) - b.getOffset(day)) % unitMillis != 0
+                    || (a.getOffset(day + longestDay) - b.getOffset(day + longestDay)) % unitMillis != 0) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
      * Cuts the time to a multiple of the unit in the local time. It uses the offset
      * of that instant, as a local time happens twice when daylight saving ends.
      */

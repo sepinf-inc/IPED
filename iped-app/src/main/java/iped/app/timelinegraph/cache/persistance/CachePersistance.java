@@ -162,7 +162,9 @@ public class CachePersistance {
                 return null;
             }
 
-            if (!dis.readUTF().equals(timezone.getID())) {
+            String savedTimeZone = dis.readUTF();
+            if (!savedTimeZone.equals(timezone.getID())
+                    && !hasSamePeriods(className, TimeZone.getTimeZone(savedTimeZone), timezone)) {
                 return null;
             }
         }
@@ -171,6 +173,15 @@ public class CachePersistance {
         newCache.setIndexFile(className.getSimpleName(), baseDir);
 
         return newCache;
+    }
+
+    /**
+     * If the saved cache would be the same in the other time zone.
+     */
+    private boolean hasSamePeriods(Class<? extends TimePeriod> className, TimeZone saved, TimeZone other) {
+        TreeMap<Long, Long> days = new TreeMap<>();
+        loadUpperPeriodIndex(className.getSimpleName(), days, new HashMap<>());
+        return DateUtil.hasSamePeriods(className, saved, other, days.keySet());
     }
 
     public void saveNewCache(TimeStampCache timeStampCache) {

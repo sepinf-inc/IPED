@@ -1,11 +1,15 @@
 package iped.app.timelinegraph;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
 import java.util.TimeZone;
 
 import org.jfree.data.time.Day;
@@ -101,6 +105,60 @@ public class DateUtilTest {
         String stored = "2020-06-15T02:30:00Z";
         assertNotEquals(DateUtil.ISO8601DateParse(Day.class, stored, TimeZone.getTimeZone("UTC")),
                 DateUtil.ISO8601DateParse(Day.class, stored, TimeZone.getTimeZone("America/Sao_Paulo")));
+    }
+
+    private static boolean same(Class<? extends TimePeriod> period, String zoneA, String zoneB, String... days) {
+        List<Long> starts = new ArrayList<>();
+        for (String day : days) {
+            starts.add(Instant.parse(day + "T00:00:00Z").toEpochMilli());
+        }
+        return DateUtil.hasSamePeriods(period, TimeZone.getTimeZone(zoneA), TimeZone.getTimeZone(zoneB), starts);
+    }
+
+    @Test
+    public void hoursAreTheSameIfOffsetsDifferByWholeHours() {
+        assertTrue(same(Hour.class, "America/Sao_Paulo", "Asia/Tokyo", "2015-03-22", "2020-06-15"));
+        assertTrue(same(Hour.class, "Europe/Berlin", "UTC", "2020-03-29", "2020-10-25"));
+        assertFalse(same(Hour.class, "UTC", "Asia/Kolkata", "2020-06-15"));
+        assertFalse(same(Hour.class, "Asia/Kolkata", "Asia/Kathmandu", "2020-06-15"));
+        assertTrue(same(Minute.class, "UTC", "Asia/Kathmandu", "2020-06-15"));
+    }
+
+    @Test
+    public void oldOffsetsWithSeconds() {
+        // -03:06:28 in Sao Paulo until 1914
+        assertFalse(same(Hour.class, "America/Sao_Paulo", "UTC", "2020-06-15", "1904-01-01"));
+        assertFalse(same(Minute.class, "America/Sao_Paulo", "UTC", "2020-06-15", "1904-01-01"));
+        assertTrue(same(Second.class, "America/Sao_Paulo", "UTC", "2020-06-15", "1904-01-01"));
+    }
+
+    @Test
+    public void daysAreTheSameOnlyWithTheSameRules() {
+        assertFalse(same(Day.class, "America/Sao_Paulo", "UTC", "2020-06-15"));
+        assertTrue(same(Day.class, "Japan", "Asia/Tokyo", "2020-06-15"));
+    }
+
+    @Test
+    public void samePeriodsHaveTheSameStarts() {
+        TimeZone utc = TimeZone.getTimeZone("UTC");
+        String[] days = { "1904-01-01", "1942-02-10", "1970-01-01", "2018-11-04", "2020-04-05", "2020-10-25" };
+        int equal = 0;
+        for (String id : TimeZone.getAvailableIDs()) {
+            TimeZone zone = TimeZone.getTimeZone(id);
+            for (String day : days) {
+                for (Class<? extends TimePeriod> period : List.of(Hour.class, Minute.class, Second.class)) {
+                    if (same(period, "UTC", id, day)) {
+                        equal++;
+                        for (int minute = 0; minute < 24 * 60; minute += 7) {
+                            String stored = String.format("%sT%02d:%02d:13Z", day, minute / 60, minute % 60);
+                            assertEquals(id + " " + stored, DateUtil.ISO8601DateParse(period, stored, utc),
+                                    DateUtil.ISO8601DateParse(period, stored, zone));
+                        }
+                    }
+                }
+            }
+        }
+        assertTrue(equal > 0);
     }
 
     @Test
