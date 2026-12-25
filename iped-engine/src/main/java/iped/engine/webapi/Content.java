@@ -29,18 +29,22 @@ import iped.data.IItem;
 public class Content {
 
     @ApiOperation(value = "Get document's raw content")
-    @ApiResponses({ @ApiResponse(code = 404, message = "source or document not found") })
+    @ApiResponses({ @ApiResponse(code = 404, message = "source, document or its content not found") })
     @GET
     @Produces(MediaType.APPLICATION_OCTET_STREAM)
     public Response content(@PathParam("sourceID") String sourceID, @PathParam("id") int id)
             throws TskCoreException, IOException, URISyntaxException {
 
         IIPEDSource source = Sources.getSource(sourceID);
-        final IItem item = Sources.getItem(source, id);
+        return getResponse(Sources.getItem(source, id));
+    }
+
+    static Response getResponse(final IItem item) {
         org.apache.tika.mime.MediaType itemMediaType = item.getMediaType();
         String contentType = (itemMediaType != null && !itemMediaType.toString().isEmpty()) ? itemMediaType.toString()
                 : MediaType.APPLICATION_OCTET_STREAM;
-        return Response.status(200).type(contentType).header("Content-Length", String.valueOf(item.getLength()))
+        Sources.checkContent(item);
+        return Response.status(200).type(contentType).header("Content-Length", item.getLength())
                 .header("Content-Disposition", "attachment; filename=\"" + item.getName() + "\"")
                 .entity(new StreamingOutput() {
                     @Override

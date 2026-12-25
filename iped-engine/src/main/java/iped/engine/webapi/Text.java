@@ -49,7 +49,7 @@ public class Text {
 
     @ApiOperation(value = "Get document's content converted as text")
     @ApiResponses({ @ApiResponse(code = 400, message = "invalid offset or maxChars parameter"),
-            @ApiResponse(code = 404, message = "source or document not found") })
+            @ApiResponse(code = 404, message = "source, document or its content not found") })
     @GET
     @Produces(MediaType.TEXT_PLAIN + "; charset=UTF-8")
     public static StreamingOutput content(@PathParam("sourceID") String sourceID, @PathParam("id") int id,
@@ -136,6 +136,7 @@ public class Text {
         }
 
         // Fallback: parses with Tika again if the cache is empty
+        Sources.checkContent(item);
         // TikaConfig must be initialized before creating the parser
         TikaInitializer.init(ConfigurationManager.get());
         final StandardParser parser = new StandardParser();
