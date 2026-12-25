@@ -11,6 +11,7 @@ if __name__ == '__main__':
 
 import os
 import math
+import time
 from contextlib import redirect_stdout
 
 # Python embedded in IPED on Windows doesn't include the folder of the script in sys.path
@@ -427,11 +428,11 @@ def get_auraface_embeddings_batch(session, input_name, aligned_faces_rgb):
     return list(embeddings)
 
 
-def write_response(locations, embeddings):
+def write_response(locations, embeddings, detect_time):
     """Validate the complete response before writing any protocol bytes."""
     if len(locations) != len(embeddings):
         raise ValueError('Face locations and embeddings must have equal lengths')
-    lines = [str(len(locations))]
+    lines = [f'{len(locations)} {detect_time:.4f}']
     for location in locations:
         if len(location) != 4:
             raise ValueError('Face locations must contain four coordinates')
@@ -459,6 +460,7 @@ def rescale_bbox(x1, y1, x2, y2, scale):
 def process_one_image_auraface(img_path, code, det_session, det_input_name, det_size,
                                rec_session, rec_input_name, max_size, min_det_score, min_face_size=0):
     """Process one image using standalone RetinaFace detection + AuraFace recognition."""
+    start = time.monotonic()
     try:
         original = load_image(img_path, code)
         img_rgb, scale = reduce_image(original, code, max_size)
@@ -475,9 +477,10 @@ def process_one_image_auraface(img_path, code, det_session, det_input_name, det_
         else:
             det_size = max(det_size, *img_rgb.shape[:2])
     faces = detect(det_session, det_input_name, img_bgr, det_size, min_det_score)
+    detect_time = time.monotonic() - start
 
     if not faces:
-        write_response([], [])
+        write_response([], [], detect_time)
         return
 
     # Faces are taken from the original image, as small ones can't be recognized in the reduced image
@@ -500,7 +503,7 @@ def process_one_image_auraface(img_path, code, det_session, det_input_name, det_
         locations.append((y1, x2, y2, x1))
 
     if not aligned_faces:
-        write_response([], [])
+        write_response([], [], detect_time)
         return
 
     embeddings = []
@@ -508,11 +511,12 @@ def process_one_image_auraface(img_path, code, det_session, det_input_name, det_
     for i in range(0, len(aligned_faces), batch_size):
         embeddings += get_auraface_embeddings_batch(rec_session, rec_input_name, aligned_faces[i:i + batch_size])
 
-    write_response(locations, embeddings)
+    write_response(locations, embeddings, detect_time)
 
 
 def process_one_image_insightface(img_path, code, app, max_size, min_det_score):
     """Process one image using InsightFace pipeline (buffalo_l/buffalo_s)."""
+    start = time.monotonic()
     try:
         img_rgb, scale = load_and_preprocess(img_path, code, max_size)
     except Exception:
@@ -520,7 +524,11 @@ def process_one_image_insightface(img_path, code, app, max_size, min_det_score):
         return
 
     img_bgr = img_rgb[:, :, ::-1]
+    # A single call detects the faces and gets their features
+    recognition = app.models['recognition'].session
+    previous_time = recognition.run_time
     faces = app.get(img_bgr)
+    detect_time = time.monotonic() - start - (recognition.run_time - previous_time)
     faces = [f for f in faces if f.det_score >= min_det_score]
 
     locations = []
@@ -532,7 +540,7 @@ def process_one_image_insightface(img_path, code, app, max_size, min_det_score):
         location = (y1, x2, y2, x1)
         locations.append(location)
         embeddings.append(face.normed_embedding)
-    write_response(locations, embeddings)
+    write_response(locations, embeddings, detect_time)
 
 
 def validate_options(max_size, model_name, det_size, min_det_score, execution_provider):
@@ -571,17 +579,21 @@ class CudaInferenceError(RuntimeError):
 class GuardedSession:
     def __init__(self, session):
         self.session = session
+        self.run_time = 0
 
     def __getattr__(self, name):
         return getattr(self.session, name)
 
     def run(self, *args, **kwargs):
+        start = time.monotonic()
         try:
             return self.session.run(*args, **kwargs)
         except ORT_RUNTIME_ERRORS as error:
             if 'CUDAExecutionProvider' in self.session.get_providers():
                 raise CudaInferenceError('CUDA inference failed: ' + str(error)) from error
             raise
+        finally:
+            self.run_time += time.monotonic() - start
 
 
 def switch_sessions_to_cpu(sessions):

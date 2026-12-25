@@ -108,9 +108,9 @@ class WorkerTests(unittest.TestCase):
         vector = np.zeros(512, dtype=np.float32)
         vector[0] = 1
         with patch.object(worker, 'stdout', output):
-            worker.write_response([(np.int32(1), np.int64(4), np.int32(3), np.int64(2))], [vector])
+            worker.write_response([(np.int32(1), np.int64(4), np.int32(3), np.int64(2))], [vector], 0.25)
         lines = output.getvalue().splitlines()
-        self.assertEqual(lines[0], '1')
+        self.assertEqual(lines[0], '1 0.2500')
         self.assertEqual(ast.literal_eval(lines[1]), (1, 4, 3, 2))
         self.assertEqual(len(lines[2].split()), 512)
 
@@ -118,7 +118,7 @@ class WorkerTests(unittest.TestCase):
         for vector in (np.zeros(512), np.ones(128), np.full(512, np.nan), np.ones(512)):
             output = io.StringIO()
             with patch.object(worker, 'stdout', output), self.assertRaises(ValueError):
-                worker.write_response([(1, 4, 3, 2)], [vector])
+                worker.write_response([(1, 4, 3, 2)], [vector], 0)
             self.assertEqual(output.getvalue(), '')
 
     def test_degenerate_boxes_never_write_partial_response(self):
@@ -127,7 +127,7 @@ class WorkerTests(unittest.TestCase):
         for location in [(1, 2, 3, 4), (1, 4, 1, 2), (1, 2, 3, 2)]:
             output = io.StringIO()
             with patch.object(worker, 'stdout', output), self.assertRaises(ValueError):
-                worker.write_response([location], [vector])
+                worker.write_response([location], [vector], 0)
             self.assertEqual(output.getvalue(), '')
 
     def test_recognition_rejects_zero_nan_wrong_dimension_and_count(self):
@@ -191,6 +191,30 @@ class WorkerTests(unittest.TestCase):
                 worker.process_one_image_auraface(path, '1', mock_session(), 'input', 640, mock_session(), 'input',
                                                   max_size, 0.5, 16)
                 self.assertEqual(len(write.call_args[0][0]), expected)
+
+    def test_detection_time_does_not_include_the_features(self):
+        clock = [0]
+
+        def spend(seconds, result=None):
+            clock[0] += seconds
+            return result
+
+        recognition = worker.GuardedSession(Mock(run=lambda *args: spend(5)))
+        app = Mock(models={'recognition': SimpleNamespace(session=recognition)})
+        app.get = lambda image: spend(2, [recognition.run(None, {}) for _ in range(3)] and [])
+        faces = [((0, 0, 20, 20), worker.ARCFACE_REF, 0.9)]
+        with patch.object(worker, 'time', Mock(monotonic=lambda: clock[0])), \
+                patch.object(worker, 'detect_faces_retinaface', side_effect=lambda *args: spend(3, faces)), \
+                patch.object(worker, 'get_auraface_embeddings_batch', side_effect=lambda s, i, f: spend(7, f)), \
+                patch.object(worker, 'write_response') as write, tempfile.TemporaryDirectory() as directory:
+            path = str(pathlib.Path(directory) / 'image.png')
+            Image.new('RGB', (400, 400)).save(path)
+            worker.process_one_image_auraface(path, '1', mock_session(), 'input', 640, mock_session(), 'input',
+                                              400, 0.5)
+            self.assertEqual(write.call_args[0][2], 3)
+            for _ in range(2):
+                worker.process_one_image_insightface(path, '1', app, 400, 0.5)
+                self.assertEqual(write.call_args[0][2], 2)
 
     def test_video_preview_is_not_reduced(self):
         with patch.object(worker, 'detect_faces_retinaface', return_value=[]) as detect, \

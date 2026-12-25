@@ -172,19 +172,19 @@ def test_invalid_configuration_fails_before_dependencies(task_module, values):
 
 
 @pytest.mark.parametrize('response', [
-    '', '-1\n', '100001\n', 'not-a-count\n',
-    '1\n(1, 2, 3)\n', '1\n(3, 2, 1, 0)\n',
-    '1\n(0, 2, 2, 0)\n' + embedding(size=128),
-    '1\n(0, 2, 2, 0)\n' + embedding(first='nan'),
-    '1\n(0, 2, 2, 0)\n' + embedding(first='inf'),
-    '1\n(0, 2, 2, 0)\n' + embedding(first='0'),
-    '1\n(0, 2, 2, 0)\n' + embedding(first='2'),
+    '', '0\n', '-1 0\n', '100001 0\n', 'not-a-count 0\n', '0 not-a-time\n',
+    '1 0\n(1, 2, 3)\n', '1 0\n(3, 2, 1, 0)\n',
+    '1 0\n(0, 2, 2, 0)\n' + embedding(size=128),
+    '1 0\n(0, 2, 2, 0)\n' + embedding(first='nan'),
+    '1 0\n(0, 2, 2, 0)\n' + embedding(first='inf'),
+    '1 0\n(0, 2, 2, 0)\n' + embedding(first='0'),
+    '1 0\n(0, 2, 2, 0)\n' + embedding(first='2'),
 ])
 def test_bad_protocol_discards_worker_and_next_item_recovers(task_module, monkeypatch, response):
     module = task_module
     task = module.FaceRecognitionTask()
     init_without_workers(module, task, configuration({'numFaceRecognitionProcesses': '1'}))
-    broken, healthy = Worker('ping\n' + response), Worker('ping\n0\n')
+    broken, healthy = Worker('ping\n' + response), Worker('ping\n0 0\n')
     monkeypatch.setattr(module, 'createExternalProcess', Mock(side_effect=[broken, healthy]))
     failed = Item('bad')
     task.process(failed)
@@ -203,7 +203,7 @@ def test_all_finished_workers_in_the_queue_are_replaced(task_module, monkeypatch
     module = task_module
     task = module.FaceRecognitionTask()
     init_without_workers(module, task, configuration({'numFaceRecognitionProcesses': '3'}))
-    finished, healthy = [Worker() for _ in range(3)], Worker('ping\n0\n')
+    finished, healthy = [Worker() for _ in range(3)], Worker('ping\n0 0\n')
     for worker in finished:
         module.processQueue.put(worker)
     module.numCreatedProcs = 3
@@ -221,7 +221,7 @@ def test_valid_embeddings_and_cached_results_keep_model_tag(task_module, monkeyp
     module = task_module
     task = module.FaceRecognitionTask()
     init_without_workers(module, task, configuration())
-    worker = Worker('ping\n1\n(0, 10, 10, 0)\n' + embedding())
+    worker = Worker('ping\n1 0\n(0, 10, 10, 0)\n' + embedding())
     monkeypatch.setattr(module, 'createExternalProcess', Mock(return_value=worker))
     original, duplicate = Item(), Item()
     task.process(original)
@@ -286,8 +286,8 @@ def test_statistics_are_logged_once_and_cleared(task_module, monkeypatch):
     task = module.FaceRecognitionTask()
     init_without_workers(module, task, configuration({'numFaceRecognitionProcesses': '1'}))
     counts = (0, 0, 1, 2, 3, 10, 11, 40)
-    responses = ''.join('ping\n%d\n' % n + '(0, 10, 10, 0)\n' * n + embedding() * n for n in counts)
-    healthy, broken = Worker(responses + 'ping\nimage_error\n'), Worker('ping\n-1\n')
+    responses = ''.join('ping\n%d 0\n' % n + '(0, 10, 10, 0)\n' * n + embedding() * n for n in counts)
+    healthy, broken = Worker(responses + 'ping\nimage_error\n'), Worker('ping\n-1 0\n')
     monkeypatch.setattr(module, 'createExternalProcess', Mock(return_value=healthy))
     for i in range(len(counts) + 1):
         task.process(Item('image%d' % i))
@@ -310,7 +310,8 @@ def test_statistics_are_logged_once_and_cleared(task_module, monkeypatch):
     task.finish()
 
     lines = [call.args[0].replace('[FaceRecognitionTask] ', '').strip() for call in module.logger.info.call_args_list]
-    assert [line for line in lines if ' time ' not in line] == [
+    assert [line.split(':')[0] for line in lines[:2]] == ['Time(s) to detect faces', 'Time(s) to get face features']
+    assert [line for line in lines[2:] if ' time ' not in line] == [
         'Total images: 15', 'Processed successfully: 8', 'Failed: 2', 'Could not be loaded: 1', 'Processing error: 1',
         'Ignored: 4', 'Too small: 1', 'Without thumbnail: 2', 'Already processed: 1', 'Duplicates (result reused): 1',
         'Faces found: 67', 'Images with no faces: 2 (25.0%)', 'Images with 1 face: 1 (12.5%)',
@@ -326,6 +327,18 @@ def test_statistics_are_logged_once_and_cleared(task_module, monkeypatch):
     module.logger.info.assert_not_called()
 
 
+def test_time_of_each_stage_is_divided_by_the_number_of_processes(task_module):
+    module = task_module
+    module.maxProcesses = 4
+    module.updateStats('Images', module.SUCCESS, 5, 2, 1.04)
+    module.updateStats('Videos', module.SUCCESS, 10, 0, 4)
+    module.updateStats('Images', module.LOAD_ERROR, 100)
+    module.logStats()
+    assert [call.args[0] for call in module.logger.info.call_args_list[:2]] == [
+        '[FaceRecognitionTask] Time(s) to detect faces: 1.3',
+        '[FaceRecognitionTask] Time(s) to get face features: 2.5']
+
+
 @pytest.mark.parametrize('value,status,ignored', [
     (None, ['known'], False), ('', ['known'], False), (' , ', ['known'], False),
     ('known', None, False), ('known', [], False), ('known', ['known'], True), ('known', 'known', True),
@@ -336,7 +349,7 @@ def test_items_are_ignored_by_hash_database_status(task_module, monkeypatch, val
     module = task_module
     task = module.FaceRecognitionTask()
     init_without_workers(module, task, configuration({'ignoreHashDBStatus': value}))
-    monkeypatch.setattr(module, 'createExternalProcess', Mock(return_value=Worker('ping\n0\n')))
+    monkeypatch.setattr(module, 'createExternalProcess', Mock(return_value=Worker('ping\n0 0\n')))
     item = Item()
     item.attributes['hashDb:status'] = status
     task.process(item)

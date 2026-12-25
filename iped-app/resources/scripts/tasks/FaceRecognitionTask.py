@@ -98,19 +98,26 @@ statsLock = threading.Lock()
 itemStats = {'Images': Counter(), 'Videos': Counter()}
 timeStats = {'Images': Counter(), 'Videos': Counter()}
 faceStats = {'Images': Counter(), 'Videos': Counter()}
+stageStats = Counter()
 
 
-def updateStats(kind, result, elapsed=0, faces=None):
+def updateStats(kind, result, elapsed=0, faces=None, detectTime=0):
     with statsLock:
         itemStats[kind][result] += 1
         timeStats[kind][result] += elapsed
         if faces is not None:
             faceStats[kind][faces] += 1
+            stageStats['detect faces'] += detectTime
+            stageStats['get face features'] += elapsed - detectTime
 
 
 def logStats():
     """Log the statistics of all processed items and clear them."""
     with statsLock:
+        # Divided by the number of subprocesses, as they run in parallel
+        for stage, elapsed in stageStats.items():
+            logger.info(f'[FaceRecognitionTask] Time(s) to {stage}: {elapsed / maxProcesses:.1f}')
+        stageStats.clear()
         for kind in itemStats:
             items, times, faces = itemStats[kind], timeStats[kind], faceStats[kind]
             total = sum(items.values())
@@ -321,7 +328,8 @@ def readResponse(proc):
         return None
     if not line:
         raise RuntimeError('The subprocess finished without a response')
-    count = int(line)
+    count, detectTime = line.split()
+    count, detectTime = int(count), float(detectTime)
     if count < 0 or count > 100000:
         raise ValueError('Invalid face count: ' + line)
     locations = []
@@ -341,7 +349,7 @@ def readResponse(proc):
         if abs(normSquared - 1) > 0.001:
             raise ValueError('Invalid face embedding: expected unit L2 norm')
         encodings.append(encoding)
-    return locations, encodings
+    return locations, encodings, detectTime
 
 
 def parseStatus(values):
@@ -571,7 +579,7 @@ class FaceRecognitionTask:
                 logger.debug('[FaceRecognitionTask] Error loading image ' + str(item.getPath()))
                 self.cacheResults(hash, [], [], -1)
                 return
-            face_locations, face_encodings = response
+            face_locations, face_encodings, detectTime = response
             face_encodings = list(map(javaConverter.toKnnVector, face_encodings))
             face_count = len(face_locations)
             elapsed = time.monotonic() - t1
@@ -595,4 +603,4 @@ class FaceRecognitionTask:
         item.setExtraAttribute(ExtraProperties.FACE_COUNT, face_count)
         item.setExtraAttribute(ExtraProperties.FACE_MODEL, model_name)
         self.cacheResults(hash, face_locations, face_encodings, face_count)
-        updateStats(kind, SUCCESS, elapsed, face_count)
+        updateStats(kind, SUCCESS, elapsed, face_count, detectTime)

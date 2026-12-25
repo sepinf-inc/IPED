@@ -55,7 +55,7 @@ def factory_for(raw_sessions, vector=None):
         def process(path, code):
             guarded[0].run(None, {'image': path})
             guarded[1].run(None, {'face': path})
-            worker.write_response([(0, 10, 10, 0)], [vector])
+            worker.write_response([(0, 10, 10, 0)], [vector], 0.5)
         return process, list(zip(['RetinaFace', 'AuraFace'], guarded))
     return factory
 
@@ -70,7 +70,7 @@ def test_auto_retries_current_image_once_and_remains_cpu(monkeypatch, failing_se
     monkeypatch.setattr(worker, 'stdout', output)
     pipeline.process('same-image', '1')
     first_output = output.getvalue().splitlines()
-    assert first_output[0] == '1' and len(first_output) == 3
+    assert first_output[0] == '1 0.5000' and len(first_output) == 3
     assert len(first_output[2].split()) == 512
     assert all(session.providers == CPU and session.fallback_disabled for session in raw)
     assert [session.model for session in raw] == ['retinaface', 'auraface']
