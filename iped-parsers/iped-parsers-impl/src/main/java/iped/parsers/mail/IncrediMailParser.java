@@ -138,7 +138,7 @@ public class IncrediMailParser extends AbstractParser {
                                 if (line2 != null) {
                                     String tmpStr = line2.toLowerCase();
                                     if (tmpStr.startsWith("return-path:") || tmpStr.startsWith("mime-version:") //$NON-NLS-1$ //$NON-NLS-2$
-                                            || tmpStr.startsWith("delivered-to:") || tmpStr.startsWith("message-Id") //$NON-NLS-1$ //$NON-NLS-2$
+                                            || tmpStr.startsWith("delivered-to:") || tmpStr.startsWith("message-id:")
                                             || tmpStr.startsWith("subject:") || tmpStr.startsWith("from:") //$NON-NLS-1$ //$NON-NLS-2$
                                             || tmpStr.startsWith("x-store-info:")) { //$NON-NLS-1$
 

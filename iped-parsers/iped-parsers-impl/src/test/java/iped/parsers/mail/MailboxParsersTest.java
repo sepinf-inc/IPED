@@ -71,7 +71,7 @@ public class MailboxParsersTest extends TestCase {
     public void testIncrediMailSplit() throws IOException, SAXException, TikaException {
         String first = "Subject: first\n\n<html>\n</html>\n";
         String second = "--boundary--\nDelivered-To: a@example.com\nSubject: second\n\nbody\n--inner--\n";
-        String third = "--outer--\nSubject: third\n\nbody\n";
+        String third = "--outer--\nMessage-Id: <1@example.com>\nSubject: third\n\nbody\n";
 
         assertEquals(Arrays.asList(first, second, third), getMessages(new IncrediMailParser(), first + second + third));
     }
