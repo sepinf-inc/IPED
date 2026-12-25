@@ -8,6 +8,7 @@ import java.io.UnsupportedEncodingException;
 import java.nio.charset.StandardCharsets;
 import java.text.DecimalFormat;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
@@ -1225,7 +1226,8 @@ public class ReportGenerator {
 
         Set<String> reactions = new TreeSet<String>();
         int reactionsCount = 0;
-        List<MessageAddOn> mao = message.getAddOns();
+        // sorts a copy, as the message must not be changed here
+        List<MessageAddOn> mao = new ArrayList<>(message.getAddOns());
         StringBuilder aoDetails = new StringBuilder();
         if (!mao.isEmpty()) {
             Collections.sort(mao);

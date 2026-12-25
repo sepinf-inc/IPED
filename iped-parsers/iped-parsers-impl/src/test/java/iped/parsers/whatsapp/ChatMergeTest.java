@@ -79,6 +79,27 @@ public class ChatMergeTest extends TestCase {
         return main.get(0).getMessages();
     }
 
+    /**
+     * Finds the copy of a backup message in the merged list, and checks that the
+     * original message was not changed.
+     */
+    private static Message recovered(List<Message> messages, Message fromBackup) {
+        assertFalse(messages.contains(fromBackup));
+        assertNull(fromBackup.getRecoveredFrom());
+        for (Message m : messages) {
+            if (BACKUP.equals(m.getRecoveredFrom()) && m.getUuid().equals(fromBackup.getUuid())) {
+                assertEquals(fromBackup.getData(), m.getData());
+                assertEquals(fromBackup.getSortId(), m.getSortId());
+                assertEquals(fromBackup.getTimeStamp(), m.getTimeStamp());
+                assertEquals(fromBackup.getEditTimeStamp(), m.getEditTimeStamp());
+                assertEquals(fromBackup.isDeleted(), m.isDeleted());
+                return m;
+            }
+        }
+        fail("Message not recovered: " + fromBackup.getUuid());
+        return null;
+    }
+
     /** Message deleted after the backup: the main DB only has its carved record. */
     @Test
     public void testBackupMessageReplacesCarvedCopy() {
@@ -89,9 +110,8 @@ public class ChatMergeTest extends TestCase {
         List<Chat> backup = chatList(active(1000, "KEY1", "active message"), fromBackup);
 
         List<Message> messages = merge(main, backup, 1);
-        assertEquals(Arrays.asList(other, fromBackup), messages);
+        assertEquals(Arrays.asList(other, recovered(messages, fromBackup)), messages);
         assertFalse(fromBackup.isDeleted());
-        assertEquals(BACKUP, fromBackup.getRecoveredFrom());
         assertNull(other.getRecoveredFrom());
     }
 
@@ -104,8 +124,7 @@ public class ChatMergeTest extends TestCase {
         List<Chat> backup = chatList(fromBackup);
 
         List<Message> messages = merge(main, backup, 1);
-        assertEquals(Arrays.asList(fromBackup), messages);
-        assertEquals(BACKUP, fromBackup.getRecoveredFrom());
+        assertEquals(Arrays.asList(recovered(messages, fromBackup)), messages);
     }
 
     /** Same, with a carved record that lost its message key. */
@@ -117,7 +136,7 @@ public class ChatMergeTest extends TestCase {
         List<Chat> backup = chatList(fromBackup);
 
         List<Message> messages = merge(main, backup, 1);
-        assertEquals(Arrays.asList(fromBackup), messages);
+        assertEquals(Arrays.asList(recovered(messages, fromBackup)), messages);
     }
 
     /**
@@ -135,8 +154,7 @@ public class ChatMergeTest extends TestCase {
                 active(3000, "KEY3", "later message"));
 
         List<Message> messages = merge(main, backup, 1);
-        assertEquals(Arrays.asList(other, fromBackup, later), messages);
-        assertEquals(BACKUP, fromBackup.getRecoveredFrom());
+        assertEquals(Arrays.asList(other, recovered(messages, fromBackup), later), messages);
     }
 
     /**
@@ -154,7 +172,7 @@ public class ChatMergeTest extends TestCase {
         List<Message> messages = merge(main, backup, 1);
         assertEquals(2, messages.size());
         assertTrue(messages.contains(carved));
-        assertTrue(messages.contains(fromBackup));
+        assertNotNull(recovered(messages, fromBackup));
     }
 
     /**
@@ -205,8 +223,7 @@ public class ChatMergeTest extends TestCase {
         List<Chat> backup = chatList(fromBackup);
 
         List<Message> messages = merge(main, backup, 1);
-        assertEquals(Arrays.asList(fromBackup), messages);
-        assertEquals(BACKUP, fromBackup.getRecoveredFrom());
+        assertEquals(Arrays.asList(recovered(messages, fromBackup)), messages);
     }
 
     /**
@@ -224,8 +241,7 @@ public class ChatMergeTest extends TestCase {
         List<Message> messages = merge(main, backup, 1);
         assertEquals(2, messages.size());
         assertTrue(messages.contains(current));
-        assertTrue(messages.contains(fromBackup));
-        assertEquals(BACKUP, fromBackup.getRecoveredFrom());
+        assertNotNull(recovered(messages, fromBackup));
         assertNull(current.getRecoveredFrom());
     }
 
@@ -241,8 +257,7 @@ public class ChatMergeTest extends TestCase {
         List<Message> messages = merge(main, backup, 1);
         assertEquals(2, messages.size());
         assertTrue(messages.contains(placeholder));
-        assertTrue(messages.contains(fromBackup));
-        assertEquals(BACKUP, fromBackup.getRecoveredFrom());
+        assertNotNull(recovered(messages, fromBackup));
     }
 
     /**
@@ -305,8 +320,7 @@ public class ChatMergeTest extends TestCase {
         List<Chat> backup = chatList(after, active(2000, "KEY2", "active"), before);
 
         List<Message> messages = merge(main, backup, 2);
-        assertEquals(Arrays.asList(before, current, after), messages);
-        assertEquals(BACKUP, before.getRecoveredFrom());
+        assertEquals(Arrays.asList(recovered(messages, before), current, recovered(messages, after)), messages);
         assertNull(current.getRecoveredFrom());
     }
 
@@ -324,7 +338,7 @@ public class ChatMergeTest extends TestCase {
                 carved(2000, "ORIGINAL_KEY", "previous content"));
 
         List<Message> messages = merge(main, backup, 1);
-        assertEquals(Arrays.asList(other, current), messages);
+        assertEquals(Arrays.asList(other, recovered(messages, current)), messages);
     }
 
     /**
@@ -353,5 +367,75 @@ public class ChatMergeTest extends TestCase {
         assertNotSame(removedChat, main.get(1));
         assertNull(removedChat.getRecoveredFrom());
         assertEquals(BACKUP, main.get(1).getRecoveredFrom());
+    }
+
+    /**
+     * Two main databases may merge the same backup and create their reports at the
+     * same time, so they must not share the recovered messages: the report sets and
+     * clears the media of the messages.
+     */
+    @Test
+    public void testRecoveredMessagesAreNotShared() {
+        Message replacesCarved = active(2000, "KEY2", "Guarda esto por si acaso");
+        Message missing = active(3000, "KEY3", "missing message");
+        List<Chat> backup = chatList(replacesCarved, missing);
+        Message ofRemovedChat = active(4000, "KEY4", "removed chat message");
+        Chat removedChat = new Chat(new WAContact("573000000003@s.whatsapp.net"));
+        removedChat.setId(138);
+        removedChat.setMessages(new ArrayList<>(Arrays.asList(ofRemovedChat)));
+        backup.add(removedChat);
+
+        List<Chat> main1 = chatList(carved(2000, "KEY2", "Guarda esto por"));
+        List<Chat> main2 = chatList(carved(2000, "KEY2", "Guarda esto por"));
+        List<Message> messages1 = merge(main1, backup, 3);
+        List<Message> messages2 = merge(main2, backup, 3);
+
+        assertNotSame(recovered(messages1, replacesCarved), recovered(messages2, replacesCarved));
+        assertNotSame(recovered(messages1, missing), recovered(messages2, missing));
+        assertNotSame(recovered(main1.get(1).getMessages(), ofRemovedChat),
+                recovered(main2.get(1).getMessages(), ofRemovedChat));
+        assertEquals(Arrays.asList(replacesCarved, missing), backup.get(0).getMessages());
+        assertEquals(Arrays.asList(ofRemovedChat), removedChat.getMessages());
+    }
+
+    /**
+     * The quotes must point to the messages of the merged list, not to the original
+     * ones of the backup, as only the former get the media shown in the quote. The
+     * quoted message may come after the reply, or be in another chat.
+     */
+    @Test
+    public void testQuotesPointToRecoveredMessages() {
+        Message inMain = active(1000, "KEY1", "active message");
+        List<Chat> main = chatList(inMain);
+
+        Message alsoInMain = active(1000, "KEY1", "active message");
+        Message quoted = active(2000, "KEY2", "quoted message");
+        Message reply = active(3000, "KEY3", "reply");
+        reply.setMessageQuote(quoted);
+        Message replyToReply = active(4000, "KEY4", "reply to the reply");
+        replyToReply.setMessageQuote(reply);
+        Message replyToMessageInMain = active(5000, "KEY5", "reply to a message not recovered");
+        replyToMessageInMain.setMessageQuote(alsoInMain);
+        Message ofRemovedChat = active(6000, "KEY6", "removed chat message");
+        Message replyToOtherChat = active(7000, "KEY7", "reply to another chat");
+        replyToOtherChat.setMessageQuote(ofRemovedChat);
+        List<Chat> backup = chatList(alsoInMain, replyToReply, reply, quoted, replyToMessageInMain, replyToOtherChat);
+        Chat removedChat = new Chat(new WAContact("573000000003@s.whatsapp.net"));
+        removedChat.setId(138);
+        removedChat.setMessages(new ArrayList<>(Arrays.asList(ofRemovedChat)));
+        backup.add(removedChat);
+
+        List<Message> messages = merge(main, backup, 6);
+
+        assertSame(recovered(messages, quoted), recovered(messages, reply).getMessageQuote());
+        assertSame(recovered(messages, reply), recovered(messages, replyToReply).getMessageQuote());
+        assertSame(alsoInMain, recovered(messages, replyToMessageInMain).getMessageQuote());
+        assertSame(recovered(main.get(1).getMessages(), ofRemovedChat),
+                recovered(messages, replyToOtherChat).getMessageQuote());
+        assertNull(recovered(messages, quoted).getMessageQuote());
+        // the original messages are not changed
+        assertSame(quoted, reply.getMessageQuote());
+        assertSame(reply, replyToReply.getMessageQuote());
+        assertSame(ofRemovedChat, replyToOtherChat.getMessageQuote());
     }
 }
