@@ -57,6 +57,12 @@ public class CacheFoldersTest {
         }
     }
 
+    private void createReusableCaches(TimeZone timeZone) throws IOException {
+        createCache(Hour.class, timeZone, CachePersistance.COMMITTED);
+        createCache(Minute.class, timeZone, CachePersistance.COMMITTED);
+        createCache(Second.class, timeZone, CachePersistance.COMMITTED);
+    }
+
     @Test
     public void testEachTimeZoneHasAValidAndUniqueFolder() {
         Set<String> names = new HashSet<>();
@@ -96,18 +102,31 @@ public class CacheFoldersTest {
     public void testReferenceIsTheFirstTimeZone() throws IOException {
         assertNull(folders.getReferenceTimeZone());
 
-        createCache(Day.class, CUIABA, CachePersistance.COMMITTED);
+        createReusableCaches(CUIABA);
         folders.setReferenceTimeZoneIfAbsent(CUIABA);
-        createCache(Day.class, TOKYO, CachePersistance.COMMITTED);
+        createReusableCaches(TOKYO);
         folders.setReferenceTimeZoneIfAbsent(TOKYO);
 
         assertEquals(CUIABA, new CacheFolders(tmp.getRoot()).getReferenceTimeZone());
     }
 
     @Test
+    public void testReferenceHasAllReusableCaches() throws IOException {
+        // the creation of the other ones was cancelled
+        createCache(Day.class, CUIABA, CachePersistance.COMMITTED);
+        createCache(Hour.class, CUIABA, CachePersistance.COMMITTED);
+        folders.setReferenceTimeZoneIfAbsent(CUIABA);
+        assertNull(folders.getReferenceTimeZone());
+
+        createReusableCaches(TOKYO);
+        folders.setReferenceTimeZoneIfAbsent(TOKYO);
+        assertEquals(TOKYO, folders.getReferenceTimeZone());
+    }
+
+    @Test
     public void testReplaceInvalidReference() throws IOException {
         File file = new File(tmp.getRoot(), CacheFolders.REFERENCE_FILE);
-        createCache(Day.class, TOKYO, CachePersistance.COMMITTED);
+        createReusableCaches(TOKYO);
         // empty, unknown and without caches
         for (String content : new String[] { "", "Unknown/Zone", CUIABA.getID() }) {
             Files.writeString(file.toPath(), content);
@@ -120,9 +139,8 @@ public class CacheFoldersTest {
     @Test
     public void testUseCachesOfTheReferenceWhenTheyAreTheSame() throws IOException {
         TimeZone kolkata = TimeZone.getTimeZone("Asia/Kolkata"); // +05:30
-        for (Class<? extends TimePeriod> period : new Class[] { Day.class, Hour.class, Minute.class, Second.class }) {
-            createCache(period, CUIABA, CachePersistance.COMMITTED);
-        }
+        createCache(Day.class, CUIABA, CachePersistance.COMMITTED);
+        createReusableCaches(CUIABA);
         folders.setReferenceTimeZoneIfAbsent(CUIABA);
         File reference = folders.getFolder(CUIABA);
 
@@ -141,8 +159,9 @@ public class CacheFoldersTest {
 
     @Test
     public void testDontUseIncompleteCachesOfTheReference() throws IOException {
-        createCache(Hour.class, CUIABA, 0);
+        createReusableCaches(CUIABA);
         folders.setReferenceTimeZoneIfAbsent(CUIABA);
+        createCache(Hour.class, CUIABA, 0);
         assertNull(folders.findCache(Hour.class, TOKYO));
 
         createCache(Hour.class, CUIABA, CachePersistance.COMMITTED);
