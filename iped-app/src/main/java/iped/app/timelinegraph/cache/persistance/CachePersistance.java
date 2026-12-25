@@ -296,6 +296,14 @@ public class CachePersistance {
                 dos.writeShort(COMMITTED);
             } catch (IOException e) {
                 e.printStackTrace();
+                commit = false;
+            }
+        }
+        if (commit) {
+            try {
+                cacheFolders.setReferenceTimeZoneIfAbsent(timeStampCache.getCacheTimeZone());
+            } catch (IOException e) {
+                e.printStackTrace();
             }
         }
 

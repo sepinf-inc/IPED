@@ -10,6 +10,7 @@ import java.io.DataOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.Set;
@@ -17,11 +18,14 @@ import java.util.TimeZone;
 
 import org.jfree.data.time.Day;
 import org.jfree.data.time.Hour;
+import org.jfree.data.time.Second;
 import org.jfree.data.time.TimePeriod;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
+
+import iped.jfextensions.model.Minute;
 
 public class CacheFoldersTest {
 
@@ -86,6 +90,64 @@ public class CacheFoldersTest {
         File cacheFile = new File(folders.getFolder(CUIABA), "Day/0");
         new FileOutputStream(cacheFile).close();
         assertNull(folders.findCache(Day.class, CUIABA));
+    }
+
+    @Test
+    public void testReferenceIsTheFirstTimeZone() throws IOException {
+        assertNull(folders.getReferenceTimeZone());
+
+        createCache(Day.class, CUIABA, CachePersistance.COMMITTED);
+        folders.setReferenceTimeZoneIfAbsent(CUIABA);
+        createCache(Day.class, TOKYO, CachePersistance.COMMITTED);
+        folders.setReferenceTimeZoneIfAbsent(TOKYO);
+
+        assertEquals(CUIABA, new CacheFolders(tmp.getRoot()).getReferenceTimeZone());
+    }
+
+    @Test
+    public void testReplaceInvalidReference() throws IOException {
+        File file = new File(tmp.getRoot(), CacheFolders.REFERENCE_FILE);
+        createCache(Day.class, TOKYO, CachePersistance.COMMITTED);
+        // empty, unknown and without caches
+        for (String content : new String[] { "", "Unknown/Zone", CUIABA.getID() }) {
+            Files.writeString(file.toPath(), content);
+            assertNull(content, folders.getReferenceTimeZone());
+        }
+        folders.setReferenceTimeZoneIfAbsent(TOKYO);
+        assertEquals(TOKYO, folders.getReferenceTimeZone());
+    }
+
+    @Test
+    public void testUseCachesOfTheReferenceWhenTheyAreTheSame() throws IOException {
+        TimeZone kolkata = TimeZone.getTimeZone("Asia/Kolkata"); // +05:30
+        for (Class<? extends TimePeriod> period : new Class[] { Day.class, Hour.class, Minute.class, Second.class }) {
+            createCache(period, CUIABA, CachePersistance.COMMITTED);
+        }
+        folders.setReferenceTimeZoneIfAbsent(CUIABA);
+        File reference = folders.getFolder(CUIABA);
+
+        assertNull(folders.findCache(Day.class, TOKYO));
+        assertEquals(reference, folders.findCache(Hour.class, TOKYO));
+        assertEquals(reference, folders.findCache(Minute.class, TOKYO));
+        assertEquals(reference, folders.findCache(Second.class, TOKYO));
+
+        assertNull(folders.findCache(Hour.class, kolkata));
+        assertEquals(reference, folders.findCache(Minute.class, kolkata));
+
+        // its own cache comes first
+        createCache(Hour.class, TOKYO, CachePersistance.COMMITTED);
+        assertEquals(folders.getFolder(TOKYO), folders.findCache(Hour.class, TOKYO));
+    }
+
+    @Test
+    public void testDontUseIncompleteCachesOfTheReference() throws IOException {
+        createCache(Hour.class, CUIABA, 0);
+        folders.setReferenceTimeZoneIfAbsent(CUIABA);
+        assertNull(folders.findCache(Hour.class, TOKYO));
+
+        createCache(Hour.class, CUIABA, CachePersistance.COMMITTED);
+        assertTrue(new File(folders.getFolder(CUIABA), "Hour/1").delete());
+        assertNull(folders.findCache(Hour.class, TOKYO));
     }
 
     @Test
