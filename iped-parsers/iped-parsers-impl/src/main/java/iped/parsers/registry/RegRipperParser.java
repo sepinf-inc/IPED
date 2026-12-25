@@ -17,6 +17,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Set;
 import java.util.TimeZone;
+import java.util.concurrent.TimeUnit;
 
 import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
@@ -348,12 +349,7 @@ public class RegRipperParser extends AbstractParser {
 
     private void waitFor(Process p, ContentHandler handler, ContainerVolatile msg) throws InterruptedException {
 
-        while (true) {
-            try {
-                p.exitValue();
-                break;
-            } catch (Exception e) {
-            }
+        while (!p.waitFor(1, TimeUnit.SECONDS)) {
 
             if (msg.progress == true && handler != null)
                 try {
@@ -363,9 +359,6 @@ public class RegRipperParser extends AbstractParser {
                 }
 
             msg.progress = false;
-
-            Thread.sleep(1000);
-
         }
     }
 
