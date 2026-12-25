@@ -55,8 +55,8 @@ public class BitmapBookmarks implements IBookmarks {
 
     private static Logger LOGGER = LoggerFactory.getLogger(BitmapBookmarks.class);
 
-    public static String EXT = "." + Version.APP_EXT.toLowerCase(); //$NON-NLS-1$
-    public static String STATEFILENAME = "bookmarks" + EXT; //$NON-NLS-1$
+    public static String EXT = "." + Version.APP_EXT;
+    public static String STATEFILENAME = "bookmarks" + EXT;
 
     static int bookmarkBits = Byte.SIZE;
 
