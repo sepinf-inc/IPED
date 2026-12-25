@@ -27,7 +27,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-
+import java.util.TimeZone;
 
 import org.apache.commons.codec.digest.DigestUtils;
 import org.jfree.data.time.TimePeriod;
@@ -136,16 +136,31 @@ public class CachePersistance {
         }
     }
 
-    public TimeIndexedMap loadNewCache(Class<? extends TimePeriod> className) throws IOException {
-        TimeIndexedMap newCache = null;
+    public TimeIndexedMap loadNewCache(
+            Class<? extends TimePeriod> className,
+            TimeZone timezone) throws IOException {
 
-        for (File f : baseDir.listFiles()) {
-            if (f.getName().equals(className.getSimpleName())) {
-                newCache = new TimeIndexedMap();
-                newCache.setIndexFile(className.getSimpleName(), baseDir);
-                break;
+        File f = new File(baseDir, className.getSimpleName());
+        File indexFile = new File(f, "0");
+
+        if (!indexFile.isFile()) {
+            return null;
+        }
+
+        try (DataInputStream dis = new DataInputStream(
+                new BufferedInputStream(new FileInputStream(indexFile)))) {
+
+            if (dis.readShort() != 1) {
+                return null;
+            }
+
+            if (!dis.readUTF().equals(timezone.getID())) {
+                return null;
             }
         }
+
+        TimeIndexedMap newCache = new TimeIndexedMap();
+        newCache.setIndexFile(className.getSimpleName(), baseDir);
 
         return newCache;
     }
@@ -169,13 +184,15 @@ public class CachePersistance {
         }
     }
 
-    public void saveUpperPeriodIndex(HashMap<String, TreeMap<Date, Long>> upperPeriodIndex, Map<Long, Integer> positionsIndexes, String timePeriodName) {
+    public void saveUpperPeriodIndex(HashMap<String, TreeMap<Date, Long>> upperPeriodIndex,
+            Map<Long, Integer> positionsIndexes, String timePeriodName) {
         Map<Date, Long> dates = (TreeMap<Date, Long>) upperPeriodIndex.get(timePeriodName);
 
         baseDir.mkdirs();
         File upperPeriodFile = new File(new File(baseDir, timePeriodName), "1");
 
-        try (DataOutputStream dos = new DataOutputStream(new BufferedOutputStream(Files.newOutputStream(upperPeriodFile.toPath())))) {
+        try (DataOutputStream dos = new DataOutputStream(
+                new BufferedOutputStream(Files.newOutputStream(upperPeriodFile.toPath())))) {
             for (Iterator iterator2 = dates.entrySet().iterator(); iterator2.hasNext();) {
                 Entry dateEntry = (Entry) iterator2.next();
                 dos.writeLong(((Date) dateEntry.getKey()).getTime());
@@ -188,7 +205,8 @@ public class CachePersistance {
     }
 
     public void saveIntermediaryCacheSet(Collection<CacheTimePeriodEntry> entry, File file) {
-        try (DataOutputStream dos = new DataOutputStream(new BufferedOutputStream(Files.newOutputStream(file.toPath())))) {
+        try (DataOutputStream dos = new DataOutputStream(
+                new BufferedOutputStream(Files.newOutputStream(file.toPath())))) {
             for (CacheTimePeriodEntry ct : entry) {
                 dos.writeLong(ct.date);
                 CacheEventEntry[] events = ct.getEvents();
@@ -244,7 +262,8 @@ public class CachePersistance {
         boolean commit = false;
         try (PositionOutputStream pos = new PositionOutputStream(Files.newOutputStream(indexFile.toPath()));
                 DataOutputStream dos = new DataOutputStream(pos);
-                DataOutputStream upperPeriodIndexDos = new DataOutputStream(new PositionOutputStream(Files.newOutputStream(upperPeriodIndexFile.toPath())))) {
+                DataOutputStream upperPeriodIndexDos = new DataOutputStream(
+                        new PositionOutputStream(Files.newOutputStream(upperPeriodIndexFile.toPath())))) {
             dos.writeShort(0);
             dos.writeUTF(timeStampCache.getCacheTimeZone().getID());
             dos.writeInt(entry.size());
@@ -311,7 +330,8 @@ public class CachePersistance {
             e.printStackTrace();
         }
         if (commit) {
-            try (DataOutputStream dos = new DataOutputStream(Files.newOutputStream(indexFile.toPath(), StandardOpenOption.WRITE))) {
+            try (DataOutputStream dos = new DataOutputStream(
+                    Files.newOutputStream(indexFile.toPath(), StandardOpenOption.WRITE))) {
                 dos.writeShort(1);
             } catch (IOException e) {
                 e.printStackTrace();
@@ -353,7 +373,8 @@ public class CachePersistance {
         this.bitstreamSerialize = bitstreamSerialize;
     }
 
-    static public CacheTimePeriodEntry loadNextEntry(DataInputStream dis, boolean bitstreamSerialize) throws IOException {
+    static public CacheTimePeriodEntry loadNextEntry(DataInputStream dis, boolean bitstreamSerialize)
+            throws IOException {
         CacheTimePeriodEntry ct = new CacheTimePeriodEntry();
         ct.date = dis.readLong();
         int eventOrd = dis.readInt();

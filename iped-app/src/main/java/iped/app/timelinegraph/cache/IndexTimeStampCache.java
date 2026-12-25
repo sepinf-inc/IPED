@@ -71,7 +71,7 @@ public class IndexTimeStampCache implements TimeStampCache {
             for (Class periodClasses : periodClassesToCache) {
                 CachePersistance cp = CachePersistance.getInstance();
                 try {
-                    TimeIndexedMap c = cp.loadNewCache(periodClasses);
+                    TimeIndexedMap c = cp.loadNewCache(periodClasses, getCacheTimeZone());
                     if (c != null) {
                         cacheExists = true;
                     }
@@ -92,7 +92,8 @@ public class IndexTimeStampCache implements TimeStampCache {
                 while (ord < cachedEventNames.length) {
                     String eventType = cachedEventNames[ord];
                     if (eventType != null && !eventType.isEmpty()) {
-                        cacheLoaders.add(new EventTimestampCache(ipedChartsPanel, resultsProvider, this, cachedEventNames[ord], ord));
+                        cacheLoaders.add(new EventTimestampCache(ipedChartsPanel, resultsProvider, this,
+                                cachedEventNames[ord], ord));
                     }
                     ord++;
                 }
@@ -126,7 +127,8 @@ public class IndexTimeStampCache implements TimeStampCache {
                         newCache.createOrLoadUpperPeriodIndex(this);
 
                         Date d2 = new Date();
-                        logger.info("Time to build timeline index of [{}]: {}ms", periodClassesToCache.toString(), (d2.getTime() - d1.getTime()));
+                        logger.info("Time to build timeline index of [{}]: {}ms", periodClassesToCache.toString(),
+                                (d2.getTime() - d1.getTime()));
                     }
                 } catch (InterruptedException e) {
                     e.printStackTrace();
@@ -174,7 +176,8 @@ public class IndexTimeStampCache implements TimeStampCache {
         return null;
     }
 
-    public RoaringBitmap add(Class<? extends TimePeriod> timePeriodClass, Date t, String eventType, RoaringBitmap docs) {
+    public RoaringBitmap add(Class<? extends TimePeriod> timePeriodClass, Date t, String eventType,
+            RoaringBitmap docs) {
         PersistedArrayList l = (PersistedArrayList) newCache.get(timePeriodClass.getSimpleName());
         if (l == null) {
             l = new PersistedArrayList(timePeriodClass);
@@ -201,7 +204,8 @@ public class IndexTimeStampCache implements TimeStampCache {
         return docs;
     }
 
-    public RoaringBitmap add(Class<? extends TimePeriod> timePeriodClass, Date t, int eventInternalOrd, RoaringBitmap docs) {
+    public RoaringBitmap add(Class<? extends TimePeriod> timePeriodClass, Date t, int eventInternalOrd,
+            RoaringBitmap docs) {
         PersistedArrayList l = (PersistedArrayList) newCache.get(timePeriodClass.getSimpleName());
         if (l == null) {
             l = new PersistedArrayList(timePeriodClass);
