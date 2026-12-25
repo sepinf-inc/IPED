@@ -57,6 +57,10 @@ class Worker:
         self.stdin = io.StringIO()
         self.stdout = io.StringIO(response)
         self.stderr = io.StringIO()
+        self.pid = 1
+        self.showMessages = False
+        self.lastMessages = []
+        self.stderrThread = Mock()
         self.status = None
         self.killed = False
         self.waited = False
@@ -241,6 +245,39 @@ def test_image_load_error_keeps_worker_and_caches_failure(task_module, monkeypat
     assert 'face_count' not in item.attributes
     assert module.cache['image_count'] == -1
     assert not worker.killed and module.processQueue.qsize() == 1
+    task.finish()
+
+
+@pytest.mark.parametrize('first, line, level', [
+    (True, 'Downloading model', 'info'), (False, 'Downloading model', 'debug'),
+    (True, 'WARNING: CUDA inference failed', 'warn'), (False, 'WARNING: CUDA inference failed', 'warn')])
+def test_level_of_the_subprocess_messages(task_module, first, line, level):
+    module = task_module
+    worker = Worker()
+    worker.showMessages = first
+    worker.stderr = io.StringIO('\n' + line + '\n')
+    module.log_stderr(worker)
+    assert [call[0] for call in module.logger.method_calls] == [level]
+    assert worker.lastMessages == [line] and worker.stderr.closed
+
+
+def test_messages_of_an_image_are_shown_only_if_it_fails(task_module, monkeypatch):
+    module = task_module
+    task = module.FaceRecognitionTask()
+    init_without_workers(module, task, configuration({'numFaceRecognitionProcesses': '1'}))
+    worker = Worker('ping\nimage_error\nping\n')
+    worker.showMessages = True
+    worker.lastMessages = ['message of the start']
+    # The messages of the last image are available when the thread that reads them finishes
+    worker.stderrThread.join.side_effect = lambda timeout: worker.lastMessages.append('Face processing failed')
+    monkeypatch.setattr(module, 'createExternalProcess', Mock(return_value=worker))
+    module.logger.reset_mock()
+    task.process(Item('not-loaded'))
+    assert not worker.showMessages
+    assert [call[0] for call in module.logger.method_calls] == ['debug']
+    task.process(Item('failed'))
+    message = module.logger.error.call_args.args[0]
+    assert message.endswith('The subprocess finished without a response | Face processing failed')
     task.finish()
 
 

@@ -138,6 +138,9 @@ imgError = "image_error"
 ping = "ping"
 video = "video"
 
+# Prefix of the messages that must be shown in the log (must match FaceRecognitionTask.py)
+warning = "WARNING: "
+
 max_files = 2000
 processed_files = 0
 
@@ -600,7 +603,7 @@ class ProcessingPipeline:
             if self.execution_provider != 'auto':
                 raise RuntimeError(str(error) + '; explicit CUDA mode cannot fall back. '
                                    'Use executionProvider=cpu or fix the GPU environment.') from error
-            print(str(error) + '; switching this worker to CPU and retrying the image once.',
+            print(warning + str(error) + '; switching this worker to CPU and retrying the image once.',
                   file=sys.stderr, flush=True)
             switch_sessions_to_cpu(self.sessions)
             # A retry failure propagates: it is a runtime failure, not an unreadable image.
@@ -614,14 +617,14 @@ def initialize_pipeline(factory, execution_provider, providers):
     except ORT_RUNTIME_ERRORS as error:
         if execution_provider != 'auto' or 'CUDAExecutionProvider' not in providers:
             raise
-        print('CUDA initialization failed: ' + str(error) + '; initializing both models on CPU.',
+        print(warning + 'CUDA initialization failed: ' + str(error) + '; initializing both models on CPU.',
               file=sys.stderr, flush=True)
         process, sessions = factory(['CPUExecutionProvider'])
     for label, session in sessions:
         verify_session_provider(session, execution_provider, label)
     cuda_sessions = ['CUDAExecutionProvider' in session.get_providers() for _, session in sessions]
     if execution_provider == 'auto' and any(cuda_sessions) and not all(cuda_sessions):
-        print('Mixed CUDA/CPU initialization; switching both models to CPU.', file=sys.stderr, flush=True)
+        print(warning + 'Mixed CUDA/CPU initialization; switching both models to CPU.', file=sys.stderr, flush=True)
         switch_sessions_to_cpu(sessions)
     return ProcessingPipeline(process, sessions, execution_provider)
 

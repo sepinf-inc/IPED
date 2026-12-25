@@ -13,7 +13,7 @@ import traceback
 import platform
 import math
 import ast
-from collections import Counter
+from collections import Counter, deque
 
 # configuration properties
 enableProp = 'enableFaceRecognition'
@@ -70,6 +70,9 @@ terminate = 'terminate_process'
 imgError = 'image_error'
 ping = 'ping'
 video = 'video'
+
+# Prefix of the important messages of the subprocesses (must match FaceRecognitionProcess.py)
+warning = 'WARNING: '
 
 processQueue = None
 cache = {}
@@ -150,8 +153,16 @@ def log_stderr(proc):
     for line in iter(proc.stderr.readline, ''):
         line = line.strip()
         if line:
-            logger.info("[FaceRecognitionTask] Process-" + str(proc.pid) + " stderr: " + line)
+            proc.lastMessages.append(line)
+            log = logger.warn if line.startswith(warning) else logger.info if proc.showMessages else logger.debug
+            log("[FaceRecognitionTask] Process-" + str(proc.pid) + " stderr: " + line)
     proc.stderr.close()
+
+
+def getLastMessages(proc):
+    """Return the last messages of a stopped subprocess, to be shown with its error."""
+    proc.stderrThread.join(2)
+    return ''.join(' | ' + line for line in list(proc.lastMessages))
 
 
 def stopExternalProcess(proc, graceful=False):
@@ -256,7 +267,9 @@ def buildSubprocessEnv():
 def createExternalProcess():
     proc = None
     env = buildSubprocessEnv()
-    logger.info("[FaceRecognitionTask] Starting subprocess: " + str(bin))
+    # Messages of all subprocesses are similar, so show only the ones of the first, which may download the models
+    isFirst = processQueue is None
+    (logger.info if isFirst else logger.debug)("[FaceRecognitionTask] Starting subprocess: " + str(bin))
     for i in range(3):
         if proc is None or proc.poll() is not None:
             args_list = [bin, os.path.join(ipedRoot, 'scripts', 'tasks', processScript),
@@ -275,14 +288,17 @@ def createExternalProcess():
 
             # Start logging stderr immediately so model-download/import errors are visible
             from threading import Thread
-            t = Thread(target=log_stderr, args=(proc,))
-            t.daemon = True
-            t.start()
+            proc.showMessages = isFirst
+            proc.lastMessages = deque(maxlen=15)
+            proc.stderrThread = Thread(target=log_stderr, args=(proc,))
+            proc.stderrThread.daemon = True
+            proc.stderrThread.start()
 
         if pingExternalProcess(proc):
             return proc
         else:
             stopExternalProcess(proc)
+            logger.error("[FaceRecognitionTask] Subprocess did not start (attempt " + str(i+1) + ")" + getLastMessages(proc))
             proc = None
 
     raise Exception("Error creating external face recognition process! Check that '" + str(bin) + "' has the required dependencies (onnxruntime, opencv-python, numpy, pillow) and that the models are in '" + str(model_dir) + "' or can be downloaded. See the subprocess messages in the log.")
@@ -543,13 +559,16 @@ class FaceRecognitionTask:
                 proc = None
                 proc = acquireExternalProcess()
 
+            # Messages about each image are only useful to investigate a problem
+            proc.showMessages = False
+            proc.lastMessages.clear()
             t1 = time.monotonic()
             print(img_path, file=proc.stdin, flush=True)
             print(video if isVideo else str(tiff_orient), file=proc.stdin, flush=True)
             response = readResponse(proc)
             if response is None:
                 updateStats(kind, LOAD_ERROR, time.monotonic() - t1)
-                logger.info('[FaceRecognitionTask] Error loading image ' + str(item.getPath()))
+                logger.debug('[FaceRecognitionTask] Error loading image ' + str(item.getPath()))
                 self.cacheResults(hash, [], [], -1)
                 return
             face_locations, face_encodings = response
@@ -557,12 +576,14 @@ class FaceRecognitionTask:
             face_count = len(face_locations)
             elapsed = time.monotonic() - t1
         except Exception as exc:
+            messages = ''
             if proc is not None:
                 discardExternalProcess(proc)
+                messages = getLastMessages(proc)
                 proc = None
             updateStats(kind, PROCESS_ERROR, 0 if t1 is None else time.monotonic() - t1)
             logger.error('[FaceRecognitionTask] Face recognition failed for ' +
-                         str(item.getPath()) + ': ' + str(exc))
+                         str(item.getPath()) + ': ' + str(exc) + messages)
             return
         finally:
             if proc is not None:
