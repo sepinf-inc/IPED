@@ -44,7 +44,7 @@ executionProvider = auto
 detSize = 640
 
 # Minimum detection confidence score (0.0 to 1.0). Faces below this threshold are discarded.
-minDetScore = 0.5
+minDetScore = 0.7
 
 # Minimum size (in pixels) to apply face recognition to an image.
 # Images with either dimension (height or width) smaller than this threshold are ignored by this task.
@@ -52,7 +52,7 @@ minSize = 48
 
 # Minimum size (in pixels of the original image) of the faces found by 'auraface'. Smaller faces are
 # ignored, as they can't be recognized and would take most of the time in images with many people.
-minFaceSize = 16
+minFaceSize = 24
 
 # Ignore images and videos found in the hash database with any of these status values (hashDb:status),
 # separated by commas. Example: known,pedo. Leave it empty to not ignore any item.

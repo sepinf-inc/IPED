@@ -58,9 +58,9 @@ model_name = 'auraface'
 detection_model = 'mobilenetv2'
 max_size = 1024
 det_size = 640
-min_det_score = 0.5
+min_det_score = 0.7
 min_size = 48
-min_face_size = 16
+min_face_size = 24
 ignore_status = frozenset()
 model_dir = None
 execution_provider = 'auto'
@@ -402,9 +402,9 @@ class FaceRecognitionTask:
                 model_name = propertyValue(insightFaceModelProp, 'auraface')
                 detection_model = propertyValue(detectionModelProp, 'mobilenetv2')
                 det_size = int(propertyValue(detSizeProp, 640))
-                min_det_score = float(propertyValue(minDetScoreProp, 0.5))
+                min_det_score = float(propertyValue(minDetScoreProp, 0.7))
                 min_size = int(propertyValue(minSizeProp, 48))
-                min_face_size = int(propertyValue(minFaceSizeProp, 16))
+                min_face_size = int(propertyValue(minFaceSizeProp, 24))
                 ignore_status = parseStatus(propertyValue(ignoreHashDBStatusProp, '').split(','))
                 execution_provider = propertyValue(executionProviderProp, 'auto')
                 if model_name not in ('auraface', 'buffalo_l', 'buffalo_s'):
