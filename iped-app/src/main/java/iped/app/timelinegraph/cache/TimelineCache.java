@@ -58,6 +58,8 @@ public class TimelineCache {
 
     public void clear() {
         caches.clear();
+        softCaches.clear();
+        cachesIndexes.clear();
     }
 
     public void cleanPeriod(String period) {
