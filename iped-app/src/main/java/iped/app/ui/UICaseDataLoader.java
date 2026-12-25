@@ -96,7 +96,8 @@ public class UICaseDataLoader extends SwingWorker<Void, Integer> {
 
             App.get().appCase.checkImagePaths();
             App.get().appCase.getMultiBookmarks().addSelectionListener(App.get().getViewerController().getHtmlLinkViewer());
-            App.get().getViewerController().notifyAppLoaded();
+            // This may remove a tab, so it must run in the EDT, which may be computing the layout of the tabs
+            SwingUtilities.invokeAndWait(() -> App.get().getViewerController().notifyAppLoaded());
 
             // only configure PreviewRepository when opening in AppMain (case not being processed)
             if (Manager.getInstance() == null) {
