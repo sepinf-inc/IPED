@@ -182,11 +182,8 @@ public class IncrediMailParser extends AbstractParser {
                             if (line != null) {
                                 message.write(line.getBytes(charsetName));
                                 message.write(0x0A);
-                                if (line2 != null) {
-                                    message.write(line2.getBytes(charsetName));
-                                    message.write(0x0A);
-                                }
-                                line = reader.readLine();
+                                // line2 must also be checked, it may be the end of this message
+                                line = line2 != null ? line2 : reader.readLine();
                             }
 
                         } while (line != null && message.size() < MAIL_MAX_SIZE

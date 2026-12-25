@@ -3,6 +3,7 @@ package iped.parsers.mail;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -64,6 +65,15 @@ public class MailboxParsersTest extends TestCase {
 
         assertEquals(expected, getMessages(new MboxParser(), DIVIDER + message));
         assertEquals(expected, getMessages(new IncrediMailParser(), message));
+    }
+
+    @Test
+    public void testIncrediMailSplit() throws IOException, SAXException, TikaException {
+        String first = "Subject: first\n\n<html>\n</html>\n";
+        String second = "--boundary--\nDelivered-To: a@example.com\nSubject: second\n\nbody\n--inner--\n";
+        String third = "--outer--\nSubject: third\n\nbody\n";
+
+        assertEquals(Arrays.asList(first, second, third), getMessages(new IncrediMailParser(), first + second + third));
     }
 
     @Test
