@@ -11,6 +11,7 @@ import java.util.TreeMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -24,6 +25,11 @@ public class PersistedArrayList implements Set<CacheTimePeriodEntry> {
     int docCount = 0;
     Map<Long, CacheTimePeriodEntry> inMemoryEntries = new TreeMap<Long, CacheTimePeriodEntry>();
     String timePeriod;
+
+    // caches of the same period can be created at the same time, for other time zones
+    private static final AtomicLong nextFlushDirId = new AtomicLong();
+    private final String flushDirName;
+
     private int flushCount = 0;
     List<Future> flushes = new ArrayList<Future>();
     boolean isFlushing = false;
@@ -41,6 +47,7 @@ public class PersistedArrayList implements Set<CacheTimePeriodEntry> {
 
     public PersistedArrayList(Class<? extends TimePeriod> timePeriodClass) {
         this.timePeriod = timePeriodClass.getSimpleName();
+        this.flushDirName = timePeriod + "-" + nextFlushDirId.getAndIncrement();
     }
 
     @Override
@@ -183,7 +190,7 @@ public class PersistedArrayList implements Set<CacheTimePeriodEntry> {
                 try {
                     indexDirectory = cp.getBaseDir();
                     indexDirectory = new File(indexDirectory, "cacheflushes");
-                    indexDirectory = new File(indexDirectory, timePeriod);
+                    indexDirectory = new File(indexDirectory, flushDirName);
                     indexDirectory.mkdirs();
                     File flushFile = new File(indexDirectory, Integer.toString(lflushCount));
 
