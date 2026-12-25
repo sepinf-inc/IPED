@@ -37,9 +37,13 @@ public class IndexTimeStampCache implements TimeStampCache {
     IpedChartsPanel ipedChartsPanel;
     TimeZone timezone;
 
-    TimeIndexedMap newCache = new TimeIndexedMap();
+    private final TimelineCache timelineCache;
+    TimeIndexedMap newCache;
 
-    public IndexTimeStampCache(IpedChartsPanel ipedChartsPanel, IMultiSearchResultProvider resultsProvider) {
+    public IndexTimeStampCache(IpedChartsPanel ipedChartsPanel, IMultiSearchResultProvider resultsProvider,
+            TimelineCache timelineCache) {
+        this.timelineCache = timelineCache;
+        this.newCache = new TimeIndexedMap(timelineCache);
         this.resultsProvider = resultsProvider;
         this.ipedChartsPanel = ipedChartsPanel;
         this.timezone = ipedChartsPanel.getTimeZone();
@@ -117,7 +121,7 @@ public class IndexTimeStampCache implements TimeStampCache {
 
                         newCache = null;// liberates data used to create indexes for garbage collection
 
-                        newCache = new TimeIndexedMap();
+                        newCache = new TimeIndexedMap(timelineCache);
                         for (Class periodClasses : periodClassesToCache) {
                             newCache.setIndexFile(periodClasses.getSimpleName(), cp.getBaseDir());
                             LinkedHashSet<CacheTimePeriodEntry> times = new LinkedHashSet<CacheTimePeriodEntry>();

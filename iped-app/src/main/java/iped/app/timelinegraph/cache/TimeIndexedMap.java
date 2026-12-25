@@ -20,7 +20,15 @@ public class TimeIndexedMap extends HashMap<String, Set<CacheTimePeriodEntry>> {
     HashMap<String, File> cacheFiles = new HashMap<String, File>();
     HashMap<String, File> monthIndexCacheFiles = new HashMap<String, File>();
 
-    TimelineCache timelineCache = TimelineCache.get();
+    private final TimelineCache timelineCache;
+
+    public TimeIndexedMap(TimelineCache timelineCache) {
+        this.timelineCache = timelineCache;
+    }
+
+    public TimelineCache getTimelineCache() {
+        return timelineCache;
+    }
 
     @Override
     public Set<CacheTimePeriodEntry> put(String key, Set<CacheTimePeriodEntry> value) {

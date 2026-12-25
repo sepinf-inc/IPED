@@ -24,6 +24,7 @@ import org.jfree.data.xy.AbstractIntervalXYDataset;
 import iped.app.timelinegraph.IpedChartsPanel;
 import iped.app.timelinegraph.cache.IndexTimeStampCache;
 import iped.app.timelinegraph.cache.TimeStampCache;
+import iped.app.timelinegraph.cache.TimelineCache;
 import iped.jfextensions.model.Minute;
 
 /*
@@ -45,8 +46,9 @@ public class IpedTimelineDatasetManager {
 
         List<Class<? extends TimePeriod>> periods = Arrays.asList(Day.class, Hour.class, Year.class, Month.class, Quarter.class, Week.class, Minute.class, Second.class);
 
+        TimelineCache timelineCache = new TimelineCache();
         for (Class<? extends TimePeriod> period : periods) {
-            TimeStampCache timeStampCache = new IndexTimeStampCache(ipedChartsPanel, ipedChartsPanel.getResultsProvider());
+            TimeStampCache timeStampCache = new IndexTimeStampCache(ipedChartsPanel, ipedChartsPanel.getResultsProvider(), timelineCache);
             timeStampCache.addTimePeriodClassToCache(period);
             timeStampCaches.add(timeStampCache);
         }

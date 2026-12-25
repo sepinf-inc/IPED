@@ -89,7 +89,6 @@ import org.jfree.data.xy.XYDataset;
 import bibliothek.gui.dock.common.DefaultSingleCDockable;
 import bibliothek.gui.dock.common.event.CDockableLocationEvent;
 import bibliothek.gui.dock.common.event.CDockableLocationListener;
-import iped.app.timelinegraph.cache.TimelineCache;
 import iped.app.timelinegraph.datasets.AsynchronousDataset;
 import iped.app.timelinegraph.datasets.IpedTimelineDatasetManager;
 import iped.app.timelinegraph.popups.LegendItemPopupMenu;
@@ -1017,8 +1016,6 @@ public class IpedChartsPanel extends JPanel
         this.timeZone = timezone;
         domainAxis.setTimeZone(timezone);
 
-        // its entries are of the periods of the previous time zone
-        TimelineCache.get().clear();
         notifyCaseDataChanged();
         new Thread(ipedTimelineDatasetManager::startCacheCreation).start();
 

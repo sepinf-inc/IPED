@@ -169,7 +169,7 @@ public class CachePersistance {
             }
         }
 
-        TimeIndexedMap newCache = new TimeIndexedMap();
+        TimeIndexedMap newCache = new TimeIndexedMap(new TimelineCache());
         newCache.setIndexFile(className.getSimpleName(), baseDir);
 
         return newCache;
@@ -296,7 +296,8 @@ public class CachePersistance {
             CacheTimePeriodEntry[] cache = null;
             if (file.getName().contains("Day")) {
                 cache = new CacheTimePeriodEntry[entry.size()];
-                TimelineCache.get().getCaches().put("Day", cache);
+                TimeIndexedMap newCache = (TimeIndexedMap) timeStampCache.getNewCache();
+                newCache.getTimelineCache().getCaches().put("Day", cache);
             }
             for (CacheTimePeriodEntry ct : entry) {
                 dos.writeLong(ct.date);
