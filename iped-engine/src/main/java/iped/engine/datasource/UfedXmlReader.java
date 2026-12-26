@@ -45,6 +45,7 @@ import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.apache.tika.metadata.Message;
+import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.Property;
 import org.apache.tika.mime.MediaType;
 import org.xml.sax.Attributes;
@@ -85,6 +86,7 @@ import iped.parsers.ufed.model.BaseModel;
 import iped.parsers.ufed.model.Chat;
 import iped.parsers.util.MetadataUtil;
 import iped.parsers.util.PhoneParsingConfig;
+import iped.parsers.whatsapp.WAContact;
 import iped.parsers.whatsapp.WhatsAppParser;
 import iped.properties.ExtraProperties;
 import iped.properties.MediaTypes;
@@ -126,6 +128,34 @@ public class UfedXmlReader extends DataSourceReader {
 
     private static final String FILE_ID_ATTR = ExtraProperties.UFED_META_PREFIX + "file_id"; //$NON-NLS-1$
     private static final String LOCAL_PATH_META = ExtraProperties.UFED_META_PREFIX + "local_path"; //$NON-NLS-1$
+
+    /**
+     * Adds the id, name and phone number of a party of a WhatsApp call, as chat
+     * messages have. The phone number comes from the JID, also with the ninth digit
+     * if it is an old Brazilian mobile number. It relies on the Source field coming
+     * before the parties of the call, as UFED writes it.
+     */
+    private static void addWhatsAppCallPartyFields(IItem call, String role, String identifier, String name) {
+        String prefix;
+        if ("From".equalsIgnoreCase(role)) {
+            prefix = ExtraProperties.COMMUNICATION_FROM;
+        } else if ("To".equalsIgnoreCase(role)) {
+            prefix = ExtraProperties.COMMUNICATION_TO;
+        } else {
+            return;
+        }
+        Metadata metadata = call.getMetadata();
+        String source = metadata.get(ExtraProperties.UFED_META_PREFIX + "Source");
+        if (identifier == null || !MediaTypes.UFED_CALL_MIME.equals(call.getMediaType())
+                || !StringUtils.containsIgnoreCase(source, Chat.SOURCE_WHATSAPP)) {
+            return;
+        }
+        metadata.add(prefix + ExtraProperties.CONVERSATION_SUFFIX_ID, identifier);
+        if (name != null) {
+            metadata.add(prefix + ExtraProperties.CONVERSATION_SUFFIX_NAME, name);
+        }
+        MetadataUtil.addPhoneNumber(metadata, prefix + ExtraProperties.CONVERSATION_SUFFIX_PHONE, WAContact.getPhoneNumber(identifier));
+    }
 
     public static final String META_PHONE_OWNER = ExtraProperties.UFED_META_PREFIX + "phoneOwner";
     public static final String META_FROM_OWNER = ExtraProperties.UFED_META_PREFIX + "fromOwner";
@@ -990,6 +1020,7 @@ public class UfedXmlReader extends DataSourceReader {
                             else
                                 parentItem.getMetadata().add(ExtraProperties.UFED_META_PREFIX + role, value);
                         }
+                        addWhatsAppCallPartyFields(parentItem, role, identifier, name);
                         boolean isOwner = Boolean
                                 .valueOf(item.getMetadata().get(ExtraProperties.UFED_META_PREFIX + "IsPhoneOwner")); //$NON-NLS-1$
                         if (value != null && isOwner) { // $NON-NLS-1$
