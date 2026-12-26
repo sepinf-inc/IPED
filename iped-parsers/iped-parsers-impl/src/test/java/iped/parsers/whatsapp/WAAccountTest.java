@@ -8,6 +8,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 
 import org.junit.Test;
+import org.apache.tika.io.TikaInputStream;
 
 public class WAAccountTest {
 
@@ -19,8 +20,8 @@ public class WAAccountTest {
 
     @Test
     public void testRegistrationJidFromTestFile() throws Exception {
-        try (InputStream is = Thread.currentThread().getContextClassLoader()
-                .getResourceAsStream("test-files/test_whatsAppPreferences.xml")) {
+        try (TikaInputStream is = TikaInputStream.get(Thread.currentThread().getContextClassLoader()
+                .getResourceAsStream("test-files/test_whatsAppPreferences.xml"))) {
             WAAccount account = WAAccount.getFromAndroidXml(is);
             assertNotNull(account);
             // registration_jid holds only the number, the suffix must be added

@@ -1,7 +1,9 @@
 package iped.engine.search;
 
 import java.io.IOException;
+import java.text.DecimalFormat;
 import java.text.NumberFormat;
+import java.text.ParsePosition;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -23,6 +25,7 @@ import org.apache.lucene.index.FieldInfo;
 import org.apache.lucene.index.FieldInfos;
 import org.apache.lucene.index.IndexOptions;
 import org.apache.lucene.index.Term;
+import org.apache.lucene.index.Terms;
 import org.apache.lucene.index.TermsEnum;
 import org.apache.lucene.queryparser.flexible.core.processors.QueryNodeProcessor;
 import org.apache.lucene.queryparser.flexible.core.processors.QueryNodeProcessorPipeline;
@@ -71,7 +74,9 @@ import iped.exception.ParseException;
 import iped.exception.QueryNodeException;
 import iped.localization.LocalizedProperties;
 import iped.properties.BasicProps;
+import iped.properties.ExtraProperties;
 import iped.utils.LocalizedFormat;
+import iped.utils.Messages;
 
 public class QueryBuilder {
 
@@ -217,10 +222,10 @@ public class QueryBuilder {
                         termSet.addAll(terms);
                     }
                 }
-                if (query instanceof MultiTermQuery) {
+                if (query instanceof MultiTermQuery && !matchesAnyTerm((MultiTermQuery) query)) {
                     MultiTermQuery mtq = (MultiTermQuery) query;
                     try {
-                        TermsEnum terms = mtq.getTermsEnum(ipedCase.getLeafReader().terms(mtq.getField()));
+                        TermsEnum terms = mtq.getTermsEnum(Terms.getTerms(ipedCase.getLeafReader(), mtq.getField()));
                         int maxTerms = IndexSearcher.getMaxClauseCount();
                         BytesRef br;
                         while (termSet.size() < maxTerms && (br = terms.next()) != null) {
@@ -231,7 +236,9 @@ public class QueryBuilder {
                     }
                 }
                 for (Term term : termSet) {
-                    if (term.field().equalsIgnoreCase(IndexItem.CONTENT)) {
+                    // the summary is also highlighted, in its own viewer
+                    if (term.field().equalsIgnoreCase(IndexItem.CONTENT)
+                            || term.field().equals(ExtraProperties.SUMMARY)) {
                         result.add(term.text().toLowerCase());
                     }
                 }
@@ -241,11 +248,31 @@ public class QueryBuilder {
 
     }
 
+    /**
+     * Tells if the query is like "field:*", which only finds the items that have the
+     * field: all of its terms would be highlighted.
+     */
+    private static boolean matchesAnyTerm(MultiTermQuery query) {
+        if (query instanceof PrefixQuery) {
+            return ((PrefixQuery) query).getPrefix().text().isEmpty();
+        }
+        if (query instanceof WildcardQuery) {
+            return ((WildcardQuery) query).getTerm().text().matches("\\*+");
+        }
+        return false;
+    }
+
     private Term getNonLocalizedTerm(Term term) {
         String field = getNonLocalizedField(term.field());
         String value = term.text();
         if (BasicProps.CATEGORY.equals(field)) {
             value = getNonLocalizedCategory(value).toLowerCase();
+        } else if (IndexItem.isBoolean(field)) {
+            if (value.equals(Messages.getString("Boolean.True"))) {
+                value = Boolean.TRUE.toString();
+            } else if (value.equals(Messages.getString("Boolean.False"))) {
+                value = Boolean.FALSE.toString();
+            }
         }
         return new Term(field, value);
     }
@@ -572,6 +599,25 @@ public class QueryBuilder {
         return q;
     }
 
+    // Some locales include a bidi control before the minus sign. Accept both the
+    // localized form and the plain '-' used in typed ranges and DefaultFilters.txt.
+    static NumberFormat queryNumberFormat() {
+        NumberFormat format = LocalizedFormat.getNumberInstance();
+        if (!(format instanceof DecimalFormat decimal) || !decimal.getNegativePrefix().matches("[\\u200e\\u200f\\u061c]+-")) {
+            return format;
+        }
+        DecimalFormat asciiMinus = (DecimalFormat) decimal.clone();
+        asciiMinus.setNegativePrefix("-");
+        return new DecimalFormat(decimal.toPattern(), decimal.getDecimalFormatSymbols()) {
+            private static final long serialVersionUID = 1L;
+
+            @Override
+            public Number parse(String text, ParsePosition position) {
+                return text.startsWith("-", position.getIndex()) ? asciiMinus.parse(text, position) : super.parse(text, position);
+            }
+        };
+    }
+
     private HashMap<String, PointsConfig> getPointsConfigMap() {
 
         synchronized (lock) {
@@ -582,7 +628,7 @@ public class QueryBuilder {
 
         HashMap<String, PointsConfig> pointsConfigMap = new HashMap<>();
 
-        NumberFormat nf = LocalizedFormat.getNumberInstance();
+        NumberFormat nf = queryNumberFormat();
         PointsConfig configLong = new PointsConfig(nf, Long.class);
         PointsConfig configInt = new PointsConfig(nf, Integer.class);
         PointsConfig configFloat = new PointsConfig(nf, Float.class);

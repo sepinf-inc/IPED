@@ -7,8 +7,8 @@ import java.util.Set;
 import javax.swing.JLabel;
 import javax.swing.SwingUtilities;
 
-import org.apache.tika.Tika;
 
+import iped.content.TikaManager;
 import iped.data.IItem;
 import iped.io.IStreamSource;
 import iped.parsers.ares.AresParser;
@@ -39,7 +39,6 @@ public class ReferencedFileViewer extends AbstractViewer {
     private MultiViewer multiViewer;
     private AttachmentSearcher attachSearcher;
     private IItem lastItem;
-    private Tika tika;
     private Runnable actionIfNotLoaded;
 
     public ReferencedFileViewer(MultiViewer multiViewer, AttachmentSearcher attachSearcher, Runnable actionIfNotLoaded) {
@@ -146,19 +145,15 @@ public class ReferencedFileViewer extends AbstractViewer {
     }
 
     private String detectType(File file) {
-        if (tika == null)
-            tika = new Tika();
         try {
-            return tika.detect(file);
+            return TikaManager.getTika().detect(file);
         } catch (IOException e) {
             throw new RuntimeException(e);
         }
     }
 
     private String detectTypeByExtension(String fileExtension) {
-        if (tika == null)
-            tika = new Tika();
-        return tika.detect("file." + fileExtension);
+        return TikaManager.getTika().detect("file." + fileExtension);
     }
 
     @Override

@@ -3,6 +3,7 @@ package iped.engine.data;
 import java.awt.Color;
 import java.io.File;
 import java.io.IOException;
+import java.io.ObjectInputStream;
 import java.io.Serializable;
 import java.lang.ref.SoftReference;
 import java.util.ArrayList;
@@ -45,6 +46,22 @@ public class MultiBitmapBookmarks implements Serializable, IMultiBookmarks {
     public MultiBitmapBookmarks(List<IPEDSource> cases) {
         for (IIPEDSource s : cases)
             map.put(s.getSourceId(), s.getBookmarks());
+    }
+
+    /**
+     * Package-private constructor for unit tests, which can't easily build a list
+     * of IPEDSource. The map keys are the sourceIds.
+     */
+    MultiBitmapBookmarks(Map<Integer, IBookmarks> map) {
+        this.map = map;
+    }
+
+    private void readObject(ObjectInputStream in) throws IOException, ClassNotFoundException {
+        in.defaultReadObject();
+        // transient fields are not initialized by deserialization
+        bsetCache = new HashMap<>();
+        unionsCache = new SoftReference<RoaringBitmap[]>(null);
+        selectionListeners = new ArrayList<>();
     }
 
     public Collection<IBookmarks> getSingleBookmarks() {
@@ -399,6 +416,41 @@ public class MultiBitmapBookmarks implements Serializable, IMultiBookmarks {
         MultiSearchResult r = new MultiSearchResult(selectedItems.toArray(new ItemId[0]), ArrayUtils.toPrimitive(scores.toArray(new Float[0])));
 
         return r;
+    }
+
+    /**
+     * Keeps only the items in the filter in the bookmarks and in the checked items.
+     * Intended to be called on a copy of the user bookmarks (e.g. obtained by
+     * serialization), never on the bookmarks shown in the UI.
+     * 
+     * @see BitmapBookmarks#retainOnly(RoaringBitmap)
+     */
+    public void retainOnly(IMultiSearchResult filter) {
+        Map<Integer, RoaringBitmap> filterPerCase = new HashMap<>();
+        for (Integer sourceId : map.keySet()) {
+            filterPerCase.put(sourceId, new RoaringBitmap());
+        }
+        for (IItemId item : filter.getIterator()) {
+            filterPerCase.get(item.getSourceId()).add(item.getId());
+        }
+        for (Entry<Integer, IBookmarks> e : map.entrySet()) {
+            ((BitmapBookmarks) e.getValue()).retainOnly(filterPerCase.get(e.getKey()));
+        }
+        invalidadeCaches();
+    }
+
+    /**
+     * Returns true if there is at least one item in a bookmark selected to be in
+     * the report, or at least one checked item, i.e. if a report generated from
+     * these bookmarks would not be empty.
+     */
+    public boolean hasItemsToReport() {
+        for (IBookmarks m : map.values()) {
+            if (m.getTotalChecked() > 0 || ((BitmapBookmarks) m).hasItemsInReport()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public void loadState() {

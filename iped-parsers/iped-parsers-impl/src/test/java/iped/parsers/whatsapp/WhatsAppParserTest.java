@@ -9,7 +9,6 @@ import static org.mockito.Mockito.when;
 import java.io.BufferedInputStream;
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -18,6 +17,7 @@ import java.util.Date;
 import java.util.List;
 
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.parser.ParseContext;
@@ -54,7 +54,7 @@ public class WhatsAppParserTest extends AbstractPkgTest {
         parser.setExtractMessages(true);
         parser.setMergeBackups(false);
         parser.getSupportedTypes(whatsappContext);
-        try (InputStream stream = getStream(testFile)) {
+        try (TikaInputStream stream = getStream(testFile)) {
             parser.parse(stream, handler, metadata, whatsappContext);
             assertEquals(103, whatsapptracker.title.size());
             assertEquals(0, whatsapptracker.username.size());
@@ -177,7 +177,7 @@ public class WhatsAppParserTest extends AbstractPkgTest {
         parser.setExtractMessages(true);
         parser.setMergeBackups(true);
         parser.getSupportedTypes(whatsappContext);
-        try (InputStream stream = getStream(testFile)) {
+        try (TikaInputStream stream = getStream(testFile)) {
             // parser.parse(stream, handler, metadata, whatsappContext);
 
         }
@@ -195,7 +195,7 @@ public class WhatsAppParserTest extends AbstractPkgTest {
         parser.setExtractMessages(true);
         parser.setMergeBackups(false);
         parser.getSupportedTypes(whatsappContext);
-        try (InputStream stream = getStream(testFile)) {
+        try (TikaInputStream stream = getStream(testFile)) {
             parser.parse(stream, handler, metadata, whatsappContext);
 
             waDbParsed = true;
@@ -304,7 +304,7 @@ public class WhatsAppParserTest extends AbstractPkgTest {
         parser.setExtractMessages(true);
         parser.setMergeBackups(false);
         parser.getSupportedTypes(whatsappContext);
-        try (InputStream stream = getStream(testFile)) {
+        try (TikaInputStream stream = getStream(testFile)) {
             parser.parse(stream, handler, metadata, whatsappContext);
 
             // the account is the last item created
@@ -354,5 +354,20 @@ public class WhatsAppParserTest extends AbstractPkgTest {
 
         assertNull(meta.get(ExtraProperties.COMMUNICATION_IS_EDITED));
         assertNull(meta.get(ExtraProperties.COMMUNICATION_EDIT_DATE));
+    }
+
+    @Test
+    public void testPreviousVersionsMetadata() {
+        iped.parsers.whatsapp.Message m = new iped.parsers.whatsapp.Message();
+        m.setEditTimeStamp(new Date(1_700_000_000_000L));
+        m.addPreviousVersion("first text");
+        m.addPreviousVersion("second text");
+        m.addPreviousVersion("first text");
+        Metadata meta = new Metadata();
+
+        WhatsAppParser.addEditMetadata(meta, m);
+
+        org.junit.Assert.assertArrayEquals(new String[] { "first text", "second text" },
+                meta.getValues(ExtraProperties.COMMUNICATION_PREVIOUS_VERSIONS));
     }
 }

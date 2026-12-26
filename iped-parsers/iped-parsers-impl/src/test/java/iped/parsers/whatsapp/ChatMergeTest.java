@@ -326,4 +326,32 @@ public class ChatMergeTest extends TestCase {
         List<Message> messages = merge(main, backup, 1);
         assertEquals(Arrays.asList(other, current), messages);
     }
+
+    /**
+     * The merge must not change the original chats, as they may be in use by other
+     * threads, e.g. when two main databases merge the same backup.
+     */
+    @Test
+    public void testOriginalChatsAreNotChanged() {
+        List<Chat> main = chatList(active(1000, "KEY1", "main message"));
+        Chat mainChat = main.get(0);
+        List<Message> mainMessages = mainChat.getMessages();
+
+        List<Chat> backup = chatList(active(2000, "KEY2", "backup message"));
+        Chat removedChat = new Chat(new WAContact("573000000003@s.whatsapp.net"));
+        removedChat.setId(138);
+        removedChat.setMessages(new ArrayList<>(Arrays.asList(active(3000, "KEY3", "removed chat message"))));
+        backup.add(removedChat);
+
+        merge(main, backup, 2);
+
+        assertSame(mainMessages, mainChat.getMessages());
+        assertEquals(1, mainMessages.size());
+        assertEquals(2, main.get(0).getMessages().size());
+
+        assertEquals(2, main.size());
+        assertNotSame(removedChat, main.get(1));
+        assertNull(removedChat.getRecoveredFrom());
+        assertEquals(BACKUP, main.get(1).getRecoveredFrom());
+    }
 }

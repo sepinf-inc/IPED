@@ -91,7 +91,7 @@ public class ReportGenerator {
         out.println("<!DOCTYPE html>\n" //$NON-NLS-1$
                 + "<html>\n" //$NON-NLS-1$
                 + "<head>\n" //$NON-NLS-1$
-                + "	<title>" + contact.getId() + "</title>\n" //$NON-NLS-1$ //$NON-NLS-2$
+                + "	<title>" + contact.getUserId() + "</title>\n" //$NON-NLS-1$ //$NON-NLS-2$
                 + "	<meta http-equiv=\"Content-Type\" content=\"text/html; charset=UTF-8\" />\n" //$NON-NLS-1$
                 + "</head>\n" //$NON-NLS-1$
                 + "<body>\n"); //$NON-NLS-1$
@@ -100,7 +100,7 @@ public class ReportGenerator {
             out.println("<img src=\"data:image/jpg;base64," //$NON-NLS-1$
                     + ChatUtil.encodeBase64(contact.getAvatar())
                     + "\" width=\"112\"/><br>"); //$NON-NLS-1$
-        out.println(Messages.getString("TelegramContact.ContactID") + " " + contact.getId());
+        out.println(Messages.getString("TelegramContact.ContactID") + " " + contact.getUserId());
         out.println("<br>" + Messages.getString("TelegramContact.FirstName") + " " + format(contact.getName()));
         out.println("<br>" + Messages.getString("TelegramContact.LastName") + " " + format(contact.getLastName()));
         out.println("<br>" + Messages.getString("TelegramContact.Username") + " " + format(contact.getUsername()));
@@ -412,7 +412,7 @@ public class ReportGenerator {
         if (message.isFromMe()) {
             out.println("<div class=\"bbr\"><div class=\"outgoing to\">");
         } else {
-            out.println("<div class=\"bbl\"><div class=\"aw\"><div class=\"awl\"></div></div><div class=\"incoming from\">");
+            out.println("<div class=\"bbl\"><div class=\"incoming from\">");
         }
         if (message.isDeleted()) {
             out.println("<span class=\"recovered\">"); //$NON-NLS-1$
@@ -499,31 +499,27 @@ public class ReportGenerator {
         }
 
         out.println("<span class=\"time\">");
+        if (message.getEditDate() != null) {
+            out.println(Messages.getString("WhatsAppReport.EditedOn") + " " + timeFormat.format(message.getEditDate()) + "<br>");
+        }
         if (message.getTimeStamp() != null) {
             out.println(timeFormat.format(message.getTimeStamp()) + " &nbsp;");
         }
         if (message.getStatus() != null) {
             switch (message.getStatus()) {
                 case UNSENT:
-                    out.print("<div class=\"unsent\"></div>");
+                    out.print("<i class=\"unsent\"></i>");
                     break;
                 case SENT:
-                    out.print("<div class=\"sent\"></div>");
+                    out.print("<i class=\"sent\"></i>");
                     break;
                 case VIEWED:
-                    out.print("<div class=\"viewed\"></div>");
+                    out.print("<i class=\"viewed\"></i>");
                     break;
             }
         }
         out.println("</span>");
-
-        if (message.isFromMe()) {
-            out.println("</div><div class=\"aw\"><div class=\"awr\"></div></div>");
-        } else {
-            out.println("</div>");
-        }
-
-        out.println("</div></div>");
+        out.println("</div></div></div>");
 
         printReactions(out, message);
     }
@@ -534,7 +530,7 @@ public class ReportGenerator {
         if (contact != null && (from == null || StringUtils.isNotBlank(contact.getFullname()))) {
             from = contact.toString();
         }
-        out.print("<img class=\"fwd\"><span class=\"fwd\">" + Messages.getString("UfedChatParser.Forwarded"));
+        out.print("<i class=\"em fwd\"></i><span class=\"fwd\">" + Messages.getString("UfedChatParser.Forwarded"));
         if (from != null) {
             out.print(" " + Messages.getString("UfedChatParser.Forwarded.From") + " " + format(from));
         }
@@ -672,7 +668,7 @@ public class ReportGenerator {
 
         if (avatar != null) {
             out.println("<img src=\"data:image/jpg;base64," + ChatUtil.encodeBase64(avatar)
-                    + "\" width=\"60\" height=\"60\"/>");
+                    + "\" width=\"60\" height=\"60\" style=\"vertical-align:middle; margin-right:8px;\"/>");
 
         }
         out.println(title + "</span>");

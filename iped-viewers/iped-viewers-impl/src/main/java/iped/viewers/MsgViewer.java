@@ -1,6 +1,5 @@
 package iped.viewers;
 
-import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.Charset;
@@ -13,6 +12,7 @@ import java.util.Arrays;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
@@ -30,10 +30,11 @@ import org.apache.poi.hsmf.datatypes.MAPIProperty;
 import org.apache.poi.hsmf.datatypes.StringChunk;
 import org.apache.poi.hsmf.datatypes.Types;
 import org.apache.poi.hsmf.exceptions.ChunkNotFoundException;
-import org.apache.tika.Tika;
+import org.apache.tika.detect.EncodingResult;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.parser.ParseContext;
-import org.apache.tika.parser.html.HtmlEncodingDetector;
+import org.apache.tika.detect.html.HtmlEncodingDetector;
 import org.apache.tika.parser.microsoft.rtf.RTFParser;
 import org.bbottema.rtftohtml.RTF2HTMLConverter;
 import org.bbottema.rtftohtml.impl.RTF2HTMLConverterRFCCompliant;
@@ -43,10 +44,12 @@ import org.slf4j.LoggerFactory;
 import iped.io.IStreamSource;
 import iped.parsers.util.ToXMLContentHandler;
 import iped.parsers.util.Util;
+import iped.content.TikaManager;
 import iped.properties.MediaTypes;
 import iped.utils.FileContentSource;
 import iped.utils.IOUtil;
 import iped.utils.SimpleHTMLEncoder;
+import iped.utils.UiUtil;
 import iped.viewers.localization.Messages;
 import iped.viewers.util.WebViewContentLoader;
 
@@ -71,6 +74,7 @@ public class MsgViewer extends HtmlViewer {
     public MsgViewer() {
         this.fileHandler = new AttachmentOpen();
         this.enableJavascript = true;
+        this.textDecorator = ArabicMailBody::decorate;
     }
 
     @Override
@@ -136,8 +140,7 @@ public class MsgViewer extends HtmlViewer {
         preview.append("<head>");
         preview.append("<meta http-equiv=\"content-type\" content=\"text/html; charset=" + charset + "\" />");
         preview.append("</head>");
-        preview.append(
-                "<body style=\"background-color:white;text-align:left;font-family:arial;color:black;font-size:14px;margin:0px;\">");
+        preview.append(ArabicMailBody.startTag());
 
         Index index = new Index();
         boolean started = false;
@@ -181,7 +184,7 @@ public class MsgViewer extends HtmlViewer {
         String cc[] = null;
         String bcc[] = null;
 
-        preview.append("<div class=\"ipedtheme\">");
+        preview.append(UiUtil.isRightToLeft() ? "<div class=\"ipedtheme\" dir=\"rtl\" style=\"text-align:right\">" : "<div class=\"ipedtheme\">");
         
         ArrayList<Object[]> RecipientList = new ArrayList<Object[]>();
 
@@ -191,8 +194,8 @@ public class MsgViewer extends HtmlViewer {
             value = null;
         }
         value = (value == null || value.isEmpty()) ? Messages.getString("EmailViewer.UnNamed") : value;
-        preview.append("<b>" + Messages.getString("EmailViewer.Subject") + ": "
-                + SimpleHTMLEncoder.htmlEncode(value.trim()) + "</b><br>");
+        preview.append("<b>" + HtmlLabel.render(Messages.getString("EmailViewer.Subject")) + ": "
+                + HtmlLabel.headerValue(value.trim()) + "</b><br>");
 
         value = "";
         try {
@@ -215,12 +218,11 @@ public class MsgViewer extends HtmlViewer {
 
         if (!from[1].isEmpty() && from[1].compareTo(from[0]) != 0) {
             preview.append(
-                    "<b>" + Messages.getString("EmailViewer.From") + ":</b> " + SimpleHTMLEncoder.htmlEncode(from[0])
-                            + SimpleHTMLEncoder.htmlEncode(" <" + from[1] + ">") + "<br>");
+                    "<b>" + HtmlLabel.render(Messages.getString("EmailViewer.From")) + ":</b> " + HtmlLabel.headerValue(from[0] + " <" + from[1] + ">") + "<br>");
 
         } else if (!from[0].isEmpty() || !from[1].isEmpty()) {
-            preview.append("<b>" + Messages.getString("EmailViewer.From") + ":</b> "
-                    + SimpleHTMLEncoder.htmlEncode(!from[0].isEmpty() ? from[0] : from[1]) + "<br>");
+            preview.append("<b>" + HtmlLabel.render(Messages.getString("EmailViewer.From")) + ":</b> "
+                    + HtmlLabel.headerValue(!from[0].isEmpty() ? from[0] : from[1]) + "<br>");
         }
 
         i = 0;
@@ -333,16 +335,16 @@ public class MsgViewer extends HtmlViewer {
         }
 
         if (!toValue.isEmpty())
-            preview.append("<b>" + Messages.getString("EmailViewer.To") + ":</b> "
-                    + SimpleHTMLEncoder.htmlEncode(toValue) + "<br>");
+            preview.append("<b>" + HtmlLabel.render(Messages.getString("EmailViewer.To")) + ":</b> "
+                    + HtmlLabel.headerValue(toValue) + "<br>");
 
         if (!ccValue.isEmpty())
-            preview.append("<b>" + Messages.getString("EmailViewer.Cc") + ":</b> "
-                    + SimpleHTMLEncoder.htmlEncode(ccValue) + "<br>");
+            preview.append("<b>" + HtmlLabel.render(Messages.getString("EmailViewer.Cc")) + ":</b> "
+                    + HtmlLabel.headerValue(ccValue) + "<br>");
 
         if (!bccValue.isEmpty())
-            preview.append("<b>" + Messages.getString("EmailViewer.Bcc") + ":</b> "
-                    + SimpleHTMLEncoder.htmlEncode(bccValue) + "<br>");
+            preview.append("<b>" + HtmlLabel.render(Messages.getString("EmailViewer.Bcc")) + ":</b> "
+                    + HtmlLabel.headerValue(bccValue) + "<br>");
 
         date = null;
         try {
@@ -353,7 +355,7 @@ public class MsgViewer extends HtmlViewer {
         }
         if (date != null)
             preview.append(
-                    "<b>" + Messages.getString("EmailViewer.Date") + ":</b> " + dateFormat.format(date) + "<br>");
+                    "<b>" + HtmlLabel.render(Messages.getString("EmailViewer.Date")) + ":</b> " + HtmlLabel.date(dateFormat.format(date)) + "<br>");
 
         StringBuilder attachmentList = new StringBuilder();
 
@@ -370,7 +372,7 @@ public class MsgViewer extends HtmlViewer {
                 if (attachmentList.length() > 0) {
                     attachmentList.append(separator);
                 }
-                attachmentList.append("<a href=\"\" onclick=\"app.open(" + index.index + ")\">"
+                attachmentList.append("<a href=\"javascript:void(0)\" onclick=\"app.open(" + index.index + ")\">"
                         + SimpleHTMLEncoder.htmlEncode(attachName) + "</a>");
 
                 ByteChunk byteChunk = att.getAttachData();
@@ -415,7 +417,7 @@ public class MsgViewer extends HtmlViewer {
         }
 
         if (count > 0) {
-            preview.append("<b>" + Messages.getString("EmailViewer.Attachments") + "(" + (count) + "):</b> ");
+            preview.append("<b>" + HtmlLabel.render(Messages.getString("EmailViewer.Attachments")) + "(" + (count) + "):</b> ");
             preview.append(attachmentList);
         }
 
@@ -517,8 +519,7 @@ public class MsgViewer extends HtmlViewer {
             }
         }
         if (att.getAttachData() != null) {
-            Tika tika = new Tika();
-            return tika.detect(att.getAttachData().getValue()).startsWith("image");
+            return TikaManager.getTika().detect(att.getAttachData().getValue()).startsWith("image");
         }
         return false;
     }
@@ -536,8 +537,9 @@ public class MsgViewer extends HtmlViewer {
 
     private String fixUTF8AsWin1252(String body) throws IOException {
         byte[] win1252Bytes = body.getBytes(win1252);
-        Charset charset = detector.detect(new ByteArrayInputStream(win1252Bytes), new Metadata());
-        if (StandardCharsets.UTF_8.equals(charset)) {
+        List<EncodingResult> results = detector.detect(TikaInputStream.get(win1252Bytes), new Metadata(),
+                new ParseContext());
+        if (!results.isEmpty() && StandardCharsets.UTF_8.equals(results.get(0).getCharset())) {
             return new String(win1252Bytes, StandardCharsets.UTF_8);
         }
         return body;
@@ -566,7 +568,7 @@ public class MsgViewer extends HtmlViewer {
         try {
             RTFParser parser = new RTFParser();
             ToXMLContentHandler handler = new ToXMLContentHandler();
-            parser.parse(new ByteArrayInputStream(getRTFData(msg)), handler, new Metadata(),
+            parser.parse(TikaInputStream.get(getRTFData(msg)), handler, new Metadata(),
                     new ParseContext());
             return handler.toString();
 

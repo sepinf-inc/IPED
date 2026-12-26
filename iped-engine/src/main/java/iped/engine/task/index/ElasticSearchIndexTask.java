@@ -538,7 +538,7 @@ public class ElasticSearchIndexTask extends AbstractTask {
 
                     LOGGER.error("Elastic failure result {}: {}", path, msg); //$NON-NLS-1$
 
-                    temp = new IOException(String.format("Elastic failure result {}: {}", path, msg));
+                    temp = new IOException(String.format("Elastic failure result %s: %s", path, msg));
 
                     break;
 

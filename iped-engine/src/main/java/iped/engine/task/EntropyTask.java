@@ -49,7 +49,12 @@ public class EntropyTask extends AbstractTask {
             return;
 
         if (evidence.getMediaType().equals(BaseCarveTask.UNALLOCATED_MIMETYPE)
-                || Boolean.TRUE.equals(evidence.getExtraAttribute(ThumbTask.HAS_THUMB)))
+                || Boolean.TRUE.equals(evidence.getExtraAttribute(ThumbTask.HAS_THUMB))
+                || FilledByteTask.isFilled(evidence))
+            return;
+
+        // no need to read the item, the ratio would not be computed
+        if (evidence.getLength() != null && evidence.getLength() < RandomFilterInputStream.MIN_SIZE_TO_COMPRESS)
             return;
 
         try (RandomFilterInputStream rfis = new RandomFilterInputStream(evidence.getBufferedInputStream())) {

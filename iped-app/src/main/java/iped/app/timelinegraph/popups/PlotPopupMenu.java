@@ -6,20 +6,20 @@ import java.text.SimpleDateFormat;
 import java.util.Date;
 
 import javax.swing.JMenuItem;
-import javax.swing.JPopupMenu;
 
 import org.jfree.chart.entity.XYItemEntity;
 
 import iped.app.timelinegraph.IpedChartPanel;
 import iped.app.timelinegraph.dialog.IntervalDefinitionDialog;
+import iped.app.ui.AppPopupMenu;
 import iped.app.ui.Messages;
 import iped.viewers.api.IMultiSearchResultProvider;
 
-public class PlotPopupMenu extends JPopupMenu implements ActionListener {
+public class PlotPopupMenu extends AppPopupMenu implements ActionListener {
     XYItemEntity chartEntity;
     IMultiSearchResultProvider resultsProvider;
     Date date;
-    SimpleDateFormat sdf = new SimpleDateFormat("dd/MM/YYYY");
+    SimpleDateFormat sdf = new SimpleDateFormat("dd/MM/yyyy");
     IpedChartPanel ipedChartPanel = null;
 
     JMenuItem openIntervalsDialogMenu;

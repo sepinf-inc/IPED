@@ -2,13 +2,11 @@ package iped.app.ui;
 
 import java.io.File;
 
-import javax.swing.JFileChooser;
-
 /**
  * File chooser that asks before saving to a file that already exists, which the
  * Swing file chooser does not do.
  */
-public class OverwriteConfirmFileChooser extends JFileChooser {
+public class OverwriteConfirmFileChooser extends AppFileChooser {
 
     private static final long serialVersionUID = 1L;
 

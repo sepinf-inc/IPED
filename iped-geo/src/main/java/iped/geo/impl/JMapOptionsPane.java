@@ -39,6 +39,7 @@ import javax.swing.event.DocumentListener;
 
 import iped.engine.config.ConfigurationManager;
 import iped.geo.localization.Messages;
+import iped.utils.UiUtil;
 
 public class JMapOptionsPane extends JOptionPane {
 
@@ -81,8 +82,8 @@ public class JMapOptionsPane extends JOptionPane {
         else
             dialog = new JDialog((Frame) null, title, true);
 
-        JButton btOk = new JButton("Ok");
-        JButton btCancel = new JButton("Cancel");
+        JButton btOk = new JButton(Messages.getString("JMapOptionsPane.Ok"));
+        JButton btCancel = new JButton(Messages.getString("JMapOptionsPane.Cancel"));
         btOk.setEnabled(false);
 
         JPanel pane = new JPanel();
@@ -184,7 +185,7 @@ public class JMapOptionsPane extends JOptionPane {
 
         bgTileUrl.add(rbList);
         bgTileUrl.add(rbOutra);
-        paneTileUrlSelect.add(rbList, BorderLayout.WEST);
+        paneTileUrlSelect.add(rbList, BorderLayout.LINE_START);
         paneTileUrlSelect.add(cbTileSrcs, BorderLayout.CENTER);
         paneTileUrlSelect.add(rbOutra, BorderLayout.SOUTH);
         paneLeaflet.add(paneTileUrlSelect, BorderLayout.CENTER);
@@ -263,6 +264,11 @@ public class JMapOptionsPane extends JOptionPane {
             }
         });
 
+        UiUtil.applyOrientation(dialog);
+        if (UiUtil.isRightToLeft()) {
+            txTileLayerURl.setComponentOrientation(java.awt.ComponentOrientation.LEFT_TO_RIGHT);
+            txGoogleApiKey.setComponentOrientation(java.awt.ComponentOrientation.LEFT_TO_RIGHT);
+        }
         dialog.setResizable(false);
         dialog.pack();
         dialog.setLocationRelativeTo(parentComponent);
@@ -373,6 +379,7 @@ public class JMapOptionsPane extends JOptionPane {
     }
 
     public void show(Component parent) {
+        canceled = true;
         dialog.setLocationRelativeTo(parent);
         dialog.setVisible(true);
         if (btnGoogleMaps.isSelected()) {

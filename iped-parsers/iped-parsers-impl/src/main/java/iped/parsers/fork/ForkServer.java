@@ -26,12 +26,11 @@ import java.io.OutputStream;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.net.URL;
+import java.util.Locale;
 
 import org.apache.tika.exception.TikaException;
-import org.apache.tika.fork.ForkProxy;
-import org.apache.tika.fork.ParserFactoryFactory;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.parser.ParseContext;
-import org.apache.tika.parser.ParserFactory;
 import org.apache.tika.sax.ContentHandlerDecorator;
 import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
@@ -82,6 +81,9 @@ class ForkServer implements Runnable {
         // values of system properties encoded by ForkParser if the command line
         // would change them
         ChildProcessArgs.decodeAllSystemProperties();
+
+        // same default locale as the parent process, set by LocaleConfig
+        Locale.setDefault(Locale.forLanguageTag("en"));
 
         long serverPulseMillis = Long.parseLong(args[0]);
         long serverParseTimeoutMillis = Long.parseLong(args[1]);
@@ -257,11 +259,23 @@ class ForkServer implements Runnable {
             parsing = true;
             updateSince = true;
         }
+        TikaInputStream tis = null;
         try {
             Method method = getMethod(object, input.readUTF());
             Object[] args = new Object[method.getParameterTypes().length];
             for (int i = 0; i < args.length; i++) {
                 args[i] = readObject(loader);
+                if (args[i] instanceof InputStream) {
+                    // parsers only take a TikaInputStream since Tika 4
+                    if (args[i] instanceof InputStreamProxy2) {
+                        // reads the file of the main process, do not create more temp files
+                        tis = ((InputStreamProxy2) args[i]).getTikaInputStream();
+                    }
+                    if (tis == null) {
+                        tis = TikaInputStream.get((InputStream) args[i]);
+                    }
+                    args[i] = tis;
+                }
                 if (args[i] instanceof ParseContext)
                     updateParsingTimeout((ParseContext) args[i]);
                 if (args[i] instanceof ContentHandler)
@@ -285,6 +299,13 @@ class ForkServer implements Runnable {
 
             }
         } finally {
+            if (tis != null) {
+                try {
+                    tis.close();
+                } catch (IOException e) {
+                    // ignore
+                }
+            }
             synchronized (lock) {
                 parsing = false;
                 updateSince = true;

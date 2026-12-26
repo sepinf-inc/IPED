@@ -54,6 +54,7 @@ import iped.utils.IOUtil;
 public class SQLite3DBParser extends AbstractDBParser {
 
     protected static final String SQLITE_CLASS_NAME = "org.sqlite.JDBC"; //$NON-NLS-1$
+    private boolean isApple;
 
     /**
      *
@@ -77,7 +78,7 @@ public class SQLite3DBParser extends AbstractDBParser {
         TemporaryResources tmp = new TemporaryResources();
         try {
             final File tempDB;
-            File tikaFile = TikaInputStream.get(stream, tmp).getFile();
+            File tikaFile = TikaInputStream.get(stream, tmp, null).getFile();
             if (!IOUtil.isTemporaryFile(tikaFile)) {
                 File tempFile = Files.createTempFile("sqlite_tmp", ".db").toFile();
                 tmp.addResource(() -> {
@@ -116,10 +117,40 @@ public class SQLite3DBParser extends AbstractDBParser {
                 }
             };
 
+            isApple = AppleORMUtils.isAppleORMMetadata(connection);
+
         } catch (SQLException e) {
             throw new IOException(e.getMessage());
         }
         return connection;
+    }
+
+    /**
+     * Returns a file to read the raw content of the database being parsed, with its WAL and its rollback journal
+     * next to it, e.g. to recover deleted records. The temporary file of the database can not be used for that after
+     * a connection was opened: closing it applies the WAL to the database file, overwriting old content of its
+     * pages, and deletes the WAL. So, if there is a WAL or a journal, a copy of the database is returned. It is
+     * deleted with the given temporary resources.
+     */
+    protected static File getFileForRecovery(File dbFile, ParseContext context, TemporaryResources tmp) throws IOException {
+        if (!IOUtil.isTemporaryFile(dbFile)) {
+            // the original file: connections use a copy of it
+            return dbFile;
+        }
+        File copy = Files.createTempFile("sqlite_recovery", ".db").toFile();
+        tmp.addResource(() -> copy.delete());
+        boolean hasRelatedFile = false;
+        for (File file : new File[] { exportWalLog(copy, context, tmp), exportRollbackJournal(copy, context, tmp) }) {
+            if (file != null) {
+                tmp.addResource(() -> file.delete());
+                hasRelatedFile = true;
+            }
+        }
+        if (!hasRelatedFile) {
+            return dbFile;
+        }
+        IOUtil.copyFile(dbFile, copy);
+        return copy;
     }
 
     private static File exportWalLog(File dbFile, ParseContext context, TemporaryResources tmp) {
@@ -204,7 +235,7 @@ public class SQLite3DBParser extends AbstractDBParser {
 
     @Override
     public JDBCTableReader getTableReader(Connection connection, String tableName, ParseContext context) {
-        return new SQLite3TableReader(connection, tableName, context);
+        return new SQLite3TableReader(connection, tableName, context, this);
     }
 
     public static boolean checkIfColumnExists(Connection connection, String table, String column) throws SQLException  {
@@ -251,4 +282,9 @@ public class SQLite3DBParser extends AbstractDBParser {
         }
         return result;
     }
+
+    public boolean isAppleORM() {
+        return isApple;
+    }
+
 }

@@ -32,15 +32,17 @@ import dpf.ap.gpinf.interfacetelegram.PhotoData;
 import dpf.ap.gpinf.interfacetelegram.ReactionData;
 import dpf.ap.gpinf.interfacetelegram.ReplyData;
 import iped.parsers.telegram.Message.MessageStatus;
+import iped.parsers.util.Messages;
 
 /**
- * Reactions, forwards, replies and status of Android messages, using a synthetic database and a decoder of a
+ * Reactions, forwards, replies, status and edit date of Android messages, using a synthetic database and a decoder of a
  * simple "key=value;key=value" blob format, so it does not depend on the TL serialization.
  */
 public class TelegramMessageExtrasTest {
 
     private static final long OWNER = 10;
     private static final long FRIEND = 20;
+    private static final long STRANGER = 30;
     private static final long CUSTOM_EMOJI = 5000000000000000001L;
 
     private File dbFile;
@@ -58,17 +60,20 @@ public class TelegramMessageExtrasTest {
             st.execute("CREATE TABLE media_v4(mid INTEGER, uid INTEGER, type INTEGER, data BLOB, PRIMARY KEY(mid, uid, type))");
         }
         insert("INSERT INTO users(uid, name, data) VALUES(?, 'owner', ?)", OWNER, "id=" + OWNER + ";name=Owner;self=true");
-        insert("INSERT INTO users(uid, name, data) VALUES(?, 'friend', ?)", FRIEND, "id=" + FRIEND + ";name=Friend");
+        insert("INSERT INTO users(uid, name, data) VALUES(?, 'friend', ?)", FRIEND, "id=" + FRIEND + ";name=Friend;photo=friend_1");
+        // user with a photo, but without chat and phone
+        insert("INSERT INTO users(uid, name, data) VALUES(?, 'stranger', ?)", STRANGER, "id=" + STRANGER + ";name=Stranger;photo=stranger_1");
         try (Statement st = conn.createStatement()) {
             // the peer read the outgoing messages up to id 3
             st.execute("INSERT INTO dialogs(did, date, outbox_max) VALUES(" + FRIEND + ", 1700000000, 3)");
         }
 
-        // incoming, with reactions of both sides, a custom emoji and reactions without author
-        message(1, 0, 0, "from=" + FRIEND + ";text=first;date=1700000001"
+        // incoming, with reactions of both sides, a custom emoji and reactions without author: the app sets the
+        // edit date when a message gets reactions, with the edit_hide flag
+        message(1, 0, 0, "from=" + FRIEND + ";text=first;date=1700000001;edit_date=1700000100;edit_hide=true"
                 + ";reactions=E👍:1:" + FRIEND + ":1700000100,E👍:1:" + OWNER + ":0,C" + CUSTOM_EMOJI + ":1:" + OWNER + ":0,P:5:0:0");
-        // outgoing reply, read according to read_state
-        message(2, 1, 0, "out=true;from=" + OWNER + ";text=second;date=1700000002;reply=1");
+        // outgoing reply, read according to read_state and edited
+        message(2, 1, 0, "out=true;from=" + OWNER + ";text=second;date=1700000002;reply=1;edit_date=1700000050;edit_hide=false");
         // outgoing forward of a hidden account, read according to the dialog
         message(3, 0, 0, "out=true;from=" + OWNER + ";text=third;date=1700000003;fwdName=Hidden;fwdDate=1600000000");
         // outgoing, not read, replying only a part of a message that is not in the database
@@ -173,6 +178,90 @@ public class TelegramMessageExtrasTest {
     }
 
     @Test
+    public void testEdit() throws Exception {
+        Chat chat = extractChat();
+
+        // changed by the app, not edited by the user
+        assertNull(msg(chat, 0).getEditDate());
+        assertEquals(new Date(1700000050000L), msg(chat, 1).getEditDate());
+        assertEquals(new Date(1700000050000L), chat.getMessages().get(1).getEditDate());
+        // no edit date
+        assertNull(msg(chat, 2).getEditDate());
+
+        String html = new String(new ReportGenerator(null).generateNextChatHtml(chat), StandardCharsets.UTF_8);
+        String edited = Messages.getString("WhatsAppReport.EditedOn");
+        assertEquals(1, html.split(edited, -1).length - 1);
+        int pos = html.indexOf(edited);
+        assertTrue(pos > html.indexOf("id=\"2\"") && pos < html.indexOf("id=\"3\""));
+    }
+
+    @Test
+    public void testDecodedFields() throws Exception {
+        Extractor e = new Extractor(conn, new FakeDecoder());
+        e.extractContacts();
+        e.extractChatList();
+        Chat chat = e.extractMessages();
+
+        // fields without a standard property are kept, the mapped ones and the default values are not
+        Map<String, String> fields = msg(chat, 1).getDecodedFields();
+        assertEquals("1", fields.get("reply"));
+        assertFalse(fields.containsKey("out"));
+        assertFalse(fields.containsKey("date"));
+        assertFalse(fields.containsKey("edit_date"));
+        assertFalse(fields.containsKey("edit_hide"));
+        assertEquals("true", msg(chat, 0).getDecodedFields().get("edit_hide"));
+
+        // the copy of the messages table is the one used, as it is the updated one
+        assertTrue(msg(chat, 5).getDecodedFields().containsKey("reactions"));
+
+        assertEquals("true", e.getContact(OWNER).getDecodedFields().get("self"));
+        assertFalse(e.getContact(OWNER).getDecodedFields().containsKey("id"));
+        assertFalse(e.getContact(FRIEND).getDecodedFields().containsKey("self"));
+    }
+
+    @Test
+    public void testDecodedFieldsNotLoaded() throws Exception {
+        Extractor e = new Extractor(conn, new FakeDecoder());
+        e.setLoadMessageFields(false);
+        e.extractContacts();
+        e.extractChatList();
+        Chat chat = e.extractMessages();
+
+        for (MessageMultiMedia m : chat.getMessages()) {
+            assertTrue(m.getMessage().getDecodedFields().isEmpty());
+        }
+        // the edit date, read from the same fields, is still loaded
+        assertEquals(new Date(1700000050000L), msg(chat, 1).getEditDate());
+        // the fields of the users are used in the contact items, that are always created
+        assertEquals("true", e.getContact(OWNER).getDecodedFields().get("self"));
+    }
+
+    @Test
+    public void testAvatar() throws Exception {
+        List<String> searched = new ArrayList<>();
+        Extractor e = new Extractor(conn, new FakeDecoder()) {
+            @Override
+            protected void searchAvatar(Contact contact, List<PhotoData> photos) {
+                searched.add(photos.get(0).getName());
+                contact.setAvatar(new byte[] { 1 });
+            }
+        };
+        e.extractContacts();
+
+        // the avatar is loaded with the contacts, before the contact items are created
+        assertNotNull(e.getContact(FRIEND).getAvatar());
+        // no photo
+        assertNull(e.getContact(OWNER).getAvatar());
+        // not searched: the user has no chat and is not in the contact list
+        assertNull(e.getContact(STRANGER).getAvatar());
+
+        e.extractChatList();
+        Chat chat = e.extractMessages();
+        assertNotNull(chat.getC().getAvatar());
+        assertEquals(Collections.singletonList("friend_1"), searched);
+    }
+
+    @Test
     public void testReport() throws Exception {
         Chat chat = extractChat();
         String html = new String(new ReportGenerator(null).generateNextChatHtml(chat), StandardCharsets.UTF_8);
@@ -194,13 +283,13 @@ public class TelegramMessageExtrasTest {
         assertFalse(html.contains("goToAnchorId(99)"));
 
         // forwards
-        assertEquals(2, html.split("<img class=\"fwd\">", -1).length - 1);
+        assertEquals(2, html.split("<i class=\"em fwd\"></i>", -1).length - 1);
         assertTrue(html.contains(" Hidden ["));
 
         // status of the 4 outgoing messages
-        assertEquals(2, html.split("<div class=\"viewed\">", -1).length - 1);
-        assertEquals(1, html.split("<div class=\"sent\">", -1).length - 1);
-        assertEquals(1, html.split("<div class=\"unsent\">", -1).length - 1);
+        assertEquals(2, html.split("<i class=\"viewed\">", -1).length - 1);
+        assertEquals(1, html.split("<i class=\"sent\">", -1).length - 1);
+        assertEquals(1, html.split("<i class=\"unsent\">", -1).length - 1);
     }
 
     private static class FakeDecoder implements DecoderTelegramInterface {
@@ -256,7 +345,21 @@ public class TelegramMessageExtrasTest {
 
         @Override
         public List<PhotoData> getPhotoData() {
-            return Collections.emptyList();
+            String name = fields.get("photo");
+            if (name == null) {
+                return Collections.emptyList();
+            }
+            return Collections.singletonList(new PhotoData() {
+                @Override
+                public String getName() {
+                    return name;
+                }
+
+                @Override
+                public long getSize() {
+                    return 0;
+                }
+            });
         }
 
         @Override
