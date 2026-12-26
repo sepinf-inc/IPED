@@ -225,17 +225,6 @@ public class AppGraphAnalytics extends JPanel implements ClearFilterListener {
         this.sidePanel.loadNode(node.getId());
     }
 
-    public void openHoveredEvidence() {
-        Node hoveredNode = getHoveredNode();
-        if (hoveredNode != null) {
-            new ShowEvidenceNodeWorker(this, hoveredNode.getId()).execute();
-        }
-    }
-
-    public void openEvidence(Node node) {
-        new ShowEvidenceNodeWorker(this, node.getId()).execute();
-    }
-
     public void expandSelected() {
         new ExpandNodeWorker(this.graphPane.getSelectedNodes()).execute();
     }
@@ -375,11 +364,7 @@ public class AppGraphAnalytics extends JPanel implements ClearFilterListener {
 
         private void nodeDblClicked(Node node) {
             graphPane.selectNode(node.getId(), false);
-            if (node.getType().equals("EVIDENCIA")) {
-                openEvidence(node);
-            } else {
-                showNodeAtSidePanel(node);
-            }
+            showNodeAtSidePanel(node);
         }
 
         private void nodeRightClicked(Node node, MouseEvent evt) {
@@ -976,10 +961,6 @@ public class AppGraphAnalytics extends JPanel implements ClearFilterListener {
         this.graphPane.applyLayout(layout);
         fitToScreen();
         this.sidePanel.getGraphPreviewPane().repaint();
-    }
-
-    public void searchLinks(List<String> origin, List<String> destiny, List<String> queries) {
-        new SearchLinksWorker(this, origin, destiny, queries).execute();
     }
 
     public void setStatus(String status) {

@@ -7,22 +7,12 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.PosixFileAttributeView;
 import java.nio.file.attribute.PosixFilePermission;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
 import java.util.Set;
-import java.util.regex.Pattern;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.arcadedb.database.Database;
-import com.arcadedb.database.RID;
-import com.arcadedb.graph.MutableVertex;
-import com.arcadedb.graph.Vertex;
-import com.arcadedb.query.sql.executor.Result;
-import com.arcadedb.query.sql.executor.ResultSet;
 
 import iped.engine.config.ConfigurationManager;
 import iped.engine.graph.GraphImportRunner.ImportListener;
@@ -39,11 +29,6 @@ public class GraphGenerator {
     static final String STAGING_PREFIX = "graph-import-";
 
     private static final String CYPHER = "opencypher";
-    private static final String EVIDENCE_LABEL = "EVIDENCIA";
-
-    private static final Pattern HASH_LIKE_CONTACT = Pattern
-            .compile("[a-zA-Z0-9]{8}-[a-zA-Z0-9]{4}-[a-zA-Z0-9]{4}-[a-zA-Z0-9]{4}-[a-zA-Z0-9]{12}");
-
     private volatile GraphImportRunner runner;
     private volatile boolean cancelled;
 
@@ -145,7 +130,6 @@ public class GraphGenerator {
                     .getConfiguration();
 
             runPostGenerationStatements(graphService, config);
-            groupContacts(graphService, config);
 
         } finally {
             if (graphService != null) {
@@ -163,112 +147,6 @@ public class GraphGenerator {
             database.command(CYPHER, stmt).close();
         }
         LOGGER.info("Finished running post generation statements in " + (System.currentTimeMillis() - start) + "ms.");
-    }
-
-    private void groupContacts(GraphService graphService, GraphConfiguration config, String label) {
-        Database database = ((GraphServiceImpl) graphService).getDatabase();
-        if (!database.getSchema().existsType(label) || !database.getSchema().existsType(EVIDENCE_LABEL)) {
-            // no node to group
-            return;
-        }
-        String relationship = config.getDefaultRelationship();
-        database.getSchema().getOrCreateVertexType(GraphConfiguration.CONTACT_GROUP_LABEL);
-        database.getSchema().getOrCreateEdgeType(relationship);
-
-        String query = "MATCH (c: " + label + ")--(n:" + EVIDENCE_LABEL + " {category:'Contatos'})--(in:"
-                + EVIDENCE_LABEL + " {source:'UfedXmlReader'}) WHERE NOT (n.name ENDS WITH 'sqlite') "
-                + "RETURN in as input, n.name as name, n as evidence, c as con ORDER BY c.nodeId";
-
-        LOGGER.info("Grouping " + label + " contacts.");
-
-        database.transaction(() -> {
-            // read before the groups are created: they must not change the result being read
-            List<Result> rows = new ArrayList<>();
-            try (ResultSet result = database.query(CYPHER, query)) {
-                while (result.hasNext()) {
-                    rows.add(result.next());
-                }
-            }
-
-            Vertex currentContact = null;
-            String currentName = null;
-            Map<RID, Vertex> inputs = new HashMap<>();
-            Map<RID, Vertex> evidences = new HashMap<>();
-
-            int count = 0;
-
-            for (Result cols : rows) {
-                Vertex contact = cols.getProperty("con");
-
-                if (currentContact != null && !contact.getIdentity().equals(currentContact.getIdentity())) {
-                    List<String> groupedIds = new ArrayList<>();
-                    for (RID id : evidences.keySet()) {
-                        groupedIds.add(id.toString());
-                    }
-                    MutableVertex newGroup = database.newVertex(GraphConfiguration.CONTACT_GROUP_LABEL);
-                    newGroup.set("name", currentName);
-                    newGroup.set("isGroup", true);
-                    newGroup.set("groupedIds", groupedIds);
-                    newGroup.save();
-
-                    for (Vertex inputNode : inputs.values()) {
-                        inputNode.newEdge(relationship, newGroup);
-                    }
-
-                    for (Vertex evidence : evidences.values()) {
-                        newGroup.newEdge(relationship, evidence);
-                    }
-
-                    newGroup.newEdge(relationship, currentContact);
-
-                    currentName = null;
-                    currentContact = null;
-                    inputs.clear();
-                    evidences.clear();
-                }
-
-                Vertex input = cols.getProperty("input");
-                inputs.put(input.getIdentity(), input);
-
-                Vertex evidence = cols.getProperty("evidence");
-                inputs.put(evidence.getIdentity(), evidence);
-
-                String name = getName((String) cols.getProperty("name"));
-                if (currentName == null || (name.length() > currentName.length() && !isHashLikeContact(name))) {
-                    currentName = name;
-                }
-
-                currentContact = contact;
-                count++;
-
-                if (count % 1000 == 0) {
-                    LOGGER.info("Grouped " + count + " " + label + " contacts.");
-                }
-            }
-
-            LOGGER.info("Grouped " + count + " " + label + " contacts.");
-        });
-    }
-
-    public void groupContacts(GraphService graphService, GraphConfiguration config) {
-        groupContacts(graphService, config, "TELEFONE");
-        groupContacts(graphService, config, "EMAIL");
-        groupContacts(graphService, config, "FACEBOOK");
-    }
-
-    private boolean isHashLikeContact(String name) {
-        return HASH_LIKE_CONTACT.matcher(name).matches();
-    }
-
-    private String getName(String name) {
-
-        String[] split = name.split("_|:", 2);
-
-        if (split.length > 1) {
-            name = split[1];
-        }
-
-        return name.trim();
     }
 
 }
