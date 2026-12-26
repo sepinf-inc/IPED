@@ -316,6 +316,19 @@ class PacketScan {
     }
 
     /**
+     * @return the middle one of the times of the packets read, in seconds, in order, or
+     *         NaN if none has one: a few of them may be wrong.
+     */
+    double getMiddleTime() {
+        if (times == null || numTimes == 0) {
+            return Double.NaN;
+        }
+        double[] ordered = Arrays.copyOf(times, numTimes);
+        Arrays.sort(ordered);
+        return ordered[(numTimes - 1) / 2];
+    }
+
+    /**
      * @return the latest end of the last packets read that have a time, in seconds,
      *         or NaN if there is none.
      */
@@ -415,6 +428,13 @@ class PacketScan {
      */
     double getKeyStart() {
         return keyStart;
+    }
+
+    /**
+     * @return if the times of all the packets were kept, to find the gaps.
+     */
+    boolean hasTimes() {
+        return times != null && !timeout;
     }
 
     /**

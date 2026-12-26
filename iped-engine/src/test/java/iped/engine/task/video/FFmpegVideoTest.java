@@ -424,19 +424,73 @@ public class FFmpegVideoTest {
     /**
      * A big MPEG transport stream with 10 minutes between two recordings, which is
      * only known by reading it there: MPEG-4, 64x48, 5 frames per second, 3 seconds
-     * of red and 3 of lime, then 3 of blue and 3 of white. What is before the gap is
-     * not decoded again and again for the slices without frames.
+     * of red and 3 of lime, then 3 of blue and 3 of white. No slice is of the time
+     * without frames.
      */
     @Test
     public void testExtractAroundGap() throws IOException {
-        FFmpegLibs.Reader reader = padded(Files.readAllBytes(getResource("colors_gap.ts").toPath()));
-        try (FFmpegVideo video = FFmpegVideo.open(reader, "colors.ts", 15000)) {
-            List<BufferedImage> frames = new ArrayList<>();
-            FFmpegVideo.ExtractResult result = extract(video, 8, 32, 24, 45000, frames);
-            assertTrue(result.toString(), result.range.startsWith("tail"));
-            assertTrue(result.toString(), result.decoded < 15);
-            // The first slice does not start at the start of the video
-            checkFrames(frames, 32, 24, new int[][] { { 0, 0, 255 } });
+        byte[] stream = Files.readAllBytes(getResource("colors_gap.ts").toPath());
+        FFmpegLibs.Reader big = padded(stream);
+        for (FFmpegLibs.Reader reader : new FFmpegLibs.Reader[] { reader(stream, new int[1]), big }) {
+            try (FFmpegVideo video = FFmpegVideo.open(reader, "colors.ts", 15000)) {
+                List<BufferedImage> frames = new ArrayList<>();
+                FFmpegVideo.ExtractResult result = extract(video, 4, 32, 24, 45000, frames);
+                assertTrue(result.toString(), result.range.startsWith(reader == big ? "tail" : "full"));
+                assertTrue(result.toString(), result.range.contains("+gaps"));
+                checkFrames(frames, 32, 24);
+            }
+        }
+    }
+
+    /**
+     * Changes the timestamp of a packet of an MPEG transport stream with just video, in
+     * which each one has its presentation time.
+     *
+     * @param packet
+     *            its number, from 0.
+     */
+    static void setTime(byte[] stream, int packet, double seconds) {
+        for (int i = 0; i + 188 <= stream.length; i += 188) {
+            // A table has no start code
+            int start = i + 4 + ((stream[i + 3] & 0x20) != 0 ? 1 + (stream[i + 4] & 0xff) : 0);
+            if ((stream[i + 1] & 0x40) != 0 && start + 14 <= i + 188 && stream[start] == 0 && stream[start + 1] == 0
+                    && stream[start + 2] == 1 && packet-- == 0) {
+                long pts = Math.round(seconds * 90000);
+                stream[start + 9] = (byte) (stream[start + 9] & 0xf0 | (pts >> 29) & 0xe | 1);
+                stream[start + 10] = (byte) (pts >> 22);
+                stream[start + 11] = (byte) (pts >> 14 | 1);
+                stream[start + 12] = (byte) (pts >> 7);
+                stream[start + 13] = (byte) (pts << 1 | 1);
+                return;
+            }
+        }
+        throw new IllegalArgumentException("No such packet");
+    }
+
+    /**
+     * Some damaged timestamps in the middle of a big stream, where its time is first
+     * looked for, are not taken as a gap, which would leave a part of the video out.
+     */
+    @Test
+    public void testExtractWithWrongTimes() throws IOException {
+        for (double wrong : new double[] { 2, 23 }) {
+            byte[] stream = Files.readAllBytes(getResource("colors_distant_keyframes.ts").toPath());
+            // The packets of the video that start after the middle, of 120
+            int middle = 0;
+            for (int i = 0; i < stream.length / 2; i += TS_PACKET) {
+                middle += (stream[i + 1] & 0x5f) == 0x41 ? 1 : 0;
+            }
+            assertTrue("packet " + middle, middle > 30 && middle < 90);
+            for (int i = 0; i < 2; i++) {
+                setTime(stream, middle + i, 1.4 + wrong);
+            }
+            try (FFmpegVideo video = FFmpegVideo.open(padded(stream), "colors.ts", 15000)) {
+                List<BufferedImage> frames = new ArrayList<>();
+                FFmpegVideo.ExtractResult result = extract(video, 8, 32, 24, 45000, frames);
+                assertTrue(result.toString(), result.range.startsWith("tail"));
+                assertFalse(result.toString(), result.range.contains("+gaps"));
+                assertTrue(frames.size() + " frames", frames.size() >= 5);
+            }
         }
     }
 

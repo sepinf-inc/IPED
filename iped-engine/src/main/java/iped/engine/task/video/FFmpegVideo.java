@@ -577,26 +577,38 @@ final class FFmpegVideo implements Closeable {
      * show no new frame.
      */
     private static final class Timeline {
+
+        /**
+         * Tells where the gaps are.
+         */
+        private interface Gaps {
+
+            /**
+             * As {@link PacketScan#getGaps}.
+             */
+            List<double[]> get(double start, double end, double minDuration, double minGap);
+        }
+
         // Parts of the time range that are kept, in seconds
         private final double[] starts;
         private final double[] ends;
         private final double length;
 
         /**
-         * @param scan
-         *            the packets read, which tell where the gaps are, or null.
+         * @param finder
+         *            null if it is not known where the gaps are.
          * @param minDuration
          *            the frames last at least this, in seconds, when their duration is
          *            not known.
          */
-        Timeline(double start, double end, PacketScan scan, double minDuration, int numThumbs) {
+        Timeline(double start, double end, Gaps finder, double minDuration, int numThumbs) {
             List<double[]> gaps = List.of();
             double length = end - start;
-            if (scan != null) {
+            if (finder != null) {
                 // Without a gap, the slices are shorter: some gaps that were not
                 // longer than a slice may be now
                 for (int round = 0; round < 4; round++) {
-                    List<double[]> found = scan.getGaps(start, end, minDuration, length / numThumbs);
+                    List<double[]> found = finder.get(start, end, minDuration, length / numThumbs);
                     double left = end - start;
                     for (double[] gap : found) {
                         left -= gap[1] - gap[0];
@@ -643,11 +655,165 @@ final class FFmpegVideo implements Closeable {
         }
     }
 
+    /**
+     * Finds the gaps of a big file whose format can seek to any position, and of
+     * which only the start and the end were read: the parts of the file that take
+     * more time than a gap are divided until just one is left to be read. Without a
+     * gap, a few reads are enough: less than the thumbs. A part of the file without
+     * video is read once, about, e.g. just sound for minutes: if it takes too long,
+     * the gap is not found.
+     */
+    private final class SeekedGaps implements Timeline.Gaps {
+
+        /**
+         * Bytes of a part that is read, instead of being divided.
+         */
+        private static final long PART = 512 << 10;
+
+        /**
+         * Bytes read after the end of a part, as a packet that starts in it ends later.
+         */
+        private static final long MARGIN = 1 << 20;
+
+        /**
+         * Packets read at a position to know its time: a few, as the timestamps of some
+         * may be damaged. As frames shown earlier may come after others, it is not exact,
+         * but by less than the tolerance, in seconds.
+         */
+        private static final int TIME_PACKETS = 5;
+        private static final double TOLERANCE = 1;
+
+        // Time range of the file
+        private final double fileStart;
+        private final double fileEnd;
+        // Time at each position, NaN if it is not known, and packets of each part
+        private final Map<Long, Double> times = new HashMap<>();
+        private final Map<Long, PacketScan> parts = new HashMap<>();
+        // At most a part of the time given to extract the frames
+        private final long limit = System.nanoTime() + (deadline - System.nanoTime()) / 6;
+        // If nothing else is read, as the frames are already being decoded
+        private boolean closed;
+
+        SeekedGaps(double fileStart, double fileEnd) {
+            this.fileStart = fileStart;
+            this.fileEnd = fileEnd;
+        }
+
+        @Override
+        public List<double[]> get(double start, double end, double minDuration, double minGap) {
+            // Shorter ones are not worth the reads: they leave a thumb or two out
+            double least = Math.max(2 * minGap, 10 * minDuration);
+            List<double[]> found = new ArrayList<>();
+            long extractionDeadline = deadline;
+            if (!closed) {
+                // Also of each read
+                deadline = limit;
+                FFmpegLibs.setDeadline(deadline);
+            }
+            try {
+                find(0, fileStart, length, fileEnd, minDuration, least, found);
+            } finally {
+                readLimit = Long.MAX_VALUE;
+                deadline = extractionDeadline;
+                FFmpegLibs.setDeadline(deadline);
+            }
+            List<double[]> gaps = new ArrayList<>();
+            for (double[] gap : found) {
+                double from = Math.max(start, gap[0]);
+                double to = Math.min(end, gap[1]);
+                if (to - from >= least) {
+                    gaps.add(new double[] { from, to });
+                }
+            }
+            return gaps;
+        }
+
+        /**
+         * Must be called before decoding: nothing else is read after it.
+         *
+         * @return false if the file can't be read anymore.
+         */
+        boolean close() {
+            closed = true;
+            // A read that was stopped may leave the input in any state
+            return !FFmpegLibs.isExpired(limit) || reopen();
+        }
+
+        private boolean mustStop() {
+            return closed || FFmpegLibs.mustStop(deadline);
+        }
+
+        private void find(long from, double fromTime, long to, double toTime, double minDuration, double minGap,
+                List<double[]> gaps) {
+            if (toTime - fromTime < minGap) {
+                return;
+            }
+            if (to - from <= PART) {
+                PacketScan part = getPart(from, to);
+                if (part != null) {
+                    gaps.addAll(part.getGaps(fromTime, toTime, minDuration, minGap));
+                    double last = part.getEnd() + minDuration;
+                    if (last > fromTime && toTime - last >= minGap) {
+                        // Up to the first frame after this part
+                        gaps.add(new double[] { last, toTime });
+                    }
+                }
+                return;
+            }
+            long middle = from + (to - from) / 2;
+            double time = getTime(middle, to, toTime);
+            // Else the times go back, or are not known there
+            if (time >= fromTime - TOLERANCE && time <= toTime + TOLERANCE) {
+                time = Math.max(fromTime, Math.min(toTime, time));
+                find(from, fromTime, middle, time, minDuration, minGap, gaps);
+                find(middle, time, to, toTime, minDuration, minGap, gaps);
+            }
+        }
+
+        /**
+         * @param toTime
+         *            that of the first frame after a later position: also of this one, if
+         *            there is none between them.
+         */
+        private double getTime(long position, long to, double toTime) {
+            Double time = times.get(position);
+            if (time == null) {
+                if (mustStop()) {
+                    return Double.NaN;
+                }
+                PacketScan scan = new PacketScan(false);
+                readLimit = to + MARGIN;
+                if (!seekToPosition(position) || readPackets(TIME_PACKETS, Long.MAX_VALUE, scan)) {
+                    time = Double.NaN;
+                } else {
+                    time = scan.getPackets() == 0 ? toTime : scan.getMiddleTime();
+                }
+                times.put(position, time);
+            }
+            return time;
+        }
+
+        private PacketScan getPart(long from, long to) {
+            PacketScan part = parts.get(from);
+            if (part == null && !mustStop()) {
+                part = new PacketScan(false);
+                readLimit = to + MARGIN;
+                if (!seekToPosition(from) || readPackets(Long.MAX_VALUE, to, part)) {
+                    return null;
+                }
+                parts.put(from, part);
+            }
+            return part;
+        }
+    }
+
     // Closed with the video, if it is a file, else null
     private final Closeable file;
     private final FFmpegLibs.Reader reader;
     private final String name;
     private final long length;
+    // Position from which nothing is read, as if the file ended there
+    private long readLimit = Long.MAX_VALUE;
     // Native memory used while the video is open
     private final Arena arena = Arena.ofConfined();
     private AVFormatContext input;
@@ -812,7 +978,19 @@ final class FFmpegVideo implements Closeable {
 
     private FFmpegVideo(Closeable file, FFmpegLibs.Reader reader, String name, long length) {
         this.file = file;
-        this.reader = reader;
+        this.reader = new FFmpegLibs.Reader() {
+
+            @Override
+            public long size() {
+                return reader.size();
+            }
+
+            @Override
+            public int read(long position, byte[] buffer, int length) throws IOException {
+                return position >= readLimit ? -1
+                        : reader.read(position, buffer, (int) Math.min(length, readLimit - position));
+            }
+        };
         this.name = name;
         this.length = length;
     }
@@ -1349,7 +1527,7 @@ final class FFmpegVideo implements Closeable {
         PacketScan scan = new PacketScan(tailOnly);
         boolean stopped = false;
         if (tailOnly) {
-            stopped = readPackets(1, scan);
+            stopped = readPackets(1, Long.MAX_VALUE, scan);
             if (!stopped) {
                 // Seeks to a time after the end, which goes to the last keyframe
                 int ret = avformat_seek_file(input, -1, Long.MIN_VALUE, AFTER_END * AV_TIME_BASE, Long.MAX_VALUE, 0);
@@ -1361,7 +1539,7 @@ final class FFmpegVideo implements Closeable {
             }
         }
         if (!stopped) {
-            stopped = readPackets(Long.MAX_VALUE, scan);
+            stopped = readPackets(Long.MAX_VALUE, Long.MAX_VALUE, scan);
         }
         if (!stopped) {
             double streamDuration = stream.duration() == AV_NOPTS_VALUE ? Double.NaN
@@ -1377,12 +1555,13 @@ final class FFmpegVideo implements Closeable {
     }
 
     /**
-     * Reads packets until the end of the input, an error, the deadline or the
-     * packet of the video stream that comes after maxPackets of them.
+     * Reads packets until the end of the input, an error, the deadline, the packet
+     * of the video stream that comes after maxPackets of them, or the one that is
+     * at a position of the file or after it, which is also added.
      *
      * @return true if it was stopped by the deadline or an interruption.
      */
-    private boolean readPackets(long maxPackets, PacketScan scan) {
+    private boolean readPackets(long maxPackets, long endPosition, PacketScan scan) {
         if (packet == null && (packet = av_packet_alloc()) == null) {
             return true;
         }
@@ -1415,6 +1594,7 @@ final class FFmpegVideo implements Closeable {
                     if (!discard) {
                         count++;
                     }
+                    last = packet.pos() >= endPosition;
                 }
             }
             av_packet_unref(packet);
@@ -1870,10 +2050,15 @@ final class FFmpegVideo implements Closeable {
         // Frames last at least this when their duration is not known
         double minDuration = info.fps > 0 ? 1 / info.fps : 0;
         // The gaps are known if the time range is that of the packets
-        if (Double.isNaN(packetStart)) {
-            scan = null;
+        Timeline.Gaps gaps = null;
+        if (!Double.isNaN(packetStart)) {
+            gaps = scan.hasTimes() || !canSeekBytes() ? scan::getGaps : new SeekedGaps(result.start, end);
         }
-        Timeline timeline = new Timeline(result.start, end, scan, minDuration, numThumbs);
+        Timeline timeline = new Timeline(result.start, end, gaps, minDuration, numThumbs);
+        if (gaps instanceof SeekedGaps && !((SeekedGaps) gaps).close()) {
+            result.timeout = FFmpegLibs.isExpired(deadline);
+            return;
+        }
         if (timeline.hasGaps()) {
             result.range += "+gaps";
         }
@@ -2002,7 +2187,7 @@ final class FFmpegVideo implements Closeable {
                     && lastTime < end) {
                 // Nothing before this frame could be decoded, e.g. frames that
                 // refer to a keyframe that was cut off: the slices start at it
-                timeline = new Timeline(lastTime, end, scan, minDuration, numThumbs);
+                timeline = new Timeline(lastTime, end, gaps, minDuration, numThumbs);
                 restarted = true;
                 result.range += "+restart";
                 i = -1;
@@ -2443,7 +2628,7 @@ final class FFmpegVideo implements Closeable {
      */
     private boolean seekToKey(int key) {
         result.seeks++;
-        if (avformat_seek_file(input, -1, Long.MIN_VALUE, keyPositions[key], Long.MAX_VALUE, AVSEEK_FLAG_BYTE) < 0) {
+        if (!seekToPosition(keyPositions[key])) {
             return false;
         }
         resetDecoder(0);
@@ -2573,7 +2758,7 @@ final class FFmpegVideo implements Closeable {
             }
             long position = (long) ((i + 0.5) * size / numThumbs);
             result.seeks++;
-            if (avformat_seek_file(input, -1, Long.MIN_VALUE, position, Long.MAX_VALUE, AVSEEK_FLAG_BYTE) < 0) {
+            if (!seekToPosition(position)) {
                 continue;
             }
             long previous = keyPosition;
@@ -2605,6 +2790,14 @@ final class FFmpegVideo implements Closeable {
         if (receiveFrame(0)) {
             writeFrameSafely(frame, frameSink);
         }
+    }
+
+    /**
+     * @param position
+     *            in the file, for the formats that can seek to any.
+     */
+    private boolean seekToPosition(long position) {
+        return avformat_seek_file(input, -1, Long.MIN_VALUE, position, Long.MAX_VALUE, AVSEEK_FLAG_BYTE) >= 0;
     }
 
     private boolean seek(double time) {
