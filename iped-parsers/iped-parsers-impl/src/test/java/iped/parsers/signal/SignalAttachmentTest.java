@@ -736,6 +736,24 @@ public class SignalAttachmentTest extends AbstractPkgTest {
         assertTrue("The original is the anchor the reply jumps to", html.contains("<div id=\"1\" class=\"line\">"));
     }
 
+    public void testChatPageHasEveryElementChatJsLooksUp() throws Exception {
+        // chat.js fails on a missing element, as the notice of a quoted message that is in
+        // another fragment of the conversation
+        String html = chatHtmlOf(plainCopy());
+        String js;
+        try (java.io.InputStream in = SignalParser.class.getResourceAsStream("/iped/parsers/util/js/chat.js")) {
+            js = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        }
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("getElementById\\(['\"]([\\w-]+)['\"]\\)").matcher(js);
+        Set<String> missing = new java.util.TreeSet<>();
+        while (m.find())
+            if (!html.contains("id=\"" + m.group(1) + "\""))
+                missing.add(m.group(1));
+        // Only on the pages that show it while they load
+        missing.remove("loading-modal");
+        assertEquals(Collections.emptySet(), missing);
+    }
+
     public void testReplyToAMessageNoLongerOnTheDevice() throws Exception {
         String html = chatHtmlOf(plainCopy(withQuotes(
                 "UPDATE message SET quote_id = 1699999999999, quote_author = 1, quote_body = 'gone', quote_missing = 1 WHERE _id = 2")));

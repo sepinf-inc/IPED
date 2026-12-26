@@ -300,6 +300,23 @@ public class ReportGenerator {
                 .append("<div id=\"conversation\">\n");
     }
 
+    /**
+     * The notice chat.js opens, as when a quoted message is in another fragment: the
+     * same block the template of the other chat reports has.
+     */
+    private static final String MODAL_ALERT = "<div class=\"modal\" id=\"modal-alert\">\n"
+            + "<div class=\"modal-overlay\" tabindex=\"-1\">\n"
+            + "<div class=\"modal-container\">\n"
+            + "<div class=\"modal-header\">\n"
+            + "<h2 class=\"modal-title\" id=\"modal-alert-title\"></h2>\n"
+            + "</div><div class=\"modal-text\">\n"
+            + "<p id=\"modal-alert-content\"></p>\n"
+            + "</div><div class=\"modal-buttons\">\n"
+            + "<button class=\"modal-button\" id=\"modal-button-primary\""
+            + " onclick=\"document.getElementById('modal-alert').style.display = 'none';\"></button>\n"
+            + "<button class=\"modal-button\" id=\"modal-button-secondary\" onclick=\"\"></button>"
+            + "</div></div></div></div>\n";
+
     private static void printMessageFileFooter(StringBuilder out) {
         // Shown by chat.js when a quoted message is in another fragment
         out.append("<input type=\"hidden\" id=\"fragMessageChat\" value=\"")
@@ -308,7 +325,8 @@ public class ReportGenerator {
                 .append(escapeHtml(Messages.getString("WhatsAppReport.ReferenceId"))).append("\">")
                 .append("<input type=\"hidden\" id=\"fragMessageClose\" value=\"")
                 .append(escapeHtml(Messages.getString("WhatsAppReport.Close"))).append("\">\n")
-                .append("\t<br /><br /><br />\n</div>\n<div id=\"lastmsg\">&nbsp;</div>\n")
+                .append("\t<br /><br /><br />\n").append(MODAL_ALERT)
+                .append("</div>\n<div id=\"lastmsg\">&nbsp;</div>\n")
                 .append("<script type=\"text/javascript\">\n").append(CHAT_JS).append("\n</script>\n")
                 .append("</body>\n</html>");
     }
