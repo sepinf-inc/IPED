@@ -339,8 +339,12 @@ final class FFmpegAudio implements Closeable {
         result.timeout = !decode(index);
         wav.finish();
         result.length = wav.length;
+        Throwable readError = FFmpegLibs.getReadError();
         if (result.length == 0) {
             result.error = "Nothing could be decoded";
+        } else if (readError != null) {
+            // What was converted is not all
+            result.error = "Error reading it: " + readError;
         }
         return result;
     }

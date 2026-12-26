@@ -55,6 +55,9 @@ public final class AudioConverter {
      *         be decoded.
      * @throws TimeoutException
      *             if it takes longer.
+     * @throws IOException
+     *             if a part of the audio could not be read: what was converted is not
+     *             all.
      */
     public boolean toWav(File audio, File wav, long timeout) throws IOException {
         return toWav(audio, null, audio.getName(), wav, timeout);
@@ -83,6 +86,10 @@ public final class AudioConverter {
             logger.debug("Audio of {} converted: {}", name, result);
             if (result.timeout) {
                 throw new TimeoutException("Timeout converting audio");
+            }
+            IOException readError = helper.getReadError();
+            if (readError != null) {
+                throw new IOException("The audio could not be read: " + readError, readError);
             }
             return result.error == null && result.length > 0;
 

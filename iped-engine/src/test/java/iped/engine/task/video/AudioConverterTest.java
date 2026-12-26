@@ -5,6 +5,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
@@ -409,6 +410,110 @@ public class AudioConverterTest {
             assertTrue(converter.toWav(in, "item.aac", wav, TIMEOUT));
         }
         assertArrayEquals(convert(audio), read(wav));
+    }
+
+    /**
+     * @param failures
+     *            how many times reading the second half of the audio fails.
+     */
+    private static SeekableInputStream failing(File audio, int failures) throws IOException {
+        int[] left = { failures };
+        return new SeekableFileInputStream(audio) {
+            @Override
+            public int read(byte[] b, int off, int len) throws IOException {
+                if (position() + len > size() / 2 && left[0] > 0) {
+                    left[0]--;
+                    throw new IOException("Not read");
+                }
+                return super.read(b, off, len);
+            }
+        };
+    }
+
+    /**
+     * What is converted of audio that can't be read to its end is not taken as all of
+     * it. If the error does not last, all is converted.
+     */
+    @Test
+    public void testReadErrors() throws Exception {
+        File audio = write("long.wav", wav(16000, new IntToDoubleFunction[] { tone(300, 16000, LEVEL) }, 10));
+        short[] all = convert(audio);
+        assertEquals(10 * RATE, all.length);
+        long started = FFmpegHelper.getStartedCount();
+        File wav = newOutput();
+        try (SeekableInputStream in = failing(audio, 1)) {
+            assertTrue(converter.toWav(in, "item.wav", wav, TIMEOUT));
+        }
+        assertArrayEquals(all, read(wav));
+
+        try (SeekableInputStream in = failing(audio, Integer.MAX_VALUE)) {
+            IOException e = assertThrows(IOException.class, () -> converter.toWav(in, "item.wav", wav, TIMEOUT));
+            assertTrue(e.toString(), e.getMessage().contains("Not read"));
+        }
+        // The helper is not ended because of it, and the next audio is not affected
+        try (SeekableInputStream in = failing(audio, 0)) {
+            assertTrue(converter.toWav(in, "item.wav", wav, TIMEOUT));
+        }
+        assertArrayEquals(all, read(wav));
+        assertEquals(started, FFmpegHelper.getStartedCount());
+    }
+
+    /**
+     * As {@link #testReadErrors}, of files, which the helper reads by itself.
+     */
+    @Test
+    public void testReadErrorOfFile() throws Exception {
+        byte[] audio = wav(16000, new IntToDoubleFunction[] { tone(300, 16000, LEVEL) }, 10);
+        FFmpegLibs.Reader reader = new FFmpegLibs.Reader() {
+            @Override
+            public long size() {
+                return audio.length;
+            }
+
+            @Override
+            public int read(long position, byte[] buffer, int length) throws IOException {
+                int n = (int) Math.min(length, audio.length / 2 - position);
+                if (n <= 0) {
+                    throw new IOException("Not read");
+                }
+                System.arraycopy(audio, (int) position, buffer, 0, n);
+                return n;
+            }
+        };
+        FFmpegAudio.Result result = FFmpegAudio.convert(reader, "long.wav", newOutput(), RATE, TIMEOUT);
+        assertTrue(result.toString(), result.length > 0 && result.length < 10 * RATE * 2);
+        assertTrue(result.toString(), result.error != null && result.error.contains("Not read"));
+    }
+
+    /**
+     * What could not be read of a video or audio is not told of the next one, which
+     * is a file.
+     */
+    @Test
+    public void testReadErrorOfLastOne() throws Exception {
+        byte[] audio = wav(16000, new IntToDoubleFunction[] { tone(300, 16000, LEVEL) }, 1);
+        FFmpegHelper helper = FFmpegHelper.acquire();
+        boolean ok = false;
+        try {
+            assertNull(helper.open(new FFmpegLibs.Reader() {
+                @Override
+                public long size() {
+                    return audio.length;
+                }
+
+                @Override
+                public int read(long position, byte[] buffer, int length) throws IOException {
+                    throw new IOException("Not read");
+                }
+            }, "a.wav", TIMEOUT));
+            assertNotNull(helper.getReadError());
+            assertNotNull(helper.open(write("a.wav", audio), TIMEOUT));
+            assertNull(helper.getReadError());
+            helper.close();
+            ok = true;
+        } finally {
+            FFmpegHelper.release(helper, ok);
+        }
     }
 
     @Test

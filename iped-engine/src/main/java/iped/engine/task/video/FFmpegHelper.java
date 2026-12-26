@@ -132,6 +132,8 @@ final class FFmpegHelper {
     // The video open, if it is not a file: the helper reads it through here
     private FFmpegLibs.Reader reader;
     private byte[] readBuffer = new byte[0];
+    // Why a part of it could not be read, or null
+    private IOException readError;
     // If the last video was not opened because the time given for it ended
     private boolean openTimeout;
 
@@ -558,6 +560,7 @@ final class FFmpegHelper {
      */
     FFmpegVideo.Info open(File file, int timeout) throws IOException {
         requests++;
+        readError = null;
         try {
             return withDeadline(timeout + GRACE, () -> {
                 out.writeByte(FFmpegServer.CMD_OPEN);
@@ -586,6 +589,7 @@ final class FFmpegHelper {
     FFmpegVideo.Info open(FFmpegLibs.Reader reader, String name, int timeout) throws IOException {
         requests++;
         this.reader = reader;
+        readError = null;
         boolean opened = false;
         try {
             FFmpegVideo.Info info = withDeadline(timeout + GRACE, () -> {
@@ -647,12 +651,7 @@ final class FFmpegHelper {
                 if (readBuffer.length < length) {
                     readBuffer = new byte[length];
                 }
-                try {
-                    n = reader.read(position, readBuffer, length);
-                } catch (IOException e) {
-                    // As the end of the video: what was read is still used
-                    logger.debug("Error reading the input of FFmpeg helper {}: {}", id, e.toString());
-                }
+                n = read(position, length);
             }
             out.writeInt(n);
             if (n > 0) {
@@ -660,6 +659,36 @@ final class FFmpegHelper {
             }
             out.flush();
         }
+    }
+
+    /**
+     * Reads a part of the video or audio for the helper into {@link #readBuffer}.
+     *
+     * @return the number of bytes read, or -1 at the end or if it can't be read: for
+     *         the helper it ends there, what comes before is still used.
+     */
+    private int read(long position, int length) {
+        try {
+            return reader.read(position, readBuffer, length);
+        } catch (IOException e) {
+            // It may not last: e.g. the process that reads a disk image ended, and is
+            // started again by the next read
+            logger.debug("Error reading for FFmpeg helper {}, trying again: {}", id, e.toString());
+        }
+        try {
+            return reader.read(position, readBuffer, length);
+        } catch (IOException e) {
+            readError = e;
+            return -1;
+        }
+    }
+
+    /**
+     * @return why a part of the last video or audio, if it is not a file, could not
+     *         be read, or null.
+     */
+    IOException getReadError() {
+        return readError;
     }
 
     /**
@@ -760,6 +789,7 @@ final class FFmpegHelper {
             int timeout) throws IOException {
         requests++;
         this.reader = reader;
+        readError = null;
         try {
             return withDeadline((long) timeout + GRACE, () -> {
                 out.writeByte(FFmpegServer.CMD_CONVERT_AUDIO);

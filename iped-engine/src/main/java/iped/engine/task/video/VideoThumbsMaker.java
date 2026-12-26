@@ -210,6 +210,10 @@ public class VideoThumbsMaker {
             if (verbose) {
                 logger.info("Video thumbs of {}: {}", in, extract);
             }
+            if (helper.getReadError() != null) {
+                logger.warn("{} could not be read to its end to make its thumbs: {}", in,
+                        helper.getReadError().toString());
+            }
             if (extract.error != null) {
                 // Frames of broken videos: the others are kept
                 logger.debug("Error extracting the frames of {}: {}", in, extract.error);

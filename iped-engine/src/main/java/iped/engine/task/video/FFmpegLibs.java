@@ -162,6 +162,8 @@ final class FFmpegLibs {
         final byte[] buffer = new byte[READ_SIZE];
         long position;
         AVIOContext context;
+        // The last one reading it, or null
+        Throwable error;
 
         ReaderInput(Reader reader) {
             this.reader = reader;
@@ -619,11 +621,21 @@ final class FFmpegLibs {
     }
 
     /**
+     * @return the last error reading the input that the thread has open through its
+     *         {@link Reader}, or null: some formats take it as the end of the file.
+     */
+    static Throwable getReadError() {
+        ReaderInput input = readers.get();
+        return input == null ? null : input.error;
+    }
+
+    /**
      * Reads the input of the thread through its {@link Reader}. Must not throw.
      */
     private static int read(MemorySegment opaque, MemorySegment buf, int size) {
+        ReaderInput input = null;
         try {
-            ReaderInput input = readers.get();
+            input = readers.get();
             if (input == null) {
                 return AVERROR_EIO;
             }
@@ -640,6 +652,9 @@ final class FFmpegLibs {
             return n;
 
         } catch (Throwable e) {
+            if (input != null) {
+                input.error = e;
+            }
             return AVERROR_EIO;
         }
     }
