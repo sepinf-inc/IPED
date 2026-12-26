@@ -693,6 +693,28 @@ public class PlayerEngineTest {
         return step;
     }
 
+    /**
+     * So much is read before the audio device opens that the video does not wait for
+     * it: when it does, it is heard.
+     */
+    @Test
+    public void testAudioDeviceOpenedLate() throws Exception {
+        player = new Player(createMatroska(2, 4 << 20, 1, 0, 2), "a.mkv", 0, false);
+        PlayerAudioDevice.Opener opener = player.engine.getAudioOpener();
+        player.engine.setAudioOpener(millis -> {
+            try {
+                Thread.sleep(400);
+            } catch (InterruptedException e) {
+                throw new IOException(e);
+            }
+            return opener.open(millis);
+        });
+        player.engine.play();
+        player.await("the end", () -> player.engine.getStatus().state() == State.ENDED);
+        assertEquals(0, player.engine.getStatus().info().audioTrack());
+        assertTrue("not started", player.device.getStarts() > 0);
+    }
+
     private static FFmpegLibs.Reader getReader(byte[] media) {
         return new FFmpegLibs.Reader() {
             @Override
@@ -778,6 +800,42 @@ public class PlayerEngineTest {
                 FFmpegApi.avcodec_free_context(decoder);
             }
             FFmpegLibs.closeInput(input);
+        }
+    }
+
+    /**
+     * The audio left was already in the device when it was paused: after a long pause
+     * it is not taken as broken because it did not move meanwhile.
+     */
+    @Test
+    public void testDeviceAfterPause() throws Exception {
+        long[] position = { 0 };
+        PlayerAudioDevice device = new PlayerAudioDevice.SilentDevice(48000) {
+            @Override
+            public synchronized long getPosition() {
+                return position[0];
+            }
+        };
+        long stall = PlayerAudioOutput.stallNanos;
+        try (PlayerAudioOutput output = new PlayerAudioOutput(device)) {
+            PlayerAudioOutput.stallNanos = 200000000L;
+            PlayerClock clock = new PlayerClock();
+            output.write(new byte[4000], 0, 4000, 0, 1, 1, output.getGeneration());
+            output.start();
+            clock.setRunning(true);
+            position[0] = 100;
+            assertTrue(output.updateClock(clock));
+            clock.setRunning(false);
+            output.stop();
+            Thread.sleep(300);
+            clock.setRunning(true);
+            output.start();
+            assertTrue("taken as broken", output.updateClock(clock));
+            // It is if it does not move from then on
+            Thread.sleep(300);
+            assertFalse(output.updateClock(clock));
+        } finally {
+            PlayerAudioOutput.stallNanos = stall;
         }
     }
 

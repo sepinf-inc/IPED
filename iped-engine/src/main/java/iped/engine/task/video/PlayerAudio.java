@@ -225,6 +225,10 @@ final class PlayerAudio {
             opened = new PlayerAudioOutput(engine.getAudioOpener().open(PlayerAudioOutput.BUFFER));
             synchronized (lock) {
                 output = opened;
+                if (engine.isRunning()) {
+                    // The video did not wait for it: enough was read before
+                    output.start();
+                }
             }
             frame = av_frame_alloc();
             filtered = av_frame_alloc();

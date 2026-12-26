@@ -19,9 +19,9 @@ final class PlayerAudioOutput implements Closeable {
 
     /**
      * Time without playing anything, while it has audio to play, after which the
-     * device is taken as broken, e.g. unplugged.
+     * device is taken as broken, e.g. unplugged. Not final, for tests.
      */
-    private static final long STALL_NANOS = 3000000000L;
+    static long stallNanos = 3000000000L;
 
     /**
      * Where a piece of audio written is.
@@ -138,7 +138,7 @@ final class PlayerAudioOutput implements Closeable {
         if (position != lastPosition || position >= written || !clock.isRunning()) {
             lastPosition = position;
             lastMove = now;
-        } else if (now - lastMove > STALL_NANOS) {
+        } else if (now - lastMove > stallNanos) {
             return false;
         }
         while (marks.size() > 1) {
@@ -158,6 +158,10 @@ final class PlayerAudioOutput implements Closeable {
     }
 
     void start() {
+        synchronized (this) {
+            // It did not move while it was stopped
+            lastMove = System.nanoTime();
+        }
         device.start();
     }
 
