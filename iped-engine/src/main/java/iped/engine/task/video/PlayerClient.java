@@ -344,9 +344,15 @@ public final class PlayerClient implements MediaPlayer {
 
     @Override
     public void setAudioTrack(int track) {
-        executeOpen(media -> send(media, PlayerServer.CMD_TRACK, out -> out.writeInt(track)), media -> {
-            // Not known yet
-        });
+        executeOpen(media -> {
+            media.track = track;
+            media.trackSent = true;
+            sendTrack(media);
+        }, media -> media.track = track);
+    }
+
+    private void sendTrack(Media media) throws IOException {
+        send(media, PlayerServer.CMD_TRACK, out -> out.writeInt(media.track));
     }
 
     private void send(Media media, byte command, Helper.Writer writer) throws IOException {
@@ -411,6 +417,16 @@ public final class PlayerClient implements MediaPlayer {
         } catch (InterruptedException | ExecutionException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    /**
+     * Ends the process as if it did not close another file, for tests.
+     */
+    void abandonProcess() {
+        execute(() -> {
+            helper.abandoned = true;
+            helper.process.destroyForcibly();
+        });
     }
 
     // Of the thread of the commands
@@ -503,11 +519,14 @@ public final class PlayerClient implements MediaPlayer {
         if (media.helper != null && media.helper != helper) {
             return;
         }
-        if (!Double.isNaN(media.shownTime)) {
+        if (!media.seeking && !Double.isNaN(media.shownTime)) {
+            // Else where it was going to
             media.time = media.shownTime;
         }
         media.opened = false;
         media.seeking = false;
+        media.nextSeek = Double.NaN;
+        media.trackSent = false;
         media.helper = null;
         openInHelper(media);
     }
@@ -582,6 +601,10 @@ public final class PlayerClient implements MediaPlayer {
         boolean seeking;
         long seekStart;
         double nextSeek = Double.NaN;
+        // The audio track chosen, or -1, and if it was already asked for in the process
+        // that has it open
+        int track = -1;
+        boolean trackSent;
 
         // Of the thread that reads the messages
         int doneSeek;
@@ -959,6 +982,14 @@ public final class PlayerClient implements MediaPlayer {
                     call(id, media -> {
                         media.opened = true;
                         client.listener.opened(info);
+                        client.execute(() -> {
+                            // Chosen in another process, which ended
+                            if (media.helper == this && media.track >= 0 && media.track != info.audioTrack()
+                                    && media.track < info.audioTracks().size() && !media.trackSent) {
+                                media.trackSent = true;
+                                client.sendTrack(media);
+                            }
+                        });
                     });
                     break;
                 }

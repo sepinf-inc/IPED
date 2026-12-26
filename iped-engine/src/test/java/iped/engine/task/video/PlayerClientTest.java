@@ -486,4 +486,29 @@ public class PlayerClientTest {
         assertNull(failure);
         assertTrue(process != client.getProcess());
     }
+
+    /**
+     * The process is killed because of another file: the file is opened again with the
+     * audio track chosen, and where it was asked to go.
+     */
+    @Test
+    public void testChoicesAfterReopening() throws Exception {
+        client.open(new Source(PlayerEngineTest.createMatroska(20, 0, 2, 0, 20)), "a.mkv", 0, true);
+        await("opened", () -> info != null && time > 0.1);
+        assertEquals(0, info.audioTrack());
+        client.setAudioTrack(1);
+        await("other track", () -> info.audioTrack() == 1);
+        synchronized (this) {
+            info = null;
+            time = 0;
+        }
+        client.abandonProcess();
+        client.seek(12, true);
+        await("opened again", () -> info != null && time > 11.9);
+        await("the track chosen", () -> info.audioTrack() == 1);
+        assertNull(failure);
+        synchronized (this) {
+            assertTrue("time " + time, time < 16);
+        }
+    }
 }
