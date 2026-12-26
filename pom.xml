@@ -52,7 +52,7 @@
              PDFBOX-6412 and PDFBOX-6413 -->
         <pdfbox.patched.version>3.0.8-p3</pdfbox.patched.version>
         <lucene.version>10.6.0</lucene.version>
-        <arcadedb.version>26.12.1</arcadedb.version>
+        <arcadedb.version>27.1.1-SNAPSHOT</arcadedb.version>
         <sleuthkit.version>4.15.0-p5</sleuthkit.version>
         <libreoffice.version>7.2.2</libreoffice.version>
         <slf4j.version>2.0.17</slf4j.version>
@@ -100,6 +100,17 @@
             	<enabled>true</enabled>
         	</snapshots>
     	</repository>
+        <!-- Temporary, for the snapshot of ArcadeDB: remove it when 27.1.1 is released. -->
+        <repository>
+            <id>central-snapshots</id>
+            <url>https://central.sonatype.com/repository/maven-snapshots/</url>
+            <releases>
+                <enabled>false</enabled>
+            </releases>
+            <snapshots>
+                <enabled>true</enabled>
+            </snapshots>
+        </repository>
         <repository>
             <id>jitpack.io</id>
             <url>https://jitpack.io</url>
