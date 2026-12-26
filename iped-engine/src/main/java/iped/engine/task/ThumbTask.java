@@ -5,6 +5,7 @@ import java.nio.file.Files;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.sql.SQLException;
 
 import iped.data.IItem;
 import iped.engine.config.ConfigurationManager;
@@ -52,6 +53,9 @@ public abstract class ThumbTask extends AbstractTask {
                 }
                 rs.close();
                 ps.close();
+            } catch (SQLException e) {
+                ExportFileTask.checkStorageFull(e, output, worker);
+                throw e;
             }
         } else {
             // if exists, do not need to compute again
@@ -78,6 +82,9 @@ public abstract class ThumbTask extends AbstractTask {
                     ps.setBytes(3, evidence.getThumb());
                     ps.executeUpdate();
                     ps.close();
+                } catch (SQLException e) {
+                    ExportFileTask.checkStorageFull(e, output, worker);
+                    throw e;
                 }
             } else {
                 if (!thumbFile.getParentFile().exists()) {
