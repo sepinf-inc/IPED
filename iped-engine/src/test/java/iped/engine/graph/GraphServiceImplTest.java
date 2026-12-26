@@ -448,6 +448,76 @@ public class GraphServiceImplTest {
         assertEquals(Set.of(phone + " " + alice, alice + " " + bob), links);
     }
 
+    @Test
+    public void testFindLinksChainGivesTheLinksOfTheCypherQuery() {
+        List<List<String>> labels = List.of(List.of(PERSON), List.of(PHONE), List.of(PERSON, PHONE));
+        int chains = 0;
+        for (int groups = 3; groups <= 4; groups++) {
+            int[] choice = new int[2 * groups - 1];
+            do {
+                ExportLinksQuery query = new ExportLinksQuery(groups);
+                StringBuilder match = new StringBuilder("MATCH ");
+                StringBuilder where = new StringBuilder(" WHERE ");
+                StringBuilder returned = new StringBuilder(" RETURN DISTINCT ");
+                for (int i = 0; i < groups; i++) {
+                    List<String> types = labels.get(choice[2 * i]);
+                    match.append("(n").append(i).append(")");
+                    where.append(i > 0 ? " AND (" : "(").append("n").append(i).append(":")
+                            .append(String.join(" OR n" + i + ":", types)).append(")");
+                    returned.append(i > 0 ? ", " : "").append("n").append(i).append(".nodeId AS n").append(i);
+                    if (i < groups - 1) {
+                        int distance = choice[2 * i + 1] + 1;
+                        query.addTypes(types, distance);
+                        match.append("-[*").append(distance).append("]-");
+                    } else {
+                        query.addTypes(types);
+                    }
+                }
+                int numOfGroups = groups;
+                Set<String> expected = new TreeSet<>();
+                service.advancedSearch(match.toString() + where + returned, new FreeQueryListener() {
+                    @Override
+                    public void columnsFound(List<String> columns) {
+                    }
+
+                    @Override
+                    public void resultFound(Map<String, Object> next) {
+                        for (int i = 0; i < numOfGroups - 1; i++) {
+                            expected.add(i + ": " + next.get("n" + i) + " " + next.get("n" + (i + 1)));
+                        }
+                    }
+                });
+                // the position of the link in the chain is not given: found by the labels,
+                // which are different when the same nodes are linked at two positions
+                List<String> found = new ArrayList<>();
+                service.findLinks(query,
+                        (node1, node2) -> found.add(node1.getProperty("nodeId") + " " + node2.getProperty("nodeId")));
+                Set<String> expectedLinks = new TreeSet<>();
+                expected.forEach(link -> expectedLinks.add(link.substring(link.indexOf(' ') + 1)));
+                String message = match.toString() + where;
+                assertEquals(message, expectedLinks, new TreeSet<>(found));
+                // each link once at each position
+                assertEquals(message, expected.size(), found.size());
+                chains += expected.isEmpty() ? 0 : 1;
+            } while (next(choice, labels.size(), groups == 3 ? 3 : 2));
+        }
+        assertTrue(chains > 50);
+    }
+
+    /**
+     * Sets the next combination of choices of labels, at even positions, and of
+     * distances.
+     */
+    private static boolean next(int[] choice, int numOfLabels, int numOfDistances) {
+        for (int i = 0; i < choice.length; i++) {
+            if (++choice[i] < (i % 2 == 0 ? numOfLabels : numOfDistances)) {
+                return true;
+            }
+            choice[i] = 0;
+        }
+        return false;
+    }
+
     private static class FreeQuery implements FreeQueryListener {
 
         List<String> columns;

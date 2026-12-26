@@ -424,41 +424,49 @@ public class GraphServiceImpl implements GraphService {
     @Override
     public void findLinks(ExportLinksQuery query, LinkQueryListener listener) {
         try {
-            if (query.getNumOfLinks() == 2) {
-                findLinks(query.getTypes(0), query.getTypes(1), query.getDistance(0), listener);
-            } else {
-                findLinksChain(query, listener);
-            }
+            findLinksChain(query, listener);
         } catch (Exception e) {
             LOGGER.error("Error executing query.", e);
         }
     }
 
     /**
-     * Finds the pairs of nodes with the given labels linked by a path with an
-     * exact number of relationships. It is the Cypher query
-     * "MATCH (a)-[*distance]-(b) WHERE (a:A1 OR a:A2) AND (b:B1 OR b:B2) RETURN DISTINCT a, b",
-     * without going through every path, see {@link GraphLinkFinder}.
+     * Finds the nodes with the given labels linked by paths with an exact number
+     * of relationships. It is the Cypher query
+     * "MATCH (a)-[*distance1]-(b)-[*distance2]-(c) WHERE (a:A1 OR a:A2) AND (b:B1 OR b:B2) AND (c:C1)
+     * RETURN DISTINCT a, b, c", with any number of groups of nodes, that gives each link of a
+     * group to the next one once and does not go through every path, see {@link GraphLinkFinder}.
      */
-    private void findLinks(List<String> labels1, List<String> labels2, int distance, LinkQueryListener listener) {
-        Map<RID, Vertex> nodes1 = getNodesWithLabels(labels1);
-        Map<RID, Vertex> nodes2 = getNodesWithLabels(labels2);
-        // the paths have no direction: start from the side with less nodes
-        boolean reversed = nodes2.size() < nodes1.size();
-        Map<RID, Vertex> starts = reversed ? nodes2 : nodes1;
-        Map<RID, Vertex> ends = reversed ? nodes1 : nodes2;
-
-        GraphLinkFinder finder = new GraphLinkFinder();
-        Converter converter = new Converter();
-        for (Vertex start : starts.values()) {
-            for (RID id : finder.find(start, distance)) {
-                Vertex end = ends.get(id);
-                if (end != null) {
-                    GraphNode startNode = converter.toIped(start);
-                    GraphNode endNode = converter.toIped(end);
-                    listener.linkFound(reversed ? endNode : startNode, reversed ? startNode : endNode);
-                }
+    private void findLinksChain(ExportLinksQuery query, LinkQueryListener listener) {
+        int numOfGroups = query.getNumOfLinks();
+        List<Map<RID, Vertex>> nodes = new ArrayList<>();
+        int[] distances = new int[numOfGroups - 1];
+        for (int i = 0; i < numOfGroups; i++) {
+            nodes.add(getNodesWithLabels(query.getTypes(i)));
+            if (i < distances.length) {
+                distances[i] = query.getDistance(i);
             }
+        }
+        // the paths have no direction: start from the side with less nodes
+        boolean reversed = nodes.get(numOfGroups - 1).size() < nodes.get(0).size();
+        if (reversed) {
+            Collections.reverse(nodes);
+            for (int i = 0; i < distances.length / 2; i++) {
+                int distance = distances[i];
+                distances[i] = distances[distances.length - 1 - i];
+                distances[distances.length - 1 - i] = distance;
+            }
+        }
+
+        Converter converter = new Converter();
+        List<Set<RID>> ids = nodes.stream().map(Map::keySet).collect(Collectors.toList());
+        GraphLinkFinder finder = new GraphLinkFinder(distances, ids, (segment, id1, id2) -> {
+            GraphNode node1 = converter.toIped(nodes.get(segment).get(id1));
+            GraphNode node2 = converter.toIped(nodes.get(segment + 1).get(id2));
+            listener.linkFound(reversed ? node2 : node1, reversed ? node1 : node2);
+        });
+        for (Vertex start : nodes.get(0).values()) {
+            finder.find(start);
         }
     }
 
@@ -472,48 +480,6 @@ public class GraphServiceImpl implements GraphService {
             }
         }
         return nodes;
-    }
-
-    private void findLinksChain(ExportLinksQuery query, LinkQueryListener listener) {
-        StringBuilder queryBuilder = new StringBuilder("MATCH ");
-        StringBuilder whereBuilder = new StringBuilder(" WHERE ");
-        StringBuilder returnBuilder = new StringBuilder(" RETURN DISTINCT ");
-
-        int numOfLinks = query.getNumOfLinks();
-        for (int index = 0; index < numOfLinks; index++) {
-            List<String> types = query.getTypes(index);
-
-            String node = "n_" + index;
-            queryBuilder.append("(").append(node).append(")");
-
-            Iterator<String> iterator = types.iterator();
-            whereBuilder.append("(");
-            while (iterator.hasNext()) {
-                String type = iterator.next();
-                whereBuilder.append(node).append(":").append(type).append(" ");
-                if (iterator.hasNext()) {
-                    whereBuilder.append("OR ");
-                }
-            }
-            whereBuilder.append(")");
-
-            returnBuilder.append(node);
-            if (index + 1 < numOfLinks) {
-                int distance = query.getDistance(index);
-                queryBuilder.append("-[*").append(distance).append("]-");
-                returnBuilder.append(",");
-                whereBuilder.append(" AND ");
-            }
-        }
-
-        queryBuilder.append(whereBuilder).append(returnBuilder);
-
-        query(queryBuilder.toString(), Collections.emptyMap(), row -> {
-            for (int index = 0; index < numOfLinks - 1; index++) {
-                listener.linkFound((GraphNode) row.get("n_" + index), (GraphNode) row.get("n_" + (index + 1)));
-            }
-            return true;
-        });
     }
 
     @Override
