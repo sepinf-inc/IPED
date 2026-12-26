@@ -45,7 +45,15 @@ public class ProcessingQueues {
     private int containersBeingExpanded = 0;
 
     /** Containers out of the queue until another one finishes being expanded */
-    private final ArrayDeque<IItem> waitingContainers = new ArrayDeque<>();
+    private final ArrayDeque<WaitingContainer> waitingContainers = new ArrayDeque<>();
+
+    /** The same, for the ones extracted from other items */
+    private final ArrayDeque<WaitingContainer> waitingNestedContainers = new ArrayDeque<>();
+
+    private long numWaitingContainersAdded = 0;
+
+    private record WaitingContainer(IItem item, long order) {
+    }
 
     private final SplittableRandom rnd = new SplittableRandom();
 
@@ -126,7 +134,7 @@ public class ProcessingQueues {
                 Thread.sleep(1000);
             }
             synchronized (this) {
-                if (blockIfFull && queuePriority == 0 && isFull(q1.size() + q2.size())) {
+                if (blockIfFull && queuePriority == 0 && isFull(q1.size() + q2.size(), addFirst)) {
                     sleep = true;
                     continue;
                 } else {
@@ -150,10 +158,16 @@ public class ProcessingQueues {
     /**
      * The waiting containers also count, but they can only leave after another one
      * finishes. If they filled the queue alone, the containers being expanded would
-     * wait forever to add their items.
+     * wait forever to add their items. The readers of the evidence can wait, since
+     * no container depends on them to finish, but only while there are other items
+     * to process or containers being expanded. Otherwise nothing would release the
+     * waiting containers.
      */
-    private boolean isFull(int itemsInQueue) {
-        return itemsInQueue >= MIN_QUEUE_SIZE && itemsInQueue + waitingContainers.size() >= maxQueueSize;
+    private boolean isFull(int itemsInQueue, boolean subitem) {
+        if (itemsInQueue + getNumWaitingContainers() < maxQueueSize) {
+            return false;
+        }
+        return subitem ? itemsInQueue >= MIN_QUEUE_SIZE : itemsInQueue > 0 || containersBeingExpanded > 0;
     }
 
     public synchronized int getItemsBeingProcessed() {
@@ -172,11 +186,12 @@ public class ProcessingQueues {
         if (totalItemsBeingProcessed > 0 || !getItemQueueTop().isEmpty() || !getItemQueueRest().isEmpty()) {
             return false;
         }
-        if (!waitingContainers.isEmpty()) {
+        if (getNumWaitingContainers() > 0) {
             // a released container may not be expanded in the end (e.g. it was ignored by a
             // previous task), but the other ones can not be left behind
-            getItemQueueRest().addAll(waitingContainers);
-            waitingContainers.clear();
+            while (getNumWaitingContainers() > 0) {
+                getItemQueueRest().add(pollWaitingContainer());
+            }
             return false;
         }
         return true;
@@ -186,10 +201,14 @@ public class ProcessingQueues {
      * Must be followed by {@link #finishExpanding(int)} if it returns true, or by
      * {@link #addWaitingContainer(IItem, int)} otherwise.
      *
-     * @return false if the maximum number of containers is already being expanded
+     * @return false if the maximum number of containers is already being expanded,
+     *         or if the free place is for the nested containers that are waiting
      */
-    public synchronized boolean startExpanding(int maxContainers) {
+    public synchronized boolean startExpanding(IItem item, int maxContainers) {
         if (containersBeingExpanded >= maxContainers) {
+            return false;
+        }
+        if (!isNested(item) && !waitingNestedContainers.isEmpty() && hasTooManyItems()) {
             return false;
         }
         containersBeingExpanded++;
@@ -202,7 +221,8 @@ public class ProcessingQueues {
      * again and again while it waits.
      */
     public synchronized void addWaitingContainer(IItem item, int maxContainers) {
-        waitingContainers.add(item);
+        (isNested(item) ? waitingNestedContainers : waitingContainers)
+                .add(new WaitingContainer(item, numWaitingContainersAdded++));
         releaseWaitingContainers(maxContainers);
     }
 
@@ -212,10 +232,35 @@ public class ProcessingQueues {
     }
 
     private void releaseWaitingContainers(int maxContainers) {
-        for (int i = containersBeingExpanded; i < maxContainers && !waitingContainers.isEmpty(); i++) {
+        for (int i = containersBeingExpanded; i < maxContainers && getNumWaitingContainers() > 0; i++) {
             // the next one to be polled, so it takes the place of the one that finished
-            getItemQueueTop().addFirst(waitingContainers.poll());
+            getItemQueueTop().addFirst(pollWaitingContainer());
         }
+    }
+
+    /**
+     * They leave in the order of arrival. But while there are too many items in
+     * memory, nested containers go first, because the ones of the evidence would
+     * add even more items.
+     */
+    private IItem pollWaitingContainer() {
+        WaitingContainer other = waitingContainers.peek();
+        WaitingContainer nested = waitingNestedContainers.peek();
+        boolean isNestedNext = other == null
+                || nested != null && (nested.order < other.order || hasTooManyItems());
+        return (isNestedNext ? waitingNestedContainers : waitingContainers).poll().item;
+    }
+
+    private static boolean isNested(IItem item) {
+        return item.isSubItem() || item.isCarved();
+    }
+
+    private boolean hasTooManyItems() {
+        return getCurrentQueueSize() >= maxQueueSize;
+    }
+
+    private int getNumWaitingContainers() {
+        return waitingContainers.size() + waitingNestedContainers.size();
     }
 
     public synchronized IItem pollFromCurrentQueue() throws InterruptedException {
@@ -231,7 +276,14 @@ public class ProcessingQueues {
             q2.remove(q2.size() - 2);
             return item;
         }
-        return q2.isEmpty() ? null : q2.remove(0);
+        if (!q2.isEmpty()) {
+            return q2.remove(0);
+        }
+        if (totalItemsBeingProcessed == 0 && containersBeingExpanded == 0 && getNumWaitingContainers() > 0) {
+            // no other item would release the next container
+            return pollWaitingContainer();
+        }
+        return null;
     }
 
     public synchronized void addToCurrentQueue(IItem item) throws InterruptedException {
@@ -243,7 +295,7 @@ public class ProcessingQueues {
     }
 
     public synchronized int getCurrentQueueSize() {
-        return getItemQueueTop().size() + getItemQueueRest().size() + waitingContainers.size();
+        return getItemQueueTop().size() + getItemQueueRest().size() + getNumWaitingContainers();
     }
 
     public Integer changeToNextQueue() {

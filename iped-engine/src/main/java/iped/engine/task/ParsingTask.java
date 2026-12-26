@@ -154,8 +154,8 @@ public class ParsingTask extends ThumbTask implements EmbeddedDocumentExtractor 
     private static final String PARENT_CONTAINER_HASH = "PARENT_CONTAINER_HASH";
 
     /**
-     * Max number of containers expanded concurrently. Configured to be half the
-     * number of workers or external parsing processes if enabled. See
+     * Max number of containers expanded concurrently. Configured to be a quarter of
+     * the number of workers, or of external parsing processes if enabled. See
      * https://github.com/sepinf-inc/IPED/issues/1358
      */
     private static int max_expanding_containers;
@@ -330,7 +330,7 @@ public class ParsingTask extends ThumbTask implements EmbeddedDocumentExtractor 
                 task.evidence = evidence;
                 task.getTikaContext();
                 if (task.extractEmbedded) {
-                    expanding = worker.manager.getProcessingQueues().startExpanding(max_expanding_containers);
+                    expanding = worker.manager.getProcessingQueues().startExpanding(evidence, max_expanding_containers);
                     if (!expanding) {
                         task.reEnqueueWaitingContainer(evidence, max_expanding_containers);
                     }
@@ -705,8 +705,9 @@ public class ParsingTask extends ThumbTask implements EmbeddedDocumentExtractor 
                 long start = System.nanoTime() / 1000;
                 try {
                     // Add subitems to queue and blocks if queue is full. It shouldn't deadlock
-                    // because we have at least 2 workers and a maximum of workers/2 expanding
-                    // containers, so at least 1 worker is consuming items from the queue.
+                    // because we have at least 2 workers and a maximum of workers/4 expanding
+                    // containers, so at least 1 worker is consuming items from the queue. The
+                    // containers it can't expand wait out of the queue, so they don't fill it.
                     Manager.getInstance().getProcessingQueues().addItemFirst(subItem);
                     caseData.incDiscoveredEvidences(1);
                     Statistics.get().incSubitemsDiscovered();

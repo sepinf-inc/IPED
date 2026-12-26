@@ -48,9 +48,9 @@ public class ProcessingQueuesTest {
 
     @Test
     public void testContainerWaitsOutOfTheQueue() throws Exception {
-        assertTrue(queues.startExpanding(MAX));
-        assertTrue(queues.startExpanding(MAX));
-        assertFalse(queues.startExpanding(MAX));
+        assertTrue(queues.startExpanding(new Item(), MAX));
+        assertTrue(queues.startExpanding(new Item(), MAX));
+        assertFalse(queues.startExpanding(new Item(), MAX));
         Item item = new Item();
         queues.addWaitingContainer(item, MAX);
         assertNull(queues.pollFromCurrentQueue());
@@ -60,13 +60,13 @@ public class ProcessingQueuesTest {
         queues.finishExpanding(MAX);
         assertSame(item, queues.pollFromCurrentQueue());
         assertEquals(0, queues.getCurrentQueueSize());
-        assertTrue(queues.startExpanding(MAX));
+        assertTrue(queues.startExpanding(new Item(), MAX));
     }
 
     @Test
     public void testContainerDoesNotWaitIfAnotherFinishedMeanwhile() throws Exception {
-        assertTrue(queues.startExpanding(1));
-        assertFalse(queues.startExpanding(1));
+        assertTrue(queues.startExpanding(new Item(), 1));
+        assertFalse(queues.startExpanding(new Item(), 1));
         queues.finishExpanding(1);
         Item item = new Item();
         queues.addWaitingContainer(item, 1);
@@ -76,7 +76,7 @@ public class ProcessingQueuesTest {
     @Test
     public void testWaitingContainersAreNotLeftBehind() throws Exception {
         assertTrue(queues.isNoItemInQueueOrBeingProcessed());
-        assertTrue(queues.startExpanding(1));
+        assertTrue(queues.startExpanding(new Item(), 1));
         Item item = new Item();
         queues.addWaitingContainer(item, 1);
         assertFalse(queues.isNoItemInQueueOrBeingProcessed());
@@ -86,7 +86,7 @@ public class ProcessingQueuesTest {
 
     @Test
     public void testReleasedContainerIsTheNextOne() throws Exception {
-        assertTrue(queues.startExpanding(1));
+        assertTrue(queues.startExpanding(new Item(), 1));
         for (int i = 0; i < 100; i++) {
             queues.addToCurrentQueue(new Item());
         }
@@ -98,7 +98,7 @@ public class ProcessingQueuesTest {
 
     @Test(timeout = 30000)
     public void testWaitingContainersDoNotBlockTheOneBeingExpanded() throws Exception {
-        assertTrue(queues.startExpanding(1));
+        assertTrue(queues.startExpanding(new Item(), 1));
         // more than any limit based on the heap of the tests
         int max = (int) Math.max(1024, Runtime.getRuntime().maxMemory() >>> 16);
         Item waiting = new Item();
@@ -110,6 +110,120 @@ public class ProcessingQueuesTest {
         child.setExtraAttribute(IndexItem.TRACK_ID, "00");
         queues.addItemFirst(child);
         assertSame(child, queues.pollFromCurrentQueue());
+    }
+
+    private static Item nested() {
+        Item item = new Item();
+        item.setSubItem(true);
+        return item;
+    }
+
+    @Test
+    public void testWaitingContainersLeaveInTheOrderOfArrival() throws Exception {
+        assertTrue(queues.startExpanding(new Item(), 1));
+        List<Item> items = List.of(nested(), new Item(), new Item(), nested(), nested(), new Item());
+        for (Item item : items) {
+            queues.addWaitingContainer(item, 1);
+        }
+        assertEquals(items.size(), queues.getCurrentQueueSize());
+        queues.finishExpanding(1);
+        for (Item item : items) {
+            assertSame(item, queues.pollFromCurrentQueue());
+            assertTrue(queues.startExpanding(item, 1));
+            queues.finishExpanding(1);
+        }
+        assertNull(queues.pollFromCurrentQueue());
+    }
+
+    @Test
+    public void testNestedContainersGoFirstIfThereAreTooManyItems() throws Exception {
+        assertTrue(queues.startExpanding(new Item(), 1));
+        Item nested = nested(), outer = new Item();
+        queues.addWaitingContainer(outer, 1);
+        // more than any limit based on the heap of the tests
+        int max = (int) Math.max(1024, Runtime.getRuntime().maxMemory() >>> 16);
+        for (int i = 0; i < max; i++) {
+            queues.addWaitingContainer(nested, 1);
+        }
+        queues.finishExpanding(1);
+        assertSame(nested, queues.pollFromCurrentQueue());
+        // there is a free place, but not for a container that would add more items
+        assertFalse(queues.startExpanding(outer, 1));
+        assertTrue(queues.startExpanding(nested, 1));
+    }
+
+    @Test(timeout = 30000)
+    public void testReadersWaitIfThereAreTooManyItems() throws Exception {
+        queues.incItemsBeingProcessed();
+        assertTrue(queues.startExpanding(new Item(), 1));
+        // more than any limit based on the heap of the tests
+        int max = (int) Math.max(1024, Runtime.getRuntime().maxMemory() >>> 16);
+        Item waiting = new Item();
+        for (int i = 0; i < max; i++) {
+            queues.addWaitingContainer(waiting, 1);
+        }
+        Item item = new Item();
+        item.setId(1);
+        item.setExtraAttribute(IndexItem.TRACK_ID, "00");
+        Thread reader = new Thread(() -> {
+            try {
+                queues.addItem(item);
+            } catch (InterruptedException e) {
+                // the end of the test
+            }
+        });
+        reader.start();
+        reader.join(1500);
+        assertTrue(reader.isAlive());
+        assertNull(queues.pollFromCurrentQueue());
+        // one container leaves the list to be expanded
+        queues.finishExpanding(1);
+        assertSame(waiting, queues.pollFromCurrentQueue());
+        reader.join();
+        assertSame(item, queues.pollFromCurrentQueue());
+    }
+
+    @Test
+    public void testNextContainerLeavesIfNoItemIsBeingProcessed() throws Exception {
+        assertTrue(queues.startExpanding(new Item(), 1));
+        Item ignored = new Item(), next = new Item();
+        queues.addWaitingContainer(ignored, 1);
+        queues.addWaitingContainer(next, 1);
+        queues.finishExpanding(1);
+        // it is not expanded in the end, so it does not release the next one, and the
+        // reader may be waiting for free space
+        assertSame(ignored, queues.pollFromCurrentQueue());
+        assertSame(next, queues.pollFromCurrentQueue());
+    }
+
+    /**
+     * The next container is released when another one finishes. If none is being
+     * expanded, and the only items being processed wait in a batch for the next
+     * ones, the reader is the only one that can add items.
+     */
+    @Test(timeout = 30000)
+    public void testReadersDoNotWaitIfNothingElseCanAddItems() throws Exception {
+        queues.incItemsBeingProcessed();
+        assertTrue(queues.startExpanding(new Item(), 1));
+        // more than any limit based on the heap of the tests
+        int max = (int) Math.max(1024, Runtime.getRuntime().maxMemory() >>> 16);
+        Item waiting = nested();
+        for (int i = 0; i < max + 2; i++) {
+            queues.addWaitingContainer(waiting, 1);
+        }
+        queues.finishExpanding(1);
+        // the released container is not expanded in the end (e.g. because of an error)
+        assertSame(waiting, queues.pollFromCurrentQueue());
+        assertNull(queues.pollFromCurrentQueue());
+        Item item = new Item();
+        item.setId(1);
+        item.setExtraAttribute(IndexItem.TRACK_ID, "00");
+        queues.addItem(item);
+        assertSame(item, queues.pollFromCurrentQueue());
+        // it is a container, so it releases the next one
+        assertFalse(queues.startExpanding(item, 1));
+        queues.addWaitingContainer(item, 1);
+        assertSame(waiting, queues.pollFromCurrentQueue());
     }
 
     @Test(timeout = 60000)
@@ -141,7 +255,7 @@ public class ProcessingQueuesTest {
                         continue;
                     }
                     polls.incrementAndGet();
-                    if (queues.startExpanding(MAX)) {
+                    if (queues.startExpanding(item, MAX)) {
                         maxActive.accumulateAndGet(active.incrementAndGet(), Math::max);
                         Thread.sleep(2);
                         expanded.merge(item, 1, Integer::sum);
