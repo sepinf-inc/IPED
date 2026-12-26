@@ -3,7 +3,9 @@ package iped.app.ui;
 import java.awt.Desktop;
 import java.io.File;
 import java.io.IOException;
+import java.util.Objects;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 
 import javax.swing.SwingUtilities;
 
@@ -26,9 +28,31 @@ public class ExternalFileOpen {
     private static Logger LOGGER = LoggerFactory.getLogger(ExternalFileOpen.class);
 
     public static void open(final int luceneId) {
+        open(() -> App.get().appCase.getItemByLuceneID(luceneId), () -> CopyFiles.saveFile(luceneId));
+    }
+
+    /**
+     * Opens an item shown in a viewer or in the player window with the external
+     * program of its type, through a temporary file if it is not a file. If there
+     * is none, it is saved where the user chooses, if it is the item selected.
+     */
+    public static void open(IItem item) {
+        int luceneId = App.get().getLastSelectedDoc();
+        open(() -> item, () -> {
+            IItem selected = luceneId < 0 ? null : App.get().appCase.getItemByLuceneID(luceneId);
+            if (selected != null && selected.getId() == item.getId()
+                    && Objects.equals(selected.getPath(), item.getPath())) {
+                CopyFiles.saveFile(luceneId);
+            } else {
+                LOGGER.info("No program to open " + item.getPath());
+            }
+        });
+    }
+
+    private static void open(Supplier<IItem> itemSupplier, Runnable actionIfNoProgram) {
         new Thread() {
             public void run() {
-                IItem item = App.get().appCase.getItemByLuceneID(luceneId);
+                IItem item = itemSupplier.get();
                 String itemReferenceQuery = item.getMetadata().get(ExtraProperties.LINKED_ITEMS);
                 if (itemReferenceQuery != null && (MediaTypes.isInstanceOf(item.getMediaType(), MediaTypes.METADATA_ENTRY) || MediaTypes.isInstanceOf(item.getMediaType(), Win10MailParser.WIN10_MAIL_ATTACH))) {
                     item = new AttachmentSearcherImpl().getItem(itemReferenceQuery);
@@ -46,7 +70,7 @@ public class ExternalFileOpen {
                     e.printStackTrace();
 
                 } catch (IPEDException e) {
-                    SwingUtilities.invokeLater(() -> CopyFiles.saveFile(luceneId));
+                    SwingUtilities.invokeLater(actionIfNoProgram);
                 }
             }
         }.start();

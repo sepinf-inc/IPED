@@ -107,6 +107,8 @@ public class ReferencedFileViewer extends AbstractViewer {
                 typeNotSupported.setText(REFERENCE_NOT_FOUND + query);
                 typeNotSupported.setVisible(true);
                 SwingUtilities.invokeLater(actionIfNotLoaded);
+            } else if (multiViewer.needsOriginal(lastItem.getMediaType().toString())) {
+                load(lastItem, lastItem.getMediaType().toString(), highlightTerms);
             } else if (lastItem.getViewFile() != null) {
                 FileContentSource viewContent = new FileContentSource(lastItem.getViewFile());
                 String mediaType = detectType(lastItem.getViewFile());

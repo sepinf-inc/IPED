@@ -959,10 +959,10 @@ public class Manager {
         IOUtil.copyDirectory(new File(Configuration.getInstance().appRoot, iped.localization.Messages.BUNDLES_FOLDER),
                 new File(output, iped.localization.Messages.BUNDLES_FOLDER), true);
 
-        // Copy tools. For now, skip copying mplayer
+        // Copy tools. MPlayer just for the media player of the analysis interface
         File source = new File(Configuration.getInstance().appRoot, "tools");
         for (File file : source.listFiles()) {
-            if (!file.getName().equals("mplayer")) {
+            if (!file.getName().equals("mplayer") || analysisConfig.isEmbedMediaPlayer()) {
                 File dest = new File(output, "tools/" + file.getName());
                 if (file.isDirectory()) {
                     IOUtil.copyDirectory(file, dest);

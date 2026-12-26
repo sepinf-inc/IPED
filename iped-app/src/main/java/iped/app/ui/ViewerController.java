@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
@@ -31,8 +32,10 @@ import iped.app.ui.viewers.AttachmentSearcherImpl;
 import iped.app.ui.viewers.HexSearcherImpl;
 import iped.app.ui.viewers.RtlHelpViewer;
 import iped.app.ui.viewers.TextViewer;
+import iped.data.IItem;
 import iped.engine.config.AgeEstimationConfig;
 import iped.engine.config.AIFiltersConfig;
+import iped.engine.config.Configuration;
 import iped.engine.config.ConfigurationManager;
 import iped.engine.config.FaceRecognitionConfig;
 import iped.engine.data.SimpleFilterNode;
@@ -60,9 +63,15 @@ import iped.viewers.MultiViewer;
 import iped.viewers.ReferencedFileViewer;
 import iped.viewers.SummaryViewer;
 import iped.viewers.TiffViewer;
+import iped.viewers.VideoViewer;
 import iped.viewers.api.AbstractViewer;
+import iped.viewers.api.MediaPlayer;
 import iped.viewers.api.MessageNavigator;
 import iped.viewers.components.HitsTable;
+import iped.viewers.components.MediaPlayerPanel;
+import iped.viewers.components.MediaPlayerWindow;
+import iped.viewers.mplayer.MPlayerClient;
+import iped.viewers.mplayer.MPlayerSetup;
 import iped.viewers.util.LibreOfficeFinder;
 
 /**
@@ -77,6 +86,8 @@ public class ViewerController {
     private final MetadataViewer metadataViewer;
     private final HtmlLinkViewer linkViewer;
     private final MultiViewer viewersRepository;
+    // Null if audio and video can't be played
+    private final MediaPlayerWindow playerWindow;
     private final Map<AbstractViewer, DefaultSingleCDockable> dockPerViewer = new HashMap<>();
     private final Set<AbstractViewer> updatedViewers = new HashSet<>();
     private LibreOfficeViewer officeViewer;
@@ -88,6 +99,16 @@ public class ViewerController {
     private boolean init;
     private boolean isFixed;
     private final Object lock = new Object();
+    // The item shown of the last one selected, with its id in the index (-1 if it
+    // is not one, e.g. the help), and the one to be played from its start when it
+    // is shown. Guarded by playLock
+    private IStreamSource shownFile;
+    private int shownDoc = -1;
+    private int playWhenShown = -1;
+    // Number of the last selection: one before it, maybe of the same item, may still
+    // be loaded
+    private int selection;
+    private final Object playLock = new Object();
 
     public ViewerController() {
         Window owner = App.get();
@@ -129,13 +150,27 @@ public class ViewerController {
         if (UiUtil.isRightToLeft()) {
             viewersRepository.addViewer(new RtlHelpViewer());
         }
-        viewersRepository.addViewer(new EmailViewer(new AttachmentSearcherImpl()));
+        EmailViewer emailViewer = new EmailViewer(new AttachmentSearcherImpl());
+        viewersRepository.addViewer(emailViewer);
         viewersRepository.addViewer(new MsgViewer());
         linkViewer = new HtmlLinkViewer(new AttachmentSearcherImpl(), new MessageSelectorImpl());
         viewersRepository.addViewer(linkViewer);
         viewersRepository.addViewer(new IcePDFViewer());
         viewersRepository.addViewer(new TiffViewer());
-        viewersRepository.addViewer(new AudioViewer(new AttachmentSearcherImpl()));
+        MPlayerSetup mplayer = MPlayerSetup.find(new File(Configuration.getInstance().appRoot));
+        if (mplayer != null) {
+            Function<MediaPlayer.Listener, MediaPlayer> players = listener -> new MPlayerClient(mplayer, listener);
+            playerWindow = new MediaPlayerWindow(owner, players, ExternalFileOpen::open, this::copyOf);
+            // Before the one of audio: some types of audio are children of types of video
+            viewersRepository.addViewer(new VideoViewer(players, ExternalFileOpen::open, playerWindow));
+            viewersRepository.addViewer(
+                    new AudioViewer(new AttachmentSearcherImpl(), players, ExternalFileOpen::open, playerWindow));
+            linkViewer.setMediaOpener(playerWindow::play);
+            emailViewer.setMediaOpener(playerWindow::play);
+        } else {
+            playerWindow = null;
+            viewersRepository.addViewer(new AudioViewer(new AttachmentSearcherImpl()));
+        }
         viewersRepository.addViewer(new ReferencedFileViewer(viewersRepository, new AttachmentSearcherImpl(), () -> {
             changeToViewer(metadataViewer);
         }));
@@ -203,6 +238,110 @@ public class ViewerController {
 
     public MultiViewer getMultiViewer() {
         return viewersRepository;
+    }
+
+    /**
+     * @return if audio and video can be played.
+     */
+    public boolean hasMediaPlayer() {
+        return playerWindow != null;
+    }
+
+    /**
+     * Plays an item of audio or video from its start: in the window of the media
+     * player if it is open, else in the preview, where it is shown, or is going to
+     * be, as it was selected. Must be called from the event dispatch thread.
+     *
+     * @param docId
+     *            of the item in the index.
+     * @return false if it is not of audio or video, or they can't be played.
+     */
+    public boolean playMedia(int docId) {
+        if (playerWindow == null || docId < 0) {
+            return false;
+        }
+        IItem item = App.get().appCase.getItemByLuceneID(docId);
+        if (!MediaPlayerWindow.isMedia(item)) {
+            return false;
+        }
+        if (playerWindow.isOpen() || !canShow(viewersRepository)) {
+            playerWindow.play(item);
+            return true;
+        }
+        IStreamSource shown;
+        synchronized (playLock) {
+            shown = shownDoc == docId ? shownFile : null;
+            playWhenShown = shown == null ? docId : -1;
+        }
+        if (shown == null && App.get().getLastSelectedDoc() != docId) {
+            // It was already selected in one of the tables of related items, and one of
+            // another table was shown after it: nothing else is going to show it
+            new FileProcessor(docId, false).execute();
+        }
+        if (!viewersRepository.getPanel().isShowing()) {
+            // Another tab is in front: the item was already selected, or the viewers
+            // are fixed
+            changeToViewer(viewersRepository);
+        }
+        if (shown != null) {
+            // After the viewers were given it
+            viewersRepository.playFromStart(shown);
+        }
+        return true;
+    }
+
+    /**
+     * @return if a viewer is shown, or is going to be brought to the front when an
+     *         item of its types is selected.
+     */
+    private boolean canShow(AbstractViewer viewer) {
+        if (viewer.getPanel().isShowing()) {
+            return true;
+        }
+        DefaultSingleCDockable dock = dockPerViewer.get(viewer);
+        return dock != null && !dock.getExtendedMode().equals(ExtendedMode.MINIMIZED) && isContainerVisibleTab(dock);
+    }
+
+    /**
+     * @return another object of an item of the viewers, which dispose of theirs
+     *         when they show another one, while the window of the media player may
+     *         still play it.
+     */
+    private IItem copyOf(IItem item) {
+        int doc;
+        synchronized (playLock) {
+            doc = item == shownFile ? shownDoc : -1;
+        }
+        try {
+            if (doc >= 0) {
+                return App.get().appCase.getItemByLuceneID(doc);
+            }
+            if (item.getDataSource() != null) {
+                IItem copy = new AttachmentSearcherImpl().getItem(IndexItem.ID + ":" + item.getId() + " && "
+                        + IndexItem.EVIDENCE_UUID + ":" + item.getDataSource().getUUID());
+                if (copy != null) {
+                    return copy;
+                }
+            }
+        } catch (RuntimeException e) {
+            e.printStackTrace();
+        }
+        return item;
+    }
+
+    /**
+     * Plays the audio or video being shown, or the one in the window of the media
+     * player, or pauses it.
+     */
+    public void togglePlay() {
+        // The window plays the items selected while it is open, unless the user
+        // played one in the preview after it
+        if (playerWindow != null && playerWindow.isOpen()
+                && (playerWindow.isFocused() || !viewersRepository.isLastPlayed())) {
+            playerWindow.togglePlay();
+        } else {
+            viewersRepository.togglePlay();
+        }
     }
 
     public HtmlLinkViewer getHtmlLinkViewer() {
@@ -308,10 +447,28 @@ public class ViewerController {
             AbstractViewer viewer = viewers.remove(viewers.size() - 1);
             viewer.dispose();
         }
+        if (playerWindow != null) {
+            playerWindow.dispose();
+        }
     }
 
     public void clear() {
+        itemSelected();
         loadFile(null, null, null, null);
+    }
+
+    /**
+     * Another item is going to be shown, or none: the object of the last one is not
+     * used by the viewers anymore, even if the same item is selected again.
+     *
+     * @return the number of this selection.
+     */
+    int itemSelected() {
+        synchronized (playLock) {
+            shownFile = null;
+            shownDoc = -1;
+            return ++selection;
+        }
     }
 
     public void validateViewers() {
@@ -348,6 +505,39 @@ public class ViewerController {
         isFixed = true;
         loadFile(this.file, this.viewFile, this.contentType, this.highlightTerms);
         isFixed = currFixed;
+    }
+
+    /**
+     * Shows an item selected.
+     *
+     * @param docId
+     *            of the item in the index, or -1 if it is not one, e.g. the help.
+     * @param number
+     *            of its selection, see {@link #itemSelected}.
+     */
+    public void loadFile(int docId, int number, IStreamSource file, IStreamSource viewFile, String contentType,
+            Set<String> highlightTerms) {
+        loadFile(file, viewFile, contentType, highlightTerms);
+        boolean play;
+        synchronized (playLock) {
+            if (number != selection) {
+                // There is a newer one, maybe of the same item: that is the one to be played
+                return;
+            }
+            // After the viewers were given it
+            shownFile = file;
+            shownDoc = docId;
+            play = docId >= 0 && playWhenShown == docId;
+            playWhenShown = -1;
+        }
+        if (play) {
+            viewersRepository.playFromStart(file);
+        } else if (docId >= 0 && playerWindow != null && playerWindow.isOpen() && MediaPlayerPanel.isAutoPlay()
+                && file instanceof IItem && MediaPlayerWindow.isMedia((IItem) file)) {
+            // Played in the window, with an item of its own: this one is disposed when
+            // another is selected
+            playerWindow.select(App.get().appCase.getItemByLuceneID(docId));
+        }
     }
 
     public void loadFile(IStreamSource file, IStreamSource viewFile, String contentType, Set<String> highlightTerms) {
@@ -459,7 +649,8 @@ public class ViewerController {
             if (viewer.equals(viewersRepository)) {
                 updateViewType();
                 if (viewer.isSupportedType(viewType, true)) {
-                    viewer.loadFile(viewFile, viewType, highlightTerms);
+                    viewer.loadFile(viewersRepository.needsOriginal(contentType) ? file : viewFile, viewType,
+                            highlightTerms);
                 } else {
                     viewer.loadFile(null);
                 }
@@ -476,7 +667,7 @@ public class ViewerController {
     private void updateViewType() {
         if (viewType != null)
             return;
-        if (!file.equals(viewFile)) {
+        if (!file.equals(viewFile) && !viewersRepository.needsOriginal(contentType)) {
             try {
                 try (TikaInputStream stream = TikaInputStream.get(viewFile.getSeekableInputStream())) {
                     viewType = TikaManager.getTika().detect(stream);
@@ -531,6 +722,15 @@ public class ViewerController {
                 .stream()
                 .filter(ImageViewer.class::isInstance)
                 .map(ImageViewer.class::cast)
+                .forEach(viewer -> {
+                    viewer.setEnableHighlightFacesButton(enableHighlightFacesButton);
+                    viewer.setEnableAgeEstimationCombo(enableAgeEstimationCombo);
+                });
+        viewersRepository
+                .getViewerList()
+                .stream()
+                .filter(VideoViewer.class::isInstance)
+                .map(VideoViewer.class::cast)
                 .forEach(viewer -> {
                     viewer.setEnableHighlightFacesButton(enableHighlightFacesButton);
                     viewer.setEnableAgeEstimationCombo(enableAgeEstimationCombo);

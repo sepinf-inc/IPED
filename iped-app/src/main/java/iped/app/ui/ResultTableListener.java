@@ -80,6 +80,11 @@ public class ResultTableListener implements ListSelectionListener, MouseListener
         BookmarksManager.updateCounters();
 
         if (App.get().resultsTable.getSelectedRowCount() == 0) {
+            if (ResultTableRowSorter.restoringSelection) {
+                // The same item is going to be selected again: what the viewers show, or
+                // play, goes on
+                return;
+            }
             App.get().setEnableGalleryFaceSearchButton(false);
             App.get().setEnableGallerySimSearchButton(false);
             App.get().setLastSelectedDoc(-1);
@@ -157,7 +162,10 @@ public class ResultTableListener implements ListSelectionListener, MouseListener
         IItemId itemId = getSelectedItemId();
         if (evt.getClickCount() == 2) {
             int docId = App.get().appCase.getLuceneId(itemId);
-            ExternalFileOpen.open(docId);
+            // Audio and video are played here, the rest with external programs
+            if (!App.get().getViewerController().playMedia(docId)) {
+                ExternalFileOpen.open(docId);
+            }
 
         } else if (evt.isPopupTrigger()) {
             showContextMenu(itemId, evt);

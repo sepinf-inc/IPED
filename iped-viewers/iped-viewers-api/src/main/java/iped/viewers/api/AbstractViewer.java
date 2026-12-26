@@ -98,6 +98,14 @@ public abstract class AbstractViewer {
     }
 
     /**
+     * May be overridden by viewers of the types they support that must be given the
+     * items themselves, even if they have a preview.
+     */
+    public boolean needsOriginal() {
+        return false;
+    }
+
+    /**
      * AbstractViewer lazy initialization method. Can be used to start heavy objects or
      * components. Must be called outside EDT to not block the UI.
      */
