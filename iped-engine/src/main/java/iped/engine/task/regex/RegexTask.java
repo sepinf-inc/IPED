@@ -32,7 +32,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import dk.brics.automaton.Automaton;
-import dk.brics.automaton.AutomatonMatcher;
 import dk.brics.automaton.BasicOperations;
 import dk.brics.automaton.DatatypesAutomatonProvider;
 import dk.brics.automaton.RegExp;
@@ -59,6 +58,9 @@ public class RegexTask extends AbstractTask {
     private static final String KEYWORDS_NAME = "KEYWORDS"; //$NON-NLS-1$
 
     private static final int MAX_RESULTS = 50000; // OOME protection for files with tons of hits
+
+    /** Separators of lists that may also be part of URLs */
+    private static final String LIST_SEPARATORS = ",;|";
 
     private static Logger logger = LoggerFactory.getLogger(RegexTask.class);
 
@@ -405,6 +407,81 @@ public class RegexTask extends AbstractTask {
         return new StringReader(sb.toString());
     }
 
+    /**
+     * Returns the end (exclusive) of the longest match beginning exactly at the
+     * given start, or -1 if there is none.
+     */
+    private static int findMatchEnd(RunAutomaton pattern, char[] text, int start, int length) {
+        int state = pattern.getInitialState();
+        int end = pattern.isAccept(state) ? start : -1;
+        for (int i = start; i < length; i++) {
+            state = pattern.step(state, text[i]);
+            if (state == -1) {
+                break;
+            }
+            if (pattern.isAccept(state)) {
+                end = i + 1;
+            }
+        }
+        return end;
+    }
+
+    /**
+     * Returns how many characters at the end of a match may also be the beginning
+     * of the next one: the suffix, which is not part of the hit, or an optional
+     * last character that is not a letter or digit, e.g. the separator after a
+     * phone.
+     */
+    private static int getSharedLength(Regex regex, String match) {
+        if (regex.sufix > 0 || match.isEmpty()) {
+            return regex.sufix;
+        }
+        int last = match.length() - 1;
+        return !Character.isLetterOrDigit(match.charAt(last)) && regex.pattern.run(match.substring(0, last)) ? 1 : 0;
+    }
+
+    /**
+     * Returns the index of the first of the given separators, or -1 if there is
+     * none.
+     */
+    private static int findSeparator(char[] text, int start, int end, String separators) {
+        for (int i = start; i < end; i++) {
+            if (separators.indexOf(text[i]) != -1) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private String getHit(Regex regex, String match) {
+        String hit = match.substring(regex.prefix, match.length() - regex.sufix);
+        return regex.ignoreCases && regexConfig.isConvertMatchesToLowerCase() ? hit.toLowerCase() : hit;
+    }
+
+    private boolean isValid(String match) {
+        for (Regex regex : regexList) {
+            if (regex.pattern.run(match) && regexValidator.validate(regex, getHit(regex, match))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Returns true if all regexes with a valid hit in a match also have it in the
+     * match that begins after the shared separator.
+     */
+    private boolean hasSameHits(String match, String next) {
+        for (Regex regex : regexList) {
+            if (regex.pattern.run(match)
+                    && !(regex.pattern.run(next) && regexValidator.validate(regex, getHit(regex, next)))
+                    && regexValidator.validate(regex, getHit(regex, match))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     @SuppressWarnings("unchecked")
     private void processRegex(IItem evidence, Reader reader) throws IOException {
 
@@ -416,25 +493,57 @@ public class RegexTask extends AbstractTask {
             while (k != -1 && (off += k) < cbuf.length)
                 k = reader.read(cbuf, off, cbuf.length - off);
 
-            String text = new String(cbuf, 0, off);
-
             List<Map<String, RegexHits>> hitList = new ArrayList<Map<String, RegexHits>>();
             for (int i = 0; i < regexList.size(); i++) {
                 hitList.add(new HashMap<>());
             }
 
-            AutomatonMatcher fullMatcher = regexFull.pattern.newMatcher(text);
-            while (fullMatcher.find()) {
-                int start = fullMatcher.start();
-                int end = fullMatcher.end();
-                String fullHit = text.substring(start, end);
+            int start = 0;
+            int prevEnd = 0;
+            int listEnd = 0;
+            int fieldEnd = 0;
+            String listSeparator = null;
+            while (start < off) {
+                int limit = off;
+                if (start < listEnd) {
+                    // Inside a longer match, search each field separately. Otherwise each URL of a
+                    // list could include all the next ones, taking quadratic time and memory.
+                    if (start >= fieldEnd - 1) {
+                        int separator = findSeparator(cbuf, start + 1, listEnd, listSeparator);
+                        fieldEnd = separator == -1 ? off : separator + 1;
+                    }
+                    limit = fieldEnd;
+                }
+                int end = findMatchEnd(regexFull.pattern, cbuf, start, limit);
+                // Also skip matches inside the characters shared with the previous one
+                if (end == -1 || (start < prevEnd && end <= prevEnd)) {
+                    start++;
+                    continue;
+                }
+                int fieldSeparator = -1;
+                if (start < prevEnd) {
+                    // This match begins with a separator shared with the previous one. The match
+                    // after the separator is better if it is longer, e.g. an email and not only its
+                    // first characters, if this one is not valid, or if the separator is not
+                    // needed, e.g. before a phone.
+                    int nextEnd = findMatchEnd(regexFull.pattern, cbuf, prevEnd, limit);
+                    String match = new String(cbuf, start, end - start);
+                    if (nextEnd > end || (nextEnd == end ? hasSameHits(match, new String(cbuf, prevEnd, end - prevEnd))
+                            : nextEnd != -1 && !isValid(match))) {
+                        if (nextEnd > end) {
+                            fieldSeparator = findSeparator(cbuf, prevEnd + 1, nextEnd, LIST_SEPARATORS);
+                        }
+                        start = prevEnd;
+                        end = nextEnd;
+                    }
+                }
+                String fullHit = new String(cbuf, start, end - start);
+                int shared = 0;
                 int i = 0;
                 for (Regex regex : regexList) {
                     if (regex.pattern.run(fullHit)) {
-                        String hit = fullHit.substring(regex.prefix, fullHit.length() - regex.sufix);
-                        if (regex.ignoreCases && regexConfig.isConvertMatchesToLowerCase()) {
-                            hit = hit.toLowerCase();
-                        }
+                        shared = Math.max(shared, getSharedLength(regex, fullHit));
+                        String hit = getHit(regex, fullHit);
                         if (regexValidator.validate(regex, hit)) {
                             if (regexConfig.isFormatRegexMatches()) {
                                 hit = regexValidator.format(regex, hit);
@@ -449,6 +558,19 @@ public class RegexTask extends AbstractTask {
                         }
                     }
                     i++;
+                }
+                // The separator between two hits may be consumed by the first one, but be
+                // needed by the second one, so it can't be skipped (issue #3275).
+                if (fieldSeparator != -1) {
+                    // A longer match, e.g. an URL, may include the next fields of a list
+                    listSeparator = String.valueOf(cbuf[fieldSeparator]);
+                    listEnd = Math.max(listEnd, end);
+                    fieldEnd = 0;
+                    prevEnd = fieldSeparator + 1;
+                    start = fieldSeparator;
+                } else {
+                    prevEnd = end;
+                    start = Math.max(start + 1, end - shared);
                 }
             }
             for (int i = 0; i < regexList.size(); i++) {
