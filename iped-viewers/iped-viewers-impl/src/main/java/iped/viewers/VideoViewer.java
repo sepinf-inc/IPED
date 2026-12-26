@@ -128,6 +128,15 @@ public class VideoViewer extends AbstractViewer {
         return MetadataUtil.isVideoType(contentType);
     }
 
+    /**
+     * Pictures may be of a child of a type of video, as those of Canon cameras, CR3,
+     * which have the structure of QuickTime.
+     */
+    @Override
+    public boolean isSupportedType(String contentType, boolean testParentTypes) {
+        return !contentType.startsWith("image/") && super.isSupportedType(contentType, testParentTypes);
+    }
+
     @Override
     public boolean needsOriginal() {
         return true;
