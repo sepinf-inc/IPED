@@ -20,6 +20,11 @@ minFileSize2OCR = 1K
 # Maximum file size (bytes) to submit to OCR
 maxFileSize2OCR = 200M
 
+# Minimum length (pixels) of the longest side of an image to submit to OCR. Common icons (up to 32x32) have no useful text,
+# and what is read from them is almost always garbage. Thin images, e.g. buttons and e-mail signatures, are still submitted.
+# It does not apply to PDF and TIFF files. Use 0 to submit images of any dimension.
+minImageSide2OCR = 40
+
 # Resolution (DPI) for PDF-to-image conversion. Increase if the document's fonts are small.
 pdfToImgResolution = 250
 
