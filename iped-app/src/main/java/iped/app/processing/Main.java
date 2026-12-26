@@ -24,12 +24,14 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.PrintStream;
 import java.net.URL;
+import java.util.Collections;
 import java.util.List;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import iped.app.bootstrap.Bootstrap;
+import iped.app.bootstrap.UnicodeArgs;
 import iped.app.config.LogConfiguration;
 import iped.app.processing.ui.ProgressConsole;
 import iped.app.processing.ui.ProgressFrame;
@@ -39,12 +41,14 @@ import iped.app.ui.utils.UiScale;
 import iped.engine.Version;
 import iped.engine.config.Configuration;
 import iped.engine.core.Manager;
+import iped.engine.core.Statistics;
 import iped.engine.localization.Messages;
 import iped.engine.preview.PreviewRepositoryManager;
 import iped.engine.util.UIPropertyListenerProvider;
 import iped.exception.IPEDException;
 import iped.io.URLUtil;
 import iped.parsers.ocr.OCRParser;
+import iped.utils.ChildProcessArgs;
 
 /**
  * Processing program entry point.
@@ -182,7 +186,7 @@ public class Main {
             manager.process();
 
             UIPropertyListenerProvider.getInstance().firePropertyChange("mensagem", "", Messages.getString("Main.Finished")); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-            LOGGER.info("{} finished.", Version.APP_EXT); //$NON-NLS-1$
+            LOGGER.info("{} finished.", Version.APP_NAME);
             success = true;
 
         } catch (Throwable e) {
@@ -297,6 +301,13 @@ public class Main {
      */
     public static void main(String[] args) {
 
+        // Bootstrap passes arguments and properties with characters the launcher would
+        // lose encoded
+        Bootstrap.decodeChildSystemProperties();
+        args = UnicodeArgs.recoverWindowsArgs(args, Collections.singleton(Main.class.getName()));
+        args = ChildProcessArgs.decodeArgs(args);
+        System.setProperty(Statistics.JAVA_COMMAND_PROPERTY, Main.class.getName() + " " + String.join(" ", args));
+
         Main iped = new Main(args, true);
         PrintStream SystemOut = System.out; // this is redirected by LogConfiguration
         boolean success = false;
@@ -310,7 +321,7 @@ public class Main {
             iped.logConfiguration.configureLogParameters(iped.cmdLineParams.isNologfile());
 
             LOGGER = LoggerFactory.getLogger(Main.class);
-            LOGGER.info(Version.APP_NAME);
+            LOGGER.info(Version.APP_FULL_NAME);
 
             if (iped.isReportingFromCaseDir) {
                 Configuration.getInstance().loadIpedRoot();
@@ -331,7 +342,7 @@ public class Main {
         if (!success) {
             SystemOut.println("\nERROR!!!"); //$NON-NLS-1$
         } else {
-            SystemOut.println("\n" + Version.APP_EXT + " finished."); //$NON-NLS-1$ //$NON-NLS-2$
+            SystemOut.println("\n" + Version.APP_NAME + " finished.");
         }
 
         if (iped.logFile != null) {

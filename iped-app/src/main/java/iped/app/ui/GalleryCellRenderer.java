@@ -40,6 +40,7 @@ import javax.swing.table.TableCellRenderer;
 import iped.app.ui.bookmarks.BookmarkIcon;
 import iped.data.IMultiBookmarks;
 import iped.engine.util.Util;
+import iped.utils.UiUtil;
 
 public class GalleryCellRenderer implements TableCellRenderer {
 
@@ -62,6 +63,7 @@ public class GalleryCellRenderer implements TableCellRenderer {
         panel.add(top, BorderLayout.NORTH);
         panel.add(label, BorderLayout.CENTER);
         label.setHorizontalAlignment(JLabel.CENTER);
+        UiUtil.applyOrientation(panel);
 
         updateUI();
     }
@@ -103,7 +105,7 @@ public class GalleryCellRenderer implements TableCellRenderer {
 
         IMultiBookmarks bookmarks = App.get().appCase.getMultiBookmarks();
         check.setSelected(bookmarks.isChecked(cellValue.id));
-        cLabel.setText(cellValue.name);
+        cLabel.setText(panel.getComponentOrientation().isLeftToRight() ? cellValue.name : FileNameRenderer.forRtl(cellValue.name));
         String itemBookmarksStr = Util.concatStrings(bookmarks.getBookmarkList(cellValue.id), true);
         cLabel.setToolTipText(itemBookmarksStr.isEmpty() ? null : itemBookmarksStr);
         cLabel.setIcon(BookmarkIcon.getIcon(bookmarks, itemBookmarksStr));

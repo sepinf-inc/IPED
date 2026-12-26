@@ -1,6 +1,5 @@
 package iped.parsers.signal;
 
-import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -22,17 +21,16 @@ import java.util.Map;
 import java.util.Set;
 
 import org.apache.commons.lang3.StringUtils;
-import org.apache.tika.config.Field;
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
-import org.apache.tika.extractor.EmbeddedDocumentExtractor;
-import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
+import org.apache.tika.extractor.EmbeddedDocumentUtil;
 import org.apache.tika.io.TemporaryResources;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.mime.MediaType;
 import org.apache.tika.parser.ParseContext;
-import org.apache.tika.parser.html.HtmlParser;
+import org.apache.tika.parser.html.JSoupParser;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.xml.sax.ContentHandler;
@@ -63,6 +61,7 @@ import iped.search.IItemSearcher;
  * decrypted with its attachment rows; the second, in a later queue, builds the
  * conversations, linking the decrypted files from the messages.
  */
+@TikaComponent(name = "iped-signal-parser", spi = false)
 public class SignalParser extends SQLite3DBParser {
 
     private static final long serialVersionUID = 1L;
@@ -105,12 +104,10 @@ public class SignalParser extends SQLite3DBParser {
     private boolean extractMessages = true;
     private int minChatSplitSize = 6000000;
 
-    @Field
     public void setExtractMessages(boolean extractMessages) {
         this.extractMessages = extractMessages;
     }
 
-    @Field
     public void setMinChatSplitSize(int minChatSplitSize) {
         this.minChatSplitSize = minChatSplitSize;
     }
@@ -121,7 +118,7 @@ public class SignalParser extends SQLite3DBParser {
     }
 
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
 
         // With phoneParsersToUse = external, what came from a UFDR is left to the external
@@ -134,13 +131,11 @@ public class SignalParser extends SQLite3DBParser {
         if (SIGNAL_MESSAGE.toString().equals(contentType) || SIGNAL_ATTACHMENT.toString().equals(contentType)
                 || SIGNAL_CALL.toString().equals(contentType)) {
             // A message item: its content is the HTML view with the message in JSON
-            new HtmlParser().parse(stream, handler, metadata, context);
+            new JSoupParser().parse(stream, handler, metadata, context);
             return;
         }
 
-        EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class,
-                new ParsingEmbeddedDocumentExtractor(context));
-        if (!extractor.shouldParseEmbedded(metadata)) {
+        if (!EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context).shouldParseEmbedded(metadata, context)) {
             // No conversations to create, as for the HTML preview of the database: its
             // tables, as the WhatsApp databases show them
             sqliteParser.parse(stream, handler, metadata, context);
@@ -155,7 +150,7 @@ public class SignalParser extends SQLite3DBParser {
         boolean twoPasses = dbItem != null && searcher != null;
 
         try (TemporaryResources tmp = new TemporaryResources()) {
-            TikaInputStream tis = TikaInputStream.get(stream, tmp);
+            TikaInputStream tis = stream;
 
             ItemInfo itemInfo = context.get(ItemInfo.class);
             String itemPath = itemInfo != null ? itemInfo.getPath() : "";
@@ -204,7 +199,7 @@ public class SignalParser extends SQLite3DBParser {
                     List<byte[]> keys = own != null
                             ? (own.getAttachmentKey() != null ? List.of(own.getAttachmentKey()) : List.of())
                             : SignalKeys.attachmentKeys(candidates);
-                    extractAvatars(searcher, dbItem, keys, handler, extractor, itemPath);
+                    extractAvatars(searcher, dbItem, keys, handler, context, itemPath);
                     metadata.set(StandardParser.INDEXER_CONTENT_TYPE, SIGNAL_DB_F.toString());
                     return;
                 } else {
@@ -225,9 +220,9 @@ public class SignalParser extends SQLite3DBParser {
                     if (selfContact == null)
                         LOGGER.warn("Could not identify the device owner in {}: outgoing messages will have no sender",
                                 itemPath);
-                    createReports(chats, selfContact, handler, extractor);
-                    createAccount(account, selfContact, handler, extractor);
-                    createContacts(signalExtractor.getRecipients(), selfContact, handler, extractor);
+                    createReports(chats, selfContact, handler, context);
+                    createAccount(account, selfContact, handler, context);
+                    createContacts(signalExtractor.getRecipients(), selfContact, handler, context);
                 }
             } finally {
                 // Closed before any fallback: the generic parser opens the same temporary
@@ -473,7 +468,7 @@ public class SignalParser extends SQLite3DBParser {
      * is taken for a wrong key, and the next key in the case is tried.
      */
     private static void extractAvatars(IItemSearcher searcher, IItemReader dbItem, List<byte[]> keys,
-            ContentHandler handler, EmbeddedDocumentExtractor extractor, String itemPath)
+            ContentHandler handler, ParseContext context, String itemPath)
             throws SAXException, IOException {
         if (keys.isEmpty())
             return;
@@ -492,7 +487,7 @@ public class SignalParser extends SQLite3DBParser {
                 byte[] plain = SignalCrypto.decryptInline(encrypted, key);
                 if (plain != null && SignalFiles.hasKnownFormat(plain)) {
                     SignalFiles.extract(plain, SignalFiles.decryptedMetadata(AVATAR_PREFIX + item.getName(), item, null),
-                            handler, extractor);
+                            handler, context);
                     break;
                 }
             }
@@ -577,7 +572,7 @@ public class SignalParser extends SQLite3DBParser {
 
     /** The account of the device owner, as an item of its own. */
     private void createAccount(SignalAccount account, SignalContact self, ContentHandler handler,
-            EmbeddedDocumentExtractor extractor) throws SAXException, IOException {
+            ParseContext context) throws SAXException, IOException {
         if (account == null)
             return;
         String phone = account.getE164() != null ? account.getE164() : self != null ? self.getPhone() : null;
@@ -592,14 +587,12 @@ public class SignalParser extends SQLite3DBParser {
         meta.set(ExtraProperties.DECODED_DATA, Boolean.TRUE.toString());
         if (self != null && self.getAvatar() != null)
             meta.set(ExtraProperties.THUMBNAIL_BASE64, Base64.getEncoder().encodeToString(self.getAvatar()));
-        if (extractor.shouldParseEmbedded(meta))
-            extractor.parseEmbedded(new ByteArrayInputStream(REPORT_GEN.generateAccountHtml(account, self, name)),
-                    handler, meta, false);
+        SignalFiles.extract(REPORT_GEN.generateAccountHtml(account, self, name), meta, handler, context);
     }
 
     /** One item per person in the recipient table, the owner aside. */
     private void createContacts(Map<Long, SignalContact> recipients, SignalContact self, ContentHandler handler,
-            EmbeddedDocumentExtractor extractor) throws SAXException, IOException {
+            ParseContext context) throws SAXException, IOException {
         List<SignalContact> contacts = new ArrayList<>(recipients.values());
         contacts.sort(java.util.Comparator.comparingLong(SignalContact::getId));
         for (SignalContact c : contacts) {
@@ -619,9 +612,7 @@ public class SignalParser extends SQLite3DBParser {
             meta.set(ExtraProperties.DECODED_DATA, Boolean.TRUE.toString());
             if (c.getAvatar() != null)
                 meta.set(ExtraProperties.THUMBNAIL_BASE64, Base64.getEncoder().encodeToString(c.getAvatar()));
-            if (extractor.shouldParseEmbedded(meta))
-                extractor.parseEmbedded(new ByteArrayInputStream(REPORT_GEN.generateContactHtml(c)), handler, meta,
-                        false);
+            SignalFiles.extract(REPORT_GEN.generateContactHtml(c), meta, handler, context);
         }
     }
 
@@ -647,7 +638,7 @@ public class SignalParser extends SQLite3DBParser {
     }
 
     private void createReports(List<SignalChat> chats, SignalContact selfContact,
-            ContentHandler handler, EmbeddedDocumentExtractor extractor) throws SAXException, IOException {
+            ContentHandler handler, ParseContext context) throws SAXException, IOException {
 
         // Virtual ids of the sub-items: conversations, messages and attachments draw from
         // the same sequence, so that a message can be the parent of its attachments
@@ -704,13 +695,10 @@ public class SignalParser extends SQLite3DBParser {
 
                 storeLinkedItems(fragmentMessages, chatMeta);
 
-                if (extractor.shouldParseEmbedded(chatMeta)) {
-                    extractor.parseEmbedded(new ByteArrayInputStream(fragment.getHtml()), handler,
-                            chatMeta, false);
-
+                if (SignalFiles.extract(fragment.getHtml(), chatMeta, handler, context)) {
                     if (extractMessages) {
                         extractMessages(fragmentTitle, chat, fragmentMessages, selfContact,
-                                chatVirtualId, nextVirtualId, handler, extractor);
+                                chatVirtualId, nextVirtualId, handler, context);
                     }
                 }
 
@@ -722,7 +710,7 @@ public class SignalParser extends SQLite3DBParser {
 
     private void extractMessages(String chatTitle, SignalChat chat, List<SignalMessage> messages,
             SignalContact selfContact, int parentVirtualId, int[] nextVirtualId, ContentHandler handler,
-            EmbeddedDocumentExtractor extractor) throws SAXException, IOException {
+            ParseContext context) throws SAXException, IOException {
 
         int msgCount = 0;
         for (SignalMessage m : messages) {
@@ -802,12 +790,9 @@ public class SignalParser extends SQLite3DBParser {
             if (direction != null)
                 msgMeta.set(ExtraProperties.COMMUNICATION_DIRECTION, direction);
 
-            if (!extractor.shouldParseEmbedded(msgMeta))
-                continue;
-
             // The content is the message in JSON, which becomes its view, as UFED messages do
-            extractor.parseEmbedded(new ByteArrayInputStream(SignalMessageJson.html(chat, m)), handler, msgMeta,
-                    false);
+            if (!SignalFiles.extract(SignalMessageJson.html(chat, m), msgMeta, handler, context))
+                continue;
 
             int attachmentCount = 0;
             for (SignalAttachment a : attached) {
@@ -831,9 +816,7 @@ public class SignalParser extends SQLite3DBParser {
                 // The file of the attachment, which the viewer of this type shows. Sender and
                 // recipients stay on the message, so that link analysis counts it once
                 storeLinkedItems(m, a, meta);
-                if (extractor.shouldParseEmbedded(meta))
-                    extractor.parseEmbedded(new ByteArrayInputStream(SignalMessageJson.html(chat, m, a)), handler,
-                            meta, false);
+                SignalFiles.extract(SignalMessageJson.html(chat, m, a), meta, handler, context);
             }
         }
     }

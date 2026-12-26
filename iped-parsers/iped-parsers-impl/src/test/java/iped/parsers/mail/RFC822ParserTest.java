@@ -8,10 +8,11 @@ import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 
 import java.io.IOException;
-import java.io.InputStream;
 
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.DublinCore;
+import org.apache.tika.metadata.Message;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.parser.ParseContext;
@@ -29,8 +30,8 @@ import junit.framework.TestCase;
 
 public class RFC822ParserTest extends TestCase {
 
-    private static InputStream getStream(String name) {
-        return Thread.currentThread().getContextClassLoader().getResourceAsStream(name);
+    private static TikaInputStream getStream(String name) {
+        return TikaInputStream.get(Thread.currentThread().getContextClassLoader().getResourceAsStream(name));
     }
 
     @Override
@@ -46,7 +47,7 @@ public class RFC822ParserTest extends TestCase {
         ContentHandler handler = spy(new DefaultHandler());
         ParseContext context = new ParseContext();
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_rfc822")) {
+        try (TikaInputStream stream = getStream("test-files/test_rfc822")) {
             parser.parse(stream, handler, metadata, context);
 
             verify(handler).startDocument();
@@ -62,7 +63,7 @@ public class RFC822ParserTest extends TestCase {
                     metadata.get(ExtraProperties.MESSAGE_BODY));
             assertEquals("2021-04-12T08:25:34Z", metadata.get(ExtraProperties.MESSAGE_DATE));
             assertEquals("Guilherme Andreuce <guilhermeandreuce@gmail.com>", metadata.get(TikaCoreProperties.CREATOR));
-            assertEquals("test@test.pf.gov", metadata.get(Metadata.MESSAGE_TO));
+            assertEquals("test@test.pf.gov", metadata.get(Message.MESSAGE_TO));
             assertEquals("0", metadata.get(ExtraProperties.MESSAGE_ATTACHMENT_COUNT));
             assertEquals(null, metadata.get(ExtraProperties.MESSAGE_IS_ATTACHMENT));
         }
@@ -74,12 +75,12 @@ public class RFC822ParserTest extends TestCase {
         RFC822Parser parser = new RFC822Parser();
         Metadata metadata = new Metadata();
         ContentHandler handler = mock(XHTMLContentHandler.class);
-        try (InputStream stream = getStream("test-files/test_rfc822Multipart")) {
+        try (TikaInputStream stream = getStream("test-files/test_rfc822Multipart")) {
             parser.parse(stream, handler, metadata, new ParseContext());
             verify(handler).startDocument();
             verify(handler).endDocument();
         }
-        try (InputStream stream = getStream("test-files/test_rfc822Multipart")) {
+        try (TikaInputStream stream = getStream("test-files/test_rfc822Multipart")) {
 
             // repeat, this time looking at content
             parser = new RFC822Parser();
@@ -96,7 +97,7 @@ public class RFC822ParserTest extends TestCase {
                     + "With some funky HTML code an a picture attached. " + "Text specific to body 1. -- ** *(...)",
                     metadata.get(ExtraProperties.MESSAGE_BODY));
             assertEquals(null, metadata.get(ExtraProperties.MESSAGE_IS_ATTACHMENT));
-            assertEquals("lists.digitalpebble@gmail.com", metadata.get(Metadata.MESSAGE_TO));
+            assertEquals("lists.digitalpebble@gmail.com", metadata.get(Message.MESSAGE_TO));
             assertEquals("1", metadata.get(ExtraProperties.MESSAGE_ATTACHMENT_COUNT));
             assertEquals("Test Multi Part Message", metadata.get(TikaCoreProperties.TITLE));
         }
@@ -109,7 +110,7 @@ public class RFC822ParserTest extends TestCase {
         Metadata metadata = new Metadata();
         ParseContext context = new ParseContext();
         ContentHandler handler = new BodyContentHandler();
-        try (InputStream stream = getStream("test-files/test_rfc822Quoted")) {
+        try (TikaInputStream stream = getStream("test-files/test_rfc822Quoted")) {
             parser.parse(stream, handler, metadata, context);
 
             // tests correct decoding of quoted printable text, including UTF-8 bytes into
@@ -119,7 +120,7 @@ public class RFC822ParserTest extends TestCase {
             assertEquals("Düsseldorf has non-ascii. Lines can be split like this. Spaces at the end of a line \r\n"
                     + "must be encoded.", metadata.get(ExtraProperties.MESSAGE_BODY));
             assertEquals(null, metadata.get(ExtraProperties.MESSAGE_IS_ATTACHMENT));
-            assertEquals("A. Person <a.person@example.com>", metadata.get(Metadata.MESSAGE_TO));
+            assertEquals("A. Person <a.person@example.com>", metadata.get(Message.MESSAGE_TO));
             assertEquals("0", metadata.get(ExtraProperties.MESSAGE_ATTACHMENT_COUNT));
             assertEquals("Sample with Quoted Printable Text", metadata.get(TikaCoreProperties.TITLE));
         }
@@ -131,7 +132,7 @@ public class RFC822ParserTest extends TestCase {
         RFC822Parser parser = new RFC822Parser();
         Metadata metadata = new Metadata();
         ContentHandler handler = new BodyContentHandler();
-        try (InputStream stream = getStream("test-files/test_rfc822Base64")) {
+        try (TikaInputStream stream = getStream("test-files/test_rfc822Base64")) {
             parser.parse(stream, handler, metadata, new ParseContext());
             // tests correct decoding of base64 text, including ISO-8859-1 bytes into
             // Unicode
@@ -146,7 +147,7 @@ public class RFC822ParserTest extends TestCase {
         RFC822Parser parser = new RFC822Parser();
         Metadata metadata = new Metadata();
         ContentHandler handler = new BodyContentHandler();
-        try (InputStream stream = getStream("test-files/test_rfc822I18NHeaders")) {
+        try (TikaInputStream stream = getStream("test-files/test_rfc822I18NHeaders")) {
             parser.parse(stream, handler, metadata, new ParseContext());
             assertEquals("Keld J\u00F8rn Simonsen <keld@dkuug.dk>", metadata.get(TikaCoreProperties.CREATOR));
             assertEquals("If you can read this you understand the example.",
@@ -159,7 +160,7 @@ public class RFC822ParserTest extends TestCase {
         RFC822Parser parser = new RFC822Parser();
         Metadata metadata = new Metadata();
         ContentHandler handler = new BodyContentHandler();
-        try (InputStream stream = getStream("test-files/test_rfc822OddFrom")) {
+        try (TikaInputStream stream = getStream("test-files/test_rfc822OddFrom")) {
             parser.parse(stream, handler, metadata, new ParseContext());
             assertEquals("Saved by Windows Internet Explorer 7", metadata.get(TikaCoreProperties.CREATOR));
             assertEquals("Air Permit Programs | Air & Radiation | US EPA", metadata.get(TikaCoreProperties.TITLE));
@@ -173,17 +174,17 @@ public class RFC822ParserTest extends TestCase {
         RFC822Parser parser = new RFC822Parser();
         Metadata metadata = new Metadata();
         ContentHandler handler = new BodyContentHandler();
-        try (InputStream stream = getStream("test-files/test_rfc822LimitedHeaders")) {
+        try (TikaInputStream stream = getStream("test-files/test_rfc822LimitedHeaders")) {
             parser.parse(stream, handler, metadata, new ParseContext());
             assertEquals(true, metadata.isMultiValued(TikaCoreProperties.CREATOR));
             assertEquals("xyz", metadata.getValues(TikaCoreProperties.CREATOR)[0]);
             assertEquals("abc", metadata.getValues(TikaCoreProperties.CREATOR)[1]);
-            assertEquals(true, metadata.isMultiValued(Metadata.MESSAGE_FROM));
-            assertEquals("xyz", metadata.getValues(Metadata.MESSAGE_FROM)[0]);
-            assertEquals("abc", metadata.getValues(Metadata.MESSAGE_FROM)[1]);
-            assertEquals(true, metadata.isMultiValued(Metadata.MESSAGE_TO));
-            assertEquals("abc", metadata.getValues(Metadata.MESSAGE_TO)[0]);
-            assertEquals("def", metadata.getValues(Metadata.MESSAGE_TO)[1]);
+            assertEquals(true, metadata.isMultiValued(Message.MESSAGE_FROM));
+            assertEquals("xyz", metadata.getValues(Message.MESSAGE_FROM)[0]);
+            assertEquals("abc", metadata.getValues(Message.MESSAGE_FROM)[1]);
+            assertEquals(true, metadata.isMultiValued(Message.MESSAGE_TO));
+            assertEquals("abc", metadata.getValues(Message.MESSAGE_TO)[0]);
+            assertEquals("def", metadata.getValues(Message.MESSAGE_TO)[1]);
             assertEquals("abcd", metadata.get(DublinCore.TITLE));
             assertEquals("abcd", metadata.get(ExtraProperties.MESSAGE_SUBJECT));
         }

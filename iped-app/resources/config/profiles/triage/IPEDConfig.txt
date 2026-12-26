@@ -1,5 +1,5 @@
 ﻿﻿########################################################################
-# IPED - Processing Settings
+# IPED - Processing Settings - Triage profile
 ########################################################################
 
 enableHash = false
@@ -8,6 +8,8 @@ enableHashDBLookup = false
 enablePhotoDNALookup = false
 enableLedDie = false
 enableYahooNSFWDetection = false
+enableCSAMDetector = false
+enableQRCode = false
 ignoreDuplicates = false
 exportFileProps = true
 processFileSignatures = false
@@ -21,6 +23,9 @@ enableNamedEntityRecogniton = false
 enableGraphGeneration = false
 entropyTest = false
 indexFileContents = true
+enableIndexToElasticSearch = false
+enableMinIO = false
+enableOCR = false
 enableAudioTranscription = false
 enableCarving = false
 enableLedCarving = false
@@ -33,3 +38,4 @@ enableSearchHardwareWallets = true
 enableVideoThumbs = false
 enableDocThumbs = false
 enableHTMLReport = false
+enableRemoteImageClassifier = false

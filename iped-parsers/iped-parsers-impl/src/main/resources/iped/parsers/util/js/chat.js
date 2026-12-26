@@ -74,7 +74,7 @@ function showMessage(message) {
     return false;
 }
 
-function goToAnchorId(id) {
+function goToAnchorId(id, frag = -1) {
     var scroll_padding_top = document.getElementById('topbar').getBoundingClientRect().height;
     var r = document.querySelector(':root');
     var rs = getComputedStyle(r);
@@ -90,24 +90,12 @@ function goToAnchorId(id) {
         if (top > scroll_padding_top) {
             window.scrollTo(0, scrollY);
         }
-    } else { // Id not found, can be in previous pages
-        var input;
-        var fragMessageChat = document.getElementById('fragMessageChat').value;
-        var fragMessageId = document.getElementById('fragMessageId').value;
-        var fragMessageClose = document.getElementById('fragMessageClose').value;
-        var i = 0;
-        while (true) {
-            input = document.getElementById('frag' + i);
-            if (input) {
-                if (id <= input.value) {
-                    show_prompt("", fragMessageChat + " " + i + "</br> " + fragMessageId + " " + id, false, fragMessageClose);
-                    break;
-                } else {
-                    i = i + 1;
-                }
-            } else {
-                break;
-            }
+    } else { // Id not found, can be in other fragments
+        if (frag >= 0) {
+            var fragMessageChat = document.getElementById('fragMessageChat').value;
+            var fragMessageId = document.getElementById('fragMessageId').value;
+            var fragMessageClose = document.getElementById('fragMessageClose').value;
+            show_prompt("", fragMessageChat + " " + frag + "</br> " + fragMessageId + " " + id, false, fragMessageClose);
         }
         return false;
     }
@@ -166,16 +154,16 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function updateNavigation(targetLine = null) {
-        const spinner = document.getElementById("topbar-spinner");
+        const topLoading = document.getElementById("topbar-loading");
         const navContent = document.getElementById("nav-content");
 
         if (isLoading) {
-            if (spinner) spinner.style.display = "block";
+            if (topLoading) topLoading.style.display = "block";
             if (navContent) navContent.style.display = "none";
             return;
         }
-        if (spinner) {
-            spinner.style.display = "none";
+        if (topLoading) {
+            topLoading.style.display = "none";
         }
 
         const selectedLines = Array.from(document.querySelectorAll("#conversation .line.sel"));
@@ -314,9 +302,9 @@ let isLoading = true;
 window.addEventListener('load', () => {
     isLoading = false;
 
-    const spinner = document.getElementById('topbar-spinner');
-    if (spinner) {
-        spinner.style.display = 'none';
+    const topLoading = document.getElementById('topbar-loading');
+    if (topLoading) {
+        topLoading.style.display = 'none';
     }
 
     const modal = document.getElementById('loading-modal');

@@ -18,8 +18,6 @@
  */
 package iped.app.ui;
 
-import java.awt.Rectangle;
-
 import javax.swing.ListSelectionModel;
 
 import org.apache.lucene.document.Document;
@@ -42,7 +40,7 @@ public class SubitemTableModel extends BaseTableModel {
 
     @Override
     public void valueChanged(ListSelectionModel lsm) {
-        App.get().getTextViewer().textTable.scrollRectToVisible(new Rectangle());
+        App.get().getTextViewer().scrollToStart();
 
         FileProcessor parsingTask = new FileProcessor(results.getLuceneIds()[selectedIndex], false);
         parsingTask.execute();
@@ -65,6 +63,7 @@ public class SubitemTableModel extends BaseTableModel {
 
     @Override
     public void onListItemsResultsComplete() {
-        App.get().subitemDock.setTitleText(LocalizedFormat.format(results.getLength()) + Messages.getString("SubitemTableModel.Subitens"));
+        App.get().subitemDock.setTitleText(
+                LocalizedFormat.format(results.getLength()) + " " + Messages.getString("SubitemTableModel.Subitens"));
     }
 }

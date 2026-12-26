@@ -1,8 +1,8 @@
 package iped.parsers.sqlite.detector;
 
+import java.nio.charset.StandardCharsets;
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.UnsupportedEncodingException;
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -18,6 +18,7 @@ import org.apache.tika.detect.Detector;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.mime.MediaType;
+import org.apache.tika.parser.ParseContext;
 import org.sqlite.SQLiteConfig;
 import org.sqlite.SQLiteOpenMode;
 
@@ -63,23 +64,18 @@ public class SQLiteContainerDetector implements Detector {
             config.setOpenMode(SQLiteOpenMode.MAIN_DB);
             sqliteConnectionProperties = config.toProperties();
         } catch (UnsupportedEncodingException e) {
-            header = headerStr.getBytes();
+            header = headerStr.getBytes(StandardCharsets.US_ASCII);
         }
     }
 
     @Override
-    public MediaType detect(InputStream input, Metadata metadata) throws IOException {
+    public MediaType detect(TikaInputStream tis, Metadata metadata, ParseContext parseContext) throws IOException {
 
-        if (input == null)
+        if (tis == null)
             return MediaType.OCTET_STREAM;
 
         File dbFile = null;
         try {
-            TikaInputStream tis = TikaInputStream.cast(input);
-            if (tis == null) {
-                throw new RuntimeException("Just a TikaInputStream can be given to " + this.getClass().getSimpleName());
-            }
-
             byte[] prefix = new byte[32];
             int len = tis.peek(prefix);
             if (len < header.length)

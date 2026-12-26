@@ -55,8 +55,8 @@ public class BitmapBookmarks implements IBookmarks {
 
     private static Logger LOGGER = LoggerFactory.getLogger(BitmapBookmarks.class);
 
-    public static String EXT = "." + Version.APP_EXT.toLowerCase(); //$NON-NLS-1$
-    public static String STATEFILENAME = "bookmarks" + EXT; //$NON-NLS-1$
+    public static String EXT = "." + Version.APP_EXT;
+    public static String STATEFILENAME = "bookmarks" + EXT;
 
     static int bookmarkBits = Byte.SIZE;
 
@@ -327,6 +327,38 @@ public class BitmapBookmarks implements IBookmarks {
 
     public boolean isInReport(int bookmarkId) {
         return reportBookmarks.contains(bookmarkId);
+    }
+
+    /**
+     * Returns true if there is any item in the bookmarks selected to be in the
+     * report.
+     */
+    public boolean hasItemsInReport() {
+        for (Entry<Integer, RoaringBitmap> e : bookmarks.entrySet()) {
+            if (isInReport(e.getKey()) && !e.getValue().isEmpty()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Keeps only the items in the filter in the bookmarks and in the checked items.
+     * A report uses the checked items just if there are no items in the bookmarks
+     * selected for it. So, if there are any before applying the filter, all items
+     * are unchecked. Otherwise, a filter that removes all of them would cause the
+     * checked items to be included in the report.
+     */
+    public synchronized void retainOnly(RoaringBitmap filter) {
+        if (hasItemsInReport()) {
+            selected.clear();
+        } else {
+            selected.and(filter);
+        }
+        for (RoaringBitmap b : bookmarks.values()) {
+            b.and(filter);
+        }
+        unionAll = null; // invalidates unionAll
     }
 
     public SearchResult filterBookmarks(SearchResult result, Set<String> bookmarkNames) {

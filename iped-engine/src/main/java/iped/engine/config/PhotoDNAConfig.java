@@ -4,9 +4,6 @@ import iped.utils.UTF8Properties;
 
 public class PhotoDNAConfig extends AbstractTaskPropertiesConfig {
 
-    /**
-     * 
-     */
     private static final long serialVersionUID = 1L;
 
     public static final String CONFIG_FILE = "PhotoDNAConfig.txt";
@@ -55,19 +52,8 @@ public class PhotoDNAConfig extends AbstractTaskPropertiesConfig {
 
     @Override
     public void processProperties(UTF8Properties properties) {
-
-        String value = properties.getProperty(USE_THUMBNAIL);
-        if (value != null && !value.trim().isEmpty())
-            useThumbnail = Boolean.valueOf(value.trim());
-
-        value = properties.getProperty(MIN_FILE_SIZE);
-        if (value != null && !value.trim().isEmpty())
-            minFileSize = Integer.valueOf(value.trim());
-
-        value = properties.getProperty(SKIP_HASH_DB_FILES);
-        if (value != null && !value.trim().isEmpty())
-            skipHashDBFiles = Boolean.valueOf(value.trim());
-
+        useThumbnail = properties.getBooleanProperty(USE_THUMBNAIL, useThumbnail);
+        minFileSize = properties.getIntProperty(MIN_FILE_SIZE, minFileSize);
+        skipHashDBFiles = properties.getBooleanProperty(SKIP_HASH_DB_FILES, skipHashDBFiles);
     }
-
 }

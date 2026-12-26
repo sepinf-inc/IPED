@@ -185,7 +185,7 @@ public class SignalLegacySchemaTest extends TestCase {
         }
         iped.parsers.sqlite.detector.SQLiteContainerDetector detector = new iped.parsers.sqlite.detector.SQLiteContainerDetector();
         try (org.apache.tika.io.TikaInputStream tis = org.apache.tika.io.TikaInputStream.get(db.toPath())) {
-            assertEquals(SignalParser.SIGNAL_DB, detector.detect(tis, new org.apache.tika.metadata.Metadata()));
+            assertEquals(SignalParser.SIGNAL_DB, detector.detect(tis, new org.apache.tika.metadata.Metadata(), new org.apache.tika.parser.ParseContext()));
         }
     }
 }

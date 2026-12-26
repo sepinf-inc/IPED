@@ -1,7 +1,6 @@
 package iped.parsers.vcard;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.net.URI;
@@ -13,6 +12,7 @@ import java.text.SimpleDateFormat;
 import java.util.Date;
 
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.sax.BodyContentHandler;
@@ -21,25 +21,23 @@ import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
 
 import iped.properties.ExtraProperties;
+import iped.content.TikaManager;
 import junit.framework.TestCase;
 
 public class VCardParserTest extends TestCase {
 
-    private static InputStream getStream(String name) {
-        return Thread.currentThread().getContextClassLoader().getResourceAsStream(name);
+    @Override
+    protected void setUp() throws Exception {
+        super.setUp();
+        TikaManager.initializeTikaConfig(false, false);
+    }
+
+    private static TikaInputStream getStream(String name) {
+        return TikaInputStream.get(Thread.currentThread().getContextClassLoader().getResourceAsStream(name));
     }
 
     private static int getVersion() {
-        String version = System.getProperty("java.version");
-        if (version.startsWith("1.")) {
-            version = version.substring(2, 3);
-        } else {
-            int dot = version.indexOf(".");
-            if (dot != -1) {
-                version = version.substring(0, dot);
-            }
-        }
-        return Integer.parseInt(version);
+        return Runtime.version().feature();
     }
 
     @Test
@@ -50,7 +48,7 @@ public class VCardParserTest extends TestCase {
         ContentHandler handler = new BodyContentHandler();
         ParseContext context = new ParseContext();
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_contacts.vcf")) {
+        try (TikaInputStream stream = getStream("test-files/test_contacts.vcf")) {
             parser.parse(stream, handler, metadata, context);
 
             String hts = handler.toString();
@@ -71,7 +69,7 @@ public class VCardParserTest extends TestCase {
         ContentHandler handler = new BodyContentHandler();
         ParseContext context = new ParseContext();
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_contactsMultiple.vcf")) {
+        try (TikaInputStream stream = getStream("test-files/test_contactsMultiple.vcf")) {
             parser.parse(stream, handler, metadata, context);
 
             String hts = handler.toString();
@@ -106,7 +104,7 @@ public class VCardParserTest extends TestCase {
         ParseContext context = new ParseContext();
         parser.getSupportedTypes(context);
         if (getVersion() < 9) {
-            try (InputStream stream = getStream("test-files/test_contactsCompleteInfo.vcf")) {
+            try (TikaInputStream stream = getStream("test-files/test_contactsCompleteInfo.vcf")) {
                 parser.parse(stream, handler, metadata, context);
 
                 String hts = handler.toString();
@@ -152,7 +150,7 @@ public class VCardParserTest extends TestCase {
         ContentHandler handler = new BodyContentHandler();
         ParseContext context = new ParseContext();
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_contactsCompleteWithoutThumb.vcf")) {
+        try (TikaInputStream stream = getStream("test-files/test_contactsCompleteWithoutThumb.vcf")) {
             parser.parse(stream, handler, metadata, context);
 
             String hts = handler.toString();

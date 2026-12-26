@@ -23,12 +23,11 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 
 import org.apache.commons.io.IOUtils;
-import org.apache.tika.config.TikaConfig;
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.EncryptedDocumentException;
 import org.apache.tika.exception.TikaException;
-import org.apache.tika.extractor.EmbeddedDocumentExtractor;
-import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
 import org.apache.tika.io.TemporaryResources;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.mime.MediaType;
@@ -40,6 +39,7 @@ import org.slf4j.LoggerFactory;
 import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
 
+import iped.content.TikaManager;
 import iped.data.IItemReader;
 import iped.parsers.signal.SignalFiles.DecryptionStatus;
 import iped.parsers.standard.StandardParser;
@@ -62,6 +62,7 @@ import iped.search.IItemSearcher;
  * stored for it; with none, a key not known to belong to the database must yield a known
  * format, as AES-CTR has no authentication and a wrong key gives random bytes.
  */
+@TikaComponent(name = "iped-signal-attachment-crypto-parser", spi = false)
 public class SignalAttachmentCryptoParser extends AbstractParser {
 
     private static final long serialVersionUID = 1L;
@@ -112,24 +113,21 @@ public class SignalAttachmentCryptoParser extends AbstractParser {
     }
 
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
 
         if (metadata.get(SignalFiles.METADATA_DECRYPTION_STATUS) != null) {
             // Already handled when the case was processed: a later parsing by the analysis app
             return;
         }
-        EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class,
-                new ParsingEmbeddedDocumentExtractor(context));
         String contentType = metadata.get(StandardParser.INDEXER_CONTENT_TYPE);
         if (SIGNAL_IMAGE_CACHE.toString().equals(contentType))
-            parseImageCache(stream, handler, metadata, context, extractor);
+            parseImageCache(stream, handler, metadata, context);
         else
-            parsePart(handler, metadata, context, extractor);
+            parsePart(handler, metadata, context);
     }
 
-    private static void parsePart(ContentHandler handler, Metadata metadata, ParseContext context,
-            EmbeddedDocumentExtractor extractor) throws IOException, SAXException, TikaException {
+    private static void parsePart(ContentHandler handler, Metadata metadata, ParseContext context) throws IOException, SAXException, TikaException {
         ItemInfo info = context.get(ItemInfo.class);
         String path = SignalFiles.normalize(info != null ? info.getPath() : "");
         // Only inside Signal's own folder: other apps may name files alike
@@ -196,7 +194,7 @@ public class SignalAttachmentCryptoParser extends AbstractParser {
             if (keyPath != null)
                 metadata.set(SignalFiles.METADATA_KEY_PATH, keyPath);
             SignalFiles.extract(decrypted.file, SignalFiles.decryptedMetadata(decrypted.name, item, keyPath), handler,
-                    extractor);
+                    context);
         }
     }
 
@@ -355,7 +353,7 @@ public class SignalAttachmentCryptoParser extends AbstractParser {
 
     private static String registeredExtension(String contentType) {
         try {
-            return TikaConfig.getDefaultConfig().getMimeRepository().forName(contentType).getExtension();
+            return TikaManager.getMimeTypes().forName(contentType).getExtension();
         } catch (MimeTypeException | RuntimeException e) {
             return "";
         }
@@ -503,8 +501,7 @@ public class SignalAttachmentCryptoParser extends AbstractParser {
      * A file of Signal's Glide image cache: decrypted with the attachment key of the case
      * whose encrypted check value matches (EncryptedCoder), and extracted as a sub-item.
      */
-    private static void parseImageCache(InputStream stream, ContentHandler handler, Metadata metadata,
-            ParseContext context, EmbeddedDocumentExtractor extractor) throws IOException, SAXException, TikaException {
+    private static void parseImageCache(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context) throws IOException, SAXException, TikaException {
         byte[] data = stream.readAllBytes();
         metadata.set(StandardParser.ENCRYPTED_DOCUMENT, Boolean.toString(true));
         IItemReader item = context.get(IItemReader.class);
@@ -520,7 +517,7 @@ public class SignalAttachmentCryptoParser extends AbstractParser {
                 String name = metadata.get(TikaCoreProperties.RESOURCE_NAME_KEY);
                 SignalFiles.extract(plain,
                         SignalFiles.decryptedMetadata((name != null ? name : "image_cache") + DECRYPTED_SUFFIX, item, keyPath),
-                        handler, extractor);
+                        handler, context);
                 return;
             }
         }

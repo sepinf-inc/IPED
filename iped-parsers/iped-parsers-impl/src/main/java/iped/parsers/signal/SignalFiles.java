@@ -10,17 +10,20 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-import org.apache.tika.config.TikaConfig;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
+import org.apache.tika.extractor.EmbeddedDocumentUtil;
 import org.apache.tika.io.TemporaryResources;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.mime.MediaType;
+import org.apache.tika.parser.ParseContext;
 import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
 
+import iped.content.TikaManager;
 import iped.data.IItemReader;
+import iped.parsers.util.EmbeddedDocuments;
 import iped.properties.BasicProps;
 import iped.properties.ExtraProperties;
 import iped.search.IItemSearcher;
@@ -175,7 +178,7 @@ final class SignalFiles {
     private static boolean hasKnownFormat(TikaInputStream in) throws IOException {
         // Taken when needed, as the other parsers do: the custom signatures of the
         // processing must be loaded before Tika's types are
-        return !MediaType.OCTET_STREAM.equals(TikaConfig.getDefaultConfig().getDetector().detect(in, new Metadata()));
+        return !MediaType.OCTET_STREAM.equals(TikaManager.getDetector().detect(in, new Metadata(), new ParseContext()));
     }
 
     /** Metadata of the decrypted sub-item of an encrypted file. */
@@ -196,18 +199,29 @@ final class SignalFiles {
         return meta;
     }
 
-    static void extract(byte[] plain, Metadata meta, ContentHandler handler, EmbeddedDocumentExtractor extractor)
+    /**
+     * Creates a sub-item with the given content, if the processing takes it.
+     *
+     * @return whether the sub-item was created
+     */
+    static boolean extract(byte[] content, Metadata meta, ContentHandler handler, ParseContext context)
             throws SAXException, IOException {
-        if (extractor.shouldParseEmbedded(meta))
-            extractor.parseEmbedded(new ByteArrayInputStream(plain), handler, meta, false);
+        return extract(new ByteArrayInputStream(content), meta, handler, context);
     }
 
-    static void extract(File plain, Metadata meta, ContentHandler handler, EmbeddedDocumentExtractor extractor)
+    static boolean extract(File content, Metadata meta, ContentHandler handler, ParseContext context)
             throws SAXException, IOException {
-        if (extractor.shouldParseEmbedded(meta)) {
-            try (InputStream in = Files.newInputStream(plain.toPath())) {
-                extractor.parseEmbedded(in, handler, meta, false);
-            }
+        try (InputStream in = Files.newInputStream(content.toPath())) {
+            return extract(in, meta, handler, context);
         }
+    }
+
+    private static boolean extract(InputStream content, Metadata meta, ContentHandler handler, ParseContext context)
+            throws SAXException, IOException {
+        EmbeddedDocumentExtractor extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
+        if (!extractor.shouldParseEmbedded(meta, context))
+            return false;
+        EmbeddedDocuments.parseEmbedded(extractor, content, handler, meta, context, false);
+        return true;
     }
 }

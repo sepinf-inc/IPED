@@ -36,6 +36,27 @@ public class Chat {
     }
 
     /**
+     * Creates a copy of a chat, with its own list of messages (the messages
+     * themselves are shared), so the copy can be changed without affecting the
+     * original chat, which may be in use by other threads.
+     */
+    public Chat(Chat other) {
+        this.id = other.id;
+        this.remote = other.remote;
+        this.subject = other.subject;
+        this.messages = new ArrayList<>(other.messages);
+        this.title = other.title;
+        this.isGroupChat = other.isGroupChat;
+        this.isChannelChat = other.isChannelChat;
+        this.isBroadcast = other.isBroadcast;
+        this.isDeleted = other.isDeleted;
+        this.recoveredFrom = other.recoveredFrom;
+        this.groupMembers = new HashSet<>(other.groupMembers);
+        this.groupAdmins = new HashSet<>(other.groupAdmins);
+        this.isOwnerAdmin = other.isOwnerAdmin;
+    }
+
+    /**
      * @return the id
      */
     public long getId() {

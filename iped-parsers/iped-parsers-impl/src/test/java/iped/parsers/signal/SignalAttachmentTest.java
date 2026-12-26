@@ -8,7 +8,6 @@ import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -31,6 +30,7 @@ import org.apache.tika.exception.EncryptedDocumentException;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
+import org.apache.tika.parser.ParseContext;
 import org.apache.tika.mime.MediaType;
 import org.apache.tika.sax.BodyContentHandler;
 
@@ -210,7 +210,7 @@ public class SignalAttachmentTest extends AbstractPkgTest {
         signalContext.set(IItemReader.class, inProcessing ? item(DB_PATH, db, "db") : null);
         Metadata metadata = new Metadata();
         metadata.set(StandardParser.INDEXER_CONTENT_TYPE, SignalCryptoParser.SIGNAL_DB_ENCRYPTED.toString());
-        try (InputStream is = new FileInputStream(db)) {
+        try (TikaInputStream is = TikaInputStream.get(new FileInputStream(db))) {
             new SignalCryptoParser().parse(is, new BodyContentHandler(-1), metadata, signalContext);
         }
         return metadata;
@@ -240,7 +240,7 @@ public class SignalAttachmentTest extends AbstractPkgTest {
         signalContext.set(IItemReader.class, inProcessing ? databaseItem(db, keyPath) : null);
         Metadata metadata = new Metadata();
         metadata.set(StandardParser.INDEXER_CONTENT_TYPE, type.toString());
-        try (InputStream is = new FileInputStream(db)) {
+        try (TikaInputStream is = TikaInputStream.get(new FileInputStream(db))) {
             new SignalParser().parse(is, new BodyContentHandler(-1), metadata, signalContext);
         }
         return metadata;
@@ -262,7 +262,7 @@ public class SignalAttachmentTest extends AbstractPkgTest {
             Metadata metadata = new Metadata();
             metadata.set(StandardParser.INDEXER_CONTENT_TYPE,
                     SignalAttachmentCryptoParser.SIGNAL_ATTACHMENT_ENCRYPTED.toString());
-            try (InputStream is = file.getBufferedInputStream()) {
+            try (TikaInputStream is = TikaInputStream.get(file.getBufferedInputStream())) {
                 new SignalAttachmentCryptoParser().parse(is, new BodyContentHandler(-1), metadata, signalContext);
             } catch (EncryptedDocumentException e) {
                 // Left encrypted, flagged as such
@@ -371,7 +371,7 @@ public class SignalAttachmentTest extends AbstractPkgTest {
         PhoneParsingConfig.setUfdrReaderName("UfedXmlReader");
         if (externalOnly)
             PhoneParsingConfig.enableExternalPhoneParsersOnly();
-        try (InputStream is = new FileInputStream(db)) {
+        try (TikaInputStream is = TikaInputStream.get(new FileInputStream(db))) {
             new SignalCryptoParser().parse(is, new BodyContentHandler(-1), metadata, signalContext);
         } finally {
             System.clearProperty(PhoneParsingConfig.PHONE_PARSERS_KEY);
@@ -695,7 +695,7 @@ public class SignalAttachmentTest extends AbstractPkgTest {
         signalContext.set(IItemSearcher.class, searcher());
         Metadata metadata = new Metadata();
         metadata.set(StandardParser.INDEXER_CONTENT_TYPE, SignalParser.SIGNAL_DB.toString());
-        try (InputStream is = new FileInputStream(resource("test_signal.db"))) {
+        try (TikaInputStream is = TikaInputStream.get(new FileInputStream(resource("test_signal.db")))) {
             new SignalParser().parse(is, new BodyContentHandler(-1), metadata, signalContext);
         }
         assertTrue(signalTracker.decoded.isEmpty());
@@ -789,7 +789,7 @@ public class SignalAttachmentTest extends AbstractPkgTest {
 
     public void testPlainDatabaseIsDetectedByItsTables() throws Exception {
         try (TikaInputStream tis = TikaInputStream.get(resource("test_signal_attachments.db").toPath())) {
-            assertEquals(SignalParser.SIGNAL_DB, new SQLiteContainerDetector().detect(tis, new Metadata()));
+            assertEquals(SignalParser.SIGNAL_DB, new SQLiteContainerDetector().detect(tis, new Metadata(), new ParseContext()));
         }
     }
 
@@ -797,7 +797,7 @@ public class SignalAttachmentTest extends AbstractPkgTest {
 
     public void testKeysAreReadFromTheSignalEntry() throws Exception {
         SignalKeys keys;
-        try (InputStream is = new FileInputStream(resource("test_signal_secrets.json"))) {
+        try (TikaInputStream is = TikaInputStream.get(new FileInputStream(resource("test_signal_secrets.json")))) {
             keys = SignalKeys.read(is);
         }
         // Another app's entry, listed first, must not be taken

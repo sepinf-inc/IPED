@@ -30,6 +30,7 @@ import javax.swing.table.TableModel;
 
 import org.apache.lucene.document.Document;
 
+import iped.app.metadata.BooleanLocalization;
 import iped.app.ui.bookmarks.BookmarkCellRenderer;
 import iped.app.ui.bookmarks.BookmarkIcon;
 import iped.data.IItemId;
@@ -46,12 +47,29 @@ public class TableCellRenderer extends DefaultTableCellRenderer {
     @Override
     public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column) {
 
-        super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
+        setComponentOrientation(table.getComponentOrientation());
 
         int idx = table.convertRowIndexToModel(row);
         int col = table.convertColumnIndexToModel(column);
         TableModel model = table.getModel();
         String colName = model.getColumnName(col);
+
+        if (model instanceof ResultTableModel results && col >= ResultTableModel.fixedCols.length
+                && value instanceof String text && ("true".equalsIgnoreCase(text) || "false".equalsIgnoreCase(text) || text.contains(" | "))
+                && IndexItem.isBoolean(results.getColumnFieldName(col))) {
+            value = localizeBooleans(text);
+        } else if (!table.getComponentOrientation().isLeftToRight() && model instanceof ResultTableModel results
+                && value instanceof String path && col >= ResultTableModel.fixedCols.length
+                && IndexItem.PATH.equals(results.getColumnFieldName(col))) {
+            value = results.rtlPath(idx, path);
+        }
+
+        boolean nameColumn = colName.equalsIgnoreCase(IndexItem.NAME)
+                || colName.equalsIgnoreCase(LocalizedProperties.getLocalizedField(IndexItem.NAME));
+        if (model instanceof SearchResultTableModel && nameColumn && value instanceof String name) {
+            value = table.getComponentOrientation().isLeftToRight() ? FileNameRenderer.forLtr(name) : FileNameRenderer.forRtl(name);
+        }
+        super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
 
         Icon icon = null;
         String toopTip = null;
@@ -80,12 +98,12 @@ public class TableCellRenderer extends DefaultTableCellRenderer {
                     }
                 }
 
-            } else if (colName.equalsIgnoreCase(IndexItem.NAME) || colName.equalsIgnoreCase(LocalizedProperties.getLocalizedField(IndexItem.NAME))
+            } else if (nameColumn
                     || (model instanceof DuplicatesTableModel && (colName.equalsIgnoreCase(IndexItem.PATH) || colName.equalsIgnoreCase(LocalizedProperties.getLocalizedField(IndexItem.PATH))))) {
                 try {
                     IItemId item = ((SearchResultTableModel) model).getSearchResult().getItem(idx);
                     int docId = App.get().appCase.getLuceneId(item);
-                    Document doc = App.get().appCase.getSearcher().doc(docId);
+                    Document doc = App.get().appCase.storedFields().document(docId);
                     if (Boolean.valueOf(doc.get(IndexItem.ISDIR))) {
                         icon = IconManager.getFolderIcon();
                     } else {
@@ -104,6 +122,19 @@ public class TableCellRenderer extends DefaultTableCellRenderer {
         return this;
     }
 
+    private static String localizeBooleans(String text) {
+        if (!text.contains(" | ")) {
+            return BooleanLocalization.localize(text);
+        }
+        // ResultTableModel appends an ellipsis after the tenth value.
+        String suffix = text.endsWith(" ...") ? " ..." : "";
+        String[] values = text.substring(0, text.length() - suffix.length()).split(" \\| ", -1);
+        for (int i = 0; i < values.length; i++) {
+            values[i] = BooleanLocalization.localize(values[i]);
+        }
+        return String.join(" | ", values) + suffix;
+    }
+
     @Override
     protected void paintComponent(Graphics g) {
         if (customPaint) {
@@ -113,7 +144,7 @@ public class TableCellRenderer extends DefaultTableCellRenderer {
             g2.setBackground(getBackground());
             g2.clearRect(0, 0, w, h);
             g2.setFont(getFont());
-            bookmarkCellRenderer.paint(g2, w, h);
+            bookmarkCellRenderer.paint(g2, w, h, getComponentOrientation().isLeftToRight());
         } else {
             super.paintComponent(g);
         }

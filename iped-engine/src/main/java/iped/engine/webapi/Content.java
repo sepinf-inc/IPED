@@ -19,6 +19,8 @@ import org.sleuthkit.datamodel.TskCoreException;
 
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiOperation;
+import io.swagger.annotations.ApiResponse;
+import io.swagger.annotations.ApiResponses;
 import iped.data.IIPEDSource;
 import iped.data.IItem;
 
@@ -27,14 +29,18 @@ import iped.data.IItem;
 public class Content {
 
     @ApiOperation(value = "Get document's raw content")
+    @ApiResponses({ @ApiResponse(code = 404, message = "source or document not found") })
     @GET
     @Produces(MediaType.APPLICATION_OCTET_STREAM)
     public Response content(@PathParam("sourceID") String sourceID, @PathParam("id") int id)
             throws TskCoreException, IOException, URISyntaxException {
 
         IIPEDSource source = Sources.getSource(sourceID);
-        final IItem item = source.getItemByID(id);
-        return Response.status(200).header("Content-Length", String.valueOf(item.getLength()))
+        final IItem item = Sources.getItem(source, id);
+        org.apache.tika.mime.MediaType itemMediaType = item.getMediaType();
+        String contentType = (itemMediaType != null && !itemMediaType.toString().isEmpty()) ? itemMediaType.toString()
+                : MediaType.APPLICATION_OCTET_STREAM;
+        return Response.status(200).type(contentType).header("Content-Length", String.valueOf(item.getLength()))
                 .header("Content-Disposition", "attachment; filename=\"" + item.getName() + "\"")
                 .entity(new StreamingOutput() {
                     @Override

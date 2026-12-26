@@ -1,7 +1,6 @@
 package iped.parsers.signal;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -11,6 +10,7 @@ import java.util.Map;
 import java.util.Set;
 
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.mime.MediaType;
@@ -21,6 +21,7 @@ import org.apache.tika.parser.Parser;
 import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
 
+import iped.content.TikaManager;
 import iped.data.IItemReader;
 import iped.parsers.standard.StandardParser;
 import iped.parsers.util.ItemInfo;
@@ -36,6 +37,8 @@ public abstract class AbstractPkgTest extends TestCase {
     @Override
     protected void setUp() throws Exception {
         super.setUp();
+        // The detector and the registered types, used to check and name decrypted files
+        TikaManager.initializeTikaConfig(false, false);
         // The keys and attachment rows read are kept by item: tests reuse ids and paths
         SignalKeys.clearCache();
         SignalAttachmentCryptoParser.clearCache();
@@ -101,7 +104,7 @@ public abstract class AbstractPkgTest extends TestCase {
         }
 
         @Override
-        public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+        public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
                 throws IOException, SAXException, TikaException {
 
             String ct = metadata.get(StandardParser.INDEXER_CONTENT_TYPE);

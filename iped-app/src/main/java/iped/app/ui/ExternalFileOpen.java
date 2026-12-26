@@ -3,6 +3,11 @@ package iped.app.ui;
 import java.awt.Desktop;
 import java.io.File;
 import java.io.IOException;
+import java.util.concurrent.TimeUnit;
+
+import javax.swing.SwingUtilities;
+
+import org.apache.commons.lang3.SystemUtils;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -41,10 +46,41 @@ public class ExternalFileOpen {
                     e.printStackTrace();
 
                 } catch (IPEDException e) {
-                    CopyFiles.saveFile(luceneId);
+                    SwingUtilities.invokeLater(() -> CopyFiles.saveFile(luceneId));
                 }
             }
         }.start();
+    }
+
+    /**
+     * Opens the folder of a file with the file manager of the operating system,
+     * with the file selected if that is possible.
+     */
+    public static void showInFolder(File file) {
+        try {
+            if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE_FILE_DIR)) {
+                Desktop.getDesktop().browseFileDirectory(file);
+                return;
+            }
+            if (SystemUtils.IS_OS_WINDOWS) {
+                // quoted here, or a path with a comma and without spaces would be split
+                new ProcessBuilder("explorer.exe", "/select,", "\"" + file.getCanonicalPath() + "\"").start();
+                return;
+            }
+            if (SystemUtils.IS_OS_LINUX) {
+                // interface of the file managers of the Linux desktops
+                Process process = new ProcessBuilder("gdbus", "call", "--session", "--dest", "org.freedesktop.FileManager1", "--object-path",
+                        "/org/freedesktop/FileManager1", "--method", "org.freedesktop.FileManager1.ShowItems",
+                        "[\"" + file.getCanonicalFile().toPath().toUri() + "\"]", "").redirectErrorStream(true)
+                                .redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+                if (process.waitFor(10, TimeUnit.SECONDS) && process.exitValue() == 0) {
+                    return;
+                }
+            }
+        } catch (Exception e) {
+            LOGGER.warn("Could not select {} in its folder: {}", file, e.toString());
+        }
+        open(file.getAbsoluteFile().getParentFile());
     }
 
     public static void open(File file) {

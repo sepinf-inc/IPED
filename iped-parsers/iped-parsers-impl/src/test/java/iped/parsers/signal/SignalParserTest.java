@@ -1,9 +1,9 @@
 package iped.parsers.signal;
 
-import java.io.InputStream;
 import java.util.Arrays;
 import java.util.List;
 
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.sax.BodyContentHandler;
 import org.xml.sax.ContentHandler;
@@ -104,7 +104,7 @@ public class SignalParserTest extends AbstractPkgTest {
         Metadata metadata = new Metadata();
         metadata.set(StandardParser.INDEXER_CONTENT_TYPE, SignalParser.SIGNAL_DB.toString());
 
-        try (InputStream is = getClass().getClassLoader().getResourceAsStream(FIXTURE)) {
+        try (TikaInputStream is = TikaInputStream.get(getClass().getClassLoader().getResourceAsStream(FIXTURE))) {
             assertNotNull("Fixture not found: " + FIXTURE, is);
             parser.parse(is, handler, metadata, signalContext);
         }
@@ -772,7 +772,7 @@ public class SignalParserTest extends AbstractPkgTest {
                 "/data/data/org.thoughtcrime.securesms/databases/signal.db", false));
 
         try {
-            parser.parse(new java.io.ByteArrayInputStream(encrypted), handler, metadata, signalContext);
+            parser.parse(TikaInputStream.get(encrypted), handler, metadata, signalContext);
             fail("An unreadable database must be reported as encrypted");
         } catch (org.apache.tika.exception.EncryptedDocumentException e) {
             // expected
@@ -785,7 +785,7 @@ public class SignalParserTest extends AbstractPkgTest {
         // A deleted signal.db overwritten with zeros carries nothing, encrypted or not
         Metadata metadata = new Metadata();
         metadata.set(StandardParser.INDEXER_CONTENT_TYPE, SignalCryptoParser.SIGNAL_DB_ENCRYPTED.toString());
-        new SignalCryptoParser().parse(new java.io.ByteArrayInputStream(new byte[8192]), new BodyContentHandler(-1),
+        new SignalCryptoParser().parse(TikaInputStream.get(new byte[8192]), new BodyContentHandler(-1),
                 metadata, signalContext);
         assertTrue(signalTracker.contentTypes.isEmpty());
     }
@@ -807,7 +807,7 @@ public class SignalParserTest extends AbstractPkgTest {
         Metadata metadata = new Metadata();
         metadata.set(StandardParser.INDEXER_CONTENT_TYPE, SignalParser.SIGNAL_DB.toString());
 
-        try (InputStream is = new java.io.FileInputStream(db)) {
+        try (TikaInputStream is = TikaInputStream.get(new java.io.FileInputStream(db))) {
             parser.parse(is, handler, metadata, signalContext);
         }
 

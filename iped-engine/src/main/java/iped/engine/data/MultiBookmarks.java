@@ -16,7 +16,7 @@ import java.util.TreeSet;
 
 import javax.swing.KeyStroke;
 
-import org.apache.commons.lang.ArrayUtils;
+import org.apache.commons.lang3.ArrayUtils;
 
 import iped.data.IBookmarks;
 import iped.data.IIPEDSource;

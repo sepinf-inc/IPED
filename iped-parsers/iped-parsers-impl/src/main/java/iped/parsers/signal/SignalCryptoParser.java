@@ -2,7 +2,6 @@ package iped.parsers.signal;
 
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
@@ -11,10 +10,9 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.EncryptedDocumentException;
 import org.apache.tika.exception.TikaException;
-import org.apache.tika.extractor.EmbeddedDocumentExtractor;
-import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
 import org.apache.tika.io.TemporaryResources;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
@@ -47,6 +45,7 @@ import iped.search.IItemSearcher;
  * log), and here every page is authenticated. {@link SignalParser} then skips the copy; with
  * no key that opens the original, the copy is what is read.
  */
+@TikaComponent(name = "iped-signal-crypto-parser", spi = false)
 public class SignalCryptoParser extends AbstractParser {
 
     private static final long serialVersionUID = 1L;
@@ -66,7 +65,7 @@ public class SignalCryptoParser extends AbstractParser {
     }
 
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
 
         if (metadata.get(SignalFiles.METADATA_DECRYPTION_STATUS) != null) {
@@ -82,14 +81,12 @@ public class SignalCryptoParser extends AbstractParser {
         if (PhoneParsingConfig.isExternalPhoneParsersOnly() && PhoneParsingConfig.isFromUfdrDatasourceReader(item))
             return;
 
-        EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class,
-                new ParsingEmbeddedDocumentExtractor(context));
         IItemSearcher searcher = context.get(IItemSearcher.class);
         ItemInfo itemInfo = context.get(ItemInfo.class);
         String itemPath = itemInfo != null ? itemInfo.getPath() : item != null ? item.getPath() : "";
 
         try (TemporaryResources tmp = new TemporaryResources()) {
-            TikaInputStream tis = TikaInputStream.get(stream, tmp);
+            TikaInputStream tis = stream;
             byte[] prefix = new byte[16];
             int read = tis.peek(prefix);
             // A deleted database overwritten with zeros, or a truncated one, is not an
@@ -169,7 +166,7 @@ public class SignalCryptoParser extends AbstractParser {
                     : metadata.get(org.apache.tika.metadata.TikaCoreProperties.RESOURCE_NAME_KEY);
             Metadata decrypted = SignalFiles.decryptedMetadata(name != null ? name : "signal.db", item,
                     keys.getSource());
-            SignalFiles.extract(plain, decrypted, handler, extractor);
+            SignalFiles.extract(plain, decrypted, handler, context);
         }
     }
 

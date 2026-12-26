@@ -81,7 +81,14 @@ public class HashTask extends AbstractTask {
     private static final int ED2K_CHUNK_SIZE = 9500 * 1024;
     private int ed2kChunk = 0, ed2kTotal = 0;
     private final ByteArrayOutputStream ed2kOut = new ByteArrayOutputStream();
-    
+
+    // digest updates of the last chunk, may still be running after a read error
+    private CountDownLatch lastUpdates;
+
+    // whole content read so far, and if it was all 0x00 or all 0xFF
+    private long bytesRead;
+    private final FilledByteTask.FillChecker fillChecker = new FilledByteTask.FillChecker();
+
     @Override
     public boolean isEnabled() {
         return hashConfig.isEnabled();
@@ -136,12 +143,22 @@ public class HashTask extends AbstractTask {
             return;
         }
 
+        bytesRead = 0;
+        fillChecker.reset();
+
         try (InputStream in = evidence.getBufferedInputStream()) {
+
+            resetDigests();
 
             if (evidence.getLength() <= HASH_BUFFER_LEN) {
                 hashSequential(in);
             } else {
                 hashPipelined(in);
+            }
+
+            if (!Thread.currentThread().isInterrupted()) {
+                evidence.setTempAttribute(FilledByteTask.FILL_SCAN_RESULT,
+                        bytesRead == evidence.getLength() ? fillChecker.getFill() : FilledByteTask.NOT_FILLED);
             }
 
             boolean defaultHash = true;
@@ -166,10 +183,31 @@ public class HashTask extends AbstractTask {
             if (e instanceof IOException) {
                 evidence.setExtraAttribute("ioError", "true");
                 stats.incIoErrors();
+            } else if (e instanceof InterruptedException) {
+                // keep it, so the worker stops
+                Thread.currentThread().interrupt();
             }
             LOGGER.warn("{} Error computing hash {}\t{}", Thread.currentThread().getName(), evidence.getPath(), //$NON-NLS-1$
                     e.toString());
         }
+    }
+
+    /**
+     * If reading the previous item failed halfway, the digests still have the
+     * bytes read before the error, and the last updates may still be running.
+     * Without this, both would get into the hash of the current item.
+     */
+    private void resetDigests() throws InterruptedException {
+        if (lastUpdates != null) {
+            lastUpdates.await();
+            lastUpdates = null;
+        }
+        for (MessageDigest digest : digestMap.values()) {
+            digest.reset();
+        }
+        ed2kChunk = 0;
+        ed2kTotal = 0;
+        ed2kOut.reset();
     }
 
     /**
@@ -183,6 +221,7 @@ public class HashTask extends AbstractTask {
         }
         int len;
         while ((len = in.read(seqBuf)) >= 0 && !Thread.currentThread().isInterrupted()) {
+            checkFill(seqBuf, len);
             for (String algo : digestMap.keySet()) {
                 if (!algo.equals(HASH.EDONKEY.toString())) {
                     digestMap.get(algo).update(seqBuf, 0, len);
@@ -208,6 +247,8 @@ public class HashTask extends AbstractTask {
         AtomicReference<Exception> ex = new AtomicReference<Exception>(null);
 
         while ((len = in.read(readBuf)) >= 0 && !Thread.currentThread().isInterrupted()) {
+
+            checkFill(readBuf, len);
 
             if (countDown.get() != null) {
                 countDown.get().await();
@@ -237,6 +278,9 @@ public class HashTask extends AbstractTask {
                     }
                 });
             }
+            // after the loop: if the pool refused an update, the latch would never get to
+            // zero, and the next item would wait for it forever
+            lastUpdates = countDown.get();
 
             if (ex.get() != null) {
                 throw ex.get();
@@ -246,6 +290,19 @@ public class HashTask extends AbstractTask {
         if (countDown.get() != null) {
             countDown.get().await();
         }
+
+        // error in the updates of the last chunk
+        if (ex.get() != null) {
+            throw ex.get();
+        }
+    }
+
+    /**
+     * Cheap: once a different byte is found, the next buffers are not checked.
+     */
+    private void checkFill(byte[] buffer, int len) {
+        bytesRead += len;
+        fillChecker.update(buffer, 0, len);
     }
 
     private void updateEd2k(byte[] buffer, int len) throws IOException {

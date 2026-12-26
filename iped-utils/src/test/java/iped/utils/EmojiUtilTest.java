@@ -26,7 +26,7 @@ public class EmojiUtilTest {
     private static final Set<String> skippedSubgroups = Set.of("country-flag", "subdivision-flag", "keycap");
 
     private static final Pattern linePattern = Pattern.compile("^([0-9A-F ]+?)\\s*;\\s*fully-qualified\\s*#.*");
-    private static final Pattern imgPattern = Pattern.compile("<img class=\"e([0-9a-f_]+)\">");
+    private static final Pattern emojiPattern = Pattern.compile("<i class=\"mj e([0-9a-f_]+)\"></i>");
 
     private static final class Emoji {
         final String text;
@@ -87,12 +87,12 @@ public class EmojiUtilTest {
             String out = EmojiUtil.replaceByImages(html);
             String body = out.substring(out.indexOf("<body>"));
             List<String> keys = new ArrayList<>();
-            Matcher m = imgPattern.matcher(body);
+            Matcher m = emojiPattern.matcher(body);
             while (m.find()) {
                 keys.add(m.group(1));
             }
-            if (!body.contains("A<img class=\"e" + emoji.key + "\">B") || keys.size() != 1
-                    || !out.contains("img.e" + emoji.key + "{")) {
+            if (!body.contains("A<i class=\"mj e" + emoji.key + "\"></i>B") || keys.size() != 1
+                    || !out.contains("i.e" + emoji.key + "{")) {
                 failures.add(emoji.line + " -> " + keys);
             }
         }

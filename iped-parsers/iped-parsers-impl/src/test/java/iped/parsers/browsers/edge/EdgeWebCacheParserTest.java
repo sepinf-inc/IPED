@@ -4,13 +4,14 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assume.assumeFalse;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Set;
 
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
+import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.mime.MediaType;
@@ -28,8 +29,8 @@ import iped.properties.ExtraProperties;
 
 public class EdgeWebCacheParserTest {
 
-    private static InputStream getStream(String name) {
-        return Thread.currentThread().getContextClassLoader().getResourceAsStream(name);
+    private static TikaInputStream getStream(String name) {
+        return TikaInputStream.get(Thread.currentThread().getContextClassLoader().getResourceAsStream(name));
     }
 
     @Test
@@ -43,14 +44,14 @@ public class EdgeWebCacheParserTest {
         assumeFalse(parser.getSupportedTypes(edgeContext).isEmpty());
 
         Metadata metadata = new Metadata();
-        metadata.add(Metadata.CONTENT_TYPE, EdgeWebCacheParser.EDGE_WEB_CACHE.toString());
+        metadata.add(HttpHeaders.CONTENT_TYPE, EdgeWebCacheParser.EDGE_WEB_CACHE.toString());
         ContentHandler handler = new BodyContentHandler(1 << 25);
         String fileName = "test_WebCacheV01.dat";
         ItemInfo itemInfo = new ItemInfo(0, "", null, null, fileName, false);
         edgeContext.set(ItemInfo.class, itemInfo);
         parser.setExtractEntries(true);
 
-        try (InputStream stream = getStream("test-files/" + fileName)) {
+        try (TikaInputStream stream = getStream("test-files/" + fileName)) {
 
             parser.parse(stream, handler, metadata, edgeContext);
 
@@ -99,7 +100,7 @@ public class EdgeWebCacheParserTest {
             return (new AutoDetectParser()).getSupportedTypes(context);
         }
 
-        public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+        public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
                 throws IOException, SAXException, TikaException {
 
             if (metadata.get(TikaCoreProperties.TITLE) != null)
