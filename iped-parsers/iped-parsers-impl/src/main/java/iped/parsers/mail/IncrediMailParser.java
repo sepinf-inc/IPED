@@ -84,7 +84,8 @@ public class IncrediMailParser extends AbstractParser {
 
         String name = metadata.get(TikaCoreProperties.RESOURCE_NAME_KEY);
 
-        String charsetName = "windows-1252"; //$NON-NLS-1$
+        // unlike windows-1252, it keeps all the byte values when decoding and encoding back
+        String charsetName = "ISO-8859-1";
         InputStreamReader isr = new InputStreamReader(stream, charsetName);
         BufferedReader reader = new BufferedReader(isr, 100000);
 
@@ -137,7 +138,7 @@ public class IncrediMailParser extends AbstractParser {
                                 if (line2 != null) {
                                     String tmpStr = line2.toLowerCase();
                                     if (tmpStr.startsWith("return-path:") || tmpStr.startsWith("mime-version:") //$NON-NLS-1$ //$NON-NLS-2$
-                                            || tmpStr.startsWith("delivered-to:") || tmpStr.startsWith("message-Id") //$NON-NLS-1$ //$NON-NLS-2$
+                                            || tmpStr.startsWith("delivered-to:") || tmpStr.startsWith("message-id:")
                                             || tmpStr.startsWith("subject:") || tmpStr.startsWith("from:") //$NON-NLS-1$ //$NON-NLS-2$
                                             || tmpStr.startsWith("x-store-info:")) { //$NON-NLS-1$
 
@@ -181,11 +182,8 @@ public class IncrediMailParser extends AbstractParser {
                             if (line != null) {
                                 message.write(line.getBytes(charsetName));
                                 message.write(0x0A);
-                                if (line2 != null) {
-                                    message.write(line2.getBytes(charsetName));
-                                    message.write(0x0A);
-                                }
-                                line = reader.readLine();
+                                // line2 must also be checked, it may be the end of this message
+                                line = line2 != null ? line2 : reader.readLine();
                             }
 
                         } while (line != null && message.size() < MAIL_MAX_SIZE
