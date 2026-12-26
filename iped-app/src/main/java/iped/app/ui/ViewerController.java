@@ -273,6 +273,11 @@ public class ViewerController {
             shown = shownDoc == docId ? shownFile : null;
             playWhenShown = shown == null ? docId : -1;
         }
+        if (shown == null && App.get().getLastSelectedDoc() != docId) {
+            // It was already selected in one of the tables of related items, and one of
+            // another table was shown after it: nothing else is going to show it
+            new FileProcessor(docId, false).execute();
+        }
         if (!viewersRepository.getPanel().isShowing()) {
             // Another tab is in front: the item was already selected, or the viewers
             // are fixed
