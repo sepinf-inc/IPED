@@ -824,6 +824,30 @@ public class PlayerEngineTest {
     }
 
     /**
+     * As {@link #testVideoEndsFirst}, too fast for the sound to be heard: the time
+     * goes on to its end, and the duration does not change.
+     */
+    @Test
+    public void testVideoEndsFirstWhenFast() throws Exception {
+        open("short_video_long_audio.mp4", 0, false);
+        player.awaitFrame(1);
+        double duration = player.engine.getStatus().info().duration();
+        assertTrue("duration " + duration, duration > 4);
+        player.engine.setSpeed(8);
+        player.engine.play();
+        player.await("the end", () -> player.engine.getStatus().state() == State.ENDED);
+        assertEquals(duration, player.engine.getStatus().info().duration(), 0);
+        assertEquals(duration, player.engine.getStatus().time(), 0.3);
+        // What comes after the video can still be heard
+        player.engine.setSpeed(1);
+        player.engine.seek(1, duration - 0.5, true);
+        player.takeRecorded();
+        player.engine.play();
+        player.await("the end again", () -> player.engine.getStatus().state() == State.ENDED);
+        assertTrue(player.takeRecorded().length > PlayerAudioDevice.RATE * PlayerAudioDevice.FRAME_SIZE / 4);
+    }
+
+    /**
      * The audio goes on being played without breaks after the video ends, which is
      * not waited for. A file with 3 s of video and 30 s of audio.
      */

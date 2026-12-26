@@ -637,7 +637,8 @@ final class PlayerEngine implements Closeable {
             } else if ((video == null || video.isEmpty()) && (audio == null || audio.isEmpty())
                     && !isAudioFromEnd()) {
                 fail(audio == null || audio.getFailure() == null ? "Nothing could be decoded" : audio.getFailure());
-            } else if (!ended && (video == null || video.isFinished()) && (audio == null || audio.isFinished())) {
+            } else if (!ended && (video == null || video.isFinished()) && (audio == null || audio.isFinished())
+                    && !isUnheardLeft()) {
                 if (loop && playing) {
                     Seek again = new Seek(seek.id, seek.serial + 1, 0, true);
                     long now = System.nanoTime();
@@ -670,6 +671,24 @@ final class PlayerEngine implements Closeable {
         updateRunning();
         output.changed();
         lock.notifyAll();
+    }
+
+    /**
+     * @return if there is still audio, which is not heard because it would be too
+     *         fast: its time goes on, as when it is heard after the video ended.
+     */
+    private boolean isUnheardLeft() {
+        return audio != null && !audio.isBroken() && !audio.isActive() && video != null && !video.isFailed()
+                && clock.get() < Math.min(duration, readTime);
+    }
+
+    /**
+     * Called with the lock held, while there is nothing else of the video to show.
+     */
+    void checkEnd() {
+        if (!ended && !isUnheardLeft()) {
+            update();
+        }
     }
 
     /**

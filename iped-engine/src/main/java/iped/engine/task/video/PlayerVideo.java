@@ -888,7 +888,9 @@ final class PlayerVideo {
     private long getWait(Frame frame, double cost, long lastNanos) {
         boolean running = engine.isRunning();
         if (frame == null) {
-            if (running && isStarving()) {
+            if (running && finished && !engine.isHeard()) {
+                engine.checkEnd();
+            } else if (running && isStarving()) {
                 engine.startBuffering();
             }
             return running ? 20 : -1;
