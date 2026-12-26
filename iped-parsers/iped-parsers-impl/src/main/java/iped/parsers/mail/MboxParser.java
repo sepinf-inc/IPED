@@ -84,7 +84,8 @@ public class MboxParser extends AbstractParser {
         XHTMLContentHandler xhtml = new XHTMLContentHandler(handler, metadata);
         xhtml.startDocument();
 
-        String charsetName = "windows-1252"; //$NON-NLS-1$
+        // unlike windows-1252, it keeps all the byte values when decoding and encoding back
+        String charsetName = "ISO-8859-1";
         InputStreamReader isr = new InputStreamReader(stream, charsetName);
         BufferedReader reader = new BufferedReader(isr, 100000);
         String name = metadata.get(TikaCoreProperties.RESOURCE_NAME_KEY);
@@ -95,7 +96,7 @@ public class MboxParser extends AbstractParser {
             do {
                 line = reader.readLine();
 
-                if (!line.startsWith(MBOX_RECORD_DIVIDER)) {
+                if (line != null && !line.startsWith(MBOX_RECORD_DIVIDER)) {
                     try {
                         count++;
                         ByteArrayOutputStream message = new ByteArrayOutputStream(100000);
@@ -156,7 +157,6 @@ public class MboxParser extends AbstractParser {
         finalMetadata.set(HttpHeaders.CONTENT_TYPE, "message/rfc822");
         finalMetadata.set(StandardParser.INDEXER_CONTENT_TYPE, "message/rfc822"); //$NON-NLS-1$
         finalMetadata.set(ExtraProperties.MESSAGE_SUBJECT, subject);
-        finalMetadata.set(TikaCoreProperties.CREATED, mailMetadata.getDate(TikaCoreProperties.CREATED));
 
         return finalMetadata;
     }
