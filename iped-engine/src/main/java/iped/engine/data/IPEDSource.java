@@ -154,6 +154,20 @@ public class IPEDSource implements IIPEDSource {
 
     boolean askImagePathIfNotFound = true;
 
+    private volatile boolean askDataSourcePathIfNotFound = true;
+
+    /**
+     * @return if the user must be asked, in a dialog, for the new path of the data
+     *         source of an item, if it is not found when the item is loaded
+     */
+    public boolean isAskDataSourcePathIfNotFound() {
+        return askDataSourcePathIfNotFound;
+    }
+
+    public void setAskDataSourcePathIfNotFound(boolean askDataSourcePathIfNotFound) {
+        this.askDataSourcePathIfNotFound = askDataSourcePathIfNotFound;
+    }
+
     public static boolean checkIfIsCaseFolder(File dir) {
         File module = new File(dir, MODULE_DIR);
         if (new File(module, INDEX_DIR).exists() && new File(module, LIB_DIR).exists() && new File(module, DATA_DIR).exists()) {

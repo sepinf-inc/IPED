@@ -13,6 +13,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import javax.ws.rs.GET;
 import javax.ws.rs.POST;
@@ -46,6 +48,8 @@ import iped.engine.webapi.json.SourceJSON;
 @Api(value = "Sources")
 @Path("sources")
 public class Sources {
+    private static final Logger LOGGER = Logger.getLogger(Sources.class.getName());
+
     public static IPEDMultiSource multiSource = null;
     public static Map<Integer, String> sourceIntToString;
     public static Map<String, Integer> sourceStringToInt;
@@ -71,8 +75,7 @@ public class Sources {
                 confInited = true;
             }
 
-            IIPEDSource source = new IPEDSource(file);
-            sources.add(source);
+            sources.add(openSource(file));
         }
 
         multiSource = new IPEDMultiSource(sources);
@@ -139,6 +142,38 @@ public class Sources {
         return source.getItemByID(id);
     }
 
+    private static IPEDSource openSource(File file) {
+        IPEDSource source = new IPEDSource(file);
+        // a dialog would block the requests until someone answers it in the server
+        source.setAskDataSourcePathIfNotFound(false);
+        return source;
+    }
+
+    /**
+     * Checks if the content of an item can be read. It must be called before the
+     * response starts: after that, the error could not be reported, and the client
+     * would wait for the bytes of the Content-Length.
+     *
+     * @throws WebApplicationException
+     *             404 if the content can not be read, e.g. if the evidence was moved
+     */
+    static void checkContent(IItem item) {
+        Long length = item.getLength();
+        if (length == null || length == 0) {
+            return;
+        }
+        try (InputStream is = item.getBufferedInputStream()) {
+            // the content of a missing file is empty
+            if (is.read() != -1) {
+                return;
+            }
+        } catch (IOException e) {
+            LOGGER.log(Level.WARNING, "Error reading the content of document " + item.getId(), e);
+        }
+        throw new WebApplicationException(Response.status(Response.Status.NOT_FOUND).type(MediaType.TEXT_PLAIN)
+                .entity("content not found: " + item.getId() + ", check if the evidence is accessible").build());
+    }
+
     @ApiOperation(value = "List sources")
     @GET
     @Produces(MediaType.APPLICATION_JSON)
@@ -165,7 +200,7 @@ public class Sources {
 
         List<IPEDSource> sources = multiSource.getAtomicSources();
         int last = sources.size();
-        sources.add(new IPEDSource(new File(path)));
+        sources.add(openSource(new File(path)));
         if (last + 1 != sources.size()) {
             throw new RuntimeException("concurrency error adding source");
         }

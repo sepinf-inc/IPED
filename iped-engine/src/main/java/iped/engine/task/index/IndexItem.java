@@ -73,6 +73,8 @@ import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.mime.MediaType;
 import org.apache.tika.utils.DateUtils;
 import org.sleuthkit.datamodel.SleuthkitCase;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import iped.data.IItem;
 import iped.datasource.IDataSource;
@@ -131,6 +133,8 @@ public class IndexItem extends BasicProps {
     static HashSet<String> ignoredMetadata = new HashSet<String>();
 
     static HashSet<String> countMetadata = new HashSet<>();
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(IndexItem.class);
 
     private static Map<String, SeekableInputStreamFactory> inputStreamFactories = new HashMap<>();
 
@@ -908,7 +912,7 @@ public class IndexItem extends BasicProps {
                             sisf = c.newInstance(URI.create(sourcePath));
                         }
                         if (!iCase.isReport() && sisf.checkIfDataSourceExists()) {
-                            checkIfExistsAndAsk(sisf, iCase.getModuleDir());
+                            checkIfExists(sisf, iCase.getModuleDir(), iCase.isAskDataSourcePathIfNotFound());
                         }
                         inputStreamFactories.put(sourcePath, sisf);
                     }
@@ -1064,13 +1068,29 @@ public class IndexItem extends BasicProps {
 
     }
 
-    public static synchronized void checkIfExistsAndAsk(SeekableInputStreamFactory sisf, File caseModuleDir)
+    public static void checkIfExistsAndAsk(SeekableInputStreamFactory sisf, File caseModuleDir) throws IOException {
+        checkIfExists(sisf, caseModuleDir, true);
+    }
+
+    /**
+     * Uses the new path of the data source, if it was moved and the new path was
+     * already chosen.
+     *
+     * @param ask
+     *            if the user must be asked for the new path if it is not known, in a
+     *            dialog that blocks until it is answered
+     */
+    static synchronized void checkIfExists(SeekableInputStreamFactory sisf, File caseModuleDir, boolean ask)
             throws IOException {
         Path path = Paths.get(sisf.getDataSourceURI());
         if (path != null && !Files.exists(path)) {
             Path newPath = loadDataSourcePath(caseModuleDir, path);
             if (newPath != null && Files.exists(newPath)) {
                 sisf.setDataSourceURI(newPath.toUri());
+                return;
+            }
+            if (!ask) {
+                LOGGER.warn("Data source not found: {}. Open the case in the analysis interface to select its new path.", path);
                 return;
             }
             SelectImagePathWithDialog siwd = new SelectImagePathWithDialog(path.toFile(), true);
