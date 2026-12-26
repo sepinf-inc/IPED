@@ -6,6 +6,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -18,6 +19,7 @@ import java.io.EOFException;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.lang.foreign.ValueLayout;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
@@ -36,6 +38,7 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
 import iped.engine.config.VideoThumbsConfig;
+import iped.engine.task.video.FFmpegApi.AVFrame;
 import iped.utils.ChildProcessArgs;
 import iped.utils.ImageUtil;
 import iped.utils.SeekableFileInputStream;
@@ -723,5 +726,22 @@ public class FFmpegVideoTest {
             read[i] = FFmpegServer.readString(in);
         }
         assertArrayEquals(values, read);
+    }
+
+    /**
+     * As those that the decoder gives for some damaged AV1 videos: without the data of
+     * their colors, which the filters would read.
+     */
+    @Test
+    public void testFrameWithoutData() {
+        AVFrame frame = FFmpegApi.av_frame_alloc();
+        try {
+            // YUV 4:2:0
+            frame.segment().set(ValueLayout.JAVA_INT, FFmpegHeaders.AVFrame_format, 0);
+            assertFalse(FFmpegVideo.isWhole(frame));
+            assertThrows(IOException.class, () -> FFmpegVideo.prepareFrame(frame));
+        } finally {
+            FFmpegApi.av_frame_free(frame);
+        }
     }
 }

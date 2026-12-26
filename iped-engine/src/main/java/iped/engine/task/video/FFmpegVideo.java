@@ -28,6 +28,7 @@ import static iped.engine.task.video.FFmpegApi.av_packet_get_side_data;
 import static iped.engine.task.video.FFmpegApi.av_packet_new_side_data;
 import static iped.engine.task.video.FFmpegApi.av_packet_side_data_get;
 import static iped.engine.task.video.FFmpegApi.av_packet_unref;
+import static iped.engine.task.video.FFmpegApi.av_pix_fmt_count_planes;
 import static iped.engine.task.video.FFmpegApi.av_read_frame;
 import static iped.engine.task.video.FFmpegApi.av_rescale;
 import static iped.engine.task.video.FFmpegApi.avcodec_alloc_context3;
@@ -2998,6 +2999,21 @@ final class FFmpegVideo implements Closeable {
     }
 
     /**
+     * @return if a decoded frame has the data of all the planes of its format. Those
+     *         of damaged AV1 videos may have no colors: the filters would end the
+     *         process trying to read them.
+     */
+    static boolean isWhole(AVFrame frame) {
+        int planes = av_pix_fmt_count_planes(frame.format());
+        for (int i = 0; i < planes; i++) {
+            if (frame.data(i) == null) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
      * Prepares a decoded frame to be given to the filters: removes values that they
      * refuse, and crops it as its codec tells.
      *
@@ -3005,6 +3021,9 @@ final class FFmpegVideo implements Closeable {
      *         the filters have to rotate and flip it as the matrix tells.
      */
     static int[] prepareFrame(AVFrame frame) throws IOException {
+        if (!isWhole(frame)) {
+            throw new IOException("Frame without all its data");
+        }
         // Reserved or invalid values
         if (frame.colorspace() == AVCOL_SPC_RESERVED || av_color_space_name(frame.colorspace()) == null) {
             frame.colorspace(AVCOL_SPC_UNSPECIFIED);

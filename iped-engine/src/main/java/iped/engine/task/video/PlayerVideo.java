@@ -510,6 +510,10 @@ final class PlayerVideo {
      * @return false if it is not wanted anymore, after a seek.
      */
     private boolean decoded(AVFrame frame) throws IOException, InterruptedException {
+        if (!FFmpegVideo.isWhole(frame)) {
+            // As if it was not decoded
+            return true;
+        }
         // Decodable
         withoutFrames = -1;
         long pts = frame.best_effort_timestamp();

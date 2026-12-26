@@ -167,6 +167,8 @@ final class FFmpegApi {
                 FunctionDescriptor.of(ADDRESS, JAVA_INT));
         static final MethodHandle av_channel_layout_describe = handle("av_channel_layout_describe",
                 FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, JAVA_LONG));
+        static final MethodHandle av_pix_fmt_count_planes = handle("av_pix_fmt_count_planes",
+                FunctionDescriptor.of(JAVA_INT, JAVA_INT));
         static final MethodHandle av_color_space_name = handle("av_color_space_name",
                 FunctionDescriptor.of(ADDRESS, JAVA_INT));
         static final MethodHandle av_color_primaries_name = handle("av_color_primaries_name",
@@ -561,6 +563,14 @@ final class FFmpegApi {
             MemorySegment text = arena.allocate(MAX_LAYOUT_NAME);
             int ret = (int) H.av_channel_layout_describe.invokeExact(layout.segment(), text, text.byteSize());
             return ret < 0 || ret > text.byteSize() ? null : text.getString(0, StandardCharsets.UTF_8);
+        } catch (Throwable e) {
+            throw rethrow(e);
+        }
+    }
+
+    static int av_pix_fmt_count_planes(int format) {
+        try {
+            return (int) H.av_pix_fmt_count_planes.invokeExact(format);
         } catch (Throwable e) {
             throw rethrow(e);
         }
