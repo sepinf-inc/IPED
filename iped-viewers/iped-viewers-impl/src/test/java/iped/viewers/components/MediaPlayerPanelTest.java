@@ -8,6 +8,8 @@ import static org.junit.Assert.assertTrue;
 
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.event.ActionEvent;
+import java.awt.event.KeyEvent;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.lang.reflect.Proxy;
@@ -15,8 +17,12 @@ import java.nio.channels.SeekableByteChannel;
 import java.util.ArrayList;
 import java.util.List;
 
+import javax.swing.Action;
+import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 
 import org.junit.After;
@@ -195,12 +201,8 @@ public class MediaPlayerPanelTest {
     private final List<MediaPlayerPanel> panels = new ArrayList<>();
     private final List<FakePlayer> players = new ArrayList<>();
 
-    private interface Action {
-        void run();
-    }
-
-    private static void edt(Action action) throws Exception {
-        SwingUtilities.invokeAndWait(action::run);
+    private static void edt(Runnable action) throws Exception {
+        SwingUtilities.invokeAndWait(action);
     }
 
     private MediaPlayerPanel createPanel() throws Exception {
@@ -438,6 +440,73 @@ public class MediaPlayerPanelTest {
         assertTrue(otherPlayer.loop);
         assertEquals(0, otherPlayer.volume, 0);
         assertEquals("open c.mp4 0.0 true gray", otherPlayer.takeCalls());
+    }
+
+    /**
+     * Presses a key in the controls of a panel.
+     */
+    private static void press(Container container, KeyStroke key) {
+        for (Component component : container.getComponents()) {
+            if (component instanceof JComponent) {
+                JComponent c = (JComponent) component;
+                Object name = c.getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).get(key);
+                Action action = name == null ? null : c.getActionMap().get(name);
+                if (action != null) {
+                    action.actionPerformed(new ActionEvent(c, ActionEvent.ACTION_PERFORMED, null));
+                    return;
+                }
+            }
+        }
+        throw new AssertionError("No action for " + key);
+    }
+
+    /**
+     * The speed is changed with the keyboard from the one told, although that of the
+     * other players is one that audio can't have.
+     */
+    @Test
+    public void testSpeedKeys() throws Exception {
+        KeyStroke minus = KeyStroke.getKeyStroke(KeyEvent.VK_MINUS, 0);
+        KeyStroke plus = KeyStroke.getKeyStroke(KeyEvent.VK_ADD, 0);
+        // The "+" of many keyboards
+        KeyStroke shiftEquals = KeyStroke.getKeyStroke(KeyEvent.VK_EQUALS, KeyEvent.SHIFT_DOWN_MASK);
+        MediaPlayerPanel audio = createPanel(false);
+        MediaPlayerPanel window = createPanel();
+        edt(() -> {
+            for (MediaPlayerPanel panel : panels) {
+                panel.setSource(SOURCE, "b.mp3", 0, null);
+                panel.play(0);
+            }
+        });
+        Info info = new Info(100, 0, 0, 0, "mp3", null, VIDEO.audioTracks(), 0);
+        players.forEach(player -> player.listener.opened(info));
+        for (MediaPlayerPanel panel : List.of(audio, window)) {
+            edt(() -> {
+                // By a video
+                MediaPlayerPanel.setSpeed(16);
+                // Not faster than audio can be heard
+                press(panel, plus);
+                assertTrue(isShownInButton(panel, "4x"));
+                press(panel, minus);
+            });
+            assertEquals(3, players.get(0).speed, 0);
+            edt(() -> press(panel, shiftEquals));
+            assertEquals(4, players.get(0).speed, 0);
+        }
+        // With video
+        players.get(1).listener.opened(VIDEO);
+        edt(() -> press(window, plus));
+        assertEquals(8, players.get(1).speed, 0);
+    }
+
+    private static boolean isShownInButton(Container container, String text) {
+        for (Component component : container.getComponents()) {
+            if (component instanceof JButton && text.equals(((JButton) component).getText())
+                    || component instanceof Container && isShownInButton((Container) component, text)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

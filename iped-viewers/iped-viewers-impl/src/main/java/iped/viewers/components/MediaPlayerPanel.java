@@ -367,7 +367,9 @@ public class MediaPlayerPanel extends JPanel {
         addShortcut(KeyEvent.VK_MINUS, 0, () -> changeSpeed(-1));
         addShortcut(KeyEvent.VK_SUBTRACT, 0, () -> changeSpeed(-1));
         addShortcut(KeyEvent.VK_PLUS, 0, () -> changeSpeed(1));
+        // In some keyboards the "+" is in the key of the "="
         addShortcut(KeyEvent.VK_EQUALS, 0, () -> changeSpeed(1));
+        addShortcut(KeyEvent.VK_EQUALS, KeyEvent.SHIFT_DOWN_MASK, () -> changeSpeed(1));
         addShortcut(KeyEvent.VK_ADD, 0, () -> changeSpeed(1));
         if (surface != null) {
             addShortcut(KeyEvent.VK_COMMA, 0, () -> step(false));
@@ -399,7 +401,7 @@ public class MediaPlayerPanel extends JPanel {
             if (value > getMaxSpeed()) {
                 break;
             }
-            JRadioButtonMenuItem item = new JRadioButtonMenuItem(formatSpeed(value), value == speed);
+            JRadioButtonMenuItem item = new JRadioButtonMenuItem(formatSpeed(value), value == getShownSpeed());
             item.addActionListener(e -> setSpeed(value));
             group.add(item);
             menu.add(item);
@@ -863,12 +865,17 @@ public class MediaPlayerPanel extends JPanel {
     }
 
     private double getMaxSpeed() {
-        return surface == null ? MediaPlayer.MAX_AUDIO_SPEED : MediaPlayer.MAX_SPEED;
+        // Audio without video is not played faster than it can be heard
+        boolean audio = surface == null || !cardPanel.isVisible() || (info != null && !info.hasVideo());
+        return audio ? MediaPlayer.MAX_AUDIO_SPEED : MediaPlayer.MAX_SPEED;
     }
 
+    /**
+     * @return the speed at which this file is played: the one chosen, which may be of a
+     *         video, or the highest one that it can have.
+     */
     private double getShownSpeed() {
-        // Audio without video is not played faster than it can be heard
-        return info != null && !info.hasVideo() ? Math.min(MediaPlayer.MAX_AUDIO_SPEED, speed) : speed;
+        return Math.min(getMaxSpeed(), speed);
     }
 
     /**
@@ -897,8 +904,9 @@ public class MediaPlayerPanel extends JPanel {
     }
 
     private void changeSpeed(int direction) {
+        double from = getShownSpeed();
         int index = 0;
-        while (index < SPEEDS.length - 1 && SPEEDS[index] < speed) {
+        while (index < SPEEDS.length - 1 && SPEEDS[index] < from) {
             index++;
         }
         index += direction;
