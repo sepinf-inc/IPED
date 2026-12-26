@@ -682,6 +682,32 @@ public class AudioConverterTest {
     }
 
     /**
+     * The libraries can't be loaded for some time when the processing starts, e.g.
+     * because an antivirus has them.
+     */
+    @Test
+    public void testLibrariesBlockedAtFirst() throws Exception {
+        Assume.assumeTrue(System.getProperty("os.name").startsWith("Windows"));
+        AudioConverter.shutdown();
+        File folder = temporary.newFolder("blocked");
+        // As if they were there
+        assertTrue(new File(folder, "windows-x86_64").mkdir());
+        assertTrue(new File(folder, "windows-arm64").mkdir());
+        String path = setLibraries(folder.getPath());
+        try {
+            assertThrows(IOException.class, FFmpegHelper::acquire);
+            FutureTask<String> version = new FutureTask<>(AudioConverter::checkAvailable);
+            new Thread(version).start();
+            Thread.sleep(1500);
+            assertFalse("not waiting", version.isDone());
+            setLibraries(path);
+            assertNotNull(version.get(20, TimeUnit.SECONDS));
+        } finally {
+            setLibraries(path);
+        }
+    }
+
+    /**
      * Another helper can't be started, e.g. the computer is short of memory: the one
      * in use is waited for, and used again.
      */

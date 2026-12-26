@@ -86,7 +86,7 @@ final class FFmpegLibs {
     static final String MAX_ALLOC_PROPERTY = "iped.ffmpeg.maxAlloc";
     private static final long MAX_ALLOC = 512L << 20;
 
-    private static final boolean IS_WINDOWS = System.getProperty("os.name", "").toLowerCase(Locale.ROOT)
+    static final boolean IS_WINDOWS = System.getProperty("os.name", "").toLowerCase(Locale.ROOT)
             .startsWith("windows");
 
     /**

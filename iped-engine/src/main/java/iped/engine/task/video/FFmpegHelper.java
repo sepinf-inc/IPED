@@ -75,6 +75,13 @@ final class FFmpegHelper {
      */
     private static final long START_AGAIN_NANOS = 10000000000L;
 
+    /**
+     * Attempts to start the first helper, and time between them, in milliseconds. On
+     * Windows, other programs (e.g. an antivirus) may block its files for a while.
+     */
+    private static final int CHECK_ATTEMPTS = FFmpegLibs.IS_WINDOWS ? 5 : 1;
+    private static final int CHECK_INTERVAL = 2000;
+
     private static final int CPUS = Runtime.getRuntime().availableProcessors();
 
     private static final Object lock = new Object();
@@ -199,14 +206,38 @@ final class FFmpegHelper {
     }
 
     /**
-     * Starts a helper, if none is running, to check that they work.
+     * Starts a helper, if none is running, to check that they work. If it fails, it
+     * is tried again, as what depends on them is not done at all without them.
      *
      * @return the version of the FFmpeg libraries.
      */
     static String checkAvailable() throws IOException {
-        FFmpegHelper helper = acquire();
-        release(helper, true);
-        return version;
+        for (int attempt = 1;; attempt++) {
+            try {
+                FFmpegHelper helper = acquire();
+                release(helper, true);
+                return version;
+            } catch (IOException e) {
+                if (attempt >= CHECK_ATTEMPTS || !mayStartLater(e)) {
+                    throw e;
+                }
+            }
+            try {
+                Thread.sleep(CHECK_INTERVAL);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IOException("Interrupted waiting to start an FFmpeg helper", e);
+            }
+        }
+    }
+
+    /**
+     * @return if a helper that could not be started may be in some seconds.
+     */
+    private static boolean mayStartLater(IOException failure) {
+        synchronized (lock) {
+            return !disabled && !(failure.getCause() instanceof HelperTimeoutException) && FFmpegLibs.isInstalled();
+        }
     }
 
     /**
