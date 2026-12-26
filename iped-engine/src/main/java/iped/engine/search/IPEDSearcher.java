@@ -20,7 +20,6 @@ package iped.engine.search;
 
 import java.io.IOException;
 import java.io.InterruptedIOException;
-import java.util.Arrays;
 
 import org.apache.lucene.index.Term;
 import org.apache.lucene.search.BooleanClause.Occur;
@@ -51,7 +50,6 @@ public class IPEDSearcher implements IIPEDSearcher {
     boolean treeQuery, noScore, rewriteQuery = true;
     volatile NoScoringCollector collector;
     private volatile ScoringCollector scoringCollector;
-    private int[] scoredDocs;
     Sort sort;
 
     private volatile boolean canceled;
@@ -124,8 +122,9 @@ public class IPEDSearcher implements IIPEDSearcher {
         canceled = true;
         if (collector != null)
             collector.cancel();
-        if (scoringCollector != null)
-            scoringCollector.cancel();
+        ScoringCollector scoring = scoringCollector;
+        if (scoring != null)
+            scoring.cancel();
     }
 
     public SearchResult searchFirst() throws IOException {
@@ -172,24 +171,18 @@ public class IPEDSearcher implements IIPEDSearcher {
 
     LuceneSearchResult search(IndexSearcher searcher, Query query, int maxSizeToScore) throws IOException {
 
-        int maxDoc = searcher.getIndexReader().maxDoc();
+        collector = new NoScoringCollector(searcher.getIndexReader().maxDoc());
+        if (canceled)
+            collector.cancel();
+        try {
+            searcher.search(query, collector);
 
-        // if the index is small, all the items found are always scored, so there is no
-        // need to count them before
-        if (noScore || maxDoc > maxSizeToScore) {
-            collector = new NoScoringCollector(maxDoc);
-            if (canceled)
-                collector.cancel();
-            try {
-                searcher.search(query, collector);
-
-            } catch (InterruptedIOException e) {
-                // e.printStackTrace();
-            }
-            // do not compute scores (slow) when result set is large
-            if (noScore || collector.getTotalHits() > maxSizeToScore || canceled)
-                return collector.getSearchResults();
+        } catch (InterruptedIOException e) {
+            // e.printStackTrace();
         }
+        // do not compute scores (slow) when result set is large
+        if (noScore || collector.getTotalHits() > maxSizeToScore || canceled)
+            return collector.getSearchResults();
 
         // otherwise get results computing score
         if (sort != null) {
@@ -197,26 +190,26 @@ public class IPEDSearcher implements IIPEDSearcher {
         }
 
         // sorted by index doc order: needed by features using docValues that iterate over results
-        scoringCollector = new ScoringCollector();
+        ScoringCollector scoring = new ScoringCollector(collector.bits);
+        scoringCollector = scoring;
         if (canceled)
-            scoringCollector.cancel();
+            scoring.cancel();
         try {
-            searcher.search(query, scoringCollector);
+            searcher.search(query, scoring);
+            return scoring.getSearchResults();
 
         } catch (InterruptedIOException e) {
-            // canceled
+            // canceled: all the items were already found, only their scores are missing
+            return collector.getSearchResults();
+
+        } finally {
+            scoringCollector = null;
         }
-        LuceneSearchResult result = scoringCollector.getSearchResults();
-        scoredDocs = result.getLuceneIds();
-        return result;
     }
 
     public boolean hasDocId(int docId) {
         if (collector != null) {
             return collector.bits.get(docId);
-        }
-        if (scoredDocs != null) {
-            return Arrays.binarySearch(scoredDocs, docId) >= 0;
         }
         return true;
     }

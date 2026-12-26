@@ -3,17 +3,22 @@ package iped.engine.lucene;
 import java.io.IOException;
 import java.io.InterruptedIOException;
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 
 import org.apache.lucene.index.LeafReaderContext;
+import org.apache.lucene.search.CollectionTerminatedException;
 import org.apache.lucene.search.Collector;
 import org.apache.lucene.search.CollectorManager;
+import org.apache.lucene.search.DocIdSetIterator;
 import org.apache.lucene.search.LeafCollector;
-import org.apache.lucene.search.Scorable;
 import org.apache.lucene.search.ScoreMode;
+import org.apache.lucene.search.Scorer;
+import org.apache.lucene.search.Weight;
 import org.apache.lucene.util.ArrayUtil;
+import org.apache.lucene.util.Bits;
 
 import iped.engine.search.LuceneSearchResult;
 
@@ -24,9 +29,20 @@ import iped.engine.search.LuceneSearchResult;
  */
 public class ScoringCollector implements CollectorManager<Collector, Void> {
 
+    private final BitSet found;
+
     private final List<Hits> segments = new ArrayList<>();
 
     private volatile boolean canceled = false;
+
+    /**
+     * @param found
+     *            docs already found by the same query without scores, segments
+     *            without them are not searched again
+     */
+    public ScoringCollector(BitSet found) {
+        this.found = found;
+    }
 
     public void cancel() {
         canceled = true;
@@ -39,9 +55,22 @@ public class ScoringCollector implements CollectorManager<Collector, Void> {
     @Override
     public Collector newCollector() {
         return new Collector() {
+
+            private Weight weight;
+
             @Override
-            public LeafCollector getLeafCollector(LeafReaderContext context) {
-                return new Hits(context.docBase);
+            public void setWeight(Weight weight) {
+                this.weight = weight;
+            }
+
+            @Override
+            public LeafCollector getLeafCollector(LeafReaderContext context) throws IOException {
+                int first = found.nextSetBit(context.docBase);
+                if (first >= 0 && first < context.docBase + context.reader().maxDoc()) {
+                    collect(context, weight.scorer(context));
+                }
+                // the segment is done, so Lucene goes to the next one
+                throw new CollectionTerminatedException();
             }
 
             @Override
@@ -56,50 +85,51 @@ public class ScoringCollector implements CollectorManager<Collector, Void> {
         return null;
     }
 
-    private final class Hits implements LeafCollector {
-
-        private final int docBase;
-        private Scorable scorer;
-        private int[] docs = {};
-        private float[] scores = {};
-        private int length = 0;
-
-        Hits(int docBase) {
-            this.docBase = docBase;
+    /**
+     * Gets the docs from the Scorer, not from the BulkScorer that Lucene uses by
+     * default. When scores are needed, the BulkScorer of ToParentBlockJoinQuery,
+     * used to search the content, checks the docs to skip in the children and not in
+     * the items. So it returns deleted items and items excluded by a NOT, loses
+     * other ones or throws an ArrayIndexOutOfBoundsException (Lucene 10.6).
+     */
+    private void collect(LeafReaderContext context, Scorer scorer) throws IOException {
+        if (scorer == null) {
+            return;
         }
-
-        @Override
-        public void setScorer(Scorable scorer) {
-            this.scorer = scorer;
-        }
-
-        @Override
-        public void collect(int doc) throws IOException {
+        Hits hits = new Hits();
+        Bits liveDocs = context.reader().getLiveDocs();
+        DocIdSetIterator iterator = scorer.iterator();
+        int doc;
+        while ((doc = iterator.nextDoc()) != DocIdSetIterator.NO_MORE_DOCS) {
             if (canceled)
                 throw new InterruptedIOException("Search canceled!");
-            if (length == docs.length) {
-                docs = ArrayUtil.grow(docs, length + 1);
-                scores = ArrayUtil.growExact(scores, docs.length);
+            if (liveDocs == null || liveDocs.get(doc)) {
+                hits.add(context.docBase + doc, scorer.score());
             }
-            docs[length] = docBase + doc;
-            scores[length++] = scorer.score();
         }
-
-        @Override
-        public void finish() {
-            scorer = null;
-            if (length > 0) {
-                synchronized (segments) {
-                    segments.add(this);
-                }
+        if (hits.length > 0) {
+            synchronized (segments) {
+                segments.add(hits);
             }
         }
     }
 
-    /**
-     * @return the docs of the segments already searched, which are not all of them
-     *         if the search was canceled
-     */
+    private static final class Hits {
+
+        private int[] docs = {};
+        private float[] scores = {};
+        private int length = 0;
+
+        void add(int doc, float score) {
+            if (length == docs.length) {
+                docs = ArrayUtil.grow(docs, length + 1);
+                scores = ArrayUtil.growExact(scores, docs.length);
+            }
+            docs[length] = doc;
+            scores[length++] = score;
+        }
+    }
+
     public LuceneSearchResult getSearchResults() {
         synchronized (segments) {
             segments.sort(Comparator.comparingInt(hits -> hits.docs[0]));

@@ -6,6 +6,8 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.List;
 import java.util.Random;
 import java.util.concurrent.ExecutorService;
@@ -26,7 +28,6 @@ import org.apache.lucene.index.Term;
 import org.apache.lucene.search.BooleanClause.Occur;
 import org.apache.lucene.search.BooleanQuery;
 import org.apache.lucene.search.Collector;
-import org.apache.lucene.search.CollectorManager;
 import org.apache.lucene.search.IndexSearcher;
 import org.apache.lucene.search.MatchAllDocsQuery;
 import org.apache.lucene.search.MatchNoDocsQuery;
@@ -37,11 +38,16 @@ import org.apache.lucene.search.ScoreDoc;
 import org.apache.lucene.search.Sort;
 import org.apache.lucene.search.SortField;
 import org.apache.lucene.search.TermQuery;
+import org.apache.lucene.search.join.QueryBitSetProducer;
+import org.apache.lucene.search.join.ScoreMode;
+import org.apache.lucene.search.join.ToParentBlockJoinQuery;
 import org.apache.lucene.store.ByteBuffersDirectory;
 import org.apache.lucene.util.BytesRef;
 import org.junit.AfterClass;
 import org.junit.BeforeClass;
 import org.junit.Test;
+
+import iped.engine.lucene.ScoringCollector;
 
 public class IPEDSearcherTest {
 
@@ -114,7 +120,12 @@ public class IPEDSearcherTest {
     }
 
     private static void assertSameAsLucene(Query query, Sort sort, LuceneSearchResult result) throws IOException {
-        ScoreDoc[] expected = searcher.search(query, DOCS, sort, true).scoreDocs;
+        assertSameAsLucene(searcher, query, sort, result);
+    }
+
+    private static void assertSameAsLucene(IndexSearcher searcher, Query query, Sort sort, LuceneSearchResult result)
+            throws IOException {
+        ScoreDoc[] expected = searcher.search(query, searcher.getIndexReader().maxDoc(), sort, true).scoreDocs;
         assertEquals(expected.length, result.getLength());
         for (int i = 0; i < expected.length; i++) {
             assertEquals(query.toString(), expected[i].doc, result.getLuceneIds()[i]);
@@ -130,6 +141,64 @@ public class IPEDSearcherTest {
             assertSameAsLucene(query, new Sort(SortField.FIELD_DOC), search(new IndexSearcher(reader), query, DOCS));
         }
         assertEquals(DOCS - DELETED, search(searcher, new MatchAllDocsQuery(), DOCS).getLength());
+    }
+
+    /**
+     * As in the index of a case, the text of an item is in other docs, before the
+     * one with its properties, which is the item found by the searches.
+     */
+    @Test
+    public void testItemsFoundByTheirText() throws IOException {
+        int items = 5000;
+        ByteBuffersDirectory dir = new ByteBuffersDirectory();
+        IndexWriterConfig config = new IndexWriterConfig(new WhitespaceAnalyzer()).setMergePolicy(NoMergePolicy.INSTANCE);
+        Query item = new TermQuery(new Term("item", "true"));
+        try (IndexWriter writer = new IndexWriter(dir, config)) {
+            for (int i = 0; i < items; i++) {
+                List<Document> docs = new ArrayList<>();
+                for (int j = 0; j < 2; j++) {
+                    Document text = new Document();
+                    text.add(new TextField("content", i % 3 == 0 ? "casa casa rua" : i % 3 == 1 ? "casa" : "rua", Store.NO));
+                    docs.add(text);
+                }
+                Document properties = new Document();
+                properties.add(new StringField("item", "true", Store.NO));
+                properties.add(new StringField("type", i % 5 == 0 ? "txt" : "pdf", Store.NO));
+                properties.add(new StringField("evidence", i % 7 == 0 ? "removed" : "kept", Store.NO));
+                docs.add(properties);
+                writer.addDocuments(docs);
+            }
+            Query casa = new ToParentBlockJoinQuery(term("casa"), new QueryBitSetProducer(item), ScoreMode.Total);
+            Query rua = new ToParentBlockJoinQuery(term("rua"), new QueryBitSetProducer(item), ScoreMode.Total);
+            Query any = new ToParentBlockJoinQuery(new PrefixQuery(new Term("content", "")), new QueryBitSetProducer(item),
+                    ScoreMode.Total);
+            Query txt = new TermQuery(new Term("type", "txt"));
+            Query[] queries = { casa, not(casa, txt), not(casa, rua), not(txt, casa), not(not(casa, rua), txt), not(any, txt),
+                    new BooleanQuery.Builder().add(casa, Occur.SHOULD).add(rua, Occur.SHOULD).add(txt, Occur.MUST_NOT).build() };
+
+            // the second time without the items of an evidence, whose text is not deleted
+            for (int removed = 0; removed < 2; removed++) {
+                if (removed == 1) {
+                    writer.deleteDocuments(new Term("evidence", "removed"));
+                }
+                writer.commit();
+                try (DirectoryReader reader = DirectoryReader.open(dir)) {
+                    assertEquals(removed == 1, reader.hasDeletions());
+                    IndexSearcher searcher = new IndexSearcher(reader);
+                    for (Query query : queries) {
+                        for (int limit : new int[] { reader.maxDoc(), items }) {
+                            LuceneSearchResult result = search(searcher, query, limit);
+                            assertTrue(result.getLength() > 0);
+                            assertSameAsLucene(searcher, query, new Sort(SortField.FIELD_DOC), result);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private static Query not(Query query, Query excluded) {
+        return new BooleanQuery.Builder().add(query, Occur.MUST).add(excluded, Occur.MUST_NOT).build();
     }
 
     @Test
@@ -172,23 +241,18 @@ public class IPEDSearcherTest {
     }
 
     @Test
-    public void testSearchesTheIndexOnlyOnceIfItIsSmall() throws IOException {
-        int[] searches = { 0 };
-        IndexSearcher counter = new IndexSearcher(reader) {
-            @Override
-            public <C extends Collector, T> T search(Query query, CollectorManager<C, T> manager) throws IOException {
-                searches[0]++;
-                return super.search(query, manager);
-            }
-        };
-        search(counter, term("casa"), DOCS);
-        assertEquals(1, searches[0]);
-        // the items are counted before
-        search(counter, term("casa"), DOCS - 1);
-        assertEquals(3, searches[0]);
-        // too many items to score
-        search(counter, term("casa"), 1);
-        assertEquals(4, searches[0]);
+    public void testScoresOnlyTheSegmentsWithItems() throws IOException {
+        BitSet found = new BitSet();
+        found.set(301);
+        found.set(599);
+        // all the docs, but only the segments of the ones already found are searched
+        ScoringCollector collector = new ScoringCollector(found);
+        searcher.search(new MatchAllDocsQuery(), collector);
+        int[] docs = collector.getSearchResults().getLuceneIds();
+        assertTrue(docs.length > DOCS / SEGMENTS);
+        for (int doc : docs) {
+            assertTrue(doc >= 300 && doc < 400 || doc >= 500 && doc < 600);
+        }
     }
 
     @Test
@@ -216,23 +280,33 @@ public class IPEDSearcherTest {
     }
 
     @Test
-    public void testCanceledWhileScoring() throws IOException {
+    public void testCanceledWhileSearching() throws IOException {
+        // while the items are searched, only the ones of the first segment were found
+        LuceneSearchResult result = searchAndCancel(2);
+        assertTrue(result.getLength() > 0);
+        assertFalse(result.getLength() > DOCS / SEGMENTS);
+        // while their scores are computed, all of them were already found
+        result = searchAndCancel(SEGMENTS + 2);
+        assertEquals(DOCS - DELETED, result.getLength());
+        assertArrayEquals(new float[DOCS - DELETED], result.getScores(), 0);
+    }
+
+    private static LuceneSearchResult searchAndCancel(int segment) throws IOException {
         IPEDSearcher ipedSearcher = new IPEDSearcher(null, new MatchAllDocsQuery());
         int[] segments = { 0 };
-        // in the current thread, canceled when the second segment starts
+        // in the current thread, canceled when the given segment starts
         IndexSearcher canceler = new IndexSearcher(reader) {
             @Override
             protected void searchLeaf(LeafReaderContext context, int min, int max, org.apache.lucene.search.Weight weight,
                     Collector collector) throws IOException {
-                if (++segments[0] == 2) {
+                if (++segments[0] == segment) {
                     ipedSearcher.cancel();
                 }
                 super.searchLeaf(context, min, max, weight, collector);
             }
         };
         LuceneSearchResult result = ipedSearcher.search(canceler, new MatchAllDocsQuery(), DOCS);
-        assertEquals(2, segments[0]);
-        assertTrue(result.getLength() > 0);
-        assertFalse(result.getLength() > DOCS / SEGMENTS);
+        assertEquals(segment, segments[0]);
+        return result;
     }
 }
