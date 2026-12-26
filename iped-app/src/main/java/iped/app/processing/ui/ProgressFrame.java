@@ -135,7 +135,7 @@ public class ProgressFrame extends JFrame implements PropertyChangeListener, Act
     }
 
     public ProgressFrame(UIPropertyListenerProvider task) {
-        super(Version.APP_NAME);
+        super(Version.APP_FULL_NAME);
         setIconImages(IconUtil.getIconImages("process", "/iped/app/icon"));
 
         this.setBounds(0, 0, 800, 400);
@@ -260,7 +260,7 @@ public class ProgressFrame extends JFrame implements PropertyChangeListener, Act
     public void propertyChange(PropertyChangeEvent evt) {
         if ("output".equals(evt.getPropertyName())) {
             String outDir = (String) evt.getNewValue();
-            setTitle(Version.APP_NAME + " - [" + outDir + "]");
+            setTitle(Version.APP_FULL_NAME + " - [" + outDir + "]");
             return;
         }
 

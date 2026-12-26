@@ -22,9 +22,8 @@ package iped.engine;
  * Application version number.
  */
 public class Version {
-
-    public static String APP_VERSION = "4.4.0-snapshot";
-    private static String APP_NAME_PREFIX = "IPED";
-    public static String APP_NAME = APP_NAME_PREFIX + " " + APP_VERSION;
-    public static String APP_EXT = "IPED";
+    public static final String APP_VERSION = "4.4.0-snapshot";
+    public static final String APP_NAME = "IPED";
+    public static final String APP_FULL_NAME = APP_NAME + " " + APP_VERSION;
+    public static final String APP_EXT = "iped";
 }
