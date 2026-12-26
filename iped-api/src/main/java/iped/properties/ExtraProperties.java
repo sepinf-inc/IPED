@@ -206,6 +206,7 @@ public class ExtraProperties {
     public static final String FACE_COUNT = "face_count";
     public static final String FACE_LOCATIONS = "face_locations";
     public static final String FACE_ENCODINGS = "face_encodings";
+    public static final String FACE_MODEL = "face_model";
     public static final String FACE_AGE_LABELS = "faceAge:labels";
 
     public static final String SUMMARY = "ai:summary";
