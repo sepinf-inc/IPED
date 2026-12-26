@@ -277,6 +277,24 @@ class DownloadTests(unittest.TestCase):
             retrieve.assert_called_once()
             self.assertEqual(path.read_bytes(), self.payload)
 
+    def test_certificate_is_verified_accepting_any_trusted_certificate_of_the_chain(self):
+        import ssl
+        import urllib.request
+        contexts = []
+
+        def retrieve(url, path):
+            contexts.extend(handler._context for handler in urllib.request._opener.handlers
+                            if isinstance(handler, urllib.request.HTTPSHandler))
+            self.retrieve(url, path)
+
+        with tempfile.TemporaryDirectory() as directory, patch('urllib.request._opener', None), \
+                patch('urllib.request.urlretrieve', side_effect=retrieve):
+            self.download(pathlib.Path(directory) / 'model.onnx')
+        self.assertEqual(len(contexts), 1)
+        self.assertEqual(contexts[0].verify_mode, ssl.CERT_REQUIRED)
+        self.assertTrue(contexts[0].check_hostname)
+        self.assertTrue(contexts[0].verify_flags & 0x80000)
+
     def test_interruption_and_bad_bytes_do_not_publish_partial_model(self):
         for failure in ('interrupt', 'bad_bytes'):
             with tempfile.TemporaryDirectory() as directory:

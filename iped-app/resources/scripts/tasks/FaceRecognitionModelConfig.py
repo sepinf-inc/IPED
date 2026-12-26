@@ -79,6 +79,7 @@ def valid_model_file(path, expected_size, expected_sha256):
 def download_file(url, dest_path, label=None, expected_size=None, expected_sha256=None):
     """Atomically install a verified model, shared by online and offline setup."""
     import os
+    import ssl
     import sys
     import tempfile
     import urllib.request
@@ -94,6 +95,11 @@ def download_file(url, dest_path, label=None, expected_size=None, expected_sha25
     fd, temporary = tempfile.mkstemp(dir=directory, suffix='.tmp')
     os.close(fd)
     try:
+        # Windows can have two certificates of the same authority, one of them signed by a root that is not
+        # installed. Before Python 3.13 the verification fails if that one is found first, which is random.
+        context = ssl.create_default_context()
+        context.verify_flags |= getattr(ssl, 'VERIFY_X509_PARTIAL_CHAIN', 0x80000)
+        urllib.request.install_opener(urllib.request.build_opener(urllib.request.HTTPSHandler(context=context)))
         urllib.request.urlretrieve(url, temporary)
         if not valid_model_file(temporary, expected_size, expected_sha256):
             raise ValueError('Downloaded model failed size/SHA-256 verification: ' + dest_path)
