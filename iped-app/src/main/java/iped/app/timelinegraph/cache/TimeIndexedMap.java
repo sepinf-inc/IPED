@@ -13,6 +13,7 @@ import java.util.Set;
 import java.util.TreeMap;
 
 
+import iped.app.timelinegraph.cache.persistance.CacheFolders;
 import iped.app.timelinegraph.cache.persistance.CachePersistance;
 
 public class TimeIndexedMap extends HashMap<String, Set<CacheTimePeriodEntry>> {
@@ -20,7 +21,15 @@ public class TimeIndexedMap extends HashMap<String, Set<CacheTimePeriodEntry>> {
     HashMap<String, File> cacheFiles = new HashMap<String, File>();
     HashMap<String, File> monthIndexCacheFiles = new HashMap<String, File>();
 
-    TimelineCache timelineCache = TimelineCache.get();
+    private final TimelineCache timelineCache;
+
+    public TimeIndexedMap(TimelineCache timelineCache) {
+        this.timelineCache = timelineCache;
+    }
+
+    public TimelineCache getTimelineCache() {
+        return timelineCache;
+    }
 
     @Override
     public Set<CacheTimePeriodEntry> put(String key, Set<CacheTimePeriodEntry> value) {
@@ -42,7 +51,7 @@ public class TimeIndexedMap extends HashMap<String, Set<CacheTimePeriodEntry>> {
         try (RandomAccessBufferedFileInputStream lcacheSfis = new RandomAccessBufferedFileInputStream(cacheFile); DataInputStream lcacheDis = new DataInputStream(lcacheSfis)) {
             committed = lcacheDis.readShort();
         }
-        if (committed != 1) {
+        if (committed != CachePersistance.COMMITTED) {
             String msg = "File not committed:" + f.getName();
             throw new IOException(msg);
         }
@@ -238,7 +247,6 @@ public class TimeIndexedMap extends HashMap<String, Set<CacheTimePeriodEntry>> {
     };
 
     public void createOrLoadUpperPeriodIndex(IndexTimeStampCache indexTimeStampCache) {
-        CachePersistance cp = CachePersistance.getInstance();
         if (upperPeriodIndex.size() == 0) {
             for (Iterator iterator = indexTimeStampCache.getPeriodClassesToCache().iterator(); iterator.hasNext();) {
                 String ev = (String) ((Class) iterator.next()).getSimpleName();
@@ -247,9 +255,11 @@ public class TimeIndexedMap extends HashMap<String, Set<CacheTimePeriodEntry>> {
                 Map<Long, Integer> positionsIndexes = timelineCache.getCachesIndexes(ev);
                 try {
                     if (f.exists()) {
-                        cp.loadUpperPeriodIndex(ev, datesPos, positionsIndexes);
+                        CacheFolders.loadUpperPeriodIndex(f, datesPos, positionsIndexes);
                         upperPeriodIndex.put(ev, datesPos);
                     }
+                } catch (IOException e) {
+                    e.printStackTrace();
                 } finally {
                     timelineCache.liberateCachesIndexes(ev);
                 }

@@ -341,7 +341,7 @@ public class IpedTimelineDataset extends AbstractIntervalXYDataset implements Cl
             result = csf.get();
 
             if (result.getLength() > 0) {
-                TimeStampCache cache = ipedChartsPanel.getIpedTimelineDatasetManager().getCache();
+                TimeStampCache cache = ipedTimelineDatasetManager.getCache();
                 TimeIndexedMap a = (TimeIndexedMap) cache.getNewCache();
 
                 String className = ipedChartsPanel.getTimePeriodClass().getSimpleName();

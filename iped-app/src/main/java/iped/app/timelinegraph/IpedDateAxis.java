@@ -239,13 +239,15 @@ public class IpedDateAxis extends DateAxis implements MouseResponsiveChartEntity
         return super.findMaximumTickLabelHeight(ticks, g2, drawArea, vertical) * 2;// doubled as tick labels upper text are painted bellow main tick label
     }
 
-    private Calendar calendarInstance;
+    private volatile Calendar calendarInstance;
 
     public TimePeriod getDateOnConfiguredTimePeriod(Class<? extends TimePeriod> timePeriodClass, Date date) {
-        if (calendarInstance == null) {
-            calendarInstance = Calendar.getInstance(getTimeZone());
+        Calendar instance = calendarInstance; // may be set to null by another thread
+        if (instance == null) {
+            instance = Calendar.getInstance(getTimeZone());
+            calendarInstance = instance;
         }
-        Calendar cal = (Calendar) calendarInstance.clone();
+        Calendar cal = (Calendar) instance.clone();
         try {
             TimePeriod t = _getDateOnConfiguredTimePeriod(timePeriodClass, date, cal);
             return t;
@@ -304,21 +306,7 @@ public class IpedDateAxis extends DateAxis implements MouseResponsiveChartEntity
     }
 
     public String ISO8601DateFormatUTC(Date date) {
-        StringBuffer result = new StringBuffer();
-        Calendar d = DateUtil.toLocalCalendar(new Date(date.getTime() - DateUtil.computerTimezoneOffset));
-        result.append(String.format("%04d", DateUtil.localYear(d)));
-        result.append("-");
-        result.append(String.format("%02d", d.get(Calendar.MONTH) + 1));
-        result.append("-");
-        result.append(String.format("%02d", d.get(Calendar.DAY_OF_MONTH)));
-        result.append("T");
-        result.append(String.format("%02d", d.get(Calendar.HOUR_OF_DAY)));
-        result.append(":");
-        result.append(String.format("%02d", d.get(Calendar.MINUTE)));
-        result.append(":");
-        result.append(String.format("%02d", d.get(Calendar.SECOND)));
-        result.append("Z");
-        return result.toString();
+        return DateUtil.ISO8601DateFormatUTC(date);
     }
 
     public Date ISO8601DateParse(String strDate) {
@@ -343,6 +331,7 @@ public class IpedDateAxis extends DateAxis implements MouseResponsiveChartEntity
         }
 
         super.setTimeZone(zone);
+        calendarInstance = null; // created again with the new time zone
     }
 
     public DateFormat getLongDateFormaterTickUnit(DateTickUnit dateTickUnit) {

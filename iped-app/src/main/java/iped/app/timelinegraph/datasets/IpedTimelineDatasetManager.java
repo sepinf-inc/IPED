@@ -24,6 +24,7 @@ import org.jfree.data.xy.AbstractIntervalXYDataset;
 import iped.app.timelinegraph.IpedChartsPanel;
 import iped.app.timelinegraph.cache.IndexTimeStampCache;
 import iped.app.timelinegraph.cache.TimeStampCache;
+import iped.app.timelinegraph.cache.TimelineCache;
 import iped.jfextensions.model.Minute;
 
 /*
@@ -38,6 +39,7 @@ public class IpedTimelineDatasetManager {
 
     List<TimeStampCache> timeStampCaches = new ArrayList<>();
     volatile boolean isCacheLoaded = false;
+    private volatile boolean cancelled = false;
     TimeStampCache selectedTimeStampCache;
 
     public IpedTimelineDatasetManager(IpedChartsPanel ipedChartsPanel) {
@@ -45,8 +47,9 @@ public class IpedTimelineDatasetManager {
 
         List<Class<? extends TimePeriod>> periods = Arrays.asList(Day.class, Hour.class, Year.class, Month.class, Quarter.class, Week.class, Minute.class, Second.class);
 
+        TimelineCache timelineCache = new TimelineCache();
         for (Class<? extends TimePeriod> period : periods) {
-            TimeStampCache timeStampCache = new IndexTimeStampCache(ipedChartsPanel, ipedChartsPanel.getResultsProvider());
+            TimeStampCache timeStampCache = new IndexTimeStampCache(ipedChartsPanel, ipedChartsPanel.getResultsProvider(), timelineCache);
             timeStampCache.addTimePeriodClassToCache(period);
             timeStampCaches.add(timeStampCache);
         }
@@ -77,6 +80,10 @@ public class IpedTimelineDatasetManager {
             e.printStackTrace();
         }
 
+        if (cancelled) {
+            return;
+        }
+
         int poolSize = 1;
         int totalItems = ipedChartsPanel.getResultsProvider().getIPEDSource().getTotalItems();
         if (getAvailableMemory() > totalItems * 100) {
@@ -103,6 +110,16 @@ public class IpedTimelineDatasetManager {
             threadPool.awaitTermination(12, TimeUnit.HOURS);
         } catch (InterruptedException e) {
             e.printStackTrace();
+        }
+    }
+
+    /**
+     * Stops the creation of the caches. The complete ones are kept.
+     */
+    public void cancelCacheCreation() {
+        cancelled = true;
+        for (TimeStampCache timeStampCache : timeStampCaches) {
+            timeStampCache.cancel();
         }
     }
 
