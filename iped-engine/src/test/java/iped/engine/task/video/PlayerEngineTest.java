@@ -7,16 +7,22 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
+import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.SocketTimeoutException;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.BooleanSupplier;
+import java.util.stream.Stream;
+
+import javax.imageio.ImageIO;
 
 import org.junit.After;
 import org.junit.Assume;
@@ -598,6 +604,127 @@ public class PlayerEngineTest {
         assertFalse(status.waiting());
         // The decoder has the last ones until the end of the file is read
         assertTrue("last frame " + player.last().time(), player.last().time() > 2.5);
+    }
+
+    private static byte[] element(int id, byte[]... contents) {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        for (int shift = 24; shift >= 0; shift -= 8) {
+            if (id >>> shift != 0) {
+                out.write(id >>> shift);
+            }
+        }
+        long size = Stream.of(contents).mapToLong(content -> content.length).sum();
+        out.writeBytes(ByteBuffer.allocate(8).putLong(size | 1L << 56).array());
+        Stream.of(contents).forEach(out::writeBytes);
+        return out.toByteArray();
+    }
+
+    private static byte[] number(long value) {
+        return ByteBuffer.allocate(8).putLong(value).array();
+    }
+
+    private static byte[] cluster(int track, long millis, byte[] data) {
+        // Its time after that of the cluster is 0, and it is a keyframe
+        return element(0x1F43B675, element(0xE7, number(millis)),
+                element(0xA3, new byte[] { (byte) (0x80 | track), 0, 0, (byte) 0x80 }, data));
+    }
+
+    /**
+     * @param audio
+     *            starts and ends of its parts, in seconds.
+     * @return a Matroska file with 10 frames per second.
+     */
+    private static byte[] matroska(int videoSeconds, int... audio) throws IOException {
+        ByteArrayOutputStream jpeg = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(64, 48, BufferedImage.TYPE_INT_RGB), "jpg", jpeg);
+        byte[] rate = ByteBuffer.allocate(8).putDouble(8000).array();
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        out.writeBytes(element(0x1A45DFA3, element(0x4282, "matroska".getBytes(StandardCharsets.US_ASCII))));
+        // The segment, of an unknown size
+        out.writeBytes(new byte[] { 0x18, 0x53, (byte) 0x80, 0x67, 1, -1, -1, -1, -1, -1, -1, -1 });
+        out.writeBytes(element(0x1549A966, element(0x2AD7B1, number(1000000))));
+        out.writeBytes(element(0x1654AE6B,
+                element(0xAE, element(0xD7, number(1)), element(0x73C5, number(1)), element(0x83, number(1)),
+                        element(0x86, "V_MJPEG".getBytes(StandardCharsets.US_ASCII)),
+                        element(0x23E383, number(100000000)),
+                        element(0xE0, element(0xB0, number(64)), element(0xBA, number(48)))),
+                element(0xAE, element(0xD7, number(2)), element(0x73C5, number(2)), element(0x83, number(2)),
+                        element(0x86, "A_PCM/INT/LIT".getBytes(StandardCharsets.US_ASCII)),
+                        element(0xE1, element(0xB5, rate), element(0x9F, number(1)), element(0x6264, number(16))))));
+        int end = Math.max(videoSeconds, audio[audio.length - 1]);
+        for (int i = 0; i < end * 10; i++) {
+            if (i < videoSeconds * 10) {
+                out.writeBytes(cluster(1, i * 100, jpeg.toByteArray()));
+            }
+            for (int j = 0; j < audio.length; j += 2) {
+                if (i >= audio[j] * 10 && i < audio[j + 1] * 10) {
+                    out.writeBytes(cluster(2, i * 100, new byte[1600]));
+                }
+            }
+        }
+        return out.toByteArray();
+    }
+
+    /**
+     * Plays a file for some time.
+     *
+     * @return the longest time between two frames shown, in seconds.
+     */
+    private double playAndGetLongestStep(byte[] media, double speed, double until) throws Exception {
+        player = new Player(media, "a.mkv", 0, true);
+        player.engine.setSpeed(speed);
+        double last = 0;
+        while (last < until) {
+            Thread.sleep(5);
+            Status status = player.engine.getStatus();
+            assertNull(status.failure());
+            assertTrue("time went back from " + last + " to " + status.time(), status.time() > last - 0.3);
+            assertTrue("time jumped from " + last + " to " + status.time(), status.time() < last + 1.5 * speed);
+            last = status.time();
+        }
+        double step = 0;
+        synchronized (player) {
+            for (int i = 1; i < player.frames.size(); i++) {
+                step = Math.max(step, Math.abs(player.frames.get(i).time() - player.frames.get(i - 1).time()));
+            }
+        }
+        return step;
+    }
+
+    /**
+     * The audio starts long after the video: what is shown before it is not skipped.
+     */
+    @Test
+    public void testLateAudio() throws Exception {
+        double step = playAndGetLongestStep(matroska(45, 40, 45), 1, 1.5);
+        assertTrue("step of " + step, step < 0.5);
+    }
+
+    /**
+     * There is no audio for long: the video goes on, and does not go back when the
+     * audio comes. At the highest speed at which it is heard, what is read ahead has
+     * the next audio soon after the first one ended.
+     */
+    @Test
+    public void testLongGapInAudio() throws Exception {
+        for (int next : new int[] { 47, 25 }) {
+            double step = playAndGetLongestStep(matroska(next + 3, 0, 1, next, next + 3), PlayerAudio.MAX_SPEED, 10);
+            assertTrue("step of " + step, step < 1);
+            player.engine.close();
+        }
+    }
+
+    /**
+     * There is nothing at all for long, e.g. because of wrong timestamps: it is not
+     * waited for.
+     */
+    @Test
+    public void testGapInAudioAndVideo() throws Exception {
+        player = new Player(matroska(1, 0, 1, 60, 62), "a.mkv", 0, true);
+        player.await("the end", () -> player.engine.getStatus().state() == State.ENDED);
+        // The rest is told by the audio
+        assertTrue(player.engine.clock.get() > 61);
+        assertEquals(0.9, player.last().time(), 0.01);
     }
 
     @Test

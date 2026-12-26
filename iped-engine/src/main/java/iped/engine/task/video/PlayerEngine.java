@@ -549,6 +549,15 @@ final class PlayerEngine implements Closeable {
     }
 
     /**
+     * @return if the video has something to show of before a time, in seconds, or
+     *         may have it in what is still to be read.
+     */
+    boolean isVideoExpected(double time) {
+        return video != null && !video.isFinished()
+                && (video.isAnyBefore(time) || (!endOfFile && pendingSeek == null && !isFull()));
+    }
+
+    /**
      * Waits for the file to be read, if there is nothing to play and it is not at
      * its end.
      */
@@ -1264,6 +1273,16 @@ final class PlayerEngine implements Closeable {
         return readEnough && isFull() && readTime >= seek.time;
     }
 
+    /**
+     * Called with the lock held.
+     *
+     * @return if only the video is being played, and what was read of the audio is
+     *         for much later.
+     */
+    private boolean isAudioHolding() {
+        return audio != null && audio.isHolding() && video != null && !video.isFailed();
+    }
+
     private boolean isFullOfBytes() {
         return getBytes() >= MAX_BYTES || getMemory() >= MAX_MEMORY;
     }
@@ -1276,6 +1295,9 @@ final class PlayerEngine implements Closeable {
     private boolean isFull() {
         if (isFullOfBytes()) {
             return true;
+        }
+        if (isAudioHolding()) {
+            return video.packets.isEnough(speed);
         }
         boolean enough = true;
         boolean any = false;
@@ -1297,6 +1319,9 @@ final class PlayerEngine implements Closeable {
      *         last, if it is known, as a damaged timestamp would stop the reading.
      */
     private double getAhead() {
+        if (isAudioHolding()) {
+            return video.packets.getSeconds();
+        }
         double seconds = Math.max(video == null ? 0 : video.packets.getSeconds(),
                 audio == null ? 0 : audio.packets.getSeconds());
         return seconds > 0 ? seconds : readTime - clock.get();

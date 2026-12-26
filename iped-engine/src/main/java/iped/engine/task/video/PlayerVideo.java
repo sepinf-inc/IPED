@@ -733,6 +733,20 @@ final class PlayerVideo {
     }
 
     /**
+     * Called with the lock held.
+     *
+     * @return if a frame of before a time is still to be shown, in what was read.
+     */
+    boolean isAnyBefore(double time) {
+        for (Frame other : frames) {
+            if (other.frame != null && other.time < time) {
+                return true;
+            }
+        }
+        return packets.hasBefore(time);
+    }
+
+    /**
      * @return if there is something before a time in what was read.
      */
     private boolean isFollowedBy(double time) {
@@ -746,13 +760,7 @@ final class PlayerVideo {
      *         wrong, instead of there being none for a long time before it.
      */
     private boolean goesBack(Frame frame) {
-        double limit = frame.time - MAX_DIFFERENCE / 2;
-        for (Frame other : frames) {
-            if (other.frame != null && other.time < limit) {
-                return true;
-            }
-        }
-        return packets.hasBefore(limit);
+        return isAnyBefore(frame.time - MAX_DIFFERENCE / 2);
     }
 
     /**

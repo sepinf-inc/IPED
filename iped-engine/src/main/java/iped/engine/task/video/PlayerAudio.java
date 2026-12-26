@@ -47,8 +47,9 @@ final class PlayerAudio {
     private static final double MAX_GAP = 0.1;
 
     /**
-     * Longest gap filled with silence, in seconds. After longer ones, e.g. because
-     * of wrong timestamps, the time just jumps.
+     * Longest gap filled with silence, in seconds. Longer ones may come from wrong
+     * timestamps: they are filled only while the video has something to show, else
+     * the time just jumps.
      */
     private static final double MAX_SILENCE = 30;
 
@@ -78,6 +79,8 @@ final class PlayerAudio {
     private boolean anyWritten;
     // If all was heard
     private boolean finished;
+    // If silence is written while the video goes on, before audio of much later
+    private boolean holding;
     // If there is no device, or it failed, and why
     private boolean broken;
     private String failure;
@@ -181,6 +184,13 @@ final class PlayerAudio {
 
     boolean isFinished() {
         return finished || !isActive();
+    }
+
+    /**
+     * @return if what was read of it is for much later than what the video shows.
+     */
+    boolean isHolding() {
+        return holding && isActive();
     }
 
     /**
@@ -364,23 +374,30 @@ final class PlayerAudio {
         }
         decodedTime = time + seconds;
         boolean first = Double.isNaN(inputTime);
-        if (first) {
-            if (time + seconds <= start) {
-                // Before the time seeked to
-                return true;
-            }
-            if (time - start > MAX_GAP && time - start <= MAX_SILENCE && !silence(start, time - start)) {
-                return false;
-            }
-        } else if (time - inputTime > MAX_GAP) {
-            if (time - inputTime <= MAX_SILENCE) {
-                finishGraph();
-                if (!silence(inputTime, time - inputTime)) {
-                    return false;
+        if (first && time + seconds <= start) {
+            // Before the time seeked to
+            return true;
+        }
+        double end = first ? start : inputTime;
+        if (time - end > MAX_GAP) {
+            double at = end;
+            synchronized (lock) {
+                if (output.isDrained()) {
+                    // The video may have gone on while the next audio was not read yet
+                    at = Math.max(at, engine.clock.get());
                 }
             }
+            if (at > end) {
+                // What the filters still have is of before it: the clock would go back
+                closeGraph();
+            } else {
+                finishGraph();
+            }
+            if (!fillGap(at, time)) {
+                return false;
+            }
             outputTime = Double.NaN;
-        } else if (inputTime - time > MAX_GAP) {
+        } else if (!first && inputTime - time > MAX_GAP) {
             if (reached ? time + seconds <= inputTime && inputTime - time <= MAX_REPEATED : time + seconds <= start) {
                 // Heard already, or before the time seeked to, which is not known of the first
                 // frame if it has no timestamp
@@ -483,27 +500,46 @@ final class PlayerAudio {
     }
 
     /**
-     * Writes silence for a time without audio.
+     * Writes silence for a time without audio. If it is a long one, only while the
+     * video has something to show meanwhile: otherwise it would be skipped, as the
+     * clock follows the audio.
      *
+     * @param from
+     *            what is being heard or shown when it starts, in seconds.
+     * @param to
+     *            time of the next audio.
      * @return false if it is not wanted anymore, after a seek.
      */
-    private boolean silence(double time, double seconds) throws IOException, InterruptedException {
-        double silenceSpeed;
-        synchronized (lock) {
-            silenceSpeed = Math.min(MAX_SPEED, engine.getSpeed());
-        }
-        long left = (long) (seconds / silenceSpeed * PlayerAudioDevice.RATE) * PlayerAudioDevice.FRAME_SIZE;
+    private boolean fillGap(double from, double to) throws IOException, InterruptedException {
+        double at = from;
         byte[] zeros = new byte[CHUNK];
-        double at = time;
-        while (left > 0) {
-            int length = (int) Math.min(left, CHUNK);
-            if (!write(zeros, length, at, silenceSpeed)) {
-                return false;
+        try {
+            while (at < to) {
+                double silenceSpeed;
+                synchronized (lock) {
+                    holding = to - at > MAX_SILENCE;
+                    // If more audio of before it comes, only its timestamp is wrong
+                    if (holding && (packets.hasBefore(to - MAX_GAP) || !engine.isVideoExpected(to - MAX_SILENCE))) {
+                        return true;
+                    }
+                    silenceSpeed = Math.min(MAX_SPEED, engine.getSpeed());
+                }
+                double frameSeconds = silenceSpeed / PlayerAudioDevice.RATE;
+                int count = (int) Math.min(CHUNK / PlayerAudioDevice.FRAME_SIZE, Math.ceil((to - at) / frameSeconds));
+                if (!write(zeros, count * PlayerAudioDevice.FRAME_SIZE, at, silenceSpeed)) {
+                    return false;
+                }
+                at += count * frameSeconds;
             }
-            left -= length;
-            at += length / PlayerAudioDevice.FRAME_SIZE * silenceSpeed / PlayerAudioDevice.RATE;
+            reached = true;
+            return true;
+        } finally {
+            synchronized (lock) {
+                holding = false;
+                // What was read is taken into account again
+                lock.notifyAll();
+            }
         }
-        return true;
     }
 
     /**
