@@ -17,6 +17,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.EOFException;
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.foreign.ValueLayout;
@@ -906,7 +907,8 @@ public class FFmpegVideoTest {
     public void testProtocolStrings() throws IOException {
         java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
         java.io.DataOutputStream out = new java.io.DataOutputStream(bytes);
-        String[] values = { null, "", "a=b", "line\nbreak \u65e5\u672c" };
+        // The last one has half of an emoji
+        String[] values = { null, "", "a=b", "line\nbreak \u65e5\u672c", "cut \ud83d.mp4" };
         for (String value : values) {
             FFmpegServer.writeString(out, value);
         }
@@ -916,6 +918,26 @@ public class FFmpegVideoTest {
             read[i] = FFmpegServer.readString(in);
         }
         assertArrayEquals(values, read);
+    }
+
+    /**
+     * A file whose name was cut in the middle of an emoji, which only Windows accepts.
+     */
+    @Test
+    public void testNameWithHalfEmoji() throws IOException {
+        Assume.assumeTrue(System.getProperty("os.name").startsWith("Windows"));
+        File video = new File(temporary.getRoot(), "cut \ud83d.mp4");
+        try (InputStream in = getClass().getResourceAsStream("/video/colors.mp4");
+                FileOutputStream out = new FileOutputStream(video)) {
+            in.transferTo(out);
+        }
+        FFmpegHelper helper = FFmpegHelper.acquire();
+        try {
+            assertNotNull(helper.open(video, 15000));
+            helper.close();
+        } finally {
+            FFmpegHelper.release(helper, false);
+        }
     }
 
     /**

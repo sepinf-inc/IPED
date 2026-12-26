@@ -48,7 +48,7 @@ import iped.viewers.api.MediaPlayer.Info;
 public final class PlayerServer {
 
     static final int MAGIC = 0x49504C59;
-    static final int PROTOCOL_VERSION = 1;
+    static final int PROTOCOL_VERSION = 2;
 
     // Sent once when started, after the numbers above, with the version of the
     // libraries or the error

@@ -12,7 +12,7 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.PrintStream;
-import java.nio.charset.StandardCharsets;
+import java.nio.ByteBuffer;
 
 import iped.engine.task.video.FFmpegApi.Plane;
 import iped.utils.ChildProcessArgs;
@@ -36,7 +36,7 @@ import iped.utils.ChildProcessArgs;
 public final class FFmpegServer {
 
     static final int MAGIC = 0x49504544;
-    static final int PROTOCOL_VERSION = 5;
+    static final int PROTOCOL_VERSION = 6;
 
     // Sent once when started
     static final byte READY = 1;
@@ -319,14 +319,20 @@ public final class FFmpegServer {
         }
     }
 
+    /**
+     * Writes the characters as they are: the name of a file may have half of a
+     * surrogate pair, e.g. if it was cut in the middle of an emoji, which no
+     * encoding keeps.
+     */
     static void writeString(DataOutput out, String s) throws IOException {
         if (s == null) {
             out.writeInt(-1);
             return;
         }
-        byte[] bytes = s.getBytes(StandardCharsets.UTF_8);
-        out.writeInt(bytes.length);
-        out.write(bytes);
+        ByteBuffer bytes = ByteBuffer.allocate(2 * s.length());
+        bytes.asCharBuffer().put(s);
+        out.writeInt(s.length());
+        out.write(bytes.array());
     }
 
     static String readString(DataInput in) throws IOException {
@@ -334,8 +340,8 @@ public final class FFmpegServer {
         if (length < 0) {
             return null;
         }
-        byte[] bytes = new byte[length];
+        byte[] bytes = new byte[Math.multiplyExact(2, length)];
         in.readFully(bytes);
-        return new String(bytes, StandardCharsets.UTF_8);
+        return ByteBuffer.wrap(bytes).asCharBuffer().toString();
     }
 }
