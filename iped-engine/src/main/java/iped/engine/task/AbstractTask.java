@@ -163,6 +163,11 @@ public abstract class AbstractTask {
          */
         private static final long serialVersionUID = 1L;
 
+        public ItemReEnqueuedException() {
+            // used just for control flow, the stack trace is expensive and never used
+            super(null, null, false, false);
+        }
+
     }
 
     /**
