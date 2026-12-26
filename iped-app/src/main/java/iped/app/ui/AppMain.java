@@ -11,6 +11,7 @@ import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Locale;
 
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
@@ -22,14 +23,17 @@ import iped.app.bootstrap.Bootstrap;
 import iped.app.bootstrap.UnicodeArgs;
 import iped.app.config.LogConfiguration;
 import iped.app.ui.splash.StartUpControlClient;
+import iped.app.ui.utils.UiLanguage;
 import iped.app.ui.utils.UiScale;
 import iped.engine.Version;
 import iped.engine.config.AnalysisConfig;
 import iped.engine.config.Configuration;
 import iped.engine.config.ConfigurationManager;
+import iped.engine.config.LocaleConfig;
 import iped.engine.core.Manager;
 import iped.engine.util.Util;
 import iped.io.URLUtil;
+import iped.localization.LocaleResolver;
 import iped.utils.ChildProcessArgs;
 import iped.utils.IOUtil;
 
@@ -106,6 +110,9 @@ public class AppMain {
         args = UnicodeArgs.recoverWindowsArgs(args, Collections.singleton(AppMain.class.getName()));
         args = ChildProcessArgs.decodeArgs(args);
 
+        // The language chosen by the user must be applied before any localized text is loaded
+        applyUserLanguage();
+
         // Start up control client should be is created as soon as possible
         // and only when main is called (not when AppMain is instantiated directly).
         startUpControlClient = new StartUpControlClient();
@@ -123,6 +130,18 @@ public class AppMain {
         } catch (Exception e) {
             e.printStackTrace();
             showError(e);
+        }
+    }
+
+    /**
+     * Applies the language chosen by the user in the interface, if any. It is kept
+     * by LocaleConfig when the configuration is loaded.
+     */
+    private static void applyUserLanguage() {
+        Locale userLocale = UiLanguage.loadUserSetting();
+        if (userLocale != null) {
+            System.setProperty(LocaleConfig.USER_LOCALE_SYS_PROP, userLocale.toLanguageTag());
+            LocaleResolver.setLocale(userLocale);
         }
     }
 

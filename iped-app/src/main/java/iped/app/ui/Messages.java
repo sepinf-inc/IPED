@@ -4,6 +4,7 @@ import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Enumeration;
 import java.util.List;
+import java.util.Locale;
 import java.util.MissingResourceException;
 import java.util.ResourceBundle;
 
@@ -61,5 +62,10 @@ public class Messages {
 
     public static void resetLocale() {
         RESOURCE_BUNDLE = null;
+    }
+
+    /** Returns the languages with a translation of the user interface messages. */
+    public static List<Locale> getAvailableLocales() {
+        return iped.localization.Messages.getAvailableLocales(BUNDLE_NAME);
     }
 }
