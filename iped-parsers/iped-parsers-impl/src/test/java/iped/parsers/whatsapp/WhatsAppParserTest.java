@@ -11,6 +11,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
@@ -201,7 +202,9 @@ public class WhatsAppParserTest extends AbstractPkgTest {
 
             assertEquals(384, whatsapptracker.title.size());
             assertEquals(384, whatsapptracker.username.size());
-            assertEquals(365, whatsapptracker.userphone.size());
+            // a JID with 16 digits is not a possible phone number
+            assertEquals(364, whatsapptracker.userphone.size());
+            assertEquals(364, whatsapptracker.userphones.size());
             assertEquals(384, whatsapptracker.useraccount.size());
             assertEquals(165, whatsapptracker.usernotes.size());
             assertEquals(0, whatsapptracker.participants.size());
@@ -233,7 +236,11 @@ public class WhatsAppParserTest extends AbstractPkgTest {
             assertEquals("+556199351995", whatsapptracker.userphone.get(3));
             assertEquals("+556182227557", whatsapptracker.userphone.get(4));
             assertEquals("+556186713007", whatsapptracker.userphone.get(363));
-            assertEquals("+5502163674092549", whatsapptracker.userphone.get(364));
+
+            // landline: no ninth digit form is added
+            assertEquals(Arrays.asList("+556133223200"), whatsapptracker.userphones.get(1));
+            // old mobile: original first, then the form with the ninth digit
+            assertEquals(Arrays.asList("+556181680369", "+5561981680369"), whatsapptracker.userphones.get(2));
 
             assertEquals("556192644086@s.whatsapp.net", whatsapptracker.useraccount.get(0));
             assertEquals("556133223200@s.whatsapp.net", whatsapptracker.useraccount.get(1));

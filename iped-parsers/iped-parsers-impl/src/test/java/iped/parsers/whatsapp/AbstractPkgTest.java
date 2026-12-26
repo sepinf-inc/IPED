@@ -39,6 +39,7 @@ public abstract class AbstractPkgTest extends BaseItemSearchContext {
         protected List<String> type = new ArrayList<String>();
         protected List<String> username = new ArrayList<String>();
         protected List<String> userphone = new ArrayList<String>();
+        protected List<List<String>> userphones = new ArrayList<>();
         protected List<String> useraccount = new ArrayList<String>();
         protected List<String> usernotes = new ArrayList<String>();
         protected List<List<String>> participants = new ArrayList<>();
@@ -61,8 +62,10 @@ public abstract class AbstractPkgTest extends BaseItemSearchContext {
                 type.add(metadata.get(ExtraProperties.CONVERSATION_TYPE));
             if (metadata.get(ExtraProperties.USER_NAME) != null)
                 username.add(metadata.get(ExtraProperties.USER_NAME));
-            if (metadata.get(ExtraProperties.USER_PHONE) != null)
+            if (metadata.get(ExtraProperties.USER_PHONE) != null) {
                 userphone.add(metadata.get(ExtraProperties.USER_PHONE));
+                userphones.add(Arrays.asList(metadata.getValues(ExtraProperties.USER_PHONE)));
+            }
             if (metadata.get(ExtraProperties.USER_ACCOUNT) != null)
                 useraccount.add(metadata.get(ExtraProperties.USER_ACCOUNT));
             if (metadata.get(ExtraProperties.USER_NOTES) != null)

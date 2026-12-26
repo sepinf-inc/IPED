@@ -46,7 +46,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -81,6 +80,7 @@ import iped.parsers.standard.StandardParser;
 import iped.parsers.util.ConversationConstants;
 import iped.parsers.util.EmbeddedDocuments;
 import iped.parsers.util.ItemInfo;
+import iped.parsers.util.MetadataUtil;
 import iped.parsers.util.PhoneParsingConfig;
 import iped.parsers.vcard.VCardParser;
 import iped.parsers.whatsapp.LinkDownloader.URLnotFound;
@@ -426,11 +426,8 @@ public class WhatsAppParser extends SQLite3DBParser {
             return;
         }
         // only phone based JIDs carry the phone number (not @lid, @g.us, @newsletter...)
-        String phoneNumber = null;
-        if (StringUtils.endsWithAny(member.getFullId(), WAContact.waSuffix, WAContact.waStatusSuffix)) {
-            // displayed phone number has the "+" prefix (ids keep the JID format)
-            phoneNumber = "+" + StringUtils.substringBefore(member.getFullId(), "@");
-        }
+        // displayed phone number has the "+" prefix (ids keep the JID format)
+        String phoneNumber = member.getPhoneNumber();
         chatMetadata.add(field, new WhatsAppPartyStringBuilder()
                 .withName(member.getName())
                 .withUserId(member.getFullId())
@@ -444,7 +441,7 @@ public class WhatsAppParser extends SQLite3DBParser {
 
         chatMetadata.add(field + ExtraProperties.CONVERSATION_SUFFIX_ID, member.getFullId());
         chatMetadata.add(field + ExtraProperties.CONVERSATION_SUFFIX_NAME, member.getName());
-        chatMetadata.add(field + ExtraProperties.CONVERSATION_SUFFIX_PHONE, phoneNumber);
+        MetadataUtil.addPhoneNumber(chatMetadata, field + ExtraProperties.CONVERSATION_SUFFIX_PHONE, phoneNumber);
         chatMetadata.add(field + ExtraProperties.CONVERSATION_SUFFIX_USERNAME, member.getUsername());
     }
 
@@ -927,7 +924,7 @@ public class WhatsAppParser extends SQLite3DBParser {
         meta.set(StandardParser.INDEXER_CONTENT_TYPE, WHATSAPP_ACCOUNT.toString());
         meta.set(TikaCoreProperties.TITLE, account.getTitle());
         meta.set(ExtraProperties.USER_NAME, account.getName());
-        meta.set(ExtraProperties.USER_PHONE, getInternationalPhone(account.getId()));
+        MetadataUtil.addPhoneNumber(meta, ExtraProperties.USER_PHONE, account.getPhoneNumber());
         meta.set(ExtraProperties.USER_ACCOUNT, account.getFullId());
         meta.set(ExtraProperties.USER_ACCOUNT_TYPE, WHATSAPP);
         meta.set(ExtraProperties.USER_NOTES, account.getStatus());
@@ -991,16 +988,6 @@ public class WhatsAppParser extends SQLite3DBParser {
                 logger.warn("Error getting WhatsApp account avatar: " + account.getFullId(), e);
             }
         }
-    }
-
-    private static final Pattern numbers = Pattern.compile("[0-9]+"); //$NON-NLS-1$
-
-    private String getInternationalPhone(String id) {
-        Matcher m = numbers.matcher(id);
-        if (m.matches())
-            return "+" + id; //$NON-NLS-1$
-        else
-            return null;
     }
 
     private WAAccount getUserAccount(IItemSearcher searcher, String dbPath, boolean isAndroid) {
@@ -1376,7 +1363,7 @@ public class WhatsAppParser extends SQLite3DBParser {
                     cMetadata.set(StandardParser.INDEXER_CONTENT_TYPE, WHATSAPP_CONTACT.toString());
                     cMetadata.set(TikaCoreProperties.TITLE, c.getTitle());
                     cMetadata.set(ExtraProperties.USER_NAME, c.getName());
-                    cMetadata.set(ExtraProperties.USER_PHONE, getInternationalPhone(c.getId()));
+                    MetadataUtil.addPhoneNumber(cMetadata, ExtraProperties.USER_PHONE, c.getPhoneNumber());
                     cMetadata.set(ExtraProperties.USER_ACCOUNT, c.getFullId());
                     cMetadata.set(ExtraProperties.USER_ACCOUNT_TYPE, WHATSAPP);
                     cMetadata.set(ExtraProperties.CONTACT_OF_ACCOUNT, account.getFullId());

@@ -20,6 +20,7 @@ import iped.data.IItemReader;
 import iped.parsers.chat.PartyStringBuilderFactory;
 import iped.parsers.ufed.model.Chat;
 import iped.parsers.ufed.model.Party;
+import iped.parsers.util.MetadataUtil;
 import iped.parsers.whatsapp.WAContact;
 import iped.properties.ExtraProperties;
 import iped.properties.MediaTypes;
@@ -49,17 +50,33 @@ public class PartyHandler extends BaseModelHandler<Party> {
 
         model.getReferencedContact().ifPresentOrElse(ref -> {
             String id = StringUtils.firstNonBlank(model.getIdentifier(), ref.getUserID());
-            String phoneNumber = StringUtils.containsIgnoreCase(source, Chat.SOURCE_WHATSAPP) && StringUtils.endsWith(id, WAContact.waSuffix)
-                    ? "+" + StringUtils.removeEnd(id, WAContact.waSuffix)
-                    : ref.getPhoneNumber();
+            String jidPhoneNumber = getWhatsAppPhoneNumber(id);
             metadata.add(prefix + CONVERSATION_SUFFIX_ID, id);
             metadata.add(prefix + CONVERSATION_SUFFIX_NAME, StringUtils.firstNonBlank(model.getName(), ref.getName()));
-            metadata.add(prefix + CONVERSATION_SUFFIX_PHONE, phoneNumber);
+            if (jidPhoneNumber != null) {
+                // only WhatsApp JIDs: other apps bring phone numbers in varied formats
+                MetadataUtil.addPhoneNumber(metadata, prefix + CONVERSATION_SUFFIX_PHONE, jidPhoneNumber);
+            } else {
+                metadata.add(prefix + CONVERSATION_SUFFIX_PHONE, ref.getPhoneNumber());
+            }
             metadata.add(prefix + CONVERSATION_SUFFIX_USERNAME, ref.getUsername());
         }, () -> {
             metadata.add(prefix + CONVERSATION_SUFFIX_ID, model.getIdentifier());
             metadata.add(prefix + CONVERSATION_SUFFIX_NAME, model.getName());
+            // the phone number of a WhatsApp JID does not depend on the contact
+            MetadataUtil.addPhoneNumber(metadata, prefix + CONVERSATION_SUFFIX_PHONE, getWhatsAppPhoneNumber(model.getIdentifier()));
         });
+    }
+
+    /**
+     * Returns the phone number of the identifier if it is a phone based WhatsApp
+     * JID, or null otherwise (other apps, LIDs, groups...).
+     */
+    private String getWhatsAppPhoneNumber(String identifier) {
+        if (StringUtils.containsIgnoreCase(source, Chat.SOURCE_WHATSAPP)) {
+            return WAContact.getPhoneNumber(identifier);
+        }
+        return null;
     }
 
     @Override

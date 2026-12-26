@@ -1,5 +1,7 @@
 package iped.parsers.ufed;
 
+import static org.hamcrest.CoreMatchers.hasItems;
+import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -8,6 +10,7 @@ import static org.mockito.Mockito.when;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -83,6 +86,17 @@ public class UfedChatParserTest {
         return item;
     }
 
+    /**
+     * A contact item for {@code Party.setReferencedContact()}. ReferencedAccountable
+     * reads its data from the item's metadata, so getMetadata() must not return
+     * Mockito's null default.
+     */
+    private static IItemReader newContactMock() {
+        IItemReader contact = mock(IItemReader.class);
+        when(contact.getMetadata()).thenReturn(new Metadata());
+        return contact;
+    }
+
     private static IItemSearcher newItemSearcherMock() {
         IItemSearcher searcher = mock(IItemSearcher.class);
         when(searcher.escapeQuery(org.mockito.ArgumentMatchers.anyString()))
@@ -138,6 +152,57 @@ public class UfedChatParserTest {
                 .anyMatch(m -> UfedChatParser.appToMime.get("whatsapp").toString()
                         .equals(m.get(StandardParser.INDEXER_CONTENT_TYPE)));
         assertTrue("Chat preview doc must use the WhatsApp-specific preview media type", hasWhatsAppPreview);
+    }
+
+    @Test
+    public void testOldBrazilianMobileGetsNinthDigitForm() throws Exception {
+        List<String> phones = parseParticipantPhones(UfedChatFixtures.buildChatWithOldMobileParticipant(newContactMock()));
+
+        // the key gathers the phones of all participants, so check only that both forms are there
+        assertThat(phones, hasItems("+556188887777", "+5561988887777"));
+    }
+
+    @Test
+    public void testPhoneComesFromJidWithoutReferencedContact() throws Exception {
+        List<String> phones = parseParticipantPhones(UfedChatFixtures.buildChatWithOldMobileParticipant(null));
+
+        // owner, then the old mobile in both forms: the LID is not a phone number
+        assertEquals(Arrays.asList("+5511900000000", "+556188887777", "+5561988887777"), phones);
+    }
+
+    @Test
+    public void testAccountPhoneGetsNinthDigitForm() throws Exception {
+        // UFED brings the phone of the WhatsApp account without the "+" prefix
+        Metadata accountMetadata = new Metadata();
+        accountMetadata.add(ExtraProperties.UFED_META_PREFIX + "PhoneNumber", "556188887777");
+        IItemReader account = mock(IItemReader.class);
+        when(account.getMetadata()).thenReturn(accountMetadata);
+
+        Chat chat = UfedChatFixtures.buildChatWithOldMobileParticipant(null);
+        chat.setReferencedAccount(account);
+        EmbeddedDocTracker tracker = parse(chat);
+
+        String previewMime = UfedChatParser.appToMime.get("whatsapp").toString();
+        Metadata preview = tracker.docs.stream()
+                .filter(m -> previewMime.equals(m.get(StandardParser.INDEXER_CONTENT_TYPE)))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("Chat preview doc not found"));
+
+        assertEquals(Arrays.asList("556188887777", "5561988887777"), Arrays.asList(preview.getValues(
+                ExtraProperties.CONVERSATION_ACCOUNT + ExtraProperties.CONVERSATION_SUFFIX_PHONE)));
+    }
+
+    private List<String> parseParticipantPhones(Chat chat) throws Exception {
+        EmbeddedDocTracker tracker = parse(chat);
+
+        String previewMime = UfedChatParser.appToMime.get("whatsapp").toString();
+        Metadata preview = tracker.docs.stream()
+                .filter(m -> previewMime.equals(m.get(StandardParser.INDEXER_CONTENT_TYPE)))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("Chat preview doc not found"));
+
+        return Arrays.asList(preview.getValues(
+                ExtraProperties.CONVERSATION_PARTICIPANTS + ExtraProperties.CONVERSATION_SUFFIX_PHONE));
     }
 
     @Test
