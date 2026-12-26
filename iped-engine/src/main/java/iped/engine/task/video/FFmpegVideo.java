@@ -759,6 +759,15 @@ final class FFmpegVideo implements Closeable {
     // broken frames from the others
     private boolean waitKey;
     private int skipped;
+    // If it can seek further back when there is no keyframe near, and if there was
+    // none
+    private boolean canGoBack;
+    private boolean noKey;
+    // Latest time of the packets of the video read since the last seek, or NaN, and
+    // the longest time without any between them, in seconds
+    private double packetTime = Double.NaN;
+    private double gapStart;
+    private double gapEnd;
     private boolean skipNonRef;
     // If the decoding of this video may be dense (see DENSE_MIN)
     private boolean denseAllowed;
@@ -1873,6 +1882,7 @@ final class FFmpegVideo implements Closeable {
         }
         // If the slices were made again from the first frame decoded
         boolean restarted = false;
+        long begin = System.nanoTime();
         for (int i = 0; i < numThumbs; i++) {
             if (FFmpegLibs.mustStop(deadline)) {
                 result.timeout = FFmpegLibs.isExpired(deadline);
@@ -1891,6 +1901,8 @@ final class FFmpegVideo implements Closeable {
             // A dense decoding decided while extracting starts with a seek, whatever
             // the threads: the same thumbs with any number of them
             boolean canContinue = !densePending && positioned && !endOfDecoder && lastTime < center - EPSILON;
+            // If it is, this slice gets just a keyframe that it has, if any
+            boolean late = isLate(begin, i, numThumbs);
             double seekTo = Double.NaN;
             if (sequential) {
                 if (!positioned) {
@@ -1918,13 +1930,16 @@ final class FFmpegVideo implements Closeable {
                         seekTo = keyframes.seekTime(inSlice);
                     }
                 } else if (!canContinue || (!Double.isNaN(before) && before > lastTime + near)) {
-                    // Seeking goes to a keyframe after the current position
-                    seekTo = center;
+                    // Seeking goes to a keyframe after the current position. If it may go
+                    // to any packet, that keyframe is the one asked for: decoding would
+                    // start at the one after the center
+                    seekTo = imprecise && !Double.isNaN(before) ? before : center;
                 }
-            } else if (!canContinue || center - lastTime > Math.max(MAX_CONTINUE, gop)) {
+            } else if (!canContinue || center - lastTime > Math.max(MAX_CONTINUE, late ? 0 : gop)) {
                 // Before the center, to find a keyframe in the slice: seeking may go
                 // to any packet, decoding starts at the next keyframe
-                seekTo = center - Math.min(MAX_CONTINUE, (to - from) / 2);
+                double distance = getSeekDistance(from, center, to);
+                seekTo = center - (late ? Math.min(distance, center - from) : distance);
             }
 
             int decoded = result.decoded;
@@ -1948,7 +1963,27 @@ final class FFmpegVideo implements Closeable {
                 sequential = true;
                 result.range += "+sequential";
             }
+            canGoBack = keyframes == null && imprecise && !sequential && !late && !Double.isNaN(seekTo);
+            decoded = result.decoded;
             AVFrame thumb = decodeFrame(from, center, to);
+            while (canGoBack && isAfterSlice(from, to, thumb, decoded)) {
+                // The keyframes are further apart than it went back, now and in the next
+                // slices: at least twice as far
+                double known = gop;
+                gop = Math.max(gop, (pending ? lastTime : to) - seekTo);
+                seekTo = center - Math.max(2 * (center - seekTo), getSeekDistance(from, center, to));
+                if (!seek(seekTo)) {
+                    badSeek = true;
+                    break;
+                }
+                decoded = result.decoded;
+                thumb = decodeFrame(from, center, to);
+                if (isInGap(from, to)) {
+                    // It was not that
+                    gop = known;
+                }
+            }
+            canGoBack = false;
             if (thumb == null && pending && fromStart && !restarted && result.frames == 0 && lastTime > to
                     && lastTime < end) {
                 // Nothing before this frame could be decoded, e.g. frames that
@@ -2000,6 +2035,53 @@ final class FFmpegVideo implements Closeable {
                 }
             }
         }
+    }
+
+    /**
+     * @return if there would be no time for the thumbs left, at the pace of those
+     *         done, e.g. because all the frames of a big video are being decoded.
+     */
+    private boolean isLate(long begin, int done, int numThumbs) {
+        double elapsed = System.nanoTime() - begin;
+        double time = deadline - begin;
+        return done > 0 && elapsed > 0.1 * time && elapsed / done * numThumbs > 0.8 * time;
+    }
+
+    /**
+     * @return how long before the center of a slice to seek to, in seconds, when it
+     *         is not known where the keyframes are: as far as they are apart, if that
+     *         is known, but not before a slice that must have one.
+     */
+    private double getSeekDistance(double from, double center, double to) {
+        double distance = Math.min(MAX_CONTINUE, (to - from) / 2);
+        if (gop <= distance) {
+            return distance;
+        }
+        return gop <= to - from ? Math.min(gop, center - from) : gop;
+    }
+
+    /**
+     * @param thumb
+     *            what {@link #decodeFrame} gave for a slice after seeking.
+     * @param decoded
+     *            the frames decoded before it.
+     * @return if decoding started after the slice, or could not start, but the slice
+     *         has frames: there is no keyframe between the position seeked to and its
+     *         end.
+     */
+    private boolean isAfterSlice(double from, double to, AVFrame thumb, int decoded) {
+        if (thumb != null || fromStart || isInGap(from, to) || FFmpegLibs.mustStop(deadline)) {
+            return false;
+        }
+        return noKey || (pending && result.decoded == decoded + 1) || (endOfDecoder && result.decoded == decoded);
+    }
+
+    /**
+     * @return if the packets read since the last seek tell that there is nothing in
+     *         a slice, e.g. between two recordings of the same file.
+     */
+    private boolean isInGap(double from, double to) {
+        return gapStart < from && gapEnd > to;
     }
 
     /**
@@ -2584,6 +2666,10 @@ final class FFmpegVideo implements Closeable {
         lastPts = AV_NOPTS_VALUE;
         seekTime = time;
         waitKey = !lastTry;
+        noKey = false;
+        packetTime = Double.NaN;
+        gapStart = 0;
+        gapEnd = 0;
         firstAfterSeek = waitKey;
         // The keyframes seen before seeking say nothing about the interval
         lastKeyTime = Double.NaN;
@@ -2732,11 +2818,24 @@ final class FFmpegVideo implements Closeable {
                 continue;
             }
             keepPalette();
+            long ts = packet.pts() != AV_NOPTS_VALUE ? packet.pts() : packet.dts();
+            if (ts != AV_NOPTS_VALUE && !(ts * timeBase <= packetTime)) {
+                if (ts * timeBase - packetTime > gapEnd - gapStart) {
+                    gapStart = packetTime;
+                    gapEnd = ts * timeBase;
+                }
+                packetTime = ts * timeBase;
+            }
             if (waitKey) {
                 if ((packet.flags() & AV_PKT_FLAG_KEY) == 0) {
                     if (skipped++ < MAX_WAIT_KEY) {
                         av_packet_unref(packet);
                         continue;
+                    }
+                    if (canGoBack && !fromStart) {
+                        av_packet_unref(packet);
+                        noKey = true;
+                        return false;
                     }
                     firstAfterSeek = false;
                 }
@@ -2750,7 +2849,6 @@ final class FFmpegVideo implements Closeable {
             }
             // Frames long before the one wanted are decoded only if others need
             // them. Not the first one, the keyframe decoding starts at.
-            long ts = packet.pts() != AV_NOPTS_VALUE ? packet.pts() : packet.dts();
             boolean early = skipNonRef && ((ts != AV_NOPTS_VALUE && ts * timeBase < wanted - SKIP_NONREF)
                     || (sentPackets > 0 && sentPackets < skipBeforePacket));
             decoder.skip_frame(early ? AVDISCARD_NONREF : AVDISCARD_DEFAULT);

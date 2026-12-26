@@ -57,6 +57,8 @@ public class FFmpegVideoTest {
 
     private static final int[][] COLORS = { { 255, 0, 0 }, { 0, 255, 0 }, { 0, 0, 255 }, { 255, 255, 255 } };
 
+    private static final int TS_PACKET = 188;
+
     @Rule
     public TemporaryFolder temporary = new TemporaryFolder();
 
@@ -358,6 +360,83 @@ public class FFmpegVideoTest {
             assertNull(result.error);
             assertTrue(result.range, result.range.contains("+badkeys+sequential"));
             checkFrames(frames, 32, 24);
+        }
+    }
+
+    /**
+     * @return a reader of an MPEG transport stream of more than 32 MB, whose packets
+     *         are far apart, with null packets between them.
+     */
+    private static FFmpegLibs.Reader padded(byte[] stream) {
+        int step = (int) (2 * FFmpegVideo.TAIL_SCAN_MIN_LENGTH / stream.length);
+        byte[] none = new byte[TS_PACKET];
+        Arrays.fill(none, (byte) 0xff);
+        none[0] = 0x47;
+        none[1] = 0x1f;
+        none[3] = 0x10;
+        return new FFmpegLibs.Reader() {
+
+            @Override
+            public long size() {
+                return (long) stream.length * step;
+            }
+
+            @Override
+            public int read(long position, byte[] buffer, int length) {
+                int n = (int) Math.min(length, size() - position);
+                for (int i = 0; i < n; i++) {
+                    long packet = (position + i) / TS_PACKET;
+                    int at = (int) ((position + i) % TS_PACKET);
+                    buffer[i] = packet % step == 0 ? stream[(int) (packet / step) * TS_PACKET + at] : none[at];
+                }
+                return n > 0 ? n : -1;
+            }
+        };
+    }
+
+    /**
+     * An MPEG transport stream, which has no index, with keyframes further apart than
+     * the slices: MPEG-4, 64x48, 5 frames per second, 24 seconds, one color each 6
+     * seconds, keyframes at 0, 11.6 and 23.2 seconds. Each slice gets a frame of its
+     * own, also if it is not known where the keyframes are, as in big files.
+     */
+    @Test
+    public void testExtractDistantKeyframes() throws IOException {
+        byte[] stream = Files.readAllBytes(getResource("colors_distant_keyframes.ts").toPath());
+        FFmpegLibs.Reader big = padded(stream);
+        assertTrue(big.size() > FFmpegVideo.TAIL_SCAN_MIN_LENGTH);
+        for (FFmpegLibs.Reader reader : new FFmpegLibs.Reader[] { reader(stream, new int[1]), big }) {
+            for (int thumbs : new int[] { 8, 16 }) {
+                try (FFmpegVideo video = FFmpegVideo.open(reader, "colors.ts", 15000)) {
+                    List<BufferedImage> frames = new ArrayList<>();
+                    FFmpegVideo.ExtractResult result = extract(video, thumbs, 32, 24, 45000, frames);
+                    assertTrue(result.toString(), result.range.startsWith(reader == big ? "tail" : "full"));
+                    int[][] colors = new int[thumbs][];
+                    for (int i = 0; i < thumbs; i++) {
+                        colors[i] = COLORS[i * COLORS.length / thumbs];
+                    }
+                    checkFrames(frames, 32, 24, colors);
+                }
+            }
+        }
+    }
+
+    /**
+     * A big MPEG transport stream with 10 minutes between two recordings, which is
+     * only known by reading it there: MPEG-4, 64x48, 5 frames per second, 3 seconds
+     * of red and 3 of lime, then 3 of blue and 3 of white. What is before the gap is
+     * not decoded again and again for the slices without frames.
+     */
+    @Test
+    public void testExtractAroundGap() throws IOException {
+        FFmpegLibs.Reader reader = padded(Files.readAllBytes(getResource("colors_gap.ts").toPath()));
+        try (FFmpegVideo video = FFmpegVideo.open(reader, "colors.ts", 15000)) {
+            List<BufferedImage> frames = new ArrayList<>();
+            FFmpegVideo.ExtractResult result = extract(video, 8, 32, 24, 45000, frames);
+            assertTrue(result.toString(), result.range.startsWith("tail"));
+            assertTrue(result.toString(), result.decoded < 15);
+            // The first slice does not start at the start of the video
+            checkFrames(frames, 32, 24, new int[][] { { 0, 0, 255 } });
         }
     }
 
