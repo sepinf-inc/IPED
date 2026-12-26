@@ -81,6 +81,20 @@ final class SignalMessageJson {
             o.addProperty("viewOnce", true);
         if (m.isEarlierRevision())
             o.addProperty("earlierRevisionOfEditedMessage", true);
+        if (m.isEdited()) {
+            o.addProperty("edited", true);
+            add(o, "editDate", m.getEditDate());
+            JsonArray versions = new JsonArray();
+            for (SignalMessage previous : m.getPreviousVersions()) {
+                JsonObject version = new JsonObject();
+                version.addProperty("messageId", previous.getId());
+                add(version, "dateSent", previous.getDateSent());
+                add(version, "body", previous.getBody());
+                versions.add(version);
+            }
+            if (versions.size() > 0)
+                o.add("previousVersions", versions);
+        }
         if (m.isScheduled())
             o.addProperty("scheduledNeverSent", true);
         if (m.isReply()) {

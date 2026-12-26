@@ -629,6 +629,12 @@ public class ReportGenerator {
             time.with(i().withClass(icon)
                     .withTitle(text("Status." + name.charAt(0) + name.substring(1).toLowerCase(Locale.ROOT))));
         }
+        if (m.getEditDate() != null) {
+            // As the WhatsApp report tells an edit
+            time.with(br(), plain(Messages.getString("WhatsAppReport.EditedOn") + " " + formatDateTime(m.getEditDate())));
+            if (status != null)
+                time.with(div().withClass("edit"));
+        }
         append(out, time);
         if (status == SignalMessage.Status.FAILED)
             append(out, br(), span(text("Status.Failed")).withClass("recovered"));
@@ -636,6 +642,26 @@ public class ReportGenerator {
             append(out, br(), info(text("Status.IncomingUnread")));
         if (m.getExpiresIn() > 0)
             append(out, br(), info("\u23F1 " + text("Status.Timer", SignalEvents.duration((int) (m.getExpiresIn() / 1000)))));
+        printPreviousVersions(out, m);
+    }
+
+    /** What an edited message said before, one box per revision, as Signal's edit history lists them. */
+    private static void printPreviousVersions(StringBuilder out, SignalMessage m) {
+        if (m.getPreviousVersions().isEmpty())
+            return;
+        DivTag versions = div(span(text("Message.PreviousVersions")).withClass("previousVersionsTitle"))
+                .withClass("previousVersions");
+        int number = 1;
+        for (SignalMessage previous : m.getPreviousVersions()) {
+            String body = previous.getBody();
+            SpanTag content = body != null && !body.isBlank() ? span(rawHtml(format(body)))
+                    : span(i(text("Message.Empty")));
+            if (date(previous) != null)
+                content.with(span(formatDateTime(date(previous))).withClass("time"));
+            versions.with(div(span(Integer.toString(number++)).withClass("previousVersionNumber"), content)
+                    .withClass("previousVersion"));
+        }
+        append(out, versions);
     }
 
     /** Reactions, as the WhatsApp report shows them: the emojis, and who reacted on hover. */

@@ -20,6 +20,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.Collections;
+import java.util.Date;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -749,6 +750,92 @@ public class SignalAttachmentTest extends AbstractPkgTest {
                 "UPDATE message SET quote_id = 1700000010000, quote_author = 1, quote_body = 'Hello from Alice!', quote_missing = 1 WHERE _id = 2")));
         assertTrue(html.contains("goToAnchorId(&#x27;1&#x27;,0)"));
         assertFalse(html.contains(iped.parsers.util.Messages.getString("WhatsAppReport.QuoteNotFound")));
+    }
+
+    // ── Edited messages ──────────────────────────────────────────────────────
+
+    /**
+     * The columns of an edit, and message 14 edited twice as Signal writes it: each edit
+     * is a new row with the date it was sent, the date_received of the edited message
+     * and the id of the first revision; the superseded rows name the last one.
+     */
+    private static final String[] EDITED_TWICE = {
+            "ALTER TABLE message ADD COLUMN original_message_id INTEGER DEFAULT NULL",
+            "ALTER TABLE message ADD COLUMN revision_number INTEGER DEFAULT 0",
+            "UPDATE message SET original_message_id = 14, revision_number = 1, date_received = 1700000045000 WHERE _id = 15",
+            "INSERT INTO message (_id, thread_id, from_recipient_id, date_sent, date_received, body, type, "
+                    + "original_message_id, revision_number) "
+                    + "SELECT 40, thread_id, from_recipient_id, 1700000050000, 1700000045000, 'Meet at 11am', type, 14, 2 "
+                    + "FROM message WHERE _id = 14",
+            "UPDATE message SET latest_revision_id = 40 WHERE _id IN (14, 15)" };
+
+    private static String[] editedTwice(String... sql) {
+        List<String> all = new ArrayList<>(Arrays.asList(EDITED_TWICE));
+        all.addAll(Arrays.asList(sql));
+        return all.toArray(new String[0]);
+    }
+
+    private Metadata messageWithBody(String body) {
+        for (Metadata m : signalTracker.communications)
+            if (body.equals(m.get(ExtraProperties.MESSAGE_BODY)))
+                return m;
+        return null;
+    }
+
+    private static String time(long millis) {
+        return ReportGenerator.formatDateTime(new Date(millis));
+    }
+
+    public void testEditedMessageShowsItsPreviousVersions() throws Exception {
+        String html = chatHtmlOf(plainCopy(EDITED_TWICE));
+        String edited = iped.parsers.util.Messages.getString("WhatsAppReport.EditedOn");
+        // One message, where it was first sent, with the date of its last edit
+        assertTrue(html.contains("Meet at 11am<br>\n<span class=\"time\">" + time(1700000045000L) + "<br>" + edited
+                + " " + time(1700000050000L) + "</span>"));
+        // And what it said before, from the first version, each with its own date
+        assertTrue(html.contains("<div class=\"previousVersions\"><span class=\"previousVersionsTitle\">"
+                + iped.parsers.util.Messages.getString("SignalReport.Message.PreviousVersions") + "</span>"
+                + "<div class=\"previousVersion\"><span class=\"previousVersionNumber\">1</span><span>Meet at 9am"
+                + "<span class=\"time\">" + time(1700000045000L) + "</span></span></div>"
+                + "<div class=\"previousVersion\"><span class=\"previousVersionNumber\">2</span><span>Meet at 10am"
+                + "<span class=\"time\">" + time(1700000046000L) + "</span></span></div></div>"));
+        assertFalse(html.contains(iped.parsers.util.Messages.getString("SignalReport.Message.EarlierRevision")));
+        assertFalse("The earlier revisions are not messages of the conversation",
+                html.contains("<div id=\"14\" class=\"line\">") || html.contains("<div id=\"15\" class=\"line\">"));
+
+        Metadata msg = messageWithBody("Meet at 11am");
+        assertEquals("true", msg.get(ExtraProperties.COMMUNICATION_IS_EDITED));
+        assertEquals(new Date(1700000050000L), msg.getDate(ExtraProperties.COMMUNICATION_EDIT_DATE));
+        assertEquals(new Date(1700000045000L), msg.getDate(ExtraProperties.COMMUNICATION_DATE));
+        assertEquals(List.of("Meet at 9am", "Meet at 10am"),
+                Arrays.asList(msg.getValues(ExtraProperties.COMMUNICATION_PREVIOUS_VERSIONS)));
+        assertNull(messageWithBody("Meet at 10am"));
+    }
+
+    public void testEditWithoutItsEarlierRevisionsStaysInPlace() throws Exception {
+        // Only the last revision is left: it is still an edit, by its original_message_id,
+        // and its date_received, copied from the first revision, is where Signal shows it
+        chatHtmlOf(plainCopy(editedTwice("DELETE FROM message WHERE _id IN (14, 15)")));
+        Metadata msg = messageWithBody("Meet at 11am");
+        assertEquals("true", msg.get(ExtraProperties.COMMUNICATION_IS_EDITED));
+        assertEquals(new Date(1700000050000L), msg.getDate(ExtraProperties.COMMUNICATION_EDIT_DATE));
+        assertEquals(new Date(1700000045000L), msg.getDate(ExtraProperties.COMMUNICATION_DATE));
+        assertNull(msg.get(ExtraProperties.COMMUNICATION_PREVIOUS_VERSIONS));
+    }
+
+    public void testEarlierRevisionWithoutTheLastOneIsKeptAndFlagged() throws Exception {
+        String html = chatHtmlOf(plainCopy("DELETE FROM message WHERE _id = 15"));
+        assertTrue(html.contains(iped.parsers.util.Messages.getString("SignalReport.Message.EarlierRevision")));
+        Metadata msg = messageWithBody("[Edited, earlier version] Meet at 9am");
+        assertNotNull(msg);
+        assertNull(msg.get(ExtraProperties.COMMUNICATION_IS_EDITED));
+    }
+
+    public void testReplyToAnEarlierRevisionGoesToTheMessage() throws Exception {
+        // Signal moves the quotes to each new revision; one left behind still finds the message
+        String html = chatHtmlOf(plainCopy(withQuotes(editedTwice(
+                "UPDATE message SET quote_id = 1700000045000, quote_author = 1, quote_body = 'Meet at 9am' WHERE _id = 21"))));
+        assertTrue(html.contains("goToAnchorId(&#x27;40&#x27;,0)"));
     }
 
     public void testQuoteWithoutAuthorOrTextIsNotAReply() throws Exception {

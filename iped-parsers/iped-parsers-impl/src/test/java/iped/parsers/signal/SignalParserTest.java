@@ -1,6 +1,7 @@
 package iped.parsers.signal;
 
 import java.util.Arrays;
+import java.util.Date;
 import java.util.List;
 
 import org.apache.tika.io.TikaInputStream;
@@ -45,7 +46,8 @@ import iped.properties.ExtraProperties;
  *     Thread 1 (Alice):  incoming (20), sent (23), null-body sent (23),
  *                        system JOINED_TYPE (4, filtered), an edited message kept as
  *                        two rows (the earlier one points at the latest through
- *                        latest_revision_id), one deleted by the sender, plus a story
+ *                        latest_revision_id), which are one message with a previous
+ *                        version, one deleted by the sender, plus a story
  *                        and a story reply, which are not conversation messages
  *     Thread 2 (Group):  incoming from Alice (20), incoming from Bob (20, emoji+HTML
  *                        chars), OUTGOING from self (23) — tests group outgoing
@@ -63,7 +65,7 @@ import iped.properties.ExtraProperties;
  *             Alice (no msg row, ringer=1), generic group call event with no ringer
  *
  *   Expected output (extractMessages=true):
- *     8 x-signal-chat + 19 x-signal-message + 9 x-signal-call = 36 docs
+ *     8 x-signal-chat + 18 x-signal-message + 9 x-signal-call = 35 docs
  */
 public class SignalParserTest extends AbstractPkgTest {
 
@@ -71,7 +73,7 @@ public class SignalParserTest extends AbstractPkgTest {
 
     private static final int EXPECTED_CHAT_DOCS    = 8;  // 7 threads + the call-link calls
     // System rows excluded; the story and the reply to it are messages of their thread
-    private static final int EXPECTED_MESSAGE_DOCS = 19;
+    private static final int EXPECTED_MESSAGE_DOCS = 18;
     // Calls are items of their own type, as WhatsApp and Telegram calls are
     private static final int EXPECTED_CALL_DOCS = 9;
 
@@ -81,7 +83,7 @@ public class SignalParserTest extends AbstractPkgTest {
                 || SignalParser.SIGNAL_CALL.toString().equals(contentType);
     }
     // Chats, messages and one item per person in the recipient table
-    private static final int EXPECTED_TOTAL_DOCS   = 41;
+    private static final int EXPECTED_TOTAL_DOCS   = 40;
 
     private static final String EXPECTED_GROUP_TITLE      = "Signal Group - Operacao Digital";
     private static final String EXPECTED_INDIVIDUAL_TITLE = "Signal Chat - Alice Walker (+5511999990001)";
@@ -592,15 +594,24 @@ public class SignalParserTest extends AbstractPkgTest {
 
     // ── Edited, deleted and story rows ───────────────────────────────────────
 
-    public void testEarlierRevisionOfEditedMessageIsKeptAndFlagged() throws Exception {
+    public void testEditedMessageKeepsItsEarlierRevisionAsAPreviousVersion() throws Exception {
         // Signal keeps every revision of an edited message and shows only the last one.
-        // The edit history is evidence, so earlier versions are kept, but flagged, or
-        // they would read as separate messages the person never sent twice.
+        // The edit history is evidence, so the earlier versions are kept in the message,
+        // or they would read as separate messages the person never sent twice.
         EmbeddedSignalParser tracker = parse(true);
-        assertTrue("The final version must be indexed as an ordinary message",
-                tracker.messageBodies.contains("Meet at 10am"));
-        assertTrue("The earlier version must be kept and flagged",
-                tracker.messageBodies.contains("[Edited, earlier version] Meet at 9am"));
+        Metadata msg = byBody(tracker.communications, "Meet at 10am");
+        assertEquals("true", msg.get(ExtraProperties.COMMUNICATION_IS_EDITED));
+        assertEquals(List.of("Meet at 9am"),
+                Arrays.asList(msg.getValues(ExtraProperties.COMMUNICATION_PREVIOUS_VERSIONS)));
+        // The message keeps the date it was first sent; the edit has its own
+        assertEquals(new Date(1700000045000L), msg.getDate(ExtraProperties.COMMUNICATION_DATE));
+        assertEquals(new Date(1700000046000L), msg.getDate(ExtraProperties.COMMUNICATION_EDIT_DATE));
+        assertFalse("The earlier version is not a message of its own",
+                tracker.messageBodies.stream().anyMatch(body -> body.contains("Meet at 9am")));
+
+        Metadata plain = byBody(tracker.communications, "Hi Alice, how are you?");
+        assertNull(plain.get(ExtraProperties.COMMUNICATION_IS_EDITED));
+        assertNull(plain.get(ExtraProperties.COMMUNICATION_EDIT_DATE));
     }
 
     public void testConversationNoLongerListedIsFlagged() throws Exception {

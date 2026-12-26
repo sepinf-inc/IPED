@@ -24,8 +24,14 @@ public class SignalMessage {
     // Description of a call event taken from the call table (type, direction and
     // outcome), null for ordinary messages.
     private String callDetail;
-    // Superseded by a later edit of the same message
+    // Superseded by a later edit of the same message, which is not in the database
     private boolean earlierRevision;
+    // Edited after being sent: this is its last revision
+    private boolean edited;
+    // When the last edit was sent
+    private Date editDate;
+    // The revisions an edited message had before, from the first one
+    private List<SignalMessage> previousVersions = new ArrayList<>();
     // Deleted for everyone by whoever sent it
     private boolean remoteDeleted;
     // Composed to be sent later and never actually sent
@@ -144,6 +150,14 @@ public class SignalMessage {
 
     public boolean isEarlierRevision() { return earlierRevision; }
     public void setEarlierRevision(boolean earlierRevision) { this.earlierRevision = earlierRevision; }
+
+    public boolean isEdited() { return edited; }
+    public void setEdited(boolean edited) { this.edited = edited; }
+
+    public Date getEditDate() { return editDate; }
+    public void setEditDate(Date editDate) { this.editDate = editDate; }
+
+    public List<SignalMessage> getPreviousVersions() { return previousVersions; }
 
     public boolean isRemoteDeleted() { return remoteDeleted; }
     public void setRemoteDeleted(boolean remoteDeleted) { this.remoteDeleted = remoteDeleted; }

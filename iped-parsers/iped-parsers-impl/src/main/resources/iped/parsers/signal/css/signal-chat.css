@@ -178,3 +178,17 @@ body.signal #conversation .groupinfo {
 body.signal .contact-table td {
 	padding:4px 8px;
 }
+/* Previous versions of an edited message, readable over the blue of an outgoing one too */
+body.signal #conversation .outgoing .previousVersions {
+	border-top-color:rgba(255, 255, 255, 0.5);
+}
+body.signal #conversation .outgoing .previousVersionsTitle {
+	color:#ffd2d2;
+}
+body.signal #conversation .outgoing .previousVersion {
+	background-color:rgba(255, 255, 255, 0.9);
+}
+body.signal #conversation .previousVersion .time {
+	color:#888888;
+	margin-top:0px;
+}

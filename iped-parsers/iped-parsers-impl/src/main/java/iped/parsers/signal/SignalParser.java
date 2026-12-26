@@ -739,6 +739,8 @@ public class SignalParser extends SQLite3DBParser {
                 msgMeta.set(TikaCoreProperties.CREATED, msgDate);
             }
 
+            addEditMetadata(msgMeta, m);
+
             msgMeta.set(ExtraProperties.MESSAGE_BODY, resolveBody(m));
             msgMeta.set(ExtraProperties.USER_ACCOUNT_TYPE, SIGNAL);
 
@@ -968,6 +970,21 @@ public class SignalParser extends SQLite3DBParser {
         for (String query : shared)
             metadata.add(ExtraProperties.SHARED_HASHES, query);
         return !linked.isEmpty();
+    }
+
+    /**
+     * An edited message: when it was last edited and the texts it had before, in the
+     * fields the other chat parsers fill.
+     */
+    private static void addEditMetadata(Metadata meta, SignalMessage m) {
+        if (!m.isEdited())
+            return;
+        meta.set(ExtraProperties.COMMUNICATION_IS_EDITED, true);
+        if (m.getEditDate() != null)
+            meta.set(ExtraProperties.COMMUNICATION_EDIT_DATE, m.getEditDate());
+        for (SignalMessage previous : m.getPreviousVersions())
+            if (previous.getBody() != null && !previous.getBody().isBlank())
+                meta.add(ExtraProperties.COMMUNICATION_PREVIOUS_VERSIONS, previous.getBody());
     }
 
     private static Date messageDate(List<SignalMessage> messages, boolean first) {

@@ -10,6 +10,7 @@ import java.util.Comparator;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -731,6 +732,7 @@ public class SignalExtractor {
         String sql = "SELECT _id, date_sent, date_received, body, type, "
                 + column(t, "from_recipient_id", "recipient_id") + " AS m_sender, " + String.join(", ",
                 select(t, "m_latest_revision", "latest_revision_id"),
+                select(t, "m_original", "original_message_id"),
                 select(t, "m_remote_deleted", "remote_deleted"),
                 select(t, "m_deleted_by", "deleted_by"),
                 select(t, "m_story_type", "story_type"),
@@ -755,6 +757,8 @@ public class SignalExtractor {
         // A quote names the original by its date_sent and author, as Signal finds it
         Map<String, SignalMessage> byDateAndAuthor = new HashMap<>();
         Map<Long, SignalMessage> byId = new HashMap<>();
+        // Earlier revisions of edited messages, by the id of the last revision
+        Map<Long, List<SignalMessage>> earlierRevisions = new LinkedHashMap<>();
         try (PreparedStatement st = connection.prepareStatement(sql)) {
             st.setLong(1, threadId);
             try (ResultSet rs = st.executeQuery()) {
@@ -811,10 +815,16 @@ public class SignalExtractor {
                         m.setStoryReplyTo(Math.abs(parentStory));
 
                     // Signal hides superseded revisions and deleted messages from the
-                    // conversation; here they are kept and flagged, since the edit history
-                    // and the deletion are themselves evidence
-                    rs.getLong("m_latest_revision");
+                    // conversation; here they are kept, since the edit history and the
+                    // deletion are themselves evidence. An edit is a new row that names the
+                    // first revision in original_message_id, and the rows it supersedes
+                    // name it in latest_revision_id
+                    long latestRevision = rs.getLong("m_latest_revision");
                     m.setEarlierRevision(!rs.wasNull());
+                    if (m.isEarlierRevision())
+                        earlierRevisions.computeIfAbsent(latestRevision, k -> new ArrayList<>()).add(m);
+                    long originalMessage = rs.getLong("m_original");
+                    m.setEdited(!rs.wasNull() && originalMessage > 0 && !m.isEarlierRevision());
                     m.setRemoteDeleted(rs.getInt("m_remote_deleted") != 0);
                     // Since Signal 8.x deletions are recorded in deleted_by, which also names
                     // who deleted the message; 0 and -1 are Signal's UNKNOWN recipient ids
@@ -871,13 +881,60 @@ public class SignalExtractor {
         } catch (SQLException e) {
             LOGGER.warn("Error loading Signal messages for thread {}: {}", threadId, e.getMessage());
         }
+        Map<SignalMessage, SignalMessage> lastRevisionOf = foldRevisions(messages, earlierRevisions, byId);
         for (SignalMessage m : messages) {
-            if (m.isReply())
-                m.setQuotedMessage(byDateAndAuthor.get(m.getQuoteId() + ":" + m.getQuoteAuthorId()));
+            if (m.isReply()) {
+                // A reply to a revision that was edited later points to the message as it is now
+                SignalMessage quoted = byDateAndAuthor.get(m.getQuoteId() + ":" + m.getQuoteAuthorId());
+                m.setQuotedMessage(lastRevisionOf.getOrDefault(quoted, quoted));
+            }
             if (m.isStoryReply())
                 m.setRepliedStory(byId.get(m.getStoryReplyTo()));
         }
         return messages;
+    }
+
+    /**
+     * Joins the revisions of each edited message. Signal keeps every revision in its own
+     * row and shows only the last one, with the others in its edit history
+     * (MessageTable.getPreviousEditIds): here they become the previous versions of the
+     * last revision and leave the conversation. An earlier revision whose last one is
+     * not in the database stays as a message, flagged.
+     *
+     * @return the last revision of each revision that left the conversation
+     */
+    private static Map<SignalMessage, SignalMessage> foldRevisions(List<SignalMessage> messages,
+            Map<Long, List<SignalMessage>> earlierRevisions, Map<Long, SignalMessage> byId) {
+        Map<SignalMessage, SignalMessage> lastRevisionOf = new IdentityHashMap<>();
+        for (Map.Entry<Long, List<SignalMessage>> revisions : earlierRevisions.entrySet()) {
+            SignalMessage last = byId.get(revisions.getKey());
+            if (last == null || last.isEarlierRevision())
+                continue;
+            last.setEdited(true);
+            // Already in the order of the query, by date_sent, as the edit history is
+            for (SignalMessage earlier : revisions.getValue()) {
+                last.getPreviousVersions().add(earlier);
+                lastRevisionOf.put(earlier, last);
+            }
+        }
+        messages.removeIf(lastRevisionOf::containsKey);
+
+        for (SignalMessage m : messages) {
+            if (!m.isEdited())
+                continue;
+            // The date_sent of an edit is when the edit was sent, and its date_received is
+            // copied from the edited message, which keeps it in place in the conversation.
+            // The message keeps the date it was first sent
+            m.setEditDate(m.getDateSent());
+            List<SignalMessage> previous = m.getPreviousVersions();
+            Date firstSent = previous.isEmpty() ? null : previous.get(0).getDateSent();
+            if (firstSent != null)
+                m.setDateSent(firstSent);
+            else if (m.getDateReceived() != null && m.getEditDate() != null
+                    && m.getDateReceived().before(m.getEditDate()))
+                m.setDateSent(null);
+        }
+        return lastRevisionOf;
     }
 
     /** Delivery state of an outgoing message, as DisplayRecord tells it. */
