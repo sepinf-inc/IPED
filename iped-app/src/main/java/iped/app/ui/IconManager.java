@@ -306,6 +306,17 @@ public class IconManager {
         icon = availableIconsMap.get("signal");
         if (icon != null) {
             mimeIconMap.put("application/x-ufed-chat-preview-signal", icon);
+            mimeIconMap.put("application/x-signal-db", icon);
+            mimeIconMap.put("application/x-signal-db-encrypted", icon);
+            mimeIconMap.put("application/x-signal-db-f", icon);
+            mimeIconMap.put("application/x-signal-key-value-encrypted", icon);
+            mimeIconMap.put("application/x-signal-chat", icon);
+            mimeIconMap.put("message/x-signal-message", icon);
+            mimeIconMap.put("message/x-signal-attachment", icon);
+            mimeIconMap.put("application/x-signal-attachment-encrypted", icon);
+            mimeIconMap.put("application/x-signal-image-cache", icon);
+            mimeIconMap.put("contact/x-signal-contact", icon);
+            mimeIconMap.put("application/x-signal-account", icon);
         }
 
         icon = availableIconsMap.get("snapchat");
@@ -422,6 +433,7 @@ public class IconManager {
             mimeIconMap.put("call/x-whatsapp-call", icon);
             mimeIconMap.put("call/x-telegram-call", icon);
             mimeIconMap.put("call/x-threema-call", icon);
+            mimeIconMap.put("call/x-signal-call", icon);
             mimeIconMap.put("application/x-ios-calllog-db", icon);
             mimeIconMap.put("application/x-ios8-calllog-db", icon);
             mimeIconMap.put("call/x-discord-call", icon);

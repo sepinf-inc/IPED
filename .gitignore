@@ -6,3 +6,6 @@ nbactions.xml
 .pydevproject
 /.idea/
 .sdkmanrc
+
+# Editor swap files
+*.kate-swp

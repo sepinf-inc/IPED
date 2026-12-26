@@ -65,6 +65,11 @@
             }
         },
         {
+            "iped-signal-parser": {
+                "extractMessages": false
+            }
+        },
+        {
             "iped-threema-parser": {
                 "extractMessages": false
             }

@@ -49,6 +49,7 @@ import iped.engine.util.Util;
 import iped.exception.IPEDException;
 import iped.parsers.discord.DiscordParser;
 import iped.parsers.mail.OutlookPSTParser;
+import iped.parsers.signal.SignalParser;
 import iped.parsers.skype.SkypeParser;
 import iped.parsers.telegram.TelegramParser;
 import iped.parsers.ufed.model.Party;
@@ -83,7 +84,8 @@ public class GraphTask extends AbstractTask {
     // TODO externalize to config file
     private static String[] contactMimes = { VCardParser.VCARD_MIME.toString(), OutlookPSTParser.OUTLOOK_CONTACT_MIME,
             SkypeParser.CONTACT_MIME_TYPE, WhatsAppParser.WHATSAPP_CONTACT.toString(),
-            TelegramParser.TELEGRAM_CONTACT.toString(), "application/windows-adress-book",
+            TelegramParser.TELEGRAM_CONTACT.toString(), SignalParser.SIGNAL_CONTACT.toString(),
+            "application/windows-adress-book",
             "application/x-ufed-contact" };
 
     private static final int MAX_PHONE_CACHE_KEY = 50 * 1024;
@@ -249,6 +251,8 @@ public class GraphTask extends AbstractTask {
                 || SkypeParser.MESSAGE_MIME_TYPE.toString().equals(mediaType)
                 || SkypeParser.ATTACHMENT_MIME_TYPE.toString().equals(mediaType)
                 || SkypeParser.FILETRANSFER_MIME_TYPE.toString().equals(mediaType)
+                || SignalParser.SIGNAL_MESSAGE.toString().equals(mediaType)
+                || SignalParser.SIGNAL_ATTACHMENT.toString().equals(mediaType)
                 || DiscordParser.MSG_MIME_TYPE.equals(mediaType)
                 || DiscordParser.ATTACH_MIME_TYPE.equals(mediaType)
                 || MediaTypes.UFED_MESSAGE_MIME.toString().equals(mediaType)) {
@@ -264,12 +268,14 @@ public class GraphTask extends AbstractTask {
         if (SkypeParser.ACCOUNT_MIME_TYPE.toString().equals(mediaType)
                 || WhatsAppParser.WHATSAPP_ACCOUNT.toString().equals(mediaType)
                 || TelegramParser.TELEGRAM_ACCOUNT.toString().equals(mediaType)
+                || SignalParser.SIGNAL_ACCOUNT.toString().equals(mediaType)
                 || mediaType.equals("application/x-ufed-user") || mediaType.equals("application/x-ufed-useraccount")) {
             return "useraccount";
         }
 
         if (WhatsAppParser.WHATSAPP_CALL.toString().equals(mediaType)
                 || TelegramParser.TELEGRAM_CALL.toString().equals(mediaType)
+                || SignalParser.SIGNAL_CALL.toString().equals(mediaType)
                 || DiscordParser.CALL_MIME_TYPE.equals(mediaType)
                 || MediaTypes.UFED_CALL_MIME.toString().equals(mediaType)) {
             return "call";
