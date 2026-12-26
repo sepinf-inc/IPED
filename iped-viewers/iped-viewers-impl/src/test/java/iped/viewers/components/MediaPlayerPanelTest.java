@@ -541,4 +541,54 @@ public class MediaPlayerPanelTest {
         edt(panel::togglePlay);
         assertEquals("stop, open a.mp4 0.0 true ", player.takeCalls());
     }
+
+    /**
+     * @return how much of the white line in the middle of the picture shown is still
+     *         there, from 0 to 255.
+     */
+    private static int getContrast(MediaPlayerPanel panel) throws Exception {
+        List<BufferedImage> copies = new ArrayList<>();
+        edt(() -> assertTrue(panel.copyFrame(copies::add)));
+        BufferedImage copy = copies.get(0);
+        return (copy.getRGB(320, 240) & 0xff) - (copy.getRGB(310, 240) & 0xff);
+    }
+
+    private static BufferedImage createLine() {
+        BufferedImage image = new BufferedImage(640, 480, BufferedImage.TYPE_INT_RGB);
+        for (int y = 0; y < 480; y++) {
+            image.setRGB(320, y, 0xffffff);
+        }
+        return image;
+    }
+
+    /**
+     * No other frame comes after a failure: the last one gets the filters that are set
+     * after it, or that were not in it yet.
+     */
+    @Test
+    public void testFiltersAfterFailure() throws Exception {
+        MediaPlayerPanel panel = createPanel();
+        edt(() -> {
+            panel.setSource(SOURCE, "a.mp4", 0, null);
+            panel.play(0);
+        });
+        FakePlayer player = players.get(0);
+        player.listener.opened(VIDEO);
+        player.listener.frame(createLine(), 0);
+        player.listener.failed("error");
+        assertEquals(255, getContrast(panel));
+        edt(() -> MediaPlayerPanel.setFilters(false, true));
+        assertTrue("not blurred", getContrast(panel) < 60);
+        edt(() -> MediaPlayerPanel.setFilters(false, false));
+        assertEquals(255, getContrast(panel));
+
+        edt(() -> {
+            MediaPlayerPanel.setFilters(false, true);
+            panel.play(0);
+        });
+        // One made before the filter was known
+        player.listener.frame(createLine(), 0);
+        player.listener.failed("error");
+        assertTrue("not blurred", getContrast(panel) < 60);
+    }
 }

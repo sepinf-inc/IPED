@@ -239,6 +239,7 @@ public class MediaPlayerPanel extends JPanel {
 
         if (withVideo) {
             surface = new VideoSurface(viewTimer::restart);
+            surface.setFilters(gray, blur);
             surface.addMouseListener(new MouseAdapter() {
                 @Override
                 public void mouseClicked(MouseEvent e) {
@@ -914,6 +915,9 @@ public class MediaPlayerPanel extends JPanel {
             gray = grayValue;
             blur = blurValue;
             forEachPanel(p -> {
+                if (p.surface != null) {
+                    p.surface.setFilters(grayValue, blurValue);
+                }
                 p.updateView();
                 p.updateControls();
                 if (p.filterListener != null) {
@@ -1153,6 +1157,9 @@ public class MediaPlayerPanel extends JPanel {
             later(() -> {
                 failed = true;
                 state = State.PAUSED;
+                if (surface != null) {
+                    surface.setLastImage();
+                }
                 setWaiting(false);
                 setMessage(Messages.getString("MediaPlayer.Failed"), details);
                 updateControls();

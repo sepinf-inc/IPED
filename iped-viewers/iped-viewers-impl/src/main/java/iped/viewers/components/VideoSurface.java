@@ -21,6 +21,11 @@ import java.util.Objects;
 import javax.swing.JComponent;
 import javax.swing.SwingUtilities;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import iped.utils.ImageUtil;
+
 /**
  * Shows the frames of the media player, as big as they fit. They can be
  * enlarged with the mouse wheel and dragged.
@@ -29,7 +34,13 @@ class VideoSurface extends JComponent {
 
     private static final long serialVersionUID = 1L;
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(VideoSurface.class);
+
     private static final double MAX_ZOOM = 16;
+
+    // As in the viewer of images
+    private static final int MAX_BLUR_SIZE = 512;
+    private static final double BLUR_INTENSITY = 0.02;
 
     private final Runnable sizeListener;
 
@@ -37,6 +48,13 @@ class VideoSurface extends JComponent {
     // which then reuses it
     private final Object imageLock = new Object();
     private BufferedImage image;
+    // The image with the filters that were set after it was given, or null if there
+    // are none, and those it came with
+    private BufferedImage filtered;
+    private boolean imageGray;
+    private boolean imageBlur;
+    private boolean gray;
+    private boolean blur;
 
     private String message;
     private MediaIcon icon;
@@ -107,9 +125,53 @@ class VideoSurface extends JComponent {
         synchronized (imageLock) {
             old = this.image;
             this.image = image;
+            filtered = null;
+            imageGray = gray;
+            imageBlur = blur;
         }
         repaint();
         return old;
+    }
+
+    /**
+     * Sets the filters that the next images are asked with. The one being shown gets
+     * those that it does not have: the next one may take long, or never come, e.g.
+     * if the player failed.
+     */
+    void setFilters(boolean gray, boolean blur) {
+        synchronized (imageLock) {
+            this.gray = gray;
+            this.blur = blur;
+            filter(gray && !imageGray, blur && !imageBlur);
+        }
+        repaint();
+    }
+
+    /**
+     * Filters the image being shown, whatever it came with: no other one will come,
+     * and it may have been made before the filters were set.
+     */
+    void setLastImage() {
+        synchronized (imageLock) {
+            imageGray = false;
+            imageBlur = false;
+            filter(gray, blur);
+        }
+        repaint();
+    }
+
+    private void filter(boolean addGray, boolean addBlur) {
+        filtered = null;
+        if (image != null && (addGray || addBlur)) {
+            try {
+                BufferedImage result = addBlur ? ImageUtil.blur(image, MAX_BLUR_SIZE, BLUR_INTENSITY) : image;
+                filtered = addGray ? ImageUtil.grayscale(result) : result;
+            } catch (RuntimeException | OutOfMemoryError e) {
+                // Black: it must not be seen without them
+                LOGGER.warn("The frame can't be shown with the filters", e);
+                filtered = new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB);
+            }
+        }
     }
 
     /**
@@ -122,7 +184,7 @@ class VideoSurface extends JComponent {
             }
             BufferedImage copy = new BufferedImage(image.getWidth(), image.getHeight(), BufferedImage.TYPE_INT_RGB);
             Graphics2D g = copy.createGraphics();
-            g.drawImage(image, 0, 0, null);
+            g.drawImage(filtered != null ? filtered : image, 0, 0, image.getWidth(), image.getHeight(), null);
             g.dispose();
             return copy;
         }
@@ -232,8 +294,9 @@ class VideoSurface extends JComponent {
             g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
             synchronized (imageLock) {
                 if (image != null) {
-                    g2.drawImage(image, (int) Math.round(area.getX()), (int) Math.round(area.getY()),
-                            (int) Math.round(area.getWidth()), (int) Math.round(area.getHeight()), null);
+                    g2.drawImage(filtered != null ? filtered : image, (int) Math.round(area.getX()),
+                            (int) Math.round(area.getY()), (int) Math.round(area.getWidth()),
+                            (int) Math.round(area.getHeight()), null);
                 }
             }
         } else if (icon != null) {
