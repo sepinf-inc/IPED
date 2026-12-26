@@ -15,12 +15,15 @@ import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.SocketTimeoutException;
 import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
+import java.util.function.IntToDoubleFunction;
 import java.util.stream.Stream;
 
 import javax.imageio.ImageIO;
@@ -1064,6 +1067,8 @@ public class PlayerEngineTest {
         assertEquals("pan=stereo|c0<c0+c2|c1<c1+c3,", PlayerAudio.getMixer("4 channels (FL+FR+FL+FR)"));
         assertEquals("pan=stereo|c0<c0+c1+c2|c1<c0+c1+c2,", PlayerAudio.getMixer("3 channels (FC+FC+FC)"));
         assertEquals("", PlayerAudio.getMixer("5.1(side)"));
+        assertEquals("pan=stereo|c0<c0+c1|c1<c0-c1,", PlayerAudio.getMixer("ambisonic 1"));
+        assertEquals("pan=stereo|c0<c0+c1+c9|c1<c0-c1+c10,", PlayerAudio.getMixer("ambisonic 2+stereo"));
         player = new Player(AudioConverterTest.getRepeatedChannels(), "a.caf", 0, true);
         player.await("the end", () -> player.engine.getStatus().state() == State.ENDED);
         byte[] recorded = player.takeRecorded();
@@ -1076,6 +1081,117 @@ public class PlayerEngineTest {
         }
         assertEquals(300, getFrequency(sides[0]), 5);
         assertEquals(500, getFrequency(sides[1]), 5);
+    }
+
+    /**
+     * @param side
+     *            0 for the left one.
+     * @return how loud a tone is in a side of what was played, from 0 to 1.
+     */
+    private static double getLevel(byte[] samples, int side, int frequency) {
+        int count = samples.length / PlayerAudioDevice.FRAME_SIZE;
+        double sin = 0;
+        double cos = 0;
+        for (int i = 0; i < count; i++) {
+            int at = i * PlayerAudioDevice.FRAME_SIZE + 2 * side;
+            int sample = (samples[at] & 0xff) | (samples[at + 1] << 8);
+            double angle = 2 * Math.PI * frequency * i / PlayerAudioDevice.RATE;
+            sin += sample * Math.sin(angle);
+            cos += sample * Math.cos(angle);
+        }
+        return 2 * Math.hypot(sin, cos) / count / Short.MAX_VALUE;
+    }
+
+    /**
+     * Plays audio files to their ends, at the same time.
+     */
+    private static List<byte[]> playAll(Map<String, byte[]> files) throws Exception {
+        List<Player> players = new ArrayList<>();
+        try {
+            files.forEach((name, media) -> players.add(new Player(media, name, 0, true)));
+            List<byte[]> recorded = new ArrayList<>();
+            for (Player played : players) {
+                played.await("the end", () -> played.engine.getStatus().state() == State.ENDED);
+                assertNull(played.engine.getStatus().failure());
+                assertEquals(0, played.engine.getStatus().info().audioTrack());
+                recorded.add(played.takeRecorded());
+            }
+            return recorded;
+        } finally {
+            players.forEach(played -> played.engine.close());
+        }
+    }
+
+    /**
+     * @return a WAV file with the names of its channels.
+     */
+    private static byte[] withNames(byte[] wav, int names) {
+        ByteBuffer from = ByteBuffer.wrap(wav).order(ByteOrder.LITTLE_ENDIAN);
+        ByteBuffer to = ByteBuffer.allocate(wav.length + 24).order(ByteOrder.LITTLE_ENDIAN);
+        to.put(wav, 0, 36);
+        to.putInt(4, wav.length + 16).putInt(16, 40).putShort(20, (short) 0xfffe);
+        // PCM of 16 bits, as an extensible format
+        to.putShort((short) 22).putShort((short) 16).putInt(names).putInt(1).putInt(0x100000);
+        to.putInt(0xaa000080).putInt(0x719b3800);
+        to.put(wav, 36, wav.length - 36);
+        assertEquals(1, from.getShort(20));
+        return to.array();
+    }
+
+    /**
+     * Channels that FFmpeg does not know how to mix, or one of which it leaves out, as
+     * that for bass, which the fourth of 6 or more channels without names could be.
+     */
+    @Test
+    public void testAllChannelsAreHeard() throws Exception {
+        int[] counts = { 3, 6, 9, 2 };
+        Map<String, byte[]> files = new LinkedHashMap<>();
+        for (int count : counts) {
+            IntToDoubleFunction[] tones = new IntToDoubleFunction[count];
+            for (int i = 0; i < count; i++) {
+                tones[i] = AudioConverterTest.tone(300 + 100 * i, 16000, 0.8);
+            }
+            byte[] wav = AudioConverterTest.wav(16000, tones);
+            // The last one is left and bass
+            files.put(count + ".wav", count == 2 ? withNames(wav, 9) : wav);
+        }
+        List<byte[]> recorded = playAll(files);
+        for (int k = 0; k < counts.length; k++) {
+            for (int i = 0; i < counts[k]; i++) {
+                for (int side = 0; side < 2; side++) {
+                    assertEquals("channel " + i + " of " + counts[k], 0.8 / counts[k],
+                            getLevel(recorded.get(k), side, 300 + 100 * i), 0.2 / counts[k]);
+                }
+            }
+        }
+    }
+
+    /**
+     * Audio whose channels change, but not how many they are: a second of 300 Hz in
+     * the left, right and center ones, and another of 500 Hz in the left, right and
+     * back ones. The second one is heard too. And sound from all around, with 300 Hz
+     * from behind, which is heard in both sides, and 500 Hz from the left.
+     */
+    @Test
+    public void testChannelLayouts() throws Exception {
+        Map<String, byte[]> files = new LinkedHashMap<>();
+        for (String name : new String[] { "layout_change.ac3", "ambisonic.opus" }) {
+            try (InputStream in = getClass().getResourceAsStream("/audio/" + name)) {
+                files.put(name, in.readAllBytes());
+            }
+        }
+        List<byte[]> recorded = playAll(files);
+        byte[] sound = recorded.get(0);
+        assertEquals(2, sound.length / (double) PlayerAudioDevice.FRAME_SIZE / PlayerAudioDevice.RATE, 0.15);
+        int half = sound.length / 2 / 4 * 4;
+        assertEquals(300, getFrequency(Arrays.copyOf(sound, half)), 5);
+        assertEquals(500, getFrequency(Arrays.copyOfRange(sound, half, sound.length)), 5);
+
+        sound = recorded.get(1);
+        for (int side = 0; side < 2; side++) {
+            assertEquals(0.15, getLevel(sound, side, 300), 0.03);
+            assertEquals(side == 0 ? 0.3 : 0, getLevel(sound, side, 500), 0.03);
+        }
     }
 
     /**

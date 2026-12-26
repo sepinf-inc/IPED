@@ -18,7 +18,10 @@ import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
+import iped.engine.task.video.FFmpegApi.AVChannelLayout;
 import iped.engine.task.video.FFmpegApi.AVCodecContext;
 import iped.engine.task.video.FFmpegApi.AVFrame;
 import iped.engine.task.video.FFmpegApi.AVRational;
@@ -62,6 +65,18 @@ final class PlayerAudio {
      */
     private static final double MAX_REPEATED = 2;
 
+    /**
+     * Seconds of audio that the filters do not take, before any that they do, after
+     * which it is told that it can't be played.
+     */
+    private static final double MAX_REFUSED = 2;
+
+    /**
+     * How FFmpeg describes the channels of the sound from all around, as that of 360
+     * degrees videos.
+     */
+    private static final Pattern AMBISONIC = Pattern.compile("ambisonic ([0-9])([+].*)?");
+
     private final PlayerEngine engine;
     private final Object lock;
     final int index;
@@ -93,10 +108,13 @@ final class PlayerAudio {
     private PlayerFilterGraph graph;
     private int rate;
     private int format;
-    private int channels;
+    private String layout;
     private double speed;
-    // Time of the end of the last frame decoded, of the end of the last one given
-    // to
+    // If the filters do not take the format of the last frame, and how many seconds
+    // they did not take
+    private boolean refused;
+    private double refusedSeconds;
+    // Time of the end of the last frame decoded, of the end of the last one given to
     // the filters, and of the first sample that they will give
     private double decodedTime = Double.NaN;
     private double inputTime = Double.NaN;
@@ -416,10 +434,22 @@ final class PlayerAudio {
         synchronized (lock) {
             wantedSpeed = Math.min(MAX_SPEED, engine.getSpeed());
         }
-        if (graph == null || frameRate != rate || frame.format() != format
-                || frame.ch_layout().nb_channels() != channels || wantedSpeed != speed) {
+        String frameLayout = getLayout(frame.ch_layout());
+        if (frameRate != rate || frame.format() != format || !frameLayout.equals(layout) || wantedSpeed != speed) {
             finishGraph();
-            buildGraph(frame, wantedSpeed);
+            rate = frameRate;
+            format = frame.format();
+            layout = frameLayout;
+            speed = wantedSpeed;
+            refused = false;
+        }
+        if (!filter(frame)) {
+            // As those of damaged packets, which may tell anything: the others are heard
+            refusedSeconds += seconds;
+            if (refusedSeconds > MAX_REFUSED && !anyWritten) {
+                throw new IOException("Audio of " + rate + " Hz, " + layout + " can't be played");
+            }
+            return true;
         }
         if (Double.isNaN(outputTime)) {
             outputTime = time;
@@ -428,23 +458,66 @@ final class PlayerAudio {
             outputTime += (time - inputTime) / 10;
         }
         inputTime = time + seconds;
-        graph.add(frame);
         return writeFiltered();
     }
 
-    private void buildGraph(AVFrame frame, double speed) throws IOException {
-        rate = frame.sample_rate();
-        format = frame.format();
-        channels = frame.ch_layout().nb_channels();
-        this.speed = speed;
+    /**
+     * Gives a frame to the filters, made for its format if there are none.
+     *
+     * @return false if they do not take it, nor others of its format.
+     */
+    private boolean filter(AVFrame frame) {
+        if (refused) {
+            return false;
+        }
+        try {
+            if (graph == null) {
+                graph = buildGraph(frame.ch_layout().nb_channels());
+            }
+            graph.add(frame);
+            return true;
+        } catch (IOException e) {
+            FFmpegLibs.log("Audio of " + rate + " Hz, " + layout + " not played", e);
+            closeGraph();
+            refused = true;
+            return false;
+        }
+    }
+
+    /**
+     * @return the layout of the channels as FFmpeg describes it, or just how many
+     *         they are if it is not known.
+     */
+    private static String getLayout(AVChannelLayout channels) {
+        String known = channels.order() == AV_CHANNEL_ORDER_UNSPEC ? null : av_channel_layout_describe(channels);
+        return known == null ? channels.nb_channels() + "C" : known;
+    }
+
+    private PlayerFilterGraph buildGraph(int channels) throws IOException {
+        boolean known = !layout.equals(channels + "C");
+        if (!known && channels > 2) {
+            // The usual ones when there are that many could include one for bass, which is
+            // not heard
+            return buildGraph(layout, getMixer(channels));
+        }
+        String mixer = getMixer(layout);
+        try {
+            return buildGraph(known ? layout : channels + "c", mixer);
+        } catch (IOException e) {
+            if (!mixer.isEmpty()) {
+                throw e;
+            }
+            // FFmpeg does not know how to mix those channels
+            return buildGraph(layout, getMixer(channels));
+        }
+    }
+
+    private PlayerFilterGraph buildGraph(String inputLayout, String mixer) throws IOException {
         String formatName = av_get_sample_fmt_name(format);
-        // The default layout of that many channels, if it is not known
-        String layout = frame.ch_layout().order() == AV_CHANNEL_ORDER_UNSPEC ? channels + "c"
-                : av_channel_layout_describe(frame.ch_layout());
-        if (formatName == null || layout == null) {
+        if (formatName == null) {
             throw new IOException("Unknown audio format");
         }
-        StringBuilder filters = new StringBuilder(getMixer(layout));
+        StringBuilder filters = new StringBuilder(mixer);
         // Each filter from 0.5 to 2: it skips samples above it
         double left = speed;
         while (Math.abs(left - 1) > 1e-6) {
@@ -455,20 +528,36 @@ final class PlayerAudio {
         filters.append("aresample=").append(PlayerAudioDevice.RATE);
         filters.append(",aformat=sample_fmts=s16:channel_layouts=stereo:sample_rates=");
         filters.append(PlayerAudioDevice.RATE);
-        graph = new PlayerFilterGraph(false,
+        return new PlayerFilterGraph(false,
                 Map.of("time_base", streamTimeBase.num() + "/" + streamTimeBase.den(), "sample_rate",
-                        String.valueOf(rate), "sample_fmt", formatName, "channel_layout", layout),
+                        String.valueOf(rate), "sample_fmt", formatName, "channel_layout", inputLayout),
                 filters.toString(), 1);
+    }
+
+    /**
+     * @return the filter that mixes channels of which nothing is known: all are
+     *         heard, in both sides.
+     */
+    private static String getMixer(int channels) {
+        StringBuilder all = new StringBuilder("c0");
+        for (int i = 1; i < channels; i++) {
+            all.append("+c").append(i);
+        }
+        return "pan=stereo|c0<" + all + "|c1<" + all + ",";
     }
 
     /**
      * @param layout
      *            of the channels, as FFmpeg describes it.
-     * @return the filter that mixes them, if the usual one would leave some out: of
-     *         those with the same name, e.g. 4 channels (FL+FR+FL+FR), it just uses the
-     *         first one. Else an empty text.
+     * @return the filter that mixes them, if there is no usual one or it would leave
+     *         some out: of those with the same name, e.g. 4 channels (FL+FR+FL+FR),
+     *         it just uses the first one. Else an empty text.
      */
     static String getMixer(String layout) {
+        Matcher ambisonic = AMBISONIC.matcher(layout);
+        if (ambisonic.matches()) {
+            return getAmbisonicMixer(Integer.parseInt(ambisonic.group(1)), "+stereo".equals(ambisonic.group(2)));
+        }
         if (!FFmpegAudio.hasRepeatedNames(layout)) {
             return "";
         }
@@ -486,6 +575,29 @@ final class PlayerAudio {
         }
         return "pan=stereo|c0<" + String.join("+", left.isEmpty() ? right : left) + "|c1<"
                 + String.join("+", right.isEmpty() ? left : right) + ",";
+    }
+
+    /**
+     * Mixes the sound from all around as two microphones, turned to the left and to
+     * the right, would record it. The first channel has all of it, and the second one
+     * what comes from the left less what comes from the right. The sum of all the
+     * channels would not have what comes from behind.
+     *
+     * @param order
+     *            which tells how many channels there are.
+     * @param stereo
+     *            if two more follow them, of sound that does not turn with the
+     *            camera.
+     */
+    private static String getAmbisonicMixer(int order, boolean stereo) {
+        String left = "c0" + (order > 0 ? "+c1" : "");
+        String right = "c0" + (order > 0 ? "-c1" : "");
+        if (stereo) {
+            int next = (order + 1) * (order + 1);
+            left += "+c" + next;
+            right += "+c" + (next + 1);
+        }
+        return "pan=stereo|c0<" + left + "|c1<" + right + ",";
     }
 
     private void closeGraph() {
