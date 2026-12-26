@@ -412,8 +412,11 @@ final class PlayerEngine implements Closeable {
                     video.step();
                 }
             } else {
-                // The last frame before the one shown
-                Seek back = new Seek(seek.id, seek.serial + 1, Math.max(0, video.getShownTime() - 0.001), true);
+                // The last frame before the one shown, or before the one that will be, if other
+                // steps were asked and not done yet
+                double time = seek.toFrame && !video.isReady() ? seek.time - video.getFrameSeconds()
+                        : video.getSteppedTime() - 0.001;
+                Seek back = new Seek(seek.id, seek.serial + 1, Math.max(0, time), true);
                 back.toFrame = true;
                 startSeek(back);
             }

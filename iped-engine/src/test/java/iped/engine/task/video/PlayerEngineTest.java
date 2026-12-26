@@ -772,6 +772,28 @@ public class PlayerEngineTest {
     }
 
     /**
+     * Steps asked before the ones before them are done.
+     */
+    @Test
+    public void testQuickSteps() throws Exception {
+        open("colors_tones.mp4", 0, false);
+        player.awaitFrame(1);
+        player.seek(1, 2, true);
+        for (int i = 0; i < 3; i++) {
+            player.engine.step(true);
+        }
+        player.await("3 steps", () -> Math.abs(player.last().time() - 2.3) < 0.001);
+        for (int i = 0; i < 5; i++) {
+            player.engine.step(false);
+        }
+        player.await("5 steps back", () -> Math.abs(player.last().time() - 1.8) < 0.001);
+        // Nothing else comes
+        Thread.sleep(300);
+        assertEquals(1.8, player.last().time(), 0.001);
+        assertEquals(1.8, player.engine.getStatus().time(), 0.001);
+    }
+
+    /**
      * Gives the first frame of a video.
      */
     private static void decodeFirst(byte[] media, FFmpegApi.AVFrame frame) throws IOException {

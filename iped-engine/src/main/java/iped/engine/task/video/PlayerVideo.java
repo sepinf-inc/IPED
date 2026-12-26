@@ -149,7 +149,8 @@ final class PlayerVideo {
     // If all were shown
     private boolean finished;
     // If the next frame must be shown although the player is paused
-    private boolean step;
+    // Frames still to be shown while the player is paused
+    private int steps;
     private double shownTime = Double.NaN;
     private boolean anyShown;
     private boolean failed;
@@ -302,7 +303,7 @@ final class PlayerVideo {
         clearFrames();
         ready = false;
         finished = false;
-        step = false;
+        steps = 0;
         given = false;
     }
 
@@ -317,8 +318,20 @@ final class PlayerVideo {
      * Shows the next frame while the player is paused.
      */
     void step() {
-        step = true;
+        steps++;
         lock.notifyAll();
+    }
+
+    /**
+     * @return the time of the frame that will be shown after the steps asked, about, in
+     *         seconds, or NaN if there is none.
+     */
+    double getSteppedTime() {
+        return shownTime + steps * frameSeconds;
+    }
+
+    double getFrameSeconds() {
+        return frameSeconds;
     }
 
     /**
@@ -734,7 +747,7 @@ final class PlayerVideo {
             }
             return running ? 20 : -1;
         }
-        if (frame.first || step) {
+        if (frame.first || steps > 0) {
             return 0;
         }
         if (!running) {
@@ -793,7 +806,7 @@ final class PlayerVideo {
      */
     private boolean isSkipped(Frame frame, double cost, long interval) {
         synchronized (lock) {
-            if (frame.first || step || !engine.isRunning()) {
+            if (frame.first || steps > 0 || !engine.isRunning()) {
                 return false;
             }
             Frame next = frames.peekFirst();
@@ -819,8 +832,8 @@ final class PlayerVideo {
             shownTime = frame.time;
             anyShown |= ok;
             shownCount++;
-            if (step && !frame.first) {
-                step = false;
+            if (steps > 0 && !frame.first) {
+                steps--;
                 engine.stepped(frame.time);
             }
             if (!ready) {
@@ -836,7 +849,7 @@ final class PlayerVideo {
             if (engine.isStale(end.serial)) {
                 return;
             }
-            step = false;
+            steps = 0;
             finished = true;
             if (!ready) {
                 engine.videoStarted(Double.NaN, 0);
