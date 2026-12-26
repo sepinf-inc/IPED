@@ -19,6 +19,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.function.BooleanSupplier;
 import java.util.stream.Stream;
 
@@ -109,22 +110,7 @@ public class PlayerEngineTest {
         RecordingDevice device;
 
         Player(byte[] media, String name, double time, boolean play) {
-            engine = new PlayerEngine(new FFmpegLibs.Reader() {
-                @Override
-                public long size() {
-                    return media.length;
-                }
-
-                @Override
-                public int read(long position, byte[] buffer, int length) {
-                    int n = (int) Math.min(length, media.length - position);
-                    if (n <= 0) {
-                        return -1;
-                    }
-                    System.arraycopy(media, (int) position, buffer, 0, n);
-                    return n;
-                }
-            }, name, time, play, 0, this);
+            engine = new PlayerEngine(getReader(media), name, time, play, 0, this);
             engine.setAudioOpener(millis -> {
                 RecordingDevice opened = new RecordingDevice(
                         PlayerAudioDevice.RATE * millis / 1000 * PlayerAudioDevice.FRAME_SIZE);
@@ -629,15 +615,31 @@ public class PlayerEngineTest {
                 element(0xA3, new byte[] { (byte) (0x80 | track), 0, 0, (byte) 0x80 }, data));
     }
 
+    private static byte[] audioTrack(int number) {
+        byte[] rate = ByteBuffer.allocate(8).putDouble(8000).array();
+        return element(0xAE, element(0xD7, number(number)), element(0x73C5, number(number)), element(0x83, number(2)),
+                element(0x86, "A_PCM/INT/LIT".getBytes(StandardCharsets.US_ASCII)),
+                element(0xE1, element(0xB5, rate), element(0x9F, number(1)), element(0x6264, number(16))));
+    }
+
+    private static byte[] matroska(int videoSeconds, int... audio) throws IOException {
+        return createMatroska(videoSeconds, 0, 1, audio);
+    }
+
     /**
+     * @param frameSize
+     *            least number of bytes of each frame.
+     * @param audioTracks
+     *            all with the same.
      * @param audio
      *            starts and ends of its parts, in seconds.
      * @return a Matroska file with 10 frames per second.
      */
-    private static byte[] matroska(int videoSeconds, int... audio) throws IOException {
+    static byte[] createMatroska(int videoSeconds, int frameSize, int audioTracks, int... audio) throws IOException {
         ByteArrayOutputStream jpeg = new ByteArrayOutputStream();
         ImageIO.write(new BufferedImage(64, 48, BufferedImage.TYPE_INT_RGB), "jpg", jpeg);
-        byte[] rate = ByteBuffer.allocate(8).putDouble(8000).array();
+        // What comes after the end of the picture is ignored
+        jpeg.writeBytes(new byte[Math.max(0, frameSize - jpeg.size())]);
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         out.writeBytes(element(0x1A45DFA3, element(0x4282, "matroska".getBytes(StandardCharsets.US_ASCII))));
         // The segment, of an unknown size
@@ -648,9 +650,7 @@ public class PlayerEngineTest {
                         element(0x86, "V_MJPEG".getBytes(StandardCharsets.US_ASCII)),
                         element(0x23E383, number(100000000)),
                         element(0xE0, element(0xB0, number(64)), element(0xBA, number(48)))),
-                element(0xAE, element(0xD7, number(2)), element(0x73C5, number(2)), element(0x83, number(2)),
-                        element(0x86, "A_PCM/INT/LIT".getBytes(StandardCharsets.US_ASCII)),
-                        element(0xE1, element(0xB5, rate), element(0x9F, number(1)), element(0x6264, number(16))))));
+                audioTrack(2), audioTracks > 1 ? audioTrack(3) : new byte[0]));
         int end = Math.max(videoSeconds, audio[audio.length - 1]);
         for (int i = 0; i < end * 10; i++) {
             if (i < videoSeconds * 10) {
@@ -658,7 +658,9 @@ public class PlayerEngineTest {
             }
             for (int j = 0; j < audio.length; j += 2) {
                 if (i >= audio[j] * 10 && i < audio[j + 1] * 10) {
-                    out.writeBytes(cluster(2, i * 100, new byte[1600]));
+                    for (int track = 2; track < 2 + audioTracks; track++) {
+                        out.writeBytes(cluster(track, i * 100, new byte[1600]));
+                    }
                 }
             }
         }
@@ -689,6 +691,94 @@ public class PlayerEngineTest {
             }
         }
         return step;
+    }
+
+    private static FFmpegLibs.Reader getReader(byte[] media) {
+        return new FFmpegLibs.Reader() {
+            @Override
+            public long size() {
+                return media.length;
+            }
+
+            @Override
+            public int read(long position, byte[] buffer, int length) {
+                int n = (int) Math.min(length, media.length - position);
+                if (n <= 0) {
+                    return -1;
+                }
+                System.arraycopy(media, (int) position, buffer, 0, n);
+                return n;
+            }
+        };
+    }
+
+    /**
+     * Makes one packet of the video of a file impossible to decode.
+     */
+    private static byte[] damagePacket(byte[] media, int number) throws IOException {
+        byte[] damaged = media.clone();
+        FFmpegApi.AVFormatContext input = FFmpegLibs.openInput(getReader(media), "a.mp4", null, Map.of(),
+                FFmpegLibs.deadline(60000));
+        FFmpegApi.AVPacket packet = FFmpegApi.av_packet_alloc();
+        try {
+            FFmpegApi.avformat_find_stream_info(input);
+            int index = FFmpegVideo.findVideoStream(input);
+            int count = 0;
+            while (FFmpegApi.av_read_frame(input, packet) >= 0) {
+                if (packet.stream_index() == index && count++ == number) {
+                    Arrays.fill(damaged, (int) packet.pos(), (int) packet.pos() + packet.size(), (byte) 0x55);
+                }
+                FFmpegApi.av_packet_unref(packet);
+            }
+        } finally {
+            FFmpegApi.av_packet_free(packet);
+            FFmpegLibs.closeInput(input);
+        }
+        return damaged;
+    }
+
+    /**
+     * A damaged packet near the end, which the threads of the decoder tell when they
+     * give their last frames: those after it are shown.
+     */
+    @Test
+    public void testDamagedPacketNearEnd() throws Exception {
+        player = new Player(damagePacket(getResource("colors.mp4"), 33), "colors.mp4", 0, false);
+        player.awaitFrame(1);
+        assertEquals(3.5, player.seek(1, 3.5, true).time(), 0.001);
+        assertEquals(3.9, player.seek(2, 3.9, true).time(), 0.001);
+    }
+
+    /**
+     * Gives the first frame of a video.
+     */
+    private static void decodeFirst(byte[] media, FFmpegApi.AVFrame frame) throws IOException {
+        FFmpegApi.AVFormatContext input = FFmpegLibs.openInput(getReader(media), "a.mp4", null, Map.of(),
+                FFmpegLibs.deadline(60000));
+        FFmpegApi.AVPacket packet = FFmpegApi.av_packet_alloc();
+        FFmpegApi.AVCodecContext decoder = null;
+        try {
+            FFmpegApi.avformat_find_stream_info(input);
+            int index = FFmpegVideo.findVideoStream(input);
+            FFmpegApi.AVCodecParameters parameters = input.streams(index).codecpar();
+            FFmpegApi.AVCodec codec = FFmpegApi.avcodec_find_decoder(parameters.codec_id());
+            decoder = FFmpegApi.avcodec_alloc_context3(codec);
+            FFmpegLibs.check(FFmpegApi.avcodec_parameters_to_context(decoder, parameters));
+            FFmpegLibs.check(FFmpegApi.avcodec_open2(decoder, codec, new FFmpegApi.AVDictionary()));
+            do {
+                FFmpegLibs.check(FFmpegApi.av_read_frame(input, packet));
+                if (packet.stream_index() == index) {
+                    FFmpegApi.avcodec_send_packet(decoder, packet);
+                }
+                FFmpegApi.av_packet_unref(packet);
+            } while (FFmpegApi.avcodec_receive_frame(decoder, frame) < 0);
+        } finally {
+            FFmpegApi.av_packet_free(packet);
+            if (decoder != null) {
+                FFmpegApi.avcodec_free_context(decoder);
+            }
+            FFmpegLibs.closeInput(input);
+        }
     }
 
     /**

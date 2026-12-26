@@ -12,6 +12,8 @@ import static iped.engine.task.video.FFmpegApi.avcodec_send_packet;
 import static iped.engine.task.video.FFmpegHeaders.AVDISCARD_DEFAULT;
 import static iped.engine.task.video.FFmpegHeaders.AVDISCARD_NONKEY;
 import static iped.engine.task.video.FFmpegHeaders.AVDISCARD_NONREF;
+import static iped.engine.task.video.FFmpegHeaders.AVERROR_EAGAIN;
+import static iped.engine.task.video.FFmpegHeaders.AVERROR_EOF;
 import static iped.engine.task.video.FFmpegHeaders.AV_CODEC_PROP_INTRA_ONLY;
 import static iped.engine.task.video.FFmpegHeaders.AV_NOPTS_VALUE;
 
@@ -65,6 +67,12 @@ final class PlayerVideo {
      * damaged: more than in the longest usual interval between keyframes.
      */
     private static final int MAX_WITHOUT_FRAMES = 600;
+
+    /**
+     * Errors at the end of the video after which the decoder is taken as having no
+     * other frames: more than the packets that its threads hold.
+     */
+    private static final int MAX_END_ERRORS = 100;
 
     /**
      * Longest duration of a frame that is believed, in seconds.
@@ -430,7 +438,17 @@ final class PlayerVideo {
             }
             return;
         }
-        while (avcodec_receive_frame(decoder, frame) >= 0) {
+        int errors = 0;
+        while (true) {
+            int ret = avcodec_receive_frame(decoder, frame);
+            if (ret < 0) {
+                if (entry.isEnd() && ret != AVERROR_EOF && ret != AVERROR_EAGAIN && ++errors < MAX_END_ERRORS) {
+                    // With several threads, what was given last comes at the end: after a damaged
+                    // packet there may be others
+                    continue;
+                }
+                break;
+            }
             try {
                 if (!decoded(frame)) {
                     return;
