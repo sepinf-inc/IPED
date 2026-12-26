@@ -2,6 +2,7 @@ package iped.engine.io;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 
 import java.io.File;
 import java.io.IOException;
@@ -17,6 +18,7 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
 import iped.io.SeekableInputStream;
+import iped.utils.IOUtil;
 import iped.utils.ReopenedSeekableInputStream;
 
 /**
@@ -127,7 +129,8 @@ public class ZIPInputStreamFactoryTest {
     }
 
     /**
-     * Big entries are not copied to temporary files.
+     * Big entries are not copied to temporary files if they are read directly. Else
+     * they are, and who reads them must be able to tell it, to delete the file.
      */
     @Test
     public void testBigEntryOfUfdr() throws Exception {
@@ -151,6 +154,10 @@ public class ZIPInputStreamFactoryTest {
                 in.seek(i * (long) SIZE);
                 assertEquals(i, in.read());
                 assertEquals(0, in.read());
+            }
+            try (SeekableInputStream copy = factory
+                    .getSeekableInputStream(UFDRInputStreamFactory.UFDR_PATH_PREFIX + "files/big.mp4")) {
+                assertNotNull(IOUtil.getTemporaryFile(copy));
             }
         }
     }

@@ -18,7 +18,9 @@ import javax.script.ScriptException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import iped.data.IItem;
 import iped.io.SeekableInputStream;
+import iped.utils.IOUtil;
 import iped.utils.ImageUtil;
 
 /**
@@ -48,6 +50,24 @@ public class VideoThumbsMaker {
     private int timeoutInfo = 15000;
     private boolean verbose = false;
     private boolean keepFrames = false;
+
+    /**
+     * Makes the thumbs of an item from its file, if it has one, else from its
+     * content, which the helper process reads through this one: a temporary copy
+     * would copy the whole video, of which only some parts are read. If one was
+     * already made to read the item, e.g. from a UFDR file, it becomes the one of
+     * the item, to be deleted with it.
+     */
+    public VideoProcessResult createThumbs(IItem item, List<VideoThumbsOutputConfig> outs) throws Exception {
+        if (!IOUtil.hasFile(item) && !item.hasTmpFile()) {
+            try (SeekableInputStream in = item.getSeekableInputStream()) {
+                if (IOUtil.getTemporaryFile(in) == null) {
+                    return createThumbs(in, in.size(), item.getName(), outs);
+                }
+            }
+        }
+        return createThumbs(item.getTempFile(), outs);
+    }
 
     /**
      * Extracts frames of a video and makes an image with them for each output.

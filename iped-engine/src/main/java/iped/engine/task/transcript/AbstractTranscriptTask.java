@@ -35,7 +35,6 @@ import iped.configuration.Configurable;
 import iped.data.IItem;
 import iped.engine.config.AudioTranscriptConfig;
 import iped.engine.config.ConfigurationManager;
-import iped.engine.data.Item;
 import iped.engine.io.TimeoutException;
 import iped.engine.task.AbstractTask;
 import iped.engine.task.HashTask;
@@ -301,14 +300,21 @@ public abstract class AbstractTranscriptTask extends AbstractTask {
                 (wavFile, timeout) -> audioConverter.toWav(file, wavFile, timeout));
     }
 
+    /**
+     * Converts the audio of an item without a temporary copy of it. If one was
+     * already made to read the item, e.g. from a UFDR file, it becomes the one of
+     * the item, to be deleted with it.
+     */
     private File getWavFile(IItem item) throws IOException {
-        if (IOUtil.hasFile(item) || (item instanceof Item && ((Item) item).hasTmpFile())) {
-            return getWavFile(item.getTempFile(), item.getPath());
+        if (!IOUtil.hasFile(item) && !item.hasTmpFile()) {
+            try (SeekableInputStream in = item.getSeekableInputStream()) {
+                if (IOUtil.getTemporaryFile(in) == null) {
+                    return getWavFile(in.size(), item.getPath(),
+                            (wavFile, timeout) -> audioConverter.toWav(in, item.getName(), wavFile, timeout));
+                }
+            }
         }
-        try (SeekableInputStream in = item.getSeekableInputStream()) {
-            return getWavFile(in.size(), item.getPath(),
-                    (wavFile, timeout) -> audioConverter.toWav(in, item.getName(), wavFile, timeout));
-        }
+        return getWavFile(item.getTempFile(), item.getPath());
     }
 
     private File getWavFile(long length, String itemPath, WavConversion conversion) throws IOException {

@@ -65,11 +65,9 @@ import iped.engine.task.PhotoDNATask;
 import iped.engine.task.ThumbTask;
 import iped.engine.task.FilledByteTask;
 import iped.engine.task.die.DIETask;
-import iped.io.SeekableInputStream;
 import iped.parsers.util.ISO6709Converter;
 import iped.parsers.util.MetadataUtil;
 import iped.properties.ExtraProperties;
-import iped.utils.IOUtil;
 import iped.utils.ImageUtil;
 
 /**
@@ -361,7 +359,7 @@ public class VideoThumbTask extends ThumbTask {
                 }
 
                 long t = System.currentTimeMillis();
-                r = createThumbs(evidence);
+                r = videoThumbsMaker.createThumbs(evidence, configs);
                 t = System.currentTimeMillis() - t;
 
                 if (isAnimated) {
@@ -464,20 +462,6 @@ public class VideoThumbTask extends ThumbTask {
             // duplicated videos should be updated
             r.close();
 
-        }
-    }
-
-    /**
-     * Makes the thumbs from the file of the item, if it has one, else from its
-     * content, which the helper process reads through this one: a temporary copy
-     * would copy the whole video, of which only some parts are read.
-     */
-    private VideoProcessResult createThumbs(IItem evidence) throws Exception {
-        if (IOUtil.hasFile(evidence) || (evidence instanceof Item && ((Item) evidence).hasTmpFile())) {
-            return videoThumbsMaker.createThumbs(evidence.getTempFile(), configs);
-        }
-        try (SeekableInputStream in = evidence.getSeekableInputStream()) {
-            return videoThumbsMaker.createThumbs(in, in.size(), evidence.getName(), configs);
         }
     }
 

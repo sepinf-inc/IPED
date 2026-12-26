@@ -740,12 +740,7 @@ public class Item implements IItem {
             tmpFile = getFileOfTikaStream();
             if (tmpFile == null) {
                 try (SeekableInputStream sis = getSeekableInputStream()) {
-                    if (sis instanceof SeekableFileInputStream) {
-                        File file = ((SeekableFileInputStream) sis).getFile();
-                        if (file != null && IOUtil.isTemporaryFile(file)) {
-                            tmpFile = file;
-                        }
-                    }
+                    tmpFile = IOUtil.getTemporaryFile(sis);
                     if (tmpFile == null) {
                         String ext = ".tmp"; //$NON-NLS-1$
                         if (type != null && !type.toString().isEmpty()) {
