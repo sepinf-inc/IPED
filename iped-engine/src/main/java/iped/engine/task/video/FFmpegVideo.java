@@ -664,6 +664,8 @@ final class FFmpegVideo implements Closeable {
     // Extraction
     private ExtractResult result;
     private long deadline;
+    // If the deadline is already that of extracting the frames
+    private boolean extracting;
     private AVCodecContext decoder;
     private AVPacket packet;
     private AVFrame frame;
@@ -1104,14 +1106,18 @@ final class FFmpegVideo implements Closeable {
             }
             return result;
         }
-        PacketScan scan = readTimeRange();
+        extracting = false;
+        PacketScan scan = readTimeRange(timeout);
         result.rangeMs = (System.nanoTime() - begin) / 1000000;
         if (input == null) {
+            result.timeout = FFmpegLibs.isExpired(deadline);
             return result;
         }
 
         begin = System.nanoTime();
-        setDeadline(timeout);
+        if (!extracting) {
+            setDeadline(timeout);
+        }
         if (!(result.duration > 0)) {
             if (!lastTry && !scan.isTimeout()) {
                 // Maybe because all the packets were discarded as corrupt
@@ -1166,8 +1172,12 @@ final class FFmpegVideo implements Closeable {
     /**
      * Reads the time range of the video from its packets, which also tells where
      * its keyframes are.
+     *
+     * @param timeout
+     *            of extracting the frames, which starts here if reading the packets
+     *            took all the time given for it.
      */
-    private PacketScan readTimeRange() {
+    private PacketScan readTimeRange(int timeout) {
         PacketScan scan;
         boolean raw = isRaw();
         if (length < TAIL_SCAN_MIN_LENGTH || raw) {
@@ -1183,44 +1193,41 @@ final class FFmpegVideo implements Closeable {
             // Also all if it is a fragmented MP4: its index has only the fragments
             // read, so seeking would start far before the frames wanted
             if ((!scan.isComplete() || isFragmented(scan)) && !FFmpegLibs.mustStop(deadline)) {
-                if (!reopen()) {
+                if (reopen()) {
+                    scan = scan(false);
+                    result.range = "tail+full";
+                } else if (!goBack(timeout)) {
                     return scan;
                 }
-                scan = scan(false);
-                result.range = "tail+full";
             }
         }
         if (isIndexShort(scan) && !FFmpegLibs.mustStop(deadline)) {
             // The chunks of the file are read instead of its index
             noIndex = true;
-            if (!reopen()) {
-                return scan;
-            }
-            PacketScan chunks = scan(false);
-            if (chunks.getPackets() > scan.getPackets()) {
+            PacketScan chunks = reopen() ? scan(false) : null;
+            if (chunks != null && chunks.getPackets() > scan.getPackets()) {
                 scan = chunks;
                 result.range += "+noindex";
             } else {
+                // Nothing more, or there was no time to find it
                 noIndex = false;
-                if (!reopen()) {
+                if (!goBack(timeout)) {
                     return scan;
                 }
             }
         }
-        if (isCutShort(scan) && !FFmpegLibs.mustStop(deadline)) {
+        if (isCutShort(scan) && !extracting && !FFmpegLibs.mustStop(deadline)) {
             // Maybe because the others were discarded as corrupt: e.g. one sample
             // of a damaged size takes the rest of the file with it
             keepCorrupt = true;
-            if (!reopen()) {
-                return scan;
-            }
-            PacketScan all = scan(false);
-            if (all.getPackets() > 1.2 * scan.getPackets() + 2) {
+            PacketScan all = reopen() ? scan(false) : null;
+            if (all != null && all.getPackets() > 1.2 * scan.getPackets() + 2) {
                 scan = all;
                 result.range += "+corrupt";
             } else {
+                // Nothing more, or there was no time to find it
                 keepCorrupt = false;
-                if (!reopen()) {
+                if (!goBack(timeout)) {
                     return scan;
                 }
             }
@@ -1449,6 +1456,23 @@ final class FFmpegVideo implements Closeable {
         }
         positioned = false;
         return true;
+    }
+
+    /**
+     * Opens the file again as it was, to use what was already read of it after
+     * trying to read more. If that took all the time given for it, e.g. in a slow
+     * evidence, the time to extract the frames starts now: what is known is enough.
+     */
+    private boolean goBack(int timeout) {
+        if (!FFmpegLibs.isExpired(deadline) && reopen()) {
+            return true;
+        }
+        if (!FFmpegLibs.isExpired(deadline)) {
+            return false;
+        }
+        setDeadline(timeout);
+        extracting = true;
+        return reopen();
     }
 
     /**
@@ -2173,6 +2197,7 @@ final class FFmpegVideo implements Closeable {
     private void extractLastTry(int numThumbs, FrameSink frameSink, int threads) throws IOException {
         lastTry = true;
         if (!reopen()) {
+            result.timeout = FFmpegLibs.isExpired(deadline);
             return;
         }
         // Without reduced resolution (some videos, e.g. lossless JPEG, are decoded
@@ -2181,6 +2206,7 @@ final class FFmpegVideo implements Closeable {
         decoder = null;
         PacketScan scan = scan(false);
         if (scan.isTimeout() || scan.getPackets() == 0) {
+            result.timeout = FFmpegLibs.isExpired(deadline);
             return;
         }
         totalFrames = scan.getPackets();

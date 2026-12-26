@@ -441,6 +441,61 @@ public class FFmpegVideoTest {
     }
 
     /**
+     * A truncated video, which ends long before the duration stored in it: it is read
+     * again for what may have been discarded, which takes too long. What was already
+     * found is used.
+     */
+    @Test
+    public void testNoTimeToReadAgain() throws IOException {
+        byte[] all = Files.readAllBytes(getResource("colors_onekey_hevc.mkv").toPath());
+        byte[] bytes = Arrays.copyOf(all, all.length * 45 / 100);
+        FFmpegLibs.Reader reader = reader(bytes, new int[1]);
+        int timeout = 2000;
+        List<BufferedImage> expected = new ArrayList<>();
+        try (FFmpegVideo video = FFmpegVideo.open(reader, "video.mkv", 15000)) {
+            FFmpegVideo.ExtractResult result = extract(video, 4, 32, 24, 45000, expected);
+            assertTrue(result.toString(), result.duration < video.getInfo().durationMs / 2000.0);
+            assertEquals(4, expected.size());
+        }
+        // While it is opened again, or later
+        for (int slowPosition : new int[] { 0, bytes.length / 2 }) {
+            int[] opened = { 0 };
+            boolean[] slept = { false };
+            FFmpegLibs.Reader slow = new FFmpegLibs.Reader() {
+
+                @Override
+                public long size() {
+                    return bytes.length;
+                }
+
+                @Override
+                public int read(long position, byte[] buffer, int length) throws IOException {
+                    opened[0] += position == 0 ? 1 : 0;
+                    if (opened[0] == 2 && position >= slowPosition && !slept[0]) {
+                        slept[0] = true;
+                        try {
+                            Thread.sleep(timeout + 200);
+                        } catch (InterruptedException e) {
+                            throw new IOException(e);
+                        }
+                    }
+                    return reader.read(position, buffer, Math.min(length, 2000));
+                }
+            };
+            try (FFmpegVideo video = FFmpegVideo.open(slow, "video.mkv", 15000)) {
+                List<BufferedImage> frames = new ArrayList<>();
+                FFmpegVideo.ExtractResult result = extract(video, 4, 32, 24, timeout, frames);
+                assertTrue(slept[0]);
+                assertFalse(result.toString(), result.timeout);
+                assertEquals(result.toString(), expected.size(), frames.size());
+                for (int i = 0; i < frames.size(); i++) {
+                    assertEquals(expected.get(i).getRGB(16, 12), frames.get(i).getRGB(16, 12));
+                }
+            }
+        }
+    }
+
+    /**
      * MPEG-4, 64x48, 10 frames per second, 8 seconds, with a keyframe every 2
      * seconds that starts 0.3 seconds of black, followed by red, lime, blue and
      * white. The keyframes in the slices, taken after seeking, are black: the
