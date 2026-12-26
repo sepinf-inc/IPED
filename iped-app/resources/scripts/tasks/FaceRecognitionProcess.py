@@ -17,7 +17,7 @@ from contextlib import redirect_stdout
 # Python embedded in IPED on Windows doesn't include the folder of the script in sys.path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from FaceRecognitionModelConfig import (
-    AURAFACE_REC_URL, AURAFACE_REC_FILE, AURAFACE_SUBDIR,
+    AURAFACE_REC_URL, AURAFACE_REC_FILE, AURAFACE_SUBDIR, INT8_MODELS,
     DETECTION_MODELS, DEFAULT_DETECTION_MODEL,
     SUPPORTED_MODELS, EXECUTION_PROVIDERS, download_file,
 )
@@ -457,6 +457,14 @@ def rescale_bbox(x1, y1, x2, y2, scale):
     return int(x1 / scale), int(y1 / scale), int(x2 / scale), int(y2 / scale)
 
 
+def get_model(model, models_dest, providers):
+    """Download a model on first use and return its path: the INT8 version, if there is one, when only the CPU is used."""
+    if providers == ['CPUExecutionProvider']:
+        model = INT8_MODELS.get(model[1], model)
+    url, file, label = model
+    return download_file(url, os.path.join(models_dest, file), label)
+
+
 def process_one_image_auraface(img_path, code, det_session, det_input_name, det_size,
                                rec_session, rec_input_name, max_size, min_det_score, min_face_size=0):
     """Process one image using standalone RetinaFace detection + AuraFace recognition."""
@@ -669,16 +677,6 @@ def main():
         models_dest = os.path.join(model_dir, 'models', AURAFACE_SUBDIR) if model_dir else '.'
         os.makedirs(models_dest, exist_ok=True)
 
-        # Download RetinaFace detection model on first use
-        det_url, det_file, det_label = DETECTION_MODELS[detection_model]
-        det_path = download_file(det_url, os.path.join(models_dest, det_file), det_label)
-
-        # Download AuraFace recognition model on first use
-        rec_path = download_file(
-            AURAFACE_REC_URL,
-            os.path.join(models_dest, AURAFACE_REC_FILE),
-            'AuraFace-v1 recognition model (~261 MB)')
-
         sess_opts = onnxruntime.SessionOptions()
         sess_opts.intra_op_num_threads = num_threads
         sess_opts.inter_op_num_threads = 1
@@ -686,6 +684,10 @@ def main():
         sess_opts.enable_cpu_mem_arena = False
 
         def factory(selected_providers):
+            det_path = get_model(DETECTION_MODELS[detection_model], models_dest, selected_providers)
+            rec_path = get_model((AURAFACE_REC_URL, AURAFACE_REC_FILE, 'AuraFace-v1 recognition model (~261 MB)'),
+                                 models_dest, selected_providers)
+            sys.stderr.write(f'Models: {os.path.basename(det_path)}, {os.path.basename(rec_path)}\n')
             det_session = GuardedSession(onnxruntime.InferenceSession(
                 det_path, sess_options=sess_opts, providers=selected_providers,
                 provider_options=session_provider_options(selected_providers)))

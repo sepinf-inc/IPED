@@ -11,7 +11,7 @@ Usage:
 Options:
     --model MODEL   Model name to download (default: auraface).
                     Options:
-                      auraface  - RetinaFace (MIT) + AuraFace-v1 (Apache 2.0, ~375MB)
+                      auraface  - RetinaFace (MIT) + AuraFace-v1 (Apache 2.0, ~490MB)
                       buffalo_l - InsightFace (non-commercial, ~300MB)
                       buffalo_s - InsightFace (non-commercial, smaller/faster)
     --dest DIR      Destination directory for model files.
@@ -27,16 +27,16 @@ import sys
 
 from FaceRecognitionModelConfig import (
     AURAFACE_REC_URL, AURAFACE_REC_FILE, AURAFACE_SUBDIR,
-    DETECTION_MODELS,
+    DETECTION_MODELS, INT8_MODELS,
     SUPPORTED_MODELS, download_file,
 )
 
 
 def download_auraface(dest):
-    """Download AuraFace-v1 models: all RetinaFace detection options + AuraFace recognition (~261 MB)."""
+    """Download AuraFace-v1 models: all RetinaFace detection options + AuraFace recognition, for GPU and CPU."""
     model_dir = os.path.join(dest, 'models', AURAFACE_SUBDIR)
     os.makedirs(model_dir, exist_ok=True)
-    for url, file, label in DETECTION_MODELS.values():
+    for url, file, label in (*DETECTION_MODELS.values(), *INT8_MODELS.values()):
         download_file(url, os.path.join(model_dir, file), label)
     download_file(AURAFACE_REC_URL, os.path.join(model_dir, AURAFACE_REC_FILE),
                    'AuraFace-v1 recognition model (~261 MB)')
@@ -74,7 +74,7 @@ def main():
     print(f'Downloading model "{args.model}" to {dest} ...')
 
     if args.model == 'auraface':
-        print('RetinaFace (MIT) + AuraFace-v1 (Apache 2.0), ~375 MB total')
+        print('RetinaFace (MIT) + AuraFace-v1 (Apache 2.0), ~490 MB total')
         download_auraface(dest)
     else:
         print(f'InsightFace {args.model} (non-commercial license)')

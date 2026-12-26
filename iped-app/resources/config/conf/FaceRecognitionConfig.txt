@@ -12,7 +12,7 @@
 
 # Number of external face recognition processes. Default is half of the number of processing threads
 # (numThreads in LocalConfig.txt) or, with a GPU, one process for each 2GB of its memory, at most 4.
-# Each process loads ~275MB of models; actual RAM/VRAM use is higher.
+# Each process loads ~110MB of models on CPU or ~275MB on GPU; actual RAM/VRAM use is higher.
 # executionProvider controls GPU selection; multiple processes also overlap image I/O.
 # More processes than the GPU memory allows are slower than a single one.
 #numFaceRecognitionProcesses = 4
@@ -23,7 +23,8 @@ maxResolution = 1024
 
 # Face recognition model. Auto-downloaded on first use.
 # Options:
-#   'auraface'  - RetinaFace detection (MIT) + AuraFace-v1 recognition (Apache 2.0) (~275MB) — default
+#   'auraface'  - RetinaFace detection (MIT) + AuraFace-v1 recognition (Apache 2.0) — default
+#                 (~110MB on CPU, where faster INT8 versions are used, or ~275MB on GPU)
 #   'buffalo_l' - InsightFace pipeline (non-commercial license, ~300MB)
 #   'buffalo_s' - InsightFace full pipeline (non-commercial license, smaller/faster)
 # 'auraface' is fully open-source (MIT + Apache 2.0), no insightface package needed.

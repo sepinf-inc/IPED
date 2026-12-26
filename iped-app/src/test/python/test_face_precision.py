@@ -7,6 +7,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'resources/scripts/tasks'))
 import FaceRecognitionProcess as worker
+from FaceRecognitionModelConfig import MODEL_INTEGRITY
 
 
 @pytest.mark.parametrize('providers,expected', [
@@ -29,6 +30,7 @@ def test_all_model_factories_pass_precision_to_runtime(model, provider, monkeypa
     providers = ['CPUExecutionProvider'] if provider == 'cpu' else ['CUDAExecutionProvider', 'CPUExecutionProvider']
     expected_options = worker.session_provider_options(providers)
     calls = []
+    paths = []
 
     def session():
         return SimpleNamespace(get_providers=lambda: list(providers), disable_fallback=lambda: None,
@@ -36,6 +38,7 @@ def test_all_model_factories_pass_precision_to_runtime(model, provider, monkeypa
 
     def create_session(path, **kwargs):
         calls.append(kwargs)
+        paths.append(Path(path).name)
         return session()
 
     def create_analysis(**kwargs):
@@ -64,3 +67,23 @@ def test_all_model_factories_pass_precision_to_runtime(model, provider, monkeypa
     for call in calls:
         assert call['providers'] == providers
         assert call['provider_options'] == expected_options
+    if model == 'auraface':
+        assert paths == (['retinaface_mv2_int8.onnx', 'glintr100_int8.onnx'] if provider == 'cpu' else
+                         ['retinaface_mv2.onnx', 'glintr100.onnx'])
+
+
+def test_int8_models_are_downloaded_only_for_cpu(monkeypatch):
+    downloads = []
+    monkeypatch.setattr(worker, 'download_file', lambda url, path, label: downloads.append((url, path)) or path)
+    mobilenet, resnet = (worker.DETECTION_MODELS[name] for name in ('mobilenetv2', 'resnet50'))
+
+    assert worker.get_model(mobilenet, 'dir', ['CPUExecutionProvider']).endswith('retinaface_mv2_int8.onnx')
+    assert worker.get_model(mobilenet, 'dir', ['CUDAExecutionProvider', 'CPUExecutionProvider']).endswith('retinaface_mv2.onnx')
+    # There is no INT8 version of this one
+    assert worker.get_model(resnet, 'dir', ['CPUExecutionProvider']).endswith('retinaface-resnet50.onnx')
+    assert [Path(path).name for _, path in downloads] == [url.rsplit('/', 1)[1] for url, _ in downloads]
+
+
+def test_all_downloaded_models_have_their_integrity_checked():
+    files = [file for _, file, _ in (*worker.DETECTION_MODELS.values(), *worker.INT8_MODELS.values())]
+    assert set(files + [worker.AURAFACE_REC_FILE]) == set(MODEL_INTEGRITY)

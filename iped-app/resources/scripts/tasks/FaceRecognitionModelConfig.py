@@ -30,6 +30,19 @@ DETECTION_MODELS = {
 AURAFACE_REC_URL = 'https://huggingface.co/fal/AuraFace-v1/resolve/main/glintr100.onnx'
 AURAFACE_REC_FILE = 'glintr100.onnx'
 
+# INT8 versions of the models above, used only on CPU, where they are 2 to 3 times faster:
+# original file -> (URL, file, label). The features of a face got by the INT8 and by the
+# original recognition model can be compared to each other.
+INT8_BASE_URL = 'https://github.com/sepinf-inc/IPED/releases/download/face-models-int8-v1/'
+RETINAFACE_MV2_INT8_FILE = 'retinaface_mv2_int8.onnx'
+AURAFACE_REC_INT8_FILE = 'glintr100_int8.onnx'
+INT8_MODELS = {
+    RETINAFACE_MV2_FILE: (INT8_BASE_URL + RETINAFACE_MV2_INT8_FILE, RETINAFACE_MV2_INT8_FILE,
+                          'RetinaFace-MobileNetV2 INT8 detection model (~4 MB)'),
+    AURAFACE_REC_FILE: (INT8_BASE_URL + AURAFACE_REC_INT8_FILE, AURAFACE_REC_INT8_FILE,
+                        'AuraFace-v1 INT8 recognition model (~105 MB)'),
+}
+
 # Subdirectory under model_dir/models/ for auraface models
 AURAFACE_SUBDIR = 'auraface'
 
@@ -42,6 +55,8 @@ MODEL_INTEGRITY = {
     RETINAFACE_R50_FILE: (109458296, '40f825cf7dd0a88b26fb61db9a3aaedc2cad35162091113f4017b3c26a4f792d'),
     RETINAFACE_MV2_FILE: (12506811, '3ca44c045651cabeed1193a1fae8946ad1f3a55da8fa74b341feab5a8319f757'),
     AURAFACE_REC_FILE: (260694151, 'a7933ea5330113b01c9b60351d8f4c33003f145d8470ac5f0e52ee2effe25c60'),
+    RETINAFACE_MV2_INT8_FILE: (3605646, 'd6361c000a9efb886bbca779730e9a8c2690ba9fedc5d96e8f6afaa3d1f4453e'),
+    AURAFACE_REC_INT8_FILE: (104563340, '1eec1c30ab18885980b7f97caf32084d01910337b342bcb77a0b94f617664994'),
 }
 
 
