@@ -411,7 +411,7 @@ public class ParsingTask extends ThumbTask implements EmbeddedDocumentExtractor 
 
             TextCache textCache = new TextCache();
             textCache.setEnableDiskCache(parsingConfig.isStoreTextCacheOnDisk());
-            char[] cbuf = new char[128 * 1024];
+            char[] cbuf = new char[8 * 1024];
             int len = 0;
             while ((len = reader.read(cbuf)) != -1 && !Thread.currentThread().isInterrupted()) {
                 textCache.write(cbuf, 0, len);
