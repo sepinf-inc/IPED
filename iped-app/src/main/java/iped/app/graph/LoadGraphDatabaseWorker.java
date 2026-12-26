@@ -9,6 +9,7 @@ import java.security.MessageDigest;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CancellationException;
+import java.util.stream.Collectors;
 
 import javax.swing.JOptionPane;
 import javax.swing.SwingWorker;
@@ -72,13 +73,18 @@ class LoadGraphDatabaseWorker extends SwingWorker<Void, Void> {
                 AppGraphAnalytics.LOGGER.warn("Graph database of the case created by an older version, "
                         + "a new one will be created like for multiple cases: {}", cases.get(0).getModuleDir());
             }
-            String hash = cacheKey(csvDirs);
-            String suffix = "iped-multicases/multicase-" + hash + "/graph";
+            // the name used by the versions that had another graph database, followed by the key
+            String caseNames = cases.stream().map(c -> c.getCaseDir().getName()).sorted()
+                    .collect(Collectors.joining("-"));
+            String prefix = "multicase-" + DigestUtils.md5Hex(caseNames);
+            String suffix = "iped-multicases/" + prefix + "-" + cacheKey(csvDirs) + "/graph";
             File multiCaseGraphPath = new File(App.get().casesPathFile.getParentFile(), suffix);
             if (!multiCaseGraphPath.getParentFile().exists() && !multiCaseGraphPath.getParentFile().mkdirs()) {
                 multiCaseGraphPath = new File(System.getProperty("java.io.basetmpdir"), suffix);
             }
-            createMultiCaseGraph(csvDirs, multiCaseGraphPath);
+            if (createMultiCaseGraph(csvDirs, multiCaseGraphPath)) {
+                deleteOldCaches(multiCaseGraphPath.getParentFile(), prefix);
+            }
             File graphDb = new File(multiCaseGraphPath, GraphTask.DB_DATA_DIR);
             if (graphDb.exists()) {
                 loaded = initGraphService(graphDb);
@@ -96,36 +102,70 @@ class LoadGraphDatabaseWorker extends SwingWorker<Void, Void> {
                 .toArray(File[]::new);
     }
 
-    // Import order matters when different cases contain the same node.
+    /**
+     * @return a key that changes when the graph CSVs of the cases change, but not
+     *         when the cases are moved. The order of the cases matters, as it does
+     *         in the import when they have the same node.
+     */
     static String cacheKey(File... csvDirs) throws IOException {
         MessageDigest digest = DigestUtils.getSha256Digest();
         for (File dir : csvDirs) {
+            digest.update((byte) 1);
             File[] files = dir.listFiles(File::isFile);
             if (files == null) {
                 throw new IOException("Cannot list graph inputs in " + dir);
             }
             Arrays.sort(files);
             for (File file : files) {
-                digest.update(file.getCanonicalPath().getBytes(StandardCharsets.UTF_8));
+                digest.update(file.getName().getBytes(StandardCharsets.UTF_8));
                 digest.update((byte) 0);
                 try (InputStream in = Files.newInputStream(file.toPath())) {
                     digest.update(DigestUtils.sha256(in));
                 }
             }
         }
-        return Hex.encodeHexString(digest.digest());
+        // shortened: it is part of the path of the files of the database
+        return Hex.encodeHexString(digest.digest()).substring(0, 32);
+    }
+
+    /**
+     * Removes the other graphs created for cases with the same names: the ones
+     * of previous contents of their CSVs, and the one of the versions that used
+     * another graph database, which can't be opened.
+     *
+     * @param current
+     *            folder of the graph just created, which is kept
+     * @param prefix
+     *            start of the name of the folders of the graphs of these cases
+     */
+    static void deleteOldCaches(File current, String prefix) {
+        File[] folders = current.getParentFile()
+                .listFiles(f -> f.isDirectory() && !f.equals(current)
+                        && (f.getName().equals(prefix) || f.getName().startsWith(prefix + "-")));
+        if (folders != null) {
+            for (File folder : folders) {
+                try {
+                    IOUtil.deleteDirectory(folder, false);
+                    AppGraphAnalytics.LOGGER.info("Removed old graph of the cases: {}", folder);
+                } catch (IOException e) {
+                    AppGraphAnalytics.LOGGER.warn("Could not remove old graph of the cases: " + folder, e);
+                }
+            }
+        }
     }
 
     /**
      * Creates the graph of the cases from their CSVs, if it was not created yet.
      * A graph created by a version that used another graph database is replaced.
+     *
+     * @return if the graph was created now
      */
-    private void createMultiCaseGraph(File[] csvDirs, File multiCaseGraphPath) {
+    private boolean createMultiCaseGraph(File[] csvDirs, File multiCaseGraphPath) {
         File graphDb = new File(multiCaseGraphPath, GraphTask.DB_DATA_DIR);
         if (!graphDb.exists()) {
             int option = JOptionPane.showConfirmDialog(App.get(), Messages.getString("GraphAnalysis.CreateMultiGraph"));
             if (option != JOptionPane.YES_OPTION)
-                return;
+                return false;
             try {
                 if (multiCaseGraphPath.exists())
                     IOUtil.deleteDirectory(multiCaseGraphPath, false);
@@ -137,17 +177,18 @@ class LoadGraphDatabaseWorker extends SwingWorker<Void, Void> {
                 if (importer.get()) {
                     Files.move(graphHomeTemp.toPath(), multiCaseGraphPath.toPath());
                     JOptionPane.showMessageDialog(App.get(), Messages.getString("GraphAnalysis.MultiGraphOk"));
-                    return;
+                    return true;
                 }
             } catch (CancellationException e) {
                 // cancelled by the user
-                return;
+                return false;
             } catch (Exception e) {
                 e.printStackTrace();
             }
             JOptionPane.showMessageDialog(App.get(), Messages.getString("GraphAnalysis.MultiGraphError"), "Error",
                     JOptionPane.ERROR_MESSAGE);
         }
+        return false;
     }
 
     private class ImportWorker extends CancelableWorker<Boolean, Void> implements ImportListener {

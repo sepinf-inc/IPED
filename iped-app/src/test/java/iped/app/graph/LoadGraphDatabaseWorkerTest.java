@@ -45,16 +45,33 @@ public class LoadGraphDatabaseWorkerTest {
     }
 
     @Test
-    public void cacheDependsOnSourcePathAndContentsEvenWithUnchangedMetadata() throws Exception {
+    public void cacheDependsOnContentsEvenWithUnchangedMetadataButNotOnTheSourcePath() throws Exception {
         File first = folder.newFolder("a", "case");
         File second = folder.newFolder("b", "case");
         Path file = Files.writeString(first.toPath().resolve("links.csv"), "one");
         Files.copy(file, second.toPath().resolve("links.csv"));
         String key = cacheKey(first);
-        assertNotEquals(key, cacheKey(second));
+        // a case that was moved
+        assertEquals(key, cacheKey(second));
+        assertNotEquals(key, cacheKey(first, second));
         FileTime time = Files.getLastModifiedTime(file);
         Files.writeString(file, "two");
         Files.setLastModifiedTime(file, time);
         assertNotEquals(key, cacheKey(first));
+        assertNotEquals(cacheKey(first, second), cacheKey(second, first));
+    }
+
+    @Test
+    public void oldGraphsOfTheSameCasesAreRemoved() throws Exception {
+        File current = folder.newFolder("iped-multicases", "multicase-abc-key2");
+        File previous = folder.newFolder("iped-multicases", "multicase-abc-key1");
+        File legacy = folder.newFolder("iped-multicases", "multicase-abc");
+        File others = folder.newFolder("iped-multicases", "multicase-abcd-key1");
+        File otherLegacy = folder.newFolder("iped-multicases", "multicase-abcd");
+        Files.writeString(previous.toPath().resolve("file"), "data");
+        LoadGraphDatabaseWorker.deleteOldCaches(current, "multicase-abc");
+        assertEquals(java.util.Set.of(current.getName(), others.getName(), otherLegacy.getName()),
+                java.util.Set.of(current.getParentFile().list()));
+        assertEquals(false, previous.exists() || legacy.exists());
     }
 }
