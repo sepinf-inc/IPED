@@ -12,6 +12,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.TimeUnit;
 
 import org.apache.tika.detect.AutoDetectReader;
 import org.apache.tika.detect.EncodingDetector;
@@ -227,12 +228,7 @@ public class Util {
         ContainerVolatile msg = new ContainerVolatile();
         ignoreStream(p.getInputStream(), msg);
 
-        while (true) {
-            try {
-                p.exitValue();
-                break;
-            } catch (Exception e) {
-            }
+        while (!p.waitFor(1, TimeUnit.SECONDS)) {
 
             if (msg.progress == true && handler != null)
                 try {
@@ -242,9 +238,6 @@ public class Util {
                 }
 
             msg.progress = false;
-
-            Thread.sleep(1000);
-
         }
     }
 
