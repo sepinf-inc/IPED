@@ -1356,6 +1356,31 @@ public class PlayerEngineTest {
     }
 
     /**
+     * An audio file with two tracks, one of an unknown format, which can't be chosen:
+     * the other one goes on.
+     */
+    @Test
+    public void testUnknownTrack() throws Exception {
+        String media;
+        try (InputStream in = getClass().getResourceAsStream("/audio/two_tracks.m4a")) {
+            media = new String(in.readAllBytes(), StandardCharsets.ISO_8859_1);
+        }
+        int format = media.lastIndexOf("mp4a");
+        int details = media.indexOf("esds", format);
+        assertTrue(format > media.indexOf("mp4a") && details > 0);
+        media = media.substring(0, format) + "zzzz" + media.substring(format + 4, details) + "zzzz"
+                + media.substring(details + 4);
+        player = new Player(media.getBytes(StandardCharsets.ISO_8859_1), "a.m4a", 0, true);
+        player.await("playing", () -> player.engine.getStatus().time() > 0.3);
+        player.engine.setAudioTrack(1);
+        player.await("the end", () -> player.engine.getStatus().state() == State.ENDED
+                || player.engine.getStatus().failure() != null);
+        assertNull(player.engine.getStatus().failure());
+        assertEquals(0, player.engine.getStatus().info().audioTrack());
+        assertEquals(300, getFrequency(player.takeRecorded()), 5);
+    }
+
+    /**
      * Gives the first frame of a video.
      */
     private static void decodeFirst(byte[] media, FFmpegApi.AVFrame frame) throws IOException {
@@ -1482,6 +1507,31 @@ public class PlayerEngineTest {
         // The rest is told by the audio
         assertTrue(player.engine.clock.get() > 61);
         assertEquals(0.9, player.last().time(), 0.01);
+    }
+
+    /**
+     * A video whose sound has an unknown format is told from one that has none.
+     */
+    @Test
+    public void testUnknownSound() throws Exception {
+        String media = new String(getResource("colors_tones.mp4"), StandardCharsets.ISO_8859_1);
+        // The box of the format, and the one in it that tells it too
+        int format = media.indexOf("mp4a");
+        int details = media.indexOf("esds", format);
+        assertTrue(format > 0 && details > 0);
+        media = media.substring(0, format) + "zzzz" + media.substring(format + 4, details) + "zzzz"
+                + media.substring(details + 4);
+        player = new Player(media.getBytes(StandardCharsets.ISO_8859_1), "a.mp4", 0, true);
+        player.awaitFrame(5);
+        Info info = player.engine.getStatus().info();
+        assertEquals(1, info.audioTracks().size());
+        assertEquals(-1, info.audioTrack());
+        assertNull(player.engine.getStatus().failure());
+        // Choosing it does not stop the video
+        player.engine.setAudioTrack(0);
+        int count = player.count();
+        player.awaitFrame(count + 3);
+        assertEquals(-1, player.engine.getStatus().info().audioTrack());
     }
 
     @Test

@@ -165,6 +165,8 @@ public class MediaPlayerPanel extends JPanel {
     private final JButton menuButton;
     private final MediaBar positionBar;
     private final MediaBar volumeBar;
+    // Shown instead of the volume if the sound can't be played
+    private final JLabel noSoundLabel = new JLabel();
     private final JLabel timeLabel = new JLabel();
     private final JLabel durationLabel = new JLabel();
 
@@ -231,6 +233,12 @@ public class MediaPlayerPanel extends JPanel {
         positionBar = new MediaBar(this::positionChanged, v -> formatTime(v * getDuration(), true), 60);
         volumeBar = new MediaBar((v, adjusting) -> setVolume(v * MAX_VOLUME),
                 v -> Messages.getString("MediaPlayer.Volume") + " " + Math.round(getVolume(v) * 100) + "%", 60);
+        String noSound = Messages.getString("MediaPlayer.NoSound");
+        noSoundLabel.setText(noSound);
+        noSoundLabel.setToolTipText(noSound);
+        noSoundLabel.setBorder(BorderFactory.createEmptyBorder(0, 4, 0, 4));
+        // It is cut if there is no space for all the buttons
+        noSoundLabel.setMinimumSize(new Dimension(0, 0));
 
         viewTimer = new Timer(80, e -> updateView());
         viewTimer.setRepeats(false);
@@ -325,6 +333,7 @@ public class MediaPlayerPanel extends JPanel {
         bar.add(muteButton);
         volumeBar.setMaximumSize(new Dimension(80, 18));
         bar.add(volumeBar);
+        bar.add(noSoundLabel);
         bar.add(Box.createHorizontalGlue());
         if (surface != null) {
             for (JButton button : List.of(grayButton, blurButton)) {
@@ -475,12 +484,24 @@ public class MediaPlayerPanel extends JPanel {
         fullScreenButton.setEnabled(any);
         menuButton.setEnabled(any);
         speedButton.setText(formatSpeed(getShownSpeed()));
-        muteButton.setIcon(muted || volume == 0 ? MediaIcon.MUTED : MediaIcon.VOLUME);
+        boolean noSound = isSoundFailed();
+        muteButton.setIcon(noSound || muted || volume == 0 ? MediaIcon.MUTED : MediaIcon.VOLUME);
+        muteButton.setEnabled(!noSound);
         volumeBar.setValue(muted ? 0 : volume / MAX_VOLUME);
+        volumeBar.setVisible(!noSound);
+        noSoundLabel.setVisible(noSound);
         grayButton.setBorderPainted(gray);
         blurButton.setBorderPainted(blur);
         positionBar.setEnabled(any && !failed && getDuration() > 0);
         updateTime();
+    }
+
+    /**
+     * @return if the file has sound that can't be played, e.g. there is no audio
+     *         device: else it would seem to have none.
+     */
+    boolean isSoundFailed() {
+        return info != null && !failed && !info.audioTracks().isEmpty() && info.audioTrack() < 0;
     }
 
     private void updateTime() {
@@ -1121,14 +1142,11 @@ public class MediaPlayerPanel extends JPanel {
             later(() -> {
                 boolean first = info == null;
                 info = newInfo;
-                if (first) {
-                    if (surface != null && !info.hasVideo()) {
-                        surface.setIcon(MediaIcon.VOLUME);
-                    }
-                    updateControls();
-                } else {
-                    updateTime();
+                if (first && surface != null && !info.hasVideo()) {
+                    surface.setIcon(MediaIcon.VOLUME);
                 }
+                // Told again if something of it changes, e.g. the sound failed
+                updateControls();
             });
         }
 

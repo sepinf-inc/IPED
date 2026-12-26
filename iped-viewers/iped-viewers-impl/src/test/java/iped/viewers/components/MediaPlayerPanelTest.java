@@ -6,6 +6,8 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
+import java.awt.Component;
+import java.awt.Container;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.lang.reflect.Proxy;
@@ -13,6 +15,7 @@ import java.nio.channels.SeekableByteChannel;
 import java.util.ArrayList;
 import java.util.List;
 
+import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 
@@ -26,6 +29,7 @@ import iped.viewers.api.MediaPlayer;
 import iped.viewers.api.MediaPlayer.AudioTrack;
 import iped.viewers.api.MediaPlayer.Info;
 import iped.viewers.api.MediaPlayer.State;
+import iped.viewers.localization.Messages;
 
 /**
  * Tests what the panel of the media player asks to the player, with one that
@@ -540,6 +544,45 @@ public class MediaPlayerPanelTest {
         // Tried again
         edt(panel::togglePlay);
         assertEquals("stop, open a.mp4 0.0 true ", player.takeCalls());
+    }
+
+    /**
+     * A video whose sound can't be played is told from one that has none.
+     */
+    @Test
+    public void testSoundFailure() throws Exception {
+        MediaPlayerPanel panel = createPanel();
+        edt(() -> {
+            panel.setSource(SOURCE, "a.mp4", 0, null);
+            panel.play(0);
+        });
+        FakePlayer player = players.get(0);
+        player.listener.opened(VIDEO);
+        edt(() -> assertFalse(panel.isSoundFailed()));
+        // The audio device failed
+        player.listener.opened(new Info(100, 640, 480, 25, "mp4", "h264", VIDEO.audioTracks(), -1));
+        edt(() -> {
+            assertTrue(panel.isSoundFailed());
+            assertTrue(isShown(panel, Messages.getString("MediaPlayer.NoSound")));
+        });
+        player.listener.opened(new Info(100, 640, 480, 25, "mp4", "h264", List.of(), -1));
+        edt(() -> {
+            assertFalse(panel.isSoundFailed());
+            assertFalse(isShown(panel, Messages.getString("MediaPlayer.NoSound")));
+        });
+    }
+
+    /**
+     * @return if there is a visible label with a text in a component.
+     */
+    private static boolean isShown(Container container, String text) {
+        for (Component component : container.getComponents()) {
+            if (component.isVisible() && (component instanceof JLabel && text.equals(((JLabel) component).getText())
+                    || component instanceof Container && isShown((Container) component, text))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

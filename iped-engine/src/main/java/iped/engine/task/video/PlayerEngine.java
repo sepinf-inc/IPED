@@ -987,7 +987,10 @@ final class PlayerEngine implements Closeable {
         }
         for (int i = 0; i < input.nb_streams(); i++) {
             AVCodecParameters parameters = input.streams(i).codecpar();
-            if (parameters.codec_type() == AVMEDIA_TYPE_AUDIO && avcodec_find_decoder(parameters.codec_id()) != null) {
+            // With video, also those without a decoder: that they can't be played must be
+            // known
+            if (parameters.codec_type() == AVMEDIA_TYPE_AUDIO
+                    && (openVideo != null || avcodec_find_decoder(parameters.codec_id()) != null)) {
                 audioStreams.add(i);
             }
         }
