@@ -30,15 +30,25 @@ class WorkerTests(unittest.TestCase):
         runtime = SimpleNamespace(get_available_providers=lambda: ['CUDAExecutionProvider', 'CPUExecutionProvider'])
         self.assertEqual(worker.requested_providers(runtime, 'cpu'), ['CPUExecutionProvider'])
 
-    def test_cuda_is_requested_only_if_there_is_a_gpu(self):
-        runtime = SimpleNamespace(get_available_providers=lambda: ['CUDAExecutionProvider', 'CPUExecutionProvider'])
-        with patch.object(worker, 'get_gpu_memory', return_value=2048):
-            for provider in ('auto', 'cuda'):
-                self.assertEqual(worker.requested_providers(runtime, provider)[0], 'CUDAExecutionProvider')
-        with patch.object(worker, 'get_gpu_memory', return_value=0):
-            self.assertEqual(worker.requested_providers(runtime, 'auto'), ['CPUExecutionProvider'])
-            with self.assertRaises(RuntimeError):
-                worker.requested_providers(runtime, 'cuda')
+    def test_cuda_is_requested_only_if_there_is_a_gpu_and_its_libraries(self):
+        runtime = Mock()
+        runtime.get_available_providers.return_value = ['CUDAExecutionProvider', 'CPUExecutionProvider']
+        for memory, loaded, available in ((2048, 'CUDAExecutionProvider', True), (0, 'CUDAExecutionProvider', False),
+                                          (2048, 'CPUExecutionProvider', False)):
+            runtime.InferenceSession.return_value = mock_session(loaded)
+            with self.subTest(memory=memory, loaded=loaded), \
+                    patch.object(worker, 'get_gpu_memory', return_value=memory):
+                if available:
+                    for provider in ('auto', 'cuda'):
+                        self.assertEqual(worker.requested_providers(runtime, provider)[0], 'CUDAExecutionProvider')
+                else:
+                    self.assertEqual(worker.requested_providers(runtime, 'auto'), ['CPUExecutionProvider'])
+                    with self.assertRaises(RuntimeError):
+                        worker.requested_providers(runtime, 'cuda')
+
+    def test_model_used_to_check_cuda_is_valid(self):
+        session = worker.onnxruntime.InferenceSession(worker.TEST_MODEL, providers=['CPUExecutionProvider'])
+        self.assertEqual(session.run(None, {'x': np.float32([3])})[0].tolist(), [3])
 
     def test_cuda_requires_available_and_loaded_provider(self):
         with self.assertRaises(RuntimeError):

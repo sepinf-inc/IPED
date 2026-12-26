@@ -71,6 +71,21 @@ def get_gpu_memory():
     return 0
 
 
+# Smallest ONNX model (y = Identity(x)), only to check if CUDA can be loaded
+TEST_MODEL = bytes.fromhex(
+    '08083a370a100a017812017922084964656e746974791201675a0f0a0178120a'
+    '0a08080112040a020801620f0a0179120a0a08080112040a0208014202100d')
+
+
+def loads_cuda(runtime):
+    """Check if the libraries of CUDA and cuDNN can be loaded. If not, ONNX Runtime silently uses the CPU."""
+    try:
+        session = runtime.InferenceSession(TEST_MODEL, providers=['CUDAExecutionProvider'])
+        return 'CUDAExecutionProvider' in session.get_providers()
+    except Exception:
+        return False
+
+
 def requested_providers(runtime, execution_provider):
     if execution_provider not in EXECUTION_PROVIDERS:
         raise ValueError('executionProvider must be auto, cpu or cuda')
@@ -78,10 +93,10 @@ def requested_providers(runtime, execution_provider):
     if execution_provider == 'cpu':
         return ['CPUExecutionProvider']
     # The provider is listed whenever the GPU package is installed, even if there is no GPU
-    if 'CUDAExecutionProvider' in available and get_gpu_memory() > 0:
+    if 'CUDAExecutionProvider' in available and get_gpu_memory() > 0 and loads_cuda(runtime):
         return ['CUDAExecutionProvider', 'CPUExecutionProvider']
     if execution_provider == 'cuda':
-        raise RuntimeError('CUDA execution requested, but CUDAExecutionProvider or the GPU is unavailable; '
+        raise RuntimeError('CUDA execution requested, but the GPU, CUDAExecutionProvider or its libraries are unavailable; '
                            'check the NVIDIA driver and install onnxruntime-gpu and its CUDA/cuDNN dependencies')
     print('CUDA unavailable; using CPUExecutionProvider.', file=sys.stderr, flush=True)
     return ['CPUExecutionProvider']
