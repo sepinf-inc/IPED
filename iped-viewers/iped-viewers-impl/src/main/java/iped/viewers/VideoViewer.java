@@ -6,6 +6,7 @@ import java.awt.Toolkit;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.Set;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
@@ -32,6 +33,8 @@ public class VideoViewer extends AbstractViewer {
     private final FramesViewer framesViewer = new FramesViewer();
     private final MediaPlayerPanel playerPanel;
     private final Consumer<IItem> externalOpener;
+    // Told when the user changes the filters here
+    private BiConsumer<Boolean, Boolean> filterListener;
 
     // Changes with the item, to ignore what is done late about another one
     private volatile Object current;
@@ -87,15 +90,6 @@ public class VideoViewer extends AbstractViewer {
         private void updatePlayer() {
             SwingUtilities.invokeLater(() -> MediaPlayerPanel.setFilters(applyGrayScale, applyBlurFilter));
         }
-
-        private void setFilters(boolean gray, boolean blur) {
-            if (applyGrayScale != gray) {
-                super.setGrayFilter(gray);
-            }
-            if (applyBlurFilter != blur) {
-                super.setBlurFilter(blur);
-            }
-        }
     }
 
     /**
@@ -113,7 +107,7 @@ public class VideoViewer extends AbstractViewer {
         playerPanel = new MediaPlayerPanel(playerFactory, true);
         playerPanel.setWindow(window, false);
         playerPanel.setIdleComponent(framesViewer.getPanel());
-        playerPanel.setFilterListener(framesViewer::setFilters);
+        playerPanel.setFilterListener(this::filtersChanged);
         getPanel().add(playerPanel, BorderLayout.CENTER);
     }
 
@@ -204,6 +198,31 @@ public class VideoViewer extends AbstractViewer {
             }
         }
         return null;
+    }
+
+    /**
+     * @see ImageViewer#setFilterListener(BiConsumer)
+     */
+    void setFilterListener(BiConsumer<Boolean, Boolean> listener) {
+        filterListener = listener;
+        framesViewer.setFilterListener(listener);
+    }
+
+    /**
+     * The filters were changed in one of the players.
+     */
+    private void filtersChanged(boolean gray, boolean blur) {
+        if (filterListener != null) {
+            filterListener.accept(gray, blur);
+        }
+        setFilters(gray, blur);
+    }
+
+    /**
+     * Sets the filters that changed.
+     */
+    void setFilters(boolean gray, boolean blur) {
+        framesViewer.setFilters(gray, blur);
     }
 
     public void setBlurFilter(boolean enableBlur) {
