@@ -804,6 +804,31 @@ public class PlayerEngineTest {
     }
 
     /**
+     * The proportions of the pixels change, but not the size of the frames, as when a
+     * TV program starts.
+     */
+    @Test
+    public void testAspectRatioChange() throws Exception {
+        FFmpegApi.AVFrame picture = FFmpegApi.av_frame_alloc();
+        FFmpegApi.AVFrame frame = FFmpegApi.av_frame_alloc();
+        FFmpegApi.AVRational unknown = new FFmpegApi.AVRational(0, 1);
+        try (PlayerVideoFilter filter = new PlayerVideoFilter("", new FFmpegApi.AVRational(1, 25), unknown, 1)) {
+            decodeFirst(getResource("colors.mp4"), frame);
+            int width = frame.width();
+            PlayerVideoFilter.View view = new PlayerVideoFilter.View(4000, 4000, 0, false, false);
+            for (int[] ratio : new int[][] { { 1, 1 }, { 2, 1 }, { 3, 1 }, { 1, 1 } }) {
+                frame.sample_aspect_ratio(new FFmpegApi.AVRational(ratio[0], ratio[1]));
+                assertTrue(filter.apply(frame, null, view, picture));
+                assertEquals(width * ratio[0] / ratio[1], picture.width());
+                FFmpegApi.av_frame_unref(picture);
+            }
+        } finally {
+            FFmpegApi.av_frame_free(frame);
+            FFmpegApi.av_frame_free(picture);
+        }
+    }
+
+    /**
      * The audio left was already in the device when it was paused: after a long pause
      * it is not taken as broken because it did not move meanwhile.
      */

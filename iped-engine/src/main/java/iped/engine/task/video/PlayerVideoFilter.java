@@ -66,6 +66,7 @@ final class PlayerVideoFilter implements Closeable {
     private int colorSpace;
     private int colorRange;
     private int colorTransfer;
+    private double aspect;
 
     /**
      * @param cropFilter
@@ -97,7 +98,8 @@ final class PlayerVideoFilter implements Closeable {
     boolean apply(AVFrame frame, int[] matrix, View view, AVFrame picture) throws IOException {
         if (graph == null || !view.equals(this.view) || !Arrays.equals(matrix, this.matrix) || format != frame.format()
                 || width != frame.width() || height != frame.height() || colorSpace != frame.colorspace()
-                || colorRange != frame.color_range() || colorTransfer != frame.color_trc()) {
+                || colorRange != frame.color_range() || colorTransfer != frame.color_trc()
+                || aspect != getAspect(frame)) {
             close();
             this.view = view;
             this.matrix = matrix;
@@ -107,7 +109,8 @@ final class PlayerVideoFilter implements Closeable {
             colorSpace = frame.colorspace();
             colorRange = frame.color_range();
             colorTransfer = frame.color_trc();
-            build(frame);
+            aspect = getAspect(frame);
+            build();
         }
         boolean ok = false;
         try {
@@ -128,10 +131,16 @@ final class PlayerVideoFilter implements Closeable {
         }
     }
 
-    private void build(AVFrame frame) throws IOException {
+    /**
+     * @return the width of a pixel in relation to its height. That of the frames may
+     *         change, e.g. when a TV program starts.
+     */
+    private double getAspect(AVFrame frame) {
         AVRational ratio = sampleAspectRatio.num() != 0 ? sampleAspectRatio : frame.sample_aspect_ratio();
-        double aspect = ratio.num() > 0 && ratio.den() > 0 ? ratio.num() / (double) ratio.den() : 1;
+        return ratio.num() > 0 && ratio.den() > 0 ? ratio.num() / (double) ratio.den() : 1;
+    }
 
+    private void build() throws IOException {
         Map<String, String> options = new HashMap<>();
         options.put("width", String.valueOf(width));
         options.put("height", String.valueOf(height));
