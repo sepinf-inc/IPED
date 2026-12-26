@@ -2,8 +2,6 @@ package iped.engine.task.video;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.io.ByteArrayOutputStream;
@@ -14,14 +12,20 @@ import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.HexFormat;
+import java.util.List;
 
 import org.junit.Assume;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 
 public class HeaderRepairTest {
 
     private static final String VIDEO = "c0ef19bc4d5bcf11a8fd00805f5c442b";
     private static final String AUDIO = "409e69f84d5bcf11a8fd00805f5c442b";
+
+    @Rule
+    public TemporaryFolder temporary = new TemporaryFolder();
 
     private static FFmpegLibs.Reader reader(byte[] bytes) {
         return new FFmpegLibs.Reader() {
@@ -44,8 +48,8 @@ public class HeaderRepairTest {
         };
     }
 
-    private static FFmpegLibs.Reader repair(FFmpegLibs.Reader reader) {
-        return HeaderRepair.repair(reader, FFmpegLibs.deadline(60000));
+    private static List<FFmpegLibs.Reader> repair(byte[] bytes) {
+        return HeaderRepair.repair(reader(bytes), FFmpegLibs.deadline(60000));
     }
 
     private static byte[] readAll(FFmpegLibs.Reader reader) throws IOException {
@@ -94,6 +98,14 @@ public class HeaderRepairTest {
     }
 
     /**
+     * @return the seconds of sound that can be converted from a file, at 16 kHz.
+     */
+    private double getSoundSeconds(byte[] bytes) throws IOException {
+        Assume.assumeTrue("FFmpeg libraries not available", FFmpegLibs.isAvailable());
+        return FFmpegAudio.convert(reader(bytes), "video.mp4", temporary.newFile(), 16000, 45000).length / 32000.0;
+    }
+
+    /**
      * The whole file is refused because of the table of its sound.
      */
     @Test
@@ -105,13 +117,16 @@ public class HeaderRepairTest {
         bytes[indexOf(bytes, "stsd", sound) + 8] = 0x40;
         byte[] damaged = bytes.clone();
 
-        FFmpegLibs.Reader repaired = repair(reader(bytes));
-        assertNotNull(repaired);
-        byte[] seen = readAll(repaired);
-        // Nothing is written
-        assertArrayEquals(damaged, bytes);
+        List<FFmpegLibs.Reader> repaired = repair(bytes);
         int first = indexOf(bytes, "trak", 0);
         int second = indexOf(bytes, "trak", first + 4);
+        // The sound is hidden only at last
+        for (FFmpegLibs.Reader reader : repaired.subList(0, repaired.size() - 1)) {
+            assertEquals("trak", new String(readAll(reader), second, 4, StandardCharsets.US_ASCII));
+        }
+        byte[] seen = readAll(repaired.get(repaired.size() - 1));
+        // Nothing is written
+        assertArrayEquals(damaged, bytes);
         assertEquals("trak", new String(seen, first, 4, StandardCharsets.US_ASCII));
         assertEquals("free", new String(seen, second, 4, StandardCharsets.US_ASCII));
         int changed = 0;
@@ -123,12 +138,9 @@ public class HeaderRepairTest {
     }
 
     /**
-     * Some bytes of the data were lost: what follows them is not where its size
-     * tells.
+     * @return a movie with its movie box after its data, as cameras write it.
      */
-    @Test
-    public void testLostMovieBox() throws IOException {
-        byte[] bytes = getMovie();
+    private static byte[] moveToEnd(byte[] bytes) throws IOException {
         ByteBuffer buffer = ByteBuffer.wrap(bytes);
         int start = indexOf(bytes, "moov", 0) - 4;
         int length = buffer.getInt(start);
@@ -147,15 +159,44 @@ public class HeaderRepairTest {
         moved.write(bytes, 0, start);
         moved.write(bytes, start + length, bytes.length - start - length);
         moved.write(bytes, start, length);
-        byte[] file = moved.toByteArray();
+        return moved.toByteArray();
+    }
+
+    /**
+     * Some bytes of the data were lost: what follows them is not where its size
+     * tells. That is enough to repair it: its sound is not hidden.
+     */
+    @Test
+    public void testLostMovieBox() throws IOException {
+        byte[] file = moveToEnd(getMovie());
         assertEquals(4, countFrames(file));
+        double seconds = getSoundSeconds(file);
+        assertTrue("sound of " + seconds, seconds > 3.5);
 
         int data = indexOf(file, "mdat", 0) - 4;
+        int movie = indexOf(file, "moov", data) - 4;
+        byte[] damaged = file.clone();
+        ByteBuffer.wrap(damaged).putInt(data, ByteBuffer.wrap(file).getInt(data) + 500);
+        ByteBuffer.wrap(file).putInt(data, movie - data);
+        assertArrayEquals(file, readAll(repair(damaged).get(0)));
+        assertEquals(4, countFrames(damaged));
+        assertEquals(seconds, getSoundSeconds(damaged), 0.001);
+    }
+
+    /**
+     * As {@link #testLostMovieBox}, of a file with just sound, e.g. a voice
+     * recording.
+     */
+    @Test
+    public void testLostMovieBoxOfSound() throws IOException {
+        byte[] file = moveToEnd(getMovie());
+        System.arraycopy("free".getBytes(StandardCharsets.US_ASCII), 0, file, indexOf(file, "trak", 0), 4);
+        assertEquals(0, countFrames(file));
+        double seconds = getSoundSeconds(file);
+        assertTrue("sound of " + seconds, seconds > 3.5);
+        int data = indexOf(file, "mdat", 0) - 4;
         ByteBuffer.wrap(file).putInt(data, ByteBuffer.wrap(file).getInt(data) + 500);
-        FFmpegLibs.Reader repaired = repair(reader(file));
-        assertNotNull(repaired);
-        assertEquals(file.length - length - data, ByteBuffer.wrap(readAll(repaired)).getInt(data));
-        assertEquals(4, countFrames(file));
+        assertEquals(seconds, getSoundSeconds(file), 0.001);
     }
 
     private static byte[] hex(String hex) {
@@ -184,9 +225,9 @@ public class HeaderRepairTest {
     }
 
     private static void checkAsf(byte[] damaged) throws IOException {
-        FFmpegLibs.Reader repaired = repair(reader(damaged));
-        assertNotNull(repaired);
-        assertArrayEquals(getAsf(), readAll(repaired));
+        List<FFmpegLibs.Reader> repaired = repair(damaged);
+        assertEquals(1, repaired.size());
+        assertArrayEquals(getAsf(), readAll(repaired.get(0)));
     }
 
     @Test
@@ -196,7 +237,7 @@ public class HeaderRepairTest {
         int codecs = sound + 96;
         int video = codecs + 74;
         // Nothing to repair
-        assertNull(repair(reader(getAsf())));
+        assertEquals(List.of(), repair(getAsf()));
 
         // The type of a stream
         byte[] bytes = getAsf();
@@ -219,22 +260,22 @@ public class HeaderRepairTest {
         // not taken for the other
         bytes = getAsf();
         bytes[video + 129] = 0;
-        assertNull(repair(reader(bytes)));
+        assertEquals(List.of(), repair(bytes));
     }
 
     @Test
     public void testOtherFiles() throws IOException {
-        assertNull(repair(reader(new byte[0])));
-        assertNull(repair(reader(new byte[100])));
-        assertNull(repair(reader("not a video, just some text".getBytes(StandardCharsets.US_ASCII))));
+        assertEquals(List.of(), repair(new byte[0]));
+        assertEquals(List.of(), repair(new byte[100]));
+        assertEquals(List.of(), repair("not a video, just some text".getBytes(StandardCharsets.US_ASCII)));
         // Cut before its movie box
         byte[] bytes = getMovie();
-        assertNull(repair(reader(Arrays.copyOf(bytes, 30))));
+        assertEquals(List.of(), repair(Arrays.copyOf(bytes, 30)));
         // A box of an impossible size, and one that fills the file
         byte[] box = { 0, 0, 0, 1, 'm', 'd', 'a', 't', -1, -1, -1, -1, -1, -1, -1, -1, 0, 0, 0, 0 };
-        assertNull(repair(reader(box)));
+        assertEquals(List.of(), repair(box));
         byte[] toEnd = { 0, 0, 0, 0, 'm', 'd', 'a', 't', 1, 2, 3, 4 };
-        assertNull(repair(reader(toEnd)));
+        assertEquals(List.of(), repair(toEnd));
     }
 
     /**
@@ -248,12 +289,12 @@ public class HeaderRepairTest {
         while (movie.remaining() >= 8) {
             movie.putInt(8).put("udta".getBytes(StandardCharsets.US_ASCII));
         }
-        assertNull(repair(reader(movie.array())));
+        assertEquals(List.of(), repair(movie.array()));
 
         byte[] bytes = getAsf();
         ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).putLong(134 + 16, Long.MAX_VALUE);
-        assertNotNull(repair(reader(bytes)));
+        assertEquals(1, repair(bytes).size());
         // Without time nothing is done
-        assertNull(HeaderRepair.repair(reader(bytes), System.nanoTime() - 1));
+        assertEquals(List.of(), HeaderRepair.repair(reader(bytes), System.nanoTime() - 1));
     }
 }

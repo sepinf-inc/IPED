@@ -4,20 +4,24 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 
 /**
- * Reads a video that FFmpeg refuses because a part of its header is damaged,
- * with that part repaired or hidden, if the pictures can be seen without it:
+ * Reads a video or audio file that FFmpeg refuses because a part of its header
+ * is damaged, with that part repaired or hidden, if the rest can be seen or heard
+ * without it:
  * <ul>
- * <li>MP4, MOV and 3GP: an error in the tables of any track makes the whole file
- * be refused, so the tracks that are not video, and the metadata, are hidden. If
- * the chain of boxes does not reach the movie box, as when some bytes of the file
- * were lost, the last good box is made to end at it.
+ * <li>MP4, MOV and 3GP: if the chain of boxes does not reach the movie box, as
+ * when some bytes of the file were lost, the last good box is made to end at it.
+ * An error in the tables of any track makes the whole file be refused: the
+ * metadata and the tracks that are neither video nor sound are hidden, and, if it
+ * still is, the sound too.
  * <li>ASF and WMV: an unknown type of stream makes the whole file be refused. The
  * identifiers of which a few bytes changed are put back, and the objects of an
  * impossible size end where the next one starts.
@@ -62,9 +66,16 @@ final class HeaderRepair implements FFmpegLibs.Reader {
             "styp", "sidx", "moof", "meta", "udta");
 
     /**
-     * What may be in a movie box and is not hidden, besides the video tracks.
+     * What may be in a movie box and is not hidden, besides the tracks of video and
+     * sound.
      */
     private static final Set<String> MOVIE_BOXES = Set.of("mvhd", "mvex", "cmov");
+
+    /**
+     * Kinds of tracks.
+     */
+    private static final String VIDEO = "vide";
+    private static final String SOUND = "soun";
 
     private static final byte[] ASF_HEADER = id("3026b2758e66cf11a6d900aa0062ce6c");
     private static final byte[] ASF_DATA = id("3626b2758e66cf11a6d900aa0062ce6c");
@@ -91,14 +102,15 @@ final class HeaderRepair implements FFmpegLibs.Reader {
     /**
      * The bytes that are others, by their positions.
      */
-    private final TreeMap<Long, byte[]> changes = new TreeMap<>();
+    private final TreeMap<Long, byte[]> changes;
 
     private record Box(long start, long end, int headerLength, String type) {
     }
 
-    private HeaderRepair(FFmpegLibs.Reader reader, long deadline) {
+    private HeaderRepair(FFmpegLibs.Reader reader, long deadline, TreeMap<Long, byte[]> changes) {
         this.reader = reader;
         this.deadline = deadline;
+        this.changes = changes;
         size = reader.size();
     }
 
@@ -109,17 +121,25 @@ final class HeaderRepair implements FFmpegLibs.Reader {
     /**
      * @param deadline
      *            for what it reads now, from {@link FFmpegLibs#deadline}.
-     * @return a reader of the video with its header repaired, or null if there is
-     *         nothing to repair or the file is not of these formats.
+     * @return readers of the file with its header repaired, to be tried in this
+     *         order: each one changes more of it than the one before. None if there
+     *         is nothing to repair or the file is not of these formats.
      */
-    static FFmpegLibs.Reader repair(FFmpegLibs.Reader reader, long deadline) {
+    static List<FFmpegLibs.Reader> repair(FFmpegLibs.Reader reader, long deadline) {
         try {
-            HeaderRepair repaired = new HeaderRepair(reader, deadline);
-            return repaired.repairAsf() || repaired.repairMovie() ? repaired : null;
+            HeaderRepair repair = new HeaderRepair(reader, deadline, new TreeMap<>());
+            return repair.repairAsf() ? List.of(repair) : repair.repairMovie();
         } catch (IOException | RuntimeException e) {
             FFmpegLibs.log("Header not repaired", e);
-            return null;
+            return List.of();
         }
+    }
+
+    /**
+     * @return a reader of the file with what was changed until now.
+     */
+    private FFmpegLibs.Reader copy() {
+        return new HeaderRepair(reader, deadline, new TreeMap<>(changes));
     }
 
     @Override
@@ -164,7 +184,12 @@ final class HeaderRepair implements FFmpegLibs.Reader {
 
     // MP4, MOV and 3GP
 
-    private boolean repairMovie() throws IOException {
+    /**
+     * @return the file with the movie box where it is, if it was lost, then without
+     *         what is neither video nor sound, and at last without the sound.
+     */
+    private List<FFmpegLibs.Reader> repairMovie() throws IOException {
+        List<FFmpegLibs.Reader> repaired = new ArrayList<>();
         long position = 0;
         long last = -1;
         Box movie = null;
@@ -183,27 +208,45 @@ final class HeaderRepair implements FFmpegLibs.Reader {
         if (movie == null) {
             long start = last < 0 ? -1 : findMovie(last + 8);
             if (start < 0 || !setEnd(last, start)) {
-                return false;
+                return repaired;
             }
+            repaired.add(copy());
             movie = getBox(start, size);
         }
         boolean video = false;
+        boolean others = false;
+        List<Box> sounds = new ArrayList<>();
         long end = movie == null ? 0 : movie.end;
         Box box = movie == null ? null : getBox(movie.start + movie.headerLength, end);
         int count = 0;
         while (box != null) {
             if (++count > MAX_BOXES) {
-                return false;
+                return repaired;
             }
-            if (box.type.equals("trak") && isVideo(box)) {
+            String kind = box.type.equals("trak") ? getKind(box) : "";
+            if (kind.equals(VIDEO)) {
                 video = true;
+            } else if (kind.equals(SOUND)) {
+                sounds.add(box);
             } else if (!MOVIE_BOXES.contains(box.type)) {
-                // Its type is none that FFmpeg knows
-                changes.put(box.start + 4, "free".getBytes(StandardCharsets.ISO_8859_1));
+                hide(box);
+                others = true;
             }
             box = getBox(box.end, end);
         }
-        return video;
+        if (others && (video || !sounds.isEmpty())) {
+            repaired.add(copy());
+        }
+        if (video && !sounds.isEmpty()) {
+            sounds.forEach(this::hide);
+            repaired.add(copy());
+        }
+        return repaired;
+    }
+
+    private void hide(Box box) {
+        // Its type is none that FFmpeg knows
+        changes.put(box.start + 4, "free".getBytes(StandardCharsets.ISO_8859_1));
     }
 
     /**
@@ -271,13 +314,20 @@ final class HeaderRepair implements FFmpegLibs.Reader {
         return -1;
     }
 
-    private boolean isVideo(Box track) throws IOException {
+    /**
+     * @return the kind of a track, as its handler tells it. If that is damaged, it is
+     *         known by the header of its media.
+     */
+    private String getKind(Box track) throws IOException {
         byte[] bytes = get(track.start, (int) Math.min(TRACK_START, track.end - track.start));
         int handler = indexOf(bytes, "hdlr".getBytes(StandardCharsets.ISO_8859_1), 0);
         String kind = handler < 0 || handler + 16 > bytes.length ? ""
                 : new String(bytes, handler + 12, 4, StandardCharsets.ISO_8859_1);
-        return kind.equals("vide")
-                || (!kind.equals("soun") && indexOf(bytes, "vmhd".getBytes(StandardCharsets.ISO_8859_1), 0) >= 0);
+        if (kind.equals(VIDEO) || kind.equals(SOUND)) {
+            return kind;
+        }
+        return indexOf(bytes, "vmhd".getBytes(StandardCharsets.ISO_8859_1), 0) >= 0 ? VIDEO
+                : indexOf(bytes, "smhd".getBytes(StandardCharsets.ISO_8859_1), 0) >= 0 ? SOUND : kind;
     }
 
     private static int indexOf(byte[] bytes, byte[] wanted, int from) {

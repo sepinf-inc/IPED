@@ -496,10 +496,12 @@ final class FFmpegLibs {
             input = openReader(reader, "", null, options, deadline);
         }
         if (format == null && input == null && !mustStop(deadline)) {
-            // It may be refused because of a damaged part that the pictures do not need
-            Reader repaired = HeaderRepair.repair(reader, deadline);
-            if (repaired != null) {
+            // It may be refused because of a damaged part that is not needed
+            for (Reader repaired : HeaderRepair.repair(reader, deadline)) {
                 input = openReader(repaired, "", null, options, deadline);
+                if (input != null || mustStop(deadline)) {
+                    break;
+                }
             }
         }
         if (input == null && chosenByName && !mustStop(deadline)) {
