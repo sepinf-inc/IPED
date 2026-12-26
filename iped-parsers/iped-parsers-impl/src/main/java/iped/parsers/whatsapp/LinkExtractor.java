@@ -2,14 +2,11 @@ package iped.parsers.whatsapp;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
-import java.io.Closeable;
 import java.io.File;
-import java.io.IOException;
 import java.io.ObjectInput;
 import java.io.ObjectInputStream;
 import java.net.URI;
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -35,7 +32,7 @@ import iped.parsers.sqlite.SQLite3DBParser;
  *
  * @author PCF HAUCK
  */
-public class LinkExtractor implements Closeable {
+public class LinkExtractor {
 
     private static final Logger logger = Logger.getLogger(LinkExtractor.class.getName());
 
@@ -46,24 +43,19 @@ public class LinkExtractor implements Closeable {
     private int connTimeout;
     private int readTimeout;
 
-    public LinkExtractor(File dbFile, HashSet<String> hashes, int connTimeout, int readTimeout) {
+    /**
+     * @param con
+     *            connection to a copy of the database, not closed by this class
+     * @param dbFile
+     *            used only in the log messages
+     */
+    public LinkExtractor(Connection con, File dbFile, HashSet<String> hashes, int connTimeout, int readTimeout) {
+        this.con = con;
         this.dbFile = dbFile;
         this.hashes = hashes;
-        this.con = createConnection(dbFile.getAbsolutePath());
         this.connTimeout = connTimeout;
         this.readTimeout = readTimeout;
         links = new ArrayList<>();
-    }
-
-    public Connection createConnection(String dbname) {
-        try {
-            return DriverManager.getConnection("jdbc:sqlite:" + dbname);
-        } catch (Exception ex) {
-            String msg = "Error getting connection when processing " + dbFile.getAbsolutePath();
-            logger.log(Level.WARNING, msg, ex);
-        }
-
-        return null;
     }
 
     public void getKeyFromMediaKey(byte[] mediaKey) {
@@ -161,10 +153,6 @@ public class LinkExtractor implements Closeable {
 
     public void extractLinks() throws SQLException, DecoderException {
 
-        if (con == null) {
-            return;
-        }
-
         String sql = getQuery();
 
         StringBuilder base64Hashes = null;
@@ -261,17 +249,6 @@ public class LinkExtractor implements Closeable {
     private static String getPath(String link) {
         int idx = link.indexOf('?');
         return idx < 0 ? link : link.substring(0, idx);
-    }
-
-    @Override
-    public void close() throws IOException {
-        try {
-            if (con != null && !con.isClosed()) {
-                this.con.close();
-            }
-        } catch (SQLException e) {
-            throw new IOException(e);
-        }
     }
 
     public ArrayList<LinkDownloader> getLinks() {
