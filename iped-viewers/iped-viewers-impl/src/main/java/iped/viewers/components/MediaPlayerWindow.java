@@ -13,6 +13,8 @@ import javax.swing.JDialog;
 import javax.swing.SwingUtilities;
 import javax.swing.WindowConstants;
 
+import org.apache.tika.mime.MediaType;
+
 import iped.data.IItem;
 import iped.io.IStreamSource;
 import iped.parsers.util.MetadataUtil;
@@ -64,12 +66,19 @@ public class MediaPlayerWindow implements MediaPlayerPanel.PlayerWindow {
      * @return if an item is of audio or video.
      */
     public static boolean isMedia(IItem item) {
-        return item != null && item.getMediaType() != null
-                && (isAudio(item) || MetadataUtil.isVideoType(item.getMediaType()));
+        return item != null && isMedia(item.getMediaType());
     }
 
-    private static boolean isAudio(IItem item) {
-        return item.getMediaType() != null && "audio".equals(item.getMediaType().getType());
+    /**
+     * @param type
+     *            of an item, or null.
+     */
+    public static boolean isMedia(MediaType type) {
+        return isAudio(type) || MetadataUtil.isVideoType(type);
+    }
+
+    private static boolean isAudio(MediaType type) {
+        return type != null && "audio".equals(type.getType());
     }
 
     /**
@@ -122,7 +131,7 @@ public class MediaPlayerWindow implements MediaPlayerPanel.PlayerWindow {
      *            where the item was selected.
      */
     private void show(IItem item, double from, boolean play) {
-        boolean isVideo = !isAudio(item);
+        boolean isVideo = !isAudio(item.getMediaType());
         boolean first = dialog == null;
         if (first) {
             create();
