@@ -20,6 +20,7 @@ import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 
 import org.apache.tika.io.TikaInputStream;
+import org.apache.tika.mime.MediaType;
 
 import bibliothek.extension.gui.dock.theme.eclipse.stack.EclipseTabPaneContent;
 import bibliothek.gui.dock.common.CControl;
@@ -102,6 +103,9 @@ public class ViewerController {
     private int shownDoc = -1;
     private int playWhenShown = -1;
     private final Object playLock = new Object();
+    // Counts the items opened in the window of the media player, in the event
+    // dispatch thread, as only the last one is played
+    private volatile int windowRequests;
 
     public ViewerController() {
         Window owner = App.get();
@@ -248,15 +252,21 @@ public class ViewerController {
      * @return false if it is not of audio or video, or they can't be played.
      */
     public boolean playMedia(int docId) {
-        if (playerWindow == null || docId < 0) {
-            return false;
-        }
-        IItem item = App.get().appCase.getItemByLuceneID(docId);
-        if (!MediaPlayerWindow.isMedia(item)) {
+        if (playerWindow == null || docId < 0 || !MediaPlayerWindow.isMedia(getMediaType(docId))) {
             return false;
         }
         if (playerWindow.isOpen() || !canShow(viewersRepository)) {
-            playerWindow.play(item);
+            // Not here: loading an item may have to wait for another thread that is
+            // loading one, which may wait for this one to ask where the evidence is
+            int request = ++windowRequests;
+            Thread thread = new Thread(() -> {
+                IItem item = App.get().appCase.getItemByLuceneID(docId);
+                if (request == windowRequests) {
+                    playerWindow.play(item);
+                }
+            }, "Media item loader");
+            thread.setDaemon(true);
+            thread.start();
             return true;
         }
         IStreamSource shown;
@@ -279,6 +289,20 @@ public class ViewerController {
             viewersRepository.playFromStart(shown);
         }
         return true;
+    }
+
+    /**
+     * @return the type of an item, as it is in the index, or null.
+     */
+    private static MediaType getMediaType(int docId) {
+        try {
+            String type = App.get().appCase.storedFields().document(docId, Set.of(IndexItem.CONTENTTYPE))
+                    .get(IndexItem.CONTENTTYPE);
+            return type == null ? null : MediaType.parse(type);
+        } catch (IOException e) {
+            e.printStackTrace();
+            return null;
+        }
     }
 
     /**
