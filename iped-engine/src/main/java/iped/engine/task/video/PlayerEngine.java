@@ -627,7 +627,8 @@ final class PlayerEngine implements Closeable {
             }
             if (video != null && video.isEmpty() && !showDamaged) {
                 videoUndecodable();
-            } else if ((video == null || video.isEmpty()) && (audio == null || audio.isEmpty())) {
+            } else if ((video == null || video.isEmpty()) && (audio == null || audio.isEmpty())
+                    && !isAudioFromEnd()) {
                 fail(audio == null || audio.getFailure() == null ? "Nothing could be decoded" : audio.getFailure());
             } else if (!ended && (video == null || video.isFinished()) && (audio == null || audio.isFinished())) {
                 if (loop && playing) {
@@ -662,6 +663,15 @@ final class PlayerEngine implements Closeable {
         updateRunning();
         output.changed();
         lock.notifyAll();
+    }
+
+    /**
+     * @return if just audio is played, from the end of the file or almost: there is
+     *         nothing to hear, but nothing failed.
+     */
+    private boolean isAudioFromEnd() {
+        return video == null && audio != null && !audio.isBroken() && duration > 0 && seek.time > 0
+                && seek.time > duration - MAX_AFTER_END;
     }
 
     private void fail(String message) {

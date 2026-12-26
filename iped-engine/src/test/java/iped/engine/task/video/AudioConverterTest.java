@@ -72,7 +72,7 @@ public class AudioConverterTest {
      *            the sample of each channel at a time, from -1 to 1, by its number.
      * @return a WAV file with a second of them.
      */
-    private static byte[] wav(int rate, IntToDoubleFunction... channels) {
+    static byte[] wav(int rate, IntToDoubleFunction... channels) {
         return wav(rate, channels, 1);
     }
 
@@ -92,7 +92,7 @@ public class AudioConverterTest {
         return wav.array();
     }
 
-    private static IntToDoubleFunction tone(int frequency, int rate, double level) {
+    static IntToDoubleFunction tone(int frequency, int rate, double level) {
         return i -> level * Math.sin(2 * Math.PI * frequency * i / rate);
     }
 
@@ -281,6 +281,16 @@ public class AudioConverterTest {
      */
     @Test
     public void testRepeatedChannelNames() throws Exception {
+        short[] samples = convert(write("repeated.caf", getRepeatedChannels()));
+        assertLevel(LEVEL / 4, samples, 300);
+        assertLevel(LEVEL / 4, samples, 500);
+    }
+
+    /**
+     * @return a second of a CAF file with 4 channels, called left, right, left and
+     *         right. The first two are silent, the others have 300 and 500 Hz.
+     */
+    static byte[] getRepeatedChannels() {
         IntToDoubleFunction[] channels = { i -> 0, i -> 0, tone(300, RATE, LEVEL), tone(500, RATE, LEVEL) };
         ByteBuffer caf = ByteBuffer.allocate(200 + RATE * 8);
         caf.put("caff".getBytes(StandardCharsets.US_ASCII)).putInt(0x10000);
@@ -297,9 +307,7 @@ public class AudioConverterTest {
                 caf.putShort((short) Math.round(channel.applyAsDouble(i) * Short.MAX_VALUE));
             }
         }
-        short[] samples = convert(write("repeated.caf", Arrays.copyOf(caf.array(), caf.position())));
-        assertLevel(LEVEL / 4, samples, 300);
-        assertLevel(LEVEL / 4, samples, 500);
+        return Arrays.copyOf(caf.array(), caf.position());
     }
 
     @Test

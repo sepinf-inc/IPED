@@ -794,6 +794,21 @@ public class PlayerEngineTest {
     }
 
     /**
+     * Played from the end of the audio: there is nothing to hear, but it did not fail.
+     */
+    @Test
+    public void testAudioFromItsEnd() throws Exception {
+        byte[] wav = AudioConverterTest.wav(16000, AudioConverterTest.tone(300, 16000, 0.5));
+        player = new Player(wav, "a.wav", 1, true);
+        player.await("the end", () -> player.engine.getStatus().state() == State.ENDED
+                || player.engine.getStatus().failure() != null);
+        assertNull(player.engine.getStatus().failure());
+        player.engine.play();
+        player.await("playing from the start", () -> player.engine.getStatus().state() == State.PLAYING
+                && player.engine.getStatus().time() > 0.2);
+    }
+
+    /**
      * Gives the first frame of a video.
      */
     private static void decodeFirst(byte[] media, FFmpegApi.AVFrame frame) throws IOException {
