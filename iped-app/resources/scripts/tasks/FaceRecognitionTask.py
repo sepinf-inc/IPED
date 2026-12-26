@@ -10,6 +10,7 @@ import time
 import subprocess
 import threading, queue
 import platform
+import re
 import math
 import ast
 from collections import Counter, deque
@@ -157,7 +158,8 @@ def logStats():
 
 def log_stderr(proc):
     for line in iter(proc.stderr.readline, ''):
-        line = line.strip()
+        # The messages of ONNX Runtime have null characters (UTF-16) on Windows and codes of colors
+        line = re.sub(r'\x1b\[[0-9;]*m', '', line.replace('\0', '')).strip()
         if line:
             proc.lastMessages.append(line)
             log = logger.warn if line.startswith(warning) else logger.info if proc.showMessages else logger.debug

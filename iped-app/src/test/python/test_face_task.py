@@ -254,11 +254,12 @@ def test_image_load_error_keeps_worker_and_caches_failure(task_module, monkeypat
 @pytest.mark.parametrize('first, line, level', [
     (True, 'Downloading model', 'info'), (False, 'Downloading model', 'debug'),
     (True, 'WARNING: CUDA inference failed', 'warn'), (False, 'WARNING: CUDA inference failed', 'warn')])
-def test_level_of_the_subprocess_messages(task_module, first, line, level):
+@pytest.mark.parametrize('prefix', ['', '\0', '\0\x1b\0[\0m\0'])
+def test_level_of_the_subprocess_messages(task_module, first, line, level, prefix):
     module = task_module
     worker = Worker()
     worker.showMessages = first
-    worker.stderr = io.StringIO('\n' + line + '\n')
+    worker.stderr = io.StringIO('\n' + prefix + line + '\n')
     module.log_stderr(worker)
     assert [call[0] for call in module.logger.method_calls] == [level]
     assert worker.lastMessages == [line] and worker.stderr.closed
