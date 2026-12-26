@@ -30,6 +30,8 @@ public class RandomFilterInputStream extends FilterInputStream {
     static LZ4Compressor compressor;
     static int BUF_SIZE = 64 * 1024;
     static int OVERLAP = 1024;
+    /** The compression ratio is not computed for streams smaller than this */
+    public static final int MIN_SIZE_TO_COMPRESS = BUF_SIZE / 2;
     static int maxCompressedLen;
 
     byte[] compressed;
@@ -47,7 +49,6 @@ public class RandomFilterInputStream extends FilterInputStream {
 
     public RandomFilterInputStream(InputStream in) {
         super(in);
-        compressed = new byte[maxCompressedLen];
     }
 
     public Double getCompressRatio() {
@@ -81,6 +82,9 @@ public class RandomFilterInputStream extends FilterInputStream {
 
     private final float getCompressRatio(byte[] buf, int off, int len) {
 
+        if (compressed == null) {
+            compressed = new byte[maxCompressedLen];
+        }
         int compressedLength = compressor.compress(buf, off, len, compressed, 0, maxCompressedLen);
         return (float) compressedLength / len;
     }
@@ -106,7 +110,7 @@ public class RandomFilterInputStream extends FilterInputStream {
 
             count += pos;
 
-            if (count >= BUF_SIZE / 2 && (pos == 0 || pos == OVERLAP)) {
+            if (count >= MIN_SIZE_TO_COMPRESS && (pos == 0 || pos == OVERLAP)) {
                 float compressRatio = getCompressRatio(buf, 0, count);
                 // System.out.println(compressRatio);
                 compressRatioSum += compressRatio;
