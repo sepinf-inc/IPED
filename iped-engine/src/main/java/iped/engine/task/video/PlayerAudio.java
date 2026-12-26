@@ -15,6 +15,8 @@ import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 
 import java.io.IOException;
 import java.lang.foreign.MemorySegment;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 import iped.engine.task.video.FFmpegApi.AVCodecContext;
@@ -442,7 +444,7 @@ final class PlayerAudio {
         if (formatName == null || layout == null) {
             throw new IOException("Unknown audio format");
         }
-        StringBuilder filters = new StringBuilder();
+        StringBuilder filters = new StringBuilder(getMixer(layout));
         // Each filter from 0.5 to 2: it skips samples above it
         double left = speed;
         while (Math.abs(left - 1) > 1e-6) {
@@ -457,6 +459,33 @@ final class PlayerAudio {
                 Map.of("time_base", streamTimeBase.num() + "/" + streamTimeBase.den(), "sample_rate",
                         String.valueOf(rate), "sample_fmt", formatName, "channel_layout", layout),
                 filters.toString(), 1);
+    }
+
+    /**
+     * @param layout
+     *            of the channels, as FFmpeg describes it.
+     * @return the filter that mixes them, if the usual one would leave some out: of
+     *         those with the same name, e.g. 4 channels (FL+FR+FL+FR), it just uses the
+     *         first one. Else an empty text.
+     */
+    static String getMixer(String layout) {
+        if (!FFmpegAudio.hasRepeatedNames(layout)) {
+            return "";
+        }
+        String[] names = layout.substring(layout.indexOf('(') + 1, layout.lastIndexOf(')')).split("\\+");
+        List<String> left = new ArrayList<>();
+        List<String> right = new ArrayList<>();
+        for (int i = 0; i < names.length; i++) {
+            // Those that are not of a side are heard in both
+            if (!names[i].endsWith("R")) {
+                left.add("c" + i);
+            }
+            if (!names[i].endsWith("L")) {
+                right.add("c" + i);
+            }
+        }
+        return "pan=stereo|c0<" + String.join("+", left.isEmpty() ? right : left) + "|c1<"
+                + String.join("+", right.isEmpty() ? left : right) + ",";
     }
 
     private void closeGraph() {

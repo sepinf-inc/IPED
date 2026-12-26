@@ -809,6 +809,29 @@ public class PlayerEngineTest {
     }
 
     /**
+     * Two channels called left and two called right: all are heard, each one in its
+     * side.
+     */
+    @Test
+    public void testRepeatedChannelNames() throws Exception {
+        assertEquals("pan=stereo|c0<c0+c2|c1<c1+c3,", PlayerAudio.getMixer("4 channels (FL+FR+FL+FR)"));
+        assertEquals("pan=stereo|c0<c0+c1+c2|c1<c0+c1+c2,", PlayerAudio.getMixer("3 channels (FC+FC+FC)"));
+        assertEquals("", PlayerAudio.getMixer("5.1(side)"));
+        player = new Player(AudioConverterTest.getRepeatedChannels(), "a.caf", 0, true);
+        player.await("the end", () -> player.engine.getStatus().state() == State.ENDED);
+        byte[] recorded = player.takeRecorded();
+        byte[][] sides = new byte[2][recorded.length];
+        for (int i = 0; i + 3 < recorded.length; i += 4) {
+            for (int side = 0; side < 2; side++) {
+                // In both, as the frequency is measured in the first one
+                System.arraycopy(recorded, i + 2 * side, sides[side], i, 2);
+            }
+        }
+        assertEquals(300, getFrequency(sides[0]), 5);
+        assertEquals(500, getFrequency(sides[1]), 5);
+    }
+
+    /**
      * Gives the first frame of a video.
      */
     private static void decodeFirst(byte[] media, FFmpegApi.AVFrame frame) throws IOException {
