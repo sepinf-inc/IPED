@@ -257,6 +257,8 @@ def checkDependencies():
 def buildSubprocessEnv():
     # UTF-8 pipes on both ends: the default (Windows ANSI code page) cannot pass all file paths
     env = dict(os.environ, PYTHONUTF8='1', PYTHONIOENCODING='utf-8')
+    # NumPy reserves about 32 MB per CPU thread, up to 750 MB, to multiply large matrices, which is not needed here
+    env['OPENBLAS_NUM_THREADS'] = '1'
     if bin and bin != 'python' and bin != 'python3':
         python_dir = os.path.dirname(os.path.abspath(bin))
         extra_paths = [
