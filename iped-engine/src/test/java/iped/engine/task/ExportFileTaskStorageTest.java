@@ -39,6 +39,9 @@ public class ExportFileTaskStorageTest {
     @Rule
     public TemporaryFolder folder = new TemporaryFolder();
 
+    /** Hash of an item of the first storage */
+    private static final String HASH = "00000000000000000000000000000000";
+
     private final Random random = new Random(3046);
 
     private File output;
@@ -94,6 +97,30 @@ public class ExportFileTaskStorageTest {
         return baos.toByteArray();
     }
 
+    /** Uses only the methods that access the storages */
+    private ThumbTask thumbTask() {
+        ThumbTask thumbTask = new ThumbTask() {
+            @Override
+            public List<Configurable<?>> getConfigurables() {
+                return Collections.emptyList();
+            }
+
+            @Override
+            public void init(ConfigurationManager configurationManager) {
+            }
+
+            @Override
+            public void finish() {
+            }
+
+            @Override
+            protected void process(IItem evidence) {
+            }
+        };
+        thumbTask.output = output;
+        return thumbTask;
+    }
+
     /** Simulates a full disk, the error is the same SQLITE_FULL */
     private void setMaxPages(int pages) throws Exception {
         try (Statement st = connection(0).createStatement()) {
@@ -127,27 +154,9 @@ public class ExportFileTaskStorageTest {
         connection(0);
         ExportFileTask.commitStorage(output);
         setMaxPages(20);
-        ThumbTask thumbTask = new ThumbTask() {
-            @Override
-            public List<Configurable<?>> getConfigurables() {
-                return Collections.emptyList();
-            }
-
-            @Override
-            public void init(ConfigurationManager configurationManager) {
-            }
-
-            @Override
-            public void finish() {
-            }
-
-            @Override
-            protected void process(IItem evidence) {
-            }
-        };
-        thumbTask.output = output;
+        ThumbTask thumbTask = thumbTask();
         Item item = new Item();
-        item.setHash("00000000000000000000000000000000");
+        item.setHash(HASH);
         item.setThumb(noiseImage());
         assertTrue(item.getThumb().length > 100_000);
         assertThrows(IPEDException.class, () -> thumbTask.saveThumb(item, null));
@@ -180,6 +189,18 @@ public class ExportFileTaskStorageTest {
         assertThrows(Exception.class, () -> insert(content(200_000)));
         // was "no such table: t1", see #3046
         IPEDException e = assertThrows(IPEDException.class, () -> insert(content(1_000)));
+        assertTrue(e.getMessage(), e.getMessage().contains("Not enough space"));
+    }
+
+    @Test
+    public void testFirstErrorIsNotHiddenReadingThumb() throws Exception {
+        connection(0);
+        setMaxPages(20);
+        assertThrows(Exception.class, () -> insert(content(200_000)));
+        Item item = new Item();
+        item.setHash(HASH);
+        // was "no such table: thumbs"
+        IPEDException e = assertThrows(IPEDException.class, () -> thumbTask().hasThumb(item, null));
         assertTrue(e.getMessage(), e.getMessage().contains("Not enough space"));
     }
 }

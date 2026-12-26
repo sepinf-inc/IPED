@@ -53,6 +53,9 @@ public abstract class ThumbTask extends AbstractTask {
                 }
                 rs.close();
                 ps.close();
+            } catch (SQLException e) {
+                ExportFileTask.checkStorageFull(e, output, worker);
+                throw e;
             }
         } else {
             // if exists, do not need to compute again
