@@ -238,10 +238,7 @@ public class MP4ParserTest {
         assertEquals(expected, parse(new MP4Parser(), file));
 
         long[] read = new long[1];
-        Map<String, String> item = parseItem(file, read);
-        // Tika looks for subtitles only in files, or in small videos in memory
-        expected.keySet().removeIf(key -> key.startsWith("embedded "));
-        assertEquals(expected, item);
+        assertEquals(expected, parseItem(file, read));
         assertTrue(read[0] + " of " + video.length, read[0] > 0 && read[0] < 1 << 20);
         return expected;
     }
@@ -285,7 +282,8 @@ public class MP4ParserTest {
     }
 
     /**
-     * The subtitles are in the media data, but they are extracted from files, once.
+     * The subtitles are in the media data, but they are extracted, once, also from
+     * items that are not files.
      */
     @Test
     public void testSubtitles() throws Exception {
@@ -305,7 +303,8 @@ public class MP4ParserTest {
             assertTrue(subtitles, subtitles.contains("First subtitle, with acentua\u00e7\u00e3o"));
             assertTrue(subtitles, subtitles.contains("Second subtitle"));
         }
-        check(withLongerMediaData(video));
+        Map<String, String> subtitled = check(withLongerMediaData(video));
+        assertTrue(subtitled.keySet().stream().anyMatch(key -> key.startsWith("embedded ")));
 
         // Turned off in the configuration
         MP4Parser parser = new MP4Parser();

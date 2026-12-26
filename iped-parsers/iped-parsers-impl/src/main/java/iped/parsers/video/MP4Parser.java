@@ -12,6 +12,7 @@ import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.parser.ParseContext;
+import org.apache.tika.parser.video.SeekableSubtitles;
 import org.apache.tika.parser.video.SubtitleTracks;
 import org.apache.tika.sax.BodyContentHandler;
 import org.apache.tika.sax.EmbeddedContentHandler;
@@ -21,6 +22,7 @@ import org.xml.sax.SAXException;
 
 import iped.data.IItemReader;
 import iped.io.SeekableInputStream;
+import iped.utils.SeekableByteChannelImpl;
 import iped.utils.SeekableFileInputStream;
 
 /**
@@ -29,8 +31,8 @@ import iped.utils.SeekableFileInputStream;
  * each video would be read to its end, also decompressing it in some disk
  * images. This one gives Tika the video with zeros in the place of its media
  * data, which is skipped by seeking. The subtitles, which are media data, are
- * read by seeking from the videos that are files, the ones where Tika looks for
- * them.
+ * read by seeking too: Tika looks for them only in videos that are files, or
+ * small.
  */
 @TikaComponent(name = "iped-mp4-parser", spi = false)
 public class MP4Parser extends org.apache.tika.parser.mp4.MP4Parser {
@@ -49,9 +51,10 @@ public class MP4Parser extends org.apache.tika.parser.mp4.MP4Parser {
             XHTMLContentHandler xhtml = new XHTMLContentHandler(handler, metadata, context);
             xhtml.startDocument();
             SubtitleTracks subtitles = null;
-            if (isExtractSubtitles() && tis.hasFile()) {
-                subtitles = SubtitleTracks.readMp4(tis, metadata, context, isExtractClosedCaptions(),
-                        getVideoCaptionScan());
+            if (isExtractSubtitles()) {
+                subtitles = SeekableSubtitles.readMp4(new SeekableByteChannelImpl(video), metadata, context,
+                        isExtractClosedCaptions(), getVideoCaptionScan());
+                video.seek(0);
             }
             Metadata length = new Metadata();
             length.set(HttpHeaders.CONTENT_LENGTH, Long.toString(video.size()));
