@@ -652,14 +652,16 @@ public class SignalParser extends SQLite3DBParser {
 
             int firstMessage = 0;
             int fragmentNum = 0;
+            // The fragment each message was written to, for the replies that quote it
+            Map<String, Integer> fragmentOfMessage = new HashMap<>();
             boolean hasMore;
 
             // A long conversation becomes several items, as the WhatsApp, Telegram and
             // Threema parsers do, instead of one huge preview held whole in memory
             do {
                 int chatVirtualId = nextVirtualId[0]++;
-                ReportGenerator.Fragment fragment =
-                        REPORT_GEN.generateChatFragment(chat, firstMessage, minChatSplitSize);
+                ReportGenerator.Fragment fragment = REPORT_GEN.generateChatFragment(chat, firstMessage,
+                        minChatSplitSize, fragmentNum, fragmentOfMessage);
                 List<SignalMessage> fragmentMessages =
                         allMessages.subList(firstMessage, fragment.getNextMessage());
                 hasMore = fragment.getNextMessage() < allMessages.size();

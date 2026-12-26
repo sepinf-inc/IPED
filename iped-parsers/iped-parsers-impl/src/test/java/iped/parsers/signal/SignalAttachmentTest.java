@@ -729,7 +729,7 @@ public class SignalAttachmentTest extends AbstractPkgTest {
         String html = chatHtmlOf(plainCopy(withQuotes(
                 "UPDATE message SET quote_id = 1700000010000, quote_author = 1, quote_body = 'Hello from Alice!' WHERE _id = 2")));
         // As the WhatsApp report draws a reply
-        assertTrue(html.contains("<div class=\"quoteTo\" onclick=\"goToAnchorId(&#x27;1&#x27;);\"><div class=\"quoteContent\">"
+        assertTrue(html.contains("<div class=\"quoteTo\" onclick=\"goToAnchorId(&#x27;1&#x27;,0);\"><div class=\"quoteContent\">"
                 + "<div class=\"quoteMsg\"><span class=\"quoteUser\">Alice Walker (+5511999990001)</span><br>Hello from Alice!"
                 + "</div></div></div>\nHi Alice, how are you?<br>"));
         assertTrue("The original is the anchor the reply jumps to", html.contains("<div id=\"1\" class=\"line\">"));
@@ -747,7 +747,7 @@ public class SignalAttachmentTest extends AbstractPkgTest {
         // quote_missing is what Signal knew when the reply arrived; the original is here now
         String html = chatHtmlOf(plainCopy(withQuotes(
                 "UPDATE message SET quote_id = 1700000010000, quote_author = 1, quote_body = 'Hello from Alice!', quote_missing = 1 WHERE _id = 2")));
-        assertTrue(html.contains("goToAnchorId(&#x27;1&#x27;)"));
+        assertTrue(html.contains("goToAnchorId(&#x27;1&#x27;,0)"));
         assertFalse(html.contains(iped.parsers.util.Messages.getString("WhatsAppReport.QuoteNotFound")));
     }
 

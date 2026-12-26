@@ -22,9 +22,11 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.TimeZone;
 import java.util.regex.Matcher;
@@ -89,10 +91,7 @@ public class ReportGenerator {
         return f;
     });
 
-    /**
-     * Id of the element of a message in the report, its row id (negative for calls): a
-     * number, as chat.js compares the ids of messages in other fragments.
-     */
+    /** Id of the element of a message in the report, its row id (negative for calls). */
     static String anchor(SignalMessage m) {
         return Long.toString(m.getId());
     }
@@ -212,16 +211,19 @@ public class ReportGenerator {
     private static final String FAVICON = ChatUtil.getImageResourceAsEmbedded("img/signal.png");
 
     public byte[] generateChatHtml(SignalChat chat) {
-        return generateChatFragment(chat, 0, Integer.MAX_VALUE).getHtml();
+        return generateChatFragment(chat, 0, Integer.MAX_VALUE, 0, new HashMap<>()).getHtml();
     }
 
     /**
      * Renders the conversation from {@code firstMessage} on, stopping once the report
      * reaches {@code minSplitSize}, so that a long conversation becomes several items
      * instead of a single huge one. Holds no state between calls: the caller walks the
-     * conversation through {@link Fragment#getNextMessage()}.
+     * conversation through {@link Fragment#getNextMessage()}, and keeps in
+     * {@code fragmentOfMessage} the number of the fragment each message was written to, by
+     * its anchor, so that a reply tells where the message it quotes is.
      */
-    public Fragment generateChatFragment(SignalChat chat, int firstMessage, int minSplitSize) {
+    public Fragment generateChatFragment(SignalChat chat, int firstMessage, int minSplitSize, int fragmentNum,
+            Map<String, Integer> fragmentOfMessage) {
         StringBuilder out = new StringBuilder(4096);
         printMessageFileHeader(out, chat);
 
@@ -249,7 +251,8 @@ public class ReportGenerator {
                 printDateLine(out, thisDate);
                 lastDate = thisDate;
             }
-            printMessage(out, m, chat);
+            fragmentOfMessage.put(anchor(m), fragmentNum);
+            printMessage(out, m, chat, fragmentOfMessage);
 
             if (out.length() >= minSplitSize && current <= lastIndexable) {
                 printDateLine(out, Messages.getString("ChatReport.ChatContinues"));
@@ -298,7 +301,7 @@ public class ReportGenerator {
     }
 
     private static void printMessageFileFooter(StringBuilder out) {
-        // Read by chat.js when a quoted message is in another fragment
+        // Shown by chat.js when a quoted message is in another fragment
         out.append("<input type=\"hidden\" id=\"fragMessageChat\" value=\"")
                 .append(escapeHtml(Messages.getString("WhatsAppReport.ChatFragment"))).append("\">")
                 .append("<input type=\"hidden\" id=\"fragMessageId\" value=\"")
@@ -336,7 +339,8 @@ public class ReportGenerator {
     }
 
     /** One message: its frame, as the UFED, WhatsApp and Telegram reports draw it. */
-    private static void printMessage(StringBuilder out, SignalMessage m, SignalChat chat) {
+    private static void printMessage(StringBuilder out, SignalMessage m, SignalChat chat,
+            Map<String, Integer> fragmentOfMessage) {
         boolean outgoing = m.isFromMe();
         boolean system = m.getMessageType() == SignalMessage.MessageType.SYSTEM;
         boolean call = SignalParser.isCall(m);
@@ -356,7 +360,7 @@ public class ReportGenerator {
 
         if (call) {
             out.append(outgoing ? "<div class=\"bbrs\"><div class=\"specialmessage to\">\n"
-                    : "<div class=\"bbls\"><div class=\"aw\"><div class=\"awls\"></div></div><div class=\"specialmessage from\">\n");
+                    : "<div class=\"bbls\"><div class=\"specialmessage from\">\n");
             // The character, not an HTML entity: EmojiUtil replaces it by an image, as the
             // fonts of the viewer may have no glyph for it
             append(out, span(senderName(m, chat)).withClass("name_call"), br(),
@@ -364,13 +368,12 @@ public class ReportGenerator {
             if (m.getCallDeletedAt() != null)
                 append(out, info(text("Call.DeletedFromHistory", formatDateTime(m.getCallDeletedAt()))), br());
             printTime(out, m);
-            out.append(outgoing ? "</div><div class=\"aw\"><div class=\"awrs\"></div></div>" : "</div>");
-            out.append("</div></div>\n");
+            out.append("</div></div></div>\n");
             return;
         }
 
         out.append(outgoing ? "<div class=\"bbr\"><div class=\"outgoing to\">\n"
-                : "<div class=\"bbl\"><div class=\"aw\"><div class=\"awl\"></div></div><div class=\"incoming from\">\n");
+                : "<div class=\"bbl\"><div class=\"incoming from\">\n");
         // The sender of every message, as the UFED, WhatsApp and Telegram reports show it
         append(out, span(senderName(m, chat)).withClass("name"), br());
         if (m.isStory())
@@ -385,13 +388,12 @@ public class ReportGenerator {
         else if (m.isScheduled())
             append(out, label(text("Message.Scheduled")), br());
         if (m.isReply())
-            printQuote(out, m);
+            printQuote(out, m, fragmentOfMessage);
 
         printMessageContent(out, m);
 
         printTime(out, m);
-        out.append(outgoing ? "</div><div class=\"aw\"><div class=\"awr\"></div></div>" : "</div>");
-        out.append("</div></div>\n");
+        out.append("</div></div></div>\n");
         printReactions(out, m);
     }
 
@@ -431,7 +433,7 @@ public class ReportGenerator {
         if (m.isRemoteDeleted()) {
             String deleted = m.getDeletedBy() != null ? text("Message.DeletedBy", m.getDeletedBy().getFullId())
                     : text("Message.Deleted");
-            append(out, i(div().withClass("deletedIcon"), plain(" " + deleted)), br());
+            append(out, i(i().withClass("deletedIcon"), plain(" " + deleted)), br());
         }
         if (m.isViewOnce() && m.getBody() == null && m.getAttachments().isEmpty())
             append(out, i(text("Message.ViewOnce")), br());
@@ -563,7 +565,7 @@ public class ReportGenerator {
      * of its text, the thumbnail of quoted media on the right, linked to the original when
      * it is still in the conversation.
      */
-    private static void printQuote(StringBuilder out, SignalMessage m) {
+    private static void printQuote(StringBuilder out, SignalMessage m, Map<String, Integer> fragmentOfMessage) {
         SignalMessage original = m.getQuotedMessage();
         DivTag text = div(span(partyName(m.getQuoteAuthor())).withClass("quoteUser"), br()).withClass("quoteMsg");
         List<DomContent> thumbs = new ArrayList<>();
@@ -598,11 +600,14 @@ public class ReportGenerator {
         text.with(rawHtml(format(m.getQuoteBody())));
         // Signal's quote_missing tells only what it knew when the reply arrived
         if (original == null)
-            text.with(br(), span(div().withClass("deletedIcon"), i(" " + Messages.getString("WhatsAppReport.QuoteNotFound")))
+            text.with(br(), span(i().withClass("deletedIcon"), i(" " + Messages.getString("WhatsAppReport.QuoteNotFound")))
                     .withStyle("float:none").withClass("recovered"));
         DivTag quote = div(div(text).with(thumbs).withClass("quoteContent")).withClass(m.isFromMe() ? "quoteTo" : "quoteFrom");
-        if (original != null)
-            quote.attr("onclick", "goToAnchorId('" + anchor(original) + "');");
+        if (original != null) {
+            // The fragment of the original, for chat.js to name when it is not in this one
+            String id = anchor(original);
+            quote.attr("onclick", "goToAnchorId('" + id + "'," + fragmentOfMessage.getOrDefault(id, -1) + ");");
+        }
         append(out, quote);
     }
 
@@ -621,7 +626,7 @@ public class ReportGenerator {
                 default: icon = "sent";
             }
             String name = status.name();
-            time.with(div().withClass(icon)
+            time.with(i().withClass(icon)
                     .withTitle(text("Status." + name.charAt(0) + name.substring(1).toLowerCase(Locale.ROOT))));
         }
         append(out, time);
