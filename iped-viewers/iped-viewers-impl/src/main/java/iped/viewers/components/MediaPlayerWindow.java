@@ -196,7 +196,8 @@ public class MediaPlayerWindow implements MediaPlayerPanel.PlayerWindow {
         dialog.setIconImages(IconUtil.getIconImages("video", "/iped/app/ui"));
         dialog.setDefaultCloseOperation(WindowConstants.HIDE_ON_CLOSE);
         dialog.getContentPane().add(panel, BorderLayout.CENTER);
-        dialog.setMinimumSize(new Dimension(300, 80));
+        // With space for all the buttons
+        dialog.setMinimumSize(new Dimension(350, 80));
         dialog.addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosing(WindowEvent e) {

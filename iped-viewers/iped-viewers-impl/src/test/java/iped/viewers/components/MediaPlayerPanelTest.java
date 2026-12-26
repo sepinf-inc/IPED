@@ -22,8 +22,13 @@ import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JToolBar;
 import javax.swing.KeyStroke;
+import javax.swing.LookAndFeel;
 import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
+import javax.swing.UnsupportedLookAndFeelException;
+import javax.swing.plaf.nimbus.NimbusLookAndFeel;
 
 import org.junit.After;
 import org.junit.Test;
@@ -639,6 +644,84 @@ public class MediaPlayerPanelTest {
             assertFalse(panel.isSoundFailed());
             assertFalse(isShown(panel, Messages.getString("MediaPlayer.NoSound")));
         });
+    }
+
+    /**
+     * In a narrow panel the message is cut, instead of leaving the last buttons out,
+     * also with the look and feel of IPED.
+     */
+    @Test
+    public void testSoundFailureInNarrowPanel() throws Exception {
+        LookAndFeel old = UIManager.getLookAndFeel();
+        try {
+            edt(() -> {
+                try {
+                    UIManager.setLookAndFeel(new NimbusLookAndFeel());
+                } catch (UnsupportedLookAndFeelException e) {
+                    throw new AssertionError(e);
+                }
+            });
+            MediaPlayerPanel panel = createPanel();
+            edt(() -> {
+                panel.setSource(SOURCE, "a.mp4", 0, null);
+                panel.play(0);
+            });
+            players.get(0).listener.opened(new Info(100, 640, 480, 25, "mp4", "h264", VIDEO.audioTracks(), -1));
+            edt(() -> {
+                panel.setSize(1000, 300);
+                layOut(panel);
+                JToolBar bar = find(panel, JToolBar.class);
+                JLabel label = find(bar, JLabel.class);
+                int whole = label.getWidth();
+                assertTrue("width " + whole, whole > 50);
+                // Until there is space just for the buttons and a part of it
+                int buttons = 0;
+                for (Component component : bar.getComponents()) {
+                    buttons += component.isVisible() && component != label ? component.getPreferredSize().width : 0;
+                }
+                panel.setSize(panel.getWidth() - bar.getWidth() + bar.getInsets().left + bar.getInsets().right + buttons
+                        + whole / 2, 300);
+                layOut(panel);
+                assertEquals(whole / 2, label.getWidth());
+                for (Component component : bar.getComponents()) {
+                    if (component.isVisible()) {
+                        assertTrue(component.getX() + " + " + component.getWidth() + " of " + bar.getWidth(),
+                                component.getX() + component.getWidth() <= bar.getWidth());
+                    }
+                }
+            });
+        } finally {
+            edt(() -> {
+                try {
+                    UIManager.setLookAndFeel(old);
+                } catch (UnsupportedLookAndFeelException e) {
+                    throw new AssertionError(e);
+                }
+            });
+        }
+    }
+
+    private static void layOut(Container container) {
+        container.doLayout();
+        for (Component component : container.getComponents()) {
+            if (component instanceof Container) {
+                layOut((Container) component);
+            }
+        }
+    }
+
+    /**
+     * @return the first component of a type in another one.
+     */
+    private static <T> T find(Container container, Class<T> type) {
+        for (Component component : container.getComponents()) {
+            T found = type.isInstance(component) ? type.cast(component)
+                    : component instanceof Container ? find((Container) component, type) : null;
+            if (found != null) {
+                return found;
+            }
+        }
+        return null;
     }
 
     /**

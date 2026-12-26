@@ -4,6 +4,7 @@ import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.Frame;
 import java.awt.GraphicsConfiguration;
@@ -166,7 +167,27 @@ public class MediaPlayerPanel extends JPanel {
     private final MediaBar positionBar;
     private final MediaBar volumeBar;
     // Shown instead of the volume if the sound can't be played
-    private final JLabel noSoundLabel = new JLabel();
+    private final JLabel noSoundLabel = new JLabel() {
+        private static final long serialVersionUID = 1L;
+
+        @Override
+        public Dimension getPreferredSize() {
+            // Cut if there is no space for it and for all the buttons: the layout of the
+            // toolbar would leave the last ones out
+            Dimension size = super.getPreferredSize();
+            Container bar = getParent();
+            if (bar != null && bar.getWidth() > 0) {
+                int space = bar.getWidth() - bar.getInsets().left - bar.getInsets().right;
+                for (Component component : bar.getComponents()) {
+                    if (component != this && component.isVisible()) {
+                        space -= component.getPreferredSize().width;
+                    }
+                }
+                size.width = Math.max(0, Math.min(size.width, space));
+            }
+            return size;
+        }
+    };
     private final JLabel timeLabel = new JLabel();
     private final JLabel durationLabel = new JLabel();
 
@@ -237,7 +258,6 @@ public class MediaPlayerPanel extends JPanel {
         noSoundLabel.setText(noSound);
         noSoundLabel.setToolTipText(noSound);
         noSoundLabel.setBorder(BorderFactory.createEmptyBorder(0, 4, 0, 4));
-        // It is cut if there is no space for all the buttons
         noSoundLabel.setMinimumSize(new Dimension(0, 0));
 
         viewTimer = new Timer(80, e -> updateView());
