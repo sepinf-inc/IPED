@@ -199,11 +199,12 @@ def test_bad_protocol_discards_worker_and_next_item_recovers(task_module, monkey
     task.finish()
 
 
-def test_all_finished_workers_in_the_queue_are_replaced(task_module, monkeypatch):
+def test_all_finished_workers_in_the_queue_are_replaced(task_module, monkeypatch, capfd):
     module = task_module
     task = module.FaceRecognitionTask()
     init_without_workers(module, task, configuration({'numFaceRecognitionProcesses': '3'}))
     finished, healthy = [Worker() for _ in range(3)], Worker('ping\n0 0\n')
+    finished[0].stdin = Mock(write=Mock(side_effect=OSError(22, 'Invalid argument')))
     for worker in finished:
         module.processQueue.put(worker)
     module.numCreatedProcs = 3
@@ -214,6 +215,8 @@ def test_all_finished_workers_in_the_queue_are_replaced(task_module, monkeypatch
     assert module.itemStats['Images'] == {module.SUCCESS: 1}
     assert all(worker.waited for worker in finished)
     assert module.numCreatedProcs == 1 and module.processQueue.qsize() == 1
+    # This is normal, so it must not look like an error in the log
+    assert capfd.readouterr().err == ''
     task.finish()
 
 

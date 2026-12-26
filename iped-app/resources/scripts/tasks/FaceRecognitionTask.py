@@ -9,7 +9,6 @@ import os
 import time
 import subprocess
 import threading, queue
-import traceback
 import platform
 import math
 import ast
@@ -316,8 +315,9 @@ def pingExternalProcess(proc):
         line = proc.stdout.readline().strip()
         if line == ping:
             return True
-    except:
-        traceback.print_exc()
+    except Exception as exc:
+        # Normal if it finished after reaching its limit of images. If it did not start, its messages are logged
+        logger.debug('[FaceRecognitionTask] No answer from Process-' + str(proc.pid) + ': ' + str(exc))
     return False
 
 
