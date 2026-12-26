@@ -91,6 +91,7 @@ import iped.engine.task.P2PBookmarker;
 import iped.engine.task.index.ElasticSearchIndexTask;
 import iped.engine.task.index.IndexItem;
 import iped.engine.task.index.IndexTask;
+import iped.engine.task.video.AudioConverter;
 import iped.engine.util.UIPropertyListenerProvider;
 import iped.engine.util.Util;
 import iped.exception.IPEDException;
@@ -385,6 +386,9 @@ public class Manager {
                 }
             }
         }
+        // Ends the FFmpeg processes, also those of the video thumbs, which the workers
+        // would wait for
+        AudioConverter.shutdown();
         ParsingReader.shutdownTasks();
         if (writer != null) {
             try {

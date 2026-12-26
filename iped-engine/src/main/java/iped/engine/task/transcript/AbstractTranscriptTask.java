@@ -333,11 +333,6 @@ public abstract class AbstractTranscriptTask extends AbstractTask {
     }
 
     @Override
-    public void interrupted() {
-        audioConverter.interrupt();
-    }
-
-    @Override
     public void finish() throws Exception {
         AudioConverter.shutdown();
         if (conn != null) {

@@ -262,6 +262,10 @@ final class FFmpegHelper {
                 shutdownHookAdded = true;
             }
             while (true) {
+                if (Thread.currentThread().isInterrupted()) {
+                    // The processing is aborted
+                    throw new IOException("Interrupted, no FFmpeg helper is needed");
+                }
                 FFmpegHelper helper;
                 while ((helper = idle.pollLast()) != null) {
                     if (helper.process.isAlive()) {
@@ -773,14 +777,6 @@ final class FFmpegHelper {
         } finally {
             this.reader = null;
         }
-    }
-
-    /**
-     * Kills the process of the helper, without waiting: the thread using it gets an
-     * exception.
-     */
-    void abort() {
-        process.destroyForcibly();
     }
 
     /**

@@ -2,8 +2,6 @@ package iped.engine.task.video;
 
 import java.io.File;
 import java.io.IOException;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -28,9 +26,6 @@ public final class AudioConverter {
      */
     private static final int PATIENCE = 1000;
 
-    // Those doing the conversions of this object, to be aborted
-    private final Set<FFmpegHelper> helpers = ConcurrentHashMap.newKeySet();
-
     /**
      * Starts a helper process, if none is running, to check that they work.
      *
@@ -41,7 +36,9 @@ public final class AudioConverter {
     }
 
     /**
-     * Ends the helper processes. Others are started if they are needed again.
+     * Ends the helper processes, which also make the video thumbs. What other threads
+     * are doing with them fails. Others are started if they are needed again, but not
+     * by a thread that was interrupted.
      */
     public static void shutdown() {
         FFmpegHelper.shutdown();
@@ -79,7 +76,6 @@ public final class AudioConverter {
             throws IOException {
         FFmpegHelper helper = FFmpegHelper.acquire(PATIENCE);
         boolean reusable = false;
-        helpers.add(helper);
         try {
             FFmpegAudio.Result result = helper.convertAudio(file, reader, name, wav, SAMPLE_RATE,
                     (int) Math.min(Integer.MAX_VALUE, timeout));
@@ -99,16 +95,7 @@ public final class AudioConverter {
             return false;
 
         } finally {
-            helpers.remove(helper);
             FFmpegHelper.release(helper, reusable);
         }
-    }
-
-    /**
-     * Aborts the conversions that other threads are doing with this object, which
-     * then fail: the processing is interrupted.
-     */
-    public void interrupt() {
-        helpers.forEach(FFmpegHelper::abort);
     }
 }

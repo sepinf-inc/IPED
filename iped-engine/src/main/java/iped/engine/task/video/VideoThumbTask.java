@@ -242,14 +242,6 @@ public class VideoThumbTask extends ThumbTask {
         return videoConfig.isEnabled();
     }
 
-    @Override
-    public void interrupted() {
-        // The video being processed, in a helper process
-        if (videoThumbsMaker != null) {
-            videoThumbsMaker.interrupt();
-        }
-    }
-
     /**
      * Finalização da tarefa. Apenas grava algumas informações sobre o processamento
      * no Log.

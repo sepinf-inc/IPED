@@ -48,8 +48,6 @@ public class VideoThumbsMaker {
     private int timeoutInfo = 15000;
     private boolean verbose = false;
     private boolean keepFrames = false;
-    // The helper in use, killed if the processing is interrupted
-    private volatile FFmpegHelper current;
 
     /**
      * Extracts frames of a video and makes an image with them for each output.
@@ -140,7 +138,6 @@ public class VideoThumbsMaker {
             return result;
         }
         boolean reusable = false;
-        current = helper;
         try {
             FFmpegVideo.Info info = file != null ? helper.open(file, timeoutInfo)
                     : helper.open(reader, name, timeoutInfo);
@@ -206,7 +203,6 @@ public class VideoThumbsMaker {
             logger.warn("{} while making the thumbs of {}", e.getMessage(), in);
 
         } finally {
-            current = null;
             FFmpegHelper.release(helper, reusable);
         }
 
@@ -390,15 +386,5 @@ public class VideoThumbsMaker {
 
     public void setVerbose(boolean verbose) {
         this.verbose = verbose;
-    }
-
-    /**
-     * Stops the video being processed, if any: the processing is interrupted.
-     */
-    public void interrupt() {
-        FFmpegHelper helper = current;
-        if (helper != null) {
-            helper.abort();
-        }
     }
 }

@@ -461,7 +461,7 @@ public class AudioConverterTest {
             @Override
             public int read(byte[] b, int off, int len) {
                 if (reads[0]++ == 0) {
-                    converter.interrupt();
+                    AudioConverter.shutdown();
                 }
                 int n = in.read(b, off, len);
                 position += Math.max(0, n);
@@ -483,6 +483,22 @@ public class AudioConverterTest {
         assertTrue(reads[0] > 0);
         assertEquals(crashed + 1, FFmpegHelper.getCrashedCount());
         assertLevel(LEVEL, convert(write("audio.wav", audio)), 300);
+    }
+
+    /**
+     * When the processing is aborted the helpers end, and no other one is started by
+     * the threads that were interrupted.
+     */
+    @Test
+    public void testNoHelperIfInterrupted() throws Exception {
+        FFmpegHelper.release(FFmpegHelper.acquire(), true);
+        Thread.currentThread().interrupt();
+        try {
+            assertThrows(IOException.class, FFmpegHelper::acquire);
+        } finally {
+            assertTrue(Thread.interrupted());
+        }
+        FFmpegHelper.release(FFmpegHelper.acquire(), true);
     }
 
     /**
