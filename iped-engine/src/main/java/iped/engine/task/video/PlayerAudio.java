@@ -207,6 +207,13 @@ final class PlayerAudio {
     }
 
     /**
+     * @return if there is nothing to be heard now, although it may not have ended.
+     */
+    boolean isDrained() {
+        return output == null || output.isDrained();
+    }
+
+    /**
      * @return if what was read of it is for much later than what the video shows.
      */
     boolean isHolding() {
@@ -343,7 +350,7 @@ final class PlayerAudio {
                 }
                 if (engine.isRunning() && isActive()) {
                     if (output.isDrained()) {
-                        engine.startBuffering();
+                        engine.audioDrained();
                     }
                     lock.wait(20);
                 } else {

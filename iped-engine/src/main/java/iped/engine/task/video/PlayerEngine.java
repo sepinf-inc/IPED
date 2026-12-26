@@ -744,12 +744,21 @@ final class PlayerEngine implements Closeable {
 
     /**
      * The clock has the speed of the audio being heard, which changes a bit after
-     * it is asked, or else the one asked.
+     * it is asked, or else the one asked, also if the audio has nothing to play, e.g.
+     * it ended long before the video.
      */
     private void setClockSpeed() {
-        if (audio == null || audio.isFinished()) {
+        if (audio == null || audio.isFinished() || audio.isDrained()) {
             clock.setSpeed(speed);
         }
+    }
+
+    /**
+     * Called with the lock held, while the audio has nothing to play.
+     */
+    void audioDrained() {
+        setClockSpeed();
+        startBuffering();
     }
 
     private void startSeek(int id, double time, boolean exact) {

@@ -22,6 +22,7 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntToDoubleFunction;
 import java.util.stream.Stream;
@@ -820,6 +821,48 @@ public class PlayerEngineTest {
                 close();
             }
             player = null;
+        }
+    }
+
+    /**
+     * The sound ends long before the video, whose end was not read yet, so it is not
+     * known that there is no more: the speed can be changed all the same. A file with
+     * 30 seconds of video and half a second of sound.
+     */
+    @Test
+    public void testSpeedAfterSoundEnds() throws Exception {
+        FFmpegLibs.Reader all = getReader(getResource("short_tone.mp4"));
+        CountDownLatch never = new CountDownLatch(1);
+        player = new Player(new FFmpegLibs.Reader() {
+            @Override
+            public long size() {
+                return all.size();
+            }
+
+            @Override
+            public int read(long position, byte[] buffer, int length) throws IOException {
+                // The last part takes until the player is closed
+                long limit = all.size() * 9 / 10;
+                if (position >= limit) {
+                    try {
+                        never.await();
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        return -1;
+                    }
+                }
+                return all.read(position, buffer, (int) Math.min(length, limit - position));
+            }
+        }, "a.mp4", 0, true);
+        player.await("the end of the sound", () -> player.engine.getStatus().time() > 1);
+        for (double speed : new double[] { 2, 0.5, 1 }) {
+            player.engine.setSpeed(speed);
+            Thread.sleep(100);
+            double time = player.engine.getStatus().time();
+            long begin = System.nanoTime();
+            Thread.sleep(500);
+            double seconds = (System.nanoTime() - begin) * 1e-9;
+            assertEquals(speed, (player.engine.getStatus().time() - time) / seconds, speed / 5);
         }
     }
 
