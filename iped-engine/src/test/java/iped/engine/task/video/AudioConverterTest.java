@@ -6,6 +6,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -19,6 +20,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.Random;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
 import java.util.function.IntPredicate;
 import java.util.function.IntToDoubleFunction;
 import java.util.stream.IntStream;
@@ -499,6 +502,70 @@ public class AudioConverterTest {
             assertNotSame(helper, other);
         } finally {
             FFmpegHelper.release(same, true);
+        }
+    }
+
+    /**
+     * Makes the helpers started from now on fail, or not anymore.
+     *
+     * @return the folder of the libraries that was set.
+     */
+    private static String setLibraries(String path) {
+        return path == null ? System.clearProperty(FFmpegLibs.PATH_PROPERTY)
+                : System.setProperty(FFmpegLibs.PATH_PROPERTY, path);
+    }
+
+    /**
+     * Another helper can't be started, e.g. the computer is short of memory: the one
+     * in use is waited for, and used again.
+     */
+    @Test
+    public void testStartFailureWithOtherHelper() throws Exception {
+        Assume.assumeTrue(System.getProperty("os.name").startsWith("Windows"));
+        AudioConverter.shutdown();
+        FFmpegHelper helper = FFmpegHelper.acquire();
+        String path = setLibraries(temporary.newFolder("none").getPath());
+        try {
+            FutureTask<FFmpegHelper> second = new FutureTask<>(FFmpegHelper::acquire);
+            new Thread(second).start();
+            Thread.sleep(2500);
+            assertFalse("not waiting", second.isDone());
+            FFmpegHelper.release(helper, true);
+            FFmpegHelper same = second.get(5, TimeUnit.SECONDS);
+            FFmpegHelper.release(same, true);
+            assertSame(helper, same);
+        } finally {
+            setLibraries(path);
+        }
+    }
+
+    /**
+     * No helper can be started for some time: then it is not tried with each file, but
+     * it is again later.
+     */
+    @Test
+    public void testStartAgainAfterFailures() throws Exception {
+        Assume.assumeTrue(System.getProperty("os.name").startsWith("Windows"));
+        AudioConverter.shutdown();
+        long failures = FFmpegHelper.maxStartFailuresNanos;
+        long disabled = FFmpegHelper.disabledNanos;
+        String path = setLibraries(temporary.newFolder("missing").getPath());
+        try {
+            FFmpegHelper.maxStartFailuresNanos = 0;
+            FFmpegHelper.disabledNanos = 1000000000L;
+            for (int i = 0; i < 3; i++) {
+                assertThrows(IOException.class, AudioConverter::checkAvailable);
+            }
+            setLibraries(path);
+            IOException e = assertThrows(IOException.class, AudioConverter::checkAvailable);
+            assertTrue(e.getMessage(), e.getMessage().contains("see the errors above"));
+            Thread.sleep(1100);
+            assertNotNull(AudioConverter.checkAvailable());
+            assertNotNull(AudioConverter.checkAvailable());
+        } finally {
+            setLibraries(path);
+            FFmpegHelper.maxStartFailuresNanos = failures;
+            FFmpegHelper.disabledNanos = disabled;
         }
     }
 

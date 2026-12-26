@@ -55,12 +55,20 @@ final class FFmpegHelper {
     private static final int MAX_READ = 1 << 20;
 
     /**
-     * Failures to start a helper in a row, and time since the first of them, after
-     * which no other one is started: several workers may fail at once because of
-     * something that does not last, e.g. the computer is short of memory.
+     * Failures to start a helper in a row, while there is none, and time since the
+     * first of them, after which no other one is started for some minutes: several
+     * workers may fail at once because of something that does not last, e.g. the
+     * computer is short of memory. The times are not final, for tests.
      */
     private static final int MAX_START_FAILURES = 3;
-    private static final long MAX_START_FAILURES_NANOS = 60000000000L;
+    static long maxStartFailuresNanos = 60000000000L;
+    static long disabledNanos = 300000000000L;
+
+    /**
+     * Time after a failure without starting another helper, if there are others to
+     * wait for.
+     */
+    private static final long START_AGAIN_NANOS = 10000000000L;
 
     private static final int CPUS = Runtime.getRuntime().availableProcessors();
 
@@ -71,7 +79,10 @@ final class FFmpegHelper {
     private static final AtomicInteger ids = new AtomicInteger();
     private static int startFailures;
     private static long firstStartFailure;
+    private static long lastStartFailure;
+    // If no helper is started, until when
     private static boolean disabled;
+    private static long disabledUntil;
     // Helpers being started, which count in the maximum
     private static int starting;
     // Threads waiting for a helper, and most of them for each one
@@ -201,14 +212,49 @@ final class FFmpegHelper {
      *            how long to wait for a helper in use before starting another one, in
      *            milliseconds: for short tasks, as starting it takes seconds. Another
      *            one is started anyway if too many are waiting.
-     * @return an idle helper, or a new one.
+     * @return an idle helper, or a new one. If it can't be started, one of the others
+     *         when it is released.
      */
     static FFmpegHelper acquire(int patience) throws IOException {
         long start = System.nanoTime();
-        synchronized (lock) {
-            if (disabled) {
-                throw new IOException("FFmpeg helper processes could not be started, see the errors above");
+        while (true) {
+            FFmpegHelper helper = takeIdle(patience, start);
+            if (helper != null) {
+                return helper;
             }
+            // A helper takes about a second to start, other workers need not wait
+            try {
+                helper = start();
+                busy.incrementAndGet();
+                return helper;
+            } catch (IOException e) {
+                logger.warn(e.getMessage());
+                synchronized (lock) {
+                    if (startFailed(all.isEmpty())) {
+                        throw e;
+                    }
+                }
+            } finally {
+                // Whatever happened, the place reserved is given back
+                synchronized (lock) {
+                    starting--;
+                    if (helper != null) {
+                        startFailures = 0;
+                        disabled = false;
+                    }
+                    lock.notifyAll();
+                }
+            }
+        }
+    }
+
+    /**
+     * Waits for an idle helper.
+     *
+     * @return null if another one must be started, whose place is reserved.
+     */
+    private static FFmpegHelper takeIdle(int patience, long start) throws IOException {
+        synchronized (lock) {
             if (!shutdownHookAdded) {
                 Runtime.getRuntime().addShutdownHook(new Thread(FFmpegHelper::shutdown, "FFmpegHelperShutdown"));
                 shutdownHookAdded = true;
@@ -222,12 +268,23 @@ final class FFmpegHelper {
                     }
                     helper.destroy();
                 }
+                long now = System.nanoTime();
+                if (disabled && now - disabledUntil < 0) {
+                    throw new IOException("FFmpeg helper processes could not be started, see the errors above");
+                }
                 long wait = 0;
-                if (all.size() + starting < maxHelpers) {
-                    wait = patience - (System.nanoTime() - start) / 1000000;
+                if (startFailures > 0 && !all.isEmpty() && now - lastStartFailure < START_AGAIN_NANOS) {
+                    // Another one would fail too: one in use, or later
+                    wait = (START_AGAIN_NANOS - (now - lastStartFailure)) / 1000000 + 1;
+                } else if (all.size() + starting < maxHelpers) {
+                    wait = patience - (now - start) / 1000000;
                     if (wait <= 0 || waiting >= MAX_WAITING * (all.size() + starting)) {
+                        if (disabled) {
+                            // Just this one is tried
+                            disabledUntil = now + disabledNanos;
+                        }
                         starting++;
-                        break;
+                        return null;
                     }
                 }
                 // As many as allowed (0 waits until one is released), or one may be soon
@@ -240,42 +297,36 @@ final class FFmpegHelper {
                 } finally {
                     waiting--;
                 }
-                if (disabled) {
-                    throw new IOException("FFmpeg helper processes could not be started, see the errors above");
-                }
             }
         }
-        // A helper takes about a second to start, other workers need not wait
-        FFmpegHelper helper = null;
-        try {
-            helper = start();
-        } catch (IOException e) {
-            logger.warn(e.getMessage());
-            synchronized (lock) {
-                long now = System.nanoTime();
-                if (startFailures++ == 0) {
-                    firstStartFailure = now;
-                }
-                if (startFailures >= MAX_START_FAILURES && now - firstStartFailure > MAX_START_FAILURES_NANOS
-                        && !disabled) {
-                    disabled = true;
-                    logger.error("FFmpeg helper process failed to start {} times in a row: no more video thumbs are "
-                            + "made nor audio converted.", startFailures);
-                }
-            }
-            throw e;
-        } finally {
-            // Whatever happened, the place reserved is given back
-            synchronized (lock) {
-                starting--;
-                if (helper != null) {
-                    startFailures = 0;
-                }
-                lock.notifyAll();
-            }
+    }
+
+    /**
+     * Called with the lock held.
+     *
+     * @param none
+     *            if there is no other helper.
+     * @return if it is told to who asked for the helper, instead of waiting for
+     *         another one.
+     */
+    private static boolean startFailed(boolean none) {
+        long now = System.nanoTime();
+        lastStartFailure = now;
+        if (startFailures++ == 0) {
+            firstStartFailure = now;
         }
-        busy.incrementAndGet();
-        return helper;
+        if (!none) {
+            // These work: what fails may not last
+            firstStartFailure = now;
+            return false;
+        }
+        if (startFailures >= MAX_START_FAILURES && now - firstStartFailure > maxStartFailuresNanos) {
+            disabled = true;
+            disabledUntil = now + disabledNanos;
+            logger.error("FFmpeg helper process failed to start {} times in a row: no video thumbs are made nor "
+                    + "audio converted in the next {} minutes.", startFailures, disabledNanos / 60000000000L);
+        }
+        return true;
     }
 
     /**
@@ -290,7 +341,7 @@ final class FFmpegHelper {
         }
         busy.decrementAndGet();
         synchronized (lock) {
-            if (reusable && !disabled && helper.requests < MAX_REQUESTS && !helper.isKilled()
+            if (reusable && helper.requests < MAX_REQUESTS && !helper.isKilled()
                     && helper.process.isAlive()) {
                 idle.addLast(helper);
                 lock.notifyAll();
