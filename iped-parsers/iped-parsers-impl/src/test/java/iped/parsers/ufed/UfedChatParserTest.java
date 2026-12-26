@@ -156,7 +156,21 @@ public class UfedChatParserTest {
 
     @Test
     public void testOldBrazilianMobileGetsNinthDigitForm() throws Exception {
-        Chat chat = UfedChatFixtures.buildChatWithOldMobileParticipant(newContactMock());
+        List<String> phones = parseParticipantPhones(UfedChatFixtures.buildChatWithOldMobileParticipant(newContactMock()));
+
+        // the key gathers the phones of all participants, so check only that both forms are there
+        assertThat(phones, hasItems("+556188887777", "+5561988887777"));
+    }
+
+    @Test
+    public void testPhoneComesFromJidWithoutReferencedContact() throws Exception {
+        List<String> phones = parseParticipantPhones(UfedChatFixtures.buildChatWithOldMobileParticipant(null));
+
+        // owner, then the old mobile in both forms: the LID is not a phone number
+        assertEquals(Arrays.asList("+5511900000000", "+556188887777", "+5561988887777"), phones);
+    }
+
+    private List<String> parseParticipantPhones(Chat chat) throws Exception {
         EmbeddedDocTracker tracker = parse(chat);
 
         String previewMime = UfedChatParser.appToMime.get("whatsapp").toString();
@@ -165,10 +179,8 @@ public class UfedChatParserTest {
                 .findFirst()
                 .orElseThrow(() -> new AssertionError("Chat preview doc not found"));
 
-        // the key gathers the phones of all participants, so check only that both forms are there
-        List<String> phones = Arrays.asList(preview.getValues(
+        return Arrays.asList(preview.getValues(
                 ExtraProperties.CONVERSATION_PARTICIPANTS + ExtraProperties.CONVERSATION_SUFFIX_PHONE));
-        assertThat(phones, hasItems("+556188887777", "+5561988887777"));
     }
 
     @Test

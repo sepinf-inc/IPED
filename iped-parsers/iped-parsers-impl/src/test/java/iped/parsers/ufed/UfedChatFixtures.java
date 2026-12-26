@@ -38,6 +38,7 @@ final class UfedChatFixtures {
     static final String ACTIVITY_ID = "activity-1";
     static final String ACTIVITY_SYSTEM_MESSAGE = "Alice Wonder joined the group";
     static final String OLD_MOBILE_ID = "556188887777@s.whatsapp.net";
+    static final String LID_ID = "123456789012345@lid";
     static final String EDITED_MSG_ID = "msg-edited";
     static final String NOT_EDITED_MSG_ID = "msg-not-edited";
 
@@ -180,8 +181,8 @@ final class UfedChatFixtures {
 
     /**
      * A one-message WhatsApp chat with a participant whose JID is an old (8-digit)
-     * Brazilian mobile number. The participant references the given contact item,
-     * so {@code PartyHandler} fills its phone number metadata.
+     * Brazilian mobile number and another one identified by a LID, which is not a
+     * phone number. If a contact item is given, the first participant references it.
      */
     static Chat buildChatWithOldMobileParticipant(IItemReader contact) {
 
@@ -200,8 +201,16 @@ final class UfedChatFixtures {
         oldMobile.setId("party-old-mobile");
         oldMobile.setField("Identifier", OLD_MOBILE_ID);
         oldMobile.setField("IsPhoneOwner", Boolean.FALSE);
-        oldMobile.setReferencedContact(contact);
+        if (contact != null) {
+            oldMobile.setReferencedContact(contact);
+        }
         chat.getParticipants().add(oldMobile);
+
+        Party lid = new Party();
+        lid.setId("party-lid");
+        lid.setField("Identifier", LID_ID);
+        lid.setField("IsPhoneOwner", Boolean.FALSE);
+        chat.getParticipants().add(lid);
 
         InstantMessage msg = new InstantMessage(chat);
         msg.setId("msg-old-mobile");
