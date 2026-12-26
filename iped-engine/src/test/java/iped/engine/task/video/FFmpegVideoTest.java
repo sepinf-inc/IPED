@@ -26,10 +26,12 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import javax.imageio.ImageIO;
 
+import org.apache.commons.compress.utils.SeekableInMemoryByteChannel;
 import org.junit.AfterClass;
 import org.junit.Assume;
 import org.junit.BeforeClass;
@@ -742,6 +744,39 @@ public class FFmpegVideoTest {
             assertThrows(IOException.class, () -> FFmpegVideo.prepareFrame(frame));
         } finally {
             FFmpegApi.av_frame_free(frame);
+        }
+    }
+
+    /**
+     * Raw DV: FFmpeg tells the rate of its timestamps, 60000, as the average one.
+     */
+    @Test
+    public void testFrameRateOfRawDv() throws Exception {
+        // PAL frames without a picture: just the headers of their 12 sequences
+        byte[] dv = new byte[4 * 144000];
+        for (int start = 0; start < dv.length; start += 80) {
+            int block = start / 80 % 150;
+            int sequence = start % 144000 / 12000;
+            // 1 header, 2 subcode, 3 VAUX, and 9 times 1 of audio and 15 of video
+            int inPart = (block - 6) % 16;
+            int section = block == 0 ? 0 : block < 3 ? 1 : block < 6 ? 2 : inPart == 0 ? 3 : 4;
+            int number = section < 2 ? Math.max(0, block - 1) : section == 2 ? block - 3
+                    : section == 3 ? (block - 6) / 16 : (block - 6) / 16 * 15 + inPart - 1;
+            dv[start] = (byte) (new int[] { 0x1f, 0x3f, 0x56, 0x76, 0x96 }[section]);
+            dv[start + 1] = (byte) (sequence << 4 | 0x07);
+            dv[start + 2] = (byte) number;
+            Arrays.fill(dv, start + 3, start + 80, (byte) 0xff);
+            if (section == 0) {
+                // 50 fields per second
+                dv[start + 3] = (byte) 0xbf;
+                Arrays.fill(dv, start + 4, start + 8, (byte) 0x78);
+            }
+        }
+        File file = temporary.newFile("raw.dv");
+        Files.write(file.toPath(), dv);
+        try (FFmpegVideo video = FFmpegVideo.open(file, 15000)) {
+            assertNotNull("not opened", video);
+            assertEquals(25, video.getInfo().fps, 0.01);
         }
     }
 }

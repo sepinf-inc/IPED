@@ -309,6 +309,11 @@ final class FFmpegVideo implements Closeable {
     private static final int MAX_BLACK = 24;
 
     /**
+     * Frames per second above which the average told by FFmpeg is not believed.
+     */
+    private static final long MAX_AVERAGE_RATE = 1000;
+
+    /**
      * Frames decoded per thumb, on average, from which the decoding is dense, if
      * the decoder can have frame threads and its slice threads cannot decode the
      * frames in parallel: no frame is skipped, and the decoder has frame threads if
@@ -954,6 +959,9 @@ final class FFmpegVideo implements Closeable {
         AVRational rate = stream.avg_frame_rate();
         if (rate.num() <= 0 || rate.den() <= 0) {
             rate = stream.r_frame_rate();
+        } else if (rate.num() > MAX_AVERAGE_RATE * rate.den()) {
+            // Wrong, e.g. that of raw DV files is the one of their timestamps
+            rate = av_guess_frame_rate(input, stream, null);
         }
         if (rate.num() > 0 && rate.den() > 0) {
             info.fps = (float) rate.num() / (float) rate.den();
