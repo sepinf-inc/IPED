@@ -139,6 +139,16 @@ public class VideoViewerTest {
         assertTrue(images.applyGrayScale && frames.applyGrayScale && tiffs.applyGrayScale);
     }
 
+    /**
+     * The type of the photos of Canon cameras is a child of the one of QuickTime.
+     */
+    @Test
+    public void testPhotosAreNotVideos() {
+        assertFalse(viewer.isSupportedType("image/x-canon-cr3", true));
+        assertTrue(viewer.isSupportedType("video/quicktime", true));
+        assertTrue(new ImageViewer().isSupportedType("image/x-canon-cr3", true));
+    }
+
     private String getFilters() throws Exception {
         // After what was asked before
         SwingUtilities.invokeAndWait(() -> {
