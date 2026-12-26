@@ -202,6 +202,8 @@ public class MediaPlayerPanel extends JPanel {
     // A frame with its original size was asked to be copied. Guarded by it
     private final Object copyLock = new Object();
     private Consumer<BufferedImage> copyConsumer;
+    // Given to it if the bigger one does not come
+    private BufferedImage smallCopy;
 
     /**
      * @param factory
@@ -667,6 +669,8 @@ public class MediaPlayerPanel extends JPanel {
      */
     private void close() {
         autoPlayTimer.stop();
+        // The next frames may be of another video
+        finishCopy(null);
         if (opened) {
             // After it the player tells nothing until another one is opened
             player.stop();
@@ -971,28 +975,51 @@ public class MediaPlayerPanel extends JPanel {
         if (shown == null) {
             return false;
         }
+        // The one shown may be rotated
+        int width = shown.getWidth();
+        int height = shown.getHeight();
         if (isPlaying() || blur || info == null
-                || (info.width() <= shown.getWidth() && info.height() <= shown.getHeight())) {
+                || (Math.max(info.width(), info.height()) <= Math.max(width, height)
+                        && Math.min(info.width(), info.height()) <= Math.min(width, height))) {
             consumer.accept(shown);
             return true;
         }
+        finishCopy(null);
         synchronized (copyLock) {
             copyConsumer = consumer;
+            smallCopy = shown;
         }
         player.setView(MAX_SIDE, MAX_SIDE, rotation, gray, blur);
         Timer timeout = new Timer(1500, e -> {
-            Consumer<BufferedImage> waiting;
-            synchronized (copyLock) {
-                waiting = copyConsumer == consumer ? consumer : null;
-                copyConsumer = null;
-            }
-            if (waiting != null) {
-                waiting.accept(shown);
+            if (finishCopy(consumer)) {
                 updateView();
             }
         });
         timeout.setRepeats(false);
         timeout.start();
+        return true;
+    }
+
+    /**
+     * Gives the frame shown when a copy was asked, if a bigger one did not come yet.
+     *
+     * @param consumer
+     *            who asked for it, or null for any.
+     * @return if it was given.
+     */
+    private boolean finishCopy(Consumer<BufferedImage> consumer) {
+        Consumer<BufferedImage> waiting;
+        BufferedImage copy;
+        synchronized (copyLock) {
+            if (copyConsumer == null || (consumer != null && copyConsumer != consumer)) {
+                return false;
+            }
+            waiting = copyConsumer;
+            copy = smallCopy;
+            copyConsumer = null;
+            smallCopy = null;
+        }
+        waiting.accept(copy);
         return true;
     }
 
@@ -1112,6 +1139,7 @@ public class MediaPlayerPanel extends JPanel {
                 if (copyConsumer != null && surface != null && isBiggerThanShown(image)) {
                     consumer = copyConsumer;
                     copyConsumer = null;
+                    smallCopy = null;
                 }
             }
             if (consumer != null) {

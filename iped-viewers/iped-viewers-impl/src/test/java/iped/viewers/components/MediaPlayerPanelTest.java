@@ -591,4 +591,41 @@ public class MediaPlayerPanelTest {
         player.listener.failed("error");
         assertTrue("not blurred", getContrast(panel) < 60);
     }
+
+    /**
+     * The picture is asked with its original size, and another video is selected before
+     * it comes: what is copied is of the first one.
+     */
+    @Test
+    public void testCopyBeforeOtherSource() throws Exception {
+        MediaPlayerPanel panel = createPanel();
+        edt(() -> {
+            panel.setSource(SOURCE, "a.mp4", 0, null);
+            panel.play(0);
+        });
+        FakePlayer player = players.get(0);
+        player.listener.opened(VIDEO);
+        player.listener.frame(new BufferedImage(320, 240, BufferedImage.TYPE_INT_RGB), 0);
+        player.listener.status(State.PAUSED, 0, false);
+        List<BufferedImage> copies = new ArrayList<>();
+        edt(() -> assertTrue(panel.copyFrame(copies::add)));
+        assertEquals(0, copies.size());
+        edt(() -> {
+            panel.setSource(source(), "b.mp4", 0, null);
+            panel.play(0);
+        });
+        player.listener.opened(VIDEO);
+        assertNull(player.listener.frame(new BufferedImage(640, 480, BufferedImage.TYPE_INT_RGB), 0));
+        edt(() -> {
+        });
+        assertEquals(1, copies.size());
+        assertEquals(320, copies.get(0).getWidth());
+
+        // The one shown is rotated: it has the original size, nothing is waited for
+        player.listener.frame(new BufferedImage(480, 640, BufferedImage.TYPE_INT_RGB), 0);
+        player.listener.status(State.PAUSED, 0, false);
+        edt(() -> assertTrue(panel.copyFrame(copies::add)));
+        assertEquals(2, copies.size());
+        assertEquals(480, copies.get(1).getWidth());
+    }
 }
