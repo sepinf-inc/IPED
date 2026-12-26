@@ -363,6 +363,12 @@ def load_image(img_path, code):
     else:
         # PIL fallback for formats OpenCV can't handle
         with PIL.Image.open(img_path) as pil_img:
+            try:
+                pil_img.load()
+            except OSError:
+                # PNGs followed by other data, common among carved ones, fail after the image was already decoded
+                if pil_img.tile:
+                    raise
             img = np.array(convertToRGB(pil_img))
 
     return np.ascontiguousarray(rotateImg(img, tiff_orient))

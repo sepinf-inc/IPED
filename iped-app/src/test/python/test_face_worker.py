@@ -256,6 +256,21 @@ class WorkerTests(unittest.TestCase):
                     np.testing.assert_array_equal(fallback, expected)
 
 
+    def test_png_followed_by_other_data_is_loaded(self):
+        image = np.random.default_rng(1).integers(0, 256, (40, 60, 3), dtype=np.uint8)
+        encoded = io.BytesIO()
+        Image.fromarray(image).save(encoded, 'PNG')
+        withoutEnd = encoded.getvalue()[:-12]
+        with tempfile.TemporaryDirectory() as directory:
+            path = pathlib.Path(directory) / 'carved.png'
+            path.write_bytes(withoutEnd + b'other data ' * 100)
+            np.testing.assert_array_equal(worker.load_image(str(path), '1'), image)
+            # The image data was not found
+            path.write_bytes(withoutEnd[:33] + b'other data ' * 100)
+            with self.assertRaises(OSError):
+                worker.load_image(str(path), '1')
+
+
 class DownloadTests(unittest.TestCase):
     payload = b'verified model bytes'
 
