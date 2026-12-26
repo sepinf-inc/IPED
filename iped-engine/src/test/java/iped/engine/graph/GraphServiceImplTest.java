@@ -482,7 +482,13 @@ public class GraphServiceImplTest {
 
         FreeQuery empty = new FreeQuery();
         service.advancedSearch("MATCH (n:PERSON) WHERE n.userAccount = 'missing' RETURN n", empty);
-        assertEquals(Collections.emptyList(), empty.columns);
+        assertEquals(List.of("n"), empty.columns);
+        assertTrue(empty.rows.isEmpty());
+
+        empty = new FreeQuery();
+        service.advancedSearch("MATCH (n:PERSON)-[r]->(m) WHERE n.userAccount = 'missing' "
+                + "RETURN n.userName AS name, r, count(*)", empty);
+        assertEquals(List.of("name", "r", "count(*)"), empty.columns);
         assertTrue(empty.rows.isEmpty());
     }
 

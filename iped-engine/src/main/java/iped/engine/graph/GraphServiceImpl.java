@@ -19,6 +19,7 @@ import org.slf4j.LoggerFactory;
 
 import com.arcadedb.database.Database;
 import com.arcadedb.database.DatabaseFactory;
+import com.arcadedb.database.DatabaseInternal;
 import com.arcadedb.database.Document;
 import com.arcadedb.database.RID;
 import com.arcadedb.engine.ComponentFile;
@@ -26,6 +27,7 @@ import com.arcadedb.exception.QueryNotIdempotentException;
 import com.arcadedb.graph.Edge;
 import com.arcadedb.graph.Vertex;
 import com.arcadedb.query.opencypher.Labels;
+import com.arcadedb.query.opencypher.query.OpenCypherQueryEngine;
 import com.arcadedb.query.opencypher.traversal.TraversalPath;
 import com.arcadedb.query.sql.executor.Result;
 import com.arcadedb.query.sql.executor.ResultSet;
@@ -522,7 +524,13 @@ public class GraphServiceImpl implements GraphService {
     @Override
     public void advancedSearch(String query, FreeQueryListener listener) {
         try (ResultSet result = database.query(CYPHER, query, Collections.emptyMap())) {
-            streamResults(result, listener);
+            if (result.hasNext()) {
+                streamResults(result, listener);
+            } else {
+                // there is no row to take the columns from
+                List<String> columns = OpenCypherQueryEngine.declaredColumns((DatabaseInternal) database, query);
+                listener.columnsFound(columns != null ? columns : Collections.emptyList());
+            }
         } catch (QueryNotIdempotentException e) {
             throw new GraphQueryException("Only queries that read the graph are allowed.", e);
         } catch (RuntimeException e) {
@@ -530,11 +538,11 @@ public class GraphServiceImpl implements GraphService {
         }
     }
 
+    /**
+     * @param results
+     *            with at least one row
+     */
     static void streamResults(Iterator<Result> results, FreeQueryListener listener) {
-        if (!results.hasNext()) {
-            listener.columnsFound(Collections.emptyList());
-            return;
-        }
         Result row = results.next();
         listener.columnsFound(new ArrayList<>(row.getPropertyNames()));
         // rows are delivered as they are read, and the converter keeps a limited number of nodes
