@@ -2,6 +2,8 @@ package iped.parsers.ufed.handler;
 import static iped.properties.ExtraProperties.UFED_META_PREFIX;
 
 import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -13,9 +15,13 @@ import org.apache.tika.mime.MediaType;
 import iped.data.IItemReader;
 import iped.parsers.ufed.model.Accountable;
 import iped.parsers.ufed.model.BaseModel;
+import iped.parsers.ufed.model.Chat;
 import iped.parsers.ufed.model.ContactEntry;
 import iped.parsers.ufed.model.ContactPhoto;
+import iped.parsers.util.MetadataUtil;
+import iped.parsers.whatsapp.WAContact;
 import iped.properties.BasicProps;
+import iped.properties.ExtraProperties;
 import iped.search.IItemSearcher;
 
 /**
@@ -53,6 +59,16 @@ public class AccountableHandler<T extends Accountable> extends BaseModelHandler<
                 metadata.add(UFED_META_PREFIX + key + ":domain", value.getDomain());
             }
         });
+
+        // as in the WhatsApp parser, the phone number of the JID goes to the generic
+        // key, also with the ninth digit if it is an old Brazilian mobile number
+        if (StringUtils.containsIgnoreCase(model.getSource(), Chat.SOURCE_WHATSAPP)) {
+            model.getUserID().stream().flatMap(List::stream)
+                    .map(entry -> WAContact.getPhoneNumber(entry.getValue()))
+                    .filter(Objects::nonNull)
+                    .distinct()
+                    .forEach(phone -> MetadataUtil.addPhoneNumber(metadata, ExtraProperties.USER_PHONE, phone));
+        }
     }
 
     @Override
