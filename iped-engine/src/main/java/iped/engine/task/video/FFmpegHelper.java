@@ -45,6 +45,11 @@ final class FFmpegHelper {
     private static final int GRACE = 15000;
 
     /**
+     * Seconds that the end of a helper that was killed is waited for.
+     */
+    private static final int MAX_KILLING = 10;
+
+    /**
      * Videos after which a helper is replaced, in case it leaks memory.
      */
     private static final int MAX_REQUESTS = 1000;
@@ -461,9 +466,11 @@ final class FFmpegHelper {
 
         } catch (IOException e) {
             if (isKilled()) {
+                // On Windows the file it was writing can't be deleted before
+                hasEnded(MAX_KILLING);
                 throw new HelperTimeoutException("FFmpeg helper " + id + " killed after " + timeout + " ms");
             }
-            if (e instanceof EOFException || e instanceof UnexpectedAnswerException || hasEnded()) {
+            if (e instanceof EOFException || e instanceof UnexpectedAnswerException || hasEnded(1)) {
                 throw new HelperCrashException("FFmpeg helper " + id + " ended unexpectedly" + getExitCode(), e);
             }
             throw e;
@@ -516,12 +523,14 @@ final class FFmpegHelper {
     }
 
     /**
-     * @return if the process ended, or does so in a moment: writing to it fails
-     *         just before it is told as ended.
+     * @param seconds
+     *            to wait for it: writing to a process fails just before it is told as
+     *            ended, and one that is killed takes some time to free its memory.
+     * @return if the process ended.
      */
-    private boolean hasEnded() {
+    private boolean hasEnded(int seconds) {
         try {
-            return process.waitFor(1, TimeUnit.SECONDS);
+            return process.waitFor(seconds, TimeUnit.SECONDS);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return !process.isAlive();

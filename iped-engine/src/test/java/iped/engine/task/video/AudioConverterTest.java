@@ -502,6 +502,43 @@ public class AudioConverterTest {
     }
 
     /**
+     * A conversion that takes too long is killed: when it is told, its file can be
+     * deleted.
+     */
+    @Test
+    public void testFileOfKilledHelper() throws Exception {
+        byte[] audio = wav(RATE, new IntToDoubleFunction[] { tone(300, RATE, LEVEL) }, 200);
+        for (int i = 0; i < 3; i++) {
+            FFmpegHelper helper = FFmpegHelper.acquire();
+            File wav = newOutput();
+            FFmpegLibs.Reader reader = new FFmpegLibs.Reader() {
+                @Override
+                public long size() {
+                    return audio.length;
+                }
+
+                @Override
+                public int read(long position, byte[] buffer, int length) {
+                    if (position > audio.length / 2) {
+                        // In the middle of it, as the watchdog does
+                        helper.killIfRunning(helper.currentExchange());
+                    }
+                    int n = (int) Math.min(length, audio.length - position);
+                    System.arraycopy(audio, (int) position, buffer, 0, n);
+                    return n;
+                }
+            };
+            try {
+                assertThrows(FFmpegHelper.HelperTimeoutException.class,
+                        () -> helper.convertAudio(null, reader, "long.wav", wav, RATE, TIMEOUT));
+                assertTrue("not deleted", wav.delete());
+            } finally {
+                FFmpegHelper.release(helper, false);
+            }
+        }
+    }
+
+    /**
      * A helper in use is waited for, but not for long.
      */
     @Test
