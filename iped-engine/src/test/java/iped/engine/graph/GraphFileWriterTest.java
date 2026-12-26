@@ -13,7 +13,6 @@ import java.util.Map;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
-import org.neo4j.graphdb.Label;
 
 public class GraphFileWriterTest {
 
@@ -31,12 +30,13 @@ public class GraphFileWriterTest {
 
     /**
      * A node written before a new field shows up must have the same number of
-     * columns of the header, the neo4j importer fails otherwise.
+     * columns of the header: the importer of neo4j, used by previous versions,
+     * fails otherwise.
      */
     @Test
     public void testNodesWrittenBeforeNewFieldArePadded() throws Exception {
         File root = tempFolder.newFolder("csv");
-        Label person = DynLabel.label("PERSON");
+        String person = "PERSON";
 
         try (GraphFileWriter writer = new GraphFileWriter(root, null)) {
             Map<String, Object> props = new LinkedHashMap<>();

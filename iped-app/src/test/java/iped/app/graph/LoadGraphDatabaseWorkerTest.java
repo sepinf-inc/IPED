@@ -1,80 +1,60 @@
 package iped.app.graph;
 
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
+import static iped.app.graph.LoadGraphDatabaseWorker.cacheKey;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 
 import java.io.File;
 import java.nio.file.Files;
-import java.lang.reflect.Field;
+import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
+import java.util.Map;
+
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
-import iped.app.ui.App;
-import iped.engine.core.Manager;
-import sun.misc.Unsafe;
+
+import iped.engine.graph.GraphFileWriter;
+import iped.engine.graph.GraphTask;
 
 public class LoadGraphDatabaseWorkerTest {
 
     @Rule
     public TemporaryFolder folder = new TemporaryFolder();
 
-    /** Beginning of the 5th record of neostore files written by neo4j 4.4 and 2026.10 */
-    private static final byte[] NEO4J_4_4 = { 1, 0x30, 0x2e, 0x33, 0x2e, 0x34, 0x46, 0x41, 7 }; // "AF4.3.0"
-    private static final byte[] NEO4J_2026 = { 1, (byte) 0xcf, 0x1b, (byte) 0xbc, (byte) 0xdc, (byte) 0xb7,
-            (byte) 0xa5, 0x64, 0x63 };
-
-    private File neo4jHome(byte[] record) throws Exception {
-        File home = folder.newFolder();
-        File db = new File(home, "data/databases/graph.db");
-        db.mkdirs();
-        byte[] neostore = new byte[8192];
-        System.arraycopy(record, 0, neostore, 4 * 9, record.length);
-        Files.write(new File(db, "neostore").toPath(), neostore);
-        return home;
+    @Test
+    public void removingEvidenceInvalidatesLegacyAndMultiCaseGraphs() throws Exception {
+        File csv = new File(folder.newFolder("case"), GraphTask.LEGACY_CSVS_PATH);
+        File other = folder.newFolder("other");
+        Files.writeString(other.toPath().resolve("nodes.csv"), "other");
+        String evidence = "aabbccdd-eeee-4000-9999-112233445566";
+        GraphFileWriter writer = new GraphFileWriter(csv, null);
+        try (writer) {
+            writer.writeNode("PERSON", "userAccount", "alice");
+            writer.writeNode("PERSON", "userAccount", "bob");
+            writer.writeRelationship("PERSON", "userAccount", "alice", "PERSON", "userAccount", "bob",
+                    "message", Map.of("dataSource", evidence, "relId", "35"));
+        }
+        writer.compressGeneratedCSVFiles();
+        String single = cacheKey(csv);
+        String multi = cacheKey(csv, other);
+        assertEquals(single, cacheKey(csv));
+        assertEquals(1, GraphFileWriter.removeDeletedRelationships(evidence, csv));
+        assertNotEquals(single, cacheKey(csv));
+        assertNotEquals(multi, cacheKey(csv, other));
     }
 
     @Test
-    public void detectsOldStoreFormat() throws Exception {
-        assertTrue(LoadGraphDatabaseWorker.hasOldStoreFormat(neo4jHome(NEO4J_4_4)));
-        assertFalse(LoadGraphDatabaseWorker.hasOldStoreFormat(neo4jHome(NEO4J_2026)));
-        // no database
-        assertFalse(LoadGraphDatabaseWorker.hasOldStoreFormat(folder.newFolder()));
-    }
-    private static class Probe extends AppGraphAnalytics {
-        boolean disabled;
-        @Override
-        public void setEnabled(boolean enabled) {
-            disabled = !enabled;
-        }
-    }
-
-    @Test
-    public void activeProcessingDefersDatabaseInitialization() throws Exception {
-        Field unsafeField = Unsafe.class.getDeclaredField("theUnsafe");
-        unsafeField.setAccessible(true);
-        Unsafe unsafe = (Unsafe) unsafeField.get(null);
-        // Model an early processing preview without starting Swing or a processing job.
-        App app = (App) unsafe.allocateInstance(App.class);
-        Manager manager = (Manager) unsafe.allocateInstance(Manager.class);
-        manager.setProcessingFinished(false);
-        Field managerField = App.class.getDeclaredField("processingManager");
-        managerField.setAccessible(true);
-        managerField.set(app, manager);
-        Field singleton = App.class.getDeclaredField("app");
-        singleton.setAccessible(true);
-        Object previous = singleton.get(null);
-        try {
-            singleton.set(null, app);
-            Probe probe = (Probe) unsafe.allocateInstance(Probe.class);
-            LoadGraphDatabaseWorker worker = new LoadGraphDatabaseWorker(probe);
-            // There is deliberately no configuration or database available here.
-            worker.doInBackground();
-            Field awaiting = LoadGraphDatabaseWorker.class.getDeclaredField("awaitingProcessing");
-            awaiting.setAccessible(true);
-            assertTrue(awaiting.getBoolean(worker));
-            assertTrue(probe.disabled);
-        } finally {
-            singleton.set(null, previous);
-        }
+    public void cacheDependsOnSourcePathAndContentsEvenWithUnchangedMetadata() throws Exception {
+        File first = folder.newFolder("a", "case");
+        File second = folder.newFolder("b", "case");
+        Path file = Files.writeString(first.toPath().resolve("links.csv"), "one");
+        Files.copy(file, second.toPath().resolve("links.csv"));
+        String key = cacheKey(first);
+        assertNotEquals(key, cacheKey(second));
+        FileTime time = Files.getLastModifiedTime(file);
+        Files.writeString(file, "two");
+        Files.setLastModifiedTime(file, time);
+        assertNotEquals(key, cacheKey(first));
     }
 }

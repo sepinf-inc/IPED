@@ -6,9 +6,9 @@ import java.util.List;
 /**
  * JVM flags IPED and its libraries need on Java 25, for the JVMs IPED starts.
  * Each one gets only the flags it needs: see {@link #all()},
- * {@link #forParsers()}, {@link #forGraphImport()} and
- * {@link #NATIVE_AND_UNSAFE_NO_JAVAFX}. Keep {@link #all()} in sync with
- * iped.jvm.flags in the root pom.xml, used by the tests.
+ * {@link #forParsers()} and {@link #NATIVE_AND_UNSAFE_NO_JAVAFX}. Keep
+ * {@link #all()} in sync with iped.jvm.flags in the root pom.xml, used by the
+ * tests.
  */
 public final class JvmFlags {
 
@@ -23,7 +23,7 @@ public final class JvmFlags {
     /**
      * Native access (JEP 472) for JNI/JNA users: sleuthkit, sqlite, jep,
      * javacpp... and for JavaFX, and sun.misc.Unsafe memory access (JEP 498) for
-     * neo4j, lucene, kryo...
+     * lucene, kryo...
      */
     public static final List<String> NATIVE_AND_UNSAFE = List.of( //
             nativeAccess(),
@@ -35,18 +35,6 @@ public final class JvmFlags {
     public static final List<String> NATIVE_AND_UNSAFE_NO_JAVAFX = List.of( //
             "--enable-native-access=ALL-UNNAMED",
             "--sun-misc-unsafe-memory-access=allow");
-
-    /**
-     * Deep reflection into JDK internals by neo4j, the only library that needs it:
-     * these are the packages listed by neo4j itself (neo4j-dbms). Without java.nio
-     * the graph import fails ("java.nio.DirectByteBuffer is not available"), for
-     * the other ones it has slower fallbacks.
-     */
-    public static final List<String> ADD_OPENS = List.of( //
-            "--add-opens=java.base/java.nio=ALL-UNNAMED",
-            "--add-opens=java.base/java.io=ALL-UNNAMED",
-            "--add-opens=java.base/java.util.concurrent=ALL-UNNAMED",
-            "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED");
 
     /**
      * Incubator module with the Vector API, used by Lucene for its vectorized
@@ -94,7 +82,6 @@ public final class JvmFlags {
     /** All the flags above, for the processing and analysis process. */
     public static List<String> all() {
         List<String> flags = new java.util.ArrayList<>(NATIVE_AND_UNSAFE);
-        flags.addAll(ADD_OPENS);
         flags.addAll(vectorApi());
         flags.add(DELETE_READ_ONLY_FILES);
         return flags;
@@ -102,23 +89,12 @@ public final class JvmFlags {
 
     /**
      * Flags for the JVMs of forked parsers, which run any parser: the same of the
-     * main process, without the ones only used there by JavaFX, by Lucene (the
-     * Vector API, which makes the JVM print a warning about incubator modules) and
-     * by neo4j.
+     * main process, without the ones only used there by JavaFX and by Lucene (the
+     * Vector API, which makes the JVM print a warning about incubator modules).
      */
     public static List<String> forParsers() {
         List<String> flags = new java.util.ArrayList<>(NATIVE_AND_UNSAFE_NO_JAVAFX);
         flags.add(DELETE_READ_ONLY_FILES);
-        return flags;
-    }
-
-    /**
-     * Flags for the graph import, run by neo4j, which also uses Lucene.
-     */
-    public static List<String> forGraphImport() {
-        List<String> flags = new java.util.ArrayList<>(NATIVE_AND_UNSAFE_NO_JAVAFX);
-        flags.addAll(ADD_OPENS);
-        flags.addAll(vectorApi());
         return flags;
     }
 }

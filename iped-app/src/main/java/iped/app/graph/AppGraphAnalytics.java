@@ -37,9 +37,6 @@ import org.kharon.StageMode;
 import org.kharon.layout.HistoryEnabledLayout;
 import org.kharon.layout.graphviz.GraphVizAlgorithm;
 import org.kharon.renderers.Renderers;
-import org.neo4j.graphdb.Entity;
-import org.neo4j.graphdb.Path;
-import org.neo4j.graphdb.Relationship;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -57,6 +54,9 @@ import iped.utils.UiUtil;
 import iped.engine.data.ItemId;
 import iped.engine.graph.EdgeQueryListener;
 import iped.engine.graph.GraphConfiguration;
+import iped.engine.graph.GraphNode;
+import iped.engine.graph.GraphPath;
+import iped.engine.graph.GraphRelationship;
 import iped.engine.graph.GraphService;
 import iped.engine.graph.GraphServiceFactoryImpl;
 import iped.engine.graph.GraphTask;
@@ -202,7 +202,7 @@ public class AppGraphAnalytics extends JPanel implements ClearFilterListener {
         }
     }
 
-    public AddNodeWorker addNodesToGraph(Collection<Long> ids) {
+    public AddNodeWorker addNodesToGraph(Collection<String> ids) {
         if (!ids.isEmpty()) {
             AddNodeWorker worker = new AddNodeWorker(this, ids);
             worker.execute();
@@ -211,7 +211,7 @@ public class AppGraphAnalytics extends JPanel implements ClearFilterListener {
         return null;
     }
 
-    public void addRelationshipsToGraph(Collection<Long> ids) {
+    public void addRelationshipsToGraph(Collection<String> ids) {
         if (!ids.isEmpty()) {
             new AddRelationshipWorker(this, ids).execute();
         }
@@ -222,20 +222,18 @@ public class AppGraphAnalytics extends JPanel implements ClearFilterListener {
     }
 
     private void showNodeAtSidePanel(Node node) {
-        this.sidePanel.loadNode(Long.parseLong(node.getId()));
+        this.sidePanel.loadNode(node.getId());
     }
 
     public void openHoveredEvidence() {
         Node hoveredNode = getHoveredNode();
         if (hoveredNode != null) {
-            long id = Long.parseLong(hoveredNode.getId());
-            new ShowEvidenceNodeWorker(this, id).execute();
+            new ShowEvidenceNodeWorker(this, hoveredNode.getId()).execute();
         }
     }
 
     public void openEvidence(Node node) {
-        long id = Long.parseLong(node.getId());
-        new ShowEvidenceNodeWorker(this, id).execute();
+        new ShowEvidenceNodeWorker(this, node.getId()).execute();
     }
 
     public void expandSelected() {
@@ -243,7 +241,7 @@ public class AppGraphAnalytics extends JPanel implements ClearFilterListener {
     }
 
     public void expandSelectedWithLabelsOrTypes(Collection<String> labelsOrTypes, boolean isEdge, int maxNodes) {
-        new ExpandConfigurationNodeWorker(labelsOrTypes, Long.parseLong(this.getContextMenuNodeId()), isEdge, maxNodes)
+        new ExpandConfigurationNodeWorker(labelsOrTypes, this.getContextMenuNodeId(), isEdge, maxNodes)
                 .execute();
     }
 
@@ -254,7 +252,7 @@ public class AppGraphAnalytics extends JPanel implements ClearFilterListener {
 
     public void connectSelected() {
         Set<String> selectedIds = this.graphPane.getSelected();
-        Set<Long> ids = selectedIds.stream().map(s -> Long.parseLong(s)).collect(Collectors.toSet());
+        Set<String> ids = new HashSet<>(selectedIds);
         new FindConnectionsWorker(ids).execute();
     }
 
@@ -432,7 +430,7 @@ public class AppGraphAnalytics extends JPanel implements ClearFilterListener {
     private class ShowMoreConnectedNode extends SwingWorker<Void, Void> {
 
         private static final int MAX_NEIGHBOURS = ExpandConfigurationDialog.MAX_NEIGHBOURS;
-        private List<Long> ids;
+        private List<String> ids;
 
         @Override
         protected Void doInBackground() {
@@ -442,13 +440,13 @@ public class AppGraphAnalytics extends JPanel implements ClearFilterListener {
                 ids = graphService.getMoreConnectedNodes(10);
                 LOGGER.info("Query {} most connected nodes took {}s", ids.size(),
                         (System.currentTimeMillis() - t) / 1000);
-                for (Long id : ids) {
+                for (String id : ids) {
                     AddNodeWorker worker = new AddNodeWorker(AppGraphAnalytics.this, Collections.singleton(id));
                     worker.execute();
                     worker.get();
                     t = System.currentTimeMillis();
                     ExpandNodeWorker expandWorker = new ExpandNodeWorker(
-                            Collections.singleton(graph.getNode(id.toString())), MAX_NEIGHBOURS);
+                            Collections.singleton(graph.getNode(id)), MAX_NEIGHBOURS);
                     expandWorker.execute();
                     expandWorker.get();
                     LOGGER.info("Expand node {} took {}s", id, (System.currentTimeMillis() - t) / 1000);
@@ -491,7 +489,7 @@ public class AppGraphAnalytics extends JPanel implements ClearFilterListener {
         }
 
         @Override
-        public boolean edgeFound(Relationship relationship) {
+        public boolean edgeFound(GraphRelationship relationship) {
             found++;
             AppGraphAnalytics.this.graphStatusBar.increaseProgress((int) ((found / this.ids.length) * 100));
             super.nodeFound(relationship.getStartNode());
@@ -515,11 +513,11 @@ public class AppGraphAnalytics extends JPanel implements ClearFilterListener {
     private class ExpandConfigurationNodeWorker extends ExpandNodeWorker {
 
         private Collection<String> labelsOrTypes;
-        private Long nodeId;
+        private String nodeId;
         private boolean isEdge;
         private int maxNodes;
 
-        public ExpandConfigurationNodeWorker(Collection<String> labelsOrTypes, Long nodeId, boolean isEdge,
+        public ExpandConfigurationNodeWorker(Collection<String> labelsOrTypes, String nodeId, boolean isEdge,
                 int maxNodes) {
             super(null);
             this.labelsOrTypes = labelsOrTypes;
@@ -534,7 +532,7 @@ public class AppGraphAnalytics extends JPanel implements ClearFilterListener {
             AppGraphAnalytics.this.graphStatusBar.setStatus(Messages.getString("GraphAnalysis.Processing"));
             AppGraphAnalytics.this.graphStatusBar.setProgress(0);
 
-            this.currentNode = graph.getNode(nodeId.toString());
+            this.currentNode = graph.getNode(nodeId);
 
             try {
                 if (!isEdge) {
@@ -585,7 +583,7 @@ public class AppGraphAnalytics extends JPanel implements ClearFilterListener {
 
             for (Node node : nodes) {
                 this.currentNode = node;
-                graphService.getNeighbours(Long.parseLong(this.currentNode.getId()), this, maxNeighbours);
+                graphService.getNeighbours(this.currentNode.getId(), this, maxNeighbours);
             }
 
             AppGraphAnalytics.this.graph.addElements(newNodes, newEdges);
@@ -598,12 +596,12 @@ public class AppGraphAnalytics extends JPanel implements ClearFilterListener {
         }
 
         @Override
-        public boolean nodeFound(org.neo4j.graphdb.Node neo4jNode) {
-            String id = Long.toString(neo4jNode.getId());
+        public boolean nodeFound(GraphNode graphNode) {
+            String id = graphNode.getId();
             AppGraphAnalytics.this.graphStatusBar.increaseProgress(10);
             if (!AppGraphAnalytics.this.graph.containsNode(id)) {
                 currentDegree++;
-                Node newNode = AppGraphAnalytics.this.graphModel.convert(neo4jNode);
+                Node newNode = AppGraphAnalytics.this.graphModel.convert(graphNode);
                 // AppGraphAnalytics.this.graph.addNode(newNode);
                 Point position = getPosition(newNode);
                 newNode.setX(position.x);
@@ -614,11 +612,11 @@ public class AppGraphAnalytics extends JPanel implements ClearFilterListener {
         }
 
         @Override
-        public boolean edgeFound(Relationship relationship) {
-            String id = Long.toString(relationship.getId());
+        public boolean edgeFound(GraphRelationship relationship) {
+            String id = relationship.getId();
             if (!AppGraphAnalytics.this.graph.containsEdge(id)) {
-                String startNodeId = Long.toString(relationship.getStartNodeId());
-                String endNodeId = Long.toString(relationship.getEndNodeId());
+                String startNodeId = relationship.getStartNodeId();
+                String endNodeId = relationship.getEndNodeId();
                 Edge edge = new Edge(id, startNodeId, endNodeId);
                 setEdgeLabel(edge, relationship);
                 // AppGraphAnalytics.this.graph.addEdge(edge);
@@ -638,10 +636,10 @@ public class AppGraphAnalytics extends JPanel implements ClearFilterListener {
 
     private class FindConnectionsWorker extends SwingWorker<Void, Edge> implements EdgeQueryListener {
 
-        private Set<Long> ids;
+        private Set<String> ids;
         private Collection<Edge> newEdges = new HashSet<>();
 
-        public FindConnectionsWorker(Set<Long> ids) {
+        public FindConnectionsWorker(Set<String> ids) {
             super();
             this.ids = ids;
         }
@@ -657,12 +655,12 @@ public class AppGraphAnalytics extends JPanel implements ClearFilterListener {
         }
 
         @Override
-        public boolean edgeFound(Relationship relationship) {
+        public boolean edgeFound(GraphRelationship relationship) {
             AppGraphAnalytics.this.graphStatusBar.increaseProgress(10);
-            String id = Long.toString(relationship.getId());
+            String id = relationship.getId();
             if (!AppGraphAnalytics.this.graph.containsEdge(id)) {
-                String startNodeId = Long.toString(relationship.getStartNodeId());
-                String endNodeId = Long.toString(relationship.getEndNodeId());
+                String startNodeId = relationship.getStartNodeId();
+                String endNodeId = relationship.getEndNodeId();
                 Edge edge = new Edge(id, startNodeId, endNodeId);
                 setEdgeLabel(edge, relationship);
                 this.newEdges.add(edge);
@@ -710,12 +708,9 @@ public class AppGraphAnalytics extends JPanel implements ClearFilterListener {
                 this.currentSource = source;
                 for (Node target : targets) {
                     this.currentTarget = target;
-                    long sourceId = Long.parseLong(source.getId());
-                    long targetId = Long.parseLong(target.getId());
-
                     this.leftmost = leftmost(source, target);
 
-                    graphService.getPaths(sourceId, targetId, 5, this);
+                    graphService.getPaths(source.getId(), target.getId(), 5, this);
                 }
             }
             AppGraphAnalytics.this.graph.addElements(newNodes, newEdges);
@@ -741,33 +736,33 @@ public class AppGraphAnalytics extends JPanel implements ClearFilterListener {
         }
 
         @Override
-        public boolean pathFound(Path path) {
+        public boolean pathFound(GraphPath path) {
 
             int length = path.length();
             int hop = 1;
 
-            org.neo4j.graphdb.Node endNode = path.endNode();
-            boolean inverted = this.leftmost.getId().equals(Long.toString(endNode.getId()));
+            GraphNode endNode = path.endNode();
+            boolean inverted = this.leftmost.getId().equals(endNode.getId());
             if (inverted) {
                 hop = length - 1;
             }
 
-            org.neo4j.graphdb.Node startNode = path.startNode();
-            org.neo4j.graphdb.Node currentStart = startNode;
-            for (Entity propertyContainer : path) {
+            GraphNode startNode = path.startNode();
+            GraphNode currentStart = startNode;
+            for (Object element : path) {
                 AppGraphAnalytics.this.graphStatusBar.increaseProgress(10);
-                if (propertyContainer instanceof org.neo4j.graphdb.Relationship) {
+                if (element instanceof GraphRelationship) {
 
-                    Relationship relationShip = (Relationship) propertyContainer;
+                    GraphRelationship relationShip = (GraphRelationship) element;
                     nodeFound(relationShip.getStartNode());
                     nodeFound(relationShip.getEndNode());
                     edgeFound(relationShip);
 
-                } else if (propertyContainer instanceof org.neo4j.graphdb.Node) {
-                    org.neo4j.graphdb.Node neo4jNode = (org.neo4j.graphdb.Node) propertyContainer;
-                    if (startNode.getId() != neo4jNode.getId() && endNode.getId() != neo4jNode.getId()) {
-                        String startNodeId = Long.toString(currentStart.getId());
-                        String endNodeId = Long.toString(neo4jNode.getId());
+                } else if (element instanceof GraphNode) {
+                    GraphNode graphNode = (GraphNode) element;
+                    if (!startNode.equals(graphNode) && !endNode.equals(graphNode)) {
+                        String startNodeId = currentStart.getId();
+                        String endNodeId = graphNode.getId();
 
                         if (newlyAdded.contains(endNodeId)) {
                             newlyAdded.remove(endNodeId);
@@ -784,7 +779,7 @@ public class AppGraphAnalytics extends JPanel implements ClearFilterListener {
                             newNode.setX(position.x);
                             newNode.setY(position.y);
                         }
-                        currentStart = neo4jNode;
+                        currentStart = graphNode;
                         if (inverted) {
                             hop--;
                         } else {
@@ -797,22 +792,22 @@ public class AppGraphAnalytics extends JPanel implements ClearFilterListener {
             return true;
         }
 
-        public void nodeFound(org.neo4j.graphdb.Node neo4jNode) {
-            String id = Long.toString(neo4jNode.getId());
+        public void nodeFound(GraphNode graphNode) {
+            String id = graphNode.getId();
             AppGraphAnalytics.this.graphStatusBar.increaseProgress(10);
             if (!AppGraphAnalytics.this.graph.containsNode(id)) {
-                Node newNode = AppGraphAnalytics.this.graphModel.convert(neo4jNode);
+                Node newNode = AppGraphAnalytics.this.graphModel.convert(graphNode);
                 AppGraphAnalytics.this.graph.addNode(newNode);
                 newlyAdded.add(id);
                 newNodes.add(newNode);
             }
         }
 
-        private void edgeFound(Relationship relationship) {
-            String id = Long.toString(relationship.getId());
+        private void edgeFound(GraphRelationship relationship) {
+            String id = relationship.getId();
             if (!AppGraphAnalytics.this.graph.containsEdge(id)) {
-                String startNodeId = Long.toString(relationship.getStartNodeId());
-                String endNodeId = Long.toString(relationship.getEndNodeId());
+                String startNodeId = relationship.getStartNodeId();
+                String endNodeId = relationship.getEndNodeId();
                 Edge edge = new Edge(id, startNodeId, endNodeId);
                 setEdgeLabel(edge, relationship);
                 AppGraphAnalytics.this.graph.addEdge(edge);
@@ -860,17 +855,17 @@ public class AppGraphAnalytics extends JPanel implements ClearFilterListener {
         this.graph.addNodes(nodes);
     }
 
-    private Node prepareDBNode(org.neo4j.graphdb.Node neo4jNode) {
-        Node node = this.graphModel.convert(neo4jNode);
+    private Node prepareDBNode(GraphNode graphNode) {
+        Node node = this.graphModel.convert(graphNode);
         node.setX((int) (100 + Math.random() * 400));
         node.setY((int) (100 + Math.random() * 400));
         return node;
     }
 
-    public Node addNode(org.neo4j.graphdb.Node neo4jNode) {
-        String nodeId = Long.toString(neo4jNode.getId());
+    public Node addNode(GraphNode graphNode) {
+        String nodeId = graphNode.getId();
         if (!this.graph.containsNode(nodeId)) {
-            Node node = prepareDBNode(neo4jNode);
+            Node node = prepareDBNode(graphNode);
             this.graph.addNode(node);
             return node;
         }
@@ -881,23 +876,23 @@ public class AppGraphAnalytics extends JPanel implements ClearFilterListener {
         this.graph.addElements(graphElements.getNodes(), graphElements.getEdges());
     }
 
-    public GraphElements addPaths(Collection<Path> paths, GraphElements graphElements) {
-        for (Path path : paths) {
-            for (org.neo4j.graphdb.Node neo4jNode : path.nodes()) {
-                String nodeId = Long.toString(neo4jNode.getId());
+    public GraphElements addPaths(Collection<GraphPath> paths, GraphElements graphElements) {
+        for (GraphPath path : paths) {
+            for (GraphNode graphNode : path.nodes()) {
+                String nodeId = graphNode.getId();
                 if (!this.graph.containsNode(nodeId)) {
-                    Node node = prepareDBNode(neo4jNode);
+                    Node node = prepareDBNode(graphNode);
                     graphElements.add(node);
                 }
 
             }
-            for (org.neo4j.graphdb.Relationship relationship : path.relationships()) {
-                String edgeId = Long.toString(relationship.getId());
+            for (GraphRelationship relationship : path.relationships()) {
+                String edgeId = relationship.getId();
                 boolean relationshipInGraph = this.containsEdge(edgeId);
                 boolean relationshipInNewEdges = graphElements.containsEdge(edgeId);
                 if (!relationshipInGraph && !relationshipInNewEdges) {
-                    String startNodeId = Long.toString(relationship.getStartNodeId());
-                    String endNodeId = Long.toString(relationship.getEndNodeId());
+                    String startNodeId = relationship.getStartNodeId();
+                    String endNodeId = relationship.getEndNodeId();
                     boolean inGraph = this.containsNode(startNodeId) && this.containsNode(endNodeId);
                     boolean inNewNodes = graphElements.containsNode(startNodeId)
                             && graphElements.containsNode(endNodeId);
@@ -913,23 +908,23 @@ public class AppGraphAnalytics extends JPanel implements ClearFilterListener {
         return graphElements;
     }
 
-    public GraphElements addPaths(Collection<Path> paths) {
+    public GraphElements addPaths(Collection<GraphPath> paths) {
         return addPaths(paths, new GraphElements());
     }
 
-    public void addPath(Path path) {
+    public void addPath(GraphPath path) {
         addPaths(Arrays.asList(path));
     }
 
-    public void addPath(Path path, GraphElements graphElements) {
+    public void addPath(GraphPath path, GraphElements graphElements) {
         addPaths(Arrays.asList(path), graphElements);
     }
 
-    public Edge addRelationship(Relationship relationship) {
-        String edgeId = Long.toString(relationship.getId());
+    public Edge addRelationship(GraphRelationship relationship) {
+        String edgeId = relationship.getId();
         if (!this.containsEdge(edgeId)) {
-            String startNodeId = Long.toString(relationship.getStartNodeId());
-            String endNodeId = Long.toString(relationship.getEndNodeId());
+            String startNodeId = relationship.getStartNodeId();
+            String endNodeId = relationship.getEndNodeId();
             if (this.containsNode(startNodeId) && this.containsNode(endNodeId)) {
                 Edge edge = new Edge(edgeId, startNodeId, endNodeId);
                 setEdgeLabel(edge, relationship);
@@ -940,7 +935,7 @@ public class AppGraphAnalytics extends JPanel implements ClearFilterListener {
         return null;
     }
 
-    private void setEdgeLabel(Edge edge, Relationship relationship) {
+    private void setEdgeLabel(Edge edge, GraphRelationship relationship) {
         String sourceUUID = (String) relationship.getProperty(GraphTask.RELATIONSHIP_SOURCE);
         String relId = (String) relationship.getProperty(GraphTask.RELATIONSHIP_ID);
         edge.setLabel(sourceUUID + "_" + relId);
