@@ -49,8 +49,10 @@ import iped.app.graph.renderers.MoneyTransferNodeRenderer;
 import iped.app.graph.renderers.PeopleNodeRenderer;
 import iped.app.graph.renderers.PersonNodeRenderer;
 import iped.app.graph.renderers.PhoneNodeRenderer;
+import iped.app.ui.App;
 import iped.app.ui.Messages;
 import iped.utils.UiUtil;
+import iped.engine.data.IPEDSource;
 import iped.engine.data.ItemId;
 import iped.engine.graph.EdgeQueryListener;
 import iped.engine.graph.GraphConfiguration;
@@ -196,9 +198,8 @@ public class AppGraphAnalytics extends JPanel implements ClearFilterListener {
 
     public void addEvidenceFilesToGraph(Collection<ItemId> items) {
         if (!items.isEmpty()) {
-            String[] ids = items.stream().map(s -> Integer.toString(s.getId())).collect(Collectors.toList())
-                    .toArray(new String[items.size()]);
-            new AddEvidenceFileWorker(ids).execute();
+            String[] ids = items.stream().map(s -> Integer.toString(s.getId())).distinct().toArray(String[]::new);
+            new AddEvidenceFileWorker(new HashSet<>(items), ids).execute();
         }
     }
 
@@ -455,12 +456,40 @@ public class AppGraphAnalytics extends JPanel implements ClearFilterListener {
 
     private class AddEvidenceFileWorker extends ExpandNodeWorker {
 
+        private Set<ItemId> items;
         private String[] ids;
         private int found = 0;
+        /** Position of the case of each evidence. */
+        private Map<String, Integer> sourceIds = new HashMap<>();
 
-        public AddEvidenceFileWorker(String... ids) {
+        public AddEvidenceFileWorker(Set<ItemId> items, String... ids) {
             super(null);
+            this.items = items;
             this.ids = ids;
+            List<IPEDSource> sources = App.get().appCase.getAtomicSources();
+            for (int i = 0; i < sources.size(); i++) {
+                for (String uuid : sources.get(i).getEvidenceUUIDs()) {
+                    sourceIds.put(uuid, i);
+                }
+            }
+        }
+
+        /**
+         * The relationships are found by the id of their item, which items of other
+         * cases of a multicase also have.
+         */
+        private boolean isOfSelectedItem(GraphRelationship relationship) {
+            Object relId = relationship.getProperty(GraphTask.RELATIONSHIP_ID);
+            Integer sourceId = sourceIds.get(relationship.getProperty(GraphTask.RELATIONSHIP_SOURCE));
+            if (sourceId == null && App.get().appCase.getAtomicSources().size() == 1) {
+                sourceId = 0;
+            }
+            try {
+                return relId != null && sourceId != null
+                        && items.contains(new ItemId(sourceId, Integer.parseInt(relId.toString())));
+            } catch (NumberFormatException e) {
+                return false;
+            }
         }
 
         @Override
@@ -475,6 +504,9 @@ public class AppGraphAnalytics extends JPanel implements ClearFilterListener {
 
         @Override
         public boolean edgeFound(GraphRelationship relationship) {
+            if (!isOfSelectedItem(relationship)) {
+                return true;
+            }
             found++;
             AppGraphAnalytics.this.graphStatusBar.increaseProgress((int) ((found / this.ids.length) * 100));
             super.nodeFound(relationship.getStartNode());
