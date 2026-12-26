@@ -90,8 +90,9 @@ final class HeaderRepair implements FFmpegLibs.Reader {
             id("3526b2758e66cf11a6d900aa0062ce6c"), id("dc29e2d6da35d111903400a0c90349be"),
             id("01cd87f451a9cf118ee600c00c205365"), id("301afb1e620bd011a39b00a0c90348f6"),
             id("74d40618dfca0945a4ba9aabcb96aae8") };
-    private static final byte[] ASF_VIDEO = id("c0ef19bc4d5bcf11a8fd00805f5c442b");
-    private static final byte[][] ASF_STREAMS = { ASF_VIDEO, id("409e69f84d5bcf11a8fd00805f5c442b") };
+    // Of video and of sound
+    private static final byte[][] ASF_STREAMS = { id("c0ef19bc4d5bcf11a8fd00805f5c442b"),
+            id("409e69f84d5bcf11a8fd00805f5c442b") };
     // Of no known type: it is skipped by its size
     private static final byte[] ASF_HIDDEN = new byte[16];
 
@@ -349,7 +350,8 @@ final class HeaderRepair implements FFmpegLibs.Reader {
         byte[] original = bytes.clone();
         ByteBuffer buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN);
         buffer.put(0, ASF_HEADER);
-        boolean video = false;
+        // If there is any stream of video or sound
+        boolean media = false;
         int position = 30;
         while (position + 24 <= bytes.length) {
             byte[] type = findSimilar(bytes, position, ASF_OBJECTS);
@@ -357,7 +359,7 @@ final class HeaderRepair implements FFmpegLibs.Reader {
                 buffer.put(position, type);
             }
             if (type == ASF_DATA) {
-                if (video && !Arrays.equals(bytes, original)) {
+                if (media && !Arrays.equals(bytes, original)) {
                     changes.put(0L, Arrays.copyOf(bytes, position + 16));
                     return true;
                 }
@@ -380,7 +382,7 @@ final class HeaderRepair implements FFmpegLibs.Reader {
             if (type == ASF_STREAM && length >= 40) {
                 byte[] kind = findSimilar(bytes, position + 24, ASF_STREAMS);
                 buffer.put(kind == null ? position : position + 24, kind == null ? ASF_HIDDEN : kind);
-                video |= kind == ASF_VIDEO;
+                media |= kind != null;
             }
             position += (int) length;
         }

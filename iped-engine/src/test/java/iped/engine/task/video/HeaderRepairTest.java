@@ -214,12 +214,18 @@ public class HeaderRepairTest {
      * the start of its data.
      */
     private static byte[] getAsf() {
+        return getAsf(true);
+    }
+
+    private static byte[] getAsf(boolean video) {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         put(out, "3026b2758e66cf11a6d900aa0062ce6c", 6, "");
         put(out, "a1dcab8c47a9cf118ee400c00c205365", 80, "");
         put(out, "9107dcb7b7a9cf118ee600c00c205365", 72, AUDIO);
         put(out, "4052d1861d31d011a3a400a0c90348f6", 50, "");
-        put(out, "9107dcb7b7a9cf118ee600c00c205365", 105, VIDEO);
+        if (video) {
+            put(out, "9107dcb7b7a9cf118ee600c00c205365", 105, VIDEO);
+        }
         put(out, "3626b2758e66cf11a6d900aa0062ce6c", 2000, "");
         return out.toByteArray();
     }
@@ -260,6 +266,20 @@ public class HeaderRepairTest {
         // not taken for the other
         bytes = getAsf();
         bytes[video + 129] = 0;
+        assertEquals(List.of(), repair(bytes));
+
+        // With just sound, as WMA files
+        assertEquals(List.of(), repair(getAsf(false)));
+        for (int damaged : new int[] { 0, file + 3, sound + 5, sound + 30 }) {
+            bytes = getAsf(false);
+            bytes[damaged] ^= 0x55;
+            List<FFmpegLibs.Reader> repaired = repair(bytes);
+            assertEquals(1, repaired.size());
+            assertArrayEquals(getAsf(false), readAll(repaired.get(0)));
+        }
+        // With nothing that is known
+        bytes = getAsf(false);
+        Arrays.fill(bytes, sound + 24, sound + 40, (byte) 1);
         assertEquals(List.of(), repair(bytes));
     }
 
