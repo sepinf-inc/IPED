@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.io.File;
 import java.io.IOException;
 import java.io.UnsupportedEncodingException;
+import java.nio.file.Files;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
@@ -19,6 +20,8 @@ import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.mime.MediaType;
 import org.apache.tika.parser.ParseContext;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.sqlite.SQLiteConfig;
 import org.sqlite.SQLiteOpenMode;
 
@@ -47,6 +50,8 @@ public class SQLiteContainerDetector implements Detector {
      */
     private static final long serialVersionUID = 1L;
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(SQLiteContainerDetector.class);
+
     private static final MediaType SQLITE_MIME = MediaType.application("x-sqlite3"); //$NON-NLS-1$
 
     private static final String headerStr = "SQLite format 3\0"; //$NON-NLS-1$
@@ -73,32 +78,58 @@ public class SQLiteContainerDetector implements Detector {
         if (tis == null)
             return MediaType.OCTET_STREAM;
 
-        File dbFile = null;
-        try {
-            byte[] prefix = new byte[32];
-            int len = tis.peek(prefix);
-            if (len < header.length)
+        byte[] prefix = new byte[32];
+        int len = tis.peek(prefix);
+        if (len < header.length)
+            return MediaType.OCTET_STREAM;
+
+        for (int i = 0; i < header.length; i++)
+            if (prefix[i] != header[i])
                 return MediaType.OCTET_STREAM;
 
-            for (int i = 0; i < header.length; i++)
-                if (prefix[i] != header[i])
-                    return MediaType.OCTET_STREAM;
-
-            dbFile = tis.getFile();
-            return detectSQLiteFormat(dbFile);
-
-        } finally {
-            if (dbFile != null && IOUtil.isTemporaryFile(dbFile)) {
-                new File(dbFile.getAbsolutePath() + "-wal").delete();
-                new File(dbFile.getAbsolutePath() + "-shm").delete();
+        File dbFile = tis.getFile();
+        // This can be the original file of the evidence. If the database is in WAL
+        // mode, SQLite creates other files next to it, even if it is opened as read
+        // only. The "immutable" option avoids that, but the content of an existing
+        // WAL is ignored.
+        MediaType type = detectSQLiteFormat("jdbc:sqlite:" + dbFile.toURI() + "?immutable=1");
+        if (SQLITE_MIME.equals(type)) {
+            File walFile = new File(dbFile.getAbsolutePath() + "-wal");
+            if (walFile.length() > 0) {
+                return detectUsingWal(dbFile, walFile);
             }
         }
-
+        return type;
     }
 
-    private MediaType detectSQLiteFormat(File file) {
-        try (Connection conn = DriverManager.getConnection("jdbc:sqlite:" + file.getAbsolutePath(), //$NON-NLS-1$
-                sqliteConnectionProperties); Statement st = conn.createStatement();) {
+    /**
+     * Some tables may be only in the WAL. Uses temporary copies, because SQLite
+     * needs to create another file next to the database to read it.
+     */
+    private MediaType detectUsingWal(File dbFile, File walFile) {
+        File tempDb = null;
+        try {
+            tempDb = Files.createTempFile("sqlite_detector", ".db").toFile();
+            IOUtil.copyFile(dbFile, tempDb);
+            IOUtil.copyFile(walFile, new File(tempDb.getAbsolutePath() + "-wal"));
+            return detectSQLiteFormat("jdbc:sqlite:" + tempDb.getAbsolutePath());
+
+        } catch (IOException e) {
+            LOGGER.warn("Error copying {} to detect its type using its WAL: {}", dbFile, e.toString());
+            return SQLITE_MIME;
+
+        } finally {
+            if (tempDb != null) {
+                tempDb.delete();
+                new File(tempDb.getAbsolutePath() + "-wal").delete();
+                new File(tempDb.getAbsolutePath() + "-shm").delete();
+            }
+        }
+    }
+
+    private MediaType detectSQLiteFormat(String url) {
+        try (Connection conn = DriverManager.getConnection(url, sqliteConnectionProperties);
+                Statement st = conn.createStatement();) {
             Set<String> tableNames = new HashSet<String>();
             String sql = "SELECT name FROM sqlite_master WHERE type='table'"; //$NON-NLS-1$
             ResultSet rs = st.executeQuery(sql);
