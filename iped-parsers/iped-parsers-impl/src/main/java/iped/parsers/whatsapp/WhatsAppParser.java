@@ -314,7 +314,8 @@ public class WhatsAppParser extends SQLite3DBParser {
             Message.sort(c.getMessages());
 
             getAvatar(searcher, c.getRemote());
-            searchMediaFilesForMessagesInBatches(c.getMessages(), searcher, handler, extractor, dbPath, context, null, null);
+            searchMediaFilesForMessagesInBatches(c.getMessages(), searcher, handler, extractor, dbPath, null, context,
+                    null, null);
             int frag = 0;
             int firstMsg = 0;
             int messagesCount = (int) c.getMessages().stream().filter(m -> !m.isSystemMessage()).count();
@@ -606,9 +607,16 @@ public class WhatsAppParser extends SQLite3DBParser {
             ArrayList<Future<?>> futures = new ArrayList<>();
             AtomicInteger downloadedFiles = new AtomicInteger(0);
             AtomicInteger expiredLinks = new AtomicInteger(0);
-            for (Chat c : wcontext.getChalist()) {
-                futures.addAll(searchMediaFilesForMessagesInBatches(c.getMessages(), searcher, handler, extractor,
-                        wcontext.getItem().getTempFile(), context, downloadedFiles, expiredLinks));
+            // This connection uses a temporary copy of the database and its WAL. The file
+            // of the item can be the original one, that would be changed by SQLite.
+            try (InputStream is = wcontext.getItem().getBufferedInputStream();
+                    Connection conn = getConnection(is, metadata, context)) {
+                for (Chat c : wcontext.getChalist()) {
+                    futures.addAll(searchMediaFilesForMessagesInBatches(c.getMessages(), searcher, handler, extractor,
+                            wcontext.getItem().getTempFile(), conn, context, downloadedFiles, expiredLinks));
+                }
+            } catch (IOException | SQLException e) {
+                logger.warn("Could not extract links from database " + wcontext.getItem(), e);
             }
             if (futures.size() > 0) {
                 handler.startDocument();
@@ -1575,8 +1583,8 @@ public class WhatsAppParser extends SQLite3DBParser {
     }
 
     private List<Future<?>> searchMediaFilesForMessagesInBatches(List<Message> messages, IItemSearcher searcher,
-            ContentHandler handler, EmbeddedDocumentExtractor extractor, File dbPath, ParseContext context,
-            AtomicInteger downloadedFiles, AtomicInteger expiredLinks) {
+            ContentHandler handler, EmbeddedDocumentExtractor extractor, File dbPath, Connection conn,
+            ParseContext context, AtomicInteger downloadedFiles, AtomicInteger expiredLinks) {
 
         if (searcher == null) {
             return Collections.emptyList();
@@ -1602,8 +1610,8 @@ public class WhatsAppParser extends SQLite3DBParser {
 
         ArrayList<Future<?>> futures = new ArrayList<>();
         for (List<Message> listToProcess : listsToProcess) {
-            futures.addAll(searchMediaFilesForMessages(listToProcess, searcher, handler, extractor, dbPath, context,
-                    downloadedFiles, expiredLinks));
+            futures.addAll(searchMediaFilesForMessages(listToProcess, searcher, handler, extractor, dbPath, conn,
+                    context, downloadedFiles, expiredLinks));
         }
         return futures;
     }
@@ -1621,8 +1629,8 @@ public class WhatsAppParser extends SQLite3DBParser {
     }
 
     private List<Future<?>> searchMediaFilesForMessages(List<Message> messages, IItemSearcher searcher,
-            ContentHandler handler, EmbeddedDocumentExtractor extractor, File dbPath, ParseContext context,
-            AtomicInteger downloadedFiles, AtomicInteger expiredLinks) {
+            ContentHandler handler, EmbeddedDocumentExtractor extractor, File dbPath, Connection conn,
+            ParseContext context, AtomicInteger downloadedFiles, AtomicInteger expiredLinks) {
 
         // just save heavy item refs if creating report, per chat, not per database
         boolean saveItemRef = downloadedFiles == null;
@@ -1823,8 +1831,9 @@ public class WhatsAppParser extends SQLite3DBParser {
             if (!hashesToSearchFor.isEmpty()) {
 
                 ArrayList<LinkDownloader> links = new ArrayList<>();
-                try (LinkExtractor le = new LinkExtractor(dbPath, new HashSet<String>(hashesToSearchFor.keySet()),
-                        downloadConnectionTimeout, downloadReadTimeout)) {
+                try {
+                    LinkExtractor le = new LinkExtractor(conn, dbPath, new HashSet<String>(hashesToSearchFor.keySet()),
+                            downloadConnectionTimeout, downloadReadTimeout);
                     le.extractLinks();
                     links = le.getLinks();
 
