@@ -14,11 +14,25 @@ import static iped.engine.task.video.FFmpegHeaders.AVDISCARD_NONKEY;
 import static iped.engine.task.video.FFmpegHeaders.AVDISCARD_NONREF;
 import static iped.engine.task.video.FFmpegHeaders.AVERROR_EAGAIN;
 import static iped.engine.task.video.FFmpegHeaders.AVERROR_EOF;
+import static iped.engine.task.video.FFmpegHeaders.AV_CODEC_ID_FLV1;
+import static iped.engine.task.video.FFmpegHeaders.AV_CODEC_ID_H263;
+import static iped.engine.task.video.FFmpegHeaders.AV_CODEC_ID_H263P;
+import static iped.engine.task.video.FFmpegHeaders.AV_CODEC_ID_MPEG4;
+import static iped.engine.task.video.FFmpegHeaders.AV_CODEC_ID_MSMPEG4V1;
+import static iped.engine.task.video.FFmpegHeaders.AV_CODEC_ID_MSMPEG4V2;
+import static iped.engine.task.video.FFmpegHeaders.AV_CODEC_ID_MSMPEG4V3;
+import static iped.engine.task.video.FFmpegHeaders.AV_CODEC_ID_RV30;
+import static iped.engine.task.video.FFmpegHeaders.AV_CODEC_ID_RV40;
+import static iped.engine.task.video.FFmpegHeaders.AV_CODEC_ID_SVQ3;
+import static iped.engine.task.video.FFmpegHeaders.AV_CODEC_ID_WMV1;
+import static iped.engine.task.video.FFmpegHeaders.AV_CODEC_ID_WMV2;
 import static iped.engine.task.video.FFmpegHeaders.AV_CODEC_PROP_INTRA_ONLY;
+import static iped.engine.task.video.FFmpegHeaders.AV_FRAME_FLAG_KEY;
 import static iped.engine.task.video.FFmpegHeaders.AV_NOPTS_VALUE;
 
 import java.io.IOException;
 import java.util.ArrayDeque;
+import java.util.Set;
 
 import iped.engine.task.video.FFmpegApi.AVCodecContext;
 import iped.engine.task.video.FFmpegApi.AVCodecDescriptor;
@@ -63,10 +77,20 @@ final class PlayerVideo {
     private static final double VERY_LATE = 1.5;
 
     /**
-     * Packets after which a video of which no frame could be decoded is taken as
-     * damaged: more than in the longest usual interval between keyframes.
+     * Codecs whose decoders make broken frames, grey or with parts of others, if they
+     * start at a frame that is not a keyframe, and tell which ones are keyframes.
+     * Those of most of the other ones give nothing until a keyframe.
      */
-    private static final int MAX_WITHOUT_FRAMES = 600;
+    private static final Set<Integer> KEYFRAME_CODECS = Set.of(AV_CODEC_ID_MPEG4, AV_CODEC_ID_H263, AV_CODEC_ID_H263P,
+            AV_CODEC_ID_FLV1, AV_CODEC_ID_MSMPEG4V1, AV_CODEC_ID_MSMPEG4V2, AV_CODEC_ID_MSMPEG4V3, AV_CODEC_ID_WMV1,
+            AV_CODEC_ID_WMV2, AV_CODEC_ID_RV30, AV_CODEC_ID_RV40, AV_CODEC_ID_SVQ3);
+
+    /**
+     * Packets after which a video of which no frame could be decoded is taken as
+     * damaged, if not even from its start: more than in the longest usual interval
+     * between keyframes. Not final, for tests.
+     */
+    static int maxWithoutFrames = 600;
 
     /**
      * Errors at the end of the video after which the decoder is taken as having no
@@ -167,6 +191,10 @@ final class PlayerVideo {
     private long skippingSince;
     // If all packets are decoded, as no keyframe was found near the time seeked to
     private boolean fromStart;
+    // If the codec is one of KEYFRAME_CODECS, and if the frames are dropped until a
+    // keyframe
+    private boolean needsKeyframe;
+    private boolean waitKeyframe;
     private AVFrame held;
     private Frame heldFrame;
     // Last packet not decoded for being before the time seeked to, of a codec whose
@@ -206,6 +234,7 @@ final class PlayerVideo {
         canSkipNonRef = FFmpegVideo.NONREF_CODECS.contains(codec);
         AVCodecDescriptor descriptor = avcodec_descriptor_get(codec);
         intraOnly = descriptor != null && (descriptor.props() & AV_CODEC_PROP_INTRA_ONLY) != 0;
+        needsKeyframe = KEYFRAME_CODECS.contains(codec);
         filter = new PlayerVideoFilter(FFmpegVideo.getCropFilter(stream.codecpar(), 0), base,
                 stream.sample_aspect_ratio(), filterThreads);
     }
@@ -428,6 +457,9 @@ final class PlayerVideo {
             withoutFrames = 0;
             lastTime = Double.NaN;
             wentBack = false;
+            // Seeking may go to any packet: in formats without an index, or whose index
+            // tells that all are keyframes
+            waitKeyframe = needsKeyframe && !fromStart && !damaged;
         }
         if (!entry.isEnd()) {
             int discard = chooseDiscard(entry);
@@ -442,7 +474,11 @@ final class PlayerVideo {
         setSkipped(null);
         // Errors are like corrupt packets: skipped
         avcodec_send_packet(decoder, entry.packet());
-        if (!entry.isEnd() && withoutFrames >= 0 && ++withoutFrames > MAX_WITHOUT_FRAMES && !damaged) {
+        if (!entry.isEnd() && withoutFrames >= 0 && ++withoutFrames > maxWithoutFrames && !damaged) {
+            if (!fromStart && engine.seekEarlier(serial)) {
+                // Its keyframes are far apart
+                return;
+            }
             // Not even when the end of the file is far: e.g. there is audio
             synchronized (lock) {
                 if (!engine.isStale(serial)) {
@@ -474,8 +510,8 @@ final class PlayerVideo {
             if (heldFrame != null) {
                 // The last frame, if the time seeked to is after it
                 putHeld();
-            } else if (!Double.isNaN(skipTo) && engine.seekEarlier(serial)) {
-                // There is nothing so near the end, e.g. in a truncated file
+            } else if ((firstOfSerial || !Double.isNaN(skipTo)) && engine.seekEarlier(serial)) {
+                // There is nothing so near the end, e.g. in a truncated file, or no keyframe
                 return;
             } else if (firstOfSerial && engine.reopenAtStart(serial)) {
                 return;
@@ -544,6 +580,16 @@ final class PlayerVideo {
         if (!FFmpegVideo.isWhole(frame)) {
             // As if it was not decoded
             return true;
+        }
+        boolean keyframe = (frame.flags() & AV_FRAME_FLAG_KEY) != 0;
+        if (waitKeyframe && !keyframe) {
+            // Decoded without those it refers to
+            return !engine.isStaleNow(serial);
+        }
+        waitKeyframe = false;
+        if (fromStart && Double.isNaN(lastTime) && !keyframe) {
+            // Not told in this video, or cut before it
+            needsKeyframe = false;
         }
         // Decodable
         withoutFrames = -1;

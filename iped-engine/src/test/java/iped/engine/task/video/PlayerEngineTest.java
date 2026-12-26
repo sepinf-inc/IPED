@@ -183,7 +183,15 @@ public class PlayerEngineTest {
     }
 
     private static void checkColor(Frame frame) {
-        int[] expected = COLORS[(int) Math.min(3, frame.time() + 0.001)];
+        checkColor(frame, 1);
+    }
+
+    /**
+     * @param seconds
+     *            that each color lasts.
+     */
+    private static void checkColor(Frame frame, int seconds) {
+        int[] expected = COLORS[(int) Math.min(3, (frame.time() + 0.001) / seconds)];
         for (int i = 0; i < 3; i++) {
             assertEquals("color of the frame at " + frame.time(), expected[i], frame.color()[i], 24);
         }
@@ -302,6 +310,58 @@ public class PlayerEngineTest {
         double time = player.seek(1, 2.8, false).time();
         assertTrue("seek to " + time, Math.abs(time - 2.1) < 0.001 || Math.abs(time - 3) < 0.001);
         assertEquals(time, player.engine.getStatus().time(), 0.001);
+    }
+
+    /**
+     * In formats without an index seeking goes to any packet, and the decoder of
+     * MPEG-4 makes grey frames until a keyframe: an MPEG transport stream of 5 frames
+     * per second and 24 seconds, with one color every 6 seconds and keyframes at 0,
+     * 11.6 and 23.2 seconds.
+     */
+    @Test
+    public void testSeeksToDistantKeyframes() throws Exception {
+        int packets = PlayerVideo.maxWithoutFrames;
+        try {
+            // Then with fewer packets, as if the keyframes were further apart
+            for (int max : new int[] { packets, 30 }) {
+                PlayerVideo.maxWithoutFrames = max;
+                open("colors_distant_keyframes.ts", 0, false);
+                player.awaitFrame(1);
+                int id = 0;
+                for (double time : new double[] { 13, 2.6, 11, 23, 11.4, 11.6, 17.8, 23.8, 5.4 }) {
+                    Frame frame = player.seek(++id, time, true);
+                    assertEquals("seek to " + time, time, frame.time(), 0.001);
+                    checkColor(frame, 6);
+                }
+                // To a keyframe: that is the last one if there is none after it
+                Frame frame = player.seek(++id, 23.6, false);
+                assertEquals(23.2, frame.time(), 0.001);
+                checkColor(frame, 6);
+                close();
+            }
+        } finally {
+            PlayerVideo.maxWithoutFrames = packets;
+        }
+    }
+
+    /**
+     * An MP4 file without the table of its keyframes, as if all were: seeking goes to
+     * any frame. MPEG-4, 10 frames per second, 8 seconds, with a keyframe every 2
+     * seconds that starts 0.3 seconds of black, followed by a color.
+     */
+    @Test
+    public void testSeeksWithoutKeyframeTable() throws Exception {
+        String media = new String(getResource("colors_black.mp4"), StandardCharsets.ISO_8859_1);
+        assertTrue(media.contains("stss"));
+        player = new Player(media.replace("stss", "free").getBytes(StandardCharsets.ISO_8859_1), "colors.mp4", 0,
+                false);
+        player.awaitFrame(1);
+        int id = 0;
+        for (double time : new double[] { 1.5, 5.1, 2.9, 7.9, 3.9, 0.5, 6.9 }) {
+            Frame frame = player.seek(++id, time, true);
+            assertEquals("seek to " + time, time, frame.time(), 0.001);
+            checkColor(frame, 2);
+        }
     }
 
     @Test
