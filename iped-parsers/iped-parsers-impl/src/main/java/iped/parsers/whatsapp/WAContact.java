@@ -1,5 +1,7 @@
 package iped.parsers.whatsapp;
 
+import java.util.Set;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.apache.commons.lang3.StringUtils;
@@ -16,6 +18,14 @@ public class WAContact {
     public static final String waStatusSuffix = "@status";
     public static final String waNewsletterSuffix = "@newsletter";
     public static final String lidSuffix = "@lid";
+
+    // domains whose user part is the phone number of the account ("c.us" is the
+    // legacy form of "s.whatsapp.net" and "hosted" is used by cloud hosted devices).
+    // The others identify LIDs, groups, channels, bots, broadcast lists...
+    private static final Set<String> PHONE_DOMAINS = Set.of("s.whatsapp.net", "c.us", "status", "hosted");
+
+    // user[.agent][:device], e.g. 5561999999999.0:12
+    private static final Pattern PHONE_JID_USER = Pattern.compile("([1-9][0-9]{6,14})([._][0-9]+)?(:[0-9]+)?");
 
     private String id;
 
@@ -49,8 +59,33 @@ public class WAContact {
         return id != null && JID_PATTERN.matcher(id).matches();
     }
 
+    /**
+     * Returns the phone number (with the "+" prefix) of a JID, or null if the JID
+     * is not phone based (LIDs, groups, channels, bots...) or if its user part is
+     * not a possible international number (e.g. 0@s.whatsapp.net or short codes).
+     */
+    public static String getPhoneNumber(String jid) {
+        if (jid == null) {
+            return null;
+        }
+        jid = jid.strip();
+        int idx = jid.lastIndexOf('@');
+        if (idx <= 0 || !PHONE_DOMAINS.contains(jid.substring(idx + 1))) {
+            return null;
+        }
+        Matcher m = PHONE_JID_USER.matcher(jid.substring(0, idx));
+        return m.matches() ? "+" + m.group(1) : null;
+    }
+
     public WAContact(String id) {
         updateId(id);
+    }
+
+    /**
+     * @return the phone number of this contact (see {@link #getPhoneNumber(String)})
+     */
+    public String getPhoneNumber() {
+        return getPhoneNumber(getFullId());
     }
 
     public String getId() {

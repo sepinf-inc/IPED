@@ -13,10 +13,8 @@ public class WhatsAppPartyStringBuilder extends PartyStringBuilder {
     @Override
     public String build() {
 
-        String phoneFromUserID = null;
-        if (StringUtils.endsWithAny(userId, WAContact.waSuffix, WAContact.waStatusSuffix)) {
-            phoneFromUserID = StringUtils.substringBeforeLast(userId, "@");
-        }
+        // null if the JID is not phone based (LIDs, groups, bots...)
+        String phoneFromUserID = WAContact.getPhoneNumber(userId);
 
         String phoneStr = StringUtils.firstNonBlank(phoneFromUserID, phoneNumber);
         if (StringUtils.isNotBlank(phoneStr)) {
@@ -37,7 +35,9 @@ public class WhatsAppPartyStringBuilder extends PartyStringBuilder {
             String fieldsStr = join(usernameStr, phoneStr);
             return StringUtils.isBlank(fieldsStr) ? name : name + " (" + fieldsStr + ")";
         } else {
-            return join(usernameStr, phoneStr);
+            String fieldsStr = join(usernameStr, phoneStr);
+            // a JID that is not a phone number (e.g. 0@s.whatsapp.net) is still an identification
+            return fieldsStr.isEmpty() && StringUtils.isNotBlank(userId) ? userId : fieldsStr;
         }
     }
 

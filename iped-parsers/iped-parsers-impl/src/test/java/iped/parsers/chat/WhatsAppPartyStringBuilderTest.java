@@ -37,6 +37,20 @@ public class WhatsAppPartyStringBuilderTest {
     }
 
     @Test
+    public void testJidIsNotAPhone() {
+        // only digits before the "@", but not phone numbers
+        assertEquals("Maria", build("Maria", "123456789012345@lid", null, null));
+        assertEquals("WhatsApp", build("WhatsApp", "0@s.whatsapp.net", null, null));
+        assertEquals("0@s.whatsapp.net", build(null, "0@s.whatsapp.net", null, null));
+        assertEquals("123456789012345@lid", build(null, "123456789012345@lid", null, null));
+    }
+
+    @Test
+    public void testDeviceIsNotPartOfThePhone() {
+        assertEquals("Maria (+5561999990000)", build("Maria", "5561999990000.0:12@s.whatsapp.net", null, null));
+    }
+
+    @Test
     public void testOnlyPhone() {
         assertEquals("+5561999990000", build(null, "5561999990000@s.whatsapp.net", null, null));
     }
