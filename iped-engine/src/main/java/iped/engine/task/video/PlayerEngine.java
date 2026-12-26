@@ -161,9 +161,10 @@ final class PlayerEngine implements Closeable {
 
     /**
      * Most seconds read ahead, for files with a stream of few packets, which never
-     * has enough.
+     * has enough. The second one is not final, for tests.
      */
     private static final double MAX_AHEAD = 10;
+    static double maxAhead = MAX_AHEAD;
 
     /**
      * Seconds read ahead from which a stream that has nothing to play is not waited
@@ -378,6 +379,10 @@ final class PlayerEngine implements Closeable {
     void pause() {
         synchronized (lock) {
             playing = false;
+            if (!ended && video != null && video.isJumping()) {
+                // The picture shown is of long before the time told
+                startSeek(seek.id, clock.get(), true);
+            }
             update();
         }
     }
@@ -408,7 +413,10 @@ final class PlayerEngine implements Closeable {
             }
             update();
             if (forward) {
-                if (!ended) {
+                if (video.isJumping() && !ended) {
+                    // The one of the time told, as when it is paused
+                    startSeek(seek.id, clock.get(), true);
+                } else if (!ended) {
                     video.step();
                 }
             } else {
@@ -1232,7 +1240,7 @@ final class PlayerEngine implements Closeable {
             boolean changeAudio;
             boolean changeVideo;
             synchronized (lock) {
-                while (!closing && pendingSeek == null && (endOfFile || isFull())) {
+                while (!closing && pendingSeek == null && (endOfFile || (isFull() && !isMoreNeeded()))) {
                     lock.wait();
                 }
                 if (closing) {
@@ -1322,7 +1330,17 @@ final class PlayerEngine implements Closeable {
             enough &= audio.packets.isEnough(speed);
             any |= !audio.packets.isEmpty();
         }
-        return enough || (any && isReady() && getAhead() > MAX_AHEAD * Math.max(1, speed));
+        return enough || (any && isReady() && getAhead() > maxAhead * Math.max(1, speed));
+    }
+
+    /**
+     * Called with the lock held.
+     *
+     * @return if the video has frames that are only shown after reading further
+     *         ahead, those before a long time without other ones.
+     */
+    private boolean isMoreNeeded() {
+        return video != null && video.needsMore() && !isFullOfBytes();
     }
 
     /**

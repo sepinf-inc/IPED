@@ -1,6 +1,7 @@
 package iped.engine.task.video;
 
 import static iped.engine.task.video.FFmpegApi.av_packet_free;
+import static iped.engine.task.video.FFmpegHeaders.AV_PKT_FLAG_KEY;
 
 import java.util.ArrayDeque;
 
@@ -42,6 +43,10 @@ final class PlayerPackets {
             return packet == null;
         }
 
+        boolean isKeyframe() {
+            return packet != null && (packet.flags() & AV_PKT_FLAG_KEY) != 0;
+        }
+
         void free() {
             if (packet != null) {
                 av_packet_free(packet);
@@ -54,11 +59,16 @@ final class PlayerPackets {
     }
 
     private final ArrayDeque<Entry> entries = new ArrayDeque<>();
+    // Those of them that are keyframes
+    private final ArrayDeque<Entry> keyframes = new ArrayDeque<>();
     private long bytes;
     private double seconds;
 
     void add(Entry entry) {
         entries.addLast(entry);
+        if (entry.isKeyframe()) {
+            keyframes.addLast(entry);
+        }
         bytes += entry.size();
         seconds += entry.seconds();
     }
@@ -69,6 +79,9 @@ final class PlayerPackets {
     Entry poll() {
         Entry entry = entries.pollFirst();
         if (entry != null) {
+            if (entry == keyframes.peekFirst()) {
+                keyframes.pollFirst();
+            }
             bytes -= entry.size();
             seconds = entries.isEmpty() ? 0 : seconds - entry.seconds();
         }
@@ -112,6 +125,18 @@ final class PlayerPackets {
      */
     boolean hasBefore(double time) {
         for (Entry entry : entries) {
+            if (entry.time() < time) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * @return if there is any keyframe of before a time, in seconds.
+     */
+    boolean hasKeyframeBefore(double time) {
+        for (Entry entry : keyframes) {
             if (entry.time() < time) {
                 return true;
             }

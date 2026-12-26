@@ -10,7 +10,6 @@ import static iped.engine.task.video.FFmpegApi.avcodec_free_context;
 import static iped.engine.task.video.FFmpegApi.avcodec_receive_frame;
 import static iped.engine.task.video.FFmpegApi.avcodec_send_packet;
 import static iped.engine.task.video.FFmpegHeaders.AVDISCARD_DEFAULT;
-import static iped.engine.task.video.FFmpegHeaders.AVDISCARD_NONKEY;
 import static iped.engine.task.video.FFmpegHeaders.AVDISCARD_NONREF;
 import static iped.engine.task.video.FFmpegHeaders.AVERROR_EAGAIN;
 import static iped.engine.task.video.FFmpegHeaders.AVERROR_EOF;
@@ -71,10 +70,19 @@ final class PlayerVideo {
 
     /**
      * How late the decoder must be, in seconds at normal speed, to skip the frames
-     * that no other one refers to, and to skip all but the keyframes.
+     * that no other one refers to, and to skip all up to a keyframe that should
+     * already be shown. If it gets that much later still, as it can't keep up, all
+     * is skipped up to the next one. The second one is not final, for tests.
      */
     private static final double LATE = 0.1;
-    private static final double VERY_LATE = 1.5;
+    static double veryLate = 1.5;
+
+    /**
+     * Time without frames, in seconds, from which what comes after it is late just by
+     * its own time, however long ago the last frame decoded was: more than what
+     * decoders hold.
+     */
+    private static final double MAX_HELD = 1;
 
     /**
      * Codecs whose decoders make broken frames, grey or with parts of others, if they
@@ -177,6 +185,9 @@ final class PlayerVideo {
     private int steps;
     private double shownTime = Double.NaN;
     private boolean anyShown;
+    // Time of the keyframe from which it goes on after skipping what comes before
+    // it, until that is shown: infinite if it was not found yet. Else NaN
+    private double jumpTime = Double.NaN;
     private boolean failed;
     // If the decoder was given any packet since the last seek
     private boolean given;
@@ -195,6 +206,14 @@ final class PlayerVideo {
     // keyframe
     private boolean needsKeyframe;
     private boolean waitKeyframe;
+    // If the packets are skipped up to a keyframe, and the least late that the
+    // decoder was since it is very late, in seconds, or NaN
+    private boolean jumping;
+    private double leastLate = Double.NaN;
+    // Latest time of the packets given to the decoder, and if it still has frames of
+    // before it, which it gives after getting others
+    private double givenTime = Double.NaN;
+    private volatile boolean holding;
     private AVFrame held;
     private Frame heldFrame;
     // Last packet not decoded for being before the time seeked to, of a codec whose
@@ -303,6 +322,22 @@ final class PlayerVideo {
     }
 
     /**
+     * @return if the decoder has all that was read of the video, and will not give
+     *         the last frames of it before getting others.
+     */
+    boolean needsMore() {
+        return holding && packets.isEmpty() && !finished && !failed;
+    }
+
+    /**
+     * @return if a part of the video is being skipped up to a keyframe: what is shown
+     *         is of before it.
+     */
+    boolean isJumping() {
+        return !Double.isNaN(jumpTime);
+    }
+
+    /**
      * @return if any frame was shown since the file was opened.
      */
     boolean isAnyShown() {
@@ -333,6 +368,7 @@ final class PlayerVideo {
         ready = false;
         finished = false;
         steps = 0;
+        jumpTime = Double.NaN;
         given = false;
     }
 
@@ -460,6 +496,10 @@ final class PlayerVideo {
             // Seeking may go to any packet: in formats without an index, or whose index
             // tells that all are keyframes
             waitKeyframe = needsKeyframe && !fromStart && !damaged;
+            jumping = false;
+            leastLate = Double.NaN;
+            givenTime = Double.NaN;
+            holding = false;
         }
         if (!entry.isEnd()) {
             int discard = chooseDiscard(entry);
@@ -468,6 +508,9 @@ final class PlayerVideo {
                 return;
             }
             decoder.skip_frame(discard);
+            if (!(entry.time() <= givenTime)) {
+                givenTime = entry.time();
+            }
         } else if (skipped != null && heldFrame == null && !Double.isNaN(skipTo)) {
             avcodec_send_packet(decoder, skipped.packet());
         }
@@ -506,7 +549,9 @@ final class PlayerVideo {
                 av_frame_unref(frame);
             }
         }
+        holding = lastTime < givenTime - EPSILON;
         if (entry.isEnd()) {
+            holding = false;
             if (heldFrame != null) {
                 // The last frame, if the time seeked to is after it
                 putHeld();
@@ -533,7 +578,7 @@ final class PlayerVideo {
      * @return the frames that the decoder must skip, as a value of AVDiscard, or
      *         Integer.MAX_VALUE if the packet must not be decoded.
      */
-    private int chooseDiscard(PlayerPackets.Entry entry) {
+    private int chooseDiscard(PlayerPackets.Entry entry) throws InterruptedException {
         double time = entry.time();
         if (!Double.isNaN(skipTo)) {
             // Frames long before the one wanted are decoded only if others need
@@ -550,6 +595,9 @@ final class PlayerVideo {
             running = engine.isRunning();
             speed = Math.max(1, engine.getSpeed());
         }
+        if (jumping) {
+            return jump(entry);
+        }
         if (!running || firstOfSerial || Double.isNaN(lastTime)) {
             return AVDISCARD_DEFAULT;
         }
@@ -557,18 +605,70 @@ final class PlayerVideo {
             wentBack = true;
         }
         double now = engine.clock.get();
-        double late = now - (intraOnly ? time : lastTime);
-        if (wentBack && late > MAX_DIFFERENCE * speed) {
-            // Not late: of another timeline
+        double late = now - (intraOnly || time - lastTime > MAX_HELD ? time : lastTime);
+        if (time >= now || (wentBack && late > MAX_DIFFERENCE * speed)) {
+            // Read ahead, however long ago the last frame was, e.g. in slides, or of
+            // another timeline
+            leastLate = Double.NaN;
             return AVDISCARD_DEFAULT;
         }
         if (intraOnly) {
             return late > LATE * speed ? Integer.MAX_VALUE : AVDISCARD_DEFAULT;
         }
-        if (late > VERY_LATE * speed) {
-            return AVDISCARD_NONKEY;
+        leastLate = !(late > veryLate * speed) ? Double.NaN
+                : Double.isNaN(leastLate) ? late : Math.min(leastLate, late);
+        if (!Double.isNaN(leastLate)) {
+            // Without a keyframe to go on from, decoding all may be fast enough not to be
+            // late anymore, e.g. if the computer was busy for a while
+            boolean slow = late > leastLate + veryLate * speed;
+            synchronized (lock) {
+                jumping = (slow || packets.hasKeyframeBefore(now)) && !engine.isStale(serial);
+                if (jumping) {
+                    jumpTime = Double.POSITIVE_INFINITY;
+                }
+            }
+            if (jumping) {
+                holding = false;
+                return jump(entry);
+            }
         }
         return canSkipNonRef && late > LATE * speed ? AVDISCARD_NONREF : AVDISCARD_DEFAULT;
+    }
+
+    /**
+     * Skips the packets up to a keyframe, the last one read of those that should
+     * already be shown, or else the next one. What refers to the skipped ones would
+     * be decoded with parts of other pictures.
+     *
+     * @return as {@link #chooseDiscard}.
+     */
+    private int jump(PlayerPackets.Entry entry) throws InterruptedException {
+        boolean known = !Double.isNaN(entry.time());
+        double time = known ? entry.time() : lastTime + lastSeconds;
+        synchronized (lock) {
+            double wait;
+            while (!entry.isKeyframe() && !engine.isStale(serial) && !failed && !stopped
+                    && (wait = time - engine.clock.get()) > 0) {
+                // Not before its time: a keyframe of long after would be reached at once
+                lock.wait((long) Math.min(50, 1 + 1000 * wait / Math.max(1, engine.getSpeed())));
+            }
+            if (!entry.isKeyframe() || packets.hasKeyframeBefore(engine.clock.get()) || engine.isStale(serial)) {
+                if (!known) {
+                    lastTime = time;
+                }
+                return Integer.MAX_VALUE;
+            }
+            jumpTime = time;
+        }
+        jumping = false;
+        leastLate = Double.NaN;
+        // As after seeking to it
+        avcodec_flush_buffers(decoder);
+        waitKeyframe = needsKeyframe;
+        if (known) {
+            lastTime = time;
+        }
+        return AVDISCARD_DEFAULT;
     }
 
     /**
@@ -797,7 +897,8 @@ final class PlayerVideo {
             return 0;
         }
         if (!running) {
-            return -1;
+            // If the decoder was late, up to the time at which it was paused
+            return isBeforePause(frame) ? 0 : -1;
         }
         double speed = engine.clock.getSpeed();
         double difference = frame.time - engine.clock.get();
@@ -811,6 +912,18 @@ final class PlayerVideo {
             delay = 0;
         }
         return delay < 0.0005 ? 0 : Math.max(1, (long) (delay * 1000));
+    }
+
+    /**
+     * Called with the lock held, while the player is paused.
+     *
+     * @param frame
+     *            the next one, or null if there is none yet.
+     * @return if it should be the one shown, or already have been.
+     */
+    private boolean isBeforePause(Frame frame) {
+        return frame != null && frame.frame != null && !frame.back && frame.time > shownTime
+                && frame.time <= engine.clock.get();
     }
 
     /**
@@ -848,18 +961,22 @@ final class PlayerVideo {
      * @param interval
      *            since the last frame was shown, in nanoseconds.
      * @return if a frame must be skipped, because it is time to show the next one,
-     *         or too soon after the last one.
+     *         or too soon after the last one, unless the next one is far.
      */
     private boolean isSkipped(Frame frame, double cost, long interval) {
         synchronized (lock) {
-            if (frame.first || steps > 0 || !engine.isRunning()) {
+            if (frame.first || steps > 0) {
                 return false;
             }
             Frame next = frames.peekFirst();
-            if (interval < MIN_INTERVAL && next != null && next.frame != null) {
-                return true;
+            if (!engine.isRunning()) {
+                return isBeforePause(next);
             }
             double speed = engine.clock.getSpeed();
+            if (interval < MIN_INTERVAL && next != null && next.frame != null
+                    && next.time - frame.time < 2e-9 * MIN_INTERVAL * Math.max(1, speed)) {
+                return true;
+            }
             double late = next == null ? 0 : engine.clock.get() + cost * speed - next.time;
             if (next == null || next.frame == null || late < 0
                     || next.back && late > MAX_DIFFERENCE * Math.max(1, speed)) {
@@ -876,6 +993,9 @@ final class PlayerVideo {
                 return;
             }
             shownTime = frame.time;
+            if (frame.time >= jumpTime - EPSILON) {
+                jumpTime = Double.NaN;
+            }
             anyShown |= ok;
             shownCount++;
             if (steps > 0 && !frame.first) {

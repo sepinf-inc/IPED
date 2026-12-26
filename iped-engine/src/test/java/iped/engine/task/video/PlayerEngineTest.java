@@ -107,10 +107,18 @@ public class PlayerEngineTest {
 
         final PlayerEngine engine;
         final List<Frame> frames = new ArrayList<>();
+        // How long after its time each one was given, in seconds of the media
+        final List<Double> delays = new ArrayList<>();
         RecordingDevice device;
+        // How long showing a frame takes, in milliseconds
+        volatile int cost;
 
         Player(byte[] media, String name, double time, boolean play) {
-            engine = new PlayerEngine(getReader(media), name, time, play, 0, this);
+            this(getReader(media), name, time, play);
+        }
+
+        Player(FFmpegLibs.Reader reader, String name, double time, boolean play) {
+            engine = new PlayerEngine(reader, name, time, play, 0, this);
             engine.setAudioOpener(millis -> {
                 RecordingDevice opened = new RecordingDevice(
                         PlayerAudioDevice.RATE * millis / 1000 * PlayerAudioDevice.FRAME_SIZE);
@@ -123,12 +131,22 @@ public class PlayerEngineTest {
         }
 
         @Override
-        public synchronized void frame(double time, int width, int height, Plane pixels) {
+        public void frame(double time, int width, int height, Plane pixels) {
+            add(time, width, height, pixels);
+            try {
+                Thread.sleep(cost);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+
+        private synchronized void add(double time, int width, int height, Plane pixels) {
             byte[] row = new byte[4 * width];
             pixels.getRow(height / 2, row, 0, row.length);
             int x = width / 2 * 4;
             frames.add(
                     new Frame(time, width, height, new int[] { row[x + 2] & 0xff, row[x + 1] & 0xff, row[x] & 0xff }));
+            delays.add(engine.clock.get() - time);
             notifyAll();
         }
 
@@ -361,6 +379,175 @@ public class PlayerEngineTest {
             Frame frame = player.seek(++id, time, true);
             assertEquals("seek to " + time, time, frame.time(), 0.001);
             checkColor(frame, 2);
+        }
+    }
+
+    /**
+     * @return a reader that takes some time to give a file, in small parts: else a
+     *         small one is read to its end before it starts playing.
+     */
+    private static FFmpegLibs.Reader slowly(FFmpegLibs.Reader reader) {
+        return new FFmpegLibs.Reader() {
+            @Override
+            public long size() {
+                return reader.size();
+            }
+
+            @Override
+            public int read(long position, byte[] buffer, int length) throws IOException {
+                try {
+                    Thread.sleep(5);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                return reader.read(position, buffer, Math.min(length, 500));
+            }
+        };
+    }
+
+    /**
+     * Recordings whose picture changes only at times: slides, and a screen where 8
+     * frames come every 3 seconds, with a single keyframe and 7 seconds of a tone.
+     * What is read long before its time is not skipped as if it was late, and the
+     * last frames before a pause do not stay in the decoder until its end.
+     */
+    @Test
+    public void testPausesInVideo() throws Exception {
+        double ahead = PlayerEngine.maxAhead;
+        // As if the pauses were much longer than what is read ahead
+        PlayerEngine.maxAhead = 0.5;
+        List<Player> players = new ArrayList<>();
+        try {
+            for (String name : new String[] { "slides_tone.mp4", "bursts_tone.mp4" }) {
+                players.add(new Player(slowly(getReader(getResource(name))), name, 0, true));
+            }
+            List<List<Double>> times = new ArrayList<>();
+            for (Player played : players) {
+                played.await("the end", () -> played.engine.getStatus().state() == State.ENDED);
+                List<Double> shown = new ArrayList<>();
+                for (int i = 0; i < played.count(); i++) {
+                    Frame frame = played.frames.get(i);
+                    checkColor(frame, 3);
+                    assertEquals("delay of the frame at " + frame.time(), 0, played.delays.get(i), 0.4);
+                    shown.add(Math.rint(frame.time() * 10) / 10);
+                }
+                times.add(shown);
+            }
+            assertEquals(List.of(0.0, 3.0, 6.0), times.get(0));
+            // The first and the last ones of each time that the screen changed
+            assertTrue(times.toString(), times.get(1).containsAll(List.of(0.0, 0.7, 3.0, 3.7, 6.0, 6.7)));
+        } finally {
+            PlayerEngine.maxAhead = ahead;
+            players.forEach(played -> played.engine.close());
+        }
+    }
+
+    /**
+     * The decoder falls behind, here because the clock goes forward: it goes on from
+     * a keyframe, as from another frame the pictures would have parts of others. If
+     * there is none, all is decoded, without reading it again. Videos of 10 frames
+     * per second and 8 seconds, with a color every 2 seconds, one with a single
+     * keyframe and another with one for each color, which starts with black.
+     */
+    @Test
+    public void testDecoderBehind() throws Exception {
+        for (String name : new String[] { "colors_onekey.mp4", "colors_black.mp4" }) {
+            open(name, 0, true);
+            player.engine.setSpeed(2);
+            player.awaitFrame(3);
+            int serial = 0;
+            while (player.engine.isStaleNow(serial)) {
+                serial++;
+            }
+            player.engine.clock.set(5.2);
+            player.await("the end", () -> player.engine.getStatus().state() == State.ENDED);
+            int after = 0;
+            for (Frame frame : player.frames) {
+                if (!name.contains("black") || (frame.time() + 0.001) % 2 > 0.3) {
+                    checkColor(frame, 2);
+                }
+                after += frame.time() > 5 ? 1 : 0;
+            }
+            assertEquals(7.9, player.last().time(), 0.001);
+            assertTrue(name + ": " + after, after > 10);
+            assertFalse(name + " read again", player.engine.isStaleNow(serial));
+            close();
+        }
+    }
+
+    /**
+     * Paused while the frame shown is late, here because showing each one takes long:
+     * the next ones are shown up to the time told.
+     */
+    @Test
+    public void testPauseWhenLate() throws Exception {
+        open("colors_onekey.mp4", 0, true);
+        player.cost = 800;
+        player.await("3 seconds", () -> player.engine.getStatus().time() > 3);
+        assertTrue("frame of " + player.last().time(), player.last().time() < 2.7);
+        player.engine.pause();
+        player.cost = 0;
+        checkPaused(3);
+    }
+
+    /**
+     * Waits until the frame shown is that of the time told, after a time.
+     */
+    private void checkPaused(double after) throws InterruptedException {
+        player.await("the frame of that time",
+                () -> Math.abs(player.last().time() - player.engine.getStatus().time()) < FRAME + 0.001);
+        assertTrue("frame of " + player.last().time(), player.last().time() > after - FRAME - 0.001);
+        // Nothing else comes
+        int count = player.count();
+        Thread.sleep(200);
+        assertEquals(count, player.count());
+        for (Frame frame : player.frames) {
+            checkColor(frame, 2);
+        }
+    }
+
+    /**
+     * The decoder can't keep up, here because the clock goes much faster for a while,
+     * and there is no other keyframe: what comes next is skipped. If it is paused, or
+     * the next frame is asked, the one of the time told is shown.
+     */
+    @Test
+    public void testTooSlow() throws Exception {
+        double late = PlayerVideo.veryLate;
+        PlayerVideo.veryLate = 0.1;
+        try {
+            for (boolean step : new boolean[] { false, true }) {
+                open("colors_onekey.mp4", 0, true);
+                boolean skipped = false;
+                for (int i = 1; i < 20 && !skipped; i++) {
+                    if (i > 1) {
+                        // It was fast enough
+                        player.seek(i, 0, true);
+                    }
+                    int count = player.count();
+                    player.awaitFrame(count + 2);
+                    PlayerClock clock = player.engine.clock;
+                    for (double time = clock.get(); time < 4; time += 0.05) {
+                        clock.set(time);
+                        long end = System.nanoTime() + 5000;
+                        while (System.nanoTime() < end) {
+                            Thread.onSpinWait();
+                        }
+                    }
+                    Thread.sleep(200);
+                    skipped = player.last().time() < 3.5;
+                }
+                assertTrue(skipped);
+                if (step) {
+                    player.engine.step(true);
+                } else {
+                    player.engine.pause();
+                }
+                checkPaused(4);
+                close();
+            }
+        } finally {
+            PlayerVideo.veryLate = late;
         }
     }
 
