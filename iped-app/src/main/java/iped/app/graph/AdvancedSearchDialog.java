@@ -8,7 +8,6 @@ import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.io.BufferedWriter;
 import java.io.File;
-import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStreamWriter;
@@ -259,6 +258,8 @@ public class AdvancedSearchDialog extends JDialog {
 
         private List<String> columns;
 
+        private boolean failed;
+
         public ExportQueryWorker(String query, File output) {
             super();
             this.query = query;
@@ -270,19 +271,14 @@ public class AdvancedSearchDialog extends JDialog {
             setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
             setEnabled(false);
 
-            open();
-
             GraphService graphService = GraphServiceFactoryImpl.getInstance().getGraphService();
             try {
                 graphService.advancedSearch(query, this);
             } catch (GraphQueryException e) {
+                failed = true;
                 JOptionPane.showMessageDialog(AdvancedSearchDialog.this, e.getLocalizedMessage());
             }
             return null;
-        }
-
-        private void open() throws FileNotFoundException {
-            out = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(output), Charset.forName("utf-8")));
         }
 
         @Override
@@ -290,7 +286,9 @@ public class AdvancedSearchDialog extends JDialog {
             close();
             setEnabled(true);
             setCursor(Cursor.getPredefinedCursor(Cursor.DEFAULT_CURSOR));
-            JOptionPane.showMessageDialog(AdvancedSearchDialog.this, Messages.getString("GraphAnalysis.Done"));
+            if (!failed) {
+                JOptionPane.showMessageDialog(AdvancedSearchDialog.this, Messages.getString("GraphAnalysis.Done"));
+            }
         }
 
         private void close() {
@@ -307,6 +305,8 @@ public class AdvancedSearchDialog extends JDialog {
         public void columnsFound(List<String> columns) {
             this.columns = columns;
             try {
+                // the query was accepted: a refused one does not replace an existing file
+                out = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(output), Charset.forName("utf-8")));
                 Iterator<String> iterator = columns.iterator();
                 while (iterator.hasNext()) {
                     out.write("\"");
