@@ -12,6 +12,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 
 import javax.swing.KeyStroke;
@@ -204,6 +205,50 @@ public class MultiBookmarks implements Serializable, IMultiBookmarks {
                 return comm;
         }
         return null;
+    }
+
+    public void setBookmarkHighlightedTerms(String bookmarkName, String terms) {
+        for (IBookmarks m : map.values())
+            m.setBookmarkHighlightedTerms(m.getBookmarkId(bookmarkName), terms);
+    }
+
+    public String getBookmarkHighlightedTerms(String bookmarkName) {
+        return joinHighlightedTerms(map, bookmarkName);
+    }
+
+    /**
+     * @return the highlighted terms of the bookmark in the cases, joined in the
+     *         order of the cases.
+     */
+    static String joinHighlightedTerms(Map<Integer, IBookmarks> map, String bookmarkName) {
+        List<String> termsList = new ArrayList<>();
+        for (IBookmarks m : new TreeMap<>(map).values()) {
+            termsList.add(m.getBookmarkHighlightedTerms(m.getBookmarkId(bookmarkName)));
+        }
+        return joinHighlightedTerms(termsList);
+    }
+
+    /**
+     * Joins the highlighted terms of the same bookmark in different cases. If they
+     * differ, their lines are joined in the given order, without repetitions.
+     *
+     * @return the joined terms, or null if there are none
+     */
+    public static String joinHighlightedTerms(List<String> termsList) {
+        List<String> caseTerms = new ArrayList<>();
+        for (String terms : termsList) {
+            if (terms != null && !terms.isBlank() && !caseTerms.contains(terms)) {
+                caseTerms.add(terms);
+            }
+        }
+        if (caseTerms.size() <= 1) {
+            return caseTerms.isEmpty() ? null : caseTerms.get(0);
+        }
+        Set<String> lines = new LinkedHashSet<>();
+        for (String terms : caseTerms) {
+            terms.lines().map(String::trim).filter(line -> !line.isEmpty()).forEach(lines::add);
+        }
+        return String.join("\n", lines);
     }
 
     public void setBookmarkColor(String bookmarkName, Color color) {

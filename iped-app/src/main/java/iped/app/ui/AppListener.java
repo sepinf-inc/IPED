@@ -40,6 +40,13 @@ public class AppListener implements ActionListener, MouseListener {
     boolean clearAllFilters = false;
     private boolean updateSearchBox = false;
 
+    /**
+     * @return the text of the last search run from the search box, or empty
+     */
+    public String getSearchText() {
+        return searchText;
+    }
+
     public void updateFileListing() {
         updateFileListing(null);
     }

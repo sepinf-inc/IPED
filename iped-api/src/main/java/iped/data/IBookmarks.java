@@ -93,6 +93,10 @@ public interface IBookmarks extends Serializable {
 
     String getBookmarkComment(int bookmarkId);
 
+    void setBookmarkHighlightedTerms(int bookmarkId, String terms);
+
+    String getBookmarkHighlightedTerms(int bookmarkId);
+
     void setBookmarkColor(int bookmarkId, Color color);
 
     Color getBookmarkColor(int bookmarkId);

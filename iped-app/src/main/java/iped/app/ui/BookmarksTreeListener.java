@@ -2,6 +2,7 @@ package iped.app.ui;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -76,6 +77,8 @@ public class BookmarksTreeListener implements TreeSelectionListener, TreeExpansi
             }
         }
 
+        updateActiveHighlightedTerms();
+
         if (!clearing)
             App.get().appletListener.updateFileListing();
 
@@ -85,6 +88,36 @@ public class BookmarksTreeListener implements TreeSelectionListener, TreeExpansi
             App.get().setBookmarksDefaultColor(false);
         }
 
+    }
+
+    /**
+     * Updates the active highlighted terms, used only when exactly one bookmark is
+     * selected.
+     *
+     * @return true if the terms changed
+     */
+    public boolean updateActiveHighlightedTerms() {
+        String highlightedTerms = null;
+        if (selection.size() == 1) {
+            Object selected = selection.iterator().next();
+            if (selected != BookmarksTreeModel.ROOT && selected != BookmarksTreeModel.NO_BOOKMARKS) {
+                highlightedTerms = App.get().appCase.getMultiBookmarks()
+                        .getBookmarkHighlightedTerms(selected.toString());
+            }
+        }
+        return App.get().setActiveBookmarkHighlightedTerms(highlightedTerms);
+    }
+
+    /**
+     * Keeps a renamed bookmark selected. The tree itself is updated later, by
+     * {@link #updateModelAndSelection()}.
+     */
+    public void bookmarkRenamed(String oldName, String newName) {
+        if (selection.remove(oldName)) {
+            definedFilters.remove(oldName);
+            selection.add(newName);
+            definedFilters.put(newName, new BookMarkFilter(new HashSet<>(Collections.singleton(newName))));
+        }
     }
 
     public void updateModelAndSelection() {
@@ -134,6 +167,11 @@ public class BookmarksTreeListener implements TreeSelectionListener, TreeExpansi
         App.get().filtersPanel.getCombinedFilterer().startSearchResult(App.get().ipedResult);
 
         updatingSelection = false;
+
+        // the selected bookmark may have been renamed or deleted
+        if (updateActiveHighlightedTerms()) {
+            App.get().updateBookmarkHighlight();
+        }
     }
 
     @Override
@@ -210,26 +248,26 @@ public class BookmarksTreeListener implements TreeSelectionListener, TreeExpansi
 }
 
 class BookMarkFilter implements IResultSetFilter, IMutableFilter, IBitmapFilter {
-    Set<String> bookmark;
+    Set<String> bookmarks;
 
-    public BookMarkFilter(Set<String> bookmark2) {
-        this.bookmark = bookmark2;
+    public BookMarkFilter(Set<String> bookmarks) {
+        this.bookmarks = bookmarks;
     }
 
     @Override
     public IMultiSearchResult filterResult(IMultiSearchResult src) throws ParseException, QueryNodeException, IOException {
-        return (MultiSearchResult) App.get().appCase.getMultiBookmarks().filterBookmarks(src, (Set<String>) bookmark);
+        return (MultiSearchResult) App.get().appCase.getMultiBookmarks().filterBookmarks(src, bookmarks);
     }
 
     public String toString() {
-        return bookmark.toString();
+        return bookmarks.toString();
     }
 
     @Override
     public RoaringBitmap[] getBitmap() {
         IMultiBookmarks mm = App.get().appCase.getMultiBookmarks();
         if (mm instanceof MultiBitmapBookmarks) {
-            return ((MultiBitmapBookmarks) mm).getBookmarksUnions(bookmark);
+            return ((MultiBitmapBookmarks) mm).getBookmarksUnions(bookmarks);
         }
         return null;
     }

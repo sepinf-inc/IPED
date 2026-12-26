@@ -199,6 +199,8 @@ public class MultiBitmapBookmarks implements Serializable, IMultiBookmarks {
     public void renameBookmark(String oldBookmark, String newBookmark) {
         for (IBookmarks m : map.values())
             m.renameBookmark(m.getBookmarkId(oldBookmark), newBookmark);
+        // the names are used as keys
+        invalidadeCaches();
     }
 
     public void setBookmarkComment(String bookmarkName, String comment) {
@@ -213,6 +215,15 @@ public class MultiBitmapBookmarks implements Serializable, IMultiBookmarks {
                 return comm;
         }
         return null;
+    }
+
+    public void setBookmarkHighlightedTerms(String bookmarkName, String terms) {
+        for (IBookmarks m : map.values())
+            m.setBookmarkHighlightedTerms(m.getBookmarkId(bookmarkName), terms);
+    }
+
+    public String getBookmarkHighlightedTerms(String bookmarkName) {
+        return MultiBookmarks.joinHighlightedTerms(map, bookmarkName);
     }
 
     public void setBookmarkKeyStroke(String bookmarkName, KeyStroke key) {
