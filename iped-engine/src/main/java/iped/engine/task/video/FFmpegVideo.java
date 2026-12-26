@@ -1387,7 +1387,7 @@ final class FFmpegVideo implements Closeable {
             }
             int ret = av_read_frame(input, packet);
             if (ret < 0) {
-                if (isStopped(ret) || ++errors > MAX_READ_ERRORS || isEnd(ret)) {
+                if (isStopped(ret) || ++errors > MAX_READ_ERRORS || FFmpegLibs.isEnd(input, ret)) {
                     return isStopped(ret);
                 }
                 // A damaged part: there may be packets after it
@@ -1425,16 +1425,6 @@ final class FFmpegVideo implements Closeable {
     private boolean isStopped(int ret) {
         // The interrupt callback makes the reading fail with AVERROR_EXIT
         return ret == AVERROR_EXIT || (ret != AVERROR_EOF && FFmpegLibs.mustStop(deadline));
-    }
-
-    /**
-     * @return true if the error means that there is nothing more to read. The
-     *         demuxer of MOV and MP4 files also gives AVERROR_EOF for a sample
-     *         whose position is after the end of the file, in a damaged index: those
-     *         after it may be fine. At the end it gives it again and again.
-     */
-    private boolean isEnd(int ret) {
-        return ret == AVERROR_EOF && !input.iformat().name().startsWith("mov,");
     }
 
     /**
@@ -2801,7 +2791,7 @@ final class FFmpegVideo implements Closeable {
                     result.timeout = FFmpegLibs.isExpired(deadline);
                     return false;
                 }
-                if (++readErrors <= MAX_READ_ERRORS && !isEnd(ret)) {
+                if (++readErrors <= MAX_READ_ERRORS && !FFmpegLibs.isEnd(input, ret)) {
                     // A damaged part: there may be packets after it
                     continue;
                 }

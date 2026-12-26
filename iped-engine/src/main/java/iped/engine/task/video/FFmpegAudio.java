@@ -394,10 +394,6 @@ final class FFmpegAudio implements Closeable {
      * @return false if the time ended before.
      */
     private boolean decode(int index) throws IOException {
-        // The end of the samples of a MOV or MP4 file may be just that of a damaged
-        // position in its index: those after it may be fine. At the end of the file it
-        // is told again and again
-        boolean goOnAfterEnd = input.iformat().name().startsWith("mov,");
         int errors = 0;
         while (!wav.isFull()) {
             if (FFmpegLibs.mustStop(deadline)) {
@@ -408,7 +404,7 @@ final class FFmpegAudio implements Closeable {
                 if (ret == AVERROR_EXIT) {
                     return false;
                 }
-                if (++errors > MAX_READ_ERRORS || (ret == AVERROR_EOF && !goOnAfterEnd)) {
+                if (++errors > MAX_READ_ERRORS || FFmpegLibs.isEnd(input, ret)) {
                     break;
                 }
                 continue;

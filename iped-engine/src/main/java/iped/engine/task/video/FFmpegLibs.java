@@ -586,6 +586,18 @@ final class FFmpegLibs {
     }
 
     /**
+     * @param ret
+     *            error returned by av_read_frame.
+     * @return true if it means that there is nothing more to read. The demuxer of MOV
+     *         and MP4 files also gives AVERROR_EOF for a sample whose position is
+     *         after the end of the file, in a damaged index: those after it may be
+     *         fine. At the end it gives it again and again.
+     */
+    static boolean isEnd(AVFormatContext input, int ret) {
+        return ret == AVERROR_EOF && !input.iformat().name().startsWith("mov,");
+    }
+
+    /**
      * Closes an input from {@link #openInput}, and frees what reading it through a
      * {@link Reader} used.
      */

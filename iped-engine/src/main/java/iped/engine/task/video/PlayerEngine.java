@@ -18,7 +18,6 @@ import static iped.engine.task.video.FFmpegApi.avcodec_parameters_to_context;
 import static iped.engine.task.video.FFmpegApi.avformat_find_stream_info;
 import static iped.engine.task.video.FFmpegApi.avformat_seek_file;
 import static iped.engine.task.video.FFmpegHeaders.AVDISCARD_ALL;
-import static iped.engine.task.video.FFmpegHeaders.AVERROR_EOF;
 import static iped.engine.task.video.FFmpegHeaders.AVDISCARD_DEFAULT;
 import static iped.engine.task.video.FFmpegHeaders.AVFMT_DURATION_FROM_BITRATE;
 import static iped.engine.task.video.FFmpegHeaders.AVFMT_NO_BYTE_SEEK;
@@ -1360,7 +1359,7 @@ final class PlayerEngine implements Closeable {
 
     private void readPacket() {
         int ret = av_read_frame(input, packet);
-        if (ret < 0 && ret != AVERROR_EOF && ++readErrors < MAX_READ_ERRORS) {
+        if (ret < 0 && !FFmpegLibs.isEnd(input, ret) && ++readErrors < MAX_READ_ERRORS) {
             return;
         }
         readErrors = 0;

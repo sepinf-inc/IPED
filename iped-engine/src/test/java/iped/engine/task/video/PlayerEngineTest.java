@@ -1059,6 +1059,32 @@ public class PlayerEngineTest {
     }
 
     /**
+     * A damaged position in the index of an MP4 file, after its end, is not taken as
+     * the end of the video, nor of the sound.
+     */
+    @Test
+    public void testDamagedPositionInIndex() throws Exception {
+        byte[] original = getResource("colors_tones.mp4");
+        ByteBuffer media = ByteBuffer.wrap(original.clone());
+        int damaged = 0;
+        for (int i = 0; i + 16 < original.length; i++) {
+            if (media.getInt(i) == 0x7374636f) {
+                // The table of positions of a track (stco): one in the middle
+                int count = media.getInt(i + 8);
+                media.putInt(i + 12 + 4 * (count / 3), Integer.MAX_VALUE);
+                damaged++;
+            }
+        }
+        assertEquals(2, damaged);
+        player = new Player(media.array(), "a.mp4", 0, true);
+        player.await("the end", () -> player.engine.getStatus().state() == State.ENDED);
+        assertEquals(4, player.engine.getStatus().info().duration(), 0.05);
+        assertTrue("last frame at " + player.last().time(), player.last().time() > 3.5);
+        assertEquals(3.5, player.seek(1, 3.5, true).time(), 0.001);
+        checkColor(player.last());
+    }
+
+    /**
      * Two channels called left and two called right: all are heard, each one in its
      * side.
      */
