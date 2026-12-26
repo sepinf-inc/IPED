@@ -170,6 +170,28 @@ public class UfedChatParserTest {
         assertEquals(Arrays.asList("+5511900000000", "+556188887777", "+5561988887777"), phones);
     }
 
+    @Test
+    public void testAccountPhoneGetsNinthDigitForm() throws Exception {
+        // UFED brings the phone of the WhatsApp account without the "+" prefix
+        Metadata accountMetadata = new Metadata();
+        accountMetadata.add(ExtraProperties.UFED_META_PREFIX + "PhoneNumber", "556188887777");
+        IItemReader account = mock(IItemReader.class);
+        when(account.getMetadata()).thenReturn(accountMetadata);
+
+        Chat chat = UfedChatFixtures.buildChatWithOldMobileParticipant(null);
+        chat.setReferencedAccount(account);
+        EmbeddedDocTracker tracker = parse(chat);
+
+        String previewMime = UfedChatParser.appToMime.get("whatsapp").toString();
+        Metadata preview = tracker.docs.stream()
+                .filter(m -> previewMime.equals(m.get(StandardParser.INDEXER_CONTENT_TYPE)))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("Chat preview doc not found"));
+
+        assertEquals(Arrays.asList("556188887777", "5561988887777"), Arrays.asList(preview.getValues(
+                ExtraProperties.CONVERSATION_ACCOUNT + ExtraProperties.CONVERSATION_SUFFIX_PHONE)));
+    }
+
     private List<String> parseParticipantPhones(Chat chat) throws Exception {
         EmbeddedDocTracker tracker = parse(chat);
 

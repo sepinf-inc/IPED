@@ -34,6 +34,7 @@ import iped.parsers.util.Messages;
 import iped.parsers.whatsapp.WAContact;
 import iped.properties.MediaTypes;
 import iped.search.IItemSearcher;
+import iped.utils.PhoneUtil;
 
 /**
  * Handles all processing logic for a Chat model.
@@ -75,6 +76,15 @@ public class ChatHandler extends BaseModelHandler<Chat> {
             metadata.set(CONVERSATION_ACCOUNT + CONVERSATION_SUFFIX_ID, a.getUserID());
             metadata.set(CONVERSATION_ACCOUNT + CONVERSATION_SUFFIX_NAME, a.getName());
             metadata.set(CONVERSATION_ACCOUNT + CONVERSATION_SUFFIX_PHONE, a.getPhoneNumber());
+            if (StringUtils.containsIgnoreCase(model.getSource(), Chat.SOURCE_WHATSAPP)) {
+                // UFED brings the WhatsApp account phone as in its JID (e.g. 556188887777)
+                for (String phone : a.getPhoneNumbers()) {
+                    String withNinthDigit = PhoneUtil.addBrazilianNinthDigit(phone);
+                    if (withNinthDigit != null) {
+                        metadata.add(CONVERSATION_ACCOUNT + CONVERSATION_SUFFIX_PHONE, withNinthDigit);
+                    }
+                }
+            }
             metadata.set(CONVERSATION_ACCOUNT + CONVERSATION_SUFFIX_USERNAME, a.getUsername());
         });
 
