@@ -29,6 +29,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiConsumer;
 import java.util.stream.Collectors;
 
 import javax.swing.BorderFactory;
@@ -132,6 +133,8 @@ public class ImageViewer extends AbstractViewer implements ActionListener {
 
     private boolean enableAgeEstimationCombo;
 
+    // Told when the user changes the filters here
+    private BiConsumer<Boolean, Boolean> filterListener;
 
     public ImageViewer() {
         this(0);
@@ -572,9 +575,9 @@ public class ImageViewer extends AbstractViewer implements ActionListener {
         } else if (cmd.equals(actionFitWidth)) {
             imagePanel.fitToWidth();
         } else if (cmd.equals(actionGrayScale)) {
-            setGrayFilter(!applyGrayScale);
+            changeFilters(!applyGrayScale, applyBlurFilter);
         } else if (cmd.equals(actionBlur)) {
-            setBlurFilter(!applyBlurFilter);
+            changeFilters(applyGrayScale, !applyBlurFilter);
         } else if (cmd.equals(actionHighlightFaces)) {
             setHightlightFaces(!applyHighlightFaces);
         } else if (cmd.startsWith(ACTION_COMMAND_SELECT_AGE_PREFIX)) {
@@ -642,6 +645,36 @@ public class ImageViewer extends AbstractViewer implements ActionListener {
             image = ImageUtil.getBestFramesFit(image, videoComment, imagePanel.getWidth(), imagePanel.getHeight());
         }
         return image;
+    }
+
+    /**
+     * @param listener
+     *            told when the user changes the filters here, before they are set: if
+     *            images are shown without colors, and if they are blurred. It gives
+     *            them to the other viewers, whose images must not be seen without
+     *            them either.
+     */
+    void setFilterListener(BiConsumer<Boolean, Boolean> listener) {
+        filterListener = listener;
+    }
+
+    private void changeFilters(boolean gray, boolean blur) {
+        if (filterListener != null) {
+            filterListener.accept(gray, blur);
+        }
+        setFilters(gray, blur);
+    }
+
+    /**
+     * Sets the filters that changed.
+     */
+    void setFilters(boolean gray, boolean blur) {
+        if (applyGrayScale != gray) {
+            setGrayFilter(gray);
+        }
+        if (applyBlurFilter != blur) {
+            setBlurFilter(blur);
+        }
     }
 
     public void setBlurFilter(boolean enableBlur) {

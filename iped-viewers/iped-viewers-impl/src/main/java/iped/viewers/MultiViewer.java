@@ -70,6 +70,11 @@ public class MultiViewer extends AbstractViewer {
     public void addViewer(final AbstractViewer viewer) {
         viewerList.add(viewer);
         cardViewer.add(viewer.getPanel(), viewer.getName());
+        if (viewer instanceof ImageViewer) {
+            ((ImageViewer) viewer).setFilterListener(this::setFilters);
+        } else if (viewer instanceof VideoViewer) {
+            ((VideoViewer) viewer).setFilterListener(this::setFilters);
+        }
     }
 
     public void removeViewer(final AbstractViewer viewer) {
@@ -230,6 +235,13 @@ public class MultiViewer extends AbstractViewer {
 
     public void setGrayFilter(boolean enableGray) {
         setFilter(viewer -> viewer.setGrayFilter(enableGray), viewer -> viewer.setGrayFilter(enableGray));
+    }
+
+    /**
+     * The user changed the filters in one of the viewers: they hold for all.
+     */
+    private void setFilters(boolean gray, boolean blur) {
+        setFilter(viewer -> viewer.setFilters(gray, blur), viewer -> viewer.setFilters(gray, blur));
     }
 
     /**

@@ -1,9 +1,11 @@
 package iped.viewers;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
+import java.awt.event.ActionEvent;
 import java.awt.image.BufferedImage;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
@@ -101,6 +103,40 @@ public class VideoViewerTest {
         SwingUtilities.invokeAndWait(() -> viewers.setGrayFilter(true));
         assertEquals("gray true, blur true", getFilters());
         assertTrue(last.applyGrayScale);
+    }
+
+    private static void press(ImageViewer viewer, String command) throws Exception {
+        // The buttons do nothing without an image
+        viewer.image = new BufferedImage(10, 10, BufferedImage.TYPE_INT_RGB);
+        viewer.originalImage = viewer.image;
+        SwingUtilities.invokeAndWait(() -> viewer.actionPerformed(new ActionEvent(viewer, 0, command)));
+    }
+
+    /**
+     * The filters set with the buttons of a viewer, or of a player, hold for all of
+     * them: a video is not seen without those set in a picture, nor the reverse.
+     */
+    @Test
+    public void testFiltersAreShared() throws Exception {
+        ImageViewer images = new ImageViewer();
+        ImageViewer tiffs = new TiffViewer();
+        MultiViewer viewers = new MultiViewer();
+        viewers.addViewer(images);
+        viewers.addViewer(tiffs);
+        viewers.addViewer(viewer);
+
+        press(images, "blur-image");
+        assertEquals("gray false, blur true", getFilters());
+        assertTrue(images.applyBlurFilter && frames.applyBlurFilter && tiffs.applyBlurFilter);
+
+        press(frames, "gray-scale");
+        assertEquals("gray true, blur true", getFilters());
+        assertTrue(images.applyGrayScale && frames.applyGrayScale && tiffs.applyGrayScale);
+
+        SwingUtilities.invokeAndWait(() -> MediaPlayerPanel.setFilters(true, false));
+        assertEquals("gray true, blur false", getFilters());
+        assertFalse(images.applyBlurFilter || frames.applyBlurFilter || tiffs.applyBlurFilter);
+        assertTrue(images.applyGrayScale && frames.applyGrayScale && tiffs.applyGrayScale);
     }
 
     private String getFilters() throws Exception {
