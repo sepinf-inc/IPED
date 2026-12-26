@@ -24,9 +24,9 @@ import java.io.InterruptedIOException;
 import org.apache.lucene.index.Term;
 import org.apache.lucene.search.BooleanClause.Occur;
 import org.apache.lucene.search.BooleanQuery;
+import org.apache.lucene.search.IndexSearcher;
 import org.apache.lucene.search.MatchAllDocsQuery;
 import org.apache.lucene.search.Query;
-import org.apache.lucene.search.ScoreDoc;
 import org.apache.lucene.search.Sort;
 import org.apache.lucene.search.SortField;
 import org.apache.lucene.search.TermQuery;
@@ -34,6 +34,7 @@ import org.apache.lucene.search.TermQuery;
 import iped.engine.data.IPEDMultiSource;
 import iped.engine.data.IPEDSource;
 import iped.engine.lucene.NoScoringCollector;
+import iped.engine.lucene.ScoringCollector;
 import iped.engine.task.index.IndexItem;
 import iped.exception.ParseException;
 import iped.exception.QueryNodeException;
@@ -47,7 +48,8 @@ public class IPEDSearcher implements IIPEDSearcher {
     IPEDSource ipedCase;
     Query query;
     boolean treeQuery, noScore, rewriteQuery = true;
-    NoScoringCollector collector;
+    volatile NoScoringCollector collector;
+    private volatile ScoringCollector scoringCollector;
     Sort sort;
 
     private volatile boolean canceled;
@@ -120,6 +122,9 @@ public class IPEDSearcher implements IIPEDSearcher {
         canceled = true;
         if (collector != null)
             collector.cancel();
+        ScoringCollector scoring = scoringCollector;
+        if (scoring != null)
+            scoring.cancel();
     }
 
     public SearchResult searchFirst() throws IOException {
@@ -161,44 +166,47 @@ public class IPEDSearcher implements IIPEDSearcher {
             query = getNonTreeQuery(query);
         }
 
-        collector = new NoScoringCollector(ipedCase.getReader().maxDoc());
+        return search(ipedCase.getSearcher(), query, MAX_SIZE_TO_SCORE);
+    }
+
+    LuceneSearchResult search(IndexSearcher searcher, Query query, int maxSizeToScore) throws IOException {
+
+        collector = new NoScoringCollector(searcher.getIndexReader().maxDoc());
+        if (canceled)
+            collector.cancel();
         try {
-            ipedCase.getSearcher().search(query, collector);
+            searcher.search(query, collector);
 
         } catch (InterruptedIOException e) {
             // e.printStackTrace();
         }
         // do not compute scores (slow) when result set is large
-        if (noScore || collector.getTotalHits() > MAX_SIZE_TO_SCORE || canceled)
+        if (noScore || collector.getTotalHits() > maxSizeToScore || canceled)
             return collector.getSearchResults();
 
         // otherwise get results computing score
-        LuceneSearchResult searchResult = new LuceneSearchResult(0);
-
-        // sort by index doc order: needed by features using docValues that iterate over results
-        Sort sort = null;
-        if (this.sort != null) {
-            sort = this.sort;
-        } else {
-            sort = new Sort(SortField.FIELD_DOC);
+        if (sort != null) {
+            return new LuceneSearchResult(0).addResults(searcher.search(query, maxSizeToScore, sort, true).scoreDocs);
         }
-        
-        int maxResults = MAX_SIZE_TO_SCORE;
-        ScoreDoc[] scoreDocs = null;
-        do {
-            ScoreDoc lastScoreDoc = null;
-            if (scoreDocs != null)
-                lastScoreDoc = scoreDocs[scoreDocs.length - 1];
 
-            scoreDocs = ipedCase.getSearcher().searchAfter(lastScoreDoc, query, maxResults, sort, true).scoreDocs;
+        // sorted by index doc order: needed by features using docValues that iterate over results
+        ScoringCollector scoring = new ScoringCollector(collector.bits);
+        scoringCollector = scoring;
+        if (canceled)
+            scoring.cancel();
+        try {
+            searcher.search(query, scoring);
+            return scoring.getSearchResults();
 
-            searchResult = searchResult.addResults(scoreDocs);
+        } catch (InterruptedIOException e) {
+            // canceled: all the items were already found, only their scores are missing
+            return collector.getSearchResults();
 
-        } while (scoreDocs.length > 0 && !canceled);
-
-        return searchResult;
+        } finally {
+            scoringCollector = null;
+        }
     }
-    
+
     public boolean hasDocId(int docId) {
         if (collector != null) {
             return collector.bits.get(docId);
