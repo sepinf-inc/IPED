@@ -810,6 +810,13 @@ public class MediaPlayerPanel extends JPanel {
         return opened && !failed && state == State.PLAYING;
     }
 
+    /**
+     * @return if it is playing the first second of the file.
+     */
+    boolean isStarting() {
+        return isPlaying() && time < 1;
+    }
+
     public void pause() {
         autoPlayTimer.stop();
         if (isPlaying()) {

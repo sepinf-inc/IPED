@@ -96,12 +96,15 @@ public class ViewerController {
     private boolean init;
     private boolean isFixed;
     private final Object lock = new Object();
-    // The item shown of the last one selected, with its id in the index (-1 if it
-    // is not one, e.g. the help), and the one to be played from its start when it
-    // is shown. Guarded by playLock
+    // Counts the items selected. The one shown of the last one, if it already is, with
+    // its id in the index (-1 if it is not one, e.g. the help), and the one to be
+    // played from its start when it is shown, or that was asked to be played in the
+    // window of the media player. Guarded by playLock
+    private int selection;
     private IStreamSource shownFile;
     private int shownDoc = -1;
     private int playWhenShown = -1;
+    private int playedInWindow = -1;
     private final Object playLock = new Object();
     // Counts the items opened in the window of the media player, in the event
     // dispatch thread, as only the last one is played
@@ -259,6 +262,9 @@ public class ViewerController {
             // Not here: loading an item may have to wait for another thread that is
             // loading one, which may wait for this one to ask where the evidence is
             int request = ++windowRequests;
+            synchronized (playLock) {
+                playedInWindow = docId;
+            }
             Thread thread = new Thread(() -> {
                 IItem item = App.get().appCase.getItemByLuceneID(docId);
                 if (request == windowRequests) {
@@ -456,6 +462,7 @@ public class ViewerController {
     }
 
     public void dispose() {
+        itemSelected(-1);
         while (!viewers.isEmpty()) {
             AbstractViewer viewer = viewers.remove(viewers.size() - 1);
             viewer.dispose();
@@ -466,18 +473,38 @@ public class ViewerController {
     }
 
     public void clear() {
-        itemSelected();
+        itemSelected(-1);
         loadFile(null, null, null, null);
     }
 
     /**
      * Another item is going to be shown, or none: the object of the last one is not
      * used by the viewers anymore, even if the same item is selected again.
+     *
+     * @param docId
+     *            of the item in the index, or -1 if it is not one.
+     * @return a number that identifies this selection.
      */
-    void itemSelected() {
+    int itemSelected(int docId) {
         synchronized (playLock) {
+            selection++;
             shownFile = null;
             shownDoc = -1;
+            // What was asked for another one is not wanted anymore
+            playWhenShown = playWhenShown == docId ? docId : -1;
+            playedInWindow = playedInWindow == docId ? docId : -1;
+            return selection;
+        }
+    }
+
+    /**
+     * @param selection
+     *            from {@link #itemSelected}.
+     * @return if nothing else was selected after it, nor the selection was cleared.
+     */
+    boolean isSelected(int selection) {
+        synchronized (playLock) {
+            return selection == this.selection;
         }
     }
 
@@ -510,6 +537,18 @@ public class ViewerController {
         }
     }
 
+    /**
+     * Waits until the viewers are ready, which takes some seconds after the window is
+     * opened. Must not be called from the event dispatch thread.
+     */
+    void awaitInitialized() throws InterruptedException {
+        synchronized (lock) {
+            while (!init) {
+                lock.wait();
+            }
+        }
+    }
+
     public void reload() {
         boolean currFixed = isFixed;
         isFixed = true;
@@ -520,28 +559,44 @@ public class ViewerController {
     /**
      * Shows an item selected.
      *
+     * @param selection
+     *            from {@link #itemSelected}.
      * @param docId
      *            of the item in the index, or -1 if it is not one, e.g. the help.
+     * @return false if it was not shown because the viewers are not ready yet.
      */
-    public void loadFile(int docId, IStreamSource file, IStreamSource viewFile, String contentType,
+    boolean loadFile(int selection, int docId, IStreamSource file, IStreamSource viewFile, String contentType,
             Set<String> highlightTerms) {
+        if (!isInitialized()) {
+            return false;
+        }
         loadFile(file, viewFile, contentType, highlightTerms);
         boolean play;
+        boolean inWindow;
         synchronized (playLock) {
             // After the viewers were given it
+            if (!isSelected(selection)) {
+                // Another one was selected meanwhile, or the same one again, which may have
+                // to be played
+                return true;
+            }
             shownFile = file;
             shownDoc = docId;
             play = docId >= 0 && playWhenShown == docId;
             playWhenShown = -1;
+            inWindow = docId >= 0 && playedInWindow == docId;
+            playedInWindow = -1;
         }
         if (play) {
             viewersRepository.playFromStart(file);
-        } else if (docId >= 0 && playerWindow != null && playerWindow.isOpen() && MediaPlayerPanel.isAutoPlay()
-                && file instanceof IItem && MediaPlayerWindow.isMedia((IItem) file)) {
+        } else if (docId >= 0 && !inWindow && playerWindow != null && playerWindow.isOpen()
+                && MediaPlayerPanel.isAutoPlay() && file instanceof IItem
+                && MediaPlayerWindow.isMedia((IItem) file)) {
             // Played in the window, with an item of its own: this one is disposed when
             // another is selected
             playerWindow.select(App.get().appCase.getItemByLuceneID(docId));
         }
+        return true;
     }
 
     public void loadFile(IStreamSource file, IStreamSource viewFile, String contentType, Set<String> highlightTerms) {

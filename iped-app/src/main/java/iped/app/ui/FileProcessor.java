@@ -65,6 +65,7 @@ public class FileProcessor extends CancelableWorker<Void, Void> implements IFile
 
     private Document doc;
     private int docId;
+    private final int selection;
     private RtlPath rtlPath;
     private boolean rtlHelp;
     private boolean listRelated;
@@ -82,7 +83,7 @@ public class FileProcessor extends CancelableWorker<Void, Void> implements IFile
         newest = this;
 
         App.get().setLastSelectedDoc(docId);
-        App.get().getViewerController().itemSelected();
+        selection = App.get().getViewerController().itemSelected(docId);
 
         if (docId >= 0) {
             try {
@@ -157,6 +158,8 @@ public class FileProcessor extends CancelableWorker<Void, Void> implements IFile
             try {
                 process();
 
+            } catch (InterruptedException e) {
+                // Another item was selected
             } catch (Exception e) {
                 e.printStackTrace();
             }
@@ -213,7 +216,8 @@ public class FileProcessor extends CancelableWorker<Void, Void> implements IFile
             item.setTempAttribute(RtlHelpViewer.CONTENT_TYPE, Boolean.TRUE);
             contentType = RtlHelpViewer.CONTENT_TYPE;
         }
-        App.get().getViewerController().loadFile(docId, item, viewItem, contentType, highlights);
+        ViewerController viewers = App.get().getViewerController();
+        boolean shown = viewers.loadFile(selection, docId, item, viewItem, contentType, highlights);
 
         if (listRelated) {
             App.get().subItemModel.listItems(doc);
@@ -227,6 +231,14 @@ public class FileProcessor extends CancelableWorker<Void, Void> implements IFile
             App.get().referencedByModel.listItems(doc);
 
             App.get().referencesModel.listItems(doc);
+        }
+
+        if (!shown && docId >= 0 && !isCancelled()) {
+            // It was selected as soon as the window was opened
+            viewers.awaitInitialized();
+            if (viewers.isSelected(selection)) {
+                viewers.loadFile(selection, docId, item, viewItem, contentType, highlights);
+            }
         }
     }
 
