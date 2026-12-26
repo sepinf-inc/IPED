@@ -897,6 +897,16 @@ public class GraphServiceImplTest {
 
         assertTrue(new TestGenerator().generate(target, valid));
         assertEquals(List.of(target.getName()), List.of(target.getParentFile().list()));
+
+        // the files of the database have the permissions of any file created here
+        java.nio.file.Path sample = tempFolder.newFile().toPath();
+        if (java.nio.file.Files.getFileAttributeView(sample,
+                java.nio.file.attribute.PosixFileAttributeView.class) != null) {
+            for (File file : target.listFiles(File::isFile)) {
+                assertEquals(file.getName(), java.nio.file.Files.getPosixFilePermissions(sample),
+                        java.nio.file.Files.getPosixFilePermissions(file.toPath()));
+            }
+        }
     }
 
     @Test

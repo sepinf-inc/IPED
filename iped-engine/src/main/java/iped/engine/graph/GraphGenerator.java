@@ -5,10 +5,13 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.PosixFileAttributeView;
+import java.nio.file.attribute.PosixFilePermission;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 import org.slf4j.Logger;
@@ -80,6 +83,7 @@ public class GraphGenerator {
                 return false;
             }
             runPostImportOps(db);
+            setDefaultPermissions(db);
             Files.move(db.toPath(), target, StandardCopyOption.ATOMIC_MOVE);
             return true;
         } finally {
@@ -88,6 +92,33 @@ public class GraphGenerator {
             } catch (IOException e) {
                 LOGGER.warn("Could not remove temporary graph directory " + staging, e);
             }
+        }
+    }
+
+    /**
+     * Gives to the files of the database the permissions that a file created by
+     * this process has. ArcadeDB creates some of them without permissions for
+     * the group and for the other users, who then can't open the graph of a case
+     * that they can read.
+     */
+    private static void setDefaultPermissions(File db) {
+        try {
+            if (Files.getFileAttributeView(db.toPath(), PosixFileAttributeView.class) == null) {
+                return;
+            }
+            Path sample = Files.createFile(db.toPath().resolveSibling("permissions"));
+            Set<PosixFilePermission> permissions = Files.getPosixFilePermissions(sample);
+            Files.delete(sample);
+            File[] files = db.listFiles(File::isFile);
+            if (files != null) {
+                for (File file : files) {
+                    if (!Files.getPosixFilePermissions(file.toPath()).containsAll(permissions)) {
+                        Files.setPosixFilePermissions(file.toPath(), permissions);
+                    }
+                }
+            }
+        } catch (IOException e) {
+            LOGGER.warn("Could not set the permissions of the graph database files in " + db, e);
         }
     }
 
