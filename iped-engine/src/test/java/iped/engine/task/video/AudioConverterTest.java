@@ -70,14 +70,18 @@ public class AudioConverterTest {
      * @return a WAV file with a second of them.
      */
     private static byte[] wav(int rate, IntToDoubleFunction... channels) {
-        int size = rate * channels.length * 2;
+        return wav(rate, channels, 1);
+    }
+
+    private static byte[] wav(int rate, IntToDoubleFunction[] channels, int seconds) {
+        int size = seconds * rate * channels.length * 2;
         ByteBuffer wav = ByteBuffer.allocate(44 + size).order(ByteOrder.LITTLE_ENDIAN);
         wav.put("RIFF".getBytes(StandardCharsets.US_ASCII)).putInt(36 + size);
         wav.put("WAVEfmt ".getBytes(StandardCharsets.US_ASCII)).putInt(16).putShort((short) 1);
         wav.putShort((short) channels.length).putInt(rate).putInt(rate * channels.length * 2);
         wav.putShort((short) (channels.length * 2)).putShort((short) 16);
         wav.put("data".getBytes(StandardCharsets.US_ASCII)).putInt(size);
-        for (int i = 0; i < rate; i++) {
+        for (int i = 0; i < seconds * rate; i++) {
             for (IntToDoubleFunction channel : channels) {
                 wav.putShort((short) Math.round(channel.applyAsDouble(i) * Short.MAX_VALUE));
             }
@@ -247,6 +251,61 @@ public class AudioConverterTest {
                 assertLevel(0.9 / count, samples, 300 + 100 * i);
             }
         }
+    }
+
+    /**
+     * As those of a microphone for sound from all around, with a voice behind it: the
+     * mix of all of them is silence.
+     */
+    @Test
+    public void testManyOppositeChannels() throws Exception {
+        IntToDoubleFunction tone = tone(300, RATE, LEVEL);
+        IntToDoubleFunction other = tone(500, RATE, LEVEL);
+        short[] samples = convert(write("opposite4.wav", wav(RATE, tone, i -> 0, i -> -tone.applyAsDouble(i), i -> 0)));
+        assertLevel(LEVEL, samples, 300);
+
+        // Just in the second half: the first one is mixed
+        samples = convert(write("partly4.wav", wav(RATE, new IntToDoubleFunction[] { tone,
+                i -> i < RATE ? other.applyAsDouble(i) : 0, i -> i < RATE ? 0 : -tone.applyAsDouble(i), i -> 0 }, 2)));
+        assertEquals(LEVEL / 4, level(samples, 0.25, 300), 0.01);
+        assertEquals(LEVEL / 4, level(samples, 0.25, 500), 0.01);
+        assertEquals(LEVEL, level(samples, 1.25, 300), 0.01);
+    }
+
+    /**
+     * A file that has two channels called left, and two called right: FFmpeg uses just
+     * the first ones.
+     */
+    @Test
+    public void testRepeatedChannelNames() throws Exception {
+        IntToDoubleFunction[] channels = { i -> 0, i -> 0, tone(300, RATE, LEVEL), tone(500, RATE, LEVEL) };
+        ByteBuffer caf = ByteBuffer.allocate(200 + RATE * 8);
+        caf.put("caff".getBytes(StandardCharsets.US_ASCII)).putInt(0x10000);
+        caf.put("desc".getBytes(StandardCharsets.US_ASCII)).putLong(32).putDouble(RATE);
+        caf.put("lpcm".getBytes(StandardCharsets.US_ASCII)).putInt(0).putInt(8).putInt(1).putInt(4).putInt(16);
+        caf.put("chan".getBytes(StandardCharsets.US_ASCII)).putLong(12 + 4 * 20).putInt(0).putInt(0).putInt(4);
+        for (int i = 0; i < 4; i++) {
+            // Left or right, without a position
+            caf.putInt(i % 2 + 1).putInt(0).putFloat(0).putFloat(0).putFloat(0);
+        }
+        caf.put("data".getBytes(StandardCharsets.US_ASCII)).putLong(4 + RATE * 8).putInt(0);
+        for (int i = 0; i < RATE; i++) {
+            for (IntToDoubleFunction channel : channels) {
+                caf.putShort((short) Math.round(channel.applyAsDouble(i) * Short.MAX_VALUE));
+            }
+        }
+        short[] samples = convert(write("repeated.caf", Arrays.copyOf(caf.array(), caf.position())));
+        assertLevel(LEVEL / 4, samples, 300);
+        assertLevel(LEVEL / 4, samples, 500);
+    }
+
+    @Test
+    public void testRepeatedNames() {
+        assertTrue(FFmpegAudio.hasRepeatedNames("4 channels (FL+FR+FL+FR)"));
+        assertFalse(FFmpegAudio.hasRepeatedNames("4 channels (FL+FR+BL+BR)"));
+        assertFalse(FFmpegAudio.hasRepeatedNames("5.1(side)"));
+        assertFalse(FFmpegAudio.hasRepeatedNames("stereo"));
+        assertFalse(FFmpegAudio.hasRepeatedNames("4C"));
     }
 
     /**

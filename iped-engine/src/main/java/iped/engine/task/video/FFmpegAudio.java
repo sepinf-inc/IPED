@@ -41,12 +41,12 @@ import java.lang.foreign.MemorySegment;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
-import java.util.stream.IntStream;
 
 import iped.engine.task.video.FFmpegApi.AVChannelLayout;
 import iped.engine.task.video.FFmpegApi.AVCodec;
@@ -76,6 +76,14 @@ final class FFmpegAudio implements Closeable {
      * wired the other way round. If just one has sound, it is a quarter.
      */
     private static final double MIN_MIX = 0.04;
+
+    /**
+     * Energy of the mix of many channels, as a part of what it has if they have
+     * nothing in common, below which they cancel each other, and above which they do
+     * not anymore.
+     */
+    private static final double MIN_MANY = 4 * MIN_MIX;
+    private static final double ENOUGH_MANY = 0.5;
 
     /**
      * Two channels are mixed in pieces of a second divided by this, each one as its
@@ -122,11 +130,15 @@ final class FFmpegAudio implements Closeable {
     // How many times the first packet is still decoded without using it
     private int warmUp;
     private float[] samples = new float[0];
-    // Samples of two channels to be mixed, and how many there are
-    private final float[] piece;
+    // Samples of the channels to be mixed, how many there are, and of how many
+    // channels
+    private float[] piece = new float[0];
     private int pieceLength;
+    private int pieceChannels;
     // If the second channel is subtracted instead of added
     private boolean opposite;
+    // The one of many channels used instead of their mix, or -1
+    private int single = -1;
 
     // Converts the frames of this format, or null if they can't be converted
     private PlayerFilterGraph graph;
@@ -249,7 +261,6 @@ final class FFmpegAudio implements Closeable {
     private FFmpegAudio(int sampleRate, long deadline) {
         this.sampleRate = sampleRate;
         this.deadline = deadline;
-        piece = new float[sampleRate / PIECES_PER_SECOND * 2];
     }
 
     /**
@@ -472,23 +483,37 @@ final class FFmpegAudio implements Closeable {
         if (formatName == null || layout == null) {
             throw new IOException("Unknown audio format");
         }
-        // The mix of more than two channels is as loud as the loudest can be, as for
-        // samples that are integers: it is not clipped
-        String output = "aresample=" + sampleRate + ":rematrix_maxval=1,aformat=sample_fmts=flt:channel_layouts="
-                + (channels == 1 ? "mono" : "stereo");
-        if (known || channels <= 2) {
+        if ((known || channels <= 2) && !hasRepeatedNames(layout)) {
             try {
-                graph = buildGraph(formatName, known ? layout : channels + "c", output);
+                // The mix of more than two channels is as loud as the loudest can be, as for
+                // samples that are integers: it is not clipped
+                graph = buildGraph(formatName, known ? layout : channels + "c",
+                        "aresample=" + sampleRate + ":rematrix_maxval=1,aformat=sample_fmts=flt:channel_layouts="
+                                + (channels == 1 ? "mono" : "stereo"));
                 return;
             } catch (IOException e) {
                 // FFmpeg does not know how to mix those channels
             }
         }
         // It is not known which channels they are, e.g. those of a recorder with many
-        // microphones: the same of each one. The usual ones when there are that many
-        // could include one for bass, which would be left out
-        String all = IntStream.range(0, channels).mapToObj(i -> "c" + i).collect(Collectors.joining("+"));
-        graph = buildGraph(formatName, layout, "pan=stereo|c0<" + all + "|c1<" + all + "," + output);
+        // microphones: they are mixed here, the same of each one. The usual ones when
+        // there are that many could include one for bass, which would be left out
+        graph = buildGraph(formatName, layout, "aresample=" + sampleRate + ",aformat=sample_fmts=flt");
+    }
+
+    /**
+     * @return if a layout, as FFmpeg describes it, has the same name for more than
+     *         one channel, e.g. 4 channels (FL+FR+FL+FR): it would use just the first
+     *         ones.
+     */
+    static boolean hasRepeatedNames(String layout) {
+        int start = layout.indexOf('(');
+        int end = layout.lastIndexOf(')');
+        if (start < 0 || end < start) {
+            return false;
+        }
+        String[] names = layout.substring(start + 1, end).split("\\+");
+        return new HashSet<>(Arrays.asList(names)).size() < names.length;
     }
 
     private PlayerFilterGraph buildGraph(String formatName, String layout, String filters) throws IOException {
@@ -522,8 +547,8 @@ final class FFmpegAudio implements Closeable {
                     }
                     MemorySegment.copy(data.reinterpret((long) length * Float.BYTES), JAVA_FLOAT, 0, samples, 0,
                             length);
-                    if (channels == 2) {
-                        addToPiece(length);
+                    if (channels > 1) {
+                        addToPiece(length, channels);
                     } else {
                         wav.write(samples, count);
                     }
@@ -535,10 +560,17 @@ final class FFmpegAudio implements Closeable {
     }
 
     /**
-     * Adds the samples of two channels to the piece, and writes it when it is
+     * Adds the samples of the channels to the piece, and writes it when it is
      * complete.
      */
-    private void addToPiece(int length) throws IOException {
+    private void addToPiece(int length, int channels) throws IOException {
+        if (channels != pieceChannels) {
+            writePiece();
+            pieceChannels = channels;
+            piece = new float[sampleRate / PIECES_PER_SECOND * channels];
+            opposite = false;
+            single = -1;
+        }
         int added = 0;
         while (added < length) {
             int n = Math.min(length - added, piece.length - pieceLength);
@@ -552,10 +584,84 @@ final class FFmpegAudio implements Closeable {
     }
 
     /**
-     * Mixes the two channels of the piece and writes it. The second one is turned
-     * around where they would cancel each other, until they are clearly alike again.
+     * Mixes the channels of the piece and writes it.
      */
     private void writePiece() throws IOException {
+        if (pieceLength == 0) {
+            return;
+        }
+        int count = pieceLength / pieceChannels;
+        if (pieceChannels == 2) {
+            mixTwo(count);
+        } else {
+            mixMany(count);
+        }
+        pieceLength = 0;
+        wav.write(piece, count);
+    }
+
+    /**
+     * Mixes the channels of the piece, the same of each one. Where they would cancel
+     * each other, e.g. those of a microphone for sound from all around, the loudest
+     * one is used instead.
+     */
+    private void mixMany(int count) {
+        int channels = pieceChannels;
+        // Sums of the squares of the samples
+        double[] energies = new double[channels];
+        double mix = 0;
+        for (int i = 0; i < count; i++) {
+            double sum = 0;
+            for (int c = 0; c < channels; c++) {
+                float sample = piece[i * channels + c];
+                energies[c] += sample * sample;
+                sum += sample;
+            }
+            mix += sum * sum;
+        }
+        double all = 0;
+        int loudest = 0;
+        for (int c = 0; c < channels; c++) {
+            all += energies[c];
+            loudest = energies[c] > energies[loudest] ? c : loudest;
+        }
+        int before = single;
+        if (mix < (before < 0 ? MIN_MANY : ENOUGH_MANY) * all) {
+            // The same one, unless another is clearly louder
+            single = before < 0 || energies[loudest] > 2 * energies[before] ? loudest : before;
+        } else if (all > 0) {
+            single = -1;
+        }
+        for (int i = 0; i < count; i++) {
+            float next = getSample(i * channels, channels, single);
+            if (i < TURN && before != single) {
+                float last = getSample(i * channels, channels, before);
+                next = last + (next - last) * i / TURN;
+            }
+            piece[i] = next;
+        }
+    }
+
+    /**
+     * @param channel
+     *            or -1 for the mix of all.
+     */
+    private float getSample(int start, int channels, int channel) {
+        if (channel >= 0) {
+            return piece[start + channel];
+        }
+        float sum = 0;
+        for (int c = 0; c < channels; c++) {
+            sum += piece[start + c];
+        }
+        return sum / channels;
+    }
+
+    /**
+     * Mixes the two channels of the piece. The second one is turned around where they
+     * would cancel each other, until they are clearly alike again.
+     */
+    private void mixTwo(int count) {
         // Sums of the squares of the samples
         double left = 0;
         double right = 0;
@@ -575,13 +681,10 @@ final class FFmpegAudio implements Closeable {
             opposite = false;
         }
         float after = opposite ? -1 : 1;
-        int count = pieceLength / 2;
         for (int i = 0; i < count; i++) {
             float sign = i < TURN ? before + (after - before) * i / TURN : after;
             piece[i] = (piece[2 * i] + sign * piece[2 * i + 1]) / 2;
         }
-        pieceLength = 0;
-        wav.write(piece, count);
     }
 
     @Override
