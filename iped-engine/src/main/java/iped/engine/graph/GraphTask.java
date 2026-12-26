@@ -72,6 +72,10 @@ public class GraphTask extends AbstractTask {
      * can't be opened, but it can be created again from these CSVs.
      */
     public static final String LEGACY_CSVS_PATH = "neo4j/" + CSVS_DIR;
+    /**
+     * Graph database of cases processed by versions that used neo4j.
+     */
+    public static final String LEGACY_DB_DATA_PATH = "neo4j/data";
     public static final String RELATIONSHIP_ID = "relId";
     public static final String RELATIONSHIP_SOURCE = "dataSource";
 

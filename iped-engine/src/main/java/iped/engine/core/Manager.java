@@ -530,6 +530,11 @@ public class Manager {
                 graphService.start(new File(output, GraphTask.DB_DATA_PATH), false);
                 int deletions = graphService.deleteRelationshipsFromDatasource(evidenceUUID);
                 LOGGER.log(CONSOLE, "Deleted {} graph connections.", deletions);
+            } else if (new File(output, GraphTask.LEGACY_DB_DATA_PATH).exists()) {
+                LOGGER.warn("The graph database of this case was created by a previous version with Neo4j, "
+                        + "which IPED no longer supports: it was not changed and still has the connections of "
+                        + "the removed evidence. They are removed from the graph CSVs, from which this version "
+                        + "creates the graph when the case is opened.");
             } else {
                 LOGGER.log(CONSOLE, "Graph database not found.");
             }
