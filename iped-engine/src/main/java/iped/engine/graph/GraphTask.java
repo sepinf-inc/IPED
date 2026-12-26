@@ -128,7 +128,12 @@ public class GraphTask extends AbstractTask {
 
             CmdLineArgs args = (CmdLineArgs) caseData.getCaseObject(CmdLineArgs.class.getName());
             if (graphFileWriter == null) {
-                // with --restart all evidences are processed again, the previous CSVs are not needed
+                File csvDir = new File(output, CSVS_PATH);
+                if (args.isRestart() && csvDir.exists()) {
+                    // all evidences are processed again: the relationships already written would be duplicated
+                    IOUtil.deleteDirectory(csvDir, false);
+                }
+                // with --restart the CSVs of a previous version are not needed either
                 if ((args.isAppendIndex() || args.isContinue()) && copyLegacyCsvs(output)) {
                     logger.warn("The graph of this case was created by a previous version, with another graph database: "
                             + "its CSVs were copied to {} and the new graph will have all evidences. The application "

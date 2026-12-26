@@ -530,7 +530,6 @@ public class GraphFileWriter implements Closeable, Flushable {
 
         static final String SEPARATOR = "_";
 
-        private static final Pattern SLASH_PATTERN = Pattern.compile("\\\\");
         private static final Pattern QUOTE_PATTERN = Pattern.compile("\"");
         private static final Pattern LINE_BREAK_PATTERN = Pattern.compile("\r|\n");
 
@@ -624,7 +623,7 @@ public class GraphFileWriter implements Closeable, Flushable {
                         strVal = value.toString();
                     }
                     strVal = QUOTE_PATTERN.matcher(strVal).replaceAll("'");
-                    strVal = SLASH_PATTERN.matcher(strVal).replaceAll("\\\\\\\\\\\\\\\\");
+                    // backslashes are written as they are: the importer does not use them to escape
                     strVal = LINE_BREAK_PATTERN.matcher(strVal).replaceAll(" ");
                     line.append(strVal);
                 }

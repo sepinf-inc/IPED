@@ -67,4 +67,17 @@ public class GraphFileWriterTest {
         assertTrue(firstFound);
     }
 
+    @Test
+    public void testBackslashesAreWrittenAsTheyAre() throws Exception {
+        File root = tempFolder.newFolder("csv");
+        try (GraphFileWriter writer = new GraphFileWriter(root, null)) {
+            Map<String, Object> props = new LinkedHashMap<>();
+            props.put("userNotes", "C:\\dir\\");
+            writer.writeNode("PERSON", "userAccount", "DOMAIN\\user", props);
+        }
+        List<String> lines = Files.readAllLines(new File(root, "nodes_PERSON_iped.csv").toPath(), StandardCharsets.UTF_8);
+        assertEquals(1, lines.size());
+        assertTrue(lines.get(0), lines.get(0).endsWith(",\"PERSON\",\"C:\\dir\\\",\"DOMAIN\\user\""));
+    }
+
 }
