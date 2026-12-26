@@ -748,6 +748,42 @@ public class FFmpegVideoTest {
     }
 
     /**
+     * An evidence so slow that the video is not opened in time: that is told, not just
+     * that there are no thumbs.
+     */
+    @Test
+    public void testTimeoutOpening() throws Exception {
+        UTF8Properties properties = new UTF8Properties();
+        properties.setProperty("Layout", "32,2,2");
+        VideoThumbsConfig config = new VideoThumbsConfig();
+        config.processProperties(properties);
+        List<VideoThumbsOutputConfig> outputs = List.of(new VideoThumbsOutputConfig(null, config, 2));
+        byte[] video = Files.readAllBytes(getResource("colors.mp4").toPath());
+        VideoThumbsMaker maker = new VideoThumbsMaker();
+        maker.setTimeoutInfo(300);
+        for (boolean slow : new boolean[] { true, false }) {
+            try (SeekableFileInputStream in = new SeekableFileInputStream(new SeekableInMemoryByteChannel(video)) {
+                @Override
+                public int read(byte[] b, int off, int len) throws IOException {
+                    if (slow) {
+                        try {
+                            Thread.sleep(400);
+                        } catch (InterruptedException e) {
+                            throw new IOException(e);
+                        }
+                    }
+                    return super.read(b, off, len);
+                }
+            }) {
+                maker.setTimeoutInfo(slow ? 300 : 15000);
+                VideoProcessResult result = maker.createThumbs(in, video.length, "colors.mp4", outputs);
+                assertEquals(!slow, result.isSuccess());
+                assertEquals(slow, result.isTimeout());
+            }
+        }
+    }
+
+    /**
      * Raw DV: FFmpeg tells the rate of its timestamps, 60000, as the average one.
      */
     @Test

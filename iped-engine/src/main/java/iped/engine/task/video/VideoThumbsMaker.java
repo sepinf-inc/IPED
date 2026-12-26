@@ -146,6 +146,7 @@ public class VideoThumbsMaker {
                     : helper.open(reader, name, timeoutInfo);
             if (info == null) {
                 reusable = true;
+                result.setTimeout(helper.isOpenTimeout());
                 return result;
             }
             info.copyTo(result);

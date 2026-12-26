@@ -127,6 +127,8 @@ final class FFmpegHelper {
     // The video open, if it is not a file: the helper reads it through here
     private FFmpegLibs.Reader reader;
     private byte[] readBuffer = new byte[0];
+    // If the last video was not opened because the time given for it ended
+    private boolean openTimeout;
 
     /**
      * Thrown when a helper did not answer in time and was killed.
@@ -595,9 +597,18 @@ final class FFmpegHelper {
         }
     }
 
+    /**
+     * @return if the last video was not opened because it took too long.
+     */
+    boolean isOpenTimeout() {
+        return openTimeout;
+    }
+
     private FFmpegVideo.Info readInfo() throws IOException {
         byte status = readAnswer();
+        openTimeout = false;
         if (status == FFmpegServer.NOT_OPENED) {
+            openTimeout = in.readBoolean();
             return null;
         }
         if (status != FFmpegServer.OPENED) {

@@ -36,7 +36,7 @@ import iped.utils.ChildProcessArgs;
 public final class FFmpegServer {
 
     static final int MAGIC = 0x49504544;
-    static final int PROTOCOL_VERSION = 4;
+    static final int PROTOCOL_VERSION = 5;
 
     // Sent once when started
     static final byte READY = 1;
@@ -57,6 +57,7 @@ public final class FFmpegServer {
 
     // Answers to CMD_OPEN
     static final byte OPENED = 1;
+    // Followed by if the time given for it ended (boolean)
     static final byte NOT_OPENED = 2;
 
     // Items of the answer to CMD_EXTRACT
@@ -147,6 +148,7 @@ public final class FFmpegServer {
         FFmpegLibs.setVerbose(in.readBoolean());
 
         FFmpegVideo video = null;
+        long deadline = FFmpegLibs.deadline(timeoutInfo);
         try {
             video = stream ? FFmpegVideo.open(new ClientReader(size), name, timeoutInfo)
                     : FFmpegVideo.open(new File(name), timeoutInfo);
@@ -156,6 +158,7 @@ public final class FFmpegServer {
         }
         if (video == null) {
             out.writeByte(NOT_OPENED);
+            out.writeBoolean(FFmpegLibs.isExpired(deadline));
             out.flush();
             return;
         }
