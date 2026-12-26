@@ -15,6 +15,7 @@ import org.slf4j.LoggerFactory;
 
 import com.arcadedb.database.Database;
 import com.arcadedb.database.DatabaseFactory;
+import com.arcadedb.integration.importer.ImportCancelledException;
 import com.arcadedb.integration.importer.Neo4jAdminCsvImporter;
 import com.arcadedb.integration.importer.Neo4jAdminCsvImporter.Stats;
 
@@ -38,6 +39,8 @@ public class GraphImportRunner {
 
     private File[] inputs;
     private ImportListener listener;
+    private volatile Neo4jAdminCsvImporter importer;
+    private volatile boolean cancelled;
 
     public GraphImportRunner(ImportListener listener, File... inputFolders) {
         super();
@@ -56,8 +59,10 @@ public class GraphImportRunner {
      *
      * @param dbDir
      *            folder of the database, which must not exist
+     * @return false if the import was cancelled: the database has a part of the
+     *         graph and must be discarded
      */
-    public void run(File dbDir) throws IOException {
+    public boolean run(File dbDir) throws IOException {
         if (dbDir.exists()) {
             throw new IOException("Graph database already exists: " + dbDir.getAbsolutePath());
         }
@@ -79,6 +84,10 @@ public class GraphImportRunner {
                     .skipDuplicateNodes(true) //
                     // a relationship to a missing node is an error
                     .skipBadRelationships(false);
+            this.importer = importer;
+            if (cancelled) {
+                importer.cancel();
+            }
 
             int groups = 0;
             for (int i = 0; i < inputs.length; i++) {
@@ -102,7 +111,7 @@ public class GraphImportRunner {
             }
             if (groups == 0) {
                 LOGGER.warn("No graph CSV found, an empty graph database was created.");
-                return;
+                return !cancelled;
             }
 
             Stats stats = importer.run();
@@ -110,9 +119,26 @@ public class GraphImportRunner {
                     + stats.elapsedMillis() + "ms. Skipped " + stats.duplicateNodesSkipped() + " duplicate nodes, "
                     + stats.badNodesSkipped() + " bad nodes and " + stats.badRelationshipsSkipped()
                     + " bad relationships.");
+            return true;
 
+        } catch (ImportCancelledException e) {
+            output("Graph import cancelled.");
+            return false;
         } catch (RuntimeException e) {
             throw new IOException("Could not import graph database.", e);
+        }
+    }
+
+    /**
+     * Stops the import, running or not started yet, and returns without waiting
+     * for it: {@link #run(File)} returns false. Relationships already written are
+     * still linked to their nodes, which may take some seconds.
+     */
+    public void cancel() {
+        cancelled = true;
+        Neo4jAdminCsvImporter importer = this.importer;
+        if (importer != null) {
+            importer.cancel();
         }
     }
 

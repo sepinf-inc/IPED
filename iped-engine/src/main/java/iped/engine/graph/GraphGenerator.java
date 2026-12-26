@@ -41,12 +41,15 @@ public class GraphGenerator {
     private static final Pattern HASH_LIKE_CONTACT = Pattern
             .compile("[a-zA-Z0-9]{8}-[a-zA-Z0-9]{4}-[a-zA-Z0-9]{4}-[a-zA-Z0-9]{4}-[a-zA-Z0-9]{12}");
 
+    private volatile GraphImportRunner runner;
+    private volatile boolean cancelled;
+
     /**
      * Creates the graph database from the CSVs of the input folders.
      *
      * @param output
      *            folder of the database, which must not exist
-     * @return if the database was created
+     * @return if the database was created: false if {@link #cancel()} was called
      */
     public boolean generate(File output, File... input) throws IOException {
         return this.generate(null, output, input);
@@ -68,7 +71,14 @@ public class GraphGenerator {
         Path staging = Files.createTempDirectory(parent, STAGING_PREFIX);
         File db = staging.resolve("db").toFile();
         try {
-            new GraphImportRunner(listener, input).run(db);
+            GraphImportRunner runner = new GraphImportRunner(listener, input);
+            this.runner = runner;
+            if (cancelled) {
+                runner.cancel();
+            }
+            if (!runner.run(db) || cancelled) {
+                return false;
+            }
             runPostImportOps(db);
             Files.move(db.toPath(), target, StandardCopyOption.ATOMIC_MOVE);
             return true;
@@ -78,6 +88,19 @@ public class GraphGenerator {
             } catch (IOException e) {
                 LOGGER.warn("Could not remove temporary graph directory " + staging, e);
             }
+        }
+    }
+
+    /**
+     * Stops the import of the CSVs and returns without waiting for it:
+     * {@link #generate(ImportListener, File, File...)} removes what it created and
+     * returns false. It has no effect after the CSVs were imported.
+     */
+    public void cancel() {
+        cancelled = true;
+        GraphImportRunner runner = this.runner;
+        if (runner != null) {
+            runner.cancel();
         }
     }
 

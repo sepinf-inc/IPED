@@ -8,6 +8,7 @@ import java.nio.file.Files;
 import java.security.MessageDigest;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.CancellationException;
 
 import javax.swing.JOptionPane;
 import javax.swing.SwingWorker;
@@ -138,6 +139,9 @@ class LoadGraphDatabaseWorker extends SwingWorker<Void, Void> {
                     JOptionPane.showMessageDialog(App.get(), Messages.getString("GraphAnalysis.MultiGraphOk"));
                     return;
                 }
+            } catch (CancellationException e) {
+                // cancelled by the user
+                return;
             } catch (Exception e) {
                 e.printStackTrace();
             }
@@ -151,6 +155,7 @@ class LoadGraphDatabaseWorker extends SwingWorker<Void, Void> {
         final File[] csvDirs;
         File graphHome;
         ProgressDialog progress;
+        final GraphGenerator graphGenerator = new GraphGenerator();
 
         private ImportWorker(File[] csvDirs, File graphHome) {
             this.csvDirs = csvDirs;
@@ -169,11 +174,22 @@ class LoadGraphDatabaseWorker extends SwingWorker<Void, Void> {
         }
 
         @Override
+        public boolean doCancel(boolean mayInterrupt) {
+            // the import stops by itself and removes what it created: interrupting its
+            // thread would not stop it
+            graphGenerator.cancel();
+            return super.doCancel(false);
+        }
+
+        @Override
         protected Boolean doInBackground() throws Exception {
             try {
                 // the CSVs are read from the cases, where they are not changed
-                GraphGenerator graphGenerator = new GraphGenerator();
-                return graphGenerator.generate(this, new File(graphHome, GraphTask.DB_DATA_DIR), csvDirs);
+                boolean created = graphGenerator.generate(this, new File(graphHome, GraphTask.DB_DATA_DIR), csvDirs);
+                if (!created) {
+                    IOUtil.deleteDirectory(graphHome, false);
+                }
+                return created;
             } finally {
                 progress.close();
             }

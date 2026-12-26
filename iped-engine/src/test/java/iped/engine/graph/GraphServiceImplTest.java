@@ -795,6 +795,35 @@ public class GraphServiceImplTest {
     }
 
     @Test
+    public void cancelledGenerationLeavesNothingAndCanBeRetried() throws Exception {
+        File target = new File(tempFolder.getRoot(), "cancelled/db");
+        File valid = new File(tempFolder.getRoot(), "case1");
+        class TestGenerator extends GraphGenerator {
+            @Override
+            void runPostImportOps(File db) {
+            }
+        }
+
+        GraphGenerator before = new TestGenerator();
+        before.cancel();
+        assertFalse(before.generate(target, valid));
+        assertEquals(0, target.getParentFile().list().length);
+
+        // cancelled when the import starts
+        GraphGenerator during = new TestGenerator();
+        List<String> lines = new ArrayList<>();
+        assertFalse(during.generate(line -> {
+            lines.add(line);
+            during.cancel();
+        }, target, valid));
+        assertEquals("Graph import cancelled.", lines.get(lines.size() - 1));
+        assertEquals(0, target.getParentFile().list().length);
+
+        assertTrue(new TestGenerator().generate(target, valid));
+        assertEquals(List.of(target.getName()), List.of(target.getParentFile().list()));
+    }
+
+    @Test
     public void testImportFromFolderThatCannotBeListedFails() {
         File db = new File(tempFolder.getRoot(), "missing-input-db");
         File missing = new File(tempFolder.getRoot(), "missing");
