@@ -2,8 +2,8 @@
 # Video Thumbnail Extraction Configuration    #
 ###############################################
 
-# MPlayer for Windows is already distributed alongside this software.
-# On Linux, MPlayer must be compiled and installed on the system PATH.
+# Frames are extracted with the FFmpeg libraries distributed alongside this software (Windows and Linux),
+# in helper processes, so that a video that crashes or hangs them does not affect the processing.
 
 # Thumbnail extraction configuration, format: <maximum frame size in pixels>,<columns>,<rows>. 
 # The higher the resolution or number of thumbnails, the slower the extraction.
@@ -13,15 +13,15 @@ Layout = 320,4,5
 # From 0 to 100: 0 is very high compression and very low quality; 100 is highest quality and minimum compression.
 compression = 60
 
-# Timeouts (in seconds) used by the MPlayer monitor.
+# Timeouts (in seconds) of the FFmpeg helper processes.
 # Change with caution, as high values can slow down the processing of corrupted videos.
 # Low values can abort thumbnail extraction for valid videos.
-#    - First execution timeout (must be higher because MPlayer may update its font cache).
+#    - Start of a helper process.
 #    - Metadata extraction
-#    - Thumbnail extraction
+#    - Thumbnail extraction (applied twice: to read the time range of the video, then to extract its frames)
 Timeouts = 300,15,45
 
-# Enable or disable logging of MPlayer messages (only for debugging problems).
+# Enable or disable logging of FFmpeg messages and of what is done for each video (only for debugging problems).
 Verbose = false
 
 # Gallery thumbnail configuration for videos.

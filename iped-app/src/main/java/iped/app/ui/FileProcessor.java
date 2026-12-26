@@ -58,6 +58,8 @@ public class FileProcessor extends CancelableWorker<Void, Void> implements IFile
 
     private static int STATUS_LENGTH = 200;
     private volatile static FileProcessor parsingTask;
+    // The one of the item selected last
+    private static volatile FileProcessor newest;
     private static Object lock = new Object(), openEvidenceLock = new Object();
     private static HashSet<String> dataSourceOpened = new HashSet<String>();
 
@@ -77,8 +79,10 @@ public class FileProcessor extends CancelableWorker<Void, Void> implements IFile
     public FileProcessor(int docId, boolean listRelated) {
         this.listRelated = listRelated;
         this.docId = docId;
+        newest = this;
 
         App.get().setLastSelectedDoc(docId);
+        App.get().getViewerController().itemSelected();
 
         if (docId >= 0) {
             try {
@@ -127,13 +131,22 @@ public class FileProcessor extends CancelableWorker<Void, Void> implements IFile
     @Override
     protected Void doInBackground() {
 
-        if (parsingTask != null) {
+        FileProcessor previous;
+        synchronized (FileProcessor.class) {
+            if (this != newest) {
+                // The threads do not always start in the order of the selections: this one
+                // would cancel the one of the item selected last
+                return null;
+            }
+            previous = parsingTask;
+            parsingTask = this;
+        }
+        if (previous != null) {
             // see https://github.com/sepinf-inc/IPED/issues/1099 why this lock is needed
             synchronized (openEvidenceLock) {
-                parsingTask.cancel(true);
+                previous.cancel(true);
             }
         }
-        parsingTask = this;
 
         synchronized (lock) {
 
@@ -200,7 +213,7 @@ public class FileProcessor extends CancelableWorker<Void, Void> implements IFile
             item.setTempAttribute(RtlHelpViewer.CONTENT_TYPE, Boolean.TRUE);
             contentType = RtlHelpViewer.CONTENT_TYPE;
         }
-        App.get().getViewerController().loadFile(item, viewItem, contentType, highlights);
+        App.get().getViewerController().loadFile(docId, item, viewItem, contentType, highlights);
 
         if (listRelated) {
             App.get().subItemModel.listItems(doc);

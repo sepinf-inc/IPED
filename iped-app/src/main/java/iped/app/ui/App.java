@@ -972,6 +972,13 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
                         }
                         return true;
                     }
+                    if (e.getKeyCode() == KeyEvent.VK_K) {
+                        if (e.getID() == KeyEvent.KEY_RELEASED && viewerController != null) {
+                            // Plays the audio or video being viewed, or pauses it
+                            viewerController.togglePlay();
+                        }
+                        return true;
+                    }
                 }
                 return false;
             }

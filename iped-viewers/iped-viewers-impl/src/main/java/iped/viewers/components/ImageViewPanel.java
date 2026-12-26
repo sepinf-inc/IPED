@@ -11,6 +11,7 @@ import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.event.MouseListener;
 import java.awt.event.MouseWheelEvent;
 import java.awt.image.BufferedImage;
 import java.awt.image.RescaleOp;
@@ -158,6 +159,13 @@ public class ImageViewPanel extends JPanel {
         imgPanel.addMouseWheelListener(mouseListener);
         imgPanel.addMouseMotionListener(mouseListener);
         imgPanel.addMouseListener(mouseListener);
+    }
+
+    /**
+     * Adds a listener of the mouse events of the component that shows the image.
+     */
+    public void addImageMouseListener(MouseListener listener) {
+        imgPanel.addMouseListener(listener);
     }
 
     /**

@@ -49,6 +49,7 @@
  *   jackcess-parser           iped-jackcess-parser (the one of Tika, with the time of the dates)
  *   dbf-parser                iped-dbf-parser (the one of Tika, with the code page of the file)
  *   jsoup-parser              iped-html-parser (the one of Tika, reading large documents as a stream)
+ *   mp4-parser                iped-mp4-parser (the one of Tika, without reading the media data)
  *   external-parser           iped-composite-external-parser
  *
  * Used inside a parser of IPED:
@@ -173,7 +174,7 @@
         { "spreadsheet-ml-parser": {} },
         { "mif-parser": {} },
         { "mp3-parser": {} },
-        { "mp4-parser": {} },
+        { "iped-mp4-parser": {} },
         { "flat-open-document-parser": {} },
         { "open-document-parser": {} },
         { "pdf-parser": {} },
@@ -489,6 +490,19 @@
             }
         },
         { "iped-python-parser": {} }
+    ],
+
+    /*
+     * All the detectors, but the Ogg one of Tika, which reads whole files and
+     * copies those that are not files, e.g. in disk images, to memory or, above
+     * 1 MB, to temporary files: iped.parsers.video.OggDetector replaces it.
+     */
+    "detectors": [
+        {
+            "default-detector": {
+                "exclude": ["ogg-detector"]
+            }
+        }
     ],
 
     /*

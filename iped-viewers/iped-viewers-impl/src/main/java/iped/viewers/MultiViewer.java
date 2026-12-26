@@ -7,9 +7,13 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import iped.io.IStreamSource;
 import iped.viewers.api.AbstractViewer;
@@ -21,6 +25,8 @@ import iped.viewers.search.SearchListener;
 import iped.viewers.search.SearchPanel;
 
 public class MultiViewer extends AbstractViewer {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(MultiViewer.class);
 
     private JPanel cardViewer = new JPanel(new CardLayout());
     private ArrayList<AbstractViewer> viewerList = new ArrayList<AbstractViewer>();
@@ -64,6 +70,11 @@ public class MultiViewer extends AbstractViewer {
     public void addViewer(final AbstractViewer viewer) {
         viewerList.add(viewer);
         cardViewer.add(viewer.getPanel(), viewer.getName());
+        if (viewer instanceof ImageViewer) {
+            ((ImageViewer) viewer).setFilterListener(this::setFilters);
+        } else if (viewer instanceof VideoViewer) {
+            ((VideoViewer) viewer).setFilterListener(this::setFilters);
+        }
     }
 
     public void removeViewer(final AbstractViewer viewer) {
@@ -83,6 +94,14 @@ public class MultiViewer extends AbstractViewer {
     @Override
     public boolean isSupportedType(String contentType) {
         return getSupportedViewer(contentType) != null;
+    }
+
+    /**
+     * @return if items of a type must be loaded instead of their previews.
+     */
+    public boolean needsOriginal(String contentType) {
+        AbstractViewer viewer = contentType == null ? null : getSupportedViewer(contentType);
+        return viewer != null && viewer.needsOriginal();
     }
 
     private AbstractViewer getSupportedViewer(String contentType) {
@@ -211,17 +230,73 @@ public class MultiViewer extends AbstractViewer {
     }
 
     public void setBlurFilter(boolean enableBlur) {
+        setFilter(viewer -> viewer.setBlurFilter(enableBlur), viewer -> viewer.setBlurFilter(enableBlur));
+    }
+
+    public void setGrayFilter(boolean enableGray) {
+        setFilter(viewer -> viewer.setGrayFilter(enableGray), viewer -> viewer.setGrayFilter(enableGray));
+    }
+
+    /**
+     * The user changed the filters in one of the viewers: they hold for all.
+     */
+    private void setFilters(boolean gray, boolean blur) {
+        setFilter(viewer -> viewer.setFilters(gray, blur), viewer -> viewer.setFilters(gray, blur));
+    }
+
+    /**
+     * Sets a filter in all the viewers of images and videos, also if one of them
+     * fails.
+     */
+    private void setFilter(Consumer<ImageViewer> images, Consumer<VideoViewer> videos) {
         for (AbstractViewer viewer : viewerList) {
-            if (viewer instanceof ImageViewer) {
-                ((ImageViewer) viewer).setBlurFilter(enableBlur);
+            try {
+                if (viewer instanceof ImageViewer) {
+                    images.accept((ImageViewer) viewer);
+                } else if (viewer instanceof VideoViewer) {
+                    videos.accept((VideoViewer) viewer);
+                }
+            } catch (RuntimeException | OutOfMemoryError e) {
+                LOGGER.warn("Error setting a filter in the viewer " + viewer.getName(), e);
             }
         }
     }
 
-    public void setGrayFilter(boolean enableGray) {
+    /**
+     * @return if audio or video is being played here.
+     */
+    public boolean isPlaying() {
+        return currentViewer instanceof VideoViewer && ((VideoViewer) currentViewer).isPlaying()
+                || currentViewer instanceof AudioViewer && ((AudioViewer) currentViewer).isPlaying();
+    }
+
+    /**
+     * Plays the audio or video being shown, or pauses it.
+     *
+     * @return false if something else is being shown.
+     */
+    public boolean togglePlay() {
+        if (currentViewer instanceof VideoViewer) {
+            ((VideoViewer) currentViewer).togglePlay();
+            return true;
+        }
+        if (currentViewer instanceof AudioViewer) {
+            ((AudioViewer) currentViewer).togglePlay();
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * Plays an item of audio or video from its start, now if it is shown, else
+     * when it is loaded in its viewer, if it is the next one.
+     */
+    public void playFromStart(IStreamSource content) {
         for (AbstractViewer viewer : viewerList) {
-            if (viewer instanceof ImageViewer) {
-                ((ImageViewer) viewer).setGrayFilter(enableGray);
+            if (viewer instanceof VideoViewer) {
+                ((VideoViewer) viewer).playFromStart(content);
+            } else if (viewer instanceof AudioViewer) {
+                ((AudioViewer) viewer).playFromStart(content);
             }
         }
     }

@@ -17,6 +17,7 @@ public class AnalysisConfig extends AbstractPropertiesConfigurable {
     public static final String CONFIG_FILE = "AnalysisConfig.txt"; //$NON-NLS-1$
 
     private boolean embedLibreOffice = true;
+    private boolean embedMediaPlayer = true;
     private int searchThreads = 1;
     private boolean autoManageCols = true;
     private boolean preOpenImagesOnSleuth = false;
@@ -40,6 +41,7 @@ public class AnalysisConfig extends AbstractPropertiesConfigurable {
     public void processProperties(UTF8Properties properties) {
 
         embedLibreOffice = properties.getBooleanProperty("embedLibreOffice", embedLibreOffice);
+        embedMediaPlayer = properties.getBooleanProperty("embedMediaPlayer", embedMediaPlayer);
         copyJREToUserHome = properties.getBooleanProperty("copyJREToUserHome", copyJREToUserHome);
         searchThreads = properties.getIntProperty("searchThreads", searchThreads);
         SaveStateThread.MAX_BACKUPS = properties.getIntProperty("maxBackups", SaveStateThread.MAX_BACKUPS);
@@ -66,6 +68,10 @@ public class AnalysisConfig extends AbstractPropertiesConfigurable {
 
     public boolean isEmbedLibreOffice() {
         return embedLibreOffice;
+    }
+
+    public boolean isEmbedMediaPlayer() {
+        return embedMediaPlayer;
     }
 
     public boolean getCopyJREToUserHome() {

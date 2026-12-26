@@ -194,6 +194,26 @@ public class SleuthkitClientInputStream extends SeekableInputStream {
 
     }
 
+    /**
+     * Skips by seeking, as the other streams of items do, instead of reading the
+     * bytes skipped, as InputStream does: e.g. the media data of a video whose
+     * metadata is read.
+     */
+    @Override
+    public long skip(long n) throws IOException {
+        if (closed) {
+            throw new IOException("Stream is closed!");
+        }
+        long length = size();
+        long newPosition = n >= length - position ? length : position + Math.max(n, 0);
+        if (newPosition <= position) {
+            return 0;
+        }
+        long skipped = newPosition - position;
+        seek(newPosition);
+        return skipped;
+    }
+
     @Override
     public long position() throws IOException {
         return position;

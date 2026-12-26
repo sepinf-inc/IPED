@@ -33,6 +33,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.apache.commons.lang3.SystemUtils;
 import org.apache.lucene.document.IntPoint;
 import org.apache.lucene.index.ConcurrentMergeScheduler;
 import org.apache.lucene.index.DirectoryReader;
@@ -90,6 +91,7 @@ import iped.engine.task.P2PBookmarker;
 import iped.engine.task.index.ElasticSearchIndexTask;
 import iped.engine.task.index.IndexItem;
 import iped.engine.task.index.IndexTask;
+import iped.engine.task.video.AudioConverter;
 import iped.engine.util.UIPropertyListenerProvider;
 import iped.engine.util.Util;
 import iped.exception.IPEDException;
@@ -384,6 +386,9 @@ public class Manager {
                 }
             }
         }
+        // Ends the FFmpeg processes, also those of the video thumbs, which the workers
+        // would wait for
+        AudioConverter.shutdown();
         ParsingReader.shutdownTasks();
         if (writer != null) {
             try {
@@ -952,6 +957,25 @@ public class Manager {
 
     }
 
+    /**
+     * Copies the FFmpeg libraries, used by the media player of the analysis
+     * interface. They are big: those for Linux are only copied when processing
+     * there.
+     */
+    private void copyFFmpeg(File source, File dest) throws IOException {
+        if (!analysisConfig.isEmbedMediaPlayer()) {
+            return;
+        }
+        for (File file : source.listFiles()) {
+            if (!file.isDirectory()) {
+                dest.mkdirs();
+                IOUtil.copyFile(file, new File(dest, file.getName()));
+            } else if (!file.getName().startsWith("linux") || SystemUtils.IS_OS_LINUX) {
+                IOUtil.copyDirectory(file, new File(dest, file.getName()));
+            }
+        }
+    }
+
     private void copyAppFiles() throws IOException {
         IOUtil.copyDirectory(new File(Configuration.getInstance().appRoot, "lib"), new File(output, "lib"), true);
         IOUtil.copyDirectory(new File(Configuration.getInstance().appRoot, "scripts"), new File(output, "scripts"), true);
@@ -959,10 +983,12 @@ public class Manager {
         IOUtil.copyDirectory(new File(Configuration.getInstance().appRoot, iped.localization.Messages.BUNDLES_FOLDER),
                 new File(output, iped.localization.Messages.BUNDLES_FOLDER), true);
 
-        // Copy tools. For now, skip copying mplayer
+        // Copy tools
         File source = new File(Configuration.getInstance().appRoot, "tools");
         for (File file : source.listFiles()) {
-            if (!file.getName().equals("mplayer")) {
+            if (file.getName().equals("ffmpeg")) {
+                copyFFmpeg(file, new File(output, "tools/ffmpeg"));
+            } else {
                 File dest = new File(output, "tools/" + file.getName());
                 if (file.isDirectory()) {
                     IOUtil.copyDirectory(file, dest);

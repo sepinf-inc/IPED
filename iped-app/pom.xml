@@ -187,7 +187,9 @@
                         </configuration>
                     </execution>
                     <execution>
-                        <id>unpack-mplayer</id>
+                        <!-- tools/ffmpeg/{windows-x86_64,linux-x86_64}: the FFmpeg libraries of the video thumbs,
+                             of the audio transcription and of the media player -->
+                        <id>unpack-ffmpeg</id>
                         <phase>package</phase>
                         <goals>
                             <goal>unpack</goal>
@@ -195,9 +197,9 @@
                         <configuration>
                             <artifactItems>
                                 <artifactItem>
-                                    <groupId>mplayer</groupId>
-                                    <artifactId>mplayer-zip</artifactId>
-                                    <version>1.5-r38677</version>
+                                    <groupId>org.ffmpeg</groupId>
+                                    <artifactId>ffmpeg-zip</artifactId>
+                                    <version>${ffmpeg.zip.version}</version>
                                     <type>zip</type>
                                     <overWrite>false</overWrite>
                                     <outputDirectory>${tools.dir}</outputDirectory>
