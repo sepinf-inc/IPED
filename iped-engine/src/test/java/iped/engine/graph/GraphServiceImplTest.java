@@ -449,6 +449,19 @@ public class GraphServiceImplTest {
     }
 
     @Test
+    public void findLinksStopsWhenTheListenerCancels() {
+        ExportLinksQuery query = new ExportLinksQuery(2);
+        query.addTypes(List.of(PERSON), 1);
+        query.addTypes(List.of(PERSON));
+        List<String> links = new ArrayList<>();
+        assertThrows(java.util.concurrent.CancellationException.class, () -> service.findLinks(query, (node1, node2) -> {
+            links.add(node1.getId());
+            throw new java.util.concurrent.CancellationException();
+        }));
+        assertEquals(1, links.size());
+    }
+
+    @Test
     public void testFindLinksChainGivesTheLinksOfTheCypherQuery() {
         List<List<String>> labels = List.of(List.of(PERSON), List.of(PHONE), List.of(PERSON, PHONE));
         int chains = 0;

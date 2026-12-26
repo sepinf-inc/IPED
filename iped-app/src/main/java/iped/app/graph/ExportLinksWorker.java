@@ -7,10 +7,10 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStreamWriter;
 import java.io.Writer;
-import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.Iterator;
-
-import javax.swing.SwingWorker;
+import java.util.concurrent.CancellationException;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -21,8 +21,10 @@ import iped.engine.graph.GraphNode;
 import iped.engine.graph.GraphService;
 import iped.engine.graph.GraphServiceFactoryImpl;
 import iped.engine.graph.LinkQueryListener;
+import iped.viewers.api.CancelableWorker;
+import iped.viewers.util.ProgressDialog;
 
-public class ExportLinksWorker extends SwingWorker<Void, Void> implements LinkQueryListener {
+public class ExportLinksWorker extends CancelableWorker<Void, Void> implements LinkQueryListener {
 
     private static Logger LOGGER = LoggerFactory.getLogger(ExportLinksWorker.class);
 
@@ -32,6 +34,8 @@ public class ExportLinksWorker extends SwingWorker<Void, Void> implements LinkQu
     private ExportLinksQuery query;
 
     private Writer out;
+    private ProgressDialog progress;
+    private long links;
 
     public ExportLinksWorker(GraphModel model, ExportLinksDialog dialog, File output, ExportLinksQuery query) {
         super();
@@ -39,10 +43,19 @@ public class ExportLinksWorker extends SwingWorker<Void, Void> implements LinkQu
         this.dialog = dialog;
         this.output = output;
         this.query = query;
+        // the search can find a huge number of links: it shows how many and can be cancelled
+        this.progress = new ProgressDialog(dialog, this, true);
+        progress.setNote(Messages.getString("GraphAnalysis.LinksSearching", 0));
     }
 
     @Override
     public void linkFound(GraphNode node1, GraphNode node2) {
+        if (isCancelled()) {
+            throw new CancellationException();
+        }
+        if (++links % 1000 == 0) {
+            progress.setNote(Messages.getString("GraphAnalysis.LinksSearching", links));
+        }
         try {
 
             writeNode(node1);
@@ -95,21 +108,32 @@ public class ExportLinksWorker extends SwingWorker<Void, Void> implements LinkQu
     }
 
     @Override
+    public boolean doCancel(boolean mayInterrupt) {
+        // the search stops at the next link: an interrupt would close the files of the graph database
+        return super.doCancel(false);
+    }
+
+    @Override
     protected Void doInBackground() throws Exception {
-        out = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(output), Charset.forName("utf-8")));
-
-        writeHeader();
-
-        GraphService graphService = GraphServiceFactoryImpl.getInstance().getGraphService();
-        try {
-            graphService.findLinks(query, this);
-        } catch (Exception e) {
-            LOGGER.error(e.getMessage(), e);
-        }
-
         dialog.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
         dialog.setEnabled(false);
-
+        try (Writer writer = new BufferedWriter(
+                new OutputStreamWriter(new FileOutputStream(output), StandardCharsets.UTF_8))) {
+            out = writer;
+            writeHeader();
+            GraphService graphService = GraphServiceFactoryImpl.getInstance().getGraphService();
+            graphService.findLinks(query, this);
+        } catch (CancellationException e) {
+            // cancelled by the user
+        } catch (Exception e) {
+            LOGGER.error(e.getMessage(), e);
+        } finally {
+            progress.close();
+            if (isCancelled()) {
+                // a part of the links
+                Files.deleteIfExists(output.toPath());
+            }
+        }
         return null;
     }
 
@@ -132,14 +156,12 @@ public class ExportLinksWorker extends SwingWorker<Void, Void> implements LinkQu
 
     @Override
     protected void done() {
-        if (out != null) {
-            try {
-                out.close();
-            } catch (IOException e) {
-                throw new RuntimeException(e);
-            }
+        if (isCancelled()) {
+            dialog.setEnabled(true);
+            dialog.setCursor(Cursor.getPredefinedCursor(Cursor.DEFAULT_CURSOR));
+        } else {
+            dialog.showSucessMessage(output);
         }
-        dialog.showSucessMessage(output);
     }
 
 }
