@@ -590,6 +590,57 @@ public class PlayerEngineTest {
         assertTrue(player.last().time() > 1.0 && player.last().time() < 2);
     }
 
+    /**
+     * Frame by frame up to the end of a video with sound, beyond what is read ahead:
+     * the sound, which is not heard, does not stop the reading.
+     */
+    @Test
+    public void testStepsBeyondWhatIsReadAhead() throws Exception {
+        double ahead = PlayerEngine.maxAhead;
+        PlayerEngine.maxAhead = 0.5;
+        try {
+            String name = "colors_tones.mp4";
+            player = new Player(slowly(getReader(getResource(name))), name, 0, false);
+            player.awaitFrame(1);
+            for (int i = 1; i < 40; i++) {
+                player.engine.step(true);
+                player.awaitFrame(i + 1);
+                assertEquals(i * FRAME, player.last().time(), 0.001);
+                checkColor(player.last());
+            }
+            // Nothing after the last one: the previous one is still the one before it
+            for (int i = 0; i < 2; i++) {
+                player.engine.step(true);
+                Thread.sleep(100);
+            }
+            assertEquals(40, player.count());
+            player.engine.step(false);
+            player.awaitFrame(41);
+            assertEquals(3.8, player.last().time(), 0.001);
+            // Played from there, with its sound
+            player.engine.play();
+            player.await("the end", () -> player.engine.getStatus().state() == State.ENDED);
+            assertTrue(player.takeRecorded().length > 0);
+            close();
+
+            // Slides, one every 3 seconds: there is none in what is read ahead
+            name = "slides_tone.mp4";
+            player = new Player(slowly(getReader(getResource(name))), name, 0, false);
+            for (int i = 0; i < 3; i++) {
+                if (i > 0) {
+                    player.engine.step(true);
+                }
+                player.awaitFrame(i + 1);
+                assertEquals(3 * i, player.last().time(), 0.001);
+                checkColor(player.last(), 3);
+                // Until nothing else is read
+                Thread.sleep(300);
+            }
+        } finally {
+            PlayerEngine.maxAhead = ahead;
+        }
+    }
+
     @Test
     public void testSound() throws Exception {
         open("colors_tones.mp4", 0, true);
@@ -1108,6 +1159,23 @@ public class PlayerEngineTest {
         Thread.sleep(300);
         assertEquals(1.8, player.last().time(), 0.001);
         assertEquals(1.8, player.engine.getStatus().time(), 0.001);
+    }
+
+    /**
+     * Played before the previous frame, asked just before, is shown: with its sound,
+     * up to the end.
+     */
+    @Test
+    public void testPlayWhileSteppingBack() throws Exception {
+        String name = "colors_tones.mp4";
+        player = new Player(slowly(getReader(getResource(name))), name, 2, false);
+        player.awaitFrame(1);
+        player.engine.step(false);
+        player.engine.play();
+        player.await("the end", () -> player.engine.getStatus().state() == State.ENDED);
+        assertEquals(3.9, player.last().time(), 0.001);
+        double sound = player.takeRecorded().length / (double) PlayerAudioDevice.FRAME_SIZE / PlayerAudioDevice.RATE;
+        assertTrue(sound + " s", sound > 1.9);
     }
 
     /**

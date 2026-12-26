@@ -415,7 +415,8 @@ final class PlayerEngine implements Closeable {
                 if (video.isJumping() && !ended) {
                     // The one of the time told, as when it is paused
                     startSeek(seek.id, clock.get(), true);
-                } else if (!ended) {
+                } else if (!ended && !video.isFinished()) {
+                    outOfSync = true;
                     video.step();
                 }
             } else {
@@ -616,11 +617,12 @@ final class PlayerEngine implements Closeable {
     }
 
     /**
-     * Another frame was shown while paused.
+     * Another frame was shown while paused, or it was the previous one and is played
+     * from it since it was asked: then the audio was read from there too.
      */
     void stepped(double time) {
         clock.set(time);
-        outOfSync = true;
+        outOfSync = !playing;
     }
 
     /**
@@ -1331,6 +1333,16 @@ final class PlayerEngine implements Closeable {
         return audio != null && audio.isHolding() && video != null && !video.isFailed();
     }
 
+    /**
+     * Called with the lock held.
+     *
+     * @return if just the video is wanted, whose frames are being shown one by one:
+     *         the audio is read again when it is played.
+     */
+    private boolean isStepping() {
+        return outOfSync && video != null && !video.isFailed();
+    }
+
     private boolean isFullOfBytes() {
         return getBytes() >= MAX_BYTES || getMemory() >= MAX_MEMORY;
     }
@@ -1344,7 +1356,7 @@ final class PlayerEngine implements Closeable {
         if (isFullOfBytes()) {
             return true;
         }
-        if (isAudioHolding()) {
+        if (isAudioHolding() || isStepping()) {
             return video.packets.isEnough(speed);
         }
         boolean enough = true;
@@ -1377,7 +1389,7 @@ final class PlayerEngine implements Closeable {
      *         last, if it is known, as a damaged timestamp would stop the reading.
      */
     private double getAhead() {
-        if (isAudioHolding()) {
+        if (isAudioHolding() || isStepping()) {
             return video.packets.getSeconds();
         }
         double seconds = Math.max(video == null ? 0 : video.packets.getSeconds(),
@@ -1430,7 +1442,8 @@ final class PlayerEngine implements Closeable {
         PlayerPackets.Entry entry = new PlayerPackets.Entry(copy, readSerial, time,
                 Math.min(MAX_AHEAD, Math.max(0, copy.duration()) * timeBase));
         synchronized (lock) {
-            if (pendingSeek != null || closing || (ofVideo ? video.isFailed() : audio.isBroken())) {
+            if (pendingSeek != null || closing
+                    || (ofVideo ? video.isFailed() : audio.isBroken() || isStepping())) {
                 entry.free();
                 return;
             }
