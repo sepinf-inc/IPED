@@ -270,7 +270,8 @@ final class FFmpegHelper {
             } catch (IOException e) {
                 logger.warn(e.getMessage());
                 synchronized (lock) {
-                    if (startFailed(all.isEmpty())) {
+                    // Those being started, by other workers, may fail too
+                    if (startFailed(busy.get() > 0 || !idle.isEmpty()) || all.isEmpty()) {
                         throw e;
                     }
                 }
@@ -348,21 +349,23 @@ final class FFmpegHelper {
     /**
      * Called with the lock held.
      *
-     * @param none
-     *            if there is no other helper.
-     * @return if it is told to who asked for the helper, instead of waiting for
-     *         another one.
+     * @param anyWorks
+     *            if there is another helper that could be started.
+     * @return if no other one is going to be started for some time.
      */
-    private static boolean startFailed(boolean none) {
+    private static boolean startFailed(boolean anyWorks) {
         long now = System.nanoTime();
         lastStartFailure = now;
         if (startFailures++ == 0) {
             firstStartFailure = now;
         }
-        if (!none) {
-            // These work: what fails may not last
+        if (anyWorks) {
+            // What fails may not last
             firstStartFailure = now;
             return false;
+        }
+        if (disabled) {
+            return true;
         }
         if (startFailures >= MAX_START_FAILURES && now - firstStartFailure > maxStartFailuresNanos) {
             disabled = true;
@@ -370,7 +373,7 @@ final class FFmpegHelper {
             logger.error("FFmpeg helper process failed to start {} times in a row: no video thumbs are made nor "
                     + "audio converted in the next {} minutes.", startFailures, disabledNanos / 60000000000L);
         }
-        return true;
+        return disabled;
     }
 
     /**

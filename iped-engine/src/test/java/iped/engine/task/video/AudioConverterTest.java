@@ -19,8 +19,13 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Random;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.function.IntPredicate;
@@ -759,6 +764,48 @@ public class AudioConverterTest {
             FFmpegHelper.maxStartFailuresNanos = failures;
             FFmpegHelper.disabledNanos = disabled;
         }
+    }
+
+    /**
+     * The libraries can't be used anymore while several workers ask for helpers: one
+     * of them is being started almost always, but they do not try for ever.
+     */
+    @Test
+    public void testNoneStartsForSeveralWorkers() throws Exception {
+        Assume.assumeTrue(System.getProperty("os.name").startsWith("Windows"));
+        AudioConverter.shutdown();
+        long failures = FFmpegHelper.maxStartFailuresNanos;
+        long disabled = FFmpegHelper.disabledNanos;
+        String path = setLibraries(temporary.newFolder("gone").getPath());
+        ExecutorService workers = Executors.newFixedThreadPool(6);
+        try {
+            FFmpegHelper.maxStartFailuresNanos = 1000000000L;
+            FFmpegHelper.disabledNanos = 3000000000L;
+            long end = System.nanoTime() + 20000000000L;
+            List<Future<Boolean>> results = new ArrayList<>();
+            for (int i = 0; i < 6; i++) {
+                results.add(workers.submit(() -> {
+                    while (System.nanoTime() < end) {
+                        IOException e = assertThrows(IOException.class, FFmpegHelper::acquire);
+                        if (e.getMessage().contains("see the errors above")) {
+                            return true;
+                        }
+                    }
+                    return false;
+                }));
+            }
+            for (Future<Boolean> result : results) {
+                assertTrue("still trying", result.get());
+            }
+        } finally {
+            workers.shutdown();
+            setLibraries(path);
+            FFmpegHelper.maxStartFailuresNanos = failures;
+            FFmpegHelper.disabledNanos = disabled;
+        }
+        // Until it is tried again
+        Thread.sleep(3100);
+        assertNotNull(AudioConverter.checkAvailable());
     }
 
     /**
