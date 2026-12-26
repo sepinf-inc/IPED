@@ -830,6 +830,22 @@ public class SignalAttachmentTest extends AbstractPkgTest {
         assertNull(messageWithBody("Meet at 10am"));
     }
 
+    public void testPreviousVersionWithOnlyMediaIsNotShownAsEmpty() throws Exception {
+        // Message 3 is a picture with no text, which got a caption in an edit
+        String html = chatHtmlOf(plainCopy(editedTwice(
+                "INSERT INTO message (_id, thread_id, from_recipient_id, date_sent, date_received, body, type, "
+                        + "original_message_id, revision_number) "
+                        + "SELECT 41, thread_id, from_recipient_id, 1700000035000, 1700000030000, 'With a caption now', type, 3, 1 "
+                        + "FROM message WHERE _id = 3",
+                "UPDATE message SET latest_revision_id = 41 WHERE _id = 3")));
+        assertTrue(html.contains("<span class=\"previousVersionNumber\">1</span><span><i>image/png</i>"
+                + "<span class=\"time\">" + time(1700000030000L) + "</span></span>"));
+        // Only the texts are previous versions in the metadata
+        Metadata msg = messageWithBody("With a caption now");
+        assertEquals("true", msg.get(ExtraProperties.COMMUNICATION_IS_EDITED));
+        assertNull(msg.get(ExtraProperties.COMMUNICATION_PREVIOUS_VERSIONS));
+    }
+
     public void testEditWithoutItsEarlierRevisionsStaysInPlace() throws Exception {
         // Only the last revision is left: it is still an edit, by its original_message_id,
         // and its date_received, copied from the first revision, is where Signal shows it

@@ -672,8 +672,19 @@ public class ReportGenerator {
         int number = 1;
         for (SignalMessage previous : m.getPreviousVersions()) {
             String body = previous.getBody();
-            SpanTag content = body != null && !body.isBlank() ? span(rawHtml(format(body)))
-                    : span(i(text("Message.Empty")));
+            SpanTag content;
+            if (body != null && !body.isBlank()) {
+                content = span(rawHtml(format(body)));
+            } else {
+                // A version with no text had what the message carries besides it, as a
+                // photo that got its caption in an edit
+                List<String> carried = new ArrayList<>();
+                for (SignalAttachment a : previous.getAttachments())
+                    if (!a.isQuote())
+                        carried.add(a.getLabel());
+                carried.addAll(previous.getSharedContacts());
+                content = span(i(carried.isEmpty() ? text("Message.Empty") : String.join(", ", carried)));
+            }
             if (date(previous) != null)
                 content.with(span(formatDateTime(date(previous))).withClass("time"));
             versions.with(div(span(Integer.toString(number++)).withClass("previousVersionNumber"), content)
