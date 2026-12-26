@@ -4,7 +4,6 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.concurrent.ConcurrentHashMap;
 
 import org.apache.tika.mime.MediaType;
 import org.apache.tika.mime.MediaTypeRegistry;
@@ -51,10 +50,7 @@ public class QueuesProcessingOrder {
     /** Mapa do mimeType para sua prioridade de processamento */
     private static Map<MediaType, Integer> mediaTypes = installTypesToPostProcess();
 
-    private static volatile MediaTypeRegistry mediaRegistry;
-
-    /** Priorities already found, as walking through the supertypes is expensive */
-    private static final Map<MediaType, Integer> priorityCache = new ConcurrentHashMap<>();
+    private static MediaTypeRegistry mediaRegistry;
 
     /** Definie as prioridades de processamento dos mimeTypes */
     private static Map<MediaType, Integer> installTypesToPostProcess() {
@@ -131,11 +127,11 @@ public class QueuesProcessingOrder {
     private static synchronized void setMediaRegistry() {
 
         if (mediaRegistry == null) {
-            // also install python parsers mediaType queue order, before other threads can
-            // use the registry and cache the priorities
-            mediaTypes.putAll(PythonParser.getMediaTypesToQueueOrder());
             mediaRegistry = TikaManager.getMediaTypeRegistry();
         }
+
+        // also install python parsers mediaType queue order
+        mediaTypes.putAll(PythonParser.getMediaTypesToQueueOrder());
     }
 
     /** Obtém a prioridade de processamento do mimeType */
@@ -144,12 +140,6 @@ public class QueuesProcessingOrder {
         if (mediaRegistry == null) {
             setMediaRegistry();
         }
-
-        // the queue end has no media type
-        return mediaType == null ? 0 : priorityCache.computeIfAbsent(mediaType, QueuesProcessingOrder::findPriority);
-    }
-
-    private static int findPriority(MediaType mediaType) {
 
         do {
             Integer priority = mediaTypes.get(mediaType);
