@@ -1011,8 +1011,17 @@ public class GraphServiceImplTest {
         File leftover = new File(target.getParentFile(), GraphGenerator.STAGING_PREFIX + "leftover/db");
         assertTrue(leftover.mkdirs());
         assertTrue(new File(leftover, "file").createNewFile());
-        assertTrue(generator.generate(target, valid));
-        assertEquals(List.of(target.getName()), List.of(target.getParentFile().list()));
+        assertTrue(new File(leftover.getParentFile(), GraphGenerator.STAGING_LOCK).createNewFile());
+        // of a generation that is running: its lock is taken
+        File active = new File(target.getParentFile(), GraphGenerator.STAGING_PREFIX + "active");
+        assertTrue(active.mkdirs());
+        try (java.nio.channels.FileChannel channel = java.nio.channels.FileChannel.open(
+                new File(active, GraphGenerator.STAGING_LOCK).toPath(), java.nio.file.StandardOpenOption.CREATE,
+                java.nio.file.StandardOpenOption.WRITE); java.nio.channels.FileLock lock = channel.lock()) {
+            assertTrue(generator.generate(target, valid));
+            assertEquals(java.util.Set.of(target.getName(), active.getName()),
+                    java.util.Set.of(target.getParentFile().list()));
+        }
         assertThrows(java.io.IOException.class, () -> generator.generate(target, valid));
         service.stop();
         service.start(target, true);

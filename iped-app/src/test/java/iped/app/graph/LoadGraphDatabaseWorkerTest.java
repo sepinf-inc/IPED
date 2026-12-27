@@ -74,4 +74,17 @@ public class LoadGraphDatabaseWorkerTest {
                 java.util.Set.of(current.getParentFile().list()));
         assertEquals(false, previous.exists() || legacy.exists());
     }
+
+    @Test
+    public void oldGraphInUseIsKept() throws Exception {
+        File current = folder.newFolder("iped-multicases", "multicase-abc-key2");
+        File previous = folder.newFolder("iped-multicases", "multicase-abc-key1");
+        File closed = folder.newFolder("iped-multicases", "multicase-abc-key0");
+        // as an application that has the previous graph open and one that had another one open
+        LoadGraphDatabaseWorker.markInUse(previous);
+        Files.writeString(closed.toPath().resolve(LoadGraphDatabaseWorker.IN_USE_LOCK), "");
+        LoadGraphDatabaseWorker.deleteOldCaches(current, "multicase-abc");
+        assertEquals(java.util.Set.of(current.getName(), previous.getName()),
+                java.util.Set.of(current.getParentFile().list()));
+    }
 }

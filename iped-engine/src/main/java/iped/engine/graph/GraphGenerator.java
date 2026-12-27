@@ -2,9 +2,13 @@ package iped.engine.graph;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.channels.FileChannel;
+import java.nio.channels.FileLock;
+import java.nio.channels.OverlappingFileLockException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.PosixFileAttributeView;
 import java.nio.file.attribute.PosixFilePermission;
 import java.util.Set;
@@ -28,6 +32,11 @@ public class GraphGenerator {
      */
     static final String STAGING_PREFIX = "graph-import-";
 
+    /** File of a temporary folder that its generation keeps locked while it runs. */
+    static final String STAGING_LOCK = "import.lock";
+
+    private static final long STAGING_GRACE_MILLIS = 60_000;
+
     private static final String CYPHER = "opencypher";
     private volatile GraphImportRunner runner;
     private volatile boolean cancelled;
@@ -49,16 +58,12 @@ public class GraphGenerator {
             throw new IOException("Graph database already exists: " + target);
         }
         Path parent = Files.createDirectories(target.getParent());
-        // left by an import that was interrupted, like when the process was killed
-        File[] leftovers = parent.toFile().listFiles(f -> f.isDirectory() && f.getName().startsWith(STAGING_PREFIX));
-        if (leftovers != null) {
-            for (File leftover : leftovers) {
-                IOUtil.deleteDirectory(leftover, false);
-            }
-        }
+        // each generation has its own folder, locked while it runs
         Path staging = Files.createTempDirectory(parent, STAGING_PREFIX);
         File db = staging.resolve("db").toFile();
-        try {
+        try (FileChannel channel = FileChannel.open(staging.resolve(STAGING_LOCK), StandardOpenOption.CREATE,
+                StandardOpenOption.WRITE); FileLock lock = channel.lock()) {
+            removeInactiveStagings(parent, staging);
             GraphImportRunner runner = new GraphImportRunner(listener, input);
             this.runner = runner;
             if (cancelled) {
@@ -69,6 +74,10 @@ public class GraphGenerator {
             }
             runPostImportOps(db);
             setDefaultPermissions(db);
+            if (Files.exists(target)) {
+                // created meanwhile by another generation
+                throw new IOException("Graph database already exists: " + target);
+            }
             Files.move(db.toPath(), target, StandardCopyOption.ATOMIC_MOVE);
             return true;
         } finally {
@@ -77,6 +86,43 @@ public class GraphGenerator {
             } catch (IOException e) {
                 LOGGER.warn("Could not remove temporary graph directory " + staging, e);
             }
+        }
+    }
+
+    /**
+     * Removes the folders left by generations that were interrupted, like when
+     * their process was killed. The folder of a generation that is running, in
+     * this or in another process, is kept: its lock can't be taken.
+     */
+    private static void removeInactiveStagings(Path parent, Path own) {
+        File[] stagings = parent.toFile().listFiles(f -> f.isDirectory() && f.getName().startsWith(STAGING_PREFIX)
+                && !f.toPath().equals(own));
+        if (stagings == null) {
+            return;
+        }
+        for (File staging : stagings) {
+            try {
+                if (isInactive(staging.toPath())) {
+                    IOUtil.deleteDirectory(staging, false);
+                }
+            } catch (IOException e) {
+                LOGGER.warn("Could not remove temporary graph directory " + staging, e);
+            }
+        }
+    }
+
+    private static boolean isInactive(Path staging) throws IOException {
+        Path lockFile = staging.resolve(STAGING_LOCK);
+        if (!Files.exists(lockFile)) {
+            // a generation creates its lock right after its folder
+            return System.currentTimeMillis() - Files.getLastModifiedTime(staging).toMillis() > STAGING_GRACE_MILLIS;
+        }
+        try (FileChannel channel = FileChannel.open(lockFile, StandardOpenOption.WRITE);
+                FileLock lock = channel.tryLock()) {
+            return lock != null;
+        } catch (OverlappingFileLockException e) {
+            // locked by another generation of this process
+            return false;
         }
     }
 

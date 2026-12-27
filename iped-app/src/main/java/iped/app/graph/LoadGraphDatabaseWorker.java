@@ -4,10 +4,16 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.channels.FileChannel;
+import java.nio.channels.FileLock;
+import java.nio.channels.OverlappingFileLockException;
 import java.nio.file.Files;
+import java.nio.file.StandardOpenOption;
 import java.security.MessageDigest;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CancellationException;
 import java.util.stream.Collectors;
 
@@ -32,6 +38,11 @@ import iped.viewers.api.CancelableWorker;
 import iped.viewers.util.ProgressDialog;
 
 class LoadGraphDatabaseWorker extends SwingWorker<Void, Void> {
+
+    /** File of the folder of a graph that is locked by the applications that have it open. */
+    static final String IN_USE_LOCK = "in-use.lock";
+
+    private static final Map<File, FileChannel> IN_USE = new HashMap<>();
 
     private final AppGraphAnalytics app;
     private volatile boolean loaded = false;
@@ -83,10 +94,12 @@ class LoadGraphDatabaseWorker extends SwingWorker<Void, Void> {
                 multiCaseGraphPath = new File(System.getProperty("java.io.basetmpdir"), suffix);
             }
             if (createMultiCaseGraph(csvDirs, multiCaseGraphPath)) {
+                markInUse(multiCaseGraphPath.getParentFile());
                 deleteOldCaches(multiCaseGraphPath.getParentFile(), prefix);
             }
             File graphDb = new File(multiCaseGraphPath, GraphTask.DB_DATA_DIR);
             if (graphDb.exists()) {
+                markInUse(multiCaseGraphPath.getParentFile());
                 loaded = initGraphService(graphDb);
             }
         }
@@ -145,12 +158,54 @@ class LoadGraphDatabaseWorker extends SwingWorker<Void, Void> {
         if (folders != null) {
             for (File folder : folders) {
                 try {
+                    if (isInUse(folder)) {
+                        AppGraphAnalytics.LOGGER.info("Old graph of the cases kept, it is in use: {}", folder);
+                        continue;
+                    }
                     IOUtil.deleteDirectory(folder, false);
                     AppGraphAnalytics.LOGGER.info("Removed old graph of the cases: {}", folder);
                 } catch (IOException e) {
                     AppGraphAnalytics.LOGGER.warn("Could not remove old graph of the cases: " + folder, e);
                 }
             }
+        }
+    }
+
+    /**
+     * Keeps a shared lock on a file of the folder of a graph while this process
+     * runs, so that an application that creates a newer graph of the same cases
+     * does not remove the one that this application has open.
+     */
+    static void markInUse(File cacheFolder) {
+        synchronized (IN_USE) {
+            if (IN_USE.containsKey(cacheFolder)) {
+                return;
+            }
+            try {
+                FileChannel channel = FileChannel.open(new File(cacheFolder, IN_USE_LOCK).toPath(),
+                        StandardOpenOption.CREATE, StandardOpenOption.READ, StandardOpenOption.WRITE);
+                if (channel.tryLock(0, Long.MAX_VALUE, true) != null) {
+                    IN_USE.put(cacheFolder, channel);
+                } else {
+                    channel.close();
+                }
+            } catch (IOException | OverlappingFileLockException e) {
+                // like in a read-only folder, from where nothing is removed
+                AppGraphAnalytics.LOGGER.debug("Could not mark the graph as in use: " + cacheFolder, e);
+            }
+        }
+    }
+
+    private static boolean isInUse(File cacheFolder) throws IOException {
+        File lockFile = new File(cacheFolder, IN_USE_LOCK);
+        if (!lockFile.exists()) {
+            return false;
+        }
+        try (FileChannel channel = FileChannel.open(lockFile.toPath(), StandardOpenOption.WRITE);
+                FileLock lock = channel.tryLock()) {
+            return lock == null;
+        } catch (OverlappingFileLockException e) {
+            return true;
         }
     }
 
@@ -167,15 +222,12 @@ class LoadGraphDatabaseWorker extends SwingWorker<Void, Void> {
             if (option != JOptionPane.YES_OPTION)
                 return false;
             try {
-                if (multiCaseGraphPath.exists())
-                    IOUtil.deleteDirectory(multiCaseGraphPath, false);
-                File graphHomeTemp = new File(multiCaseGraphPath.getAbsolutePath() + "_temp");
-                if (graphHomeTemp.exists())
-                    IOUtil.deleteDirectory(graphHomeTemp, false);
-                ImportWorker importer = new ImportWorker(csvDirs, graphHomeTemp);
+                // the database is created in a temporary folder of its own and only gets its
+                // name when it is complete: nothing of another creation, which may be still
+                // running or stopping after a cancel, is removed here
+                ImportWorker importer = new ImportWorker(csvDirs, multiCaseGraphPath);
                 importer.execute();
                 if (importer.get()) {
-                    Files.move(graphHomeTemp.toPath(), multiCaseGraphPath.toPath());
                     JOptionPane.showMessageDialog(App.get(), Messages.getString("GraphAnalysis.MultiGraphOk"));
                     return true;
                 }
@@ -226,11 +278,7 @@ class LoadGraphDatabaseWorker extends SwingWorker<Void, Void> {
         protected Boolean doInBackground() throws Exception {
             try {
                 // the CSVs are read from the cases, where they are not changed
-                boolean created = graphGenerator.generate(this, new File(graphHome, GraphTask.DB_DATA_DIR), csvDirs);
-                if (!created) {
-                    IOUtil.deleteDirectory(graphHome, false);
-                }
-                return created;
+                return graphGenerator.generate(this, new File(graphHome, GraphTask.DB_DATA_DIR), csvDirs);
             } finally {
                 progress.close();
             }
