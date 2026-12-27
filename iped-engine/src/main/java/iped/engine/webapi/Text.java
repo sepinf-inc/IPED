@@ -69,11 +69,15 @@ public class Text {
         } catch (IllegalArgumentException e) {
             throw badRequest(e.getMessage());
         }
+        return getText(source, Sources.getItem(source, id), offset, maxChars);
+    }
+
+    static StreamingOutput getText(final IIPEDSource source, final IItem item, final long offset, final long maxChars)
+            throws Exception {
+
         // Without a requested range, the StreamingOutputs below write directly to the
         // response, without any wrapper.
         final boolean ranged = offset != 0 || maxChars != NO_MAX_CHARS;
-
-        final IItem item = Sources.getItem(source, id);
 
         // Uses the cache of extracted text instead of parsing with Tika again. It is
         // streamed with getTextReader() because the deprecated getParsedTextCache()

@@ -151,8 +151,8 @@ public class Sources {
 
     /**
      * Checks if the content of an item can be read. It must be called before the
-     * response starts: after that, the error could not be reported, and the client
-     * would wait for the bytes of the Content-Length.
+     * response starts, while the error can still be reported. Only the first byte is
+     * read, so an error in the middle of the content is not detected here.
      *
      * @throws WebApplicationException
      *             404 if the content can not be read, e.g. if the evidence was moved
