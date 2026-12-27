@@ -77,4 +77,41 @@ public class SQLiteUndeleteTest extends TestCase {
             Files.deleteIfExists(db.toPath());
         }
     }
+
+    /**
+     * The WAL is read also with the suffix that the parsers use for the copy that
+     * they put next to the temp file of the database.
+     */
+    @Test
+    public void testWalWithRecoverySuffix() throws Exception {
+        String textInWal = "this record is only in the WAL";
+        java.nio.file.Path dir = Files.createTempDirectory("undelete-wal");
+        File db = dir.resolve("source.db").toFile();
+        File copy = dir.resolve("copy.db").toFile();
+        try {
+            try (Connection conn = DriverManager.getConnection("jdbc:sqlite:" + db.getAbsolutePath());
+                    Statement stmt = conn.createStatement()) {
+                stmt.execute("PRAGMA journal_mode=WAL");
+                stmt.execute("CREATE TABLE message(_id INTEGER PRIMARY KEY AUTOINCREMENT,text_data TEXT)");
+                stmt.execute("INSERT INTO message(text_data) VALUES ('in the database file')");
+                stmt.execute("PRAGMA wal_checkpoint(TRUNCATE)");
+                stmt.execute("INSERT INTO message(text_data) VALUES ('" + textInWal + "')");
+                // copied with the connection open: closing it would apply the WAL
+                Files.copy(db.toPath(), copy.toPath());
+                Files.copy(dir.resolve("source.db-wal"), dir.resolve("copy.db" + SQLite3DBParser.RECOVERY_WAL_SUFFIX));
+            }
+
+            SQLiteUndelete undelete = new SQLiteUndelete(copy.toPath());
+            undelete.addTableToRecover("message");
+            undelete.setRecoverOnlyDeletedRecords(false);
+            List<SqliteRow> rows = undelete.undeleteData().get("message").getTableRows();
+
+            assertTrue(rows.stream().anyMatch(r -> textInWal.equals(r.getTextValue("text_data"))));
+        } finally {
+            for (File file : dir.toFile().listFiles()) {
+                file.delete();
+            }
+            Files.deleteIfExists(dir);
+        }
+    }
 }
