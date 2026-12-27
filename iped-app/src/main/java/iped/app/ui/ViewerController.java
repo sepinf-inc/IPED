@@ -320,7 +320,7 @@ public class ViewerController {
      * @return if an item has its content, and not nothing, or just the image with its
      *         frames, in place of it, as in the reports with only the thumbs.
      */
-    static boolean hasContent(IItem item) {
+    public static boolean hasContent(IItem item) {
         ISeekableInputStreamFactory factory = item.getInputStreamFactory();
         if (factory == null || factory instanceof PreviewInputStreamFactory) {
             return false;
