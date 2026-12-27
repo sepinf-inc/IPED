@@ -14,6 +14,7 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -501,7 +502,8 @@ public class LibpffPSTParser extends AbstractParser {
         File outlookHeader = new File(file, "OutlookHeaders.txt"); //$NON-NLS-1$
         if (outlookHeader.exists()) {
             List<String> lines = readAllHeaderLines(outlookHeader);
-            String from = "", fromAddr = "", subject = Messages.getString("LibpffPSTParser.NoSubject"); //$NON-NLS-1$ //$NON-NLS-2$
+            String from = "", fromAddr = "", subject = Messages.getString("LibpffPSTParser.NoSubject");
+            Date sent = null, delivered = null;
             for (String line : lines) {
                 String[] l = line.split(":", 2); //$NON-NLS-1$
                 if (l.length > 1) {
@@ -510,13 +512,11 @@ public class LibpffPSTParser extends AbstractParser {
                         if (l[0].trim().equals("Subject")) //$NON-NLS-1$
                             subject = value;
 
-                        if (l[0].trim().equals("Client submit time")) //$NON-NLS-1$
-                            try {
-                                metadata.set(ExtraProperties.MESSAGE_DATE,
-                                        df.parse(value.substring(0, value.length() - 14)));
-                            } catch (ParseException e) {
-                                e.printStackTrace();
-                            }
+                        if (l[0].trim().equals("Client submit time")) {
+                            sent = parseHeaderDate(value);
+                        } else if (l[0].trim().equals("Delivery time")) {
+                            delivered = parseHeaderDate(value);
+                        }
 
                         if (l[0].trim().equals("Sender name")) { //$NON-NLS-1$
                             from = value;
@@ -543,6 +543,20 @@ public class LibpffPSTParser extends AbstractParser {
                 metadata.set(Message.MESSAGE_FROM, from);
             }
             metadata.set(ExtraProperties.MESSAGE_SUBJECT, subject);
+            // a message without the time it was sent, like some of the received ones
+            Date date = sent != null ? sent : delivered;
+            if (date != null) {
+                metadata.set(ExtraProperties.MESSAGE_DATE, date);
+            }
+        }
+    }
+
+    private Date parseHeaderDate(String value) {
+        try {
+            // the fraction of the second and the time zone are left out
+            return value.length() > 14 ? df.parse(value.substring(0, value.length() - 14)) : null;
+        } catch (ParseException e) {
+            return null;
         }
     }
 
