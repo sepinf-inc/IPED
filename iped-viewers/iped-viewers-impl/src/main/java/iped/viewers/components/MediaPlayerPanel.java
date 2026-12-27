@@ -974,6 +974,13 @@ public class MediaPlayerPanel extends JPanel {
     }
 
     /**
+     * @return if it is playing the first second of the file.
+     */
+    boolean isStarting() {
+        return opened && !failed && state == State.PLAYING && time < 1;
+    }
+
+    /**
      * @return if the last file played, in any panel, is the current one: it is
      *         played, or was paused or ended.
      */

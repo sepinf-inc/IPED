@@ -5,6 +5,7 @@ import java.awt.Dimension;
 import java.awt.Window;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
@@ -36,6 +37,8 @@ public class MediaPlayerWindow implements MediaPlayerPanel.PlayerWindow {
 
     private JDialog dialog;
     private MediaPlayerPanel panel;
+    // The last one opened in it, or null if it was closed
+    private IItem current;
     // Set in the event dispatch thread
     private volatile boolean open;
     // Kept apart, as audio just needs the controls
@@ -161,11 +164,21 @@ public class MediaPlayerWindow implements MediaPlayerPanel.PlayerWindow {
             dialog.setVisible(true);
             dialog.toFront();
         }
-        panel.setSource((IStreamSource) item, item.getName(), 0, () -> externalOpener.accept(item));
+        if (!play || from > 0 || !isSame(item, current) || !panel.isStarting()) {
+            // Else the first click of a slow double click already started it
+            current = item;
+            panel.setSource((IStreamSource) item, item.getName(), 0, () -> externalOpener.accept(item));
+            if (play) {
+                panel.play(from);
+            }
+        }
         if (play) {
-            panel.play(from);
             panel.requestFocusInWindow();
         }
+    }
+
+    private static boolean isSame(IItem a, IItem b) {
+        return b != null && a.getId() == b.getId() && Objects.equals(a.getPath(), b.getPath());
     }
 
     private void saveSize() {
@@ -208,6 +221,7 @@ public class MediaPlayerWindow implements MediaPlayerPanel.PlayerWindow {
     private void closed() {
         open = false;
         saveSize();
+        current = null;
         panel.setSource(null, null, 0, null);
     }
 
