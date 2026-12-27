@@ -883,6 +883,29 @@ public class PlayerEngineTest {
     }
 
     /**
+     * The raw stream of testRawStream, tagged as HDR10: its colors are converted to
+     * those of usual screens, which makes its gray brighter, and they are the same
+     * if the frames are reduced.
+     */
+    @Test
+    public void testHdr() throws Exception {
+        open("colors_hdr.264", 0, false);
+        player.awaitFrame(1);
+        assertEquals(64, player.seek(1, 7.5, true).width());
+        int[] color = player.last().color();
+        for (int i = 0; i < 3; i++) {
+            assertEquals("gray", 185, color[i], 8);
+        }
+        int count = player.count();
+        player.engine.setView(new View(32, 24, 0, false, false));
+        player.awaitFrame(count + 1);
+        assertEquals(32, player.last().width());
+        for (int i = 0; i < 3; i++) {
+            assertEquals("gray, reduced", color[i], player.last().color()[i], 2);
+        }
+    }
+
+    /**
      * A format that can't seek and does not tell its duration, as those of many
      * games: it is read again from its start. Red for 1 s, then lime for 1 s, at 30
      * frames per second.

@@ -213,7 +213,11 @@ final class PlayerEngine implements Closeable {
      */
     private static final int DECODER_THREADS = Math.max(1, Math.min(8, CPUS));
 
-    private static final int FILTER_THREADS = Math.max(1, Math.min(4, CPUS / 2));
+    /**
+     * Threads that reduce the frames and convert their colors, which takes longest
+     * for 4K videos in the full screen.
+     */
+    private static final int FILTER_THREADS = Math.max(1, Math.min(8, CPUS / 2));
 
     private static final Map<String, String> OPTIONS = Map.of(
             // To find all the streams of MPEG transport streams

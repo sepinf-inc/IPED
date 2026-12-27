@@ -31,12 +31,17 @@ final class PlayerVideoFilter implements Closeable {
     private static final double BLUR_INTENSITY = 0.02;
 
     /**
-     * Options of the scale filter that convert the colors of HDR videos, as those
-     * of many phones, to those of usual screens. Without them they look dark and
-     * faded. Also for the frames of linear light, as those of the ProRes RAW
-     * decoder since FFmpeg 9, which would look almost black.
+     * Filters that convert the colors of HDR videos, as those of many phones, to
+     * those of usual screens. Without them they look dark and faded. Also for the
+     * frames of linear light, as those of the ProRes RAW decoder since FFmpeg 9,
+     * which would look almost black.
+     * <p>
+     * They come after the frame was reduced, with a scale filter of their own: one
+     * that does both converts all the pixels of the original frame, which is too
+     * slow for 4K. The format between both keeps the colors of all the pixels of
+     * the reduced frame, and enough bits for the dark ones.
      */
-    private static final String FROM_HDR = ":out_primaries=bt709:out_transfer=bt709:out_range=pc";
+    private static final String FROM_HDR = ",format=yuv444p16|gbrp16,scale=out_primaries=bt709:out_transfer=bt709:out_range=pc";
 
     /**
      * How the frames are shown.
