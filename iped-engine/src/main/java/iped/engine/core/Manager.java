@@ -555,6 +555,8 @@ public class Manager {
         if (!legacyGraphCsvDir.equals(graphCsvDir)) {
             GraphFileWriter.removeDeletedRelationships(evidenceUUID, legacyGraphCsvDir);
         }
+        // and the copy of the previous CSVs, which --restart brings back
+        GraphFileWriter.removeDeletedRelationships(evidenceUUID, new File(output, GraphTask.PREVIOUS_CSVS_PATH));
 
         status.removeEvidence(evidenceName);
         status.save();

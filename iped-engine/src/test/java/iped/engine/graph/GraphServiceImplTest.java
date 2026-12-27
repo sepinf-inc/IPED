@@ -746,14 +746,26 @@ public class GraphServiceImplTest {
      * contact of the first evidence, and has its first account with another name.
      */
     private static void writeSecondEvidence(File csv) throws Exception {
+        writeSecondEvidence(csv, true);
+    }
+
+    /**
+     * @param finished
+     *            if false, the processing was interrupted after a commit
+     */
+    private static void writeSecondEvidence(File csv, boolean finished) throws Exception {
         GraphFileWriter writer = new GraphFileWriter(csv, null);
         writer.writeNode(PERSON, ACCOUNT, "owner2", new HashMap<>(Map.of("userName", "Owner 2")));
         writer.writeNode(PERSON, ACCOUNT, "222");
         writeRelationship(writer, "owner2", "222", "message", 2, EVIDENCE_2);
         writer.writeNode(PERSON, ACCOUNT, "111", new HashMap<>(Map.of("userName", "Contact in evidence 2")));
         writeRelationship(writer, "owner2", "111", "contact", 3, EVIDENCE_2);
-        writer.close();
-        writer.compressGeneratedCSVFiles();
+        if (finished) {
+            writer.close();
+            writer.compressGeneratedCSVFiles();
+        } else {
+            writer.close(true);
+        }
     }
 
     /**
@@ -828,6 +840,119 @@ public class GraphServiceImplTest {
                 "{account=owner1, name=Owner 1}", //
                 "{from=owner1, type=message, to=111;222, dataSource=" + EVIDENCE_1 + "}"),
                 importAndList(previousCsv));
+    }
+
+    private static final List<String> FIRST_EVIDENCE = List.of( //
+            "{account=111;222, name=Contact in evidence 1}", //
+            "{account=owner1, name=Owner 1}", //
+            "{from=owner1, type=message, to=111;222, dataSource=" + EVIDENCE_1 + "}");
+
+    private static final List<String> BOTH_EVIDENCES = List.of( //
+            "{account=111;222, name=Contact in evidence 1;Contact in evidence 2}", //
+            "{account=owner1, name=Owner 1}", //
+            "{account=owner2, name=Owner 2}", //
+            "{from=owner1, type=message, to=111;222, dataSource=" + EVIDENCE_1 + "}", //
+            "{from=owner2, type=contact, to=111;222, dataSource=" + EVIDENCE_2 + "}", //
+            "{from=owner2, type=message, to=111;222, dataSource=" + EVIDENCE_2 + "}");
+
+    /**
+     * --restart discards the last processing only: the evidences added to the case
+     * before it stay in the graph, and the ones processed again are not duplicated.
+     */
+    @Test
+    public void testRestartKeepsEvidencesAddedBefore() throws Exception {
+        // the second evidence is added with --append, interrupted, continued and then restarted
+        File appended = tempFolder.newFolder("appended");
+        File csv = new File(appended, GraphTask.CSVS_PATH);
+        assertTrue(GraphTask.prepareCsvs(appended, false, false, true, true));
+        writeFirstEvidence(csv, true);
+        assertTrue(GraphTask.prepareCsvs(appended, false, false, false, true));
+        writeSecondEvidence(csv, false);
+        assertTrue(GraphTask.prepareCsvs(appended, false, true, false, true));
+        writeSecondEvidence(csv, false);
+        assertTrue(GraphTask.prepareCsvs(appended, true, false, false, true));
+        writeSecondEvidence(csv);
+        assertEquals(BOTH_EVIDENCES, importAndList(csv));
+
+        // a processing that finished can be restarted too
+        assertTrue(GraphTask.prepareCsvs(appended, true, false, false, true));
+        writeSecondEvidence(csv);
+        assertEquals(BOTH_EVIDENCES, importAndList(csv));
+
+        // and restarted with the graph disabled: the evidence processed again leaves the graph
+        assertTrue(GraphTask.prepareCsvs(appended, true, false, false, false));
+        assertEquals(FIRST_EVIDENCE, importAndList(csv));
+
+        // an evidence added with the graph disabled does not change what the next --restart brings back
+        assertTrue(GraphTask.prepareCsvs(appended, false, false, false, true));
+        writeSecondEvidence(csv);
+        assertTrue(GraphTask.prepareCsvs(appended, false, false, false, false));
+        assertTrue(GraphTask.prepareCsvs(appended, true, false, false, true));
+        assertEquals(BOTH_EVIDENCES, importAndList(csv));
+
+        // the first processing of a case is interrupted and restarted
+        File first = tempFolder.newFolder("first");
+        csv = new File(first, GraphTask.CSVS_PATH);
+        assertTrue(GraphTask.prepareCsvs(first, false, false, true, true));
+        writeFirstEvidence(csv, false);
+        assertTrue(GraphTask.prepareCsvs(first, true, false, true, true));
+        writeFirstEvidence(csv, true);
+        assertEquals(FIRST_EVIDENCE, importAndList(csv));
+
+        // the evidence is added to a case of a previous version, which has its CSVs in another folder
+        File previous = tempFolder.newFolder("previousVersion");
+        csv = new File(previous, GraphTask.CSVS_PATH);
+        writeFirstEvidence(new File(previous, GraphTask.LEGACY_CSVS_PATH), true);
+        assertTrue(GraphTask.prepareCsvs(previous, false, false, false, true));
+        writeSecondEvidence(csv, false);
+        assertTrue(GraphTask.prepareCsvs(previous, true, false, false, true));
+        writeSecondEvidence(csv);
+        assertEquals(BOTH_EVIDENCES, importAndList(csv));
+
+        // a case without graph gets no graph folder when the graph is disabled
+        File disabled = tempFolder.newFolder("disabled");
+        assertTrue(GraphTask.prepareCsvs(disabled, false, false, true, false));
+        assertTrue(GraphTask.prepareCsvs(disabled, true, false, true, false));
+        assertFalse(new File(disabled, GraphTask.DB_HOME_DIR).exists());
+    }
+
+    /**
+     * A processing started by a version that did not keep the CSVs to restart from.
+     */
+    @Test
+    public void testRestartProcessingOfPreviousVersion() throws Exception {
+        // the only processing of the case: all its CSVs are discarded
+        File single = tempFolder.newFolder("single");
+        File csv = new File(single, GraphTask.CSVS_PATH);
+        writeFirstEvidence(csv, false);
+        assertTrue(GraphTask.prepareCsvs(single, true, false, true, true));
+        writeFirstEvidence(csv, true);
+        assertEquals(FIRST_EVIDENCE, importAndList(csv));
+
+        // the same with the CSVs in the folder of the versions that used neo4j
+        File legacy = tempFolder.newFolder("legacy");
+        csv = new File(legacy, GraphTask.CSVS_PATH);
+        writeFirstEvidence(new File(legacy, GraphTask.LEGACY_CSVS_PATH), false);
+        assertTrue(GraphTask.prepareCsvs(legacy, true, false, true, true));
+        writeFirstEvidence(csv, true);
+        assertEquals(FIRST_EVIDENCE, importAndList(csv));
+
+        // an evidence added to a case: the CSVs can not be separated, nothing is discarded
+        File appended = tempFolder.newFolder("appendedBefore");
+        csv = new File(appended, GraphTask.CSVS_PATH);
+        writeFirstEvidence(csv, true);
+        writeSecondEvidence(csv, false);
+        Set<String> files = Set.of(csv.list());
+        assertFalse(GraphTask.prepareCsvs(appended, true, false, false, true));
+        assertEquals(files, Set.of(csv.list()));
+        // but the next processing can be restarted
+        writeSecondEvidence(csv);
+        List<String> duplicated = importAndList(csv);
+        assertEquals(BOTH_EVIDENCES.size() + 2, duplicated.size());
+        assertTrue(GraphTask.prepareCsvs(appended, false, false, false, true));
+        writeSecondEvidence(csv, false);
+        assertTrue(GraphTask.prepareCsvs(appended, true, false, false, true));
+        assertEquals(duplicated, importAndList(csv));
     }
 
     @Test

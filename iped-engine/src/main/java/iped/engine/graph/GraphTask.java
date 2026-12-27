@@ -68,6 +68,13 @@ public class GraphTask extends AbstractTask {
     public static final String CSVS_DIR = "csv";
     public static final String CSVS_PATH = DB_HOME_DIR + "/" + CSVS_DIR;
     /**
+     * Graph CSVs as they were before the last processing, which changes the ones
+     * of {@link #CSVS_PATH}. They are what --restart needs to discard that
+     * processing and keep the evidences added to the case before it, as it is done
+     * in the index.
+     */
+    public static final String PREVIOUS_CSVS_PATH = DB_HOME_DIR + "/" + CSVS_DIR + "_previous";
+    /**
      * CSVs of cases processed by versions that used neo4j. Their graph database
      * can't be opened, but it can be created again from these CSVs.
      */
@@ -112,6 +119,8 @@ public class GraphTask extends AbstractTask {
 
     private static GraphFileWriter graphFileWriter;
 
+    private static final String CSVS_PREPARED = GraphTask.class.getName() + ".csvsPrepared";
+
     private static Map<String, NodeValues> datasourceOwnerMap = new HashMap<>();
 
     @Override
@@ -123,22 +132,22 @@ public class GraphTask extends AbstractTask {
     public void init(ConfigurationManager configurationManager) throws Exception {
         GraphTaskConfig config = configurationManager.findObject(GraphTaskConfig.class);
         enabled = config.isEnabled();
+        CmdLineArgs args = (CmdLineArgs) caseData.getCaseObject(CmdLineArgs.class.getName());
+        // once per processing, also if the task is disabled now: the case may have a graph of other evidences
+        if (caseData.getCaseObject(CSVS_PREPARED) == null) {
+            caseData.putCaseObject(CSVS_PREPARED, Boolean.TRUE);
+            // with --restart the index is opened as it was when the last processing started
+            boolean emptyCase = worker.writer.getDocStats().numDocs == 0;
+            if (!prepareCsvs(output, args.isRestart(), args.isContinue(), emptyCase, enabled)) {
+                logger.warn("The processing being restarted was started by a previous version, which did not keep the "
+                        + "previous graph CSVs: the relationships of the evidences processed again may be "
+                        + "duplicated in the graph.");
+            }
+        }
         if (enabled) {
             configuration = config.getConfiguration();
 
-            CmdLineArgs args = (CmdLineArgs) caseData.getCaseObject(CmdLineArgs.class.getName());
             if (graphFileWriter == null) {
-                File csvDir = new File(output, CSVS_PATH);
-                if (args.isRestart() && csvDir.exists()) {
-                    // all evidences are processed again: the relationships already written would be duplicated
-                    IOUtil.deleteDirectory(csvDir, false);
-                }
-                // with --restart the CSVs of a previous version are not needed either
-                if ((args.isAppendIndex() || args.isContinue()) && copyLegacyCsvs(output)) {
-                    logger.warn("The graph of this case was created by a previous version, with another graph database: "
-                            + "its CSVs were copied to {} and the new graph will have all evidences. The application "
-                            + "in the case, which is not updated, will keep showing the old graph.", CSVS_PATH);
-                }
                 graphFileWriter = new GraphFileWriter(new File(output, CSVS_PATH),
                         configuration.getDefaultEntity());
 
@@ -192,21 +201,95 @@ public class GraphTask extends AbstractTask {
         if (csvDir.exists() || !legacyCsvDir.isDirectory()) {
             return false;
         }
+        replaceDir(legacyCsvDir, csvDir);
+        return true;
+    }
+
+    /**
+     * Leaves the graph CSVs of a case as the processing that is starting needs
+     * them, and keeps the copy of the previous ones:
+     * <ul>
+     * <li>a new processing, also with --append, starts from the CSVs the case has,
+     * which are copied to {@link #PREVIOUS_CSVS_PATH};</li>
+     * <li>--restart discards what the last processing wrote: the CSVs are replaced
+     * by that copy, so the evidences added before it are kept and the ones
+     * processed again do not get their relationships twice;</li>
+     * <li>--continue keeps writing to the CSVs as they are.</li>
+     * </ul>
+     *
+     * @param moduleDir
+     *            module folder of the case
+     * @param restart
+     *            if the last processing is being restarted
+     * @param continuing
+     *            if the last processing is being continued
+     * @param emptyCase
+     *            if the case had no items when the last processing started
+     * @param enabled
+     *            if the graph is enabled in the processing that is starting
+     * @return false if --restart could not discard what the last processing wrote
+     *         to the CSVs, because the copy of the previous ones does not exist
+     */
+    static boolean prepareCsvs(File moduleDir, boolean restart, boolean continuing, boolean emptyCase, boolean enabled)
+            throws IOException {
+        File csvDir = new File(moduleDir, CSVS_PATH);
+        File previousDir = new File(moduleDir, PREVIOUS_CSVS_PATH);
+        if (restart && previousDir.isDirectory()) {
+            replaceDir(previousDir, csvDir);
+            return true;
+        }
+        if (restart && emptyCase) {
+            // a processing started by a previous version, but all the CSVs have was written by it
+            if (csvDir.exists()) {
+                IOUtil.deleteDirectory(csvDir, false);
+                replaceDir(csvDir, previousDir);
+            } else if (enabled) {
+                replaceDir(csvDir, previousDir);
+            }
+            return true;
+        }
+        if (continuing && !csvDir.exists() && previousDir.isDirectory()) {
+            // a --restart was interrupted while it replaced the CSVs
+            replaceDir(previousDir, csvDir);
+        }
+        if (enabled && copyLegacyCsvs(moduleDir)) {
+            logger.warn("The graph of this case was created by a previous version, with another graph database: "
+                    + "its CSVs were copied to {} and the new graph will have all evidences. The application "
+                    + "in the case, which is not updated, will keep showing the old graph.", CSVS_PATH);
+        }
+        if (restart) {
+            return !csvDir.exists();
+        }
+        if (!continuing && (enabled || csvDir.exists() || previousDir.exists())) {
+            replaceDir(csvDir, previousDir);
+        }
+        return true;
+    }
+
+    /**
+     * Replaces a folder by a copy of the files of another one, which may not
+     * exist: the result is then an empty folder.
+     */
+    private static void replaceDir(File source, File target) throws IOException {
         // the folder only gets its name when it is complete
-        File tempDir = new File(moduleDir, CSVS_PATH + "_temp");
+        File tempDir = new File(target.getPath() + "_temp");
         if (tempDir.exists()) {
             IOUtil.deleteDirectory(tempDir, false);
         }
         Files.createDirectories(tempDir.toPath());
-        File[] files = legacyCsvDir.listFiles(File::isFile);
-        if (files == null) {
-            throw new IOException("Could not list the graph CSVs in " + legacyCsvDir.getAbsolutePath());
+        if (source.isDirectory()) {
+            File[] files = source.listFiles(File::isFile);
+            if (files == null) {
+                throw new IOException("Could not list the graph CSVs in " + source.getAbsolutePath());
+            }
+            for (File file : files) {
+                Files.copy(file.toPath(), new File(tempDir, file.getName()).toPath());
+            }
         }
-        for (File file : files) {
-            Files.copy(file.toPath(), new File(tempDir, file.getName()).toPath());
+        if (target.exists()) {
+            IOUtil.deleteDirectory(target, false);
         }
-        Files.move(tempDir.toPath(), csvDir.toPath());
-        return true;
+        Files.move(tempDir.toPath(), target.toPath());
     }
 
     public static void commit() throws IOException {
