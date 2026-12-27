@@ -20,6 +20,16 @@ import org.xml.sax.SAXException;
 
 import iped.properties.ExtraProperties;
 
+/**
+ * Runs the FLV parser of Tika and is used instead of it for two reasons:
+ * <ul>
+ * <li>the "flv:" prefix of its keys is replaced by the one of the video
+ * properties ("video:height" and not "video:flv:height");</li>
+ * <li>its errors become a warning of the item. The parser of Tika throws on a
+ * truncated file, which is common in carved videos, and a carved item with a
+ * parsing error may be taken as corrupted and left out of the case.</li>
+ * </ul>
+ */
 @TikaComponent(name = "iped-flv-parser-wrapper", spi = false)
 public class FLVParserWrapper extends AbstractParser {
 
