@@ -306,8 +306,20 @@ public class GraphTask extends AbstractTask {
         File graphDb = new File(output, DB_DATA_PATH);
         File graphCSVs = new File(output, CSVS_PATH);
         GraphGenerator graphGenerator = new GraphGenerator();
-        graphGenerator.generate(graphDb, graphCSVs);
-        logger.info("Generating graph database finished.");
+        try {
+            graphGenerator.generate(graphDb, graphCSVs);
+            logger.info("Generating graph database finished.");
+        } catch (IOException | RuntimeException e) {
+            // The graph is not needed by the rest of the case, which is finished without it.
+            // No partial database is left and the CSVs are kept, to create it later.
+            logger.error("Error generating the graph database " + graphDb.getAbsolutePath(), e);
+            org.apache.logging.log4j.LogManager.getLogger(GraphTask.class).log(
+                    org.apache.logging.log4j.Level.getLevel("MSG"),
+                    "WARNING: the graph database of the case could not be created: {}. The case is finished "
+                            + "without it and its graph CSVs were kept. After fixing the cause, the graph is created "
+                            + "when the case is opened, or by processing the case again with --continue.",
+                    e.toString());
+        }
     }
 
     @Override
