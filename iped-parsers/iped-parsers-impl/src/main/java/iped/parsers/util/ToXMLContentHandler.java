@@ -1,307 +1,124 @@
-/*
- * Licensed to the Apache Software Foundation (ASF) under one or more
- * contributor license agreements.  See the NOTICE file distributed with
- * this work for additional information regarding copyright ownership.
- * The ASF licenses this file to You under the Apache License, Version 2.0
- * (the "License"); you may not use this file except in compliance with
- * the License.  You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- */
 package iped.parsers.util;
 
 import java.io.OutputStream;
 import java.io.UnsupportedEncodingException;
+import java.util.ArrayDeque;
 import java.util.Collections;
-import java.util.HashMap;
-import java.util.Map;
+import java.util.Deque;
+import java.util.HashSet;
+import java.util.Set;
 
-import org.apache.tika.sax.ToTextContentHandler;
 import org.xml.sax.Attributes;
 import org.xml.sax.SAXException;
+import org.xml.sax.helpers.AttributesImpl;
 
 /**
- * SAX event handler that serializes the XML document to a character stream. The
- * incoming SAX events are expected to be well-formed (properly nested, etc.)
- * and to explicitly include namespace declaration attributes and corresponding
- * namespace prefixes in element and attribute names.
- *
- * @since Apache Tika 0.10
+ * The XML serializer of Tika, more tolerant with the events it receives:
+ * <ul>
+ * <li>the text that follows the start of a style or script element is written
+ * as it is, without escaping;</li>
+ * <li>an element or attribute of a namespace that was not declared is written
+ * without a prefix, instead of stopping with an error;</li>
+ * <li>the end of an element that was not started is written, instead of
+ * failing.</li>
+ * <li>inside an element, a new namespace is not declared as the default one
+ * (its elements are written without a prefix anyway).</li>
+ * </ul>
  */
-public class ToXMLContentHandler extends ToTextContentHandler {
+public class ToXMLContentHandler extends org.apache.tika.sax.ToXMLContentHandler {
 
-    private static class ElementInfo {
-
-        private final ElementInfo parent;
-
-        private final Map<String, String> namespaces;
-
-        public ElementInfo(ElementInfo parent, Map<String, String> namespaces) {
-            this.parent = parent;
-            if (namespaces.isEmpty()) {
-                this.namespaces = Collections.emptyMap();
-            } else {
-                this.namespaces = new HashMap<String, String>(namespaces);
-            }
-        }
-
-        public String getPrefix(String uri) throws SAXException {
-            String prefix = namespaces.get(uri);
-            if (prefix != null) {
-                return prefix;
-            } else if (parent != null) {
-                return parent.getPrefix(uri);
-            } else if (uri == null || uri.length() == 0) {
-                return ""; //$NON-NLS-1$
-            } else {
-                return ""; //$NON-NLS-1$
-                // throw new SAXException("Namespace " + uri + " not declared");
-            }
-        }
-
-        public String getQName(String uri, String localName) throws SAXException {
-            String prefix = getPrefix(uri);
-            if (prefix.length() > 0) {
-                return prefix + ":" + localName; //$NON-NLS-1$
-            } else {
-                return localName;
-            }
-        }
-
-    }
-
-    private final String encoding;
-
-    protected boolean inStartElement = false;
     protected boolean inStyle = false;
     protected boolean inScript = false;
 
-    protected final Map<String, String> namespaces = new HashMap<String, String>();
+    // namespaces declared by each open element, the innermost first
+    private final Deque<Set<String>> declaredNamespaces = new ArrayDeque<>();
 
-    private ElementInfo currentElement;
-
-    /**
-     * Creates an XML serializer that writes to the given byte stream using the
-     * given character encoding.
-     *
-     * @param stream
-     *            output stream
-     * @param encoding
-     *            output encoding
-     * @throws UnsupportedEncodingException
-     *             if the encoding is unsupported
-     */
     public ToXMLContentHandler(OutputStream stream, String encoding) throws UnsupportedEncodingException {
         super(stream, encoding);
-        this.encoding = encoding;
     }
 
     public ToXMLContentHandler(String encoding) {
-        super();
-        this.encoding = encoding;
+        super(encoding);
     }
 
     public ToXMLContentHandler() {
         super();
-        this.encoding = null;
     }
 
-    /**
-     * Writes the XML prefix.
-     */
     @Override
     public void startDocument() throws SAXException {
-        if (encoding != null) {
-            write("<?xml version=\"1.0\" encoding=\""); //$NON-NLS-1$
-            write(encoding);
-            write("\"?>\n"); //$NON-NLS-1$
-        }
-
-        currentElement = null;
-        namespaces.clear();
+        declaredNamespaces.clear();
+        super.startDocument();
     }
 
     @Override
     public void startPrefixMapping(String prefix, String uri) throws SAXException {
-        try {
-            if (currentElement != null && prefix.equals(currentElement.getPrefix(uri))) {
-                return;
-            }
-        } catch (SAXException ignore) {
+        // inside an element, a namespace not declared yet already has the empty prefix
+        if (prefix.isEmpty() && !declaredNamespaces.isEmpty() && uri != null && !uri.equals(declaredOrEmpty(uri))) {
+            return;
         }
-        namespaces.put(uri, prefix);
+        super.startPrefixMapping(prefix, uri);
     }
 
     @Override
     public void startElement(String uri, String localName, String qName, Attributes atts) throws SAXException {
-        lazyCloseStartElement();
+        String name = localName.toLowerCase();
+        inStyle = name.equals("style");
+        inScript = name.equals("script");
 
-        currentElement = new ElementInfo(currentElement, namespaces);
+        // "namespaces" has the ones declared for this element, the parent class clears it
+        declaredNamespaces.push(namespaces.isEmpty() ? Collections.emptySet() : new HashSet<>(namespaces.keySet()));
 
-        if (localName.toLowerCase().equals("style")) {
-            inStyle = true;
-        } else {
-            inStyle = false;
-        }
-
-        if (localName.toLowerCase().equals("script")) {
-            inScript = true;
-        } else {
-            inScript = false;
-        }
-
-        write('<');
-        write(currentElement.getQName(uri, localName));
-
-        for (int i = 0; i < atts.getLength(); i++) {
-            write(' ');
-            write(currentElement.getQName(atts.getURI(i), atts.getLocalName(i)));
-            write('=');
-            write('"');
-            char[] ch = atts.getValue(i).toCharArray();
-            writeEscaped(ch, 0, ch.length, true);
-            write('"');
-        }
-
-        for (Map.Entry<String, String> entry : namespaces.entrySet()) {
-            write(' ');
-            write("xmlns"); //$NON-NLS-1$
-            String prefix = entry.getValue();
-            if (prefix.length() > 0) {
-                write(':');
-                write(prefix);
-            }
-            write('=');
-            write('"');
-            char[] ch = entry.getKey().toCharArray();
-            writeEscaped(ch, 0, ch.length, true);
-            write('"');
-        }
-        namespaces.clear();
-
-        inStartElement = true;
+        super.startElement(declaredOrEmpty(uri), localName, qName, withDeclaredNamespaces(atts));
     }
 
     @Override
     public void endElement(String uri, String localName, String qName) throws SAXException {
-        if (inStartElement) {
-            write(" />"); //$NON-NLS-1$
-            inStartElement = false;
-        } else {
-            write("</"); //$NON-NLS-1$
-            write(qName);
-            write('>');
+        if (declaredNamespaces.isEmpty()) {
+            // no open element: the parent class would fail going back to its parent
+            write("</" + qName + ">");
+            namespaces.clear();
+            return;
         }
-
-        namespaces.clear();
-
-        // Reset the position in the tree, to avoid endless stack overflow
-        // chains (see TIKA-1070)
-        if (currentElement != null)
-            currentElement = currentElement.parent;
+        super.endElement(uri, localName, qName);
+        declaredNamespaces.pop();
     }
 
     @Override
     public void characters(char[] ch, int start, int length) throws SAXException {
-        lazyCloseStartElement();
         if (inStyle || inScript) {
-            super.characters(ch, start, length);
+            // closes the start tag, if it is still open, and writes nothing else
+            super.characters(ch, start, 0);
+            write(new String(ch, start, length));
         } else {
-            writeEscaped(ch, start, start + length, false);
+            super.characters(ch, start, length);
         }
     }
 
-    private void lazyCloseStartElement() throws SAXException {
-        if (inStartElement) {
-            write('>');
-            inStartElement = false;
+    private String declaredOrEmpty(String uri) {
+        if (uri == null || uri.isEmpty()) {
+            return uri;
         }
-    }
-
-    /**
-     * Writes the given character as-is.
-     *
-     * @param ch
-     *            character to be written
-     * @throws SAXException
-     *             if the character could not be written
-     */
-    protected void write(char ch) throws SAXException {
-        super.characters(new char[] { ch }, 0, 1);
-    }
-
-    /**
-     * Writes the given string of character as-is.
-     *
-     * @param string
-     *            string of character to be written
-     * @throws SAXException
-     *             if the character string could not be written
-     */
-    protected void write(String string) throws SAXException {
-        super.characters(string.toCharArray(), 0, string.length());
-    }
-
-    /**
-     * Writes the given characters as-is followed by the given entity.
-     *
-     * @param ch
-     *            character array
-     * @param from
-     *            start position in the array
-     * @param to
-     *            end position in the array
-     * @param entity
-     *            entity code
-     * @return next position in the array, after the characters plus one entity
-     * @throws SAXException
-     *             if the characters could not be written
-     */
-    private int writeCharsAndEntity(char[] ch, int from, int to, String entity) throws SAXException {
-        super.characters(ch, from, to - from);
-        write('&');
-        write(entity);
-        write(';');
-        return to + 1;
-    }
-
-    /**
-     * Writes the given characters with XML meta characters escaped.
-     *
-     * @param ch
-     *            character array
-     * @param from
-     *            start position in the array
-     * @param to
-     *            end position in the array
-     * @param attribute
-     *            whether the characters should be escaped as an attribute value or
-     *            normal character content
-     * @throws SAXException
-     *             if the characters could not be written
-     */
-    private void writeEscaped(char[] ch, int from, int to, boolean attribute) throws SAXException {
-        int pos = from;
-        while (pos < to) {
-            if (ch[pos] == '<') {
-                from = pos = writeCharsAndEntity(ch, from, pos, "lt"); //$NON-NLS-1$
-            } else if (ch[pos] == '>') {
-                from = pos = writeCharsAndEntity(ch, from, pos, "gt"); //$NON-NLS-1$
-            } else if (ch[pos] == '&') {
-                from = pos = writeCharsAndEntity(ch, from, pos, "amp"); //$NON-NLS-1$
-            } else if (attribute && ch[pos] == '"') {
-                from = pos = writeCharsAndEntity(ch, from, pos, "quot"); //$NON-NLS-1$
-            } else {
-                pos++;
+        for (Set<String> declared : declaredNamespaces) {
+            if (declared.contains(uri)) {
+                return uri;
             }
         }
-        super.characters(ch, from, to - from);
+        return "";
+    }
+
+    private Attributes withDeclaredNamespaces(Attributes atts) {
+        AttributesImpl copy = null;
+        for (int i = 0; i < atts.getLength(); i++) {
+            String uri = atts.getURI(i);
+            if (uri != null && !uri.equals(declaredOrEmpty(uri))) {
+                if (copy == null) {
+                    copy = new AttributesImpl(atts);
+                }
+                copy.setURI(i, "");
+            }
+        }
+        return copy != null ? copy : atts;
     }
 
 }
