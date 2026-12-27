@@ -13,6 +13,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
@@ -337,6 +338,24 @@ public class ViewerController {
     }
 
     /**
+     * The items of a case and of its reports have the same evidences, but their ids
+     * are of other items there.
+     *
+     * @return if two objects are of the same item, with its content in the same
+     *         place.
+     */
+    static boolean isSameItem(IItem a, IItem b) {
+        return a.getId() == b.getId() && Objects.equals(a.getPath(), b.getPath())
+                && Objects.equals(a.getIdInDataSource(), b.getIdInDataSource())
+                && Objects.equals(getDataSourceURI(a), getDataSourceURI(b));
+    }
+
+    private static URI getDataSourceURI(IItem item) {
+        ISeekableInputStreamFactory factory = item.getInputStreamFactory();
+        return factory == null ? null : factory.getDataSourceURI();
+    }
+
+    /**
      * @return if a viewer is shown, or is going to be brought to the front when an
      *         item of its types is selected.
      */
@@ -363,10 +382,12 @@ public class ViewerController {
                 return App.get().appCase.getItemByLuceneID(doc);
             }
             if (item.getDataSource() != null) {
-                IItem copy = new AttachmentSearcherImpl().getItem(IndexItem.ID + ":" + item.getId() + " && "
-                        + IndexItem.EVIDENCE_UUID + ":" + item.getDataSource().getUUID());
-                if (copy != null) {
-                    return copy;
+                // A case and its reports may be opened together
+                for (IItem copy : new AttachmentSearcherImpl().getItems(IndexItem.ID + ":" + item.getId() + " && "
+                        + IndexItem.EVIDENCE_UUID + ":" + item.getDataSource().getUUID())) {
+                    if (isSameItem(copy, item)) {
+                        return copy;
+                    }
                 }
             }
         } catch (RuntimeException e) {

@@ -42,4 +42,37 @@ public class ViewerControllerTest {
         item.setIdInDataSource(null);
         assertFalse(ViewerController.hasContent(item));
     }
+
+    private static Item item(int id, String path, File source, String idInDataSource) {
+        Item item = new Item();
+        item.setId(id);
+        item.setPath(path);
+        if (source != null) {
+            item.setInputStreamFactory(new FileInputStreamFactory(source.toPath()));
+        }
+        item.setIdInDataSource(idInDataSource);
+        return item;
+    }
+
+    /**
+     * Two reports of a case opened together: they have the same evidence, and each
+     * one numbers its items.
+     */
+    @Test
+    public void testIsSameItem() {
+        File folder = new File(System.getProperty("java.io.tmpdir")).getAbsoluteFile();
+        File first = new File(folder, "report1");
+        File second = new File(folder, "report2");
+        Item item = item(60, "phone/a.mp4", second, "a.mp4");
+        assertTrue(ViewerController.isSameItem(item(60, "phone/a.mp4", second, "a.mp4"), item));
+        assertFalse(ViewerController.isSameItem(item(60, "phone/b.flv", first, "b.flv"), item));
+        assertFalse(ViewerController.isSameItem(item(60, "phone/a.mp4", first, "a.mp4"), item));
+        assertFalse(ViewerController.isSameItem(item(61, "phone/a.mp4", second, "a.mp4"), item));
+
+        // Not exported in one of them
+        Item missing = item(60, "phone/a.mp4", null, null);
+        assertFalse(ViewerController.isSameItem(missing, item));
+        assertFalse(ViewerController.isSameItem(item, missing));
+        assertTrue(ViewerController.isSameItem(item(60, "phone/a.mp4", null, null), missing));
+    }
 }
