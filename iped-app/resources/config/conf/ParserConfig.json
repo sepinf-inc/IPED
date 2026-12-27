@@ -94,10 +94,10 @@
  *
  * New in Tika 4 and not evaluated yet (their files are handled by the parser
  * of the parent type or by the raw strings parser):
- *   active-mime-parser, blender-parser, comic-book-tar-parser, dgn-8-parser,
- *   dwg-read-parser, geo-pkg-parser, geogebra-parser, http-parser,
- *   ico-parser, json-parser, jupyter-parser, jxl-parser, markdown-parser,
- *   mobi-parser, sketch-up-parser, subtitle-parser, tmx-parser, wacz-parser
+ *   blender-parser, comic-book-tar-parser, dgn-8-parser, dwg-read-parser,
+ *   geo-pkg-parser, geogebra-parser, http-parser, ico-parser, json-parser,
+ *   jupyter-parser, jxl-parser, markdown-parser, sketch-up-parser,
+ *   subtitle-parser, tmx-parser, wacz-parser
  *
  * Parsers of IPED that are not in the list:
  *   used inside other parsers of IPED, which set their parameters:
@@ -201,6 +201,8 @@
         { "opus-parser": {} },
         { "speex-parser": {} },
         { "theora-parser": {} },
+        { "mobi-parser": {} },
+        { "active-mime-parser": {} },
         // Mach-O with the code of more than one architecture: each one is an embedded file, handled by EXEParser
         { "universal-executable-parser": {} },
 
