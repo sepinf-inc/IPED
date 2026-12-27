@@ -2665,7 +2665,7 @@ public class MPlayerClient implements MediaPlayer {
                 known ? details : addDetails(Messages.getString("MediaPlayer.NotMedia"), details));
         run.kill();
         s.run = null;
-        if (getReadError(s) == null && s.window != null && (removeIndex(s) || repair(s))) {
+        if (getReadError(s) == null && (s.window != null && removeIndex(s) || repair(s))) {
             startRun(s, s.time);
             return;
         }
@@ -2716,7 +2716,8 @@ public class MPlayerClient implements MediaPlayer {
         } finally {
             checked = null;
         }
-        if (repaired == null) {
+        if (repaired == null || s.window == null && repaired.isSoundHidden()) {
+            // Nothing could be seen nor heard
             return false;
         }
         LOGGER.info("Header repaired to play {}{}", s.name, repaired.isSoundHidden() ? ", without its sound" : "");

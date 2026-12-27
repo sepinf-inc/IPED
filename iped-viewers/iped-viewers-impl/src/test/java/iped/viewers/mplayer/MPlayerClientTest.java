@@ -2215,6 +2215,40 @@ public class MPlayerClientTest {
     }
 
     /**
+     * Files of audio, played without a window, are repaired too, but not if that would
+     * leave just the pictures of a video, which are not seen.
+     */
+    @Test
+    public void testRepairedHeaderOfSound() throws Exception {
+        byte[] good = HeaderRepairTest.getAsf(false);
+        byte[] bytes = good.clone();
+        bytes[3] ^= 0x55;
+        player.open(new TestSource(bytes), "a.wma", 0, true, null);
+        FakeMPlayer mplayer = process(0);
+        waitFor(() -> mplayer.url() != null);
+        mplayer.tell("ANS_ERROR=PROPERTY_UNAVAILABLE");
+        FakeMPlayer again = process(1);
+        waitFor(() -> again.url() != null);
+        try (InputStream in = URI.create(again.url()).toURL().openStream()) {
+            assertArrayEquals(good, in.readAllBytes());
+        }
+        assertNull(events.failed);
+
+        byte[] video;
+        try (InputStream in = getClass().getResourceAsStream("/video/colors_tones.mp4")) {
+            video = in.readAllBytes();
+        }
+        int sound = new String(video, StandardCharsets.ISO_8859_1).indexOf("smhd");
+        video[new String(video, StandardCharsets.ISO_8859_1).indexOf("stsd", sound) + 8] = 0x40;
+        player.open(new TestSource(video), "a.mp4", 0, true, null);
+        FakeMPlayer other = process(2);
+        waitFor(() -> other.url() != null);
+        other.tell("ANS_ERROR=PROPERTY_UNAVAILABLE");
+        waitFor(() -> events.failed != null);
+        assertEquals(3, processes());
+    }
+
+    /**
      * The table of the sound is in a bad sector: MPlayer gets zeros for it, and what
      * repairs the header must not give up there.
      */
