@@ -406,7 +406,8 @@ final class PlayerEngine implements Closeable {
     void step(boolean forward) {
         synchronized (lock) {
             playing = false;
-            if (!opened || video == null || Double.isNaN(video.getShownTime())) {
+            if (!opened || video == null
+                    || (Double.isNaN(video.getShownTime()) && (forward || video.isReady()))) {
                 update();
                 return;
             }
@@ -420,10 +421,17 @@ final class PlayerEngine implements Closeable {
                     video.step();
                 }
             } else {
-                // The last frame before the one shown, or before the one that will be, if other
-                // steps were asked and not done yet
-                double time = seek.toFrame && !video.isReady() ? seek.time - video.getFrameSeconds()
-                        : video.getSteppedTime() - 0.001;
+                // The last frame before the one shown, or before the one that will be, if a seek
+                // or other steps were asked and not done yet
+                double time;
+                if (video.isJumping()) {
+                    // The one shown is of long before the time told
+                    time = clock.get() - video.getFrameSeconds();
+                } else if (video.isReady()) {
+                    time = video.getSteppedTime(video.getShownTime()) - 0.001;
+                } else {
+                    time = video.getSteppedTime(seek.time) - video.getFrameSeconds();
+                }
                 Seek back = new Seek(seek.id, seek.serial + 1, Math.max(0, time), true);
                 back.toFrame = true;
                 startSeek(back);
@@ -437,13 +445,15 @@ final class PlayerEngine implements Closeable {
                 return;
             }
             boolean wasHeard = audio != null && audio.isActive();
+            boolean jumping = speed < this.speed && video != null && video.isJumping();
             double time = clock.get();
             // Without video it would be played without being heard
             this.speed = opened && video == null ? Math.min(PlayerAudio.MAX_SPEED, speed) : speed;
             boolean heard = audio != null && audio.isActive();
             setClockSpeed();
-            if (opened && !ended && heard != wasHeard) {
-                // The audio is decoded again, or discarded
+            if (opened && !ended && (heard != wasHeard || jumping)) {
+                // The audio is decoded again, or discarded. Or the picture shown is of long
+                // before the time told, and slower the next keyframe takes longer to come
                 startSeek(seek.id, time, true);
             }
             lock.notifyAll();

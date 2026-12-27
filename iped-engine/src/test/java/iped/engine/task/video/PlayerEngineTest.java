@@ -499,8 +499,9 @@ public class PlayerEngineTest {
      * Waits until the frame shown is that of the time told, after a time.
      */
     private void checkPaused(double after) throws InterruptedException {
-        player.await("the frame of that time",
-                () -> Math.abs(player.last().time() - player.engine.getStatus().time()) < FRAME + 0.001);
+        // The last one up to it
+        player.await("the frame of that time", () -> player.last()
+                .time() > Math.floor(player.engine.getStatus().time() / FRAME + 0.0001) * FRAME - 0.001);
         assertTrue("frame of " + player.last().time(), player.last().time() > after - FRAME - 0.001);
         // Nothing else comes
         int count = player.count();
@@ -512,43 +513,41 @@ public class PlayerEngineTest {
     }
 
     /**
-     * The decoder can't keep up, here because the clock goes much faster for a while,
-     * and there is no other keyframe: what comes next is skipped. If it is paused, or
-     * the next frame is asked, the one of the time told is shown.
+     * The decoder can't keep up, here because it waits for each frame to be shown, and
+     * there is no other keyframe: what comes next is skipped. If it is paused, or
+     * the next or the previous frame is asked, that of the time told is shown, and also
+     * if the speed is lowered, as then the next keyframe takes longer to come.
      */
     @Test
     public void testTooSlow() throws Exception {
         double late = PlayerVideo.veryLate;
         PlayerVideo.veryLate = 0.1;
         try {
-            for (boolean step : new boolean[] { false, true }) {
-                open("colors_onekey.mp4", 0, true);
-                boolean skipped = false;
-                for (int i = 1; i < 20 && !skipped; i++) {
-                    if (i > 1) {
-                        // It was fast enough
-                        player.seek(i, 0, true);
-                    }
-                    int count = player.count();
-                    player.awaitFrame(count + 2);
-                    PlayerClock clock = player.engine.clock;
-                    for (double time = clock.get(); time < 4; time += 0.05) {
-                        clock.set(time);
-                        long end = System.nanoTime() + 5000;
-                        while (System.nanoTime() < end) {
-                            Thread.onSpinWait();
-                        }
-                    }
-                    Thread.sleep(200);
-                    skipped = player.last().time() < 3.5;
+            for (String asked : new String[] { "pause", "next", "previous", "slower" }) {
+                open("colors_onekey.mp4", 0, false);
+                player.awaitFrame(1);
+                player.cost = 400;
+                player.engine.setSpeed(4);
+                player.engine.play();
+                player.await("skipping", () -> player.engine.isSkipping() && player.engine.getStatus().time() > 5);
+                player.cost = 0;
+                double after = 5;
+                switch (asked) {
+                    case "next":
+                        player.engine.step(true);
+                        break;
+                    case "previous":
+                        player.engine.step(false);
+                        after -= FRAME;
+                        break;
+                    case "slower":
+                        player.engine.setSpeed(1);
+                        player.await("a frame of that time", () -> player.last().time() > 5 - FRAME);
+                        assertTrue("time " + player.engine.getStatus().time(), player.engine.getStatus().time() < 7.5);
+                    default:
+                        player.engine.pause();
                 }
-                assertTrue(skipped);
-                if (step) {
-                    player.engine.step(true);
-                } else {
-                    player.engine.pause();
-                }
-                checkPaused(4);
+                checkPaused(after);
                 close();
             }
         } finally {
@@ -646,6 +645,37 @@ public class PlayerEngineTest {
         player.engine.play();
         player.awaitFrame(count + 3);
         assertTrue(player.last().time() > 1.0 && player.last().time() < 2);
+    }
+
+    /**
+     * The previous frame is asked when that of a seek was not shown yet: it is the one
+     * before that.
+     */
+    @Test
+    public void testStepBackWhileSeeking() throws Exception {
+        String name = "colors_tones.mp4";
+        player = new Player(slowly(getReader(getResource(name))), name, 0, false);
+        player.awaitFrame(1);
+        int count = 1;
+        for (boolean exact : new boolean[] { true, false }) {
+            // Before it can be done
+            synchronized (player.engine.lock) {
+                player.engine.seek(count, 2.35, exact);
+                player.engine.step(false);
+            }
+            player.awaitFrame(++count);
+            assertEquals(2.2, player.last().time(), 0.001);
+        }
+        // Back to it
+        synchronized (player.engine.lock) {
+            player.engine.seek(count, 1.05, true);
+            player.engine.step(true);
+            player.engine.step(false);
+        }
+        player.awaitFrame(++count);
+        assertEquals(1.0, player.last().time(), 0.001);
+        Thread.sleep(200);
+        assertEquals(count, player.count());
     }
 
     /**

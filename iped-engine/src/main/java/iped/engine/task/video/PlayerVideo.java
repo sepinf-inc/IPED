@@ -388,11 +388,12 @@ final class PlayerVideo {
     }
 
     /**
-     * @return the time of the frame that will be shown after the steps asked, about, in
-     *         seconds, or NaN if there is none.
+     * @param time
+     *            of the frame shown, or that is going to be, in seconds.
+     * @return the time of the one that will be shown after the steps asked, about.
      */
-    double getSteppedTime() {
-        return shownTime + steps * frameSeconds;
+    double getSteppedTime(double time) {
+        return time + steps * frameSeconds;
     }
 
     double getFrameSeconds() {
