@@ -612,6 +612,35 @@ public class PlayerEngineTest {
         }
     }
 
+    /**
+     * Too fast for all the frames to be shown: when it is paused, that of the time told
+     * is, although it was already skipped.
+     */
+    @Test
+    public void testPauseWhenFast() throws Exception {
+        open("colors_onekey.mp4", 0, false);
+        player.awaitFrame(1);
+        player.engine.setSpeed(16);
+        for (int i = 1; i <= 12; i++) {
+            player.seek(i, 0, true);
+            int count = player.count();
+            player.engine.play();
+            double time = 2 + 0.23 * i;
+            player.await("some seconds", () -> player.engine.getStatus().time() > time);
+            player.engine.pause();
+            player.await("the frame of that time", () -> player.last().time() > player.engine.getStatus().time() - FRAME
+                    - 0.001);
+            // And then the next one
+            Thread.sleep(50);
+            double shown = player.last().time();
+            assertTrue("frames " + (player.count() - count), player.count() - count < shown / FRAME);
+            int before = player.count();
+            player.engine.step(true);
+            player.awaitFrame(before + 1);
+            assertEquals(shown + FRAME, player.last().time(), 0.001);
+        }
+    }
+
     @Test
     public void testOpenAtTime() throws Exception {
         open("colors_tones.mp4", 2.5, false);

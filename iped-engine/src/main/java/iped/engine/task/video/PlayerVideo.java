@@ -230,6 +230,9 @@ final class PlayerVideo {
     // Of the first frame of the file, if it was decoded
     private double startTime = Double.NaN;
 
+    // Of the thread that shows the frames: the last ones skipped since one was shown
+    private final ArrayDeque<Frame> unseen = new ArrayDeque<>();
+
     /**
      * @param decoder
      *            open, freed when this is closed.
@@ -838,6 +841,7 @@ final class PlayerVideo {
                             // The same one again, as it is now wanted
                             break;
                         }
+                        checkUnseen();
                         frame = frames.peekFirst();
                         long wait = getWait(frame, cost, lastNanos);
                         if (wait == 0) {
@@ -856,7 +860,8 @@ final class PlayerVideo {
                 }
                 long begin = System.nanoTime();
                 if (!again && isSkipped(frame, cost, begin - lastNanos)) {
-                    frame.free();
+                    unseen.addLast(frame);
+                    trimUnseen();
                     continue;
                 }
                 lastNanos = begin;
@@ -886,6 +891,7 @@ final class PlayerVideo {
                     if (shown != null) {
                         shown.free();
                     }
+                    clearUnseen();
                     shown = frame;
                     shown(frame, ok);
                 }
@@ -898,6 +904,7 @@ final class PlayerVideo {
             if (shown != null) {
                 shown.free();
             }
+            clearUnseen();
             av_frame_free(picture);
             filter.close();
         }
@@ -956,6 +963,57 @@ final class PlayerVideo {
     private boolean isBeforePause(Frame frame) {
         return frame != null && frame.frame != null && !frame.back && frame.time > shownTime
                 && frame.time <= engine.clock.get();
+    }
+
+    /**
+     * Called with the lock held, from the thread that shows the frames. If the player
+     * was paused before the time of the next frame, the last ones skipped are not
+     * skipped anymore.
+     */
+    private void checkUnseen() {
+        if (unseen.isEmpty()) {
+            return;
+        }
+        boolean paused = !engine.isRunning();
+        if (engine.isStale(unseen.peekLast().serial) || (paused && isBeforePause(frames.peekFirst()))) {
+            clearUnseen();
+        } else if (paused) {
+            trimUnseen();
+            Frame frame;
+            while ((frame = unseen.pollLast()) != null) {
+                if (frame.back || frame.time <= shownTime) {
+                    frame.free();
+                } else {
+                    frames.addFirst(frame);
+                }
+            }
+        }
+    }
+
+    /**
+     * Frees the frames skipped that would not be shown if the player was paused now:
+     * those before the last one whose time came.
+     */
+    private void trimUnseen() {
+        double now = engine.clock.get();
+        int count = Math.max(0, unseen.size() - MAX_FRAMES);
+        int i = 0;
+        for (Frame frame : unseen) {
+            if (frame.time <= now) {
+                count = Math.max(count, i);
+            }
+            i++;
+        }
+        for (; count > 0; count--) {
+            unseen.pollFirst().free();
+        }
+    }
+
+    private void clearUnseen() {
+        Frame frame;
+        while ((frame = unseen.pollFirst()) != null) {
+            frame.free();
+        }
     }
 
     /**
