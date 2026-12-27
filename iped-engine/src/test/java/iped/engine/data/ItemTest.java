@@ -106,6 +106,30 @@ public class ItemTest {
     }
 
     /**
+     * The temp file of a closed stream is deleted with the item also when the item
+     * had another temp file before, that was lost.
+     */
+    @Test
+    public void testTempFileOfStreamAfterLostTempFile() throws IOException {
+        byte[] content = new byte[1 << 20];
+        new Random(5).nextBytes(content);
+        Item item = newItem(content, new AtomicInteger());
+
+        File lost = item.getTempFile();
+        assertTrue(lost.delete());
+
+        File file;
+        try (TikaInputStream tis = item.getTikaStream()) {
+            file = tis.getFile();
+        }
+        assertTrue(file.exists());
+        assertEquals(file, item.getTempFile());
+
+        item.dispose();
+        assertFalse(file.exists());
+    }
+
+    /**
      * An item sent back to the processing queue keeps its temp file, be it the one
      * of the item or the one of a stream that is still open.
      */

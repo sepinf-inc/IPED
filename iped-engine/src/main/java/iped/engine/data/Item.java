@@ -348,7 +348,7 @@ public class Item implements IItem {
                 if (keptRef != null) {
                     addTmpResource(keptRef);
                 }
-                if (refTmpFile == null) {
+                if (!isOwnedTempFile(tmpFile)) {
                     // a file that belongs to a stream, deleted above
                     tmpFile = null;
                 }
@@ -1466,12 +1466,20 @@ public class Item implements IItem {
         if (tmpFile != null && !tmpFile.equals(file)) {
             return false;
         }
-        tmpFile = file;
-        if (refTmpFile == null) {
-            refTmpFile = new ReferencedFile(tmpFile);
+        if (!isOwnedTempFile(file)) {
+            // also if the reference is the one of a previous temp file, that was lost
+            refTmpFile = new ReferencedFile(file);
             addTmpResource(refTmpFile);
         }
+        tmpFile = file;
         return true;
+    }
+
+    /**
+     * @return true if the file is deleted when this item is disposed
+     */
+    private boolean isOwnedTempFile(File file) {
+        return file != null && refTmpFile != null && file.equals(refTmpFile.getFile());
     }
 
     /**
