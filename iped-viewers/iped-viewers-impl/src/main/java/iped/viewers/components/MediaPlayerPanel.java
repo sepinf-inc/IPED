@@ -31,6 +31,7 @@ import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.LongSupplier;
+import java.util.function.Predicate;
 
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
@@ -123,6 +124,9 @@ public class MediaPlayerPanel extends JPanel {
     private static final Set<MediaPlayerPanel> panels = Collections
             .synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
 
+    // Tells if an item has its content
+    private static volatile Predicate<IItem> contentCheck = item -> true;
+
     // The last one that played: just one does at a time
     private static MediaPlayerPanel active;
 
@@ -191,6 +195,8 @@ public class MediaPlayerPanel extends JPanel {
 
     // The file, and what is known about it before opening it
     private IStreamSource source;
+    // If the last item set does not have its content: then there is no source
+    private boolean withoutContent;
     private String name;
     private double knownDuration = Double.NaN;
     private Runnable externalOpener;
@@ -585,7 +591,8 @@ public class MediaPlayerPanel extends JPanel {
         }
         double duration = getDuration();
         boolean messageInVideo = canvas != null && cardPanel.isVisible() && !videoActive;
-        timeLabel.setText(message != null && (failed || !messageInVideo) ? message : formatTime(time, true));
+        timeLabel.setText(
+                message != null && (failed || withoutContent || !messageInVideo) ? message : formatTime(time, true));
         durationLabel.setText(duration > 0 ? formatTime(duration, false) : "");
         positionBar.setValue(duration > 0 ? time / duration : 0);
     }
@@ -743,6 +750,11 @@ public class MediaPlayerPanel extends JPanel {
      */
     public void setSource(IStreamSource source, String name, double duration, Runnable externalOpener) {
         close();
+        withoutContent = source instanceof IItem && !contentCheck.test((IItem) source);
+        if (withoutContent) {
+            source = null;
+            toPlay = null;
+        }
         this.source = source;
         this.name = name;
         this.knownDuration = duration;
@@ -764,7 +776,19 @@ public class MediaPlayerPanel extends JPanel {
         } else if (source != null && isAutoPlayHere()) {
             autoPlayTimer.restart();
         }
+        if (withoutContent) {
+            setMessage(Messages.getString("MediaPlayer.NoContent"), null);
+        }
         updateControls();
+    }
+
+    /**
+     * Sets what tells if an item has its content. If not, e.g. in a report with only the
+     * thumbs, where the image with the frames is given in its place, it can't be
+     * played: that is told instead.
+     */
+    public static void setContentCheck(Predicate<IItem> check) {
+        contentCheck = check;
     }
 
     /**
@@ -845,10 +869,14 @@ public class MediaPlayerPanel extends JPanel {
     }
 
     /**
-     * Shows the first frame of the file, after it is selected for a while.
+     * Shows the first frame of the file, after it is selected for a while, or that it
+     * does not have its content.
      */
     public void showFirstFrame() {
-        if (source != null && !opened && !resume) {
+        if (withoutContent) {
+            // There is nothing but the message
+            showVideo(true);
+        } else if (source != null && !opened && !resume) {
             autoPlayTimer.restart();
         }
     }
