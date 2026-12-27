@@ -101,7 +101,8 @@
     {"name": "Open Financial Exchange", "mimes": ["application/x-ofx-v1","application/x-ofx-v2","application/x-ofc"]},
     {"name": "USN Journal", "mimes": ["application/x-usnjournal-$J", "application/x-usnjournal-report-html", "application/x-usnjournal-report-csv", "application/x-usnjournal-registry"]},
     {"name": "Programs and Libraries", 
-        "mimes": ["application/java-archive", "application/x-dosexec", "application/x-msdownload", "application/x-bat", "application/vnd.ms-cab-compressed", "application/x-font-ttf", "application/pkcs7-signature", "application/vnd.ms-htmlhelp", "application/java-vm", "application/vnd.ms-pki.seccat", "application/x-ms-installer", "application/x-ufed-html-apps", "application/x-ufed-installedapplication"],
+        "mimes": ["application/java-archive", "application/x-dosexec", "application/x-msdownload", "application/x-bat", "application/vnd.ms-cab-compressed", "application/x-font-ttf", "application/pkcs7-signature", "application/vnd.ms-htmlhelp", "application/java-vm", "application/vnd.ms-pki.seccat", "application/x-ms-installer", "application/x-ufed-html-apps", "application/x-ufed-installedapplication",
+                  "application/x-mach-o", "application/x-mach-o-object", "application/x-mach-o-executable", "application/x-mach-o-fvmlib", "application/x-mach-o-core", "application/x-mach-o-preload", "application/x-mach-o-dylib", "application/x-mach-o-dylinker", "application/x-mach-o-bundle", "application/x-mach-o-dylib-stub", "application/x-mach-o-dsym", "application/x-mach-o-kext-bundle", "application/x-mach-o-universal"],
         "categories":[{"name": "Android Applications", "mimes": ["application/vnd.android.package-archive"]}]
         },
         

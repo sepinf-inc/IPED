@@ -97,7 +97,7 @@
  *   dwg-read-parser, geo-pkg-parser, geogebra-parser, http-parser,
  *   ico-parser, json-parser, jupyter-parser, jxl-parser, markdown-parser,
  *   matroska-parser, mobi-parser, sketch-up-parser, subtitle-parser,
- *   tmx-parser, universal-executable-parser, wacz-parser, warc-parser
+ *   tmx-parser, wacz-parser, warc-parser
  *
  * Parsers of IPED that are not in the list:
  *   used inside other parsers of IPED, which set their parameters:
@@ -201,6 +201,8 @@
         { "opus-parser": {} },
         { "speex-parser": {} },
         { "theora-parser": {} },
+        // Mach-O with the code of more than one architecture: each one is an embedded file, handled by EXEParser
+        { "universal-executable-parser": {} },
 
         // Parsers run in sequence on the same file: OCR, then the parser of the format
         { "iped-tesseract-ocr-parser": {} },
@@ -300,7 +302,19 @@
                     "application/x-object",
                     "application/x-executable",
                     "application/x-sharedlib",
-                    "application/x-coredump"
+                    "application/x-coredump",
+                    "application/x-mach-o",
+                    "application/x-mach-o-object",
+                    "application/x-mach-o-executable",
+                    "application/x-mach-o-fvmlib",
+                    "application/x-mach-o-core",
+                    "application/x-mach-o-preload",
+                    "application/x-mach-o-dylib",
+                    "application/x-mach-o-dylinker",
+                    "application/x-mach-o-bundle",
+                    "application/x-mach-o-dylib-stub",
+                    "application/x-mach-o-dsym",
+                    "application/x-mach-o-kext-bundle"
                 ],
                 "parserName": "EXEParser",
                 "parsers": ["executable-parser", "iped-raw-string-parser"]
