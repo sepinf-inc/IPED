@@ -20,7 +20,10 @@ import java.io.BufferedInputStream;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.io.SequenceInputStream;
+import java.nio.ByteBuffer;
+import java.nio.channels.SeekableByteChannel;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Date;
@@ -50,11 +53,13 @@ import org.apache.james.mime4j.stream.BodyDescriptor;
 import org.apache.james.mime4j.stream.Field;
 import org.apache.james.mime4j.stream.MimeConfig;
 import org.apache.james.mime4j.util.CharsetUtil;
+import org.apache.commons.io.IOUtils;
 import org.apache.poi.util.ReplacingInputStream;
 import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
 import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
+import org.apache.tika.io.BoundedInputStream;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Message;
@@ -66,8 +71,18 @@ import org.apache.tika.parser.AbstractParser;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.sax.XHTMLContentHandler;
 import org.apache.tika.utils.TikaDates;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
+
+import com.dd.plist.NSArray;
+import com.dd.plist.NSDate;
+import com.dd.plist.NSDictionary;
+import com.dd.plist.NSNumber;
+import com.dd.plist.NSObject;
+import com.dd.plist.NSString;
+import com.dd.plist.PropertyListParser;
 
 import iped.data.IItemReader;
 import iped.parsers.standard.StandardParser;
@@ -78,6 +93,7 @@ import iped.parsers.util.Util;
 import iped.properties.BasicProps;
 import iped.properties.ExtraProperties;
 import iped.search.IItemSearcher;
+import iped.utils.DateUtil;
 import iped.utils.StringUtil;
 
 /**
@@ -99,6 +115,18 @@ public class RFC822Parser extends AbstractParser {
     private static final Set<MediaType> SUPPORTED_TYPES = getTypes();
 
     private static final int UTF8_LOOKAHEAD = 1 << 20;
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(RFC822Parser.class);
+
+    // longest first line taken as the number of bytes of the message of an emlx file
+    private static final int EMLX_COUNT_LINE_MAX = 11;
+    private static final byte[] PLIST_START = "<?xml".getBytes(StandardCharsets.US_ASCII);
+    private static final int EMLX_PLIST_MAX_SIZE = 1 << 20;
+
+    /**
+     * Prefix of the properties that Apple Mail writes after the message.
+     */
+    public static final String EMLX_PREFIX = "emlx:";
 
     public static final MediaType RFC822_MAC_MIME = MediaType.parse("message/x-rfc822-mac");
     public static final MediaType RFC822_PARTIAL0_MIME = MediaType.parse("message/rfc822-partial");
@@ -132,13 +160,19 @@ public class RFC822Parser extends AbstractParser {
         parser.setContentDecoding(true);
         
         TikaInputStream tstream = stream;
+        // the message of an Apple Mail file, without what is written before and after it
+        InputStream message = stripEmlxFraming(stream);
         if (RFC822_MAC_MIME.toString().equals(metadata.get(StandardParser.INDEXER_CONTENT_TYPE))) {
             tstream = TikaInputStream.get(
-                    new ReplacingInputStream(new ReplacingInputStream(stream, "\r\n", "\n"), "\r", "\n"));
+                    new ReplacingInputStream(new ReplacingInputStream(message, "\r\n", "\n"), "\r", "\n"));
+            message = tstream;
         }
 
         try {
-            parser.parse(tstream);
+            parser.parse(message);
+            if (message instanceof BoundedInputStream) {
+                addEmlxProperties((BoundedInputStream) message, stream, metadata);
+            }
 
         } catch (IOException e) {
             tstream.throwIfCauseOf(e);
@@ -156,6 +190,98 @@ public class RFC822Parser extends AbstractParser {
             }
         } finally {
             metadata.set(ExtraProperties.MESSAGE_ATTACHMENT_COUNT, mch.attachmentCount);
+        }
+    }
+
+    /**
+     * An Apple Mail file (.emlx) is a line with the number of bytes of the message,
+     * the message and a property list written by the application. Consumes that
+     * line, if the stream starts with one, and limits the stream to the message
+     * when the property list really starts where the line says. Based on the
+     * RFC822Parser of Tika.
+     *
+     * @return the stream of the message, to be given to mime4j. It is a
+     *         {@link BoundedInputStream} when the property list was found.
+     */
+    public static InputStream stripEmlxFraming(TikaInputStream tis) throws IOException {
+        byte[] head = new byte[EMLX_COUNT_LINE_MAX];
+        int n = tis.peek(head);
+        long count = 0;
+        int digits = 0;
+        boolean padding = false;
+        int lineLength = -1;
+        for (int i = 0; i < n; i++) {
+            int c = head[i];
+            if (c >= '0' && c <= '9' && !padding) {
+                count = count * 10 + (c - '0');
+                digits++;
+            } else if (c == ' ' && digits > 0) {
+                padding = true;
+            } else if (c == '\n' && digits > 0) {
+                lineLength = i + 1;
+                break;
+            } else {
+                break;
+            }
+        }
+        if (lineLength < 0) {
+            return tis;
+        }
+        boolean verified = plistStartsAt(tis, lineLength + count);
+        IOUtils.skipFully(tis, lineLength);
+        return verified ? new BoundedInputStream(count, tis) : tis;
+    }
+
+    private static boolean plistStartsAt(TikaInputStream tis, long offset) {
+        // must run before any byte is consumed
+        try (SeekableByteChannel channel = tis.getSeekableByteChannel()) {
+            if (offset + PLIST_START.length > channel.size()) {
+                return false;
+            }
+            ByteBuffer buffer = ByteBuffer.allocate(PLIST_START.length);
+            channel.position(offset);
+            while (buffer.hasRemaining() && channel.read(buffer) != -1) {
+                // fill
+            }
+            return !buffer.hasRemaining() && Arrays.equals(buffer.array(), PLIST_START);
+        } catch (IOException e) {
+            // it can not be checked: the stream is not cut
+            return false;
+        }
+    }
+
+    /**
+     * Reads the property list that follows the message of an Apple Mail file and
+     * keeps its values (date received, flags, mailbox...) as metadata.
+     */
+    private static void addEmlxProperties(BoundedInputStream message, TikaInputStream stream, Metadata metadata) {
+        try {
+            // what the parser did not read of the message, if anything
+            message.transferTo(OutputStream.nullOutputStream());
+            byte[] plist = stream.readNBytes(EMLX_PLIST_MAX_SIZE);
+            NSObject root = PropertyListParser.parse(plist);
+            if (root instanceof NSDictionary) {
+                for (Map.Entry<String, NSObject> entry : ((NSDictionary) root).entrySet()) {
+                    addEmlxProperty(metadata, EMLX_PREFIX + entry.getKey(), entry.getValue());
+                }
+            }
+        } catch (Exception e) {
+            LOGGER.warn("Error reading the properties of an emlx file: {}", e.toString());
+        }
+    }
+
+    private static void addEmlxProperty(Metadata metadata, String name, NSObject value) {
+        if (value instanceof NSArray) {
+            for (NSObject item : ((NSArray) value).getArray()) {
+                addEmlxProperty(metadata, name, item);
+            }
+        } else if (value instanceof NSDate) {
+            metadata.add(name, DateUtil.dateToString(((NSDate) value).getDate()));
+        } else if (value instanceof NSNumber && name.startsWith(EMLX_PREFIX + "date-")) {
+            // seconds since 1970
+            metadata.add(name, DateUtil.dateToString(new Date(((NSNumber) value).longValue() * 1000)));
+        } else if (value instanceof NSNumber || value instanceof NSString) {
+            metadata.add(name, value.toString());
         }
     }
 

@@ -140,14 +140,15 @@ public class EmailViewer extends HtmlLinkViewer {
 
         TikaInputStream tagged = null;
         try {
-            InputStream stream = content.getSeekableInputStream();
+            tagged = TikaInputStream.get(content.getSeekableInputStream());
+            // the message of an Apple Mail file, without what is written before and after it
+            InputStream stream = RFC822Parser.stripEmlxFraming(tagged);
             if (content instanceof IItemReader
                     && RFC822Parser.RFC822_MAC_MIME.equals(((IItemReader) content).getMediaType())) {
                 mch.isOutlookMacMail = true;
                 stream = new ReplacingInputStream(new ReplacingInputStream(stream, "\r\n", "\n"), "\r", "\n");
             }
-            tagged = TikaInputStream.get(stream);
-            parser.parse(tagged);
+            parser.parse(stream);
 
         } catch (Exception e) {
             e.printStackTrace();
