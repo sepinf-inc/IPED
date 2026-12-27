@@ -1,16 +1,15 @@
 package iped.app.graph;
 
 import java.awt.Cursor;
-import java.io.BufferedWriter;
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.OutputStreamWriter;
+import java.io.UncheckedIOException;
 import java.io.Writer;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.Iterator;
 import java.util.concurrent.CancellationException;
+import java.util.concurrent.ExecutionException;
+
+import javax.swing.JOptionPane;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -64,7 +63,7 @@ public class ExportLinksWorker extends CancelableWorker<Void, Void> implements L
 
             out.write("\r\n");
         } catch (IOException e) {
-            throw new RuntimeException(e);
+            throw new UncheckedIOException(e);
         }
     }
 
@@ -117,22 +116,18 @@ public class ExportLinksWorker extends CancelableWorker<Void, Void> implements L
     protected Void doInBackground() throws Exception {
         dialog.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
         dialog.setEnabled(false);
-        try (Writer writer = new BufferedWriter(
-                new OutputStreamWriter(new FileOutputStream(output), StandardCharsets.UTF_8))) {
-            out = writer;
+        // the destination is only replaced when all the links were written
+        try (ExportFile file = new ExportFile(output)) {
+            out = file.getWriter();
             writeHeader();
             GraphService graphService = GraphServiceFactoryImpl.getInstance().getGraphService();
             graphService.findLinks(query, this);
-        } catch (CancellationException e) {
-            // cancelled by the user
-        } catch (Exception e) {
-            LOGGER.error(e.getMessage(), e);
+            if (isCancelled()) {
+                throw new CancellationException();
+            }
+            file.commit();
         } finally {
             progress.close();
-            if (isCancelled()) {
-                // a part of the links
-                Files.deleteIfExists(output.toPath());
-            }
         }
         return null;
     }
@@ -156,12 +151,25 @@ public class ExportLinksWorker extends CancelableWorker<Void, Void> implements L
 
     @Override
     protected void done() {
+        dialog.setEnabled(true);
+        dialog.setCursor(Cursor.getPredefinedCursor(Cursor.DEFAULT_CURSOR));
         if (isCancelled()) {
-            dialog.setEnabled(true);
-            dialog.setCursor(Cursor.getPredefinedCursor(Cursor.DEFAULT_CURSOR));
-        } else {
-            dialog.showSucessMessage(output);
+            return;
         }
+        try {
+            get();
+        } catch (CancellationException e) {
+            return;
+        } catch (InterruptedException | ExecutionException e) {
+            if (e.getCause() instanceof CancellationException) {
+                return;
+            }
+            LOGGER.error("Error exporting links to " + output, e);
+            JOptionPane.showMessageDialog(dialog, Messages.getString("GraphAnalysis.Error"), "Error",
+                    JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        dialog.showSucessMessage(output);
     }
 
 }

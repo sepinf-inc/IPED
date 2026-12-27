@@ -449,6 +449,17 @@ public class GraphServiceImplTest {
     }
 
     @Test
+    public void findLinksGivesTheErrorOfTheListener() {
+        ExportLinksQuery query = new ExportLinksQuery(2);
+        query.addTypes(List.of(PERSON), 1);
+        query.addTypes(List.of(PERSON));
+        // like a link that could not be written to the exported file
+        assertThrows(java.io.UncheckedIOException.class, () -> service.findLinks(query, (node1, node2) -> {
+            throw new java.io.UncheckedIOException(new java.io.IOException("disk full"));
+        }));
+    }
+
+    @Test
     public void findLinksStopsWhenTheListenerCancels() {
         ExportLinksQuery query = new ExportLinksQuery(2);
         query.addTypes(List.of(PERSON), 1);

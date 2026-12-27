@@ -12,7 +12,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Set;
-import java.util.concurrent.CancellationException;
 import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
@@ -424,14 +423,9 @@ public class GraphServiceImpl implements GraphService {
 
     @Override
     public void findLinks(ExportLinksQuery query, LinkQueryListener listener) {
-        try {
-            findLinksChain(query, listener);
-        } catch (CancellationException e) {
-            // thrown by the listener to stop the search
-            throw e;
-        } catch (Exception e) {
-            LOGGER.error("Error executing query.", e);
-        }
+        // an error of the search or of the listener is given to who asked for the
+        // links, which otherwise would take a part of them as all of them
+        findLinksChain(query, listener);
     }
 
     /**
