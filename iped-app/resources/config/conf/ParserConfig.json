@@ -50,6 +50,7 @@
  *   dbf-parser                iped-dbf-parser (the one of Tika, with the code page of the file)
  *   jsoup-parser              iped-html-parser (the one of Tika, reading large documents as a stream)
  *   external-parser           iped-composite-external-parser
+ *   warc-parser               iped-warc-parser (the one of Tika, with the records named after their address)
  *
  * Used inside a parser of IPED:
  *   dc-xml-parser       iped-xml-parser
@@ -97,7 +98,7 @@
  *   dwg-read-parser, geo-pkg-parser, geogebra-parser, http-parser,
  *   ico-parser, json-parser, jupyter-parser, jxl-parser, markdown-parser,
  *   matroska-parser, mobi-parser, sketch-up-parser, subtitle-parser,
- *   tmx-parser, wacz-parser, warc-parser
+ *   tmx-parser, wacz-parser
  *
  * Parsers of IPED that are not in the list:
  *   used inside other parsers of IPED, which set their parameters:
@@ -353,6 +354,17 @@
         { "iped-event-transcript-parser": {} },
 
         // Containers and compressed files
+        // Web archives: the body of each HTTP response is a subitem. The compressed ones (.warc.gz, .arc.gz)
+        // have one gzip member per record: they are read here, as compressor-parser stops at the first member.
+        { "iped-warc-parser": {} },
+        {
+            "iped-multiple-parser": {
+                // The other records (requests, metadata, resources) are only in the strings of the file
+                "_mime-include": ["application/warc", "application/x-internet-archive"],
+                "parserName": "WARCParser",
+                "parsers": ["iped-warc-parser", "iped-raw-string-parser"]
+            }
+        },
         { "iped-package-parser": {} },
         { "iped-seven-z-parser": {} },
         { "iped-lzfse-parser": {} },
