@@ -37,6 +37,8 @@ public class RandomFilterInputStream extends FilterInputStream {
     byte[] compressed;
     byte[] buf = new byte[BUF_SIZE];
     int pos = 0, count = 0;
+    /** The last block was skipped as random data: its end is not kept to start the next one */
+    private boolean skipped;
 
     private double compressRatioSum = 0;
     private long numCompressions = 0;
@@ -63,7 +65,7 @@ public class RandomFilterInputStream extends FilterInputStream {
         if (count == -1)
             return -1;
         if (pos < count)
-            return buf[pos++];
+            return buf[pos++] & 0xFF;
 
         byte[] b = new byte[1];
         int i = 0;
@@ -95,16 +97,21 @@ public class RandomFilterInputStream extends FilterInputStream {
 
     public int read(byte b[], int off, int len) throws IOException {
 
-        if (pos == count || pos == count - OVERLAP) {
+        // a new block is read only when the whole current one was returned, so the
+        // blocks do not depend on the sizes of the reads of the caller
+        if (pos == count) {
             if (pos == BUF_SIZE) {
-                System.arraycopy(buf, pos - OVERLAP, buf, 0, OVERLAP);
-                pos = OVERLAP;
-            } else if (pos == BUF_SIZE - OVERLAP) {
-                System.arraycopy(buf, pos, buf, 0, OVERLAP);
-                pos = 0;
+                if (skipped) {
+                    pos = 0;
+                } else {
+                    // the end of the block, already returned, is tested again with the next one
+                    System.arraycopy(buf, pos - OVERLAP, buf, 0, OVERLAP);
+                    pos = OVERLAP;
+                }
             }
+            skipped = false;
 
-            count = super.read(buf, pos, BUF_SIZE - pos);
+            count = fillBuffer(pos);
             if (count == -1)
                 return -1;
 
@@ -117,7 +124,8 @@ public class RandomFilterInputStream extends FilterInputStream {
                 numCompressions++;
 
                 if (isRandom(compressRatio)) {
-                    pos = count - OVERLAP;
+                    pos = count;
+                    skipped = true;
                     return 0;
                 }
             }
@@ -133,6 +141,28 @@ public class RandomFilterInputStream extends FilterInputStream {
         pos += n;
 
         return n;
+    }
+
+    /**
+     * Reads from the source until the buffer is full or the source ends. A source
+     * may return less bytes than asked for in each read, and the blocks tested must
+     * be the same for the same content, whatever the source is.
+     *
+     * @return the number of bytes read, -1 if the source ended before any byte
+     */
+    private int fillBuffer(int off) throws IOException {
+        int total = 0;
+        while (off + total < BUF_SIZE) {
+            int read = super.read(buf, off + total, BUF_SIZE - off - total);
+            if (read <= 0) {
+                if (read == -1 && total == 0) {
+                    return -1;
+                }
+                break;
+            }
+            total += read;
+        }
+        return total;
     }
 
     public boolean marksupported() {
