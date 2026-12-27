@@ -23,6 +23,7 @@ import java.io.InputStream;
 import java.io.SequenceInputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -58,11 +59,13 @@ import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Message;
 import org.apache.tika.metadata.Metadata;
+import org.apache.tika.metadata.Property;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.mime.MediaType;
 import org.apache.tika.parser.AbstractParser;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.sax.XHTMLContentHandler;
+import org.apache.tika.utils.TikaDates;
 import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
 
@@ -333,8 +336,23 @@ public class RFC822Parser extends AbstractParser {
                     processAddressList(metadata, parsedField, "Bcc:", Message.MESSAGE_BCC.getName());
                 } else if (fieldname.equalsIgnoreCase("Date")) { //$NON-NLS-1$
                     DateTimeField dateField = (DateTimeField) parsedField;
-                    if (metadata.get(ExtraProperties.MESSAGE_DATE) == null)
-                        metadata.set(ExtraProperties.MESSAGE_DATE, dateField.getDate());
+                    if (metadata.get(ExtraProperties.MESSAGE_DATE) == null) {
+                        Date date = dateField.getDate();
+                        if (date != null) {
+                            metadata.set(ExtraProperties.MESSAGE_DATE, date);
+                        } else {
+                            // not a date for mime4j: tries the other formats known by Tika
+                            // and keeps the header as it was written
+                            String body = field.getBody().trim();
+                            String lenient = TikaDates.toMetadataString(body);
+                            if (lenient != null) {
+                                metadata.set(ExtraProperties.MESSAGE_DATE, lenient);
+                            }
+                            if (!inPart && !body.isEmpty()) {
+                                metadata.add(Message.MESSAGE_RAW_HEADER_PREFIX + "Date", body);
+                            }
+                        }
+                    }
 
                 } else if (fieldname.equalsIgnoreCase("Content-Type")) { //$NON-NLS-1$
                     ContentTypeField ctField = (ContentTypeField) parsedField;
@@ -363,6 +381,10 @@ public class RFC822Parser extends AbstractParser {
                             attachName = fileName;
 
                     }
+                    // RFC 2183: the dates of the attached file in the file system of the sender
+                    setAttachmentDate(ctField, "creation-date", TikaCoreProperties.CREATED);
+                    setAttachmentDate(ctField, "modification-date", TikaCoreProperties.MODIFIED);
+                    setAttachmentDate(ctField, "read-date", ExtraProperties.ACCESSED);
                 } else if (!inPart && MetadataUtil.isToAddRawMailHeader(parsedField.getName())) {
                     /* Issue #65 - Store all email headers as metadata */
                     String value;
@@ -547,6 +569,16 @@ public class RFC822Parser extends AbstractParser {
 
         @Override
         public void startMultipart(BodyDescriptor descr) throws MimeException {
+        }
+
+        private void setAttachmentDate(ContentDispositionField field, String parameter, Property property) {
+            String value = field.getParameter(parameter);
+            if (value != null) {
+                String date = TikaDates.toMetadataString(value);
+                if (date != null) {
+                    submd.set(property, date);
+                }
+            }
         }
 
         private String stripOutFieldPrefix(Field field, String fieldname) {
