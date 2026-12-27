@@ -47,6 +47,8 @@ class LoadGraphDatabaseWorker extends SwingWorker<Void, Void> {
     private final AppGraphAnalytics app;
     private volatile boolean loaded = false;
     private volatile boolean awaitingProcessing = false;
+    /** If the user cancelled the creation of a graph. */
+    private volatile boolean cancelled = false;
 
     LoadGraphDatabaseWorker(AppGraphAnalytics appGraphAnalytics) {
         app = appGraphAnalytics;
@@ -69,9 +71,19 @@ class LoadGraphDatabaseWorker extends SwingWorker<Void, Void> {
         }
         List<IPEDSource> cases = App.get().appCase.getAtomicSources();
         File caseGraphDb = cases.size() == 1 ? new File(cases.get(0).getModuleDir(), GraphTask.DB_DATA_PATH) : null;
+        // cases whose graph database could not be created by the processing, which left its CSVs
+        List<File> withoutGraph = cases.stream().map(IPEDSource::getModuleDir).filter(LoadGraphDatabaseWorker::canCreateCaseGraph)
+                .collect(Collectors.toList());
+        boolean asked = false;
+        if (caseGraphDb != null && !caseGraphDb.exists() && !withoutGraph.isEmpty()) {
+            asked = true;
+            if (askToCreate(false) && createCaseGraph(withoutGraph.get(0), false)) {
+                JOptionPane.showMessageDialog(App.get(), Messages.getString("GraphAnalysis.CaseGraphOk"));
+            }
+        }
         if (caseGraphDb != null && caseGraphDb.exists()) {
             loaded = initGraphService(caseGraphDb);
-        } else {
+        } else if (!asked) {
             File[] csvDirs = getCsvDirs(cases);
             if (csvDirs.length == 0) {
                 AppGraphAnalytics.LOGGER.error("Graph data not found in {}",
@@ -79,10 +91,12 @@ class LoadGraphDatabaseWorker extends SwingWorker<Void, Void> {
                 return null;
             }
             if (caseGraphDb != null) {
-                // A case processed by a version that used another graph database, which can't
-                // be opened. Its graph is created from its CSVs, like the graph of multiple cases.
-                AppGraphAnalytics.LOGGER.warn("Graph database of the case created by an older version, "
-                        + "a new one will be created like for multiple cases: {}", cases.get(0).getModuleDir());
+                // A case processed by a version that used another graph database, which can't be
+                // opened, or a case in a folder where its graph can't be created. The graph is
+                // created from the CSVs of the case, like the graph of multiple cases.
+                AppGraphAnalytics.LOGGER.warn("Graph database not found in the case, which was created by an older "
+                        + "version or can't be written. Its graph will be created like for multiple cases: {}",
+                        cases.get(0).getModuleDir());
             }
             // the name used by the versions that had another graph database, followed by the key
             String caseNames = cases.stream().map(c -> c.getCaseDir().getName()).sorted()
@@ -93,11 +107,36 @@ class LoadGraphDatabaseWorker extends SwingWorker<Void, Void> {
             if (!multiCaseGraphPath.getParentFile().exists() && !multiCaseGraphPath.getParentFile().mkdirs()) {
                 multiCaseGraphPath = new File(System.getProperty("java.io.basetmpdir"), suffix);
             }
-            if (createMultiCaseGraph(csvDirs, multiCaseGraphPath)) {
-                markInUse(multiCaseGraphPath.getParentFile());
-                deleteOldCaches(multiCaseGraphPath.getParentFile(), prefix);
-            }
             File graphDb = new File(multiCaseGraphPath, GraphTask.DB_DATA_DIR);
+            if (caseGraphDb != null) {
+                withoutGraph.clear();
+            }
+            // the messages of a single case don't talk about multiple cases
+            boolean multi = caseGraphDb == null;
+            if ((!graphDb.exists() || !withoutGraph.isEmpty()) && askToCreate(multi)) {
+                // the graph of each case that does not have it is created in the case too
+                boolean created = false, failed = false;
+                for (File moduleDir : withoutGraph) {
+                    if (createCaseGraph(moduleDir, multi)) {
+                        created = true;
+                    } else {
+                        failed = true;
+                    }
+                }
+                if (!graphDb.exists()) {
+                    if (createGraph(csvDirs, multiCaseGraphPath, multi)) {
+                        created = true;
+                        markInUse(multiCaseGraphPath.getParentFile());
+                        deleteOldCaches(multiCaseGraphPath.getParentFile(), prefix);
+                    } else if (!graphDb.exists()) {
+                        failed = true;
+                    }
+                }
+                if (created && !failed && !cancelled) {
+                    JOptionPane.showMessageDialog(App.get(),
+                            Messages.getString(multi ? "GraphAnalysis.MultiGraphOk" : "GraphAnalysis.CaseGraphOk"));
+                }
+            }
             if (graphDb.exists()) {
                 markInUse(multiCaseGraphPath.getParentFile());
                 loaded = initGraphService(graphDb);
@@ -210,36 +249,64 @@ class LoadGraphDatabaseWorker extends SwingWorker<Void, Void> {
     }
 
     /**
-     * Creates the graph of the cases from their CSVs, if it was not created yet.
-     * A graph created by a version that used another graph database is replaced.
+     * @return if the case has the graph CSVs of this version without the graph
+     *         database, which then can be created in the case
+     */
+    static boolean canCreateCaseGraph(File moduleDir) {
+        File csvDir = new File(moduleDir, GraphTask.CSVS_PATH);
+        File graphDb = new File(moduleDir, GraphTask.DB_DATA_PATH);
+        return csvDir.isDirectory() && !graphDb.exists() && Files.isWritable(graphDb.getParentFile().toPath());
+    }
+
+    private boolean askToCreate(boolean multi) {
+        return !cancelled && JOptionPane.showConfirmDialog(App.get(), Messages.getString(
+                multi ? "GraphAnalysis.CreateMultiGraph" : "GraphAnalysis.CreateCaseGraph")) == JOptionPane.YES_OPTION;
+    }
+
+    /**
+     * Creates the graph database of a case from its CSVs, in the case, as the
+     * processing does.
+     */
+    private boolean createCaseGraph(File moduleDir, boolean multi) {
+        AppGraphAnalytics.LOGGER.info("Creating the graph database that the case does not have: {}", moduleDir);
+        return createGraph(new File[] { new File(moduleDir, GraphTask.CSVS_PATH) },
+                new File(moduleDir, GraphTask.DB_DATA_PATH).getParentFile(), multi);
+    }
+
+    /**
+     * Creates a graph from the CSVs of cases.
      *
      * @return if the graph was created now
      */
-    private boolean createMultiCaseGraph(File[] csvDirs, File multiCaseGraphPath) {
-        File graphDb = new File(multiCaseGraphPath, GraphTask.DB_DATA_DIR);
-        if (!graphDb.exists()) {
-            int option = JOptionPane.showConfirmDialog(App.get(), Messages.getString("GraphAnalysis.CreateMultiGraph"));
-            if (option != JOptionPane.YES_OPTION)
-                return false;
-            try {
-                // the database is created in a temporary folder of its own and only gets its
-                // name when it is complete: nothing of another creation, which may be still
-                // running or stopping after a cancel, is removed here
-                ImportWorker importer = new ImportWorker(csvDirs, multiCaseGraphPath);
-                importer.execute();
-                if (importer.get()) {
-                    JOptionPane.showMessageDialog(App.get(), Messages.getString("GraphAnalysis.MultiGraphOk"));
-                    return true;
-                }
-            } catch (CancellationException e) {
-                // cancelled by the user
-                return false;
-            } catch (Exception e) {
-                e.printStackTrace();
-            }
-            JOptionPane.showMessageDialog(App.get(), Messages.getString("GraphAnalysis.MultiGraphError"), "Error",
-                    JOptionPane.ERROR_MESSAGE);
+    private boolean createGraph(File[] csvDirs, File graphHome, boolean multi) {
+        File graphDb = new File(graphHome, GraphTask.DB_DATA_DIR);
+        if (cancelled) {
+            return false;
         }
+        try {
+            // the database is created in a temporary folder of its own and only gets its
+            // name when it is complete: nothing of another creation, which may be still
+            // running or stopping after a cancel, is removed here
+            ImportWorker importer = new ImportWorker(csvDirs, graphHome);
+            importer.execute();
+            if (importer.get()) {
+                return true;
+            }
+        } catch (CancellationException e) {
+            // cancelled by the user: nothing else is created
+            cancelled = true;
+            return false;
+        } catch (Exception e) {
+            if (graphDb.exists()) {
+                // created meanwhile by another application, that was creating it too
+                AppGraphAnalytics.LOGGER.info("Graph created by another application: {}", graphDb);
+                return false;
+            }
+            AppGraphAnalytics.LOGGER.error("Could not create the graph " + graphDb, e);
+        }
+        JOptionPane.showMessageDialog(App.get(),
+                Messages.getString(multi ? "GraphAnalysis.MultiGraphError" : "GraphAnalysis.CaseGraphError"), "Error",
+                JOptionPane.ERROR_MESSAGE);
         return false;
     }
 

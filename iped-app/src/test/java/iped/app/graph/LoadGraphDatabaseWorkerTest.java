@@ -87,4 +87,18 @@ public class LoadGraphDatabaseWorkerTest {
         assertEquals(java.util.Set.of(current.getName(), previous.getName()),
                 java.util.Set.of(current.getParentFile().list()));
     }
+
+    @Test
+    public void graphIsCreatedInTheCaseThatHasOnlyItsCsvs() throws Exception {
+        File withCsvs = folder.newFolder("case1", "iped");
+        assertEquals(true, new File(withCsvs, "graph/csv").mkdirs());
+        File complete = folder.newFolder("case2", "iped");
+        assertEquals(true, new File(complete, "graph/csv").mkdirs() && new File(complete, "graph/db").mkdirs());
+        // of a version with another graph database: the case is not changed
+        File legacy = folder.newFolder("case3", "iped");
+        assertEquals(true, new File(legacy, "neo4j/csv").mkdirs());
+        assertEquals(true, LoadGraphDatabaseWorker.canCreateCaseGraph(withCsvs));
+        assertEquals(false, LoadGraphDatabaseWorker.canCreateCaseGraph(complete));
+        assertEquals(false, LoadGraphDatabaseWorker.canCreateCaseGraph(legacy));
+    }
 }
