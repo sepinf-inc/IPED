@@ -92,7 +92,7 @@ final class PlayerAudio {
     private PlayerAudioOutput output;
     // If what is written before starting was, since the last seek
     private boolean ready;
-    // If any audio was written to the device
+    // If any audio, not just silence, was written to the device
     private boolean anyWritten;
     // If all was heard
     private boolean finished;
@@ -409,6 +409,12 @@ final class PlayerAudio {
             // Before the time seeked to
             return true;
         }
+        String frameLayout = getLayout(frame.ch_layout());
+        boolean sameFormat = frameRate == rate && frame.format() == format && frameLayout.equals(layout);
+        if (refused && sameFormat && !anyWritten) {
+            // Nothing to hear yet: there is no need to wait for its time
+            return refuse(seconds);
+        }
         double end = first ? start : inputTime;
         if (time - end > MAX_GAP) {
             double at = end;
@@ -428,6 +434,9 @@ final class PlayerAudio {
                 return false;
             }
             outputTime = Double.NaN;
+            // Not filled again if the filters do not take this one: those that they do not
+            // take are heard as silence
+            inputTime = time;
         } else if (!first && inputTime - time > MAX_GAP) {
             if (reached ? time + seconds <= inputTime && inputTime - time <= MAX_REPEATED : time + seconds <= start) {
                 // Heard already, or before the time seeked to, which is not known of the first
@@ -441,8 +450,7 @@ final class PlayerAudio {
         synchronized (lock) {
             wantedSpeed = Math.min(MAX_SPEED, engine.getSpeed());
         }
-        String frameLayout = getLayout(frame.ch_layout());
-        if (frameRate != rate || frame.format() != format || !frameLayout.equals(layout) || wantedSpeed != speed) {
+        if (!sameFormat || wantedSpeed != speed) {
             finishGraph();
             rate = frameRate;
             format = frame.format();
@@ -451,12 +459,7 @@ final class PlayerAudio {
             refused = false;
         }
         if (!filter(frame)) {
-            // As those of damaged packets, which may tell anything: the others are heard
-            refusedSeconds += seconds;
-            if (refusedSeconds > MAX_REFUSED && !anyWritten) {
-                throw new IOException("Audio of " + rate + " Hz, " + layout + " can't be played");
-            }
-            return true;
+            return refuse(seconds);
         }
         if (Double.isNaN(outputTime)) {
             outputTime = time;
@@ -466,6 +469,22 @@ final class PlayerAudio {
         }
         inputTime = time + seconds;
         return writeFiltered();
+    }
+
+    /**
+     * Counts a frame that the filters do not take, as those of damaged packets, which
+     * may tell anything: the others are heard.
+     *
+     * @return true, as what comes after it is wanted.
+     * @throws IOException
+     *             if there were too many, and nothing else.
+     */
+    private boolean refuse(double seconds) throws IOException {
+        refusedSeconds += seconds;
+        if (refusedSeconds > MAX_REFUSED && !anyWritten) {
+            throw new IOException("Audio of " + rate + " Hz, " + layout + " can't be played");
+        }
+        return true;
     }
 
     /**
@@ -643,6 +662,9 @@ final class PlayerAudio {
                     samples = new byte[length];
                 }
                 MemorySegment.copy(data.reinterpret(length), JAVA_BYTE, 0, samples, 0, length);
+                synchronized (lock) {
+                    anyWritten = true;
+                }
                 wanted = write(samples, length, outputTime, speed);
                 outputTime += filtered.nb_samples() * speed / PlayerAudioDevice.RATE;
             }
@@ -718,7 +740,6 @@ final class PlayerAudio {
                     }
                 }
                 volume = engine.getVolume();
-                anyWritten = true;
             }
             int count = Math.min(length - offset, CHUNK);
             double at = time + offset / PlayerAudioDevice.FRAME_SIZE * speed / PlayerAudioDevice.RATE;

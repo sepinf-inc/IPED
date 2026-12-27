@@ -25,7 +25,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.function.BooleanSupplier;
+import java.util.function.IntPredicate;
 import java.util.function.IntToDoubleFunction;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import javax.imageio.ImageIO;
@@ -1100,11 +1102,11 @@ public class PlayerEngineTest {
                 element(0xA3, new byte[] { (byte) (0x80 | track), 0, 0, (byte) 0x80 }, data));
     }
 
-    private static byte[] audioTrack(int number) {
+    private static byte[] audioTrack(int number, int channels) {
         byte[] rate = ByteBuffer.allocate(8).putDouble(8000).array();
         return element(0xAE, element(0xD7, number(number)), element(0x73C5, number(number)), element(0x83, number(2)),
                 element(0x86, "A_PCM/INT/LIT".getBytes(StandardCharsets.US_ASCII)),
-                element(0xE1, element(0xB5, rate), element(0x9F, number(1)), element(0x6264, number(16))));
+                element(0xE1, element(0xB5, rate), element(0x9F, number(channels)), element(0x6264, number(16))));
     }
 
     private static byte[] matroska(int videoSeconds, int... audio) throws IOException {
@@ -1121,6 +1123,18 @@ public class PlayerEngineTest {
      * @return a Matroska file with 10 frames per second.
      */
     static byte[] createMatroska(int videoSeconds, int frameSize, int audioTracks, int... audio) throws IOException {
+        int end = Math.max(videoSeconds, audio[audio.length - 1]);
+        return createMatroska(end * 10, i -> i < videoSeconds * 10, frameSize, audioTracks, 1, i -> IntStream
+                .range(0, audio.length / 2).anyMatch(j -> i >= audio[2 * j] * 10 && i < audio[2 * j + 1] * 10));
+    }
+
+    /**
+     * @param tenths
+     *            how long it lasts, in tenths of a second: which of them have a frame
+     *            and which ones have audio is told by the predicates.
+     */
+    private static byte[] createMatroska(int tenths, IntPredicate video, int frameSize, int audioTracks, int channels,
+            IntPredicate audio) throws IOException {
         ByteArrayOutputStream jpeg = new ByteArrayOutputStream();
         ImageIO.write(new BufferedImage(64, 48, BufferedImage.TYPE_INT_RGB), "jpg", jpeg);
         // What comes after the end of the picture is ignored
@@ -1135,18 +1149,13 @@ public class PlayerEngineTest {
                         element(0x86, "V_MJPEG".getBytes(StandardCharsets.US_ASCII)),
                         element(0x23E383, number(100000000)),
                         element(0xE0, element(0xB0, number(64)), element(0xBA, number(48)))),
-                audioTrack(2), audioTracks > 1 ? audioTrack(3) : new byte[0]));
-        int end = Math.max(videoSeconds, audio[audio.length - 1]);
-        for (int i = 0; i < end * 10; i++) {
-            if (i < videoSeconds * 10) {
+                audioTrack(2, channels), audioTracks > 1 ? audioTrack(3, channels) : new byte[0]));
+        for (int i = 0; i < tenths; i++) {
+            if (video.test(i)) {
                 out.writeBytes(cluster(1, i * 100, jpeg.toByteArray()));
             }
-            for (int j = 0; j < audio.length; j += 2) {
-                if (i >= audio[j] * 10 && i < audio[j + 1] * 10) {
-                    for (int track = 2; track < 2 + audioTracks; track++) {
-                        out.writeBytes(cluster(track, i * 100, new byte[1600]));
-                    }
-                }
+            for (int track = 2; track < 2 + audioTracks && audio.test(i); track++) {
+                out.writeBytes(cluster(track, i * 100, new byte[1600 * channels]));
             }
         }
         return out.toByteArray();
@@ -1624,6 +1633,31 @@ public class PlayerEngineTest {
         // The rest is told by the audio
         assertTrue(player.engine.clock.get() > 61);
         assertEquals(0.9, player.last().time(), 0.01);
+    }
+
+    /**
+     * Sound of more channels than the filters take, that starts after the video: the
+     * video goes on without it, which is told, and the time never goes back.
+     */
+    @Test
+    public void testTooManyChannels() throws Exception {
+        player = new Player(createMatroska(40, i -> true, 0, 1, 65, i -> i >= 5), "a.mkv", 0, true);
+        double last = 0;
+        long end = System.nanoTime() + 15000000000L;
+        while (player.engine.getStatus().state() != State.ENDED) {
+            assertTrue("not ended: " + player.engine.getStatus(), System.nanoTime() < end);
+            double time = player.engine.clock.get();
+            assertTrue("time went back from " + last + " to " + time, time > last - 0.05);
+            last = time;
+            Thread.sleep(5);
+        }
+        assertEquals(3.9, player.last().time(), 0.001);
+        assertEquals(-1, player.engine.getStatus().info().audioTrack());
+        close();
+
+        // Just the sound
+        player = new Player(createMatroska(40, i -> false, 0, 1, 65, i -> true), "a.mkv", 0, true);
+        player.await("failure", () -> player.engine.getStatus().failure() != null);
     }
 
     /**
