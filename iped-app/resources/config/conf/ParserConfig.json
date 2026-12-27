@@ -61,6 +61,8 @@
  *   tiff-parser         iped-multiple-parser, after the OCR
  *   web-p-parser        iped-multiple-parser, after the OCR
  *   heif-parser         iped-multiple-parser, after the OCR
+ *   cr3-parser          iped-multiple-parser, after the OCR
+ *   raw-tiff-parser     iped-multiple-parser, after the OCR
  *   emf-parser          iped-multiple-parser, after the OCR
  *   wmf-parser          iped-multiple-parser, after the OCR
  *
@@ -91,12 +93,11 @@
  *
  * New in Tika 4 and not evaluated yet (their files are handled by the parser
  * of the parent type or by the raw strings parser):
- *   active-mime-parser, blender-parser, comic-book-tar-parser, cr3-parser,
- *   dgn-8-parser, dwg-read-parser, geo-pkg-parser, geogebra-parser, http-parser,
+ *   active-mime-parser, blender-parser, comic-book-tar-parser, dgn-8-parser,
+ *   dwg-read-parser, geo-pkg-parser, geogebra-parser, http-parser,
  *   ico-parser, json-parser, jupyter-parser, jxl-parser, markdown-parser,
- *   matroska-parser, mobi-parser, raw-tiff-parser, sketch-up-parser,
- *   subtitle-parser, tmx-parser, universal-executable-parser, wacz-parser,
- *   warc-parser
+ *   matroska-parser, mobi-parser, sketch-up-parser, subtitle-parser,
+ *   tmx-parser, universal-executable-parser, wacz-parser, warc-parser
  *
  * Parsers of IPED that are not in the list:
  *   used inside other parsers of IPED, which set their parameters:
@@ -248,9 +249,26 @@
         },
         {
             "iped-multiple-parser": {
-                "_mime-include": ["image/heic", "image/heif", "image/heic-sequence", "image/heif-sequence"],
+                "_mime-include": ["image/heic", "image/heif", "image/heic-sequence", "image/heif-sequence", "image/avif"],
                 "parserName": "HeicParser",
                 "parsers": ["iped-tesseract-ocr-parser", "heif-parser"]
+            }
+        },
+        {
+            "iped-multiple-parser": {
+                // Canon CR3 is an ISO BMFF container, as MP4: mp4-parser only gives its dates and brand
+                "_mime-include": ["image/x-canon-cr3"],
+                "parserName": "CR3Parser",
+                "parsers": ["iped-tesseract-ocr-parser", "cr3-parser"]
+            }
+        },
+        {
+            "iped-multiple-parser": {
+                // RAW formats with a TIFF structure but with a signature of their own. The ones with the
+                // TIFF signature (NEF, CR2, DNG, ARW, PEF...) are sub types of image/tiff, handled above.
+                "_mime-include": ["image/x-raw-olympus", "image/x-raw-panasonic"],
+                "parserName": "RawTiffParser",
+                "parsers": ["iped-tesseract-ocr-parser", "raw-tiff-parser"]
             }
         },
         {
