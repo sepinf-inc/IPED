@@ -97,8 +97,7 @@
  *   active-mime-parser, blender-parser, comic-book-tar-parser, dgn-8-parser,
  *   dwg-read-parser, geo-pkg-parser, geogebra-parser, http-parser,
  *   ico-parser, json-parser, jupyter-parser, jxl-parser, markdown-parser,
- *   matroska-parser, mobi-parser, sketch-up-parser, subtitle-parser,
- *   tmx-parser, wacz-parser
+ *   mobi-parser, sketch-up-parser, subtitle-parser, tmx-parser, wacz-parser
  *
  * Parsers of IPED that are not in the list:
  *   used inside other parsers of IPED, which set their parameters:
@@ -504,6 +503,8 @@
         },
         { "iped-flv-parser-wrapper": {} },
         { "iped-empty-video-parser": {} },
+        // after iped-empty-video-parser, which takes all the video types without a parser
+        { "matroska-parser": {} },
         { "iped-geofile-parser": {} },
         { "iped-gdrive-main-parser": {} },
         { "iped-vlc-ini-parser": {} },
