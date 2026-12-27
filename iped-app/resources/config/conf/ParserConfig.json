@@ -105,8 +105,8 @@
  *     iped-gdrive-cloud-graph-parser   iped-gdrive-main-parser (extractEntries)
  *     iped-gdrive-snapshot-parser      iped-gdrive-main-parser (extractEntries)
  *   not enabled, left commented in the list:
- *     iped-registry-parser, iped-rar-parser, iped-certificate-parser,
- *     iped-keystore-parser, iped-cryptoapi-blob-parser
+ *     iped-registry-parser, iped-certificate-parser, iped-keystore-parser,
+ *     iped-cryptoapi-blob-parser
  */
 {
     "parsers": [
@@ -472,8 +472,6 @@
         //         "keepInCaseData": false
         //     }
         // },
-        // RAR files, with the junrar library (they are handled by iped-seven-z-parser)
-        // { "iped-rar-parser": {} },
         // Certificates (PEM, DER, PKCS#7)
         // { "iped-certificate-parser": {} },
         // Key stores (PKCS#12, Java keystore)
