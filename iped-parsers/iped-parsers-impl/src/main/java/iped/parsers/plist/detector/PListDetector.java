@@ -1,35 +1,25 @@
 package iped.parsers.plist.detector;
 
-import static org.apache.tika.detect.apple.BPListDetector.BPLIST;
-
 import java.io.IOException;
-import java.text.ParseException;
 
-import javax.xml.parsers.ParserConfigurationException;
-
-import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.StringUtils;
-import org.apache.tika.detect.Detector;
 import org.apache.tika.detect.apple.BPListDetector;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.mime.MediaType;
 import org.apache.tika.parser.ParseContext;
-import org.xml.sax.SAXException;
 
 import com.dd.plist.NSDictionary;
 import com.dd.plist.NSObject;
 import com.dd.plist.NSString;
-import com.dd.plist.PropertyListFormatException;
-import com.dd.plist.PropertyListParser;
 
 
 /**
- * Based on org.apache.tika.detect.apple.BPListDetector
- *  https://github.com/apache/tika/blob/main/tika-parsers/tika-parsers-standard/tika-parsers-standard-modules/tika-parser-apple-module/src/main/java/org/apache/tika/detect/apple/BPListDetector.java
+ * Detector of binary property lists: the one of Tika, plus the types that IPED
+ * tells apart by the keys of the root dictionary.
  */
-public class PListDetector implements Detector {
+public class PListDetector extends BPListDetector {
 
   private static final long serialVersionUID = 1L;
 
@@ -73,51 +63,16 @@ public class PListDetector implements Detector {
     }
 
     /**
-     * @param input    input stream must support reset
-     * @param metadata input metadata for the document
-     * @return
-     * @throws IOException
+     * Detects a binary property list as Tika does and, when its root is a
+     * dictionary, looks for the types known by IPED.
      */
     @Override
     public MediaType detect(TikaInputStream input, Metadata metadata, ParseContext parseContext) throws IOException {
-        if (input == null) {
-            return MediaType.OCTET_STREAM;
+        MediaType type = super.detect(input, metadata, parseContext);
+        // any other type means that the root object was parsed and kept in the stream
+        if (!MediaType.OCTET_STREAM.equals(type) && input.getOpenContainer() instanceof NSDictionary) {
+            return detectOnDict((NSDictionary) input.getOpenContainer(), metadata);
         }
-        input.mark(8);
-        byte[] bytes = new byte[8];
-
-        try {
-            int read = IOUtils.read(input, bytes);
-            if (read < 6) {
-                return MediaType.OCTET_STREAM;
-            }
-        } catch (IOException e) {
-            return MediaType.OCTET_STREAM;
-        } finally {
-            input.reset();
-        }
-
-        int i = 0;
-        if (bytes[i++] != 'b' || bytes[i++] != 'p' || bytes[i++] != 'l' || bytes[i++] != 'i' ||
-                bytes[i++] != 's' || bytes[i++] != 't') {
-            return MediaType.OCTET_STREAM;
-        }
-        //TODO: extract the version with the next two bytes if they were read
-        NSObject rootObj = null;
-        try {
-            if (input.hasFile()) {
-                rootObj = PropertyListParser.parse(input.getFile());
-            } else {
-                rootObj = PropertyListParser.parse(input);
-            }
-            input.setOpenContainer(rootObj);
-        } catch (PropertyListFormatException | ParseException |
-                ParserConfigurationException | SAXException e) {
-            throw new IOException("problem parsing root", e);
-        }
-        if (rootObj instanceof NSDictionary) {
-            return detectOnDict((NSDictionary) rootObj, metadata);
-        }
-        return BPLIST;
+        return type;
     }
 }
