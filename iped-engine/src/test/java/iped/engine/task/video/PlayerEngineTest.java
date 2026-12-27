@@ -1636,6 +1636,30 @@ public class PlayerEngineTest {
     }
 
     /**
+     * Short parts with sound and video, far apart, too fast for the time between them to
+     * be waited for: all the frames are shown, not just until the sound goes on.
+     */
+    @Test
+    public void testShortPartsFarApart() throws Exception {
+        IntPredicate parts = i -> i % 400 < 12;
+        player = new Player(createMatroska(1200, parts, 0, 1, 1, parts), "a.mkv", 0, false);
+        player.awaitFrame(1);
+        player.engine.setSpeed(PlayerAudio.MAX_SPEED);
+        long begin = System.nanoTime();
+        player.engine.play();
+        player.await("the end", () -> player.engine.getStatus().state() == State.ENDED);
+        double seconds = (System.nanoTime() - begin) * 1e-9;
+        assertTrue("took " + seconds, seconds < 5);
+        int[] counts = new int[3];
+        for (Frame frame : player.frames) {
+            counts[(int) (frame.time() / 40)]++;
+        }
+        for (int count : counts) {
+            assertTrue("frames of each part: " + Arrays.toString(counts), count > 6);
+        }
+    }
+
+    /**
      * Sound of more channels than the filters take, that starts after the video: the
      * video goes on without it, which is told, and the time never goes back.
      */

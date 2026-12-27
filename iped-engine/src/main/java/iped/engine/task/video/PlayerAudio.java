@@ -362,8 +362,15 @@ final class PlayerAudio {
     }
 
     private void checkOutput() throws IOException {
+        double before = engine.clock.get();
         if (!output.updateClock(engine.clock)) {
             throw new IOException("The audio device stopped playing");
+        }
+        if (Math.abs(engine.clock.get() - before) > MAX_GAP) {
+            // It went over a time without audio: the video may be waiting for the end of it
+            synchronized (lock) {
+                lock.notifyAll();
+            }
         }
     }
 
