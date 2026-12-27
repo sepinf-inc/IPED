@@ -7,8 +7,11 @@ import static org.junit.Assert.assertTrue;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.util.Random;
 import java.util.concurrent.atomic.AtomicInteger;
+
+import javax.imageio.stream.ImageInputStream;
 
 import org.apache.commons.compress.utils.SeekableInMemoryByteChannel;
 import org.apache.tika.io.TikaInputStream;
@@ -28,18 +31,8 @@ public class ItemTest {
      */
     @Test
     public void testTikaStreamAfterTheLastWasClosed() throws IOException {
-        byte[] content = new byte[32 << 20];
-        new Random(1).nextBytes(content);
-
-        Item item = new Item();
-        item.setLength((long) content.length);
-        item.setIdInDataSource("id");
-        item.setInputStreamFactory(new SeekableInputStreamFactory(null) {
-            @Override
-            public SeekableInputStream getSeekableInputStream(String identifier) throws IOException {
-                return new SeekableFileInputStream(new SeekableInMemoryByteChannel(content));
-            }
-        });
+        byte[] content = randomContent(32 << 20);
+        Item item = createItem(content);
 
         try (TikaInputStream tis = item.getTikaStream()) {
             tis.enableRewind();
@@ -201,6 +194,63 @@ public class ItemTest {
         assertEquals(kept ? 1 : 2, sourceReads.get());
         item.dispose();
         assertFalse(file.exists());
+    }
+
+    /**
+     * When a parser asks Tika for a file, Tika still returns its path after the
+     * stream is closed. The file is kept as the temp file of the item if the stream
+     * read the whole item from its source. Otherwise it was deleted, and the item
+     * must create another one.
+     */
+    @Test
+    public void testTempFileAfterTheTikaStreamWasClosed() throws IOException {
+        // { item in memory, item with a known length }
+        boolean[][] cases = { { true, true }, { false, true }, { false, false } };
+        for (boolean[] c : cases) {
+            boolean inMemory = c[0], knownLength = c[1];
+            // without the length, it is not known if the file has the whole item
+            boolean kept = !inMemory && knownLength;
+            for (boolean usedWhileParsing : new boolean[] { true, false }) {
+                byte[] content = randomContent(50000);
+                Item item = createItem(content);
+                if (inMemory) {
+                    item.cacheDataInMemory();
+                }
+                if (!knownLength) {
+                    item.setLength(null);
+                }
+                File tikaFile;
+                try (TikaInputStream tis = item.getTikaStream()) {
+                    tikaFile = tis.getFile();
+                    if (usedWhileParsing) {
+                        assertEquals(tikaFile, item.getTempFile());
+                    }
+                }
+                assertEquals(kept, tikaFile.exists());
+                assertEquals(kept, item.hasTmpFile());
+                try (ImageInputStream iis = item.getImageInputStream()) {
+                    byte[] read = new byte[content.length];
+                    iis.readFully(read);
+                    assertArrayEquals(content, read);
+                }
+                File tempFile = item.getTempFile();
+                assertEquals(kept, tikaFile.equals(tempFile));
+                assertArrayEquals(content, Files.readAllBytes(tempFile.toPath()));
+                item.dispose();
+                assertFalse(tempFile.exists());
+                assertFalse(tikaFile.exists());
+            }
+        }
+    }
+
+    private static byte[] randomContent(int length) {
+        byte[] content = new byte[length];
+        new Random(1).nextBytes(content);
+        return content;
+    }
+
+    private static Item createItem(byte[] content) {
+        return newItem(content, new AtomicInteger());
     }
 
     private static Item newItem(byte[] content, AtomicInteger sourceReads) {
