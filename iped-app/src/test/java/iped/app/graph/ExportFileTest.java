@@ -35,6 +35,12 @@ public class ExportFileTest {
             file.commit();
         }
         assertEquals("complete", Files.readString(destination.toPath()));
+        if (Files.getFileAttributeView(destination.toPath(), java.nio.file.attribute.PosixFileAttributeView.class) != null) {
+            // the permissions of a file created by the user, not the ones of a temporary file
+            File sample = folder.newFile("sample");
+            assertEquals(Files.getPosixFilePermissions(sample.toPath()), Files.getPosixFilePermissions(destination.toPath()));
+            assertEquals(true, sample.delete());
+        }
         assertEquals(List.of(destination.getName()), List.of(folder.getRoot().list()));
 
         // a folder as destination is refused and stays as it was

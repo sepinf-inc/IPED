@@ -6,9 +6,12 @@ import java.io.IOException;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
+import java.security.SecureRandom;
 
 /**
  * A file that is only written to its destination when the export is complete:
@@ -18,6 +21,8 @@ import java.nio.file.StandardCopyOption;
  * that was already in the destination is kept as it was.
  */
 class ExportFile implements Closeable {
+
+    private static final SecureRandom RANDOM = new SecureRandom();
 
     private final Path destination;
     private final Path temp;
@@ -29,13 +34,22 @@ class ExportFile implements Closeable {
         if (Files.isDirectory(this.destination)) {
             throw new IOException("The destination is a folder: " + this.destination);
         }
-        this.temp = Files.createTempFile(this.destination.getParent(), this.destination.getFileName() + "-", ".tmp");
-        try {
-            this.writer = Files.newBufferedWriter(temp, StandardCharsets.UTF_8);
-        } catch (IOException | RuntimeException e) {
-            Files.deleteIfExists(temp);
-            throw e;
-        }
+        // not created by Files.createTempFile, which gives the file to its owner only: the
+        // exported file has the permissions of any file created by the user
+        Path path;
+        Writer out = null;
+        do {
+            path = this.destination.resolveSibling(
+                    this.destination.getFileName() + "-" + Long.toHexString(RANDOM.nextLong()) + ".tmp");
+            try {
+                out = Files.newBufferedWriter(path, StandardCharsets.UTF_8, StandardOpenOption.CREATE_NEW,
+                        StandardOpenOption.WRITE);
+            } catch (FileAlreadyExistsException e) {
+                // another name is tried
+            }
+        } while (out == null);
+        this.temp = path;
+        this.writer = out;
     }
 
     Writer getWriter() {
