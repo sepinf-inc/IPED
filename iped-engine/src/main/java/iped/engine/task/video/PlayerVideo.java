@@ -648,7 +648,7 @@ final class PlayerVideo {
         synchronized (lock) {
             double wait;
             while (!entry.isKeyframe() && !engine.isStale(serial) && !failed && !stopped
-                    && (wait = time - engine.clock.get()) > 0) {
+                    && (wait = time - engine.clock.get()) > 0 && !isPassed(time, wait)) {
                 // Not before its time: a keyframe of long after would be reached at once
                 lock.wait((long) Math.min(50, 1 + 1000 * wait / Math.max(1, engine.getSpeed())));
             }
@@ -658,7 +658,8 @@ final class PlayerVideo {
                 }
                 return Integer.MAX_VALUE;
             }
-            jumpTime = time;
+            // If its time is wrong, any frame of after now
+            jumpTime = Math.min(time, engine.clock.get());
         }
         jumping = false;
         leastLate = Double.NaN;
@@ -669,6 +670,34 @@ final class PlayerVideo {
             lastTime = time;
         }
         return AVDISCARD_DEFAULT;
+    }
+
+    /**
+     * Called with the lock held, while packets are skipped, for one that is not a
+     * keyframe.
+     *
+     * @param time
+     *            of the packet, in seconds.
+     * @param ahead
+     *            how much it is after the one being played.
+     * @return if that time is not waited for, because it is wrong or because there is
+     *         nothing until then: in this case, the player goes on from it.
+     */
+    private boolean isPassed(double time, double ahead) {
+        if (ahead > MAX_DIFFERENCE / 2 && packets.hasBefore(time - MAX_DIFFERENCE / 2)) {
+            // What comes after it is of long before it
+            return true;
+        }
+        if (ahead > MAX_GAP && !engine.isHeard() && engine.isRunning() && engine.isReadAhead()) {
+            // As in getWait(). What comes after it is also after the gap, and is played
+            // at its own pace. If nothing does, its time may be wrong
+            if (packets.hasBefore(Double.POSITIVE_INFINITY) || !engine.isAfterEnd(time)) {
+                engine.clock.set(time);
+                lock.notifyAll();
+            }
+            return true;
+        }
+        return false;
     }
 
     /**

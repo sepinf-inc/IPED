@@ -2,6 +2,7 @@ package iped.engine.task.video;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
@@ -550,6 +551,63 @@ public class PlayerEngineTest {
                 checkPaused(4);
                 close();
             }
+        } finally {
+            PlayerVideo.veryLate = late;
+        }
+    }
+
+    /**
+     * A damaged timestamp of an hour later, in a part that is skipped because the
+     * decoder is late: it is not waited for. A video of 5 frames per second and 24
+     * seconds, with keyframes at 0, 11.6 and 23.2 seconds.
+     */
+    @Test
+    public void testWrongTimeWhileSkipping() throws Exception {
+        byte[] media = getResource("colors_distant_keyframes.ts");
+        FFmpegVideoTest.setTime(media, 40, 3600);
+        player = new Player(media, "a.ts", 0, true);
+        player.awaitFrame(3);
+        player.engine.clock.set(12);
+        player.await("the next keyframe", () -> player.last().time() > 11.5);
+        checkColor(player.last(), 6);
+        player.engine.seek(1, 21, true);
+        player.await("the end", () -> player.engine.getStatus().state() == State.ENDED);
+        assertEquals(23.8, player.last().time(), 0.001);
+    }
+
+    /**
+     * 40 seconds without frames, in a part that is skipped because showing the frames
+     * takes long: only they are passed over, not what comes after them, at 60 seconds,
+     * before the next keyframe, at 63.2.
+     */
+    @Test
+    public void testGapWhileSkipping() throws Exception {
+        byte[] media = getResource("colors_distant_keyframes.ts");
+        for (int i = 100; i < 120; i++) {
+            FFmpegVideoTest.setTime(media, i, 1.4 + i / 5.0 + 40);
+        }
+        double late = PlayerVideo.veryLate;
+        PlayerVideo.veryLate = 0.1;
+        try {
+            player = new Player(media, "a.ts", 11.7, false);
+            player.awaitFrame(1);
+            player.cost = 400;
+            player.engine.setSpeed(4);
+            player.engine.play();
+            double before = 0;
+            boolean skipping = false;
+            boolean after = false;
+            while (before < 63) {
+                double time = player.engine.getStatus().time();
+                skipping |= player.engine.isSkipping();
+                after |= time > 60.2 && time < 62.8;
+                assertNotEquals(State.ENDED, player.engine.getStatus().state());
+                before = time;
+                Thread.sleep(2);
+            }
+            assertTrue("nothing skipped", skipping);
+            assertTrue("what comes after the gap was not played", after);
+            assertEquals(64, player.engine.getStatus().info().duration(), 0.5);
         } finally {
             PlayerVideo.veryLate = late;
         }

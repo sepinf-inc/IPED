@@ -512,6 +512,25 @@ final class PlayerEngine implements Closeable {
     }
 
     /**
+     * Called with the lock held.
+     *
+     * @return if a time, in seconds, is after the end that the file tells, so that it is
+     *         wrong.
+     */
+    boolean isAfterEnd(double time) {
+        return !durationEstimated && time > duration;
+    }
+
+    /**
+     * @return if a part of the video is being skipped, for tests.
+     */
+    boolean isSkipping() {
+        synchronized (lock) {
+            return video != null && video.isJumping();
+        }
+    }
+
+    /**
      * @return counts of the frames shown and skipped for being late, for tests.
      */
     long[] getFrameCounts() {
@@ -566,6 +585,13 @@ final class PlayerEngine implements Closeable {
     boolean isVideoExpected(double time) {
         return video != null && !video.isFinished()
                 && (video.isAnyBefore(time) || (!endOfFile && pendingSeek == null && !isFull()));
+    }
+
+    /**
+     * @return if nothing else is read for now: what was, tells what comes next.
+     */
+    boolean isReadAhead() {
+        return endOfFile || isFull();
     }
 
     /**
