@@ -16,7 +16,9 @@ import javax.xml.transform.dom.DOMSource;
 import javax.xml.transform.stream.StreamResult;
 import javax.xml.transform.stream.StreamSource;
 
+import org.apache.tika.exception.TikaException;
 import org.apache.tika.io.TemporaryResources;
+import org.apache.tika.utils.XMLReaderUtils;
 import org.w3c.dom.Document;
 import org.xml.sax.SAXException;
 
@@ -43,11 +45,16 @@ public class GPXFeatureListFactory implements FeatureListFactory {
         }
     }
 
-    public static void xslTransform(File srcFile, File destFile, InputStream xslStream) throws ParserConfigurationException, FileNotFoundException, SAXException, IOException, TransformerException {
+    public static void xslTransform(File srcFile, File destFile, InputStream xslStream)
+            throws ParserConfigurationException, FileNotFoundException, SAXException, IOException, TransformerException, TikaException {
         // gpxtokml.xsl matches the GPX elements without namespace
         DocumentBuilder builder = XMLUtil.newNonNSDocumentBuilder();
-        Document document = builder.parse(new FileInputStream(srcFile));
-        TransformerFactory tFactory = TransformerFactory.newInstance();
+        Document document;
+        try (InputStream is = new FileInputStream(srcFile)) {
+            document = builder.parse(is);
+        }
+        // secure processing: no extension functions nor external resources
+        TransformerFactory tFactory = XMLReaderUtils.getTransformerFactory();
         StreamSource stylesource = new StreamSource(xslStream);
         Transformer transformer = tFactory.newTransformer(stylesource);
         transformer.setParameter("gpxXslt.dateTrailLabel", Messages.getString("gpxXslt.dateTrailLabel"));
