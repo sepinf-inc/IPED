@@ -16,12 +16,9 @@
  */
 package iped.parsers.fork;
 
-import static java.nio.charset.StandardCharsets.UTF_8;
 
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
-import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.NotSerializableException;
@@ -35,39 +32,25 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.jar.JarEntry;
-import java.util.jar.JarOutputStream;
-import java.util.zip.ZipEntry;
 
-import org.apache.commons.io.IOUtils;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.parser.ParseContext;
-import org.apache.tika.sax.AbstractRecursiveParserWrapperHandler;
-import org.apache.tika.sax.RecursiveParserWrapperHandler;
 import org.apache.tika.sax.TeeContentHandler;
 import org.apache.tika.utils.ProcessUtils;
 import org.apache.tika.utils.SystemUtils;
 import org.xml.sax.ContentHandler;
 
-import iped.parsers.fork.MemoryURLStreamHandlerFactory.MemoryURLStreamHandler;
-import iped.parsers.fork.MemoryURLStreamHandlerFactory.MemoryURLStreamHandler.MemoryURLConnection;
-import iped.parsers.fork.MemoryURLStreamHandlerFactory.MemoryURLStreamHandler.MemoryURLStreamRecord;
 import iped.parsers.util.ComputeThumb;
 import iped.parsers.util.ItemInfo;
 import iped.parsers.util.OCROutputFolder;
 import iped.utils.ChildProcessArgs;
 
 class ForkClient {
-    private static AtomicInteger CLIENT_COUNTER = new AtomicInteger(0);
-
     private final List<ForkResource> resources = new ArrayList<>();
 
     private final ClassLoader loader;
-
-    private final File jar;
 
     private final Process process;
 
@@ -77,34 +60,24 @@ class ForkClient {
 
     private final InputStream error;
 
-    // this is used for debugging/smoke testing
-    private final int id = CLIENT_COUNTER.incrementAndGet();
-
     private volatile int filesProcessed = 0;
-
-    public ForkClient(Path tikaDir, Path pluginDir, ParserFactoryFactory parserFactoryFactory, List<String> java,
-            TimeoutLimits timeoutLimits) throws IOException, TikaException {
-        this(tikaDir, pluginDir, parserFactoryFactory, null, java, timeoutLimits);
-    }
 
     /**
      *
      * @param tikaDir
      *            directory containing jars from which to start the child server and
      *            load the Parser
+     * @param pluginDir
+     *            directory with more jars, may be null
      * @param parserFactoryFactory
      *            factory to send to child process to build parser upon arrival
-     * @param classLoader
-     *            class loader to use for non-parser resource (content-handler,
-     *            etc.)
      * @param java
      *            java commandline to use for the commandline server
      * @throws IOException
      * @throws TikaException
      */
-    public ForkClient(Path tikaDir, Path pluginDir, ParserFactoryFactory parserFactoryFactory, ClassLoader classLoader,
-            List<String> java, TimeoutLimits timeoutLimits) throws IOException, TikaException {
-        jar = null;
+    public ForkClient(Path tikaDir, Path pluginDir, ParserFactoryFactory parserFactoryFactory, List<String> java,
+            TimeoutLimits timeoutLimits) throws IOException, TikaException {
         loader = this.getClass().getClassLoader();
         boolean ok = false;
         ProcessBuilder builder = new ProcessBuilder();
@@ -142,63 +115,14 @@ class ForkClient {
             consumeErrorStream();
 
             waitForStartBeacon();
-            if (classLoader != null) {
-                output.writeByte(ForkServer.INIT_PARSER_FACTORY_FACTORY_LOADER);
-            } else {
-                output.writeByte(ForkServer.INIT_PARSER_FACTORY_FACTORY);
-            }
+            output.writeByte(ForkServer.INIT_PARSER_FACTORY_FACTORY);
             output.flush();
             sendObject(parserFactoryFactory, resources);
-            if (classLoader != null) {
-                sendObject(classLoader, resources);
-            }
             waitForStartBeacon();
             ok = true;
         } catch (Throwable t) {
             t.printStackTrace();
             throw t;
-        } finally {
-            if (!ok) {
-                close();
-            }
-        }
-    }
-
-    public ForkClient(ClassLoader loader, Object object, List<String> java, TimeoutLimits timeoutLimits)
-            throws IOException, TikaException {
-        boolean ok = false;
-        try {
-            this.loader = loader;
-            this.jar = createBootstrapJar();
-
-            ProcessBuilder builder = new ProcessBuilder();
-            List<String> command = new ArrayList<>();
-            command.addAll(java);
-            // the temp folder of this process, through the environment if the command
-            // line would change it
-            command.addAll(ChildProcessArgs.tempDirArgs(System.getProperty("java.io.tmpdir"), builder.environment()));
-            command.add("-jar");
-            command.add(jar.getPath());
-            command.add(Long.toString(timeoutLimits.getPulseMS()));
-            command.add(Long.toString(timeoutLimits.getParseTimeoutMS()));
-            command.add(Long.toString(timeoutLimits.getWaitTimeoutMS()));
-            builder.command(command);
-            // builder.redirectError(ProcessBuilder.Redirect.INHERIT);
-            this.process = builder.start();
-
-            this.output = new DataOutputStream(process.getOutputStream());
-            this.input = new DataInputStream(process.getInputStream());
-            this.error = process.getErrorStream();
-            consumeErrorStream();
-
-            waitForStartBeacon();
-            output.writeByte(ForkServer.INIT_LOADER_PARSER);
-            output.flush();
-            sendObject(loader, resources);
-            sendObject(object, resources);
-            waitForStartBeacon();
-
-            ok = true;
         } finally {
             if (!ok) {
                 close();
@@ -325,18 +249,11 @@ class ForkClient {
         if (object instanceof InputStream) {
             resources.add(new InputStreamResource2((InputStream) object));
             object = new InputStreamProxy2(n, (InputStream) object);
-        } else if (object instanceof RecursiveParserWrapperHandler) {
-            resources.add(new RecursiveMetadataContentHandlerResource((RecursiveParserWrapperHandler) object));
-            object = new RecursiveMetadataContentHandlerProxy(n,
-                    ((RecursiveParserWrapperHandler) object).getContentHandlerFactory());
-        } else if (object instanceof ContentHandler && !(object instanceof AbstractRecursiveParserWrapperHandler)) {
+        } else if (object instanceof ContentHandler) {
             prevHandler = (ContentHandler) object;
             object = new TeeContentHandler((ContentHandler) object, new UniqueMetadataContentHandler(metadata));
             resources.add(new ContentHandlerResource2((ContentHandler) object));
             object = new ContentHandlerProxy2(n);
-        } else if (object instanceof ClassLoader) {
-            resources.add(new ClassLoaderResource((ClassLoader) object));
-            object = new ClassLoaderProxy(n);
         } else if (object instanceof ParseContext) {
             ParseContextProxy contextProxy = new ParseContextProxy();
             contextProxy.set(OCROutputFolder.class, ((ParseContext) object).get(OCROutputFolder.class));
@@ -383,9 +300,6 @@ class ForkClient {
 
             }
         }
-        if (jar != null) {
-            jar.delete();
-        }
     }
 
     private Throwable waitForResponse(List<ForkResource> resources) throws IOException, TikaException {
@@ -407,62 +321,5 @@ class ForkClient {
                 return null;
             }
         }
-    }
-
-    /**
-     * Creates a temporary jar file that can be used to bootstrap the forked server
-     * process. Remember to remove the file when no longer used.
-     *
-     * @return the created jar file
-     * @throws IOException
-     *             if the bootstrap archive could not be created
-     */
-    private static File createBootstrapJar() throws IOException {
-        File file = File.createTempFile("apache-tika-fork-", ".jar");
-        boolean ok = false;
-        try {
-            fillBootstrapJar(file);
-            ok = true;
-        } finally {
-            if (!ok) {
-                file.delete();
-            }
-        }
-        return file;
-    }
-
-    /**
-     * Fills in the jar file used to bootstrap the forked server process. All the
-     * required <code>.class</code> files and a manifest with a
-     * <code>Main-Class</code> entry are written into the archive.
-     *
-     * @param file
-     *            file to hold the bootstrap archive
-     * @throws IOException
-     *             if the bootstrap archive could not be created
-     */
-    private static void fillBootstrapJar(File file) throws IOException {
-        try (JarOutputStream jar = new JarOutputStream(new FileOutputStream(file))) {
-            String manifest = "Main-Class: " + ForkServer.class.getName() + "\n";
-            jar.putNextEntry(new ZipEntry("META-INF/MANIFEST.MF"));
-            jar.write(manifest.getBytes(UTF_8));
-
-            Class<?>[] bootstrap = { ForkServer.class, ForkObjectInputStream.class, ForkProxy.class,
-                    ClassLoaderProxy.class, MemoryURLConnection.class, MemoryURLStreamHandler.class,
-                    MemoryURLStreamHandlerFactory.class, MemoryURLStreamRecord.class, TikaException.class,
-                    ChildProcessArgs.class };
-            ClassLoader loader = ForkServer.class.getClassLoader();
-            for (Class<?> klass : bootstrap) {
-                String path = klass.getName().replace('.', '/') + ".class";
-                try (InputStream input = loader.getResourceAsStream(path)) {
-                    jar.putNextEntry(new JarEntry(path));
-                    IOUtils.copy(input, jar);
-                }
-            }
-        }
-    }
-
-    public int getId() {
-        return id;
     }
 }
