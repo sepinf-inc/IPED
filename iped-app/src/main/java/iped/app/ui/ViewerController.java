@@ -39,12 +39,15 @@ import iped.engine.config.ConfigurationManager;
 import iped.engine.config.FaceRecognitionConfig;
 import iped.engine.data.SimpleFilterNode;
 import iped.engine.localization.CategoryLocalization;
+import iped.engine.preview.PreviewInputStreamFactory;
 import iped.engine.task.index.IndexItem;
 import iped.engine.task.video.PlayerClient;
+import iped.io.ISeekableInputStreamFactory;
 import iped.io.IStreamSource;
 import iped.io.URLUtil;
 import iped.content.TikaManager;
 import iped.properties.ExtraProperties;
+import iped.utils.IOUtil;
 import iped.utils.UiUtil;
 import iped.viewers.ATextViewer;
 import iped.viewers.AudioViewer;
@@ -158,6 +161,7 @@ public class ViewerController {
         viewersRepository.addViewer(new IcePDFViewer());
         viewersRepository.addViewer(new TiffViewer());
         if (PlayerClient.isAvailable()) {
+            MediaPlayerPanel.setContentCheck(ViewerController::hasContent);
             playerWindow = new MediaPlayerWindow(owner, PlayerClient::new, ExternalFileOpen::open, this::copyOf);
             // Before the one of audio: some types of audio are children of types of video
             viewersRepository.addViewer(new VideoViewer(PlayerClient::new, ExternalFileOpen::open, playerWindow));
@@ -309,6 +313,19 @@ public class ViewerController {
             e.printStackTrace();
             return null;
         }
+    }
+
+    /**
+     * @return if an item has its content, and not nothing, or just the image with its
+     *         frames, in place of it, as in the reports with only the thumbs.
+     */
+    static boolean hasContent(IItem item) {
+        ISeekableInputStreamFactory factory = item.getInputStreamFactory();
+        if (factory == null || factory instanceof PreviewInputStreamFactory) {
+            return false;
+        }
+        File file = IOUtil.getFile(item);
+        return file == null || !file.equals(item.getViewFile());
     }
 
     /**

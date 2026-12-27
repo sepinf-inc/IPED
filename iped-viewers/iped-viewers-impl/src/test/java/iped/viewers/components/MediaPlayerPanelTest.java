@@ -604,6 +604,52 @@ public class MediaPlayerPanelTest {
         assertFalse(panel.isPlaying());
     }
 
+    private static boolean hasText(Container container, String text) {
+        for (Component component : container.getComponents()) {
+            if ((component instanceof JLabel && text.equals(((JLabel) component).getText()))
+                    || (component instanceof Container && hasText((Container) component, text))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * An item without its content, as those of a report with only the thumbs: the
+     * image given in its place must not be played.
+     */
+    @Test
+    public void testItemWithoutContent() throws Exception {
+        String message = Messages.getString("MediaPlayer.NoContent");
+        MediaPlayerPanel panel = createPanel();
+        IItem exported = item("a.mp4");
+        IItem notExported = item("b.mp4");
+        MediaPlayerPanel.setContentCheck(item -> item != notExported);
+        try {
+            edt(() -> {
+                // Also if it was asked to be played before it is set
+                panel.playFromStart(notExported);
+                panel.setSource(notExported, "b.mp4", 12, null);
+                panel.togglePlay();
+                panel.play(3);
+                panel.playFromStart(notExported);
+                panel.showFirstFrame();
+                assertFalse(panel.isPlaying());
+                assertTrue(hasText(panel, message));
+            });
+            assertTrue(players.isEmpty());
+            edt(() -> {
+                panel.setSource(exported, "a.mp4", 12, null);
+                assertFalse(hasText(panel, message));
+                panel.togglePlay();
+                assertTrue(panel.isPlaying());
+            });
+            assertEquals("open a.mp4 0.0 true ", players.get(0).takeCalls());
+        } finally {
+            MediaPlayerPanel.setContentCheck(item -> true);
+        }
+    }
+
     @Test
     public void testFailure() throws Exception {
         MediaPlayerPanel panel = createPanel();
