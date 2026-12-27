@@ -327,7 +327,7 @@ public class Item implements IItem {
         if (data != null) {
             return new ByteArrayImageInputStream(data);
         }
-        if (tmpFile != null) {
+        if (hasTmpFile()) {
             return new FileImageInputStream(tmpFile);
         }
         File file = IOUtil.getFile(this);
@@ -722,7 +722,7 @@ public class Item implements IItem {
         if (IOUtil.hasFile(this)) {
             return IOUtil.getFile(this);
         }
-        if (tmpFile == null) {
+        if (!hasTmpFile()) {
             tmpFile = getFileOfTikaStream();
             if (tmpFile == null) {
                 try (SeekableInputStream sis = getSeekableInputStream()) {
@@ -763,12 +763,17 @@ public class Item implements IItem {
      * Returns the file of the last TikaInputStream of this item, or null if it has
      * none. A stream cached on disk also says it has a file, which it creates by
      * reading the rest of its source: that fails once the stream was closed, and
-     * then the item must be read again from its source.
+     * then the item must be read again from its source. If the file was created
+     * before, it is deleted when the stream is closed, but its path is still
+     * returned.
      */
     private File getFileOfTikaStream() {
         if (tis != null && tis.hasFile()) {
             try {
-                return tis.getFile();
+                File file = tis.getFile();
+                if (file.exists()) {
+                    return file;
+                }
             } catch (IOException e) {
                 LOGGER.debug("No file from the last stream of {}: {}", getPath(), e.toString());
             }
@@ -781,7 +786,8 @@ public class Item implements IItem {
     }
 
     public boolean hasTmpFile() {
-        return tmpFile != null;
+        // It may be a file of a Tika stream, deleted when the stream was closed
+        return tmpFile != null && tmpFile.exists();
     }
 
     /**

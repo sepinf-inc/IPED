@@ -1,6 +1,9 @@
 package iped.app.ui;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assume.assumeFalse;
+
+import java.awt.GraphicsEnvironment;
 
 import javax.swing.JTable;
 import javax.swing.SwingUtilities;
@@ -15,6 +18,7 @@ public class TableCellRendererTest {
 
     @Test
     public void localizesOnlyBooleanCellsAfterReorderingColumns() throws Exception {
+        assumeFalse(GraphicsEnvironment.isHeadless());
         SwingUtilities.invokeAndWait(() -> {
             String[] testFields = { "", "", BasicProps.DELETED, BasicProps.PATH, ExtraProperties.COMMUNICATION_IS_EDITED.getName() };
             String[] values = { "", "", "true", "false", "false | true | unknown" };
