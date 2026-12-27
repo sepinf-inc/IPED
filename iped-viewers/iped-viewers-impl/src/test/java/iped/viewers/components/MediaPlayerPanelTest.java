@@ -552,9 +552,13 @@ public class MediaPlayerPanelTest {
      * Uses a key as when a component of the panel has the focus.
      */
     private static void press(MediaPlayerPanel panel, int key) {
+        press(panel, key, 0);
+    }
+
+    private static void press(MediaPlayerPanel panel, int key, int modifiers) {
         JComponent content = (JComponent) panel.getComponent(0);
         Object action = content.getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT)
-                .get(KeyStroke.getKeyStroke(key, 0));
+                .get(KeyStroke.getKeyStroke(key, modifiers));
         content.getActionMap().get(action).actionPerformed(null);
     }
 
@@ -1239,6 +1243,9 @@ public class MediaPlayerPanelTest {
             press(audio, KeyEvent.VK_MINUS);
             assertEquals(3, audio.getShownSpeed(), 0);
             assertEquals(3, video.getShownSpeed(), 0);
+            // The "+" of many keyboards
+            press(audio, KeyEvent.VK_EQUALS, KeyEvent.SHIFT_DOWN_MASK);
+            assertEquals(4, audio.getShownSpeed(), 0);
         });
         edt(() -> {
             // Those without audio are marked, and those that audio can't have are not there

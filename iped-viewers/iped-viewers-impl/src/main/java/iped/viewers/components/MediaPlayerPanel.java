@@ -429,7 +429,9 @@ public class MediaPlayerPanel extends JPanel {
         addShortcut(KeyEvent.VK_MINUS, 0, () -> changeSpeed(-1));
         addShortcut(KeyEvent.VK_SUBTRACT, 0, () -> changeSpeed(-1));
         addShortcut(KeyEvent.VK_PLUS, 0, () -> changeSpeed(1));
+        // In some keyboards the "+" is in the key of the "="
         addShortcut(KeyEvent.VK_EQUALS, 0, () -> changeSpeed(1));
+        addShortcut(KeyEvent.VK_EQUALS, KeyEvent.SHIFT_DOWN_MASK, () -> changeSpeed(1));
         addShortcut(KeyEvent.VK_ADD, 0, () -> changeSpeed(1));
         if (canvas != null) {
             addShortcut(KeyEvent.VK_COMMA, 0, () -> step(false));
