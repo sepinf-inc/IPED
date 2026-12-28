@@ -163,6 +163,11 @@ public abstract class AbstractTask {
          */
         private static final long serialVersionUID = 1L;
 
+        public ItemReEnqueuedException() {
+            // used just for control flow, the stack trace is expensive and never used
+            super(null, null, false, false);
+        }
+
     }
 
     /**
@@ -255,6 +260,18 @@ public abstract class AbstractTask {
 
     protected void reEnqueueItem(IItem item) throws InterruptedException {
         reEnqueueItem(item, worker.manager.getProcessingQueues().getCurrentQueuePriority());
+        throw new ItemReEnqueuedException();
+    }
+
+    /**
+     * Like {@link #reEnqueueItem(IItem)}, but the container goes back to the queue
+     * only when it can be expanded.
+     */
+    protected void reEnqueueWaitingContainer(IItem item, int maxContainers) {
+        item.dispose();
+        SkipCommitedTask.checkAgainLaterProcessedParents(item);
+        worker.manager.getProcessingQueues().addWaitingContainer(item, maxContainers);
+        worker.decItemsBeingProcessed();
         throw new ItemReEnqueuedException();
     }
 

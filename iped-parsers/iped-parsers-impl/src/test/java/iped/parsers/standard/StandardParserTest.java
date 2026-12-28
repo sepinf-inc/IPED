@@ -1,14 +1,22 @@
 package iped.parsers.standard;
 
+import java.io.File;
 import java.io.IOException;
+import java.util.Collections;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.mime.MediaType;
+import org.apache.tika.parser.EmptyParser;
 import org.apache.tika.parser.ParseContext;
+import org.apache.tika.parser.Parser;
 import org.apache.tika.parser.csv.TextAndCSVParser;
+import org.apache.tika.parser.html.HtmlMapper;
+import org.apache.tika.parser.html.IdentityHtmlMapper;
 import org.apache.tika.parser.image.ImageParser;
 import org.apache.tika.parser.microsoft.OfficeParser;
 import org.apache.tika.parser.pdf.PDFParser;
@@ -21,6 +29,8 @@ import org.xml.sax.SAXException;
 
 import iped.content.TikaManager;
 import iped.parsers.compress.SevenZipParser;
+import iped.parsers.util.IgnoreCorruptedCarved;
+import iped.parsers.util.OCROutputFolder;
 import iped.properties.ExtraProperties;
 import junit.framework.TestCase;
 
@@ -39,6 +49,60 @@ public class StandardParserTest extends TestCase {
     @Override
     protected void setUp() throws Exception {
         TikaManager.initializeTikaConfig(false, false);
+    }
+
+    private static Metadata metadata(MediaType type) {
+        Metadata metadata = new Metadata();
+        metadata.set(HttpHeaders.CONTENT_TYPE, type.toString());
+        return metadata;
+    }
+
+    @Test
+    public void testMapOfParsersIsBuiltOnlyOnce() throws IOException, SAXException, TikaException {
+        AtomicInteger builds = new AtomicInteger();
+        StandardParser parser = new StandardParser() {
+            @Override
+            public Map<MediaType, Parser> getParsers(ParseContext context) {
+                builds.incrementAndGet();
+                return super.getParsers(context);
+            }
+        };
+        builds.set(0);
+        for (int i = 0; i < 100; i++) {
+            parser.getBestParser(metadata(MediaType.image("png")));
+            parser.hasSpecificParser(metadata(MediaType.application("pdf")));
+            parser.getLeafParser(metadata(MediaType.TEXT_PLAIN));
+        }
+        for (int i = 0; i < 3; i++) {
+            try (TikaInputStream stream = getStream("test-files/test_utf8")) {
+                parser.parse(stream, new BodyContentHandler(), new Metadata(), new ParseContext());
+            }
+        }
+        assertEquals(1, builds.get());
+    }
+
+    @Test
+    public void testBestParserIsTheSameOfANewLookup() {
+        StandardParser parser = new StandardParser();
+        Map<MediaType, Parser> parsers = parser.getParsers(new ParseContext());
+        assertTrue(parsers.size() > 100);
+        for (int i = 0; i < 2; i++) {
+            for (Map.Entry<MediaType, Parser> e : parsers.entrySet()) {
+                assertSame(e.getKey().toString(), e.getValue(), parser.getBestParser(metadata(e.getKey())));
+            }
+            assertSame(parser.getFallback(), parser.getBestParser(metadata(MediaType.application("x-unknown-type"))));
+        }
+    }
+
+    @Test
+    public void testParsersReplacedAfterALookup() {
+        StandardParser parser = new StandardParser();
+        MediaType png = MediaType.image("png");
+        Parser original = parser.getBestParser(metadata(png));
+        Parser replacement = new EmptyParser();
+        assertNotSame(replacement, original);
+        parser.setParsers(Collections.singletonMap(png, replacement));
+        assertNotSame(original, parser.getBestParser(metadata(png)));
     }
 
     @Test
@@ -374,4 +438,16 @@ public class StandardParserTest extends TestCase {
         }
     }
 
+    @Test
+    public void testMapOfParsersDoesNotDependOnTheContext() {
+        StandardParser parser = new StandardParser();
+        ParseContext context = new ParseContext();
+        context.set(Parser.class, parser);
+        context.set(OCROutputFolder.class, new OCROutputFolder(new File("target")));
+        context.set(HtmlMapper.class, IdentityHtmlMapper.INSTANCE);
+        context.set(IgnoreCorruptedCarved.class, new IgnoreCorruptedCarved());
+        Map<MediaType, Parser> expected = parser.getParsers(new ParseContext());
+        assertTrue(expected.size() > 100);
+        assertEquals(expected, parser.getParsers(context));
+    }
 }

@@ -186,7 +186,7 @@ public class Main {
             manager.process();
 
             UIPropertyListenerProvider.getInstance().firePropertyChange("mensagem", "", Messages.getString("Main.Finished")); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-            LOGGER.info("{} finished.", Version.APP_EXT); //$NON-NLS-1$
+            LOGGER.info("{} finished.", Version.APP_NAME);
             success = true;
 
         } catch (Throwable e) {
@@ -321,7 +321,7 @@ public class Main {
             iped.logConfiguration.configureLogParameters(iped.cmdLineParams.isNologfile());
 
             LOGGER = LoggerFactory.getLogger(Main.class);
-            LOGGER.info(Version.APP_NAME);
+            LOGGER.info(Version.APP_FULL_NAME);
 
             if (iped.isReportingFromCaseDir) {
                 Configuration.getInstance().loadIpedRoot();
@@ -342,7 +342,7 @@ public class Main {
         if (!success) {
             SystemOut.println("\nERROR!!!"); //$NON-NLS-1$
         } else {
-            SystemOut.println("\n" + Version.APP_EXT + " finished."); //$NON-NLS-1$ //$NON-NLS-2$
+            SystemOut.println("\n" + Version.APP_NAME + " finished.");
         }
 
         if (iped.logFile != null) {

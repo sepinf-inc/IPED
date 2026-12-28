@@ -473,7 +473,7 @@ public class CmdLineArgsImpl implements CmdLineArgs {
     }
 
     private void printUsageAndExit(JCommander jc) {
-        System.out.println(Version.APP_NAME);
+        System.out.println(Version.APP_FULL_NAME);
         jc.usage();
         System.exit(0);
     }

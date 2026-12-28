@@ -19,7 +19,7 @@ public class PlotPopupMenu extends AppPopupMenu implements ActionListener {
     XYItemEntity chartEntity;
     IMultiSearchResultProvider resultsProvider;
     Date date;
-    SimpleDateFormat sdf = new SimpleDateFormat("dd/MM/YYYY");
+    SimpleDateFormat sdf = new SimpleDateFormat("dd/MM/yyyy");
     IpedChartPanel ipedChartPanel = null;
 
     JMenuItem openIntervalsDialogMenu;

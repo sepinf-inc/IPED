@@ -1,5 +1,6 @@
 package iped.parsers.external;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.junit.Assume.assumeNotNull;
@@ -7,6 +8,7 @@ import static org.junit.Assume.assumeNotNull;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
@@ -318,6 +320,23 @@ public class ExternalParserTest implements ExternalParsersConfigReaderMetKeys {
         } catch (TikaException e) {
             assertTrue(e.getCause() instanceof IOException);
         }
+    }
+
+    @Test(timeout = 60000)
+    public void testInputSentToStdin() throws IOException, TikaException, SAXException {
+
+        // sort only writes its output after reading the input until the end
+        ExternalParser parser = new ExternalParser();
+        parser.setParserName("SortParser");
+        parser.setCommand("sort");
+
+        ContentHandler handler = new BodyContentHandler();
+        byte[] input = "banana\ncherry\napple\n".getBytes(StandardCharsets.UTF_8);
+
+        try (TikaInputStream stream = TikaInputStream.get(input)) {
+            parser.parse(stream, handler, new Metadata(), new ParseContext());
+        }
+        assertEquals(Arrays.asList("apple", "banana", "cherry"), handler.toString().trim().lines().toList());
     }
 
 }

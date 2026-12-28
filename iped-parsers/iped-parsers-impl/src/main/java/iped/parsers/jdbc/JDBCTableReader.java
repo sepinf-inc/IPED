@@ -281,10 +281,14 @@ public class JDBCTableReader {
         handler.characters(chars, 0, chars.length);
     }
 
+    private static String quoteIdentifier(String name) {
+        return "\"" + name.replace("\"", "\"\"") + "\"";
+    }
+
     protected ResultSet getTableData() {
 
         ResultSet results;
-        String sql = "SELECT * from " + tableName; //$NON-NLS-1$
+        String sql = "SELECT * from " + quoteIdentifier(tableName);
         try {
             Statement st = connection.createStatement();
             results = st.executeQuery(sql);
@@ -303,7 +307,7 @@ public class JDBCTableReader {
      * @return the number of rows, or -1 if they could not be counted
      */
     public long countRows() {
-        String sql = "SELECT COUNT(*) FROM \"" + tableName.replace("\"", "\"\"") + "\"";
+        String sql = "SELECT COUNT(*) FROM " + quoteIdentifier(tableName);
         try (Statement st = connection.createStatement(); ResultSet rs = st.executeQuery(sql)) {
             if (rs.next()) {
                 return rs.getLong(1);

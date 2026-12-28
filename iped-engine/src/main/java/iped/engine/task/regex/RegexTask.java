@@ -495,7 +495,7 @@ public class RegexTask extends AbstractTask {
 
             List<Map<String, RegexHits>> hitList = new ArrayList<Map<String, RegexHits>>();
             for (int i = 0; i < regexList.size(); i++) {
-                hitList.add(new HashMap<>());
+                hitList.add(null);
             }
 
             int start = 0;
@@ -549,6 +549,10 @@ public class RegexTask extends AbstractTask {
                                 hit = regexValidator.format(regex, hit);
                             }
                             Map<String, RegexHits> hitMap = hitList.get(i);
+                            if (hitMap == null) {
+                                hitMap = new HashMap<>();
+                                hitList.set(i, hitMap);
+                            }
                             RegexHits hits = hitMap.get(hit);
                             if (hits == null) {
                                 hits = new RegexHits(hit);
@@ -574,7 +578,7 @@ public class RegexTask extends AbstractTask {
                 }
             }
             for (int i = 0; i < regexList.size(); i++) {
-                if (hitList.get(i).size() > 0) {
+                if (hitList.get(i) != null) {
                     String key = REGEX_PREFIX + regexList.get(i).name;
                     Collection<RegexHits> prevHits = (Collection<RegexHits>) evidence.getExtraAttribute(key);
                     Map<String, RegexHits> hitsMap = hitList.get(i);
