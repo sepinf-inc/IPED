@@ -111,6 +111,13 @@ class Item:
         return 'image.jpg'
 
 
+def worker_task(module):
+    """Create a task of a processing worker, as PythonTask.java does. There are no workers in the interface."""
+    task = module.FaceRecognitionTask()
+    task.worker = object()
+    return task
+
+
 def embedding(first='1', rest='0', size=512):
     return ' '.join([first] + [rest] * (size - 1)) + '\n'
 
@@ -367,7 +374,7 @@ def test_failed_setup_is_checked_only_once(task_module):
     module.checkDependencies.side_effect = RuntimeError('missing onnxruntime')
     for _ in range(3):
         with pytest.raises(RuntimeError, match='missing onnxruntime'):
-            module.FaceRecognitionTask().init(configuration())
+            worker_task(module).init(configuration())
     assert module.checkDependencies.call_count == 1 and module.activeInstances == 0
 
 
@@ -376,8 +383,25 @@ def test_task_is_disabled_if_the_first_worker_cannot_start(task_module):
     module.createExternalProcess.side_effect = OSError('no models')
     for _ in range(3):
         with pytest.raises(OSError, match='no models'):
-            module.FaceRecognitionTask().init(configuration())
+            worker_task(module).init(configuration())
     assert module.createExternalProcess.call_count == 1 and module.activeInstances == 0
+
+
+@pytest.mark.parametrize('function', ['checkDependencies', 'createExternalProcess'])
+def test_setup_can_be_tried_again_in_the_interface(task_module, function):
+    module = task_module
+    setup = getattr(module, function)
+    effect = setup.side_effect
+    setup.side_effect = RuntimeError('not installed')
+    task = module.FaceRecognitionTask()
+    with pytest.raises(RuntimeError, match='not installed'):
+        task.init(configuration())
+    assert module.activeInstances == 0
+    # the user fixes the installation and searches for an external image again
+    setup.side_effect = effect
+    task.init(configuration())
+    assert task.isEnabled() and module.activeInstances == 1 and module.processQueue.qsize() == 1
+    task.finish()
 
 
 def test_first_worker_is_started_only_once_before_the_items(task_module):

@@ -43,7 +43,8 @@ numCreatedProcsLock = threading.Lock()
 # Initialized task instances sharing the subprocess pool
 activeInstances = 0
 
-# Error found in the setup of the first instance, to not repeat the check in all the other ones
+# Error found in the setup of the first worker, to not repeat the check in all the other ones. Not used in
+# the interface, that has no workers, so the user can fix the problem and try again without restarting it.
 setupError = None
 
 from java.lang import System
@@ -372,6 +373,9 @@ class FaceRecognitionTask:
     enabled = None
     videoSubitems = False
 
+    # Set in each instance by PythonTask.java, it is None in the interface
+    worker = None
+
     def isEnabled(self):
         return False if FaceRecognitionTask.enabled is None else FaceRecognitionTask.enabled
 
@@ -439,7 +443,8 @@ class FaceRecognitionTask:
                     # processing the items. If it fails, the task is disabled.
                     firstProcess = createExternalProcess()
                 except Exception as exc:
-                    setupError = exc
+                    if self.worker is not None:
+                        setupError = exc
                     raise
                 from iped.engine.config import VideoThumbsConfig
                 videoConfig = configuration.findObject(VideoThumbsConfig)
