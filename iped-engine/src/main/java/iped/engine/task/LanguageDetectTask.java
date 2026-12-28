@@ -42,6 +42,8 @@ public class LanguageDetectTask extends AbstractTask {
 
     private static LanguageDetector detector;
 
+    private final char[] cbuf = new char[MAX_CHARS];
+
     private boolean isEnabled = true;
 
     @Override
@@ -80,7 +82,6 @@ public class LanguageDetectTask extends AbstractTask {
         if (((Item) evidence).getTextCache() == null)
             return;
 
-        char[] cbuf = new char[MAX_CHARS];
         int i = 0, off = 0;
         try (Reader reader = evidence.getTextReader()) {
             while (i != -1 && (off += i) < MAX_CHARS)
