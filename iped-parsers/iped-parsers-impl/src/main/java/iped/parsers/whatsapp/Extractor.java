@@ -6,7 +6,9 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -105,6 +107,7 @@ public abstract class Extractor {
             addOwnerAsMember(c);
             return;
         }
+        Set<WAContact> listedMembers = new HashSet<>();
         // adds all contacts which is a member of the group now
         try (PreparedStatement stmt = conn.prepareStatement(selectGroupMembersQuery)) {
             stmt.setString(1, c.getRemote().getFullId());
@@ -115,11 +118,13 @@ public abstract class Extractor {
                     boolean isAdmin = rs.getBoolean("admin");
                     if (isOwnerMemberId(memberId)) {
                         isOwnerMember = true;
+                        listedMembers.add(getOwnerContact());
                         if (isAdmin) {
                             c.setOwnerAdmin(true);
                         }
                     } else if (memberId != null && !memberId.trim().isEmpty()) {
                         c.getGroupMembers().add(contacts.getContact(memberId));
+                        listedMembers.add(contacts.getContact(memberId));
                         if (isAdmin) {
                             c.getGroupAdmins().add(contacts.getContact(memberId));
                         }
@@ -127,6 +132,9 @@ public abstract class Extractor {
                 }
             }
         }
+
+        // only set if the whole table was read, so a partial list is never shown
+        c.setListedGroupMembers(listedMembers);
 
         if (isOwnerMember) {
             addOwnerAsMember(c);

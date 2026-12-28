@@ -1,6 +1,7 @@
 package iped.parsers.whatsapp;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -19,6 +20,7 @@ import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
 
 import iped.parsers.util.BaseItemSearchContext;
+import iped.parsers.standard.StandardParser;
 import iped.properties.ExtraProperties;
 
 public abstract class AbstractPkgTest extends BaseItemSearchContext {
@@ -44,6 +46,7 @@ public abstract class AbstractPkgTest extends BaseItemSearchContext {
         protected List<List<String>> participants = new ArrayList<>();
         protected List<List<String>> admins = new ArrayList<>();
         protected int ownerAdminCount = 0;
+        protected List<String> chatHtml = new ArrayList<>();
         protected List<String> messagefrom = new ArrayList<String>();
         protected List<String> messagebody = new ArrayList<String>();
         protected List<String> messageto = new ArrayList<String>();
@@ -70,6 +73,8 @@ public abstract class AbstractPkgTest extends BaseItemSearchContext {
             if (metadata.get(ExtraProperties.CONVERSATION_PARTICIPANTS) != null) {
                 participants.add(Arrays.asList(metadata.getValues(ExtraProperties.CONVERSATION_PARTICIPANTS)));
                 admins.add(Arrays.asList(metadata.getValues(ExtraProperties.CONVERSATION_ADMINS)));
+                if (WhatsAppParser.WHATSAPP_CHAT.toString().equals(metadata.get(StandardParser.INDEXER_CONTENT_TYPE)))
+                    chatHtml.add(new String(stream.readAllBytes(), StandardCharsets.UTF_8));
             }
             if (Boolean.parseBoolean(metadata.get(ExtraProperties.CONVERSATION_IS_OWNER_ADMIN)))
                 ownerAdminCount++;
