@@ -491,9 +491,9 @@ public class ReportGenerator {
         StringSubstitutor interpolator = new StringSubstitutor(key -> {
             switch (key) {
                 case "title":
-                    return title;
+                    return SimpleHTMLEncoder.htmlEncode(title);
                 case "id":
-                    return id;
+                    return SimpleHTMLEncoder.htmlEncode(id);
                 case "avatar":
                     return strAvatar;
                 case "messages":
