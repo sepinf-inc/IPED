@@ -40,7 +40,7 @@ public class MissingDataSourceTest {
     private static final String CONTENT = "content";
 
     /** Detects the dialogs, and does not show them. */
-    private static class DialogDetector extends EventQueue {
+    public static class DialogDetector extends EventQueue {
         private final CountDownLatch asked = new CountDownLatch(1);
 
         @Override
@@ -52,8 +52,16 @@ public class MissingDataSourceTest {
             }
         }
 
-        private void uninstall() {
+        public void install() {
+            Toolkit.getDefaultToolkit().getSystemEventQueue().push(this);
+        }
+
+        public void uninstall() {
             pop();
+        }
+
+        public boolean wasAsked(long timeout, TimeUnit unit) throws InterruptedException {
+            return asked.await(timeout, unit);
         }
     }
 
@@ -87,7 +95,7 @@ public class MissingDataSourceTest {
     public void setUp() throws Exception {
         moduleDir = tmp.newFolder("case", "iped");
         missing = tmp.getRoot().toPath().resolve("missing");
-        Toolkit.getDefaultToolkit().getSystemEventQueue().push(dialog);
+        dialog.install();
     }
 
     @After
@@ -123,7 +131,7 @@ public class MissingDataSourceTest {
     public void userIsAsked() throws Exception {
         Thread thread = new Thread(() -> getItem(true));
         thread.start();
-        assertTrue(dialog.asked.await(20, TimeUnit.SECONDS));
+        assertTrue(dialog.wasAsked(20, TimeUnit.SECONDS));
         thread.interrupt();
         thread.join();
     }
@@ -133,7 +141,7 @@ public class MissingDataSourceTest {
         IItem item = getItem(false);
         assertEquals("file.txt", item.getName());
         assertEquals("", read(item));
-        assertFalse(dialog.asked.await(0, TimeUnit.SECONDS));
+        assertFalse(dialog.wasAsked(0, TimeUnit.SECONDS));
     }
 
     @Test(timeout = 30000)
@@ -147,7 +155,7 @@ public class MissingDataSourceTest {
         props.store(locations);
 
         assertEquals(CONTENT, read(getItem(false)));
-        assertFalse(dialog.asked.await(0, TimeUnit.SECONDS));
+        assertFalse(dialog.wasAsked(0, TimeUnit.SECONDS));
     }
 
     @Test(timeout = 30000)
