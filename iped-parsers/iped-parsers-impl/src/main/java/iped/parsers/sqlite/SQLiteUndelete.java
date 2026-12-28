@@ -24,18 +24,25 @@ public class SQLiteUndelete {
     private boolean recoverOnlyDeletedRecords = true;
     private final Set<String> tablesToRecoverOnlyDeleted = new HashSet<>();
 
+    /**
+     * @param sqliteFile
+     *            the database. Its WAL and its rollback journal are read too, if they are next to it, with the
+     *            suffixes of {@link SQLite3DBParser#exportFilesForRecovery} or with the ones of SQLite.
+     */
     public SQLiteUndelete(Path sqliteFile) {
         this.sqliteFile = sqliteFile;
-        Path walFile = sqliteFile.resolveSibling(sqliteFile.getFileName().toString() + "-wal");
-        Path rollbackJournalFile = sqliteFile.resolveSibling(sqliteFile.getFileName().toString() + "-journal");
+        this.walFile = findRelatedFile(sqliteFile, SQLite3DBParser.RECOVERY_WAL_SUFFIX, "-wal");
+        this.rollbackJournalFile = findRelatedFile(sqliteFile, SQLite3DBParser.RECOVERY_JOURNAL_SUFFIX, "-journal");
+    }
 
-        if (Files.exists(walFile)) {
-            this.walFile = walFile;
+    private static Path findRelatedFile(Path sqliteFile, String... suffixes) {
+        for (String suffix : suffixes) {
+            Path file = sqliteFile.resolveSibling(sqliteFile.getFileName().toString() + suffix);
+            if (Files.exists(file)) {
+                return file;
+            }
         }
-
-        if (Files.exists(rollbackJournalFile)) {
-            this.rollbackJournalFile = rollbackJournalFile;
-        }
+        return null;
     }
 
     public void addRecordValidator(String tableName, SQLiteRecordValidator validator) {

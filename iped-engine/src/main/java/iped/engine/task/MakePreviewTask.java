@@ -38,6 +38,7 @@ import iped.engine.preview.PreviewRepositoryManager;
 import iped.engine.tika.EmptyEmbeddedDocumentExtractor;
 import iped.engine.util.ItemInfoFactory;
 import iped.engine.util.Util;
+import iped.io.IStreamSource;
 import iped.parsers.fork.ParsingTimeout;
 import iped.parsers.standard.StandardParser;
 import iped.parsers.util.ItemInfo;
@@ -164,6 +165,9 @@ public class MakePreviewTask extends AbstractTask {
         IItemSearcher itemSearcher = (IItemSearcher) caseData.getCaseObject(IItemSearcher.class.getName());
         context.set(IItemSearcher.class, itemSearcher);
         context.set(IItemReader.class, evidence);
+        // without it, the parser copies the whole item to a temp file, to have a
+        // file for the fallback parser
+        context.set(IStreamSource.class, evidence);
         context.set(ItemInfo.class, ItemInfoFactory.getItemInfo(evidence));
         context.set(EmbeddedDocumentExtractor.class, new EmptyEmbeddedDocumentExtractor());
 

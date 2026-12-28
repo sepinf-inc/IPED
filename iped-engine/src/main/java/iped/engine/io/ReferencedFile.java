@@ -12,6 +12,10 @@ public class ReferencedFile implements Closeable {
         this.file = file;
     }
 
+    public File getFile() {
+        return file;
+    }
+
     public void increment() {
         synchronized (this) {
             numRef++;

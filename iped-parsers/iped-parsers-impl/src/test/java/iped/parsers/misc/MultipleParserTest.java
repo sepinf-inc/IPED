@@ -57,6 +57,9 @@ public class MultipleParserTest extends TestCase {
             assertEquals("32", metadata.get("machine:architectureBits"));
             assertEquals("application/x-msdownload", metadata.get(HttpHeaders.CONTENT_TYPE));
 
+            // the second parser read the same stream again, with no copy to a temp file
+            assertFalse(stream.hasFile());
+
         }
 
     }

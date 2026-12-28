@@ -45,6 +45,11 @@ public class TempFileTask extends AbstractTask {
 
     @Override
     public void init(ConfigurationManager configurationManager) throws Exception {
+        // used also when this task is disabled: a parser or a detector may create a temp file
+        TempFileTaskConfig tempFileTaskConfig = configurationManager.findObject(TempFileTaskConfig.class);
+        Item.setFreeTempSpaceToKeepFiles(tempFileTaskConfig.getMinFreeSpaceToKeepFiles(),
+                tempFileTaskConfig.getMinFreePercentToKeepFiles(), tempFileTaskConfig.getFreeSpaceCheckInterval());
+
         LocalConfig localConfig = configurationManager.findObject(LocalConfig.class);
         boolean indexTempOnSSD = localConfig.isIndexTempOnSSD();
 
@@ -52,7 +57,6 @@ public class TempFileTask extends AbstractTask {
         isEnabled = indexTempOnSSD && !"fastmode".equals(args.getProfile()) && !"triage".equals(args.getProfile()) && !caseData.isIpedReport();
 
         if (isEnabled) {
-            TempFileTaskConfig tempFileTaskConfig = configurationManager.findObject(TempFileTaskConfig.class);
             maxFileSize = tempFileTaskConfig.getMaxFileSize();
         }
     }

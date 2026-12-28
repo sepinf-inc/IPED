@@ -20,7 +20,9 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -35,6 +37,7 @@ import org.apache.tika.metadata.Metadata;
 import org.apache.tika.mime.MediaType;
 import org.apache.tika.parser.ParseContext;
 import org.sqlite.SQLiteConfig;
+import org.sqlite.SQLiteErrorCode;
 
 import iped.data.IItemReader;
 import iped.parsers.jdbc.AbstractDBParser;
@@ -52,6 +55,17 @@ import iped.utils.IOUtil;
  */
 @SuppressWarnings("serial")
 public class SQLite3DBParser extends AbstractDBParser {
+
+    private static final String WAL_SUFFIX = "-wal";
+    private static final String SHM_SUFFIX = "-shm";
+    private static final String JOURNAL_SUFFIX = "-journal";
+
+    // files that SQLite reads and creates next to the database file
+    private static final String[] RELATED_FILE_SUFFIXES = { WAL_SUFFIX, SHM_SUFFIX, JOURNAL_SUFFIX };
+
+    // see exportFilesForRecovery()
+    static final String RECOVERY_WAL_SUFFIX = "-recovery-wal";
+    static final String RECOVERY_JOURNAL_SUFFIX = "-recovery-journal";
 
     protected static final String SQLITE_CLASS_NAME = "org.sqlite.JDBC"; //$NON-NLS-1$
     private boolean isApple;
@@ -77,39 +91,47 @@ public class SQLite3DBParser extends AbstractDBParser {
         }
         TemporaryResources tmp = new TemporaryResources();
         try {
-            final File tempDB;
             File tikaFile = TikaInputStream.get(stream, tmp, null).getFile();
+            File dbFile = tikaFile;
             if (!IOUtil.isTemporaryFile(tikaFile)) {
-                File tempFile = Files.createTempFile("sqlite_tmp", ".db").toFile();
-                tmp.addResource(() -> {
-                    tempFile.delete();
-                });
-                IOUtil.copyFile(tikaFile, tempFile);
-                tempDB = tempFile;
-            } else {
-                tempDB = tikaFile;
+                // the original file: files are not created next to it
+                dbFile = copyToTempFile(tikaFile, tmp);
+            }
+            exportWalLog(dbFile, context, tmp);
+            exportRollbackJournal(dbFile, context, tmp);
+
+            // A read only connection reads the WAL and does not apply it to the database
+            // file when it is closed, so the temp file of the item is not changed: other
+            // tasks read it after the parsing and it must keep the content of the evidence.
+            connection = createConnection(dbFile, true);
+            if (needsWriteAccess(connection)) {
+                // e.g. a hot journal, that is rolled back into the database file (#1186)
+                connection.close();
+                if (dbFile == tikaFile) {
+                    dbFile = copyToTempFile(tikaFile, tmp);
+                    for (String suffix : RELATED_FILE_SUFFIXES) {
+                        Path related = Paths.get(tikaFile.getAbsolutePath() + suffix);
+                        if (suffix.equals(SHM_SUFFIX)) {
+                            Files.deleteIfExists(related);
+                        } else if (Files.exists(related)) {
+                            Files.move(related, Paths.get(dbFile.getAbsolutePath() + suffix), StandardCopyOption.REPLACE_EXISTING);
+                        }
+                    }
+                }
+                connection = createConnection(dbFile, false);
             }
 
-            exportWalLog(tempDB, context, tmp);
-            exportRollbackJournal(tempDB, context, tmp);
-
-            SQLiteConfig config = new SQLiteConfig();
-            // don't set this: see #1186
-            // config.setReadOnly(true);
-
-            String connectionString = getConnectionString(tempDB);
-            connection = config.createConnection(connectionString);
-
+            final File tempDB = dbFile;
             connection = new DelegatingConnection(connection) {
                 @Override
                 public void close() throws SQLException {
                     super.close();
                     try {
                         tmp.close();
-                        String absPath = tempDB.getAbsolutePath();
-                        Files.deleteIfExists(Paths.get(absPath + "-wal"));
-                        Files.deleteIfExists(Paths.get(absPath + "-shm"));
-                        Files.deleteIfExists(Paths.get(absPath + "-journal"));
+                        // a read only connection does not delete the WAL
+                        for (String suffix : RELATED_FILE_SUFFIXES) {
+                            Files.deleteIfExists(Paths.get(tempDB.getAbsolutePath() + suffix));
+                        }
                     } catch (Exception e) {
                         // don't propagate temp files deleting errors
                         e.printStackTrace();
@@ -125,43 +147,67 @@ public class SQLite3DBParser extends AbstractDBParser {
         return connection;
     }
 
-    /**
-     * Returns a file to read the raw content of the database being parsed, with its WAL and its rollback journal
-     * next to it, e.g. to recover deleted records. The temporary file of the database can not be used for that after
-     * a connection was opened: closing it applies the WAL to the database file, overwriting old content of its
-     * pages, and deletes the WAL. So, if there is a WAL or a journal, a copy of the database is returned. It is
-     * deleted with the given temporary resources.
-     */
-    protected static File getFileForRecovery(File dbFile, ParseContext context, TemporaryResources tmp) throws IOException {
-        if (!IOUtil.isTemporaryFile(dbFile)) {
-            // the original file: connections use a copy of it
-            return dbFile;
-        }
-        File copy = Files.createTempFile("sqlite_recovery", ".db").toFile();
+    private Connection createConnection(File dbFile, boolean readOnly) throws IOException, SQLException {
+        SQLiteConfig config = new SQLiteConfig();
+        config.setReadOnly(readOnly);
+        return config.createConnection(getConnectionString(dbFile));
+    }
+
+    private static File copyToTempFile(File dbFile, TemporaryResources tmp) throws IOException {
+        File copy = Files.createTempFile("sqlite_tmp", ".db").toFile();
         tmp.addResource(() -> copy.delete());
-        boolean hasRelatedFile = false;
-        for (File file : new File[] { exportWalLog(copy, context, tmp), exportRollbackJournal(copy, context, tmp) }) {
-            if (file != null) {
-                tmp.addResource(() -> file.delete());
-                hasRelatedFile = true;
-            }
-        }
-        if (!hasRelatedFile) {
-            return dbFile;
-        }
         IOUtil.copyFile(dbFile, copy);
         return copy;
     }
 
+    /**
+     * Tells if a read only connection can not read the database, because SQLite has
+     * to change the database file first.
+     */
+    private static boolean needsWriteAccess(Connection connection) {
+        try (Statement st = connection.createStatement(); ResultSet rs = st.executeQuery("SELECT count(*) FROM sqlite_master")) {
+            rs.next();
+            return false;
+        } catch (SQLException e) {
+            // the low byte is the primary code of the extended ones, like SQLITE_READONLY_ROLLBACK
+            return (e.getErrorCode() & 0xFF) == SQLiteErrorCode.SQLITE_READONLY.code;
+        }
+    }
+
+    /**
+     * Puts copies of the WAL and of the rollback journal of the database being parsed next to its temporary file, for
+     * {@link SQLiteUndelete} to read the raw content of the three files, e.g. to recover deleted records. They have
+     * suffixes of their own, because the connections put and delete files with the suffixes of SQLite there. The
+     * database is not copied: the connections do not change its temporary file. The files are deleted with the given
+     * temporary resources.
+     */
+    protected static void exportFilesForRecovery(File dbFile, ParseContext context, TemporaryResources tmp) {
+        if (!IOUtil.isTemporaryFile(dbFile)) {
+            // the original file, that has its WAL and its journal next to it
+            return;
+        }
+        String[][] suffixes = { { WAL_SUFFIX, RECOVERY_WAL_SUFFIX }, { JOURNAL_SUFFIX, RECOVERY_JOURNAL_SUFFIX } };
+        for (String[] suffix : suffixes) {
+            File file = exportRelatedFile(dbFile, suffix[0], suffix[1], context);
+            if (file != null) {
+                tmp.addResource(() -> file.delete());
+            }
+        }
+    }
+
     private static File exportWalLog(File dbFile, ParseContext context, TemporaryResources tmp) {
-        return exportRelatedFile(dbFile, "-wal", context, tmp);
+        return exportRelatedFile(dbFile, WAL_SUFFIX, WAL_SUFFIX, context);
     }
-    
+
     private static File exportRollbackJournal(File dbFile, ParseContext context, TemporaryResources tmp) {
-        return exportRelatedFile(dbFile, "-journal", context, tmp);
+        return exportRelatedFile(dbFile, JOURNAL_SUFFIX, JOURNAL_SUFFIX, context);
     }
-    
-    private static File exportRelatedFile(File theFile, String suffix, ParseContext context, TemporaryResources tmp) {
+
+    /**
+     * Copies the item with the name of the item being parsed plus the suffix, if there is one, to a file with the
+     * name of the given file plus the target suffix.
+     */
+    private static File exportRelatedFile(File theFile, String suffix, String targetSuffix, ParseContext context) {
         IItemSearcher searcher = context.get(IItemSearcher.class);
         if (searcher != null) {
             IItemReader parsingItem = context.get(IItemReader.class);
@@ -183,7 +229,7 @@ public class SQLite3DBParser extends AbstractDBParser {
                         }
                     }
                     if (relatedItem != null) {
-                        File relatedFileTemp = new File(theFile.getAbsolutePath() + suffix);
+                        File relatedFileTemp = new File(theFile.getAbsolutePath() + targetSuffix);
                         try {
                             IOUtil.copyItemToPath(relatedItem, relatedFileTemp.toPath());
                         } catch (IOException e) {

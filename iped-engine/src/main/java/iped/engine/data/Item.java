@@ -36,6 +36,7 @@ import org.slf4j.LoggerFactory;
 import iped.data.IHashValue;
 import iped.data.IItem;
 import iped.datasource.IDataSource;
+import iped.engine.config.TempFileTaskConfig;
 import iped.engine.core.Statistics;
 import iped.engine.io.MetadataInputStreamFactory;
 import iped.engine.io.ReferencedFile;
@@ -207,6 +208,16 @@ public class Item implements IItem {
 
     private TemporaryResources tmpResources;
 
+    // incremented by dispose(), so a stream closed later knows its files are no longer wanted
+    private int disposeCount;
+
+    // see setFreeTempSpaceToKeepFiles()
+    private static volatile long minFreeTempSpace = TempFileTaskConfig.DEFAULT_MIN_FREE_SPACE;
+    private static volatile int minFreeTempPercent = TempFileTaskConfig.DEFAULT_MIN_FREE_PERCENT;
+    private static volatile long freeTempCheckInterval = TempFileTaskConfig.DEFAULT_FREE_SPACE_CHECK_INTERVAL;
+    private static volatile long lastFreeTempCheck;
+    private static volatile boolean enoughFreeTemp;
+
     private long startOffset = -1, parentOffset = -1;
 
     private String idInDataSource;
@@ -264,16 +275,89 @@ public class Item implements IItem {
     }
 
     public void dispose(boolean clearTextCache) {
-        if (tmpResources != null) {
+        dispose(clearTextCache, false);
+    }
+
+    /**
+     * Releases the resources of an item that is sent back to the processing queue.
+     * Its temp file is kept, to not read the item from its source again when it is
+     * taken from the queue, unless the temp folder is short of free space. No file
+     * handle stays open.
+     */
+    public void disposeToReEnqueue() {
+        dispose(true, hasEnoughFreeTempSpace());
+    }
+
+    /**
+     * Sets the free space that the temp folder must have for an item sent back to
+     * the processing queue to keep its temp file. They are options of
+     * TempFileTaskConfig.txt.
+     *
+     * @param minSpace
+     *            in bytes
+     * @param minPercent
+     *            of the volume, from 0 to 100
+     * @param checkInterval
+     *            between two checks of the free space, in milliseconds
+     */
+    public static void setFreeTempSpaceToKeepFiles(long minSpace, int minPercent, long checkInterval) {
+        minFreeTempSpace = minSpace;
+        minFreeTempPercent = minPercent;
+        freeTempCheckInterval = checkInterval;
+        lastFreeTempCheck = 0;
+    }
+
+    static boolean hasEnoughFreeTempSpace() {
+        long now = System.currentTimeMillis();
+        if (lastFreeTempCheck == 0 || now - lastFreeTempCheck >= freeTempCheckInterval) {
+            File tmpDir = new File(System.getProperty("java.io.tmpdir"));
+            long free = tmpDir.getUsableSpace();
+            enoughFreeTemp = free >= minFreeTempSpace && free >= tmpDir.getTotalSpace() / 100d * minFreeTempPercent;
+            lastFreeTempCheck = now;
+        }
+        return enoughFreeTemp;
+    }
+
+    private void dispose(boolean clearTextCache, boolean keepTempFile) {
+        TemporaryResources resources;
+        ReferencedFile keptRef = null;
+        synchronized (this) {
+            if (!keepTempFile) {
+                disposeCount++;
+            } else if (refTmpFile != null) {
+                // one more reference, to survive the closing of the resources below
+                keptRef = refTmpFile;
+                keptRef.increment();
+            }
+            resources = tmpResources;
+            tmpResources = null;
+        }
+        if (resources != null) {
             try {
-                tmpResources.close();
+                // a stream of this item closed here makes its temp file the temp file of the
+                // item, if it is to be kept
+                resources.close();
             } catch (Exception e) {
                 LOGGER.warn("Error closing resources of " + getPath(), e);
             }
-            tmpResources = null;
+        }
+        synchronized (this) {
+            if (keepTempFile) {
+                // streams still open in other threads must not keep their files anymore
+                disposeCount++;
+                if (keptRef != null) {
+                    addTmpResource(keptRef);
+                }
+                if (!isOwnedTempFile(tmpFile)) {
+                    // a file that belongs to a stream, deleted above
+                    tmpFile = null;
+                }
+            } else {
+                tmpFile = null;
+                refTmpFile = null;
+            }
         }
         data = null;
-        tmpFile = null;
         tis = null;
         parentTmpFile = null;
         try {
@@ -817,7 +901,7 @@ public class Item implements IItem {
                     }
                 }
                 if (tis == null) {
-                    tis = TikaInputStream.get(getBufferedInputStream());
+                    tis = TikaInputStream.get(getBufferedInputStream(), new StreamTempResources(), null);
                 }
             }
         }
@@ -1362,11 +1446,91 @@ public class Item implements IItem {
         }
     }
 
-    private void addTmpResource(Closeable c) {
+    private synchronized void addTmpResource(Closeable c) {
         if (tmpResources == null) {
             tmpResources = new TemporaryResources(); 
         }
         tmpResources.addResource(c);
+    }
+
+    /**
+     * Makes a temp file written by a stream of this item the temp file of the item,
+     * deleted when the item is disposed.
+     *
+     * @return false if the file is not kept: the caller must delete it
+     */
+    private synchronized boolean keepStreamTempFile(Path path, int disposeCountOfStream) {
+        try {
+            if (disposeCountOfStream != disposeCount || length == null || !Files.isRegularFile(path)
+                    || Files.size(path) != length) {
+                return false;
+            }
+        } catch (IOException e) {
+            return false;
+        }
+        File file = path.toFile();
+        if (tmpFile != null && !tmpFile.equals(file)) {
+            return false;
+        }
+        if (!isOwnedTempFile(file)) {
+            // also if the reference is the one of a previous temp file, that was lost
+            refTmpFile = new ReferencedFile(file);
+            addTmpResource(refTmpFile);
+        }
+        tmpFile = file;
+        return true;
+    }
+
+    /**
+     * @return true if the file is deleted when this item is disposed
+     */
+    private boolean isOwnedTempFile(File file) {
+        return file != null && refTmpFile != null && file.equals(refTmpFile.getFile());
+    }
+
+    /**
+     * Temporary resources of a stream that reads this item from its source. A temp
+     * file that Tika creates for the stream is not deleted when the stream is
+     * closed, if it has the whole content: it becomes the temp file of the item.
+     * Otherwise the next stream would read the item from its source again, e.g. in
+     * the preview of an item whose stream was closed after parsing.
+     */
+    private class StreamTempResources extends TemporaryResources {
+
+        private final List<Path> files = new ArrayList<>();
+        private final int disposeCountOfStream = disposeCount;
+
+        @Override
+        public Path createTempFile(String suffix) throws IOException {
+            // not created by super, which would delete it when the stream is closed
+            Path path = Files.createTempFile("iped-tika-", suffix == null || suffix.isBlank() ? ".tmp" : suffix);
+            synchronized (files) {
+                files.add(path);
+            }
+            return path;
+        }
+
+        @Override
+        public void close() throws IOException {
+            try {
+                super.close();
+            } finally {
+                List<Path> created;
+                synchronized (files) {
+                    created = new ArrayList<>(files);
+                    files.clear();
+                }
+                for (Path path : created) {
+                    if (!keepStreamTempFile(path, disposeCountOfStream)) {
+                        try {
+                            Files.deleteIfExists(path);
+                        } catch (IOException e) {
+                            path.toFile().deleteOnExit();
+                        }
+                    }
+                }
+            }
+        }
     }
 
     public void setParentOffset(long parentOffset) {

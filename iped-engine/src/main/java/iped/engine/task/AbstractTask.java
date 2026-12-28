@@ -17,6 +17,7 @@ import iped.engine.core.Statistics;
 import iped.engine.core.Worker;
 import iped.engine.core.Worker.STATE;
 import iped.engine.data.CaseData;
+import iped.engine.data.Item;
 import iped.engine.io.TimeoutException;
 import iped.exception.IPEDException;
 import iped.parsers.util.CorruptedCarvedException;
@@ -268,7 +269,11 @@ public abstract class AbstractTask {
      * only when it can be expanded.
      */
     protected void reEnqueueWaitingContainer(IItem item, int maxContainers) {
-        item.dispose();
+        if (item instanceof Item) {
+            ((Item) item).disposeToReEnqueue();
+        } else {
+            item.dispose();
+        }
         SkipCommitedTask.checkAgainLaterProcessedParents(item);
         worker.manager.getProcessingQueues().addWaitingContainer(item, maxContainers);
         worker.decItemsBeingProcessed();
@@ -276,7 +281,11 @@ public abstract class AbstractTask {
     }
 
     private void reEnqueueItem(IItem item, int queue) throws InterruptedException {
-        item.dispose();
+        if (item instanceof Item) {
+            ((Item) item).disposeToReEnqueue();
+        } else {
+            item.dispose();
+        }
         SkipCommitedTask.checkAgainLaterProcessedParents(item);
         worker.manager.getProcessingQueues().addItemToQueue(item, queue);
         if (!item.isQueueEnd()) {

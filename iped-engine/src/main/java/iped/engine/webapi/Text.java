@@ -156,6 +156,10 @@ public class Text {
                     parser.parse(is, handler, metadata, context);
                 } catch (Exception e) {
                     throw new WebApplicationException(e);
+                } finally {
+                    // a temp file with the whole content, created by the stream, now belongs
+                    // to the item: closing the stream does not delete it
+                    item.dispose();
                 }
                 if (range != null) {
                     range.finish(); // writes the last code point held back
@@ -286,6 +290,10 @@ public class Text {
             if (text.length() == 0 && !writer.isCapped()) {
                 throw new IOException("snippet text extraction failed for item", e);
             }
+        } finally {
+            // a temp file with the whole content, created by the stream, now belongs to
+            // the item: closing the stream does not delete it
+            item.dispose();
         }
         return text.toString();
     }

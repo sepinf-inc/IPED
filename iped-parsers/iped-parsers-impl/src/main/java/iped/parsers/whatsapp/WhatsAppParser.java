@@ -455,7 +455,7 @@ public class WhatsAppParser extends SQLite3DBParser {
         IItemSearcher searcher = context.get(IItemSearcher.class);
 
         if (extractor.shouldParseEmbedded(metadata, context)) {
-            // holds the copy of the database used to recover deleted records
+            // holds the copies of the WAL and of the journal used to recover deleted records
             TemporaryResources tmp = new TemporaryResources();
             try {
                 ItemInfo itemInfo = context.get(ItemInfo.class);
@@ -472,8 +472,8 @@ public class WhatsAppParser extends SQLite3DBParser {
                 extFactory.setConnectionParams(stream, metadata, context, this);
                 boolean recoverDeleted = shouldRecoverDeletedRecords(filePath);
                 if (recoverDeleted) {
-                    // the recovery also reads the WAL, that connections apply to the database file and delete
-                    tempDbFile = getFileForRecovery(tempDbFile, context, tmp);
+                    // the recovery also reads the WAL and the journal
+                    exportFilesForRecovery(tempDbFile, context, tmp);
                 }
                 Extractor waExtractor = extFactory.createMessageExtractor(filePath, tempDbFile, contacts, account,
                         recoverDeleted);
@@ -684,8 +684,8 @@ public class WhatsAppParser extends SQLite3DBParser {
             extFactory.setConnectionParams(tis, metadata, context, this);
             boolean recoverDeleted = shouldRecoverDeletedRecords(filePath);
             if (recoverDeleted) {
-                // the recovery also reads the WAL, that connections apply to the database file and delete
-                tempFile = getFileForRecovery(tempFile, context, tmp);
+                // the recovery also reads the WAL and the journal
+                exportFilesForRecovery(tempFile, context, tmp);
             }
             Extractor waExtractor = extFactory.createMessageExtractor(filePath, tempFile, contacts, account,
                     recoverDeleted);

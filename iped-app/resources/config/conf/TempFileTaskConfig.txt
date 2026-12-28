@@ -2,3 +2,14 @@
 # (when "indexTempOnSSD" is set to true). 
 # Default value is 1G. This limit exists to avoid using too much space in the temporary folder.
 maxFileSize = 1G
+
+# When an item is sent back to the processing queue, its temporary file is kept, to not read the item from
+# the evidence again, while the temporary folder has at least this free space: a size (the suffixes K, M, G
+# and T are accepted) and a percentage of the volume. Below any of them, the file is deleted when the item is
+# sent back and created again later. Use 0 to disable a limit, or minFreePercentToKeepFiles = 100 to never
+# keep the files. These options are used with any value of "indexTempOnSSD".
+minFreeSpaceToKeepFiles = 10G
+minFreePercentToKeepFiles = 20
+
+# Interval, in milliseconds, between two checks of the free space of the temporary folder.
+freeSpaceCheckInterval = 1000
