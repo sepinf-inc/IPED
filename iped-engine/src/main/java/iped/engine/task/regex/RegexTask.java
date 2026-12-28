@@ -59,6 +59,9 @@ public class RegexTask extends AbstractTask {
 
     private static final int MAX_RESULTS = 50000; // OOME protection for files with tons of hits
 
+    /** Separators of lists that may also be part of URLs */
+    private static final String LIST_SEPARATORS = ",;|";
+
     private static Logger logger = LoggerFactory.getLogger(RegexTask.class);
 
     /**
@@ -469,6 +472,19 @@ public class RegexTask extends AbstractTask {
         return !Character.isLetterOrDigit(match.charAt(last)) && regex.pattern.run(match.substring(0, last)) ? 1 : 0;
     }
 
+    /**
+     * Returns the index of the first of the given separators, or -1 if there is
+     * none.
+     */
+    private static int findSeparator(char[] text, int start, int end, String separators) {
+        for (int i = start; i < end; i++) {
+            if (separators.indexOf(text[i]) != -1) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
     private String getHit(Regex regex, String match) {
         String hit = match.substring(regex.prefix, match.length() - regex.sufix);
         return regex.ignoreCases && regexConfig.isConvertMatchesToLowerCase() ? hit.toLowerCase() : hit;
@@ -481,6 +497,21 @@ public class RegexTask extends AbstractTask {
             }
         }
         return false;
+    }
+
+    /**
+     * Returns true if all regexes with a valid hit in a match also have it in the
+     * match that begins after the shared separator.
+     */
+    private boolean hasSameHits(String match, String next) {
+        for (Regex regex : regexList) {
+            if (regex.pattern.run(match)
+                    && !(regex.pattern.run(next) && regexValidator.validate(regex, getHit(regex, next)))
+                    && regexValidator.validate(regex, getHit(regex, match))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     // Extending the preference to every longer match would let URL consume
@@ -520,11 +551,26 @@ public class RegexTask extends AbstractTask {
             }
 
             int start = 0;
+            int listEnd = 0;
+            int fieldEnd = 0;
+            String listSeparator = null;
             while (start < off) {
+                int scanLimit = off;
+                if (start < listEnd) {
+                    // Inside a longer match, search each field separately. Otherwise each URL of a
+                    // list could include all the next ones, taking quadratic time and memory.
+                    if (start >= fieldEnd - 1) {
+                        int separator = findSeparator(cbuf, start + 1, listEnd, listSeparator);
+                        fieldEnd = separator == -1 ? off : separator + 1;
+                    }
+                    scanLimit = fieldEnd;
+                }
                 boolean left = totalOffset + start == -1;
                 // If a single candidate fills the entire buffer, keep the previous
                 // length limit rather than growing memory without bound.
-                int end = findMatchEnd(start, off, eof, start > 0, left);
+                boolean canRefill = start > 0 && scanLimit == off;
+                boolean atEof = eof && scanLimit == off;
+                int end = findMatchEnd(start, scanLimit, atEof, canRefill, left);
                 if (end == NEED_MORE) {
                     break;
                 }
@@ -542,15 +588,21 @@ public class RegexTask extends AbstractTask {
                 }
                 // Even without a previous hit, a plate or CPF starting on the
                 // separator may consume the local part of a longer email (#3281).
+                int fieldSeparator = -1;
                 int alternative = start < prevEnd ? prevEnd : start + 1;
                 if ((start < prevEnd || boundary) && alternative < off) {
-                    int nextEnd = findMatchEnd(alternative, off, eof, start > 0, false);
+                    int nextEnd = findMatchEnd(alternative, scanLimit, atEof, canRefill, false);
                     if (nextEnd == NEED_MORE) {
                         break;
                     }
-                    if (nextEnd > end || (nextEnd != -1 && !isValid(fullHit, left, end > off))) {
+                    boolean sameHits = start < prevEnd && nextEnd == end && end <= off
+                            && hasSameHits(fullHit, new String(cbuf, alternative, end - alternative));
+                    if (nextEnd > end || sameHits || (nextEnd != -1 && !isValid(fullHit, left, end > off))) {
                         String next = new String(cbuf, alternative, nextEnd - alternative);
                         if (start < prevEnd || (left ? isValid(next, false, nextEnd > off) : isCompleteEmail(next))) {
+                            if (nextEnd > end && (start < prevEnd || left)) {
+                                fieldSeparator = findSeparator(cbuf, alternative + 1, nextEnd, LIST_SEPARATORS);
+                            }
                             start = alternative;
                             end = nextEnd;
                             fullHit = next;
@@ -592,8 +644,17 @@ public class RegexTask extends AbstractTask {
                 }
                 // The separator between two hits may be consumed by the first one, but be
                 // needed by the second one, so it can't be skipped (issue #3275).
-                prevEnd = end;
-                start = Math.max(start + 1, end - shared);
+                if (fieldSeparator != -1) {
+                    // A longer match, e.g. an URL, may include the next fields of a list
+                    listSeparator = String.valueOf(cbuf[fieldSeparator]);
+                    listEnd = Math.max(listEnd, end);
+                    fieldEnd = 0;
+                    prevEnd = fieldSeparator + 1;
+                    start = fieldSeparator;
+                } else {
+                    prevEnd = end;
+                    start = Math.max(start + 1, end - shared);
+                }
             }
             for (int i = 0; i < regexList.size(); i++) {
                 if (hitList.get(i).size() > 0) {
