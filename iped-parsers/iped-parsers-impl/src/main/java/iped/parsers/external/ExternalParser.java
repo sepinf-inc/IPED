@@ -518,8 +518,7 @@ public class ExternalParser extends AbstractParser {
     private void sendInput(final Process process, final InputStream stream) {
         Thread t = new Thread() {
             public void run() {
-                OutputStream stdin = process.getOutputStream();
-                try {
+                try (OutputStream stdin = process.getOutputStream()) {
                     IOUtils.copy(stream, stdin);
                 } catch (IOException e) {
                 }

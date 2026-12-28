@@ -59,7 +59,7 @@ function process(e){
         }            
     }
 	
-	if(/.*(-delta|-flat|-(f|s)[0-9]{3})\.vmdk$/i.test(e.getName())){
+	if(name.endsWith(".vmdk") && /.*(-delta|-flat|-(f|s)[0-9]{3})\.vmdk$/i.test(e.getName())){
 	    e.setMediaTypeStr("application/x-vmdk-data");
 	}
 	

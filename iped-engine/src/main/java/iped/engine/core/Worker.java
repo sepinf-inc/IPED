@@ -55,6 +55,7 @@ public class Worker extends Thread {
     private static String workerNamePrefix = "Worker-"; //$NON-NLS-1$
 
     private static final long MIN_WAIT_TIME_TO_SEND_QUEUE_END = 1000;
+    private static final long QUEUE_END_POLL_INTERVAL = 5;
     private static volatile long lastItemProcessingTime = 0;
 
     public IndexWriter writer;
@@ -305,6 +306,20 @@ public class Worker extends Thread {
                                             + manager.getProcessingQueues().getItemsBeingProcessed());
                             process(queueEnd);
 
+                        } else {
+                            // other workers are still processing and may add new items,
+                            // do not use CPU while waiting for them
+                            evidence = null;
+                            try {
+                                Thread.sleep(QUEUE_END_POLL_INTERVAL);
+                            } catch (InterruptedException e) {
+                                if (manager.getProcessingQueues().getCurrentQueuePriority() == null) {
+                                    // finish() is waiting for this worker
+                                    throw e;
+                                }
+                                // checked by the main loop
+                                this.interrupt();
+                            }
                         }
                     }
                 }
