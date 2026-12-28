@@ -140,7 +140,7 @@ public class ReportGenerator {
             }
         }
 
-        printMessageFileHeader(out, title, c.getC().getAvatar(), c.isGroup(), c.isChannel(), c.isDeleted());
+        printMessageFileHeader(out, SimpleHTMLEncoder.htmlEncode(title), c.getC().getAvatar(), c.isGroup(), c.isChannel(), c.isDeleted());
 
         if (currentMsg > 0)
             out.println("<div class=\"line\"><div class=\"date\">" //$NON-NLS-1$
