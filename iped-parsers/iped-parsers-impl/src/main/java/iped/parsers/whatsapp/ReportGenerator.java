@@ -1852,7 +1852,7 @@ public class ReportGenerator {
             public String lookup(String key) {
                 switch (key) {
                     case "title":
-                        return title;
+                        return SimpleHTMLEncoder.htmlEncode(title);
                     case "id":
                         return id;
                     case "avatar":

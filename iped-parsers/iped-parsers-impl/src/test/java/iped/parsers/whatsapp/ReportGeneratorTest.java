@@ -9,6 +9,7 @@ import java.util.Arrays;
 import java.util.Date;
 import java.util.HashMap;
 
+import org.jsoup.Jsoup;
 import org.junit.Test;
 
 import iped.parsers.whatsapp.Message.MessageType;
@@ -56,6 +57,15 @@ public class ReportGeneratorTest {
     public void testVariablesInTitleAreNotReplaced() {
         String html = generateHtml("${javascript}", "text");
         assertTrue(html.contains("WhatsApp Group - ${javascript}"));
+    }
+
+    @Test
+    public void testTitleIsEncoded() {
+        String html = generateHtml("<b>Tom</b> & \"Jo\u00e3o\"", "text");
+        assertFalse(html.contains("<b>Tom"));
+        assertTrue(html.contains("WhatsApp Group - &lt;b&gt;Tom&lt;/b&gt; &amp; "));
+        // the name is still shown as it is in the database
+        assertTrue(Jsoup.parse(html).select("#topbar").text().contains("WhatsApp Group - <b>Tom</b> & \"Jo\u00e3o\""));
     }
 
     @Test
