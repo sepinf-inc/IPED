@@ -29,6 +29,7 @@ public class CalculatedFieldsTest {
     private static Document document(Metadata metadata) {
         metadata.set(HttpHeaders.CONTENT_TYPE, TYPE);
         Item item = new Item();
+        item.setId(1);
         item.setName("item");
         item.setPath("item");
         item.setDataSource(new DataSource(null));
