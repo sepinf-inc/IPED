@@ -50,6 +50,7 @@
  *   dbf-parser                iped-dbf-parser (the one of Tika, with the code page of the file)
  *   jsoup-parser              iped-html-parser (the one of Tika, reading large documents as a stream)
  *   external-parser           iped-composite-external-parser
+ *   warc-parser               iped-warc-parser (the one of Tika, with the records named after their address)
  *
  * Used inside a parser of IPED:
  *   dc-xml-parser       iped-xml-parser
@@ -61,6 +62,8 @@
  *   tiff-parser         iped-multiple-parser, after the OCR
  *   web-p-parser        iped-multiple-parser, after the OCR
  *   heif-parser         iped-multiple-parser, after the OCR
+ *   cr3-parser          iped-multiple-parser, after the OCR
+ *   raw-tiff-parser     iped-multiple-parser, after the OCR
  *   emf-parser          iped-multiple-parser, after the OCR
  *   wmf-parser          iped-multiple-parser, after the OCR
  *
@@ -91,12 +94,10 @@
  *
  * New in Tika 4 and not evaluated yet (their files are handled by the parser
  * of the parent type or by the raw strings parser):
- *   active-mime-parser, blender-parser, comic-book-tar-parser, cr3-parser,
- *   dgn-8-parser, dwg-read-parser, geo-pkg-parser, geogebra-parser, http-parser,
- *   ico-parser, json-parser, jupyter-parser, jxl-parser, markdown-parser,
- *   matroska-parser, mobi-parser, raw-tiff-parser, sketch-up-parser,
- *   subtitle-parser, tmx-parser, universal-executable-parser, wacz-parser,
- *   warc-parser
+ *   blender-parser, comic-book-tar-parser, dgn-8-parser, dwg-read-parser,
+ *   geo-pkg-parser, geogebra-parser, http-parser, ico-parser, json-parser,
+ *   jupyter-parser, jxl-parser, markdown-parser, sketch-up-parser,
+ *   subtitle-parser, tmx-parser, wacz-parser
  *
  * Parsers of IPED that are not in the list:
  *   used inside other parsers of IPED, which set their parameters:
@@ -200,6 +201,10 @@
         { "opus-parser": {} },
         { "speex-parser": {} },
         { "theora-parser": {} },
+        { "mobi-parser": {} },
+        { "active-mime-parser": {} },
+        // Mach-O with the code of more than one architecture: each one is an embedded file, handled by EXEParser
+        { "universal-executable-parser": {} },
 
         // Parsers run in sequence on the same file: OCR, then the parser of the format
         { "iped-tesseract-ocr-parser": {} },
@@ -248,9 +253,26 @@
         },
         {
             "iped-multiple-parser": {
-                "_mime-include": ["image/heic", "image/heif", "image/heic-sequence", "image/heif-sequence"],
+                "_mime-include": ["image/heic", "image/heif", "image/heic-sequence", "image/heif-sequence", "image/avif"],
                 "parserName": "HeicParser",
                 "parsers": ["iped-tesseract-ocr-parser", "heif-parser"]
+            }
+        },
+        {
+            "iped-multiple-parser": {
+                // Canon CR3 is an ISO BMFF container, as MP4: mp4-parser only gives its dates and brand
+                "_mime-include": ["image/x-canon-cr3"],
+                "parserName": "CR3Parser",
+                "parsers": ["iped-tesseract-ocr-parser", "cr3-parser"]
+            }
+        },
+        {
+            "iped-multiple-parser": {
+                // RAW formats with a TIFF structure but with a signature of their own. The ones with the
+                // TIFF signature (NEF, CR2, DNG, ARW, PEF...) are sub types of image/tiff, handled above.
+                "_mime-include": ["image/x-raw-olympus", "image/x-raw-panasonic"],
+                "parserName": "RawTiffParser",
+                "parsers": ["iped-tesseract-ocr-parser", "raw-tiff-parser"]
             }
         },
         {
@@ -282,7 +304,19 @@
                     "application/x-object",
                     "application/x-executable",
                     "application/x-sharedlib",
-                    "application/x-coredump"
+                    "application/x-coredump",
+                    "application/x-mach-o",
+                    "application/x-mach-o-object",
+                    "application/x-mach-o-executable",
+                    "application/x-mach-o-fvmlib",
+                    "application/x-mach-o-core",
+                    "application/x-mach-o-preload",
+                    "application/x-mach-o-dylib",
+                    "application/x-mach-o-dylinker",
+                    "application/x-mach-o-bundle",
+                    "application/x-mach-o-dylib-stub",
+                    "application/x-mach-o-dsym",
+                    "application/x-mach-o-kext-bundle"
                 ],
                 "parserName": "EXEParser",
                 "parsers": ["executable-parser", "iped-raw-string-parser"]
@@ -321,6 +355,17 @@
         { "iped-event-transcript-parser": {} },
 
         // Containers and compressed files
+        // Web archives: the body of each HTTP response is a subitem. The compressed ones (.warc.gz, .arc.gz)
+        // have one gzip member per record: they are read here, as compressor-parser stops at the first member.
+        { "iped-warc-parser": {} },
+        {
+            "iped-multiple-parser": {
+                // The other records (requests, metadata, resources) are only in the strings of the file
+                "_mime-include": ["application/warc", "application/x-internet-archive"],
+                "parserName": "WARCParser",
+                "parsers": ["iped-warc-parser", "iped-raw-string-parser"]
+            }
+        },
         { "iped-package-parser": {} },
         { "iped-seven-z-parser": {} },
         { "iped-lzfse-parser": {} },
@@ -460,6 +505,8 @@
         },
         { "iped-flv-parser-wrapper": {} },
         { "iped-empty-video-parser": {} },
+        // after iped-empty-video-parser, which takes all the video types without a parser
+        { "matroska-parser": {} },
         { "iped-geofile-parser": {} },
         { "iped-gdrive-main-parser": {} },
         { "iped-vlc-ini-parser": {} },
