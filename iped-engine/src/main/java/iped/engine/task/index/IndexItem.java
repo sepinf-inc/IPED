@@ -31,6 +31,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -39,7 +40,6 @@ import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.StringUtils;
@@ -128,10 +128,6 @@ public class IndexItem extends BasicProps {
     public static final String EVENT_SEPARATOR = " | ";
 
     private static final String COUNT_SUFFIX = ":count";
-
-    private static final String NUMBER_SUFFIX = ":number";
-
-    private static final String DATE_SUFFIX = ":date";
 
     static HashSet<String> ignoredMetadata = new HashSet<String>();
 
@@ -720,6 +716,10 @@ public class IndexItem extends BasicProps {
             mimetype = mimetype.getBaseType();
 
         String[] names = metadata.names();
+        // a field must come before the numbers and dates calculated from it ("x"
+        // before "x:number"), as it sets their type. IPEDReader restores both in
+        // reports, which abort if a calculated field is indexed as text first
+        Arrays.sort(names, Comparator.nullsFirst(Comparator.naturalOrder()));
 
         for (String key : names) {
             if (key == null || key.contains("Unknown tag") || ignoredMetadata.contains(key)) {
@@ -736,7 +736,7 @@ public class IndexItem extends BasicProps {
             boolean isMultiValued = true;// metadata.getValues(key).length > 1;
             for (String val : metadata.getValues(key)) {
                 if (val != null && !(val = val.trim()).isEmpty())
-                    addMetadataKeyToDoc(doc, metadata, key, val, isMultiValued, mimetype, timeEventSet);
+                    addMetadataKeyToDoc(doc, key, val, isMultiValued, mimetype, timeEventSet);
             }
 
             if (countMetadata.contains(key)) {
@@ -750,42 +750,8 @@ public class IndexItem extends BasicProps {
         }
     }
 
-    /**
-     * Returns the type of a number or date that was calculated from another field,
-     * if the metadata already has both, or null for any other field. This is the
-     * case in reports, where IPEDReader restores both. If the metadata was renamed,
-     * the type is still unknown, and without this the field would be indexed as
-     * text or as a number, depending on the order of the fields, which aborts the
-     * report (the error of #2834).
-     */
-    private static Class<?> getTypeOfCalculatedField(Metadata metadata, String key) {
-        if (key.endsWith(NUMBER_SUFFIX) && isCalculatedField(metadata, key, NUMBER_SUFFIX, IndexItem::isNumber)) {
-            return Double.class;
-        }
-        if (key.endsWith(DATE_SUFFIX)
-                && isCalculatedField(metadata, key, DATE_SUFFIX, v -> DateUtil.tryToParseDate(v) != null)) {
-            return Date.class;
-        }
-        return null;
-    }
-
-    private static boolean isCalculatedField(Metadata metadata, String key, String suffix, Predicate<String> isValid) {
-        String source = key.substring(0, key.length() - suffix.length());
-        return typesMap.get(source) == null && Arrays.stream(metadata.getValues(source)).anyMatch(isValid)
-                && Arrays.stream(metadata.getValues(key)).allMatch(isValid);
-    }
-
-    private static boolean isNumber(String value) {
-        try {
-            Double.parseDouble(value);
-            return true;
-        } catch (NumberFormatException e) {
-            return false;
-        }
-    }
-
-    private static void addMetadataKeyToDoc(Document doc, Metadata metadata, String key, String value,
-            boolean isMultiValued, MediaType mimetype, Set<TimeStampEvent> timeEventSet) {
+    private static void addMetadataKeyToDoc(Document doc, String key, String value, boolean isMultiValued,
+            MediaType mimetype, Set<TimeStampEvent> timeEventSet) {
         Object oValue = value;
         Class<?> type = typesMap.get(key);
 
@@ -793,23 +759,16 @@ public class IndexItem extends BasicProps {
             return;
 
         if (type == null) {
-            type = getTypeOfCalculatedField(metadata, key);
-            if (type != null) {
-                MetadataUtil.setMetadataType(key, type);
-            }
-        }
-
-        if (type == null) {
             try {
                 Double doubleVal = Double.valueOf(value);
-                String newKey = key + NUMBER_SUFFIX;
+                String newKey = key + ":number";
                 MetadataUtil.setMetadataType(newKey, Double.class);
                 addExtraAttributeToDoc(doc, newKey, doubleVal, isMultiValued, timeEventSet);
 
             } catch (NumberFormatException e) {
                 Date date = DateUtil.tryToParseDate(value);
                 if (date != null) {
-                    String newKey = key + DATE_SUFFIX;
+                    String newKey = key + ":date";
                     MetadataUtil.setMetadataType(newKey, Date.class);
                     addExtraAttributeToDoc(doc, newKey, date, isMultiValued, timeEventSet);
                 }
