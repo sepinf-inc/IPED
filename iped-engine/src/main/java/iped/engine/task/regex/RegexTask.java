@@ -28,6 +28,7 @@ import java.util.Map;
 import java.util.Set;
 
 import org.apache.commons.codec.digest.DigestUtils;
+import org.apache.commons.lang3.CharUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -429,15 +430,16 @@ public class RegexTask extends AbstractTask {
     /**
      * Returns how many characters at the end of a match may also be the beginning
      * of the next one: the suffix, which is not part of the hit, or an optional
-     * last character that is not a letter or digit, e.g. the separator after a
-     * phone.
+     * last character that is not an ASCII letter or digit (as \b only handles
+     * them), e.g. the separator after a phone.
      */
     private static int getSharedLength(Regex regex, String match) {
         if (regex.sufix > 0 || match.isEmpty()) {
             return regex.sufix;
         }
         int last = match.length() - 1;
-        return !Character.isLetterOrDigit(match.charAt(last)) && regex.pattern.run(match.substring(0, last)) ? 1 : 0;
+        return !CharUtils.isAsciiAlphanumeric(match.charAt(last)) && regex.pattern.run(match.substring(0, last)) ? 1
+                : 0;
     }
 
     /**

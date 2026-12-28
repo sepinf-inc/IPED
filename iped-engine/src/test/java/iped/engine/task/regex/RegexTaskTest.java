@@ -128,6 +128,19 @@ public class RegexTaskTest {
     }
 
     @Test
+    public void testItemsSeparatedByNonAsciiLetterAreFound() throws Exception {
+        // \b only handles ASCII letters and digits as part of a word
+        RegexTask task = createTaskFromShippedConfig("PHONE", "BR_CPF");
+        for (String separator : new String[] { "\u00e9", "\u4e2d", "\u0661" }) {
+            String cpfs = " 90000000680" + separator + "90000000760 ";
+            assertEquals("[90000000680, 90000000760]", getHits(process(task, cpfs), "BR_CPF").keySet().toString());
+            Item item = process(task, "(61) 99999-9999" + separator + "90000000680 ");
+            assertEquals("[90000000680]", getHits(item, "BR_CPF").keySet().toString());
+            assertEquals(1, getHits(item, "PHONE").size());
+        }
+    }
+
+    @Test
     public void testPhoneAlsoMatchedByOtherRegexIsFound() throws Exception {
         // Without the formatting characters, it has the same number of digits of a CPF
         RegexTask task = createTaskFromShippedConfig("PHONE", "BR_CPF");
