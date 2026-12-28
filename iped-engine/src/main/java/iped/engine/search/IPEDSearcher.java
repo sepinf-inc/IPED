@@ -171,36 +171,40 @@ public class IPEDSearcher implements IIPEDSearcher {
 
     LuceneSearchResult search(IndexSearcher searcher, Query query, int maxSizeToScore) throws IOException {
 
-        collector = new NoScoringCollector(searcher.getIndexReader().maxDoc());
+        NoScoringCollector found = new NoScoringCollector(searcher.getIndexReader().maxDoc());
+        collector = found;
         if (canceled)
-            collector.cancel();
+            found.cancel();
         try {
-            searcher.search(query, collector);
+            searcher.search(query, found);
 
         } catch (InterruptedIOException e) {
             // e.printStackTrace();
         }
         // do not compute scores (slow) when result set is large
-        if (noScore || collector.getTotalHits() > maxSizeToScore || canceled)
-            return collector.getSearchResults();
+        int hits = found.getTotalHits();
+        if (noScore || hits == 0 || hits > maxSizeToScore || canceled)
+            return found.getSearchResults();
 
         // otherwise get results computing score
         if (sort != null) {
-            return new LuceneSearchResult(0).addResults(searcher.search(query, maxSizeToScore, sort, true).scoreDocs);
+            // Lucene reserves memory for this number of results in each slice of the index
+            return new LuceneSearchResult(0).addResults(searcher.search(query, hits, sort, true).scoreDocs);
         }
 
         // sorted by index doc order: needed by features using docValues that iterate over results
-        ScoringCollector scoring = new ScoringCollector(collector.bits);
+        LuceneSearchResult result = found.getSearchResults();
+        ScoringCollector scoring = new ScoringCollector(result);
         scoringCollector = scoring;
         if (canceled)
             scoring.cancel();
         try {
             searcher.search(query, scoring);
-            return scoring.getSearchResults();
+            return result;
 
         } catch (InterruptedIOException e) {
             // canceled: all the items were already found, only their scores are missing
-            return collector.getSearchResults();
+            return found.getSearchResults();
 
         } finally {
             scoringCollector = null;

@@ -7,11 +7,11 @@ import static org.junit.Assert.assertTrue;
 
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.BitSet;
 import java.util.List;
 import java.util.Random;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.apache.lucene.analysis.core.WhitespaceAnalyzer;
 import org.apache.lucene.document.Document;
@@ -20,24 +20,33 @@ import org.apache.lucene.document.SortedDocValuesField;
 import org.apache.lucene.document.StringField;
 import org.apache.lucene.document.TextField;
 import org.apache.lucene.index.DirectoryReader;
+import org.apache.lucene.index.IndexReader;
 import org.apache.lucene.index.IndexWriter;
 import org.apache.lucene.index.IndexWriterConfig;
 import org.apache.lucene.index.LeafReaderContext;
+import org.apache.lucene.index.MultiReader;
 import org.apache.lucene.index.NoMergePolicy;
 import org.apache.lucene.index.Term;
 import org.apache.lucene.search.BooleanClause.Occur;
 import org.apache.lucene.search.BooleanQuery;
 import org.apache.lucene.search.Collector;
+import org.apache.lucene.search.ConstantScoreScorer;
+import org.apache.lucene.search.ConstantScoreWeight;
+import org.apache.lucene.search.DocIdSetIterator;
 import org.apache.lucene.search.IndexSearcher;
 import org.apache.lucene.search.MatchAllDocsQuery;
 import org.apache.lucene.search.MatchNoDocsQuery;
 import org.apache.lucene.search.PhraseQuery;
 import org.apache.lucene.search.PrefixQuery;
 import org.apache.lucene.search.Query;
+import org.apache.lucene.search.QueryVisitor;
 import org.apache.lucene.search.ScoreDoc;
+import org.apache.lucene.search.ScorerSupplier;
 import org.apache.lucene.search.Sort;
 import org.apache.lucene.search.SortField;
 import org.apache.lucene.search.TermQuery;
+import org.apache.lucene.search.TwoPhaseIterator;
+import org.apache.lucene.search.Weight;
 import org.apache.lucene.search.join.QueryBitSetProducer;
 import org.apache.lucene.search.join.ScoreMode;
 import org.apache.lucene.search.join.ToParentBlockJoinQuery;
@@ -46,8 +55,6 @@ import org.apache.lucene.util.BytesRef;
 import org.junit.AfterClass;
 import org.junit.BeforeClass;
 import org.junit.Test;
-
-import iped.engine.lucene.ScoringCollector;
 
 public class IPEDSearcherTest {
 
@@ -240,18 +247,110 @@ public class IPEDSearcherTest {
         }
     }
 
+    /**
+     * Finds only 2 docs, but checks all the docs of the index one by one, as a
+     * phrase of frequent words does.
+     */
+    private static class SlowQuery extends Query {
+
+        private final AtomicInteger checked = new AtomicInteger();
+
+        @Override
+        public Weight createWeight(IndexSearcher searcher, org.apache.lucene.search.ScoreMode scoreMode, float boost)
+                throws IOException {
+            return new ConstantScoreWeight(this, boost) {
+                @Override
+                public ScorerSupplier scorerSupplier(LeafReaderContext context) {
+                    DocIdSetIterator docs = DocIdSetIterator.all(context.reader().maxDoc());
+                    TwoPhaseIterator check = new TwoPhaseIterator(docs) {
+                        @Override
+                        public boolean matches() {
+                            checked.incrementAndGet();
+                            int doc = context.docBase + docs.docID();
+                            return doc == 302 || doc == 599;
+                        }
+
+                        @Override
+                        public float matchCost() {
+                            return 1;
+                        }
+                    };
+                    return new DefaultScorerSupplier(new ConstantScoreScorer(score(), scoreMode, check));
+                }
+
+                @Override
+                public boolean isCacheable(LeafReaderContext context) {
+                    return false;
+                }
+            };
+        }
+
+        @Override
+        public void visit(QueryVisitor visitor) {
+        }
+
+        @Override
+        public String toString(String field) {
+            return "slow";
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            return this == other;
+        }
+
+        @Override
+        public int hashCode() {
+            return System.identityHashCode(this);
+        }
+    }
+
     @Test
-    public void testScoresOnlyTheSegmentsWithItems() throws IOException {
-        BitSet found = new BitSet();
-        found.set(301);
-        found.set(599);
-        // all the docs, but only the segments of the ones already found are searched
-        ScoringCollector collector = new ScoringCollector(found);
-        searcher.search(new MatchAllDocsQuery(), collector);
-        int[] docs = collector.getSearchResults().getLuceneIds();
-        assertTrue(docs.length > DOCS / SEGMENTS);
-        for (int doc : docs) {
-            assertTrue(doc >= 300 && doc < 400 || doc >= 500 && doc < 600);
+    public void testScoresOnlyTheItemsFound() throws IOException {
+        int[] found = { 302, 599 };
+        SlowQuery query = new SlowQuery();
+        IPEDSearcher noScoring = new IPEDSearcher(null, query);
+        noScoring.setNoScoring(true);
+        assertArrayEquals(found, noScoring.search(searcher, query, DOCS).getLuceneIds());
+        int checked = query.checked.getAndSet(0);
+
+        LuceneSearchResult result = search(searcher, query, DOCS);
+        assertArrayEquals(found, result.getLuceneIds());
+        assertArrayEquals(new float[] { 1, 1 }, result.getScores(), 0);
+        // the docs that were not found are not checked again
+        assertEquals(checked + found.length, query.checked.get());
+    }
+
+    /**
+     * If Lucene does not find the same items when it computes scores, as its
+     * BulkScorer does, they must stay in the result, without score.
+     */
+    @Test
+    public void testItemsNotFoundWithScores() throws IOException {
+        Query query = new SlowQuery() {
+            @Override
+            public Weight createWeight(IndexSearcher searcher, org.apache.lucene.search.ScoreMode scoreMode, float boost)
+                    throws IOException {
+                return scoreMode.needsScores() ? new MatchNoDocsQuery().createWeight(searcher, scoreMode, boost)
+                        : super.createWeight(searcher, scoreMode, boost);
+            }
+        };
+        LuceneSearchResult result = search(searcher, query, DOCS);
+        assertArrayEquals(new int[] { 302, 599 }, result.getLuceneIds());
+        assertArrayEquals(new float[2], result.getScores(), 0);
+    }
+
+    /**
+     * The last case is different from the other ones, with only one segment, so that
+     * the items of a case are not taken for the ones of another.
+     */
+    @Test
+    public void testSeveralCasesTogether() throws IOException {
+        IndexReader lastCase = reader.leaves().get(5).reader();
+        IndexReader cases = new MultiReader(new IndexReader[] { reader, reader, reader, lastCase }, false);
+        IndexSearcher searcher = new IndexSearcher(cases, threads);
+        for (Query query : queries()) {
+            assertSameAsLucene(searcher, query, new Sort(SortField.FIELD_DOC), search(searcher, query, cases.maxDoc()));
         }
     }
 
@@ -297,8 +396,8 @@ public class IPEDSearcherTest {
         // in the current thread, canceled when the given segment starts
         IndexSearcher canceler = new IndexSearcher(reader) {
             @Override
-            protected void searchLeaf(LeafReaderContext context, int min, int max, org.apache.lucene.search.Weight weight,
-                    Collector collector) throws IOException {
+            protected void searchLeaf(LeafReaderContext context, int min, int max, Weight weight, Collector collector)
+                    throws IOException {
                 if (++segments[0] == segment) {
                     ipedSearcher.cancel();
                 }
