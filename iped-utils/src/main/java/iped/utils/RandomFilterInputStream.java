@@ -124,8 +124,12 @@ public class RandomFilterInputStream extends FilterInputStream {
                 if (pos == 0 && count == BUF_SIZE)
                     // only the held-back overlap remains, deliver it
                     count = OVERLAP;
-                else
+                else {
+                    // record EOF, otherwise a later read would return
+                    // stale bytes already delivered from the buffer
+                    count = -1;
                     return -1;
+                }
             } else
                 count = filled;
 
