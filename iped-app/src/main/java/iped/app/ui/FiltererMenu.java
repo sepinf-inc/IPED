@@ -5,7 +5,6 @@ import java.awt.event.ActionListener;
 
 import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
-import javax.swing.JPopupMenu;
 import javax.swing.JSeparator;
 import javax.swing.JTable;
 
@@ -15,7 +14,7 @@ import iped.viewers.api.IFilterer;
 import iped.viewers.api.IItemRef;
 import iped.viewers.api.IQuantifiableFilter;
 
-public class FiltererMenu extends JPopupMenu implements ActionListener {
+public class FiltererMenu extends AppPopupMenu implements ActionListener {
     private JMenuItem clearMenuitem;
     private Object selected;
     private JMenuItem gotToRefMenuItem;

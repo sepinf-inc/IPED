@@ -2,11 +2,11 @@ package iped.parsers.registry;
 
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
 import java.net.URISyntaxException;
 import java.util.ArrayList;
 
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.parser.ParseContext;
@@ -23,8 +23,8 @@ import junit.framework.TestCase;
 
 public class RegistryParserTest extends TestCase {
 
-    private static InputStream getStream(String name) {
-        return Thread.currentThread().getContextClassLoader().getResourceAsStream(name);
+    private static TikaInputStream getStream(String name) {
+        return TikaInputStream.get(Thread.currentThread().getContextClassLoader().getResourceAsStream(name));
     }
 
     @Test
@@ -40,7 +40,7 @@ public class RegistryParserTest extends TestCase {
         ItemInfo itemInfo = new ItemInfo(0, getName(), null, null, "system32/config", false);
         context.set(ItemInfo.class, itemInfo);
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_security")) {
+        try (TikaInputStream stream = getStream("test-files/test_security")) {
             parser.parse(stream, handler, metadata, context);
 
             RegistryFile rf = new RegistryFile(file);
@@ -65,7 +65,7 @@ public class RegistryParserTest extends TestCase {
         ItemInfo itemInfo = new ItemInfo(0, getName(), null, null, "system32/config", false);
         context.set(ItemInfo.class, itemInfo);
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_sam")) {
+        try (TikaInputStream stream = getStream("test-files/test_sam")) {
             parser.parse(stream, handler, metadata, context);
 
             RegistryFile rf = new RegistryFile(file);
@@ -88,7 +88,7 @@ public class RegistryParserTest extends TestCase {
         ItemInfo itemInfo = new ItemInfo(0, getName(), null, null, "system32/config", false);
         context.set(ItemInfo.class, itemInfo);
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_system")) {
+        try (TikaInputStream stream = getStream("test-files/test_system")) {
             parser.parse(stream, handler, metadata, context);
 
             RegistryFile rf = new RegistryFile(file);
@@ -119,7 +119,7 @@ public class RegistryParserTest extends TestCase {
         ItemInfo itemInfo = new ItemInfo(0, getName(), null, null, "system32/config", false);
         context.set(ItemInfo.class, itemInfo);
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_software")) {
+        try (TikaInputStream stream = getStream("test-files/test_software")) {
             parser.parse(stream, handler, metadata, context);
 
             RegistryFile rf = new RegistryFile(file);
@@ -150,7 +150,7 @@ public class RegistryParserTest extends TestCase {
         ItemInfo itemInfo = new ItemInfo(0, getName(), null, null, "system32/config", false);
         context.set(ItemInfo.class, itemInfo);
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_ntuser.dat")) {
+        try (TikaInputStream stream = getStream("test-files/test_ntuser.dat")) {
             parser.parse(stream, handler, metadata, context);
 
             RegistryFile rf = new RegistryFile(file);

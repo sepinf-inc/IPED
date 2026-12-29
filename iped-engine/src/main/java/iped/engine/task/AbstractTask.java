@@ -11,12 +11,14 @@ import iped.configuration.Configurable;
 import iped.data.IItem;
 import iped.engine.CmdLineArgs;
 import iped.engine.config.ConfigurationManager;
+import iped.engine.core.Manager;
 import iped.engine.core.QueuesProcessingOrder;
 import iped.engine.core.Statistics;
 import iped.engine.core.Worker;
 import iped.engine.core.Worker.STATE;
 import iped.engine.data.CaseData;
 import iped.engine.io.TimeoutException;
+import iped.exception.IPEDException;
 import iped.parsers.util.CorruptedCarvedException;
 
 /**
@@ -99,6 +101,9 @@ public abstract class AbstractTask {
     }
 
     public boolean hasIpedDatasource() {
+        if (caseData == null) {
+            return false;
+        }
         CmdLineArgs args = (CmdLineArgs) caseData.getCaseObject(CmdLineArgs.class.getName());
         for (File source : args.getDatasources()) {
             if (source.getName().endsWith(".iped")) {
@@ -157,6 +162,11 @@ public abstract class AbstractTask {
          * 
          */
         private static final long serialVersionUID = 1L;
+
+        public ItemReEnqueuedException() {
+            // used just for control flow, the stack trace is expensive and never used
+            super(null, null, false, false);
+        }
 
     }
 
@@ -253,6 +263,18 @@ public abstract class AbstractTask {
         throw new ItemReEnqueuedException();
     }
 
+    /**
+     * Like {@link #reEnqueueItem(IItem)}, but the container goes back to the queue
+     * only when it can be expanded.
+     */
+    protected void reEnqueueWaitingContainer(IItem item, int maxContainers) {
+        item.dispose();
+        SkipCommitedTask.checkAgainLaterProcessedParents(item);
+        worker.manager.getProcessingQueues().addWaitingContainer(item, maxContainers);
+        worker.decItemsBeingProcessed();
+        throw new ItemReEnqueuedException();
+    }
+
     private void reEnqueueItem(IItem item, int queue) throws InterruptedException {
         item.dispose();
         SkipCommitedTask.checkAgainLaterProcessedParents(item);
@@ -297,7 +319,7 @@ public abstract class AbstractTask {
     }
 
     /**
-     * Indica se itens ignorados (hash:status = ignore), devem ser processados pela
+     * Indica se itens ignorados (hashDb:status = known), devem ser processados pela
      * tarefa ou não. O valor padrão é false, assim itens ignorados não são
      * processados pelas tarefas seguintes. Tarefas específicas podem sobrescrever
      * esse comportamento.
@@ -331,5 +353,26 @@ public abstract class AbstractTask {
      * Default implementation does nothing. 
      */
     public void interrupted() {
+    }
+
+    protected void checkDependency(Class<? extends AbstractTask> requiredTask) throws IPEDException {
+        if (Manager.getInstance() != null) {
+            Worker[] workers = Manager.getInstance().getWorkers();
+            String requiredName = requiredTask.getName();
+            if (workers != null) {
+                List<AbstractTask> tasks = workers[0].tasks;
+                for (AbstractTask task : tasks) {
+                    if (task.getClass().equals(requiredTask)) {
+                        requiredName = task.getName();
+                        if (task.isEnabled()) {
+                            return;
+                        }
+                        break;
+                    }
+                }
+            }
+            String msg = getName() + " requires that " + requiredName + " is enabled!";
+            throw new IPEDException(msg);
+        }
     }
 }

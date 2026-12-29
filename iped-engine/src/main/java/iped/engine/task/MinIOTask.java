@@ -7,6 +7,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
@@ -25,7 +26,6 @@ import org.apache.commons.compress.archivers.zip.ZipArchiveEntry;
 import org.apache.commons.compress.archivers.zip.ZipArchiveOutputStream;
 import org.apache.commons.io.IOUtils;
 import org.apache.commons.io.output.CountingOutputStream;
-import org.apache.tika.Tika;
 import org.apache.tika.io.TemporaryResources;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -40,11 +40,13 @@ import io.minio.PutObjectArgs.Builder;
 import io.minio.StatObjectArgs;
 import io.minio.errors.ErrorResponseException;
 import iped.configuration.Configurable;
+import iped.content.TikaManager;
 import iped.data.ICaseData;
 import iped.data.IItem;
 import iped.engine.CmdLineArgs;
 import iped.engine.config.ConfigurationManager;
 import iped.engine.config.MinIOConfig;
+import iped.engine.preview.PreviewRepositoryManager;
 import iped.engine.task.index.ElasticSearchIndexTask;
 import iped.io.SeekableInputStream;
 import iped.utils.SeekableFileInputStream;
@@ -76,7 +78,6 @@ public class MinIOTask extends AbstractTask {
     private static String accessKey = null;
     private static String secretKey = null;
 
-    private static Tika tika;
 
     private MinIOConfig minIOConfig;
     private MinioClient minioClient;
@@ -154,8 +155,7 @@ public class MinIOTask extends AbstractTask {
         minioClient.setTimeout(timeout, timeout, timeout);
         inputStreamFactory = new MinIOInputInputStreamFactory(URI.create(server));
 
-
-
+        checkDependency(HashTask.class);
     }
 
     private static void parseFields(String cmdFields) {
@@ -340,14 +340,15 @@ public class MinIOTask extends AbstractTask {
     }
 
     private void sendZipItemsToNextTask() throws Exception {
-        for (QueueItem i : queue.values()) {
+        ArrayList<QueueItem> values = new ArrayList<>(queue.values());
+        queue.clear();
+        sendQueue = false;
+        for (QueueItem i : values) {
             if (i != null) {
                 updateDataSource(i.item, i.fullpath);
                 super.sendToNextTask(i.item);
             }
         }
-        queue.clear();
-        sendQueue = false;
     }
 
     private boolean checkIfExists(String bucket, String hash) throws Exception {
@@ -378,7 +379,9 @@ public class MinIOTask extends AbstractTask {
                 ex = e;
             }
         }
-        throw ex;
+        if (ex != null) {
+            throw ex;
+        }
     }
 
     private void insertItem(String hash, SeekableInputStream is, String mediatype, String bucket, String bucketPath)
@@ -394,14 +397,7 @@ public class MinIOTask extends AbstractTask {
     }
 
     private static String getMimeType(String name) {
-        if (tika == null) {
-            synchronized (MinIOTask.class) {
-                if (tika == null) {
-                    tika = new Tika();
-                }
-            }
-        }
-        return tika.detect(name);
+        return TikaManager.getTika().detect(name);
     }
 
     @Override
@@ -450,13 +446,22 @@ public class MinIOTask extends AbstractTask {
             insertWithZip(item, hash, is, item.getMediaType().toString(), false);
 
         } catch (Exception e) {
-            // TODO: handle exception
             logger.error(e.getMessage() + "File " + item.getPath() + " (" + item.getLength() + " bytes)", e);
             throw e;
         }
-        if (item.getViewFile() != null && item.getViewFile().length() > 0) {
-            try (SeekableFileInputStream is = new SeekableFileInputStream(item.getViewFile())) {
-                String mime = getMimeType(item.getViewFile().getName());
+
+        SeekableFileInputStream is = null;
+        String mime = null;
+        try {
+            if (item.getViewFile() != null && item.getViewFile().length() > 0) {
+                is = new SeekableFileInputStream(item.getViewFile());
+                mime = getMimeType(item.getViewFile().getName());
+            } else if (item.hasPreview()) {
+                is = PreviewRepositoryManager.get(output).readPreview(item, false);
+                mime = getMimeType("file." + item.getPreviewExt());
+            }
+
+            if (is != null) {
                 String fullPath = insertWithZip(item, hash, is, mime, true);
                 if (fullPath != null) {
                     item.getMetadata().add(ElasticSearchIndexTask.PREVIEW_IN_DATASOURCE,
@@ -464,13 +469,14 @@ public class MinIOTask extends AbstractTask {
                     item.getMetadata().add(ElasticSearchIndexTask.PREVIEW_IN_DATASOURCE,
                             "type" + ElasticSearchIndexTask.KEY_VAL_SEPARATOR + mime);
                 }
-            } catch (Exception e) {
-                // TODO: handle exception
-                logger.error(e.getMessage() + "Preview " + item.getViewFile().getPath() + " ("
-                        + item.getViewFile().length() + " bytes)", e);
-                throw e;
             }
+        } catch (Exception e) {
+            logger.error(e.getMessage() + "Preview " + item, e);
+            throw e;
+        } finally {
+            IOUtils.closeQuietly(is);
         }
+
         String bucket = getBucket(item);
         ZipRequest zp = zipRequests.get(bucket);
 

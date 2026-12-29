@@ -40,7 +40,7 @@ class UniqueMetadataContentHandler extends DefaultHandler {
             String aname = attributes.getValue("name");
             String content = attributes.getValue("content");
             if (!metasWritten.contains(aname)) {
-                metadata.add(aname, content);
+                metadata.addTrusted(aname, content);
             }
             if (lastMeta != null && !aname.equals(lastMeta))
                 metasWritten.add(lastMeta);

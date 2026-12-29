@@ -3,17 +3,19 @@ package iped.parsers.usnjrnl;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
 import org.apache.commons.io.IOUtils;
-import org.apache.tika.config.Field;
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
-import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
+import org.apache.tika.extractor.EmbeddedDocumentUtil;
 import org.apache.tika.io.TemporaryResources;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.mime.MediaType;
@@ -21,16 +23,20 @@ import org.apache.tika.parser.AbstractParser;
 import org.apache.tika.parser.ParseContext;
 import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
+import org.xml.sax.helpers.DefaultHandler;
 
 import iped.data.IItemReader;
 import iped.io.SeekableInputStream;
 import iped.parsers.standard.StandardParser;
+import iped.parsers.util.EmbeddedDocuments;
+import iped.parsers.util.MetadataUtil;
 import iped.properties.BasicProps;
 import iped.properties.ExtraProperties;
 import iped.search.IItemSearcher;
 import iped.utils.EmptyInputStream;
 import iped.utils.IOUtil;
 
+@TikaComponent(name = "iped-usnjrnl-parser", spi = false)
 public class UsnJrnlParser extends AbstractParser {
     /**
 	 * 
@@ -55,6 +61,8 @@ public class UsnJrnlParser extends AbstractParser {
     public static final MediaType USNJRNL_REPORT_CSV = MediaType.parse("application/x-usnjournal-report-csv");
     public static final MediaType USNJRNL_REGISTRY = MediaType.parse("application/x-usnjournal-registry");
 
+    static final String USN_REASON_PREFIX = "usnJrnl:";
+
     private static Set<MediaType> SUPPORTED_TYPES = MediaType.set(USNJRNL_$J);
 
     @Override
@@ -62,7 +70,6 @@ public class UsnJrnlParser extends AbstractParser {
         return SUPPORTED_TYPES;
     }
 
-    @Field
     public void setExtractEntries(boolean extractEntries) {
         this.extractEntries = extractEntries;
     }
@@ -136,11 +143,11 @@ public class UsnJrnlParser extends AbstractParser {
         return null;
     }
 
-    private void createReport(ArrayList<UsnJrnlEntry> entries, int n, ParseContext context, ContentHandler handler)
+    private void createReport(ArrayList<UsnJrnlEntry> entries, int n, ParseContext context, ContentHandler handler,
+            Exception entriesReadError)
             throws SAXException, IOException {
         ReportGenerator rg = new ReportGenerator();
-        EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class,
-                new ParsingEmbeddedDocumentExtractor(context));
+        EmbeddedDocumentExtractor extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
 
         Metadata cMetadata = new Metadata();
         String name = "USN Journal Report";
@@ -149,17 +156,17 @@ public class UsnJrnlParser extends AbstractParser {
         try (TemporaryResources tmp = new TemporaryResources()) {
             if (reportType == ReportType.CSV) {
                 cMetadata.set(StandardParser.INDEXER_CONTENT_TYPE, USNJRNL_REPORT_CSV.toString());
-                is = rg.createCSVReport(entries, tmp);
+                is = rg.createCSVReport(entries, tmp, entriesReadError);
 
             } else if (reportType == ReportType.HTML) {
                 cMetadata.set(StandardParser.INDEXER_CONTENT_TYPE, USNJRNL_REPORT_HTML.toString());
-                is = rg.createHTMLReport(entries);
+                is = rg.createHTMLReport(entries, entriesReadError);
                 name += " " + n;
             }
 
             cMetadata.set(ExtraProperties.DECODED_DATA, Boolean.TRUE.toString());
             cMetadata.set(TikaCoreProperties.TITLE, name);
-            extractor.parseEmbedded(is, handler, cMetadata, false);
+            EmbeddedDocuments.parseEmbedded(extractor, is, handler, cMetadata, context, false);
 
         } finally {
             IOUtil.closeQuietly(is);
@@ -169,8 +176,9 @@ public class UsnJrnlParser extends AbstractParser {
          * Optionally extract entries as subitems
          */
         if (extractEntries) {
+            DefaultHandler dfh = new DefaultHandler();
             for (UsnJrnlEntry entry : entries) {
-                extractor = context.get(EmbeddedDocumentExtractor.class, new ParsingEmbeddedDocumentExtractor(context));
+                extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
                 Metadata metadataItem = new Metadata();
                 metadataItem.set(StandardParser.INDEXER_CONTENT_TYPE, USNJRNL_REGISTRY.toString());
                 metadataItem.set(TikaCoreProperties.TITLE, "USN journal Entry " + entry.getUSN());
@@ -179,12 +187,15 @@ public class UsnJrnlParser extends AbstractParser {
 
                 String[] props = ReportGenerator.cols;
 
-                metadataItem.set(TikaCoreProperties.CREATED, rg.timeFormat.format(entry.getFileTime()));
                 metadataItem.set(ReportGenerator.cols[0], String.format("0x%016X", entry.getOffset()));
                 metadataItem.set(props[1], entry.getFileName());
                 metadataItem.set(props[2], entry.getFullPath());
                 metadataItem.set(props[3], Long.toString(entry.getUSN()));
+                String formatedDate = rg.timeFormat.format(entry.getFileTime());
                 for (String value : entry.getReasons()) {
+                    value = value.toLowerCase();
+                    MetadataUtil.setMetadataType(USN_REASON_PREFIX + value, Date.class);
+                    metadataItem.set(USN_REASON_PREFIX + value, formatedDate);
                     metadataItem.add(props[5], value);
                 }
                 metadataItem.set(props[6], "0x" + Util.byteArrayToHex(entry.getMftRef()));
@@ -194,7 +205,7 @@ public class UsnJrnlParser extends AbstractParser {
                 }
                 metadataItem.set(props[9], Long.toString(entry.getSourceInformation()));
                 metadataItem.set(props[10], Long.toString(entry.getSecurityId()));
-                extractor.parseEmbedded(new EmptyInputStream(), handler, metadataItem, false);
+                EmbeddedDocuments.parseEmbedded(extractor, new EmptyInputStream(), dfh, metadataItem, context, false);
 
             }
         }
@@ -224,35 +235,40 @@ public class UsnJrnlParser extends AbstractParser {
     }
 
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
 
         ArrayList<UsnJrnlEntry> entries = new ArrayList<>();
         int n = 1;
         IItemSearcher searcher = context.get(IItemSearcher.class);
         IItemReader item = context.get(IItemReader.class);
+        Exception entriesReadError = null;
         try (SeekableInputStream sis = item.getSeekableInputStream()) {
             jumpZeros(sis, 0, sis.size());
-            while (findNextEntry(sis)) {
-                UsnJrnlEntry u = readEntry(sis);
-                // do not insert empty registries in the list
-                if (u == null) {
-                    continue;
-                }
-                
-                entries.add(u);
+            try {
+                while (findNextEntry(sis)) {
+                    UsnJrnlEntry u = readEntry(sis);
+                    // do not insert empty registries in the list
+                    if (u == null) {
+                        continue;
+                    }
 
-                if (entries.size() % MAX_ENTRIES == 0) {
-                    int baseIndex = ((entries.size() / MAX_ENTRIES) - 1) * MAX_ENTRIES;
-                    rebuildFullPaths(entries.subList(baseIndex, baseIndex + MAX_ENTRIES), searcher, item);
-                }
+                    entries.add(u);
 
-                // limits the html table size
-                if (entries.size() == MAX_ENTRIES && reportType == ReportType.HTML) {
-                    createReport(entries, n, context, handler);
-                    entries.clear();
-                    n++;
+                    if (entries.size() % MAX_ENTRIES == 0) {
+                        int baseIndex = ((entries.size() / MAX_ENTRIES) - 1) * MAX_ENTRIES;
+                        rebuildFullPaths(entries.subList(baseIndex, baseIndex + MAX_ENTRIES), searcher, item);
+                    }
+
+                    // limits the html table size
+                    if (entries.size() == MAX_ENTRIES && reportType == ReportType.HTML) {
+                        createReport(entries, n, context, handler, entriesReadError);
+                        entries.clear();
+                        n++;
+                    }
                 }
+            } catch (Exception e) {
+                entriesReadError = e;
             }
         }
 
@@ -261,7 +277,18 @@ public class UsnJrnlParser extends AbstractParser {
                 int baseIndex = (entries.size() / MAX_ENTRIES) * MAX_ENTRIES;
                 rebuildFullPaths(entries.subList(baseIndex, entries.size()), searcher, item);
             }
-            createReport(entries, n, context, handler);
+            createReport(entries, n, context, handler, entriesReadError);
+        }
+        if (entriesReadError instanceof TikaException) {
+            throw (TikaException) entriesReadError;
+        } else if (entriesReadError instanceof IOException) {
+            throw (IOException) entriesReadError;
+        } else if (entriesReadError instanceof SAXException) {
+            throw (SAXException) entriesReadError;
+        } else if (entriesReadError instanceof RuntimeException) {
+            throw (RuntimeException) entriesReadError;
+        } else if (entriesReadError != null) {
+            throw new RuntimeException(entriesReadError);
         }
 
     }

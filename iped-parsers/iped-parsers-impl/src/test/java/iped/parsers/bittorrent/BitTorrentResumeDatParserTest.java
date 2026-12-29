@@ -1,9 +1,10 @@
 package iped.parsers.bittorrent;
 
 import java.io.IOException;
-import java.io.InputStream;
 
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
+import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.sax.BodyContentHandler;
@@ -18,11 +19,11 @@ public class BitTorrentResumeDatParserTest extends TorrentTestCase {
 
         BitTorrentResumeDatParser parser = new BitTorrentResumeDatParser();
         Metadata metadata = new Metadata();
-        metadata.add(Metadata.CONTENT_TYPE, BitTorrentResumeDatParser.RESUME_DAT_MIME_TYPE.toString());
+        metadata.add(HttpHeaders.CONTENT_TYPE, BitTorrentResumeDatParser.RESUME_DAT_MIME_TYPE.toString());
         ContentHandler handler = new BodyContentHandler();
         ParseContext context = new ParseContext();
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_resume.dat")) {
+        try (TikaInputStream stream = getStream("test-files/test_resume.dat")) {
             parser.parse(stream, handler, metadata, context);
 
             String res = clean(handler.toString());

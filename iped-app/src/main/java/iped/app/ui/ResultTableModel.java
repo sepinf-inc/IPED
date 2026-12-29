@@ -38,6 +38,8 @@ import org.apache.lucene.document.Document;
 import org.apache.lucene.search.highlight.TextFragment;
 import org.apache.lucene.util.BytesRef;
 
+import iped.app.ui.columns.ColumnsManager;
+import iped.app.ui.columns.ColumnsManagerUI;
 import iped.data.IItemId;
 import iped.engine.datasource.SleuthkitReader;
 import iped.engine.localization.CategoryLocalization;
@@ -92,7 +94,7 @@ public class ResultTableModel extends AbstractTableModel implements SearchResult
                         TableColumn tc = App.get().resultsTable.getColumnModel().getColumn(i + fixedColdWidths.length);
                         tc.setPreferredWidth(ColumnsManager.getInstance().colState.initialWidths.get(i));
 
-                        ColumnsManager.getInstance().setColumnRenderer(tc);
+                        ColumnsManagerUI.getInstance().setColumnRenderer(tc);
                     }
 
                 }
@@ -219,6 +221,17 @@ public class ResultTableModel extends AbstractTableModel implements SearchResult
     private Document doc;
     private int lastDocRead = -1;
 
+    String rtlPath(int row, String original) {
+        if (doc == null || !original.equals(doc.get(IndexItem.PATH))) {
+            return original;
+        }
+        IItemId item = getSearchResult().getItem(row);
+        if (lastDocRead != app.appCase.getLuceneId(item)) {
+            return original;
+        }
+        return PathRenderer.resolve(app.appCase.getAtomicSourceBySourceId(item.getSourceId()), doc).swingText();
+    }
+
     @Override
     public Object getValueAt(int row, int col) {
 
@@ -235,7 +248,7 @@ public class ResultTableModel extends AbstractTableModel implements SearchResult
 
         if (docId != lastDocRead) {
             try {
-                doc = app.appCase.getSearcher().doc(docId);
+                doc = app.appCase.storedFields().document(docId);
             } catch (IOException e) {
                 e.printStackTrace();
                 return Messages.getString("ResultTableModel.Error"); //$NON-NLS-1$
@@ -252,7 +265,7 @@ public class ResultTableModel extends AbstractTableModel implements SearchResult
             }
 
             if (field.equals(BOOKMARK_COL)) {
-                return Util.concatStrings(app.appCase.getMultiBookmarks().getBookmarkList(app.ipedResult.getItem(row)));
+                return Util.concatStrings(app.appCase.getMultiBookmarks().getBookmarkList(app.ipedResult.getItem(row)), true);
             }
 
             if (item instanceof TimeItemId) {

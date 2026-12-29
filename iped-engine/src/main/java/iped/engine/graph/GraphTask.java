@@ -49,9 +49,10 @@ import iped.engine.util.Util;
 import iped.exception.IPEDException;
 import iped.parsers.discord.DiscordParser;
 import iped.parsers.mail.OutlookPSTParser;
+import iped.parsers.signal.SignalParser;
 import iped.parsers.skype.SkypeParser;
 import iped.parsers.telegram.TelegramParser;
-import iped.parsers.ufed.UfedMessage;
+import iped.parsers.ufed.model.Party;
 import iped.parsers.vcard.VCardParser;
 import iped.parsers.whatsapp.WhatsAppParser;
 import iped.properties.BasicProps;
@@ -83,7 +84,8 @@ public class GraphTask extends AbstractTask {
     // TODO externalize to config file
     private static String[] contactMimes = { VCardParser.VCARD_MIME.toString(), OutlookPSTParser.OUTLOOK_CONTACT_MIME,
             SkypeParser.CONTACT_MIME_TYPE, WhatsAppParser.WHATSAPP_CONTACT.toString(),
-            TelegramParser.TELEGRAM_CONTACT.toString(), "application/windows-adress-book",
+            TelegramParser.TELEGRAM_CONTACT.toString(), SignalParser.SIGNAL_CONTACT.toString(),
+            "application/windows-adress-book",
             "application/x-ufed-contact" };
 
     private static final int MAX_PHONE_CACHE_KEY = 50 * 1024;
@@ -249,9 +251,10 @@ public class GraphTask extends AbstractTask {
                 || SkypeParser.MESSAGE_MIME_TYPE.toString().equals(mediaType)
                 || SkypeParser.ATTACHMENT_MIME_TYPE.toString().equals(mediaType)
                 || SkypeParser.FILETRANSFER_MIME_TYPE.toString().equals(mediaType)
+                || SignalParser.SIGNAL_MESSAGE.toString().equals(mediaType)
+                || SignalParser.SIGNAL_ATTACHMENT.toString().equals(mediaType)
                 || DiscordParser.MSG_MIME_TYPE.equals(mediaType)
                 || DiscordParser.ATTACH_MIME_TYPE.equals(mediaType)
-                || MediaTypes.UFED_MESSAGE_ATTACH_MIME.toString().equals(mediaType)
                 || MediaTypes.UFED_MESSAGE_MIME.toString().equals(mediaType)) {
             return "message";
         }
@@ -265,12 +268,14 @@ public class GraphTask extends AbstractTask {
         if (SkypeParser.ACCOUNT_MIME_TYPE.toString().equals(mediaType)
                 || WhatsAppParser.WHATSAPP_ACCOUNT.toString().equals(mediaType)
                 || TelegramParser.TELEGRAM_ACCOUNT.toString().equals(mediaType)
+                || SignalParser.SIGNAL_ACCOUNT.toString().equals(mediaType)
                 || mediaType.equals("application/x-ufed-user") || mediaType.equals("application/x-ufed-useraccount")) {
             return "useraccount";
         }
 
         if (WhatsAppParser.WHATSAPP_CALL.toString().equals(mediaType)
                 || TelegramParser.TELEGRAM_CALL.toString().equals(mediaType)
+                || SignalParser.SIGNAL_CALL.toString().equals(mediaType)
                 || DiscordParser.CALL_MIME_TYPE.equals(mediaType)
                 || MediaTypes.UFED_CALL_MIME.toString().equals(mediaType)) {
             return "call";
@@ -352,6 +357,10 @@ public class GraphTask extends AbstractTask {
         }
         // System.out.println("invalid phone=" + value.trim());
         return null;
+    }
+
+    private NodeValues getGroupNodeValues(String value) {
+        return new NodeValues(DynLabel.label(GraphConfiguration.CONTACT_GROUP_LABEL), BasicProps.NAME, value.trim().toLowerCase());
     }
 
     private NodeValues getGenericNodeValues(String value) {
@@ -447,7 +456,7 @@ public class GraphTask extends AbstractTask {
             return;
         }
         if (MediaTypes.isInstanceOf(evidence.getMediaType(), MediaTypes.UFED_MESSAGE_MIME)
-                && UfedMessage.SYSTEM_MESSAGE.equals(sender)) {
+                && Party.SYSTEM_MESSAGE.equalsIgnoreCase(sender)) {
             return;
         }
 
@@ -465,11 +474,16 @@ public class GraphTask extends AbstractTask {
 
         List<String> recipients = new ArrayList<>();
         recipients.addAll(Arrays.asList(metadata.getValues(ExtraProperties.COMMUNICATION_TO)));
-        recipients.addAll(Arrays.asList(metadata.getValues(Message.MESSAGE_CC)));
-        recipients.addAll(Arrays.asList(metadata.getValues(Message.MESSAGE_BCC)));
+        recipients.addAll(Arrays.asList(metadata.getValues(Message.MESSAGE_CC.getName())));
+        recipients.addAll(Arrays.asList(metadata.getValues(Message.MESSAGE_BCC.getName())));
 
         for (String recipient : recipients) {
-            NodeValues nv2 = getNodeValues(recipient, evidence.getMetadata(), detectPhones);
+            NodeValues nv2;
+            if (Boolean.valueOf(metadata.get(ExtraProperties.IS_GROUP_MESSAGE))) {
+                nv2 = getGroupNodeValues(recipient);
+            } else {
+                nv2 = getNodeValues(recipient, metadata, detectPhones);
+            }
             graphFileWriter.writeNode(nv2.label, nv2.propertyName, nv2.propertyValue, nv2.props);
             graphFileWriter.writeRelationship(nv1.label, nv1.propertyName, nv1.propertyValue, nv2.label,
                     nv2.propertyName, nv2.propertyValue, relationshipType, relProps);

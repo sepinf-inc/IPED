@@ -59,6 +59,7 @@ public class CheckBoxTreeCellRenderer extends DefaultTreeCellRenderer implements
     public Component getTreeCellRendererComponent(JTree tree, Object value, boolean selected, boolean expanded, boolean leaf, int row, boolean hasFocus) {
 
         JLabel label = new JLabel();
+        label.setComponentOrientation(tree.getComponentOrientation());
         if (row == -1) {
             label.setText("");
             return label;
@@ -90,8 +91,9 @@ public class CheckBoxTreeCellRenderer extends DefaultTreeCellRenderer implements
                 }
             });
             JPanel ckPanel = new JPanel(new BorderLayout());
+            ckPanel.setComponentOrientation(tree.getComponentOrientation());
             ckPanel.setBackground(checkbox.isSelected() ? ENABLED_BK_COLOR : Color.white);
-            ckPanel.add(checkbox, BorderLayout.WEST);
+            ckPanel.add(checkbox, BorderLayout.LINE_START);
             ckPanel.add(label, BorderLayout.CENTER);
             return ckPanel;
         } else {

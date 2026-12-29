@@ -41,6 +41,8 @@ import iped.engine.graph.GraphServiceFactoryImpl;
 import iped.engine.graph.NodeQueryListener;
 import iped.engine.graph.links.SearchLinksQuery;
 import iped.engine.graph.links.SearchLinksQueryProvider;
+import iped.localization.LocaleResolver;
+import iped.utils.UiUtil;
 
 public class SearchLinksDialog extends JDialog {
 
@@ -67,7 +69,7 @@ public class SearchLinksDialog extends JDialog {
     }
 
     public static void main(String[] args) {
-        System.setProperty(iped.localization.Messages.LOCALE_SYS_PROP, "pt-BR");
+        System.setProperty(LocaleResolver.LOCALE_SYS_PROP, "pt-BR");
         SearchLinksDialog dialog = new SearchLinksDialog();
         dialog.setVisible(true);
     }
@@ -80,7 +82,7 @@ public class SearchLinksDialog extends JDialog {
         JPanel containerPanel = new JPanel();
         containerPanel.setBorder(BorderFactory.createTitledBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10),
                 Messages.get("GraphAnalysis.Datasources")));
-        containerPanel.setLayout(new BoxLayout(containerPanel, BoxLayout.X_AXIS));
+        containerPanel.setLayout(new BoxLayout(containerPanel, BoxLayout.LINE_AXIS));
         containerPanel.add(createOriginPanel());
         containerPanel.add(createDestinyPanel());
 
@@ -94,6 +96,7 @@ public class SearchLinksDialog extends JDialog {
         dialogPanel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
 
         setModalityType(ModalityType.APPLICATION_MODAL);
+        UiUtil.applyOrientation(this);
         pack();
 
         if (app != null) {
@@ -184,7 +187,7 @@ public class SearchLinksDialog extends JDialog {
         exportButton.setText(Messages.get("GraphAnalysis.Search"));
 
         JPanel buttonsPanel = new JPanel();
-        buttonsPanel.setLayout(new BoxLayout(buttonsPanel, BoxLayout.X_AXIS));
+        buttonsPanel.setLayout(new BoxLayout(buttonsPanel, BoxLayout.LINE_AXIS));
         buttonsPanel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
         buttonsPanel.add(Box.createHorizontalGlue());
         buttonsPanel.add(cancelButton);

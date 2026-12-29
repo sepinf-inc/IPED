@@ -93,6 +93,10 @@ public interface IBookmarks extends Serializable {
 
     String getBookmarkComment(int bookmarkId);
 
+    void setBookmarkHighlightedTerms(int bookmarkId, String terms);
+
+    String getBookmarkHighlightedTerms(int bookmarkId);
+
     void setBookmarkColor(int bookmarkId, Color color);
 
     Color getBookmarkColor(int bookmarkId);
@@ -121,4 +125,11 @@ public interface IBookmarks extends Serializable {
 
     SearchResult filterInReport(SearchResult result);
 
+    boolean isChatMessageSelected(int chatItemId, String msgId);
+
+    void setChatMessageSelected(boolean value, int chatItemId, String msgId);
+
+    Set<Integer> getChatsWithSelectedMessages();
+
+    SearchResult filterChatsWithSelectedMessages(SearchResult result);
 }

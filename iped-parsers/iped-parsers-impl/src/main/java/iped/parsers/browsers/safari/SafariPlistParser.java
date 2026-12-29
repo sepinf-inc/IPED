@@ -9,11 +9,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
-import org.apache.tika.config.Field;
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
-import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
+import org.apache.tika.extractor.EmbeddedDocumentUtil;
 import org.apache.tika.io.TemporaryResources;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.mime.MediaType;
@@ -36,6 +37,7 @@ import com.dd.plist.PropertyListParser;
 
 import iped.parsers.browsers.Download;
 import iped.parsers.standard.StandardParser;
+import iped.parsers.util.EmbeddedDocuments;
 import iped.parsers.util.ItemInfo;
 import iped.properties.BasicProps;
 import iped.properties.ExtraProperties;
@@ -49,6 +51,7 @@ import iped.utils.EmptyInputStream;
  * 
  * @author Paulo César Herrmann Wanner <herrmann.pchw@pf.gov.br>
  */
+@TikaComponent(name = "iped-safari-plist-parser", spi = false)
 public class SafariPlistParser extends AbstractParser {
 
     /**
@@ -72,7 +75,6 @@ public class SafariPlistParser extends AbstractParser {
 
     protected boolean extractEntries = true;
 
-    @Field
     public void setExtractEntries(boolean extractEntries) {
         this.extractEntries = extractEntries;
     }
@@ -83,7 +85,7 @@ public class SafariPlistParser extends AbstractParser {
     }
 
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
 
         TemporaryResources tmp = new TemporaryResources();
@@ -92,12 +94,11 @@ public class SafariPlistParser extends AbstractParser {
         File bookmarkFile = tmp.createTemporaryFile();
 
         try {
-            EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class,
-                    new ParsingEmbeddedDocumentExtractor(context));
+            EmbeddedDocumentExtractor extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
 
             String evidenceFile = ((ItemInfo) context.get(ItemInfo.class)).getPath();
 
-            if (extractor.shouldParseEmbedded(metadata)) {
+            if (extractor.shouldParseEmbedded(metadata, context)) {
 
                 /* History.plist */
                 if (evidenceFile.contains("History")) {
@@ -118,7 +119,7 @@ public class SafariPlistParser extends AbstractParser {
                         parseSafariResumedHistory(stream, historyHandler, historyMetadata, context, resumedHistory);
 
                         try (FileInputStream fis = new FileInputStream(historyFile)) {
-                            extractor.parseEmbedded(fis, handler, historyMetadata, true);
+                            EmbeddedDocuments.parseEmbedded(extractor, fis, handler, historyMetadata, context, true);
                         }
                     }
 
@@ -142,7 +143,7 @@ public class SafariPlistParser extends AbstractParser {
                         metadataHistory.add((BasicProps.LENGTH), "");
                         metadataHistory.set(ExtraProperties.DECODED_DATA, Boolean.TRUE.toString());
 
-                        extractor.parseEmbedded(new EmptyInputStream(), handler, metadataHistory, true);
+                        EmbeddedDocuments.parseEmbedded(extractor, new EmptyInputStream(), handler, metadataHistory, context, true);
                     }
                 }
 
@@ -164,7 +165,7 @@ public class SafariPlistParser extends AbstractParser {
                         parseSafariDownloads(stream, downloadHandler, downloadMetadata, context, downloads);
 
                         try (FileInputStream fis = new FileInputStream(downloadFile)) {
-                            extractor.parseEmbedded(fis, handler, downloadMetadata, true);
+                            EmbeddedDocuments.parseEmbedded(extractor, fis, handler, downloadMetadata, context, true);
                         }
                     }
 
@@ -194,7 +195,7 @@ public class SafariPlistParser extends AbstractParser {
                         metadataDownload.add((BasicProps.LENGTH), "");
                         metadataDownload.set(ExtraProperties.DECODED_DATA, Boolean.TRUE.toString());
 
-                        extractor.parseEmbedded(new EmptyInputStream(), handler, metadataDownload, true);
+                        EmbeddedDocuments.parseEmbedded(extractor, new EmptyInputStream(), handler, metadataDownload, context, true);
                     }
                 }
 
@@ -216,7 +217,7 @@ public class SafariPlistParser extends AbstractParser {
                         parseSafariBookmarks(stream, bookmarkHandler, bookmarkMetadata, context, bookmarks);
 
                         try (FileInputStream fis = new FileInputStream(bookmarkFile)) {
-                            extractor.parseEmbedded(fis, handler, bookmarkMetadata, true);
+                            EmbeddedDocuments.parseEmbedded(extractor, fis, handler, bookmarkMetadata, context, true);
                         }
                     }
 
@@ -239,7 +240,7 @@ public class SafariPlistParser extends AbstractParser {
                         metadataBookmark.add((BasicProps.LENGTH), "");
                         metadataBookmark.set(ExtraProperties.DECODED_DATA, Boolean.TRUE.toString());
 
-                        extractor.parseEmbedded(new EmptyInputStream(), handler, metadataBookmark, true);
+                        EmbeddedDocuments.parseEmbedded(extractor, new EmptyInputStream(), handler, metadataBookmark, context, true);
                     }
                 }
             }

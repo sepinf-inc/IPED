@@ -89,9 +89,9 @@ public class IpedXYPlot extends XYPlot {
         double maxX = area.getMaxX();
         double maxY = area.getMaxY();
 
-        int x = (int) Math.max(minX, xstart);
+        int x = (int) Math.max(minX, Math.min(xstart, xend));
         int y = (int) area.getMinY();
-        int w = (int) Math.min(xend - x, maxX - x);
+        int w = (int) Math.min(Math.max(xstart, xend) - x, maxX - x);
         double h = area.getHeight();
 
         Rectangle2D rectangle2d = new Rectangle2D.Double(x, y, w, h);
@@ -138,9 +138,9 @@ public class IpedXYPlot extends XYPlot {
         double maxX = area.getMaxX();
         double maxY = area.getMaxY();
 
-        int x = (int) Math.max(minX, xstart);
+        int x = (int) Math.max(minX, Math.min(xstart, xend));
         int y = (int) area.getMinY();
-        int w = (int) Math.min(xend - x, maxX - x);
+        int w = (int) Math.min(Math.max(xstart, xend) - x, maxX - x);
         double h = area.getHeight();
 
         Rectangle2D rectangle2d = new Rectangle2D.Double(x, y, w, h);
@@ -148,8 +148,8 @@ public class IpedXYPlot extends XYPlot {
         g2.setPaint(Color.BLACK);
         g2.setStroke(this.filterLimitStroke);
         g2.setFont(g2.getFont().deriveFont(affineTransform));// rotate text 90
-        g2.drawString(strStartDate, (int) rectangle2d.getMinX() + 2, (int) rectangle2d.getMinY() + g2.getFontMetrics().getHeight() + 2);
-        g2.drawString(strEndDate, (int) rectangle2d.getMaxX() + 2, (int) rectangle2d.getMinY() + g2.getFontMetrics().getHeight() + 2);
+        g2.drawString(xstart > xend ? strEndDate : strStartDate, (int) rectangle2d.getMinX() + 2, (int) rectangle2d.getMinY() + g2.getFontMetrics().getHeight() + 2);
+        g2.drawString(xstart > xend ? strStartDate : strEndDate, (int) rectangle2d.getMaxX() + 2, (int) rectangle2d.getMinY() + g2.getFontMetrics().getHeight() + 2);
 
         if (xor) {
             // Reset to the default 'overwrite' mode

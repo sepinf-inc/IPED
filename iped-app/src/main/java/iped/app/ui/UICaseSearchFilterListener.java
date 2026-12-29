@@ -4,12 +4,11 @@ import java.awt.Dialog.ModalityType;
 import java.io.IOException;
 import java.util.Set;
 
-import org.apache.lucene.search.BooleanClause.Occur;
-import org.apache.lucene.search.BooleanQuery;
 import org.apache.lucene.search.Query;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import iped.app.ui.columns.ColumnsManagerUI;
 import iped.engine.search.QueryBuilder;
 import iped.exception.ParseException;
 import iped.exception.QueryNodeException;
@@ -57,7 +56,7 @@ public class UICaseSearchFilterListener implements CaseSearchFilterListener {
                         App.get().galleryModel.fireTableStructureChanged();
                     }
                     App.get().resultsModel.fireTableDataChanged();
-                    ColumnsManager.getInstance().updateDinamicCols();
+                    ColumnsManagerUI.getInstance().updateDinamicCols();
                     new ResultTotalSizeCounter().countVolume(App.get().ipedResult);
 
                 } catch (Exception e) {
@@ -74,18 +73,11 @@ public class UICaseSearchFilterListener implements CaseSearchFilterListener {
     private void saveHighlightTerms() throws ParseException, QueryNodeException {
         Set<String> highlightTerms = new QueryBuilder(App.get().appCase).getQueryStrings(caseSearcherFilter.getQueryText());
         highlightTerms.addAll(App.get().metadataPanel.getHighlightTerms());
-        App.get().setHighlightTerms(highlightTerms);
 
-        Query highlightQuery = App.get().metadataPanel.getHighlightQuery();
-        if (highlightQuery != null) {
-            BooleanQuery.Builder boolQuery = new BooleanQuery.Builder();
-            boolQuery.add(highlightQuery, Occur.SHOULD);
-            boolQuery.add(caseSearcherFilter.getSearcher().getQuery(), Occur.SHOULD);
-            highlightQuery = boolQuery.build();
-        } else
-            highlightQuery = caseSearcherFilter.getSearcher().getQuery();
+        Query highlightQuery = caseSearcherFilter.getSearcher().getQuery();
+        highlightQuery = App.orQueries(App.get().metadataPanel.getHighlightQuery(), highlightQuery);
 
-        App.get().setQuery(highlightQuery);
+        App.get().setSearchHighlight(highlightTerms, highlightQuery);
     }
 
     @Override

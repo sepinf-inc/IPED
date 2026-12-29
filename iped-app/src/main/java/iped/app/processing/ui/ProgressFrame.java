@@ -36,6 +36,7 @@ import java.beans.PropertyChangeListener;
 import java.io.File;
 import java.nio.file.FileStore;
 import java.nio.file.Files;
+import java.text.DecimalFormat;
 import java.text.NumberFormat;
 import java.util.HashMap;
 import java.util.Map;
@@ -69,6 +70,7 @@ import iped.parsers.standard.StandardParser;
 import iped.utils.EmojiUtil;
 import iped.utils.IconUtil;
 import iped.utils.LocalizedFormat;
+import iped.utils.UiUtil;
 
 /**
  * Dialog de progresso do processamento, fornecendo previsão de término,
@@ -76,9 +78,11 @@ import iped.utils.LocalizedFormat;
  */
 public class ProgressFrame extends JFrame implements PropertyChangeListener, ActionListener {
 
+    private static final int MAX_PROGRESS_BAR = 10000;
     private static final long serialVersionUID = -1130342847618772236L;
     private JProgressBar progressBar;
     private JButton pause, openApp;
+    private final boolean rtl = UiUtil.isRightToLeft();
     private JLabel tasks, itens, stats, parsers;
     private int prevVolume;
     private boolean discoverEnded;
@@ -89,6 +93,7 @@ public class ProgressFrame extends JFrame implements PropertyChangeListener, Act
     private String[] lastWorkerTaskItemId;
     private long[] lastWorkerTime;
     private static final NumberFormat nf = LocalizedFormat.getNumberInstance();
+    private static final DecimalFormat pct = LocalizedFormat.getDecimalInstance("0.0%");
     private boolean paused = false;
     private String decodingDir = null;
     private long physicalMemory;
@@ -130,7 +135,7 @@ public class ProgressFrame extends JFrame implements PropertyChangeListener, Act
     }
 
     public ProgressFrame(UIPropertyListenerProvider task) {
-        super(Version.APP_NAME);
+        super(Version.APP_FULL_NAME);
         setIconImages(IconUtil.getIconImages("process", "/iped/app/icon"));
 
         this.setBounds(0, 0, 800, 400);
@@ -140,6 +145,7 @@ public class ProgressFrame extends JFrame implements PropertyChangeListener, Act
         progressBar.setPreferredSize(new Dimension(600, 40));
         progressBar.setStringPainted(true);
         progressBar.setString(Messages.getString("ProgressFrame.Starting")); //$NON-NLS-1$
+        progressBar.setMaximum(MAX_PROGRESS_BAR);
 
         pause = new JButton(Messages.getString("ProgressFrame.Pause")); //$NON-NLS-1$
         pause.addActionListener(this);
@@ -181,10 +187,11 @@ public class ProgressFrame extends JFrame implements PropertyChangeListener, Act
         JPanel topPanel = new JPanel();
         topPanel.setLayout(new BorderLayout());
         topPanel.add(progressBar, BorderLayout.CENTER);
-        topPanel.add(buttonPanel, BorderLayout.EAST);
+        topPanel.add(buttonPanel, BorderLayout.LINE_END);
 
         this.getContentPane().add(topPanel, BorderLayout.NORTH);
         this.getContentPane().add(scrollPane, BorderLayout.CENTER);
+        UiUtil.applyOrientation(getContentPane());
         this.addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosing(WindowEvent arg0) {
@@ -204,35 +211,43 @@ public class ProgressFrame extends JFrame implements PropertyChangeListener, Act
         int processedVolume = (int)(Statistics.get().getVolume() >>> 20); // Converted to MB
         int processedItems = Statistics.get().getProcessed();
 
-        progressBar.setMaximum(totalVolume);
+        long interval = (System.currentTimeMillis() - processingStart) / 1000 + 1;
+        rate = processedVolume * 3600L / ((1 << 10) * interval);
+        instantRate = (processedVolume - prevVolume) * 3600L / (1 << 10) + 1;
+
+        if (discoverEnded) {
+            float volumeProgress = (float) processedVolume / totalVolume;
+            float itemsProgress = (float) processedItems / totalItems;
+            int newProgressValue = (int) (MAX_PROGRESS_BAR * (volumeProgress + itemsProgress) / 2);
+
+            // Ensure progress only moves forward, even if totalItems increases
+            if (newProgressValue > progressBar.getValue()) {
+                progressBar.setValue(newProgressValue);
+            }
+        }
         
         tasks.setText(getTaskTimes());
         itens.setText(getItemList());
         stats.setText(getStats());
         parsers.setText(getParserTimes());
-        if (processedItems > 0)
+        if (processedItems > 0 && !workers[0].manager.isHtmlReportOnly())
             openApp.setEnabled(true);
-
-        if (discoverEnded) {
-            progressBar.setValue(processedVolume);
-        }
-
-        long interval = (System.currentTimeMillis() - processingStart) / 1000 + 1;
-        rate = processedVolume * 3600L / ((1 << 10) * interval);
-        instantRate = (processedVolume - prevVolume) * 3600L / (1 << 10) + 1;
 
         String msg = progressBar.getString();
         if (processedItems > 0) {
-            msg = Messages.getString("ProgressFrame.Processing") + processedItems + " / " + totalItems;
+            msg = Messages.getString("ProgressFrame.Processing") + " " + processedItems + " / " + totalItems;
         } else if (totalItems > 0) {
-            msg = Messages.getString("ProgressFrame.Found") + totalItems + Messages.getString("ProgressFrame.items");
+            msg = Messages.getString("ProgressFrame.Found") + " " + totalItems + " " + Messages.getString("ProgressFrame.items");
         }
 
         if (discoverEnded && processingStart != 0) {
-            secsToEnd = (totalVolume - processedVolume) * (System.currentTimeMillis() - processingStart)
+            long secsToEndVolume = (totalVolume - processedVolume) * (System.currentTimeMillis() - processingStart)
                     / ((processedVolume + 1) * 1000L);
-            msg += Messages.getString("ProgressFrame.FinishIn") + secsToEnd / 3600 + "h " + (secsToEnd / 60) % 60 + "m "
-                    + secsToEnd % 60 + "s";
+            long secsToEndItems = (totalItems - processedItems) * (System.currentTimeMillis() - processingStart)
+                    / ((processedItems + 1) * 1000L);
+            secsToEnd = Math.max(secsToEndVolume, secsToEndItems);
+            msg += " " + Messages.getString("ProgressFrame.FinishIn") + " " + secsToEnd / 3600 + "h "
+                    + (secsToEnd / 60) % 60 + "m " + secsToEnd % 60 + "s";
         } else if (decodingDir != null) {
             msg += " - " + decodingDir;
         }
@@ -243,6 +258,12 @@ public class ProgressFrame extends JFrame implements PropertyChangeListener, Act
 
     @Override
     public void propertyChange(PropertyChangeEvent evt) {
+        if ("output".equals(evt.getPropertyName())) {
+            String outDir = (String) evt.getNewValue();
+            setTitle(Version.APP_FULL_NAME + " - [" + outDir + "]");
+            return;
+        }
+
         if (processingStart == 0) {
             processingStart = System.currentTimeMillis();
             physicalMemory = Util.getPhysicalMemorySize();
@@ -252,7 +273,7 @@ public class ProgressFrame extends JFrame implements PropertyChangeListener, Act
         if ("discoverEnded".equals(evt.getPropertyName())) {
             discoverEnded = true;
             update();
-            
+
         } else if ("update".equals(evt.getPropertyName())) {
             update();
 
@@ -381,6 +402,9 @@ public class ProgressFrame extends JFrame implements PropertyChangeListener, Act
     }
 
     private String getParserTimes() {
+        if (workers == null || workers.length == 0) {
+            return "";
+        }
         ParsingTask.copyTimesPerParser(timesPerParser);
         if (timesPerParser.isEmpty())
             return "";
@@ -500,6 +524,19 @@ public class ProgressFrame extends JFrame implements PropertyChangeListener, Act
             finishRow(msg, formatMB(physicalMemory), Align.RIGHT);
         }
 
+        long freeMemory = Util.getFreeMemorySize();
+        if (physicalMemory > 0 && freeMemory > 0) {
+            double memoryUsage = (physicalMemory - freeMemory) / (double) physicalMemory;
+            startRow(msg, Messages.getString("ProgressFrame.PhysicalMemoryUsage"));
+            finishRow(msg, pct.format(memoryUsage), Align.RIGHT);
+        }
+
+        double cpuUsage = Util.getSystemCpuLoad();
+        if (cpuUsage >= 0) {
+            startRow(msg, Messages.getString("ProgressFrame.CPUUsage"));
+            finishRow(msg, pct.format(cpuUsage), Align.RIGHT);
+        }
+
         if (workers != null) {
             try {
                 FileStore outputVolume = Files.getFileStore(workers[0].output.getCanonicalFile().toPath());
@@ -547,7 +584,11 @@ public class ProgressFrame extends JFrame implements PropertyChangeListener, Act
         String titleTextColor = "#FFFFFF";
         String disabledColor = "#BBBBBB";
 
+        // Swing's BasicHTML requires the exact <html> prefix to recognize a label as HTML.
         sb.append("<html><head><style> ");
+        if (rtl) {
+            sb.append("td { text-align: right; } ");
+        }
         sb.append("td { ");
         sb.append("border-bottom: 1px solid ").append(borderColor).append("; ");
         sb.append("border-right: 1px solid ").append(borderColor).append("; ");
@@ -585,7 +626,7 @@ public class ProgressFrame extends JFrame implements PropertyChangeListener, Act
         sb.append("background-color: ").append(cellColor).append("; ");
         sb.append("color: ").append(disabledColor).append("; ");
         sb.append("} ");
-        sb.append("</style></head><body>");
+        sb.append(rtl ? "</style></head><body dir=\"rtl\">" : "</style></head><body>");
         sb.append("<table>");
     }
 
@@ -637,16 +678,19 @@ public class ProgressFrame extends JFrame implements PropertyChangeListener, Act
     }
 
     private void addCell(StringBuilder sb, Object content, Align align) {
-        sb.append("<td");
-        if (align == Align.CENTER)
-            sb.append(" class=c");
-        else if (align == Align.RIGHT)
-            sb.append(" class=r");
-        sb.append(">").append(content).append("</td>");
+        String cellClass = align == Align.CENTER ? " class=c" : align == Align.RIGHT ? " class=r" : "";
+        if (rtl) {
+            // Swing's HTML table view keeps column order LTR even inside an RTL body.
+            int firstCell = sb.lastIndexOf("<tr") + 3;
+            int rowStart = sb.indexOf(">", firstCell) + 1;
+            sb.insert(rowStart, "<td" + cellClass + ">" + content + "</td>");
+        } else {
+            sb.append("<td").append(cellClass).append(">").append(content).append("</td>");
+        }
     }
 
     private void finishTable(StringBuilder sb) {
-        sb.append("</body></table></html>");
+        sb.append("</table></body></html>");
     }
 
     @Override

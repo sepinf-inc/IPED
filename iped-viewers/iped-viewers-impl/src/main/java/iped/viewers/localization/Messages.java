@@ -1,8 +1,9 @@
 package iped.viewers.localization;
 
-import java.util.Locale;
 import java.util.MissingResourceException;
 import java.util.ResourceBundle;
+
+import iped.localization.LocaleResolver;
 
 public class Messages {
 
@@ -13,13 +14,16 @@ public class Messages {
     private Messages() {
     }
 
-    public static String getString(String key) {
+    public static ResourceBundle getBundle() {
         if (RESOURCE_BUNDLE == null) {
-            Locale locale = Locale.forLanguageTag(System.getProperty(iped.localization.Messages.LOCALE_SYS_PROP)); // $NON-NLS-1$
-            RESOURCE_BUNDLE = iped.localization.Messages.getExternalBundle(BUNDLE_NAME, locale);
+            RESOURCE_BUNDLE = iped.localization.Messages.getExternalBundle(BUNDLE_NAME, LocaleResolver.getLocale());
         }
+        return RESOURCE_BUNDLE;
+    }
+
+    public static String getString(String key) {
         try {
-            return RESOURCE_BUNDLE.getString(key);
+            return getBundle().getString(key);
 
         } catch (MissingResourceException e) {
             e.printStackTrace();

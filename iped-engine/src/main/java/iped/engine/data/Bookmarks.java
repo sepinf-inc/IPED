@@ -21,8 +21,11 @@ package iped.engine.data;
 import java.awt.Color;
 import java.io.File;
 import java.io.IOException;
+import java.io.ObjectInputStream;
 import java.io.Serializable;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -45,15 +48,12 @@ import iped.utils.IOUtil;
 
 public class Bookmarks implements IBookmarks {
 
-    /**
-     * 
-     */
     private static final long serialVersionUID = 1L;
 
     private static Logger LOGGER = LoggerFactory.getLogger(Bookmarks.class);
 
-    public static String EXT = "." + Version.APP_EXT.toLowerCase(); //$NON-NLS-1$
-    public static String STATEFILENAME = "bookmarks" + EXT; //$NON-NLS-1$
+    public static String EXT = "." + Version.APP_EXT;
+    public static String STATEFILENAME = "bookmarks" + EXT;
 
     static int bookmarkBits = Byte.SIZE;
 
@@ -61,9 +61,12 @@ public class Bookmarks implements IBookmarks {
     ArrayList<byte[]> bookmarks;
     TreeMap<Integer, String> bookmarkNames = new TreeMap<Integer, String>();
     TreeMap<Integer, String> bookmarkComments = new TreeMap<Integer, String>();
+    TreeMap<Integer, String> bookmarkHighlightedTerms = new TreeMap<Integer, String>();
     TreeMap<Integer, KeyStroke> bookmarkKeyStrokes = new TreeMap<Integer, KeyStroke>();
     TreeMap<Integer, Color> bookmarkColors = new TreeMap<Integer, Color>();
     Set<Integer> reportBookmarks = new TreeSet<Integer>();
+
+    Map<Integer, Set<String>> chatsMsgs = new HashMap<Integer, Set<String>>(); 
 
     int selectedItens = 0, totalItems, lastId;
 
@@ -278,6 +281,7 @@ public class Bookmarks implements IBookmarks {
 
         bookmarkNames.put(bookmarkId, bookmarkName);
         bookmarkComments.put(bookmarkId, null);
+        bookmarkHighlightedTerms.put(bookmarkId, null);
         bookmarkKeyStrokes.put(bookmarkId, null);
         if (bookmarkColors == null)
             bookmarkColors = new TreeMap<Integer, Color>();
@@ -291,6 +295,7 @@ public class Bookmarks implements IBookmarks {
             return;
         bookmarkNames.remove(bookmark);
         bookmarkComments.remove(bookmark);
+        bookmarkHighlightedTerms.remove(bookmark);
         bookmarkKeyStrokes.remove(bookmark);
         if (bookmarkColors == null)
             bookmarkColors = new TreeMap<Integer, Color>();
@@ -324,11 +329,24 @@ public class Bookmarks implements IBookmarks {
     }
 
     public synchronized void setBookmarkComment(int bookmarkId, String comment) {
-        bookmarkComments.put(bookmarkId, comment);
+        // -1: bookmark not in this case (multicase)
+        if (bookmarkId != -1) {
+            bookmarkComments.put(bookmarkId, comment);
+        }
     }
 
     public String getBookmarkComment(int bookmarkId) {
-        return bookmarkComments.get(bookmarkId);
+        return bookmarkId == -1 ? null : bookmarkComments.get(bookmarkId);
+    }
+
+    public synchronized void setBookmarkHighlightedTerms(int bookmarkId, String terms) {
+        if (bookmarkId != -1) {
+            bookmarkHighlightedTerms.put(bookmarkId, terms);
+        }
+    }
+
+    public String getBookmarkHighlightedTerms(int bookmarkId) {
+        return bookmarkId == -1 ? null : bookmarkHighlightedTerms.get(bookmarkId);
     }
 
     public synchronized void setBookmarkColor(int bookmarkId, Color color) {
@@ -495,6 +513,14 @@ public class Bookmarks implements IBookmarks {
         }
     }
 
+    private void readObject(ObjectInputStream in) throws IOException, ClassNotFoundException {
+        in.defaultReadObject();
+        // null in states saved before bookmark highlighted terms were added
+        if (bookmarkHighlightedTerms == null) {
+            bookmarkHighlightedTerms = new TreeMap<>();
+        }
+    }
+
     public synchronized void loadState(File file) throws IOException, ClassNotFoundException {
         Bookmarks state = load(file);
 
@@ -515,9 +541,11 @@ public class Bookmarks implements IBookmarks {
         this.selectedItens = state.selectedItens;
         this.bookmarkNames = state.bookmarkNames;
         this.bookmarkComments = state.bookmarkComments;
+        this.bookmarkHighlightedTerms = state.bookmarkHighlightedTerms;
         this.bookmarkKeyStrokes = state.bookmarkKeyStrokes;
         this.reportBookmarks = state.reportBookmarks;
         this.bookmarkColors = state.bookmarkColors;
+        this.chatsMsgs = state.chatsMsgs;
     }
 
     public static Bookmarks load(File file) throws ClassNotFoundException, IOException {
@@ -536,4 +564,59 @@ public class Bookmarks implements IBookmarks {
         selected[id] = value;
     }
 
+    @Override
+    public synchronized void setChatMessageSelected(boolean selected, int chatItemId, String msgId) {
+        if (chatsMsgs == null) {
+            // State loaded from a file saved by a previous version
+            chatsMsgs = new HashMap<Integer, Set<String>>();
+        }
+        Set<String> msgs = chatsMsgs.get(chatItemId);
+        if (msgs == null) {
+            chatsMsgs.put(chatItemId, msgs = new HashSet<String>());
+        }
+        if (selected) {
+            msgs.add(msgId);
+        } else {
+            msgs.remove(msgId);
+        }
+    }
+
+    @Override
+    public synchronized boolean isChatMessageSelected(int chatItemId, String msgId) {
+        if (chatsMsgs == null) {
+            return false;
+        }
+        Set<String> msgs = chatsMsgs.get(chatItemId);
+        if (msgs == null) {
+            return false;
+        }
+        return msgs.contains(msgId);
+    }
+
+    @Override
+    public synchronized Set<Integer> getChatsWithSelectedMessages() {
+        if (chatsMsgs != null) {
+            Set<Integer> ret = new HashSet<Integer>();
+            for (int chatItemId : chatsMsgs.keySet()) {
+                Set<String> msgs = chatsMsgs.get(chatItemId);
+                if (msgs != null && !msgs.isEmpty()) {
+                    ret.add(chatItemId);
+                }
+            }
+            return ret;
+        }
+        return Collections.emptySet();
+    }
+
+    @Override
+    public SearchResult filterChatsWithSelectedMessages(SearchResult result) {
+        for (int i = 0; i < result.getLength(); i++) {
+            if (chatsMsgs == null || !chatsMsgs.containsKey(result.getId(i))
+                    || chatsMsgs.get(result.getId(i)).isEmpty()) {
+                result.getIds()[i] = -1;
+            }
+        }
+        result.compactResults();
+        return result;
+    }
 }

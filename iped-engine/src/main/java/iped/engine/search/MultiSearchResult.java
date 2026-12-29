@@ -203,6 +203,15 @@ public class MultiSearchResult implements IMultiSearchResult {
         }
     }
 
+    /**
+     * Sets the source and the bitmap of the Lucene docs of the items, computed by
+     * the caller.
+     */
+    void setIPEDSource(IIPEDSource ipedSource, RoaringBitmap docids) {
+        this.ipedSource = ipedSource;
+        this.docids = docids;
+    }
+
     public RoaringBitmap[] getCasesBitSets(IPEDMultiSource multiSource) {
         if (casesBitSet == null) {
             Integer lastSourceId = -1;
@@ -232,7 +241,18 @@ public class MultiSearchResult implements IMultiSearchResult {
                 }
                 bitset.add(ids[i].getId());
             }
+
         }
-        return casesBitSet;
+        return clone(casesBitSet);
     }
+
+    private RoaringBitmap[] clone(RoaringBitmap[] casesBitSet2) {
+        RoaringBitmap[] lcasesBitSet = new RoaringBitmap[casesBitSet.length];
+        for (int i = 0; i < casesBitSet.length; i++) {
+            lcasesBitSet[i] = new RoaringBitmap();
+            lcasesBitSet[i].or(casesBitSet[i]);
+        }
+        return lcasesBitSet;
+    }
+
 }

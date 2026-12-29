@@ -21,7 +21,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Paths;
-import java.nio.file.StandardCopyOption;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -55,6 +54,7 @@ import iped.utils.IOUtil;
 public class SQLite3DBParser extends AbstractDBParser {
 
     protected static final String SQLITE_CLASS_NAME = "org.sqlite.JDBC"; //$NON-NLS-1$
+    private boolean isApple;
 
     /**
      *
@@ -77,27 +77,27 @@ public class SQLite3DBParser extends AbstractDBParser {
         }
         TemporaryResources tmp = new TemporaryResources();
         try {
-            final File dbFile;
-            File tikaFile = TikaInputStream.get(stream, tmp).getFile();
+            final File tempDB;
+            File tikaFile = TikaInputStream.get(stream, tmp, null).getFile();
             if (!IOUtil.isTemporaryFile(tikaFile)) {
                 File tempFile = Files.createTempFile("sqlite_tmp", ".db").toFile();
                 tmp.addResource(() -> {
                     tempFile.delete();
                 });
                 IOUtil.copyFile(tikaFile, tempFile);
-                dbFile = tempFile;
+                tempDB = tempFile;
             } else {
-                dbFile = tikaFile;
+                tempDB = tikaFile;
             }
 
-            exportWalLog(dbFile, context, tmp);
-            exportRollbackJournal(dbFile, context, tmp);
+            exportWalLog(tempDB, context, tmp);
+            exportRollbackJournal(tempDB, context, tmp);
 
             SQLiteConfig config = new SQLiteConfig();
             // don't set this: see #1186
             // config.setReadOnly(true);
 
-            String connectionString = getConnectionString(dbFile);
+            String connectionString = getConnectionString(tempDB);
             connection = config.createConnection(connectionString);
 
             connection = new DelegatingConnection(connection) {
@@ -106,15 +106,18 @@ public class SQLite3DBParser extends AbstractDBParser {
                     super.close();
                     try {
                         tmp.close();
-                        String absPath = dbFile.getAbsolutePath();
+                        String absPath = tempDB.getAbsolutePath();
                         Files.deleteIfExists(Paths.get(absPath + "-wal"));
                         Files.deleteIfExists(Paths.get(absPath + "-shm"));
                         Files.deleteIfExists(Paths.get(absPath + "-journal"));
-                    } catch (IOException e) {
-                        throw new SQLException(e);
+                    } catch (Exception e) {
+                        // don't propagate temp files deleting errors
+                        e.printStackTrace();
                     }
                 }
             };
+
+            isApple = AppleORMUtils.isAppleORMMetadata(connection);
 
         } catch (SQLException e) {
             throw new IOException(e.getMessage());
@@ -122,11 +125,39 @@ public class SQLite3DBParser extends AbstractDBParser {
         return connection;
     }
 
-    public static File exportWalLog(File dbFile, ParseContext context, TemporaryResources tmp) {
+    /**
+     * Returns a file to read the raw content of the database being parsed, with its WAL and its rollback journal
+     * next to it, e.g. to recover deleted records. The temporary file of the database can not be used for that after
+     * a connection was opened: closing it applies the WAL to the database file, overwriting old content of its
+     * pages, and deletes the WAL. So, if there is a WAL or a journal, a copy of the database is returned. It is
+     * deleted with the given temporary resources.
+     */
+    protected static File getFileForRecovery(File dbFile, ParseContext context, TemporaryResources tmp) throws IOException {
+        if (!IOUtil.isTemporaryFile(dbFile)) {
+            // the original file: connections use a copy of it
+            return dbFile;
+        }
+        File copy = Files.createTempFile("sqlite_recovery", ".db").toFile();
+        tmp.addResource(() -> copy.delete());
+        boolean hasRelatedFile = false;
+        for (File file : new File[] { exportWalLog(copy, context, tmp), exportRollbackJournal(copy, context, tmp) }) {
+            if (file != null) {
+                tmp.addResource(() -> file.delete());
+                hasRelatedFile = true;
+            }
+        }
+        if (!hasRelatedFile) {
+            return dbFile;
+        }
+        IOUtil.copyFile(dbFile, copy);
+        return copy;
+    }
+
+    private static File exportWalLog(File dbFile, ParseContext context, TemporaryResources tmp) {
         return exportRelatedFile(dbFile, "-wal", context, tmp);
     }
     
-    public static File exportRollbackJournal(File dbFile, ParseContext context, TemporaryResources tmp) {
+    private static File exportRollbackJournal(File dbFile, ParseContext context, TemporaryResources tmp) {
         return exportRelatedFile(dbFile, "-journal", context, tmp);
     }
     
@@ -137,38 +168,46 @@ public class SQLite3DBParser extends AbstractDBParser {
             if (parsingItem != null) {
                 String parsingFilePath = parsingItem.getPath();
                 String relatedFileName = parsingItem.getName() + suffix;
-                String relatedFileQuery = BasicProps.PATH + ":\"" + searcher.escapeQuery(parsingFilePath + suffix) + "\"";
-                List<IItemReader> items = searcher.search(relatedFileQuery);
-                if (items.size() > 0) {
-                    IItemReader relatedItem = null;
-                    // Pick the journal/wal, prioritizing the same deleted status.
-                    for (IItemReader item : items) {
-                        if (item.isDir() || !relatedFileName.equalsIgnoreCase(item.getName())) {
-                            // Ignore folders or items with name that doesn't match SQLite name (see #1791)
-                            continue;
-                        }
-                        if (relatedItem == null || item.isDeleted() == parsingItem.isDeleted()) {
-                            relatedItem = item;
-                        }
+                IItemReader relatedItem = findRelatedFile(searcher, parsingItem, parsingFilePath + suffix, relatedFileName);
+                if (relatedItem == null) {
+                    // A database UFED decrypted is kept in a folder with the path of the
+                    // encrypted one, and so is its log: app.db/app.db.decrypted and
+                    // app.db-wal/app.db.decrypted-wal
+                    String path = parsingFilePath.replace('\\', '/');
+                    int folder = path.lastIndexOf('/');
+                    if (folder > 0)
+                        relatedItem = findRelatedFile(searcher, parsingItem,
+                                path.substring(0, folder) + suffix + "/" + relatedFileName, relatedFileName);
+                }
+                if (relatedItem != null) {
+                    File relatedFileTemp = new File(theFile.getAbsolutePath() + suffix);
+                    try {
+                        IOUtil.copyItemToPath(relatedItem, relatedFileTemp.toPath());
+                    } catch (IOException e) {
+                        e.printStackTrace();
                     }
-                    if (relatedItem != null) {
-                        File relatedFileTemp = new File(theFile.getAbsolutePath() + suffix);
-                        try (InputStream in = relatedItem.getBufferedInputStream()) {
-                            Files.copy(in, relatedFileTemp.toPath(), StandardCopyOption.REPLACE_EXISTING);
-                        } catch (IOException e) {
-                            e.printStackTrace();
-                        }
-                        if (null != tmp) {
-                            tmp.addResource(() -> {
-                                relatedFileTemp.delete();
-                            });
-                        }
-                        return relatedFileTemp;
-                    }
+                    return relatedFileTemp;
                 }
             }
         }
         return null;
+    }
+
+    private static IItemReader findRelatedFile(IItemSearcher searcher, IItemReader parsingItem, String path,
+            String relatedFileName) {
+        String relatedFileQuery = BasicProps.PATH + ":\"" + searcher.escapeQuery(path) + "\"";
+        IItemReader relatedItem = null;
+        // Pick the journal/wal, prioritizing the same deleted status.
+        for (IItemReader item : searcher.search(relatedFileQuery)) {
+            if (item.isDir() || !relatedFileName.equalsIgnoreCase(item.getName())) {
+                // Ignore folders or items with name that doesn't match SQLite name (see #1791)
+                continue;
+            }
+            if (relatedItem == null || item.isDeleted() == parsingItem.isDeleted()) {
+                relatedItem = item;
+            }
+        }
+        return relatedItem;
     }
 
     @Override
@@ -209,7 +248,7 @@ public class SQLite3DBParser extends AbstractDBParser {
 
     @Override
     public JDBCTableReader getTableReader(Connection connection, String tableName, ParseContext context) {
-        return new SQLite3TableReader(connection, tableName, context);
+        return new SQLite3TableReader(connection, tableName, context, this);
     }
 
     public static boolean checkIfColumnExists(Connection connection, String table, String column) throws SQLException  {
@@ -256,4 +295,9 @@ public class SQLite3DBParser extends AbstractDBParser {
         }
         return result;
     }
+
+    public boolean isAppleORM() {
+        return isApple;
+    }
+
 }

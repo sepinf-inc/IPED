@@ -9,7 +9,7 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-import org.apache.commons.lang.ArrayUtils;
+import org.apache.commons.lang3.ArrayUtils;
 import org.apache.lucene.index.SortedDocValues;
 import org.apache.lucene.index.SortedSetDocValues;
 import org.apache.lucene.util.BytesRef;
@@ -44,13 +44,12 @@ public class MetadataSearch extends MetadataSearchable {
     private static final int logScaleHalf = 20;
 
     volatile double min, max, interval;
+    volatile long[] actualMin, actualMax;
+
     // LINEAR SCALE: Up to 10 bins
     private static final int linearScaleBins = 10;
 
     volatile IMultiSearchResult ipedResult;
-
-    public MetadataSearch() {
-    }
 
     public void setIpedResult(IMultiSearchResult ipedResult2) {
         this.ipedResult = ipedResult2;
@@ -103,6 +102,15 @@ public class MetadataSearch extends MetadataSearchable {
                         ord = (int) ((val - min) / interval);
                         if (val == max && min != max)
                             ord--;
+                        if (!isFloat && !isDouble && actualMin != null) {
+                            long lval = (long) val;
+                            for (int i = Math.max(0, ord - 1); i <= ord + 1 && i < actualMin.length; i++) {
+                                if (lval >= actualMin[i] && lval <= actualMax[i]) {
+                                    ord = i;
+                                    break;
+                                }
+                            }
+                        }
                     }
                     if (ordsToGet.contains(ord)) {
                         items.add(item);
@@ -150,6 +158,15 @@ public class MetadataSearch extends MetadataSearchable {
                             ord = (int) ((val - min) / interval);
                             if (val == max && min != max)
                                 ord--;
+                            if (!isFloat && !isDouble && actualMin != null) {
+                                long lval = (long) val;
+                                for (int j = Math.max(0, ord - 1); j <= ord + 1 && j < actualMin.length; j++) {
+                                    if (lval >= actualMin[j] && lval <= actualMax[j]) {
+                                        ord = j;
+                                        break;
+                                    }
+                                }
+                            }
                         }
                     }
                     if (ordsToGet.contains(ord)) {
@@ -270,7 +287,8 @@ public class MetadataSearch extends MetadataSearchable {
                     int doc = App.get().appCase.getLuceneId(item);
                     boolean adv = docValuesSet.advanceExact(doc);
                     long ord;
-                    while (adv && (ord = docValuesSet.nextOrd()) != SortedSetDocValues.NO_MORE_ORDS) {
+                    for (int ordIdx = 0, ordCnt = adv ? docValuesSet.docValueCount() : 0; ordIdx < ordCnt; ordIdx++) {
+                        ord = docValuesSet.nextOrd();
                         if (ordsToGet.contains((int) ord)) {
                             items.add(item);
                             scores.add(result.getScore(k));
@@ -282,7 +300,7 @@ public class MetadataSearch extends MetadataSearchable {
             }
         }
 
-        return new MultiSearchResult(items.toArray(new ItemId[0]), ArrayUtils.toPrimitive(scores.toArray(new Float[scores.size()])));
+        return new MultiSearchResult(items.toArray(new ItemId[0]), ArrayUtils.toPrimitive(scores.toArray(new Float[0])));
     }
 
     private long[] getEventOrdsFromEventSet(SortedSetDocValues eventDocValues, String eventSet) throws IOException {
@@ -318,8 +336,8 @@ public class MetadataSearch extends MetadataSearchable {
         max = Double.MIN_VALUE;
         interval = 0;
 
-        long[] actualMin = null;
-        long[] actualMax = null;
+        actualMin = null;
+        actualMax = null;
         ArrayList<ValueCount> list = new ArrayList<ValueCount>();
 
         // Used for linearScale
@@ -627,7 +645,8 @@ public class MetadataSearch extends MetadataSearchable {
                     int doc = App.get().appCase.getLuceneId(item);
                     boolean adv = docValuesSet.advanceExact(doc);
                     long ord, prevOrd = -1;
-                    while (adv && (ord = docValuesSet.nextOrd()) != SortedSetDocValues.NO_MORE_ORDS) {
+                    for (int ordIdx = 0, ordCnt = adv ? docValuesSet.docValueCount() : 0; ordIdx < ordCnt; ordIdx++) {
+                        ord = docValuesSet.nextOrd();
                         if (prevOrd != ord)
                             valueCount[(int) ord]++;
                         prevOrd = ord;
@@ -681,11 +700,15 @@ public class MetadataSearch extends MetadataSearchable {
             }
         } else if (docValues != null && (!isNumeric || !noRanges)) {
             LookupOrd lo = new LookupOrdSDV(docValues);
+            lo.isBooleanField = IndexItem.isBoolean(field);
+            lo.isFileName = BasicProps.NAME.equals(field);
             for (int ord = 0; ord < valueCount.length; ord++)
                 if (valueCount[ord] > 0)
                     list.add(new ValueCount(lo, ord, valueCount[ord]));
         } else if (docValuesSet != null && (!isNumeric || !noRanges)) {
             LookupOrd lo = new LookupOrdSSDV(docValuesSet);
+            lo.isBooleanField = IndexItem.isBoolean(field);
+            lo.isFileName = BasicProps.NAME.equals(field);
             lo.setCategory(BasicProps.CATEGORY.equals(field));
             boolean isMoney = field.equals(MONEY_FIELD);
             for (int ord = 0; ord < valueCount.length; ord++)

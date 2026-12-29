@@ -21,12 +21,15 @@ package iped.engine.datasource;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
@@ -64,6 +67,7 @@ import org.sleuthkit.datamodel.TskData.TSK_FS_META_FLAG_ENUM;
 import org.sleuthkit.datamodel.TskData.TSK_FS_NAME_FLAG_ENUM;
 import org.sleuthkit.datamodel.TskData.TSK_FS_TYPE_ENUM;
 import org.sleuthkit.datamodel.TskDataException;
+import org.sleuthkit.datamodel.TskFileRange;
 import org.sleuthkit.datamodel.Volume;
 import org.sleuthkit.datamodel.VolumeSystem;
 import org.slf4j.Logger;
@@ -88,6 +92,7 @@ import iped.engine.util.UIPropertyListenerProvider;
 import iped.engine.util.Util;
 import iped.exception.IPEDException;
 import iped.properties.BasicProps;
+import iped.properties.ExtraProperties;
 import iped.properties.MediaTypes;
 import iped.utils.IOUtil;
 import iped.utils.UTF8Properties;
@@ -97,11 +102,12 @@ public class SleuthkitReader extends DataSourceReader {
     private static Logger LOGGER = LoggerFactory.getLogger(SleuthkitReader.class);
 
     private static final String RANGE_ID_FILE = "data/SleuthkitIdsPerImage.txt";
-    private static final String PASSWORD_PER_IMAGE = "data/PasswordPerImage.txt";
+    public static final String PASSWORD_PER_IMAGE = "data/PasswordPerImage.txt";
 
     // TODO update @deleteDatasource() when updating TSK
-    public static final String MIN_TSK_VER_TESTED = "4.11.0";
-    public static final String MAX_TSK_VER_TESTED = "4.12.0";
+    public static final String MIN_TSK_VER_TESTED = "4.13.0";
+    public static final String MAX_TSK_VER_TESTED = "4.15.0";
+    public static final List<String> UNTESTED_TSK_VERS = Arrays.asList("4.13.", "4.14.");
 
     public static String DB_NAME = "sleuth.db"; //$NON-NLS-1$
     public static MediaType UNALLOCATED_MIMETYPE = BaseCarveTask.UNALLOCATED_MIMETYPE;
@@ -122,6 +128,10 @@ public class SleuthkitReader extends DataSourceReader {
 
     private CmdLineArgs args;
     private Long firstId, lastId;
+
+    // ids of unallocated areas found before all their ranges were in the case
+    // database, see hasAllRanges()
+    private List<Long> pendingLayoutFiles = new ArrayList<>();
 
     private ArrayList<Integer> sleuthIdToId = new ArrayList<Integer>();
 
@@ -148,8 +158,8 @@ public class SleuthkitReader extends DataSourceReader {
     // via referência interna ao JNI para acessar os itens do caso
     public static volatile SleuthkitCase sleuthCase;
 
-    public static File getSleuthkitDB(File output) {
-        return new File(output.getParent(), DB_NAME);
+    public static Path getSleuthkitDB(File output) {
+        return output.toPath().getParent().resolve(DB_NAME).toAbsolutePath();
     }
 
     public SleuthkitReader(boolean embeddedDisk, ICaseData caseData, File output) {
@@ -262,7 +272,7 @@ public class SleuthkitReader extends DataSourceReader {
         }
     }
 
-    private static synchronized void checkTSKVersion() throws Exception {
+    private static synchronized void checkTSKVersion() {
 
         if (tskChecked) {
             return;
@@ -289,14 +299,14 @@ public class SleuthkitReader extends DataSourceReader {
         int maxMinorVerTested = Integer.valueOf(MAX_TSK_VER_TESTED.split("\\.")[1]);
 
         if (majorVerExpected != majorVerFound || minorVerFound < minorVerExpected)
-            throw new Exception("Sleuthkit version " + tskVer + " not supported. Install version " + MIN_TSK_VER_TESTED); //$NON-NLS-1$ //$NON-NLS-2$
-        if (minorVerFound > maxMinorVerTested)
+            throw new RuntimeException("Sleuthkit version " + tskVer + " not supported. Install version " + MAX_TSK_VER_TESTED);
+        if (minorVerFound > maxMinorVerTested || UNTESTED_TSK_VERS.stream().anyMatch(tskVer::startsWith))
             LOGGER.error("Sleuthkit version " + tskVer + " not tested! It may contain incompatibilities!"); //$NON-NLS-1$ //$NON-NLS-2$
 
         tskChecked = true;
     }
     
-    public static synchronized boolean isTSKPatched() throws Exception {
+    public static synchronized boolean isTSKPatched() {
         if (!tskChecked) {
             checkTSKVersion();
         }
@@ -320,11 +330,6 @@ public class SleuthkitReader extends DataSourceReader {
         }
 
         int sectorSize = args.getBlocksize();
-
-        String password = getEvidencePassword(image);
-        if (password != null) {
-            setImagePassword(output, image.getName(), password);
-        }
 
         firstId = null;
         lastId = null;
@@ -350,7 +355,7 @@ public class SleuthkitReader extends DataSourceReader {
             }
         }
 
-        String dbPath = getSleuthkitDB(output).getAbsolutePath();
+        Path dbPath = getSleuthkitDB(output);
 
         if (listOnly || embeddedDisk) {
 
@@ -359,15 +364,15 @@ public class SleuthkitReader extends DataSourceReader {
             if (sleuthCase == null) {
                 synchronized (this.getClass()) {
                     if (sleuthCase == null) {
-                        if (new File(dbPath).exists()) {
+                        if (Files.exists(dbPath)) {
                             sleuthCase = SleuthkitInputStreamFactory.openSleuthkitCase(dbPath);
 
                         } else {
-                            UIPropertyListenerProvider.getInstance().firePropertyChange("mensagem", "", //$NON-NLS-1$ //$NON-NLS-2$
-                                    Messages.getString("SleuthkitReader.Creating") + dbPath); //$NON-NLS-1$
-                            LOGGER.info("Creating database {}", dbPath); //$NON-NLS-1$
-                            sleuthCase = SleuthkitCase.newCase(dbPath);
-                            LOGGER.info("{} database created", dbPath); //$NON-NLS-1$
+                            UIPropertyListenerProvider.getInstance().firePropertyChange("mensagem", "",
+                                    Messages.getString("SleuthkitReader.Creating") + " " + dbPath);
+                            LOGGER.info("Creating database {}", dbPath);
+                            sleuthCase = SleuthkitCase.newCase(dbPath.toString());
+                            LOGGER.info("{} database created", dbPath);
                         }
                     }
                 }
@@ -379,7 +384,7 @@ public class SleuthkitReader extends DataSourceReader {
             }
             System.setProperties(sysProps);
 
-            Manager.getInstance().initSleuthkitServers();
+            SleuthkitClient.initSleuthkitServers(dbPath.toFile());
 
             Long[] range = getDecodedRangeId(image, output);
             if (range != null && args.isContinue()) {
@@ -408,9 +413,9 @@ public class SleuthkitReader extends DataSourceReader {
                     }
                 }
 
-                UIPropertyListenerProvider.getInstance().firePropertyChange("mensagem", "", //$NON-NLS-1$ //$NON-NLS-2$
-                        Messages.getString("SleuthkitReader.WaitDecode") + image.getAbsolutePath()); //$NON-NLS-1$
-                LOGGER.info("Decoding image {}", image.getAbsolutePath()); //$NON-NLS-1$
+                UIPropertyListenerProvider.getInstance().firePropertyChange("mensagem", "",
+                        Messages.getString("SleuthkitReader.WaitDecode") + " " + image.getAbsolutePath());
+                LOGGER.info("Decoding image {}", image.getAbsolutePath());
 
                 firstId = sleuthCase.getLastObjectId() + 1;
 
@@ -420,7 +425,10 @@ public class SleuthkitReader extends DataSourceReader {
                     idRangeMap.notify();
                 }
 
-                addImage = sleuthCase.makeAddImageProcess(timezone, true, false, "");
+                String password = getEvidencePassword(image);
+
+                addImage = sleuthCase.makeAddImageProcess(timezone, true, false, "", password);
+
                 addImageInBackground(addImage, image, sectorSize);
 
             }
@@ -431,6 +439,11 @@ public class SleuthkitReader extends DataSourceReader {
 
         if (!(listOnly && fastmode) || embeddedDisk) {
             try {
+                if (embeddedDisk && addImageFuture.get(image) != null) {
+                    // subitem ids are given in reading order, which must be the same when
+                    // resuming the processing, so read only after everything was added
+                    addImageFuture.get(image).get();
+                }
                 readItensAdded(image);
 
             } catch (Exception e) {
@@ -497,44 +510,6 @@ public class SleuthkitReader extends DataSourceReader {
         }
     }
     
-    public static synchronized void loadImagePasswords(File output) {
-        File file = new File(output, PASSWORD_PER_IMAGE);
-        if (file.exists()) {
-            UTF8Properties props = new UTF8Properties();
-            try {
-                props.load(file);
-                for (String key : props.stringPropertyNames()) {
-                    setEnvVar(key, props.getProperty(key));
-                }
-            } catch (Exception e) {
-                e.printStackTrace();
-            }
-        }
-    }
-
-    private static synchronized void setImagePassword(File output, String imageName, String password) {
-        String envVar = imageName + "_PASSWORD";
-        setEnvVar(envVar, password);
-
-        File file = new File(output, PASSWORD_PER_IMAGE);
-        UTF8Properties props = new UTF8Properties();
-        try {
-            if (file.exists()) {
-                props.load(file);
-            }
-            props.setProperty(envVar, password);
-            props.store(file);
-
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
-    }
-
-    private static void setEnvVar(String envVar, String value) {
-        Util.setEnvVar(envVar, value);
-        SleuthkitClient.addEnvVar(envVar, value);
-    }
-
     public void read(File image) throws Exception {
         read(image, null);
     }
@@ -684,6 +659,7 @@ public class SleuthkitReader extends DataSourceReader {
             }
 
             if (startId > endId) {
+                addPendingLayoutFiles(false);
                 Thread.sleep(1000);
                 continue;
             }
@@ -691,9 +667,89 @@ public class SleuthkitReader extends DataSourceReader {
                 endId = startId + 100000;
             }
             addItems(startId, endId);
+            addPendingLayoutFiles(false);
             startId = endId + 1;
 
         } while (!endId.equals(lastId));
+
+        // the image was added, so all ranges were written
+        addPendingLayoutFiles(true);
+    }
+
+    /**
+     * Sleuthkit commits the row of an unallocated area at once, but keeps its
+     * ranges in memory and writes them in batches, the last ones only when the
+     * whole image was added. Read before its ranges are in the case database,
+     * the area has fewer bytes than its size, or none, and no error is raised: it
+     * would be processed as empty or cut. So it is added only when its ranges
+     * cover its size.
+     */
+    private boolean hasAllRanges(AbstractFile absFile) throws TskCoreException, InterruptedException {
+        long start = System.currentTimeMillis() / 1000;
+        while (true) {
+            try {
+                long len = 0;
+                for (TskFileRange range : sleuthCase.getFileRanges(absFile.getId())) {
+                    len += range.getByteLen();
+                }
+                return len >= absFile.getSize();
+
+            } catch (TskCoreException e) {
+                handleTskCoreException(e, start);
+            }
+        }
+    }
+
+    /**
+     * Adds the unallocated areas whose ranges are now all in the case database,
+     * or all of them after the image was added.
+     */
+    private void addPendingLayoutFiles(boolean imageAdded) throws Exception {
+        Iterator<Long> it = pendingLayoutFiles.iterator();
+        while (it.hasNext()) {
+            // a new object, the ranges of the old one were read before complete
+            AbstractFile absFile = (AbstractFile) getContentById(it.next());
+            boolean complete = hasAllRanges(absFile);
+            if (complete || imageAdded) {
+                if (!complete) {
+                    LOGGER.warn("Ranges of {} don't cover its size {} after adding the image", absFile.getUniquePath(),
+                            absFile.getSize());
+                }
+                it.remove();
+                addUnallocatedItems(absFile);
+            }
+        }
+    }
+
+    private void addUnallocatedItems(AbstractFile absFile) throws Exception {
+
+        FileSystemConfig fsConfig = ConfigurationManager.get().findObject(FileSystemConfig.class);
+        SplitLargeBinaryConfig splitConfig = ConfigurationManager.get().findObject(SplitLargeBinaryConfig.class);
+
+        // Contorna problema de primeiro acesso ao espaço não alocado na thread de
+        // processamento caso haja lock de escrita no sqlite ao adicionar outra evidênca
+        absFile.getRanges();
+
+        long fragSize = fsConfig.getUnallocatedFragSize();
+        int fragNum = 0;
+        for (long offset = 0; offset < absFile.getSize(); offset += fragSize) {
+            long len = offset + fragSize < absFile.getSize() ? fragSize : absFile.getSize() - offset;
+            Item frag = new Item();
+            String sufix = ""; //$NON-NLS-1$
+            if (absFile.getSize() > fragSize) {
+                sufix = "-Frag" + fragNum++; //$NON-NLS-1$
+                frag.setFileOffset(offset);
+            }
+            frag.setName(absFile.getName() + sufix);
+            frag.setLength(len);
+            if (len >= splitConfig.getMinItemSizeToFragment())
+                frag.setHash(""); //$NON-NLS-1$
+
+            setPath(frag, absFile.getUniquePath() + sufix);
+
+            frag.setMediaType(UNALLOCATED_MIMETYPE);
+            addItem(absFile, frag, true);
+        }
     }
 
     private void addItems(long start, long last) throws Exception {
@@ -747,8 +803,6 @@ public class SleuthkitReader extends DataSourceReader {
             sleuthIdToId.set((int) (content.getId() - firstId), item.getId());
         }
     }
-
-    private static final int SQLITE_BUSY_ERROR = 5;
 
     private List<AbstractFile> findFilesWhere(String where) throws TskCoreException, InterruptedException {
         long start = System.currentTimeMillis() / 1000;
@@ -833,7 +887,6 @@ public class SleuthkitReader extends DataSourceReader {
         }
 
         FileSystemConfig fsConfig = ConfigurationManager.get().findObject(FileSystemConfig.class);
-        SplitLargeBinaryConfig splitConfig = ConfigurationManager.get().findObject(SplitLargeBinaryConfig.class);
 
         if (absFile != null && (absFile.getType() == TSK_DB_FILES_TYPE_ENUM.UNALLOC_BLOCKS
                 || absFile.getType() == TSK_DB_FILES_TYPE_ENUM.UNUSED_BLOCKS)) {
@@ -842,31 +895,12 @@ public class SleuthkitReader extends DataSourceReader {
                 return null;
             }
 
-            // Contorna problema de primeiro acesso ao espaço não alocado na thread de
-            // processamento caso haja lock de escrita no sqlite ao adicionar outra evidênca
-            absFile.getRanges();
-
-            long fragSize = fsConfig.getUnallocatedFragSize();
-            int fragNum = 0;
-            for (long offset = 0; offset < absFile.getSize(); offset += fragSize) {
-                long len = offset + fragSize < absFile.getSize() ? fragSize : absFile.getSize() - offset;
-                Item frag = new Item();
-                String sufix = ""; //$NON-NLS-1$
-                if (absFile.getSize() > fragSize) {
-                    sufix = "-Frag" + fragNum++; //$NON-NLS-1$
-                    frag.setFileOffset(offset);
-                }
-                frag.setName(absFile.getName() + sufix);
-                frag.setLength(len);
-                if (len >= splitConfig.getMinItemSizeToFragment())
-                    frag.setHash(""); //$NON-NLS-1$
-
-                setPath(frag, absFile.getUniquePath() + sufix);
-
-                frag.setMediaType(UNALLOCATED_MIMETYPE);
-                addItem(absFile, frag, true);
+            if (!listOnly && !hasAllRanges(absFile)) {
+                pendingLayoutFiles.add(absFile.getId());
+                return null;
             }
 
+            addUnallocatedItems(absFile);
             return null;
 
         }
@@ -938,6 +972,22 @@ public class SleuthkitReader extends DataSourceReader {
             }
             if (listOnly)
                 return null;
+        }
+
+        if (absFile.getOwnerUid().isPresent()) {
+            evidence.setExtraAttribute(ExtraProperties.OWNER_ID, absFile.getOwnerUid().get());
+        }
+        if (absFile.getOsAccountObjectId().isPresent()) {
+            OsAccount user = sleuthCase.getOsAccountManager()
+                    .getOsAccountByObjectId(absFile.getOsAccountObjectId().get());
+            if (user != null) {
+                if (user.getLoginName().isPresent()) {
+                    evidence.setExtraAttribute(ExtraProperties.OWNER_LOGIN, user.getLoginName().get());
+                }
+                if (user.getFullName().isPresent()) {
+                    evidence.setExtraAttribute(ExtraProperties.OWNER_FULL_NAME, user.getFullName().get());
+                }
+            }
         }
 
         evidence.setDataSource(dataSource);

@@ -1,7 +1,6 @@
 package iped.parsers.fork;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.Serializable;
 
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
@@ -9,6 +8,7 @@ import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.parser.ParseContext;
+import org.apache.tika.io.TikaInputStream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.xml.sax.ContentHandler;
@@ -53,8 +53,11 @@ public class EmbeddedDocumentParser implements EmbeddedDocumentExtractor, Serial
     }
 
     @Override
-    public void parseEmbedded(InputStream stream, ContentHandler handler, Metadata metadata, boolean outputHtml)
-            throws SAXException, IOException {
+    public void parseEmbedded(TikaInputStream stream, ContentHandler handler, Metadata metadata,
+            ParseContext parseContext, boolean outputHtml) throws SAXException, IOException {
+
+        // the context set in this extractor has the parser of the embedded documents
+        ParseContext context = this.context != null ? this.context : parseContext;
 
         ItemInfo itemInfo = context.get(ItemInfo.class);
         itemInfo.incChild();
@@ -65,9 +68,8 @@ public class EmbeddedDocumentParser implements EmbeddedDocumentExtractor, Serial
         handler.characters(nameChars, 0, nameChars.length);
 
         String subitemPath = itemInfo.getPath() + ">>" + name; //$NON-NLS-1$
-        ParsingEmbeddedDocumentExtractor embeddedParser = new ParsingEmbeddedDocumentExtractor(context);
         try {
-            embeddedParser.parseEmbedded(stream, handler, metadata, false);
+            ParsingEmbeddedDocumentExtractor.INSTANCE.parseEmbedded(stream, handler, metadata, context, false);
 
         } catch (Exception e) {
             // do not interrupt parsing of parent doc if parsing of child doc fails
@@ -109,7 +111,7 @@ public class EmbeddedDocumentParser implements EmbeddedDocumentExtractor, Serial
     }
 
     @Override
-    public boolean shouldParseEmbedded(Metadata metadata) {
+    public boolean shouldParseEmbedded(Metadata metadata, ParseContext context) {
         return true;
     }
 

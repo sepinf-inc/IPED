@@ -4,7 +4,7 @@
         "message/x-whatsapp-message", "message/x-whatsapp-attachment"
     ],
     "mimes-to-dont-detect-phones":[
-        "message/rfc822", "message/x-emlx", "application/vnd.ms-outlook", "message/outlook-pst", "message/x-ufed-email"
+        "message/rfc822", "message/x-emlx", "application/vnd.ms-outlook", "message/outlook-pst", "application/x-ufed-email"
     ],
     "detect-phones-on-other-mimes": true,
     "process-proximity-relationships": false,
@@ -76,6 +76,14 @@
                 {  
                     "name":"Regex:IP",
                     "property":"ip"
+                },
+                {  
+                    "name":"Regex:IP_V4",
+                    "property":"ip"
+                },
+                {  
+                    "name":"Regex:IP_V6",
+                    "property":"ip"
                 }
             ]
         },
@@ -138,8 +146,8 @@
         }
     ],
     "post-generation-statements":[
-        "CREATE INDEX ON :EVIDENCIA(category)",
-        "CREATE INDEX ON :EVIDENCIA(source)",
-        "CREATE INDEX ON :EVIDENCIA(evidenceId)"
+        "CREATE INDEX IF NOT EXISTS FOR (n:EVIDENCIA) ON (n.category)",
+        "CREATE INDEX IF NOT EXISTS FOR (n:EVIDENCIA) ON (n.source)",
+        "CREATE INDEX IF NOT EXISTS FOR (n:EVIDENCIA) ON (n.evidenceId)"
     ]
 }

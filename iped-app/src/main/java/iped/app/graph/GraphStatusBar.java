@@ -29,8 +29,8 @@ public class GraphStatusBar extends JPanel {
         this.setBorder(new BevelBorder(BevelBorder.LOWERED));
         statusLabel = new JLabel("Status.");
         progressBar = new JProgressBar(SwingUtilities.HORIZONTAL, 0, 100);
-        add(this.statusLabel, BorderLayout.WEST);
-        add(this.progressBar, BorderLayout.EAST);
+        add(this.statusLabel, BorderLayout.LINE_START);
+        add(this.progressBar, BorderLayout.LINE_END);
     }
 
     public void setStatus(String status) {

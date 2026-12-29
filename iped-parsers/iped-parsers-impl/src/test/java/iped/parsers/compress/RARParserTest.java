@@ -1,10 +1,10 @@
 package iped.parsers.compress;
 
-import java.io.InputStream;
 import java.text.DateFormat;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.sax.BodyContentHandler;
 import org.junit.Test;
@@ -14,8 +14,8 @@ import iped.parsers.util.AbstractPkgTest;
 
 public class RARParserTest extends AbstractPkgTest {
 
-    private static InputStream getStream(String name) {
-        return Thread.currentThread().getContextClassLoader().getResourceAsStream(name);
+    private static TikaInputStream getStream(String name) {
+        return TikaInputStream.get(Thread.currentThread().getContextClassLoader().getResourceAsStream(name));
     }
 
 
@@ -25,7 +25,7 @@ public class RARParserTest extends AbstractPkgTest {
         ContentHandler handler = new BodyContentHandler();
         Metadata metadata = new Metadata();
         parser.getSupportedTypes(recursingContext);
-        try (InputStream stream = getStream("test-files/test_mockRar4.rar")) {
+        try (TikaInputStream stream = getStream("test-files/test_mockRar4.rar")) {
             parser.parse(stream, handler, metadata, recursingContext);
 
             String hts = handler.toString();
@@ -92,7 +92,7 @@ public class RARParserTest extends AbstractPkgTest {
         RARParser parser = new RARParser();
         ContentHandler handler = new BodyContentHandler();
         Metadata metadata = new Metadata();
-        try (InputStream stream = getStream("test-files/test_mockRar4.rar")) {
+        try (TikaInputStream stream = getStream("test-files/test_mockRar4.rar")) {
             parser.parse(stream, handler, metadata, trackingContext);
 
             assertEquals(19, tracker.filenames.size());

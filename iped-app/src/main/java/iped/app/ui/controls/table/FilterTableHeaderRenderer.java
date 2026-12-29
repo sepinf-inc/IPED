@@ -3,7 +3,6 @@ package iped.app.ui.controls.table;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Component;
-import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Insets;
@@ -25,7 +24,6 @@ import javax.swing.JLabel;
 import javax.swing.JTable;
 import javax.swing.RowSorter;
 import javax.swing.SortOrder;
-import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.plaf.UIResource;
 import javax.swing.table.DefaultTableCellRenderer;
@@ -90,7 +88,7 @@ public class FilterTableHeaderRenderer extends DefaultTableCellRenderer implemen
     private final Color colorHeader2SortedHover;
 
     public FilterTableHeaderRenderer(JTableHeader header) {
-        setHorizontalAlignment(JLabel.LEFT);
+        setHorizontalAlignment(JLabel.LEADING);
         setHorizontalTextPosition(JLabel.LEADING);
         setOpaque(false);
         setBorder(BorderFactory.createEmptyBorder(2, 3, 4, 4));
@@ -135,12 +133,12 @@ public class FilterTableHeaderRenderer extends DefaultTableCellRenderer implemen
                 int c = header.columnAtPoint(e.getPoint());
                 if (c >= 0) {
                     if (click == 3) {
-                        if (hasFilterIcon) {
+                        if (header.getTable().convertColumnIndexToModel(c) >= 4) {
                             MetadataValueSearchList.show(header, c);
                         }
                         return true;
                     }
-                    if (hasFilterIcon) {
+                    if (header.getTable().convertColumnIndexToModel(c) >= 4) {
                         Integer x = xFilter.get(c);
                         if (x != null && e.getX() >= x - iconGap && e.getX() <= x + iconGap + filterIconSize) {
                             hoverFilter = c;
@@ -165,6 +163,7 @@ public class FilterTableHeaderRenderer extends DefaultTableCellRenderer implemen
 
     public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column) {
         this.column = column;
+        setComponentOrientation(header.getComponentOrientation());
 
         Color fgColor = header.getForeground();
         setForeground(fgColor);
@@ -271,7 +270,8 @@ public class FilterTableHeaderRenderer extends DefaultTableCellRenderer implemen
             }
             setIcon(spaceIcon);
             super.paintComponent(g);
-            int x = computeIconsX(g);
+            Insets insets = getInsets();
+            int x = getComponentOrientation().isLeftToRight() ? getWidth() - insets.right - spaceIcon.width : insets.left;
             synchronized (xFilter) {
                 xFilter.put(column, hasFilterIcon ? getX() + x : -1);
             }
@@ -334,30 +334,6 @@ public class FilterTableHeaderRenderer extends DefaultTableCellRenderer implemen
 
         g2.setColor(isFiltered ? colorArrowFiltered : colorArrow);
         g2.fill(gp);
-    }
-
-    private int computeIconsX(Graphics g) {
-        FontMetrics fontMetrics = g.getFontMetrics();
-        Rectangle viewR = new Rectangle();
-        Rectangle textR = new Rectangle();
-        Rectangle iconR = new Rectangle();
-        Insets i = getInsets();
-        viewR.x = i.left;
-        viewR.y = i.top;
-        viewR.width = getWidth() - (i.left + i.right);
-        viewR.height = getHeight() - (i.top + i.bottom);
-        SwingUtilities.layoutCompoundLabel(this, fontMetrics, getText(), spaceIcon, getVerticalAlignment(), getHorizontalAlignment(), getVerticalTextPosition(), getHorizontalTextPosition(), viewR, iconR, textR, getIconTextGap());
-        int x = getWidth() - i.right;
-        if (hasFilterIcon) {
-            x -= filterIconSize;
-        }
-        if (sortArrow != -1) {
-            x -= arrowIconSize;
-        }
-        if (hasFilterIcon && sortArrow != -1) {
-            x -= iconGap;
-        }
-        return x;
     }
 
     private class SpaceIcon implements Icon {

@@ -13,25 +13,38 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 
-import org.apache.tika.Tika;
+import org.apache.tika.io.TikaInputStream;
 
 import bibliothek.extension.gui.dock.theme.eclipse.stack.EclipseTabPaneContent;
+import bibliothek.gui.dock.common.CControl;
 import bibliothek.gui.dock.common.DefaultSingleCDockable;
 import bibliothek.gui.dock.common.action.CButton;
 import bibliothek.gui.dock.common.mode.ExtendedMode;
 import iped.app.ui.controls.CSelButton;
 import iped.app.ui.viewers.AttachmentSearcherImpl;
 import iped.app.ui.viewers.HexSearcherImpl;
+import iped.app.ui.viewers.RtlHelpViewer;
 import iped.app.ui.viewers.TextViewer;
+import iped.engine.config.AgeEstimationConfig;
+import iped.engine.config.AIFiltersConfig;
+import iped.engine.config.ConfigurationManager;
+import iped.engine.config.FaceRecognitionConfig;
+import iped.engine.data.SimpleFilterNode;
+import iped.engine.localization.CategoryLocalization;
 import iped.engine.task.index.IndexItem;
 import iped.io.IStreamSource;
 import iped.io.URLUtil;
+import iped.content.TikaManager;
+import iped.properties.ExtraProperties;
+import iped.utils.UiUtil;
 import iped.viewers.ATextViewer;
+import iped.viewers.AudioViewer;
 import iped.viewers.CADViewer;
 import iped.viewers.EmailViewer;
 import iped.viewers.HexViewerPlus;
@@ -45,8 +58,10 @@ import iped.viewers.MetadataViewer;
 import iped.viewers.MsgViewer;
 import iped.viewers.MultiViewer;
 import iped.viewers.ReferencedFileViewer;
+import iped.viewers.SummaryViewer;
 import iped.viewers.TiffViewer;
 import iped.viewers.api.AbstractViewer;
+import iped.viewers.api.MessageNavigator;
 import iped.viewers.components.HitsTable;
 import iped.viewers.util.LibreOfficeFinder;
 
@@ -59,6 +74,7 @@ import iped.viewers.util.LibreOfficeFinder;
 public class ViewerController {
     private final List<AbstractViewer> viewers = new ArrayList<>();
     private final ATextViewer textViewer;
+    private final MetadataViewer metadataViewer;
     private final HtmlLinkViewer linkViewer;
     private final MultiViewer viewersRepository;
     private final Map<AbstractViewer, DefaultSingleCDockable> dockPerViewer = new HashMap<>();
@@ -69,7 +85,6 @@ public class ViewerController {
     private String contentType;
     private String viewType;
     private Set<String> highlightTerms;
-    private Tika tika;
     private boolean init;
     private boolean isFixed;
     private final Object lock = new Object();
@@ -80,7 +95,7 @@ public class ViewerController {
         // These viewers will have their own docking frame
         viewers.add(new HexViewerPlus(owner, new HexSearcherImpl()));
         viewers.add(textViewer = new TextViewer());
-        viewers.add(new MetadataViewer() {
+        viewers.add(metadataViewer = new MetadataViewer() {
             @Override
             public boolean isFixed() {
                 return isFixed;
@@ -90,20 +105,40 @@ public class ViewerController {
             public boolean isNumeric(String field) {
                 return IndexItem.isNumeric(field);
             }
+
+            @Override
+            protected String getLocalizedCategory(String category) {
+                return CategoryLocalization.getInstance().getLocalizedCategory(category);
+            }
         });
+        SummaryViewer summaryViewer = new SummaryViewer();
+        summaryViewer.setMessageNavigator(new MessageNavigator() {
+            @Override
+            public void navigateToMessage(String messageId) {
+                ViewerController.this.navigateToMessage(messageId);
+            }
+        });
+        summaryViewer.setAnalysisLevels(loadAnalysisLevels());
+        viewers.add(summaryViewer);
         viewers.add(viewersRepository = new MultiViewer());
 
         // These are content-specific viewers (inside a single ViewersRepository)
         viewersRepository.addViewer(new ImageViewer());
         viewersRepository.addViewer(new CADViewer());
         viewersRepository.addViewer(new HtmlViewer());
+        if (UiUtil.isRightToLeft()) {
+            viewersRepository.addViewer(new RtlHelpViewer());
+        }
         viewersRepository.addViewer(new EmailViewer(new AttachmentSearcherImpl()));
         viewersRepository.addViewer(new MsgViewer());
-        linkViewer = new HtmlLinkViewer(new AttachmentSearcherImpl());
+        linkViewer = new HtmlLinkViewer(new AttachmentSearcherImpl(), new MessageSelectorImpl());
         viewersRepository.addViewer(linkViewer);
         viewersRepository.addViewer(new IcePDFViewer());
         viewersRepository.addViewer(new TiffViewer());
-        viewersRepository.addViewer(new ReferencedFileViewer(viewersRepository, new AttachmentSearcherImpl()));
+        viewersRepository.addViewer(new AudioViewer(new AttachmentSearcherImpl()));
+        viewersRepository.addViewer(new ReferencedFileViewer(viewersRepository, new AttachmentSearcherImpl(), () -> {
+            changeToViewer(metadataViewer);
+        }));
 
         new Thread() {
             public void run() {
@@ -172,6 +207,100 @@ public class ViewerController {
 
     public HtmlLinkViewer getHtmlLinkViewer() {
         return linkViewer;
+    }
+
+    private void navigateToMessage(String messageId) {
+        if (messageId == null || messageId.isBlank() || file == null || contentType == null) {
+            return;
+        }
+        SwingUtilities.invokeLater(() -> {
+            boolean loaded;
+            synchronized (updatedViewers) {
+                loaded = updatedViewers.contains(viewersRepository);
+            }
+            if (!loaded) {
+                // load it as when the preview is shown, so it is not loaded again by changeToViewer()
+                linkViewer.setElementIDToScroll(messageId);
+                loadInViewer(viewersRepository);
+            } else if (viewersRepository.getCurrentViewer() == linkViewer) {
+                // the chat is already in the preview (or being loaded): just scroll, as
+                // loading large chats again takes a while
+                linkViewer.scrollToElementID(messageId);
+            } else {
+                linkViewer.setElementIDToScroll(messageId);
+                viewersRepository.loadFile(file, contentType, highlightTerms);
+            }
+            changeToViewer(viewersRepository);
+        });
+    }
+
+    private List<SummaryViewer.AnalysisLevel> loadAnalysisLevels() {
+        Map<String, Integer> thresholds = new HashMap<>();
+        ConfigurationManager configManager = ConfigurationManager.get();
+        AIFiltersConfig config = configManager == null ? null : configManager.findObject(AIFiltersConfig.class);
+        if (config != null) {
+            SimpleFilterNode analysisNode = findAnalysisNode(config.getRootAIFilter());
+            if (analysisNode != null) {
+                for (SimpleFilterNode child : analysisNode.getChildren()) {
+                    Integer minimumScore = parseMinimumScore(child.getValue());
+                    if (minimumScore != null) {
+                        thresholds.put(child.getFullName(), minimumScore);
+                    }
+                }
+            }
+        }
+        thresholds.putIfAbsent("Analysis.Very High", 800);
+        thresholds.putIfAbsent("Analysis.High", 600);
+        thresholds.putIfAbsent("Analysis.Medium", 300);
+        thresholds.putIfAbsent("Analysis.Low", 150);
+        thresholds.putIfAbsent("Analysis.Very Low", Integer.MIN_VALUE);
+
+        List<SummaryViewer.AnalysisLevel> levels = new ArrayList<>();
+        for (Map.Entry<String, Integer> entry : thresholds.entrySet()) {
+            levels.add(new SummaryViewer.AnalysisLevel(entry.getValue(), entry.getKey()));
+        }
+        levels.sort((a, b) -> Integer.compare(b.getMinimumScore(), a.getMinimumScore()));
+        return levels;
+    }
+
+    private SimpleFilterNode findAnalysisNode(SimpleFilterNode node) {
+        if (node == null) {
+            return null;
+        }
+        if ("Analysis.Analyzed Chats".equals(node.getFullName())) {
+            return node;
+        }
+        for (SimpleFilterNode child : node.getChildren()) {
+            SimpleFilterNode found = findAnalysisNode(child);
+            if (found != null) {
+                return found;
+            }
+        }
+        return null;
+    }
+
+    private Integer parseMinimumScore(String range) {
+        if (range == null) {
+            return null;
+        }
+        String trimmedRange = range.trim();
+        if (!trimmedRange.startsWith("[") || !trimmedRange.endsWith("]")) {
+            return null;
+        }
+        String body = trimmedRange.substring(1, trimmedRange.length() - 1).trim();
+        int separator = body.indexOf(" TO ");
+        if (separator < 0) {
+            return null;
+        }
+        String lowerBound = body.substring(0, separator).trim();
+        if ("*".equals(lowerBound)) {
+            return Integer.MIN_VALUE;
+        }
+        try {
+            return Integer.valueOf(lowerBound);
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 
     public void dispose() {
@@ -254,7 +383,7 @@ public class ViewerController {
         }
         for (AbstractViewer viewer : viewers) {
             if (!viewer.equals(requested)) {
-                updateViewer(viewer, true);
+                updateViewer(viewer, true, false);
             }
         }
     }
@@ -288,8 +417,8 @@ public class ViewerController {
         return highlightTerms != null && !highlightTerms.isEmpty();
     }
 
-    public void updateViewer(AbstractViewer viewer, boolean clean) {
-        if (viewer.getPanel().isShowing() || (viewer.equals(textViewer) && hasHits())) {
+    public void updateViewer(AbstractViewer viewer, boolean clean, boolean forceLoad) {
+        if (viewer.getPanel().isShowing() || (viewer.equals(textViewer) && hasHits()) || forceLoad) {
             if (isInitialized())
                 loadInViewer(viewer);
             DefaultSingleCDockable dock = dockPerViewer.get(viewer);
@@ -304,6 +433,11 @@ public class ViewerController {
                     CSelButton butToolbar = (CSelButton) dock.getAction("toolbar");
                     butToolbar.setEnabled(toolbarSupport == 1);
                     butToolbar.setSelected(toolbarSupport == 1 && viewer.isToolbarVisible());
+                }
+
+                CButton butSearch = (CButton) dock.getAction("searchInViewer");
+                if (butSearch != null) {
+                    butSearch.setEnabled(viewer.isSearchSupported());
                 }
             }
         } else {
@@ -344,10 +478,9 @@ public class ViewerController {
             return;
         if (!file.equals(viewFile)) {
             try {
-                if (tika == null) {
-                    tika = new Tika();
+                try (TikaInputStream stream = TikaInputStream.get(viewFile.getSeekableInputStream())) {
+                    viewType = TikaManager.getTika().detect(stream);
                 }
-                viewType = tika.detect(viewFile.getTempFile());
                 return;
             } catch (IOException e) {
                 e.printStackTrace();
@@ -359,6 +492,10 @@ public class ViewerController {
     private AbstractViewer getBestViewer(String contentType) {
         AbstractViewer result = null;
         for (AbstractViewer viewer : viewers) {
+
+            // Never make Summary the default tab
+            if (viewer instanceof SummaryViewer) continue;
+
             if (viewer.isSupportedType(contentType, true)) {
                 if (viewer instanceof MetadataViewer) {
                     if (((MetadataViewer) viewer).isMetadataEntry(contentType)) {
@@ -369,5 +506,54 @@ public class ViewerController {
             }
         }
         return result;
+    }
+
+    public void notifyAppLoaded() {
+
+        boolean faceRecognitionEnabled = Optional
+                .ofNullable(ConfigurationManager.get())
+                .map(cm -> cm.getEnableTaskConfigurable(FaceRecognitionConfig.enableParam))
+                .map(e -> e.isEnabled())
+                .orElse(false);
+        boolean hasFaceRecognitionInIndex = App.get().appCase.getLeafReader().getFieldInfos().fieldInfo(ExtraProperties.FACE_COUNT) != null;
+        boolean enableHighlightFacesButton = faceRecognitionEnabled || hasFaceRecognitionInIndex;
+
+        boolean ageEstimationEnabled = Optional
+                .ofNullable(ConfigurationManager.get())
+                .map(cm -> cm.getEnableTaskConfigurable(AgeEstimationConfig.enableParam))
+                .map(e -> e.isEnabled())
+                .orElse(false);
+        boolean hasAgeEstimationInIndex = App.get().appCase.getLeafReader().getFieldInfos().fieldInfo(ExtraProperties.FACE_AGE_LABELS) != null;
+        boolean enableAgeEstimationCombo = ageEstimationEnabled || hasAgeEstimationInIndex;
+
+        viewersRepository
+                .getViewerList()
+                .stream()
+                .filter(ImageViewer.class::isInstance)
+                .map(ImageViewer.class::cast)
+                .forEach(viewer -> {
+                    viewer.setEnableHighlightFacesButton(enableHighlightFacesButton);
+                    viewer.setEnableAgeEstimationCombo(enableAgeEstimationCombo);
+                });
+
+        // Remove Summary viewer and dock if no summary was found.
+        boolean hasSummaryInIndex = App.get().appCase.getLeafReader().getFieldInfos()
+                .fieldInfo(ExtraProperties.SUMMARY) != null;
+        if (!hasSummaryInIndex) {
+            for (int i = 0; i < viewers.size(); i++) {
+                AbstractViewer viewer = viewers.get(i);
+                if (viewer instanceof SummaryViewer) {
+                    DefaultSingleCDockable dock = dockPerViewer.remove(viewer);
+                    viewers.remove(i);
+                    if (dock != null) {
+                        CControl cControl = dock.getControl();
+                        if (cControl != null) {
+                            cControl.removeDockable(dock);
+                        }
+                    }
+                    break;
+                }
+            }
+        }
     }
 }

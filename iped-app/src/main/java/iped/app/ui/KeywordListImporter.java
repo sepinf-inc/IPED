@@ -2,7 +2,6 @@ package iped.app.ui;
 
 import java.io.File;
 import java.io.IOException;
-import java.nio.charset.Charset;
 import java.util.ArrayList;
 
 import javax.swing.JOptionPane;
@@ -30,7 +29,8 @@ public class KeywordListImporter extends CancelableWorker {
         this.addBookMarkList = addBookMarkList;
         this.addBookMarkWords = addBookMarkWords;
         try {
-            keywords = Util.loadKeywords(file.getAbsolutePath(), Charset.defaultCharset().displayName());
+            // the list may be UTF-8 or in the platform charset
+            keywords = Util.loadKeywordsDetectingCharset(file);
             fileName = file.getName().trim();
             progress = new ProgressDialog(App.get(), this, false);
             progress.setMaximum(keywords.size());
@@ -72,6 +72,7 @@ public class KeywordListImporter extends CancelableWorker {
                             String bookmarkName = PREFIX + " " + keyword;
                             App.get().appCase.getMultiBookmarks().addBookmark(uniqueSelectedIds, bookmarkName);
                             App.get().appCase.getMultiBookmarks().setBookmarkComment(bookmarkName, bookmarkName);
+                            App.get().appCase.getMultiBookmarks().setBookmarkHighlightedTerms(bookmarkName, keyword);
                         }
                         uniqueSelectedIds.clear();
                         uniqueSelectedIds = null;
@@ -97,6 +98,8 @@ public class KeywordListImporter extends CancelableWorker {
 
         if (addBookMarkList && !result.isEmpty()) {
             App.get().appCase.getMultiBookmarks().setBookmarkComment(singleBookmarkName, PREFIX + " " + result.toString());
+            App.get().appCase.getMultiBookmarks().setBookmarkHighlightedTerms(singleBookmarkName,
+                    String.join("\n", result));
         }
 
         return null;
@@ -115,6 +118,9 @@ public class KeywordListImporter extends CancelableWorker {
         BookmarksController.get().updateUIandHistory();
         BookmarksManager.get().updateList();
 
+        App.get().bookmarksListener.updateActiveHighlightedTerms();
+        App.get().updateBookmarkHighlight();
+
         if (errors.size() > 0) {
             StringBuilder errorTerms = new StringBuilder();
             for (String s : errors) {
@@ -123,8 +129,8 @@ public class KeywordListImporter extends CancelableWorker {
             JOptionPane.showMessageDialog(null, Messages.getString("KeywordListImporter.SyntaxError") + errorTerms); //$NON-NLS-1$
         }
 
-        JOptionPane.showMessageDialog(null, Messages.getString("KeywordListImporter.Msg.1") + result.size() //$NON-NLS-1$
-                + Messages.getString("KeywordListImporter.Msg.2") + keywords.size()); //$NON-NLS-1$
+        JOptionPane.showMessageDialog(null, Messages.getString("KeywordListImporter.Msg.1") + " " + result.size() + " "
+                + Messages.getString("KeywordListImporter.Msg.2") + " " + keywords.size());
     }
 
 }

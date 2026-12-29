@@ -11,7 +11,6 @@ import java.util.TimeZone;
 import javax.swing.ButtonGroup;
 import javax.swing.JMenu;
 import javax.swing.JOptionPane;
-import javax.swing.JPopupMenu;
 import javax.swing.JRadioButtonMenuItem;
 
 import org.jfree.chart.ui.RectangleEdge;
@@ -29,10 +28,11 @@ import org.jfree.data.time.Year;
 import iped.app.timelinegraph.ChartTimePeriodConstraint;
 import iped.app.timelinegraph.DateUtil;
 import iped.app.timelinegraph.IpedChartsPanel;
+import iped.app.ui.AppPopupMenu;
 import iped.app.ui.Messages;
 import iped.jfextensions.model.Minute;
 
-public class TimePeriodSelectionPopupMenu extends JPopupMenu implements ActionListener {
+public class TimePeriodSelectionPopupMenu extends AppPopupMenu implements ActionListener {
     static HashMap<String, SimpleDateFormat> sdfMap = null;
     static HashMap<Class<? extends TimePeriod>, JTimePeriodMenuItem> miMap = new HashMap<Class<? extends TimePeriod>, JTimePeriodMenuItem>();
 

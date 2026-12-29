@@ -22,6 +22,10 @@ public interface ITextParser {
 
     public void setHits(ArrayList<Long> hits);
 
+    default boolean isMetadataRow(int row) {
+        return false;
+    }
+
     public ArrayList<Long> getViewRows();
 
     public void setViewRows(ArrayList<Long> viewRows);

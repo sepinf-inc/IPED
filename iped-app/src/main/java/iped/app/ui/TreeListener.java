@@ -27,6 +27,9 @@ import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
 
+import javax.swing.JScrollPane;
+import javax.swing.JTree;
+import javax.swing.SwingUtilities;
 import javax.swing.event.TreeExpansionEvent;
 import javax.swing.event.TreeExpansionListener;
 import javax.swing.event.TreeSelectionEvent;
@@ -39,11 +42,12 @@ import org.apache.lucene.search.BooleanClause.Occur;
 import org.apache.lucene.search.BooleanQuery;
 import org.apache.lucene.search.Query;
 import org.apache.lucene.search.TermQuery;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import iped.app.ui.TreeViewModel.Node;
 import iped.app.ui.filters.QueryFilter;
 import iped.engine.data.IPEDSource;
-import iped.engine.search.LuceneSearchResult;
 import iped.engine.search.QueryBuilder;
 import iped.engine.task.index.IndexItem;
 import iped.exception.ParseException;
@@ -53,10 +57,13 @@ import iped.viewers.api.IQueryFilterer;
 
 public class TreeListener extends MouseAdapter implements TreeSelectionListener, ActionListener, TreeExpansionListener, IQueryFilterer {
 
+    private static final Logger logger = LoggerFactory.getLogger(TreeListener.class);
+
     private Query treeQuery, recursiveTreeQuery;
     boolean rootSelected = false;
     HashSet<TreePath> selection = new HashSet<TreePath>();
     private long collapsedTime = 0;
+    private boolean restoringScroll;
     private boolean clearing = false;
     private ArrayList<IFilter> definedFilters;
 
@@ -121,24 +128,27 @@ public class TreeListener extends MouseAdapter implements TreeSelectionListener,
     public void navigateToParent(int docId) {
 
         LinkedList<Node> path = new LinkedList<Node>();
-        LuceneSearchResult result = new LuceneSearchResult(0);
         String parentId = null;
-        do {
-            try {
-                Document doc = App.get().appCase.getReader().document(docId);
+        try {
+            do {
+                Document doc = App.get().appCase.storedFields().document(docId);
 
                 parentId = doc.get(IndexItem.PARENTID);
                 if (parentId != null) {
                     IPEDSource src = (IPEDSource) App.get().appCase.getAtomicSource(docId);
-                    docId = App.get().appCase.getBaseLuceneId(src) + src.getLuceneId(Integer.parseInt(parentId));
+                    docId = src.getLuceneId(Integer.parseInt(parentId));
+                    if (docId == -1) {
+                        throw new RuntimeException("Parent with id = " + parentId + " not found in the index");
+                    }
+                    docId += App.get().appCase.getBaseLuceneId(src);
                     path.addFirst(((TreeViewModel) App.get().tree.getModel()).new Node(docId));
                 }
+            } while (parentId != null);
 
-            } catch (Exception e) {
-                e.printStackTrace();
-            }
-
-        } while (parentId != null);
+        } catch (Exception e) {
+            logger.error("Navigate to parent failed!", e);
+            return;
+        }
 
         path.addFirst((Node) App.get().tree.getModel().getRoot());
 
@@ -173,14 +183,31 @@ public class TreeListener extends MouseAdapter implements TreeSelectionListener,
 
     @Override
     public void treeExpanded(TreeExpansionEvent event) {
-        // TODO Auto-generated method stub
-
+        preserveHorizontalScroll(event);
     }
 
     @Override
     public void treeCollapsed(TreeExpansionEvent event) {
         collapsedTime = System.currentTimeMillis();
+        preserveHorizontalScroll(event);
+    }
 
+    private void preserveHorizontalScroll(TreeExpansionEvent event) {
+        JTree tree = (JTree) event.getSource();
+        if (tree.getComponentOrientation().isLeftToRight()) {
+            return;
+        }
+        JScrollPane pane = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, tree);
+        if (pane != null && !restoringScroll) {
+            // Swing scrolls rows into view after notifying listeners. The scrollbar value
+            // measures distance from the leading edge even when the tree changes width in RTL.
+            int position = pane.getHorizontalScrollBar().getValue();
+            restoringScroll = true;
+            SwingUtilities.invokeLater(() -> {
+                restoringScroll = false;
+                pane.getHorizontalScrollBar().setValue(position);
+            });
+        }
     }
 
     @Override

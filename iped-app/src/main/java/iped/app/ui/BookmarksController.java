@@ -11,6 +11,7 @@ import javax.swing.SwingUtilities;
 import iped.data.IMultiBookmarks;
 import iped.engine.data.Bookmarks;
 import iped.utils.LocalizedFormat;
+import iped.utils.UiUtil;
 import iped.viewers.bookmarks.IBookmarksController;
 
 public class BookmarksController implements IBookmarksController {
@@ -18,20 +19,21 @@ public class BookmarksController implements IBookmarksController {
     public static final String HISTORY_DIV = Messages.getString("BookmarksController.HistoryDelimiter"); //$NON-NLS-1$
 
     private static JFileChooser fileChooser;
-    private static SearchStateFilter filter;
 
     private boolean multiSetting = false;
 
     private boolean updatingHistory = false;
 
     private BookmarksController() {
-        SwingUtilities.invokeLater(new Runnable() {
-            public void run() {
-                fileChooser = new JFileChooser();
-                fileChooser.setCurrentDirectory(App.get().appCase.getCaseDir());
-                filter = new SearchStateFilter();
-            }
-        });
+    }
+
+    private static void setupFileChooser() {
+        if (fileChooser == null) {
+            fileChooser = new AppFileChooser();
+            fileChooser.setCurrentDirectory(App.get().appCase.getCaseDir());
+            fileChooser.setFileFilter(new SearchStateFilter());
+            fileChooser.setFileSelectionMode(JFileChooser.FILES_ONLY);
+        }
     }
 
     public boolean isUpdatingHistory() {
@@ -95,9 +97,11 @@ public class BookmarksController implements IBookmarksController {
         SwingUtilities.invokeLater(new Runnable() {
             @Override
             public void run() {
-                App.get().checkBox.setText(LocalizedFormat.format(App.get().appCase.getMultiBookmarks().getTotalChecked()) + " / " //$NON-NLS-1$
-                        + LocalizedFormat.format(App.get().appCase.getTotalItems()));
-                App.get().checkBox.setSelected(App.get().appCase.getMultiBookmarks().getTotalChecked() > 0);
+                int checked = App.get().appCase.getMultiBookmarks().getTotalChecked();
+                String counts = LocalizedFormat.format(checked) + " / " + LocalizedFormat.format(App.get().appCase.getTotalItems()); //$NON-NLS-1$
+                // Embed the pair in RTL so the checked count is on the right without reversing digits.
+                App.get().checkBox.setText(UiUtil.isRightToLeft() ? "\u202b" + counts + "\u202c" : counts);
+                App.get().checkBox.setSelected(checked > 0);
                 App.get().bookmarksListener.updateModelAndSelection();
                 App.get().repaintAllTableViews();
                 BookmarksManager.updateCounters();
@@ -107,8 +111,7 @@ public class BookmarksController implements IBookmarksController {
     }
 
     public void askAndLoadState() {
-        fileChooser.setFileFilter(filter);
-        fileChooser.setFileSelectionMode(JFileChooser.FILES_ONLY);
+        setupFileChooser();
         if (fileChooser.showOpenDialog(App.get()) == JFileChooser.APPROVE_OPTION) {
             File file = fileChooser.getSelectedFile();
             try {
@@ -145,8 +148,7 @@ public class BookmarksController implements IBookmarksController {
     }
 
     public void askAndSaveState() {
-        fileChooser.setFileFilter(filter);
-        fileChooser.setFileSelectionMode(JFileChooser.FILES_ONLY);
+        setupFileChooser();
         if (fileChooser.showSaveDialog(App.get()) == JFileChooser.APPROVE_OPTION) {
             File file = fileChooser.getSelectedFile();
             if (!file.getName().endsWith(Bookmarks.EXT))

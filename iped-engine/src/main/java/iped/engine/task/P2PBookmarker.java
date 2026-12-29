@@ -1,5 +1,10 @@
 package iped.engine.task;
 
+import static iped.properties.ExtraProperties.CONVERSATION_SUFFIX_ID;
+import static iped.properties.ExtraProperties.CONVERSATION_SUFFIX_NAME;
+import static iped.properties.ExtraProperties.CONVERSATION_SUFFIX_PHONE;
+import static iped.properties.ExtraProperties.CONVERSATION_SUFFIX_USERNAME;
+
 import java.awt.Color;
 import java.io.File;
 import java.util.ArrayList;
@@ -8,7 +13,9 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 
+import org.apache.commons.lang3.StringUtils;
 import org.apache.lucene.document.Document;
+import org.apache.tika.mime.MediaType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -18,19 +25,24 @@ import iped.engine.localization.Messages;
 import iped.engine.search.IPEDSearcher;
 import iped.engine.task.index.IndexItem;
 import iped.parsers.ares.AresParser;
+import iped.parsers.bittorrent.BitTorrentResumeDatEntryParser;
 import iped.parsers.bittorrent.BitTorrentResumeDatParser;
+import iped.parsers.bittorrent.TransmissionResumeParser;
+import iped.parsers.chat.PartyStringBuilderFactory;
 import iped.parsers.emule.KnownMetParser;
 import iped.parsers.emule.PartMetParser;
 import iped.parsers.gdrive.GDriveCloudGraphParser;
 import iped.parsers.gdrive.GDriveSnapshotParser;
 import iped.parsers.shareaza.ShareazaDownloadParser;
 import iped.parsers.shareaza.ShareazaLibraryDatParser;
+import iped.parsers.signal.SignalParser;
 import iped.parsers.skype.SkypeParser;
 import iped.parsers.telegram.TelegramParser;
 import iped.parsers.threema.ThreemaParser;
-import iped.parsers.ufed.UFEDChatParser;
+import iped.parsers.ufed.UfedChatParser;
 import iped.parsers.whatsapp.WhatsAppParser;
 import iped.properties.ExtraProperties;
+import iped.properties.MediaTypes;
 import iped.search.SearchResult;
 
 public class P2PBookmarker {
@@ -73,7 +85,9 @@ public class P2PBookmarker {
         HashMap<String, P2PProgram> p2pPrograms = new HashMap<String, P2PProgram>();
 
         P2PProgram progEMule = new P2PProgram(HashTask.HASH.EDONKEY.toString(), "Emule", new Color(140, 75, 30));
-        p2pPrograms.put(KnownMetParser.EMULE_MIME_TYPE, progEMule);
+        p2pPrograms.put(KnownMetParser.EMULE_KNOWN_MET_MIME_TYPE, progEMule);
+        // Legacy known.met media type, present when appending to cases processed before #2424
+        p2pPrograms.put(KnownMetParser.EMULE_KNOWN_MET_LEGACY_MIME_TYPE, progEMule);
         p2pPrograms.put(PartMetParser.EMULE_PART_MET_MIME_TYPE, progEMule);
 
         p2pPrograms.put(AresParser.ARES_MIME_TYPE,
@@ -89,7 +103,7 @@ public class P2PBookmarker {
         p2pPrograms.put(WhatsAppParser.WHATSAPP_CHAT.toString(),
                 new P2PProgram(HashTask.HASH.SHA256.toString(), "WhatsApp", new Color(32, 146, 90)));
 
-        p2pPrograms.put(UFEDChatParser.UFED_CHAT_PREVIEW_MIME.toString(),
+        p2pPrograms.put(UfedChatParser.UFED_CHAT_PREVIEW_MIME.toString(),
                 new P2PProgram(IndexItem.HASH.toString(), "UFED_Chats", new Color(0, 160, 160)));
 
         P2PProgram progSkype = new P2PProgram(IndexItem.HASH, "Skype", new Color(50, 150, 220));
@@ -101,10 +115,18 @@ public class P2PBookmarker {
 
         p2pPrograms.put(ThreemaParser.THREEMA_CHAT.toString(), new P2PProgram(IndexItem.HASH, "Threema")); // $NON-NLS-1$
 
+        // Its chats hold the hashes of the decrypted files the owner sent
+        p2pPrograms.put(SignalParser.SIGNAL_CHAT.toString(),
+                new P2PProgram(IndexItem.HASH, "Signal", new Color(58, 118, 240)));
+
         List<String> torrentHashes = Arrays.asList(IndexItem.HASH, HashTask.HASH.MD5.toString(),
                 HashTask.HASH.SHA1.toString(), HashTask.HASH.EDONKEY.toString());
         p2pPrograms.put(BitTorrentResumeDatParser.RESUME_DAT_MIME_TYPE,
                 new P2PProgram(torrentHashes, "Torrent", new Color(0, 160, 60)));
+        p2pPrograms.put(BitTorrentResumeDatEntryParser.RESUME_DAT_ENTRY_MIME_TYPE,
+                new P2PProgram(torrentHashes, "Torrent", new Color(0, 160, 60)));
+        p2pPrograms.put(TransmissionResumeParser.TRANSMISSION_RESUME_MIME_TYPE,
+                new P2PProgram(torrentHashes, "Transmission", new Color(0, 180, 0)));
 
         P2PProgram progGDrive = new P2PProgram(HashTask.HASH.MD5.toString(), "GoogleDrive");
         p2pPrograms.put(GDriveCloudGraphParser.GDRIVE_CLOUD_GRAPH_REG.toString(), progGDrive);
@@ -117,9 +139,9 @@ public class P2PBookmarker {
             SearchResult p2pItems = searcher.search();
             for (int i = 0; i < p2pItems.getLength(); i++) {
                 int luceneId = ipedSrc.getLuceneId(p2pItems.getId(i));
-                Document doc = ipedSrc.getReader().document(luceneId);
+                Document doc = ipedSrc.storedFields().document(luceneId);
                 String mediaType = doc.get(IndexItem.CONTENTTYPE);
-                P2PProgram program = p2pPrograms.get(mediaType);
+                P2PProgram program = lookupProgram(mediaType, p2pPrograms);
                 if (program == null) {
                     continue;
                 }
@@ -157,17 +179,30 @@ public class P2PBookmarker {
                     continue;
 
                 String bookmarkSufix = program.appName;
-                if (UFEDChatParser.UFED_CHAT_PREVIEW_MIME.toString().equals(mediaType)) {
-                    String source = doc.get(ExtraProperties.UFED_META_PREFIX + "Source"); //$NON-NLS-1$
+                if (MediaTypes.isInstanceOf(MediaType.parse(mediaType), UfedChatParser.UFED_CHAT_PREVIEW_MIME)) {
+                    String source = doc.get(ExtraProperties.UFED_META_PREFIX + "Source");
                     if (source != null)
                         bookmarkSufix = source;
-                    String phoneOwner = doc.get(UFEDChatParser.META_PHONE_OWNER);
-                    if (phoneOwner != null && !phoneOwner.isEmpty())
-                        bookmarkSufix += " by " + phoneOwner; //$NON-NLS-1$
+                    String account = doc.get(ExtraProperties.CONVERSATION_ACCOUNT);
+                    if (StringUtils.isNotBlank(account)) {
+                        if (source != null) {
+                            String formattedAccount = PartyStringBuilderFactory
+                                    .getBuilder(source)
+                                    .withUserId(doc.get(ExtraProperties.CONVERSATION_ACCOUNT + CONVERSATION_SUFFIX_ID))
+                                    .withName(doc.get(ExtraProperties.CONVERSATION_ACCOUNT + CONVERSATION_SUFFIX_NAME))
+                                    .withPhoneNumber(doc.get(ExtraProperties.CONVERSATION_ACCOUNT + CONVERSATION_SUFFIX_PHONE))
+                                    .withUsername(doc.get(ExtraProperties.CONVERSATION_ACCOUNT + CONVERSATION_SUFFIX_USERNAME))
+                                    .build();
+                            if (StringUtils.isNotBlank(formattedAccount)) {
+                                account = formattedAccount;
+                            }
+                        }
+                        bookmarkSufix += " by " + account;
+                    }
                 }
 
                 int labelId = ipedSrc.getBookmarks()
-                        .newBookmark(Messages.getString("P2PBookmarker.P2PBookmarkPrefix") + bookmarkSufix); //$NON-NLS-1$
+                        .newBookmark(Messages.getString("P2PBookmarker.P2PBookmarkPrefix") + " " + bookmarkSufix);
                 if (program.color != null) {
                     ipedSrc.getBookmarks().setBookmarkColor(labelId, program.color);
                 }
@@ -184,7 +219,25 @@ public class P2PBookmarker {
         } finally {
             ipedSrc.close();
         }
-
     }
 
+    private P2PProgram lookupProgram(String mediaTypeStr, HashMap<String, P2PProgram> p2pPrograms) {
+
+        if (p2pPrograms.containsKey(mediaTypeStr)) {
+            return p2pPrograms.get(mediaTypeStr);
+        }
+
+        MediaType mediaType = MediaType.parse(mediaTypeStr);
+        P2PProgram program = p2pPrograms.entrySet().stream()
+                .filter(e -> MediaTypes.isInstanceOf(mediaType, MediaType.parse(e.getKey())))
+                .map(e -> e.getValue())
+                .findFirst()
+                .orElse(null);
+
+        if (program != null) {
+            p2pPrograms.put(mediaTypeStr, program);
+        }
+
+        return program;
+    }
 }

@@ -11,7 +11,9 @@
     <task class="iped.engine.task.IgnoreHardLinkTask"></task>
     <task class="iped.engine.task.TempFileTask"></task>
     <task class="iped.engine.task.HashTask"></task>
-    
+    <!--must be after HashTask, which reads the whole content, and before RefineCategoryTask.js and tasks reading the content-->
+    <task class="iped.engine.task.FilledByteTask"></task>
+
     <task class="iped.engine.task.SignatureTask"></task>
     <task class="iped.engine.task.SetTypeTask"></task>
     <task class="iped.engine.task.SetCategoryTask"></task>
@@ -32,6 +34,7 @@
     <task class="iped.engine.task.ExportFileTask"></task>
     <task class="iped.engine.task.EmbeddedDiskProcessTask"></task>
     <task class="iped.engine.task.MakePreviewTask"></task>
+    <task class="iped.engine.task.jumplist.JumpListTask"></task>
     
     <task class="iped.engine.task.DocThumbTask"></task>
     <task class="iped.engine.task.ImageThumbTask"></task>

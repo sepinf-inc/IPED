@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.sql.Connection;
 
 import org.apache.tika.io.TikaInputStream;
+import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.parser.ParseContext;
 
@@ -31,7 +32,7 @@ public class SkypeStorageFactory extends SQLite3DBParser {
 
     public SkypeStorage createFromMediaType(TikaInputStream tis, Metadata metadata, ParseContext context,
             String mainDbPath) throws IOException {
-        if (metadata.get(Metadata.CONTENT_TYPE).equals(SkypeParser.SKYPE_MIME.toString())) {
+        if (metadata.get(HttpHeaders.CONTENT_TYPE).equals(SkypeParser.SKYPE_MIME.toString())) {
             return new SkypeSqlite(tis.getFile(), mainDbPath) {
                 @Override
                 public Connection getConnection() throws SkypeParserException {
@@ -70,7 +71,7 @@ public class SkypeStorageFactory extends SQLite3DBParser {
                 }
             };
         }
-        if (metadata.get(Metadata.CONTENT_TYPE).equals(SkypeParser.SKYPE_MIME_V12.toString())) {
+        if (metadata.get(HttpHeaders.CONTENT_TYPE).equals(SkypeParser.SKYPE_MIME_V12.toString())) {
             return new SkypeSqliteV12(tis.getFile(), mainDbPath) {
                 @Override
                 public Connection getConnection() throws SkypeParserException {

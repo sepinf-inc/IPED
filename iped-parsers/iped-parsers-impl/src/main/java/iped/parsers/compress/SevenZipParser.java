@@ -10,20 +10,24 @@ import java.io.RandomAccessFile;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.text.DecimalFormat;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Random;
 import java.util.Set;
 import java.util.TreeMap;
 
 import org.apache.commons.lang3.ArrayUtils;
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.EncryptedDocumentException;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
-import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
+import org.apache.tika.extractor.EmbeddedDocumentUtil;
 import org.apache.tika.io.TemporaryResources;
 import org.apache.tika.io.TikaInputStream;
+import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.mime.MediaType;
@@ -35,16 +39,19 @@ import org.slf4j.LoggerFactory;
 import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
 
+import iped.parsers.util.EmbeddedDocuments;
 import iped.parsers.util.RawISOConverter;
 import iped.parsers.util.Util;
 import iped.properties.ExtraProperties;
 import iped.utils.EmptyInputStream;
 import iped.utils.IOUtil;
+import iped.utils.LocalizedFormat;
 import net.sf.sevenzipjbinding.ExtractAskMode;
 import net.sf.sevenzipjbinding.ExtractOperationResult;
 import net.sf.sevenzipjbinding.IArchiveExtractCallback;
 import net.sf.sevenzipjbinding.IInArchive;
 import net.sf.sevenzipjbinding.ISequentialOutStream;
+import net.sf.sevenzipjbinding.PropID;
 import net.sf.sevenzipjbinding.SevenZip;
 import net.sf.sevenzipjbinding.SevenZipException;
 import net.sf.sevenzipjbinding.impl.RandomAccessFileInStream;
@@ -52,6 +59,7 @@ import net.sf.sevenzipjbinding.simple.ISimpleInArchive;
 import net.sf.sevenzipjbinding.simple.ISimpleInArchiveItem;
 
 
+@TikaComponent(name = "iped-seven-z-parser", spi = false)
 public class SevenZipParser extends AbstractParser {
 
     /**
@@ -115,7 +123,7 @@ public class SevenZipParser extends AbstractParser {
     }
 
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
 
         init7zNativeLibs();
@@ -123,16 +131,15 @@ public class SevenZipParser extends AbstractParser {
         XHTMLContentHandler xhtml = new XHTMLContentHandler(handler, metadata);
         xhtml.startDocument();
 
-        final EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class,
-                new ParsingEmbeddedDocumentExtractor(context));
+        final EmbeddedDocumentExtractor extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
 
         TemporaryResources tmp = new TemporaryResources();
         RandomAccessFile randomAccessFile = null;
         IInArchive inArchive = null;
         try {
-            File file = TikaInputStream.get(stream, tmp).getFile();
+            File file = stream.getFile();
 
-            String mimetype = metadata.get(Metadata.CONTENT_TYPE);
+            String mimetype = metadata.get(HttpHeaders.CONTENT_TYPE);
             if (mimetype.contains(ISO9660) || mimetype.contains(UDF))
                 file = RawISOConverter.convertTo2048SectorISO(file, tmp);
 
@@ -144,8 +151,10 @@ public class SevenZipParser extends AbstractParser {
             ArrayList<Integer> fileList = new ArrayList<Integer>();
             for (int i = 0; i < simpleInArchive.getNumberOfItems(); i++) {
                 ISimpleInArchiveItem item = simpleInArchive.getArchiveItem(i);
-                if (item.isEncrypted())
+                if (item.isEncrypted()) {
+                    listArchiveContent(inArchive, xhtml);
                     throw new EncryptedDocumentException();
+                }
                 if (item.isFolder())
                     folderList.add(i);
                 else
@@ -153,7 +162,7 @@ public class SevenZipParser extends AbstractParser {
             }
 
             TreeMap<String, SubFile> fileMap = new TreeMap<>();
-            MyExtractCallback extractCallback = new MyExtractCallback(simpleInArchive, tmp, handler, extractor, fileMap);
+            MyExtractCallback extractCallback = new MyExtractCallback(simpleInArchive, tmp, handler, extractor, fileMap, context);
 
             // transverse folders first
             int[] folders = ArrayUtils.toPrimitive(folderList.toArray(new Integer[0]));
@@ -162,7 +171,7 @@ public class SevenZipParser extends AbstractParser {
             // extract folders in alphabetical order
             for (SubFile subFile : fileMap.values().toArray(new SubFile[0])) {
                 try (InputStream is = new BufferedInputStream(subFile.file != null ? new FileInputStream(subFile.file) : new EmptyInputStream())) {
-                    parseSubitem(is, subFile.item, xhtml, extractor, fileMap);
+                    parseSubitem(is, subFile.item, xhtml, extractor, fileMap, context);
                 }
             }
 
@@ -186,6 +195,44 @@ public class SevenZipParser extends AbstractParser {
         }
 
     }
+    
+    private void listArchiveContent(IInArchive inArchive, XHTMLContentHandler xhtml) {
+        int maxNumEntries = 1 << 24;
+        List<String> entries = new ArrayList<String>();
+        try {
+            int numEntries = Math.min(maxNumEntries, inArchive.getNumberOfItems());
+            DecimalFormat nf = LocalizedFormat.getDecimalInstance("#,##0");
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < numEntries; i++) {
+                sb.append((String) inArchive.getProperty(i, PropID.PATH));
+                Boolean isFolder = (Boolean) inArchive.getProperty(i, PropID.IS_FOLDER);
+                if (isFolder != null && isFolder.booleanValue()) {
+                    sb.append(" [FOLDER]");
+                } else {
+                    Long size = (Long) inArchive.getProperty(i, PropID.SIZE);
+                    if (size != null && size > 0) {
+                        sb.append(" [").append(nf.format(size)).append(" bytes]");
+                    }
+                }
+                entries.add(sb.toString());
+                sb.delete(0, sb.length());
+            }
+        } catch (Exception e) {
+        } finally {
+            try {
+                if (!entries.isEmpty()) {
+                    Collections.sort(entries);
+                    xhtml.startElement("pre");
+                    for (String entry : entries) {
+                        xhtml.characters(entry);
+                        xhtml.newline();
+                    }
+                    xhtml.endElement("pre");
+                }
+            } catch (Exception e) {
+            }
+        }
+    }
 
     private static class SubFile {
         File file;
@@ -205,13 +252,15 @@ public class SevenZipParser extends AbstractParser {
         ISimpleInArchiveItem item;
         ContentHandler handler;
         EmbeddedDocumentExtractor extractor;
+        ParseContext context;
 
         byte[] tmpBuf = new byte[32 * 1024 * 1024];
         int bufPos = 0;
         File tmpFile;
         boolean extractFiles = false;
 
-        public MyExtractCallback(ISimpleInArchive simpleInArchive, TemporaryResources tmp, ContentHandler handler, EmbeddedDocumentExtractor extractor, TreeMap<String, SubFile> fileMap) {
+        public MyExtractCallback(ISimpleInArchive simpleInArchive, TemporaryResources tmp, ContentHandler handler, EmbeddedDocumentExtractor extractor, TreeMap<String, SubFile> fileMap, ParseContext context) {
+            this.context = context;
             this.simpleInArchive = simpleInArchive;
             this.tmp = tmp;
             this.handler = handler;
@@ -288,10 +337,10 @@ public class SevenZipParser extends AbstractParser {
                 // Do not remove if below, 7zJBiding seems to iterate over items not asked for
                 if (extractFiles) {
                     if (tmpFile == null) {
-                        parseSubitem(new ByteArrayInputStream(tmpBuf, 0, bufPos), item, handler, extractor, fileMap);
+                        parseSubitem(new ByteArrayInputStream(tmpBuf, 0, bufPos), item, handler, extractor, fileMap, context);
                     } else {
                         try (InputStream is = new BufferedInputStream(new FileInputStream(tmpFile))) {
-                            parseSubitem(is, item, handler, extractor, fileMap);
+                            parseSubitem(is, item, handler, extractor, fileMap, context);
                         }
                     }
                 }
@@ -307,11 +356,11 @@ public class SevenZipParser extends AbstractParser {
 
     }
 
-    private static void parseSubitem(InputStream is, ISimpleInArchiveItem item, ContentHandler handler, EmbeddedDocumentExtractor extractor, TreeMap<String, SubFile> fileMap) throws SAXException, IOException {
+    private static void parseSubitem(InputStream is, ISimpleInArchiveItem item, ContentHandler handler, EmbeddedDocumentExtractor extractor, TreeMap<String, SubFile> fileMap, ParseContext context) throws SAXException, IOException {
 
         String parentPath = Util.getParentPath(item.getPath());
         if (parentPath != null && !fileMap.containsKey(parentPath)) {
-            parseMissingSubFolder(new EmptyInputStream(), parentPath, handler, extractor, fileMap);
+            parseMissingSubFolder(new EmptyInputStream(), parentPath, handler, extractor, fileMap, context);
         }
 
         String subitemPath = ""; //$NON-NLS-1$
@@ -327,8 +376,8 @@ public class SevenZipParser extends AbstractParser {
             if (item.isFolder())
                 entrydata.set(ExtraProperties.EMBEDDED_FOLDER, "true"); //$NON-NLS-1$
 
-            if (extractor.shouldParseEmbedded(entrydata))
-                extractor.parseEmbedded(is, handler, entrydata, true);
+            if (extractor.shouldParseEmbedded(entrydata, context))
+                EmbeddedDocuments.parseEmbedded(extractor, is, handler, entrydata, context, true);
 
 
         } catch (SevenZipException e) {
@@ -336,10 +385,10 @@ public class SevenZipParser extends AbstractParser {
         }
     }
 
-    private static void parseMissingSubFolder(InputStream is, String path, ContentHandler handler, EmbeddedDocumentExtractor extractor, TreeMap<String, SubFile> fileMap) throws SAXException, IOException {
+    private static void parseMissingSubFolder(InputStream is, String path, ContentHandler handler, EmbeddedDocumentExtractor extractor, TreeMap<String, SubFile> fileMap, ParseContext context) throws SAXException, IOException {
         String parentPath = Util.getParentPath(path);
         if (parentPath != null && !fileMap.containsKey(parentPath)) {
-            parseMissingSubFolder(new EmptyInputStream(), parentPath, handler, extractor, fileMap);
+            parseMissingSubFolder(new EmptyInputStream(), parentPath, handler, extractor, fileMap, context);
         }
         Metadata entrydata = new Metadata();
         String subitemPath = path.replace("\\", "/"); //$NON-NLS-1$ //$NON-NLS-2$
@@ -347,8 +396,8 @@ public class SevenZipParser extends AbstractParser {
         entrydata.set(ExtraProperties.ITEM_VIRTUAL_ID, path);
         entrydata.set(ExtraProperties.PARENT_VIRTUAL_ID, parentPath);
         entrydata.set(ExtraProperties.EMBEDDED_FOLDER, "true");
-        if (extractor.shouldParseEmbedded(entrydata)) {
-            extractor.parseEmbedded(is, handler, entrydata, true);
+        if (extractor.shouldParseEmbedded(entrydata, context)) {
+            EmbeddedDocuments.parseEmbedded(extractor, is, handler, entrydata, context, true);
         }
         fileMap.put(path, new SubFile(null, null));
     }

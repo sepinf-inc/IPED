@@ -1,5 +1,5 @@
 ﻿########################################################################
-# Processing Settings
+# IPED - Processing Settings
 ########################################################################
 
 enablePhotoDNA = true
@@ -12,3 +12,5 @@ enableLedCarving = true
 enableKnownMetCarving = true
 enableImageSimilarity = true
 enableFaceRecognition = true
+enableAgeEstimation = true
+enableRemoteImageClassifier = true

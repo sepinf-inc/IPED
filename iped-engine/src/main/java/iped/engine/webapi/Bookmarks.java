@@ -21,7 +21,6 @@ import io.swagger.annotations.ApiOperation;
 import io.swagger.annotations.ApiParam;
 import iped.data.IItemId;
 import iped.data.IMultiBookmarks;
-import iped.engine.data.ItemId;
 import iped.engine.data.ItemIdSet;
 import iped.engine.search.IPEDSearcher;
 import iped.engine.webapi.json.DataListJSON;
@@ -66,10 +65,7 @@ public class Bookmarks {
     @Consumes(MediaType.APPLICATION_JSON)
     public Response insertLabel(@PathParam("bookmark") String bookmark, @ApiParam(required = true) DocIDJSON[] docs) {
         IMultiBookmarks mm = Sources.multiSource.getMultiBookmarks();
-        ItemIdSet itemIds = new ItemIdSet();
-        for (DocIDJSON d : docs) {
-            itemIds.add(new ItemId(Sources.sourceStringToInt.get(d.getSource()), d.getId()));
-        }
+        ItemIdSet itemIds = Sources.getItemIds(docs);
         mm.addBookmark(itemIds, bookmark);
         mm.saveState();
         return Response.ok().build();
@@ -81,10 +77,7 @@ public class Bookmarks {
     @Consumes(MediaType.APPLICATION_JSON)
     public Response removeLabel(@PathParam("bookmark") String bookmark, @ApiParam(required = true) DocIDJSON[] docs) {
         IMultiBookmarks mm = Sources.multiSource.getMultiBookmarks();
-        ItemIdSet itemIds = new ItemIdSet();
-        for (DocIDJSON d : docs) {
-            itemIds.add(new ItemId(Sources.sourceStringToInt.get(d.getSource()), d.getId()));
-        }
+        ItemIdSet itemIds = Sources.getItemIds(docs);
         mm.removeBookmark(itemIds, bookmark);
         mm.saveState();
         return Response.ok().build();

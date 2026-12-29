@@ -3,13 +3,13 @@ package iped.parsers.emule;
 import static org.junit.Assert.assertThrows;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.text.DateFormat;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.TimeZone;
 
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.sax.BodyContentHandler;
@@ -31,7 +31,7 @@ public class PartMetParserTest extends BaseItemSearchContext {
         Metadata metadata = new Metadata();
         ContentHandler handler = new BodyContentHandler();
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream(file)) {
+        try (TikaInputStream stream = getStream(file)) {
             parser.parse(stream, handler, metadata, context);
             String hts = handler.toString();
 
@@ -57,7 +57,7 @@ public class PartMetParserTest extends BaseItemSearchContext {
         PartMetParser parser = new PartMetParser();
         ContentHandler handler = new BodyContentHandler();
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream(file)) {
+        try (TikaInputStream stream = getStream(file)) {
             Exception exception = assertThrows(TikaException.class, () -> {
                 parser.parse(stream, handler, new Metadata(), context);
             });

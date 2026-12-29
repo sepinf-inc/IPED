@@ -3,12 +3,11 @@ package iped.parsers.browsers.ie;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeFalse;
 
-import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
 
-import org.apache.commons.io.FileUtils;
+import org.apache.commons.lang3.SystemUtils;
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.sax.ToTextContentHandler;
@@ -18,26 +17,21 @@ import org.junit.Test;
 import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
 
-import iped.parsers.util.RepoToolDownloader;
+import iped.parsers.util.TestTools;
 
 public class IndexDatParserTest {
-    private static String testRoot = System.getProperty("user.dir") + "/src/test";
-    private static String osName = System.getProperty("os.name").toLowerCase();
 
     @BeforeClass
     public static void setUpTool() throws IOException {
-        if (osName.startsWith("windows")) {
-            String repoPath = "libyal/libmsiecf/20160421.1/libmsiecf-20160421.1.zip";
-            RepoToolDownloader.unzipFromUrl(repoPath, testRoot + "/tmp_tools/");
-            System.setProperty(IndexDatParser.TOOL_PATH_PROP, testRoot + "/tmp_tools/msiecfexport/");
+        if (SystemUtils.IS_OS_WINDOWS) {
+            System.setProperty(IndexDatParser.TOOL_PATH_PROP, TestTools.dir("msiecfexport"));
         }
     }
 
     @AfterClass
     public static void tearDownTool() throws IOException {
-        if (osName.startsWith("windows")) {
-            File tool_path = new File(System.clearProperty(IndexDatParser.TOOL_PATH_PROP));
-            FileUtils.deleteDirectory(tool_path.getParentFile());
+        if (SystemUtils.IS_OS_WINDOWS) {
+            System.clearProperty(IndexDatParser.TOOL_PATH_PROP);
         }
     }
 
@@ -50,7 +44,7 @@ public class IndexDatParserTest {
         ParseContext context = new ParseContext();
         assumeFalse(parser.getSupportedTypes(context).isEmpty());
 
-        try (InputStream stream = this.getClass().getResourceAsStream("/test-files/test_index.dat")) {
+        try (TikaInputStream stream = TikaInputStream.get(this.getClass().getResourceAsStream("/test-files/test_index.dat"))) {
             parser.parse(stream, handler, metadata, context);
             String hts = handler.toString();
 

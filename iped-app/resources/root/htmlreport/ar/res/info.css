@@ -1,0 +1,19 @@
+.info {
+    width: 90%;
+    margin: 1em auto;
+}
+
+.info caption {
+    font-size: 18px;
+    font-weight: bold;
+    margin-bottom: 1em;
+}
+
+.info th, .info td {
+    border: 1px solid #c8c8c8;
+}
+
+.info th {
+    width: 20%;
+    background-color: #f2f0e6;
+}

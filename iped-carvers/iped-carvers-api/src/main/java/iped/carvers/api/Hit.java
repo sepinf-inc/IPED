@@ -1,5 +1,7 @@
 package iped.carvers.api;
 
+import java.util.Objects;
+
 public class Hit {
 
     Signature sig;
@@ -27,6 +29,11 @@ public class Hit {
         } else {
             return false;
         }
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(off, sig.getCarverType().getName());
     }
 
     @Override

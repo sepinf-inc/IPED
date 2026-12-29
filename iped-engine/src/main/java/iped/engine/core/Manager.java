@@ -22,14 +22,12 @@ import java.io.File;
 import java.io.IOException;
 import java.io.UnsupportedEncodingException;
 import java.lang.reflect.Method;
-import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardOpenOption;
 import java.security.Security;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 
 import org.apache.logging.log4j.Level;
@@ -57,7 +55,7 @@ import iped.engine.CmdLineArgs;
 import iped.engine.config.AnalysisConfig;
 import iped.engine.config.Configuration;
 import iped.engine.config.ConfigurationManager;
-import iped.engine.config.FileSystemConfig;
+import iped.engine.config.HtmlReportTaskConfig;
 import iped.engine.config.IndexTaskConfig;
 import iped.engine.config.LocalConfig;
 import iped.engine.config.SplashScreenConfig;
@@ -71,11 +69,15 @@ import iped.engine.graph.GraphFileWriter;
 import iped.engine.graph.GraphService;
 import iped.engine.graph.GraphServiceFactoryImpl;
 import iped.engine.graph.GraphTask;
+import iped.engine.graph.GraphTaskConfig;
 import iped.engine.io.ParsingReader;
 import iped.engine.localization.Messages;
 import iped.engine.lucene.ConfiguredFSDirectory;
 import iped.engine.lucene.CustomIndexDeletionPolicy;
+import iped.engine.lucene.analysis.AnalyzerVersion;
 import iped.engine.lucene.analysis.AppAnalyzer;
+import iped.engine.preview.PreviewConstants;
+import iped.engine.preview.PreviewRepositoryManager;
 import iped.engine.search.IPEDSearcher;
 import iped.engine.search.IndexerSimilarity;
 import iped.engine.search.ItemSearcher;
@@ -139,6 +141,12 @@ public class Manager {
     private Worker[] workers;
     private IndexWriter writer;
 
+    /**
+     * Text analysis version of the index being processed: the latest for new
+     * cases, the one the case was created with when appending or continuing.
+     */
+    private int analyzerVersion = AnalyzerVersion.LATEST;
+
     public Statistics stats;
     public volatile Exception exception;
 
@@ -152,8 +160,6 @@ public class Manager {
 
     private Thread commitThread = null;
     AtomicLong partialCommitsTime = new AtomicLong();
-
-    private final AtomicBoolean initSleuthkitServers = new AtomicBoolean(false);
 
     private static final String appWinExeFileName = "IPED-SearchApp.exe";
 
@@ -229,7 +235,7 @@ public class Manager {
         return indexDir;
     }
 
-    Worker[] getWorkers() {
+    public Worker[] getWorkers() {
         return workers;
     }
 
@@ -248,6 +254,8 @@ public class Manager {
         output = output.getCanonicalFile();
 
         args = (CmdLineArgs) caseData.getCaseObject(CmdLineArgs.class.getName());
+
+        applyReportTypeArgs();
 
         prepareOutputFolder();
 
@@ -270,7 +278,12 @@ public class Manager {
             LOGGER.info("Evidence " + (i++) + ": '{}'", source.getAbsolutePath()); //$NON-NLS-1$ //$NON-NLS-2$
         }
 
+        PreviewRepositoryManager.configureWritable(output);
+
         EvidenceStatus status = new EvidenceStatus(output.getParentFile());
+
+        UIPropertyListenerProvider.getInstance().firePropertyChange("output", "",
+                output.getParentFile().getAbsolutePath());
 
         try {
             openIndex();
@@ -281,8 +294,6 @@ public class Manager {
             }
 
             initWorkers();
-
-            initSleuthkitServers();
 
             status.addProcessingEvidences(args);
             status.save();
@@ -306,6 +317,7 @@ public class Manager {
 
         } finally {
             closeItemProducers();
+            PreviewRepositoryManager.close(output);
         }
 
         filterKeywords();
@@ -327,6 +339,23 @@ public class Manager {
         status.addSuccessfulEvidences(args);
         status.save();
 
+        if (isHtmlReportOnly()) {
+            deletePortableCaseFiles(output);
+        }
+
+    }
+
+    public boolean isHtmlReportOnly() {
+        return caseData.isIpedReport() && args.isNoPortableCase();
+    }
+
+    private void applyReportTypeArgs() {
+        if (caseData.isIpedReport() && (args.isNoHtmlReport() || args.isNoPortableCase())) {
+            ConfigurationManager.get().findObject(HtmlReportTaskConfig.class).setEnabled(!args.isNoHtmlReport());
+        }
+        if (isHtmlReportOnly()) {
+            ConfigurationManager.get().findObject(GraphTaskConfig.class).setEnabled(false);
+        }
     }
 
     private void closeItemProducers() {
@@ -374,16 +403,6 @@ public class Manager {
         }
     }
 
-    public synchronized void initSleuthkitServers() throws InterruptedException {
-        File tskDB = SleuthkitReader.getSleuthkitDB(output);
-        FileSystemConfig fsConfig = ConfigurationManager.get().findObject(FileSystemConfig.class);
-        if (tskDB.exists() && fsConfig.isRobustImageReading()) {
-            if (!initSleuthkitServers.getAndSet(true)) {
-                SleuthkitClient.initSleuthkitServers(tskDB.getParent());
-            }
-        }
-    }
-
     private void shutDownSleuthkitServers() {
         LOGGER.info("Closing Sleuthkit Servers."); //$NON-NLS-1$
         SleuthkitClient.shutDownServers();
@@ -418,7 +437,7 @@ public class Manager {
     }
 
     private IndexWriterConfig getIndexWriterConfig() {
-        IndexWriterConfig conf = new IndexWriterConfig(AppAnalyzer.get());
+        IndexWriterConfig conf = new IndexWriterConfig(AppAnalyzer.get(analyzerVersion));
         conf.setOpenMode(IndexWriterConfig.OpenMode.CREATE_OR_APPEND);
 
         conf.setCommitOnClose(true);
@@ -429,7 +448,14 @@ public class Manager {
             mergeScheduler.setMaxMergesAndThreads(8, 4);
         }
         conf.setMergeScheduler(mergeScheduler);
-        conf.setRAMBufferSizeMB(64);
+        /*
+         * Scale the RAM buffer with the heap: fewer flushes and small-segment
+         * merges on large cases. 64MB (the old fixed value) stays as the floor
+         * so memory-constrained machines keep the previous behavior; above
+         * 512MB Lucene gains little.
+         */
+        long heapMB = Runtime.getRuntime().maxMemory() / (1024 * 1024);
+        conf.setRAMBufferSizeMB(Math.min(Math.max(64, heapMB / 32), 512));
         TieredMergePolicy tieredPolicy = new TieredMergePolicy();
         /*
          * Seta tamanho máximo dos subíndices. Padrão é 5GB. Poucos subíndices grandes
@@ -529,14 +555,21 @@ public class Manager {
         boolean newIndex = !indexDir.exists();
         LOGGER.info((newIndex ? "Creating" : "Opening") + " index: {}", indexDir.getAbsoluteFile());
         Directory directory = ConfiguredFSDirectory.open(indexDir);
+
+        // existing cases keep the analysis they were indexed with, otherwise searches would break
+        analyzerVersion = newIndex ? AnalyzerVersion.LATEST
+                : AnalyzerVersion.readFromIndex(directory, AnalyzerVersion.LATEST);
+        LOGGER.info("Index text analysis version: {}", analyzerVersion);
+
         IndexWriterConfig config = getIndexWriterConfig();
-        
+
         if (args.isRestart()) {
             List<IndexCommit> commits = DirectoryReader.listCommits(directory);
             config.setIndexCommit(commits.get(0));
         }
 
         writer = new IndexWriter(directory, config);
+        setAnalyzerVersionCommitData(writer);
         if (newIndex) {
             // first empty commit to be used by --restart
             writer.commit();
@@ -554,11 +587,20 @@ public class Manager {
 
     }
 
+    /** Records the text analysis version in the index, so the case is always searched with it. */
+    private void setAnalyzerVersionCommitData(IndexWriter indexWriter) {
+        indexWriter.setLiveCommitData(
+                AnalyzerVersion.withVersion(indexWriter.getLiveCommitData(), analyzerVersion).entrySet());
+    }
+
     private void initWorkers() throws Exception {
 
         workers = new Worker[localConfig.getNumThreads()];
         for (int k = 0; k < workers.length; k++) {
             workers[k] = new Worker(k, caseData, writer, output, this);
+        }
+        for (Worker w : workers) {
+            w.init();
         }
 
         // Execução dos workers após todos terem sido instanciados e terem inicializado
@@ -620,7 +662,7 @@ public class Manager {
                             "Changed to processing queue with priority " + processingQueues.getCurrentQueuePriority()); //$NON-NLS-1$
                     caseData.putCaseObject(IItemSearcher.class.getName(),
                             new ItemSearcher(output.getParentFile(), writer));
-                    processingQueues.addLastToCurrentQueue(queueEnd);
+                    processingQueues.addToCurrentQueue(queueEnd);
                     for (int k = 0; k < workers.length; k++) {
                         workers[k].processNextQueue();
                     }
@@ -761,8 +803,9 @@ public class Manager {
             LOGGER.info("Filtering keywords..."); //$NON-NLS-1$
             UIPropertyListenerProvider.getInstance().firePropertyChange("mensagem", "", //$NON-NLS-1$ //$NON-NLS-2$
                     Messages.getString("Manager.FilteringKeywords")); //$NON-NLS-1$
-            ArrayList<String> palavras = Util.loadKeywords(output.getAbsolutePath() + "/palavras-chave.txt", //$NON-NLS-1$
-                    Charset.defaultCharset().name());
+            // the keyword list given by the user may be UTF-8 or in the platform charset
+            ArrayList<String> palavras = Util.loadKeywordsDetectingCharset(
+                    new File(output.getAbsolutePath(), "palavras-chave.txt"));
 
             if (palavras.size() != 0) {
                 IPEDSource ipedCase = new IPEDSource(output.getParentFile());
@@ -814,7 +857,7 @@ public class Manager {
 
             boolean[] doNotDelete = new boolean[stats.getLastId() + 1];
             for (int docID : result.getLuceneIds()) {
-                String parentIds = ipedCase.getReader().document(docID).get(IndexItem.PARENTIDs);
+                String parentIds = ipedCase.storedFields().document(docID).get(IndexItem.PARENTIDs);
                 if (!parentIds.trim().isEmpty()) {
                     for (String parentId : parentIds.trim().split(" ")) { //$NON-NLS-1$
                         doNotDelete[Integer.parseInt(parentId)] = true;
@@ -823,6 +866,7 @@ public class Manager {
             }
 
             writer = new IndexWriter(ConfiguredFSDirectory.open(finalIndexDir), getIndexWriterConfig());
+            setAnalyzerVersionCommitData(writer);
 
             int startId = 0, interval = 1000, endId = interval;
             while (startId <= stats.getLastId()) {
@@ -869,33 +913,9 @@ public class Manager {
         }
 
         if (!args.isAppendIndex() && !args.isContinue() && !args.isRestart() && args.getEvidenceToRemove() == null) {
-            IOUtil.copyDirectory(new File(Configuration.getInstance().appRoot, "lib"), new File(output, "lib"), true); //$NON-NLS-1$ //$NON-NLS-2$
-            IOUtil.copyDirectory(new File(Configuration.getInstance().appRoot, "scripts"), new File(output, "scripts"), true); //$NON-NLS-1$ //$NON-NLS-2$
-            IOUtil.copyDirectory(new File(Configuration.getInstance().appRoot, "jre"), new File(output, "jre"), true); //$NON-NLS-1$ //$NON-NLS-2$
-            IOUtil.copyDirectory(new File(Configuration.getInstance().appRoot, iped.localization.Messages.BUNDLES_FOLDER),
-                    new File(output, iped.localization.Messages.BUNDLES_FOLDER), true); // $NON-NLS-1$ //$NON-NLS-2$
-
-            // Copy tools. For now, skip copying mplayer
-            File source = new File(Configuration.getInstance().appRoot, "tools");
-            for (File file : source.listFiles()) {
-                if (!file.getName().equals("mplayer")) {
-                    File dest = new File(output, "tools/" + file.getName());
-                    if (file.isDirectory()) {
-                        IOUtil.copyDirectory(file, dest); // $NON-NLS-1$ //$NON-NLS-2$
-                    } else {
-                        dest.getParentFile().mkdirs();
-                        IOUtil.copyFile(file, dest);
-                    }
-                }
+            if (!isHtmlReportOnly()) {
+                copyAppFiles();
             }
-
-            if (!analysisConfig.isEmbedLibreOffice()) {
-                new File(output, "tools/libreoffice.zip").delete(); //$NON-NLS-1$
-            }
-
-            IOUtil.copyDirectory(new File(Configuration.getInstance().appRoot, "help"), new File(output, "help")); //$NON-NLS-1$ //$NON-NLS-2$
-            IOUtil.copyDirectory(new File(Configuration.getInstance().appRoot, "htmlreport"), //$NON-NLS-1$
-                    new File(output, "htmlreport")); //$NON-NLS-1$
 
             // copy default configs
             File defaultProfile = new File(Configuration.getInstance().appRoot);
@@ -911,15 +931,10 @@ public class Manager {
                 IOUtil.copyDirectory(currentProfile, new File(output, Configuration.CASE_PROFILE_DIR), true);
                 resetLocalConfigToPortable(new File(output, Configuration.CASE_PROFILE_DIR + "/" + Configuration.LOCAL_CONFIG));
             }
-
-            File binDir = new File(Configuration.getInstance().appRoot, "bin"); //$NON-NLS-1$
-            if (binDir.exists())
-                IOUtil.copyDirectory(binDir, output.getParentFile()); // $NON-NLS-1$
-            else {
-                // Copy only IPED Windows executable (#1698)
-                File exe = new File(new File(Configuration.getInstance().appRoot).getParentFile(), appWinExeFileName);
-                if (exe.exists()) {
-                    IOUtil.copyFile(exe, new File(output.getParentFile(), exe.getName()));
+            if (caseData.isIpedReport()) {
+                File caseProfile = new File(Configuration.getInstance().appRoot, Configuration.CASE_PROFILE_DIR);
+                if (caseProfile.exists()) {
+                    IOUtil.copyDirectory(caseProfile, new File(output, Configuration.CASE_PROFILE_DIR));
                 }
             }
         }
@@ -935,6 +950,59 @@ public class Manager {
             }
         }
 
+    }
+
+    private void copyAppFiles() throws IOException {
+        IOUtil.copyDirectory(new File(Configuration.getInstance().appRoot, "lib"), new File(output, "lib"), true);
+        IOUtil.copyDirectory(new File(Configuration.getInstance().appRoot, "scripts"), new File(output, "scripts"), true);
+        IOUtil.copyDirectory(new File(Configuration.getInstance().appRoot, "jre"), new File(output, "jre"), true);
+        IOUtil.copyDirectory(new File(Configuration.getInstance().appRoot, iped.localization.Messages.BUNDLES_FOLDER),
+                new File(output, iped.localization.Messages.BUNDLES_FOLDER), true);
+
+        // Copy tools. For now, skip copying mplayer
+        File source = new File(Configuration.getInstance().appRoot, "tools");
+        for (File file : source.listFiles()) {
+            if (!file.getName().equals("mplayer")) {
+                File dest = new File(output, "tools/" + file.getName());
+                if (file.isDirectory()) {
+                    IOUtil.copyDirectory(file, dest);
+                } else {
+                    dest.getParentFile().mkdirs();
+                    IOUtil.copyFile(file, dest);
+                }
+            }
+        }
+
+        if (!analysisConfig.isEmbedLibreOffice()) {
+            new File(output, "tools/libreoffice.zip").delete();
+        }
+
+        IOUtil.copyDirectory(new File(Configuration.getInstance().appRoot, "help"), new File(output, "help"));
+        IOUtil.copyDirectory(new File(Configuration.getInstance().appRoot, "htmlreport"),
+                new File(output, "htmlreport"));
+
+        File binDir = new File(Configuration.getInstance().appRoot, "bin");
+        if (binDir.exists())
+            IOUtil.copyDirectory(binDir, output.getParentFile());
+        else {
+            // Copy only IPED Windows executable (#1698)
+            File exe = new File(new File(Configuration.getInstance().appRoot).getParentFile(), appWinExeFileName);
+            if (exe.exists()) {
+                IOUtil.copyFile(exe, new File(output.getParentFile(), exe.getName()));
+            }
+        }
+    }
+
+    static void deletePortableCaseFiles(File output) {
+        File[] files = output.listFiles();
+        if (files == null) {
+            return;
+        }
+        for (File file : files) {
+            if (!file.getName().equals(PreviewConstants.VIEW_FOLDER_NAME)) {
+                IOUtil.deleteDirectory(file);
+            }
+        }
     }
 
     // See https://github.com/sepinf-inc/IPED/issues/1142
