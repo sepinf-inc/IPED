@@ -67,4 +67,25 @@ public class RandomFilterInputStreamTest {
             assertEquals(reference.getCompressRatio(), in.getCompressRatio());
         }
     }
+
+    // After EOF is returned for an exactly-full final block, further reads
+    // must keep returning -1 instead of stale bytes from the buffer.
+    @Test
+    public void testReadsAfterEofReturnMinusOne() throws IOException {
+        byte[] data = new byte[RandomFilterInputStream.BUF_SIZE];
+        Arrays.fill(data, (byte) 'a');
+
+        for (int chunk : new int[] { RandomFilterInputStream.BUF_SIZE, 8 * 1024 }) {
+            RandomFilterInputStream in = new RandomFilterInputStream(new ByteArrayInputStream(data));
+            byte[] buf = new byte[chunk];
+            int total = 0;
+            int read;
+            while ((read = in.read(buf)) != -1)
+                total += read;
+            assertEquals("chunk size " + chunk, data.length, total);
+            assertEquals(-1, in.read());
+            assertEquals(-1, in.read(buf));
+            assertEquals(-1, in.read());
+        }
+    }
 }
