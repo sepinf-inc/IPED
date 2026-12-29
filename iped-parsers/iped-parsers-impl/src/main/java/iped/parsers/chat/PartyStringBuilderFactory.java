@@ -12,6 +12,7 @@ public class PartyStringBuilderFactory {
     public static final String SOURCE_TELEGRAM = "Telegram";
     public static final String SOURCE_INSTAGRAM = "Instagram";
     public static final String SOURCE_EMAIL = "Email";
+    public static final String SOURCE_SIGNAL = "Signal";
 
     /**
      * Creates a specific {@link PartyStringBuilder} based on the chat application source.
@@ -27,6 +28,10 @@ public class PartyStringBuilderFactory {
 
         if (StringUtils.containsIgnoreCase(source, SOURCE_WHATSAPP)) {
             return new WhatsAppPartyStringBuilder();
+        }
+        // Physical Analyzer names it "Signal Private Messenger"
+        if (StringUtils.containsIgnoreCase(source, SOURCE_SIGNAL)) {
+            return new SignalPartyStringBuilder();
         }
 
         switch (source) {
