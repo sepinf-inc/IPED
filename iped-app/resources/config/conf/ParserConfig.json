@@ -41,6 +41,7 @@
  *   mbox-parser               iped-mbox-parser
  *   outlook-pst-parser        iped-outlook-pst-parser
  *   package-parser            iped-package-parser
+ *   compressor-parser         iped-compressor-parser (the one of Tika, reading all the members of a gzip file)
  *   seven-z-parser            iped-seven-z-parser
  *   rar-parser                iped-seven-z-parser
  *   unrar-parser              iped-seven-z-parser
@@ -177,7 +178,7 @@
         { "flat-open-document-parser": {} },
         { "open-document-parser": {} },
         { "pdf-parser": {} },
-        { "compressor-parser": {} },
+        { "iped-compressor-parser": {} },
         { "rtf-parser": {} },
         { "sas-7-bdat-parser": {} },
         { "quattro-pro-parser": {} },
