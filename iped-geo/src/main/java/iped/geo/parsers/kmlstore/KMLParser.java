@@ -188,7 +188,11 @@ public class KMLParser {
                 continue;
             }
             if (ele.getName().toLowerCase().equals("timestamp")) {
-                timestamp = ele.getChildren().get(0).getText();
+                List<Element> eles = ele.getChildren();
+
+                if(eles != null && eles.size() > 0){//ignore if timestamp is empty
+                    timestamp = ele.getChildren().get(0).getText();
+                }
                 continue;
             }
             Geometry geoInt = parseGeometry(ele, geometryFactory, exList);
