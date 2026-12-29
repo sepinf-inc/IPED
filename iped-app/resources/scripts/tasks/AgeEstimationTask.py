@@ -32,14 +32,16 @@ categorizationThresholdProp = 'categorizationThreshold'
 skipHashDBFiles = True
 skipHashDBFilesProp = 'skipHashDBFiles'
 
-# Max number of threads allowed to enter code between semaphore.acquire() and semaphore.release()
-# This can be set if your GPU does not have enough memory to use all threads with configured 'batchSize'
-maxThreads = None
-maxThreadsProp = 'maxThreads'
+# Device to use for classification run ('cpu' or 'gpu'). URL to information on GPU setup on config file.
+device = None
+deviceProp = 'device'
+deviceError = False
 
 # age estimation cache (avoids age estimation of duplicates)
 from java.util.concurrent import ConcurrentHashMap
 cache = ConcurrentHashMap()
+
+IPED_GPU_GLOBAL_SEMAPHORE_STRING = 'IPED_GPU_GLOBAL_SEMAPHORE'
 
 # Margins proportions added to the face rectangle before submitting to the age estimation model.
 topMargin = 0.50
@@ -67,9 +69,9 @@ class AgeEstimationTask:
 
     def __init__(self):
         self.itemList = []
+        self.nextTaskList = []
         self.faceItems = []
         self.faceImages = []
-        self.queued = False
 
     def isEnabled(self):
         return False if AgeEstimationTask.enabled is None else AgeEstimationTask.enabled
@@ -87,6 +89,11 @@ class AgeEstimationTask:
         if AgeEstimationTask.enabled is None:
             AgeEstimationTask.enabled = taskConfig.isEnabled()
         
+        # disable task during report generation
+        if (caseData.isIpedReport()):
+            AgeEstimationTask.enabled = False
+            return
+
         faceRecognitionTaskEnabled = configuration.getEnableTaskProperty('enableFaceRecognition')
         if AgeEstimationTask.enabled and not faceRecognitionTaskEnabled:
             logger.error('To use the AgeEstimation task, you must enable the FaceRecognition task by setting enableFaceRecognition = true. AgeEstimation has been disabled.')
@@ -135,11 +142,11 @@ class AgeEstimationTask:
 
         # load task configuration properties
         extraProps = taskConfig.getConfiguration()
-        global batchSize, categorizationThreshold, skipHashDBFiles, maxThreads
+        global batchSize, categorizationThreshold, skipHashDBFiles, device, deviceError
 
         if extraProps.getProperty(batchSizeProp) is not None:
             try:
-                batchSize = int(extraProps.getProperty(batchSizeProp))
+                batchSize = extraProps.getIntProperty(batchSizeProp)
                 if batchSize < 1:
                     raise ValueError("AgeEstimationTask: Value for property 'batchSize' must be >0")
             except ValueError:
@@ -147,7 +154,7 @@ class AgeEstimationTask:
                 logger.warn("AgeEstimationTask: Using default value for property 'batchSize': " + str(batchSize))
         if extraProps.getProperty(categorizationThresholdProp) is not None:
             try:
-                categorizationThreshold = int(extraProps.getProperty(categorizationThresholdProp))
+                categorizationThreshold = extraProps.getIntProperty(categorizationThresholdProp)
                 if categorizationThreshold < 0 or categorizationThreshold > 100:
                     raise ValueError("AgeEstimationTask: Value for property 'categorizationThreshold' must be in range 0-100")
             except ValueError:
@@ -161,20 +168,47 @@ class AgeEstimationTask:
             else:
                 logger.warn("AgeEstimationTask: Invalid value for property 'skipHashDBFiles': " + extraProps.getProperty(skipHashDBFilesProp) + " - value must be 'true' or 'false'")
                 logger.warn("AgeEstimationTask: Using default value for property 'skipHashDBFiles': " + str(skipHashDBFiles))
-        if extraProps.getProperty(maxThreadsProp) is not None:
-            try:
-                maxThreads = int(extraProps.getProperty(maxThreadsProp))
-                if maxThreads < 1:
-                    raise ValueError("AgeEstimationTask: Value for property 'maxThreads' must be >0")
-            except ValueError:
-                logger.warn("AgeEstimationTask: Invalid value for property 'maxThreads': " + extraProps.getProperty(maxThreadsProp))
-                logger.warn("AgeEstimationTask: Using default value for property 'maxThreads': " + str(maxThreads))
+        cpu_device = 'cpu'
+        gpu_device = 'gpu'
+        gpu_device_name = 'cuda'
+        if extraProps.getProperty(deviceProp) is not None:
+            if extraProps.getProperty(deviceProp) in (cpu_device, gpu_device):
+                if device is None:
+                    if extraProps.getProperty(deviceProp) == cpu_device:
+                        # device is 'cpu'
+                        device = torch.device(cpu_device)
+                        logger.info(f"AgeEstimationTask: Device to use for classification is '{cpu_device}'")
+                    else:
+                        # device is 'gpu'
+                        if torch.cuda.is_available():
+                            # CUDA GPU device is available
+                            device = torch.device(gpu_device_name)
+                            logger.info(f"AgeEstimationTask: Device to use for classification is '{gpu_device}' ({gpu_device_name})")
+                        else:
+                            # CUDA GPU device is not available, then abort case processing
+                            error_msg = f"AgeEstimationTask: Device '{gpu_device}' is not available or properly configured on your system."
+                            if not deviceError:
+                                deviceError = True
+                                logger.error(error_msg)
+                            from java.lang import RuntimeException
+                            self.worker.exception = RuntimeException(error_msg)
+                            return
+            else:
+                if device is None:
+                    logger.warn("AgeEstimationTask: Invalid value for property 'device': " + extraProps.getProperty(deviceProp) + " - value must be 'cpu' or 'gpu'")
+                    device = torch.device(cpu_device)
+                    logger.warn(f"AgeEstimationTask: Using default device for classification: '{cpu_device}'")
+        else:
+            if device is None:
+                device = torch.device(cpu_device)
+                logger.warn(f"AgeEstimationTask: Using default device for classification: '{cpu_device}'")
 
         # load model and processor
         loadModelAndProcessor()
         
-        # create semaphore
-        createSemaphore()
+        # create semaphore only if GPU available
+        if(torch.cuda.is_available()):
+            createSemaphore()
 
 
     def finish(self):
@@ -215,19 +249,17 @@ class AgeEstimationTask:
             
 
     def sendToNextTask(self, item):        
-        if not item.isQueueEnd() and not self.queued:
-            javaTask.get().sendToNextTaskSuper(item)
-            return
+        if not item.isQueueEnd() and item not in self.itemList and item not in self.nextTaskList:
+            self.javaTask.sendToNextTaskSuper(item)
         
-        if self.isToProcessBatch(item):        
-            for i in self.itemList:
-                javaTask.get().sendToNextTaskSuper(i)            
-            self.itemList.clear()
-            self.faceItems.clear()
-            self.faceImages.clear()           
+        if len(self.nextTaskList) > 0:
+            localList = list(self.nextTaskList)
+            self.nextTaskList.clear()
+            for i in localList:
+                self.javaTask.sendToNextTaskSuper(i)
             
         if item.isQueueEnd():
-            javaTask.get().sendToNextTaskSuper(item)
+            self.javaTask.sendToNextTaskSuper(item)
     
 
     def isToProcessBatch(self, item):
@@ -236,10 +268,9 @@ class AgeEstimationTask:
     
     
     def process(self, item):        
-        self.queued = False
     
         # does not process item if any condition is met
-        if (not item.isQueueEnd() and not supported(item)) or (not item.isToAddToCase()):
+        if (not self.isEnabled()) or (not item.isQueueEnd() and not supported(item)) or (not item.isToAddToCase()):
             return
 
         if not item.isQueueEnd():
@@ -254,8 +285,7 @@ class AgeEstimationTask:
 
             try:
                 # skip age estimation for faces within images with hits on IPED hashesDB database (see 'skipHashDBFiles' config property)
-                from iped.engine.task import HashDBLookupTask
-                if (skipHashDBFiles and item.getExtraAttribute(HashDBLookupTask.STATUS_ATTRIBUTE) is not None):
+                if (skipHashDBFiles and item.getExtraAttribute(ExtraProperties.HASHDB_STATUS) is not None):
                     # add skip age estimation info
                     item.setExtraAttribute('faceAge:estimationStatus', 'skipped_hashdb')
                     skipHashDBFilesCount += 1
@@ -293,15 +323,22 @@ class AgeEstimationTask:
                     tiff_orient = 1
 
                 # get absolute path for image or video or quit processing if another media type
+                img_path = None
                 mediaType = item.getMediaType().toString()
+                if item.getViewFile() is not None and os.path.exists(item.getViewFile().getAbsolutePath()):
+                    img_path = item.getViewFile().getAbsolutePath()
+                elif item.hasPreview():
+                    from iped.engine.preview import PreviewRepositoryManager
+                    img_path = PreviewRepositoryManager.get(moduleDir).readPreview(item, True).getFile().getAbsolutePath()
+
                 if mediaType.startswith('image'):
-                    if item.getViewFile() is not None and os.path.exists(item.getViewFile().getAbsolutePath()):
-                        img_path = item.getViewFile().getAbsolutePath()
+                    if img_path is not None:
                         tiff_orient = 1
                     else:
                         img_path = item.getTempFile().getAbsolutePath()
                 elif mediaType.startswith('video') and not AgeEstimationTask.videoSubitems:
-                    img_path = item.getViewFile().getAbsolutePath()
+                    if img_path is None:
+                        return
                 else:
                     return
 
@@ -347,7 +384,6 @@ class AgeEstimationTask:
                         self.faceImages.append(face_img)
                 
                 self.itemList.append(item)
-                self.queued = True
                 
             except Exception as e:
                 classificationFail += 1
@@ -366,6 +402,10 @@ class AgeEstimationTask:
         # process faces for age estimation
         if self.isToProcessBatch(item):
             processImages(self.faceItems, self.faceImages)
+            self.nextTaskList.extend(self.itemList)
+            self.itemList.clear()
+            self.faceItems.clear()
+            self.faceImages.clear()
     
 '''
 Check if item is supported
@@ -392,7 +432,7 @@ def loadModelAndProcessor():
         if not os.path.exists(model_path + '/' + model_filename) or not os.path.exists(model_path + '/' + processor_filename):
             # Create model files
             model = SiglipForImageClassification.from_pretrained(model_name)
-            processor = AutoImageProcessor.from_pretrained(model_name)
+            processor = AutoImageProcessor.from_pretrained(model_name, use_fast=True)
             
             # Create the model path if it doesn't exist
             os.makedirs(model_path, exist_ok=True)
@@ -405,8 +445,11 @@ def loadModelAndProcessor():
             # Load model files
             logger.debug('AgeEstimationTask: Loading model from ' + model_path)
             model = SiglipForImageClassification.from_pretrained(model_path)
-            processor = AutoImageProcessor.from_pretrained(model_path)
+            processor = AutoImageProcessor.from_pretrained(model_path, use_fast=True)
         
+        # move model weights to the selected device (GPU or CPU)
+        model.to(device)
+
         # Store model in memory
         caseData.putCaseObject('open-age-detection_model', model)
         caseData.putCaseObject('open-age-detection_processor', processor)
@@ -418,14 +461,12 @@ def loadModelAndProcessor():
 Create semaphore for concurrency control
 '''
 def createSemaphore():
-    if maxThreads is None:
-        return
-    global semaphore
-    semaphore = caseData.getCaseObject('age_estimation_semaphore')    
+    global semaphore, IPED_GPU_GLOBAL_SEMAPHORE_STRING
+    semaphore = caseData.getCaseObject(IPED_GPU_GLOBAL_SEMAPHORE_STRING)    
     if semaphore is None:
         from java.util.concurrent import Semaphore
-        semaphore = Semaphore(maxThreads)
-        caseData.putCaseObject('age_estimation_semaphore', semaphore)
+        semaphore = Semaphore(1)
+        caseData.putCaseObject(IPED_GPU_GLOBAL_SEMAPHORE_STRING, semaphore)
    
 '''
 Process faces for age estimation
@@ -521,6 +562,8 @@ def makePrediction(imageList):
     # load model and processor
     [model, processor] = loadModelAndProcessor()
     inputs = processor(images=imageList, return_tensors="pt")
+    # ensure all input tensors (including image data) are on the same device as the model
+    inputs = {name: tensor.to(device) for name, tensor in inputs.items()}
     try:
         if semaphore is not None:
             semaphore.acquire()

@@ -6,7 +6,6 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -39,6 +38,8 @@ import java.util.stream.Collectors;
 import javax.xml.parsers.SAXParser;
 import javax.xml.parsers.SAXParserFactory;
 
+import org.apache.commons.io.FileUtils;
+import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.LogManager;
@@ -78,6 +79,7 @@ import iped.engine.localization.Messages;
 import iped.engine.task.ExportFileTask;
 import iped.engine.task.die.DIETask;
 import iped.engine.util.Util;
+import iped.parsers.signal.SignalParser;
 import iped.parsers.telegram.TelegramParser;
 import iped.parsers.ufed.UfedChatParser;
 import iped.parsers.ufed.model.BaseModel;
@@ -99,6 +101,12 @@ public class UfedXmlReader extends DataSourceReader {
     private final Level CONSOLE = Level.getLevel("MSG"); //$NON-NLS-1$
 
     private static final String[] HEADER_STRINGS = { "project id", "extractionType", "sourceExtractions" }; //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+    private static final byte[] UFDR_PROTECTION_NO_PASSWORD_REPORT_XML_INITIAL_BYTES = new byte[] { 0x2D, 0x06, 0x52, 0x6D };
+    private static final int UFDR_REPORT_XML_INITIAL_BYTES_TO_READ = 1024;
+
+    private static final String UFDR_EXTENSION = "ufdr";
+    private static final String XML_REPORT_EXTENSION = "xml";
+
 
     private static final String AVATAR_PATH_META = ExtraProperties.UFED_META_PREFIX + "contactphoto_extracted_path"; //$NON-NLS-1$
     private static final String ATTACH_PATH_META = ExtraProperties.UFED_META_PREFIX + "attachment_extracted_path"; //$NON-NLS-1$
@@ -127,7 +135,16 @@ public class UfedXmlReader extends DataSourceReader {
     public static final String ATTACHED_MEDIA_MSG = "ATTACHED_MEDIA: ";
 
     private Set<String> supportedApps = new HashSet<String>(Arrays.asList(WhatsAppParser.WHATSAPP,
-            TelegramParser.TELEGRAM, WhatsAppParser.WHATSAPP + " Business", WhatsAppParser.WHATSAPP + " (Dual App)"));
+            TelegramParser.TELEGRAM, WhatsAppParser.WHATSAPP + " Business", WhatsAppParser.WHATSAPP + " (Dual App)",
+            SignalParser.SIGNAL, SIGNAL_UFED_SOURCE));
+
+    // The source Physical Analyzer gives to Signal chats
+    private static final String SIGNAL_UFED_SOURCE = "Signal Private Messenger";
+
+    // Signal's files that let SignalParser read the conversations of an Android extraction:
+    // the database Physical Analyzer decrypted, or the encrypted one with a secrets.json
+    // that may hold its key. Without them, or on iOS, UFED's Signal chats are kept.
+    private boolean signalDbFound, signalDecryptedDbFound, signalSecretsFound, iosExtraction;
 
     private static HashMap<File, UFDRInputStreamFactory> uisfMap = new HashMap<>();
 
@@ -152,41 +169,38 @@ public class UfedXmlReader extends DataSourceReader {
     @Override
     public boolean isSupported(File datasource) {
 
-        if (datasource.getName().toLowerCase().endsWith(".ufdr")) {
+        if (FilenameUtils.isExtension(datasource.getName(), UFDR_EXTENSION)) {
             return true;
         }
 
+        // supports any folder with valid XML report inside
         InputStream xmlReport = lookUpXmlReportInputStream(datasource);
         IOUtil.closeQuietly(xmlReport);
-
-        if (xmlReport != null)
-            return true;
-
-        return false;
+        return xmlReport != null;
     }
 
     private InputStream getXmlInputStream(File file) {
-        if (file.getName().toLowerCase().endsWith(".xml")) { //$NON-NLS-1$
-            try (InputStreamReader reader = new InputStreamReader(new FileInputStream(file), "UTF-8")) { //$NON-NLS-1$
-                char[] cbuf = new char[1024];
-                int off = 0, i = 0;
-                while (off < cbuf.length && (i = reader.read(cbuf, off, cbuf.length - off)) != -1)
-                    off += i;
-                String header = new String(cbuf, 0, off);
-                for (String str : HEADER_STRINGS)
-                    if (!header.contains(str))
-                        return null;
+        if (FilenameUtils.isExtension(file.getName(), XML_REPORT_EXTENSION)) {
+            try (InputStream fis = new FileInputStream(file)) {
+                byte[] initialBytes = fis.readNBytes(UFDR_REPORT_XML_INITIAL_BYTES_TO_READ);
+                if (!containsHeaderStrings(initialBytes)) {
+                    return null;
+                }
+
                 return new FileInputStream(file);
 
             } catch (IOException e) {
                 throw new RuntimeException(e);
             }
-        } else if (file.getName().toLowerCase().endsWith(".ufdr")) {
+        } else if (FilenameUtils.isExtension(file.getName(), UFDR_EXTENSION)) {
             try {
                 ufdrFile = file;
                 String xml = "report.xml";
                 if (!getUISF().entryExists(xml)) {
                     xml = "Report.xml";
+                    if (!getUISF().entryExists(xml)) {
+                        return null;
+                    }
                 }
                 return getUISF().getSeekableInputStream(xml);
 
@@ -195,6 +209,21 @@ public class UfedXmlReader extends DataSourceReader {
             }
         }
         return null;
+    }
+
+    private boolean isReportXmlProtected(byte[] initialBytes) {
+        int len = UFDR_PROTECTION_NO_PASSWORD_REPORT_XML_INITIAL_BYTES.length;
+        return Arrays.equals(initialBytes, 0, len, UFDR_PROTECTION_NO_PASSWORD_REPORT_XML_INITIAL_BYTES, 0, len);
+    }
+
+    private boolean containsHeaderStrings(byte[] initialBytes) {
+        String header = new String(initialBytes, StandardCharsets.UTF_8);
+        for (String str : HEADER_STRINGS)
+            if (header.contains(str))
+                return true;
+
+        return false;
+
     }
 
     private boolean entryExists(String entryPath) {
@@ -233,16 +262,13 @@ public class UfedXmlReader extends DataSourceReader {
     private InputStream lookUpXmlReportInputStream(File root) {
         if (root.isFile())
             return getXmlInputStream(root);
-        File[] files = root.listFiles();
-        if (files != null) {
-            for (File file : files) {
-                if (file.getName().toLowerCase().endsWith(".xml")) {
-                    InputStream is = getXmlInputStream(file);
-                    if (is != null)
-                        return is;
-                }
-            }
+
+        for (File file : FileUtils.listFiles(root, new String[]{XML_REPORT_EXTENSION}, false)) {
+            InputStream is = getXmlInputStream(file);
+            if (is != null)
+                return is;
         }
+
         return null;
     }
 
@@ -261,6 +287,8 @@ public class UfedXmlReader extends DataSourceReader {
         try {
             xmlStream = lookUpXmlReportInputStream(root);
 
+            validateXmlStream(xmlStream);
+
             configureParsers();
 
             SAXParserFactory spf = SAXParserFactory.newInstance();
@@ -275,11 +303,68 @@ public class UfedXmlReader extends DataSourceReader {
         }
     }
 
+    private void validateXmlStream(InputStream xmlStream) throws IOException {
+        if (xmlStream == null) {
+            if (root.isFile()) {
+                throw new RuntimeException("Invalid UFDR file: XML report not found. File: " + root.getAbsolutePath());
+            } else {
+                throw new RuntimeException("Invalid UFDR folder: No XML report has been found. Folder: " + root.getAbsolutePath());
+            }
+        }
+
+        if (root.isFile()) {
+            xmlStream.mark(0);
+            byte[] initialBytes = xmlStream.readNBytes(UFDR_REPORT_XML_INITIAL_BYTES_TO_READ);
+
+            if (isReportXmlProtected(initialBytes)) {
+                throw new RuntimeException(
+                        "Unsupported UFDR file: protection is enabled. Generate the UFDR file again with protection disabled. File: "
+                                + root.getAbsolutePath());
+            }
+
+            if (!containsHeaderStrings(initialBytes)) {
+                throw new RuntimeException("Invalid UFDR file: XML report is not valid. "
+                        + "Protection may be enabled. Generate the UFDR file again with protection disabled. File: " + root.getAbsolutePath());
+            }
+            xmlStream.reset();
+        }
+    }
+
     private void configureParsers() {
         configureParsers(false);
     }
 
+    private void noteSignalFile(String path) {
+        if (path == null)
+            return;
+        String p = path.replace('\\', '/');
+        if (p.endsWith("/secrets.json"))
+            signalSecretsFound = true;
+        else if (p.contains(SignalParser.SIGNAL_PACKAGE + "/databases/signal.db")) {
+            if (p.endsWith("/signal.db"))
+                signalDbFound = true;
+            else if (p.endsWith("/signal.db.decrypted"))
+                signalDecryptedDbFound = true;
+        }
+    }
+
+    private static boolean isSignal(String source) {
+        return SignalParser.SIGNAL.equals(source) || SIGNAL_UFED_SOURCE.equals(source);
+    }
+
+    /**
+     * Whether SignalParser builds the Signal conversations of this extraction, so that
+     * UFED's are left out. It reads only Android databases, decrypted by Physical Analyzer
+     * or by a key of the case: otherwise UFED's chats are all there is.
+     */
+    private boolean isSignalReadByInternalParser() {
+        return !iosExtraction && (signalDecryptedDbFound || (signalDbFound && signalSecretsFound));
+    }
+
     private void configureParsers(boolean isIOS) {
+
+        if (isIOS)
+            iosExtraction = true;
 
         ParsingTaskConfig parsingConfig = ConfigurationManager.get().findObject(ParsingTaskConfig.class);
 
@@ -317,7 +402,7 @@ public class UfedXmlReader extends DataSourceReader {
         rootItem.setDataSource(evidenceSource);
         rootItem.setIdInDataSource("");
         rootItem.setHasChildren(true);
-        if (root.getName().endsWith(".ufdr")) {
+        if (FilenameUtils.isExtension(root.getName(), UFDR_EXTENSION)) {
             rootItem.setLength(root.length());
             rootItem.setSumVolume(false);
         }
@@ -428,7 +513,8 @@ public class UfedXmlReader extends DataSourceReader {
                 "path", //$NON-NLS-1$
                 "size", //$NON-NLS-1$
                 "deleted", //$NON-NLS-1$
-                "deleted_state" //$NON-NLS-1$
+                "deleted_state",
+                "dedup_hash"
         ));
 
         HashSet<String> ignoreNameAttrs = new HashSet<>(Arrays.asList("Tags", //$NON-NLS-1$
@@ -570,11 +656,12 @@ public class UfedXmlReader extends DataSourceReader {
                 String name = atts.getValue("name"); //$NON-NLS-1$
                 extractionInfoMap.put(id, name);
 
-            } else if (qName.equals("file")) { //$NON-NLS-1$
-                String len = atts.getValue("size"); //$NON-NLS-1$
+            } else if (qName.equals("file")) {
+                String len = atts.getValue("size");
                 Long size = null;
                 if (len != null)
                     size = Long.valueOf(len.trim());
+                noteSignalFile(atts.getValue("path"));
 
 
                 if (listOnly) {
@@ -938,9 +1025,9 @@ public class UfedXmlReader extends DataSourceReader {
                             else if ("To".equalsIgnoreCase(role)) //$NON-NLS-1$
                                 parentItem.getMetadata().add(ExtraProperties.COMMUNICATION_TO, value);
                             else if ("Cc".equalsIgnoreCase(role)) //$NON-NLS-1$
-                                parentItem.getMetadata().add(Message.MESSAGE_CC, value);
+                                parentItem.getMetadata().add(Message.MESSAGE_CC.getName(), value);
                             else if ("Bcc".equalsIgnoreCase(role)) //$NON-NLS-1$
-                                parentItem.getMetadata().add(Message.MESSAGE_BCC, value);
+                                parentItem.getMetadata().add(Message.MESSAGE_BCC.getName(), value);
                             else
                                 parentItem.getMetadata().add(ExtraProperties.UFED_META_PREFIX + role, value);
                         }
@@ -1157,7 +1244,7 @@ public class UfedXmlReader extends DataSourceReader {
                     || MediaTypes.UFED_SMS_MIME.equals(item.getMediaType())
                     || MediaTypes.UFED_MMS_MIME.equals(item.getMediaType()))) {
                 String likelyMsisdn = getLikelyMSISDN(item);
-                likelyMsisdn += Messages.getString("UfedXmlReader.LowConfidence");
+                likelyMsisdn += " " + Messages.getString("UfedXmlReader.LowConfidence");
                 String direction = item.getMetadata().get(ExtraProperties.UFED_META_PREFIX + "Type");
                 String status = item.getMetadata().get(ExtraProperties.UFED_META_PREFIX + "Status");
                 if (item.getMetadata().get(ExtraProperties.COMMUNICATION_TO) == null && likelyMsisdn != null
@@ -1500,7 +1587,8 @@ public class UfedXmlReader extends DataSourceReader {
 
             boolean ignoreChat = model instanceof Chat
                     && ignoreSupportedChats
-                    && supportedApps.contains(((Chat) model).getSource());
+                    && supportedApps.contains(((Chat) model).getSource())
+                    && (!isSignal(((Chat) model).getSource()) || isSignalReadByInternalParser());
 
             if (listOnly) {
                 if (!ignoreChat) {

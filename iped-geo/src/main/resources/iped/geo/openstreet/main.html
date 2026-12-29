@@ -3,20 +3,28 @@
 
 		<meta http-equiv="Content-type" content="text/html; charset=utf-8">
 
-		<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.3/dist/leaflet.css"
-   integrity="sha256-kLaT2GOSpHechhsozzB+flnD+zUyjE2LlfWPgU04xyI="
-   crossorigin=""/>
+        <style>
+            {{leafletcss}}
+            [dir="rtl"] #map_canvas .kml-popup .leaflet-popup-content {
+                direction: rtl;
+                text-align: right;
+            }
+            [dir="rtl"] #td_barra input[id^="btn"] { transform: scaleX(-1); }
+            [dir="rtl"] #td_barra #btnNext, [dir="rtl"] #td_barra #btnLast { transform: none !important; }
+        </style>
 
-		<script src="https://unpkg.com/leaflet@1.9.3/dist/leaflet.js"
-   integrity="sha256-WBkoXOwTeyKclOHuWtc+i2uENFpDZ9YPdf5Hf+D7ewM="
-   crossorigin=""></script>
-   
-        {{googlemaps_scripts}}   
+		<!-- Leaflet 1.9.4 sets "mix-blend-mode: plus-lighter" in tile images, a workaround for Chromium.
+		     The JavaFX WebView does not render it properly: tiles are painted in just part of the map. -->
+		<style>
+			.leaflet-container img.leaflet-tile { mix-blend-mode: normal; }
+		</style>
 
-		<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css" crossorigin=""></script>
-		<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css" crossorigin=""></script>
-		<script>
-		{{markerclusterjs}}
+        <script>
+        {{leafletjs}}
+        </script>
+        {{googlemaps_scripts}}
+        <script>
+        {{markerclusterjs}}
 		</script>
         <script>
         {{leafletgeometryutil}}
@@ -261,9 +269,9 @@ function blobToString(b) {
     </head>
     
     <body onload="initialize();">
-       <table style="height:100%;width:100%"><tr>
+       <table dir="{{direction}}" style="height:100%;width:100%"><tr>
        <td width="*">
-  			<div id="map_canvas" style="width:100%;height:100%;"></div>
+			<div dir="ltr" id="map_canvas" style="width:100%;height:100%;"></div>
   		</td>
     <td width="50px" id="td_barra">
     {{toolbar}}

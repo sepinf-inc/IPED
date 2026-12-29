@@ -69,8 +69,10 @@ def createExternalProcess():
     proc = None
     for i in range(3):
         if proc is None or proc.poll() is not None:
-            proc = subprocess.Popen([bin, os.path.join(ipedRoot, 'scripts', 'tasks', processScript), str(max_size), detection_model, str(up_sampling)], 
-                                    stdout=subprocess.PIPE, stdin=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
+            # UTF-8 pipes on both ends: the default (Windows ANSI code page) cannot pass all file paths
+            proc = subprocess.Popen([bin, os.path.join(ipedRoot, 'scripts', 'tasks', processScript), str(max_size), detection_model, str(up_sampling)],
+                                    stdout=subprocess.PIPE, stdin=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True,
+                                    encoding='utf-8', errors='replace', env=dict(os.environ, PYTHONUTF8='1', PYTHONIOENCODING='utf-8'))
         
         if pingExternalProcess(proc):
             from threading import Thread
@@ -170,9 +172,8 @@ class FaceRecognitionTask:
         global maxProcesses, firstInstance
         # load configuration properties
         extraProps = taskConfig.getConfiguration()
-        numProcs = extraProps.getProperty(numFaceRecognitionProcessesProp)
-        if firstInstance and numProcs is not None:
-            maxProcesses = int(numProcs)
+        if firstInstance and extraProps.getProperty(numFaceRecognitionProcessesProp) is not None:
+            maxProcesses = extraProps.getIntProperty(numFaceRecognitionProcessesProp)
         firstInstance = False
         
         # configure embedded python path on windows
@@ -180,22 +181,19 @@ class FaceRecognitionTask:
             global bin
             bin = os.path.join(ipedRoot, 'python', 'pythonw')
         
-        numProcs = extraProps.getProperty(numFaceRecognitionProcessesProp)
-        if maxProcesses is None and numProcs is not None:
-            maxProcesses = int(numProcs)
-        maxResolution = extraProps.getProperty(maxResolutionProp)
+        if maxProcesses is None and extraProps.getProperty(numFaceRecognitionProcessesProp) is not None:
+            maxProcesses = extraProps.getIntProperty(numFaceRecognitionProcessesProp)
+
         global max_size, detection_model, up_sampling, min_size
-        if maxResolution is not None:
-            max_size = int(maxResolution)
+        if extraProps.getProperty(maxResolutionProp) is not None:
+            max_size = extraProps.getIntProperty(maxResolutionProp)
         faceDetectionModel = extraProps.getProperty(faceDetectionModelProp)
         if faceDetectionModel is not None:
             detection_model = faceDetectionModel
-        upSampling = extraProps.getProperty(upSamplingProp)
-        if upSampling is not None:
-            up_sampling = int(upSampling)
-        minSize = extraProps.getProperty(minSizeProp)
-        if minSize is not None:
-            min_size = int(minSize)
+        if extraProps.getProperty(upSamplingProp) is not None:
+            up_sampling = extraProps.getIntProperty(upSamplingProp)
+        if extraProps.getProperty(minSizeProp) is not None:
+            min_size = extraProps.getIntProperty(minSizeProp)
         
         createProcessQueue()
         return
@@ -280,16 +278,23 @@ class FaceRecognitionTask:
             tiff_orient = 1
 
         # Load absolute path
-        isVideo = False
+        img_path = None
         mediaType = item.getMediaType().toString()
+        if item.getViewFile() is not None and os.path.exists(item.getViewFile().getAbsolutePath()):
+            img_path = item.getViewFile().getAbsolutePath()
+        elif item.hasPreview():
+            from iped.engine.preview import PreviewRepositoryManager
+            img_path = PreviewRepositoryManager.get(moduleDir).readPreview(item, True).getFile().getAbsolutePath()
+
+        isVideo = False
         if mediaType.startswith('image'):
-            if item.getViewFile() is not None and os.path.exists(item.getViewFile().getAbsolutePath()):
-                img_path = item.getViewFile().getAbsolutePath()
+            if img_path is not None:
                 tiff_orient = 1
             else:
                 img_path = item.getTempFile().getAbsolutePath()
         elif mediaType.startswith('video') and not FaceRecognitionTask.videoSubitems:
-            img_path = item.getViewFile().getAbsolutePath()
+            if img_path is None:
+                return
             isVideo = True
         else:
             return
@@ -353,11 +358,11 @@ class FaceRecognitionTask:
             
             face_encodings = []
             for i in range(num_faces):
-                list = []
+                encodings_list = []
                 for j in range(128):
                     line = proc.stdout.readline()
-                    list.append(float(line))
-                np_array = np.array(list)
+                    encodings_list.append(float(line))
+                np_array = np.array(encodings_list)
                 face_encodings.append(np_array)
             
             t3 = time.time()
@@ -369,6 +374,7 @@ class FaceRecognitionTask:
             processQueue.put(proc, block=True)
         
         face_locations = self.convertTuplesToList(face_locations)
+        face_encodings = list(map(javaConverter.toKnnVector, face_encodings))
         face_count = len(face_locations)
 
         item.setExtraAttribute(ExtraProperties.FACE_LOCATIONS, face_locations)

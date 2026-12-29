@@ -17,11 +17,13 @@ public class RemoteImageClassifierConfig extends AbstractTaskPropertiesConfig {
      */
     private static final String URL = "url";
     private static final String BATCH_SIZE = "batchSize";
-    private static final String CATEGORIZATION_THRESHOLD = "categorizationThreshold";
+    private static final String LABELING_THRESHOLD = "labelingThreshold";
     private static final String SKIP_SIZE = "skipSize";
     private static final String SKIP_DIMENSION = "skipDimension";
     private static final String SKIP_HASH_DB_FILES = "skipHashDBFiles";
     private static final String VALIDATE_SSL = "validateSSL";
+    private static final String CONNECT_TIMEOUT = "connectTimeout";
+    private static final String SOCKET_TIMEOUT = "socketTimeout";
 
     // URL of the service/central node used by the RemoteImageClassifier implementation
     private String url;
@@ -29,8 +31,8 @@ public class RemoteImageClassifierConfig extends AbstractTaskPropertiesConfig {
     // Maximum number of thumbs to be included in the zip file to send to the server
     private int batchSize = 50;
 
-    // Threshold used to decide if an image is labeled in one category
-    private double categorizationThreshold = 60;
+    // Threshold used to decide if an image is labeled with one class
+    private double labelingThreshold = 60;
 
     // Skip classification of images/videos smaller than a given file size (in bytes; '0' = do not skip)
     private int skipSize = 0;
@@ -43,6 +45,12 @@ public class RemoteImageClassifierConfig extends AbstractTaskPropertiesConfig {
 
     // Validate server SSL certificate
     private boolean validateSSL = false;
+
+    // Connect timeout in milliseconds
+    private int connectTimeout = 30 * 1000;
+
+    // Socket timeout in milliseconds
+    private int socketTimeout = 3 * 60 * 1000;
 
     @Override
     public String getTaskEnableProperty() {
@@ -62,8 +70,8 @@ public class RemoteImageClassifierConfig extends AbstractTaskPropertiesConfig {
         return batchSize;
     }
 
-    public double getCategorizationThreshold() {
-        return categorizationThreshold;
+    public double getLabelingThreshold() {
+        return labelingThreshold;
     }
 
     public int getSkipSize() {
@@ -82,6 +90,14 @@ public class RemoteImageClassifierConfig extends AbstractTaskPropertiesConfig {
         return validateSSL;
     }
 
+    public int getConnectTimeout() {
+        return connectTimeout;
+    }
+
+    public int getSocketTimeout() {
+        return socketTimeout;
+    }
+
     @Override
     void processProperties(UTF8Properties properties) {
 
@@ -89,49 +105,36 @@ public class RemoteImageClassifierConfig extends AbstractTaskPropertiesConfig {
         if (value != null && !value.trim().isEmpty())
             url = value.trim();
 
-        value = properties.getProperty(BATCH_SIZE);
-        if (value != null && !value.trim().isEmpty()) {
-            batchSize = Integer.valueOf(value.trim());
-            // enforce minimum value
-            if (batchSize < 1)
-                batchSize = 1;
-        }
+        batchSize = properties.getIntProperty(BATCH_SIZE, batchSize);
+        // enforce minimum value
+        if (batchSize < 1)
+            batchSize = 1;
 
-        value = properties.getProperty(CATEGORIZATION_THRESHOLD);
+        value = properties.getProperty(LABELING_THRESHOLD);
         if (value != null && !value.trim().isEmpty()) {
-            categorizationThreshold = Double.parseDouble(value.trim());
+            labelingThreshold = Double.parseDouble(value.trim());
             // enforce range [0, 100]
-            if (categorizationThreshold < 0) {
-                categorizationThreshold = 0;
-            } else if (categorizationThreshold > 100) {
-                categorizationThreshold = 100;
+            if (labelingThreshold < 0) {
+                labelingThreshold = 0;
+            } else if (labelingThreshold > 100) {
+                labelingThreshold = 100;
             }
         }
 
-        value = properties.getProperty(SKIP_SIZE);
-        if (value != null && !value.trim().isEmpty()) {
-            skipSize = Integer.valueOf(value.trim());
-            // enforce minimum value
-            if (skipSize < 0)
-                skipSize = 0;
-        }
+        skipSize = properties.getIntProperty(SKIP_SIZE, skipSize);
+        // enforce minimum value
+        if (skipSize < 0)
+            skipSize = 0;
 
-        value = properties.getProperty(SKIP_DIMENSION);
-        if (value != null && !value.trim().isEmpty()) {
-            skipDimension = Integer.valueOf(value.trim());
-            // enforce minimum value
-            if (skipDimension < 0)
-                skipDimension = 0;
-        }
+        skipDimension = properties.getIntProperty(SKIP_DIMENSION, skipDimension);
+        // enforce minimum value
+        if (skipDimension < 0)
+            skipDimension = 0;
 
-        value = properties.getProperty(SKIP_HASH_DB_FILES);
-        if (value != null && !value.trim().isEmpty())
-            skipHashDBFiles = Boolean.valueOf(value.trim());
-
-        value = properties.getProperty(VALIDATE_SSL);
-        if (value != null && !value.trim().isEmpty())
-            validateSSL = Boolean.valueOf(value.trim());
-    
+        skipHashDBFiles = properties.getBooleanProperty(SKIP_HASH_DB_FILES, skipHashDBFiles);
+        validateSSL = properties.getBooleanProperty(VALIDATE_SSL, validateSSL);
+        connectTimeout = properties.getIntProperty(CONNECT_TIMEOUT, connectTimeout);
+        socketTimeout = properties.getIntProperty(SOCKET_TIMEOUT, socketTimeout);
     }
 
 }

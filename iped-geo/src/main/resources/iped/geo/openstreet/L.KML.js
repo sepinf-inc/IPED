@@ -759,6 +759,7 @@ L.KML = L.MarkerClusterGroup.extend({
     },
     curMark:null,
     getNextMarker(a){
+        if(!this.curMark) return this.getFirstMarker();
         if(this.curMark.next){
             this.curMark=this.curMark.next;
             return this.curMark;
@@ -767,6 +768,7 @@ L.KML = L.MarkerClusterGroup.extend({
         }
     },
     getPreviousMarker(a){
+        if(!this.curMark) return this.getLastMarker();
         if(this.curMark.previous){
             this.curMark=this.curMark.previous;
             return this.curMark;
@@ -779,7 +781,7 @@ L.KML = L.MarkerClusterGroup.extend({
         return this.curMark;
     },
     getFirstMarker(a){
-        this.curMark = this.placemarks[this.placemarkIndexes[0]];
+        this.curMark = this.orderedVisiblePlacemarks[0];
         return this.curMark;
     },
     clearVisibleMarkers(){

@@ -16,7 +16,9 @@ import java.util.Set;
 
 import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.metadata.Geographic;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.mime.MediaType;
@@ -36,10 +38,13 @@ import com.dd.plist.UID;
 import iped.data.IItemReader;
 import iped.parsers.plist.detector.PListDetector;
 import iped.parsers.standard.StandardParser;
+import iped.parsers.util.EmbeddedDocuments;
 import iped.properties.BasicProps;
+import iped.properties.ExtraProperties;
 import iped.utils.DateUtil;
 import iped.utils.EmptyInputStream;
 
+@TikaComponent(name = "iped-nskeyed-archiver-parser", spi = false)
 public class NSKeyedArchiverParser extends AbstractPListParser<NSKeyedArchiverParser.Extra> {
 
     private static final long serialVersionUID = -2634688360813722393L;
@@ -79,6 +84,7 @@ public class NSKeyedArchiverParser extends AbstractPListParser<NSKeyedArchiverPa
         NSArray objects;
         Set<Integer> alreadyVisitedUIDs;
         UID currentUID;
+        Set<String> parentLocations = new HashSet<>();
 
         public Extra(NSArray objects, Set<Integer> alreadyVisitedUIDs) {
             this.objects = objects;
@@ -204,6 +210,7 @@ public class NSKeyedArchiverParser extends AbstractPListParser<NSKeyedArchiverPa
 
     public void processAsPList(NSObject nso, State state) throws SAXException {
         PListParser plistParser = new PListParser();
+        plistParser.setExtractEntries(extractEntries);
         AbstractPListParser<Void>.State plistState = plistParser.new State(state.xhtml, state.metadata, state.embeddedDocumentExtractor, state.context);
         plistParser.processObject(nso, "", plistState, true);
     }
@@ -311,7 +318,13 @@ public class NSKeyedArchiverParser extends AbstractPListParser<NSKeyedArchiverPa
 
         processDictionary(obj, path, state, false);
 
-        if (state.embeddedDocumentExtractor.shouldParseEmbedded(state.metadata)) {
+        if (!extractEntries) {
+            // no location subitem is created, so store the coordinates in the parent item
+            addLocationToParent(obj, state);
+            return;
+        }
+
+        if (state.embeddedDocumentExtractor.shouldParseEmbedded(state.metadata, state.context)) {
             try {
                 Metadata metadata = new Metadata();
                 String name = String.format("NSKeyArchiver-Location-[%s]", path);
@@ -320,10 +333,10 @@ public class NSKeyedArchiverParser extends AbstractPListParser<NSKeyedArchiverPa
                 metadata.add(StandardParser.INDEXER_CONTENT_TYPE, APPLE_LOCATION.toString());
                 metadata.set(BasicProps.LENGTH, "");
 
-                metadata.set(Metadata.LATITUDE, obj.get(CL_LOCATION_LATITUDE).toString());
-                metadata.set(Metadata.LONGITUDE, obj.get(CL_LOCATION_LONGITUDE).toString());
+                metadata.set(Geographic.LATITUDE, obj.get(CL_LOCATION_LATITUDE).toString());
+                metadata.set(Geographic.LONGITUDE, obj.get(CL_LOCATION_LONGITUDE).toString());
                 if (obj.containsKey(CL_LOCATION_ALTITUDE)) {
-                    metadata.set(Metadata.ALTITUDE, obj.get(CL_LOCATION_ALTITUDE).toString());
+                    metadata.set(Geographic.ALTITUDE, obj.get(CL_LOCATION_ALTITUDE).toString());
                 }
 
                 for (Entry<String, NSObject> entry : obj.entrySet()) {
@@ -367,10 +380,27 @@ public class NSKeyedArchiverParser extends AbstractPListParser<NSKeyedArchiverPa
                     }
                 }
 
-                state.embeddedDocumentExtractor.parseEmbedded(new EmptyInputStream(), state.xhtml, metadata, true);
+                EmbeddedDocuments.parseEmbedded(state.embeddedDocumentExtractor, new EmptyInputStream(), state.xhtml, metadata, state.context, true);
             } catch (IOException e) {
                 getLogger().warn("Error adding plist data as sub-item " + state.metadata + ">>" + path, e);
             }
+        }
+    }
+
+    private void addLocationToParent(NSDictionary obj, State state) {
+        NSObject latObj = obj.get(CL_LOCATION_LATITUDE);
+        NSObject lonObj = obj.get(CL_LOCATION_LONGITUDE);
+        if (!(latObj instanceof NSNumber) || !(lonObj instanceof NSNumber)) {
+            return;
+        }
+        double lat = ((NSNumber) latObj).doubleValue();
+        double lon = ((NSNumber) lonObj).doubleValue();
+        if (Double.isNaN(lat) || Double.isNaN(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180 || (lat == 0 && lon == 0)) {
+            return;
+        }
+        String location = lat + ";" + lon;
+        if (state.extra.parentLocations.add(location)) {
+            state.metadata.add(ExtraProperties.LOCATIONS, location);
         }
     }
 

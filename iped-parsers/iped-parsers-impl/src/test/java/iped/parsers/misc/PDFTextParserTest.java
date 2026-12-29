@@ -1,14 +1,24 @@
 package iped.parsers.misc;
 
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.util.Base64;
+import java.util.BitSet;
 
 import javax.imageio.ImageIO;
 
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.font.PDType1Font;
+import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
+import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
+import org.apache.tika.metadata.PDF;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.sax.BodyContentHandler;
@@ -23,8 +33,8 @@ import junit.framework.TestCase;
 
 public class PDFTextParserTest extends TestCase {
 
-    private static InputStream getStream(String name) {
-        return Thread.currentThread().getContextClassLoader().getResourceAsStream(name);
+    private static TikaInputStream getStream(String name) {
+        return TikaInputStream.get(Thread.currentThread().getContextClassLoader().getResourceAsStream(name));
     }
 
     @Test
@@ -35,7 +45,7 @@ public class PDFTextParserTest extends TestCase {
         ContentHandler handler = new DefaultHandler();
         ParseContext context = new ParseContext();
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_pdfProtected.pdf")) {
+        try (TikaInputStream stream = getStream("test-files/test_pdfProtected.pdf")) {
             parser.parse(stream, handler, metadata, context);
         }
 
@@ -50,7 +60,7 @@ public class PDFTextParserTest extends TestCase {
         ParseContext context = new ParseContext();
         parser.getSupportedTypes(context);
         parser.setUseIcePDF(true);
-        try (InputStream stream = getStream("test-files/test_pdfProtected.pdf")) {
+        try (TikaInputStream stream = getStream("test-files/test_pdfProtected.pdf")) {
             parser.parse(stream, handler, metadata, context);
 
             assertEquals("PScript5.dll Version 5.2", metadata.getValues(TikaCoreProperties.CREATOR)[1]);
@@ -61,8 +71,8 @@ public class PDFTextParserTest extends TestCase {
             assertEquals(
                     "Rethinking the Financial Network, Speech by Andrew G Haldane, Executive Director, Financial Stability delivered at the Financial Student Association, Amsterdam on 28 April 2009",
                     metadata.get(TikaCoreProperties.TITLE));
-            assertEquals(PDFTextParser.PDF_TYPE.toString(), metadata.get(Metadata.CONTENT_TYPE));
-            assertEquals(PDFTextParser.PDF_TYPE.toString(), metadata.get(Metadata.CONTENT_TYPE));
+            assertEquals(PDFTextParser.PDF_TYPE.toString(), metadata.get(HttpHeaders.CONTENT_TYPE));
+            assertEquals(PDFTextParser.PDF_TYPE.toString(), metadata.get(HttpHeaders.CONTENT_TYPE));
         }
 
     }
@@ -75,7 +85,7 @@ public class PDFTextParserTest extends TestCase {
         Metadata metadata = new Metadata();
         ContentHandler handler = new DefaultHandler();
         ParseContext context = new ParseContext();
-        try (InputStream stream = getStream("test-files/test_pdfProtected.pdf")) {
+        try (TikaInputStream stream = getStream("test-files/test_pdfProtected.pdf")) {
             parser.parse(stream, handler, metadata, context);
 
             assertEquals(
@@ -98,7 +108,7 @@ public class PDFTextParserTest extends TestCase {
         Metadata metadata = new Metadata();
         ContentHandler handler = new BodyContentHandler();
         ParseContext context = new ParseContext();
-        try (InputStream stream = getStream("test-files/test_pdfProtected.pdf")) {
+        try (TikaInputStream stream = getStream("test-files/test_pdfProtected.pdf")) {
             parser.parse(stream, handler, metadata, context);
 
             String hts = handler.toString();
@@ -116,7 +126,7 @@ public class PDFTextParserTest extends TestCase {
         Metadata metadata = new Metadata();
         ContentHandler handler = new DefaultHandler();
         ParseContext context = new ParseContext();
-        try (InputStream stream = getStream("test-files/test_pdfResumes.pdf")) {
+        try (TikaInputStream stream = getStream("test-files/test_pdfResumes.pdf")) {
             parser.parse(stream, handler, metadata, context);
         }
 
@@ -129,14 +139,15 @@ public class PDFTextParserTest extends TestCase {
         Metadata metadata = new Metadata();
         ContentHandler handler = new BodyContentHandler();
         ParseContext context = new ParseContext();
-        try (InputStream stream = getStream("test-files/test_pdfResumes.pdf")) {
+        try (TikaInputStream stream = getStream("test-files/test_pdfResumes.pdf")) {
             parser.parse(stream, handler, metadata, context);
 
-            String hts = handler.toString();
+            // PDFBox 3 keeps the tabs of the document
+            String hts = handler.toString().replaceAll("[ \\t]+", " ");
             assertTrue(hts.contains("Freshman Resume"));
             assertTrue(hts.contains("Leadership MIT Undergraduate Giving Campaign Cambridge"));
             assertTrue(hts.contains("Manage a $1,000 budget to put on events such as “study-breaks”"));
-            assertTrue(hts.contains("•   Managed 25 science journalists,"));
+            assertTrue(hts.contains("Managed 25 science journalists,"));
         }
     }
 
@@ -147,7 +158,7 @@ public class PDFTextParserTest extends TestCase {
         Metadata metadata = new Metadata();
         ContentHandler handler = new BodyContentHandler();
         ParseContext context = new ParseContext();
-        try (InputStream stream = getStream("test-files/test_pdfImages.pdf")) {
+        try (TikaInputStream stream = getStream("test-files/test_pdfImages.pdf")) {
             parser.parse(stream, handler, metadata, context);
         }
 
@@ -161,7 +172,7 @@ public class PDFTextParserTest extends TestCase {
         Metadata metadata = new Metadata();
         ContentHandler handler = new DefaultHandler();
         ParseContext context = new ParseContext();
-        try (InputStream stream = getStream("test-files/test_pdfImages.pdf")) {
+        try (TikaInputStream stream = getStream("test-files/test_pdfImages.pdf")) {
             parser.parse(stream, handler, metadata, context);
 
             assertEquals("g2free.lo", metadata.get(TikaCoreProperties.TITLE));
@@ -180,7 +191,7 @@ public class PDFTextParserTest extends TestCase {
         Metadata metadata = new Metadata();
         ContentHandler handler = new BodyContentHandler();
         ParseContext context = new ParseContext();
-        try (InputStream stream = getStream("test-files/test_pdfImages.pdf")) {
+        try (TikaInputStream stream = getStream("test-files/test_pdfImages.pdf")) {
             parser.parse(stream, handler, metadata, context);
 
             String hts = handler.toString();
@@ -202,7 +213,7 @@ public class PDFTextParserTest extends TestCase {
         ContentHandler handler = new BodyContentHandler();
         ParseContext context = new ParseContext();
         context.set(ComputeThumb.class, new ComputeThumb());
-        try (InputStream stream = getStream("test-files/test_pdfImages.pdf")) {
+        try (TikaInputStream stream = getStream("test-files/test_pdfImages.pdf")) {
             parser.parse(stream, handler, metadata, context);
 
             String base64Thumb = metadata.get(ExtraProperties.THUMBNAIL_BASE64);
@@ -211,6 +222,83 @@ public class PDFTextParserTest extends TestCase {
             byte[] thumbImage = Base64.getDecoder().decode(base64Thumb);
             assertEquals(ImageIO.read(new ByteArrayInputStream(thumbImage)).getHeight(), 600);
         }
+    }
+
+    private static BitSet pages(int... pages) {
+        BitSet set = new BitSet();
+        for (int page : pages) {
+            set.set(page);
+        }
+        return set;
+    }
+
+    private static Metadata pageCounters(int[] chars, int[] unmapped) {
+        Metadata metadata = new Metadata();
+        for (int value : chars) {
+            metadata.add(PDF.CHARACTERS_PER_PAGE, value);
+        }
+        for (int value : unmapped) {
+            metadata.add(PDF.UNMAPPED_UNICODE_CHARS_PER_PAGE, value);
+        }
+        return metadata;
+    }
+
+    @Test
+    public void testPagesToOcrByCharsPerPage() {
+        Metadata metadata = pageCounters(new int[] { 2000, 0, 100, 101 }, new int[] { 0, 0, 0, 0 });
+        assertEquals(pages(1, 2), PDFTextParser.getPagesToOcr(metadata, 4, 100, 10));
+        // a text only document has no page to OCR
+        metadata = pageCounters(new int[] { 2000, 1500 }, new int[] { 0, 0 });
+        assertEquals(pages(), PDFTextParser.getPagesToOcr(metadata, 2, 100, 10));
+    }
+
+    @Test
+    public void testPagesToOcrByUnmappedChars() {
+        Metadata metadata = pageCounters(new int[] { 2000, 2000, 2000 }, new int[] { 10, 11, 300 });
+        // absolute limit
+        assertEquals(pages(1, 2), PDFTextParser.getPagesToOcr(metadata, 3, 100, 10));
+        // fraction of the characters of the page
+        assertEquals(pages(2), PDFTextParser.getPagesToOcr(metadata, 3, 100, 0.1f));
+    }
+
+    @Test
+    public void testPagesToOcrWithoutCountersOfAllPages() {
+        assertNull(PDFTextParser.getPagesToOcr(new Metadata(), 3, 100, 10));
+        Metadata metadata = pageCounters(new int[] { 2000, 0 }, new int[] { 0, 0 });
+        assertNull(PDFTextParser.getPagesToOcr(metadata, 3, 100, 10));
+    }
+
+    @Test
+    public void testPagesToOcrOfMixedPdf() throws IOException, SAXException, TikaException {
+        // page 1 with text, page 2 empty (like a scanned one), page 3 with a short text
+        ByteArrayOutputStream pdf = new ByteArrayOutputStream();
+        try (PDDocument doc = new PDDocument()) {
+            String line = "The quick brown fox jumps over the lazy dog and keeps running through the forest";
+            for (String[] lines : new String[][] { { line, line, line }, {}, { "Page 3" } }) {
+                PDPage page = new PDPage(PDRectangle.A4);
+                doc.addPage(page);
+                try (PDPageContentStream cs = new PDPageContentStream(doc, page)) {
+                    cs.beginText();
+                    cs.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 10);
+                    cs.setLeading(14);
+                    cs.newLineAtOffset(40, 780);
+                    for (String text : lines) {
+                        cs.showText(text);
+                        cs.newLine();
+                    }
+                    cs.endText();
+                }
+            }
+            doc.save(pdf);
+        }
+        Metadata metadata = new Metadata();
+        ContentHandler handler = new BodyContentHandler();
+        try (TikaInputStream stream = TikaInputStream.get(pdf.toByteArray())) {
+            new PDFTextParser().parse(stream, handler, metadata, new ParseContext());
+        }
+        assertTrue(handler.toString().contains("Page 3"));
+        assertEquals(3, metadata.getValues(PDF.CHARACTERS_PER_PAGE).length);
+        assertEquals(pages(1, 2), PDFTextParser.getPagesToOcr(metadata, 3, 100, 10));
     }
 
 }

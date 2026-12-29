@@ -26,6 +26,7 @@ import iped.carvers.api.Signature;
 import iped.carvers.api.Signature.SignatureType;
 import iped.carvers.standard.DefaultCarver;
 import iped.carvers.standard.JSCarver;
+import iped.utils.SizeParser;
 import iped.utils.XMLUtil;
 
 public class XMLCarverConfiguration implements CarverConfiguration, Serializable {
@@ -174,10 +175,10 @@ public class XMLCarverConfiguration implements CarverConfiguration, Serializable
             ct.setMimeType(MediaType.parse(mediaType.getTextContent().trim()));
         }
         if (lengthOffset != null) {
-            ct.setSizePos(Integer.parseInt(lengthOffset.getTextContent().trim()));
+            ct.setSizePos(SizeParser.parseInt(lengthOffset.getTextContent()));
         }
         if (lengthSizeBytes != null) {
-            ct.setSizeBytes(Integer.parseInt(lengthSizeBytes.getTextContent().trim()));
+            ct.setSizeBytes(SizeParser.parseInt(lengthSizeBytes.getTextContent()));
         }
         if (lengthBigEndian != null) {
             ct.setBigendian(lengthBigEndian.getTextContent().trim().equals("true"));
@@ -185,10 +186,10 @@ public class XMLCarverConfiguration implements CarverConfiguration, Serializable
             ct.setBigendian(false);
         }
         if (minLength != null) {
-            ct.setMinLength(Integer.parseInt(minLength.getTextContent().trim()));
+            ct.setMinLength(SizeParser.parseLong(minLength.getTextContent()));
         }
         if (maxLength != null) {
-            ct.setMaxLength(Long.parseLong(maxLength.getTextContent().trim()));
+            ct.setMaxLength(SizeParser.parseLong(maxLength.getTextContent()));
         }
         if (stopOnNextHeader != null) {
             ct.setStopOnNextHeader(Boolean.parseBoolean(stopOnNextHeader.getTextContent().trim()));

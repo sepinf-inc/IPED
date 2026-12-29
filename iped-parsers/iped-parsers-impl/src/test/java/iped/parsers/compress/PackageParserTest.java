@@ -4,7 +4,6 @@ import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.when;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.text.DateFormat;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
@@ -12,6 +11,8 @@ import java.util.Date;
 import java.util.TimeZone;
 
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
+import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.sax.BodyContentHandler;
 import org.junit.Test;
@@ -22,8 +23,8 @@ import iped.parsers.util.AbstractPkgTest;
 
 public class PackageParserTest extends AbstractPkgTest {
 
-    private static InputStream getStream(String name) {
-        return Thread.currentThread().getContextClassLoader().getResourceAsStream(name);
+    private static TikaInputStream getStream(String name) {
+        return TikaInputStream.get(Thread.currentThread().getContextClassLoader().getResourceAsStream(name));
     }
 
 
@@ -34,7 +35,7 @@ public class PackageParserTest extends AbstractPkgTest {
         Metadata metadata = new Metadata();
         ContentHandler handler = new BodyContentHandler();
         parser.getSupportedTypes(recursingContext);
-        try (InputStream stream = getStream("test-files/test_mockZip.zip")) {
+        try (TikaInputStream stream = getStream("test-files/test_mockZip.zip")) {
             parser.parse(stream, handler, metadata, recursingContext);
             String hts = handler.toString();
 
@@ -54,7 +55,7 @@ public class PackageParserTest extends AbstractPkgTest {
         Metadata metadata = new Metadata();
         ContentHandler handler = new BodyContentHandler();
         parser.getSupportedTypes(trackingContext);
-        try (InputStream stream = getStream("test-files/test_mockZip.zip")) {
+        try (TikaInputStream stream = getStream("test-files/test_mockZip.zip")) {
             parser.parse(stream, handler, metadata, trackingContext);
 
 
@@ -136,7 +137,7 @@ public class PackageParserTest extends AbstractPkgTest {
         Metadata metadata = new Metadata();
         ContentHandler handler = new BodyContentHandler();
         parser.getSupportedTypes(recursingContext);
-        try (InputStream stream = getStream("test-files/test_mockTar.tar")) {
+        try (TikaInputStream stream = getStream("test-files/test_mockTar.tar")) {
             parser.parse(stream, handler, metadata, recursingContext);
 
             String hts = handler.toString();
@@ -155,7 +156,7 @@ public class PackageParserTest extends AbstractPkgTest {
         Metadata metadata = new Metadata();
         ContentHandler handler = new BodyContentHandler();
         parser.getSupportedTypes(trackingContext);
-        try (InputStream stream = getStream("test-files/test_mockTar.tar")) {
+        try (TikaInputStream stream = getStream("test-files/test_mockTar.tar")) {
             parser.parse(stream, handler, metadata, trackingContext);
 
             DateFormat df = new SimpleDateFormat("dd/MM/yyyy HH:mm:ss");
@@ -236,7 +237,7 @@ public class PackageParserTest extends AbstractPkgTest {
         Metadata metadata = new Metadata();
         ContentHandler handler = new BodyContentHandler();
         parser.getSupportedTypes(recursingContext);
-        try (InputStream stream = getStream("test-files/test_mock7z_2.7z")) {
+        try (TikaInputStream stream = getStream("test-files/test_mock7z_2.7z")) {
             parser.parse(stream, handler, metadata, recursingContext);
 
             String hts = handler.toString();
@@ -255,7 +256,7 @@ public class PackageParserTest extends AbstractPkgTest {
         Metadata metadata = new Metadata();
         ContentHandler handler = new BodyContentHandler();
         parser.getSupportedTypes(trackingContext);
-        try (InputStream stream = getStream("test-files/test_mock7z_2.7z")) {
+        try (TikaInputStream stream = getStream("test-files/test_mock7z_2.7z")) {
             parser.parse(stream, handler, metadata, trackingContext);
             
             DateFormat df = new SimpleDateFormat("dd/MM/yyyy HH:mm:ss");
@@ -342,8 +343,8 @@ public class PackageParserTest extends AbstractPkgTest {
         Metadata metadata = spy(new Metadata());
         ContentHandler handler = new BodyContentHandler();
         parser.getSupportedTypes(recursingContext);
-        when(metadata.get(Metadata.CONTENT_TYPE)).thenReturn("application/java");
-        try (InputStream stream = getStream("test-files/test_jar.jar")) {
+        when(metadata.get(HttpHeaders.CONTENT_TYPE)).thenReturn("application/java");
+        try (TikaInputStream stream = getStream("test-files/test_jar.jar")) {
             parser.parse(stream, handler, metadata, recursingContext);
 
             String hts = handler.toString();
@@ -366,7 +367,7 @@ public class PackageParserTest extends AbstractPkgTest {
         Metadata metadata = new Metadata();
         ContentHandler handler = new BodyContentHandler();
         parser.getSupportedTypes(trackingContext);
-        try (InputStream stream = getStream("test-files/test_jar.jar")) {
+        try (TikaInputStream stream = getStream("test-files/test_jar.jar")) {
             parser.parse(stream, handler, metadata, trackingContext);
 
             DateFormat df = new SimpleDateFormat("dd/MM/yyyy HH:mm:ss");
@@ -404,7 +405,7 @@ public class PackageParserTest extends AbstractPkgTest {
         Metadata metadata = new Metadata();
         ContentHandler handler = new BodyContentHandler();
         parser.getSupportedTypes(recursingContext);
-        try (InputStream stream = getStream("test-files/test_mockArc.arj")) {
+        try (TikaInputStream stream = getStream("test-files/test_mockArc.arj")) {
             parser.parse(stream, handler, metadata, recursingContext);
 
             String hts = handler.toString();
@@ -426,7 +427,7 @@ public class PackageParserTest extends AbstractPkgTest {
         Metadata metadata = new Metadata();
         ContentHandler handler = new BodyContentHandler();
         parser.getSupportedTypes(trackingContext);
-        try (InputStream stream = getStream("test-files/test_mockArc.arj")) {
+        try (TikaInputStream stream = getStream("test-files/test_mockArc.arj")) {
             parser.parse(stream, handler, metadata, trackingContext);
             assertEquals(6, tracker.filenames.size());
             assertEquals(6, tracker.modifieddate.size());
@@ -476,7 +477,7 @@ public class PackageParserTest extends AbstractPkgTest {
         Metadata metadata = new Metadata();
         ContentHandler handler = new BodyContentHandler();
         parser.getSupportedTypes(recursingContext);
-        try (InputStream stream = getStream("test-files/test_mockArc.ar")) {
+        try (TikaInputStream stream = getStream("test-files/test_mockArc.ar")) {
             parser.parse(stream, handler, metadata, recursingContext);
             String hts = handler.toString();
             assertTrue(hts.contains("mockdoc1.docx"));
@@ -497,7 +498,7 @@ public class PackageParserTest extends AbstractPkgTest {
         Metadata metadata = new Metadata();
         ContentHandler handler = new BodyContentHandler();
         parser.getSupportedTypes(trackingContext);
-        try (InputStream stream = getStream("test-files/test_mockArc.ar")) {
+        try (TikaInputStream stream = getStream("test-files/test_mockArc.ar")) {
             parser.parse(stream, handler, metadata, trackingContext);
             assertEquals(6, tracker.filenames.size());
             assertEquals(6, tracker.modifieddate.size());
@@ -547,7 +548,7 @@ public class PackageParserTest extends AbstractPkgTest {
         Metadata metadata = new Metadata();
         ContentHandler handler = new BodyContentHandler();
         parser.getSupportedTypes(recursingContext);
-        try (InputStream stream = getStream("test-files/test_cpio.cpio")) {
+        try (TikaInputStream stream = getStream("test-files/test_cpio.cpio")) {
             parser.parse(stream, handler, metadata, recursingContext);
             String hts = handler.toString();
 
@@ -569,7 +570,7 @@ public class PackageParserTest extends AbstractPkgTest {
         Metadata metadata = new Metadata();
         ContentHandler handler = new BodyContentHandler();
         parser.getSupportedTypes(trackingContext);
-        try (InputStream stream = getStream("test-files/test_cpio.cpio")) {
+        try (TikaInputStream stream = getStream("test-files/test_cpio.cpio")) {
             parser.parse(stream, handler, metadata, trackingContext);
             assertEquals(8, tracker.filenames.size());
             assertEquals(8, tracker.modifieddate.size());
@@ -630,7 +631,7 @@ public class PackageParserTest extends AbstractPkgTest {
         Metadata metadata = new Metadata();
         ContentHandler handler = new BodyContentHandler();
         parser.getSupportedTypes(recursingContext);
-        try (InputStream stream = getStream("test-files/test_mockDoc1.docx")) {
+        try (TikaInputStream stream = getStream("test-files/test_mockDoc1.docx")) {
             parser.parse(stream, handler, metadata, recursingContext);
             String hts = handler.toString();
             assertTrue(hts.contains("Mockdoc1:"));
@@ -646,7 +647,7 @@ public class PackageParserTest extends AbstractPkgTest {
         Metadata metadata = new Metadata();
         ContentHandler handler = new BodyContentHandler();
         parser.getSupportedTypes(trackingContext);
-        try (InputStream stream = getStream("test-files/test_mockDoc1.docx")) {
+        try (TikaInputStream stream = getStream("test-files/test_mockDoc1.docx")) {
             parser.parse(stream, handler, metadata, trackingContext);
             assertEquals(17, tracker.filenames.size());
             assertEquals(12, tracker.modifieddate.size());

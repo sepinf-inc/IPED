@@ -18,6 +18,7 @@
  */
 package iped.engine.task;
 
+import iped.utils.CharsetUtil;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics2D;
@@ -54,6 +55,7 @@ import java.util.SortedMap;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import javax.imageio.ImageIO;
@@ -74,7 +76,9 @@ import iped.engine.data.IPEDSource;
 import iped.engine.data.ReportInfo;
 import iped.engine.localization.CategoryLocalization;
 import iped.engine.localization.Messages;
+import iped.engine.preview.PreviewConstants;
 import iped.engine.task.index.IndexItem;
+import iped.engine.task.video.VideoThumbTask;
 import iped.engine.util.UIPropertyListenerProvider;
 import iped.engine.util.Util;
 import iped.parsers.util.MetadataUtil;
@@ -95,6 +99,9 @@ public class HTMLReportTask extends AbstractTask {
 
     private static Logger logger = LoggerFactory.getLogger(HTMLReportTask.class);
 
+    private static final Pattern searchHelpLink = Pattern
+            .compile("\\R[ \t]*<p>\\s*<a href=\"\\.\\./iped/help/[^\"]*\"[^>]*>[^<]*</a>\\s*</p>[ \t]*\\R");
+
     private IPEDSource ipedCase;
 
     private static final String PROP_NAME_PLACEHOLDER = "%PROPERTY_NAME%";
@@ -111,11 +118,6 @@ public class HTMLReportTask extends AbstractTask {
      * Collator utilizado para ordenação correta alfabética, incluindo acentuação.
      */
     private static final Collator collator = getCollator();
-
-    /**
-     * Nome da subpasta com versões de visualização dos arquivos.
-     */
-    public static final String viewFolder = "view"; //$NON-NLS-1$
 
     /**
      * Registros organizados por marcador.
@@ -149,11 +151,6 @@ public class HTMLReportTask extends AbstractTask {
      * da classe.
      */
     private static final AtomicBoolean init = new AtomicBoolean(false);
-
-    /**
-     * Nome da pasta com miniatutas de imagem.
-     */
-    public static String thumbsFolderName = "thumbs"; //$NON-NLS-1$
 
     /**
      * Nome da subpasta destino dos os arquivos do relatório.
@@ -198,6 +195,8 @@ public class HTMLReportTask extends AbstractTask {
 
     private boolean extractThumb;
 
+    private boolean noPortableCase;
+
     private Set<String> selectedProperties;
 
     private static Collator getCollator() {
@@ -215,6 +214,10 @@ public class HTMLReportTask extends AbstractTask {
 
     public List<Configurable<?>> getConfigurables() {
         return Arrays.asList(new HtmlReportTaskConfig());
+    }
+
+    public static File getReportSubFolder() {
+        return reportSubFolder;
     }
 
     protected Set<String> loadReportSelectedProps() throws ClassNotFoundException, IOException {
@@ -255,6 +258,7 @@ public class HTMLReportTask extends AbstractTask {
             // especificado
             CmdLineArgs args = (CmdLineArgs) caseData.getCaseObject(CmdLineArgs.class.getName());
             if (args != null) {
+                noPortableCase = caseData.isIpedReport() && args.isNoPortableCase();
                 File infoFile = args.getAsap();
                 if (infoFile != null) {
                     logger.info("Processing case info file: " + infoFile.getAbsolutePath()); //$NON-NLS-1$
@@ -295,7 +299,14 @@ public class HTMLReportTask extends AbstractTask {
     @Override
     public void finish() throws Exception {
         ipedCase = new IPEDSource(this.output.getParentFile(), worker.writer);
+        try {
+            createReport();
+        } finally {
+            ipedCase.close();
+        }
+    }
 
+    private void createReport() throws Exception {
         if (isEnabled() && caseData.containsReport() && info != null) {
 
             String reportRoot = Messages.getString("HTMLReportTask.ReportFileName"); //$NON-NLS-1$
@@ -387,8 +398,9 @@ public class HTMLReportTask extends AbstractTask {
                 reg.export = null;
             }
         }
-        reg.isImage = MetadataUtil.isImageType(evidence.getMediaType());
-        reg.isVideo = MetadataUtil.isVideoType(evidence.getMediaType());
+        boolean filled = FilledByteTask.isFilled(evidence);
+        reg.isImage = MetadataUtil.isImageType(evidence.getMediaType()) && !filled;
+        reg.isVideo = MetadataUtil.isVideoType(evidence.getMediaType()) && !filled;
         reg.length = evidence.getLength();
         reg.ext = evidence.getExt();
         reg.hash = evidence.getHash();
@@ -567,6 +579,10 @@ public class HTMLReportTask extends AbstractTask {
 
         EncodedFile arq = EncodedFile.readFile(src, StandardCharsets.UTF_8); //$NON-NLS-1$
         replace(arq.content, "%BOOKMARKS%", sb.toString()); //$NON-NLS-1$
+
+        if (noPortableCase) {
+            arq.content = new StringBuilder(removeSearchHelpLink(arq.content.toString()));
+        }
 
         arq.file = target;
         arq.write();
@@ -785,7 +801,7 @@ public class HTMLReportTask extends AbstractTask {
                     it.append("</a></span></div><div class=\"row\">&nbsp;</div>\n"); //$NON-NLS-1$
                 }
             } else if (!reg.isVideo && reg.hash != null) {
-                File view = Util.findFileFromHash(new File(this.output, viewFolder), reg.hash);
+                File view = Util.findFileFromHash(new File(this.output, PreviewConstants.VIEW_FOLDER_NAME), reg.hash);
                 if (view != null) {
                     it.append(
                             "<div class=\"row\"><span class=\"bkmkColLeft bkmkValue labelBorderless clrBkgrnd\" width=\"100%\" border=\"1\">" //$NON-NLS-1$
@@ -803,8 +819,8 @@ public class HTMLReportTask extends AbstractTask {
 
         StringBuilder p = new StringBuilder();
         p.append("<table width=\"100%\">\n"); //$NON-NLS-1$
-        p.append("<tr><td>" + Messages.getString("HTMLReportTask.Page") + " %PAG%" //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-                + Messages.getString("HTMLReportTask.of") + "%TOTPAG%</td>"); //$NON-NLS-1$ //$NON-NLS-2$
+        p.append("<tr><td>" + Messages.getString("HTMLReportTask.Page") + " %PAG%" + " "
+                + Messages.getString("HTMLReportTask.of") + " " + "%TOTPAG%</td>");
         replace(p, "%PAG%", String.valueOf(pag)); //$NON-NLS-1$
         replace(p, "%TOTPAG%", String.valueOf(totPags)); //$NON-NLS-1$
         if (totPags > 1) {
@@ -855,7 +871,7 @@ public class HTMLReportTask extends AbstractTask {
     }
 
     private File getVideoStripeFile(String hash) {
-        File file = Util.getFileFromHash(new File(reportSubFolder, thumbsFolderName), hash, "jpg"); //$NON-NLS-1$
+        File file = Util.getFileFromHash(new File(reportSubFolder, ThumbTask.THUMBS_FOLDER_NAME), hash, ThumbTask.THUMB_EXT);
         if (!file.getParentFile().exists()) {
             file.getParentFile().mkdirs();
         }
@@ -863,7 +879,7 @@ public class HTMLReportTask extends AbstractTask {
     }
 
     private File getImageThumbFile(String hash) {
-        File file = Util.getFileFromHash(new File(output, ThumbTask.thumbsFolder), hash, "jpg"); //$NON-NLS-1$
+        File file = Util.getFileFromHash(new File(reportSubFolder, ThumbTask.THUMBS_FOLDER_NAME), hash, ThumbTask.THUMB_EXT);
         if (!file.getParentFile().exists()) {
             file.getParentFile().mkdirs();
         }
@@ -871,7 +887,7 @@ public class HTMLReportTask extends AbstractTask {
     }
 
     private File getVideoThumbsFile(String hash) {
-        File file = Util.getFileFromHash(new File(this.output, viewFolder), hash, "jpg"); //$NON-NLS-1$
+        File file = Util.getFileFromHash(new File(this.output, PreviewConstants.VIEW_FOLDER_NAME), hash, VideoThumbTask.PREVIEW_EXT);
         if (!file.getParentFile().exists()) {
             file.getParentFile().mkdirs();
         }
@@ -1005,6 +1021,10 @@ public class HTMLReportTask extends AbstractTask {
         return ImageUtil.resizeImage(img, width, height);
     }
 
+    static String removeSearchHelpLink(String contents) {
+        return searchHelpLink.matcher(contents).replaceAll("");
+    }
+
     private static void replace(StringBuilder sb, String a, String b) {
         int pos = 0;
         while ((pos = sb.indexOf(a, pos)) >= 0) {
@@ -1074,8 +1094,8 @@ public class HTMLReportTask extends AbstractTask {
 
     private void addPageControl(int page, int np, StringBuilder sb) {
         StringBuilder sp = new StringBuilder();
-        sp.append("<table width=\"100%\"><tr><td>" + Messages.getString("HTMLReportTask.Page") + " ").append(page) //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-                .append(Messages.getString("HTMLReportTask.of")).append(np).append("</td>"); //$NON-NLS-1$ //$NON-NLS-2$
+        sp.append("<table width=\"100%\"><tr><td>" + Messages.getString("HTMLReportTask.Page") + " ").append(page)
+                .append(" ").append(Messages.getString("HTMLReportTask.of")).append(" ").append(np).append("</td>");
 
         if (page > 1) {
             sp.append("<td><a href=\"").append(pageName(1)) //$NON-NLS-1$
@@ -1172,7 +1192,7 @@ class EncodedFile {
     public void write() throws Exception {
         FileOutputStream fos = new FileOutputStream(file);
         BufferedWriter out = new BufferedWriter(
-                charset == null ? new OutputStreamWriter(fos) : new OutputStreamWriter(fos, charset));
+                charset == null ? new OutputStreamWriter(fos, CharsetUtil.NATIVE) : new OutputStreamWriter(fos, charset));
         out.write(content.toString());
         out.close();
         fos.close();

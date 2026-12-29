@@ -8,7 +8,6 @@ import java.util.Iterator;
 import java.util.List;
 
 import javax.swing.JMenuItem;
-import javax.swing.JPopupMenu;
 
 import org.jfree.chart.entity.XYItemEntity;
 import org.roaringbitmap.RoaringBitmap;
@@ -17,12 +16,13 @@ import iped.app.timelinegraph.IpedChartPanel;
 import iped.app.timelinegraph.datasets.IpedTimelineDataset;
 import iped.app.timelinegraph.swingworkers.BitSetHighlightWorker;
 import iped.app.timelinegraph.swingworkers.EventPeriodCheckWorker;
+import iped.app.ui.AppPopupMenu;
 import iped.app.ui.Messages;
 import iped.data.IItemId;
 import iped.engine.data.IPEDSource;
 import iped.viewers.api.IMultiSearchResultProvider;
 
-public class DataItemPopupMenu extends JPopupMenu implements ActionListener {
+public class DataItemPopupMenu extends AppPopupMenu implements ActionListener {
     XYItemEntity chartEntity;
     IpedChartPanel ipedChartPanel;
 

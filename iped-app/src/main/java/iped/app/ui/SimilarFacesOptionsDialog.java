@@ -25,11 +25,13 @@ import java.io.BufferedInputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 
 import javax.swing.BorderFactory;
 import javax.swing.ButtonGroup;
@@ -48,10 +50,13 @@ import org.apache.commons.io.IOUtils;
 import org.apache.tika.mime.MediaType;
 
 import iped.data.IItem;
+import iped.engine.preview.PreviewRepository;
+import iped.engine.preview.PreviewRepositoryManager;
 import iped.engine.search.SimilarFacesSearch;
 import iped.io.SeekableInputStream;
 import iped.utils.ExternalImageConverter;
 import iped.utils.ImageUtil;
+import iped.utils.UiUtil;
 
 public class SimilarFacesOptionsDialog extends JDialog {
     private static final long serialVersionUID = 1;
@@ -88,7 +93,7 @@ public class SimilarFacesOptionsDialog extends JDialog {
         bg.add(rb1);
         (mode == 0 ? rb0 : rb1).setSelected(true);
 
-        JPanel input = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        JPanel input = new JPanel(new FlowLayout(FlowLayout.LEADING, 0, 0));
 
         JLabel labelTop = new JLabel(Messages.getString("FaceSimilarity.MinScore") + ":  ");
         input.add(labelTop);
@@ -97,7 +102,7 @@ public class SimilarFacesOptionsDialog extends JDialog {
         JSpinner spMinScore = new JSpinner(sm);
         input.add(spMinScore);
 
-        JPanel okCancel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 2, 0));
+        JPanel okCancel = new JPanel(new FlowLayout(FlowLayout.TRAILING, 2, 0));
 
         Dimension dim = new Dimension(80, 26);
         JButton butOk = new JButton();
@@ -135,14 +140,22 @@ public class SimilarFacesOptionsDialog extends JDialog {
         JPanel bottom = new JPanel();
 
         MediaType mime = item.getMediaType();
-        String mimeStr = null;
-        if (mime != null) {
-            mimeStr = mime.toString();
-        }
+        String mimeStr = (mime != null) ? mime.toString() : null;
         if (img == null) {
             File view = item.getViewFile();
             if (view != null && view.exists()) {
                 img = ImageUtil.getSubSampledImage(view, 1024, mimeStr);
+            } else if (item.hasPreview()) {
+                try {
+                    PreviewRepository previewRepo = PreviewRepositoryManager.get(item.getPreviewBaseFolder());
+                    AtomicReference<BufferedImage> reference = new AtomicReference<>();
+                    previewRepo.consumePreview(item, inputStream -> {
+                        reference.set(ImageUtil.getSubSampledImage(inputStream, 1024, mimeStr));
+                    });
+                    img = reference.get();
+                } catch (SQLException | IOException e) {
+                    e.printStackTrace();
+                }
             }
         }
         if (img == null) {
@@ -259,11 +272,11 @@ public class SimilarFacesOptionsDialog extends JDialog {
                 JPanel multi = new JPanel(new GridLayout(1, 2, 0, 0));
                 multi.add(labelSel);
                 JLabel labelClick = new JLabel("(" + Messages.getString("FaceSimilarity.ClickToSelect") + ")");
-                labelClick.setHorizontalAlignment(SwingConstants.RIGHT);
+                labelClick.setHorizontalAlignment(SwingConstants.TRAILING);
                 multi.add(labelClick);
                 top.add(multi);
 
-                JPanel allNone = new JPanel(new FlowLayout(FlowLayout.LEFT, 2, 0));
+                JPanel allNone = new JPanel(new FlowLayout(FlowLayout.LEADING, 2, 0));
 
                 JButton butAll = new JButton();
                 butAll.setText(Messages.getString("FaceSimilarity.All"));
@@ -334,6 +347,7 @@ public class SimilarFacesOptionsDialog extends JDialog {
         }
         add(top, BorderLayout.NORTH);
         add(bottom, BorderLayout.SOUTH);
+        UiUtil.applyOrientation(this);
         pack();
         setLocationRelativeTo(parent);
     }
@@ -380,6 +394,17 @@ public class SimilarFacesOptionsDialog extends JDialog {
         File view = item.getViewFile();
         if (view != null && view.exists()) {
             d = ImageUtil.getImageFileDimension(view);
+        } else if (item.hasPreview()) {
+            try {
+                PreviewRepository previewRepo = PreviewRepositoryManager.get(item.getPreviewBaseFolder());
+                AtomicReference<Dimension> reference = new AtomicReference<>();
+                previewRepo.consumePreview(item, inputStream -> {
+                    reference.set(ImageUtil.getImageFileDimension(inputStream));
+                });
+                d = reference.get();
+            } catch (SQLException | IOException e) {
+                e.printStackTrace();
+            }
         }
         if (d == null) {
             try (InputStream is = item.getSeekableInputStream()) {

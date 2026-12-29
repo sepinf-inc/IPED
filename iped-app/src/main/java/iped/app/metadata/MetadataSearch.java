@@ -9,7 +9,7 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-import org.apache.commons.lang.ArrayUtils;
+import org.apache.commons.lang3.ArrayUtils;
 import org.apache.lucene.index.SortedDocValues;
 import org.apache.lucene.index.SortedSetDocValues;
 import org.apache.lucene.util.BytesRef;
@@ -287,7 +287,8 @@ public class MetadataSearch extends MetadataSearchable {
                     int doc = App.get().appCase.getLuceneId(item);
                     boolean adv = docValuesSet.advanceExact(doc);
                     long ord;
-                    while (adv && (ord = docValuesSet.nextOrd()) != SortedSetDocValues.NO_MORE_ORDS) {
+                    for (int ordIdx = 0, ordCnt = adv ? docValuesSet.docValueCount() : 0; ordIdx < ordCnt; ordIdx++) {
+                        ord = docValuesSet.nextOrd();
                         if (ordsToGet.contains((int) ord)) {
                             items.add(item);
                             scores.add(result.getScore(k));
@@ -644,7 +645,8 @@ public class MetadataSearch extends MetadataSearchable {
                     int doc = App.get().appCase.getLuceneId(item);
                     boolean adv = docValuesSet.advanceExact(doc);
                     long ord, prevOrd = -1;
-                    while (adv && (ord = docValuesSet.nextOrd()) != SortedSetDocValues.NO_MORE_ORDS) {
+                    for (int ordIdx = 0, ordCnt = adv ? docValuesSet.docValueCount() : 0; ordIdx < ordCnt; ordIdx++) {
+                        ord = docValuesSet.nextOrd();
                         if (prevOrd != ord)
                             valueCount[(int) ord]++;
                         prevOrd = ord;
@@ -698,11 +700,15 @@ public class MetadataSearch extends MetadataSearchable {
             }
         } else if (docValues != null && (!isNumeric || !noRanges)) {
             LookupOrd lo = new LookupOrdSDV(docValues);
+            lo.isBooleanField = IndexItem.isBoolean(field);
+            lo.isFileName = BasicProps.NAME.equals(field);
             for (int ord = 0; ord < valueCount.length; ord++)
                 if (valueCount[ord] > 0)
                     list.add(new ValueCount(lo, ord, valueCount[ord]));
         } else if (docValuesSet != null && (!isNumeric || !noRanges)) {
             LookupOrd lo = new LookupOrdSSDV(docValuesSet);
+            lo.isBooleanField = IndexItem.isBoolean(field);
+            lo.isFileName = BasicProps.NAME.equals(field);
             lo.setCategory(BasicProps.CATEGORY.equals(field));
             boolean isMoney = field.equals(MONEY_FIELD);
             for (int ord = 0; ord < valueCount.length; ord++)

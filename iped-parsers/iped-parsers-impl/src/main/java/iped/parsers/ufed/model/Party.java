@@ -5,6 +5,7 @@ import java.util.Optional;
 import java.util.StringJoiner;
 
 import org.apache.commons.lang3.builder.EqualsBuilder;
+import org.apache.commons.lang3.builder.HashCodeBuilder;
 
 import iped.data.IItemReader;
 import iped.parsers.ufed.reference.ReferencedAccountable;
@@ -25,8 +26,8 @@ public class Party extends BaseModel {
     }
 
     // Specific field getters
-    public String getIdentifier() { return (String) getField("Identifier"); }
-    public String getName() { return (String) getField("Name"); }
+    public String getIdentifier() { return getFieldAsString("Identifier"); }
+    public String getName() { return getFieldAsString("Name"); }
     public Date getDateDelivered() { return (Date) getField("DateDelivered"); }
     public Date getDateRead() { return (Date) getField("DateRead"); }
     public Date getDatePlayed() { return (Date) getField("DatePlayed"); }
@@ -77,5 +78,12 @@ public class Party extends BaseModel {
         return new EqualsBuilder()
                 .append(getIdentifier(), other.getIdentifier())
                 .isEquals();
+    }
+
+    @Override
+    public int hashCode() {
+        return new HashCodeBuilder()
+                .append(getIdentifier())
+                .toHashCode();
     }
 }

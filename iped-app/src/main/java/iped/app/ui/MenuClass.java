@@ -1,6 +1,6 @@
 /*
  * Copyright 2012-2014, Luis Filipe da Cruz Nassif
- * 
+ *
  * This file is part of Indexador e Processador de Evidências Digitais (IPED).
  *
  * IPED is free software: you can redistribute it and/or modify
@@ -26,13 +26,13 @@ import java.util.List;
 import javax.swing.JComponent;
 import javax.swing.JMenu;
 import javax.swing.JMenuItem;
-import javax.swing.JPopupMenu;
 import javax.swing.JRadioButtonMenuItem;
 import javax.swing.KeyStroke;
 
 import iped.app.ui.themes.Theme;
 import iped.app.ui.themes.ThemeManager;
 import iped.data.IItem;
+import iped.engine.config.BFACClientConfig;
 import iped.engine.config.ConfigurationManager;
 import iped.engine.config.IndexTaskConfig;
 import iped.engine.search.SimilarFacesSearch;
@@ -41,14 +41,14 @@ import iped.parsers.vcard.VCardParser;
 import iped.properties.ExtraProperties;
 import iped.properties.MediaTypes;
 
-public class MenuClass extends JPopupMenu {
+public class MenuClass extends AppPopupMenu {
 
     private static final long serialVersionUID = 1L;
 
     JMenuItem exportHighlighted, copyHighlighted, checkHighlighted, uncheckHighlighted, readHighlighted, unreadHighlighted, exportChecked, copyChecked, saveBookmarks, loadBookmarks,
             checkHighlightedAndSubItems, uncheckHighlightedAndSubItems, checkHighlightedAndParent, uncheckHighlightedAndParent, checkHighlightedAndReferences, uncheckHighlightedAndReferences, checkHighlightedAndReferencedBy, uncheckHighlightedAndReferencedBy,
             changeGalleryColCount, defaultLayout, changeLayout, previewScreenshot, manageBookmarks, clearSearchHistory, importKeywords, navigateToParent, exportTerms, manageFilters, manageColumns, exportCheckedToZip, exportCheckedTreeToZip,
-            exportTree, exportTreeChecked, similarDocs, openViewfile, createReport, resetColLayout, lastColLayout, saveColLayout, addToGraph, navigateToParentChat, pinFirstColumns, similarImagesCurrent, similarImagesExternal,
+            exportTree, exportTreeChecked, similarDocs, openViewfile, createReport, openBfacClient, resetColLayout, lastColLayout, saveColLayout, addToGraph, navigateToParentChat, pinFirstColumns, similarImagesCurrent, similarImagesExternal,
             similarFacesCurrent, similarFacesExternal, toggleTimelineView, uiZoom, catIconSize, savePanelsLayout, loadPanelsLayout;
 
     MenuListener menuListener = new MenuListener(this);
@@ -247,7 +247,7 @@ public class MenuClass extends JPopupMenu {
                 submenu.add(themeItem);
                 themeItem.addActionListener(new ActionListener() {
                     public void actionPerformed(ActionEvent e) {
-                        ThemeManager.getInstance().setTheme(theme);
+                        ThemeManager.getInstance().setTheme(theme, true);
                     }
                 });
             }
@@ -322,7 +322,7 @@ public class MenuClass extends JPopupMenu {
 
         openViewfile = new JMenuItem(Messages.getString("MenuClass.OpenViewFile")); //$NON-NLS-1$
         openViewfile.addActionListener(menuListener);
-        openViewfile.setEnabled(item != null && item.getViewFile() != null);
+        openViewfile.setEnabled(item != null && (item.getViewFile() != null || item.hasPreview()));
         this.add(openViewfile);
 
         this.addSeparator();
@@ -332,6 +332,14 @@ public class MenuClass extends JPopupMenu {
         this.add(addToGraph);
 
         this.addSeparator();
+
+        // Only add BFAC Client menu item if enabled in config
+        BFACClientConfig bfacClientConfig = ConfigurationManager.get().findObject(BFACClientConfig.class);
+        if (bfacClientConfig != null && bfacClientConfig.isEnabled()) {
+            openBfacClient = new JMenuItem(Messages.getString("MenuClass.OpenBfacClient")); //$NON-NLS-1$
+            openBfacClient.addActionListener(menuListener);
+            this.add(openBfacClient);
+        }
 
         createReport = new JMenuItem(Messages.getString("MenuClass.GenerateReport")); //$NON-NLS-1$
         createReport.addActionListener(menuListener);

@@ -5,10 +5,10 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
-import org.apache.tika.config.TikaConfig;
 import org.apache.tika.mime.MediaType;
 import org.apache.tika.mime.MediaTypeRegistry;
 
+import iped.content.TikaManager;
 import iped.parsers.ares.AresParser;
 import iped.parsers.bittorrent.BitTorrentResumeDatEntryParser;
 import iped.parsers.bittorrent.BitTorrentResumeDatParser;
@@ -24,12 +24,16 @@ import iped.parsers.mail.win10.Win10MailParser;
 import iped.parsers.python.PythonParser;
 import iped.parsers.shareaza.ShareazaDownloadParser;
 import iped.parsers.shareaza.ShareazaLibraryDatParser;
+import iped.parsers.signal.SignalAttachmentCryptoParser;
+import iped.parsers.signal.SignalCryptoParser;
+import iped.parsers.signal.SignalParser;
 import iped.parsers.skype.SkypeParser;
 import iped.parsers.sqlite.SQLite3Parser;
 import iped.parsers.telegram.TelegramParser;
 import iped.parsers.threema.ThreemaParser;
 import iped.parsers.ufed.UfedChatParser;
 import iped.parsers.usnjrnl.UsnJrnlParser;
+import iped.parsers.whatsapp.WhatsAppCryptoParser;
 import iped.parsers.whatsapp.WhatsAppParser;
 import iped.properties.MediaTypes;
 
@@ -79,7 +83,7 @@ public class QueuesProcessingOrder {
         mediaTypes.put(CacheIndexParser.CHROME_INDEX_MIME_TYPE, 2);
         mediaTypes.put(MediaType.parse(DiscordParser.CHAT_MIME_TYPE), 3);
 
-        mediaTypes.put(MediaType.parse(KnownMetParser.EMULE_MIME_TYPE), 2);
+        mediaTypes.put(MediaType.parse(KnownMetParser.EMULE_KNOWN_MET_MIME_TYPE), 2);
         mediaTypes.put(MediaType.parse(PartMetParser.EMULE_PART_MET_MIME_TYPE), 2);
         mediaTypes.put(MediaType.parse(AresParser.ARES_MIME_TYPE), 2);
         mediaTypes.put(MediaType.parse(ShareazaLibraryDatParser.LIBRARY_DAT_MIME_TYPE), 2);
@@ -90,6 +94,10 @@ public class QueuesProcessingOrder {
         mediaTypes.put(MediaType.parse(BitTorrentResumeDatEntryParser.RESUME_DAT_ENTRY_MIME_TYPE), 3);
         mediaTypes.put(MediaType.parse(TransmissionResumeParser.TRANSMISSION_RESUME_MIME_TYPE), 3);
 
+        // encrypted backups must be decrypted after the key files are indexed (queue 0)
+        // and before the decrypted DBs are decoded by WhatsAppParser (queue 3)
+        mediaTypes.put(WhatsAppCryptoParser.WA_CRYPT, 2);
+
         mediaTypes.put(WhatsAppParser.WA_DB, 2);
         mediaTypes.put(WhatsAppParser.MSG_STORE, 3);
         mediaTypes.put(WhatsAppParser.MSG_STORE_2, 4);
@@ -98,6 +106,16 @@ public class QueuesProcessingOrder {
         mediaTypes.put(WhatsAppParser.CHAT_STORAGE_2, 4);
         mediaTypes.put(ThreemaParser.CHAT_STORAGE, 3);
         mediaTypes.put(ThreemaParser.CHAT_STORAGE_F, 4);
+        // Signal: the databases are decrypted with the keys of secrets.json, indexed by then
+        // (queue 0), into sub-items parsed in the next queue. The files of app_parts are
+        // decrypted with the attachment rows of the database, indexed by its first pass,
+        // and the conversations come last, linking the decrypted files
+        mediaTypes.put(SignalCryptoParser.SIGNAL_DB_ENCRYPTED, 2);
+        mediaTypes.put(SignalCryptoParser.SIGNAL_KEY_VALUE_ENCRYPTED, 2);
+        mediaTypes.put(SignalParser.SIGNAL_DB, 3);
+        mediaTypes.put(SignalAttachmentCryptoParser.SIGNAL_ATTACHMENT_ENCRYPTED, 4);
+        mediaTypes.put(SignalParser.SIGNAL_DB_F, 5);
+        mediaTypes.put(SignalAttachmentCryptoParser.SIGNAL_IMAGE_CACHE, 2);
 
         // required to load ContactPhotos and Attachments
         mediaTypes.put(MediaTypes.UFED_CONTACT_MIME, 2);
@@ -122,7 +140,7 @@ public class QueuesProcessingOrder {
     private static synchronized void setMediaRegistry() {
 
         if (mediaRegistry == null) {
-            mediaRegistry = TikaConfig.getDefaultConfig().getMediaTypeRegistry();
+            mediaRegistry = TikaManager.getMediaTypeRegistry();
         }
 
         // also install python parsers mediaType queue order

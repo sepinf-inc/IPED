@@ -6,7 +6,6 @@ For more info about general parser api, see https://github.com/sepinf-inc/IPED/w
 '''
 
 from org.apache.tika.sax import XHTMLContentHandler
-from org.apache.tika.io import TemporaryResources
 
 class PythonParserExample:
     '''
@@ -43,7 +42,7 @@ class PythonParserExample:
          Parses each item found in case of the supported types.
          
          Parameters:
-            stream: java.io.InputStream
+            stream: org.apache.tika.io.TikaInputStream
                 the raw (binary) content of the file
             handler: org.xml.sax.ContentHandler
                 the content handler where you should output parsed content
@@ -64,17 +63,14 @@ class PythonParserExample:
         xhtml = XHTMLContentHandler(handler, metadata);
         xhtml.startDocument()
         
-        # uncomment if used below
-        # tmpResources = TemporaryResources()
         try:
             '''
-            Read file contents from the stream using the java.io.InputStream API.
-            Do not hold too much data in memory. If you need, you can spool to file
-            using the following code to create a temp file with the contents:
-            
-            from org.apache.tika.io import TikaInputStream
-            tis = TikaInputStream.get(stream, tmpResources)
-            tmpFilePath = tis.getFile().getAbsolutePath()
+            The stream is an org.apache.tika.io.TikaInputStream: read the file contents
+            from it using the java.io.InputStream API. Do not hold too much data in memory.
+            If you need a file, the stream spools its contents to a temp file, deleted
+            after parsing (no copy is done if the item already is a file):
+
+            tmpFilePath = stream.getFile().getAbsolutePath()
             '''
             
             # decode file contents and write the output of your parser to a xhtml document
@@ -87,5 +83,3 @@ class PythonParserExample:
             
         finally:
             xhtml.endDocument()
-            # if tmpResources is used above you must close it
-            # tmpResources.close()

@@ -1,6 +1,8 @@
 package iped.app.ui.themes;
 
+import java.nio.charset.StandardCharsets;
 import java.awt.Color;
+import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
@@ -27,6 +29,7 @@ import javax.swing.UnsupportedLookAndFeelException;
 import bibliothek.extension.gui.dock.theme.EclipseTheme;
 import bibliothek.extension.gui.dock.theme.eclipse.EclipseColorScheme;
 import iped.app.ui.App;
+import iped.utils.UiUtil;
 
 public class ThemeManager {
     private static final ThemeManager instance = new ThemeManager();
@@ -47,7 +50,7 @@ public class ThemeManager {
                 defaults.put("ScrollBar.thumbHeight", 12);
                 // Workaround JDK-8134828
                 defaults.put("ScrollBar.minimumThumbSize", new Dimension(30, 30));
-                fixTreeExpandIcons(defaults);
+                fixTreeExpandIcons(defaults, UiUtil.isRightToLeft());
                 for (Object key : defaults.keySet()) {
                     savedDefaults.put(key, defaults.get(key));
                 }
@@ -58,11 +61,12 @@ public class ThemeManager {
         if (nimbusFound) {
             themes.add(new LightTheme());
             themes.add(new DarkTheme());
+            themes.add(new DraculaTheme());
 
             Theme selTheme = loadThemeOption();
             if (selTheme == null)
                 selTheme = themes.get(0);
-            setTheme(selTheme);
+            setTheme(selTheme, false);
         } else {
             UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
         }
@@ -76,7 +80,7 @@ public class ThemeManager {
         return currentTheme;
     }
 
-    public synchronized void setTheme(Theme newTheme) {
+    public synchronized void setTheme(Theme newTheme, boolean save) {
         if (newTheme == null || newTheme.equals(currentTheme))
             return;
         if (currentTheme != null)
@@ -113,7 +117,9 @@ public class ThemeManager {
             }
         });
 
-        saveThemeOption();
+        if (save) {
+            saveThemeOption();
+        }
     }
 
     private void updateUI(Window window) {
@@ -152,14 +158,18 @@ public class ThemeManager {
         File file = getSelectedThemeFile();
         if (file != null && file.getParentFile() != null && !file.getParentFile().exists())
             file.getParentFile().mkdirs();
-        try (BufferedWriter out = new BufferedWriter(new FileWriter(file))) {
+        try (BufferedWriter out = new BufferedWriter(new FileWriter(file, StandardCharsets.UTF_8))) {
             out.write(currentTheme.getClass().getName());
         } catch (IOException e) {
             e.printStackTrace();
         }
     }
 
-    private void fixTreeExpandIcons(UIDefaults defaults) {
+    static void fixTreeExpandIcons(UIDefaults defaults, boolean rtl) {
+        if (rtl) {
+            // Swing uses this indent for both the expand control and its hit area.
+            defaults.put("Tree.rightChildIndent", defaults.getInt("Tree.rightChildIndent") + 4);
+        }
         defaults.put("Tree[Enabled].collapsedIconPainter", new TreeIconPainter(false, false));
         defaults.put("Tree[Enabled].expandedIconPainter", new TreeIconPainter(true, false));
         defaults.put("Tree[Enabled+Selected].collapsedIconPainter", new TreeIconPainter(false, true));
@@ -187,13 +197,16 @@ public class ThemeManager {
                 g.setColor(c == null ? defaultColor : c);
             }
             GeneralPath gp = new GeneralPath();
-            gp.moveTo(0, 0);
             if (expanded) {
+                gp.moveTo(0, 0);
                 gp.lineTo(7, 0);
                 gp.lineTo(3.5, 7);
             } else {
-                gp.lineTo(0, 7);
-                gp.lineTo(7, 3.5);
+                boolean rtl = object instanceof Component c && !c.getComponentOrientation().isLeftToRight();
+                int base = rtl ? 7 : 0;
+                gp.moveTo(base, 0);
+                gp.lineTo(base, 7);
+                gp.lineTo(7 - base, 3.5);
             }
             gp.closePath();
             g.fill(gp);

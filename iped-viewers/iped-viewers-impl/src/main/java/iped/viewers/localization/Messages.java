@@ -14,12 +14,16 @@ public class Messages {
     private Messages() {
     }
 
-    public static String getString(String key) {
+    public static ResourceBundle getBundle() {
         if (RESOURCE_BUNDLE == null) {
             RESOURCE_BUNDLE = iped.localization.Messages.getExternalBundle(BUNDLE_NAME, LocaleResolver.getLocale());
         }
+        return RESOURCE_BUNDLE;
+    }
+
+    public static String getString(String key) {
         try {
-            return RESOURCE_BUNDLE.getString(key);
+            return getBundle().getString(key);
 
         } catch (MissingResourceException e) {
             e.printStackTrace();

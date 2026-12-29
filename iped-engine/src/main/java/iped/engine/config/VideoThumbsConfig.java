@@ -1,12 +1,10 @@
 package iped.engine.config;
 
+import iped.utils.SizeParser;
 import iped.utils.UTF8Properties;
 
 public class VideoThumbsConfig extends AbstractTaskPropertiesConfig {
 
-    /**
-     * 
-     */
     private static final long serialVersionUID = 1L;
 
     /**
@@ -73,7 +71,7 @@ public class VideoThumbsConfig extends AbstractTaskPropertiesConfig {
     private int galleryMinThumbs = -1;
     private int galleryMaxThumbs = -1;
 
-    private int compression = 50;
+    private int compression = 60;
 
     /**
      * Extracts video frames using original video resolution.
@@ -100,6 +98,10 @@ public class VideoThumbsConfig extends AbstractTaskPropertiesConfig {
 
     public int getSize() {
         return size;
+    }
+
+    public void setSize(int value) {
+        size = value;
     }
 
     public int getColumns() {
@@ -176,38 +178,29 @@ public class VideoThumbsConfig extends AbstractTaskPropertiesConfig {
         if (value != null) {
             String[] vals = value.trim().split(","); //$NON-NLS-1$
             if (vals.length == 3) {
-                size = Integer.parseInt(vals[0].trim());
-                columns = Integer.parseInt(vals[1].trim());
-                rows = Integer.parseInt(vals[2].trim());
+                size = SizeParser.parseInt(vals[0]);
+                columns = SizeParser.parseInt(vals[1]);
+                rows = SizeParser.parseInt(vals[2]);
             }
         }
 
-        // Verbose do MPlayer
-        value = properties.getProperty(VERBOSE); // $NON-NLS-1$
-        if (value != null && value.trim().equalsIgnoreCase("true")) { //$NON-NLS-1$
-            verbose = true;
-        }
+        // Verbose MPlayer
+        verbose = properties.getBooleanProperty(VERBOSE, verbose);
 
         // VideoThumbsOriginalDimension
-        value = properties.getProperty(ORIGINAL_DIMENSION); // $NON-NLS-1$
-        if (value != null && value.trim().equalsIgnoreCase("true")) { //$NON-NLS-1$
-            videoThumbsOriginalDimension = true;
-        }
+        videoThumbsOriginalDimension = properties.getBooleanProperty(ORIGINAL_DIMENSION, videoThumbsOriginalDimension);
 
         // VideoThumbsSubitems
-        value = properties.getProperty(THUMBS_SUBITEMS); // $NON-NLS-1$
-        if (value != null && value.trim().equalsIgnoreCase("true")) { //$NON-NLS-1$
-            videoThumbsSubitems = true;
-        }
+        videoThumbsSubitems = properties.getBooleanProperty(THUMBS_SUBITEMS, videoThumbsSubitems);
 
         // Timeouts
         value = properties.getProperty(TIMEOUTS); // $NON-NLS-1$
         if (value != null) {
             String[] vals = value.trim().split(","); //$NON-NLS-1$
             if (vals.length == 3) {
-                timeoutFirst = 1000 * Integer.parseInt(vals[0].trim());
-                timeoutInfo = 1000 * Integer.parseInt(vals[1].trim());
-                timeoutProcess = 1000 * Integer.parseInt(vals[2].trim());
+                timeoutFirst = 1000 * SizeParser.parseInt(vals[0]);
+                timeoutInfo = 1000 * SizeParser.parseInt(vals[1]);
+                timeoutProcess = 1000 * SizeParser.parseInt(vals[2]);
             }
         }
 
@@ -216,32 +209,27 @@ public class VideoThumbsConfig extends AbstractTaskPropertiesConfig {
         if (value != null) {
             String[] vals = value.trim().split(","); //$NON-NLS-1$
             if (vals.length == 3) {
-                galleryThumbSize = Integer.parseInt(vals[0].trim());
-                galleryMinThumbs = Integer.parseInt(vals[1].trim());
-                galleryMaxThumbs = Integer.parseInt(vals[2].trim());
+                galleryThumbSize = SizeParser.parseInt(vals[0]);
+                galleryMinThumbs = SizeParser.parseInt(vals[1]);
+                galleryMaxThumbs = SizeParser.parseInt(vals[2]);
             }
         }
 
         value = properties.getProperty(MAX_DIMENSION_SIZE);
         if (value != null) {
-            maxDimensionSize = Integer.parseInt(value.trim());
+            maxDimensionSize = SizeParser.parseInt(value);
         }
 
-        value = properties.getProperty(COMPRESSION);
-        if (value != null) {
-            compression = Integer.parseInt(value.trim());
-            if (compression < 0) {
-                compression = 0;
-            } else if (compression > 100) {
-                compression = 100;
-            }
+        compression = properties.getIntProperty(COMPRESSION,compression);
+        if (compression < 0) {
+            compression = 0;
+        } else if (compression > 100) {
+            compression = 100;
         }
 
         value = properties.getProperty(NUM_FRAMES_EQUATION);
         if (value != null) {
             numFramesEquation = value.trim();
         }
-
     }
-
 }

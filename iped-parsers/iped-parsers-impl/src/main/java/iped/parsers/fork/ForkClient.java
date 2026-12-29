@@ -43,9 +43,6 @@ import java.util.zip.ZipEntry;
 import org.apache.commons.io.IOUtils;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
-import org.apache.tika.fork.ForkProxy;
-import org.apache.tika.fork.ForkResource;
-import org.apache.tika.fork.ParserFactoryFactory;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.sax.AbstractRecursiveParserWrapperHandler;
@@ -61,6 +58,7 @@ import iped.parsers.fork.MemoryURLStreamHandlerFactory.MemoryURLStreamHandler.Me
 import iped.parsers.util.ComputeThumb;
 import iped.parsers.util.ItemInfo;
 import iped.parsers.util.OCROutputFolder;
+import iped.utils.ChildProcessArgs;
 
 class ForkClient {
     private static AtomicInteger CLIENT_COUNTER = new AtomicInteger(0);
@@ -112,6 +110,9 @@ class ForkClient {
         ProcessBuilder builder = new ProcessBuilder();
         List<String> command = new ArrayList<>();
         command.addAll(java);
+        // the temp folder of this process, through the environment if the command
+        // line would change it
+        command.addAll(ChildProcessArgs.tempDirArgs(System.getProperty("java.io.tmpdir"), builder.environment()));
         command.add("-cp");
         String dirString = tikaDir.toAbsolutePath().toString();
         if (!dirString.endsWith("/")) {
@@ -173,6 +174,9 @@ class ForkClient {
             ProcessBuilder builder = new ProcessBuilder();
             List<String> command = new ArrayList<>();
             command.addAll(java);
+            // the temp folder of this process, through the environment if the command
+            // line would change it
+            command.addAll(ChildProcessArgs.tempDirArgs(System.getProperty("java.io.tmpdir"), builder.environment()));
             command.add("-jar");
             command.add(jar.getPath());
             command.add(Long.toString(timeoutLimits.getPulseMS()));
@@ -341,7 +345,7 @@ class ForkClient {
             contextProxy.set(ParsingTimeout.class, ((ParseContext) object).get(ParsingTimeout.class));
             EmbeddedDocumentExtractor extractor = ((ParseContext) object).get(EmbeddedDocumentExtractor.class);
             if (extractor != null && !(extractor instanceof Serializable)) {
-                resources.add(new EmbeddedDocumentExtractorResource(extractor, prevHandler));
+                resources.add(new EmbeddedDocumentExtractorResource(extractor, prevHandler, (ParseContext) object));
                 contextProxy.set(EmbeddedDocumentExtractor.class, new EmbeddedDocumentExtractorProxy(n));
             } else
                 contextProxy.set(EmbeddedDocumentExtractor.class, extractor);
@@ -445,7 +449,8 @@ class ForkClient {
 
             Class<?>[] bootstrap = { ForkServer.class, ForkObjectInputStream.class, ForkProxy.class,
                     ClassLoaderProxy.class, MemoryURLConnection.class, MemoryURLStreamHandler.class,
-                    MemoryURLStreamHandlerFactory.class, MemoryURLStreamRecord.class, TikaException.class };
+                    MemoryURLStreamHandlerFactory.class, MemoryURLStreamRecord.class, TikaException.class,
+                    ChildProcessArgs.class };
             ClassLoader loader = ForkServer.class.getClassLoader();
             for (Class<?> klass : bootstrap) {
                 String path = klass.getName().replace('.', '/') + ".class";

@@ -19,6 +19,7 @@
 package iped.viewers.components;
 
 import java.awt.Dimension;
+import java.awt.Rectangle;
 
 import javax.swing.JTable;
 import javax.swing.ListSelectionModel;
@@ -35,6 +36,10 @@ public class HitsTable extends JTable {
         setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
         getTableHeader().setPreferredSize(new Dimension(0, 0));
         setShowGrid(false);
+    }
+
+    public void scrollToStart() {
+        scrollRectToVisible(getComponentOrientation().isLeftToRight() ? new Rectangle() : getCellRect(0, 0, true));
     }
 
     @Override

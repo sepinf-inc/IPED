@@ -35,6 +35,7 @@ import org.apache.lucene.search.TermQuery;
 import iped.data.IItem;
 import iped.engine.search.QueryBuilder;
 import iped.engine.task.HashTask;
+import iped.engine.task.jumplist.JumpListTask;
 import iped.exception.ParseException;
 import iped.exception.QueryNodeException;
 import iped.parsers.ares.AresParser;
@@ -58,7 +59,7 @@ public class ReferencedByTableModel extends BaseTableModel {
 
         String nameToScroll = null;
         if (refDoc != null) {
-            if (KnownMetParser.EMULE_MIME_TYPE.equals(item.getMediaType().toString())) {
+            if (KnownMetParser.isKnownMetMimeType(item.getMediaType().toString())) {
                 nameToScroll = refDoc.get(HashTask.HASH.EDONKEY.toString());
             } else if (AresParser.ARES_MIME_TYPE.equals(item.getMediaType().toString())) {
                 nameToScroll = refDoc.get(HashTask.HASH.SHA1.toString());
@@ -97,12 +98,26 @@ public class ReferencedByTableModel extends BaseTableModel {
             }
         }
 
-        // id
-        String idQuery = BasicProps.ID + ":" + doc.get(BasicProps.ID);
-        try {
-            queryBuilder.add(b.getQuery(ExtraProperties.LINKED_ITEMS + ":\"" + idQuery + "\""), Occur.SHOULD);
-        } catch (ParseException | QueryNodeException e) {
-            e.printStackTrace();
+        // trackId
+        String trackId = doc.get(BasicProps.TRACK_ID);
+        if (StringUtils.isNotBlank(trackId)) {
+            String trackIdQuery = QueryBuilder.escape(BasicProps.TRACK_ID + ":" + trackId);
+            try {
+                queryBuilder.add(b.getQuery(ExtraProperties.LINKED_ITEMS + ":\"" + trackIdQuery + "\""), Occur.SHOULD);
+            } catch (ParseException | QueryNodeException e) {
+                e.printStackTrace();
+            }
+        }
+
+        // jumpList:ids
+        String[] appIds = doc.getValues(JumpListTask.JUMPLIST_PROGRAM_APP_IDS);
+        for (String appId: appIds) {
+            String appIdQuery = QueryBuilder.escape(JumpListTask.JUMPLIST_PROGRAM_APP_IDS) + ":" + appId;
+            try {
+                queryBuilder.add(b.getQuery(ExtraProperties.LINKED_ITEMS + ":\"" + appIdQuery + "\""), Occur.SHOULD);
+            } catch (ParseException | QueryNodeException e) {
+                e.printStackTrace();
+            }
         }
 
         // ufed:id

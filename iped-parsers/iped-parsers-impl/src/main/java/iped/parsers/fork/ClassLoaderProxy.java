@@ -28,7 +28,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-import org.apache.tika.fork.ForkProxy;
 
 import iped.parsers.fork.MemoryURLStreamHandlerFactory.MemoryURLStreamHandler;
 
@@ -127,7 +126,7 @@ class ClassLoaderProxy extends ClassLoader implements ForkProxy {
 
     private void definePackageIfNecessary(String className, Class<?> clazz) {
         String packageName = toPackageName(className);
-        if (packageName != null && getPackage(packageName) == null) {
+        if (packageName != null && getDefinedPackage(packageName) == null) {
             definePackage(packageName, null, null, null, null, null, null, null);
         }
     }

@@ -1,11 +1,11 @@
 package iped.app.graph;
 
 import javax.swing.JMenuItem;
-import javax.swing.JPopupMenu;
 
+import iped.app.ui.AppPopupMenu;
 import iped.app.ui.Messages;
 
-public class StagePopup extends JPopupMenu {
+public class StagePopup extends AppPopupMenu {
 
     private static final long serialVersionUID = 1421878293257791515L;
 

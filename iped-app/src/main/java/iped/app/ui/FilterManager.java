@@ -53,6 +53,7 @@ import iped.localization.LocaleResolver;
 import iped.properties.ExtraProperties;
 import iped.search.IMultiSearchResult;
 import iped.utils.UTF8Properties;
+import iped.utils.UiUtil;
 import iped.viewers.api.IFilter;
 import iped.viewers.api.IFilterer;
 import iped.viewers.api.IMutableFilter;
@@ -164,8 +165,9 @@ public class FilterManager implements ActionListener, ListSelectionListener {
         Object prevSelected = comboFilter.getSelectedItem();
 
         comboFilter.removeAllItems();
-        comboFilter.addItem(App.FILTRO_TODOS);
-        comboFilter.addItem(App.FILTRO_SELECTED);
+        comboFilter.addItem(App.FILTER_NO_FILTER);
+        comboFilter.addItem(App.FILTER_CHECKED);
+        comboFilter.addItem(App.FILTER_CHATS_CHECKED_MESSAGES);
 
         List<String> filternames = filters.keySet().stream().map(i -> (String) i).collect(Collectors.toList());
         Collections.sort(filternames, new FilterComparator());
@@ -182,7 +184,8 @@ public class FilterManager implements ActionListener, ListSelectionListener {
         }
 
         if (prevSelected != null) {
-            if (prevSelected == App.FILTRO_TODOS || prevSelected == App.FILTRO_SELECTED || filters.containsKey(prevSelected)) {
+            if (prevSelected == App.FILTER_NO_FILTER || prevSelected == App.FILTER_CHECKED
+                    || prevSelected == App.FILTER_CHATS_CHECKED_MESSAGES || filters.containsKey(prevSelected)) {
                 comboFilter.setSelectedItem(prevSelected);
             } else {
                 comboFilter.setSelectedIndex(1);
@@ -239,7 +242,7 @@ public class FilterManager implements ActionListener, ListSelectionListener {
         JPanel left = new JPanel(new BorderLayout(2, 2));
         left.add(labFilters, BorderLayout.NORTH);
         left.add(scrollList, BorderLayout.CENTER);
-        JPanel leftButtons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        JPanel leftButtons = new JPanel(new FlowLayout(FlowLayout.TRAILING));
         leftButtons.add(butDelete);
         left.add(leftButtons, BorderLayout.SOUTH);
         left.setPreferredSize(new Dimension(250, 4000));
@@ -247,13 +250,13 @@ public class FilterManager implements ActionListener, ListSelectionListener {
         JPanel right = new JPanel(new BorderLayout(2, 2));
         right.add(labExpr, BorderLayout.NORTH);
         right.add(scrollExpression, BorderLayout.CENTER);
-        JPanel rightButtons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        JPanel rightButtons = new JPanel(new FlowLayout(FlowLayout.TRAILING));
         rightButtons.add(butSave);
         rightButtons.add(butNew);
         right.add(rightButtons, BorderLayout.SOUTH);
 
         JPanel main = new JPanel(new BorderLayout(8, 2));
-        main.add(left, BorderLayout.WEST);
+        main.add(left, BorderLayout.LINE_START);
         main.add(right, BorderLayout.CENTER);
         dialog.setContentPane(main);
 
@@ -272,6 +275,7 @@ public class FilterManager implements ActionListener, ListSelectionListener {
         if (dialog == null) {
             createDialog();
         }
+        UiUtil.applyOrientation(dialog);
         dialog.setVisible(true);
         dialog.setLocationRelativeTo(null);
     }
@@ -455,8 +459,9 @@ class ComboFilterer implements IQueryFilterer, IResultSetFilterer {
     @Override
     public List<IFilter> getDefinedFilters() {
         List<IFilter> result = new ArrayList<IFilter>();
-        if (comboFilter.getSelectedIndex() != -1 && !App.FILTRO_TODOS.equals(comboFilter.getSelectedItem())) {
-            if (!App.FILTRO_SELECTED.equals(comboFilter.getSelectedItem())) {
+        if (comboFilter.getSelectedIndex() != -1 && !App.FILTER_NO_FILTER.equals(comboFilter.getSelectedItem())) {
+            if (!App.FILTER_CHECKED.equals(comboFilter.getSelectedItem())
+                    && !App.FILTER_CHATS_CHECKED_MESSAGES.equals(comboFilter.getSelectedItem())) {
                 result.add(new IQueryFilter() {
                     String filterName = (String) comboFilter.getSelectedItem();
                     String filterExpression = fm.getFilterExpression((String) comboFilter.getSelectedItem());
@@ -494,14 +499,28 @@ class ComboFilterer implements IQueryFilterer, IResultSetFilterer {
         }
 
         public String toString() {
-            return App.FILTRO_SELECTED;
+            return App.FILTER_CHECKED;
+        }
+    }
+
+    class ChatsSelMessagesFilter implements IResultSetFilter, IMutableFilter {
+        @Override
+        public IMultiSearchResult filterResult(IMultiSearchResult src) throws ParseException, QueryNodeException, IOException {
+            return (MultiSearchResult) App.get().appCase.getMultiBookmarks().filterChatsWithSelectedMessages(src);
+        }
+
+        public String toString() {
+            return App.FILTER_CHATS_CHECKED_MESSAGES;
         }
     }
 
     @Override
     public IFilter getFilter() {
-        if (App.FILTRO_SELECTED.equals(comboFilter.getSelectedItem())) {
+        if (App.FILTER_CHECKED.equals(comboFilter.getSelectedItem())) {
             return new CheckedFilter();
+        }
+        if (App.FILTER_CHATS_CHECKED_MESSAGES.equals(comboFilter.getSelectedItem())) {
+            return new ChatsSelMessagesFilter();
         }
         return null;
     }
@@ -513,7 +532,9 @@ class ComboFilterer implements IQueryFilterer, IResultSetFilterer {
 
     @Override
     public Query getQuery() {
-        if (comboFilter.getSelectedIndex() == -1 || App.FILTRO_TODOS.equals(comboFilter.getSelectedItem()) || App.FILTRO_SELECTED.equals(comboFilter.getSelectedItem())) {
+        if (comboFilter.getSelectedIndex() == -1 || App.FILTER_NO_FILTER.equals(comboFilter.getSelectedItem())
+                || App.FILTER_CHECKED.equals(comboFilter.getSelectedItem())
+                || App.FILTER_CHATS_CHECKED_MESSAGES.equals(comboFilter.getSelectedItem())) {
             return null;
         }
 
@@ -521,7 +542,6 @@ class ComboFilterer implements IQueryFilterer, IResultSetFilterer {
         try {
             result = new QueryBuilder(App.get().appCase).getQuery(fm.getFilterExpression((String) comboFilter.getSelectedItem()));
         } catch (ParseException | QueryNodeException e) {
-            // TODO Auto-generated catch block
             e.printStackTrace();
         }
 
@@ -530,7 +550,7 @@ class ComboFilterer implements IQueryFilterer, IResultSetFilterer {
 
     @Override
     public boolean hasFilters() {
-        return comboFilter.getSelectedIndex() != -1 && !App.FILTRO_TODOS.equals(comboFilter.getSelectedItem());
+        return comboFilter.getSelectedIndex() != -1 && !App.FILTER_NO_FILTER.equals(comboFilter.getSelectedItem());
     }
 
     @Override

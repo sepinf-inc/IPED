@@ -28,6 +28,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.text.ParseException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Date;
@@ -40,6 +41,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 
+import org.apache.commons.lang3.StringUtils;
 import org.apache.lucene.document.BinaryDocValuesField;
 import org.apache.lucene.document.Document;
 import org.apache.lucene.document.DoubleDocValuesField;
@@ -49,7 +51,7 @@ import org.apache.lucene.document.FieldType;
 import org.apache.lucene.document.FloatDocValuesField;
 import org.apache.lucene.document.FloatPoint;
 import org.apache.lucene.document.IntPoint;
-import org.apache.lucene.document.KnnVectorField;
+import org.apache.lucene.document.KnnFloatVectorField;
 import org.apache.lucene.document.LatLonDocValuesField;
 import org.apache.lucene.document.LatLonPoint;
 import org.apache.lucene.document.LongPoint;
@@ -65,6 +67,7 @@ import org.apache.lucene.index.IndexableField;
 import org.apache.lucene.util.BytesRef;
 import org.apache.lucene.util.IOUtils;
 import org.apache.lucene.util.NumericUtils;
+import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.mime.MediaType;
@@ -77,10 +80,13 @@ import iped.engine.data.DataSource;
 import iped.engine.data.IPEDSource;
 import iped.engine.data.Item;
 import iped.engine.lucene.analysis.FastASCIIFoldingFilter;
+import iped.engine.preview.PreviewConstants;
+import iped.engine.preview.PreviewInputStreamFactory;
 import iped.engine.sleuthkit.SleuthkitInputStreamFactory;
-import iped.engine.task.ImageThumbTask;
 import iped.engine.task.MinIOTask.MinIOInputInputStreamFactory;
+import iped.engine.task.ThumbTask;
 import iped.engine.task.similarity.ImageSimilarityTask;
+import iped.engine.task.video.VideoThumbTask;
 import iped.engine.util.Util;
 import iped.parsers.ocr.OCRParser;
 import iped.parsers.standard.StandardParser;
@@ -93,7 +99,6 @@ import iped.utils.IOUtil;
 import iped.utils.SeekableInputStreamFactory;
 import iped.utils.SelectImagePathWithDialog;
 import iped.utils.UTF8Properties;
-import jep.NDArray;
 
 /**
  * Cria um org.apache.lucene.document.Document a partir das propriedades do
@@ -103,14 +108,13 @@ public class IndexItem extends BasicProps {
 
     public static final String GEO_SSDV_PREFIX = "geo_ssdv_";
 
-    public static final String TRACK_ID = "trackId"; //$NON-NLS-1$
-    public static final String PARENT_TRACK_ID = "parentTrackId"; //$NON-NLS-1$
-    public static final String CONTAINER_TRACK_ID = "containerTrackId"; //$NON-NLS-1$
-
     public static final String IGNORE_CONTENT_REF = "ignoreContentRef"; //$NON-NLS-1$
     public static final String ID_IN_SOURCE = "idInDataSource"; //$NON-NLS-1$
     public static final String SOURCE_PATH = "dataSourcePath"; //$NON-NLS-1$
     public static final String SOURCE_DECODER = "dataSourceDecoder"; //$NON-NLS-1$
+
+    public static final String HAS_PREVIEW = "hasPreview";
+    public static final String PREVIEW_EXT = "previewExt";
 
     public static final String attrTypesFilename = "metadataTypes.txt"; //$NON-NLS-1$
 
@@ -122,9 +126,17 @@ public class IndexItem extends BasicProps {
     public static final char EVENT_IDX_SEPARATOR2 = ',';
     public static final String EVENT_SEPARATOR = " | ";
 
+    private static final String COUNT_SUFFIX = ":count";
+
     static HashSet<String> ignoredMetadata = new HashSet<String>();
 
+    static HashSet<String> countMetadata = new HashSet<>();
+
     private static Map<String, SeekableInputStreamFactory> inputStreamFactories = new HashMap<>();
+
+    private static final Set<String> BOOLEAN_FIELDS = Set.of(BasicProps.DELETED, BasicProps.ISDIR, BasicProps.ISROOT,
+            BasicProps.HASCHILD, BasicProps.CARVED, BasicProps.SUBITEM, BasicProps.TIMEOUT, BasicProps.TREENODE,
+            HAS_PREVIEW);
 
     private static Map<String, Class<?>> typesMap = MetadataUtil.getMetadataTypes();
 
@@ -143,9 +155,9 @@ public class IndexItem extends BasicProps {
         dateField.setTokenized(false);
         dateField.freeze();
 
-        ignoredMetadata.add(Metadata.CONTENT_TYPE);
-        ignoredMetadata.add(Metadata.CONTENT_LENGTH);
-        ignoredMetadata.add(TikaCoreProperties.RESOURCE_NAME_KEY);
+        ignoredMetadata.add(HttpHeaders.CONTENT_TYPE.getName());
+        ignoredMetadata.add(HttpHeaders.CONTENT_LENGTH.getName());
+        ignoredMetadata.add(TikaCoreProperties.RESOURCE_NAME_KEY.getName());
         ignoredMetadata.add(StandardParser.INDEXER_CONTENT_TYPE);
         ignoredMetadata.add(StandardParser.INDEXER_TIMEOUT);
         ignoredMetadata.add(TikaCoreProperties.CONTENT_TYPE_HINT.getName());
@@ -154,9 +166,32 @@ public class IndexItem extends BasicProps {
         // ocrCharCount is already copied to an extra attribute
         ignoredMetadata.add(OCRParser.OCR_CHAR_COUNT);
 
+        countMetadata.add(ExtraProperties.CONVERSATION_PARTICIPANTS);
+        countMetadata.add(ExtraProperties.CONVERSATION_ADMINS);
+
         BasicProps.SET.add(ID_IN_SOURCE);
         BasicProps.SET.add(SOURCE_PATH);
         BasicProps.SET.add(SOURCE_DECODER);
+        BasicProps.SET.add(HAS_PREVIEW);
+        BasicProps.SET.add(PREVIEW_EXT);
+    }
+
+    public static class KnnVector {
+
+        private final double[] array;
+
+        public KnnVector(double[] array) {
+            this.array = array;
+        }
+
+        public double[] getArray() {
+            return array;
+        }
+
+        @Override
+        public String toString() {
+            return Arrays.toString(array);
+        }
     }
 
     public static boolean isByte(String field) {
@@ -183,6 +218,10 @@ public class IndexItem extends BasicProps {
         return Double.class.equals(typesMap.get(field));
     }
 
+    public static boolean isBoolean(String field) {
+        return BOOLEAN_FIELDS.contains(field) || MetadataUtil.isBooleanField(field);
+    }
+
     public static boolean isNumeric(String field) {
         Class<?> type = typesMap.get(field);
         return type != null && Number.class.isAssignableFrom(type);
@@ -196,16 +235,19 @@ public class IndexItem extends BasicProps {
         return isFloat(field) || isDouble(field);
     }
 
-    public static Map<String, Class> getMetadataTypes() {
+    public static Map<String, Class<?>> getMetadataTypes() {
         return Collections.unmodifiableMap(typesMap);
     }
 
+    @SuppressWarnings("unchecked")
     public static void saveMetadataTypes(File confDir) throws IOException {
         File metadataTypesFile = new File(confDir, attrTypesFilename);
         UTF8Properties props = new UTF8Properties();
-        for (Object o : typesMap.entrySet().toArray()) {
-            Entry<String, Class<?>> e = (Entry<String, Class<?>>) o;
-            props.setProperty(e.getKey(), e.getValue().getCanonicalName());
+        for (Entry<String, Class<?>> e : typesMap.entrySet().toArray(new Entry[0])) {
+            if (ExtraProperties.FACE_ENCODINGS.equals(e.getKey())) {
+                continue;
+            }
+            props.setProperty(e.getKey(), e.getValue().getName());
         }
         props.store(metadataTypesFile);
         IOUtils.fsync(metadataTypesFile.toPath(), false);
@@ -417,6 +459,18 @@ public class IndexItem extends BasicProps {
         if (evidence.getThumb() != null)
             doc.add(new StoredField(THUMB, evidence.getThumb()));
 
+        if (evidence.hasPreview()) {
+            value = Boolean.TRUE.toString();
+            doc.add(new StringField(HAS_PREVIEW, value, Field.Store.YES));
+            doc.add(new SortedDocValuesField(HAS_PREVIEW, new BytesRef(Boolean.TRUE.toString())));
+        }
+
+        value = evidence.getPreviewExt();
+        if (value != null) {
+            doc.add(new StringField(PREVIEW_EXT, value, Field.Store.YES));
+            doc.add(new SortedDocValuesField(PREVIEW_EXT, new BytesRef(value)));
+        }
+
         byte[] similarityFeatures = (byte[]) evidence.getExtraAttribute(ImageSimilarityTask.IMAGE_FEATURES);
         // clear extra property to don't add it again later when iterating over extra props
         evidence.getExtraAttributeMap().remove(ImageSimilarityTask.IMAGE_FEATURES);
@@ -611,8 +665,8 @@ public class IndexItem extends BasicProps {
             else
                 doc.add(new SortedNumericDocValuesField(key, NumericUtils.doubleToSortableLong((Double) oValue)));
 
-        } else if (oValue instanceof NDArray) {
-            float[] floatArray = convNDArrayToFloatArray((NDArray) oValue);
+        } else if (oValue instanceof KnnVector) {
+            float[] floatArray = convDoubleToFloatArray(((KnnVector) oValue).getArray());
             byte[] byteArray = convFloatArrayToByteArray(floatArray);
             int suffix = 0;
             // KnnVectorField is not multivalued, must use other key if it exists
@@ -622,7 +676,7 @@ public class IndexItem extends BasicProps {
             }
             doc.add(new SortedSetDocValuesField(key, new BytesRef(byteArray)));
             doc.add(new StoredField(key, byteArray));
-            doc.add(new KnnVectorField(knnKey, floatArray));
+            doc.add(new KnnFloatVectorField(knnKey, floatArray));
 
         } else {
             // value is typed as string
@@ -647,10 +701,6 @@ public class IndexItem extends BasicProps {
         return buffer.array();
     }
 
-    public static final float[] convNDArrayToFloatArray(NDArray nd) {
-        return convDoubleToFloatArray((double[]) nd.getData());
-    }
-
     public static final float[] convDoubleToFloatArray(double[] array) {
         float[] result = new float[array.length];
         for (int i = 0; i < array.length; i++) {
@@ -660,15 +710,23 @@ public class IndexItem extends BasicProps {
     }
 
     private static void addMetadataToDoc(Document doc, Metadata metadata, Set<TimeStampEvent> timeEventSet) {
-        MediaType mimetype = MediaType.parse(metadata.get(Metadata.CONTENT_TYPE));
+        MediaType mimetype = MediaType.parse(metadata.get(HttpHeaders.CONTENT_TYPE));
         if (mimetype != null)
             mimetype = mimetype.getBaseType();
 
         String[] names = metadata.names();
 
         for (String key : names) {
-            if (key == null || key.contains("Unknown tag") || ignoredMetadata.contains(key)) { //$NON-NLS-1$
+            if (key == null || key.contains("Unknown tag") || ignoredMetadata.contains(key)) {
                 continue;
+            }
+            if (key.endsWith(COUNT_SUFFIX)) {
+                // count already present in metadata (e.g. restored by IPEDReader): it is
+                // recalculated below when the counted property is present
+                String countedKey = key.substring(0, key.length() - COUNT_SUFFIX.length());
+                if (countMetadata.contains(countedKey) && metadata.get(countedKey) != null) {
+                    continue;
+                }
             }
             boolean isMultiValued = true;// metadata.getValues(key).length > 1;
             for (String val : metadata.getValues(key)) {
@@ -676,6 +734,14 @@ public class IndexItem extends BasicProps {
                     addMetadataKeyToDoc(doc, key, val, isMultiValued, mimetype, timeEventSet);
             }
 
+            if (countMetadata.contains(key)) {
+                String newKey = key + COUNT_SUFFIX;
+                MetadataUtil.setMetadataType(newKey, Integer.class);
+                doc.removeFields(newKey);
+                // multivalued, to keep the same DocValues type used for metadata (and in cases
+                // processed before this field was calculated here)
+                addExtraAttributeToDoc(doc, newKey, metadata.getValues(key).length, true, timeEventSet);
+            }
         }
     }
 
@@ -831,13 +897,14 @@ public class IndexItem extends BasicProps {
                 synchronized (inputStreamFactories) {
                     SeekableInputStreamFactory sisf = inputStreamFactories.get(sourcePath);
                     if (sisf == null) {
-                        Class<?> clazz = Class.forName(className);
+                        @SuppressWarnings("unchecked")
+                        Class<SeekableInputStreamFactory> clazz = (Class<SeekableInputStreamFactory>) Class.forName(className);
                         try {
-                            Constructor<SeekableInputStreamFactory> c = (Constructor) clazz.getConstructor(Path.class);
+                            Constructor<SeekableInputStreamFactory> c =  clazz.getConstructor(Path.class);
                             sisf = c.newInstance(Path.of(sourcePath));
 
                         } catch (NoSuchMethodException e) {
-                            Constructor<SeekableInputStreamFactory> c = (Constructor) clazz.getConstructor(URI.class);
+                            Constructor<SeekableInputStreamFactory> c = clazz.getConstructor(URI.class);
                             sisf = c.newInstance(URI.create(sourcePath));
                         }
                         if (!iCase.isReport() && sisf.checkIfDataSourceExists()) {
@@ -854,30 +921,44 @@ public class IndexItem extends BasicProps {
                 evidence.setTimeOut(Boolean.parseBoolean(value));
             }
 
+            value = doc.get(HAS_PREVIEW);
+            if (Boolean.parseBoolean(value)) {
+                evidence.setHasPreview(true);
+                evidence.setPreviewBaseFolder(outputBase);
+            }
+
+            value = doc.get(PREVIEW_EXT);
+            if (value != null) {
+                evidence.setPreviewExt(value);
+            }
+
             value = doc.get(IndexItem.HASH);
             if (value != null) {
                 value = value.toUpperCase();
                 evidence.setHash(value);
             }
 
-            if (evidence.getHash() != null && !evidence.getHash().isEmpty()) {
+            File viewFile = null;
+            if (StringUtils.isNotBlank(evidence.getHash())) {
 
-                if (Boolean.valueOf(doc.get(ImageThumbTask.HAS_THUMB))) {
-                    if (doc.getBinaryValue(THUMB) != null) {
-                        evidence.setThumb(doc.getBinaryValue(THUMB).bytes);
-
-                    } else if (MetadataUtil.isImageType(evidence.getMediaType())
-                            || MetadataUtil.isVideoType(evidence.getMediaType())) {
-                        String thumbFolder = MetadataUtil.isImageType(evidence.getMediaType())
-                                ? ImageThumbTask.thumbsFolder
-                                : "view";
-                        File thumbFile = Util.getFileFromHash(new File(outputBase, thumbFolder), evidence.getHash(),
-                                "jpg"); //$NON-NLS-1$
-                        try {
-                            if (thumbFile.exists())
-                                evidence.setThumb(Files.readAllBytes(thumbFile.toPath()));
-                        } catch (IOException e) {
-                            e.printStackTrace();
+                if (Boolean.parseBoolean(doc.get(ThumbTask.HAS_THUMB))) {
+                    BytesRef thumb = doc.getBinaryValue(THUMB);
+                    if (thumb != null) {
+                        evidence.setThumb(thumb.bytes);
+                    } else {
+                        boolean isImage = MetadataUtil.isImageType(evidence.getMediaType());
+                        boolean isVideo = MetadataUtil.isVideoType(evidence.getMediaType());
+                        if (isImage || isVideo) {
+                            String thumbFolder = isImage ? ThumbTask.THUMBS_FOLDER_NAME : PreviewConstants.VIEW_FOLDER_NAME;
+                            String thumbExt = isImage ? ThumbTask.THUMB_EXT : VideoThumbTask.PREVIEW_EXT;
+                            File thumbFile = Util.getFileFromHash(new File(outputBase, thumbFolder), evidence.getHash(), thumbExt);
+                            try {
+                                if (thumbFile.exists()) {
+                                    evidence.setThumb(Files.readAllBytes(thumbFile.toPath()));
+                                }
+                            } catch (IOException e) {
+                                e.printStackTrace();
+                            }
                         }
                     }
                 }
@@ -887,22 +968,9 @@ public class IndexItem extends BasicProps {
                     evidence.setExtraAttribute(ImageSimilarityTask.IMAGE_FEATURES, bytesRef.bytes);
                 }
 
-                File viewFile = Util.findFileFromHash(new File(outputBase, "view"), evidence.getHash()); //$NON-NLS-1$
-                /*
-                 * if (viewFile == null && !hasFile && evidence.getSleuthId() == null) {
-                 * viewFile = Util.findFileFromHash(new File(outputBase,
-                 * ImageThumbTask.thumbsFolder), value); }
-                 */
+                viewFile = Util.findFileFromHash(new File(outputBase, PreviewConstants.VIEW_FOLDER_NAME), evidence.getHash());
                 if (viewFile != null) {
                     evidence.setViewFile(viewFile);
-
-                    if (viewItem || (!IOUtil.hasFile(evidence) && evidence.getIdInDataSource() == null)) {
-                        evidence.setIdInDataSource("");
-                        evidence.setInputStreamFactory(new FileInputStreamFactory(viewFile.toPath()));
-                        evidence.setTempFile(viewFile);
-                        // Do not reset media type (see issue #1409)
-                        // evidence.setMediaType(null);
-                    }
                 }
             }
 
@@ -968,6 +1036,21 @@ public class IndexItem extends BasicProps {
                             evidence.getMetadata().add(f.name(), casted.toString());
                         }
                     }
+                }
+            }
+
+            if (viewItem || (!IOUtil.hasFile(evidence) && evidence.getIdInDataSource() == null)) {
+
+                if (viewFile != null) {
+                    evidence.setIdInDataSource("");
+                    evidence.setInputStreamFactory(new FileInputStreamFactory(viewFile.toPath()));
+                    evidence.setTempFile(viewFile);
+                    // Do not reset media type (see issue #1409)
+                    // evidence.setMediaType(null);
+
+                } else if (evidence.hasPreview()) {
+                    evidence.setIdInDataSource(PreviewInputStreamFactory.getIdentifierForPreview(evidence));
+                    evidence.setInputStreamFactory(new PreviewInputStreamFactory(outputBase.toURI()));
                 }
             }
 

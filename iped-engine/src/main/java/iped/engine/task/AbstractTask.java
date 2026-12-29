@@ -163,6 +163,11 @@ public abstract class AbstractTask {
          */
         private static final long serialVersionUID = 1L;
 
+        public ItemReEnqueuedException() {
+            // used just for control flow, the stack trace is expensive and never used
+            super(null, null, false, false);
+        }
+
     }
 
     /**
@@ -258,6 +263,18 @@ public abstract class AbstractTask {
         throw new ItemReEnqueuedException();
     }
 
+    /**
+     * Like {@link #reEnqueueItem(IItem)}, but the container goes back to the queue
+     * only when it can be expanded.
+     */
+    protected void reEnqueueWaitingContainer(IItem item, int maxContainers) {
+        item.dispose();
+        SkipCommitedTask.checkAgainLaterProcessedParents(item);
+        worker.manager.getProcessingQueues().addWaitingContainer(item, maxContainers);
+        worker.decItemsBeingProcessed();
+        throw new ItemReEnqueuedException();
+    }
+
     private void reEnqueueItem(IItem item, int queue) throws InterruptedException {
         item.dispose();
         SkipCommitedTask.checkAgainLaterProcessedParents(item);
@@ -302,7 +319,7 @@ public abstract class AbstractTask {
     }
 
     /**
-     * Indica se itens ignorados (hash:status = ignore), devem ser processados pela
+     * Indica se itens ignorados (hashDb:status = known), devem ser processados pela
      * tarefa ou não. O valor padrão é false, assim itens ignorados não são
      * processados pelas tarefas seguintes. Tarefas específicas podem sobrescrever
      * esse comportamento.

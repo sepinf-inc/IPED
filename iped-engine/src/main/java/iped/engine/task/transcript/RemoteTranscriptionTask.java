@@ -38,7 +38,7 @@ import iped.exception.IPEDException;
 
 public class RemoteTranscriptionTask extends AbstractTranscriptTask {
 
-    private static Logger logger = LogManager.getLogger(Wav2Vec2TranscriptTask.class);
+    private static Logger logger = LogManager.getLogger(RemoteTranscriptionTask.class);
 
     private static final int MAX_CONNECT_ERRORS = 60;
 
@@ -243,10 +243,10 @@ public class RemoteTranscriptionTask extends AbstractTranscriptTask {
 
                 long t0 = System.currentTimeMillis();
 
-                bos.write(MESSAGES.VERSION_1_2.toString().getBytes());
+                bos.write(MESSAGES.VERSION_1_2.toString().getBytes(StandardCharsets.UTF_8));
                 // bos.write("\n".getBytes());
 
-                bos.write(MESSAGES.AUDIO_SIZE.toString().getBytes());
+                bos.write(MESSAGES.AUDIO_SIZE.toString().getBytes(StandardCharsets.UTF_8));
 
                 DataOutputStream dos = new DataOutputStream(bos);
                 // Must use long see #1833

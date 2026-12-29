@@ -2,12 +2,10 @@ package iped.parsers.registry;
 
 import static org.junit.Assert.assertTrue;
 
-import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
 
-import org.apache.commons.io.FileUtils;
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.parser.ParseContext;
@@ -18,27 +16,23 @@ import org.junit.Test;
 import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
 
-import iped.parsers.util.RepoToolDownloader;
+import iped.parsers.util.TestTools;
 
 
 public class RegRipperParserTest {
-    private static String testRoot = System.getProperty("user.dir") + "/src/test";
 
-    private static InputStream getStream(String name) {
-        return Thread.currentThread().getContextClassLoader().getResourceAsStream(name);
+    private static TikaInputStream getStream(String name) {
+        return TikaInputStream.get(Thread.currentThread().getContextClassLoader().getResourceAsStream(name));
     }
 
     @BeforeClass
     public static void setUpTool() throws IOException {
-        String repoPath = "keydet89/regripper/2.8_20180406_p01/regripper-2.8_20180406_p01.zip";
-        RepoToolDownloader.unzipFromUrl(repoPath, testRoot + "/tmp_tools/");
-        System.setProperty(RegRipperParser.TOOL_PATH_PROP, testRoot + "/tmp_tools/regripper/");
+        System.setProperty(RegRipperParser.TOOL_PATH_PROP, TestTools.dir("regripper"));
     }
 
     @AfterClass
     public static void tearDownTool() throws IOException {
-        File tool_path = new File(System.clearProperty(RegRipperParser.TOOL_PATH_PROP));
-        FileUtils.deleteDirectory(tool_path.getParentFile());
+        System.clearProperty(RegRipperParser.TOOL_PATH_PROP);
     }
 
     @Test
@@ -50,7 +44,7 @@ public class RegRipperParserTest {
         ParseContext context = new ParseContext();
         metadata.set(TikaCoreProperties.RESOURCE_NAME_KEY, "software");
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_software")) {
+        try (TikaInputStream stream = getStream("test-files/test_software")) {
             parser.parse(stream, handler, metadata, context);
             String hts = handler.toString();
             assertTrue(hts.contains("Microsoft.VisualStudio.Tools.Office.Contract.v9.0"));
@@ -69,7 +63,7 @@ public class RegRipperParserTest {
         ParseContext context = new ParseContext();
         metadata.set(TikaCoreProperties.RESOURCE_NAME_KEY, "sam");
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_sam")) {
+        try (TikaInputStream stream = getStream("test-files/test_sam")) {
             parser.parse(stream, handler, metadata, context);
             String hts = handler.toString();
             assertTrue(hts.contains("ROOT"));
@@ -88,7 +82,7 @@ public class RegRipperParserTest {
         ParseContext context = new ParseContext();
         metadata.set(TikaCoreProperties.RESOURCE_NAME_KEY, "security");
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_security")) {
+        try (TikaInputStream stream = getStream("test-files/test_security")) {
             parser.parse(stream, handler, metadata, context);
             String hts = handler.toString();
             assertTrue(hts.contains("DefaultPassword"));
@@ -107,7 +101,7 @@ public class RegRipperParserTest {
         ParseContext context = new ParseContext();
         metadata.set(TikaCoreProperties.RESOURCE_NAME_KEY, "system");
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_system")) {
+        try (TikaInputStream stream = getStream("test-files/test_system")) {
             parser.parse(stream, handler, metadata, context);
             String hts = handler.toString();
             assertTrue(hts.contains("C:\\Program Files\\VMware\\VMware Tools\\VMwareService.exe"));

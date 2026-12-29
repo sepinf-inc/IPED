@@ -10,7 +10,12 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.ResultSet;
+import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.Map.Entry;
 
 import org.apache.tika.io.TemporaryResources;
 import org.apache.tika.parser.ParseContext;
@@ -18,7 +23,11 @@ import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
 
 import iped.parsers.util.Messages;
+import iped.parsers.util.MetadataUtil;
+import iped.properties.ExtraProperties;
+import iped.utils.DateUtil;
 import iped.utils.SimpleHTMLEncoder;
+import iped.utils.tika.IpedMetadata;
 
 public class TableReportGenerator {
 
@@ -56,7 +65,7 @@ public class TableReportGenerator {
     }
 
     public InputStream createHtmlReport(int maxRows, ContentHandler handler,
-            ParseContext context, TemporaryResources tmp)
+            ParseContext context, TemporaryResources tmp, IpedMetadata tableM)
             throws IOException, SQLException, SAXException {
         rows = 0;
         Path path = tmp.createTempFile();
@@ -75,7 +84,7 @@ public class TableReportGenerator {
 
             out.print("<body>");
             out.print("<b>");
-            out.print(Messages.getString("AbstractDBParser.Table") + tableReader.getTableName());
+            out.print(Messages.getString("AbstractDBParser.Table") + " " + tableReader.getTableName());
             out.print("</b>");
 
             out.print("<table name=\"" + tableReader.getTableName() + "\" >");
@@ -92,18 +101,76 @@ public class TableReportGenerator {
 
             if (totRows == 0) {
                 next();
+            } else {
+                hasNext = true;
             }
+
+            ArrayList<String> locations = new ArrayList<String>();
+
+            LngColumnExtractor lngExtractor = new LngColumnExtractor();
+            LatColumnExtractor latExtractor = new LatColumnExtractor();
+            HashMap<String, ArrayList<String>> dates = new HashMap<String, ArrayList<String>>();
 
             if (hasNext) {
                 do {
                     rows++;
                     out.print("<tr>");
+                    ResultSetMetaData rsmd = data.getMetaData();
+                    Boolean latExtracted = null;
+                    Boolean lngExtracted = null;
                     for (int i = 1; i <= cols; i++) {
-                        String text = tableReader.handleCell(data, data.getMetaData(), i, handler, context, rows);
+                        String text = tableReader.handleCell(data, rsmd, i, handler, context, rows);
+
+                        Date date = tableReader.getCellDate();
+                        if (date != null) {
+                            String colName = AbstractDBParser.DATABASEDATECOLUMN_PREFIX + rsmd.getTableName(i) + ":"
+                                    + rsmd.getColumnName(i);
+                            dates.computeIfAbsent(colName, k -> new ArrayList<>()).add(DateUtil.dateToString(date));
+                        }
+
+                        if (text != null) {
+                            if (latExtractor.extractMetadata(data, i)) {
+                                latExtracted = true;
+                            }
+                            if (lngExtractor.extractMetadata(data, i)) {
+                                lngExtracted = true;
+                            }
+
+                            if (latExtracted != null && lngExtracted != null) {
+                                locations
+                                        .add(latExtractor.getLastExtraction() + ";" + lngExtractor.getLastExtraction());
+                                latExtracted = null;
+                                lngExtracted = null;
+                            }
+                        }
+
                         out.print(newCol(text));
                     }
                     out.print("</tr>");
+
+                    if (!(latExtracted != null && lngExtracted != null)) {
+                        if (latExtracted != null) {
+                            latExtractor.cancelLastExtraction();
+                        }
+                        if (lngExtracted != null) {
+                            lngExtractor.cancelLastExtraction();
+                        }
+                    }
+
                 } while (next() && rows < maxRows);
+            }
+
+            if (!dates.isEmpty()) {
+                for (Entry<String, ArrayList<String>> entry : dates.entrySet()) {
+                    MetadataUtil.setMetadataType(entry.getKey(), Date.class);
+                    tableM.set(entry.getKey(), entry.getValue());
+                }
+            }
+
+            if (locations.size() > 0) {
+                latExtractor.applyExtractedMetadatas(tableM);
+                lngExtractor.applyExtractedMetadatas(tableM);
+                tableM.set(ExtraProperties.LOCATIONS, locations);
             }
 
             totRows += rows;
@@ -111,7 +178,7 @@ public class TableReportGenerator {
             out.print("</table>");
 
             if (tableReader.hasDateGuessed()) {
-                out.print(Messages.getString("AbstractDBParser.ProbableDate")); //$NON-NLS-1$
+                out.println(Messages.getString("AbstractDBParser.ProbableDate"));
             }
 
             out.print("</body>");

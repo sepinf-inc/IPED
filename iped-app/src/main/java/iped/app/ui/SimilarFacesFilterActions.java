@@ -4,7 +4,6 @@ import java.awt.Color;
 import java.awt.Dialog;
 import java.awt.Frame;
 import java.awt.image.BufferedImage;
-import java.io.BufferedInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
@@ -35,6 +34,7 @@ import javax.swing.filechooser.FileFilter;
 import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.mime.MediaType;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.parser.ParseContext;
 import org.xml.sax.SAXException;
 
@@ -50,10 +50,10 @@ import iped.engine.search.SimilarFacesSearch;
 import iped.engine.task.ImageThumbTask;
 import iped.engine.task.PythonTask;
 import iped.engine.task.index.IndexItem;
+import iped.engine.task.index.IndexItem.KnnVector;
 import iped.parsers.util.IgnoreContentHandler;
 import iped.utils.FileInputStreamFactory;
 import iped.utils.ImageUtil;
-import jep.NDArray;
 
 public class SimilarFacesFilterActions {
 
@@ -87,7 +87,7 @@ public class SimilarFacesFilterActions {
         IItemId itemId = null;
         IItem newSimilarFacesRefItem = null;
         if (external) {
-            JFileChooser fileChooser = new JFileChooser();
+            JFileChooser fileChooser = new AppFileChooser();
             fileChooser.setDialogTitle(Messages.getString("FaceSimilarity.ExternalTitle"));
             fileChooser.setAcceptAllFileFilterUsed(false);
             fileChooser.setFileFilter(new FileFilter() {
@@ -111,7 +111,7 @@ public class SimilarFacesFilterActions {
                 newSimilarFacesRefItem.setInputStreamFactory(new FileInputStreamFactory(file.toPath()));
 
                 // populates tif orientation if rotated
-                try (BufferedInputStream bis = new BufferedInputStream(Files.newInputStream(file.toPath()))) {
+                try (TikaInputStream bis = TikaInputStream.get(file.toPath())) {
                     App.get().getAutoParser().parse(bis, new IgnoreContentHandler(),
                             newSimilarFacesRefItem.getMetadata(), new ParseContext());
                 } catch (IOException | SAXException | TikaException e2) {
@@ -268,12 +268,12 @@ public class SimilarFacesFilterActions {
                 // queueEnd.setQueueEnd(true);
                 // task.process(queueEnd);
 
-                List<?> faces = (List<?>) item.getExtraAttribute(SimilarFacesSearch.FACE_FEATURES);
+                @SuppressWarnings("unchecked")
+                List<KnnVector> faces = (List<KnnVector>) item.getExtraAttribute(SimilarFacesSearch.FACE_FEATURES);
                 if (faces != null && !faces.isEmpty()) {
                     List<byte[]> faceEncodings = new ArrayList<byte[]>();
-                    for (Object obj : faces) {
-                        NDArray<?> face = (NDArray<?>) obj;
-                        float[] array = IndexItem.convNDArrayToFloatArray(face);
+                    for (KnnVector face : faces) {
+                        float[] array = IndexItem.convDoubleToFloatArray(face.getArray());
                         byte[] bytes = IndexItem.convFloatArrayToByteArray(array);
                         faceEncodings.add(bytes);
                     }

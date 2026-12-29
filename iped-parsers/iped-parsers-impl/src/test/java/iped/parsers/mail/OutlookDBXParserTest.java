@@ -1,9 +1,9 @@
 package iped.parsers.mail;
 
 import java.io.IOException;
-import java.io.InputStream;
 
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.sax.BodyContentHandler;
 import org.junit.Test;
@@ -14,8 +14,8 @@ import iped.parsers.util.AbstractPkgTest;
 
 public class OutlookDBXParserTest extends AbstractPkgTest {
 
-    private static InputStream getStream(String name) {
-        return Thread.currentThread().getContextClassLoader().getResourceAsStream(name);
+    private static TikaInputStream getStream(String name) {
+        return TikaInputStream.get(Thread.currentThread().getContextClassLoader().getResourceAsStream(name));
     }
 
     @Test
@@ -26,7 +26,7 @@ public class OutlookDBXParserTest extends AbstractPkgTest {
         ContentHandler handler = new BodyContentHandler();
         parser.getSupportedTypes(trackingContext);
 
-        try (InputStream stream = getStream("test-files/test_OutlookDBX.dbx")) {
+        try (TikaInputStream stream = getStream("test-files/test_OutlookDBX.dbx")) {
             parser.parse(stream, handler, metadata, trackingContext);
             assertEquals(28, tracker.subitemCount);
             assertEquals(28, tracker.itensmd5.size());

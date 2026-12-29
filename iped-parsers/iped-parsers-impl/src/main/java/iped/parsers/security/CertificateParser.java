@@ -1,5 +1,7 @@
 package iped.parsers.security;
 
+import iped.utils.CharsetUtil;
+import iped.utils.DateUtil;
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileInputStream;
@@ -19,10 +21,9 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
 
-import javax.xml.bind.DatatypeConverter;
 
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
-import org.apache.tika.io.TemporaryResources;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
@@ -41,6 +42,7 @@ import org.bouncycastle.asn1.ASN1TaggedObject;
 import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
 
+@TikaComponent(name = "iped-certificate-parser", spi = false)
 public class CertificateParser extends AbstractParser {
     /**
 	 * 
@@ -74,11 +76,9 @@ public class CertificateParser extends AbstractParser {
     }
 
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
-        TemporaryResources tmp = new TemporaryResources();
-        TikaInputStream tis = TikaInputStream.get(stream, tmp);
-        File file = tis.getFile();
+        File file = stream.getFile();
 
         try {
             CertificateFactory cf = CertificateFactory.getInstance("X.509");
@@ -129,7 +129,7 @@ public class CertificateParser extends AbstractParser {
         } catch (Exception e) {
             throw new TikaException("Invalid or unkown certificate format.", e);
         } finally {
-            tis.close();
+            stream.close();
         }
     }
 
@@ -242,14 +242,14 @@ public class CertificateParser extends AbstractParser {
                     ASN1Sequence altNameSeq = getAltnameSequence(altNameBytes);
                     final ASN1TaggedObject obj = (ASN1TaggedObject) altNameSeq.getObjectAt(1);
                     if (obj != null) {
-                        ASN1Primitive prim = obj.getObject();
+                        ASN1Primitive prim = obj.getBaseObject().toASN1Primitive();
                         // can be tagged one more time
                         if (prim instanceof ASN1TaggedObject) {
-                            prim = ASN1TaggedObject.getInstance(((ASN1TaggedObject) prim)).getObject();
+                            prim = ASN1TaggedObject.getInstance(((ASN1TaggedObject) prim)).getBaseObject().toASN1Primitive();
                         }
 
                         if (prim instanceof ASN1OctetString) {
-                            altNameStr = new String(((ASN1OctetString) prim).getOctets());
+                            altNameStr = new String(((ASN1OctetString) prim).getOctets(), CharsetUtil.NATIVE);
                         } else if (prim instanceof ASN1String) {
                             altNameStr = ((ASN1String) prim).getString();
                         }
@@ -282,6 +282,6 @@ public class CertificateParser extends AbstractParser {
     }
 
     private Date toDate(String timestamp) {
-        return DatatypeConverter.parseDateTime(timestamp).getTime();
+        return DateUtil.parseXsdDateTime(timestamp);
     }
 }

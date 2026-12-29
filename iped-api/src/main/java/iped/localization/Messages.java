@@ -10,7 +10,9 @@ import java.net.URL;
 import java.net.URLClassLoader;
 import java.net.URLConnection;
 import java.nio.charset.StandardCharsets;
+import java.util.HashSet;
 import java.util.Locale;
+import java.util.Set;
 import java.util.PropertyResourceBundle;
 import java.util.ResourceBundle;
 import java.util.ResourceBundle.Control;
@@ -25,7 +27,7 @@ public class Messages {
     private Messages() {
     }
 
-    public static ResourceBundle getExternalBundle(String bundleName, Locale locale) {
+    private static File bundleDirectory() {
         File file = null;
         try {
             URL url = URLUtil.getURL(Messages.class);
@@ -40,6 +42,31 @@ public class Messages {
                 file = new File(baseFile, BUNDLES_FOLDER_PREFIX + BUNDLES_FOLDER);
             } while (!file.exists());
         }
+        return file;
+    }
+
+    /** A parser process can have a different locale from the UI reading its output. */
+    public static Set<String> getTranslations(String bundleName, String key) {
+        Set<String> values = new HashSet<>();
+        File[] files = bundleDirectory().listFiles((dir, name) -> name.equals(bundleName + ".properties")
+                || (name.startsWith(bundleName + "_") && name.endsWith(".properties")));
+        if (files != null) {
+            for (File file : files) {
+                try (var reader = java.nio.file.Files.newBufferedReader(file.toPath())) {
+                    ResourceBundle bundle = new PropertyResourceBundle(reader);
+                    if (bundle.containsKey(key)) {
+                        values.add(bundle.getString(key).strip());
+                    }
+                } catch (IOException | IllegalArgumentException e) {
+                    // A missing or malformed optional translation must not prevent viewing a file.
+                }
+            }
+        }
+        return Set.copyOf(values);
+    }
+
+    public static ResourceBundle getExternalBundle(String bundleName, Locale locale) {
+        File file = bundleDirectory();
         try {
             URL[] urls = { file.toURI().toURL() };
             ClassLoader loader = new URLClassLoader(urls);

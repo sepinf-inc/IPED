@@ -8,6 +8,7 @@ import javax.swing.AbstractAction;
 import javax.swing.JFileChooser;
 import javax.swing.JOptionPane;
 
+import iped.app.ui.AppFileChooser;
 import iped.app.ui.Messages;
 import iped.engine.graph.ExportLinksQuery;
 
@@ -37,7 +38,7 @@ public class ExportLinksAction extends AbstractAction {
             query.addTypes(types2);
         }
 
-        JFileChooser fileChooser = new JFileChooser();
+        JFileChooser fileChooser = new AppFileChooser();
         fileChooser.setFileSelectionMode(JFileChooser.FILES_AND_DIRECTORIES);
         int option = fileChooser.showSaveDialog(dialog);
         if (option == JFileChooser.APPROVE_OPTION) {

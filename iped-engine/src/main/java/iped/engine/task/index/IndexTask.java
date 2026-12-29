@@ -35,6 +35,7 @@ import iped.engine.io.ParsingReader;
 import iped.engine.task.AbstractTask;
 import iped.engine.task.ParsingTask;
 import iped.engine.task.SkipCommitedTask;
+import iped.engine.task.FilledByteTask;
 import iped.engine.task.carver.BaseCarveTask;
 import iped.engine.util.Util;
 import iped.exception.IPEDException;
@@ -120,8 +121,9 @@ public class IndexTask extends AbstractTask {
         stats.updateLastId(evidence.getId());
 
         if (textReader == null) {
-            if (indexConfig.isIndexFileContents() && (indexConfig.isIndexUnallocated()
-                    || !BaseCarveTask.UNALLOCATED_MIMETYPE.equals(evidence.getMediaType()))) {
+            if (indexConfig.isIndexFileContents() && !FilledByteTask.isFilled(evidence)
+                    && (indexConfig.isIndexUnallocated()
+                            || !BaseCarveTask.UNALLOCATED_MIMETYPE.equals(evidence.getMediaType()))) {
                 textReader = evidence.getTextReader();
                 if (textReader == null) {
                     LOGGER.warn("Null Text reader, creating a new one for {}", evidence.getPath()); //$NON-NLS-1$
@@ -183,15 +185,23 @@ public class IndexTask extends AbstractTask {
                         if (Thread.interrupted()) {
                             throw new InterruptedException();
                         }
-                        hasMoreContentFrags = (numFrags == 0 || fragReader.nextFragment());
-                        return hasMoreContentFrags || !parentIndexed;
+                        // Lucene 10 calls hasNext() before indexing the doc returned by next() (to
+                        // detect the last doc of the block), so the reader must not be touched here.
+                        // The parent doc is always the last one.
+                        return !parentIndexed;
 
-                    } catch (InterruptedException | IOException e) {
+                    } catch (InterruptedException e) {
                         throw new RuntimeException(e);
                     }
                 }
 
                 public Document next() {
+                    try {
+                        // previous doc was already indexed, its fragment fully consumed
+                        hasMoreContentFrags = (numFrags == 0 || fragReader.nextFragment());
+                    } catch (IOException e) {
+                        throw new RuntimeException(e);
+                    }
                     if (hasMoreContentFrags) {
                         if (++numFrags > 1) {
                             stats.incSplits();

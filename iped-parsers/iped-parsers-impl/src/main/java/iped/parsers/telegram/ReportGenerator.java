@@ -23,10 +23,19 @@ import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
+
+import org.apache.commons.lang3.StringUtils;
 
 import iped.data.IItemReader;
+import iped.parsers.util.ChatUtil;
+import iped.parsers.util.LRUCache;
 import iped.parsers.util.Messages;
+import iped.parsers.vcard.VCardParser;
+import iped.properties.ExtraProperties;
 import iped.search.IItemSearcher;
 import iped.utils.EmojiUtil;
 import iped.utils.SimpleHTMLEncoder;
@@ -40,7 +49,11 @@ public class ReportGenerator {
     private IItemSearcher searcher;
     private boolean firstFragment = true;
     private int currentMsg = 0;
-    
+    private LRUCache<String, byte[]> thumbTagCache = new LRUCache<String, byte[]>(1024);
+
+    // ids of the messages already printed in the current chat fragment
+    private final Set<Long> fragmentIds = new HashSet<>();
+
     private static final String emptyMD5 = "d41d8cd98f00b204e9800998ecf8427e";
 
     private String creatSpanTag(String text) {
@@ -78,16 +91,16 @@ public class ReportGenerator {
         out.println("<!DOCTYPE html>\n" //$NON-NLS-1$
                 + "<html>\n" //$NON-NLS-1$
                 + "<head>\n" //$NON-NLS-1$
-                + "	<title>" + contact.getId() + "</title>\n" //$NON-NLS-1$ //$NON-NLS-2$
+                + "	<title>" + contact.getUserId() + "</title>\n" //$NON-NLS-1$ //$NON-NLS-2$
                 + "	<meta http-equiv=\"Content-Type\" content=\"text/html; charset=UTF-8\" />\n" //$NON-NLS-1$
                 + "</head>\n" //$NON-NLS-1$
                 + "<body>\n"); //$NON-NLS-1$
 
         if (contact.getAvatar() != null)
             out.println("<img src=\"data:image/jpg;base64," //$NON-NLS-1$
-                    + iped.parsers.whatsapp.Util.encodeBase64(contact.getAvatar())
+                    + ChatUtil.encodeBase64(contact.getAvatar())
                     + "\" width=\"112\"/><br>"); //$NON-NLS-1$
-        out.println(Messages.getString("TelegramContact.ContactID") + " " + contact.getId());
+        out.println(Messages.getString("TelegramContact.ContactID") + " " + contact.getUserId());
         out.println("<br>" + Messages.getString("TelegramContact.FirstName") + " " + format(contact.getName()));
         out.println("<br>" + Messages.getString("TelegramContact.LastName") + " " + format(contact.getLastName()));
         out.println("<br>" + Messages.getString("TelegramContact.Username") + " " + format(contact.getUsername()));
@@ -130,27 +143,32 @@ public class ReportGenerator {
         printMessageFileHeader(out, title, c.getC().getAvatar(), c.isGroup(), c.isChannel(), c.isDeleted());
 
         if (currentMsg > 0)
-            out.println("<div class=\"linha\"><div class=\"date\">" //$NON-NLS-1$
-                    + Messages.getString("WhatsAppReport.ChatContinuation") + "</div></div>"); //$NON-NLS-1$ //$NON-NLS-2$
+            out.println("<div class=\"line\"><div class=\"date\">" //$NON-NLS-1$
+                    + Messages.getString("ChatReport.ChatContinuation") + "</div></div>"); //$NON-NLS-1$ //$NON-NLS-2$
 
+        fragmentIds.clear();
         String lastDate = null;
         while (currentMsg < c.getMessages().size()) {
-            Message m = c.getMessages().get(currentMsg++);
-            String thisDate = null;
-            if (m.getTimeStamp() != null) {
-                thisDate = dateFormat.format(m.getTimeStamp());
-            }
-            if (thisDate != null && (lastDate == null || !lastDate.equals(thisDate))) {
-                out.println("<div class=\"linha\"><div class=\"date\">" //$NON-NLS-1$
-                        + thisDate + "</div></div>"); //$NON-NLS-1$
-                lastDate = thisDate;
-            }
+            MessageMultiMedia mmm = c.getMessages().get(currentMsg++);
 
-            printMessage(out, m);
+            Message m = mmm.getMessage();
+            if (m != null) {
+                String thisDate = null;
+                if (m.getTimeStamp() != null) {
+                    thisDate = dateFormat.format(m.getTimeStamp());
+                }
+                if (thisDate != null && (lastDate == null || !lastDate.equals(thisDate))) {
+                    out.println("<div class=\"line\"><div class=\"date\">" //$NON-NLS-1$
+                            + thisDate + "</div></div>"); //$NON-NLS-1$
+                    lastDate = thisDate;
+                }
+                printMessage(out, m);
+                fragmentIds.add(m.getId());
 
+            }
             if (currentMsg != c.getMessages().size() && bout.size() >= minChatSplitSize) {
-                out.println("<div class=\"linha\"><div class=\"date\">" //$NON-NLS-1$
-                        + Messages.getString("WhatsAppReport.ChatContinues") + "</div></div>"); //$NON-NLS-1$ //$NON-NLS-2$
+                out.println("<div class=\"line\"><div class=\"date\">" //$NON-NLS-1$
+                        + Messages.getString("ChatReport.ChatContinues") + "</div></div>"); //$NON-NLS-1$ //$NON-NLS-2$
                 break;
             }
         }
@@ -162,13 +180,18 @@ public class ReportGenerator {
     }
 
     private TagHtml getThumbTag(Message m, String classnotfound) {
-        byte thumb[] = m.getThumb();
-
-        if (searcher != null && thumb == null && m.getMediaHash() != null && !m.getMediaHash().isBlank()) {
-            if (!m.getMediaHash().equalsIgnoreCase(emptyMD5)) {
-                List<IItemReader> result = iped.parsers.util.Util.getItems("md5:" + m.getMediaHash(), searcher);
-                if (result != null && !result.isEmpty()) {
-                    thumb = result.get(0).getThumb();
+        byte[] thumb = m.getThumb();
+        if (searcher != null && thumb == null) {
+            String md5 = m.getMediaHash();
+            if (md5 != null && !md5.isBlank() && !md5.equalsIgnoreCase(emptyMD5)) {
+                if (thumbTagCache.containsKey(md5)) {
+                    thumb = thumbTagCache.get(md5);
+                } else {
+                    IItemReader item = iped.parsers.util.Util.getFirstItem("md5:" + m.getMediaHash(), searcher);
+                    if (item != null) {
+                        thumb = item.getThumb();
+                    }
+                    thumbTagCache.put(md5, thumb);
                 }
             }
         }
@@ -178,7 +201,7 @@ public class ReportGenerator {
             img = new TagHtml("img");
             img.setAtribute("class", "thumb");
             img.setAtribute("src",
-                    "data:image/jpg;base64," + iped.parsers.whatsapp.Util.encodeBase64(thumb));
+                    "data:image/jpg;base64," + ChatUtil.encodeBase64(thumb));
         } else {
             img = new TagHtml("div");
             img.setAtribute("class", classnotfound);
@@ -219,7 +242,7 @@ public class ReportGenerator {
 
 
             out.println(div.toString());
-            out.println("<br/>");
+            out.println("<br>");
 
         } else {
             out.println(getThumbTag(message, "videoImg").toString()); //$NON-NLS-1$
@@ -260,6 +283,25 @@ public class ReportGenerator {
 
             link.getInner().add(img);
             div.getInner().add(link);
+
+            if (message.getMediaItem()!= null && message.getMediaItem().getMetadata().get(ExtraProperties.TRANSCRIPT_ATTR) != null) {
+                TagHtml transcription = new TagHtml("span");
+                StringBuilder transcriptionText = new StringBuilder();
+                transcriptionText.append(Messages.getString("ReportGenerator.TranscriptionTitle"));
+
+                String confidence = message.getMediaItem().getMetadata().get(ExtraProperties.CONFIDENCE_ATTR);
+                if (confidence != null) {
+                    float score = Float.valueOf(confidence) * 100;
+                    transcriptionText.append(" [" + (int) score + "%]");
+                }
+                transcriptionText.append(": <i>");
+                transcriptionText
+                        .append(format(message.getMediaItem().getMetadata().get(ExtraProperties.TRANSCRIPT_ATTR)));
+                transcriptionText.append("</i><br>");
+                transcription.getInner().add(transcriptionText.toString());
+                div.getInner().add(transcription);
+            }
+
             out.println(div.toString());
 
         } else {
@@ -267,7 +309,7 @@ public class ReportGenerator {
             out.println(img.toString());
         }
 
-        out.println("<br/>");
+        out.println("<br>");
 
     }
 
@@ -277,13 +319,13 @@ public class ReportGenerator {
 
     private void printImage(PrintWriter out, Message message, boolean isLink) {
         if (isLink) {
-            out.print("<b>" + Messages.getString("TelegramReport.Link") + "</b><br/>");
+            out.print("<b>" + Messages.getString("TelegramReport.Link") + "</b><br>");
             if (message.getUrl() != null) {
-                out.print(Messages.getString("TelegramReport.LinkURL") + ": " + format(message.getUrl()) + "<br/>");
+                out.print(Messages.getString("TelegramReport.LinkURL") + ": " + format(message.getUrl()) + "<br>");
             }
             if (message.getLinkTitle() != null) {
                 out.print(Messages.getString("TelegramReport.LinkTitle") + ": " + format(message.getLinkTitle())
-                        + "<br/>");
+                        + "<br>");
             }
         }
         if (message.getMediaHash() != null) {
@@ -313,7 +355,7 @@ public class ReportGenerator {
         } else if (!isLink) {
             out.println(getThumbTag(message, "imageImg").toString()); //$NON-NLS-1$
         }
-        out.println("<br/>");
+        out.println("<br>");
 
     }
 
@@ -344,13 +386,13 @@ public class ReportGenerator {
         } else {
             out.println(getThumbTag(message, "attachImg").toString()); //$NON-NLS-1$
         }
-        out.println("<br/>");
+        out.println("<br>");
 
     }
 
     private void printGeoLocation(PrintWriter out, Message message) {
         // toDo better handling Geo locations
-        out.println("Latitude: " + message.getLatitude() + "<br/>");
+        out.println("Latitude: " + message.getLatitude() + "<br>");
         out.println("Longitude: " + message.getLongitude());
     }
 
@@ -365,17 +407,29 @@ public class ReportGenerator {
 
     private void printMessage(PrintWriter out, Message message) {
 
-        out.println("<div class=\"linha\" id=\"" + message.getId() + "\">"); //$NON-NLS-1$
+        out.println("<div class=\"line\" id=\"" + message.getId() + "\">");
+
         if (message.isFromMe()) {
-            out.println("<div class=\"bbr\"><div class=\"outgoing to\">"); //$NON-NLS-1$
+            out.println("<div class=\"bbr\"><div class=\"outgoing to\">");
         } else {
-            out.println(
-                    "<div class=\"bbl\"><div class=\"aw\"><div class=\"awl\"></div></div><div class=\"incoming from\">"); //$NON-NLS-1$
+            out.println("<div class=\"bbl\"><div class=\"incoming from\">");
         }
+        if (message.isDeleted()) {
+            out.println("<span class=\"recovered\">"); //$NON-NLS-1$
+            out.print(format(message.getRecoveryString()));
+            out.println("</span><br>"); //$NON-NLS-1$
+        }
+
         Contact contact = message.getFrom();
         if (contact != null) {
             out.println("<span style=\"font-family: Arial; color: #b4c74b;\">" //$NON-NLS-1$
-                    + format(contact.toString()) + "</span><br/>"); //$NON-NLS-1$
+                    + format(contact.toString()) + "</span><br>");
+        }
+        if (message.isForwarded()) {
+            printForwarded(out, message);
+        }
+        if (message.isReply()) {
+            printQuote(out, message);
         }
         if (message.getType() != null && !message.getType().isEmpty()) {
             out.print(format(message.getType()) + "<br>");
@@ -400,7 +454,7 @@ public class ReportGenerator {
 
         PoolData poolData = message.getPoolData();
         if (poolData != null) {
-            out.println("<b>" + Messages.getString("TelegramReport.Pool") + "</b><br/>" + format(poolData.getTitle()));
+            out.println("<b>" + Messages.getString("TelegramReport.Pool") + "</b><br>" + format(poolData.getTitle()));
             out.println("<ul>");
             for (String opt : poolData.getOptions()) {
                 out.println("<li>" + format(opt) + "</li>");
@@ -408,67 +462,221 @@ public class ReportGenerator {
             out.println("</ul>");
         }
 
-        if (message.getData() != null) {
-            out.print(format(message.getData()));
+        boolean info = false;
+
+        int expired = message.getExpiredMedia();
+        if (expired >= 0) {
+            out.print("<span class=\"info\">[ ");
+            if (expired == 0) {
+                out.print(Messages.getString("TelegramReport.ExpiredPhoto"));
+            } else if (expired == 1) {
+                out.print(Messages.getString("TelegramReport.ExpiredVideo"));
+            } else {
+                out.print(Messages.getString("TelegramReport.ExpiredMedia"));
+            }
+            out.println(" ]</span><br>");
+            info = true;
         }
 
-        out.println("<br/>");
+        int selfDestructTimer = message.getSelfDestructTimer();
+        if (selfDestructTimer > 0) {
+            out.print("<span class=\"info\">[ ");
+            out.print(Messages.getString("TelegramReport.SelfDestructTimer", selfDestructTimer));
+            out.println(" ]</span><br>");
+            info = true;
+        }
+        
+        if (message.getData() != null) {
+            out.print(format(message.getData()));
+            out.println("<br>");
+        } else if (!info) {
+            out.println("<br>");
+        }
 
         if (!message.getChildPornSets().isEmpty()) {
             out.print("<p><i>" + Messages.getString("TelegramReport.FoundInPedoHashDB") + " "
                     + message.getChildPornSets().toString() + "</i></p>");
         }
 
-        out.println("<span class=\"time\">"); //$NON-NLS-1$
+        out.println("<span class=\"time\">");
+        if (message.getEditDate() != null) {
+            out.println(Messages.getString("WhatsAppReport.EditedOn") + " " + timeFormat.format(message.getEditDate()) + "<br>");
+        }
         if (message.getTimeStamp() != null) {
-            out.println(timeFormat.format(message.getTimeStamp()) + " &nbsp;"); //$NON-NLS-1$
+            out.println(timeFormat.format(message.getTimeStamp()) + " &nbsp;");
         }
-        out.println("</span>"); //$NON-NLS-1$
+        if (message.getStatus() != null) {
+            switch (message.getStatus()) {
+                case UNSENT:
+                    out.print("<i class=\"unsent\"></i>");
+                    break;
+                case SENT:
+                    out.print("<i class=\"sent\"></i>");
+                    break;
+                case VIEWED:
+                    out.print("<i class=\"viewed\"></i>");
+                    break;
+            }
+        }
+        out.println("</span>");
+        out.println("</div></div></div>");
 
-        if (message.isFromMe()) {
-            out.println("</div><div class=\"aw\"><div class=\"awr\"></div></div>");
-        } else {
-            out.println("</div>");
+        printReactions(out, message);
+    }
+
+    private void printForwarded(PrintWriter out, Message message) {
+        String from = message.getForwardedFromName();
+        Contact contact = message.getForwardedFrom();
+        if (contact != null && (from == null || StringUtils.isNotBlank(contact.getFullname()))) {
+            from = contact.toString();
+        }
+        out.print("<i class=\"em fwd\"></i><span class=\"fwd\">" + Messages.getString("UfedChatParser.Forwarded"));
+        if (from != null) {
+            out.print(" " + Messages.getString("UfedChatParser.Forwarded.From") + " " + format(from));
+        }
+        if (message.getForwardedDate() != null) {
+            out.print(" [" + timeFormat.format(message.getForwardedDate()) + "]");
+        }
+        out.println("</span><br>");
+    }
+
+    private void printQuote(PrintWriter out, Message message) {
+        String quoteClass = "quoteBlock " + (message.isFromMe() ? "quoteTo" : "quoteFrom");
+        Message quoted = message.getQuotedMessage();
+        String quoteMsg = StringUtils.isNotBlank(message.getQuoteText()) ? format(message.getQuoteText()) : "";
+
+        if (quoted == null) {
+            // replied message not in the database, or of another chat: only the quoted part may be known
+            out.println("<div class=\"" + quoteClass + "\"><span class=\"quoteUser\">"
+                    + Messages.getString("WhatsAppReport.QuoteNotFound") + "</span><br><span class=\"quoteMsg\">"
+                    + quoteMsg + "</span></div>");
+            return;
         }
 
-        out.println("</div></div>"); //$NON-NLS-1$
+        byte[] quoteThumb = null;
+        String mime = quoted.getMediaMime() == null ? "" : quoted.getMediaMime().toLowerCase();
+        if (quoteMsg.isEmpty()) {
+            if (mime.startsWith("image")) {
+                quoteMsg = "\uD83D\uDDBC " + Messages.getString("WhatsAppReport.Photo");
+            } else if (mime.startsWith("video")) {
+                quoteMsg = "\uD83D\uDCF9 " + Messages.getString("WhatsAppReport.Video");
+            } else if (mime.startsWith("audio")) {
+                quoteMsg = "\uD83C\uDFA7 " + Messages.getString("WhatsAppReport.Audio");
+            } else if (mime.startsWith("link")) {
+                quoteMsg = Messages.getString("TelegramReport.Link");
+            } else if (mime.equals("geo")) {
+                quoteMsg = "\uD83D\uDCCD " + quoted.getLatitude() + ", " + quoted.getLongitude();
+            } else if (!mime.isEmpty()) {
+                quoteMsg = "\uD83D\uDCC4 " + Messages.getString("WhatsAppReport.Document");
+            }
+            String text = StringUtils.firstNonBlank(quoted.getData(), quoted.getType());
+            if (text != null) {
+                quoteMsg += (quoteMsg.isEmpty() ? "" : "<br>") + format(text);
+            }
+        }
+        if (mime.startsWith("image") || mime.startsWith("video")) {
+            quoteThumb = quoted.getThumb();
+        }
 
+        // messages of previous fragments are not in this page
+        String quoteClick = fragmentIds.contains(quoted.getId()) ? " onclick=\"goToAnchorId(" + quoted.getId() + ");\"" : "";
+        String quoteUser = quoted.getFrom() != null ? format(quoted.getFrom().toString()) : "";
+
+        out.print("<div class=\"" + quoteClass + "\"" + quoteClick + ">");
+        out.print("<div class=\"quoteContent\">");
+        out.print("<div class=\"quoteMsg\">");
+        out.print("<span class=\"quoteUser\">" + quoteUser + "</span><br>");
+        out.print(quoteMsg);
+        out.print("</div>");
+        if (quoteThumb != null) {
+            out.print("<img class=\"quoteImg\" src=\"data:image/jpg;base64," + ChatUtil.encodeBase64(quoteThumb) + "\">");
+        }
+        out.println("</div></div>");
+    }
+
+    private void printReactions(PrintWriter out, Message message) {
+        List<Reaction> reactions = message.getReactions();
+        if (reactions.isEmpty()) {
+            return;
+        }
+        Set<String> labels = new LinkedHashSet<>();
+        StringBuilder details = new StringBuilder();
+        int count = 0;
+        for (Reaction r : reactions) {
+            String label;
+            String detail;
+            if (r.getEmoji() != null) {
+                label = detail = format(r.getEmoji());
+            } else if (r.isPaid()) {
+                label = detail = "\u2B50";
+            } else if (r.getImage() != null) {
+                label = detail = "<img class=\"customEmoji\" src=\"data:image/jpg;base64," + ChatUtil.encodeBase64(r.getImage()) + "\">";
+            } else {
+                label = "[" + Messages.getString("TelegramReport.CustomEmoji") + "]";
+                detail = "[" + Messages.getString("TelegramReport.CustomEmoji") + " " + r.getCustomEmojiId() + "]";
+            }
+            labels.add(label);
+            count += r.getCount();
+
+            if (details.length() > 0) {
+                details.append("<br>");
+            }
+            details.append(detail);
+            if (r.getCount() > 1 || r.getFrom() == null) {
+                // stars of a paid reaction, or reactions whose authors are unknown
+                details.append(' ').append(r.getCount());
+            }
+            if (r.getFrom() != null) {
+                details.append(' ').append(format(r.getFrom().toString()));
+            }
+            if (r.getDate() != null) {
+                details.append(" [").append(timeFormat.format(r.getDate())).append("]");
+            }
+        }
+
+        out.print("<div class=\"reaction " + (message.isFromMe() ? "to" : "from") + "\">");
+        for (String label : labels) {
+            out.print(label);
+        }
+        if (count > labels.size()) {
+            out.print(count);
+        }
+        out.print("<span class=\"tt\">" + details + "</span>");
+        out.println("</div><br>");
     }
 
     private static void printMessageFileHeader(PrintWriter out, String title, byte[] avatar,
             boolean isGroup, boolean isChannel, boolean isDeleted) {
-        out.println("<!DOCTYPE html>\n" //$NON-NLS-1$
-                + "<html>\n" //$NON-NLS-1$
-                + "<head>\n" //$NON-NLS-1$
-                + "	<title>" + title + "</title>\n" //$NON-NLS-1$ //$NON-NLS-2$
-                + "	<meta http-equiv=\"Content-Type\" content=\"text/html; charset=UTF-8\" />\n" //$NON-NLS-1$
-                + "	<meta name=\"viewport\" content=\"width=device-width\" />\n" //$NON-NLS-1$
-                + "     <meta charset=\"UTF-8\" />\n" //$NON-NLS-1$
+        out.println("<!DOCTYPE html>\n"
+                + "<html>\n"
+                + "<head>\n"
+                + "	<title>" + title + "</title>\n"
+                + "	<meta http-equiv=\"Content-Type\" content=\"text/html; charset=UTF-8\" />\n"
+                + "	<meta name=\"viewport\" content=\"width=device-width\" />\n"
+                + "     <meta charset=\"UTF-8\" />\n"
                 + "<link rel=\"icon\" href=\""
-                + iped.parsers.whatsapp.Util.getImageResourceAsEmbedded("img/telegram.png") + "\">\n"
-                + "<style>\n" + iped.parsers.whatsapp.Util.readResourceAsString("css/whatsapp.css") //$NON-NLS-2$
-                + Util.readResourceAsString("css/tooltip.css") + "\n</style>\n" + "<script>"
-                + iped.parsers.whatsapp.Util.readResourceAsString("js/whatsapp.js") + "</script>"
-                + iped.parsers.vcard.VCardParser.HTML_STYLE + "</head>\n" //$NON-NLS-1$
-                + "<style>.check {vertical-align: top;}</style>" + "<body style='background-image:url(" //$NON-NLS-2$
-                + iped.parsers.whatsapp.Util.getImageResourceAsEmbedded("img/telegramwallpaper.jpg")
-                + ")'>\n" + "<div id=\"topbar\" class='telegram'>\n" //$NON-NLS-2$
-                + "	<span class=\"left\">" //$NON-NLS-1$
-                + " &nbsp; "); //$NON-NLS-1$
+                + ChatUtil.getImageResourceAsEmbedded("img/telegram.png") + "\">\n"
+                + "<style>\n" + ChatUtil.readResourceAsString("css/chat.css")
+                + ChatUtil.readResourceAsString("css/tooltip.css") + "\n</style>\n" + "<script>"
+                + ChatUtil.readResourceAsString("js/chat.js") + "</script>"
+                + VCardParser.HTML_STYLE + "</head>\n"
+                + "<style>.check {vertical-align: top;}</style>" + "<body style='background-image:url("
+                + ChatUtil.getImageResourceAsEmbedded("img/telegramwallpaper.jpg")
+                + ")'>\n" + "<div id=\"topbar\" class='telegram'>\n"
+                + "	<span class=\"left\">"
+                + " &nbsp; ");
 
         if (avatar != null) {
-            out.println(
-                    "<img src=\"data:image/jpg;base64," + iped.parsers.whatsapp.Util.encodeBase64(avatar) //$NON-NLS-1$
-                            + "\" width=\"40\" height=\"40\"/>"); //$NON-NLS-1$
+            out.println("<img src=\"data:image/jpg;base64," + ChatUtil.encodeBase64(avatar)
+                    + "\" width=\"60\" height=\"60\" style=\"vertical-align:middle; margin-right:8px;\"/>");
 
         }
-        out.println(title + "</span>\n" //$NON-NLS-1$
-                + "</div>\n" //$NON-NLS-1$
-                + "<div id=\"conversation\">\n" //$NON-NLS-1$
-                + "<br/><br/><br/>"); //$NON-NLS-1$
+        out.println(title + "</span>");
+        out.print(ChatUtil.getNavControls());
+        out.println("</div>\n<div id=\"conversation\">\n");
 
         if (isDeleted && (isGroup || isChannel)) {
-            out.print("<div class=\"linha\"><div class=\"recoveredChat\">");
+            out.print("<div class=\"line\"><div class=\"recoveredChat\">");
             if (isGroup) {
                 out.print(Messages.getString("TelegramReport.RecoveredGroup"));
             } else {
