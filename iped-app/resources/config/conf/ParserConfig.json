@@ -393,6 +393,14 @@
                 "minChatSplitSize": "5M"
             }
         },
+        { "iped-signal-crypto-parser": {} },
+        { "iped-signal-attachment-crypto-parser": {} },
+        {
+            "iped-signal-parser": {
+                "extractMessages": true,
+                "minChatSplitSize": "5M"
+            }
+        },
         {
             "iped-threema-parser": {
                 "extractMessages": true,
