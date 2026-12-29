@@ -11,3 +11,4 @@ CLAUDE.md
 __pycache__/
 *.py[cod]
 .pytest_cache/
+*.kate-swp

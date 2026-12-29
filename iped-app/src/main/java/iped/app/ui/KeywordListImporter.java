@@ -72,6 +72,7 @@ public class KeywordListImporter extends CancelableWorker {
                             String bookmarkName = PREFIX + " " + keyword;
                             App.get().appCase.getMultiBookmarks().addBookmark(uniqueSelectedIds, bookmarkName);
                             App.get().appCase.getMultiBookmarks().setBookmarkComment(bookmarkName, bookmarkName);
+                            App.get().appCase.getMultiBookmarks().setBookmarkHighlightedTerms(bookmarkName, keyword);
                         }
                         uniqueSelectedIds.clear();
                         uniqueSelectedIds = null;
@@ -97,6 +98,8 @@ public class KeywordListImporter extends CancelableWorker {
 
         if (addBookMarkList && !result.isEmpty()) {
             App.get().appCase.getMultiBookmarks().setBookmarkComment(singleBookmarkName, PREFIX + " " + result.toString());
+            App.get().appCase.getMultiBookmarks().setBookmarkHighlightedTerms(singleBookmarkName,
+                    String.join("\n", result));
         }
 
         return null;
@@ -114,6 +117,9 @@ public class KeywordListImporter extends CancelableWorker {
 
         BookmarksController.get().updateUIandHistory();
         BookmarksManager.get().updateList();
+
+        App.get().bookmarksListener.updateActiveHighlightedTerms();
+        App.get().updateBookmarkHighlight();
 
         if (errors.size() > 0) {
             StringBuilder errorTerms = new StringBuilder();
