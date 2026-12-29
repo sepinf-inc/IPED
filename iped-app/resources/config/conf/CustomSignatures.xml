@@ -1619,6 +1619,18 @@
         </magic>
     </mime-type>
 
+    <!-- HTTP response info (headers and certificates) of a Chrome cache entry. UFED exports it as a file with the name
+         of the cached resource (.webp, .jpg, .mp4...), but it is not an image or video. The value at offset 8 is part of
+         the header of the current format, and the headers start at offset 40. -->
+    <mime-type type="application/x-chrome-cache-http-info">
+        <_comment>Chrome Cache HTTP Response Info</_comment>
+        <magic priority="90">
+            <match value="0x06000000" type="string" offset="8">
+                <match value="HTTP/1." type="string" offset="40"/>
+            </match>
+        </magic>
+    </mime-type>
+
     <mime-type type="application/x-discord-chat">
     	<sub-class-of type="text/html"/>
     </mime-type>
