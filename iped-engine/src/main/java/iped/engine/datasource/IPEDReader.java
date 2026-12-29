@@ -64,6 +64,7 @@ import iped.engine.data.Bookmarks;
 import iped.engine.data.DataSource;
 import iped.engine.data.IPEDSource;
 import iped.engine.data.Item;
+import iped.engine.data.MultiBookmarks;
 import iped.engine.io.MetadataInputStreamFactory;
 import iped.engine.preview.PreviewConstants;
 import iped.engine.preview.PreviewRepositoryManager;
@@ -278,6 +279,11 @@ public class IPEDReader extends DataSourceReader {
 
             int newLabelId = reportState.newBookmark(labelName);
             reportState.setBookmarkComment(newLabelId, labelComment);
+            // the bookmark may already have terms, copied from another case
+            reportState.setBookmarkHighlightedTerms(newLabelId,
+                    MultiBookmarks.joinHighlightedTerms(Arrays.asList(
+                            reportState.getBookmarkHighlightedTerms(newLabelId),
+                            state.getBookmarkHighlightedTerms(oldLabelId))));
             reportState.setBookmarkColor(newLabelId, labelColor);
 
             ArrayList<Integer> newIds = new ArrayList<Integer>();
