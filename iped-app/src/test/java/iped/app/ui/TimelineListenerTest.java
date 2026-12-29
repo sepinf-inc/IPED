@@ -1,8 +1,10 @@
 package iped.app.ui;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assume.assumeFalse;
 
 import java.awt.ComponentOrientation;
+import java.awt.GraphicsEnvironment;
 import java.util.List;
 
 import javax.swing.JTable;
@@ -18,6 +20,7 @@ public class TimelineListenerTest {
 
     @Test
     public void sortsByTimestampRegardlessOfHeaderLanguageAndColumnOrder() throws Exception {
+        assumeFalse(GraphicsEnvironment.isHeadless());
         SwingUtilities.invokeAndWait(() -> {
             checkTimelineSort(ComponentOrientation.LEFT_TO_RIGHT, "TimeStamp", "TimeEvent");
             checkTimelineSort(ComponentOrientation.RIGHT_TO_LEFT, "الطابع الزمني", "الحدث الزمني");

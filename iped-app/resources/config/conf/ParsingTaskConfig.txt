@@ -40,7 +40,9 @@ phoneParsersToUse = internal
 
 # List of UFED source names for which IPED has a specific internal parser.
 # This avoids duplicate decoding results when 'phoneParsersToUse = internal'.
-sourcesWithInternalParsers = WhatsApp, WhatsApp (Dual App), WhatsApp Business, Telegram
+# Signal's chats are left out only when its Android database can be read, by a key in the
+# case or as decrypted by Physical Analyzer, which names the source "Signal Private Messenger".
+sourcesWithInternalParsers = WhatsApp, WhatsApp (Dual App), WhatsApp Business, Telegram, Signal, Signal Private Messenger
 
 # If true, takes into account the characters' position on the page when reconstructing the extracted text.
 # Needed to properly index rotated PDFs, but doubles the processing time for PDFs.
