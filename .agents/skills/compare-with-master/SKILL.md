@@ -9,9 +9,9 @@ description: Processes the same evidence with master and with a change of IPED, 
    git worktree add --detach ../iped-master $(git merge-base HEAD <remote of sepinf-inc/IPED>/master)
    ```
 
-2. **Choose the evidence.** It must have files that the change affects. The ZIP with the test files of the parsers (see `build-and-test`) is a good start. If it doesn't have such files, make some samples or ask the user which evidence to use.
+2. **Choose the evidence.** It must have files that the change affects. The test files of the parsers (see `build-and-test`) are a good start. If there are no such files among them, make some samples or ask the user which evidence to use.
 
-3. **Process it with both versions**, with the same options and configuration, each into its own new output folder. Use the same file or folder of evidence, because a copy in another place has other dates and paths. If it is a folder, delete the `-shm` and `-wal` files that the first run leaves in it.
+3. **Process it with both versions**, with the same options and configuration, each into its own new output folder. Use the same file or folder of evidence, because a copy in another place has other dates and paths.
 
 4. **Compare the items:**
 
@@ -19,7 +19,7 @@ description: Processes the same evidence with master and with a change of IPED, 
    "$JAVA_HOME/bin/java" .agents/skills/compare-with-master/scripts/CompareItems.java <output of master>/FileList.csv <output of the change>/FileList.csv
    ```
 
-   With that ZIP, two runs of the same version differ only in its access date and in the hashes of `test_software_Full_Report`. Every other difference needs an explanation. The lists don't have the text and metadata of the items: if the change affects those, compare the output of the parser in a unit test.
+   Two runs of the same version give identical lists with the test files of the parsers, so every difference needs an explanation. The lists don't have the text and metadata of the items: if the change affects those, compare the output of the parser in a unit test.
 
 5. **Compare the logs** (`log/IPED-<date>.log` in each release): the statistics near the end, such as `Timeouts`, `Parsing Exceptions`, `I/O read errors`, `Total Carved Items` and `Total processed`, and the lines with `[ERROR]` or `[WARN]`.
 

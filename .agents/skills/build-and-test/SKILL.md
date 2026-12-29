@@ -33,11 +33,10 @@ All tests, as in the CI: `./mvnw -B -ntp --fail-at-end package`
 
 ## Process a small test case
 
-The test files of the parsers give about 12,000 items in a few minutes. Pack them into a ZIP outside the repository, because IPED leaves `-shm` and `-wal` files next to the databases of a folder that it reads:
+The test files of the parsers give about 12,000 items in a few minutes:
 
 ```
-git archive -o <work folder>/test-files.zip HEAD:iped-parsers/iped-parsers-impl/src/test/resources/test-files
-"$JAVA_HOME/bin/java" -jar target/release/iped-<version>/iped.jar -d <work folder>/test-files.zip -o <work folder>/case --nogui
+"$JAVA_HOME/bin/java" -jar target/release/iped-<version>/iped.jar -d iped-parsers/iped-parsers-impl/src/test/resources/test-files -o <new folder outside the repository> --nogui
 ```
 
 - To set the memory, put the option after the jar: `iped.jar -Xmx8g -d ...`. IPED refuses it before `-jar`.
