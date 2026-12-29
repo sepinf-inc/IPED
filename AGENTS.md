@@ -6,6 +6,7 @@ Skills for this project are in `.agents/skills/`. Before you start a task, look 
 
 ## Rules for contributions
 
+- Always look for related issues and PRs, open and closed, before you work on something or make a claim about it, for example that it is a bug or that nobody has reported it. Search with a few separate words, such as `gh search issues --repo sepinf-inc/IPED --include-prs sqlite wal`: a phrase in quotes only finds exactly that text. If there is something, say so before you go on.
 - Non-trivial changes are discussed in an issue first. If there is none, suggest opening it before you write the code.
 - Start commit messages with the issue number (`#2820: ...`).
 - One subject per PR. Change other things only if the PR needs it.
