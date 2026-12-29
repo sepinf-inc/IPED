@@ -4,9 +4,13 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.ToIntFunction;
 
 import org.apache.lucene.index.BinaryDocValues;
+import org.apache.lucene.index.LeafReader;
 import org.apache.lucene.index.SortedSetDocValues;
+import org.apache.lucene.util.ArrayUtil;
+import org.apache.lucene.util.BytesRef;
 
 import iped.data.IItemId;
 import iped.engine.data.IPEDMultiSource;
@@ -18,22 +22,16 @@ import iped.properties.ExtraProperties;
 
 public class TimelineResults {
 
-    /**
-     * One greater than the maximum number of allowed timestamp values in the same
-     * DateTime property.
-     */
-    private static final short MAX_TIMESTAMPS_PER_PROPERTY = 1024;
-
     private SortedSetDocValues timeStampValues = null;
     private SortedSetDocValues timeEventGroupValues = null;
     private BinaryDocValues eventsInDocOrdsValues = null;
 
     private IPEDMultiSource ipedCase;
 
-    private void loadDocValues() throws IOException {
-        timeStampValues = ipedCase.getAtomicReader().getSortedSetDocValues(BasicProps.TIMESTAMP);
-        timeEventGroupValues = ipedCase.getAtomicReader().getSortedSetDocValues(ExtraProperties.TIME_EVENT_GROUPS);
-        eventsInDocOrdsValues = ipedCase.getAtomicReader().getBinaryDocValues(ExtraProperties.TIME_EVENT_ORDS);
+    private void loadDocValues(LeafReader reader) throws IOException {
+        timeStampValues = reader.getSortedSetDocValues(BasicProps.TIMESTAMP);
+        timeEventGroupValues = reader.getSortedSetDocValues(ExtraProperties.TIME_EVENT_GROUPS);
+        eventsInDocOrdsValues = reader.getBinaryDocValues(ExtraProperties.TIME_EVENT_ORDS);
     }
 
     public TimelineResults(IPEDMultiSource ipedCase) {
@@ -42,82 +40,75 @@ public class TimelineResults {
 
     public MultiSearchResult expandTimestamps(MultiSearchResult items) throws IOException {
 
-        loadDocValues();
+        return expandTimestamps(items, ipedCase.getAtomicReader(), ipedCase::getLuceneId);
+    }
+
+    MultiSearchResult expandTimestamps(MultiSearchResult items, LeafReader reader, ToIntFunction<IItemId> luceneIds)
+            throws IOException {
+
+        loadDocValues(reader);
 
         ArrayList<IItemId> ids = new ArrayList<>();
         ArrayList<Float> scores = new ArrayList<>();
-        int[] eventOrd = new int[Short.MAX_VALUE];
-        int[] blankEventOrd = new int[eventOrd.length];
-        Arrays.fill(blankEventOrd, -1);
-        int[][] eventsInDocOrds = new int[Short.MAX_VALUE][MAX_TIMESTAMPS_PER_PROPERTY];
+        int[] eventOrd = new int[64];
         int idx = 0;
         for (IItemId id : items.getIterator()) {
-            int luceneId = ipedCase.getLuceneId(id);
-            String eventsInDocStr = DocValuesUtil.getVal(eventsInDocOrdsValues, luceneId);
-            if (eventsInDocStr.isEmpty()) {
+            float score = items.getScore(idx++);
+            int luceneId = luceneIds.applyAsInt(id);
+            BytesRef eventsInDoc = DocValuesUtil.getBytesRef(eventsInDocOrdsValues, luceneId);
+            if (eventsInDoc == null || eventsInDoc.length == 0 || !timeStampValues.advanceExact(luceneId)
+                    || !timeEventGroupValues.advanceExact(luceneId)) {
                 continue;
             }
-            loadOrdsFromString(eventsInDocStr, eventsInDocOrds);
-            boolean tsvAdv = timeStampValues.advanceExact(luceneId);
-            boolean tegvAdv = timeEventGroupValues.advanceExact(luceneId);
 
-            long ord;
-            short pos = 0;
-            System.arraycopy(blankEventOrd, 0, eventOrd, 0, eventOrd.length);
-            for (int ordIdx = 0, ordCnt = tegvAdv ? timeEventGroupValues.docValueCount() : 0; ordIdx < ordCnt; ordIdx++) {
-                ord = timeEventGroupValues.nextOrd();
-                for (int k : eventsInDocOrds[pos++]) {
-                    if (k == -1) {
-                        break;
-                    }
-                    eventOrd[k] = (int) ord;
-                }
+            int numTimeStamps = timeStampValues.docValueCount();
+            if (eventOrd.length < numTimeStamps) {
+                eventOrd = new int[ArrayUtil.oversize(numTimeStamps, Integer.BYTES)];
             }
-            pos = 0;
-            for (int ordIdx = 0, ordCnt = tsvAdv ? timeStampValues.docValueCount() : 0; ordIdx < ordCnt; ordIdx++) {
-                ord = timeStampValues.nextOrd();
+            Arrays.fill(eventOrd, 0, numTimeStamps, -1);
+            loadEventOrds(eventsInDoc, eventOrd, numTimeStamps);
+
+            for (int pos = 0; pos < numTimeStamps; pos++) {
+                long ord = timeStampValues.nextOrd();
                 if (ord > Integer.MAX_VALUE) {
                     throw new RuntimeException("Integer overflow when converting timestamp ord to int");
                 }
                 if (eventOrd[pos] != -1) {
                     ids.add(new TimeItemId(this, id.getSourceId(), id.getId(), (int) ord, eventOrd[pos]));
-                    scores.add(items.getScore(idx));
+                    scores.add(score);
                 }
-                pos++;
             }
-            idx++;
         }
         return new MultiSearchResult(ids.toArray(new IItemId[ids.size()]), toPrimitive(scores));
 
     }
 
-    private static final void loadOrdsFromString(String string, int[][] ret) {
-        int len = string.length();
-        int i = 0, j = 0, k = 0;
-        do {
-            j = string.indexOf(IndexItem.EVENT_IDX_SEPARATOR, i);
-            if (j == -1) {
-                j = len;
+    /**
+     * Fills the event group ord of each timestamp of the current document.
+     * 
+     * @param eventsInDoc
+     *            for each event group of the document, in ord order, the positions of
+     *            its timestamps, like "0,2;1". See IndexItem.storeTimeStamps()
+     */
+    private void loadEventOrds(BytesRef eventsInDoc, int[] eventOrd, int numTimeStamps) throws IOException {
+        int numGroups = timeEventGroupValues.docValueCount();
+        int end = eventsInDoc.offset + eventsInDoc.length;
+        int i = eventsInDoc.offset;
+        for (int group = 0; group < numGroups && i < end; group++) {
+            int ord = (int) timeEventGroupValues.nextOrd();
+            boolean endOfGroup = false;
+            while (!endOfGroup && i < end) {
+                int pos = 0;
+                byte b = 0;
+                while (i < end && (b = eventsInDoc.bytes[i++]) >= '0' && b <= '9') {
+                    pos = pos * 10 + b - '0';
+                }
+                if (pos < numTimeStamps) {
+                    eventOrd[pos] = ord;
+                }
+                endOfGroup = b == IndexItem.EVENT_IDX_SEPARATOR;
             }
-            loadOrdsFromStringInner(string.substring(i, j), j - i, ret[k++]);
-            i = j + 1;
-        } while (j < len);
-    }
-
-    private static final void loadOrdsFromStringInner(String string, int len, int[] ret) {
-        int i = 0, j = 0, k = 0, max_k = ret.length - 1;
-        do {
-            j = string.indexOf(IndexItem.EVENT_IDX_SEPARATOR2, i);
-            if (j == -1) {
-                j = len;
-            }
-            ret[k++] = Integer.parseInt(string.substring(i, j));
-            if (k == max_k) {
-                break;
-            }
-            i = j + 1;
-        } while (j < len);
-        ret[k] = -1;
+        }
     }
 
     private static float[] toPrimitive(List<Float> list) {

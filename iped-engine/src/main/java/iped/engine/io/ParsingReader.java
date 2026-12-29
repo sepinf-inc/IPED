@@ -99,6 +99,9 @@ public class ParsingReader extends Reader {
      */
     private volatile Throwable throwable;
 
+    private static final int MIN_PIPE_SIZE = 8 * 1024;
+    private static final int MAX_PIPE_SIZE = 128 * 1024;
+
     private FastPipedReader pipedReader;
 
     /**
@@ -145,7 +148,7 @@ public class ParsingReader extends Reader {
         ParsingTaskConfig parsingConfig = ConfigurationManager.get().findObject(ParsingTaskConfig.class);
         timeOutBySize = (int) (length / 1000000) * parsingConfig.getTimeOutPerMB();
 
-        pipedReader = new FastPipedReader(128 * 1024, parsingConfig.getTimeOut(), timeOutBySize);
+        pipedReader = new FastPipedReader(getPipeSize(length), parsingConfig.getTimeOut(), timeOutBySize);
         this.reader = new BufferedReader(pipedReader);
         this.writer = new FastPipedWriter(pipedReader);
 
@@ -165,6 +168,13 @@ public class ParsingReader extends Reader {
             ((StandardParser) parser).setCanUseForkParser(true);
         } else
             ((StandardParser) parser).setCanUseForkParser(false);
+    }
+
+    /**
+     * Most items are small and do not need the largest pipe.
+     */
+    static int getPipeSize(long length) {
+        return length < 0 ? MAX_PIPE_SIZE : (int) Math.clamp(length, MIN_PIPE_SIZE, MAX_PIPE_SIZE);
     }
 
     public void startBackgroundParsing() {

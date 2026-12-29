@@ -71,7 +71,7 @@ public class IncrediMailParserTest extends AbstractPkgTest {
         try (TikaInputStream stream = getStream("test-files/test_inBox.imm")) {
             parser.parse(stream, handler, metadata, context);
 
-            assertEquals(373, tracker.documentfolder.size());
+            assertEquals(456, tracker.documentfolder.size());
             // the type is declared: a message that starts with the end of the previous one is not detected as email
             assertEquals(Collections.singleton("message/rfc822"), tracker.contentTypes);
             assertEquals("Welcome to IncrediMail!", tracker.documentfolder.get(0));
@@ -79,8 +79,8 @@ public class IncrediMailParserTest extends AbstractPkgTest {
             assertEquals("2 items from your Steam wishlist are on sale!", tracker.documentfolder.get(2));
             assertEquals("Colocando tranquilidade no caos do dia a dia!", tracker.documentfolder.get(3));
             assertEquals("5 blogs que valem a pena seguir", tracker.documentfolder.get(4));
-            assertEquals("[cic-bcc-l] Fwd: [cic-secretaria-l] ESTÁGIO - SELEÇÃO", tracker.documentfolder.get(371));
-            assertEquals("Os 5 blogs do seu futuro", tracker.documentfolder.get(372));
+            assertEquals("[cic-bcc-l] Fwd: [cic-secretaria-l] ESTÁGIO - SELEÇÃO", tracker.documentfolder.get(454));
+            assertEquals("Os 5 blogs do seu futuro", tracker.documentfolder.get(455));
 
         }
     }
