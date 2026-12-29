@@ -10,7 +10,7 @@ public class DarkTheme extends Theme {
         put("info", new Color(128, 128, 128));
         put("nimbusBase", new Color(18, 30, 49));
         put("nimbusAlertYellow", new Color(248, 187, 0));
-        put("nimbusDisabledText", new Color(128, 128, 128));
+        put("nimbusDisabledText", new Color(172, 172, 172));
         put("nimbusFocus", new Color(150, 180, 210));
         put("nimbusGreen", new Color(176, 179, 50));
         put("nimbusInfoBlue", new Color(66, 139, 221));
