@@ -1,0 +1,22 @@
+# Instructions for AI agents
+
+IPED is a digital forensics tool written in Java 25, with a Swing and JavaFX interface. Investigators rely on its results: a change must not lose items or alter their content, dates or hashes by accident.
+
+Skills for this project are in `.agents/skills/`. Before you start a task, look there for a skill that fits it and follow its `SKILL.md`.
+
+## Rules for contributions
+
+- Non-trivial changes are discussed in an issue first. If there is none, suggest opening it before you write the code.
+- Start commit messages with the issue number (`#2820: ...`).
+- One subject per PR. Change other things only if the PR needs it.
+- Say in the PR what you tested and how, what you didn't test, and the steps to reproduce the error or scenario.
+- Keep PR descriptions, comments and reviews short.
+- Name the AI in a `Co-Authored-By` line of the commit. Whatever an agent wrote (commit, PR, issue or comment) also gives the version and the effort level, for example "Claude Opus 5.6, high". Don't guess the effort level: in Claude Code, `printenv CLAUDE_EFFORT` shows it. If you can't find it out, ask the person you work for.
+- No links to agent sessions, because nobody else can open them.
+- Contributors review the changes of their agent before asking others to do it. Open PRs as drafts, and let the person you work for mark them as ready.
+
+## Code
+
+- Follow `.editorconfig` (UTF-8, LF, 4 spaces) and don't reformat lines you don't need to change.
+- Write code, comments and texts for GitHub in English. New code doesn't need `//$NON-NLS` comments.
+- Texts shown to users are in `iped-app/resources/localization`, one file per language. Add new keys to all of them.
