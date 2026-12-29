@@ -345,6 +345,10 @@ public class KMLParser {
     public static Folder parseFolder(Element pm, SimpleFeatureBuilder featureBuilder, ArrayList<Exception> exList) {
         List<Object> features = new ArrayList<Object>();
         Folder folder = new Folder();
+        
+        if(pm.getName().toLowerCase().equals("document")){
+            folder.setName("Document"); // set a default folder name as Document element does not requires a name subtag
+        }
 
         List<Element> eles = pm.getChildren();
         for (Iterator<Element> iterator = eles.iterator(); iterator.hasNext();) {
