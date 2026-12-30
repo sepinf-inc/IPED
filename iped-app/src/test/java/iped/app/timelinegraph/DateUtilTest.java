@@ -10,6 +10,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 import java.util.TimeZone;
 
 import org.jfree.data.time.Day;
@@ -97,6 +98,20 @@ public class DateUtilTest {
             java.util.Calendar calendar = java.util.Calendar.getInstance(zone);
             Week week = new Week(Date.from(Instant.parse(stored)), calendar);
             assertEquals(stored, week.getFirstMillisecond(), DateUtil.ISO8601DateParse(Week.class, stored, zone).getTime());
+        }
+    }
+
+    @Test
+    public void weekWithDayStartingAfterMidnight() {
+        // daylight saving started at the midnight of 2018-11-04, the last day of this week
+        Locale defaultLocale = Locale.getDefault();
+        Locale.setDefault(Locale.UK);
+        try {
+            check("2018-10-29T03:00:00Z", Week.class, "2018-10-30T12:00:00Z", "America/Sao_Paulo");
+            check("2018-10-29T03:00:00Z", Week.class, "2018-11-04T12:00:00Z", "America/Sao_Paulo");
+            check("2018-11-05T02:00:00Z", Week.class, "2018-11-05T12:00:00Z", "America/Sao_Paulo");
+        } finally {
+            Locale.setDefault(defaultLocale);
         }
     }
 

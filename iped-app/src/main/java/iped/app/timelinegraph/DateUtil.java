@@ -157,29 +157,30 @@ public class DateUtil {
 
         Calendar c = Calendar.getInstance(timeZone);
         c.setTimeInMillis(time);
+
+        // First moves to the starting date, then to its midnight: if daylight saving
+        // starts at the midnight of the current date, it would become 01:00 and this
+        // hour would be kept in the starting date.
+        if (timePeriodClass == Week.class) {
+            int daysFromWeekStart = (c.get(Calendar.DAY_OF_WEEK) - c.getFirstDayOfWeek() + 7) % 7;
+            c.set(Calendar.HOUR_OF_DAY, 12); // exists in all days
+            c.add(Calendar.DAY_OF_MONTH, -daysFromWeekStart);
+        } else if (timePeriodClass == Month.class) {
+            c.set(Calendar.DAY_OF_MONTH, 1);
+        } else if (timePeriodClass == Quarter.class) {
+            int firstMonth = c.get(Calendar.MONTH) / 3 * 3;
+            c.set(Calendar.DAY_OF_MONTH, 1);
+            c.set(Calendar.MONTH, firstMonth);
+        } else if (timePeriodClass == Year.class) {
+            c.set(Calendar.DAY_OF_YEAR, 1);
+        } else if (timePeriodClass != Day.class) {
+            throw new RuntimeException(timePeriodClass.getName() + " not handled!");
+        }
         c.set(Calendar.HOUR_OF_DAY, 0);
         c.set(Calendar.MINUTE, 0);
         c.set(Calendar.SECOND, 0);
         c.set(Calendar.MILLISECOND, 0);
-
-        if (timePeriodClass == Day.class) {
-            return c.getTime();
-        } else if (timePeriodClass == Week.class) {
-            int daysFromWeekStart = (c.get(Calendar.DAY_OF_WEEK) - c.getFirstDayOfWeek() + 7) % 7;
-            c.add(Calendar.DAY_OF_MONTH, -daysFromWeekStart);
-            return c.getTime();
-        } else if (timePeriodClass == Month.class) {
-            c.set(Calendar.DAY_OF_MONTH, 1);
-            return c.getTime();
-        } else if (timePeriodClass == Quarter.class) {
-            c.set(Calendar.DAY_OF_MONTH, 1);
-            c.set(Calendar.MONTH, c.get(Calendar.MONTH) / 3 * 3);
-            return c.getTime();
-        } else if (timePeriodClass == Year.class) {
-            c.set(Calendar.DAY_OF_YEAR, 1);
-            return c.getTime();
-        }
-        throw new RuntimeException(timePeriodClass.getName() + " not handled!");
+        return c.getTime();
     }
 
     /**
