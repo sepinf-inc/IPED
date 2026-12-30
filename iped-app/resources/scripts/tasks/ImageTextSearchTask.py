@@ -157,6 +157,10 @@ class ImageTextSearchTask:
 
         if device.type == 'cuda':
             createSemaphore()
+        else:
+            # one thread per model call, as parallelism already comes from the workers. The setting is
+            # global to the process, so it also applies to other torch tasks running on cpu (AgeEstimation)
+            torch.set_num_threads(1)
 
     def finish(self):
         num_finishes = caseData.getCaseObject('image_text_search_num_finishes')
@@ -351,10 +355,6 @@ def processImages(itemList, imageList):
 
     if semaphore is not None:
         semaphore.acquire()
-    # one thread per call on cpu, as parallelism already comes from the workers
-    previousThreads = torch.get_num_threads()
-    if device.type == 'cpu':
-        torch.set_num_threads(1)
     try:
         # moved to the device only while holding the semaphore, to not take gpu memory while waiting
         inputs = inputs.to(device)
@@ -365,8 +365,6 @@ def processImages(itemList, imageList):
             probs = torch.sigmoid(logits).cpu().numpy()
         predictTime += time.time() - t
     finally:
-        if device.type == 'cpu':
-            torch.set_num_threads(previousThreads)
         if semaphore is not None:
             semaphore.release()
 
