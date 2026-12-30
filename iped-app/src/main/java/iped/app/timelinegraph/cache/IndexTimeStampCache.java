@@ -66,7 +66,7 @@ public class IndexTimeStampCache implements TimeStampCache {
         Thread.currentThread().setPriority(Thread.MIN_PRIORITY);
         try {
 
-            if (newCache.size() > 0) {
+            if (cancelled || newCache.size() > 0) {
                 return;
             }
 
