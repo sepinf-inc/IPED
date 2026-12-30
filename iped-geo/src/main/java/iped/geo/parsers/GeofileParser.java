@@ -232,7 +232,7 @@ public class GeofileParser extends AbstractParser {
                     }
 
                     if (alt != null) {
-                        kmeta.set(Metadata.ALTITUDE, alt);
+                        kmeta.set(Geographic.ALTITUDE, alt);
                     }
                 }
 
