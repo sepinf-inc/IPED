@@ -118,7 +118,7 @@ class ImageTextSearchTask:
 
         if extraProps.getProperty(batchSizeProp) is not None:
             try:
-                batchSize = int(extraProps.getProperty(batchSizeProp))
+                batchSize = extraProps.getIntProperty(batchSizeProp)
                 if batchSize < 1:
                     raise ValueError()
             except ValueError:
