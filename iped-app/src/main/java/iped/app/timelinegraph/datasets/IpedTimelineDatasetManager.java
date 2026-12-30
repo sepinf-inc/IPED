@@ -81,6 +81,12 @@ public class IpedTimelineDatasetManager {
         }
 
         if (cancelled) {
+            for (TimeStampCache timeStampCache : timeStampCaches) {
+                // may not have been cancelled yet by the other thread
+                timeStampCache.cancel();
+                // creates nothing, only releases who is waiting for the cache
+                timeStampCache.run();
+            }
             return;
         }
 
