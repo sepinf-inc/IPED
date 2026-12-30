@@ -237,7 +237,14 @@ def supported(item):
         and item.getHashValue() is not None and item.getExtraAttribute('hasThumb') and item.isToAddToCase()
 
 def convertJavaByteArray(byteArray):
-    return bytes(b % 256 for b in byteArray)
+    if len(byteArray) == 0:
+        return b''
+    try:
+        # a direct buffer is exposed to python by the buffer protocol, what is much faster than converting byte by byte
+        return bytes(memoryview(javaConverter.toDirectBuffer(byteArray)))
+    except Exception:
+        # IPED versions without the converter method
+        return bytes(b % 256 for b in byteArray)
 
 '''
 Load the model and processor, shared by all threads
