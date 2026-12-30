@@ -185,9 +185,10 @@ public class DateUtil {
 
     /**
      * If the periods of the dates start at the same instants in both time zones.
-     * Hours do when the offsets differ by whole hours, minutes and seconds almost
-     * always. Offsets change along the years (e.g. they had seconds in the start of
-     * the 20th century), so they are compared only where there are dates.
+     * Hours do when the offsets differ by whole hours and don't change in the middle
+     * of an hour, minutes and seconds almost always. Offsets change along the years
+     * (e.g. they had seconds in the start of the 20th century), so they are compared
+     * only where there are dates.
      *
      * @param days
      *            starts of the days, or of shorter intervals, that have the dates
@@ -210,11 +211,23 @@ public class DateUtil {
         final long longestDay = 25 * 60 * 60 * 1000L; // when daylight saving ends
         for (long day : days) {
             if ((a.getOffset(day) - b.getOffset(day)) % unitMillis != 0
-                    || (a.getOffset(day + longestDay) - b.getOffset(day + longestDay)) % unitMillis != 0) {
+                    || (a.getOffset(day + longestDay) - b.getOffset(day + longestDay)) % unitMillis != 0
+                    || changesInsideUnit(a, day, day + longestDay, unitMillis)
+                    || changesInsideUnit(b, day, day + longestDay, unitMillis)) {
                 return false;
             }
         }
         return true;
+    }
+
+    /**
+     * If the offset changes between the instants, but not at the start of an hour,
+     * minute, etc. of the local time.
+     */
+    private static boolean changesInsideUnit(TimeZone timeZone, long from, long to, long unitMillis) {
+        int offset = timeZone.getOffset(to);
+        return timeZone.getOffset(from) != offset
+                && Math.floorMod(findOffsetChange(timeZone, from, to) + offset, unitMillis) != 0;
     }
 
     /**

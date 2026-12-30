@@ -180,6 +180,15 @@ public class DateUtilTest {
     }
 
     @Test
+    public void hoursAreNotTheSameIfTheOffsetChangesInTheMiddleOfOne() {
+        // at 00:01 in Goose Bay, whose offsets are of whole hours
+        assertFalse(same(Hour.class, "America/Goose_Bay", "UTC", "2007-03-11"));
+        assertFalse(same(Hour.class, "UTC", "America/Goose_Bay", "2007-11-04"));
+        assertTrue(same(Hour.class, "America/Goose_Bay", "UTC", "2007-06-15"));
+        assertTrue(same(Minute.class, "America/Goose_Bay", "UTC", "2007-03-11"));
+    }
+
+    @Test
     public void oldOffsetsWithSeconds() {
         // -03:06:28 in Sao Paulo until 1914
         assertFalse(same(Hour.class, "America/Sao_Paulo", "UTC", "2020-06-15", "1904-01-01"));
@@ -196,7 +205,7 @@ public class DateUtilTest {
     @Test
     public void samePeriodsHaveTheSameStarts() {
         TimeZone utc = TimeZone.getTimeZone("UTC");
-        String[] days = { "1904-01-01", "1942-02-10", "1970-01-01", "2018-11-04", "2020-04-05", "2020-10-25" };
+        String[] days = { "1904-01-01", "1942-02-10", "1970-01-01", "2007-03-11", "2007-11-04", "2018-11-04", "2020-04-05", "2020-10-25" };
         int equal = 0;
         for (String id : TimeZone.getAvailableIDs()) {
             TimeZone zone = TimeZone.getTimeZone(id);
