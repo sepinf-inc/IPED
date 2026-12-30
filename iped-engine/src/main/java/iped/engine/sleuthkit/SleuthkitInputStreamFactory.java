@@ -153,6 +153,10 @@ public class SleuthkitInputStreamFactory extends SeekableInputStreamFactory {
                 throw new IOException(e);
             }
             SleuthkitClient sleuthProcess = SleuthkitClient.get();
+            if (sleuthProcess == null) {
+                // no SleuthkitServer could be started
+                return new SleuthkitInputStream(tskContent);
+            }
             try {
                 return sleuthProcess.getInputStream((int) tskId, tskContent.getUniquePath());
             } catch (TskCoreException e) {

@@ -11,9 +11,6 @@ import iped.utils.UTF8Properties;
 
 public class AudioTranscriptConfig extends AbstractTaskPropertiesConfig {
 
-    /**
-     * 
-     */
     private static final long serialVersionUID = 1L;
     public static final String CONF_FILE = "AudioTranscriptConfig.txt";
     private static final String ENABLE_KEY = "enableAudioTranscription";
@@ -163,8 +160,8 @@ public class AudioTranscriptConfig extends AbstractTaskPropertiesConfig {
         className = properties.getProperty(IMPL_CLASS_KEY).trim();
         serviceRegion = properties.getProperty(REGION_KEY).trim();
         convertCmd = properties.getProperty(CONVERT_CMD_KEY).trim();
-        requestIntervalMillis = Integer.valueOf(properties.getProperty(REQUEST_INTERVAL_KEY).trim());
-        maxConcurrentRequests = Integer.valueOf(properties.getProperty(MAX_REQUESTS_KEY).trim());
+        requestIntervalMillis = properties.getIntProperty(REQUEST_INTERVAL_KEY);
+        maxConcurrentRequests = properties.getIntProperty(MAX_REQUESTS_KEY);
         minWordScore = Float.valueOf(properties.getProperty(MIN_WORD_SCORE).trim());
         huggingFaceModel = properties.getProperty(HUGGING_FACE_MODEL);
         if (huggingFaceModel != null) {
@@ -187,25 +184,14 @@ public class AudioTranscriptConfig extends AbstractTaskPropertiesConfig {
             googleModel = googleModel.trim();
         }
 
-        String skipKnown = properties.getProperty(SKIP_KNOWN_FILES);
-        if (skipKnown != null) {
-            this.skipKnownFiles = Boolean.valueOf(skipKnown.trim());
-        }
-        String value = properties.getProperty(MIN_TIMEOUT_KEY);
-        if (value != null) {
-            minTimeout = Integer.valueOf(value.trim());
-        }
-        value = properties.getProperty(TIMEOUT_PER_SEC_KEY);
-        if (value != null) {
-            timeoutPerSec = Integer.valueOf(value.trim());
-        }
-        value = properties.getProperty(PRECISION);
+        skipKnownFiles = properties.getBooleanProperty(SKIP_KNOWN_FILES, skipKnownFiles);
+        minTimeout = properties.getIntProperty(MIN_TIMEOUT_KEY, minTimeout);
+        timeoutPerSec = properties.getIntProperty(TIMEOUT_PER_SEC_KEY, timeoutPerSec);
+        batchSize = properties.getIntProperty(BATCH_SIZE, batchSize);
+
+        String value = properties.getProperty(PRECISION);
         if (value != null) {
             precision = value.trim();
-        }
-        value = properties.getProperty(BATCH_SIZE);
-        if (value != null) {
-            batchSize = Integer.parseInt(value.trim());
         }
 
         value = properties.getProperty(DEVICE);

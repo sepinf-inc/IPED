@@ -3,6 +3,7 @@ package iped.app.ui.columns;
 import java.io.File;
 import java.util.Set;
 
+import iped.app.ui.Messages;
 import iped.app.ui.columns.ColumnsManager.CheckBoxState;
 import iped.engine.task.HTMLReportTask;
 import iped.engine.task.index.IndexItem;
@@ -26,6 +27,7 @@ public class ColumnsSelectReportUI extends ColumnsSelectUI {
 
     protected ColumnsSelectReportUI() {
         super();
+        dialog.setTitle(Messages.getString("ReportDialog.PropertiesHtmlDialogTitle"));
     }
 
     @Override

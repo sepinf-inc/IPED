@@ -40,6 +40,7 @@ import iped.app.ui.filterdecisiontree.OperandNode;
 import iped.app.ui.filterdecisiontree.OperandNode.Operand;
 import iped.app.ui.filterdecisiontree.OperandPopupMenu;
 import iped.app.ui.filters.FilterTransferHandler;
+import iped.utils.UiUtil;
 import iped.viewers.api.ClearFilterListener;
 import iped.viewers.api.IFilter;
 import iped.viewers.api.IFilterer;
@@ -173,6 +174,7 @@ public class FiltersPanel extends JPanel implements ClearFilterListener, IQueryF
             @Override
             public Component getTreeCellRendererComponent(JTree tree, Object value, boolean sel, boolean expanded, boolean leaf, int row, boolean hasFocus) {
                 p.removeAll();
+                p.setComponentOrientation(tree.getComponentOrientation());
                 JLabel label = (JLabel) super.getTreeCellRendererComponent(tree, value, sel, expanded, leaf, row, hasFocus);
                 p.setOpaque(false);
                 p.add(label, BorderLayout.CENTER);
@@ -180,7 +182,7 @@ public class FiltersPanel extends JPanel implements ClearFilterListener, IQueryF
                     value = ((CombinedFilterer) value).getRootNode();
                 }
                 if ((value instanceof DecisionNode) && (((DecisionNode) value).isInverted())) {
-                    p.add(nlabel, BorderLayout.WEST);
+                    p.add(nlabel, BorderLayout.LINE_START);
                 }
                 if ((value instanceof OperandNode)) {
                     OperandNode op = ((OperandNode) value);
@@ -235,6 +237,8 @@ public class FiltersPanel extends JPanel implements ClearFilterListener, IQueryF
         structuredFiltererTreePanel.add(ckStructuredFilterer, BorderLayout.NORTH);
         combinedFiltererTreePane = new JScrollPane(combinedFiltererTree);
         structuredFiltererTreePanel.add(combinedFiltererTreePane, BorderLayout.CENTER);
+        // Orient the trees installed after the parent panel, preserving the vertical split order.
+        UiUtil.applyOrientation(filtersTreePane, structuredFiltererTreePanel);
         splitPane.setBottomComponent(structuredFiltererTreePanel);
         this.setLayout(new BorderLayout());
         this.add(splitPane, BorderLayout.CENTER);

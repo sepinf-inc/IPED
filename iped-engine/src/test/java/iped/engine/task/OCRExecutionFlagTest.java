@@ -9,6 +9,7 @@ import java.lang.reflect.Method;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.sax.BodyContentHandler;
@@ -28,7 +29,7 @@ public class OCRExecutionFlagTest {
     public void saveProperties() {
         for (String name : new String[] { "tesseract.enabled", "tesseract.path", "ocr.language",
                 "ocr.skipKnownFiles", "ocr.minFileSize", "ocr.maxFileSize", "ocr.pageSegMode",
-                "pdfToImg.resolution", "pdfToImg.pdfLib", "pdfToImg.maxMem", "pdfparser.maxCharsToOcr",
+                "pdfToImg.resolution", "pdfToImg.pdfLib", "pdfToImg.maxMem", "pdfparser.maxCharsToOcr", "pdfparser.maxUnmappedCharsToOcr",
                 "ocr.processNonStandard", "ocr.maxConvImageSize" }) {
             saved.put(name, System.getProperty(name));
         }
@@ -95,7 +96,7 @@ public class OCRExecutionFlagTest {
         };
         BodyContentHandler handler = new BodyContentHandler();
         Metadata metadata = new Metadata();
-        parser.parse(forbidden, handler, metadata, new ParseContext());
+        parser.parse(TikaInputStream.get(forbidden), handler, metadata, new ParseContext());
         assertEquals("", handler.toString());
         assertEquals(0, metadata.names().length);
     }

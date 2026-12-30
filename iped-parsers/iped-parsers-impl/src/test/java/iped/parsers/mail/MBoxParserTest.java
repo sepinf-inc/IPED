@@ -3,13 +3,13 @@ package iped.parsers.mail;
 import static org.apache.commons.codec.digest.MessageDigestAlgorithms.MD5;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
 import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.mime.MediaType;
@@ -31,8 +31,8 @@ public class MBoxParserTest extends AbstractPkgTest {
     protected EmbeddedMboxParser mboxtracker;
     protected ParseContext mboxContext;
 
-    private static InputStream getStream(String name) {
-        return Thread.currentThread().getContextClassLoader().getResourceAsStream(name);
+    private static TikaInputStream getStream(String name) {
+        return TikaInputStream.get(Thread.currentThread().getContextClassLoader().getResourceAsStream(name));
     }
 
     public void setUp() throws Exception {
@@ -55,7 +55,7 @@ public class MBoxParserTest extends AbstractPkgTest {
             return (new AutoDetectParser()).getSupportedTypes(context);
         }
 
-        public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+        public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
                 throws IOException, SAXException, TikaException {
 
             String hdigest = new DigestUtils(MD5).digestAsHex(stream);
@@ -77,7 +77,7 @@ public class MBoxParserTest extends AbstractPkgTest {
         ContentHandler handler = new BodyContentHandler();
         ParseContext context = new ParseContext();
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_mbox.mbox")) {
+        try (TikaInputStream stream = getStream("test-files/test_mbox.mbox")) {
             parser.parse(stream, handler, metadata, context);
 
         }
@@ -90,7 +90,7 @@ public class MBoxParserTest extends AbstractPkgTest {
         MboxParser parser = new MboxParser();
         Metadata metadata = new Metadata();
         ContentHandler handler = new BodyContentHandler();
-        try (InputStream stream = getStream("test-files/test_mbox.mbox")) {
+        try (TikaInputStream stream = getStream("test-files/test_mbox.mbox")) {
             parser.parse(stream, handler, metadata, mboxContext);
 
             assertEquals(8, mboxtracker.messagesubject.size());

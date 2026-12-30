@@ -23,6 +23,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
 
 import dpf.ap.gpinf.interfacetelegram.MessageInterface;
 import dpf.ap.gpinf.interfacetelegram.PhotoData;
@@ -61,6 +62,22 @@ public class Message implements MessageInterface {
     private String recoveryString = null;
     private int expiredMedia = -1;
     private int  selfDestructTimer;
+    private List<Reaction> reactions;
+    private boolean forwarded;
+    private Contact forwardedFrom;
+    private String forwardedFromName;
+    private Date forwardedDate;
+    private boolean reply;
+    private long replyToId;
+    private String quoteText;
+    private Message quotedMessage;
+    private MessageStatus status;
+    private Map<String, String> decodedFields = Collections.emptyMap();
+    private Date editDate;
+
+    public enum MessageStatus {
+        UNSENT, SENT, VIEWED
+    }
 
     public long getId() {
         return id;
@@ -320,6 +337,114 @@ public class Message implements MessageInterface {
 
     public void setSelfDestructTimer(int selfDestructTimer) {
         this.selfDestructTimer = selfDestructTimer;
+    }
+
+    public List<Reaction> getReactions() {
+        return reactions == null ? Collections.emptyList() : reactions;
+    }
+
+    public void addReaction(Reaction reaction) {
+        if (reactions == null) {
+            reactions = new ArrayList<>();
+        }
+        reactions.add(reaction);
+    }
+
+    public boolean isForwarded() {
+        return forwarded;
+    }
+
+    public void setForwarded(boolean forwarded) {
+        this.forwarded = forwarded;
+    }
+
+    /** Original sender of a forwarded message, or null when hidden or unknown. */
+    public Contact getForwardedFrom() {
+        return forwardedFrom;
+    }
+
+    public void setForwardedFrom(Contact forwardedFrom) {
+        this.forwardedFrom = forwardedFrom;
+    }
+
+    /** Name of the original sender when its account is hidden, or null. */
+    public String getForwardedFromName() {
+        return forwardedFromName;
+    }
+
+    public void setForwardedFromName(String forwardedFromName) {
+        this.forwardedFromName = forwardedFromName;
+    }
+
+    /** Date of the original message, or null. */
+    public Date getForwardedDate() {
+        return forwardedDate;
+    }
+
+    public void setForwardedDate(Date forwardedDate) {
+        this.forwardedDate = forwardedDate;
+    }
+
+    public boolean isReply() {
+        return reply;
+    }
+
+    public void setReply(boolean reply) {
+        this.reply = reply;
+    }
+
+    /** Id of the replied message in the same chat, or 0. */
+    public long getReplyToId() {
+        return replyToId;
+    }
+
+    public void setReplyToId(long replyToId) {
+        this.replyToId = replyToId;
+    }
+
+    /** Quoted part of the replied message, or null when the whole message is replied. */
+    public String getQuoteText() {
+        return quoteText;
+    }
+
+    public void setQuoteText(String quoteText) {
+        this.quoteText = quoteText;
+    }
+
+    /** Replied message, or null when it was not found. */
+    public Message getQuotedMessage() {
+        return quotedMessage;
+    }
+
+    public void setQuotedMessage(Message quotedMessage) {
+        this.quotedMessage = quotedMessage;
+    }
+
+    /** Status of an outgoing message, or null when unknown. */
+    /** Fields decoded by telegram-decoder that have no standard property, see {@link DecodedFields}. */
+    public Map<String, String> getDecodedFields() {
+        return decodedFields;
+    }
+
+    public void setDecodedFields(Map<String, String> decodedFields) {
+        this.decodedFields = decodedFields;
+    }
+
+    public MessageStatus getStatus() {
+        return status;
+    }
+
+    public void setStatus(MessageStatus status) {
+        this.status = status;
+    }
+
+    /** Date of the last edit of the message, or null when it was not edited. */
+    public Date getEditDate() {
+        return editDate;
+    }
+
+    public void setEditDate(Date editDate) {
+        this.editDate = editDate;
     }
 }
 

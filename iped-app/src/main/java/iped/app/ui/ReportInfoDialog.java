@@ -1,6 +1,7 @@
 package iped.app.ui;
 
 import java.awt.BorderLayout;
+import java.awt.ComponentOrientation;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.event.ActionEvent;
@@ -20,6 +21,7 @@ import javax.swing.JTextField;
 import javax.swing.filechooser.FileFilter;
 
 import iped.engine.data.ReportInfo;
+import iped.utils.UiUtil;
 
 public class ReportInfoDialog extends JDialog implements ActionListener {
 
@@ -32,7 +34,7 @@ public class ReportInfoDialog extends JDialog implements ActionListener {
 
     JDialog infoDialog;
     JButton infoButton = new JButton(Messages.getString("ReportDialog.LoadButton")); //$NON-NLS-1$
-    JButton okButton = new JButton("OK"); //$NON-NLS-1$
+    JButton okButton = new JButton(Messages.getString("Ok")); //$NON-NLS-1$
     JTextField rNumber = new JTextField();
     JTextField rDate = new JTextField();
     JTextField rTitle = new JTextField();
@@ -127,11 +129,23 @@ public class ReportInfoDialog extends JDialog implements ActionListener {
 
         fullPanel.add(panel, BorderLayout.CENTER);
         JPanel bPanel = new JPanel(new BorderLayout());
-        bPanel.add(okButton, BorderLayout.EAST);
+        bPanel.add(okButton, BorderLayout.LINE_END);
         fullPanel.add(bPanel, BorderLayout.SOUTH);
 
         infoDialog.getContentPane().add(fullPanel);
 
+        UiUtil.applyOrientation(infoDialog);
+        if (UiUtil.isRightToLeft()) {
+            for (var component : panel.getComponents()) {
+                if (component instanceof JTextField field) {
+                    field.setHorizontalAlignment(JTextField.RIGHT);
+                }
+            }
+            // Keep dates and identifiers in logical order at the right edge.
+            for (JTextField field : new JTextField[] { rDate, rRequestDate, rLabDate, rNumber, rCaseNumber, rLabNumber }) {
+                field.setComponentOrientation(ComponentOrientation.LEFT_TO_RIGHT);
+            }
+        }
         infoButton.addActionListener(this);
         okButton.addActionListener(this);
     }
@@ -140,7 +154,7 @@ public class ReportInfoDialog extends JDialog implements ActionListener {
     public void actionPerformed(ActionEvent e) {
 
         if (e.getSource() == infoButton) {
-            JFileChooser fileChooser = new JFileChooser();
+            JFileChooser fileChooser = new AppFileChooser();
             fileChooser.setCurrentDirectory(App.get().appCase.getCaseDir());
             fileChooser.setFileSelectionMode(JFileChooser.FILES_ONLY);
             fileChooser.setFileFilter(new InfoFileFilter());

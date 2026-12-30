@@ -37,6 +37,7 @@ import iped.app.ui.Messages;
 import iped.engine.graph.GraphService;
 import iped.engine.graph.GraphServiceFactoryImpl;
 import iped.engine.graph.NodeQueryListener;
+import iped.utils.UiUtil;
 
 public class EntitySearchDialog extends JDialog implements KeyListener, MouseListener {
 
@@ -118,6 +119,7 @@ public class EntitySearchDialog extends JDialog implements KeyListener, MouseLis
 
         setModalityType(ModalityType.APPLICATION_MODAL);
 
+        UiUtil.applyOrientation(this);
         pack();
         setLocationRelativeTo(App.get());
 

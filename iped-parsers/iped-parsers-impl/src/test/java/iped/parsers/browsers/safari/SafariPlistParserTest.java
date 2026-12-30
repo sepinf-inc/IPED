@@ -1,9 +1,10 @@
 package iped.parsers.browsers.safari;
 
 import java.io.IOException;
-import java.io.InputStream;
 
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
+import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.sax.BodyContentHandler;
 import org.junit.Test;
@@ -14,8 +15,8 @@ import iped.parsers.browsers.AbstractPkgTest;
 
 public class SafariPlistParserTest extends AbstractPkgTest {
 
-    private static InputStream getStream(String name) {
-        return Thread.currentThread().getContextClassLoader().getResourceAsStream(name);
+    private static TikaInputStream getStream(String name) {
+        return TikaInputStream.get(Thread.currentThread().getContextClassLoader().getResourceAsStream(name));
     }
 
     @Test
@@ -23,11 +24,11 @@ public class SafariPlistParserTest extends AbstractPkgTest {
 
         SafariPlistParser parser = new SafariPlistParser();
         Metadata metadata = new Metadata();
-        metadata.add(Metadata.CONTENT_TYPE, SafariPlistParser.SAFARI_PLIST.toString());
+        metadata.add(HttpHeaders.CONTENT_TYPE, SafariPlistParser.SAFARI_PLIST.toString());
         ContentHandler handler = new BodyContentHandler();
         parser.getSupportedTypes(safariContext);
         parser.setExtractEntries(true);
-        try (InputStream stream = getStream("test-files/test_sample.plist")) {
+        try (TikaInputStream stream = getStream("test-files/test_sample.plist")) {
             parser.parse(stream, handler, metadata, safariContext);
         }
 
@@ -38,11 +39,11 @@ public class SafariPlistParserTest extends AbstractPkgTest {
 
         SafariPlistParser parser = new SafariPlistParser();
         Metadata metadata = new Metadata();
-        metadata.add(Metadata.CONTENT_TYPE, SafariPlistParser.SAFARI_HISTORY.toString());
+        metadata.add(HttpHeaders.CONTENT_TYPE, SafariPlistParser.SAFARI_HISTORY.toString());
         ContentHandler handler = new BodyContentHandler();
         parser.getSupportedTypes(safariContexthst);
         parser.setExtractEntries(true);
-        try (InputStream stream = getStream("test-files/test_history.plist")) {
+        try (TikaInputStream stream = getStream("test-files/test_history.plist")) {
             parser.parse(stream, handler, metadata, safariContexthst);
             assertEquals(19, safaritrackerhst.historytitle.size());
             assertEquals(19, safaritrackerhst.historyaccessed.size());
@@ -82,10 +83,10 @@ public class SafariPlistParserTest extends AbstractPkgTest {
 
         SafariPlistParser parser = new SafariPlistParser();
         Metadata metadata = new Metadata();
-        metadata.add(Metadata.CONTENT_TYPE, SafariPlistParser.SAFARI_PLIST.toString());
+        metadata.add(HttpHeaders.CONTENT_TYPE, SafariPlistParser.SAFARI_PLIST.toString());
         ContentHandler handler = new BodyContentHandler();
         parser.setExtractEntries(true);
-        try (InputStream stream = getStream("test-files/test_bookmarks.plist")) {
+        try (TikaInputStream stream = getStream("test-files/test_bookmarks.plist")) {
             parser.parse(stream, handler, metadata, safariContextbkm);
             assertEquals(30, safaritrackerbkm.bookmarktitle.size());
             assertEquals(30, safaritrackerbkm.bookmarkurl.size());
@@ -113,10 +114,10 @@ public class SafariPlistParserTest extends AbstractPkgTest {
 
         SafariPlistParser parser = new SafariPlistParser();
         Metadata metadata = new Metadata();
-        metadata.add(Metadata.CONTENT_TYPE, SafariPlistParser.SAFARI_DOWNLOADS.toString());
+        metadata.add(HttpHeaders.CONTENT_TYPE, SafariPlistParser.SAFARI_DOWNLOADS.toString());
         ContentHandler handler = new BodyContentHandler();
         parser.setExtractEntries(true);
-        try (InputStream stream = getStream("test-files/test_downloads.plist")) {
+        try (TikaInputStream stream = getStream("test-files/test_downloads.plist")) {
             parser.parse(stream, handler, metadata, safariContextdwl);
             assertEquals(3, safaritrackerdwl.downloadurl.size());
             assertEquals(3, safaritrackerdwl.downloadlocalpath.size());

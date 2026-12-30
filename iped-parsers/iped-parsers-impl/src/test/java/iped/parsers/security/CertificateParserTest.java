@@ -1,11 +1,11 @@
 package iped.parsers.security;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.text.DateFormat;
 import java.util.Date;
 
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.parser.ParseContext;
@@ -21,21 +21,12 @@ import junit.framework.TestCase;
 
 public class CertificateParserTest extends TestCase {
 
-    private static InputStream getStream(String name) {
-        return Thread.currentThread().getContextClassLoader().getResourceAsStream(name);
+    private static TikaInputStream getStream(String name) {
+        return TikaInputStream.get(Thread.currentThread().getContextClassLoader().getResourceAsStream(name));
     }
 
     private static int getVersion() {
-        String version = System.getProperty("java.version");
-        if (version.startsWith("1.")) {
-            version = version.substring(2, 3);
-        } else {
-            int dot = version.indexOf(".");
-            if (dot != -1) {
-                version = version.substring(0, dot);
-            }
-        }
-        return Integer.parseInt(version);
+        return Runtime.version().feature();
     }
 
     @Test
@@ -47,7 +38,7 @@ public class CertificateParserTest extends TestCase {
         ContentHandler handler = new BodyContentHandler();
         ParseContext context = new ParseContext();
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_serverCert.der")) {
+        try (TikaInputStream stream = getStream("test-files/test_serverCert.der")) {
             parser.parse(stream, handler, metadata, context);
             String hts = handler.toString();
             assertTrue(hts.contains("Propriedade"));
@@ -100,7 +91,7 @@ public class CertificateParserTest extends TestCase {
         ContentHandler handler = new BodyContentHandler();
         ParseContext context = new ParseContext();
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_serverPEM.pem")) {
+        try (TikaInputStream stream = getStream("test-files/test_serverPEM.pem")) {
             parser.parse(stream, handler, metadata, context);
             String hts = handler.toString();
 
@@ -154,7 +145,7 @@ public class CertificateParserTest extends TestCase {
         ContentHandler handler = new BodyContentHandler();
         ParseContext context = new ParseContext();
         parser.getSupportedTypes(context);
-        try (InputStream stream = getStream("test-files/test_serverPKCS7.p7b")) {
+        try (TikaInputStream stream = getStream("test-files/test_serverPKCS7.p7b")) {
             parser.parse(stream, handler, metadata, context);
             String hts = handler.toString();
 

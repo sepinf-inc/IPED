@@ -38,26 +38,16 @@ public class BFACClientConfig extends AbstractPropertiesConfigurable {
 
     @Override
     public void processProperties(UTF8Properties properties) {
-        String value = properties.getProperty("enableBFACClient"); //$NON-NLS-1$
-        if (value != null && !value.trim().isEmpty()) {
-            enabled = Boolean.valueOf(value.trim());
-        }
+        enabled = properties.getBooleanProperty("enableBFACClient", enabled);
 
-        value = properties.getProperty("baseUrl"); //$NON-NLS-1$
+        String value = properties.getProperty("baseUrl"); //$NON-NLS-1$
         if (value != null && !value.trim().isEmpty()) {
             baseUrl = value.trim();
         }
 
-        value = properties.getProperty("maxConcurrentUploads"); //$NON-NLS-1$
-        if (value != null && !value.trim().isEmpty()) {
-            try {
-                maxConcurrentUploads = Integer.parseInt(value.trim());
-                if (maxConcurrentUploads < 1) {
-                    maxConcurrentUploads = DEFAULT_MAX_CONCURRENT_UPLOADS;
-                }
-            } catch (NumberFormatException e) {
-                maxConcurrentUploads = DEFAULT_MAX_CONCURRENT_UPLOADS;
-            }
+        maxConcurrentUploads = properties.getIntProperty("maxConcurrentUploads", DEFAULT_MAX_CONCURRENT_UPLOADS);
+        if (maxConcurrentUploads < 1) {
+            maxConcurrentUploads = DEFAULT_MAX_CONCURRENT_UPLOADS;
         }
     }
 

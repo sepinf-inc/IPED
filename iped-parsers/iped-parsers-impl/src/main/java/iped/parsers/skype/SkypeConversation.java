@@ -70,11 +70,11 @@ public class SkypeConversation {
 
     public String getTitle() {
         if (chatName != null) {
-            return Messages.getString("SkypeConversation.SkypeChat") + id + "-" + chatName; //$NON-NLS-1$ //$NON-NLS-2$
+            return Messages.getString("SkypeConversation.SkypeChat") + " " + id + "-" + chatName;
         } else if (displayName != null) {
-            return Messages.getString("SkypeConversation.SkypeChat") + id + "-" + displayName; //$NON-NLS-1$ //$NON-NLS-2$
+            return Messages.getString("SkypeConversation.SkypeChat") + " " + id + "-" + displayName;
         } else
-            return Messages.getString("SkypeConversation.SkypeChat") + id; //$NON-NLS-1$
+            return Messages.getString("SkypeConversation.SkypeChat") + " " + id;
     }
 
     public String getDisplayName() {

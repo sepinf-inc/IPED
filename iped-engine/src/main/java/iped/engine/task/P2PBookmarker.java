@@ -35,6 +35,7 @@ import iped.parsers.gdrive.GDriveCloudGraphParser;
 import iped.parsers.gdrive.GDriveSnapshotParser;
 import iped.parsers.shareaza.ShareazaDownloadParser;
 import iped.parsers.shareaza.ShareazaLibraryDatParser;
+import iped.parsers.signal.SignalParser;
 import iped.parsers.skype.SkypeParser;
 import iped.parsers.telegram.TelegramParser;
 import iped.parsers.threema.ThreemaParser;
@@ -114,6 +115,10 @@ public class P2PBookmarker {
 
         p2pPrograms.put(ThreemaParser.THREEMA_CHAT.toString(), new P2PProgram(IndexItem.HASH, "Threema")); // $NON-NLS-1$
 
+        // Its chats hold the hashes of the decrypted files the owner sent
+        p2pPrograms.put(SignalParser.SIGNAL_CHAT.toString(),
+                new P2PProgram(IndexItem.HASH, "Signal", new Color(58, 118, 240)));
+
         List<String> torrentHashes = Arrays.asList(IndexItem.HASH, HashTask.HASH.MD5.toString(),
                 HashTask.HASH.SHA1.toString(), HashTask.HASH.EDONKEY.toString());
         p2pPrograms.put(BitTorrentResumeDatParser.RESUME_DAT_MIME_TYPE,
@@ -134,7 +139,7 @@ public class P2PBookmarker {
             SearchResult p2pItems = searcher.search();
             for (int i = 0; i < p2pItems.getLength(); i++) {
                 int luceneId = ipedSrc.getLuceneId(p2pItems.getId(i));
-                Document doc = ipedSrc.getReader().document(luceneId);
+                Document doc = ipedSrc.storedFields().document(luceneId);
                 String mediaType = doc.get(IndexItem.CONTENTTYPE);
                 P2PProgram program = lookupProgram(mediaType, p2pPrograms);
                 if (program == null) {
@@ -197,7 +202,7 @@ public class P2PBookmarker {
                 }
 
                 int labelId = ipedSrc.getBookmarks()
-                        .newBookmark(Messages.getString("P2PBookmarker.P2PBookmarkPrefix") + bookmarkSufix); //$NON-NLS-1$
+                        .newBookmark(Messages.getString("P2PBookmarker.P2PBookmarkPrefix") + " " + bookmarkSufix);
                 if (program.color != null) {
                     ipedSrc.getBookmarks().setBookmarkColor(labelId, program.color);
                 }

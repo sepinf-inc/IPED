@@ -53,6 +53,7 @@ import iped.localization.LocaleResolver;
 import iped.properties.ExtraProperties;
 import iped.search.IMultiSearchResult;
 import iped.utils.UTF8Properties;
+import iped.utils.UiUtil;
 import iped.viewers.api.IFilter;
 import iped.viewers.api.IFilterer;
 import iped.viewers.api.IMutableFilter;
@@ -241,7 +242,7 @@ public class FilterManager implements ActionListener, ListSelectionListener {
         JPanel left = new JPanel(new BorderLayout(2, 2));
         left.add(labFilters, BorderLayout.NORTH);
         left.add(scrollList, BorderLayout.CENTER);
-        JPanel leftButtons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        JPanel leftButtons = new JPanel(new FlowLayout(FlowLayout.TRAILING));
         leftButtons.add(butDelete);
         left.add(leftButtons, BorderLayout.SOUTH);
         left.setPreferredSize(new Dimension(250, 4000));
@@ -249,13 +250,13 @@ public class FilterManager implements ActionListener, ListSelectionListener {
         JPanel right = new JPanel(new BorderLayout(2, 2));
         right.add(labExpr, BorderLayout.NORTH);
         right.add(scrollExpression, BorderLayout.CENTER);
-        JPanel rightButtons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        JPanel rightButtons = new JPanel(new FlowLayout(FlowLayout.TRAILING));
         rightButtons.add(butSave);
         rightButtons.add(butNew);
         right.add(rightButtons, BorderLayout.SOUTH);
 
         JPanel main = new JPanel(new BorderLayout(8, 2));
-        main.add(left, BorderLayout.WEST);
+        main.add(left, BorderLayout.LINE_START);
         main.add(right, BorderLayout.CENTER);
         dialog.setContentPane(main);
 
@@ -274,6 +275,7 @@ public class FilterManager implements ActionListener, ListSelectionListener {
         if (dialog == null) {
             createDialog();
         }
+        UiUtil.applyOrientation(dialog);
         dialog.setVisible(true);
         dialog.setLocationRelativeTo(null);
     }

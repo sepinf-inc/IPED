@@ -37,6 +37,7 @@ import javax.swing.table.TableCellEditor;
 import iped.app.ui.bookmarks.BookmarkIcon;
 import iped.data.IMultiBookmarks;
 import iped.engine.util.Util;
+import iped.utils.UiUtil;
 
 public class GalleryCellEditor extends AbstractCellEditor implements TableCellEditor, ActionListener {
 
@@ -61,6 +62,7 @@ public class GalleryCellEditor extends AbstractCellEditor implements TableCellEd
         panel.add(label, BorderLayout.CENTER);
 
         label.setHorizontalAlignment(JLabel.CENTER);
+        UiUtil.applyOrientation(panel);
         check.addActionListener(this);
 
         updateUI();
@@ -100,7 +102,7 @@ public class GalleryCellEditor extends AbstractCellEditor implements TableCellEd
 
         IMultiBookmarks bookmarks = App.get().appCase.getMultiBookmarks();
         check.setSelected(bookmarks.isChecked(cellValue.id));
-        cLabel.setText(cellValue.name);
+        cLabel.setText(panel.getComponentOrientation().isLeftToRight() ? cellValue.name : FileNameRenderer.forRtl(cellValue.name));
         String itemBookmarksStr = Util.concatStrings(bookmarks.getBookmarkList(cellValue.id), true);
         cLabel.setToolTipText(itemBookmarksStr.isEmpty() ? null : itemBookmarksStr);
         cLabel.setIcon(BookmarkIcon.getIcon(bookmarks, itemBookmarksStr));

@@ -20,6 +20,7 @@ import iped.io.IStreamSource;
 import iped.parsers.discord.DiscordParser;
 import iped.parsers.mail.win10.Win10MailParser;
 import iped.parsers.shareaza.ShareazaDownloadParser;
+import iped.parsers.signal.SignalParser;
 import iped.parsers.skype.SkypeParser;
 import iped.parsers.telegram.TelegramParser;
 import iped.parsers.threema.ThreemaParser;
@@ -122,6 +123,7 @@ public class HtmlLinkViewer extends HtmlViewer implements SelectionListener {
                 || SkypeParser.FILETRANSFER_MIME_TYPE.equals(contentType)
                 || UFED_HTML_REPORT_MIME.equals(contentType) || PREVIEW_WITH_LINKS_MIME.equals(contentType)
                 || TelegramParser.TELEGRAM_CHAT.toString().equals(contentType)
+                || SignalParser.SIGNAL_CHAT.toString().equals(contentType)
                 || Win10MailParser.WIN10_MAIL_MSG.toString().equals(contentType)
                 || DiscordParser.CHAT_MIME_TYPE_HTML.equals(contentType)
                 || ShareazaDownloadParser.SHAREAZA_DOWNLOAD_META.equals(contentType);
@@ -130,6 +132,13 @@ public class HtmlLinkViewer extends HtmlViewer implements SelectionListener {
     @Override
     public String getName() {
         return this.getClass().getSimpleName();
+    }
+
+    @Override
+    protected void onContentWritten() {
+        updateSelection();
+        // the load state listener runs before the content is written
+        updateMessageSelection();
     }
 
     @Override

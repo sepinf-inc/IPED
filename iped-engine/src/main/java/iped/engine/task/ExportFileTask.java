@@ -41,7 +41,9 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Map.Entry;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -58,6 +60,7 @@ import org.apache.commons.compress.compressors.gzip.GzipCompressorOutputStream;
 import org.apache.commons.compress.compressors.gzip.GzipParameters;
 import org.apache.commons.compress.utils.SeekableInMemoryByteChannel;
 import org.apache.commons.io.IOUtils;
+import org.apache.commons.io.input.CloseShieldInputStream;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.LogManager;
@@ -71,6 +74,7 @@ import org.apache.tika.io.TikaInputStream;
 import org.sqlite.SQLiteConfig;
 import org.sqlite.SQLiteConfig.Pragma;
 import org.sqlite.SQLiteConfig.SynchronousMode;
+import org.sqlite.SQLiteErrorCode;
 
 import iped.configuration.Configurable;
 import iped.data.ICaseData;
@@ -84,6 +88,7 @@ import iped.engine.config.ExportByCategoriesConfig;
 import iped.engine.config.ExportByKeywordsConfig;
 import iped.engine.config.HashTaskConfig;
 import iped.engine.config.HtmlReportTaskConfig;
+import iped.engine.core.Worker;
 import iped.engine.data.Category;
 import iped.engine.data.IPEDSource;
 import iped.engine.localization.Messages;
@@ -142,6 +147,9 @@ public class ExportFileTask extends AbstractTask {
     private static HashMap<File, HashMap<Integer, File>> storage = new HashMap<>();
     private static HashMap<File, HashMap<Integer, Connection>> storageCon = new HashMap<>();
 
+    // first disk full error of each output, no more data can be stored after it
+    private static final Map<File, IPEDException> storageErrors = new ConcurrentHashMap<>();
+
     private static AtomicInteger counter = new AtomicInteger();
 
     private static AtomicBoolean warned = new AtomicBoolean();
@@ -157,7 +165,6 @@ public class ExportFileTask extends AbstractTask {
     private static ExportFileTask lastInstance = null;
     private static LockManager<String> lockManager;
 
-    private HashMap<IHashValue, IHashValue> hashMap;
     private List<String> noContentLabels;
     private ExportByCategoriesConfig exportByCategories;
     private ExportByKeywordsConfig exportByKeywords;
@@ -258,6 +265,7 @@ public class ExportFileTask extends AbstractTask {
                 throw new RuntimeException(e);
             }
         }
+        storageErrors.remove(output);
         storage.put(output, tempStorage);
         storageCon.put(output, tempStorageCon);
     }
@@ -271,6 +279,34 @@ public class ExportFileTask extends AbstractTask {
         Connection conn = config.createConnection("jdbc:sqlite:" + storage.getAbsolutePath());
         conn.setAutoCommit(false);
         return conn;
+    }
+
+    /**
+     * SQLite rolls back the whole transaction when the disk is full, including the
+     * creation of the tables if it was not committed yet. So the items stored since
+     * the last commit are lost, the next operations fail with misleading errors, like
+     * "no such table", and the next commit fails. Aborts the processing now, with the
+     * real cause, instead of in the next commit.
+     * 
+     * @param worker
+     *            notified because parsers can catch the exception, may be null.
+     * @throws IPEDException
+     *             if the error was caused by a full disk, now or before.
+     */
+    static void checkStorageFull(SQLException e, File output, Worker worker) {
+        if ((e.getErrorCode() & 0xFF) == SQLiteErrorCode.SQLITE_FULL.code) {
+            IPEDException error = new IPEDException("Not enough space for the storages on " + output.getAbsolutePath(), e);
+            if (storageErrors.putIfAbsent(output, error) == null) {
+                LOGGER.error(error.getMessage(), e);
+            }
+        }
+        IPEDException error = storageErrors.get(output);
+        if (error != null) {
+            if (worker != null && worker.exception == null) {
+                worker.exception = error;
+            }
+            throw error;
+        }
     }
 
     private static synchronized File getSubDir(File extractDir) {
@@ -348,9 +384,7 @@ public class ExportFileTask extends AbstractTask {
                 // store references to -nocontent items to be deleted from sqlite storages
                 IHashValue hashValue = evidence.getHashValue();
                 if (hashValue != null) {
-                    synchronized (hashMap) {
-                        // this uses less memory reusing a previous stored reference
-                        hashValue = hashMap.get(hashValue);
+                    synchronized (noContentHashes) {
                         noContentHashes.add(hashValue);
                     }
                 }
@@ -423,7 +457,7 @@ public class ExportFileTask extends AbstractTask {
                 try {
                     Files.createDirectories(destFile.getParent());
                     tmpFile =  Files.createTempFile(destFile.getParent(), "viewFile", ".tmp");
-                    Files.copy(viewFile.toPath(), tmpFile, StandardCopyOption.REPLACE_EXISTING);
+                    IOUtil.copyFileToPath(viewFile.toPath(), tmpFile);
                     Files.move(tmpFile, destFile, StandardCopyOption.REPLACE_EXISTING);
                     evidence.setHasPreview(false);
                     evidence.setViewFile(destFile.toFile());
@@ -474,7 +508,8 @@ public class ExportFileTask extends AbstractTask {
                         Path tmpFile = null;
                         try {
                             tmpFile =  Files.createTempFile(destFile.getParent(), "viewFile", ".tmp");
-                            Files.copy(inputStream, tmpFile, StandardCopyOption.REPLACE_EXISTING);
+                            // the stream is closed by the repository
+                            IOUtil.copyInputStreamToPath(CloseShieldInputStream.wrap(inputStream), tmpFile);
                             Files.move(tmpFile, destFile, StandardCopyOption.REPLACE_EXISTING);
                             evidence.setHasPreview(false);
                             evidence.setViewFile(destFile.toFile());
@@ -539,13 +574,9 @@ public class ExportFileTask extends AbstractTask {
             if (!hashFile.getParentFile().exists()) {
                 hashFile.getParentFile().mkdirs();
             }
-            IHashValue hashVal = new HashValue(hash);
-            IHashValue hashLock;
-            synchronized (hashMap) {
-                hashLock = hashMap.get(hashVal);
-            }
-
-            synchronized (hashLock) {
+            ReentrantLock hashLock = lockManager.getLock(hash);
+            hashLock.lock();
+            try {
                 if (!hashFile.exists()) {
                     try {
                         Files.move(file.toPath(), hashFile.toPath());
@@ -556,7 +587,7 @@ public class ExportFileTask extends AbstractTask {
                         // criando arquivo com mesmo hash entre as 2 chamadas acima
                         if (hashFile.exists()) {
                             changeTargetFile(evidence, hashFile);
-                            if (!file.delete()) {
+                            if (!IOUtil.deleteFile(file)) {
                                 LOGGER.warn("{} Error deleting {}", Thread.currentThread().getName(), //$NON-NLS-1$
                                         file.getAbsolutePath());
                             }
@@ -569,10 +600,13 @@ public class ExportFileTask extends AbstractTask {
 
                 } else {
                     changeTargetFile(evidence, hashFile);
-                    if (!file.equals(hashFile) && !file.delete()) {
+                    // exported files are read-only, see changeTargetFile()
+                    if (!file.equals(hashFile) && !IOUtil.deleteFile(file)) {
                         LOGGER.warn("{} Error Deleting {}", Thread.currentThread().getName(), file.getAbsolutePath()); //$NON-NLS-1$
                     }
                 }
+            } finally {
+                hashLock.unlock();
             }
 
         }
@@ -616,7 +650,7 @@ public class ExportFileTask extends AbstractTask {
 
         String hash = null;
         File outputFile = null;
-        Object hashLock = new Object();
+        ReentrantLock hashLock = new ReentrantLock();
 
         String ext = ""; //$NON-NLS-1$
         if (evidence.getType() != null) {
@@ -643,10 +677,7 @@ public class ExportFileTask extends AbstractTask {
             outputFile = new File(getSubDir(extractDir), Util.getValidFilename(counter.getAndIncrement() + ext));
         } else if ((hash = evidence.getHash()) != null && !hash.isEmpty()) {
             outputFile = getHashFile(hash, ext);
-            IHashValue hashVal = new HashValue(hash);
-            synchronized (hashMap) {
-                hashLock = hashMap.get(hashVal);
-            }
+            hashLock = lockManager.getLock(hash);
 
         } else {
             outputFile = new File(extractDir, Util.getValidFilename("0" + counter.getAndIncrement() + ext)); //$NON-NLS-1$
@@ -654,12 +685,13 @@ public class ExportFileTask extends AbstractTask {
 
         boolean fileExists = false;
 
-        synchronized (hashLock) {
+        hashLock.lock();
+        try {
             if (hash == null || !(fileExists = outputFile.exists())) {
                 BufferedOutputStream bos = null;
                 try (TemporaryResources tmp = new TemporaryResources()) {
 
-                    TikaInputStream tis = TikaInputStream.get(inputStream, tmp);
+                    TikaInputStream tis = TikaInputStream.get(inputStream, tmp, null);
                     InputStream poiInputStream = Util.getPOIFSInputStream(tis);
                     inputStream = poiInputStream != null ? poiInputStream : tis;
 
@@ -714,6 +746,8 @@ public class ExportFileTask extends AbstractTask {
                     // must catch generic Exception because of Runtime exceptions while extracting
                     // corrupted subitems
                 } catch (Exception e) {
+                    if (e == storageErrors.get(output))
+                        throw (IPEDException) e;
                     if (e instanceof IOException && IOUtil.isDiskFull((IOException) e))
                         LOGGER.error("Error exporting {}\t{}", evidence.getPath(), "No space left on output disk!"); //$NON-NLS-1$ //$NON-NLS-2$
                     else
@@ -727,6 +761,8 @@ public class ExportFileTask extends AbstractTask {
                     }
                 }
             }
+        } finally {
+            hashLock.unlock();
         }
 
         if (fileExists) {
@@ -759,6 +795,9 @@ public class ExportFileTask extends AbstractTask {
             if (rs.next()) {
                 alreadyInDB = true;
             }
+        } catch (SQLException e) {
+            checkStorageFull(e, output, worker);
+            throw e;
         }
         if (!alreadyInDB) {
             try (PreparedStatement ps = storageCon.get(output).get(k).prepareStatement(INSERT_DATA)) {
@@ -773,6 +812,9 @@ public class ExportFileTask extends AbstractTask {
                 ps.setBytes(2, bytes);
                 ps.setBytes(3, bytes);
                 ps.executeUpdate();
+            } catch (SQLException e) {
+                checkStorageFull(e, output, worker);
+                throw e;
             }
         }
         evidence.setIdInDataSource(id);
@@ -846,7 +888,6 @@ public class ExportFileTask extends AbstractTask {
                 new ExportByKeywordsConfig());
     }
 
-    @SuppressWarnings("unchecked")
     @Override
     public void init(ConfigurationManager configurationManager) throws Exception {
 
@@ -874,14 +915,11 @@ public class ExportFileTask extends AbstractTask {
         itensExtracted.set(0);
         subDirCounter = 0;
 
-        hashMap = (HashMap<IHashValue, IHashValue>) caseData.getCaseObject(DuplicateTask.HASH_MAP);
-
         initLockManager();
     }
 
     @Override
     public void finish() throws Exception {
-        hashMap.clear();
         if (storageCon.get(output) != null) {
             for (Entry<Integer, Connection> entry : storageCon.get(output).entrySet()) {
                 Connection con = entry.getValue();
@@ -896,6 +934,10 @@ public class ExportFileTask extends AbstractTask {
     }
 
     public static void commitStorage(File output) throws SQLException {
+        IPEDException error = storageErrors.get(output);
+        if (error != null) {
+            throw error;
+        }
         if (storageCon.get(output) != null) {
             for (Connection con : storageCon.get(output).values()) {
                 if (con != null && !con.isClosed() && !con.getAutoCommit()) {
@@ -946,7 +988,8 @@ public class ExportFileTask extends AbstractTask {
         } else {
             String exportPath = root.relativize(file.toPath()).toString();
             if (sdv == null || sdv.lookupTerm(new BytesRef(exportPath)) < 0) {
-                if (file.delete()) {
+                // exported files are read-only, see changeTargetFile()
+                if (IOUtil.deleteFile(file)) {
                     deleted++;
                 }
             }

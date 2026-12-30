@@ -18,6 +18,7 @@
  */
 package iped.engine.core;
 
+import iped.parsers.python.PythonParser;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
@@ -54,6 +55,7 @@ public class Worker extends Thread {
     private static String workerNamePrefix = "Worker-"; //$NON-NLS-1$
 
     private static final long MIN_WAIT_TIME_TO_SEND_QUEUE_END = 1000;
+    private static final long QUEUE_END_POLL_INTERVAL = 5;
     private static volatile long lastItemProcessingTime = 0;
 
     public IndexWriter writer;
@@ -123,18 +125,30 @@ public class Worker extends Thread {
     private void initTasks() throws Exception {
         for (AbstractTask task : tasks) {
             if (this.getName().equals(workerNamePrefix + 0)) {
-                LOGGER.info("Starting " + task.getName()); //$NON-NLS-1$
-                UIPropertyListenerProvider.getInstance().firePropertyChange("mensagem", "", //$NON-NLS-1$ //$NON-NLS-2$
-                        Messages.getString("Worker.Starting") + task.getName()); //$NON-NLS-1$
+                LOGGER.info("Starting " + task.getName());
+                UIPropertyListenerProvider.getInstance().firePropertyChange("mensagem", "",
+                        Messages.getString("Worker.Starting") + " " + task.getName());
             }
             task.init(ConfigurationManager.get());
         }
-
     }
 
     private void finishTasks() throws Exception {
         for (AbstractTask task : tasks) {
             task.finish();
+        }
+        closeJep();
+    }
+
+    /**
+     * Only this thread can close its Python interpreter. A failure is only logged,
+     * so it doesn't abort the processing after all tasks finished.
+     */
+    private void closeJep() {
+        try {
+            PythonParser.closeJep();
+        } catch (Throwable t) {
+            LOGGER.warn("Error closing Python interpreter of " + getName(), t);
         }
     }
 
@@ -292,6 +306,20 @@ public class Worker extends Thread {
                                             + manager.getProcessingQueues().getItemsBeingProcessed());
                             process(queueEnd);
 
+                        } else {
+                            // other workers are still processing and may add new items,
+                            // do not use CPU while waiting for them
+                            evidence = null;
+                            try {
+                                Thread.sleep(QUEUE_END_POLL_INTERVAL);
+                            } catch (InterruptedException e) {
+                                if (manager.getProcessingQueues().getCurrentQueuePriority() == null) {
+                                    // finish() is waiting for this worker
+                                    throw e;
+                                }
+                                // checked by the main loop
+                                this.interrupt();
+                            }
                         }
                     }
                 }
@@ -322,6 +350,8 @@ public class Worker extends Thread {
                 task.interrupted();
             LOGGER.info("{} interrupted on {} ({} bytes)", getName(), evidence.getPath(), evidence.getLength()); //$NON-NLS-1$
         }
+        // no-op if finishTasks() already did it
+        closeJep();
     }
 
 }

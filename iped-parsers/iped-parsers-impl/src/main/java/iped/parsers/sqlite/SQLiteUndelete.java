@@ -19,10 +19,10 @@ public class SQLiteUndelete {
     private Path sqliteFile = null;
     private Path walFile = null;
     private Path rollbackJournalFile = null;
-    private Set<String> tablesToRecover = new HashSet<>();
-    private Map<String, SQLiteRecordValidator> recordValidators = new HashMap<>();
+    private final Set<String> tablesToRecover = new HashSet<>();
+    private final Map<String, SQLiteRecordValidator> recordValidators = new HashMap<>();
     private boolean recoverOnlyDeletedRecords = true;
-    private Set<String> tablesToRecoverOnlyDeleted = new HashSet<>();
+    private final Set<String> tablesToRecoverOnlyDeleted = new HashSet<>();
 
     public SQLiteUndelete(Path sqliteFile) {
         this.sqliteFile = sqliteFile;
@@ -80,6 +80,9 @@ public class SQLiteUndelete {
         // recover only deleted records
         job.recoverOnlyDeletedRecords = recoverOnlyDeletedRecords;
         job.collectInternalRows = false;
+        // records of other tables are dropped as soon as they are found, saving memory
+        // (an empty set means all tables)
+        job.setTablesOfInterest(tablesToRecover);
         result = new HashMap<>();
 
         

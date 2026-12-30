@@ -15,23 +15,27 @@ import org.apache.commons.lang3.tuple.Pair;
 import iped.engine.localization.Messages;
 import iped.engine.util.Util;
 import iped.exception.IPEDException;
+import iped.utils.SizeParser;
 
 public class RegexTaskConfig extends AbstractTaskConfig<Pair<Boolean, List<iped.engine.config.RegexTaskConfig.RegexEntry>>> implements Externalizable {
 
-    /**
-     * 
-     */
-    private static final long serialVersionUID = 2L;
+    private static final long serialVersionUID = 3L;
 
     private static final String CONFIG_FILE = "RegexConfig.txt"; //$NON-NLS-1$
     private static final String ENABLE_PARAM = "enableRegexSearch"; //$NON-NLS-1$
     private static final String FORMAT_MATCHES = "formatRegexMatches"; //$NON-NLS-1$
+    private static final String CONVERT_TO_LOWERCASE = "convertMatchesToLowerCase"; //$NON-NLS-1$
 
     private boolean formatRegexMatches;
+    private boolean convertMatchesToLowerCase = true;
     private List<RegexEntry> regexList = new ArrayList<>();
 
     public boolean isFormatRegexMatches() {
         return formatRegexMatches;
+    }
+
+    public boolean isConvertMatchesToLowerCase() {
+        return convertMatchesToLowerCase;
     }
 
     public List<RegexEntry> getRegexList() {
@@ -40,9 +44,6 @@ public class RegexTaskConfig extends AbstractTaskConfig<Pair<Boolean, List<iped.
 
     public static class RegexEntry implements Serializable {
 
-        /**
-         * 
-         */
         private static final long serialVersionUID = -3493962168817933193L;
 
         private String regexName;
@@ -136,21 +137,26 @@ public class RegexTaskConfig extends AbstractTaskConfig<Pair<Boolean, List<iped.
             if (line.startsWith("#") || line.isEmpty()) //$NON-NLS-1$
                 continue;
             else {
-                String[] values = line.split("=", 2); //$NON-NLS-1$
-                if (values.length < 2)
-                    throw new IPEDException(Messages.getString("RegexTask.SeparatorNotFound.1") + CONFIG_FILE //$NON-NLS-1$
-                            + Messages.getString("RegexTask.SeparatorNotFound.2") + line); //$NON-NLS-1$
+                String[] values = line.split("=", 2);
+                if (values.length < 2) {
+                    throw new IPEDException(Messages.getString("RegexTask.SeparatorNotFound.1") + " " + CONFIG_FILE
+                            + " " + Messages.getString("RegexTask.SeparatorNotFound.2") + " " + line);
+                }
                 String name = values[0].trim();
                 if (name.equals(FORMAT_MATCHES)) {
                     formatRegexMatches = Boolean.valueOf(values[1].trim());
+                    continue;
+                }
+                if (name.equals(CONVERT_TO_LOWERCASE)) {
+                    convertMatchesToLowerCase = Boolean.valueOf(values[1].trim());
                     continue;
                 }
                 String[] params = name.split(","); //$NON-NLS-1$
                 RegexEntry entry = new RegexEntry();
                 entry.regexName = params[0].trim();
                 entry.ignoreCase = params.length > 1 ? Boolean.valueOf(params[1].trim()) : true;
-                entry.prefix = params.length > 2 ? Integer.valueOf(params[2].trim()) : 0;
-                entry.suffix = params.length > 3 ? Integer.valueOf(params[3].trim()) : 0;
+                entry.prefix = params.length > 2 ? SizeParser.parseInt(params[2]) : 0;
+                entry.suffix = params.length > 3 ? SizeParser.parseInt(params[3]) : 0;
                 entry.regex = replace(values[1].trim());
                 replaceWordBoundaries(entry);
 
@@ -181,6 +187,7 @@ public class RegexTaskConfig extends AbstractTaskConfig<Pair<Boolean, List<iped.
             throw new InvalidClassException("SerialVersionUID not supported: " + l);
         }
         formatRegexMatches = in.readBoolean();
+        convertMatchesToLowerCase = in.readBoolean();
         int size = in.readInt();
         regexList = new ArrayList<>();
         for (int i = 0; i < size; i++) {
@@ -198,6 +205,7 @@ public class RegexTaskConfig extends AbstractTaskConfig<Pair<Boolean, List<iped.
     public void writeExternal(ObjectOutput out) throws IOException {
         out.writeLong(serialVersionUID);
         out.writeBoolean(formatRegexMatches);
+        out.writeBoolean(convertMatchesToLowerCase);
         out.writeInt(regexList.size());
         for (RegexEntry e : regexList) {
             out.writeUTF(e.regexName);

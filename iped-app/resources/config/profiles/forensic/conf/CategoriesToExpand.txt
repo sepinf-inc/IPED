@@ -40,5 +40,5 @@ Open Financial Exchange
 #PDF Documents
 #HTML Documents
 
-# To expand JAR files, comment out the '<mime>application/java-archive</mime>' line in ParserConfig.xml
+# To expand JAR files, remove "application/java-archive" from the types of "empty-parser" in ParserConfig.json
 #Programs and Libraries

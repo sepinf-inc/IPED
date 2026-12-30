@@ -17,12 +17,13 @@ package iped.parsers.sqlite;
  * limitations under the License.
  */
 import java.io.IOException;
-import java.io.InputStream;
 import java.util.Collections;
 import java.util.Properties;
 import java.util.Set;
 
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.mime.MediaType;
 import org.apache.tika.parser.AbstractParser;
@@ -30,6 +31,8 @@ import org.apache.tika.parser.ParseContext;
 import org.sqlite.SQLiteConfig;
 import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
+
+import iped.parsers.jdbc.AbstractDBParser;
 
 /**
  * This is the main class for parsing SQLite3 files. When {@link #parse} is
@@ -45,6 +48,7 @@ import org.xml.sax.SAXException;
  * BLOB as embedded documents.
  *
  */
+@TikaComponent(name = "iped-sq-lite-3-parser", spi = false)
 public class SQLite3Parser extends AbstractParser {
     /** Serial version UID */
     private static final long serialVersionUID = -752276948656079347L;
@@ -52,6 +56,8 @@ public class SQLite3Parser extends AbstractParser {
     public static final MediaType MEDIA_TYPE = MediaType.application("x-sqlite3"); //$NON-NLS-1$
 
     private final Set<MediaType> SUPPORTED_TYPES;
+
+    private int tableRowsPerItem = AbstractDBParser.DEFAULT_TABLE_ROWS_PER_ITEM;
 
     /**
      * Checks to see if class is available for org.sqlite.JDBC.
@@ -69,15 +75,20 @@ public class SQLite3Parser extends AbstractParser {
         SUPPORTED_TYPES = tmp;
     }
 
+    public void setTableRowsPerItem(int value) {
+        this.tableRowsPerItem = value;
+    }
+
     @Override
     public Set<MediaType> getSupportedTypes(ParseContext context) {
         return SUPPORTED_TYPES;
     }
 
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
         SQLite3DBParser p = new SQLite3DBParser();
+        p.setTableRowsPerItem(tableRowsPerItem);
         p.parse(stream, handler, metadata, context);
     }
 

@@ -25,7 +25,7 @@ import iped.parsers.util.HashUtils;
 /**
  * @author Fabio Melo Pfeifer <pfeifer.fmp@pf.gov.br>
  */
-public class Message implements Comparable<Message> {
+public class Message implements Comparable<Message>, Cloneable {
 
     private static File thumbsfile;
     private static volatile FileChannel fileChannel;
@@ -91,6 +91,7 @@ public class Message implements Comparable<Message> {
     private String uiElements;
     private MessageProduct product;
     private Date editTimeStamp;
+    private List<String> previousVersions;
     private String address;
     private EventData eventData;
 
@@ -128,6 +129,20 @@ public class Message implements Comparable<Message> {
 
     public Message() {
         messageType = MessageType.TEXT_MESSAGE;
+    }
+
+    /**
+     * Creates a shallow copy of a message, so the copy can be changed without
+     * affecting the original message, which may be in use by other threads. The
+     * values that are not primitive, like the lists and the quoted message, are
+     * shared.
+     */
+    public Message copy() {
+        try {
+            return (Message) clone();
+        } catch (CloneNotSupportedException e) {
+            throw new AssertionError(e);
+        }
     }
 
     public long getId() {
@@ -718,6 +733,20 @@ public class Message implements Comparable<Message> {
 
     public Date getEditTimeStamp() {
         return editTimeStamp;
+    }
+
+    /** Texts the message had before being edited, recovered from old copies of its record. */
+    public List<String> getPreviousVersions() {
+        return previousVersions == null ? Collections.emptyList() : previousVersions;
+    }
+
+    public void addPreviousVersion(String text) {
+        if (previousVersions == null) {
+            previousVersions = new ArrayList<>();
+        }
+        if (!previousVersions.contains(text)) {
+            previousVersions.add(text);
+        }
     }
 
     public void setEditTimeStamp(Date editTimeStamp) {

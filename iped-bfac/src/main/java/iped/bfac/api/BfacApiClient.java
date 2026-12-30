@@ -51,7 +51,7 @@ public class BfacApiClient {
     private static final Gson GSON = new Gson();
     private static final Duration TIMEOUT = Duration.ofSeconds(60);
     private static final Duration REACHABILITY_TIMEOUT = Duration.ofSeconds(10);
-    private static final String USER_AGENT = "IPED-BFAC-Client/" + Version.APP_VERSION + " (" + Version.APP_EXT + ")";
+    private static final String USER_AGENT = "IPED-BFAC-Client/" + Version.APP_VERSION + " (" + Version.APP_NAME + ")";
     private static final int MAX_STATUS_BATCH_FILE_IDS = 50;
     private static final String SESSION_USER_ENDPOINT = "api/auth/users/me";
 

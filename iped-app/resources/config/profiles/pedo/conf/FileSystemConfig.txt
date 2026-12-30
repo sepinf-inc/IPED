@@ -5,4 +5,4 @@ addUnallocated = true
 addFileSlacks = true
 
 # This is 10x greater than the default profile value, to improve carving of large videos.
-unallocatedFragSize = 10737418240
+unallocatedFragSize = 10G

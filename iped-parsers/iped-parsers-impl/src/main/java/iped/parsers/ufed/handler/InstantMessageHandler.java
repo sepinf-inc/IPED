@@ -71,6 +71,11 @@ public class InstantMessageHandler extends BaseModelHandler<InstantMessage> {
             metadata.set(MESSAGE_ATTACHMENT_COUNT, allAttachments.size());
         }
 
+        // UFED only provides the "Edited" label, not the edit date
+        if (model.isEdited()) {
+            metadata.set(ExtraProperties.COMMUNICATION_IS_EDITED, true);
+        }
+
         if (model.isSystemMessage()) {
             metadata.set(ExtraProperties.COMMUNICATION_SYSTEM_MESSAGE, true);
 

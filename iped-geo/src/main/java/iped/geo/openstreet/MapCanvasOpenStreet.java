@@ -16,7 +16,9 @@ import org.apache.commons.io.IOUtils;
 import iped.geo.AbstractMapCanvas;
 import iped.geo.googlemaps.GoogleTileURLStreamHandlerProvider;
 import iped.geo.impl.JMapOptionsPane;
+import iped.utils.JFXPanelErrorFilter;
 import iped.utils.UiUtil;
+import iped.viewers.util.WebViewFontFallback;
 import javafx.application.Platform;
 import javafx.beans.value.ChangeListener;
 import javafx.beans.value.ObservableValue;
@@ -48,12 +50,15 @@ public class MapCanvasOpenStreet extends AbstractMapCanvas {
 
     String url;
     String lastGoogleApiKey = null;
+    /** if the current page loads Google Maps scripts, only added in Google mode */
+    volatile boolean googleScriptsLoaded = false;
     private boolean htmlloaded;
     private Semaphore sem;
     private String themeScript = MapCanvasOpenStreet.LIGHT_THEME_SCRIPT;;
 
     public MapCanvasOpenStreet() {
         this.jfxPanel = new JFXPanel();
+        JFXPanelErrorFilter.install();
 
         this.url = JMapOptionsPane.getSavedTilesSourceURL();
         if (url != null) {
@@ -65,6 +70,7 @@ public class MapCanvasOpenStreet extends AbstractMapCanvas {
 
         Platform.runLater(new Runnable() {
             public void run() {
+                WebViewFontFallback.install();
                 browser = new WebView();
                 jfxPanel.setScene(new Scene(browser));
 
@@ -232,6 +238,33 @@ public class MapCanvasOpenStreet extends AbstractMapCanvas {
         }
     }
 
+    private static final String LEAFLET = "/META-INF/resources/webjars/leaflet/1.9.4/";
+    private static final String CLUSTER = "/META-INF/resources/webjars/leaflet-markercluster/1.4.1/";
+
+    private static String readResource(String path) throws IOException {
+        try (var stream = MapCanvasOpenStreet.class.getResourceAsStream(path)) {
+            if (stream == null) {
+                throw new IOException("Missing map resource " + path);
+            }
+            return IOUtils.toString(stream, java.nio.charset.StandardCharsets.UTF_8);
+        }
+    }
+
+    private static String leafletStyles() throws IOException {
+        String styles = readResource(LEAFLET + "leaflet.css");
+        for (String name : new String[] { "layers.png", "layers-2x.png", "marker-icon.png", "marker-icon-2x.png", "marker-shadow.png" }) {
+            String image = "images/" + name;
+            try (var stream = MapCanvasOpenStreet.class.getResourceAsStream(LEAFLET + image)) {
+                if (stream == null) {
+                    throw new IOException("Missing Leaflet image " + image);
+                }
+                styles = styles.replace("url(" + image + ")", "url(data:image/png;base64,"
+                        + Base64.getEncoder().encodeToString(stream.readAllBytes()) + ")");
+            }
+        }
+        return styles + readResource(CLUSTER + "MarkerCluster.css") + readResource(CLUSTER + "MarkerCluster.Default.css");
+    }
+
     public String getMainHtml() throws IOException {
         if(this.url == null) {
             setUrl(JMapOptionsPane.getSavedTilesSourceURL());
@@ -249,16 +282,26 @@ public class MapCanvasOpenStreet extends AbstractMapCanvas {
         String layers_img = "data:image/png;base64," + Base64.getEncoder() //$NON-NLS-1$
                 .encodeToString(IOUtils.toByteArray(getClass().getResourceAsStream("layers.png"))); //$NON-NLS-1$
 
+        html = html.replace("{{leafletcss}}", leafletStyles());
+        html = html.replace("{{leafletjs}}", readResource(LEAFLET + "leaflet.js"));
+        html = html.replace("{{direction}}", UiUtil.isRightToLeft() ? "rtl" : "ltr");
         html = html.replace("{{layers_img}}", layers_img);
         html = html.replace("{{markerclusterjs}}", markerclusterjs);
         html = html.replace("{{leafletgeometryutil}}", leafletgeometryutil);
         html = html.replace("{{leafletarrowheads}}", leafletarrowheads);
 
-        String apikey = JMapOptionsPane.getGoogleAPIKey();
-        // GoogleMutant 0.15.0 is the last version compatible with Leaflet 1.x
-        html = html.replace("{{googlemaps_scripts}}", "<script>" + GoogleTileURLStreamHandlerProvider.getImageSrcRewriteScript() + "</script>\n"
-                + "<script id=\"mapsapi\" src=\"https://maps.googleapis.com/maps/api/js?key=" + apikey + "\" async defer></script>\n"
-                + "<script src=\"https://unpkg.com/leaflet.gridlayer.googlemutant@0.15.0/dist/Leaflet.GoogleMutant.js\"></script>");
+        // Google scripts are only loaded in Google mode, so other tile servers don't
+        // make requests to Google (they are blocked by WebKitNetworkGuard)
+        googleScriptsLoaded = JMapOptionsPane.isGoogleMapsUrl(url);
+        if (googleScriptsLoaded) {
+            String apikey = JMapOptionsPane.getGoogleAPIKey();
+            // GoogleMutant 0.15.0 is the last version compatible with Leaflet 1.x
+            html = html.replace("{{googlemaps_scripts}}", "<script>" + GoogleTileURLStreamHandlerProvider.getImageSrcRewriteScript() + "</script>\n"
+                    + "<script id=\"mapsapi\" src=\"https://maps.googleapis.com/maps/api/js?key=" + apikey + "\" async defer></script>\n"
+                    + "<script src=\"https://unpkg.com/leaflet.gridlayer.googlemutant@0.15.0/dist/Leaflet.GoogleMutant.js\"></script>");
+        } else {
+            html = html.replace("{{googlemaps_scripts}}", "");
+        }
 
         html = html.replace("{{tilelayer_script}}", "setTileServerUrl('" + url + "');");
 
@@ -365,7 +408,7 @@ public class MapCanvasOpenStreet extends AbstractMapCanvas {
                     }
 
                     for (int i = 0; i < marks.length; i++) {
-                        if ((marks[0].equals(ALLMARKERS_TAG))) {
+                        if (ALLMARKERS_TAG.equals(marks[i])) {
                             continue;
                         }
                         Boolean b = selecoesAfazerCopy.get(marks[i]);
@@ -416,7 +459,7 @@ public class MapCanvasOpenStreet extends AbstractMapCanvas {
                         }
 
                         for (int i = 0; i < marks.length; i++) {
-                            if ((marks[0].equals(ALLMARKERS_TAG))) {
+                            if (ALLMARKERS_TAG.equals(marks[i])) {
                                 continue;
                             }
                             Boolean b = selecoesAfazerCopy.get(marks[i]);
@@ -547,6 +590,9 @@ public class MapCanvasOpenStreet extends AbstractMapCanvas {
         setUrl(url);
         if (url.contains("googleapis") && url.contains("key") && !url.substring(url.indexOf("key=")).equals(lastGoogleApiKey)) {
             lastGoogleApiKey = url.substring(url.indexOf("key="));
+            return true;
+        } else if (JMapOptionsPane.isGoogleMapsUrl(url) && !googleScriptsLoaded) {
+            // current page has no Google scripts, reload it
             return true;
         } else {
             if (isLoaded()) {

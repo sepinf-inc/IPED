@@ -152,18 +152,17 @@ public class MapTypeMSG {
         if (tipo == 0)
             return null;
 
-        return Messages.getString("TelegramReport.UnknownMessage") + tipo;
+        return Messages.getString("TelegramReport.UnknownMessage") + " " + tipo;
     }
 
     public static String decodeMsg(String classname) {
-        // toDo decode android types using classname
+        // TODO decode android types using classname
         classname = classname.replaceAll("_layer[0-9]+", "");
         Integer a = androidmsg.get(classname);
 
         if (a != null)
             return decodeMsg(a);
 
-        return Messages.getString("TelegramReport.UnknownMessage") + classname;
+        return Messages.getString("TelegramReport.UnknownMessage") + " " + classname;
     }
-
 }

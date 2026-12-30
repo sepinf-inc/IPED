@@ -5,6 +5,7 @@ import java.util.Optional;
 import java.util.StringJoiner;
 
 import org.apache.commons.lang3.builder.EqualsBuilder;
+import org.apache.commons.lang3.builder.HashCodeBuilder;
 
 import iped.data.IItemReader;
 import iped.parsers.ufed.reference.ReferencedAccountable;
@@ -77,5 +78,12 @@ public class Party extends BaseModel {
         return new EqualsBuilder()
                 .append(getIdentifier(), other.getIdentifier())
                 .isEquals();
+    }
+
+    @Override
+    public int hashCode() {
+        return new HashCodeBuilder()
+                .append(getIdentifier())
+                .toHashCode();
     }
 }

@@ -19,6 +19,7 @@ import iped.io.IStreamSource;
 import iped.properties.BasicProps;
 import iped.properties.ExtraProperties;
 import iped.utils.IconUtil;
+import iped.utils.JFXPanelErrorFilter;
 import iped.utils.SimpleHTMLEncoder;
 import iped.utils.UiUtil;
 import iped.viewers.api.AbstractViewer;
@@ -42,6 +43,7 @@ public class AudioViewer extends AbstractViewer {
     public AudioViewer(AttachmentSearcher attachmentSearcher) {
         super(new GridLayout());
         jfxPanel = new JFXPanel();
+        JFXPanelErrorFilter.install();
         htmlViewer = new HtmlLinkViewer(attachmentSearcher);
 
         Platform.runLater(new Runnable() {
@@ -108,7 +110,7 @@ public class AudioViewer extends AbstractViewer {
                         }
                         Files.write(htmlViewer.tmpFile.toPath(), preview.getBytes("UTF-8"),
                                 StandardOpenOption.TRUNCATE_EXISTING);
-                        webEngine.load(htmlViewer.tmpFile.toURI().toURL().toString());
+                        htmlViewer.loadHtmlContent(preview);
 
                     } catch (IOException e) {
                         webEngine.loadContent(preview);

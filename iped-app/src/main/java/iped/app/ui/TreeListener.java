@@ -27,6 +27,9 @@ import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
 
+import javax.swing.JScrollPane;
+import javax.swing.JTree;
+import javax.swing.SwingUtilities;
 import javax.swing.event.TreeExpansionEvent;
 import javax.swing.event.TreeExpansionListener;
 import javax.swing.event.TreeSelectionEvent;
@@ -60,6 +63,7 @@ public class TreeListener extends MouseAdapter implements TreeSelectionListener,
     boolean rootSelected = false;
     HashSet<TreePath> selection = new HashSet<TreePath>();
     private long collapsedTime = 0;
+    private boolean restoringScroll;
     private boolean clearing = false;
     private ArrayList<IFilter> definedFilters;
 
@@ -127,7 +131,7 @@ public class TreeListener extends MouseAdapter implements TreeSelectionListener,
         String parentId = null;
         try {
             do {
-                Document doc = App.get().appCase.getReader().document(docId);
+                Document doc = App.get().appCase.storedFields().document(docId);
 
                 parentId = doc.get(IndexItem.PARENTID);
                 if (parentId != null) {
@@ -179,14 +183,31 @@ public class TreeListener extends MouseAdapter implements TreeSelectionListener,
 
     @Override
     public void treeExpanded(TreeExpansionEvent event) {
-        // TODO Auto-generated method stub
-
+        preserveHorizontalScroll(event);
     }
 
     @Override
     public void treeCollapsed(TreeExpansionEvent event) {
         collapsedTime = System.currentTimeMillis();
+        preserveHorizontalScroll(event);
+    }
 
+    private void preserveHorizontalScroll(TreeExpansionEvent event) {
+        JTree tree = (JTree) event.getSource();
+        if (tree.getComponentOrientation().isLeftToRight()) {
+            return;
+        }
+        JScrollPane pane = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, tree);
+        if (pane != null && !restoringScroll) {
+            // Swing scrolls rows into view after notifying listeners. The scrollbar value
+            // measures distance from the leading edge even when the tree changes width in RTL.
+            int position = pane.getHorizontalScrollBar().getValue();
+            restoringScroll = true;
+            SwingUtilities.invokeLater(() -> {
+                restoringScroll = false;
+                pane.getHorizontalScrollBar().setValue(position);
+            });
+        }
     }
 
     @Override

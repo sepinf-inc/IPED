@@ -33,10 +33,12 @@ import java.util.Map;
 import java.util.Set;
 
 import org.apache.commons.lang3.StringUtils;
+import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
-import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
+import org.apache.tika.extractor.EmbeddedDocumentUtil;
 import org.apache.tika.io.TemporaryResources;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.mime.MediaType;
@@ -51,6 +53,7 @@ import org.xml.sax.SAXException;
 import iped.data.IItemReader;
 import iped.parsers.python.PythonParser;
 import iped.parsers.standard.StandardParser;
+import iped.parsers.util.EmbeddedDocuments;
 import iped.parsers.util.PhoneParsingConfig;
 import iped.properties.BasicProps;
 import iped.properties.ExtraProperties;
@@ -73,6 +76,7 @@ import jep.JepException;
  * types it and, in the case of databases, {@link WhatsAppParser} decodes it.
  *
  */
+@TikaComponent(name = "iped-whatsapp-crypto-parser", spi = false)
 public class WhatsAppCryptoParser extends AbstractParser {
 
     private static final long serialVersionUID = 1L;
@@ -190,7 +194,7 @@ public class WhatsAppCryptoParser extends AbstractParser {
     }
 
     @Override
-    public void parse(InputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
+    public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
 
         if (metadata.get(WHATSAPP_METADATA_DECRYPTION_STATUS) != null) {
@@ -241,7 +245,7 @@ public class WhatsAppCryptoParser extends AbstractParser {
 
             metadata.set(StandardParser.ENCRYPTED_DOCUMENT, Boolean.toString(true));
 
-            if (isDecryptedByUfed(item, searcher)) {
+            if (PhoneParsingConfig.isDecryptedByUfed(item, searcher)) {
                 // UFED already decrypted it and the UFDR includes the decrypted file, which
                 // is processed as any other item, so decrypting again would duplicate it
                 logger.info("Skipping {}, it was already decrypted by UFED", item.getPath());
@@ -300,27 +304,6 @@ public class WhatsAppCryptoParser extends AbstractParser {
     }
 
     /**
-     * Tells if the given encrypted file from an UFDR was already decrypted by UFED.
-     * UFED exports the decrypted content below the path of the encrypted file, e.g.
-     * ".../msgstore.db.crypt14/msgstore.db", so the UFDR reader creates a folder
-     * with the same path of the encrypted file to hold it. The folder is searched
-     * for instead of the decrypted file because the latter may not be indexed yet,
-     * decrypted databases wait in a later processing queue.
-     */
-    private static boolean isDecryptedByUfed(IItemReader item, IItemSearcher searcher) {
-        if (!PhoneParsingConfig.isFromUfdrDatasourceReader(item) || StringUtils.isBlank(item.getName())) {
-            return false;
-        }
-        String query = BasicProps.NAME + ":\"" + searcher.escapeQuery(item.getName()) + "\" AND " + BasicProps.ISDIR + ":true";
-        for (IItemReader folder : iped.parsers.util.Util.getItems(query, searcher)) {
-            if (item.getPath().equals(folder.getPath())) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /**
      * Records why the decryption did not happen in the item metadata and builds the
      * exception to be thrown, so the failure is also visible to the examiner and
      * not only in the log.
@@ -340,9 +323,8 @@ public class WhatsAppCryptoParser extends AbstractParser {
     private void createDecryptedSubItem(Jep jep, IItemReader item, File decryptedFile, ContentHandler handler, Metadata metadata,
             ParseContext context) throws SAXException, IOException {
 
-        EmbeddedDocumentExtractor extractor = context.get(EmbeddedDocumentExtractor.class,
-                new ParsingEmbeddedDocumentExtractor(context));
-        if (!extractor.shouldParseEmbedded(metadata)) {
+        EmbeddedDocumentExtractor extractor = EmbeddedDocumentUtil.getEmbeddedDocumentExtractor(context);
+        if (!extractor.shouldParseEmbedded(metadata, context)) {
             return;
         }
 
@@ -359,7 +341,7 @@ public class WhatsAppCryptoParser extends AbstractParser {
         }
 
         try (InputStream is = new FileInputStream(decryptedFile)) {
-            extractor.parseEmbedded(is, handler, dbMetadata, true);
+            EmbeddedDocuments.parseEmbedded(extractor, is, handler, dbMetadata, context, true);
         }
     }
 

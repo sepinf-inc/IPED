@@ -18,118 +18,160 @@
  */
 package iped.app.ui;
 
-import java.beans.PropertyChangeEvent;
-import java.beans.PropertyChangeListener;
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
+import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 
-import javax.swing.JFileChooser;
-import javax.swing.ProgressMonitor;
+import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
 
+import org.apache.lucene.index.NumericDocValues;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import iped.data.IItem;
 import iped.data.IItemId;
+import iped.engine.task.index.IndexItem;
 import iped.engine.util.Util;
-import iped.utils.IOUtil;
 
-public class CopyFiles extends SwingWorker<Boolean, Integer> implements PropertyChangeListener {
+public class CopyFiles extends SwingWorker<Boolean, Integer> {
 
     private static Logger LOGGER = LoggerFactory.getLogger(CopyFiles.class);
 
-    ArrayList<IItemId> uniqueIds;
-    File dir, subdir;
-    ProgressMonitor progressMonitor;
+    private final ArrayList<IItemId> uniqueIds;
+    private final File dir;
+    private File subdir;
+    private final CopyProgressDialog progressDialog;
+
+    private final FolderExport folderExport;
 
     public CopyFiles(File dir, ArrayList<IItemId> uniqueIds) {
         this.dir = dir;
         this.subdir = dir;
         this.uniqueIds = uniqueIds;
 
-        progressMonitor = new ProgressMonitor(App.get(), "", "", 0, uniqueIds.size()); //$NON-NLS-1$ //$NON-NLS-2$
-        this.addPropertyChangeListener(this);
+        progressDialog = new CopyProgressDialog(App.get(), Messages.getString("ExportFiles.Title"), uniqueIds.size(),
+                Messages.getString("ExportFiles.Copying"), Messages.getString("ExportFiles.of"), Messages.getString("ExportFiles.ConfirmCancel"),
+                this::cancelExport);
+        progressDialog.setDestination(null, dir);
+        folderExport = new FolderExport(progressDialog, Messages.getString("ExportFiles.Title"), dir);
     }
 
-    private String addExtension(String srcName, String dstName) {
-        int srcExtIndex;
-        if ((srcExtIndex = srcName.lastIndexOf('.')) > -1) {
-            String srcExt = srcName.substring(srcExtIndex);
-            if (!dstName.endsWith(srcExt)) {
-                if (srcName.endsWith(".[AD]" + srcExt)) { //$NON-NLS-1$
-                    srcExt = ".[AD]" + srcExt; //$NON-NLS-1$
-                }
-                dstName += srcExt;
-            }
-        }
-        return dstName;
+    private void cancelExport() {
+        cancel(false);
+        folderExport.interruptCopy();
     }
 
     @Override
     protected Boolean doInBackground() throws Exception {
 
-        LOGGER.info("Exporting files to " + dir.getAbsolutePath()); //$NON-NLS-1$
+        LOGGER.info("Exporting files to " + dir.getAbsolutePath());
         dir.mkdirs();
 
+        if (!uniqueIds.isEmpty()) {
+            // Show the progress window before copying the first file, as this operation may
+            // take a long time.
+            SwingUtilities.invokeLater(progressDialog::start);
+            progressDialog.setTotalSize(getTotalSize(uniqueIds));
+        }
+
+        folderExport.start();
+        // error that ended the export
+        IOException failure = null;
         int progress = 0, subdirCount = 1;
         for (IItemId item : uniqueIds) {
+            File dst = null;
             try {
                 if (progress % 1000 == 0 && progress > 0) {
                     do {
                         subdir = new File(dir, Integer.toString(subdirCount++));
-                    } while (!subdir.mkdir());
+                    } while (subdir.exists());
+                    Files.createDirectory(subdir.toPath());
                 }
 
                 IItem e = App.get().appCase.getItemByItemId(item);
                 String dstName = Util.getValidFilename(Util.getNameWithTrueExt(e));
-                InputStream in = e.getBufferedInputStream();
 
-                File dst = new File(subdir, dstName);
+                dst = new File(subdir, dstName);
                 int num = 1;
                 while (dst.exists()) {
                     dst = new File(subdir, Util.concat(dstName, num++));
                 }
 
-                LOGGER.info("Exporting file " + e.getPath()); //$NON-NLS-1$
+                LOGGER.info("Exporting file " + e.getPath());
 
-                IOUtil.copyInputStreamToPath(in, dst.toPath());
+                progressDialog.startFile(dst.getName(), e.getLength() != null ? e.getLength() : -1);
 
-                in.close();
-
-                if (e.getModDate() != null)
-                    dst.setLastModified(e.getModDate().getTime());
+                if (!folderExport.copyItem(e, dst, this::isCancelled)) {
+                    break;
+                }
 
             } catch (IOException e1) {
                 e1.printStackTrace();
-                ExportFileTree.showErrorMessage(e1);
+                failure = e1;
                 break;
             }
 
-            this.firePropertyChange("progress", progress, ++progress); //$NON-NLS-1$
+            progress++;
+            progressDialog.endFile();
 
             if (this.isCancelled()) {
                 break;
             }
         }
+        // also when the export was cancelled or failed, to show what was exported
+        folderExport.showResult(this.isCancelled(), failure);
 
         return null;
     }
 
     @Override
-    public void propertyChange(PropertyChangeEvent evt) {
-        if ("progress" == evt.getPropertyName()) { //$NON-NLS-1$
-            int progress = (Integer) evt.getNewValue();
-            progressMonitor.setProgress(progress);
-            progressMonitor.setNote(Messages.getString("ExportFiles.Copying") + progress //$NON-NLS-1$
-                    + Messages.getString("ExportFiles.of") + uniqueIds.size()); //$NON-NLS-1$
-        }
-        if (progressMonitor.isCanceled()) {
-            this.cancel(true);
-        }
+    protected void done() {
+        // runs in the event dispatch thread, after the window was shown
+        progressDialog.close();
+    }
 
+    /**
+     * Sums the sizes of the items, read from the index.
+     * 
+     * @return the total size, -1 if it could not be read
+     */
+    static long getTotalSize(List<? extends IItemId> ids) {
+        int[] docs = new int[ids.size()];
+        for (int i = 0; i < docs.length; i++) {
+            docs[i] = App.get().appCase.getLuceneId(ids.get(i));
+        }
+        return getTotalSize(docs);
+    }
+
+    /**
+     * @param luceneIds
+     *            documents of the items, sorted by this method
+     * @return the sum of the sizes of the items, or -1 if it could not be read
+     */
+    static long getTotalSize(int[] luceneIds) {
+        try {
+            // the values must be read in the order of the documents
+            int[] docs = luceneIds;
+            Arrays.sort(docs);
+            NumericDocValues lengths = App.get().appCase.getLeafReader().getNumericDocValues(IndexItem.LENGTH);
+            long total = 0;
+            if (lengths != null) {
+                for (int i = 0; i < docs.length; i++) {
+                    if (lengths.advanceExact(docs[i])) {
+                        total += lengths.longValue();
+                    }
+                }
+            }
+            return total;
+
+        } catch (IOException | RuntimeException e) {
+            LOGGER.warn("Could not read the total size of the exported items: {}", e.toString());
+            return -1;
+        }
     }
 
     public static void saveFile(int docId) {
@@ -137,16 +179,13 @@ public class CopyFiles extends SwingWorker<Boolean, Integer> implements Property
             ArrayList<IItemId> uniqueDoc = new ArrayList<IItemId>();
             uniqueDoc.add(App.get().appCase.getItemId(docId));
 
-            JFileChooser fileChooser = new JFileChooser();
-            fileChooser.setFileFilter(null);
-            fileChooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
-            if (fileChooser.showSaveDialog(App.get()) == JFileChooser.APPROVE_OPTION) {
-                File dir = fileChooser.getSelectedFile();
+            // a single file: the usual folders are never empty
+            File dir = ExportDestinationChooser.chooseFolder(false);
+            if (dir != null) {
                 (new CopyFiles(dir, uniqueDoc)).execute();
             }
         } catch (Exception e) {
             e.printStackTrace();
         }
     }
-
 }

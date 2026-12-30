@@ -1,12 +1,12 @@
 package iped.parsers.ufed;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -26,7 +26,9 @@ import org.xml.sax.SAXException;
 import iped.data.IItemReader;
 import iped.datasource.IDataSource;
 import iped.parsers.standard.StandardParser;
+import iped.parsers.ufed.handler.InstantMessageHandler;
 import iped.parsers.ufed.model.Chat;
+import iped.parsers.ufed.model.InstantMessage;
 import iped.properties.ExtraProperties;
 import iped.search.IItemSearcher;
 import iped.utils.EmptyInputStream;
@@ -54,12 +56,12 @@ public class UfedChatParserTest {
         final List<Metadata> docs = new ArrayList<>();
 
         @Override
-        public boolean shouldParseEmbedded(Metadata metadata) {
+        public boolean shouldParseEmbedded(Metadata metadata, ParseContext context) {
             return true;
         }
 
         @Override
-        public void parseEmbedded(InputStream stream, ContentHandler handler, Metadata metadata, boolean outputHtml)
+        public void parseEmbedded(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context, boolean outputHtml)
                 throws SAXException, IOException {
             docs.add(metadata);
         }
@@ -207,5 +209,36 @@ public class UfedChatParserTest {
 
         assertEquals("Each of the " + messageCount + " message fragments currently re-emits the full activity log",
                 messageCount * (long) chat.getActivityLog().size(), activityDocs);
+    }
+
+    // ── message metadata ─────────────────────────────────────────────────────
+    // Message metadata is filled by InstantMessageHandler when UfedMessageParser
+    // parses each message item; UfedChatParser only passes title, content type and
+    // parent id to the extractor. So these tests call the handler directly instead
+    // of looking at tracker.docs.
+
+    private static Metadata messageMetadata(Chat chat, String messageId) {
+        InstantMessage message = chat.getMessages().stream()
+                .filter(m -> messageId.equals(m.getId()))
+                .findFirst().orElseThrow();
+        return new InstantMessageHandler(message, null).createMetadata();
+    }
+
+    @Test
+    public void testEditedMessageGetsIsEdited() {
+        Chat chat = UfedChatFixtures.buildChatWithEditedMessage();
+        Metadata meta = messageMetadata(chat, UfedChatFixtures.EDITED_MSG_ID);
+
+        assertEquals("true", meta.get(ExtraProperties.COMMUNICATION_IS_EDITED));
+        // UFED provides no edit date
+        assertNull(meta.get(ExtraProperties.COMMUNICATION_EDIT_DATE));
+    }
+
+    @Test
+    public void testNotEditedMessageHasNoIsEdited() {
+        Chat chat = UfedChatFixtures.buildChatWithEditedMessage();
+        Metadata meta = messageMetadata(chat, UfedChatFixtures.NOT_EDITED_MSG_ID);
+
+        assertNull(meta.get(ExtraProperties.COMMUNICATION_IS_EDITED));
     }
 }

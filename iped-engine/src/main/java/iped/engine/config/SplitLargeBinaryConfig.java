@@ -8,9 +8,6 @@ import iped.utils.UTF8Properties;
 
 public class SplitLargeBinaryConfig extends AbstractPropertiesConfigurable {
 
-    /**
-     * 
-     */
     private static final long serialVersionUID = 1L;
 
     private static final String CONF_FILE = "SplitLargeBinaryConfig.txt";
@@ -33,22 +30,9 @@ public class SplitLargeBinaryConfig extends AbstractPropertiesConfigurable {
 
     @Override
     public void processProperties(UTF8Properties properties) {
-
-        String value = properties.getProperty("minItemSizeToFragment"); //$NON-NLS-1$
-        if (value != null) {
-            minItemSizeToFragment = Long.valueOf(value.trim());
-        }
-
-        value = properties.getProperty("itemFragmentSize"); //$NON-NLS-1$
-        if (value != null) {
-            itemFragmentSize = Integer.valueOf(value.trim());
-        }
-
-        value = properties.getProperty("fragmentOverlapSize"); //$NON-NLS-1$
-        if (value != null) {
-            fragmentOverlapSize = Integer.valueOf(value.trim());
-        }
-
+        minItemSizeToFragment = properties.getLongProperty("minItemSizeToFragment", minItemSizeToFragment);
+        itemFragmentSize = properties.getIntProperty("itemFragmentSize", itemFragmentSize);
+        fragmentOverlapSize = properties.getIntProperty("fragmentOverlapSize", fragmentOverlapSize);
     }
 
     @Override

@@ -1,15 +1,15 @@
 package iped.app.graph;
 
 import javax.swing.JMenuItem;
-import javax.swing.JPopupMenu;
 import javax.swing.event.PopupMenuEvent;
 import javax.swing.event.PopupMenuListener;
 
 import org.kharon.Node;
 
+import iped.app.ui.AppPopupMenu;
 import iped.app.ui.Messages;
 
-public class NodePopup extends JPopupMenu implements PopupMenuListener {
+public class NodePopup extends AppPopupMenu implements PopupMenuListener {
 
     private static final long serialVersionUID = 1421878293257791515L;
 

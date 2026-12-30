@@ -9,7 +9,7 @@ host = http://HPW06
 port = 9000
 
 # Max size (in bytes) of files to be included in the ZIP file
-zipFilesMaxSize = 32768
+zipFilesMaxSize = 32K
 
 # Updates internal references to case item contents to point to the MinIO server.
 # If true, the case will depend on MinIO to access file contents.

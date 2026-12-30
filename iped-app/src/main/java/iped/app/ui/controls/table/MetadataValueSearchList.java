@@ -3,6 +3,7 @@ package iped.app.ui.controls.table;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.Rectangle;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.io.IOException;
@@ -17,7 +18,6 @@ import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JSeparator;
 import javax.swing.table.JTableHeader;
-import javax.swing.table.TableColumnModel;
 
 import iped.app.metadata.MetadataSearch;
 import iped.app.metadata.ValueCount;
@@ -147,12 +147,6 @@ public class MetadataValueSearchList extends IPEDSearchList<ValueCount> {
     }
 
     public static void show(JTableHeader header, int column) {
-        TableColumnModel cm = header.getColumnModel();
-        int x = 0;
-        for (int i = 0; i < column; i++) {
-            x += cm.getColumn(i).getWidth();
-        }
-
         int colModel = header.getTable().convertColumnIndexToModel(column);
         String field = ((ResultTableModel) header.getTable().getModel()).getColumnFieldName(colModel);
 
@@ -162,6 +156,8 @@ public class MetadataValueSearchList extends IPEDSearchList<ValueCount> {
         colWidth = Math.min(Math.max(colWidth, 160), 1000);
         m.setMinimumSize(new Dimension(150, 120));
         m.setPreferredSize(new Dimension(colWidth, 250));
+        Rectangle bounds = header.getHeaderRect(column);
+        int x = header.getComponentOrientation().isLeftToRight() ? bounds.x : bounds.x + bounds.width - m.menu.getPreferredSize().width;
         m.menu.show(header, x, header.getY() + header.getHeight());
     }
 

@@ -187,31 +187,24 @@ public class IpedStackedXYBarRenderer extends StackedXYBarRenderer {
             return;
         }
 
+        // Convert both viewport edges to timestamps before culling bars on an inverted axis.
+        double limit = 2 * dataArea.getWidth();
         if (minEndX == null) {
-            minEndX = domainAxis.java2DToValue(0, dataArea, edgeD);
+            double left = domainAxis.java2DToValue(0, dataArea, edgeD);
+            double right = domainAxis.java2DToValue(limit, dataArea, edgeD);
+            minEndX = Math.min(left, right);
+            maxStartX = Math.max(left, right);
         }
-        if (endX < minEndX) {
+        if (endX < minEndX || startX > maxStartX) {
             return;
         }
 
-        double translatedEndX = domainAxis.valueToJava2D(endX, dataArea, edgeD);
-        if (translatedEndX < 0) {
-            return;// out of chart visible area
-        }
-
-        double dataAreaWidth = dataArea.getWidth();
-
-        if (maxStartX == null) {
-            maxStartX = domainAxis.java2DToValue(dataAreaWidth + dataAreaWidth, dataArea, edgeD);
-        }
-        if (startX > maxStartX) {
+        double x1 = domainAxis.valueToJava2D(startX, dataArea, edgeD);
+        double x2 = domainAxis.valueToJava2D(endX, dataArea, edgeD);
+        double translatedStartX = Math.min(x1, x2);
+        double translatedEndX = Math.max(x1, x2);
+        if (translatedEndX < 0 || translatedStartX > limit) {
             return;
-        }
-
-        double translatedStartX = domainAxis.valueToJava2D(startX, dataArea, edgeD);
-
-        if (translatedStartX > dataAreaWidth + dataAreaWidth) {
-            return;// out of chart visible area
         }
 
         double value = intervalDataset.getYValue(series, item);

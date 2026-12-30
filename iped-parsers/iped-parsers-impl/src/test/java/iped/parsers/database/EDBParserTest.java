@@ -6,10 +6,11 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeFalse;
 
 import java.io.IOException;
-import java.io.InputStream;
 
 import org.apache.commons.lang3.SystemUtils;
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
+import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.sax.BodyContentHandler;
@@ -41,18 +42,18 @@ public class EDBParserTest {
     @Test
     public void testEDBParser() throws IOException, SAXException, TikaException {
         Metadata metadata = new Metadata();
-        metadata.set(Metadata.CONTENT_TYPE, EDBParser.EDB.toString());
+        metadata.set(HttpHeaders.CONTENT_TYPE, EDBParser.EDB.toString());
         ContentHandler handler = new BodyContentHandler(1 << 20);
         ParseContext context = new ParseContext();
         EDBParser parser = new EDBParser();
 
         assumeFalse(parser.getSupportedTypes(context).isEmpty());
 
-        try (InputStream stream = this.getClass().getResourceAsStream("/test-files/test_EntClientDb.edb")) {
+        try (TikaInputStream stream = TikaInputStream.get(this.getClass().getResourceAsStream("/test-files/test_EntClientDb.edb"))) {
             parser.parse(stream, handler, metadata, context);
             String hts = handler.toString();
 
-            assertEquals(EDBParser.EDB.toString(), metadata.get(Metadata.CONTENT_TYPE));
+            assertEquals(EDBParser.EDB.toString(), metadata.get(HttpHeaders.CONTENT_TYPE));
             assertTrue(hts.contains("Sample Video"));
             assertTrue(hts.contains("Title of police video"));
             assertTrue(hts.contains("C:\\Users\\Felipe Costa\\Videos\\samples\\video.mp4"));

@@ -4,7 +4,6 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -100,7 +99,8 @@ public class EmbeddedDiskProcessTask extends AbstractTask {
     public static boolean isSupported(IItem item) {
         return item.getLength() != null && item.getLength() > 0 && !item.isRoot()
                 && supportedMimes.contains(item.getMediaType())
-                && item.getExtraAttribute(BaseCarveTask.FILE_FRAGMENT) == null;
+                && item.getExtraAttribute(BaseCarveTask.FILE_FRAGMENT) == null
+                && !FilledByteTask.isFilled(item);
     }
 
     public static boolean isFirstOrUniqueImagePart(IItem item) {
@@ -272,7 +272,7 @@ public class EmbeddedDiskProcessTask extends AbstractTask {
                 TaggedInputStream tis = null;
                 try (InputStream is = item.getBufferedInputStream()) {
                     tis = new TaggedInputStream(is);
-                    Files.copy(tis, imageFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                    IOUtil.copyInputStreamToPath(tis, imageFile.toPath());
                 } catch (IOException e) {
                     if (tis == null || tis.isCauseOf(e)) {
                         logger.warn("Error reading item {} ({} bytes): {}", item.getPath(), item.getLength(), e.toString());

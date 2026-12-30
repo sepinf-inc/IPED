@@ -163,16 +163,17 @@ public class GalleryTable extends JTable {
  */
 class ArrowAction extends AbstractAction {
     private static final long serialVersionUID = 1876354716105372284L;
-    private final int dir;
+    private final int direction;
     private final boolean shiftDown;
 
     public ArrowAction(int dir, boolean shiftDown) {
-        this.dir = dir;
+        this.direction = dir;
         this.shiftDown = shiftDown;
     }
 
     public void actionPerformed(ActionEvent e) {
         GalleryTable tab = (GalleryTable) e.getSource();
+        int dir = tab.getComponentOrientation().isLeftToRight() ? direction : -direction;
         int row = tab.lead / tab.getColumnCount();
         int col = tab.lead % tab.getColumnCount();
         if (col + dir >= 0 && col + dir < tab.getColumnCount()) {

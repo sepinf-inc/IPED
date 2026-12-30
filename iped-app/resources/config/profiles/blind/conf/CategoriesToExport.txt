@@ -43,6 +43,7 @@ Windows Registry
 #Programs and Libraries
 #Other files
 #Empty Files
+#Files Filled with 00 or FF
 #ISO disks
 #Virtual disks
 #Other disks

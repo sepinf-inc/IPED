@@ -1,8 +1,8 @@
 package iped.parsers.sqlite.detector;
 
+import java.nio.charset.StandardCharsets;
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.UnsupportedEncodingException;
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -18,6 +18,7 @@ import org.apache.tika.detect.Detector;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.mime.MediaType;
+import org.apache.tika.parser.ParseContext;
 import org.sqlite.SQLiteConfig;
 import org.sqlite.SQLiteOpenMode;
 
@@ -26,6 +27,7 @@ import iped.parsers.browsers.firefox.FirefoxSqliteParser;
 import iped.parsers.browsers.safari.SafariSqliteParser;
 import iped.parsers.eventtranscript.EventTranscriptParser;
 import iped.parsers.gdrive.GDriveMainParser;
+import iped.parsers.signal.SignalParser;
 import iped.parsers.skype.SkypeParser;
 import iped.parsers.telegram.TelegramParser;
 import iped.parsers.threema.ThreemaParser;
@@ -62,23 +64,18 @@ public class SQLiteContainerDetector implements Detector {
             config.setOpenMode(SQLiteOpenMode.MAIN_DB);
             sqliteConnectionProperties = config.toProperties();
         } catch (UnsupportedEncodingException e) {
-            header = headerStr.getBytes();
+            header = headerStr.getBytes(StandardCharsets.US_ASCII);
         }
     }
 
     @Override
-    public MediaType detect(InputStream input, Metadata metadata) throws IOException {
+    public MediaType detect(TikaInputStream tis, Metadata metadata, ParseContext parseContext) throws IOException {
 
-        if (input == null)
+        if (tis == null)
             return MediaType.OCTET_STREAM;
 
         File dbFile = null;
         try {
-            TikaInputStream tis = TikaInputStream.cast(input);
-            if (tis == null) {
-                throw new RuntimeException("Just a TikaInputStream can be given to " + this.getClass().getSimpleName());
-            }
-
             byte[] prefix = new byte[32];
             int len = tis.peek(prefix);
             if (len < header.length)
@@ -265,6 +262,18 @@ public class SQLiteContainerDetector implements Detector {
             }
         }
         
+        // Signal for Android, once decrypted (by IPED, or by the extraction tool, as Physical
+        // Analyzer's signal.db.decrypted): signal.db itself is SQLCipher-encrypted and is
+        // matched by file name. msl_payload (message send log) is Signal's own, and so is the
+        // profile name column of its recipient table, for copies that keep only some tables.
+        // The message table was named mms before Signal 6.11
+        if (tableNames.contains("recipient") && tableNames.contains("thread")
+                && (tableNames.contains("message") || tableNames.contains("mms"))) {
+            Set<String> cols = tableNames.contains("msl_payload") ? null : detectColumnNames(conn, "recipient");
+            if (cols == null || cols.contains("profile_joined_name") || cols.contains("signal_profile_name"))
+                return SignalParser.SIGNAL_DB;
+        }
+
         if (tableNames.contains("ZCONVERSATION") && tableNames.contains("ZMESSAGE") && tableNames.contains("ZCONTACT") && tableNames.contains("ZFILEDATA") && tableNames.contains("ZIMAGEDATA")) {
             return ThreemaParser.CHAT_STORAGE;
         }

@@ -1,11 +1,12 @@
 package iped.parsers.shareaza;
 
 import java.io.IOException;
-import java.io.InputStream;
 
 import iped.parsers.util.BaseItemSearchContext;
 import iped.properties.ExtraProperties;
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
+import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.metadata.TikaCoreProperties;
@@ -23,7 +24,7 @@ public class ShareazaDownloadParserTest extends BaseItemSearchContext {
         ContentHandler handler = new ToTextContentHandler();
         Metadata metadata = new Metadata();
 
-        try (InputStream stream = getStream(file)) {
+        try (TikaInputStream stream = getStream(file)) {
             parser.parse(stream, handler, metadata, context);
 
             String hts = handler.toString();
@@ -46,7 +47,7 @@ public class ShareazaDownloadParserTest extends BaseItemSearchContext {
             assertEquals("5613696", metadata.get("p2p:fileSize"));
             assertEquals("0", metadata.get("p2p:totalDownloaded"));
             assertEquals("1", metadata.get("p2pHistoryEntries"));
-            assertEquals(ShareazaDownloadParser.SHAREAZA_DOWNLOAD_META, metadata.get(Metadata.CONTENT_TYPE));
+            assertEquals(ShareazaDownloadParser.SHAREAZA_DOWNLOAD_META, metadata.get(HttpHeaders.CONTENT_TYPE));
 
             assertEquals(5, metadata.size());
         }

@@ -105,6 +105,7 @@ import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
@@ -115,7 +116,7 @@ import java.util.Set;
 import java.util.TimeZone;
 import java.util.regex.Pattern;
 
-import org.apache.commons.lang.StringUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -149,6 +150,7 @@ public abstract class ExtractorIOS extends Extractor {
     private boolean hasContactIdentifierColumn;
     private boolean hasMessageInfoTable;
     private boolean hasMediaSectionColumn;
+    private boolean hasPushNameColumn;
     private SQLException parsingException = null;
 
     public ExtractorIOS(String itemPath, File databaseFile, WAContactsDirectory contacts, WAAccount account,
@@ -231,6 +233,7 @@ public abstract class ExtractorIOS extends Extractor {
                     hasContactIdentifierColumn = SQLite3DBParser.checkIfColumnExists(conn, "ZWACHATSESSION", "ZCONTACTIDENTIFIER");
                     hasMessageInfoTable = SQLite3DBParser.containsTable("ZWAMESSAGEINFO", conn);
                     hasMediaSectionColumn = SQLite3DBParser.checkIfColumnExists(conn, "ZWAMESSAGE", "ZMEDIASECTIONID");
+                    hasPushNameColumn = SQLite3DBParser.checkIfColumnExists(conn, "ZWAMESSAGE", "ZPUSHNAME");
                 } catch (SQLException e) {
                     if (firstTry || !isSqliteCorruptException(e)) {
                         throw e;
@@ -391,6 +394,10 @@ public abstract class ExtractorIOS extends Extractor {
             sql = sql.replace("ZWAMESSAGE.ZMEDIASECTIONID as sectionId, ", "");
         }
 
+        if (!hasPushNameColumn) {
+            sql = sql.replace("ZWAMESSAGE.ZPUSHNAME as pushName, ", "");
+        }
+        
         try (PreparedStatement stmt = conn.prepareStatement(sql)) {
             try (ResultSet rs = stmt.executeQuery()) {
                 while (rs.next()) {
@@ -810,7 +817,14 @@ public abstract class ExtractorIOS extends Extractor {
         if (hasZMOVIEDURATIONColumn) {
             m.setDuration(rs.getInt("duration"));
         }
-        
+
+        if (hasPushNameColumn) {
+            String pushName = rs.getString("pushName");
+            if (pushName != null && !pushName.isBlank()) {
+                decodePushName(m, pushName);
+            }
+        }
+
         switch (m.getMessageType()) {
             case TEXT_MESSAGE:
                 try {
@@ -1463,6 +1477,29 @@ public abstract class ExtractorIOS extends Extractor {
         return m;
     }
 
+    private void decodePushName(Message m, String pushName) {
+        byte[] bytes = null;
+        try {
+            bytes = Base64.getDecoder().decode(pushName);
+        } catch (IllegalArgumentException e) {
+            return;
+        }
+        // Edit date for messages received by the owner: 8
+        Part p1 = new ProtoBufDecoder(bytes).decode(8);
+        if (p1 != null) {
+            String s = p1.getString();
+            if (s != null) {
+                try {
+                    long l = Long.parseLong(s);
+                    if (l > 0) {
+                        m.setEditTimeStamp(new Date(l));
+                    }
+                } catch (NumberFormatException e) {
+                }
+            }
+        }
+    }
+
     private void decodeReceiptInfo(Message m, byte[] receiptInfo) {
         List<Part> parts1 = new ProtoBufDecoder(receiptInfo).decode();
         if (parts1 == null) {
@@ -1538,6 +1575,22 @@ public abstract class ExtractorIOS extends Extractor {
                                     }
                                 }
                             }
+                        }
+                    }
+                }
+            }
+            // Edit date for messages sent by the owner: 10 -> 4
+            if (p1.getIdx() == 10) {
+                Part p2 = p1.getChild(4);
+                if (p2 != null) {
+                    String s = p2.getString();
+                    if (s != null) {
+                        try {
+                            long l = Long.parseLong(s);
+                            if (l > 0) {
+                                m.setEditTimeStamp(new Date(l));
+                            }
+                        } catch (NumberFormatException e) {
                         }
                     }
                 }
@@ -2065,7 +2118,7 @@ public abstract class ExtractorIOS extends Extractor {
                         while (rs.next()) {
                             String jid = rs.getString("jid");
                             if (jid != null && !jid.isBlank() && !contacts.hasContact(ChatUtil.getNameFromId(jid))) {
-                                String name = rs.getString("pushname");
+                                String name = rs.getString("pushName");
                                 if (name != null && !name.isBlank() && !jid.startsWith(name)) {
                                     WAContact c = contacts.getContact(jid);
                                     c.setDisplayName("~" + name);
@@ -2107,7 +2160,7 @@ public abstract class ExtractorIOS extends Extractor {
             + "FROM ZWACHATSESSION "
             + "ORDER BY ZLASTMESSAGEDATE DESC";
 
-    private static final String SELECT_PUSH_NAMES = "select ZJID as jid, ZPUSHNAME as pushname from ZWAPROFILEPUSHNAME";
+    private static final String SELECT_PUSH_NAMES = "select ZJID as jid, ZPUSHNAME as pushName from ZWAPROFILEPUSHNAME";
     
     private static final String SELECT_GROUP_MEMBERS = "select CS.ZCONTACTJID as `group`, ZMEMBERJID as member, ZISADMIN as admin from ZWAGROUPMEMBER GM "
             + "inner join ZWACHATSESSION CS on GM.ZCHATSESSION=CS.Z_PK where `group`=?";
@@ -2123,6 +2176,7 @@ public abstract class ExtractorIOS extends Extractor {
             + "ZWAMESSAGE.ZSTANZAID as uuid, ZWAMEDIAITEM.ZMETADATA as metadata, " //$NON-NLS-1$
             + "ZWAMEDIAITEM.ZMOVIEDURATION as duration, "
             + "ZWAMESSAGE.ZMEDIASECTIONID as sectionId, "
+            + "ZWAMESSAGE.ZPUSHNAME as pushName, "
             + "ZGROUPEVENTTYPE as gEventType, ZMESSAGETYPE as messageType, ZSORT FROM ZWAMESSAGE " //$NON-NLS-1$
             + "LEFT JOIN ZWAMEDIAITEM ON ZWAMESSAGE.Z_PK = ZWAMEDIAITEM.ZMESSAGE " //$NON-NLS-1$
             + "LEFT JOIN ZWAMESSAGEINFO INFO ON INFO.Z_PK = ZWAMESSAGE.ZMESSAGEINFO " //$NON-NLS-1$
@@ -2139,6 +2193,7 @@ public abstract class ExtractorIOS extends Extractor {
             + "ZWAMESSAGE.ZSTANZAID as uuid, ZWAMEDIAITEM.ZMETADATA as metadata, " //$NON-NLS-1$
             + "ZWAMEDIAITEM.ZMOVIEDURATION as duration, "
             + "ZWAMESSAGE.ZMEDIASECTIONID as sectionId, "
+            + "ZWAMESSAGE.ZPUSHNAME as pushName, "
             + "ZGROUPEVENTTYPE as gEventType, ZMESSAGETYPE as messageType, ZSORT FROM ZWAMESSAGE " //$NON-NLS-1$
             + "LEFT JOIN ZWAMEDIAITEM ON ZWAMESSAGE.Z_PK = ZWAMEDIAITEM.ZMESSAGE " //$NON-NLS-1$
             + "LEFT JOIN ZWAMESSAGEINFO INFO ON INFO.Z_PK = ZWAMESSAGE.ZMESSAGEINFO " //$NON-NLS-1$
@@ -2156,6 +2211,7 @@ public abstract class ExtractorIOS extends Extractor {
             + "ZWAMESSAGE.ZSTANZAID as uuid, ZWAMEDIAITEM.ZMETADATA as metadata, " //$NON-NLS-1$           
             + "ZWAMEDIAITEM.ZMOVIEDURATION as duration, "
             + "ZWAMESSAGE.ZMEDIASECTIONID as sectionId, "
+            + "ZWAMESSAGE.ZPUSHNAME as pushName, "
             + "ZGROUPEVENTTYPE as gEventType, ZMESSAGETYPE as messageType, ZSORT FROM ZWAMESSAGE " //$NON-NLS-1$
             + "LEFT JOIN ZWAMEDIAITEM ON ZWAMESSAGE.Z_PK = ZWAMEDIAITEM.ZMESSAGE " //$NON-NLS-1$
             + "LEFT JOIN ZWAMESSAGEINFO INFO ON INFO.Z_PK = ZWAMESSAGE.ZMESSAGEINFO " //$NON-NLS-1$
@@ -2172,6 +2228,7 @@ public abstract class ExtractorIOS extends Extractor {
             + "ZWAMESSAGE.ZSTANZAID as uuid, ZWAMEDIAITEM.ZMETADATA as metadata, " //$NON-NLS-1$          
             + "ZWAMEDIAITEM.ZMOVIEDURATION as duration, "
             + "ZWAMESSAGE.ZMEDIASECTIONID as sectionId, "
+            + "ZWAMESSAGE.ZPUSHNAME as pushName, "
             + "ZGROUPEVENTTYPE as gEventType, ZMESSAGETYPE as messageType, ZSORT FROM ZWAMESSAGE " //$NON-NLS-1$
             + "LEFT JOIN ZWAMEDIAITEM ON ZWAMESSAGE.Z_PK = ZWAMEDIAITEM.ZMESSAGE " //$NON-NLS-1$
             + "LEFT JOIN ZWAGROUPMEMBER ON ZWAGROUPMEMBER.ZCHATSESSION = chatId AND ZWAGROUPMEMBER.Z_PK = ZGROUPMEMBER " //$NON-NLS-1$

@@ -1,11 +1,12 @@
 package iped.app.ui.columns;
 
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.Dialog.ModalityType;
 import java.awt.Rectangle;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.io.File;
 import java.util.Arrays;
 import java.util.Collections;
@@ -25,8 +26,8 @@ import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import javax.swing.JTable;
 import javax.swing.SwingUtilities;
-import javax.swing.UIManager;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.table.TableColumn;
@@ -39,9 +40,11 @@ import iped.app.ui.columns.ColumnsManager.ColumnState;
 import iped.app.ui.controls.HintTextField;
 import iped.engine.util.Util;
 import iped.localization.LocalizedProperties;
+import org.apache.tika.metadata.Message;
 import iped.properties.BasicProps;
 import iped.properties.ExtraProperties;
 import iped.utils.StringUtil;
+import iped.utils.UiUtil;
 import iped.viewers.util.ProgressDialog;
 
 public class ColumnsManagerUI implements ActionListener {
@@ -75,6 +78,7 @@ public class ColumnsManagerUI implements ActionListener {
     public void setVisible() {
         columnsManager.updateDinamicFields();
         updatePanelList();
+        UiUtil.applyOrientation(dialog);
         dialog.setVisible(true);
         combo.requestFocus();
     }
@@ -97,18 +101,7 @@ public class ColumnsManagerUI implements ActionListener {
         showColsLabel.setBorder(BorderFactory.createEmptyBorder(5, 0, 5, 0));
         showColsLabel.setAlignmentX(0);
 
-        listPanel = new JPanel() {
-            private static final long serialVersionUID = -4882872614411133375L;
-            
-            @Override
-            public void updateUI() {
-                super.updateUI();
-                Color c = UIManager.getColor("List.background");
-                if (c != null)
-                    setBackground(new Color(c.getRGB()));
-            }
-        };
-        listPanel.setLayout(new BoxLayout(listPanel, BoxLayout.Y_AXIS));
+        listPanel = new ColumnListPanel();
 
         combo = new JComboBox<Object>(ColumnsManager.groupNames);
         combo.setAlignmentX(0);
@@ -136,7 +129,7 @@ public class ColumnsManagerUI implements ActionListener {
             }
         });
 
-        Box topPanel = Box.createVerticalBox();
+        Box topPanel = new Box(BoxLayout.PAGE_AXIS);
         topPanel.add(autoManage);
         topPanel.add(showColsLabel);
         topPanel.add(combo);
@@ -147,7 +140,15 @@ public class ColumnsManagerUI implements ActionListener {
         panel.add(topPanel, BorderLayout.NORTH);
 
         scrollList = new JScrollPane(listPanel);
-        scrollList.getVerticalScrollBar().setUnitIncrement(10);
+        if (UiUtil.isRightToLeft()) {
+            // Keep the checkboxes visible when a wider group adds a horizontal scrollbar.
+            listPanel.addComponentListener(new ComponentAdapter() {
+                @Override
+                public void componentResized(ComponentEvent e) {
+                    scrollList.getHorizontalScrollBar().setValue(0);
+                }
+            });
+        }
         panel.add(scrollList, BorderLayout.CENTER);
 
         dialog.getContentPane().add(panel);
@@ -155,17 +156,20 @@ public class ColumnsManagerUI implements ActionListener {
     }
 
     public void moveTimelineColumns(int newPos) {
+        JTable table = App.get().getResultsTable();
+        ResultTableModel model = App.get().resultsModel;
         String[] timeFields = { BasicProps.TIMESTAMP, BasicProps.TIME_EVENT };
-        for (int i = 0; i < App.get().getResultsTable().getColumnCount(); i++) {
-            TableColumn col = App.get().getResultsTable().getColumnModel().getColumn(i);
-            String colName = col.getHeaderValue().toString();
+        for (int i = 0; i < table.getColumnCount(); i++) {
+            TableColumn col = table.getColumnModel().getColumn(i);
+            String field = model.getColumnFieldName(col.getModelIndex());
             for (int k = 0; k < timeFields.length; k++) {
-                if (colName.equalsIgnoreCase(timeFields[k])) {
+                if (field.equalsIgnoreCase(timeFields[k])) {
                     if (!columnsManager.colState.visibleFields.contains(timeFields[k])) {
-                        updateGUICol(colName, true);
+                        updateGUICol(field, true);
                     }
-                    App.get().getResultsTable().moveColumn(i, newPos);
-                    if (newPos > i) {
+                    int target = Math.min(newPos, table.getColumnCount() - 1);
+                    table.moveColumn(i, target);
+                    if (target > i) {
                         i--;
                     } else {
                         newPos++;
@@ -206,6 +210,10 @@ public class ColumnsManagerUI implements ActionListener {
         if (dinamicFields == null)
             return;
 
+        JTable table = App.get().getResultsTable();
+        Rectangle visible = table.getVisibleRect();
+        int offset = table.getWidth() - visible.x - visible.width;
+
         Set<String> colNamesToPin = new HashSet<>();
         for (int i = 2; i < Math.min(firstColsToPin, App.get().getResultsTable().getColumnCount()); i++) {
             colNamesToPin.add(
@@ -233,7 +241,7 @@ public class ColumnsManagerUI implements ActionListener {
         for (int i = newColStart; i < App.get().getResultsTable().getColumnCount(); i++) {
             TableColumn col = App.get().getResultsTable().getColumnModel().getColumn(i);
             String colName = col.getHeaderValue().toString();
-            if (colName.startsWith(ExtraProperties.MESSAGE_PREFIX)
+            if (colName.startsWith(ExtraProperties.MESSAGE_PREFIX) || colName.startsWith(Message.MESSAGE_PREFIX)
                     || colName.startsWith(ExtraProperties.COMMUNICATION_PREFIX)) {
                 App.get().getResultsTable().moveColumn(i, newPosEmail++);
                 newPosOther++;
@@ -248,10 +256,19 @@ public class ColumnsManagerUI implements ActionListener {
         for (int i = newPosOther; i <= lastOldCol; i++) {
             TableColumn col = App.get().getResultsTable().getColumnModel().getColumn(i);
             String colName = col.getHeaderValue().toString();
-            if (colName.startsWith(ExtraProperties.MESSAGE_PREFIX)
+            if (colName.startsWith(ExtraProperties.MESSAGE_PREFIX) || colName.startsWith(Message.MESSAGE_PREFIX)
                     || colName.startsWith(ExtraProperties.COMMUNICATION_PREFIX)) {
                 App.get().getResultsTable().moveColumn(i, newPosEmail++);
             }
+        }
+
+        if (!table.getComponentOrientation().isLeftToRight()) {
+            // Adding columns on the left changes x. Keep the same distance from the leading edge.
+            SwingUtilities.invokeLater(() -> {
+                Rectangle view = table.getVisibleRect();
+                view.x = Math.max(0, table.getWidth() - view.width - offset);
+                table.scrollRectToVisible(view);
+            });
         }
     }
 
@@ -320,11 +337,14 @@ public class ColumnsManagerUI implements ActionListener {
                 if (columnsManager.colState.visibleFields.contains(LocalizedProperties.getNonLocalizedField(fieldName)))
                     check.setSelected(true);
                 check.addActionListener(this);
+                check.setComponentOrientation(listPanel.getComponentOrientation());
                 listPanel.add(check);
             }
         }
-        dialog.revalidate();
-        dialog.repaint();
+        // A synchronous dialog layout can re-enter the RTL filter's text layout
+        // while its document is still notifying listeners.
+        listPanel.revalidate();
+        listPanel.repaint();
     }
 
     @Override

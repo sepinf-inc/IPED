@@ -60,6 +60,7 @@
 *.bash          text eol=lf
 *.fish          text eol=lf
 *.sh            text eol=lf
+/mvnw           text eol=lf
 # These are explicitly windows files and should use crlf
 *.bat           text eol=crlf
 *.cmd           text eol=crlf

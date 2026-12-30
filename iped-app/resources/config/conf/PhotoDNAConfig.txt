@@ -6,7 +6,7 @@
 computeFromThumbnail = true
 
 # Minimum image size (in bytes) to compute PhotoDNA
-minFileSize = 4000
+minFileSize = 4K
 
 # Do not compute PhotoDNA for files present in the hash database.
 skipHashDBFiles = true

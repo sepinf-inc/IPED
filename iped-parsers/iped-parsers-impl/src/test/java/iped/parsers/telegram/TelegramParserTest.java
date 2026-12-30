@@ -4,9 +4,9 @@ import static org.hamcrest.CoreMatchers.hasItems;
 import static org.hamcrest.MatcherAssert.assertThat;
 
 import java.io.IOException;
-import java.io.InputStream;
 
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.sax.BodyContentHandler;
 import org.junit.Test;
@@ -17,8 +17,8 @@ import iped.parsers.standard.StandardParser;
 
 public class TelegramParserTest extends AbstractPkgTest {
 
-    private static InputStream getStream(String name) {
-        return Thread.currentThread().getContextClassLoader().getResourceAsStream(name);
+    private static TikaInputStream getStream(String name) {
+        return TikaInputStream.get(Thread.currentThread().getContextClassLoader().getResourceAsStream(name));
     }
 
     private void parseTelegramDB(String file) throws IOException, SAXException, TikaException {
@@ -28,7 +28,7 @@ public class TelegramParserTest extends AbstractPkgTest {
         parser.setExtractMessages(true);
         parser.setEnabledForUfdr(true);
         metadata.add(StandardParser.INDEXER_CONTENT_TYPE, TelegramParser.TELEGRAM_DB.toString());
-        try (InputStream stream = getStream(file)) {
+        try (TikaInputStream stream = getStream(file)) {
             parser.parse(stream, handler, metadata, telegramContext);
         }
     }
@@ -132,7 +132,7 @@ public class TelegramParserTest extends AbstractPkgTest {
         parser.setEnabledForUfdr(true);
         parser.getSupportedTypes(telegramUserContext);
         metadata.add(StandardParser.INDEXER_CONTENT_TYPE, TelegramParser.TELEGRAM_USER_CONF.toString());
-        try (InputStream stream = getStream("test-files/test_telegramUserConfing.xml")) {
+        try (TikaInputStream stream = getStream("test-files/test_telegramUserConfing.xml")) {
             parser.parseAndroidAccount(stream, handler, metadata, telegramUserContext);
 
             assertEquals(1, telegramusertracker.title.size());

@@ -15,11 +15,12 @@ import java.awt.event.MouseMotionListener;
 import java.util.HashMap;
 import java.util.Map;
 
-import javax.swing.JPopupMenu;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 
-public class ResizablePopupMenu extends JPopupMenu {
+import iped.app.ui.AppPopupMenu;
+
+public class ResizablePopupMenu extends AppPopupMenu {
     private static final long serialVersionUID = 4807545296165600782L;
 
     private static final RenderingHints renderingHints;

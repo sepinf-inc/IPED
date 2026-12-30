@@ -7,6 +7,7 @@ import java.util.Arrays;
 
 import org.apache.commons.compress.utils.SeekableInMemoryByteChannel;
 import org.apache.tika.metadata.Metadata;
+import org.apache.tika.metadata.Message;
 
 import iped.io.SeekableInputStream;
 import iped.parsers.util.MetadataUtil;
@@ -35,7 +36,7 @@ public class MetadataInputStreamFactory extends SeekableInputStreamFactory {
             return !MetadataUtil.ignorePreviewMetas.contains(meta);
 
         } else {
-            return meta.startsWith(ExtraProperties.UFED_META_PREFIX) || meta.startsWith(ExtraProperties.MESSAGE_PREFIX) || meta.startsWith(ExtraProperties.COMMUNICATION_PREFIX) || meta.startsWith(ExtraProperties.COMMON_META_PREFIX);
+            return meta.startsWith(ExtraProperties.UFED_META_PREFIX) || meta.startsWith(ExtraProperties.MESSAGE_PREFIX) || meta.startsWith(Message.MESSAGE_PREFIX) || meta.startsWith(ExtraProperties.COMMUNICATION_PREFIX) || meta.startsWith(ExtraProperties.COMMON_META_PREFIX);
         }
 
     }

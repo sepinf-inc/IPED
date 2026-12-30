@@ -23,7 +23,7 @@ index.number_of_replicas = 1
 
 # Minimum size of bulk index requests in bytes. Items are accumulated until this size is reached.
 # This is a per-thread setting.
-min_bulk_size = 8388608
+min_bulk_size = 8M
 
 # Minimum number of items in bulk index requests. Actually, an OR condition is applied with min_bulk_size, not an AND.
 # This is a per-thread setting.
