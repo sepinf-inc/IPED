@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -67,6 +68,9 @@ public class ChatMerge {
 
         int indexmain = 0;
 
+        // recovered messages of the backup and their copies
+        Map<Message, Message> copies = new IdentityHashMap<>();
+
         for (Chat c : backup) {
             indexmain = findChatByContact(main, c);
             if (indexmain == -1) {// chat was removed
@@ -74,21 +78,40 @@ public class ChatMerge {
                 c = new Chat(c);
                 main.add(c);
                 c.setRecoveredFrom(dbname);
-                for (Message m : c.getMessages()) {
-                    m.setRecoveredFrom(dbname);
-                }
+                c.getMessages().replaceAll(m -> copyRecovered(m, copies));
                 tot_rec += c.getMessages().size();
             } else {
-                tot_rec += mergeMessageList(main.get(indexmain).getMessages(), c.getMessages());
+                tot_rec += mergeMessageList(main.get(indexmain).getMessages(), c.getMessages(), copies);
             }
 
 
+        }
+
+        // a quote must point to the message in the merged list, which gets the media
+        // when the report is created. The quoted message may be in another chat.
+        for (Message copy : copies.values()) {
+            Message quoteCopy = copies.get(copy.getMessageQuote());
+            if (quoteCopy != null) {
+                copy.setMessageQuote(quoteCopy);
+            }
         }
         return tot_rec;
 
     }
 
-    private int mergeMessageList(List<Message> main, List<Message> backup) {
+    /**
+     * Copies a message of the backup to be added to the main list. The original one
+     * must not be changed, as other threads may be merging the same backup to
+     * another main database, or creating its report.
+     */
+    private Message copyRecovered(Message m, Map<Message, Message> copies) {
+        Message copy = m.copy();
+        copy.setRecoveredFrom(dbname);
+        copies.put(m, copy);
+        return copy;
+    }
+
+    private int mergeMessageList(List<Message> main, List<Message> backup, Map<Message, Message> copies) {
         // Merge strategy (main is sorted by sort key, see compareTo()):
         //
         // 1. If the sort key of a backup message is not found in main, the message was
@@ -121,7 +144,7 @@ public class ChatMerge {
             if (Collections.binarySearch(main, m) < 0) {
                 // step 1
                 if (recoveredSortIds.add(m.getSortId())) {
-                    recovered.add(m);
+                    recovered.add(copyRecovered(m, copies));
                     if (!m.isDeleted() && hasUuid(m) && carvedByKey.containsKey(m.getUuid())) {
                         // step 3
                         for (int pos : carvedByKey.get(m.getUuid())) {
@@ -137,8 +160,7 @@ public class ChatMerge {
                     int pos = it.next();
                     if (!replacedCarved.contains(pos) && replaces(m, main.get(pos))) {
                         it.remove();
-                        main.set(pos, m);
-                        m.setRecoveredFrom(dbname);
+                        main.set(pos, copyRecovered(m, copies));
                         tot_rec++;
                         break;
                     }
@@ -154,7 +176,6 @@ public class ChatMerge {
         }
         if (!recovered.isEmpty()) {
             // step 4
-            recovered.forEach(m -> m.setRecoveredFrom(dbname));
             main.addAll(recovered);
             Collections.sort(main);
         }

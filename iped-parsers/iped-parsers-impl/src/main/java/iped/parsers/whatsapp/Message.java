@@ -25,7 +25,7 @@ import iped.parsers.util.HashUtils;
 /**
  * @author Fabio Melo Pfeifer <pfeifer.fmp@pf.gov.br>
  */
-public class Message implements Comparable<Message> {
+public class Message implements Comparable<Message>, Cloneable {
 
     private static File thumbsfile;
     private static volatile FileChannel fileChannel;
@@ -129,6 +129,20 @@ public class Message implements Comparable<Message> {
 
     public Message() {
         messageType = MessageType.TEXT_MESSAGE;
+    }
+
+    /**
+     * Creates a shallow copy of a message, so the copy can be changed without
+     * affecting the original message, which may be in use by other threads. The
+     * values that are not primitive, like the lists and the quoted message, are
+     * shared.
+     */
+    public Message copy() {
+        try {
+            return (Message) clone();
+        } catch (CloneNotSupportedException e) {
+            throw new AssertionError(e);
+        }
     }
 
     public long getId() {
