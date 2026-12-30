@@ -44,24 +44,54 @@ public class ChromeCacheSignatureTest {
         }
     }
 
-    /** a synthetic response info: payload size, flags, times, and the headers */
-    private static byte[] httpInfo(int flags) {
-        byte[] headers = "HTTP/1.1 200\0content-type:image/webp\0content-length:1000\0\0".getBytes(StandardCharsets.ISO_8859_1);
+    /**
+     * A synthetic response info, as written by HttpResponseInfo of Chromium: payload
+     * size, flags, extra flags (if bit 31 of the flags is set), request and response
+     * times, original response time (if bit 2 of the extra flags is set), and the
+     * headers.
+     */
+    private static byte[] httpInfo(String statusLine, int flags, int extraFlags) {
+        byte[] headers = (statusLine + "\0content-type:image/webp\0content-length:1000\0\0").getBytes(StandardCharsets.ISO_8859_1);
         ByteBuffer buf = ByteBuffer.allocate(512).order(ByteOrder.LITTLE_ENDIAN);
-        buf.putInt(buf.capacity() - 4).putInt(flags).putInt(6);
-        buf.putLong(1).putLong(2).putLong(3);
+        buf.putInt(buf.capacity() - 4).putInt(flags);
+        boolean hasExtraFlags = flags < 0;
+        if (hasExtraFlags) {
+            buf.putInt(extraFlags);
+        }
+        buf.putLong(1).putLong(2);
+        if (hasExtraFlags && (extraFlags & 4) != 0) {
+            buf.putLong(3);
+        }
         buf.putInt(headers.length).put(headers);
         return buf.array();
+    }
+
+    private static void assertHttpInfo(String statusLine, int flags, int extraFlags) throws IOException {
+        for (String name : new String[] { "image.webp", "image.jpg", "p.gif", "video.mp4", "page.html", "noext" }) {
+            assertEquals(name, HTTP_INFO, detect(httpInfo(statusLine, flags, extraFlags), name));
+        }
     }
 
     @Test
     public void testHttpInfo() throws IOException {
         // flags change with the response
         for (int flags : new int[] { 0x8A476503, 0x8A476D03, 0xAA476503 }) {
-            for (String name : new String[] { "image.webp", "image.jpg", "p.gif", "video.mp4", "page.html", "noext" }) {
-                assertEquals(name, HTTP_INFO, detect(httpInfo(flags), name));
+            // 4: entry of Chrome 127 or older, updated by a newer version, 7: with a shared
+            // dictionary, 0x26: requested without credentials (Chrome 160)
+            for (int extraFlags : new int[] { 4, 6, 7, 0x26 }) {
+                assertHttpInfo("HTTP/1.1 200", flags, extraFlags);
             }
         }
+        // some servers answer like this
+        assertHttpInfo("HTTP/2.0 200", 0x8A476503, 6);
+    }
+
+    @Test
+    public void testHttpInfoOfOlderVersions() throws IOException {
+        // Chrome 128 to 131: headers at offset 32
+        assertHttpInfo("HTTP/1.1 200", 0x8A476503, 2);
+        // before Chrome 128: headers at offset 28
+        assertHttpInfo("HTTP/1.1 200", 0x0A476503, 0);
     }
 
     @Test
@@ -76,5 +106,9 @@ public class ChromeCacheSignatureTest {
         jpeg[2] = (byte) 0xFF;
         jpeg[3] = (byte) 0xE0;
         assertEquals("image/jpeg", detect(jpeg, "image.jpg"));
+
+        // "HTTP/" at offset 28
+        byte[] request = "GET /images/logo/header.png HTTP/1.1\r\nHost: example.com\r\n\r\n".getBytes(StandardCharsets.ISO_8859_1);
+        assertEquals("text/plain", detect(request, "request.txt"));
     }
 }
