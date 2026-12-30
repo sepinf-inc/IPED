@@ -223,7 +223,32 @@ public class DateUtil {
      */
     private static Date truncate(long time, long unitMillis, TimeZone timeZone) {
         int offset = timeZone.getOffset(time);
-        return new Date(Math.floorDiv(time + offset, unitMillis) * unitMillis - offset);
+        long unit = Math.floorDiv(time + offset, unitMillis);
+        long start = unit * unitMillis - offset;
+        int startOffset = timeZone.getOffset(start);
+        if (startOffset != offset && Math.floorDiv(start + startOffset, unitMillis) != unit) {
+            // The offset changed after this instant, which is in another hour (e.g. clocks
+            // advanced from 02:00 to 02:30): the unit starts at the change.
+            start = findOffsetChange(timeZone, start, time);
+        }
+        return new Date(start);
+    }
+
+    /**
+     * @return the first instant with the offset of the end of the interval, which
+     *         must have a single change of offset
+     */
+    private static long findOffsetChange(TimeZone timeZone, long from, long to) {
+        int offset = timeZone.getOffset(to);
+        while (to - from > 1) {
+            long middle = from + (to - from) / 2;
+            if (timeZone.getOffset(middle) == offset) {
+                to = middle;
+            } else {
+                from = middle;
+            }
+        }
+        return to;
     }
 
     public static Date ISO8601DateParse(Class<? extends TimePeriod> timePeriodClass, String timeStr, TimeZone timeZone) {

@@ -8,6 +8,7 @@ import static org.junit.Assert.assertTrue;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
@@ -112,6 +113,45 @@ public class DateUtilTest {
             check("2018-11-05T02:00:00Z", Week.class, "2018-11-05T12:00:00Z", "America/Sao_Paulo");
         } finally {
             Locale.setDefault(defaultLocale);
+        }
+    }
+
+    @Test
+    public void hourWithPartOfItSkipped() {
+        // from 02:00 to 02:30 in Lord Howe, so the hour 2 starts at 02:30
+        check("2020-10-03T14:30:00Z", Hour.class, "2020-10-03T15:15:00Z", "Australia/Lord_Howe");
+        check("2020-10-03T15:30:00Z", Hour.class, "2020-10-03T15:30:00Z", "Australia/Lord_Howe");
+        check("2020-10-03T15:30:00Z", Hour.class, "2020-10-03T15:45:00Z", "Australia/Lord_Howe");
+        check("2020-10-03T16:00:00Z", Hour.class, "2020-10-03T16:15:00Z", "Australia/Lord_Howe");
+        // from 00:01 to 01:01 in Goose Bay, and from 00:01 to 23:01 when it ended
+        check("2007-03-11T04:01:00Z", Hour.class, "2007-03-11T04:30:00Z", "America/Goose_Bay");
+        check("2007-11-04T03:01:00Z", Hour.class, "2007-11-04T03:30:00Z", "America/Goose_Bay");
+    }
+
+    /**
+     * The chart shows the start of the period, so it must be in the same period of
+     * the date.
+     */
+    @Test
+    public void startIsInTheSamePeriodOfTheDate() {
+        // days with changes of the offset at midnight, at other times and by less than an hour
+        String[] days = { "1987-04-05", "2007-03-11", "2007-11-04", "2018-11-03", "2018-11-04", "2020-04-04",
+                "2020-10-03", "2020-10-25" };
+        for (String id : TimeZone.getAvailableIDs()) {
+            TimeZone zone = TimeZone.getTimeZone(id);
+            Calendar calendar = Calendar.getInstance(zone);
+            for (String day : days) {
+                for (int minute = 0; minute < 24 * 60; minute += 10) {
+                    String stored = String.format("%sT%02d:%02d:13Z", day, minute / 60, minute % 60);
+                    Date date = Date.from(Instant.parse(stored));
+                    Date hour = DateUtil.ISO8601DateParse(Hour.class, stored, zone);
+                    assertEquals(id + " " + stored, new Hour(date, calendar), new Hour(hour, calendar));
+                    assertFalse(id + " " + stored, hour.after(date));
+                    Date week = DateUtil.ISO8601DateParse(Week.class, stored, zone);
+                    assertEquals(id + " " + stored, new Week(date, calendar).getFirstMillisecond(calendar),
+                            week.getTime());
+                }
+            }
         }
     }
 
