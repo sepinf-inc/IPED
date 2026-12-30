@@ -256,9 +256,16 @@ public class CacheEntry {
         try (InputStream is = getResponseInfo()) {
 
             httpResponse.put("payload_size", String.valueOf(Index.read4bytes(is)));
-            httpResponse.put("flags", String.valueOf(Index.read4bytes(is)));
+            int infoFlags = Index.read4bytes(is);
+            httpResponse.put("flags", String.valueOf(infoFlags));
+            // bit 31: a second field of flags follows (Chrome 128 and later)
+            int extraFlags = infoFlags < 0 ? Index.read4bytes(is) : 0;
             httpResponse.put("request_time", Long.toString(Index.read8bytes(is)));
             httpResponse.put("response_time", Long.toString(Index.read8bytes(is)));
+            // bit 2: the original response time follows (Chrome 132 and later)
+            if ((extraFlags & 4) != 0) {
+                Index.read8bytes(is);
+            }
 
             Pattern NULL_SEPARATOR = Pattern.compile("\\u0000");
             String[] lines = NULL_SEPARATOR.split(readString(is));

@@ -277,7 +277,7 @@ public class Index {
         if (b.length < 8) {
             throw new IOException("End of InputStream reached.");
         }
-        return ByteBuffer.wrap(b).getLong() & 0xffffffffffffffffL;
+        return ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN).getLong();
     }
 
     public static Date readDate(InputStream is) throws IOException {
