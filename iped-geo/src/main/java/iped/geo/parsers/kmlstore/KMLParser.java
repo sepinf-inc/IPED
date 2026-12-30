@@ -188,10 +188,10 @@ public class KMLParser {
                 continue;
             }
             if (ele.getName().toLowerCase().equals("timestamp")) {
-                List<Element> eles = ele.getChildren();
+                List<Element> subeles = ele.getChildren();
 
-                if(eles != null && eles.size() > 0){//ignore if timestamp is empty
-                    timestamp = ele.getChildren().get(0).getText();
+                if(subeles != null && subeles.size() > 0){//ignore if timestamp is empty
+                    timestamp = subeles.getChildren().get(0).getText();
                 }
                 continue;
             }
