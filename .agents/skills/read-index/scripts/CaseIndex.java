@@ -22,7 +22,9 @@ import java.util.regex.Pattern;
 import java.util.zip.CRC32;
 
 import org.apache.lucene.document.Document;
+import org.apache.lucene.document.DocumentStoredFieldVisitor;
 import org.apache.lucene.document.IntPoint;
+import org.apache.lucene.index.CodecReader;
 import org.apache.lucene.index.DirectoryReader;
 import org.apache.lucene.index.FieldInfos;
 import org.apache.lucene.index.IndexableField;
@@ -73,6 +75,7 @@ import iped.engine.lucene.analysis.StandardASCIIAnalyzer;
 public class CaseIndex implements Closeable {
 
     private static final int WORDS_AROUND = 6;
+    private static final int DOCS_PER_PART = 16384;
     private static final Pattern SLEUTHKIT_NUMBER = Pattern.compile("(?<=/Unalloc_)[0-9]+(?=_)", Pattern.CASE_INSENSITIVE);
 
     /** Refuses every operation that could change the index. */
@@ -204,11 +207,15 @@ public class CaseIndex implements Closeable {
     /** Visits these items with the fields with these names, or with all fields if null. The visitor is called by several threads. */
     public void forEachItem(BitSet items, Collection<String> names, ItemVisitor visitor) {
         Set<String> spellings = names == null ? null : spellings(names);
-        forEachSegment(segment -> {
-            StoredFields stored = segment.reader().storedFields();
-            BitSet docs = items.get(segment.docBase, segment.docBase + segment.reader().maxDoc());
-            for (int doc = docs.nextSetBit(0); doc != -1; doc = docs.nextSetBit(doc + 1)) {
-                visitor.item(segment.docBase + doc, fields(spellings == null ? stored.document(doc) : stored.document(doc, spellings)));
+        forEachPart(items, (segment, from, end) -> {
+            // The fields of many items are compressed together. The usual reader decompresses some of them again for each item,
+            // the one that Lucene has for merging segments all of them once. That is faster if enough of these items are read.
+            boolean many = items.get(from, end).cardinality() > (end - from) / 10;
+            StoredFields stored = many ? ((CodecReader) segment.reader()).getFieldsReader().getMergeInstance() : segment.reader().storedFields();
+            for (int doc = from; doc != -1 && doc < end; doc = items.nextSetBit(doc + 1)) {
+                DocumentStoredFieldVisitor fields = spellings == null ? new DocumentStoredFieldVisitor() : new DocumentStoredFieldVisitor(spellings);
+                stored.document(doc - segment.docBase, fields);
+                visitor.item(doc, fields(fields.getDocument()));
             }
         });
     }
@@ -287,14 +294,13 @@ public class CaseIndex implements Closeable {
 
     /** Reads the paths for sorting, which is much faster than reading the fields. */
     private void forEachPath(BitSet items, BiConsumer<Integer, String> visitor) {
-        forEachSegment(segment -> {
+        forEachPart(items, (segment, from, end) -> {
             SortedDocValues paths = segment.reader().getSortedDocValues("path");
-            BitSet docs = items.get(segment.docBase, segment.docBase + segment.reader().maxDoc());
-            for (int doc = docs.nextSetBit(0); doc != -1; doc = docs.nextSetBit(doc + 1)) {
-                if (paths == null || !paths.advanceExact(doc)) {
+            for (int doc = from; doc != -1 && doc < end; doc = items.nextSetBit(doc + 1)) {
+                if (paths == null || !paths.advanceExact(doc - segment.docBase)) {
                     throw new IOException("An item has no path for sorting");
                 }
-                visitor.accept(segment.docBase + doc, withoutSleuthkitNumber(paths.lookupOrd(paths.ordValue()).utf8ToString()));
+                visitor.accept(doc, withoutSleuthkitNumber(paths.lookupOrd(paths.ordValue()).utf8ToString()));
             }
         });
     }
@@ -520,6 +526,33 @@ public class CaseIndex implements Closeable {
         reader.leaves().parallelStream().forEach(segment -> {
             try {
                 visitor.segment(segment);
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        });
+    }
+
+    private interface PartVisitor {
+        /** The part starts with the item from and has the items before end. These are document numbers of the whole index. */
+        void part(LeafReaderContext segment, int from, int end) throws IOException;
+    }
+
+    /** Visits these items in parts. A segment can have most of the items: as a whole, it would keep a single thread busy. */
+    private void forEachPart(BitSet items, PartVisitor visitor) {
+        record Part(LeafReaderContext segment, int from, int end) {
+        }
+        List<Part> parts = new ArrayList<>();
+        for (LeafReaderContext segment : reader.leaves()) {
+            int endOfSegment = segment.docBase + segment.reader().maxDoc();
+            for (int from = items.nextSetBit(segment.docBase); from != -1 && from < endOfSegment;) {
+                int end = from + Math.min(DOCS_PER_PART, endOfSegment - from);
+                parts.add(new Part(segment, from, end));
+                from = items.nextSetBit(end);
+            }
+        }
+        parts.parallelStream().forEach(part -> {
+            try {
+                visitor.part(part.segment, part.from, part.end);
             } catch (IOException e) {
                 throw new UncheckedIOException(e);
             }

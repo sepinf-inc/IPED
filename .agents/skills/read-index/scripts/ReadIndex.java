@@ -73,13 +73,28 @@ void main(String[] args) throws IOException {
 }
 
 void fields(CaseIndex index, BitSet items) {
-    record Use(int items, int doc, String example) {
+    class Use {
+        final LongAdder items = new LongAdder();
+        int doc = Integer.MAX_VALUE;
+        String example;
+
+        void add(int doc, String value) {
+            items.increment();
+            // the threads only have to wait for each other if this is the first item until now
+            if (doc < this.doc) {
+                synchronized (this) {
+                    if (doc < this.doc) {
+                        this.doc = doc;
+                        example = value;
+                    }
+                }
+            }
+        }
     }
     Map<String, Use> uses = new ConcurrentHashMap<>();
     index.forEachItem(items, null, (doc, all) -> all.forEach((name, values) -> values.stream().filter(value -> !value.isEmpty()).findFirst()
-            .ifPresent(value -> uses.merge(name, new Use(1, doc, value),
-                    (a, b) -> new Use(a.items + b.items, Math.min(a.doc, b.doc), a.doc < b.doc ? a.example : b.example)))));
-    print("items\tfield\texample", uses.entrySet().stream().sorted(Comparator.comparing((Map.Entry<String, Use> use) -> -use.getValue().items)
+            .ifPresent(value -> uses.computeIfAbsent(name, n -> new Use()).add(doc, value))));
+    print("items\tfield\texample", uses.entrySet().stream().sorted(Comparator.comparing((Map.Entry<String, Use> use) -> -use.getValue().items.sum())
             .thenComparing(Map.Entry::getKey)).map(use -> use.getValue().items + "\t" + line(use.getKey(), MAX_LENGTH) + "\t" + line(use.getValue().example, 80)).toList());
 }
 
