@@ -30,6 +30,7 @@ public class PreviewRepository {
     private static final String INSERT_DATA_SQL = "MERGE INTO previews (id, data) VALUES (?, ?)";
     private static final String SELECT_DATA_SQL = "SELECT data FROM previews WHERE id=?";
     private static final String CHECK_EXISTS_SQL = "SELECT 1 FROM previews WHERE id=?";
+    private static final String DELETE_BY_ITEM_ID_SQL = "DELETE FROM previews WHERE OCTET_LENGTH(id)=" + Integer.BYTES + " AND id>=?";
 
     private final HikariDataSource dataSource;
     private final boolean readOnly;
@@ -144,6 +145,21 @@ public class PreviewRepository {
 
         } finally {
             deflater.end();
+        }
+    }
+
+    /**
+     * Deletes the previews stored by item ID (see {@link PreviewKey}), starting from the given one.
+     *
+     * @param firstId The first item ID.
+     * @throws SQLException if a database error occurs.
+     */
+    void deleteByItemId(int firstId) throws SQLException {
+        checkWritable();
+        try (Connection conn = dataSource.getConnection(); PreparedStatement pstmt = conn.prepareStatement(DELETE_BY_ITEM_ID_SQL)) {
+            pstmt.setBytes(1, new PreviewKey(firstId).getBytes());
+            int deleted = pstmt.executeUpdate();
+            logger.info("Deleted {} previews of items not in the case", deleted);
         }
     }
 

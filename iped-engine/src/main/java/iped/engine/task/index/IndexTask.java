@@ -32,6 +32,7 @@ import iped.engine.data.Item;
 import iped.engine.io.CloseFilterReader;
 import iped.engine.io.FragmentingReader;
 import iped.engine.io.ParsingReader;
+import iped.engine.preview.PreviewRepositoryManager;
 import iped.engine.task.AbstractTask;
 import iped.engine.task.ParsingTask;
 import iped.engine.task.SkipCommitedTask;
@@ -260,6 +261,7 @@ public class IndexTask extends AbstractTask {
         CmdLineArgs args = (CmdLineArgs) caseData.getCaseObject(CmdLineArgs.class.getName());
         if ((args.isAppendIndex() || args.isContinue() || args.isRestart()) && !lastIDLoaded.getAndSet(true)) {
             try (IPEDSource ipedSrc = new IPEDSource(output.getParentFile(), worker.writer)) {
+                PreviewRepositoryManager.deletePreviewsOfOldItems(output, ipedSrc.getLastId() + 1);
                 stats.setLastId(ipedSrc.getLastId());
                 Item.setStartID(ipedSrc.getLastId() + 1);
             }
