@@ -133,6 +133,7 @@ public class Manager {
 
     private CaseData caseData;
     private ProcessingQueues processingQueues;
+    private ParentIds parentIds;
 
     private List<File> sources;
     private File output, finalIndexDir, indexDir, palavrasChave;
@@ -281,6 +282,12 @@ public class Manager {
         PreviewRepositoryManager.configureWritable(output);
 
         EvidenceStatus status = new EvidenceStatus(output.getParentFile());
+
+        parentIds = new ParentIds(output);
+        if (args.isRestart()) {
+            parentIds.delete();
+        }
+        caseData.putCaseObject(ParentIds.class.getName(), parentIds);
 
         UIPropertyListenerProvider.getInstance().firePropertyChange("output", "",
                 output.getParentFile().getAbsolutePath());
@@ -697,6 +704,7 @@ public class Manager {
                     IndexTask.saveExtraAttributes(output);
                     IndexItem.saveMetadataTypes(new File(output, "conf")); //$NON-NLS-1$
                     stats.commit();
+                    parentIds.commit();
 
                     LOGGER.info("Commiting sqlite storages...");
                     ExportFileTask.commitStorage(output);
@@ -760,6 +768,7 @@ public class Manager {
         }
 
         stats.commit();
+        parentIds.commit();
 
         UIPropertyListenerProvider.getInstance().firePropertyChange("mensagem", "", Messages.getString("Manager.ClosingIndex")); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
         LOGGER.info("Closing Index..."); //$NON-NLS-1$

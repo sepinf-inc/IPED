@@ -261,7 +261,7 @@ public class IndexTask extends AbstractTask {
         if ((args.isAppendIndex() || args.isContinue() || args.isRestart()) && !lastIDLoaded.getAndSet(true)) {
             try (IPEDSource ipedSrc = new IPEDSource(output.getParentFile(), worker.writer)) {
                 stats.setLastId(ipedSrc.getLastId());
-                Item.setStartID(ipedSrc.getLastId() + 1);
+                Item.setStartID(Math.max(ipedSrc.getLastId(), SkipCommitedTask.getLastParentId()) + 1);
             }
         }
 
