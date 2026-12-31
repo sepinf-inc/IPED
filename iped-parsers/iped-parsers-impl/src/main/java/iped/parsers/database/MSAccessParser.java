@@ -13,13 +13,9 @@ import org.apache.tika.mime.MediaType;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.parser.Parser;
 import org.apache.tika.parser.PasswordProvider;
-import org.apache.tika.parser.microsoft.JackcessDateTimeExtractor;
-import org.apache.tika.sax.ContentHandlerDecorator;
 import org.apache.tika.sax.XHTMLContentHandler;
-import org.xml.sax.Attributes;
 import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
-import org.xml.sax.helpers.AttributesImpl;
 
 import com.healthmarketscience.jackcess.Database;
 import com.healthmarketscience.jackcess.DatabaseBuilder;
@@ -27,13 +23,9 @@ import com.healthmarketscience.jackcess.crypt.CryptCodecProvider;
 import com.healthmarketscience.jackcess.util.LinkResolver;
 
 /**
- * Parser of MS Access databases. It is the JackcessParser of Tika with another
- * extractor, which keeps the time of the Date/Time values: the tables, the
- * queries, the embedded documents and the metadata are extracted by the code of
- * Tika.
- * <p>
- * The database is opened here, as JackcessParser does, because that parser
- * creates its extractor itself.
+ * Parser of MS Access databases. It opens them like the JackcessParser of Tika,
+ * but with another extractor, because the one of Tika loses part of the content
+ * and JackcessParser creates it itself.
  */
 @TikaComponent(name = "iped-jackcess-parser", spi = false)
 public class MSAccessParser implements Parser {
@@ -59,7 +51,7 @@ public class MSAccessParser implements Parser {
     public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
 
-        XHTMLContentHandler xhtml = new XHTMLContentHandler(new TableNameHandler(handler), metadata, context);
+        XHTMLContentHandler xhtml = new XHTMLContentHandler(handler, metadata, context);
         xhtml.startDocument();
 
         String password = null;
@@ -73,7 +65,7 @@ public class MSAccessParser implements Parser {
             CryptCodecProvider codecProvider = password == null ? new CryptCodecProvider() : new CryptCodecProvider(password);
             database = new DatabaseBuilder(stream.getFile()).setCodecProvider(codecProvider).setReadOnly(true).open();
             database.setLinkResolver(IGNORE_LINK_RESOLVER);
-            new JackcessDateTimeExtractor(metadata, context).parse(database, xhtml);
+            new MSAccessExtractor(xhtml, metadata, context).extract(database);
 
         } catch (IOException e) {
             String message = e.getMessage();
@@ -98,29 +90,6 @@ public class MSAccessParser implements Parser {
             }
         }
         xhtml.endDocument();
-    }
-
-    /**
-     * Writes the name of each table as its caption. The extractor of Tika puts the
-     * name only in an attribute of the table, which is not part of the text.
-     */
-    private static class TableNameHandler extends ContentHandlerDecorator {
-
-        TableNameHandler(ContentHandler handler) {
-            super(handler);
-        }
-
-        @Override
-        public void startElement(String uri, String localName, String name, Attributes atts) throws SAXException {
-            super.startElement(uri, localName, name, atts);
-            String tableName = "table".equals(localName) ? atts.getValue("name") : null;
-            if (tableName != null) {
-                super.startElement(uri, "caption", "caption", new AttributesImpl());
-                super.characters(tableName.toCharArray(), 0, tableName.length());
-                super.endElement(uri, "caption", "caption");
-                super.characters(new char[] { '\n' }, 0, 1);
-            }
-        }
     }
 
 }
