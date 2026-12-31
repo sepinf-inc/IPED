@@ -115,11 +115,6 @@
             <version>33.8.0-jre</version>
         </dependency>
 		<dependency>
-  		    <groupId>org.apache.tika</groupId>
-		    <artifactId>tika-parser-sqlite3-module</artifactId>
-		    <version>${tika.version}</version>
-		</dependency>
-		<dependency>
   		    <groupId>net.java.dev.jna</groupId>
 		    <artifactId>jna</artifactId>
 		    <version>${jna.version}</version>

@@ -45,7 +45,7 @@
  *   rar-parser                iped-seven-z-parser
  *   unrar-parser              iped-seven-z-parser
  *   tesseract-ocr-parser      iped-tesseract-ocr-parser
- *   sq-lite-3-parser          iped-sq-lite-3-parser
+ *   sq-lite-3-parser          iped-sq-lite-3-parser (the module of Tika, with geo-pkg-parser, is not a dependency)
  *   jackcess-parser           iped-jackcess-parser (the one of Tika, with the time of the dates)
  *   dbf-parser                iped-dbf-parser (the one of Tika, with the code page of the file)
  *   jsoup-parser              iped-html-parser (the one of Tika, reading large documents as a stream)
@@ -92,10 +92,10 @@
  * New in Tika 4 and not evaluated yet (their files are handled by the parser
  * of the parent type or by the raw strings parser):
  *   active-mime-parser, blender-parser, comic-book-tar-parser, cr3-parser,
- *   dgn-8-parser, dwg-read-parser, geo-pkg-parser, geogebra-parser, http-parser,
- *   ico-parser, json-parser, jupyter-parser, jxl-parser, markdown-parser,
- *   matroska-parser, mobi-parser, raw-tiff-parser, sketch-up-parser,
- *   subtitle-parser, tmx-parser, universal-executable-parser, wacz-parser,
+ *   dgn-8-parser, dwg-read-parser, geogebra-parser, http-parser, ico-parser,
+ *   json-parser, jupyter-parser, jxl-parser, markdown-parser, matroska-parser,
+ *   mobi-parser, raw-tiff-parser, sketch-up-parser, subtitle-parser,
+ *   tmx-parser, universal-executable-parser, wacz-parser,
  *   warc-parser
  *
  * Parsers of IPED that are not in the list:
@@ -105,8 +105,8 @@
  *     iped-gdrive-cloud-graph-parser   iped-gdrive-main-parser (extractEntries)
  *     iped-gdrive-snapshot-parser      iped-gdrive-main-parser (extractEntries)
  *   not enabled, left commented in the list:
- *     iped-registry-parser, iped-rar-parser, iped-certificate-parser,
- *     iped-keystore-parser, iped-cryptoapi-blob-parser
+ *     iped-registry-parser, iped-certificate-parser, iped-keystore-parser,
+ *     iped-cryptoapi-blob-parser
  */
 {
     "parsers": [
@@ -480,8 +480,6 @@
         //         "keepInCaseData": false
         //     }
         // },
-        // RAR files, with the junrar library (they are handled by iped-seven-z-parser)
-        // { "iped-rar-parser": {} },
         // Certificates (PEM, DER, PKCS#7)
         // { "iped-certificate-parser": {} },
         // Key stores (PKCS#12, Java keystore)
