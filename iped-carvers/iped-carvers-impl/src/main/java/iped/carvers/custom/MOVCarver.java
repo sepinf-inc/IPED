@@ -24,6 +24,10 @@ public class MOVCarver extends AbstractCarver {
         atomSet.addAll(Arrays.asList(mp4AtomTypes));
     }
 
+    // The "ftyp" box is a short list of compatible brands, usually some tens of
+    // bytes. A larger one comes from a signature found in unrelated data.
+    private static final int MAX_FTYP_SIZE = 1 << 16;
+
     private int defaultMinLength = 100000;
     private int defaultMaxLength = 500000000;
 
@@ -117,6 +121,10 @@ public class MOVCarver extends AbstractCarver {
 
                 if (atomSize <= 0)
                     break;
+
+                // the first atom is always the "ftyp" one, see the headers above
+                if (atomStart == header.getOffset() && atomSize > MAX_FTYP_SIZE)
+                    return 0;
 
                 atomStart += atomSize;
 
