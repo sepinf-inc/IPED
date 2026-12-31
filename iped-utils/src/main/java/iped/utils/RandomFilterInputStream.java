@@ -104,11 +104,34 @@ public class RandomFilterInputStream extends FilterInputStream {
                 pos = 0;
             }
 
-            count = super.read(buf, pos, BUF_SIZE - pos);
-            if (count == -1)
-                return -1;
-
-            count += pos;
+            // Fill the block before testing it: a single read may return fewer
+            // bytes than requested, which would make the filtering depend on
+            // how the underlying stream chunks its reads (#3321).
+            int filled = pos;
+            while (filled < BUF_SIZE) {
+                int read = super.read(buf, filled, BUF_SIZE - filled);
+                if (read == -1)
+                    break;
+                if (read == 0) {
+                    int single = super.read();
+                    if (single == -1)
+                        break;
+                    buf[filled++] = (byte) single;
+                } else
+                    filled += read;
+            }
+            if (filled == pos) {
+                if (pos == 0 && count == BUF_SIZE)
+                    // only the held-back overlap remains, deliver it
+                    count = OVERLAP;
+                else {
+                    // record EOF, otherwise a later read would return
+                    // stale bytes already delivered from the buffer
+                    count = -1;
+                    return -1;
+                }
+            } else
+                count = filled;
 
             if (count >= MIN_SIZE_TO_COMPRESS && (pos == 0 || pos == OVERLAP)) {
                 float compressRatio = getCompressRatio(buf, 0, count);
