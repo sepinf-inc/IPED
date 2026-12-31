@@ -409,8 +409,13 @@ public class CaseIndex implements Closeable {
     }
 
     private Query query(String text) throws IOException {
+        Map<String, String> data = reader.getIndexCommit().getUserData();
+        if (Integer.parseInt(data.getOrDefault(AnalyzerVersion.COMMIT_DATA_KEY, "0")) > AnalyzerVersion.LATEST) {
+            // IPED would only write a warning to its log
+            throw new IOException("The case was made by a newer version of IPED. Search it with a release of that version: this one could miss items.");
+        }
         StandardASCIIAnalyzer analyzer = new StandardASCIIAnalyzer();
-        analyzer.setAnalyzerVersion(AnalyzerVersion.fromCommitData(reader.getIndexCommit().getUserData()));
+        analyzer.setAnalyzerVersion(AnalyzerVersion.fromCommitData(data));
         // IPED replaces accents and special letters before it splits a search into words
         char[] folded = new char[4 * text.length()];
         int length = FastASCIIFoldingFilter.foldToASCII(text.toCharArray(), 0, folded, 0, text.length());
