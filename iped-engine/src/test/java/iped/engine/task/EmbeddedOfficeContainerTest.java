@@ -27,7 +27,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
-import iped.engine.util.Util;
+import iped.parsers.util.EmbeddedDocuments;
 
 public class EmbeddedOfficeContainerTest {
     @Rule
@@ -126,7 +126,7 @@ public class EmbeddedOfficeContainerTest {
             message.createDocument("__substg1.0_0037001F", new ByteArrayInputStream(subject));
             try (TikaInputStream stream = TikaInputStream.getFromContainer(message, 0, new Metadata())) {
                 transferred = ParsingTask.getEmbeddedOpenContainer(stream);
-                extracted = Util.getPOIFSInputStream(stream).readAllBytes();
+                extracted = EmbeddedDocuments.getPOIFSInputStream(stream).readAllBytes();
             }
         }
         assertNull(transferred);
