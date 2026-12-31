@@ -15,6 +15,7 @@ import org.apache.poi.hpsf.PropertySetFactory;
 import org.apache.poi.hpsf.SummaryInformation;
 import org.apache.poi.openxml4j.opc.OPCPackage;
 import org.apache.poi.openxml4j.opc.PackageAccess;
+import org.apache.poi.poifs.filesystem.DirectoryEntry;
 import org.apache.poi.poifs.filesystem.POIFSFileSystem;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
@@ -25,6 +26,8 @@ import org.apache.tika.sax.BodyContentHandler;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
+
+import iped.engine.util.Util;
 
 public class EmbeddedOfficeContainerTest {
     @Rule
@@ -105,6 +108,30 @@ public class EmbeddedOfficeContainerTest {
         try (TikaInputStream stream = TikaInputStream.get(new ByteArrayInputStream(new byte[0]))) {
             stream.setOpenContainer(closeable);
             assertNull(ParsingTask.getEmbeddedOpenContainer(stream));
+        }
+    }
+
+    /**
+     * An Outlook message attached to another one is a directory of its OLE2
+     * container, which is closed before the queued child is parsed.
+     */
+    @Test
+    public void extractsAttachedMessageAsAFileOfItsOwn() throws Exception {
+        byte[] subject = "Synthetic subject".getBytes(StandardCharsets.UTF_16LE);
+        byte[] extracted;
+        Object transferred;
+        try (POIFSFileSystem parent = new POIFSFileSystem()) {
+            DirectoryEntry attachment = parent.createDirectory("__attach_version1.0_#00000000");
+            DirectoryEntry message = attachment.createDirectory("__substg1.0_3701000D");
+            message.createDocument("__substg1.0_0037001F", new ByteArrayInputStream(subject));
+            try (TikaInputStream stream = TikaInputStream.getFromContainer(message, 0, new Metadata())) {
+                transferred = ParsingTask.getEmbeddedOpenContainer(stream);
+                extracted = Util.getPOIFSInputStream(stream).readAllBytes();
+            }
+        }
+        assertNull(transferred);
+        try (POIFSFileSystem file = new POIFSFileSystem(new ByteArrayInputStream(extracted))) {
+            assertArrayEquals(subject, file.createDocumentInputStream("__substg1.0_0037001F").readAllBytes());
         }
     }
 
