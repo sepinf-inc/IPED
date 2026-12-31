@@ -34,6 +34,8 @@ public class SQLiteRelatedFilesTest {
 
     private static final String FOLDER = "image.dd/vol/data/Profile 1/";
     private static final String SIMILAR_FOLDER = "image.dd/vol/data/Profile-1/";
+    private static final int PARENT = 10;
+    private static final int OTHER_PARENT = 20;
 
     @Rule
     public TemporaryFolder tmp = new TemporaryFolder();
@@ -73,7 +75,12 @@ public class SQLiteRelatedFilesTest {
     }
 
     private static IItemReader item(String path, File file, boolean deleted) throws Exception {
+        return item(path, file, deleted, PARENT);
+    }
+
+    private static IItemReader item(String path, File file, boolean deleted, Integer parentId) throws Exception {
         IItemReader item = mock(IItemReader.class);
+        when(item.getParentId()).thenReturn(parentId);
         when(item.getPath()).thenReturn(path);
         when(item.getName()).thenReturn(path.substring(path.lastIndexOf('/') + 1));
         when(item.isDeleted()).thenReturn(deleted);
@@ -85,7 +92,11 @@ public class SQLiteRelatedFilesTest {
 
     /** The number of rows read from the database, when the search finds the given items. */
     private long countRows(File database, String path, IItemReader... found) throws Exception {
-        ParseContext context = context(item(path, database, false), found);
+        return countRows(database, item(path, database, false), found);
+    }
+
+    private long countRows(File database, IItemReader parsed, IItemReader... found) throws Exception {
+        ParseContext context = context(parsed, found);
         SQLite3DBParser parser = new SQLite3DBParser();
         try (TikaInputStream stream = TikaInputStream.get(database.toPath());
                 Connection conn = parser.getConnection(stream, new Metadata(), context)) {
@@ -143,10 +154,40 @@ public class SQLiteRelatedFilesTest {
         assertEquals(3, countRows(db, FOLDER + "app.db", deletedLog, log));
     }
 
+    /** A folder deleted and created again with the same name: both have the same path. */
+    @Test
+    public void testLogWithTheSameParentIsPreferred() throws Exception {
+        IItemReader log = item(FOLDER + "app.db-wal", log(db), true, PARENT);
+        IItemReader otherLog = item(FOLDER + "app.db-wal", log(otherDb), true, OTHER_PARENT);
+        IItemReader deletedDb = item(FOLDER + "app.db", db, true, PARENT);
+        assertEquals(3, countRows(db, deletedDb, log, otherLog));
+        assertEquals(3, countRows(db, deletedDb, otherLog, log));
+
+        // the parent is a better evidence than the deleted status
+        IItemReader existingDb = item(FOLDER + "app.db", db, false, PARENT);
+        IItemReader otherExistingLog = item(FOLDER + "app.db-wal", log(otherDb), false, OTHER_PARENT);
+        assertEquals(3, countRows(db, existingDb, log, otherExistingLog));
+        assertEquals(3, countRows(db, existingDb, otherExistingLog, log));
+    }
+
+    /** The parent is only a preference: it can be other one, or not known. */
+    @Test
+    public void testLogWithOtherOrUnknownParent() throws Exception {
+        IItemReader parsed = item(FOLDER + "app.db", db, false, PARENT);
+        assertEquals(3, countRows(db, parsed, item(FOLDER + "app.db-wal", log(db), false, OTHER_PARENT)));
+        assertEquals(3, countRows(db, parsed, item(FOLDER + "app.db-wal", log(db), false, null)));
+
+        IItemReader unknown = item(FOLDER + "app.db", db, false, null);
+        IItemReader log = item(FOLDER + "app.db-wal", log(db), false, null);
+        IItemReader deletedLog = item(FOLDER + "app.db-wal", log(otherDb), true, null);
+        assertEquals(3, countRows(db, unknown, log, deletedLog));
+        assertEquals(3, countRows(db, unknown, deletedLog, log));
+    }
+
     /** app.db/app.db.decrypted and app.db-wal/app.db.decrypted-wal */
     @Test
     public void testLogOfDatabaseDecryptedByUFED() throws Exception {
-        IItemReader log = item(FOLDER + "app.db-wal/app.db.decrypted-wal", log(db), false);
+        IItemReader log = item(FOLDER + "app.db-wal/app.db.decrypted-wal", log(db), false, OTHER_PARENT);
         IItemReader otherLog = item(SIMILAR_FOLDER + "app.db-wal/app.db.decrypted-wal", log(otherDb), false);
         assertEquals(3, countRows(db, FOLDER + "app.db/app.db.decrypted", log, otherLog));
         assertEquals(3, countRows(db, FOLDER + "app.db/app.db.decrypted", otherLog, log));

@@ -197,7 +197,9 @@ public class SQLite3DBParser extends AbstractDBParser {
             String relatedFileName) {
         String relatedFileQuery = BasicProps.PATH + ":\"" + searcher.escapeQuery(path) + "\"";
         IItemReader relatedItem = null;
-        // Pick the journal/wal, prioritizing the same deleted status.
+        int relatedItemScore = 0;
+        // Pick the journal/wal, prioritizing the same parent, as a deleted folder can have
+        // the path of an existing one, and then the same deleted status.
         for (IItemReader item : searcher.search(relatedFileQuery)) {
             if (item.isDir() || !relatedFileName.equalsIgnoreCase(item.getName())) {
                 // Ignore folders or items with name that doesn't match SQLite name (see #1791)
@@ -209,8 +211,16 @@ public class SQLite3DBParser extends AbstractDBParser {
                 // looking for the one of "Profile 1/app.db"
                 continue;
             }
-            if (relatedItem == null || item.isDeleted() == parsingItem.isDeleted()) {
+            int score = 0;
+            if (item.getParentId() != null && item.getParentId().equals(parsingItem.getParentId())) {
+                score += 2;
+            }
+            if (item.isDeleted() == parsingItem.isDeleted()) {
+                score++;
+            }
+            if (relatedItem == null || score >= relatedItemScore) {
                 relatedItem = item;
+                relatedItemScore = score;
             }
         }
         return relatedItem;
