@@ -20,6 +20,7 @@ import org.junit.Test;
 import iped.engine.config.OCRConfig;
 import iped.engine.config.OCRTestFixtures;
 import iped.parsers.ocr.OCRParser;
+import iped.utils.UTF8Properties;
 
 public class OCRExecutionFlagTest {
 
@@ -109,5 +110,17 @@ public class OCRExecutionFlagTest {
         assertEquals("10000", System.getProperty(OCRParser.MIN_SIZE_PROP));
         assertEquals("150", System.getProperty("pdfToImg.resolution"));
         // No enabled OCRParser is constructed and no command is launched.
+    }
+
+    @Test
+    public void minImageSideIsPublishedAndOffIfNotConfigured() throws Exception {
+        OCRConfig config = OCRTestFixtures.configured("true");
+        setup(config);
+        assertEquals("0", System.getProperty(OCRParser.MIN_IMAGE_SIDE_PROP));
+        UTF8Properties properties = OCRTestFixtures.properties("true");
+        properties.setProperty("minImageSide2OCR", "40");
+        config.processProperties(properties);
+        setup(config);
+        assertEquals("40", System.getProperty(OCRParser.MIN_IMAGE_SIDE_PROP));
     }
 }

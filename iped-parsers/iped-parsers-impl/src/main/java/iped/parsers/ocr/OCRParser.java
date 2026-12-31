@@ -19,6 +19,7 @@
 package iped.parsers.ocr;
 
 import iped.utils.CharsetUtil;
+import java.awt.Dimension;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
@@ -124,6 +125,7 @@ public class OCRParser extends AbstractParser implements AutoCloseable {
     public static final String SKIP_KNOWN_FILES_PROP = "ocr.skipKnownFiles"; //$NON-NLS-1$
     public static final String MIN_SIZE_PROP = "ocr.minFileSize"; //$NON-NLS-1$
     public static final String MAX_SIZE_PROP = "ocr.maxFileSize"; //$NON-NLS-1$
+    public static final String MIN_IMAGE_SIDE_PROP = "ocr.minImageSide"; //$NON-NLS-1$
     public static final String SUBSET_TO_OCR = "subsetToOcr"; //$NON-NLS-1$
     public static final String SUBSET_SEPARATOR = "_#_"; //$NON-NLS-1$
     public static final String TEXT_DIR = "text"; //$NON-NLS-1$
@@ -137,6 +139,7 @@ public class OCRParser extends AbstractParser implements AutoCloseable {
     private boolean SKIP_KNOWN_FILES = Boolean.valueOf(System.getProperty(SKIP_KNOWN_FILES_PROP, "false")); //$NON-NLS-1$
     private long MIN_SIZE = Long.parseLong(System.getProperty(MIN_SIZE_PROP, "10000"));
     private long MAX_SIZE = Long.parseLong(System.getProperty(MAX_SIZE_PROP, "100000000"));
+    private int MIN_IMAGE_SIDE = Integer.parseInt(System.getProperty(MIN_IMAGE_SIDE_PROP, "0"));
     private List<String> bookmarksToOCR = Arrays
             .asList(System.getProperty(SUBSET_TO_OCR, SUBSET_SEPARATOR).split(SUBSET_SEPARATOR)); // $NON-NLS-1$;
     private boolean PROCESS_NON_STANDARD_FORMATS = Boolean.valueOf(System.getProperty(PROCESS_NON_STANDARD_FORMATS_PROP, "true")); //$NON-NLS-1$
@@ -390,6 +393,10 @@ public class OCRParser extends AbstractParser implements AutoCloseable {
 
                 if (output == null || !output.exists()) {
 
+                    if (isIcon(input, metadata.get(StandardParser.INDEXER_CONTENT_TYPE))) {
+                        return;
+                    }
+
                     tmpOutput = new File(outputBase, "ocr-" + random.nextLong() + ".txt"); //$NON-NLS-1$ //$NON-NLS-2$
 
                     String mediaType = metadata.get(StandardParser.INDEXER_CONTENT_TYPE);
@@ -444,6 +451,15 @@ public class OCRParser extends AbstractParser implements AutoCloseable {
             }
             tmp.dispose();
         }
+    }
+
+    // PDF and TIFF files are not checked, as they can have pages of different sizes
+    private boolean isIcon(File input, String mediaType) {
+        if (MIN_IMAGE_SIDE <= 0 || mediaType.equals("application/pdf") || mediaType.equals("image/tiff")) { //$NON-NLS-1$ //$NON-NLS-2$
+            return false;
+        }
+        Dimension d = ImageUtil.getImageFileDimension(input);
+        return d != null && Math.max(d.width, d.height) < MIN_IMAGE_SIDE;
     }
 
     private static String getOcrTextFromDb(String id, File outputBase) throws IOException {

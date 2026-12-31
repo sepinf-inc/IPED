@@ -19,6 +19,7 @@ public class OCRConfig extends AbstractPropertiesConfigurable {
     private String ocrLanguage;
     private long minFileSize2OCR;
     private long maxFileSize2OCR;
+    private int minImageSide2OCR;
     private int pageSegMode;
     private int pdfToImgResolution;
     private String pdfToImgLib;
@@ -73,6 +74,7 @@ public class OCRConfig extends AbstractPropertiesConfigurable {
         skipKnownFiles = properties.getBooleanProperty("skipKnownFiles", skipKnownFiles);
         minFileSize2OCR = properties.getLongProperty("minFileSize2OCR", minFileSize2OCR);
         maxFileSize2OCR = properties.getLongProperty("maxFileSize2OCR", maxFileSize2OCR);
+        minImageSide2OCR = properties.getIntProperty("minImageSide2OCR", minImageSide2OCR);
         pageSegMode = properties.getIntProperty("pageSegMode", pageSegMode);
         pdfToImgResolution = properties.getIntProperty("pdfToImgResolution", pdfToImgResolution);
 
@@ -127,6 +129,14 @@ public class OCRConfig extends AbstractPropertiesConfigurable {
 
     public long getMaxFileSize2OCR() {
         return maxFileSize2OCR;
+    }
+
+    /**
+     * @return the minimum length in pixels of the longest side of the images, or 0
+     *         if images of any dimension are read
+     */
+    public int getMinImageSide2OCR() {
+        return minImageSide2OCR;
     }
 
     public int getPageSegMode() {
