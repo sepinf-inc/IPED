@@ -1,5 +1,6 @@
 package iped.parsers.sqlite;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
@@ -9,12 +10,14 @@ import java.io.BufferedInputStream;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.Statement;
 import java.util.Arrays;
 import java.util.List;
 
+import org.apache.tika.io.TemporaryResources;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.parser.ParseContext;
@@ -45,15 +48,16 @@ public class SQLiteRelatedFilesTest {
 
     @Before
     public void createDatabases() throws Exception {
-        db = createDatabase("first", 3);
-        otherDb = createDatabase("second", 50);
+        db = createDatabase("first", 3, 4096);
+        otherDb = createDatabase("second", 50, 4096);
     }
 
-    private File createDatabase(String name, int rows) throws Exception {
+    private File createDatabase(String name, int rows, int pageSize) throws Exception {
         Path live = tmp.newFolder(name + "-live").toPath().resolve("app.db");
         Path copy = tmp.newFolder(name).toPath().resolve("app.db");
         String url = "jdbc:sqlite:" + live.toAbsolutePath();
         try (Connection conn = DriverManager.getConnection(url); Statement stmt = conn.createStatement()) {
+            stmt.execute("PRAGMA page_size=" + pageSize);
             stmt.execute("CREATE TABLE item(id INTEGER, body TEXT)");
             stmt.execute("INSERT INTO item VALUES (1, '" + name + "')");
         }
@@ -182,6 +186,47 @@ public class SQLiteRelatedFilesTest {
         IItemReader deletedLog = item(FOLDER + "app.db-wal", log(otherDb), true, null);
         assertEquals(3, countRows(db, unknown, log, deletedLog));
         assertEquals(3, countRows(db, unknown, deletedLog, log));
+    }
+
+    @Test
+    public void testLogWithOtherPageSizeIsNotUsed() throws Exception {
+        for (int pageSize : new int[] { 1024, 65536 }) {
+            File other = createDatabase("size" + pageSize, 50, pageSize);
+            IItemReader log = item(FOLDER + "app.db-wal", log(db), true, OTHER_PARENT);
+            IItemReader otherLog = item(FOLDER + "app.db-wal", log(other), false, PARENT);
+            assertEquals(1, countRows(db, FOLDER + "app.db", otherLog));
+            assertEquals(3, countRows(db, FOLDER + "app.db", log, otherLog));
+            assertEquals(3, countRows(db, FOLDER + "app.db", otherLog, log));
+            // it is used with its own database
+            assertEquals(50, countRows(other, FOLDER + "app.db", otherLog, log));
+        }
+    }
+
+    /** All the content can be in the log, when the database was not written yet. */
+    @Test
+    public void testLogOfEmptyDatabase() throws Exception {
+        IItemReader log = item(FOLDER + "app.db-wal", log(db), false);
+        try (TemporaryResources resources = new TemporaryResources()) {
+            File temp = resources.createTempFile().toFile();
+            ParseContext context = context(item(FOLDER + "app.db", temp, false), log);
+            File recovery = SQLite3DBParser.getFileForRecovery(temp, context, resources);
+            assertEquals(log(db).length(), log(recovery).length());
+        }
+    }
+
+    /** The copy used to recover deleted records gets the same log. */
+    @Test
+    public void testLogOfCopyForRecovery() throws Exception {
+        File other = createDatabase("recovery", 50, 1024);
+        IItemReader log = item(FOLDER + "app.db-wal", log(db), false);
+        IItemReader otherLog = item(FOLDER + "app.db-wal", log(other), false);
+        try (TemporaryResources resources = new TemporaryResources()) {
+            File temp = resources.createTempFile().toFile();
+            Files.copy(db.toPath(), temp.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            ParseContext context = context(item(FOLDER + "app.db", temp, false), log, otherLog);
+            File recovery = SQLite3DBParser.getFileForRecovery(temp, context, resources);
+            assertArrayEquals(Files.readAllBytes(log(db).toPath()), Files.readAllBytes(log(recovery).toPath()));
+        }
     }
 
     /** app.db/app.db.decrypted and app.db-wal/app.db.decrypted-wal */

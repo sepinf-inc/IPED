@@ -19,6 +19,8 @@ package iped.parsers.sqlite;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.sql.Connection;
@@ -28,6 +30,7 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Predicate;
 
 import org.apache.tika.io.TemporaryResources;
 import org.apache.tika.io.TikaInputStream;
@@ -52,6 +55,9 @@ import iped.utils.IOUtil;
  */
 @SuppressWarnings("serial")
 public class SQLite3DBParser extends AbstractDBParser {
+
+    private static final String DB_HEADER = "SQLite format 3\0";
+    private static final int WAL_MAGIC = 0x377f0682;
 
     protected static final String SQLITE_CLASS_NAME = "org.sqlite.JDBC"; //$NON-NLS-1$
     private boolean isApple;
@@ -90,7 +96,7 @@ public class SQLite3DBParser extends AbstractDBParser {
                 tempDB = tikaFile;
             }
 
-            exportWalLog(tempDB, context, tmp);
+            exportWalLog(tempDB, tempDB, context, tmp);
             exportRollbackJournal(tempDB, context, tmp);
 
             SQLiteConfig config = new SQLiteConfig();
@@ -140,7 +146,8 @@ public class SQLite3DBParser extends AbstractDBParser {
         File copy = Files.createTempFile("sqlite_recovery", ".db").toFile();
         tmp.addResource(() -> copy.delete());
         boolean hasRelatedFile = false;
-        for (File file : new File[] { exportWalLog(copy, context, tmp), exportRollbackJournal(copy, context, tmp) }) {
+        for (File file : new File[] { exportWalLog(dbFile, copy, context, tmp),
+                exportRollbackJournal(copy, context, tmp) }) {
             if (file != null) {
                 tmp.addResource(() -> file.delete());
                 hasRelatedFile = true;
@@ -153,22 +160,28 @@ public class SQLite3DBParser extends AbstractDBParser {
         return copy;
     }
 
-    private static File exportWalLog(File dbFile, ParseContext context, TemporaryResources tmp) {
-        return exportRelatedFile(dbFile, "-wal", context, tmp);
+    /** Exports the WAL of the database in dbFile to the folder of theFile, with its name. */
+    private static File exportWalLog(File dbFile, File theFile, ParseContext context, TemporaryResources tmp) {
+        int pageSize = getPageSize(dbFile);
+        return exportRelatedFile(theFile, "-wal", item -> hasPageSize(item, pageSize), context, tmp);
     }
     
     private static File exportRollbackJournal(File dbFile, ParseContext context, TemporaryResources tmp) {
-        return exportRelatedFile(dbFile, "-journal", context, tmp);
+        // The page size is not checked here: if a VACUUM that changes it was interrupted, the
+        // database can have the new one and its journal the old one
+        return exportRelatedFile(dbFile, "-journal", item -> true, context, tmp);
     }
     
-    private static File exportRelatedFile(File theFile, String suffix, ParseContext context, TemporaryResources tmp) {
+    private static File exportRelatedFile(File theFile, String suffix, Predicate<IItemReader> filter,
+            ParseContext context, TemporaryResources tmp) {
         IItemSearcher searcher = context.get(IItemSearcher.class);
         if (searcher != null) {
             IItemReader parsingItem = context.get(IItemReader.class);
             if (parsingItem != null) {
                 String parsingFilePath = parsingItem.getPath();
                 String relatedFileName = parsingItem.getName() + suffix;
-                IItemReader relatedItem = findRelatedFile(searcher, parsingItem, parsingFilePath + suffix, relatedFileName);
+                IItemReader relatedItem = findRelatedFile(searcher, parsingItem, parsingFilePath + suffix, relatedFileName,
+                        filter);
                 if (relatedItem == null) {
                     // A database UFED decrypted is kept in a folder with the path of the
                     // encrypted one, and so is its log: app.db/app.db.decrypted and
@@ -177,7 +190,7 @@ public class SQLite3DBParser extends AbstractDBParser {
                     int folder = path.lastIndexOf('/');
                     if (folder > 0)
                         relatedItem = findRelatedFile(searcher, parsingItem,
-                                path.substring(0, folder) + suffix + "/" + relatedFileName, relatedFileName);
+                                path.substring(0, folder) + suffix + "/" + relatedFileName, relatedFileName, filter);
                 }
                 if (relatedItem != null) {
                     File relatedFileTemp = new File(theFile.getAbsolutePath() + suffix);
@@ -194,7 +207,7 @@ public class SQLite3DBParser extends AbstractDBParser {
     }
 
     private static IItemReader findRelatedFile(IItemSearcher searcher, IItemReader parsingItem, String path,
-            String relatedFileName) {
+            String relatedFileName, Predicate<IItemReader> filter) {
         String relatedFileQuery = BasicProps.PATH + ":\"" + searcher.escapeQuery(path) + "\"";
         IItemReader relatedItem = null;
         int relatedItemScore = 0;
@@ -211,6 +224,9 @@ public class SQLite3DBParser extends AbstractDBParser {
                 // looking for the one of "Profile 1/app.db"
                 continue;
             }
+            if (!filter.test(item)) {
+                continue;
+            }
             int score = 0;
             if (item.getParentId() != null && item.getParentId().equals(parsingItem.getParentId())) {
                 score += 2;
@@ -224,6 +240,41 @@ public class SQLite3DBParser extends AbstractDBParser {
             }
         }
         return relatedItem;
+    }
+
+    /** The page size in the header of a database, or 0 if it is not known, e.g. if it is empty or encrypted. */
+    private static int getPageSize(File dbFile) {
+        try (InputStream is = Files.newInputStream(dbFile.toPath())) {
+            byte[] header = is.readNBytes(18);
+            if (header.length < 18 || !new String(header, 0, 16, StandardCharsets.ISO_8859_1).equals(DB_HEADER)) {
+                return 0;
+            }
+            int size = ByteBuffer.wrap(header).getShort(16) & 0xFFFF;
+            return size == 1 ? 65536 : size;
+        } catch (IOException e) {
+            return 0;
+        }
+    }
+
+    /**
+     * Whether a WAL can be of a database with the given page size, which does not change in WAL mode. There is no
+     * identifier that relates both files. When any of the sizes is not known, the WAL is accepted.
+     */
+    private static boolean hasPageSize(IItemReader wal, int pageSize) {
+        if (pageSize == 0) {
+            return true;
+        }
+        try (InputStream is = wal.getBufferedInputStream()) {
+            byte[] header = is.readNBytes(12);
+            if (header.length < 12) {
+                return true;
+            }
+            ByteBuffer buffer = ByteBuffer.wrap(header);
+            // the last bit of the magic number is the byte order of the checksums
+            return (buffer.getInt(0) & ~1) != WAL_MAGIC || buffer.getInt(8) == pageSize;
+        } catch (IOException e) {
+            return true;
+        }
     }
 
     /**
