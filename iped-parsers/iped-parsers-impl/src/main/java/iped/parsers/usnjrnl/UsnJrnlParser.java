@@ -321,7 +321,7 @@ public class UsnJrnlParser extends AbstractParser {
             long meta = Long.parseLong((String) parent.getExtraAttribute(BasicProps.META_ADDRESS));
             long seq = Long.parseLong((String) parent.getExtraAttribute(BasicProps.MFT_SEQUENCE));
             long fullRef = seq << 48 | meta;
-            map.put(fullRef, parent);
+            map.merge(fullRef, parent, UsnJrnlParser::selectParentFolder);
         }
         for (UsnJrnlEntry entry : entries) {
             IItemReader parent = map.get(entry.getParentMftRefAsLong());
@@ -330,6 +330,22 @@ public class UsnJrnlParser extends AbstractParser {
             }
         }
 
+    }
+
+    /**
+     * Selects the parent folder between two items with the same MFT record and sequence. Alternate data streams of a
+     * folder, and their slacks, have the same numbers, and may be marked as folders too. Their paths are the path of
+     * the folder plus a suffix, so the shortest path is the one of the folder. A deleted item may be an old entry of a
+     * folder that was moved or renamed.
+     */
+    private static IItemReader selectParentFolder(IItemReader a, IItemReader b) {
+        if (a.isDir() != b.isDir()) {
+            return a.isDir() ? a : b;
+        }
+        if (a.isDeleted() != b.isDeleted()) {
+            return a.isDeleted() ? b : a;
+        }
+        return b.getPath().length() < a.getPath().length() ? b : a;
     }
 
 }
