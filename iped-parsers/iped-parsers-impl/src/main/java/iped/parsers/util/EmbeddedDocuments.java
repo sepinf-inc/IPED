@@ -1,7 +1,10 @@
 package iped.parsers.util;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.SequenceInputStream;
+import java.util.Arrays;
 
 import org.apache.commons.io.output.ByteArrayOutputStream;
 import org.apache.poi.poifs.filesystem.DirectoryEntry;
@@ -24,6 +27,8 @@ import iped.utils.EmptyInputStream;
  * of the context.
  */
 public class EmbeddedDocuments {
+
+    private static final String MSG_PROPERTIES = "__properties_version1.0";
 
     // POI needs up to 7 times the size of a document to write it, and the
     // external parsing processes have little memory
@@ -96,10 +101,22 @@ public class EmbeddedDocuments {
             } else {
                 // Copy entry
                 try (InputStream contents = new DocumentInputStream((DocumentEntry) entry)) {
-                    destDir.createDocument(entry.getName(), contents);
+                    boolean isAttachedMessage = sourceDir.getParent() != null && destDir.getParent() == null
+                            && MSG_PROPERTIES.equals(entry.getName());
+                    destDir.createDocument(entry.getName(), isAttachedMessage ? completeMsgHeader(contents) : contents);
                 }
             }
         }
+    }
+
+    /**
+     * The properties of a MSG file, such as its dates, come after a header of 32
+     * bytes. The last 8, which are reserved, don't exist in a message attached to
+     * another one.
+     */
+    private static InputStream completeMsgHeader(InputStream properties) throws IOException {
+        InputStream header = new ByteArrayInputStream(Arrays.copyOf(properties.readNBytes(24), 32));
+        return new SequenceInputStream(header, properties);
     }
 
 }
