@@ -1,5 +1,7 @@
 import java.io.Closeable;
 import java.io.IOException;
+import java.io.ObjectInputFilter;
+import java.io.ObjectInputStream;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -61,7 +63,6 @@ import org.apache.lucene.util.BytesRef;
 import org.apache.lucene.util.QueryBuilder;
 import org.apache.lucene.util.StringHelper;
 
-import iped.engine.core.EvidenceStatus;
 import iped.engine.lucene.analysis.AnalyzerVersion;
 import iped.engine.lucene.analysis.FastASCIIFoldingFilter;
 import iped.engine.lucene.analysis.StandardASCIIAnalyzer;
@@ -169,11 +170,28 @@ public class CaseIndex implements Closeable {
         directory.close();
     }
 
-    /** The evidences in this case that weren't processed to the end, according to IPED: only some of their items can be there. */
-    public static List<String> unfinishedEvidences(Path caseFolder) {
-        List<String> unfinished = new EvidenceStatus(caseFolder.toFile()).getFailedEvidences();
-        // null: no file with the state, as older versions only wrote it at the end
-        return unfinished == null ? List.of("all evidences") : unfinished;
+    /**
+     * The evidences in this case that weren't processed to the end: only some of their items can be there. IPED writes them to a
+     * file in the class EvidenceStatus. Only the types that it writes there are read.
+     */
+    @SuppressWarnings("unchecked")
+    public static List<String> unfinishedEvidences(Path caseFolder) throws IOException {
+        if (!Files.isDirectory(caseFolder.resolve("iped"))) {
+            throw new IOException("No case in " + caseFolder);
+        }
+        Path data = caseFolder.resolve("iped").resolve("data");
+        Path file = data.resolve("evidences_processing_status");
+        if (!Files.exists(file)) {
+            // older versions only wrote another file, at the end
+            return Files.exists(data.resolve("processing_finished")) ? List.of() : List.of("all evidences");
+        }
+        try (ObjectInputStream in = new ObjectInputStream(Files.newInputStream(file))) {
+            in.setObjectInputFilter(ObjectInputFilter.Config.createFilter("maxdepth=2;java.util.HashMap;java.util.Map$Entry;java.lang.Boolean;!*"));
+            Map<String, Boolean> finished = (Map<String, Boolean>) in.readObject();
+            return finished.keySet().stream().filter(evidence -> !finished.get(evidence)).toList();
+        } catch (ClassNotFoundException e) {
+            throw new IOException(e);
+        }
     }
 
     /** All document numbers are smaller than this one. */
