@@ -74,6 +74,10 @@ public class TelegramParser extends SQLite3DBParser {
      */
     private static final long serialVersionUID = -2981296547291818873L;
 
+    static {
+        DecodedFields.init();
+    }
+
     public static final String TELEGRAM = "Telegram";
     public static final MediaType TELEGRAM_ACCOUNT = MediaType.parse("application/x-telegram-account");
     public static final MediaType TELEGRAM_USER_CONF = MediaType.parse("application/x-telegram-user-conf");

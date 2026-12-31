@@ -31,6 +31,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -715,6 +716,10 @@ public class IndexItem extends BasicProps {
             mimetype = mimetype.getBaseType();
 
         String[] names = metadata.names();
+        // a field must come before the numbers and dates calculated from it ("x"
+        // before "x:number"), as it sets their type. IPEDReader restores both in
+        // reports, which abort if a calculated field is indexed as text first
+        Arrays.sort(names, Comparator.nullsFirst(Comparator.naturalOrder()));
 
         for (String key : names) {
             if (key == null || key.contains("Unknown tag") || ignoredMetadata.contains(key)) {

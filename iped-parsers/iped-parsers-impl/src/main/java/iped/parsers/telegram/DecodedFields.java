@@ -20,8 +20,13 @@ public class DecodedFields {
 
     public static final String PREFIX = "telegram:";
 
-    static {
-        // keeps the prefix when the metadata of the item is normalized
+    /**
+     * Keeps the prefix when the metadata of the items is normalized. The parser
+     * calls it from its static block: this class is only loaded when a database is
+     * parsed, and a report normalizes the metadata of the chats and contacts of a
+     * case before that, or without parsing any database.
+     */
+    static void init() {
         MetadataUtil.addCustomMetadataPrefix(PREFIX);
     }
 
