@@ -15,6 +15,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.apache.lucene.document.Document;
 import org.apache.lucene.index.DirectoryReader;
+import org.apache.lucene.index.DocValues;
 import org.apache.lucene.index.IndexNotFoundException;
 import org.apache.lucene.index.IndexReader;
 import org.apache.lucene.index.LeafReader;
@@ -179,8 +180,12 @@ public class SkipCommitedTask extends AbstractTask {
         NumericDocValues ids = aReader.getNumericDocValues(IndexItem.ID);
         SortedDocValues parentContainers = aReader.getSortedDocValues(parentIdField);
 
-        if (parentContainers == null || persistIds == null || ids == null) {
+        if (persistIds == null || ids == null) {
             return;
+        }
+        if (parentContainers == null) {
+            // no subitem was commited, all of them are lost
+            parentContainers = DocValues.emptySorted();
         }
         NumericDocValues numSubitems = aReader.getNumericDocValues(subitemCountField);
         if (numSubitems == null) {
