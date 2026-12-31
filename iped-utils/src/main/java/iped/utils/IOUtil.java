@@ -91,6 +91,15 @@ public class IOUtil {
         return tmpDir.compareTo(filePath) == 0;
     }
 
+    /**
+     * @return the temporary file that a stream reads, e.g. the one a big entry of a
+     *         ZIP file was copied to, or null if it does not read one.
+     */
+    public static File getTemporaryFile(InputStream stream) {
+        File file = stream instanceof SeekableFileInputStream ? ((SeekableFileInputStream) stream).getFile() : null;
+        return file != null && isTemporaryFile(file) ? file : null;
+    }
+
     public static void setExternalOpenConfig(ExternalOpenEnum config) {
         externalOpenConfig = config;
     }

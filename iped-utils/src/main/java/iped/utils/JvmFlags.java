@@ -21,8 +21,8 @@ public final class JvmFlags {
             "javafx.graphics", "javafx.web", "javafx.media");
 
     /**
-     * Native access (JEP 472) for JNI/JNA users: sleuthkit, sqlite, jep,
-     * javacpp... and for JavaFX, and sun.misc.Unsafe memory access (JEP 498) for
+     * Native access (JEP 472) for JNI/JNA/FFM users: sleuthkit, sqlite, jep,
+     * FFmpeg... and for JavaFX, and sun.misc.Unsafe memory access (JEP 498) for
      * neo4j, lucene, kryo...
      */
     public static final List<String> NATIVE_AND_UNSAFE = List.of( //

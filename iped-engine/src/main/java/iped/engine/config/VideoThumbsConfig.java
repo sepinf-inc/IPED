@@ -48,12 +48,13 @@ public class VideoThumbsConfig extends AbstractTaskPropertiesConfig {
     private int rows = 6;
 
     /**
-     * Redirects mplayer output to log for debugging purposes.
+     * Logs the messages of the FFmpeg libraries and what is done for each video,
+     * for debugging purposes.
      */
     private boolean verbose = false;
 
     /**
-     * Timeout for first mplayer run, can take long because of font loading.
+     * Timeout to start an FFmpeg helper process.
      */
     private int timeoutFirst = 180000;
 
@@ -184,7 +185,7 @@ public class VideoThumbsConfig extends AbstractTaskPropertiesConfig {
             }
         }
 
-        // Verbose MPlayer
+        // Verbose
         verbose = properties.getBooleanProperty(VERBOSE, verbose);
 
         // VideoThumbsOriginalDimension

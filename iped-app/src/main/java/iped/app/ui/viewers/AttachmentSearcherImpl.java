@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.IntFunction;
 
 import org.apache.lucene.index.SortedDocValues;
 import org.apache.lucene.util.BytesRef;
@@ -13,6 +14,7 @@ import com.zaxxer.sparsebits.SparseBitSet;
 
 import iped.app.ui.App;
 import iped.app.ui.BookmarksController;
+import iped.app.ui.ViewerController;
 import iped.data.IItem;
 import iped.data.IItemId;
 import iped.engine.lucene.DocValuesUtil;
@@ -23,6 +25,9 @@ import iped.properties.BasicProps;
 import iped.viewers.api.AttachmentSearcher;
 
 public class AttachmentSearcherImpl implements AttachmentSearcher {
+
+    // Items found that are checked, until one that has its content
+    static final int MAX_COPIES = 100;
 
     private SparseBitSet selectedHashOrds = new SparseBitSet();
     private SortedDocValues sdv = null;
@@ -46,16 +51,35 @@ public class AttachmentSearcherImpl implements AttachmentSearcher {
         IPEDSearcher searcher = new IPEDSearcher(App.get().appCase, luceneQuery);
         try {
             MultiSearchResult result = searcher.multiSearch();
-            if (result.getLength() == 0)
-                return null;
-            IItemId item = result.getItem(0);
-            return App.get().appCase.getItemByItemId(item);
+            return firstWithContent(result.getLength(),
+                    i -> App.get().appCase.getItemByItemId(result.getItem(i)));
 
         } catch (Exception e) {
             e.printStackTrace();
         }
 
         return null;
+    }
+
+    /**
+     * Copies of a file may not have its content, as in the reports with only the
+     * thumbs of some items.
+     *
+     * @return the first of the items found that has it, else the first one, or null
+     *         if none was found.
+     */
+    static IItem firstWithContent(int count, IntFunction<IItem> items) {
+        IItem first = null;
+        for (int i = 0; i < Math.min(count, MAX_COPIES); i++) {
+            IItem item = items.apply(i);
+            if (item != null && ViewerController.hasContent(item)) {
+                return item;
+            }
+            if (first == null) {
+                first = item;
+            }
+        }
+        return first;
     }
 
     @Override

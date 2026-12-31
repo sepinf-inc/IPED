@@ -5,6 +5,11 @@
 # Copies LibreOffice.zip (135 MB) to the output folder, allowing the visualization of dozens of different formats.
 embedLibreOffice = true
 
+# Copies the FFmpeg libraries (160 MB) to the output folder, allowing audio and video files to be played in the
+# analysis interface, read directly from the evidence, without temporary files. Otherwise, they are opened with
+# the external programs of the system.
+embedMediaPlayer = true
+
 # If enabled, the bundled JRE will be copied to %USERPROFILE%/.iped/jre-X.Y.Z (only on Windows).
 # In subsequent runs, the local copied JRE will be reused instead of the bundled one, speeding up case opening. 
 copyJREToUserHome = true

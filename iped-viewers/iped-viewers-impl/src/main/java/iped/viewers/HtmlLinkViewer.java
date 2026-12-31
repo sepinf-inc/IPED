@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.function.Predicate;
 
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
@@ -59,6 +60,8 @@ public class HtmlLinkViewer extends HtmlViewer implements SelectionListener {
     private MessageHandler messageHandler;
 
     private HashSet<String> mediaHashesInView = new HashSet<>();
+
+    private Predicate<IItem> mediaOpener;
 
     private boolean checking = false;
 
@@ -134,6 +137,15 @@ public class HtmlLinkViewer extends HtmlViewer implements SelectionListener {
         return this.getClass().getSimpleName();
     }
 
+    /**
+     * @param opener
+     *            plays the audio and video whose links are clicked. It returns false
+     *            for other items, which are opened with an external program.
+     */
+    public void setMediaOpener(Predicate<IItem> opener) {
+        mediaOpener = opener;
+    }
+
     @Override
     protected void onContentWritten() {
         updateSelection();
@@ -207,6 +219,9 @@ public class HtmlLinkViewer extends HtmlViewer implements SelectionListener {
         public void open(final String luceneQuery) {
 
             IItem item = attachSearcher.getItem(luceneQuery);
+            if (mediaOpener != null && mediaOpener.test(item)) {
+                return;
+            }
             if (!IOUtil.isToOpenExternally(item.getName(), item.getType())) {
                 return;
             }

@@ -188,6 +188,10 @@ DockingFrames
 - Site : http://www.docking-frames.org
 - License: GNU LGPL 2.1
 
+FFmpeg libraries (libavutil, libavcodec, libavformat, libavfilter, libswscale, libswresample)
+- Site: https://ffmpeg.org/
+- License: GNU LGPL v.3 (see tools/ffmpeg/LICENSE.txt, and tools/ffmpeg/README.txt for the source code)
+
 --------------------------------------------
 
 Zlib

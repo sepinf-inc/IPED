@@ -616,6 +616,19 @@ public class Item implements IItem {
      */
     @Override
     public SeekableInputStream getSeekableInputStream() throws IOException {
+        return getSeekableInputStream(false);
+    }
+
+    @Override
+    public SeekableInputStream getDirectInputStream() throws IOException {
+        return getSeekableInputStream(true);
+    }
+
+    /**
+     * @param direct
+     *            if no temporary file must be created for it.
+     */
+    private SeekableInputStream getSeekableInputStream(boolean direct) throws IOException {
 
         if (data != null) {
             return new SeekableFileInputStream(new SeekableInMemoryByteChannel(data));
@@ -655,7 +668,8 @@ public class Item implements IItem {
         boolean isMetadataStream = inputStreamFactory instanceof MetadataInputStreamFactory;
 
         if (inputStreamFactory != null && (idInDataSource != null || isMetadataStream)) {
-            stream = inputStreamFactory.getSeekableInputStream(idInDataSource);
+            stream = direct ? inputStreamFactory.getDirectInputStream(idInDataSource)
+                    : inputStreamFactory.getSeekableInputStream(idInDataSource);
         }
 
         if (stream != null && startOffset != -1 && !isMetadataStream && !(inputStreamFactory instanceof PreviewInputStreamFactory)) {
@@ -726,12 +740,7 @@ public class Item implements IItem {
             tmpFile = getFileOfTikaStream();
             if (tmpFile == null) {
                 try (SeekableInputStream sis = getSeekableInputStream()) {
-                    if (sis instanceof SeekableFileInputStream) {
-                        File file = ((SeekableFileInputStream) sis).getFile();
-                        if (file != null && IOUtil.isTemporaryFile(file)) {
-                            tmpFile = file;
-                        }
-                    }
+                    tmpFile = IOUtil.getTemporaryFile(sis);
                     if (tmpFile == null) {
                         String ext = ".tmp"; //$NON-NLS-1$
                         if (type != null && !type.toString().isEmpty()) {

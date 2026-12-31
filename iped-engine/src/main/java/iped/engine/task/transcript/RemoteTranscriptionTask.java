@@ -207,8 +207,13 @@ public class RemoteTranscriptionTask extends AbstractTranscriptTask {
      * Don't convert to WAV on client side, return the audio as is.
      */
     @Override
-    protected File getTempFileToTranscript(IItem evidence, TemporaryResources tmp) throws IOException, InterruptedException {
+    protected File getTempFileToTranscript(IItem evidence, TemporaryResources tmp) throws IOException {
         return evidence.getTempFile();
+    }
+
+    @Override
+    protected boolean convertsToWav() {
+        return false;
     }
 
     @Override

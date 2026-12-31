@@ -50,10 +50,9 @@ implementationClass = iped.engine.task.transcript.VoskTranscriptTask
 # Setting more than 1 language model can result in incorrect language detection.
 language = auto
 
-# Command to convert audio files to WAV before transcription. Do not change the $INPUT or $OUTPUT params.
-convertCommand = mplayer -benchmark -vo null -vc null -srate 16000 -af format=s16le,resample=16000,channels=1 -ao pcm:fast:file=$OUTPUT $INPUT
-
-# MIME types or supertypes to process. If you want to add videos, use ';' as a separator and update 'convertCommand'.
+# MIME types or supertypes to process. If you want to add videos, use ';' as a separator.
+# The audio is converted to WAV before transcription with the FFmpeg libraries distributed alongside this software
+# (Windows and Linux).
 mimesToProcess = audio/3gpp; audio/3gpp2; audio/vnd.3gpp.iufp; audio/x-aac; audio/x-aiff; audio/amr; audio/amr-wb; audio/amr-wb+; audio/mp4; audio/ogg; audio/vorbis; audio/x-oggflac; audio/x-oggpcm; audio/opus; audio/speex; audio/qcelp; audio/vnd.wave; audio/x-caf; audio/x-ms-wma; audio/x-opus+ogg; audio/ilbc
 
 # Skip known audio files found in the hash lookup database.
