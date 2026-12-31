@@ -482,6 +482,8 @@ public class SleuthkitReader extends DataSourceReader {
                     "DELETE FROM tsk_file_layout WHERE obj_id >= '" + sourceId + "';",
                     "DELETE FROM tsk_files_path WHERE obj_id >= '" + sourceId + "';",
                     "DELETE FROM data_source_info WHERE obj_id >= '" + sourceId + "';",
+                    "DELETE FROM tsk_os_account_instances WHERE data_source_obj_id >= '" + sourceId + "';",
+                    "DELETE FROM tsk_os_accounts WHERE os_account_obj_id >= '" + sourceId + "';",
                     "DELETE FROM tsk_objects WHERE obj_id >= '" + sourceId + "';"
             };
             String dbPath = sleuthCase.getDbDirPath() + File.separator + DB_NAME;
