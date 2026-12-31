@@ -68,7 +68,14 @@ public class MboxParser extends AbstractParser {
 
     public static final String MBOX_MIME_TYPE = "application/mbox"; //$NON-NLS-1$
     public static final String MBOX_RECORD_DIVIDER = "From "; //$NON-NLS-1$
-    private static int MAIL_MAX_SIZE = 50000000;
+    /**
+     * Sender and date of the "From " line that separates the messages, written by
+     * who delivered the message to the mailbox. Same name used by Tika.
+     */
+    public static final String ENVELOPE_FROM = "mbox:from";
+
+    // not final to be changed by the tests
+    static int MAIL_MAX_SIZE = 50000000;
 
     @Override
     public Set<MediaType> getSupportedTypes(ParseContext context) {
@@ -90,44 +97,59 @@ public class MboxParser extends AbstractParser {
         BufferedReader reader = new BufferedReader(isr, 100000);
         String name = metadata.get(TikaCoreProperties.RESOURCE_NAME_KEY);
 
-        String line;
+        String line = reader.readLine();
+        // the "From " line before the message being read
+        String envelope = null;
         int count = 0;
         if (extractor.shouldParseEmbedded(metadata, context))
-            do {
-                line = reader.readLine();
+            while (line != null && !Thread.currentThread().isInterrupted()) {
 
-                if (line != null && !line.startsWith(MBOX_RECORD_DIVIDER)) {
-                    try {
-                        count++;
-                        ByteArrayOutputStream message = new ByteArrayOutputStream(100000);
-                        do {
+                if (line.startsWith(MBOX_RECORD_DIVIDER)) {
+                    envelope = line;
+                    line = reader.readLine();
+                    continue;
+                }
+                String firstLine = line;
+                try {
+                    count++;
+                    ByteArrayOutputStream message = new ByteArrayOutputStream(100000);
+                    do {
 
-                            message.write(line.getBytes(charsetName));
-                            message.write(0x0A);
-                            line = reader.readLine();
+                        message.write(line.getBytes(charsetName));
+                        message.write(0x0A);
+                        line = reader.readLine();
 
-                        } while (line != null && !line.startsWith(MBOX_RECORD_DIVIDER)
-                                && message.size() < MAIL_MAX_SIZE);
+                    } while (line != null && !line.startsWith(MBOX_RECORD_DIVIDER)
+                            && message.size() < MAIL_MAX_SIZE);
 
-                        ByteArrayInputStream messageStream = new ByteArrayInputStream(message.toByteArray());
-                        message = null;
+                    // here the line is the divider of the next message or, if this one reached
+                    // the size limit, the line where its content goes on, as another item
 
-                        Metadata mailMetadata = getMailMetadata(messageStream, count);
-                        messageStream.reset();
+                    ByteArrayInputStream messageStream = new ByteArrayInputStream(message.toByteArray());
+                    message = null;
 
-                        if (extractor.shouldParseEmbedded(mailMetadata, context))
-                            EmbeddedDocuments.parseEmbedded(extractor, messageStream, xhtml, mailMetadata, context, true);
-
-                    } catch (Throwable t) {
-                        if (count == 1)
-                            throw new TikaException("MboxParser Exception", t); //$NON-NLS-1$
-
-                        LOGGER.warn("Error extracting email {} from {}\t{}", count, name, t.toString()); //$NON-NLS-1$
+                    Metadata mailMetadata = getMailMetadata(messageStream, count);
+                    messageStream.reset();
+                    if (envelope != null) {
+                        mailMetadata.set(ENVELOPE_FROM, envelope.substring(MBOX_RECORD_DIVIDER.length()).trim());
                     }
 
-                }
+                    if (extractor.shouldParseEmbedded(mailMetadata, context))
+                        EmbeddedDocuments.parseEmbedded(extractor, messageStream, xhtml, mailMetadata, context, true);
 
-            } while (line != null && !Thread.currentThread().isInterrupted());
+                } catch (Throwable t) {
+                    if (count == 1)
+                        throw new TikaException("MboxParser Exception", t);
+
+                    LOGGER.warn("Error extracting email {} from {}\t{}", count, name, t.toString());
+
+                    if (line == firstLine) {
+                        // nothing was read: go on, to not try the same line again
+                        line = reader.readLine();
+                    }
+                }
+                envelope = null;
+            }
 
         reader.close();
         xhtml.endDocument();

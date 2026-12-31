@@ -47,10 +47,13 @@ import org.apache.tika.extractor.EmbeddedDocumentExtractor;
 import org.apache.tika.extractor.EmbeddedDocumentUtil;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.HttpHeaders;
+import org.apache.tika.metadata.MAPI;
 import org.apache.tika.metadata.Message;
 import org.apache.tika.metadata.Metadata;
+import org.apache.tika.metadata.Property;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.mime.MediaType;
+import org.apache.tika.parser.microsoft.OutlookExtractor;
 import org.apache.tika.parser.AbstractParser;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.parser.microsoft.rtf.RTFParser;
@@ -521,11 +524,30 @@ public class OutlookPSTParser extends AbstractParser {
                 }
             }
 
-            Date date = email.getClientSubmitTime();
-            if (date != null) {
-                metadata.set(ExtraProperties.MESSAGE_DATE, date);
-                preview.append(
-                        "<b>" + Messages.getString("OutlookPSTParser.Sent") + ":</b> " + df.format(date) + "<br>"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$
+            Date sent = email.getClientSubmitTime();
+            Date delivered = email.getMessageDeliveryTime();
+            if (sent != null) {
+                metadata.set(ExtraProperties.MESSAGE_DATE, sent);
+                preview.append("<b>" + Messages.getString("OutlookPSTParser.Sent") + ":</b> " + df.format(sent) + "<br>");
+            } else if (delivered != null) {
+                // a message without the time it was sent, like some of the received ones
+                metadata.set(ExtraProperties.MESSAGE_DATE, delivered);
+                preview.append("<b>" + Messages.getString("OutlookPSTParser.Delivered") + ":</b> " + df.format(delivered)
+                        + "<br>");
+            }
+            metadata.set(MAPI.CLIENT_SUBMIT_TIME, sent);
+            metadata.set(MAPI.MESSAGE_DELIVERY_TIME, delivered);
+            setIfNotEmpty(metadata, MAPI.INTERNET_MESSAGE_ID, email.getInternetMessageId());
+            String messageClass = email.getMessageClass();
+            if (messageClass != null && !messageClass.trim().isEmpty()) {
+                // the same two properties of a .msg file
+                metadata.set(MAPI.MESSAGE_CLASS_RAW, messageClass.trim());
+                metadata.set(MAPI.MESSAGE_CLASS, OutlookExtractor.getNormalizedMessageClass(messageClass));
+            }
+            setIfNotEmpty(metadata, MAPI.FROM_REPRESENTING_NAME, email.getSentRepresentingName());
+            setIfNotEmpty(metadata, MAPI.FROM_REPRESENTING_EMAIL, email.getSentRepresentingEmailAddress());
+            if (email.isFlagged()) {
+                metadata.set(MAPI.IS_FLAGGED, true);
             }
 
             List<String> attachNames = getAttachNames(email);
@@ -581,17 +603,10 @@ public class OutlookPSTParser extends AbstractParser {
             ByteArrayInputStream stream = new ByteArrayInputStream(preview.toString().getBytes(charset));
             preview = null;
 
-            if (extractor.shouldParseEmbedded(metadata, context))
-                EmbeddedDocuments.parseEmbedded(extractor, stream, xhtml, metadata, context, true);
-
-            stream.close();
-            
-            /* Issue #65 - Store all email headers as metadata */
+            // Issue #65 - Store all email headers as metadata. Before the item is sent
+            // to the extractor, which copies its metadata.
             String importanceMeta = Message.MESSAGE_PREFIX + "Importance";
             switch (email.getImportance()) {
-                case PSTMessage.IMPORTANCE_NORMAL:
-                    metadata.add(importanceMeta, Messages.getString("OutlookPSTParser.ImportanceNormal"));
-                    break;
                 case PSTMessage.IMPORTANCE_HIGH:
                     metadata.add(importanceMeta, Messages.getString("OutlookPSTParser.ImportanceHigh"));
                     break;
@@ -602,10 +617,12 @@ public class OutlookPSTParser extends AbstractParser {
                     metadata.add(importanceMeta, Messages.getString("OutlookPSTParser.ImportanceNormal"));
                     break;
             }
-            
             populateMetadataWithEmailHeaders(email, metadata);
-            
-            /* Issue #65 - End */
+
+            if (extractor.shouldParseEmbedded(metadata, context))
+                EmbeddedDocuments.parseEmbedded(extractor, stream, xhtml, metadata, context, true);
+
+            stream.close();
 
         } catch (Exception e) {
             LOGGER.warn("Exception extracting email: {}>>{}\t{}", path, email.getSubject(), e.toString()); //$NON-NLS-1$
@@ -613,6 +630,12 @@ public class OutlookPSTParser extends AbstractParser {
         }
 
         return virtualId;
+    }
+
+    private static void setIfNotEmpty(Metadata metadata, Property property, String value) {
+        if (value != null && !value.trim().isEmpty()) {
+            metadata.set(property, value.trim());
+        }
     }
 
     private void writeInternetHeaders(String headers, StringBuilder preview) {

@@ -3,18 +3,14 @@ package iped.parsers.misc;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.TreeSet;
 
 import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.io.TikaInputStream;
-import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.Metadata;
-import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.mime.MediaType;
 import org.apache.tika.parser.AbstractParser;
 import org.apache.tika.parser.ParseContext;
@@ -28,7 +24,6 @@ import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
 
 import iped.io.IStreamSource;
-import iped.parsers.standard.StandardParser;
 import iped.parsers.util.ItemInfo;
 import iped.utils.IOUtil;
 
@@ -125,9 +120,8 @@ public class MultipleParser extends AbstractParser {
                     }
                     firstTis = false;
                 }
-                Metadata newMetadata = getNewMetadata(metadata);
                 try {
-                    parser.parse(tis, embeddedHandler, newMetadata, context);
+                    parser.parse(tis, embeddedHandler, metadata, context);
 
                     if (stopAfterSomeParserWorks) {
                         break;
@@ -137,7 +131,7 @@ public class MultipleParser extends AbstractParser {
                     tikaException = null;
 
                 } catch (Throwable e) {
-                    ParserUtils.recordParserFailure(parser, e, newMetadata);
+                    ParserUtils.recordParserFailure(parser, e, metadata);
                     String filepath = itemInfo != null ? itemInfo.getPath() : "file";
                     logger.warn("Exception from {} on {}: {}", parser.getClass().getName(), filepath, e.toString());
                     if (tikaException == null) {
@@ -146,9 +140,7 @@ public class MultipleParser extends AbstractParser {
                     tikaException.addSuppressed(e);
 
                 } finally {
-                    ParserUtils.recordParserDetails(parser, newMetadata);
-                    // merge even if parser fails, some meta could be extracted
-                    mergeMetadata(metadata, newMetadata);
+                    ParserUtils.recordParserDetails(parser, metadata);
                     if (!firstTis) {
                         IOUtil.closeQuietly(tis);
                     }
@@ -160,27 +152,6 @@ public class MultipleParser extends AbstractParser {
             embeddedHandler.endDocument();
             if (tikaException != null) {
                 throw tikaException;
-            }
-        }
-    }
-
-    private Metadata getNewMetadata(Metadata metadata) {
-        Metadata newMetadata = new Metadata();
-        newMetadata.set(TikaCoreProperties.RESOURCE_NAME_KEY, metadata.get(TikaCoreProperties.RESOURCE_NAME_KEY));
-        newMetadata.set(HttpHeaders.CONTENT_LENGTH, metadata.get(HttpHeaders.CONTENT_LENGTH));
-        newMetadata.set(HttpHeaders.CONTENT_TYPE, metadata.get(HttpHeaders.CONTENT_TYPE));
-        newMetadata.set(StandardParser.INDEXER_CONTENT_TYPE,
-                metadata.get(StandardParser.INDEXER_CONTENT_TYPE));
-        return metadata;
-    }
-
-    private void mergeMetadata(Metadata metadata, Metadata newMetadata) {
-        for (String name : newMetadata.names()) {
-            Set<String> oldValues = new TreeSet<>(Arrays.asList(metadata.getValues(name)));
-            for (String newVal : newMetadata.getValues(name)) {
-                if (!oldValues.contains(newVal)) {
-                    metadata.addTrusted(name, newVal);
-                }
             }
         }
     }

@@ -12,6 +12,8 @@ import java.util.regex.Pattern;
 import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.io.TikaInputStream;
+import org.apache.tika.metadata.MAPI;
+import org.apache.tika.metadata.Message;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.mime.MediaType;
@@ -73,6 +75,8 @@ public class OutlookPSTParserTest extends AbstractPkgTest {
         protected List<String> usernotes = new ArrayList<String>();
         protected List<String> contentmd5 = new ArrayList<String>();
         protected List<String> contactpreview = new ArrayList<String>();
+        protected List<String> importance = new ArrayList<String>();
+        protected List<String> messageclass = new ArrayList<String>();
 
         public Set<MediaType> getSupportedTypes(ParseContext context) {
             return (new AutoDetectParser()).getSupportedTypes(context);
@@ -134,6 +138,12 @@ public class OutlookPSTParserTest extends AbstractPkgTest {
             if (OutlookPSTParser.OUTLOOK_CONTACT_MIME.equals(metadata.get(StandardParser.INDEXER_CONTENT_TYPE)))
                 contactpreview.add(new String(content, StandardCharsets.UTF_8));
 
+            // what the item has when it is sent to be parsed, as the processing copies it then
+            if (metadata.get(ExtraProperties.MESSAGE_SUBJECT) != null) {
+                importance.add(metadata.get(Message.MESSAGE_PREFIX + "Importance"));
+                messageclass.add(metadata.get(MAPI.MESSAGE_CLASS_RAW));
+            }
+
             contentmd5.add(hdigest.toUpperCase());
 
         }
@@ -173,7 +183,7 @@ public class OutlookPSTParserTest extends AbstractPkgTest {
             assertEquals(18, psttracker.foldercomment.size());
             assertEquals(4, psttracker.messagesubject.size());
             assertEquals(4, psttracker.messagebody.size());
-            assertEquals(3, psttracker.messagedate.size());
+            assertEquals(4, psttracker.messagedate.size());
             assertEquals(1, psttracker.isattachment.size());
             assertEquals(4, psttracker.numberofattachments.size());
             assertEquals(1, psttracker.attachmentname.size());
@@ -206,6 +216,8 @@ public class OutlookPSTParserTest extends AbstractPkgTest {
             assertEquals("Pasta Caixa de Entrada", psttracker.foldercomment.get(4));
             assertEquals("2021-04-27", psttracker.foldercreated.get(0).substring(0, 10));
             assertEquals("this is a test message", psttracker.messagesubject.get(0));
+            // it has no time of submission: the date is the one of the delivery
+            assertEquals("2021-04-27", psttracker.messagedate.get(0).substring(0, 10));
             assertEquals("Hello, this\r\nis a test message.\n\r\n\r\n  ", psttracker.messagebody.get(0));
 
         }
@@ -226,7 +238,7 @@ public class OutlookPSTParserTest extends AbstractPkgTest {
             assertEquals("Solved by using my abstrackpackage instead of "
                     + "hardcoding the parser. Sorry, my mistake. Thanks for the tip!! " + "Good. I also confu(...)",
                     psttracker.messagebody.get(1));
-            assertEquals("2021-04-26", psttracker.messagedate.get(0).substring(0, 10));
+            assertEquals("2021-04-26", psttracker.messagedate.get(1).substring(0, 10));
 
             assertEquals("Re: Solicita documentação para contrato de estágio na DITEC/PF.",
                     psttracker.messagesubject.get(2));
@@ -234,7 +246,7 @@ public class OutlookPSTParserTest extends AbstractPkgTest {
                     "Bom dia, Guilherme! A UnB assinou o TCE/PA? At.te,"
                             + " ELIZÂNGELA RIBEIRO DE ANDRADE Fiscal do Contrato substituta" + " NAD/SELO/DITEC/P(...)",
                     psttracker.messagebody.get(2));
-            assertEquals("2021-03-29", psttracker.messagedate.get(1).substring(0, 10));
+            assertEquals("2021-03-29", psttracker.messagedate.get(2).substring(0, 10));
 
         }
     }
@@ -253,7 +265,7 @@ public class OutlookPSTParserTest extends AbstractPkgTest {
             assertEquals("This is a test message with attachment!!! ", psttracker.messagesubject.get(3));
             assertEquals("Hi there, it’s me again. Take a look\r\n" + "in this attachment. It is awesome.",
                     psttracker.messagebody.get(3));
-            assertEquals("2021-04-27", psttracker.messagedate.get(2).substring(0, 10));
+            assertEquals("2021-04-27", psttracker.messagedate.get(3).substring(0, 10));
             assertEquals("lionel-animals-to-follow-on-instagram-1568319926.jpg", psttracker.attachmentname.get(0));
             assertEquals("true", psttracker.isattachment.get(0));
             assertEquals("1", psttracker.numberofattachments.get(3));
@@ -302,4 +314,22 @@ public class OutlookPSTParserTest extends AbstractPkgTest {
         assertFalse(Pattern.compile("(\\[[BL]|com\\.pff\\.)[\\w.$;]*@[0-9a-f]+").matcher(previews.get(0)).find());
     }
 
+
+    @Test
+    public void testOutlookPSTParserMetadataSetBeforeTheItemIsSent() throws IOException, SAXException, TikaException {
+
+        OutlookPSTParser parser = new OutlookPSTParser();
+        parser.setRecoverDeleted(false);
+        parser.setUseLibpffParser(false);
+        try (TikaInputStream stream = getStream("test-files/test_sample.pst")) {
+            parser.parse(stream, new BodyContentHandler(), new Metadata(), pstContext);
+        }
+        assertEquals(4, psttracker.importance.size());
+        for (String importance : psttracker.importance) {
+            assertNotNull(importance);
+        }
+        for (String messageClass : psttracker.messageclass) {
+            assertTrue(messageClass, messageClass.startsWith("IPM."));
+        }
+    }
 }
