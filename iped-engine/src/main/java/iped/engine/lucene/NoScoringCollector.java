@@ -2,13 +2,11 @@ package iped.engine.lucene;
 
 import java.io.IOException;
 import java.io.InterruptedIOException;
-import java.util.BitSet;
 import java.util.Collection;
 
 import org.apache.lucene.index.LeafReaderContext;
 import org.apache.lucene.search.Collector;
 import org.apache.lucene.search.CollectorManager;
-import org.apache.lucene.search.DocIdSetIterator;
 import org.apache.lucene.search.LeafCollector;
 import org.apache.lucene.search.Scorable;
 import org.apache.lucene.search.ScoreMode;
@@ -25,14 +23,14 @@ import iped.engine.search.LuceneSearchResult;
  */
 public class NoScoringCollector implements CollectorManager<Collector, Void> {
 
-    public final BitSet bits;
+    public final FixedBitSet bits;
 
     private int totalHits = 0;
 
     private volatile boolean canceled = false;
 
     public NoScoringCollector(int maxDoc) {
-        this.bits = new BitSet(maxDoc);
+        this.bits = new FixedBitSet(maxDoc);
     }
 
     public void cancel() {
@@ -96,12 +94,7 @@ public class NoScoringCollector implements CollectorManager<Collector, Void> {
         if (leafHits == 0) {
             return;
         }
-        int length = leafBits.length();
-        for (int doc = leafBits.nextSetBit(0); doc != DocIdSetIterator.NO_MORE_DOCS; doc = doc + 1 < length
-                ? leafBits.nextSetBit(doc + 1)
-                : DocIdSetIterator.NO_MORE_DOCS) {
-            bits.set(docBase + doc);
-        }
+        FixedBitSet.orRange(leafBits, 0, bits, docBase, leafBits.length());
         totalHits += leafHits;
     }
 
@@ -124,11 +117,10 @@ public class NoScoringCollector implements CollectorManager<Collector, Void> {
         LuceneSearchResult results = new LuceneSearchResult(totalHits);
         int[] docs = results.getLuceneIds();
         int idx = 0;
-        long[] array = bits.toLongArray();
-        for (int i = 0; i < array.length; i++)
-            for (int j = 0; j < Long.SIZE; j++)
-                if ((array[i] & (1L << j)) != 0)
-                    docs[idx++] = (i << 6) | j;
+        long[] array = bits.getBits();
+        for (int i = 0; idx < docs.length; i++)
+            for (long word = array[i]; word != 0; word &= word - 1)
+                docs[idx++] = (i << 6) | Long.numberOfTrailingZeros(word);
 
         return results;
     }
