@@ -1,0 +1,154 @@
+package iped.parsers.sqlite;
+
+import static org.junit.Assert.assertEquals;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import java.io.BufferedInputStream;
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.Statement;
+import java.util.Arrays;
+import java.util.List;
+
+import org.apache.tika.io.TikaInputStream;
+import org.apache.tika.metadata.Metadata;
+import org.apache.tika.parser.ParseContext;
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+
+import iped.data.IItemReader;
+import iped.search.IItemSearcher;
+
+/**
+ * Checks which write-ahead log is used with a database when the search for its path also finds the log of another
+ * one, as it ignores case, accents and punctuation.
+ */
+public class SQLiteRelatedFilesTest {
+
+    private static final String FOLDER = "image.dd/vol/data/Profile 1/";
+    private static final String SIMILAR_FOLDER = "image.dd/vol/data/Profile-1/";
+
+    @Rule
+    public TemporaryFolder tmp = new TemporaryFolder();
+
+    /** Two databases, each with 1 row in its file and more rows only in its log. */
+    private File db, otherDb;
+
+    @Before
+    public void createDatabases() throws Exception {
+        db = createDatabase("first", 3);
+        otherDb = createDatabase("second", 50);
+    }
+
+    private File createDatabase(String name, int rows) throws Exception {
+        Path live = tmp.newFolder(name + "-live").toPath().resolve("app.db");
+        Path copy = tmp.newFolder(name).toPath().resolve("app.db");
+        String url = "jdbc:sqlite:" + live.toAbsolutePath();
+        try (Connection conn = DriverManager.getConnection(url); Statement stmt = conn.createStatement()) {
+            stmt.execute("CREATE TABLE item(id INTEGER, body TEXT)");
+            stmt.execute("INSERT INTO item VALUES (1, '" + name + "')");
+        }
+        try (Connection conn = DriverManager.getConnection(url); Statement stmt = conn.createStatement()) {
+            stmt.execute("PRAGMA journal_mode=WAL");
+            stmt.execute("PRAGMA wal_autocheckpoint=0");
+            for (int i = 2; i <= rows; i++) {
+                stmt.execute("INSERT INTO item VALUES (" + i + ", '" + name + "')");
+            }
+            // copied before the connection is closed, which would apply the log to the database
+            Files.copy(live, copy);
+            Files.copy(log(live.toFile()).toPath(), log(copy.toFile()).toPath());
+        }
+        return copy.toFile();
+    }
+
+    private static File log(File db) {
+        return new File(db.getPath() + "-wal");
+    }
+
+    private static IItemReader item(String path, File file, boolean deleted) throws Exception {
+        IItemReader item = mock(IItemReader.class);
+        when(item.getPath()).thenReturn(path);
+        when(item.getName()).thenReturn(path.substring(path.lastIndexOf('/') + 1));
+        when(item.isDeleted()).thenReturn(deleted);
+        when(item.getLength()).thenReturn(file.length());
+        when(item.getBufferedInputStream())
+                .thenAnswer(i -> new BufferedInputStream(Files.newInputStream(file.toPath())));
+        return item;
+    }
+
+    /** The number of rows read from the database, when the search finds the given items. */
+    private long countRows(File database, String path, IItemReader... found) throws Exception {
+        ParseContext context = context(item(path, database, false), found);
+        SQLite3DBParser parser = new SQLite3DBParser();
+        try (TikaInputStream stream = TikaInputStream.get(database.toPath());
+                Connection conn = parser.getConnection(stream, new Metadata(), context)) {
+            return parser.getTableReader(conn, "item", context).countRows();
+        }
+    }
+
+    private static ParseContext context(IItemReader parsed, IItemReader... found) {
+        List<IItemReader> result = Arrays.asList(found);
+        IItemSearcher searcher = mock(IItemSearcher.class);
+        when(searcher.escapeQuery(anyString())).thenAnswer(i -> i.getArgument(0));
+        when(searcher.search(anyString()))
+                .thenAnswer(i -> i.<String>getArgument(0).contains("-wal") ? result : Arrays.asList());
+
+        ParseContext context = new ParseContext();
+        context.set(IItemSearcher.class, searcher);
+        context.set(IItemReader.class, parsed);
+        return context;
+    }
+
+    @Test
+    public void testLogOfSimilarFolderIsNotUsed() throws Exception {
+        IItemReader log = item(FOLDER + "app.db-wal", log(db), false);
+        IItemReader otherLog = item(SIMILAR_FOLDER + "app.db-wal", log(otherDb), false);
+
+        // whatever the order of the items found
+        assertEquals(3, countRows(db, FOLDER + "app.db", log, otherLog));
+        assertEquals(3, countRows(db, FOLDER + "app.db", otherLog, log));
+        assertEquals(50, countRows(otherDb, SIMILAR_FOLDER + "app.db", log, otherLog));
+        assertEquals(50, countRows(otherDb, SIMILAR_FOLDER + "app.db", otherLog, log));
+    }
+
+    @Test
+    public void testDatabaseWithoutLog() throws Exception {
+        assertEquals(1, countRows(db, FOLDER + "app.db"));
+        assertEquals(1, countRows(db, FOLDER + "app.db", item(SIMILAR_FOLDER + "app.db-wal", log(otherDb), false)));
+        // other folder in a case sensitive file system
+        assertEquals(1, countRows(db, FOLDER + "app.db",
+                item(FOLDER.replace("Profile", "profile") + "app.db-wal", log(otherDb), false)));
+    }
+
+    @Test
+    public void testLogWithOtherCaseOrSeparators() throws Exception {
+        assertEquals(3, countRows(db, FOLDER + "app.db", item(FOLDER + "APP.DB-WAL", log(db), false)));
+        IItemReader log = item(FOLDER + "app.db-wal", log(db), false);
+        when(log.getPath()).thenReturn((FOLDER + "app.db-wal").replace('/', '\\'));
+        assertEquals(3, countRows(db, FOLDER + "app.db", log));
+    }
+
+    @Test
+    public void testLogWithTheSameDeletedStatusIsPreferred() throws Exception {
+        IItemReader log = item(FOLDER + "app.db-wal", log(db), false);
+        IItemReader deletedLog = item(FOLDER + "app.db-wal", log(otherDb), true);
+        assertEquals(3, countRows(db, FOLDER + "app.db", log, deletedLog));
+        assertEquals(3, countRows(db, FOLDER + "app.db", deletedLog, log));
+    }
+
+    /** app.db/app.db.decrypted and app.db-wal/app.db.decrypted-wal */
+    @Test
+    public void testLogOfDatabaseDecryptedByUFED() throws Exception {
+        IItemReader log = item(FOLDER + "app.db-wal/app.db.decrypted-wal", log(db), false);
+        IItemReader otherLog = item(SIMILAR_FOLDER + "app.db-wal/app.db.decrypted-wal", log(otherDb), false);
+        assertEquals(3, countRows(db, FOLDER + "app.db/app.db.decrypted", log, otherLog));
+        assertEquals(3, countRows(db, FOLDER + "app.db/app.db.decrypted", otherLog, log));
+    }
+}

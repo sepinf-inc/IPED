@@ -203,11 +203,30 @@ public class SQLite3DBParser extends AbstractDBParser {
                 // Ignore folders or items with name that doesn't match SQLite name (see #1791)
                 continue;
             }
+            if (!isSamePath(item.getPath(), path)) {
+                // The search ignores case, accents and punctuation, so it also finds the
+                // file of another database, e.g. the one of "Profile-1/app.db" when
+                // looking for the one of "Profile 1/app.db"
+                continue;
+            }
             if (relatedItem == null || item.isDeleted() == parsingItem.isDeleted()) {
                 relatedItem = item;
             }
         }
         return relatedItem;
+    }
+
+    /**
+     * Whether both are the path of the same file. The case of the file name is ignored, but not the case of its
+     * folder: they can be different folders in a case sensitive file system.
+     */
+    private static boolean isSamePath(String itemPath, String path) {
+        if (itemPath == null) {
+            return false;
+        }
+        itemPath = itemPath.replace('\\', '/');
+        path = path.replace('\\', '/');
+        return itemPath.equalsIgnoreCase(path) && itemPath.regionMatches(0, path, 0, path.lastIndexOf('/') + 1);
     }
 
     @Override
