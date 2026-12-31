@@ -2,7 +2,7 @@
 // It only reads the index: it doesn't change the case and doesn't open the evidence.
 
 static final String USAGE = """
-        Usage: java -cp "<release>/lib/*" ReadIndex.java <case> <command> [--max=<n>]
+        Usage: java Run.java <release> ReadIndex <case> <command> [--max=<n>]
 
           fields [filters]             the fields of the items, how many items have each one and an example
           values <field> [filters]     the values of a field and how many items have each one

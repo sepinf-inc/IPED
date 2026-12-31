@@ -2,7 +2,7 @@
 // It only reads the indexes: it doesn't change the cases and doesn't open the evidence.
 
 static final String USAGE = """
-        Usage: java -cp "<release>/lib/*" CompareCases.java <case> <other case> [fields] [filters] [--max=<n>]
+        Usage: java Run.java <release> CompareCases <case> <other case> [fields] [filters] [--max=<n>]
 
         Without fields, all stored fields and the text (content) are compared. With filters, only the items that pass them
         in at least one of the cases.

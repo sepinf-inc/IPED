@@ -18,10 +18,10 @@ description: Processes the same evidence with master and with a change of IPED, 
 4. **Compare the cases** with a program of the skill `read-index`, which only reads them:
 
    ```
-   MSYS_NO_PATHCONV=1 "$JAVA_HOME/bin/java" -cp "<release of the change>/lib/*" .agents/skills/read-index/scripts/CompareCases.java <output of master> <output of the change>
+   MSYS_NO_PATHCONV=1 "$JAVA_HOME/bin/java" .agents/skills/read-index/scripts/Run.java <release of the change> CompareCases <output of master> <output of the change>
    ```
 
-   In PowerShell, start with `& "$env:JAVA_HOME\bin\java"` instead. In Git Bash, write all paths like `C:/...`, not `/c/...`: `MSYS_NO_PATHCONV=1` keeps it from changing filters such as `path=/folder/`. If the line `Items:` is missing, the program didn't start. If the change is based on an old master, its libraries can be too old for the program: use those of a current build.
+   In PowerShell, start with `& "$env:JAVA_HOME\bin\java"` instead. In Git Bash, write all paths like `C:/...`, not `/c/...`: `MSYS_NO_PATHCONV=1` keeps it from changing filters such as `path=/folder/`. Without the line `Items:`, nothing was compared, whatever the exit code is: Java also ends with 1 if it can't start a program. If the change is based on an old master, its libraries can be too old for the program: use those of a current build.
 
    It compares all items, all their stored fields and the words of their text (`content`). It counts the differences per field and lists up to 20 items as examples; `--max=100` lists more. The exit code is 0 if the cases are the same, 1 if they are different and 2 if they can't be compared, for example because a processing didn't finish.
 
