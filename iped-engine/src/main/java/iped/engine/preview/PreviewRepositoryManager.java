@@ -168,6 +168,19 @@ public class PreviewRepositoryManager {
     }
 
     /**
+     * Must be called before new items get IDs in an existing case. Items which had one of these IDs may have left previews
+     * there, if the processing was aborted before they were in the index, or if they were removed.
+     *
+     * @param baseFolder The folder of the repository.
+     * @param firstId The ID of the first new item.
+     */
+    public static void deletePreviewsOfOldItems(File baseFolder, int firstId) throws SQLException, IOException {
+        if (new File(baseFolder, DB_NAME + DB_FILE_EXT).exists()) {
+            get(baseFolder).deleteByItemId(firstId);
+        }
+    }
+
+    /**
      * Closes the connection pool and removes the PreviewRepository instance associated with the given folder.
      *
      * @param baseFolder The folder whose repository should be closed.

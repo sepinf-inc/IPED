@@ -22,7 +22,7 @@ public class PreviewKey {
         this.buffer = ByteBuffer.wrap(bytes);
     }
 
-    private PreviewKey(int id) {
+    PreviewKey(int id) {
         this.buffer = ByteBuffer.allocate(Integer.BYTES).putInt(id);
     }
 
