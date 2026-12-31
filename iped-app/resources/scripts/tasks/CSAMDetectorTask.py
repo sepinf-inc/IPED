@@ -800,7 +800,9 @@ class CSAMDetectorTask:
                     module_name = 'timm'
                     import timm as timm_module
                     module_name = 'pillow'
-                    from PIL import Image as Image_module
+                    from PIL import Image as Image_module, ImageFile
+                    # Also open truncated images, common among carved ones, instead of using their thumbnails
+                    ImageFile.LOAD_TRUNCATED_IMAGES = True
                     torch = torch_module
                     nn = nn_module
                     timm = timm_module
@@ -830,7 +832,9 @@ class CSAMDetectorTask:
                     # ONNX preprocessing uses PIL (but not torchvision)
                     if Image is None:
                         module_name = 'pillow'
-                        from PIL import Image as Image_module
+                        from PIL import Image as Image_module, ImageFile
+                        # Also open truncated images, common among carved ones, instead of using their thumbnails
+                        ImageFile.LOAD_TRUNCATED_IMAGES = True
                         Image = Image_module
                     logger.info("CSAMDetector: ONNX Runtime and PIL libraries loaded.")    
                 # ImageNet normalization constants (used by PyTorch-style ONNX)

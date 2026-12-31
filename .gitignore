@@ -5,7 +5,10 @@ nbactions.xml
 /.project
 .pydevproject
 /.idea/
+CLAUDE.md
+/models/
 .sdkmanrc
-
-# Editor swap files
+__pycache__/
+*.py[cod]
+.pytest_cache/
 *.kate-swp

@@ -68,6 +68,7 @@ import iped.engine.data.MultiBookmarks;
 import iped.engine.io.MetadataInputStreamFactory;
 import iped.engine.preview.PreviewConstants;
 import iped.engine.preview.PreviewRepositoryManager;
+import iped.engine.search.FaceRecognitionModels;
 import iped.engine.search.IPEDSearcher;
 import iped.engine.search.LuceneSearchResult;
 import iped.engine.search.SimilarFacesSearch;
@@ -706,6 +707,8 @@ public class IPEDReader extends DataSourceReader {
             for (IndexableField f : doc.getFields()) {
                 if (BasicProps.SET.contains(f.name()))
                     continue;
+                if (FaceRecognitionModels.isStorageField(f.name()))
+                    continue;
                 Class<?> c = IndexItem.getMetadataTypes().get(f.name());
                 if (Item.getAllExtraAttributes().contains(f.name())) {
                     if (multiValuedFields.contains(f.name()))
@@ -732,14 +735,15 @@ public class IPEDReader extends DataSourceReader {
                 }
             }
 
+            IndexItem.restoreFaceEncodings(doc, evidence);
+
             // restore "face_encodings" to KnnVector
             @SuppressWarnings("unchecked")
             List<byte[]> features = (List<byte[]>) evidence.getExtraAttribute(SimilarFacesSearch.FACE_FEATURES);
             if (features != null) {
                 List<KnnVector> featuresList = new ArrayList<>();
                 for (byte[] featureBytes : features) {
-                    float[] featureFloats = convByteArrayToFloatArray(featureBytes);
-                    featuresList.add(new KnnVector(convFloatToDoubleArray(featureFloats)));
+                    featuresList.add(new KnnVector(convByteArrayToFloatArray(featureBytes)));
                 }
                 evidence.setExtraAttribute(SimilarFacesSearch.FACE_FEATURES, featuresList);
             }
@@ -754,14 +758,6 @@ public class IPEDReader extends DataSourceReader {
         ByteBuffer bb = ByteBuffer.wrap(bytes);
         for (int i = 0; i < result.length; i++) {
             result[i] = bb.getFloat();
-        }
-        return result;
-    }
-
-    public static final double[] convFloatToDoubleArray(float[] array) {
-        double[] result = new double[array.length];
-        for (int i = 0; i < array.length; i++) {
-            result[i] = array[i];
         }
         return result;
     }

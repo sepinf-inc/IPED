@@ -1,24 +1,67 @@
-# Face recognition feature based on the Face Recognition project (https://pypi.org/project/face-recognition/)
-# You must install Python and some dependencies; see https://github.com/sepinf-inc/IPED/wiki/User-Manual#facerecognition
+# Face recognition feature
+# Dependencies must be installed in the Python used by the subprocess (see pythonPath below).
+# For 'auraface' (default — fully open-source, MIT + Apache 2.0):
+#   CPU: pip install numpy onnxruntime opencv-python pillow
+#   GPU: pip install numpy "onnxruntime-gpu[cuda,cudnn]" opencv-python pillow (includes CPU fallback)
+#   Tested on GPU with Python 3.10, onnxruntime-gpu 1.22.0 and nvidia-cudnn-cu12 9.10.2.21. Newer versions
+#   of cuDNN do not support Pascal GPUs, such as the Quadro P620.
+# For 'buffalo_l'/'buffalo_s' (non-commercial InsightFace models):
+#   pip install "numpy>=1.26,<2" insightface onnxruntime pillow
+# See https://github.com/sepinf-inc/IPED/wiki/User-Manual#facerecognition
 # If enabled, you can search for faces from the analysis interface (check the options menu).
 
-# Number of external face recognition processes. If not set, the number of CPU logical cores will be used.
-# You can set this if you have memory usage problems, e.g., if you are using a GPU with very little memory.
+# Number of external face recognition processes. Default is half of the number of processing threads
+# (numThreads in LocalConfig.txt) or, with a GPU, one process for each 2GB of its memory, at most 4.
+# Each process loads ~110MB of models on CPU or ~275MB on GPU; actual RAM/VRAM use is higher.
+# executionProvider controls GPU selection; multiple processes also overlap image I/O.
+# More processes than the GPU memory allows are slower than a single one.
 #numFaceRecognitionProcesses = 4
 
 # Max width or height used to resize images before face detection. This dramatically reduces
 # face detection time on high-resolution images, although small faces may be missed.
-# This can be increased, but processing will take much longer.
 maxResolution = 1024
 
-# Face detection algorithm. Possible values: 'hog' or 'cnn'.
-# The latter is more accurate, but is much slower. It should be used only with a good GPU.
-faceDetectionModel = hog
+# Face recognition model. Auto-downloaded on first use.
+# Options:
+#   'auraface'  - RetinaFace detection (MIT) + AuraFace-v1 recognition (Apache 2.0) — default
+#                 (~110MB on CPU, where faster INT8 versions are used, or ~275MB on GPU)
+#   'buffalo_l' - InsightFace pipeline (non-commercial license, ~300MB)
+#   'buffalo_s' - InsightFace full pipeline (non-commercial license, smaller/faster)
+# 'auraface' is fully open-source (MIT + Apache 2.0), no insightface package needed.
+# 'buffalo_l'/'buffalo_s' require the insightface package (non-commercial license).
+insightFaceModel = auraface
 
-# Number of times the image will be upsampled before recognition. Default is 1x (doubles the image size).
-# This improves detection of small faces, but is limited by the maxResolution setting.
-upSampling = 1
+# Face detection model used by 'auraface'. Possible values: 'mobilenetv2' or 'resnet50'.
+# Both find about the same faces, but the former is many times faster on CPU.
+detectionModel = mobilenetv2
 
-# Minimum size (in pixels) to apply face recognition to an image. 
-# Images with either dimension (height or width) smaller than this threshold are ignored by this task.   
+# Execution provider: 'auto' prefers CUDA and logs CPU fallback; 'cpu' forces CPU;
+# 'cuda' requires CUDA for both detection and recognition and fails if unavailable.
+# If CUDA initialization or inference fails in 'auto', both models switch to CPU
+# and the same image is retried once. Later images stay on CPU in that process.
+executionProvider = auto
+
+# Detection input size. Larger values detect smaller faces but are slower.
+detSize = 640
+
+# Minimum detection confidence score (0.0 to 1.0). Faces below this threshold are discarded.
+minDetScore = 0.7
+
+# Minimum size (in pixels) to apply face recognition to an image.
+# Images with either dimension (height or width) smaller than this threshold are ignored by this task.
 minSize = 48
+
+# Minimum size (in pixels of the original image) of the faces found by 'auraface'. Smaller faces are
+# ignored, as they can't be recognized and would take most of the time in images with many people.
+minFaceSize = 24
+
+# Ignore images and videos found in the hash database with any of these status values (hashDb:status),
+# separated by commas. Example: known,pedo. Leave it empty to not ignore any item.
+ignoreHashDBStatus = known
+
+# Optional: directory for InsightFace model files. Defaults to {iped.root}/models/insightface.
+#modelDir =
+
+# Optional: path to the Python executable. On Windows, defaults to the bundled {iped.root}/python/python.
+# Set this to use a custom Python environment (e.g. a conda env) with the required dependencies.
+#pythonPath =
