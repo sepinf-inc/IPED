@@ -65,6 +65,8 @@
 *.bat           text eol=crlf
 *.cmd           text eol=crlf
 *.ps1           text eol=crlf
+# With the line endings of Windows MPlayer does not read it on Linux
+/iped-app/resources/root/tools/mplayer/codecs.conf text eol=lf
 
 # Text files where line endings should be preserved
 *.patch         -text

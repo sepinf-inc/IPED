@@ -112,6 +112,11 @@ public class LimitedSeekableInputStream extends SeekableInputStream {
     }
 
     @Override
+    public long approach(long pos) throws IOException {
+        return pos < 0 || pos > size() ? 0 : sis.approach(pos + start);
+    }
+
+    @Override
     public void seek(long pos) throws IOException {
         if (pos < 0 || pos > size())
             throw new IOException("Seek beyond stream bounds");

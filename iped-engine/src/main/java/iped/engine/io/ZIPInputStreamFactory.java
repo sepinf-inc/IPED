@@ -6,7 +6,9 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.ByteBuffer;
 import java.nio.channels.ClosedChannelException;
+import java.nio.channels.NonWritableChannelException;
 import java.nio.channels.SeekableByteChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -23,8 +25,11 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.zip.CRC32;
+import java.util.zip.ZipEntry;
 
+import org.apache.commons.compress.archivers.EntryStreamOffsets;
 import org.apache.commons.compress.archivers.zip.ZipArchiveEntry;
 import org.apache.commons.compress.archivers.zip.ZipFile;
 import org.apache.commons.compress.archivers.zip.ZipSplitReadOnlySeekableByteChannel;
@@ -35,6 +40,7 @@ import org.apache.logging.log4j.Logger;
 
 import iped.io.SeekableInputStream;
 import iped.utils.ReadOnlyRAFSeekableByteChannel;
+import iped.utils.ReopenedSeekableInputStream;
 import iped.utils.SeekableFileInputStream;
 import iped.utils.SeekableInputStreamFactory;
 
@@ -151,6 +157,130 @@ public class ZIPInputStreamFactory extends SeekableInputStreamFactory implements
             return zae.getSize();
         }
         return -1;
+    }
+
+    /**
+     * Entries too big to be kept in memory are read from the ZIP file. Seeking in
+     * compressed ones reads them again from the start, if needed.
+     */
+    @Override
+    public SeekableInputStream getDirectInputStream(String path) throws IOException {
+        if (zip == null) {
+            init();
+        }
+        ZipArchiveEntry entry = zip.getEntry(path);
+        boolean cached;
+        synchronized (filesCache) {
+            cached = filesCache.containsKey(path);
+        }
+        if (entry == null || cached || entry.getSize() <= MAX_BYTES_CACHED) {
+            return getSeekableInputStream(path);
+        }
+        return openEntry(path);
+    }
+
+    /**
+     * Opens an entry to be read from the ZIP file, whatever its size is.
+     */
+    SeekableInputStream openEntry(String path) throws IOException {
+        if (zip == null) {
+            init();
+        }
+        ZipArchiveEntry entry = zip.getEntry(path);
+        // Also finds where its data is
+        InputStream first = openEntryFromStart(entry);
+        if (entry.getMethod() == ZipEntry.STORED && entry.getDataOffset() != EntryStreamOffsets.OFFSET_UNKNOWN
+                && entry.getCompressedSize() >= 0) {
+            first.close();
+            // As commons-compress bounds them, if the sizes differ in a damaged file
+            return new SeekableFileInputStream(new StoredEntryChannel(entry.getDataOffset(), entry.getCompressedSize()));
+        }
+        AtomicReference<InputStream> opened = new AtomicReference<>(first);
+        return new ReopenedSeekableInputStream(() -> {
+            InputStream in = opened.getAndSet(null);
+            return in != null ? in : openEntryFromStart(entry);
+        }, entry.getSize());
+    }
+
+    private InputStream openEntryFromStart(ZipArchiveEntry entry) throws IOException {
+        // see getSeekableInputStream()
+        synchronized (sbc) {
+            return zip.getInputStream(entry);
+        }
+    }
+
+    /**
+     * The data of an entry that is not compressed, in the channel of the ZIP file,
+     * shared with the other entries.
+     */
+    private final class StoredEntryChannel implements SeekableByteChannel {
+
+        private final long offset;
+        private final long size;
+        private long position;
+        private boolean open = true;
+
+        StoredEntryChannel(long offset, long size) {
+            this.offset = offset;
+            this.size = size;
+        }
+
+        @Override
+        public int read(ByteBuffer dst) throws IOException {
+            if (position >= size) {
+                return -1;
+            }
+            int limit = dst.limit();
+            dst.limit(dst.position() + (int) Math.min(dst.remaining(), size - position));
+            try {
+                synchronized (sbc) {
+                    sbc.position(offset + position);
+                    int n = sbc.read(dst);
+                    if (n > 0) {
+                        position += n;
+                    }
+                    return n;
+                }
+            } finally {
+                dst.limit(limit);
+            }
+        }
+
+        @Override
+        public int write(ByteBuffer src) {
+            throw new NonWritableChannelException();
+        }
+
+        @Override
+        public long position() {
+            return position;
+        }
+
+        @Override
+        public SeekableByteChannel position(long newPosition) {
+            position = newPosition;
+            return this;
+        }
+
+        @Override
+        public long size() {
+            return size;
+        }
+
+        @Override
+        public SeekableByteChannel truncate(long newSize) {
+            throw new NonWritableChannelException();
+        }
+
+        @Override
+        public boolean isOpen() {
+            return open;
+        }
+
+        @Override
+        public void close() {
+            open = false;
+        }
     }
 
     @Override

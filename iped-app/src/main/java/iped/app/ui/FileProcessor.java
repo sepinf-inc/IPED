@@ -58,11 +58,14 @@ public class FileProcessor extends CancelableWorker<Void, Void> implements IFile
 
     private static int STATUS_LENGTH = 200;
     private volatile static FileProcessor parsingTask;
+    // The one of the item selected last
+    private static volatile FileProcessor newest;
     private static Object lock = new Object(), openEvidenceLock = new Object();
     private static HashSet<String> dataSourceOpened = new HashSet<String>();
 
     private Document doc;
     private int docId;
+    private final int selection;
     private RtlPath rtlPath;
     private boolean rtlHelp;
     private boolean listRelated;
@@ -77,8 +80,10 @@ public class FileProcessor extends CancelableWorker<Void, Void> implements IFile
     public FileProcessor(int docId, boolean listRelated) {
         this.listRelated = listRelated;
         this.docId = docId;
+        newest = this;
 
         App.get().setLastSelectedDoc(docId);
+        selection = App.get().getViewerController().itemSelected(docId);
 
         if (docId >= 0) {
             try {
@@ -127,13 +132,22 @@ public class FileProcessor extends CancelableWorker<Void, Void> implements IFile
     @Override
     protected Void doInBackground() {
 
-        if (parsingTask != null) {
+        FileProcessor previous;
+        synchronized (FileProcessor.class) {
+            if (this != newest) {
+                // The threads do not always start in the order of the selections: this one
+                // would cancel the one of the item selected last
+                return null;
+            }
+            previous = parsingTask;
+            parsingTask = this;
+        }
+        if (previous != null) {
             // see https://github.com/sepinf-inc/IPED/issues/1099 why this lock is needed
             synchronized (openEvidenceLock) {
-                parsingTask.cancel(true);
+                previous.cancel(true);
             }
         }
-        parsingTask = this;
 
         synchronized (lock) {
 
@@ -144,6 +158,8 @@ public class FileProcessor extends CancelableWorker<Void, Void> implements IFile
             try {
                 process();
 
+            } catch (InterruptedException e) {
+                // Another item was selected
             } catch (Exception e) {
                 e.printStackTrace();
             }
@@ -200,7 +216,8 @@ public class FileProcessor extends CancelableWorker<Void, Void> implements IFile
             item.setTempAttribute(RtlHelpViewer.CONTENT_TYPE, Boolean.TRUE);
             contentType = RtlHelpViewer.CONTENT_TYPE;
         }
-        App.get().getViewerController().loadFile(item, viewItem, contentType, highlights);
+        ViewerController viewers = App.get().getViewerController();
+        boolean shown = viewers.loadFile(docId, selection, item, viewItem, contentType, highlights);
 
         if (listRelated) {
             App.get().subItemModel.listItems(doc);
@@ -214,6 +231,14 @@ public class FileProcessor extends CancelableWorker<Void, Void> implements IFile
             App.get().referencedByModel.listItems(doc);
 
             App.get().referencesModel.listItems(doc);
+        }
+
+        if (!shown && docId >= 0 && !isCancelled()) {
+            // It was selected as soon as the window was opened
+            viewers.awaitInitialized();
+            if (viewers.isSelected(selection)) {
+                viewers.loadFile(docId, selection, item, viewItem, contentType, highlights);
+            }
         }
     }
 

@@ -122,6 +122,10 @@ BellSoft Liberica JRE (bundled Java runtime)
 - Site: https://bell-sw.com/libericajdk/
 - License: GNU GPL v2 with Classpath Exception
 
+MPlayer 1.5-r38677 (Windows build by Gianluigi Tiesi)
+- Site: http://www.mplayerhq.hu/ and https://oss.netfarm.it/mplayer/
+- License: GNU GPL v2
+
 --------------------------------------------
 
 mchange commons java

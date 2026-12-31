@@ -20,6 +20,7 @@ import iped.engine.config.Configuration;
 import iped.engine.config.ConfigurationManager;
 import iped.engine.config.LocalConfig;
 import iped.engine.util.DirectMemory;
+import iped.io.SeekableInputStream;
 import iped.utils.ChildProcessArgs;
 
 public class SleuthkitServer {
@@ -89,7 +90,7 @@ public class SleuthkitServer {
             notify(os);
 
             byte[] buf = new byte[MAX_BUF_SIZE];
-            int minToRead = 64 * 1024;
+            Reader reader = new Reader();
             SleuthkitInputStream sis = null;
 
             while (true) {
@@ -113,9 +114,7 @@ public class SleuthkitServer {
                         sis = sisMap.remove(out.getLong(5));
                         sis.close();
                     } else if (cmd == FLAGS.READ) {
-                        int len = out.getInt(13);
-                        len = Math.max(minToRead, Math.min(len, buf.length));
-                        len = readIn(sis, buf, len);
+                        int len = reader.read(sis, buf, out.getInt(13));
                         if (len == -1) {
                             commitByte(out, 0, FLAGS.EOF);
                             notify(os);
@@ -200,8 +199,43 @@ public class SleuthkitServer {
         return cmd;
     }
 
-    private static int readIn(SleuthkitInputStream sis, byte[] buf, int len) throws IOException {
-        return sis.read(buf, 0, len);
+    /**
+     * Reads more than what is asked if it is little, as each request takes long. A
+     * bad sector after what is asked does not make it unreadable: less is read
+     * then.
+     */
+    static final class Reader {
+        static final int MIN_TO_READ = 64 * 1024;
+        static final int SMALL_READ = 4096;
+
+        // The stream and the end of the last read that failed: it may take seconds, so
+        // it is not repeated
+        private SeekableInputStream failed;
+        private long failedTo;
+
+        int read(SeekableInputStream in, byte[] buf, int len) throws IOException {
+            long position = in.position();
+            len = Math.min(len, buf.length);
+            int[] lengths = { Math.max(len, MIN_TO_READ),
+                    Math.max(len, SMALL_READ - (int) (position % SMALL_READ)), len };
+            for (int length : lengths) {
+                if (length > len && in == failed && position < failedTo && position + length >= failedTo) {
+                    // It has all the rest of it
+                    continue;
+                }
+                try {
+                    return in.read(buf, 0, length);
+                } catch (IOException e) {
+                    failed = in;
+                    failedTo = position + length;
+                    if (length == len) {
+                        throw e;
+                    }
+                    in.seek(position);
+                }
+            }
+            throw new IllegalStateException();
+        }
     }
 
     private static void writeOut(MappedByteBuffer out, byte[] buf, int len) throws Exception {

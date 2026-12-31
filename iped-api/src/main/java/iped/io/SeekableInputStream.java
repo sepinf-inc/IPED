@@ -13,6 +13,18 @@ public abstract class SeekableInputStream extends InputStream {
 
     public abstract long size() throws IOException;
 
+    /**
+     * Gets nearer to a position to be read, if all that comes before it must be read
+     * too, as in compressed files, which may take long. It takes just a moment: to
+     * be called until it returns 0, before {@link #seek(long)}, by who may give up
+     * meanwhile.
+     *
+     * @return the number of bytes that must still be read before the position is.
+     */
+    public long approach(long pos) throws IOException {
+        return 0;
+    }
+
     @Override
     public boolean markSupported() {
         return true;

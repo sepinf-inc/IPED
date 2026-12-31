@@ -121,7 +121,10 @@ public abstract class BaseTableModel extends AbstractTableModel implements Mouse
     public void mouseReleased(MouseEvent evt) {
         if (evt.getClickCount() == 2 && selectedIndex != -1) {
             int docId = results.getLuceneIds()[selectedIndex];
-            ExternalFileOpen.open(docId);
+            // Audio and video are played here, the rest with external programs
+            if (!App.get().getViewerController().playMedia(docId)) {
+                ExternalFileOpen.open(docId);
+            }
         }
     }
 
