@@ -474,9 +474,9 @@ public class UfedXmlReader extends DataSourceReader {
         DateFormat df1 = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX"); //$NON-NLS-1$
         DateFormat df2 = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS"); //$NON-NLS-1$
         DateFormat df3 = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX"); //$NON-NLS-1$
-        DateFormat df4 = new SimpleDateFormat("dd-MMM-yy hh:mm:ss XXX"); //$NON-NLS-1$
-        DateFormat df5 = new SimpleDateFormat("dd-MMM-yy hh:mm:ss  XXX"); //$NON-NLS-1$
-        DateFormat df6 = new SimpleDateFormat("dd/MM/yyyy hh:mm:ss XXX"); //$NON-NLS-1$
+        DateFormat df4 = new SimpleDateFormat("dd-MMM-yy HH:mm:ss XXX"); //$NON-NLS-1$
+        DateFormat df5 = new SimpleDateFormat("dd-MMM-yy HH:mm:ss  XXX"); //$NON-NLS-1$
+        DateFormat df6 = new SimpleDateFormat("dd/MM/yyyy HH:mm:ss XXX"); //$NON-NLS-1$
 
         DateFormat[] dfs = { df1, df2, df3, df4, df5, df6 };
 
@@ -1259,8 +1259,7 @@ public class UfedXmlReader extends DataSourceReader {
         }
 
         private String getLikelyMSISDN(IItem item) {
-            Property time = Property.externalDate(ExtraProperties.UFED_META_PREFIX + "TimeStamp");
-            Date date = item.getMetadata().getDate(time);
+            Date date = item.getMetadata().getDate(ExtraProperties.COMMUNICATION_DATE);
             Entry<Date, String> entry = null;
             if (date != null)
                 entry = iphoneSimSwitch.floorEntry(date);
