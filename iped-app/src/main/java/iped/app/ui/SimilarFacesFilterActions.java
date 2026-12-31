@@ -286,8 +286,7 @@ public class SimilarFacesFilterActions {
                 if (faces != null && !faces.isEmpty()) {
                     List<byte[]> faceEncodings = new ArrayList<byte[]>();
                     for (KnnVector face : faces) {
-                        float[] array = IndexItem.convDoubleToFloatArray(face.getArray());
-                        byte[] bytes = IndexItem.convFloatArrayToByteArray(array);
+                        byte[] bytes = IndexItem.convFloatArrayToByteArray(face.getArray());
                         faceEncodings.add(bytes);
                     }
                     item.setExtraAttribute(SimilarFacesSearch.FACE_FEATURES, faceEncodings);

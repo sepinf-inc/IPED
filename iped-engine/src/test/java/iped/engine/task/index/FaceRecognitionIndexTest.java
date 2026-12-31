@@ -126,7 +126,7 @@ public class FaceRecognitionIndexTest {
             Document modern = new Document();
             modern.add(new StoredField("name", "modern-only"));
             KnnVector first = vector(512);
-            double[] other = new double[512];
+            float[] other = new float[512];
             other[1] = 1;
             IndexItem.addFaceVector(modern, first, "auraface");
             IndexItem.addFaceVector(modern, new KnnVector(other), "auraface");
@@ -138,11 +138,8 @@ public class FaceRecognitionIndexTest {
                 IItem item = IndexItem.getItem(reader.storedFields().document(0), source, false);
                 List<byte[]> features = storedFeatures(item);
                 assertEquals(2, features.size());
-                assertArrayEquals(
-                        IndexItem.convFloatArrayToByteArray(IndexItem.convDoubleToFloatArray(first.getArray())),
-                        features.get(0));
-                assertArrayEquals(IndexItem.convFloatArrayToByteArray(IndexItem.convDoubleToFloatArray(other)),
-                        features.get(1));
+                assertArrayEquals(IndexItem.convFloatArrayToByteArray(first.getArray()), features.get(0));
+                assertArrayEquals(IndexItem.convFloatArrayToByteArray(other), features.get(1));
                 List<String> fields = Arrays.asList(LoadIndexFields.getFields(Collections.singletonList(source)));
                 assertTrue(fields.contains(ExtraProperties.FACE_ENCODINGS));
                 assertFalse(fields.contains(FaceRecognitionModels.storageField("auraface", 512)));
@@ -281,7 +278,7 @@ public class FaceRecognitionIndexTest {
     }
 
     private static KnnVector vector(int dimensions) {
-        double[] values = new double[dimensions];
+        float[] values = new float[dimensions];
         values[0] = 1;
         return new KnnVector(values);
     }

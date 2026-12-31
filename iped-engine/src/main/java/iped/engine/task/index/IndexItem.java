@@ -179,13 +179,13 @@ public class IndexItem extends BasicProps {
 
     public static class KnnVector {
 
-        private final double[] array;
+        private final float[] array;
 
-        public KnnVector(double[] array) {
+        public KnnVector(float[] array) {
             this.array = array;
         }
 
-        public double[] getArray() {
+        public float[] getArray() {
             return array;
         }
 
@@ -524,7 +524,7 @@ public class IndexItem extends BasicProps {
     }
 
     static void addFaceVector(Document doc, KnnVector vector, String model) {
-        float[] floats = convDoubleToFloatArray(vector.getArray());
+        float[] floats = vector.getArray();
         byte[] bytes = convFloatArrayToByteArray(floats);
         // Lucene requires a field's vector schema to remain unchanged even for
         // stored/docvalue-only fields.
@@ -720,7 +720,7 @@ public class IndexItem extends BasicProps {
                 doc.add(new SortedNumericDocValuesField(key, NumericUtils.doubleToSortableLong((Double) oValue)));
 
         } else if (oValue instanceof KnnVector) {
-            float[] floatArray = convDoubleToFloatArray(((KnnVector) oValue).getArray());
+            float[] floatArray = ((KnnVector) oValue).getArray();
             byte[] byteArray = convFloatArrayToByteArray(floatArray);
             int suffix = 0;
             // KnnVectorField is not multivalued, must use other key if it exists

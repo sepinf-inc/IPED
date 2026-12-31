@@ -743,8 +743,7 @@ public class IPEDReader extends DataSourceReader {
             if (features != null) {
                 List<KnnVector> featuresList = new ArrayList<>();
                 for (byte[] featureBytes : features) {
-                    float[] featureFloats = convByteArrayToFloatArray(featureBytes);
-                    featuresList.add(new KnnVector(convFloatToDoubleArray(featureFloats)));
+                    featuresList.add(new KnnVector(convByteArrayToFloatArray(featureBytes)));
                 }
                 evidence.setExtraAttribute(SimilarFacesSearch.FACE_FEATURES, featuresList);
             }
@@ -759,14 +758,6 @@ public class IPEDReader extends DataSourceReader {
         ByteBuffer bb = ByteBuffer.wrap(bytes);
         for (int i = 0; i < result.length; i++) {
             result[i] = bb.getFloat();
-        }
-        return result;
-    }
-
-    public static final double[] convFloatToDoubleArray(float[] array) {
-        double[] result = new double[array.length];
-        for (int i = 0; i < array.length; i++) {
-            result[i] = array[i];
         }
         return result;
     }

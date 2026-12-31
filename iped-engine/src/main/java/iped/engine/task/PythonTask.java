@@ -19,6 +19,7 @@ import iped.engine.config.LocalConfig;
 import iped.engine.data.CaseData;
 import iped.engine.data.IPEDSource;
 import iped.engine.search.IPEDSearcher;
+import iped.engine.task.index.IndexItem;
 import iped.engine.task.index.IndexItem.KnnVector;
 import iped.parsers.python.PythonParser;
 import iped.utils.ImageUtil;
@@ -62,7 +63,7 @@ public class PythonTask extends AbstractTask {
 
     public class Converter {
         public KnnVector toKnnVector(double[] array) {
-            return new KnnVector(array);
+            return new KnnVector(IndexItem.convDoubleToFloatArray(array));
         }
 
         /**

@@ -671,7 +671,7 @@ public class ElasticSearchIndexTask extends AbstractTask {
             List<List<Long>> face_locations = (List<List<Long>>) extraAttributes.get(ExtraProperties.FACE_LOCATIONS);
             ArrayList<Map<String, Object>> faces = new ArrayList<>();
             for (int i = 0; i < face_encodings.size(); i++) {
-                float encoding[] = IndexItem.convDoubleToFloatArray(face_encodings.get(i).getArray());
+                float encoding[] = face_encodings.get(i).getArray();
                 int location[] = convArrayListLongToInt(face_locations.get(i));
                 String model = (String) extraAttributes.get(ExtraProperties.FACE_MODEL);
                 Map<String, Object> map = faceEncoding(encoding, model);
