@@ -875,25 +875,11 @@ public class HashDBTool {
             rs.close();
 
             // Estimate the number of rows (count would be too slow)
-            int tot = 0;
-            stmt.execute(nsrlDBEstimateHashesCountMinimal);
-            rs = stmt.getResultSet();
-            if (rs.next()) {
-                tot = rs.getInt(1);
-            }
-            rs.close();
+            int tot = estimateNsrlHashesCount(stmt, nsrlDBEstimateHashesCountMinimal);
 
             // If count is zero, we are likely importing a full version of RDS V3
             if (tot == 0) {
-                try {
-                    stmt.execute(nsrlDBEstimateHashesCountFull);
-                    rs = stmt.getResultSet();
-                    if (rs.next()) {
-                        tot = rs.getInt(1);
-                    }
-                    rs.close();
-                } catch (Exception e) {
-                }
+                tot = estimateNsrlHashesCount(stmt, nsrlDBEstimateHashesCountFull);
                 // If still no total, do not show percentage but total records read
                 if (tot == 0) {
                     tot = -1;
@@ -1016,6 +1002,19 @@ public class HashDBTool {
             nsrlProdCodeToName = null;
         }
         return true;
+    }
+
+    /**
+     * Returns zero if it was not possible to estimate the number of hashes. In the
+     * full version of RDS V3, FILE is a view, and reading the rowid of a view is an
+     * error since SQLite 3.36.0 (see issue #3310).
+     */
+    private static int estimateNsrlHashesCount(Statement stmt, String query) {
+        try (ResultSet rs = stmt.executeQuery(query)) {
+            return rs.next() ? rs.getInt(1) : 0;
+        } catch (SQLException e) {
+            return 0;
+        }
     }
 
     private void merge(Map<Integer, Set<String>> properties, int key, String newVal) {
