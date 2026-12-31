@@ -1,0 +1,2 @@
+# The tests compare the decrypted attachments with the exact bytes of the .plain files: never convert line endings here.
+*           -text
