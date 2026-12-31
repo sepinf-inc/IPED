@@ -1,6 +1,7 @@
 package iped.parsers.whatsapp;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -25,6 +26,7 @@ public class Chat {
 
     private Set<WAContact> groupMembers = new HashSet<>();
     private Set<WAContact> groupAdmins = new HashSet<>();
+    private Set<WAContact> listedGroupMembers = Collections.emptySet();
 
     private boolean isOwnerAdmin;
 
@@ -53,6 +55,7 @@ public class Chat {
         this.recoveredFrom = other.recoveredFrom;
         this.groupMembers = new HashSet<>(other.groupMembers);
         this.groupAdmins = new HashSet<>(other.groupAdmins);
+        this.listedGroupMembers = other.listedGroupMembers;
         this.isOwnerAdmin = other.isOwnerAdmin;
     }
 
@@ -183,6 +186,19 @@ public class Chat {
 
     public Set<WAContact> getGroupMembers() {
         return groupMembers;
+    }
+
+    /**
+     * @return only the members listed in the group members table of the database.
+     *         {@link #getGroupMembers()} also has the contacts found in the messages,
+     *         which may have left the group. Empty if the list is not available.
+     */
+    public Set<WAContact> getListedGroupMembers() {
+        return listedGroupMembers;
+    }
+
+    public void setListedGroupMembers(Set<WAContact> listedGroupMembers) {
+        this.listedGroupMembers = Collections.unmodifiableSet(new HashSet<>(listedGroupMembers));
     }
 
     public Set<WAContact> getGroupAdmins() {

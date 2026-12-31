@@ -11,6 +11,7 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -221,7 +222,9 @@ public class ReportGenerator {
                         + Messages.getString("WhatsAppReport.RecoveredFrom") + " " + format(c.getRecoveredFrom())
                         + "</div></div>");
             }
-            if (currentMsg > 0)
+            if (currentMsg == 0)
+                printGroupInfo(out, c, contactsDirectory, account);
+            else
                 out.println("<div class=\"line\"><div class=\"date\">" //$NON-NLS-1$
                         + Messages.getString("ChatReport.ChatContinuation") + "</div></div>"); //$NON-NLS-1$ //$NON-NLS-2$
 
@@ -260,6 +263,56 @@ public class ReportGenerator {
         printWriter.flush();
         // Just return chatBytes.toByteArray() to disable image emojis (see #1655)
         return EmojiUtil.replaceByImages(chatBytes.toByteArray());
+    }
+
+    /**
+     * Prints the admins and members listed in the database. Contacts found in the
+     * messages but not in that list are shown apart, as they may have left the group.
+     */
+    private void printGroupInfo(PrintWriter out, Chat c, WAContactsDirectory contactsDirectory, WAAccount account) {
+        Set<WAContact> listed = c.getListedGroupMembers();
+        if (!c.isGroupChat() || listed.isEmpty()) {
+            return;
+        }
+        Set<WAContact> others = new HashSet<>(c.getGroupMembers());
+        others.removeAll(listed);
+
+        out.println("<div class=\"line\"><div class=\"groupinfo\">");
+        printGroupList(out, "WhatsAppReport.GroupAdmins", c.getGroupAdmins(), c, true, contactsDirectory, account);
+        printGroupList(out, "WhatsAppReport.GroupMembers", listed, c, false, contactsDirectory, account);
+        if (!others.isEmpty()) {
+            printGroupList(out, "WhatsAppReport.GroupNotListed", others, c, false, contactsDirectory, account);
+        }
+        out.println("</div></div>");
+    }
+
+    private void printGroupList(PrintWriter out, String titleKey, Set<WAContact> people, Chat c, boolean open,
+            WAContactsDirectory contactsDirectory, WAAccount account) {
+        List<String> names = new ArrayList<>();
+        for (WAContact contact : people) {
+            boolean isOwner = isOwner(contact, account);
+            String name = getBestContactName(isOwner, contact.getFullId(), contactsDirectory, account);
+            if (isOwner && account != null && !account.isUnknown()) {
+                name += " <b>[" + Messages.getString("WhatsAppReport.Owner") + "]</b>";
+            }
+            if (!open && (c.getGroupAdmins().contains(contact) || isOwner && c.isOwnerAdmin())) {
+                name += " <b>[" + Messages.getString("WhatsAppReport.GroupAdmin") + "]</b>";
+            }
+            names.add(name);
+        }
+        Collections.sort(names, String.CASE_INSENSITIVE_ORDER);
+
+        out.println("<details" + (open ? " open" : "") + "><summary>" + Messages.getString(titleKey) + ": "
+                + names.size() + "</summary>");
+        for (String name : names) {
+            out.println("<div>" + name + "</div>");
+        }
+        out.println("</details>");
+    }
+
+    private static boolean isOwner(WAContact contact, WAAccount account) {
+        return contact instanceof WAAccount
+                || account != null && !account.isUnknown() && contact.getFullId().equals(account.getFullId());
     }
 
     private synchronized void printMessage(PrintWriter out, Message message, boolean isGroupOrChannel,

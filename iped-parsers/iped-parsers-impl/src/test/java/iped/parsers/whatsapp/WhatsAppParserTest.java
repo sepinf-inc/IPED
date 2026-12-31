@@ -1,6 +1,8 @@
 package iped.parsers.whatsapp;
 
+import static org.hamcrest.CoreMatchers.containsString;
 import static org.hamcrest.CoreMatchers.hasItems;
+import static org.hamcrest.CoreMatchers.not;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
@@ -29,6 +31,7 @@ import iped.data.IItemReader;
 import iped.parsers.standard.StandardParser;
 import iped.parsers.util.ConversationConstants;
 import iped.parsers.util.ItemInfo;
+import iped.parsers.util.Messages;
 import iped.properties.ExtraProperties;
 import iped.search.IItemSearcher;
 
@@ -133,6 +136,16 @@ public class WhatsAppParserTest extends AbstractPkgTest {
             assertThat(whatsapptracker.admins.get(2), hasItems("unknownAccount"));
             assertThat(whatsapptracker.admins.get(4), hasItems("unknownAccount"));
             assertThat(whatsapptracker.admins.get(2), hasItems("Pedro Gonzaga (+556199351995)"));
+
+            // the group members table is shown at the start of the chat
+            String html = whatsapptracker.chatHtml.get(1);
+            String admins = Messages.getString("WhatsAppReport.GroupAdmins") + ": 22</summary>";
+            assertThat(html, containsString("class=\"groupinfo\""));
+            assertThat(html, containsString(admins));
+            // 23 participants in the metadata, but only 22 in the members table
+            assertThat(html, containsString(Messages.getString("WhatsAppReport.GroupMembers") + ": 22</summary>"));
+            assertThat(html, containsString(Messages.getString("WhatsAppReport.GroupNotListed") + ": 1</summary>"));
+            assertThat(whatsapptracker.chatHtml.get(0), not(containsString("class=\"groupinfo\"")));
 
             assertEquals("unknownAccount", whatsapptracker.messagefrom.get(0));
             assertEquals("unknownAccount", whatsapptracker.messagefrom.get(1));
