@@ -21,20 +21,27 @@ package iped.app.ui;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.KeyEvent;
+import java.io.IOException;
 import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
 
+import javax.swing.ButtonGroup;
 import javax.swing.JComponent;
 import javax.swing.JMenu;
 import javax.swing.JMenuItem;
+import javax.swing.JOptionPane;
 import javax.swing.JRadioButtonMenuItem;
 import javax.swing.KeyStroke;
 
 import iped.app.ui.themes.Theme;
 import iped.app.ui.themes.ThemeManager;
+import iped.app.ui.utils.UiLanguage;
 import iped.data.IItem;
 import iped.engine.config.BFACClientConfig;
 import iped.engine.config.ConfigurationManager;
 import iped.engine.config.IndexTaskConfig;
+import iped.engine.config.LocaleConfig;
 import iped.engine.search.SimilarFacesSearch;
 import iped.engine.task.similarity.ImageSimilarityTask;
 import iped.parsers.vcard.VCardParser;
@@ -253,6 +260,8 @@ public class MenuClass extends AppPopupMenu {
             }
         }
 
+        addLanguageMenu(layoutAppearance);
+
         uiZoom = new JMenuItem(Messages.getString("MenuClass.UiZoom")); //$NON-NLS-1$
         uiZoom.addActionListener(menuListener);
         layoutAppearance.add(uiZoom);
@@ -361,4 +370,59 @@ public class MenuClass extends AppPopupMenu {
         menu.add(exportCheckedTreeToZip);
     }
 
+    /**
+     * Adds the submenu to choose the user interface language. The choice is stored
+     * by UiLanguage and takes effect when the application is restarted.
+     */
+    private void addLanguageMenu(JMenu parent) {
+        JMenu languageMenu = new JMenu(Messages.getString("MenuClass.Language"));
+        parent.add(languageMenu);
+        ButtonGroup group = new ButtonGroup();
+
+        LocaleConfig localeConfig = ConfigurationManager.get().findObject(LocaleConfig.class);
+        Locale userLocale = UiLanguage.loadUserSetting();
+
+        // the configured language is shown in the current interface language
+        String configuredName = localeConfig.getConfiguredLocale().getDisplayName(localeConfig.getLocale());
+        addLanguageItem(languageMenu, group, Messages.getString("MenuClass.UseCaseLanguage", configuredName), null,
+                userLocale);
+        languageMenu.addSeparator();
+
+        // each language is shown in itself, so users can find theirs
+        for (Locale locale : Messages.getAvailableLocales()) {
+            String name = locale.getDisplayName(locale);
+            name = name.substring(0, 1).toUpperCase(locale) + name.substring(1);
+            addLanguageItem(languageMenu, group, name, locale, userLocale);
+        }
+    }
+
+    /**
+     * @param locale
+     *            the language of the item, or null for the configured language
+     */
+    private void addLanguageItem(JMenu menu, ButtonGroup group, String text, Locale locale, Locale userLocale) {
+        JRadioButtonMenuItem item = new JRadioButtonMenuItem(text, Objects.equals(locale, userLocale));
+        group.add(item);
+        menu.add(item);
+        item.addActionListener(e -> setUserLanguage(locale));
+    }
+
+    private static void setUserLanguage(Locale locale) {
+        if (Objects.equals(locale, UiLanguage.loadUserSetting())) {
+            // the item already selected: nothing changes
+            return;
+        }
+        try {
+            if (locale == null) {
+                UiLanguage.deleteUserSetting();
+            } else {
+                UiLanguage.saveUserSetting(locale);
+            }
+            JOptionPane.showMessageDialog(App.get(), Messages.getString("MenuClass.LanguageRestart"));
+        } catch (IOException e) {
+            e.printStackTrace();
+            JOptionPane.showMessageDialog(App.get(), e.toString(), Messages.getString("Error"),
+                    JOptionPane.ERROR_MESSAGE);
+        }
+    }
 }

@@ -18,6 +18,12 @@ public class LocaleConfig extends AbstractPropertiesConfigurable {
     public static final String CONFIG_FILE = "LocalConfig.txt"; //$NON-NLS-1$
     private static final String HOST_COUNTRY = "hostCountryCode";
 
+    /**
+     * Language chosen by the user in the interface. If set, it overrides the
+     * language configured in LocalConfig.txt.
+     */
+    public static final String USER_LOCALE_SYS_PROP = "iped.userLocale";
+
     public static final DirectoryStream.Filter<Path> filter = new Filter<Path>() {
         @Override
         public boolean accept(Path entry) throws IOException {
@@ -37,6 +43,7 @@ public class LocaleConfig extends AbstractPropertiesConfigurable {
         return System.getProperty(HOST_COUNTRY);
     }
 
+    Locale configuredLocale = Locale.getDefault();
     Locale locale = Locale.getDefault();
 
     @Override
@@ -51,11 +58,22 @@ public class LocaleConfig extends AbstractPropertiesConfigurable {
 
         value = properties.getProperty("locale"); //$NON-NLS-1$
         if (value != null && !value.trim().isEmpty())
-            locale = Locale.forLanguageTag(value.trim());
+            configuredLocale = Locale.forLanguageTag(value.trim());
+
+        locale = configuredLocale;
+        String userLocale = System.getProperty(USER_LOCALE_SYS_PROP);
+        if (userLocale != null && !userLocale.trim().isEmpty())
+            locale = Locale.forLanguageTag(userLocale.trim());
 
         LocaleResolver.setLocale(locale);
     }
 
+    /** Language of LocalConfig.txt, used when the user has not chosen one. */
+    public Locale getConfiguredLocale() {
+        return configuredLocale;
+    }
+
+    /** Effective language: the one chosen by the user, if any, or the configured one. */
     public Locale getLocale() {
         return locale;
     }
