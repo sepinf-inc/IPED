@@ -49,7 +49,7 @@ public class Text {
 
     @ApiOperation(value = "Get document's content converted as text")
     @ApiResponses({ @ApiResponse(code = 400, message = "invalid offset or maxChars parameter"),
-            @ApiResponse(code = 404, message = "source or document not found") })
+            @ApiResponse(code = 404, message = "source, document or its content not found") })
     @GET
     @Produces(MediaType.TEXT_PLAIN + "; charset=UTF-8")
     public static StreamingOutput content(@PathParam("sourceID") String sourceID, @PathParam("id") int id,
@@ -69,11 +69,15 @@ public class Text {
         } catch (IllegalArgumentException e) {
             throw badRequest(e.getMessage());
         }
+        return getText(source, Sources.getItem(source, id), offset, maxChars);
+    }
+
+    static StreamingOutput getText(final IIPEDSource source, final IItem item, final long offset, final long maxChars)
+            throws Exception {
+
         // Without a requested range, the StreamingOutputs below write directly to the
         // response, without any wrapper.
         final boolean ranged = offset != 0 || maxChars != NO_MAX_CHARS;
-
-        final IItem item = Sources.getItem(source, id);
 
         // Uses the cache of extracted text instead of parsing with Tika again. It is
         // streamed with getTextReader() because the deprecated getParsedTextCache()
@@ -136,6 +140,7 @@ public class Text {
         }
 
         // Fallback: parses with Tika again if the cache is empty
+        Sources.checkContent(item);
         // TikaConfig must be initialized before creating the parser
         TikaInitializer.init(ConfigurationManager.get());
         final StandardParser parser = new StandardParser();
