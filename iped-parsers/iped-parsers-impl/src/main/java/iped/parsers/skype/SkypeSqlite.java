@@ -262,7 +262,7 @@ public class SkypeSqlite implements SkypeStorage {
         return ArrayUtils.subarray(bytes, start, end + 1);
     }
 
-    private static final String SELECT_CACHE_DB = "select id, key, serialized_data, actual_size from assets where key like '%URI' order by actual_size desc"; //$NON-NLS-1$
+    private static final String SELECT_CACHE_DB = "select id, key, serialized_data, actual_size from assets where key like ? order by actual_size desc"; //$NON-NLS-1$
 
     private class NameSize {
         String name;
@@ -275,10 +275,10 @@ public class SkypeSqlite implements SkypeStorage {
             return null;
         }
 
-        try (Statement stmt = this.getMediaCacheDbConnection().createStatement()) {
+        try (PreparedStatement stmt = this.getMediaCacheDbConnection().prepareStatement(SELECT_CACHE_DB)) {
 
-            String select = SELECT_CACHE_DB.replaceAll("URI", uri); //$NON-NLS-1$
-            ResultSet rs = stmt.executeQuery(select);
+            stmt.setString(1, "%" + uri); //$NON-NLS-1$
+            ResultSet rs = stmt.executeQuery();
 
             if (!rs.next())
                 return null;
@@ -305,7 +305,8 @@ public class SkypeSqlite implements SkypeStorage {
     }
 
     public static final String SELECT_URI = "select * from  documents d " //$NON-NLS-1$
-            + " left join contents c ON c.document_id = d.id "; //$NON-NLS-1$
+            + " left join contents c ON c.document_id = d.id " //$NON-NLS-1$
+            + " where d.uri = ?"; //$NON-NLS-1$
 
     public SkypeMessageUrlFile getLocalUri(String uri) {
 
@@ -314,10 +315,10 @@ public class SkypeSqlite implements SkypeStorage {
             SkypeMessageUrlFile urlFile = new SkypeMessageUrlFile();
             urlFile.setUri(uri);
 
-            try (Statement stmt = getStorageDbConnection().createStatement()) {
+            try (PreparedStatement stmt = getStorageDbConnection().prepareStatement(SELECT_URI)) {
 
-                String select = SkypeSqlite.SELECT_URI + " where d.uri = '" + uri + "'"; //$NON-NLS-1$ //$NON-NLS-2$
-                ResultSet rs = stmt.executeQuery(select);
+                stmt.setString(1, uri);
+                ResultSet rs = stmt.executeQuery();
 
                 if (!rs.next()) {
                     return getCacheFileFromCacheDb(urlFile);

@@ -75,10 +75,11 @@ public class SkypeSqliteV12 implements SkypeStorage {
     }
 
     public static final String SELECT_SKYPENAME = "select nsp_data from internaldata where nsp_pk = 'Cpriv_prefs_v2'"; //$NON-NLS-1$
-    public static final String SELECT_ACCOUNT = "SELECT * from profilecachev8 where nsp_pk like '%%' "; //$NON-NLS-1$
+    public static final String SELECT_ACCOUNT = "SELECT * from profilecachev8 where nsp_pk like ? "; //$NON-NLS-1$
 
     public void carregaSkypeName() {
-        try (Statement stmt = getConnection().createStatement()) {
+        try (Statement stmt = getConnection().createStatement();
+                PreparedStatement accountStmt = getConnection().prepareStatement(SELECT_ACCOUNT)) {
             ResultSet rs = stmt.executeQuery(SkypeSqliteV12.SELECT_SKYPENAME);
             rs.next();
 
@@ -87,7 +88,8 @@ public class SkypeSqliteV12 implements SkypeStorage {
             skypeName = (String) json.get("skypeName"); //$NON-NLS-1$
             rs.close();
 
-            rs = stmt.executeQuery(SkypeSqliteV12.SELECT_ACCOUNT.replace("'%%'", "'%" + skypeName + "%'"));
+            accountStmt.setString(1, "%" + skypeName + "%");
+            rs = accountStmt.executeQuery();
             rs.next();
 
             json = (JSONObject) jp.parse(rs.getString("nsp_data"));

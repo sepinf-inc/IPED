@@ -84,4 +84,23 @@ public class SkypeSqliteV12Test {
         assertEquals("Nickname", contacts.get("noname").getBestName());
     }
 
+    @Test
+    public void testAccountNameWithQuote() throws Exception {
+        File db = temp.newFile("s4l-quote.db");
+        try (Connection conn = DriverManager.getConnection("jdbc:sqlite:" + db.getAbsolutePath()); Statement stmt = conn.createStatement()) {
+            stmt.execute("CREATE TABLE internaldata (nsp_pk TEXT PRIMARY KEY, nsp_data TEXT)");
+            stmt.execute("CREATE TABLE profilecachev8 (nsp_pk TEXT PRIMARY KEY, nsp_data TEXT)");
+            insert(conn, "internaldata", "Cpriv_prefs_v2", "{\"value\":{\"skypeName\":\"o'wner\"}}");
+            insert(conn, "profilecachev8", "C8:o'wner", "{\"mri\":\"8:o'wner\",\"firstName\":\"Ana\",\"lastName\":\"Souza\"}");
+        }
+
+        SkypeSqliteV12 quoted = new SkypeSqliteV12(db, db.getAbsolutePath());
+        try {
+            assertEquals("o'wner", quoted.getAccount().getSkypeName());
+            assertEquals("Ana Souza", quoted.getAccount().getFullname());
+        } finally {
+            quoted.close();
+        }
+    }
+
 }
