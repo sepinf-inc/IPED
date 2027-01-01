@@ -1,5 +1,6 @@
 package iped.parsers.threema;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -8,6 +9,8 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 
+import org.jsoup.Jsoup;
+import org.jsoup.nodes.Document;
 import org.junit.Test;
 
 import iped.parsers.threema.Message.MessageType;
@@ -52,6 +55,17 @@ public class ReportGeneratorTest {
     public void testVariablesInTitleAreNotReplaced() {
         String html = generateHtml("${javascript}", "text");
         assertTrue(html.contains("Threema Group - ${javascript}"));
+    }
+
+    @Test
+    public void testTitleIsEncoded() {
+        String name = "</title><b>Tom</b> & \"Jo\u00e3o\"";
+        String html = generateHtml(name, "text");
+        assertFalse(html.contains("<b>Tom"));
+        // the name is still shown as it is in the database
+        Document doc = Jsoup.parse(html);
+        assertEquals(name, doc.title());
+        assertTrue(doc.select("#topbar").text().contains("Threema Group - " + name));
     }
 
     @Test
