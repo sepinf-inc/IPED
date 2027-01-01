@@ -2,6 +2,9 @@ package iped.parsers.ufed.reference;
 
 import static iped.parsers.ufed.util.UfedUtils.readUfedMetadata;
 import static iped.parsers.ufed.util.UfedUtils.readUfedMetadataArray;
+
+import java.util.List;
+
 import iped.data.IItemReader;
 
 public class ReferencedAccountable extends AbstractReferencedItem {
@@ -15,7 +18,11 @@ public class ReferencedAccountable extends AbstractReferencedItem {
     }
 
     public String getPhoneNumber() {
-        return String.join("|", readUfedMetadataArray(item, "PhoneNumber"));
+        return String.join("|", getPhoneNumbers());
+    }
+
+    public List<String> getPhoneNumbers() {
+        return readUfedMetadataArray(item, "PhoneNumber");
     }
 
     public String getUsername() {
