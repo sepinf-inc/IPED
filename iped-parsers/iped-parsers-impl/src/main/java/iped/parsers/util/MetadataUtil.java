@@ -11,9 +11,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
-import java.util.Map.Entry;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -21,11 +19,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
-import org.apache.commons.lang3.StringUtils;
-import org.apache.tika.detect.apple.BPListDetector;
-import org.apache.tika.metadata.Geographic;
+import org.apache.tika.exception.TikaException;
 import org.apache.tika.metadata.HttpHeaders;
 import org.apache.tika.metadata.IPTC;
 import org.apache.tika.metadata.Message;
@@ -34,14 +29,32 @@ import org.apache.tika.metadata.Office;
 import org.apache.tika.metadata.Property;
 import org.apache.tika.metadata.TIFF;
 import org.apache.tika.metadata.TikaCoreProperties;
+import org.apache.tika.metadata.filter.CompositeMetadataFilter;
+import org.apache.tika.metadata.filter.ExcludeFieldMetadataFilter;
+import org.apache.tika.metadata.filter.MetadataFilter;
 import org.apache.tika.mime.MediaType;
 import org.apache.tika.parser.image.ImageMetadataExtractor;
+import org.apache.tika.parser.ParseContext;
 
 import iped.data.IItem;
-import iped.parsers.image.TiffPageParser;
 import iped.parsers.ocr.OCRParser;
 import iped.parsers.standard.RawStringParser;
 import iped.parsers.standard.StandardParser;
+import iped.parsers.util.metadata.BasicPropsPrefixFilter;
+import iped.parsers.util.metadata.CommonPrefixFilter;
+import iped.parsers.util.metadata.ContentTypePrefixFilter;
+import iped.parsers.util.metadata.DuplicateKeysFilter;
+import iped.parsers.util.metadata.DuplicateValuesFilter;
+import iped.parsers.util.metadata.EmptyThumbnailKeeper;
+import iped.parsers.util.metadata.EmptyValuesFilter;
+import iped.parsers.util.metadata.GpsFilter;
+import iped.parsers.util.metadata.HtmlMetaEchoesFilter;
+import iped.parsers.util.metadata.ImageDimensionsFilter;
+import iped.parsers.util.metadata.KeyCaseFilter;
+import iped.parsers.util.metadata.NullKeyFilter;
+import iped.parsers.util.metadata.OutlookMsgFilter;
+import iped.parsers.util.metadata.RenameKeysFilter;
+import iped.parsers.util.metadata.SingleValueFilter;
 import iped.properties.BasicProps;
 import iped.properties.ExtraProperties;
 import iped.properties.MediaTypes;
@@ -76,6 +89,32 @@ public class MetadataUtil {
     private static Pattern emailPattern = Pattern.compile("[0-9a-zA-Z\\+\\.\\_\\%\\-\\#\\!]+\\@[0-9a-zA-Z\\-\\.]+");
 
     private static final Set<String> customMetadataPrefixes = Collections.newSetFromMap(new ConcurrentHashMap<>());
+
+    // the filters do not use the context, so the same empty one is given in all the calls
+    private static final ParseContext NO_CONTEXT = new ParseContext();
+
+    /**
+     * The steps of {@link #normalizeMetadata(Metadata)}. Their order matters: most
+     * of them depend on the keys renamed or removed by the previous ones. It is
+     * created once, after the tables above, and it is used by all the threads.
+     */
+    private static final MetadataFilter NORMALIZER = new CompositeMetadataFilter(List.of(
+            new NullKeyFilter(),
+            new EmptyThumbnailKeeper(new CompositeMetadataFilter(List.of(
+                    new ExcludeFieldMetadataFilter(keysToIgnore),
+                    new EmptyValuesFilter(),
+                    new HtmlMetaEchoesFilter(generalKeys),
+                    new OutlookMsgFilter(BASIC_MAIL_HEADERS),
+                    new DuplicateKeysFilter(compositeProps),
+                    new GpsFilter(),
+                    new KeyCaseFilter(metaCaseMap),
+                    new CommonPrefixFilter(commonKeys),
+                    ContentTypePrefixFilter.firstMatch(generalKeys, customMetadataPrefixes),
+                    new BasicPropsPrefixFilter(),
+                    new DuplicateValuesFilter(),
+                    new RenameKeysFilter(renameMap, renameOrRemoveMap),
+                    new SingleValueFilter(singleValueKeys),
+                    new ImageDimensionsFilter())))));
 
     public static Map<String, Class<?>> getMetadataTypes() {
         return Collections.unmodifiableMap(typesMap);
@@ -214,21 +253,6 @@ public class MetadataUtil {
         ignorePreviewMetas.add(ExtraProperties.TIKA_PARSER_USED);
         return ignorePreviewMetas;
     }
-
-    // keys and prefixes of keys of Tika about the content of the file
-    private static final String[] TIKA_CONTENT_KEYS = { TikaCoreProperties.HAS_SIGNATURE.getName(),
-            TikaCoreProperties.TIKA_META_PREFIX + "signature:", TikaCoreProperties.TIKA_META_PREFIX + "num-images",
-            TikaCoreProperties.TIKA_META_PREFIX + "version-", TikaCoreProperties.TIKA_META_PREFIX + "encrypted",
-            TikaCoreProperties.TIKA_META_PREFIX + "page:", TikaCoreProperties.TIKA_META_PREFIX + "xml-external-reference",
-            TikaCoreProperties.TIKA_META_PREFIX + "detected-encoding", TikaCoreProperties.TIKA_META_PREFIX + "decoded-charset",
-            TikaCoreProperties.TIKA_META_PREFIX + "encoding-detector" };
-
-    // keys with uppercase letters that the HTML parser writes without its prefix,
-    // by their lowercase form
-    private static final Map<String, String> HTML_PARSER_KEYS = Stream
-            .of(HttpHeaders.CONTENT_ENCODING.getName(), HttpHeaders.CONTENT_LANGUAGE.getName(),
-                    HttpHeaders.CONTENT_LOCATION.getName(), "ICBM")
-            .collect(Collectors.toMap(key -> key.toLowerCase(Locale.ROOT), key -> key));
 
     private static Set<String> getGeneralKeys() {
         Set<String> generalKeys = new HashSet<String>();
@@ -391,186 +415,18 @@ public class MetadataUtil {
         return ignoredMetadata;
     }
 
-    private static final void removeIgnorable(Metadata metadata) {
-        // removes ignorable keys
-        for (String key : keysToIgnore) {
-            metadata.remove(key);
-        }
-        for (String key : metadata.names()) {
-            String[] values = metadata.getValues(key);
-            // paranoid cleaning
-            if (values == null || values.length == 0) {
-                metadata.remove(key);
-                continue;
-            }
-            // removes null or empty values
-            ArrayList<String> nonEmpty = new ArrayList<>(values.length);
-            for (String val : values) {
-                if (val != null && !(val = val.strip()).isEmpty()) {
-                    nonEmpty.add(val);
-                }
-            }
-            if (nonEmpty.size() < values.length) {
-                metadata.remove(key);
-                for (String val : nonEmpty) {
-                    metadata.addTrusted(key, val);
-                }
-            }
-        }
-    }
-
     /**
-     * The HTML generated by a parser for an item has the metadata of the item in
-     * its head, and the HTML parser of Tika 4 reads them back with its own prefix.
-     * These copies are removed.
+     * Normalizes the metadata extracted by the parsers before it is stored in the
+     * item: removes useless keys and values and gives the keys the names used in
+     * the index. The steps are the filters of {@link #NORMALIZER}, in their order.
      */
-    private static void removeHtmlMetaEchoes(Metadata metadata) {
-        for (String key : metadata.names()) {
-            if (key.startsWith(ExtraProperties.HTML_META_PREFIX)) {
-                String original = key.substring(ExtraProperties.HTML_META_PREFIX.length());
-                // the properties of the item itself may have already been taken from the metadata
-                if (generalKeys.contains(original) || BasicProps.SET.contains(original)
-                        || ExtraProperties.DECODED_DATA.equals(original)
-                        || !original.isEmpty() && Arrays.equals(metadata.getValues(original), metadata.getValues(key))) {
-                    metadata.remove(key);
-                }
-            }
-        }
-    }
-
     public static final void normalizeMetadata(Metadata metadata) {
-        // remove possible null key (#329)
-        metadata.remove((String) null);
-        String thumb = metadata.get(ExtraProperties.THUMBNAIL_BASE64);
-        removeIgnorable(metadata);
-        removeHtmlMetaEchoes(metadata);
-        normalizeMSGMetadata(metadata);
-        removeDuplicateKeys(metadata);
-        normalizeGPSMeta(metadata);
-        normalizeCase(metadata);
-        prefixCommonMetadata(metadata);
-        if (!prefixVideoMetadata(metadata)) {
-            if (!prefixAudioMetadata(metadata)) {
-                if (!prefixImageMetadata(metadata)) {
-                    if (!prefixPDFMetadata(metadata)) {
-                        prefixDocMetadata(metadata);
-                    }
-                }
-            }
-        }
-        prefixBasicMetadata(metadata);
-        removeDuplicateValues(metadata);
-        renameKeys(metadata);
-        removeExtraValsFromSingleValueKeys(metadata);
-        fixImageDimensions(metadata);
-        // add again removed empty/corrupted thumbnails
-        if (thumb != null && thumb.isEmpty()) {
-            metadata.set(ExtraProperties.THUMBNAIL_BASE64, "");
-        }
-    }
-
-    private static void removeDuplicateKeys(Metadata metadata) {
-        for (String key : metadata.names()) {
-            Property prop = compositeProps.get(key);
-            String[] values = metadata.getValues(key);
-            if (prop != null && prop.getSecondaryExtractProperties() != null) {
-                for (Property p : prop.getSecondaryExtractProperties()) {
-                    String[] secValues = metadata.getValues(p.getName());
-                    if (values.length == secValues.length) {
-                        boolean equal = true;
-                        for (int i = 0; i < values.length; i++) {
-                            if (!values[i].equals(secValues[i])) {
-                                equal = false;
-                                break;
-                            }
-                        }
-                        if (equal) {
-                            metadata.remove(p.getName());
-                        }
-                    }
-                }
-            }
-        }
-        if (metadata.get(TiffPageParser.propNumPages) != null) {
-            metadata.remove(TiffPageParser.propExifPageCount);
-        }
-    }
-
-    private static void normalizeGPSMeta(Metadata metadata) {
-        String lat = StringUtils.firstNonBlank(metadata.get(Geographic.LATITUDE),
-                metadata.get(ExtraProperties.UFED_META_PREFIX + "Latitude"),
-                metadata.get(ExtraProperties.UFED_META_PREFIX + "Associated Location Latitude"));
-
-        String lon = StringUtils.firstNonBlank(metadata.get(Geographic.LONGITUDE),
-                metadata.get(ExtraProperties.UFED_META_PREFIX + "Longitude"),
-                metadata.get(ExtraProperties.UFED_META_PREFIX + "Associated Location Longitude"));
-
-        boolean valid = StringUtils.isNoneBlank(lat, lon);
-        if (valid) {
-            lat = lat.replace(',', '.');
-            lon = lon.replace(',', '.');
-            try {
-                Float lati = Float.valueOf(lat);
-                Float longit = Float.valueOf(lon);
-                if ((lati < -90 || lati > 90 || longit < -180 || longit > 180 || Float.isNaN(lati)
-                        || Float.isNaN(longit)) || (lati == 0.0 && longit == 0.0)) {
-                    valid = false;
-                }
-            } catch (NumberFormatException e) {
-                valid = false;
-            }
-        }
-        if (valid) {
-            metadata.add(ExtraProperties.LOCATIONS, lat + ";" + lon);
-
-            // always remove these, if valid, they were stored above
-            metadata.remove(Geographic.LATITUDE.getName());
-            metadata.remove(Geographic.LONGITUDE.getName());
-            metadata.remove(ExtraProperties.UFED_META_PREFIX + "Latitude");
-            metadata.remove(ExtraProperties.UFED_META_PREFIX + "Longitude");
-            metadata.remove(ExtraProperties.UFED_META_PREFIX + "Associated Location Latitude");
-            metadata.remove(ExtraProperties.UFED_META_PREFIX + "Associated Location Longitude");
-        } else {
-            metadata.remove(Geographic.ALTITUDE.getName());
-        }
-    }
-
-    private static void removeDuplicateValues(Metadata metadata) {
-        for (String key : metadata.names()) {
-            String[] values = metadata.getValues(key);
-            Arrays.sort(values);
-            ArrayList<String> unique = new ArrayList<>();
-            String prev = null;
-            for (String val : values) {
-                if (!val.isEmpty() && !val.equals(prev))
-                    unique.add(val);
-                prev = val;
-            }
-            if (unique.size() != values.length) {
-                metadata.remove(key);
-                for (String val : unique)
-                    metadata.addTrusted(key, val);
-            }
-        }
-    }
-
-    private static void normalizeCase(Metadata metadata) {
-        for (String key : metadata.names()) {
-            String lower = key.toLowerCase();
-            String first = null;
-            synchronized (metaCaseMap) {
-                first = metaCaseMap.get(lower);
-                if (first == null) {
-                    metaCaseMap.put(lower, key);
-                    continue;
-                }
-            }
-            if (first.equals(key))
-                continue;
-            String[] values = metadata.getValues(key);
-            metadata.remove(key);
-            for (String val : values)
-                metadata.addTrusted(first, val);
+        List<Metadata> list = new ArrayList<>(1);
+        list.add(metadata);
+        try {
+            NORMALIZER.filter(list, NO_CONTEXT);
+        } catch (TikaException e) {
+            throw new IllegalStateException(e);
         }
     }
 
@@ -609,146 +465,6 @@ public class MetadataUtil {
         }
     }
 
-    private static void normalizeMSGMetadata(Metadata metadata) {
-        if (!metadata.get(HttpHeaders.CONTENT_TYPE).equals(MediaTypes.OUTLOOK_MSG.toString()))
-            return;
-
-        String subject = metadata.get(TikaCoreProperties.TITLE);
-        if (subject == null || subject.isEmpty())
-            subject = Messages.getString("MetadataUtil.NoSubject"); //$NON-NLS-1$
-        metadata.set(ExtraProperties.MESSAGE_SUBJECT, subject);
-
-        if (metadata.get(TikaCoreProperties.CREATED) != null)
-            metadata.set(ExtraProperties.COMMUNICATION_DATE, metadata.get(TikaCoreProperties.CREATED));
-
-        String value = metadata.get(Message.MESSAGE_FROM.getName());
-        if (value == null)
-            value = ""; //$NON-NLS-1$
-        if (metadata.get(Message.MESSAGE_FROM_NAME.getName()) != null
-                && !value.toLowerCase().contains(metadata.get(Message.MESSAGE_FROM_NAME.getName()).toLowerCase()))
-            value += " " + metadata.get(Message.MESSAGE_FROM_NAME.getName());
-        if (metadata.get(Message.MESSAGE_FROM_EMAIL.getName()) != null
-                && !value.toLowerCase().contains(metadata.get(Message.MESSAGE_FROM_EMAIL.getName()).toLowerCase()))
-            value += " \"" + metadata.get(Message.MESSAGE_FROM_EMAIL.getName()) + "\"";
-        metadata.set(Message.MESSAGE_FROM, value);
-
-        // deduplicate basic headers
-        metadata.remove("subject"); //$NON-NLS-1$
-        for (String meta : BASIC_MAIL_HEADERS) {
-            metadata.remove(Message.MESSAGE_RAW_HEADER_PREFIX + meta);
-        }
-
-        // TODO remove metadata until that is consistent across email parsers
-        metadata.remove(Message.MESSAGE_FROM_NAME.getName());
-        metadata.remove(Message.MESSAGE_FROM_EMAIL.getName());
-
-        normalizeRecipients(metadata, Message.MESSAGE_TO.getName(), Message.MESSAGE_TO_NAME, Message.MESSAGE_TO_DISPLAY_NAME,
-                Message.MESSAGE_TO_EMAIL);
-        normalizeRecipients(metadata, Message.MESSAGE_CC.getName(), Message.MESSAGE_CC_NAME, Message.MESSAGE_CC_DISPLAY_NAME,
-                Message.MESSAGE_CC_EMAIL);
-        normalizeRecipients(metadata, Message.MESSAGE_BCC.getName(), Message.MESSAGE_BCC_NAME, Message.MESSAGE_BCC_DISPLAY_NAME,
-                Message.MESSAGE_BCC_EMAIL);
-
-    }
-
-    private static void normalizeRecipients(Metadata metadata, String destMeta, Property recipMetaName,
-            Property recipMetaDisplayName, Property recipMetaEmail) {
-        String[] recipientNames = metadata.getValues(recipMetaName);
-        String[] recipientsDisplay = metadata.getValues(recipMetaDisplayName);
-        String[] recipientsEmails = metadata.getValues(recipMetaEmail);
-        metadata.remove(destMeta);
-        // TODO remove metadata until that is consistent across email parsers
-        metadata.remove(recipMetaName);
-        metadata.remove(recipMetaDisplayName);
-        metadata.remove(recipMetaEmail);
-        int length = Math.max(Math.max(recipientNames.length, recipientsDisplay.length), recipientsEmails.length);
-        for (int i = 0; i < length; i++) {
-            String value = "";
-            if (i < recipientNames.length && recipientNames[i] != null)
-                value = recipientNames[i].trim();
-            if (i < recipientsDisplay.length && recipientsDisplay[i] != null
-                    && !value.toLowerCase().contains(recipientsDisplay[i].toLowerCase().trim()))
-                value += " " + recipientsDisplay[i].trim(); //$NON-NLS-1$
-            if (i < recipientsEmails.length && recipientsEmails[i] != null
-                    && !value.toLowerCase().contains(recipientsEmails[i].toLowerCase().trim()))
-                value += " \"" + recipientsEmails[i].trim() + "\""; //$NON-NLS-1$ //$NON-NLS-2$
-            metadata.addTrusted(destMeta, value);
-        }
-    }
-
-    // used to prefix metadata keys with names already used by basic item properties
-    private static void prefixBasicMetadata(Metadata metadata) {
-        for (String key : metadata.names()) {
-            if (BasicProps.SET.contains(key)) {
-                String[] values = metadata.getValues(key);
-                metadata.remove(key);
-                for (String val : values) {
-                    metadata.add(ExtraProperties.GENERIC_META_PREFIX + key, val);
-                }
-            }
-        }
-    }
-
-    /**
-     * Tika 4 uses its own prefix both for the keys about the parsing, which are not
-     * grouped by type, and for some properties of the content of the file, which
-     * are, like the other properties of the file.
-     */
-    private static boolean isTikaInternalKey(String key) {
-        return key.startsWith(TikaCoreProperties.TIKA_META_PREFIX) && !StringUtils.startsWithAny(key, TIKA_CONTENT_KEYS);
-    }
-
-    private static void includePrefix(Metadata metadata, String prefix) {
-        String[] keys = metadata.names();
-        outer: for (String key : keys) {
-            if (generalKeys.contains(key) || key.toLowerCase().startsWith(prefix.toLowerCase())
-                    || key.startsWith(ExtraProperties.UFED_META_PREFIX)
-                    || key.startsWith(ExtraProperties.COMMON_META_PREFIX)
-                    || key.startsWith(ExtraProperties.CONVERSATION_PREFIX)
-                    || key.startsWith(ExtraProperties.COMMUNICATION_PREFIX)
-                    || isTikaInternalKey(key)) {
-                continue;
-            }
-            for (String customPrefix : customMetadataPrefixes) {
-                if (key.startsWith(customPrefix)) {
-                    continue outer;
-                }
-            }
-            String[] values = metadata.getValues(key);
-            metadata.remove(key);
-            for (String val : values)
-                metadata.addTrusted(prefix + key, val);
-        }
-    }
-
-    private static void prefixCommonMetadata(Metadata metadata) {
-        for (String key : metadata.names()) {
-            if (commonKeys.contains(key) && !key.startsWith(ExtraProperties.COMMON_META_PREFIX)) {
-                String[] values = metadata.getValues(key);
-                metadata.remove(key);
-                for (String val : values) {
-                    metadata.add(ExtraProperties.COMMON_META_PREFIX + key, val);
-                }
-            }
-        }
-    }
-
-    private static boolean prefixAudioMetadata(Metadata metadata) {
-        if (metadata.get(HttpHeaders.CONTENT_TYPE).startsWith("audio")) {
-            includePrefix(metadata, ExtraProperties.AUDIO_META_PREFIX);
-            return true;
-        }
-        return false;
-    }
-
-    private static boolean prefixImageMetadata(Metadata metadata) {
-        if (isImageType(metadata.get(HttpHeaders.CONTENT_TYPE))) {
-            includePrefix(metadata, ExtraProperties.IMAGE_META_PREFIX);
-            return true;
-        }
-        return false;
-    }
-
     public static boolean isImageSequence(String mediaType) {
         return mediaType.equals("image/heic-sequence") || mediaType.equals("image/heif-sequence");
     }
@@ -782,105 +498,6 @@ public class MetadataUtil {
                 : mediaType.startsWith("video/") || mediaType.startsWith("application/vnd.rn-realmedia");
     }
 
-    private static boolean prefixVideoMetadata(Metadata metadata) {
-        if (isVideoType(metadata.get(HttpHeaders.CONTENT_TYPE))
-                || isVideoType(metadata.get(StandardParser.INDEXER_CONTENT_TYPE))) {
-            includePrefix(metadata, ExtraProperties.VIDEO_META_PREFIX);
-            return true;
-        }
-        return false;
-    }
-
-    private static boolean prefixPDFMetadata(Metadata metadata) {
-        if (metadata.get(HttpHeaders.CONTENT_TYPE).equals("application/pdf")) {
-            includePrefix(metadata, ExtraProperties.PDF_META_PREFIX);
-            return true;
-        }
-        return false;
-    }
-
-    private static void prefixDocMetadata(Metadata metadata) {
-        String contentType = metadata.get(HttpHeaders.CONTENT_TYPE);
-        MediaType mediaType = MediaType.parse(contentType);
-
-        if (contentType.startsWith("message") || //$NON-NLS-1$
-                MediaTypes.OUTLOOK_MSG.toString().equals(contentType) ||
-                MediaTypes.UFED_EMAIL_MIME.toString().equals(contentType) ||
-                MediaTypes.UFED_MESSAGE_MIME.toString().equals(contentType) ||
-                BPListDetector.PLIST.toString().equals(contentType))
-            return;
-
-        while (mediaType != null) {
-            if (isHtmlMediaType(mediaType)) {
-                cleanHtmlMeta(metadata);
-                includePrefix(metadata, ExtraProperties.HTML_META_PREFIX);
-                normalizeHtmlMetaCase(metadata);
-                break;
-            }
-            if (mediaType.toString().equals("application/x-tika-msoffice") || //$NON-NLS-1$
-                    mediaType.toString().equals("application/x-tika-ooxml") || //$NON-NLS-1$
-                    mediaType.toString().equals("application/rtf") //$NON-NLS-1$
-            ) {
-                includePrefix(metadata, ExtraProperties.OFFICE_META_PREFIX);
-                break;
-            }
-            mediaType = MediaTypes.getParentType(mediaType);
-        }
-    }
-
-    /**
-     * The names of the HTML meta tags are case-insensitive, and the HTML parser of
-     * Tika 4 keeps their case in the page and gives them its prefix, so
-     * normalizeCase() would keep the spelling of the first document seen. All the
-     * spellings of a name are merged under its lowercase form, except for the names
-     * that the parser writes without the prefix, which keep their spelling.
-     */
-    private static void normalizeHtmlMetaCase(Metadata metadata) {
-        Map<String, List<String>> keysByCanonicalKey = new HashMap<>();
-        for (String key : metadata.names()) {
-            if (key.startsWith(ExtraProperties.HTML_META_PREFIX)) {
-                String name = key.substring(ExtraProperties.HTML_META_PREFIX.length()).toLowerCase(Locale.ROOT);
-                String canonicalKey = ExtraProperties.HTML_META_PREFIX + HTML_PARSER_KEYS.getOrDefault(name, name);
-                keysByCanonicalKey.computeIfAbsent(canonicalKey, k -> new ArrayList<>()).add(key);
-            }
-        }
-        for (Entry<String, List<String>> entry : keysByCanonicalKey.entrySet()) {
-            String canonicalKey = entry.getKey();
-            List<String> keys = entry.getValue();
-            if (keys.size() == 1 && keys.get(0).equals(canonicalKey)) {
-                continue;
-            }
-            List<String> values = new ArrayList<>();
-            for (String key : keys) {
-                values.addAll(Arrays.asList(metadata.getValues(key)));
-                metadata.remove(key);
-            }
-            for (String val : values) {
-                metadata.addTrusted(canonicalKey, val);
-            }
-        }
-    }
-
-    private static void cleanHtmlMeta(Metadata metadata) {
-        String[] keys = metadata.names();
-        for (String key : keys) {
-            // the HTML parser of Tika 4 already gives its prefix to the metadata of the page
-            String prefix = key.startsWith(ExtraProperties.HTML_META_PREFIX) ? ExtraProperties.HTML_META_PREFIX : "";
-            String name = key.substring(prefix.length());
-            String newName = null;
-            if (name.startsWith("3D"))
-                newName = name.substring(2);
-            if (name.startsWith("\"") && name.endsWith("\"") && name.length() > 2)
-                newName = name.substring(1, name.length() - 1);
-            if (newName != null && !newName.isEmpty()) {
-                String[] values = metadata.getValues(key);
-                metadata.remove(key);
-                for (String val : values)
-                    metadata.addTrusted(prefix + newName, val);
-            }
-        }
-    }
-
     public static final boolean isHtmlMediaType(MediaType mediaType) {
         return mediaType != null && (mediaType.getBaseType().equals(MediaType.TEXT_HTML)
                 || mediaType.getBaseType().equals(MediaType.application("xhtml+xml")) || //$NON-NLS-1$
@@ -912,43 +529,6 @@ public class MetadataUtil {
         return clone;
     }
     
-    private static void renameKeys(Metadata metadata) {
-        for (String oldName : renameMap.keySet()) {
-            String[] values = metadata.getValues(oldName);
-            if (values != null && values.length > 0) {
-                metadata.remove(oldName);
-                String newName = renameMap.get(oldName);
-                for (String val : values) {
-                    metadata.addTrusted(newName, val);
-                }
-            }
-        }
-        for (String oldName : renameOrRemoveMap.keySet()) {
-            String[] oldValues = metadata.getValues(oldName);
-            if (oldValues != null && oldValues.length > 0) {
-                metadata.remove(oldName);
-                String newName = renameOrRemoveMap.get(oldName);
-                String[] newValues = metadata.getValues(newName);
-                if (newValues == null || newValues.length == 0) {
-                    // Add old values only if there is no values associated with the new name 
-                    for (String val : oldValues) {
-                        metadata.addTrusted(newName, val);
-                    }
-                }
-            }
-        }
-    }
-
-    // currently keeps just last value, how to choose?
-    private static void removeExtraValsFromSingleValueKeys(Metadata metadata) {
-        for (String key : singleValueKeys) {
-            String[] values = metadata.getValues(key);
-            if (values != null && values.length > 1) {
-                metadata.setTrusted(key, values[values.length - 1]);
-            }
-        }
-    }
-
     public static void normalizeTerms(List<String> l) {
         Set<String> set = new HashSet<>();
         for (String term : l) {
@@ -978,24 +558,5 @@ public class MetadataUtil {
             }
         }
         return new String(chars, 0, pos);
-    }
-
-    private static void fixImageDimensions(Metadata metadata) {
-        fixImageDimension(metadata, ExtraProperties.IMAGE_META_PREFIX + "Width");
-        fixImageDimension(metadata, ExtraProperties.IMAGE_META_PREFIX + "Height");
-    }
-
-    private static void fixImageDimension(Metadata metadata, String key) {
-        String value = metadata.get(key);
-        if (value != null) {
-            int pos = value.toLowerCase().indexOf("pixels");
-            if (pos > 0) {
-                value = value.substring(0, pos).strip();
-                if (!value.isEmpty()) {
-                    metadata.setTrusted(key, value);
-                }
-            }
-
-        }
     }
 }
