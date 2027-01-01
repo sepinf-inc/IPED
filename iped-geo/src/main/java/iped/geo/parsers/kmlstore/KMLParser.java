@@ -15,6 +15,10 @@ import org.jdom2.Document;
 import org.jdom2.Element;
 import org.jdom2.JDOMException;
 import org.jdom2.input.SAXBuilder;
+import org.jdom2.input.sax.XMLReaderJDOMFactory;
+import org.xml.sax.XMLReader;
+import org.apache.tika.exception.TikaException;
+import org.apache.tika.utils.XMLReaderUtils;
 import org.geotools.api.feature.simple.SimpleFeature;
 import org.geotools.api.feature.simple.SimpleFeatureType;
 
@@ -46,7 +50,22 @@ public class KMLParser {
         SimpleFeatureType placemarkFeatureType = tb.buildFeatureType();
         SimpleFeatureBuilder featureBuilder = new SimpleFeatureBuilder(placemarkFeatureType);
 
-        SAXBuilder saxBuilder = new SAXBuilder();
+        // reader of Tika: external entities and external DTDs are never loaded
+        SAXBuilder saxBuilder = new SAXBuilder(new XMLReaderJDOMFactory() {
+            @Override
+            public XMLReader createXMLReader() throws JDOMException {
+                try {
+                    return XMLReaderUtils.getXMLReader();
+                } catch (TikaException e) {
+                    throw new JDOMException(e.getMessage(), e);
+                }
+            }
+
+            @Override
+            public boolean isValidating() {
+                return false;
+            }
+        });
         Document document = saxBuilder.build(file);
 
         Element kml = document.getRootElement();

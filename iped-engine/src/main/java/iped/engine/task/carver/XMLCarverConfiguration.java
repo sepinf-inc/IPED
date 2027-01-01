@@ -8,9 +8,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 
-import javax.xml.parsers.DocumentBuilder;
-import javax.xml.parsers.DocumentBuilderFactory;
-
 import org.apache.tika.mime.MediaType;
 import org.arabidopsis.ahocorasick.AhoCorasick;
 import org.w3c.dom.Document;
@@ -49,11 +46,7 @@ public class XMLCarverConfiguration implements CarverConfiguration, Serializable
         originalXmls.add(Files.readString(confFile.toPath()));
         Document doc = null;
         try {
-            DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
-            dbf.setNamespaceAware(false);
-            DocumentBuilder docBuilder = dbf.newDocumentBuilder();
-
-            doc = docBuilder.parse(confFile);
+            doc = XMLUtil.newNonNSDocumentBuilder().parse(confFile);
 
             Element root = doc.getDocumentElement();
 

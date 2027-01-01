@@ -13,8 +13,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-import javax.xml.parsers.DocumentBuilder;
-import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
 
 import org.w3c.dom.Document;
@@ -27,6 +25,7 @@ import iped.engine.task.AbstractTask;
 import iped.engine.task.PythonTask;
 import iped.engine.task.ScriptTask;
 import iped.exception.IPEDException;
+import iped.utils.XMLUtil;
 
 public class TaskInstallerConfig implements Configurable<String> {
 
@@ -69,9 +68,8 @@ public class TaskInstallerConfig implements Configurable<String> {
 			IllegalAccessException, IOException, ClassNotFoundException, ParserConfigurationException, SAXException,
 			IllegalArgumentException, InvocationTargetException, NoSuchMethodException, SecurityException {
 
-        DocumentBuilder dombuilder = DocumentBuilderFactory.newInstance().newDocumentBuilder();
-        Document dom = dombuilder.parse(new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8)));
-        NodeList list = dom.getElementsByTagName("task"); //$NON-NLS-1$
+        Document dom = XMLUtil.newNonNSDocumentBuilder().parse(new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8)));
+        NodeList list = dom.getElementsByTagName("task");
         for (int i = 0; i < list.getLength(); i++) {
             Node node = list.item(i);
             Node attr = node.getAttributes().getNamedItem("class"); //$NON-NLS-1$

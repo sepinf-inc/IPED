@@ -38,7 +38,6 @@ import org.apache.tika.annotation.TikaComponent;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
 import org.apache.tika.extractor.EmbeddedDocumentUtil;
-import org.apache.tika.io.TemporaryResources;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
@@ -358,23 +357,20 @@ public class OFCParser extends AbstractParser {
     @Override
     public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context) throws IOException, SAXException, TikaException {
 
-        TemporaryResources tmp = null;
         OFC OFC = null;
 
         try {
 
-            tmp = new TemporaryResources();
             File file = stream.getFile();
 
-            FileInputStream inputStream = new FileInputStream(file);
-            tmp.addResource(inputStream);// adds this resource to be closed when tmp is closed
-            Reader reader = new BufferedReader(new InputStreamReader(inputStream, findCharset(file)));
+            try (FileInputStream inputStream = new FileInputStream(file);
+                    Reader reader = new BufferedReader(new InputStreamReader(inputStream, findCharset(file)))) {
 
-            JAXBContext jaxbContext = JAXBContext.newInstance(OFC.class);
-            Unmarshaller jaxbUnmarshaller = jaxbContext.createUnmarshaller();
+                JAXBContext jaxbContext = JAXBContext.newInstance(OFC.class);
+                Unmarshaller jaxbUnmarshaller = jaxbContext.createUnmarshaller();
 
-            OFC = (OFC) jaxbUnmarshaller.unmarshal(reader);
-            reader.close();
+                OFC = (OFC) jaxbUnmarshaller.unmarshal(reader);
+            }
 
             Metadata meta = new Metadata();
             meta.set(StandardParser.INDEXER_CONTENT_TYPE, MediaType.parse("application/vnd.ms-excel").toString());
@@ -404,9 +400,6 @@ public class OFCParser extends AbstractParser {
             throw ex;
         } catch (Exception e) {
             throw new TikaException("Fail do decode OFC financial data", e);
-        } finally {
-            if (tmp != null)
-                tmp.close();
         }
 
     }

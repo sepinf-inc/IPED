@@ -1,12 +1,9 @@
 package iped.parsers.mail;
 
-import iped.utils.CharsetUtil;
-import java.io.BufferedReader;
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.InputStreamReader;
 import java.nio.charset.Charset;
 import java.nio.file.Files;
 import java.text.ParseException;
@@ -25,6 +22,8 @@ import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
 import org.apache.tika.extractor.EmbeddedDocumentUtil;
 import org.apache.tika.io.TikaInputStream;
+import org.apache.tika.utils.FileProcessResult;
+import org.apache.tika.utils.ProcessUtils;
 import org.apache.tika.metadata.Message;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
@@ -47,6 +46,7 @@ import iped.parsers.util.MetadataUtil;
 import iped.parsers.util.Util;
 import iped.properties.ExtraProperties;
 import iped.utils.IOUtil;
+import iped.utils.ProcessUtil;
 import iped.utils.SimpleHTMLEncoder;
 
 @TikaComponent(name = "iped-libpff-pst-parser", spi = false)
@@ -99,14 +99,14 @@ public class LibpffPSTParser extends AbstractParser {
         synchronized (this.getClass()) {
             if (!tested)
                 try {
-                    String[] cmd = { TOOL_PATH + TOOL_NAME, "-V" }; //$NON-NLS-1$
-                    Process p = Runtime.getRuntime().exec(cmd);
-                    p.waitFor();
-                    if (p.exitValue() != 0)
+                    String[] cmd = { TOOL_PATH + TOOL_NAME, "-V" };
+                    FileProcessResult result = ProcessUtils.execute(new ProcessBuilder(cmd), ProcessUtil.CHECK_TIMEOUT_MILLIS,
+                            ProcessUtil.CHECK_MAX_OUTPUT, 0);
+                    if (result.getExitValue() != 0 || result.getStdoutLength() == 0)
                         throw new Exception();
 
-                    BufferedReader reader = new BufferedReader(new InputStreamReader(p.getInputStream(), CharsetUtil.NATIVE));
-                    String version = reader.readLine().replace(TOOL_NAME + " ", ""); //$NON-NLS-1$ //$NON-NLS-2$
+                    // the version is in the first line of the output
+                    String version = result.getStdout().split("\n", 2)[0].replace(TOOL_NAME + " ", "");
                     if (version.compareToIgnoreCase("20130722") < 0) //$NON-NLS-1$
                         LOGGER.error(" Old version " + version //$NON-NLS-1$
                                 + " of pffexport (libpff) detected: OST 2013 files will NOT be parsed!"); //$NON-NLS-1$

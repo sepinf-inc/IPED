@@ -14,12 +14,14 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.apache.commons.lang3.SystemUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.apache.tika.utils.ProcessUtils;
 
 import iped.configuration.IConfigurationDirectory;
 import iped.engine.config.AudioTranscriptConfig;
 import iped.engine.config.Configuration;
 import iped.engine.config.ConfigurationManager;
 import iped.exception.IPEDException;
+import iped.utils.ProcessUtil;
 
 public class WhisperTranscriptTask extends Wav2Vec2TranscriptTask {
 
@@ -35,12 +37,8 @@ public class WhisperTranscriptTask extends Wav2Vec2TranscriptTask {
     @Override
     public void init(ConfigurationManager configurationManager) throws Exception {
         if (!ffmpegTested.getAndSet(true)) {
-            try {
-                Runtime.getRuntime().exec(new String[] { "ffmpeg" });
-                ffmpegFound = true;
-            } catch (IOException e) {
-                ffmpegFound = false;
-            }
+            // ffmpeg without arguments just prints its usage and exits
+            ffmpegFound = ProcessUtils.checkCommandWithTimeout(new String[] { "ffmpeg" }, ProcessUtil.CHECK_TIMEOUT_MILLIS);
         }
         super.init(configurationManager);
     }

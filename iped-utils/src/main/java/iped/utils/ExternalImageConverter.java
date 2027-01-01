@@ -21,6 +21,8 @@ import java.util.concurrent.TimeoutException;
 
 import javax.imageio.ImageIO;
 
+import org.apache.tika.utils.FileProcessResult;
+import org.apache.tika.utils.ProcessUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -155,16 +157,10 @@ public class ExternalImageConverter implements Closeable {
 
     private static boolean testCmd(String[] cmd) {
         try {
-            ProcessBuilder pb = new ProcessBuilder();
-            pb.command(cmd);
-            pb.redirectErrorStream(true);
-            Process p = pb.start();
-            byte[] buf = new byte[1024];
-            while (p.getInputStream().read(buf) != -1)
-                ;
-            return p.waitFor() == 0;
+            FileProcessResult result = ProcessUtils.execute(new ProcessBuilder(cmd), ProcessUtil.CHECK_TIMEOUT_MILLIS, 0, 0);
+            return !result.isTimeout() && result.getExitValue() == 0;
 
-        } catch (IOException | InterruptedException e) {
+        } catch (IOException e) {
             return false;
         }
     }
