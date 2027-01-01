@@ -6,6 +6,7 @@ import java.nio.file.Files;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.Statement;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -137,6 +138,69 @@ public class SQLite3ParserTest extends TestCase {
             }
             expected.put("plain copy", "3x2");
             assertEquals(expected, tracker.sizes);
+        } finally {
+            Files.deleteIfExists(db.toPath());
+        }
+    }
+
+    private static File createDatabase(int applicationId, int userVersion) throws Exception {
+        File db = File.createTempFile("header", ".db");
+        try (Connection conn = DriverManager.getConnection("jdbc:sqlite:" + db.getAbsolutePath());
+                Statement stmt = conn.createStatement()) {
+            stmt.execute("PRAGMA application_id=" + applicationId);
+            stmt.execute("PRAGMA user_version=" + userVersion);
+            stmt.execute("CREATE TABLE test(id INTEGER)");
+        }
+        return db;
+    }
+
+    private static void assertHeaderMetadata(String applicationId, String userVersion, Metadata metadata) {
+        assertEquals(applicationId, metadata.get("sqlite3:application_id"));
+        assertEquals(userVersion, metadata.get("sqlite3:user_version"));
+    }
+
+    @Test
+    public void testHeaderMetadata() throws Exception {
+        int[][] values = { { 1234567, 42 }, { 0, 0 }, { -2, -1 } };
+        for (int[] value : values) {
+            File db = createDatabase(value[0], value[1]);
+            try (TikaInputStream stream = TikaInputStream.get(db.toPath())) {
+                Metadata metadata = new Metadata();
+                new SQLite3Parser().parse(stream, new BodyContentHandler(), metadata, new ParseContext());
+                assertHeaderMetadata(Integer.toString(value[0]), Integer.toString(value[1]), metadata);
+            } finally {
+                Files.deleteIfExists(db.toPath());
+            }
+        }
+    }
+
+    @Test
+    public void testHeaderMetadataOfCorruptedDatabase() throws Exception {
+        File db = createDatabase(1234567, 42);
+        try {
+            byte[] content = Files.readAllBytes(db.toPath());
+            // keeps only the file header
+            Arrays.fill(content, 100, content.length, (byte) 0xFF);
+            Files.write(db.toPath(), content);
+
+            Metadata metadata = new Metadata();
+            try (TikaInputStream stream = TikaInputStream.get(db.toPath())) {
+                new SQLite3Parser().parse(stream, new BodyContentHandler(), metadata, new ParseContext());
+                fail("The database should not be parsed");
+            } catch (IOException | TikaException e) {
+                assertHeaderMetadata("1234567", "42", metadata);
+            }
+        } finally {
+            Files.deleteIfExists(db.toPath());
+        }
+    }
+
+    @Test
+    public void testConnectionWithoutMetadata() throws Exception {
+        File db = createDatabase(1234567, 42);
+        try (TikaInputStream stream = TikaInputStream.get(db.toPath());
+                Connection conn = new SQLite3DBParser().getConnection(stream, null, new ParseContext())) {
+            assertTrue(SQLite3DBParser.containsTable("test", conn));
         } finally {
             Files.deleteIfExists(db.toPath());
         }

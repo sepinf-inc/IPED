@@ -16,9 +16,14 @@ package iped.parsers.sqlite;
  * limitations under the License.
  */
 
+import static org.apache.tika.parser.sqlite3.SQLite3Parser.SQLITE_APPLICATION_ID;
+import static org.apache.tika.parser.sqlite3.SQLite3Parser.SQLITE_USER_VERSION;
+
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.sql.Connection;
@@ -26,6 +31,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 
@@ -54,6 +60,11 @@ import iped.utils.IOUtil;
 public class SQLite3DBParser extends AbstractDBParser {
 
     protected static final String SQLITE_CLASS_NAME = "org.sqlite.JDBC"; //$NON-NLS-1$
+
+    private static final byte[] HEADER_START = "SQLite format 3\0".getBytes(StandardCharsets.US_ASCII);
+    private static final int USER_VERSION_OFFSET = 60;
+    private static final int APPLICATION_ID_OFFSET = 68;
+
     private boolean isApple;
 
     /**
@@ -67,6 +78,10 @@ public class SQLite3DBParser extends AbstractDBParser {
         return null;
     }
 
+    /**
+     * @param metadata
+     *            metadata of the item being parsed, or null if the database is another item
+     */
     @Override
     protected Connection getConnection(InputStream stream, Metadata metadata, ParseContext context) throws IOException {
         Connection connection = null;
@@ -79,6 +94,9 @@ public class SQLite3DBParser extends AbstractDBParser {
         try {
             final File tempDB;
             File tikaFile = TikaInputStream.get(stream, tmp, null).getFile();
+            if (metadata != null) {
+                addHeaderMetadata(tikaFile, metadata);
+            }
             if (!IOUtil.isTemporaryFile(tikaFile)) {
                 File tempFile = Files.createTempFile("sqlite_tmp", ".db").toFile();
                 tmp.addResource(() -> {
@@ -123,6 +141,24 @@ public class SQLite3DBParser extends AbstractDBParser {
             throw new IOException(e.getMessage());
         }
         return connection;
+    }
+
+    /**
+     * Adds the values set by the application that owns the database. They are read from the file header, so they are
+     * also added if the database can not be opened. They are decimal, as returned by SQLite, but Tika uses base 16.
+     */
+    private static void addHeaderMetadata(File dbFile, Metadata metadata) throws IOException {
+        byte[] header;
+        try (InputStream is = Files.newInputStream(dbFile.toPath())) {
+            header = is.readNBytes(APPLICATION_ID_OFFSET + Integer.BYTES);
+        }
+        if (header.length < APPLICATION_ID_OFFSET + Integer.BYTES
+                || !Arrays.equals(header, 0, HEADER_START.length, HEADER_START, 0, HEADER_START.length)) {
+            return;
+        }
+        ByteBuffer buffer = ByteBuffer.wrap(header);
+        metadata.set(SQLITE_USER_VERSION, Integer.toString(buffer.getInt(USER_VERSION_OFFSET)));
+        metadata.set(SQLITE_APPLICATION_ID, Integer.toString(buffer.getInt(APPLICATION_ID_OFFSET)));
     }
 
     /**
