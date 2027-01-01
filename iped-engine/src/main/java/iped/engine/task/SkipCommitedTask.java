@@ -15,6 +15,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.apache.lucene.document.Document;
 import org.apache.lucene.index.DirectoryReader;
+import org.apache.lucene.index.DocValues;
 import org.apache.lucene.index.IndexNotFoundException;
 import org.apache.lucene.index.IndexReader;
 import org.apache.lucene.index.LeafReader;
@@ -27,12 +28,12 @@ import iped.configuration.Configurable;
 import iped.data.IItem;
 import iped.engine.CmdLineArgs;
 import iped.engine.config.ConfigurationManager;
+import iped.engine.core.ParentIds;
 import iped.engine.datasource.UfedXmlReader;
 import iped.engine.lucene.DocValuesUtil;
 import iped.engine.lucene.SlowCompositeReaderWrapper;
 import iped.engine.task.carver.BaseCarveTask;
 import iped.engine.task.index.IndexItem;
-import iped.engine.task.index.IndexTask;
 import iped.engine.util.Util;
 import iped.exception.IPEDException;
 import iped.properties.BasicProps;
@@ -53,19 +54,23 @@ public class SkipCommitedTask extends AbstractTask {
 
     public static final String DATASOURCE_NAMES = "CMD_LINE_DATASOURCE_NAMES";
 
-    public static final String trackID_ID_MAP = "trackID_ID_MAP";
-
     public static final String IS_COMMITTED = "IS_COMMITTED";
 
     private static Logger logger = LogManager.getLogger(SkipCommitedTask.class);
 
     private static HashValue[] commitedtrackIDs;
 
+    /** The ids of the items in commitedtrackIDs, in the same order */
+    private static int[] commitedIds;
+
     private static Set<HashValue> parentsWithLostSubitems = Collections.synchronizedSet(new TreeSet<>());
 
     private static Set<HashValue> removedParents = Collections.synchronizedSet(new TreeSet<>());
 
-    private static Map<HashValue, Integer> globalToIdMap = new HashMap<>();
+    /** The ids of items above the commited ones, which may not be commited yet */
+    private static Map<HashValue, Integer> parentTrackIDToId = new HashMap<>();
+
+    private static int lastParentId = -1;
 
     private static HashMap<String, String> prevRootNameToEvidenceUUID = new HashMap<>();
 
@@ -83,6 +88,26 @@ public class SkipCommitedTask extends AbstractTask {
             item.setTempAttribute(IS_COMMITTED, Boolean.TRUE.toString());
         }
         return isCommitted;
+    }
+
+    /**
+     * @return the id that the item with this trackID had in the processing being
+     *         resumed, or null if no processing is resumed or the id is not known
+     */
+    public static Integer getPreviousId(HashValue trackID) {
+        if (commitedtrackIDs == null) {
+            return null;
+        }
+        int i = Arrays.binarySearch(commitedtrackIDs, trackID);
+        return i >= 0 ? Integer.valueOf(commitedIds[i]) : parentTrackIDToId.get(trackID);
+    }
+
+    /**
+     * @return the last id reserved for an item above other ones, or -1. The item may
+     *         not be in the index yet, but new items can't get its id.
+     */
+    public static int getLastParentId() {
+        return lastParentId;
     }
 
     @Override
@@ -118,13 +143,20 @@ public class SkipCommitedTask extends AbstractTask {
                     throw new IPEDException("Evidence name already exists in case: " + name);
             }
 
+            ParentIds parentIds = (ParentIds) caseData.getCaseObject(ParentIds.class.getName());
+            Map<HashValue, Integer> savedIds = parentIds.load();
+            // also when appending, to not give these ids to the new items
+            lastParentId = savedIds.values().stream().mapToInt(Integer::intValue).max().orElse(-1);
+
             if (!args.isContinue()) {
                 return;
             }
+            parentTrackIDToId.putAll(savedIds);
 
             SortedDocValues persistIds = aReader.getSortedDocValues(IndexItem.TRACK_ID);
             int size = persistIds == null ? 0 : persistIds.getValueCount();
             commitedtrackIDs = new HashValue[size];
+            commitedIds = new int[size];
             for (int ord = 0; ord < commitedtrackIDs.length; ord++) {
                 String trackID = persistIds.lookupOrd(ord).utf8ToString();
                 commitedtrackIDs[ord] = new HashValue(trackID);
@@ -132,10 +164,6 @@ public class SkipCommitedTask extends AbstractTask {
             // Arrays.sort(trackIDs);
 
             SortedDocValues globalParents = aReader.getSortedDocValues(IndexItem.PARENT_TRACK_ID);
-            SortedDocValues hasChildValues = aReader.getSortedDocValues(IndexItem.HASCHILD);
-            SortedDocValues isDirValues = aReader.getSortedDocValues(IndexItem.ISDIR);
-            SortedDocValues isRootValues = aReader.getSortedDocValues(IndexItem.ISROOT);
-            SortedDocValues hasSplittedText = aReader.getSortedDocValues(IndexTask.TEXT_SPLITTED);
             NumericDocValues prevParentIds = aReader.getNumericDocValues(IndexItem.PARENTID);
             NumericDocValues prevIds = aReader.getNumericDocValues(IndexItem.ID);
             for (int doc = 0; doc < aReader.maxDoc(); doc++) {
@@ -143,20 +171,16 @@ public class SkipCommitedTask extends AbstractTask {
                 if (hashVal != null && !hashVal.isEmpty()) {
                     HashValue persistParent = new HashValue(hashVal);
                     if (prevParentIds != null && Arrays.binarySearch(commitedtrackIDs, persistParent) < 0) {
-                        globalToIdMap.put(persistParent, DocValuesUtil.get(prevParentIds, doc).intValue());
+                        int parentId = DocValuesUtil.get(prevParentIds, doc).intValue();
+                        parentTrackIDToId.put(persistParent, parentId);
+                        lastParentId = Math.max(lastParentId, parentId);
                     }
                 }
-                boolean hasChild = hasChildValues != null && Boolean.valueOf(DocValuesUtil.getVal(hasChildValues, doc));
-                boolean isDir = isDirValues != null && Boolean.valueOf(DocValuesUtil.getVal(isDirValues, doc));
-                boolean isRoot = isRootValues != null && Boolean.valueOf(DocValuesUtil.getVal(isRootValues, doc));
-                boolean isTexSplitted = hasSplittedText != null && Boolean.valueOf(DocValuesUtil.getVal(hasSplittedText, doc));
-                if (prevIds != null && persistIds != null && (hasChild || isDir || isRoot || isTexSplitted)) {
-                    HashValue trackID = new HashValue(DocValuesUtil.getVal(persistIds, doc));
-                    globalToIdMap.put(trackID, DocValuesUtil.get(prevIds, doc).intValue());
+                int ord = persistIds == null ? -1 : DocValuesUtil.getOrd(persistIds, doc);
+                if (ord != -1) {
+                    commitedIds[ord] = DocValuesUtil.get(prevIds, doc).intValue();
                 }
             }
-
-            caseData.putCaseObject(trackID_ID_MAP, globalToIdMap);
 
             collectParentsWithoutAllSubitems(aReader, IndexItem.CONTAINER_TRACK_ID, ParsingTask.NUM_SUBITEMS);
             collectParentsWithoutAllSubitems(aReader, IndexItem.PARENT_TRACK_ID, BaseCarveTask.NUM_CARVED_AND_FRAGS);
@@ -179,8 +203,12 @@ public class SkipCommitedTask extends AbstractTask {
         NumericDocValues ids = aReader.getNumericDocValues(IndexItem.ID);
         SortedDocValues parentContainers = aReader.getSortedDocValues(parentIdField);
 
-        if (parentContainers == null || persistIds == null || ids == null) {
+        if (persistIds == null || ids == null) {
             return;
+        }
+        if (parentContainers == null) {
+            // no subitem was commited, all of them are lost
+            parentContainers = DocValues.emptySorted();
         }
         NumericDocValues numSubitems = aReader.getNumericDocValues(subitemCountField);
         if (numSubitems == null) {
@@ -237,7 +265,9 @@ public class SkipCommitedTask extends AbstractTask {
         commitedtrackIDs = null;
         parentsWithLostSubitems.clear();
         removedParents.clear();
-        globalToIdMap.clear();
+        commitedIds = null;
+        parentTrackIDToId.clear();
+        lastParentId = -1;
         prevRootNameToEvidenceUUID.clear();
     }
 

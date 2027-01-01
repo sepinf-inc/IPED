@@ -49,7 +49,6 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.LinkedList;
 import java.util.List;
-import java.util.Map;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 
@@ -72,6 +71,7 @@ import org.apache.tika.parser.ParseContext;
 import com.sun.jna.Native;
 
 import iped.data.IItem;
+import iped.engine.core.ParentIds;
 import iped.engine.data.CaseData;
 import iped.engine.data.Item;
 import iped.engine.localization.Messages;
@@ -156,15 +156,18 @@ public class Util {
      */
     public static void calctrackIDAndUpdateID(CaseData caseData, IItem item) {
         HashValue trackID = new HashValue(Util.getTrackID(item));
-        Map<HashValue, Integer> globalToIdMap = (Map<HashValue, Integer>) caseData.getCaseObject(SkipCommitedTask.trackID_ID_MAP);
         // changes id to previous processing id if using --continue
-        if (globalToIdMap != null) {
-            Integer previousId = globalToIdMap.get(trackID);
-            if (previousId != null) {
-                item.setId(previousId.intValue());
-            }
+        Integer previousId = SkipCommitedTask.getPreviousId(trackID);
+        if (previousId != null) {
+            item.setId(previousId.intValue());
         }
         ((Item) item).setAllowGetId(true);
+
+        ParentIds parentIds = (ParentIds) caseData.getCaseObject(ParentIds.class.getName());
+        // IPEDReader sets the ids of the items in reports
+        if (parentIds != null && !caseData.isIpedReport()) {
+            parentIds.addParentOf(item);
+        }
     }
 
     public static String generatetrackIDForTextFrag(String trackID, int fragNum) {
