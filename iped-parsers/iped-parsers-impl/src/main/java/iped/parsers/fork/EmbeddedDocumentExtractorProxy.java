@@ -90,7 +90,7 @@ public class EmbeddedDocumentExtractorProxy implements EmbeddedDocumentExtractor
         try {
             InputStream file = EmbeddedDocuments.getPOIFSInputStream(stream);
             return file != null ? file : stream;
-        } catch (IOException | RuntimeException e) {
+        } catch (IOException | RuntimeException | OutOfMemoryError e) {
             // damaged or too large: the main process creates an empty item
             e.printStackTrace();
             return stream;

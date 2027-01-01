@@ -86,7 +86,8 @@ public class EmbeddedDocuments {
             if (entry instanceof DirectoryEntry) {
                 size += getSize((DirectoryEntry) entry);
             } else {
-                size += ((DocumentEntry) entry).getSize();
+                // negative if damaged
+                size += Math.max(0, ((DocumentEntry) entry).getSize());
             }
         }
         return size;

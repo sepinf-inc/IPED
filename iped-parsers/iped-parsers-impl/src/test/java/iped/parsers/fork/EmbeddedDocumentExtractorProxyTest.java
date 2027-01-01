@@ -2,6 +2,8 @@ package iped.parsers.fork;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 
 import java.io.ByteArrayInputStream;
 import java.io.DataInputStream;
@@ -9,11 +11,16 @@ import java.io.DataOutputStream;
 import java.io.IOException;
 import java.io.PipedInputStream;
 import java.io.PipedOutputStream;
+import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.function.Supplier;
 
 import org.apache.poi.poifs.filesystem.DirectoryEntry;
+import org.apache.poi.poifs.filesystem.DocumentEntry;
+import org.apache.poi.poifs.filesystem.Entry;
 import org.apache.poi.poifs.filesystem.POIFSFileSystem;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
 import org.apache.tika.io.TikaInputStream;
@@ -22,6 +29,8 @@ import org.apache.tika.parser.ParseContext;
 import org.junit.Test;
 import org.xml.sax.ContentHandler;
 import org.xml.sax.helpers.DefaultHandler;
+
+import iped.parsers.util.EmbeddedDocuments;
 
 public class EmbeddedDocumentExtractorProxyTest {
 
@@ -95,6 +104,37 @@ public class EmbeddedDocumentExtractorProxyTest {
         }
         try (POIFSFileSystem file = new POIFSFileSystem(new ByteArrayInputStream(received))) {
             assertArrayEquals(subject, file.createDocumentInputStream("__substg1.0_0037001F").readAllBytes());
+        }
+    }
+
+    /** An entry of an OLE2 document whose methods all return the same value */
+    private static <T extends Entry> T entry(Class<T> type, Supplier<?> value) {
+        return type.cast(Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] { type },
+                (proxy, method, args) -> value.get()));
+    }
+
+    /**
+     * The attachments after a message that needs too much memory must still
+     * arrive.
+     */
+    @Test(timeout = 60000)
+    public void sendsAnEmptyItemIfTheMemoryIsNotEnough() throws Exception {
+        DirectoryEntry message = entry(DirectoryEntry.class, () -> {
+            throw new OutOfMemoryError("simulated");
+        });
+        try (TikaInputStream stream = TikaInputStream.getFromContainer(message, 0, new Metadata())) {
+            assertEquals(0, send(stream).length);
+        }
+    }
+
+    @Test
+    public void aDamagedSizeDoesNotSwitchOffTheLimit() throws Exception {
+        DocumentEntry damaged = entry(DocumentEntry.class, () -> Integer.MIN_VALUE);
+        DocumentEntry large = entry(DocumentEntry.class, () -> 1 << 28);
+        DirectoryEntry message = entry(DirectoryEntry.class, () -> Arrays.<Entry>asList(damaged, large).iterator());
+        try (TikaInputStream stream = TikaInputStream.getFromContainer(message, 0, new Metadata())) {
+            IOException e = assertThrows(IOException.class, () -> EmbeddedDocuments.getPOIFSInputStream(stream));
+            assertTrue(e.getMessage(), e.getMessage().contains("too large"));
         }
     }
 
