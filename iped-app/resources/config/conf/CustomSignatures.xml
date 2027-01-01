@@ -1622,14 +1622,17 @@
     <!-- HTTP response info (headers and certificates) of a Chrome cache entry. UFED exports it as a file with the name
          of the cached resource (.webp, .jpg, .mp4...), but it is not an image or video. The byte at offset 4 is the
          version of the format. The headers start at offset 40 since Chrome 132, usually at 32 in Chrome 128 to 131, and
-         usually at 28 in older versions. -->
+         usually at 28 in older versions. The file starts with the payload size, a multiple of 4: this excludes JPEG
+         files with "HTTP/" in their first segment. -->
     <mime-type type="application/x-chrome-cache-http-info">
         <_comment>Chrome Cache HTTP Response Info</_comment>
         <magic priority="90">
-            <match value="0x03" type="string" offset="4">
-                <match value="HTTP/" type="string" offset="28"/>
-                <match value="HTTP/" type="string" offset="32"/>
-                <match value="HTTP/" type="string" offset="40"/>
+            <match value="0x00" mask="0x03" type="string" offset="0">
+                <match value="0x03" type="string" offset="4">
+                    <match value="HTTP/" type="string" offset="28"/>
+                    <match value="HTTP/" type="string" offset="32"/>
+                    <match value="HTTP/" type="string" offset="40"/>
+                </match>
             </match>
         </magic>
     </mime-type>

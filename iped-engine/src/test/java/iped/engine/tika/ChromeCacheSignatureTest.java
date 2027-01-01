@@ -107,6 +107,15 @@ public class ChromeCacheSignatureTest {
         jpeg[3] = (byte) 0xE0;
         assertEquals("image/jpeg", detect(jpeg, "image.jpg"));
 
+        // comment segment with 0x03 at offset 4 and "HTTP/" where the headers of the cache can start
+        jpeg[3] = (byte) 0xFE;
+        jpeg[4] = 0x03;
+        for (int offset : new int[] { 28, 32, 40 }) {
+            byte[] comment = jpeg.clone();
+            System.arraycopy("HTTP/1.1".getBytes(StandardCharsets.ISO_8859_1), 0, comment, offset, 8);
+            assertEquals("offset " + offset, "image/jpeg", detect(comment, "image.jpg"));
+        }
+
         // "HTTP/" at offset 28
         byte[] request = "GET /images/logo/header.png HTTP/1.1\r\nHost: example.com\r\n\r\n".getBytes(StandardCharsets.ISO_8859_1);
         assertEquals("text/plain", detect(request, "request.txt"));
