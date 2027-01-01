@@ -7,6 +7,7 @@ import java.io.SequenceInputStream;
 import java.util.Arrays;
 
 import org.apache.commons.io.output.ByteArrayOutputStream;
+import org.apache.poi.poifs.common.POIFSConstants;
 import org.apache.poi.poifs.filesystem.DirectoryEntry;
 import org.apache.poi.poifs.filesystem.DocumentEntry;
 import org.apache.poi.poifs.filesystem.DocumentInputStream;
@@ -30,8 +31,8 @@ public class EmbeddedDocuments {
 
     private static final String MSG_PROPERTIES = "__properties_version1.0";
 
-    // POI needs up to 7 times the size of a document to write it, and the
-    // external parsing processes have little memory
+    // POI needs about 7 times the size of a document to write it, or more if it
+    // has many streams, and the external parsing processes have little memory
     private static final long MAX_OLE2_SIZE = Math.min(1 << 27, Runtime.getRuntime().maxMemory() / 10);
 
     private EmbeddedDocuments() {
@@ -83,6 +84,8 @@ public class EmbeddedDocuments {
     private static long getSize(DirectoryEntry dir) {
         long size = 0;
         for (Entry entry : dir) {
+            // the directory has a record for each entry, even for an empty one
+            size += POIFSConstants.PROPERTY_SIZE;
             if (entry instanceof DirectoryEntry) {
                 size += getSize((DirectoryEntry) entry);
             } else {

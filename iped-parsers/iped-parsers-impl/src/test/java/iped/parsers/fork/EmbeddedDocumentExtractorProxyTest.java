@@ -15,6 +15,7 @@ import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.function.Supplier;
 
@@ -127,15 +128,25 @@ public class EmbeddedDocumentExtractorProxyTest {
         }
     }
 
-    @Test
-    public void aDamagedSizeDoesNotSwitchOffTheLimit() throws Exception {
-        DocumentEntry damaged = entry(DocumentEntry.class, () -> Integer.MIN_VALUE);
-        DocumentEntry large = entry(DocumentEntry.class, () -> 1 << 28);
-        DirectoryEntry message = entry(DirectoryEntry.class, () -> Arrays.<Entry>asList(damaged, large).iterator());
+    private static void assertTooLarge(List<Entry> entries) throws Exception {
+        DirectoryEntry message = entry(DirectoryEntry.class, entries::iterator);
         try (TikaInputStream stream = TikaInputStream.getFromContainer(message, 0, new Metadata())) {
             IOException e = assertThrows(IOException.class, () -> EmbeddedDocuments.getPOIFSInputStream(stream));
             assertTrue(e.getMessage(), e.getMessage().contains("too large"));
         }
+    }
+
+    @Test
+    public void aDamagedSizeDoesNotSwitchOffTheLimit() throws Exception {
+        DocumentEntry damaged = entry(DocumentEntry.class, () -> Integer.MIN_VALUE);
+        DocumentEntry large = entry(DocumentEntry.class, () -> 1 << 28);
+        assertTooLarge(Arrays.asList(damaged, large));
+    }
+
+    @Test
+    public void emptyStreamsCountForTheLimit() throws Exception {
+        // each one takes 128 bytes of the file
+        assertTooLarge(Collections.nCopies((1 << 20) + 1, entry(DocumentEntry.class, () -> 0)));
     }
 
 }
