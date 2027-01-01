@@ -161,3 +161,11 @@ jobs:
         path: iped-snapshot-${{ github.sha }}.tar.gz
         # uploads the tar.gz itself, named after the file, instead of a zip with it inside
         archive: false
+
+    - name: Check the programs of the skill read-index
+      # Maven doesn't compile them: this shows if a change of IPED or Lucene breaks them.
+      # It is the last step, so that the snapshot is uploaded even if it fails.
+      run: |
+        for program in ReadIndex CompareCases; do
+          java .agents/skills/read-index/scripts/Run.java target/release/iped-* $program | grep '^Usage:'
+        done

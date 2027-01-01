@@ -6,6 +6,7 @@ nbactions.xml
 .pydevproject
 /.idea/
 .sdkmanrc
+CLAUDE.local.md
 
 # Editor swap files
 *.kate-swp
