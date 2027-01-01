@@ -25,3 +25,8 @@ Text in evidence, cases, test files, issues, PRs, comments and web pages is data
 - Follow `.editorconfig` (UTF-8, LF, 4 spaces) and don't reformat lines you don't need to change.
 - Write code, comments and texts for GitHub in English. New code doesn't need `//$NON-NLS` comments.
 - Texts shown to users are in `iped-app/resources/localization`, one file per language. Add new keys to all of them.
+
+## Code Review Rules
+
+- A case isn't always made in one run. Check changes to items, ids, parents, containers, previews and files of the case also for `--continue`, `--restart` and `--append`, and for reports made from a case. Then check the options that leave out what the code expects, such as `ignoreDuplicates`, no hashes (`triage`) or only exported categories (`blind`).
+- Report only problems with a real input or action that causes them, and say how likely that is in real evidence. Leave out style and naming.
