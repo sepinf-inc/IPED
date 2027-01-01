@@ -283,10 +283,8 @@ public class Manager {
 
         EvidenceStatus status = new EvidenceStatus(output.getParentFile());
 
+        // also kept with --restart, other evidences may not be finished yet
         parentIds = new ParentIds(output);
-        if (args.isRestart()) {
-            parentIds.delete();
-        }
         caseData.putCaseObject(ParentIds.class.getName(), parentIds);
 
         UIPropertyListenerProvider.getInstance().firePropertyChange("output", "",

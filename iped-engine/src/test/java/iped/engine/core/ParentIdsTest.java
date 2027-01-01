@@ -56,9 +56,6 @@ public class ParentIdsTest {
         parentIds.commit();
         assertEquals(Map.of(new HashValue(TRACK_1), 7, new HashValue(TRACK_2), 300), parentIds.load());
         assertEquals(2 * 20, new File(tmp.getRoot(), "data/parentIds.dat").length());
-
-        parentIds.delete();
-        assertTrue(new ParentIds(tmp.getRoot()).load().isEmpty());
     }
 
     @Test

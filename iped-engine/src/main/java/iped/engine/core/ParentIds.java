@@ -8,7 +8,6 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.RandomAccessFile;
 import java.nio.ByteBuffer;
-import java.nio.file.Files;
 import java.util.BitSet;
 import java.util.HashMap;
 import java.util.Map;
@@ -85,9 +84,5 @@ public class ParentIds {
             }
         }
         return ids;
-    }
-
-    public void delete() throws IOException {
-        Files.deleteIfExists(file.toPath());
     }
 }

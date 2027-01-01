@@ -70,6 +70,8 @@ public class SkipCommitedTask extends AbstractTask {
     /** The ids of items above the commited ones, which may not be commited yet */
     private static Map<HashValue, Integer> parentTrackIDToId = new HashMap<>();
 
+    private static int lastParentId = -1;
+
     private static HashMap<String, String> prevRootNameToEvidenceUUID = new HashMap<>();
 
     private static CmdLineArgs args;
@@ -105,7 +107,7 @@ public class SkipCommitedTask extends AbstractTask {
      *         not be in the index yet, but new items can't get its id.
      */
     public static int getLastParentId() {
-        return parentTrackIDToId.values().stream().mapToInt(Integer::intValue).max().orElse(-1);
+        return lastParentId;
     }
 
     @Override
@@ -141,13 +143,15 @@ public class SkipCommitedTask extends AbstractTask {
                     throw new IPEDException("Evidence name already exists in case: " + name);
             }
 
-            // also when appending, to not give these ids to the new items
             ParentIds parentIds = (ParentIds) caseData.getCaseObject(ParentIds.class.getName());
-            parentTrackIDToId.putAll(parentIds.load());
+            Map<HashValue, Integer> savedIds = parentIds.load();
+            // also when appending, to not give these ids to the new items
+            lastParentId = savedIds.values().stream().mapToInt(Integer::intValue).max().orElse(-1);
 
             if (!args.isContinue()) {
                 return;
             }
+            parentTrackIDToId.putAll(savedIds);
 
             SortedDocValues persistIds = aReader.getSortedDocValues(IndexItem.TRACK_ID);
             int size = persistIds == null ? 0 : persistIds.getValueCount();
@@ -167,7 +171,9 @@ public class SkipCommitedTask extends AbstractTask {
                 if (hashVal != null && !hashVal.isEmpty()) {
                     HashValue persistParent = new HashValue(hashVal);
                     if (prevParentIds != null && Arrays.binarySearch(commitedtrackIDs, persistParent) < 0) {
-                        parentTrackIDToId.put(persistParent, DocValuesUtil.get(prevParentIds, doc).intValue());
+                        int parentId = DocValuesUtil.get(prevParentIds, doc).intValue();
+                        parentTrackIDToId.put(persistParent, parentId);
+                        lastParentId = Math.max(lastParentId, parentId);
                     }
                 }
                 int ord = persistIds == null ? -1 : DocValuesUtil.getOrd(persistIds, doc);
@@ -261,6 +267,7 @@ public class SkipCommitedTask extends AbstractTask {
         removedParents.clear();
         commitedIds = null;
         parentTrackIDToId.clear();
+        lastParentId = -1;
         prevRootNameToEvidenceUUID.clear();
     }
 
