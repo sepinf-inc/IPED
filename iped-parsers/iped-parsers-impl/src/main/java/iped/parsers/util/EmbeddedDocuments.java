@@ -104,7 +104,9 @@ public class EmbeddedDocuments {
                 try (InputStream contents = new DocumentInputStream((DocumentEntry) entry)) {
                     boolean isAttachedMessage = sourceDir.getParent() != null && destDir.getParent() == null
                             && MSG_PROPERTIES.equals(entry.getName());
-                    destDir.createDocument(entry.getName(), isAttachedMessage ? completeMsgHeader(contents) : contents);
+                    int size = ((DocumentEntry) entry).getSize();
+                    destDir.createDocument(entry.getName(),
+                            isAttachedMessage ? completeMsgHeader(contents, size) : contents);
                 }
             }
         }
@@ -113,10 +115,15 @@ public class EmbeddedDocuments {
     /**
      * The properties of a MSG file, such as its dates, come after a header of 32
      * bytes. The last 8, which are reserved, don't exist in a message attached to
-     * another one.
+     * another one. Some programs write them there too: then they are zero, and the
+     * size is a multiple of 16, as each property has 16 bytes.
      */
-    private static InputStream completeMsgHeader(InputStream properties) throws IOException {
+    private static InputStream completeMsgHeader(InputStream properties, int size) throws IOException {
         InputStream header = new ByteArrayInputStream(Arrays.copyOf(properties.readNBytes(24), 32));
+        byte[] next = properties.readNBytes(8);
+        if (size % 16 != 0 || !Arrays.equals(next, new byte[8])) {
+            header = new SequenceInputStream(header, new ByteArrayInputStream(next));
+        }
         return new SequenceInputStream(header, properties);
     }
 

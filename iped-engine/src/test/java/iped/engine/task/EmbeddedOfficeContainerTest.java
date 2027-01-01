@@ -146,6 +146,35 @@ public class EmbeddedOfficeContainerTest {
         }
     }
 
+    private static byte[] extractPropertiesOfAttachedMessage(byte[] properties) throws Exception {
+        try (POIFSFileSystem parent = new POIFSFileSystem()) {
+            DirectoryEntry message = parent.createDirectory("__substg1.0_3701000D");
+            message.createDocument("__properties_version1.0", new ByteArrayInputStream(properties));
+            try (TikaInputStream stream = TikaInputStream.getFromContainer(message, 0, new Metadata());
+                    POIFSFileSystem file = new POIFSFileSystem(EmbeddedDocuments.getPOIFSInputStream(stream))) {
+                return file.createDocumentInputStream("__properties_version1.0").readAllBytes();
+            }
+        }
+    }
+
+    @Test
+    public void completesOnlyTheShortHeaderOfAttachedMessages() throws Exception {
+        byte[] property = "one property 16B".getBytes(StandardCharsets.US_ASCII);
+        byte[] full = ArrayUtils.addAll(new byte[32], property);
+        // some programs already write the 32 bytes of a message file
+        assertArrayEquals(full, extractPropertiesOfAttachedMessage(full));
+        // other bytes at the end or a multiple of 16 don't make a full header
+        for (byte[] rest : new byte[][] { {}, { 1, 2, 3 }, new byte[8] }) {
+            byte[] properties = ArrayUtils.addAll(property, rest);
+            assertArrayEquals(ArrayUtils.addAll(new byte[32], properties),
+                    extractPropertiesOfAttachedMessage(ArrayUtils.addAll(new byte[24], properties)));
+        }
+        // nor do zeros where the first property was
+        byte[] wiped = ArrayUtils.addAll(new byte[16], property);
+        assertArrayEquals(ArrayUtils.addAll(new byte[32], wiped),
+                extractPropertiesOfAttachedMessage(ArrayUtils.addAll(new byte[24], wiped)));
+    }
+
     @Test
     public void preservesOtherParserContainers() throws Exception {
         Object custom = new Object();
