@@ -25,7 +25,6 @@ import java.io.NotSerializableException;
 import java.io.OutputStream;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
-import java.net.URL;
 import java.util.Locale;
 
 import org.apache.tika.exception.TikaException;
@@ -54,8 +53,6 @@ class ForkServer implements Runnable {
     public static final byte FAILED_TO_START = 5;
 
     public static final byte INIT_PARSER_FACTORY_FACTORY = 6;
-    public static final byte INIT_LOADER_PARSER = 7;
-    public static final byte INIT_PARSER_FACTORY_FACTORY_LOADER = 8;
 
     // milliseconds to sleep before checking to see if there has been any
     // reading/writing
@@ -89,8 +86,6 @@ class ForkServer implements Runnable {
         long serverParseTimeoutMillis = Long.parseLong(args[1]);
         long serverWaitTimeoutMillis = Long.parseLong(args[2]);
 
-        URL.setURLStreamHandlerFactory(new MemoryURLStreamHandlerFactory());
-
         ForkServer server = new ForkServer(System.in, System.out, serverPulseMillis, serverParseTimeoutMillis,
                 serverWaitTimeoutMillis);
         System.setIn(new ByteArrayInputStream(new byte[0]));
@@ -112,8 +107,7 @@ class ForkServer implements Runnable {
 
     private volatile boolean active = true;
 
-    // can't be class Parser because then you'd
-    // have to include that in bootstrap jar (legacy mode)
+    // the parser built by the factory, called by reflection
     private Object parser;
     private ClassLoader classLoader;
 
@@ -217,38 +211,12 @@ class ForkServer implements Runnable {
         }
 
         Object firstObject = readObject(ForkServer.class.getClassLoader());
-        switch (configIndex) {
-            case INIT_PARSER_FACTORY_FACTORY:
-                if (firstObject instanceof ParserFactoryFactory) {
-                    // the user has submitted a parser factory, but no class loader
-                    classLoader = ForkServer.class.getClassLoader();
-                    ParserFactory parserFactory = ((ParserFactoryFactory) firstObject).build();
-                    parser = parserFactory.build();
-                } else {
-                    throw new IllegalArgumentException("Expecting only one object of class ParserFactoryFactory");
-                }
-                break;
-            case INIT_LOADER_PARSER:
-                if (firstObject instanceof ClassLoader) {
-                    classLoader = (ClassLoader) firstObject;
-                    Thread.currentThread().setContextClassLoader(classLoader);
-                    // parser from parent process
-                    parser = readObject(classLoader);
-                } else {
-                    throw new IllegalArgumentException("Expecting ClassLoader followed by a Parser");
-                }
-                break;
-            case INIT_PARSER_FACTORY_FACTORY_LOADER:
-                if (firstObject instanceof ParserFactoryFactory) {
-                    // the user has submitted a parser factory and a class loader
-                    ParserFactory parserFactory = ((ParserFactoryFactory) firstObject).build();
-                    parser = parserFactory.build();
-                    classLoader = (ClassLoader) readObject(ForkServer.class.getClassLoader());
-                    Thread.currentThread().setContextClassLoader(classLoader);
-                } else {
-                    throw new IllegalStateException("Expecing ParserFactoryFactory followed by a class loader");
-                }
-                break;
+        if (configIndex == INIT_PARSER_FACTORY_FACTORY && firstObject instanceof ParserFactoryFactory) {
+            classLoader = ForkServer.class.getClassLoader();
+            ParserFactory parserFactory = ((ParserFactoryFactory) firstObject).build();
+            parser = parserFactory.build();
+        } else {
+            throw new IllegalArgumentException("Expecting only one object of class ParserFactoryFactory");
         }
         output.writeByte(READY);
         output.flush();

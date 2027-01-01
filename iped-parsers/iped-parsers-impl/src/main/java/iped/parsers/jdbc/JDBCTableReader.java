@@ -17,7 +17,6 @@ package iped.parsers.jdbc;
  */
 
 import java.io.IOException;
-import java.io.InterruptedIOException;
 import java.sql.Blob;
 import java.sql.Connection;
 import java.sql.ResultSet;
@@ -32,23 +31,17 @@ import java.util.List;
 import javax.swing.text.html.HTMLEditorKit.Parser;
 
 import org.apache.commons.codec.binary.Hex;
-import org.apache.tika.detect.Detector;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
 import org.apache.tika.extractor.ParsingEmbeddedDocumentExtractor;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
-import org.apache.tika.mime.MimeTypes;
 import org.apache.tika.parser.ParseContext;
-import org.apache.tika.sax.XHTMLContentHandler;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.xml.sax.Attributes;
 import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
-import org.xml.sax.helpers.AttributesImpl;
 
-import iped.content.TikaManager;
 import iped.utils.IOUtil;
 import iped.parsers.util.EmbeddedDocuments;
 
@@ -57,13 +50,10 @@ import iped.parsers.util.EmbeddedDocuments;
  */
 public class JDBCTableReader {
 
-    private final static Attributes EMPTY_ATTRIBUTES = new AttributesImpl();
     private final Connection connection;
     private final String tableName;
     private ResultSet results = null;
     int rows = 0;
-    private Detector detector = null;
-    private MimeTypes mimeTypes = null;
     private EmbeddedDocumentExtractor ex;
     private Date cellDate;
     private static Logger LOGGER = LoggerFactory.getLogger(JDBCTableReader.class);
@@ -76,44 +66,6 @@ public class JDBCTableReader {
 
     public boolean hasDateGuessed() {
         return false;
-    }
-
-    public boolean nextRow(ContentHandler handler, ParseContext context) throws IOException, SAXException {
-        // lazy initialization
-        if (results == null) {
-            results = getTableData();
-        }
-        if (Thread.currentThread().isInterrupted())
-            throw new InterruptedIOException("Parsing interrupted"); //$NON-NLS-1$
-        try {
-            if (results == null || !results.next()) {
-                return false;
-            }
-        } catch (SQLException e) {
-            throw new IOException(e);
-        }
-        try {
-            ResultSetMetaData meta = results.getMetaData();
-            handler.startElement(XHTMLContentHandler.XHTML, "tr", "tr", EMPTY_ATTRIBUTES); //$NON-NLS-1$ //$NON-NLS-2$
-            for (int i = 1; i <= meta.getColumnCount(); i++) {
-                handler.startElement(XHTMLContentHandler.XHTML, "td", "td", EMPTY_ATTRIBUTES); //$NON-NLS-1$ //$NON-NLS-2$
-                handleCell(meta, i, handler, context);
-                handler.endElement(XHTMLContentHandler.XHTML, "td", "td"); //$NON-NLS-1$ //$NON-NLS-2$
-            }
-            handler.endElement(XHTMLContentHandler.XHTML, "tr", "tr"); //$NON-NLS-1$ //$NON-NLS-2$
-
-        } catch (Exception e2) {
-            LOGGER.warn("Error reading sqlite row {} from table {}", rows, tableName); //$NON-NLS-1$
-        }
-        rows++;
-        return true;
-    }
-
-    private String handleCell(ResultSetMetaData rsmd, int i, ContentHandler handler, ParseContext context)
-            throws SQLException, IOException, SAXException {
-        String text = handleCell(results, rsmd, i, handler, context, rows);
-        addAllCharacters(text, handler);
-        return text;
     }
 
     public String handleCell(ResultSet results, ResultSetMetaData rsmd, int i, ContentHandler handler,
@@ -220,22 +172,6 @@ public class JDBCTableReader {
         TikaInputStream is = getInputStreamFromBlob(resultSet, columnIndex, blob, m);
         if (is != null)
             try {
-                /*
-                 * Attributes attrs = new AttributesImpl(); ((AttributesImpl)
-                 * attrs).addAttribute("", "type", "type", "CDATA", "blob"); ((AttributesImpl)
-                 * attrs).addAttribute("", "column_name", "column_name", "CDATA", columnName);
-                 * ((AttributesImpl) attrs).addAttribute("", "row_number", "row_number",
-                 * "CDATA", Integer.toString(rowNum)); handler.startElement("", "span", "span",
-                 * attrs); MediaType mediaType = getDetector().detect(is, new Metadata());
-                 * String extension = ""; try { MimeType mimeType =
-                 * getMimeTypes().forName(mediaType.toString()); m.set(HttpHeaders.CONTENT_TYPE,
-                 * mimeType.toString()); extension = mimeType.getExtension(); } catch
-                 * (MimeTypeException e) { //swallow } //just in case something screwy is going
-                 * on with the column name String name =
-                 * FilenameUtils.normalize(FilenameUtils.getName(columnName + "_" + rowNum +
-                 * extension));
-                 */
-
                 int MIN_SIZE = 32;
                 if (is.getLength() > MIN_SIZE) {
                     if (context.get(Parser.class) != null || !(ex instanceof ParsingEmbeddedDocumentExtractor)) {
@@ -272,13 +208,6 @@ public class JDBCTableReader {
     protected String handleDate(ResultSet resultSet, int columnIndex, ContentHandler handler)
             throws SAXException, SQLException {
         return resultSet.getString(columnIndex);
-    }
-
-    protected void addAllCharacters(String s, ContentHandler handler) throws SAXException {
-        if (s == null)
-            return;
-        char[] chars = s.toCharArray();
-        handler.characters(chars, 0, chars.length);
     }
 
     private static String quoteIdentifier(String name) {
@@ -325,22 +254,6 @@ public class JDBCTableReader {
 
     public String getTableName() {
         return tableName;
-    }
-
-    protected Detector getDetector() {
-        if (detector != null)
-            return detector;
-
-        detector = TikaManager.getDetector();
-        return detector;
-    }
-
-    protected MimeTypes getMimeTypes() {
-        if (mimeTypes != null)
-            return mimeTypes;
-
-        mimeTypes = TikaManager.getMimeTypes();
-        return mimeTypes;
     }
 
 }

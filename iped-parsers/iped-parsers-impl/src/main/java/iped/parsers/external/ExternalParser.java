@@ -24,7 +24,6 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.io.Reader;
-import java.io.Serializable;
 import java.net.URISyntaxException;
 import java.net.URL;
 import java.nio.file.Files;
@@ -73,36 +72,6 @@ public class ExternalParser extends AbstractParser {
 
     public static final String EXTERNAL_PARSERS_ROOT = "iped.extParsers.root";
 
-    /**
-     * Consumer contract
-     *
-     * @since Apache Tika 1.14
-     */
-    public interface LineConsumer extends Serializable {
-        /**
-         * Consume a line
-         *
-         * @param line
-         *            a line of string
-         */
-        void consume(String line);
-
-        /**
-         * A null consumer
-         */
-        LineConsumer NULL = new LineConsumer() {
-            /**
-			 * 
-			 */
-			private static final long serialVersionUID = 1L;
-
-			@Override
-            public void consume(String line) {
-                // ignores
-            }
-        };
-    }
-
     private static final long serialVersionUID = -1079128990650687037L;
 
     /**
@@ -132,11 +101,6 @@ public class ExternalParser extends AbstractParser {
      * @see Runtime#exec(String[])
      */
     private String[] command = new String[] { "cat" };
-
-    /**
-     * A consumer for ignored Lines
-     */
-    private LineConsumer ignoredLineConsumer = LineConsumer.NULL;
 
     /**
      * Name of external parser
@@ -195,25 +159,6 @@ public class ExternalParser extends AbstractParser {
      */
     public void setCommand(String... command) {
         this.command = command;
-    }
-
-    /**
-     * Gets lines consumer
-     *
-     * @return consumer instance
-     */
-    public LineConsumer getIgnoredLineConsumer() {
-        return ignoredLineConsumer;
-    }
-
-    /**
-     * Set a consumer for the lines ignored by the parse functions
-     *
-     * @param ignoredLineConsumer
-     *            consumer instance
-     */
-    public void setIgnoredLineConsumer(LineConsumer ignoredLineConsumer) {
-        this.ignoredLineConsumer = ignoredLineConsumer;
     }
 
     public Map<Pattern, String> getMetadataExtractionPatterns() {
@@ -581,20 +526,15 @@ public class ExternalParser extends AbstractParser {
                 if (carry != null) {
                     line = unescapeBackslashes(line, carry, true);
                 }
-                boolean consumed = false;
                 for (Pattern p : metadataPatterns.keySet()) {
                     Matcher m = p.matcher(line);
                     if (m.find()) {
-                        consumed = true;
                         if (metadataPatterns.get(p) != null && !metadataPatterns.get(p).equals("")) {
                             metadata.add(metadataPatterns.get(p), m.group(1));
                         } else {
                             metadata.add(m.group(1), m.group(2));
                         }
                     }
-                }
-                if (!consumed) {
-                    ignoredLineConsumer.consume(line);
                 }
             }
         } catch (IOException e) {

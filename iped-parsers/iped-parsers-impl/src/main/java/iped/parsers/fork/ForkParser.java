@@ -36,8 +36,6 @@ import org.apache.tika.metadata.Metadata;
 import org.apache.tika.mime.MediaType;
 import org.apache.tika.parser.AbstractParser;
 import org.apache.tika.parser.ParseContext;
-import org.apache.tika.parser.Parser;
-import org.apache.tika.sax.AbstractRecursiveParserWrapperHandler;
 import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
 
@@ -61,16 +59,9 @@ public class ForkParser extends AbstractParser {
 
     private static volatile ForkParser instance;
 
-    // these are used by the legacy usage
-    private final ClassLoader loader;
-
-    private final Parser parser;
-
-    // these are used when the server builds a parser via a directory
-    // of jars, not via legacy bootstrap etc.
     private final Path tikaBin;
 
-    private Path pluginDir;
+    private final Path pluginDir;
 
     private final ParserFactoryFactory parserFactoryFactory;
 
@@ -179,102 +170,28 @@ public class ForkParser extends AbstractParser {
     }
 
     /**
-     * If you have a directory with, say, tike-app.jar and you want the child
-     * process/server to build a parser and run it from that -- so that you can keep
-     * all of those dependencies out of your client code, use this initializer.
+     * The child process/server builds the parser and runs it from the jars of a
+     * directory.
      *
      * @param tikaBin
-     *            directory containing the tika-app.jar or similar -- full jar
-     *            including tika-core and all desired parsers and dependencies
+     *            directory containing the jars of the server, of the parsers and
+     *            of their dependencies
+     * @param pluginDir
+     *            directory with more jars, may be null
      * @param factoryFactory
+     *            the factory to use to generate the parser factory in the child
+     *            process/server
      */
     public ForkParser(Path tikaBin, Path pluginDir, ParserFactoryFactory factoryFactory) {
-        loader = null;
-        parser = null;
         this.tikaBin = tikaBin;
         this.pluginDir = pluginDir;
         this.parserFactoryFactory = factoryFactory;
     }
 
     /**
-     * <b>EXPERT</b>
-     * 
-     * @param tikaBin
-     *            directory containing the tika-app.jar or similar -- full jar
-     *            including tika-core and all desired parsers and dependencies
-     * @param parserFactoryFactory
-     *            -- the factory to use to generate the parser factory in the child
-     *            process/server
-     * @param classLoader
-     *            to use for all classes besides the parser in the child
-     *            process/server
-     */
-    public ForkParser(Path tikaBin, ParserFactoryFactory parserFactoryFactory, ClassLoader classLoader) {
-        parser = null;
-        loader = classLoader;
-        this.tikaBin = tikaBin;
-        this.parserFactoryFactory = parserFactoryFactory;
-    }
-
-    /**
-     * @param loader
-     *            The ClassLoader to use
-     * @param parser
-     *            the parser to delegate to. This one cannot be another ForkParser
-     */
-    public ForkParser(ClassLoader loader, Parser parser) {
-        if (parser instanceof ForkParser) {
-            throw new IllegalArgumentException(
-                    "The underlying parser of a ForkParser should not be a ForkParser, but a specific implementation.");
-        }
-        this.tikaBin = null;
-        this.parserFactoryFactory = null;
-        this.loader = loader;
-        this.parser = parser;
-    }
-
-    /**
-     * Returns the size of the process pool.
-     *
-     * @return process pool size
-     */
-    public synchronized int getPoolSize() {
-        return poolSize;
-    }
-
-    /**
-     * Returns the command used to start the forked server process.
-     *
-     * @return java command line
-     * @deprecated since 1.8
-     * @see ForkParser#getJavaCommandAsList()
-     */
-    @Deprecated
-    public String getJavaCommand() {
-        StringBuilder sb = new StringBuilder();
-        for (String part : getJavaCommandAsList()) {
-            sb.append(part).append(' ');
-        }
-        sb.deleteCharAt(sb.length() - 1);
-        return sb.toString();
-    }
-
-    /**
-     * Returns the command used to start the forked server process.
-     * <p/>
-     * Returned list is unmodifiable.
-     * 
-     * @return java command line args
-     */
-    public List<String> getJavaCommandAsList() {
-        return Collections.unmodifiableList(java);
-    }
-
-    /**
      * Sets the command used to start the forked server process. The arguments
-     * "-jar" and "/path/to/bootstrap.jar" or "-cp" and "/path/to/tika_bin" are
-     * appended to the given command when starting the process. The default setting
-     * is {"java", "-Xmx32m"}.
+     * "-cp" and the class path of the server are appended to the given command when
+     * starting the process. The default setting is {"java", "-Xmx32m"}.
      * <p/>
      * Creates a defensive copy.
      * 
@@ -286,60 +203,17 @@ public class ForkParser extends AbstractParser {
     }
 
     /**
-     * Sets the command used to start the forked server process. The given command
-     * line is split on whitespace and the arguments "-jar" and
-     * "/path/to/bootstrap.jar" are appended to it when starting the process. The
-     * default setting is "java -Xmx32m".
-     *
-     * @param java
-     *            java command line
-     * @deprecated since 1.8
-     * @see ForkParser#setJavaCommand(List)
+     * This parser is called directly by the standard parser, it is not chosen by
+     * the type of the item.
      */
-    @Deprecated
-    public void setJavaCommand(String java) {
-        setJavaCommand(Arrays.asList(java.split(" ")));
-    }
-
+    @Override
     public Set<MediaType> getSupportedTypes(ParseContext context) {
-        return parser.getSupportedTypes(context);
+        return Collections.emptySet();
     }
 
     /**
-     *
      * This sends the objects to the server for parsing, and the server via the
      * proxies acts on the handler as if it were updating it directly.
-     * <p>
-     * If using a RecursiveParserWrapper, there are two options:
-     * </p>
-     * <p>
-     * <ol>
-     * <li>Send in a class that extends
-     * {@link org.apache.tika.sax.RecursiveParserWrapperHandler}, and the server
-     * will proxy back the data as best it can[0].</li>
-     * <li>Send in a class that extends
-     * {@link AbstractRecursiveParserWrapperHandler} and the server will act on the
-     * class but not proxy back the data. This can be used, for example, if all you
-     * want to do is write to disc, extend
-     * {@link AbstractRecursiveParserWrapperHandler} to write to disc when
-     * {@link AbstractRecursiveParserWrapperHandler#endDocument(ContentHandler, Metadata)}
-     * is called, and the server will take care of the writing via the handler.</li>
-     * </ol>
-     * </p>
-     * <p>
-     * <b>NOTE:</b>[0] &quot;the server will proxy back the data as best it
-     * can&quot;. If the handler implements Serializable and is actually
-     * serializable, the server will send it and the {@link Metadata} back upon
-     * {@link org.apache.tika.sax.RecursiveParserWrapperHandler#endEmbeddedDocument(ContentHandler, Metadata)}
-     * or
-     * {@link org.apache.tika.sax.RecursiveParserWrapperHandler#endEmbeddedDocument(ContentHandler, Metadata)}.
-     * If the handler does not implement {@link java.io.Serializable} or if there is
-     * a {@link java.io.NotSerializableException} thrown during serialization, the
-     * server will call {@link ContentHandler#toString()} on the ContentHandler and
-     * set that value with the
-     * {@link org.apache.tika.sax.RecursiveParserWrapperHandler#TIKA_CONTENT} key
-     * and then serialize and proxy that data back.
-     * </p>
      *
      * @param stream
      *            the document stream (input)
@@ -468,16 +342,7 @@ public class ForkParser extends AbstractParser {
     private ForkClient newClient() throws IOException, TikaException {
         TimeoutLimits timeoutLimits = new TimeoutLimits(serverPulseMillis, serverParseTimeoutMillis,
                 serverWaitTimeoutMillis);
-        if (loader == null && parser == null && tikaBin != null && parserFactoryFactory != null) {
-            return new ForkClient(tikaBin, pluginDir, parserFactoryFactory, java, timeoutLimits);
-        } else if (loader != null && parser != null && tikaBin == null && parserFactoryFactory == null) {
-            return new ForkClient(loader, parser, java, timeoutLimits);
-        } else if (loader != null && parser == null && tikaBin != null && parserFactoryFactory != null) {
-            return new ForkClient(tikaBin, pluginDir, parserFactoryFactory, loader, java, timeoutLimits);
-        } else {
-            // TODO: make this more useful
-            throw new IllegalStateException("Unexpected combination of state items");
-        }
+        return new ForkClient(tikaBin, pluginDir, parserFactoryFactory, java, timeoutLimits);
     }
 
     private synchronized void releaseClient(ForkClient client, boolean alive) {
