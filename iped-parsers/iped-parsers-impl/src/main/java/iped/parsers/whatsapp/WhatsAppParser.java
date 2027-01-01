@@ -753,7 +753,7 @@ public class WhatsAppParser extends SQLite3DBParser {
                     // if not parsed yet, parse the DB here.
                     // If a parsing occurred do not try to parse again
                     try {
-                        parseDB(other, metadata, context, extFactory);
+                        parseDB(other, null, context, extFactory);
                     } catch (Exception e) {
                         other.setParsingError(true);
                         other.setMainDB(false);

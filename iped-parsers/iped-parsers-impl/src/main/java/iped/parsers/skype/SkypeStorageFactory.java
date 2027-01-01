@@ -50,7 +50,7 @@ public class SkypeStorageFactory extends SQLite3DBParser {
                 public Connection getStorageDbConnection() throws SkypeParserException {
                     if (this.storageDbPath != null && this.connStorageDb == null) {
                         try (TikaInputStream tis = TikaInputStream.get(storageDbPath.toPath())) {
-                            connStorageDb = SkypeStorageFactory.this.getConnection(tis, metadata, context);
+                            connStorageDb = SkypeStorageFactory.this.getConnection(tis, null, context);
                         } catch (IOException e) {
                             throw new SkypeParserException(e);
                         }
@@ -62,7 +62,7 @@ public class SkypeStorageFactory extends SQLite3DBParser {
                 public Connection getMediaCacheDbConnection() throws SkypeParserException {
                     if (this.cacheMediaDbPath != null && this.connMediaCacheDb == null) {
                         try (TikaInputStream tis = TikaInputStream.get(cacheMediaDbPath.toPath())) {
-                            connMediaCacheDb = SkypeStorageFactory.this.getConnection(tis, metadata, context);
+                            connMediaCacheDb = SkypeStorageFactory.this.getConnection(tis, null, context);
                         } catch (IOException e) {
                             throw new SkypeParserException(e);
                         }
