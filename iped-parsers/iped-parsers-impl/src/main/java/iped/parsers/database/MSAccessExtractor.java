@@ -1,8 +1,10 @@
 package iped.parsers.database;
 
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.math.BigDecimal;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.channels.ClosedChannelException;
 import java.text.NumberFormat;
 import java.time.LocalDateTime;
@@ -11,6 +13,8 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeFormatterBuilder;
 import java.time.temporal.ChronoField;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
@@ -24,9 +28,11 @@ import org.apache.poi.poifs.filesystem.Entry;
 import org.apache.poi.poifs.filesystem.Ole10Native;
 import org.apache.poi.poifs.filesystem.Ole10NativeException;
 import org.apache.poi.poifs.filesystem.POIFSFileSystem;
+import org.apache.poi.util.IOUtils;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
 import org.apache.tika.extractor.EmbeddedDocumentUtil;
+import org.apache.tika.io.TemporaryResources;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.KeyPrefix;
 import org.apache.tika.metadata.Metadata;
@@ -37,6 +43,7 @@ import org.apache.tika.parser.html.JSoupParser;
 import org.apache.tika.parser.microsoft.JackcessParser;
 import org.apache.tika.parser.microsoft.OfficeParser;
 import org.apache.tika.parser.microsoft.OfficeParser.POIFSDocumentType;
+import org.apache.tika.parser.microsoft.OutlookExtractor;
 import org.apache.tika.parser.microsoft.SummaryExtractor;
 import org.apache.tika.sax.BodyContentHandler;
 import org.apache.tika.sax.XHTMLContentHandler;
@@ -47,12 +54,14 @@ import com.healthmarketscience.jackcess.DataType;
 import com.healthmarketscience.jackcess.Database;
 import com.healthmarketscience.jackcess.DateTimeType;
 import com.healthmarketscience.jackcess.PropertyMap;
-import com.healthmarketscience.jackcess.Row;
 import com.healthmarketscience.jackcess.Table;
 import com.healthmarketscience.jackcess.TableDefinition;
 import com.healthmarketscience.jackcess.TableMetaData;
+import com.healthmarketscience.jackcess.impl.query.QueryImpl;
 import com.healthmarketscience.jackcess.query.Query;
 import com.healthmarketscience.jackcess.util.OleBlob;
+
+import iped.properties.ExtraProperties;
 
 /**
  * Extracts the tables, queries, files and properties of a MS Access database.
@@ -72,6 +81,11 @@ class MSAccessExtractor {
 
     private static final String TEXT_FORMAT_PROPERTY = "TextFormat";
     private static final Byte RICH_TEXT_FORMAT = 1;
+    // OLE fields without files, which Access adds for the replication of a database
+    private static final Set<String> REPLICATION_COLUMNS = Set.of("s_Lineage", "s_ColLineage");
+    private static final int MAX_CATALOG_ERRORS = 1000;
+    // in the header of an OLE object
+    private static final int OLE_LINK = 1;
 
     private final XHTMLContentHandler xhtml;
     private final Metadata metadata;
@@ -96,39 +110,35 @@ class MSAccessExtractor {
     void extract(Database database) throws IOException, SAXException, TikaException {
         // the stored values have no time zone, so none is applied to them
         database.setDateTimeType(DateTimeType.LOCAL_DATE_TIME);
+        // only used to write values, but a table with damaged ones can't be opened
+        database.setEvaluateExpressions(false);
         // a damaged value doesn't hide the rest of the table
         database.setErrorHandler((column, data, location, error) -> {
             addError(error);
             return null;
         });
 
-        read(() -> {
-            extractProperties(database);
-            return null;
-        });
+        extractProperties(database);
 
         xhtml.startElement("style");
         xhtml.characters("table {border-collapse: collapse;} table, td, th {border: 1px solid black;}");
         xhtml.endElement("style");
 
-        Iterator<Table> tables = read(() -> database.newIterable().withLocalUserTablesOnly().iterator());
-        while (tables != null && tables.hasNext()) {
-            Table table = read(tables::next);
+        List<TableMetaData> catalog = readCatalog(database);
+        for (TableMetaData entry : catalog) {
+            // opened by its page, because a name can be damaged
+            Table table = entry.isLinked() ? null : read(() -> entry.open(database));
             if (table != null) {
                 writeTable(table);
-            } else {
-                // damaged, or its name can't be decoded
-                addError(new IOException("Unreadable table"));
             }
         }
-        Iterator<TableMetaData> links = read(() -> database.newTableMetaDataIterable().iterator());
-        // hasNext reads the next one. After an error it would try the same one again
-        while (links != null && Boolean.TRUE.equals(read(links::hasNext))) {
-            TableMetaData link = links.next();
-            if (link.isLinked()) {
-                writeLinkedTable(link, read(() -> link.getTableDefinition(database)));
+        for (TableMetaData entry : catalog) {
+            if (entry.isLinked()) {
+                writeLinkedTable(entry, read(() -> entry.getTableDefinition(database)));
             }
         }
+        checkSystemTable(read(() -> database.getSystemTable("MSysObjects")));
+        checkSystemTable(read(() -> database.getSystemTable("MSysQueries")));
         List<Query> queries = read(database::getQueries);
         if (queries != null) {
             for (Query query : queries) {
@@ -139,6 +149,55 @@ class MSAccessExtractor {
         if (firstError != null) {
             throw new TikaException("Corrupt Access database: " + firstError.getMessage(), firstError);
         }
+    }
+
+    /**
+     * Returns the tables of the user, also the linked ones. After an error Jackcess goes
+     * on with the next entry, or tries the same one again.
+     */
+    private List<TableMetaData> readCatalog(Database database) throws ClosedChannelException {
+        List<TableMetaData> catalog = new ArrayList<>();
+        Iterator<TableMetaData> entries = read(() -> database.newTableMetaDataIterable().iterator());
+        int errors = 0;
+        while (entries != null && errors < MAX_CATALOG_ERRORS) {
+            Boolean hasNext = read(entries::hasNext);
+            if (hasNext == null) {
+                errors++;
+            } else if (hasNext) {
+                TableMetaData entry = entries.next();
+                if (entry.isLinked() || !entry.isSystem()) {
+                    catalog.add(entry);
+                }
+            } else {
+                break;
+            }
+        }
+        catalog.sort(Comparator.comparing(TableMetaData::getName, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER)));
+        return catalog;
+    }
+
+    /**
+     * Jackcess leaves out tables and parts of queries without a hint if their entries
+     * were overwritten. This reads all of them, and the errors are reported.
+     */
+    private void checkSystemTable(Table table) throws ClosedChannelException {
+        if (table != null) {
+            MSAccessRowReader rows = new MSAccessRowReader(table);
+            while (moveToNextRow(rows)) {
+                for (Column column : table.getColumns()) {
+                    read(() -> rows.getValue(column));
+                }
+            }
+        }
+    }
+
+    private boolean moveToNextRow(MSAccessRowReader rows) throws ClosedChannelException {
+        Boolean hasNext;
+        do {
+            // if a row is damaged, the next one follows
+            hasNext = read(rows::next);
+        } while (hasNext == null);
+        return hasNext;
     }
 
     @FunctionalInterface
@@ -159,26 +218,33 @@ class MSAccessExtractor {
         } catch (IOException | RuntimeException e) {
             addError(e);
             return null;
+        } catch (OutOfMemoryError e) {
+            // a damaged length of a value can be up to 1 GB
+            addError(new IOException("Value too large", e));
+            return null;
         }
     }
 
-    private void addError(Exception error) {
+    void addError(Exception error) {
         if (firstError == null) {
             firstError = error;
         }
     }
 
-    private void extractProperties(Database database) throws IOException {
-        String password = database.getDatabasePassword();
+    private void extractProperties(Database database) throws ClosedChannelException {
+        String password = read(database::getDatabasePassword);
         if (password != null) {
             metadata.set(JackcessParser.MDB_PW, password);
         }
-        addProperties(database.getDatabaseProperties(), JackcessParser.MDB_PROPERTY);
-        addProperties(database.getUserDefinedProperties(), JackcessParser.MDB_USER_PROPERTY);
-        addProperties(database.getSummaryProperties(), JackcessParser.MDB_SUMMARY_PROPERTY);
+        addProperties(read(database::getDatabaseProperties), JackcessParser.MDB_PROPERTY);
+        addProperties(read(database::getUserDefinedProperties), JackcessParser.MDB_USER_PROPERTY);
+        addProperties(read(database::getSummaryProperties), JackcessParser.MDB_SUMMARY_PROPERTY);
     }
 
     private void addProperties(PropertyMap properties, KeyPrefix prefix) {
+        if (properties == null) {
+            return;
+        }
         for (PropertyMap.Property property : properties) {
             String name = property.getName();
             Object content = property.getValue();
@@ -198,6 +264,10 @@ class MSAccessExtractor {
     }
 
     private void startTable(String name, List<? extends Column> columns) throws SAXException {
+        if (name == null) {
+            // damaged
+            name = "";
+        }
         xhtml.startElement("table", "name", name);
         xhtml.startElement("caption");
         xhtml.characters(name);
@@ -222,11 +292,12 @@ class MSAccessExtractor {
         }
         startTable(table.getName(), columns);
         xhtml.startElement("tbody");
-        for (Row row = read(table::getNextRow); row != null; row = read(table::getNextRow)) {
+        MSAccessRowReader rows = new MSAccessRowReader(table);
+        while (moveToNextRow(rows)) {
             xhtml.startElement("tr");
             for (Column column : columns) {
                 xhtml.startElement("td");
-                Object value = row.get(column.getName());
+                Object value = read(() -> rows.getValue(column));
                 if (value != null) {
                     writeValue(value, column, richTextColumns.contains(column));
                 }
@@ -256,21 +327,33 @@ class MSAccessExtractor {
     }
 
     private void writeQuery(Query query) throws SAXException {
-        String sql;
+        StringBuilder sql = new StringBuilder();
         try {
-            sql = query.toSQLString();
+            sql.append(query.toSQLString());
         } catch (RuntimeException e) {
-            // the type is not supported by Jackcess, or the query is damaged
-            sql = "unsupported query type";
+            // damaged, or Jackcess doesn't know a part of it, such as the type of a parameter
+            if (!(e instanceof UnsupportedOperationException || e instanceof IllegalStateException)) {
+                addError(e);
+            }
+            sql.append("unsupported query:");
+            for (QueryImpl.Row row : ((QueryImpl) query).getRows()) {
+                for (String part : new String[] { row.name1, row.name2, row.expression }) {
+                    if (part != null) {
+                        sql.append(' ').append(part);
+                    }
+                }
+            }
         }
         xhtml.startElement("div", "type", "sqlQuery");
-        xhtml.characters(sql);
+        xhtml.characters(sql.toString());
         xhtml.endElement("div");
     }
 
     private void writeValue(Object value, Column column, boolean isRichText) throws IOException, SAXException {
         if (column.getType() == DataType.OLE) {
-            writeOleField((byte[]) value);
+            if (!(column.isHidden() && REPLICATION_COLUMNS.contains(column.getName()))) {
+                writeOleField((byte[]) value);
+            }
         } else if (value instanceof byte[]) {
             extractFile((byte[]) value, null);
         } else if (isRichText) {
@@ -339,21 +422,29 @@ class MSAccessExtractor {
      * many programs store the bytes of a file, such as a picture, as they are.
      */
     private void writeOleField(byte[] bytes) throws IOException, SAXException {
-        OleBlob.Content content;
+        OleBlob.Content content = null;
         try {
             content = OleBlob.Builder.fromInternalData(bytes).getContent();
+            if (content instanceof OleBlob.OtherContent
+                    && ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).getInt(4) == OLE_LINK) {
+                // Jackcess doesn't know this kind of link. Its path is in the bytes
+                content = null;
+            } else if (content instanceof OleBlob.EmbeddedContent && !(content instanceof OleBlob.LinkContent)
+                    && !isReadable((OleBlob.EmbeddedContent) content, bytes.length)) {
+                content = null;
+            }
         } catch (IOException | RuntimeException e) {
-            // not an OLE object, or a damaged one
-            extractFile(bytes, null);
-            return;
+            // damaged: extracted as it is
+            addError(e);
         }
         if (content instanceof OleBlob.LinkContent) {
             xhtml.characters(((OleBlob.LinkContent) content).getLinkPath());
         } else if (content instanceof OleBlob.CompoundContent) {
-            extractCompoundFile(((OleBlob.CompoundContent) content).getStream().readAllBytes());
+            extractCompoundFile((OleBlob.CompoundContent) content);
         } else if (content instanceof OleBlob.SimplePackageContent) {
             OleBlob.SimplePackageContent file = (OleBlob.SimplePackageContent) content;
-            extractFile(file.getStream().readAllBytes(), file.getFileName());
+            extractFile(file.getStream().readAllBytes(), file.getFileName(), file.getFilePath(),
+                    file.getLocalFilePath());
         } else if (content instanceof OleBlob.EmbeddedContent) {
             extractFile(((OleBlob.EmbeddedContent) content).getStream().readAllBytes(), null);
         } else {
@@ -362,13 +453,29 @@ class MSAccessExtractor {
     }
 
     /**
+     * Jackcess doesn't check the length that is stored in an OLE object. If the end
+     * of the file is missing, the rest can still be read.
+     */
+    private boolean isReadable(OleBlob.EmbeddedContent file, int fieldLength) throws IOException {
+        long length = file.length();
+        // more than an array can hold
+        boolean isValid = length >= 0 && length <= Integer.MAX_VALUE - fieldLength;
+        if (!isValid || file.getStream().available() != length) {
+            addError(new IOException("Damaged OLE object with a length of " + length));
+        }
+        return isValid;
+    }
+
+    /**
      * An OLE2 compound file is a document itself, such as a DOC or MSG file, or it
      * contains the file of a program, such as a DOCX or PDF file.
      */
-    private void extractCompoundFile(byte[] bytes) throws IOException, SAXException {
-        byte[] file = bytes;
-        String name = null;
-        try (POIFSFileSystem container = new POIFSFileSystem(new ByteArrayInputStream(bytes))) {
+    private void extractCompoundFile(OleBlob.CompoundContent content) throws IOException, SAXException {
+        TikaInputStream file = null;
+        Metadata fileMetadata = new Metadata();
+        POIFSFileSystem container = null;
+        try {
+            container = new POIFSFileSystem(content.getStream());
             DirectoryNode root = container.getRoot();
             POIFSDocumentType type = POIFSDocumentType.detectType(root);
             Entry entry = OfficeParser.getUCEntry(root, "PACKAGE");
@@ -376,30 +483,61 @@ class MSAccessExtractor {
                 entry = OfficeParser.getUCEntry(root, "CONTENTS");
             }
             if (entry instanceof DocumentEntry) {
-                try (DocumentInputStream stream = new DocumentInputStream((DocumentEntry) entry)) {
-                    file = stream.readAllBytes();
+                DocumentEntry document = (DocumentEntry) entry;
+                // read once to see if it is damaged, without another copy in memory
+                try (DocumentInputStream stream = new DocumentInputStream(document)) {
+                    stream.transferTo(OutputStream.nullOutputStream());
                 }
+                file = TikaInputStream.get(() -> new DocumentInputStream(document), new TemporaryResources(), null);
             } else if (type == POIFSDocumentType.OLE10_NATIVE) {
                 Ole10Native object = Ole10Native.createFromEmbeddedOleObject(root);
-                file = object.getDataBuffer();
-                name = object.getLabel();
+                file = TikaInputStream.get(object.getDataBuffer());
+                fileMetadata = getMetadata(object.getLabel(), object.getFileName(), object.getCommand());
+            } else if (type == POIFSDocumentType.OUTLOOK) {
+                String subject = OutlookExtractor.tryToGetMsgTitle(root, null);
+                if (subject != null && !subject.isBlank()) {
+                    fileMetadata.set(ExtraProperties.MESSAGE_SUBJECT, subject);
+                }
             }
         } catch (IOException | RuntimeException | Ole10NativeException e) {
             // damaged: the parser of the extracted file reports it
         }
-        extractFile(file, name);
+        if (file == null) {
+            // the container isn't needed any more, and it is another copy in memory
+            IOUtils.closeQuietly(container);
+            container = null;
+            file = TikaInputStream.get(content::getStream, new TemporaryResources(), null);
+        }
+        try {
+            extractFile(file, fileMetadata);
+        } finally {
+            IOUtils.closeQuietly(container);
+        }
     }
 
-    private void extractFile(byte[] bytes, String name) throws IOException, SAXException {
-        if (bytes.length == 0) {
-            return;
-        }
+    private static Metadata getMetadata(String name, String... paths) {
         Metadata fileMetadata = new Metadata();
         if (name != null && !name.isEmpty()) {
             fileMetadata.set(TikaCoreProperties.RESOURCE_NAME_KEY, name);
         }
-        if (extractor.shouldParseEmbedded(fileMetadata, context)) {
-            try (TikaInputStream stream = TikaInputStream.get(bytes)) {
+        for (String path : paths) {
+            if (path != null && !path.isEmpty()) {
+                fileMetadata.add(TikaCoreProperties.ORIGINAL_RESOURCE_NAME, path);
+            }
+        }
+        return fileMetadata;
+    }
+
+    private void extractFile(byte[] bytes, String name, String... paths) throws IOException, SAXException {
+        // the name of an empty file is still important
+        if (bytes.length > 0 || name != null && !name.isEmpty()) {
+            extractFile(TikaInputStream.get(bytes), getMetadata(name, paths));
+        }
+    }
+
+    private void extractFile(TikaInputStream stream, Metadata fileMetadata) throws IOException, SAXException {
+        try (stream) {
+            if (extractor.shouldParseEmbedded(fileMetadata, context)) {
                 extractor.parseEmbedded(stream, xhtml, fileMetadata, context, true);
             }
         }
