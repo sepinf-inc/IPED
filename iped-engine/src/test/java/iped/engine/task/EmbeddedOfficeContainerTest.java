@@ -160,16 +160,15 @@ public class EmbeddedOfficeContainerTest {
     @Test
     public void completesOnlyTheShortHeaderOfAttachedMessages() throws Exception {
         byte[] property = "one property 16B".getBytes(StandardCharsets.US_ASCII);
-        byte[] full = ArrayUtils.addAll(new byte[32], property);
-        // some programs already write the 32 bytes of a message file
-        assertArrayEquals(full, extractPropertiesOfAttachedMessage(full));
-        // other bytes at the end or a multiple of 16 don't make a full header
+        // the end of the stream can be damaged
         for (byte[] rest : new byte[][] { {}, { 1, 2, 3 }, new byte[8] }) {
             byte[] properties = ArrayUtils.addAll(property, rest);
-            assertArrayEquals(ArrayUtils.addAll(new byte[32], properties),
-                    extractPropertiesOfAttachedMessage(ArrayUtils.addAll(new byte[24], properties)));
+            byte[] full = ArrayUtils.addAll(new byte[32], properties);
+            assertArrayEquals(full, extractPropertiesOfAttachedMessage(ArrayUtils.addAll(new byte[24], properties)));
+            // some programs already write the 32 bytes of a message file
+            assertArrayEquals(full, extractPropertiesOfAttachedMessage(full));
         }
-        // nor do zeros where the first property was
+        // zeros where the first property was are not a full header
         byte[] wiped = ArrayUtils.addAll(new byte[16], property);
         assertArrayEquals(ArrayUtils.addAll(new byte[32], wiped),
                 extractPropertiesOfAttachedMessage(ArrayUtils.addAll(new byte[24], wiped)));

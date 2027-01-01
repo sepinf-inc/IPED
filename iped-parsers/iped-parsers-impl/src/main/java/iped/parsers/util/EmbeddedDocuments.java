@@ -4,6 +4,7 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.SequenceInputStream;
+import java.nio.ByteBuffer;
 import java.util.Arrays;
 
 import org.apache.commons.io.output.ByteArrayOutputStream;
@@ -107,9 +108,7 @@ public class EmbeddedDocuments {
                 try (InputStream contents = new DocumentInputStream((DocumentEntry) entry)) {
                     boolean isAttachedMessage = sourceDir.getParent() != null && destDir.getParent() == null
                             && MSG_PROPERTIES.equals(entry.getName());
-                    int size = ((DocumentEntry) entry).getSize();
-                    destDir.createDocument(entry.getName(),
-                            isAttachedMessage ? completeMsgHeader(contents, size) : contents);
+                    destDir.createDocument(entry.getName(), isAttachedMessage ? completeMsgHeader(contents) : contents);
                 }
             }
         }
@@ -118,16 +117,16 @@ public class EmbeddedDocuments {
     /**
      * The properties of a MSG file, such as its dates, come after a header of 32
      * bytes. The last 8, which are reserved, don't exist in a message attached to
-     * another one. Some programs write them there too: then they are zero, and the
-     * size is a multiple of 16, as each property has 16 bytes.
+     * another one. Some programs write them there too: then they are zero, while a
+     * property never starts with zeros.
      */
-    private static InputStream completeMsgHeader(InputStream properties, int size) throws IOException {
-        InputStream header = new ByteArrayInputStream(Arrays.copyOf(properties.readNBytes(24), 32));
-        byte[] next = properties.readNBytes(8);
-        if (size % 16 != 0 || !Arrays.equals(next, new byte[8])) {
-            header = new SequenceInputStream(header, new ByteArrayInputStream(next));
-        }
-        return new SequenceInputStream(header, properties);
+    private static InputStream completeMsgHeader(InputStream properties) throws IOException {
+        byte[] start = properties.readNBytes(24);
+        byte[] next = properties.readNBytes(12);
+        ByteBuffer buffer = ByteBuffer.wrap(Arrays.copyOf(next, 12));
+        boolean isComplete = buffer.getLong() == 0 && buffer.getInt() != 0;
+        InputStream header = new ByteArrayInputStream(Arrays.copyOf(start, isComplete ? 24 : 32));
+        return new SequenceInputStream(new SequenceInputStream(header, new ByteArrayInputStream(next)), properties);
     }
 
 }
