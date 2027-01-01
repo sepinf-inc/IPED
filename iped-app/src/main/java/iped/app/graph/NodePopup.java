@@ -4,7 +4,6 @@ import javax.swing.JMenuItem;
 import javax.swing.event.PopupMenuEvent;
 import javax.swing.event.PopupMenuListener;
 
-import org.kharon.Node;
 
 import iped.app.ui.AppPopupMenu;
 import iped.app.ui.Messages;
@@ -18,7 +17,6 @@ public class NodePopup extends AppPopupMenu implements PopupMenuListener {
     private JMenuItem connectItem;
     private JMenuItem findPathsItem;
     private JMenuItem removeItem;
-    private JMenuItem showItem;
 
     private AppGraphAnalytics app;
 
@@ -51,9 +49,6 @@ public class NodePopup extends AppPopupMenu implements PopupMenuListener {
         removeItem = new JMenuItem(new RemoveSelectedAction(app));
         removeItem.setText(Messages.getString("GraphAnalysis.Remove"));
 
-        showItem = new JMenuItem(new ShowEvidenceAction(app));
-        showItem.setText(Messages.getString("GraphAnalysis.ShowEvidence"));
-
         add(expandItem);
         add(expandConfigurationItem);
         add(connectItem);
@@ -62,7 +57,6 @@ public class NodePopup extends AppPopupMenu implements PopupMenuListener {
         addSeparator();
 
         add(removeItem);
-        add(showItem);
     }
 
     @Override
@@ -72,13 +66,6 @@ public class NodePopup extends AppPopupMenu implements PopupMenuListener {
 
         this.connectItem.setEnabled(multipleSelected);
         this.findPathsItem.setEnabled(multipleSelected);
-
-        Node hoveredNode = this.app.getHoveredNode();
-        boolean isEvidenceSelected = hoveredNode != null && !multipleSelected;
-        if (hoveredNode != null) {
-            isEvidenceSelected = isEvidenceSelected && hoveredNode.getType().equals("EVIDENCIA");
-        }
-        this.showItem.setEnabled(isEvidenceSelected);
     }
 
     @Override

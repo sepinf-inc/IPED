@@ -1,29 +1,29 @@
 package iped.app.graph;
 
 import java.awt.Cursor;
-import java.io.BufferedWriter;
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.OutputStreamWriter;
+import java.io.UncheckedIOException;
 import java.io.Writer;
-import java.nio.charset.Charset;
 import java.util.Iterator;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.ExecutionException;
 
-import javax.swing.SwingWorker;
+import javax.swing.JOptionPane;
 
-import org.neo4j.graphdb.Node;
-import org.neo4j.graphdb.NotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import iped.app.ui.Messages;
 import iped.engine.graph.ExportLinksQuery;
+import iped.engine.graph.GraphNode;
 import iped.engine.graph.GraphService;
 import iped.engine.graph.GraphServiceFactoryImpl;
 import iped.engine.graph.LinkQueryListener;
+import iped.viewers.api.CancelableWorker;
+import iped.viewers.util.ProgressDialog;
 
-public class ExportLinksWorker extends SwingWorker<Void, Void> implements LinkQueryListener {
+public class ExportLinksWorker extends CancelableWorker<Void, Void> implements LinkQueryListener {
 
     private static Logger LOGGER = LoggerFactory.getLogger(ExportLinksWorker.class);
 
@@ -33,6 +33,8 @@ public class ExportLinksWorker extends SwingWorker<Void, Void> implements LinkQu
     private ExportLinksQuery query;
 
     private Writer out;
+    private ProgressDialog progress;
+    private long links;
 
     public ExportLinksWorker(GraphModel model, ExportLinksDialog dialog, File output, ExportLinksQuery query) {
         super();
@@ -40,10 +42,19 @@ public class ExportLinksWorker extends SwingWorker<Void, Void> implements LinkQu
         this.dialog = dialog;
         this.output = output;
         this.query = query;
+        // the search can find a huge number of links: it shows how many and can be cancelled
+        this.progress = new ProgressDialog(dialog, this, true);
+        progress.setNote(Messages.getString("GraphAnalysis.LinksSearching", 0));
     }
 
     @Override
-    public void linkFound(Node node1, Node node2) {
+    public void linkFound(GraphNode node1, GraphNode node2) {
+        if (isCancelled()) {
+            throw new CancellationException();
+        }
+        if (++links % 1000 == 0) {
+            progress.setNote(Messages.getString("GraphAnalysis.LinksSearching", links));
+        }
         try {
 
             writeNode(node1);
@@ -52,27 +63,23 @@ public class ExportLinksWorker extends SwingWorker<Void, Void> implements LinkQu
 
             out.write("\r\n");
         } catch (IOException e) {
-            throw new RuntimeException(e);
+            throw new UncheckedIOException(e);
         }
     }
 
-    private void writeNode(Node node) throws IOException {
+    private void writeNode(GraphNode node) throws IOException {
         String[] fieldNames = model.getDefaultFieldNames(node);
 
         String type = model.getType(node);
         String field = null;
         String value = null;
         for (String fieldName : fieldNames) {
-            try {
-                if (value == null || value.isEmpty()) {
-                    Object property = node.getProperty(fieldName);
-                    if (property != null) {
-                        value = property.toString();
-                        field = fieldName;
-                    }
+            if (value == null || value.isEmpty()) {
+                Object property = node.getProperty(fieldName);
+                if (property != null) {
+                    value = property.toString();
+                    field = fieldName;
                 }
-            } catch (NotFoundException e) {
-                // Nothing to do.
             }
         }
         if (value == null) {
@@ -100,21 +107,28 @@ public class ExportLinksWorker extends SwingWorker<Void, Void> implements LinkQu
     }
 
     @Override
+    public boolean doCancel(boolean mayInterrupt) {
+        // the search stops at the next link: an interrupt would close the files of the graph database
+        return super.doCancel(false);
+    }
+
+    @Override
     protected Void doInBackground() throws Exception {
-        out = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(output), Charset.forName("utf-8")));
-
-        writeHeader();
-
-        GraphService graphService = GraphServiceFactoryImpl.getInstance().getGraphService();
-        try {
-            graphService.findLinks(query, this);
-        } catch (Exception e) {
-            LOGGER.error(e.getMessage(), e);
-        }
-
         dialog.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
         dialog.setEnabled(false);
-
+        // the destination is only replaced when all the links were written
+        try (ExportFile file = new ExportFile(output)) {
+            out = file.getWriter();
+            writeHeader();
+            GraphService graphService = GraphServiceFactoryImpl.getInstance().getGraphService();
+            graphService.findLinks(query, this);
+            if (isCancelled()) {
+                throw new CancellationException();
+            }
+            file.commit();
+        } finally {
+            progress.close();
+        }
         return null;
     }
 
@@ -137,12 +151,23 @@ public class ExportLinksWorker extends SwingWorker<Void, Void> implements LinkQu
 
     @Override
     protected void done() {
-        if (out != null) {
-            try {
-                out.close();
-            } catch (IOException e) {
-                throw new RuntimeException(e);
+        dialog.setEnabled(true);
+        dialog.setCursor(Cursor.getPredefinedCursor(Cursor.DEFAULT_CURSOR));
+        if (isCancelled()) {
+            return;
+        }
+        try {
+            get();
+        } catch (CancellationException e) {
+            return;
+        } catch (InterruptedException | ExecutionException e) {
+            if (e.getCause() instanceof CancellationException) {
+                return;
             }
+            LOGGER.error("Error exporting links to " + output, e);
+            JOptionPane.showMessageDialog(dialog, Messages.getString("GraphAnalysis.Error"), "Error",
+                    JOptionPane.ERROR_MESSAGE);
+            return;
         }
         dialog.showSucessMessage(output);
     }

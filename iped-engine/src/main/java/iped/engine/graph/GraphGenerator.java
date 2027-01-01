@@ -2,215 +2,197 @@ package iped.engine.graph;
 
 import java.io.File;
 import java.io.IOException;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.regex.Pattern;
-import java.util.stream.Collectors;
+import java.nio.channels.FileChannel;
+import java.nio.channels.FileLock;
+import java.nio.channels.OverlappingFileLockException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.PosixFileAttributeView;
+import java.nio.file.attribute.PosixFilePermission;
+import java.util.Set;
 
-import org.neo4j.graphdb.GraphDatabaseService;
-import org.neo4j.graphdb.Node;
-import org.neo4j.graphdb.Result;
-import org.neo4j.graphdb.Transaction;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.arcadedb.database.Database;
+
 import iped.engine.config.ConfigurationManager;
-import iped.engine.config.LocalConfig;
 import iped.engine.graph.GraphImportRunner.ImportListener;
+import iped.utils.IOUtil;
 
 public class GraphGenerator {
 
     private static Logger LOGGER = LoggerFactory.getLogger(GraphGenerator.class);
 
-    private static final Pattern HASH_LIKE_CONTACT = Pattern
-            .compile("[a-zA-Z0-9]{8}-[a-zA-Z0-9]{4}-[a-zA-Z0-9]{4}-[a-zA-Z0-9]{4}-[a-zA-Z0-9]{12}");
+    /**
+     * Prefix of the temporary folder where the database is created, next to its
+     * final folder, which only exists after the database is complete.
+     */
+    static final String STAGING_PREFIX = "graph-import-";
 
+    /** File of a temporary folder that its generation keeps locked while it runs. */
+    static final String STAGING_LOCK = "import.lock";
+
+    private static final long STAGING_GRACE_MILLIS = 60_000;
+
+    private static final String CYPHER = "opencypher";
+    private volatile GraphImportRunner runner;
+    private volatile boolean cancelled;
+
+    /**
+     * Creates the graph database from the CSVs of the input folders.
+     *
+     * @param output
+     *            folder of the database, which must not exist
+     * @return if the database was created: false if {@link #cancel()} was called
+     */
     public boolean generate(File output, File... input) throws IOException {
         return this.generate(null, output, input);
     }
 
     public boolean generate(ImportListener listener, File output, File... input) throws IOException {
-        boolean imported = importDB(listener, output, input);
-
-        if (imported) {
-            runPostImportOps(output);
+        Path target = output.toPath().toAbsolutePath();
+        if (Files.exists(target)) {
+            throw new IOException("Graph database already exists: " + target);
         }
-
-        return imported;
+        Path parent = Files.createDirectories(target.getParent());
+        // each generation has its own folder, locked while it runs
+        Path staging = Files.createTempDirectory(parent, STAGING_PREFIX);
+        File db = staging.resolve("db").toFile();
+        try (FileChannel channel = FileChannel.open(staging.resolve(STAGING_LOCK), StandardOpenOption.CREATE,
+                StandardOpenOption.WRITE); FileLock lock = channel.lock()) {
+            removeInactiveStagings(parent, staging);
+            GraphImportRunner runner = new GraphImportRunner(listener, input);
+            this.runner = runner;
+            if (cancelled) {
+                runner.cancel();
+            }
+            if (!runner.run(db) || cancelled) {
+                return false;
+            }
+            runPostImportOps(db);
+            setDefaultPermissions(db);
+            if (Files.exists(target)) {
+                // created meanwhile by another generation
+                throw new IOException("Graph database already exists: " + target);
+            }
+            Files.move(db.toPath(), target, StandardCopyOption.ATOMIC_MOVE);
+            return true;
+        } finally {
+            try {
+                IOUtil.deleteDirectory(staging.toFile(), false);
+            } catch (IOException e) {
+                LOGGER.warn("Could not remove temporary graph directory " + staging, e);
+            }
+        }
     }
 
-    private void runPostImportOps(File output) throws IOException {
+    /**
+     * Removes the folders left by generations that were interrupted, like when
+     * their process was killed. The folder of a generation that is running, in
+     * this or in another process, is kept: its lock can't be taken.
+     */
+    private static void removeInactiveStagings(Path parent, Path own) {
+        File[] stagings = parent.toFile().listFiles(f -> f.isDirectory() && f.getName().startsWith(STAGING_PREFIX)
+                && !f.toPath().equals(own));
+        if (stagings == null) {
+            return;
+        }
+        for (File staging : stagings) {
+            try {
+                if (isInactive(staging.toPath())) {
+                    IOUtil.deleteDirectory(staging, false);
+                }
+            } catch (IOException e) {
+                LOGGER.warn("Could not remove temporary graph directory " + staging, e);
+            }
+        }
+    }
+
+    private static boolean isInactive(Path staging) throws IOException {
+        Path lockFile = staging.resolve(STAGING_LOCK);
+        if (!Files.exists(lockFile)) {
+            // a generation creates its lock right after its folder
+            return System.currentTimeMillis() - Files.getLastModifiedTime(staging).toMillis() > STAGING_GRACE_MILLIS;
+        }
+        try (FileChannel channel = FileChannel.open(lockFile, StandardOpenOption.WRITE);
+                FileLock lock = channel.tryLock()) {
+            return lock != null;
+        } catch (OverlappingFileLockException e) {
+            // locked by another generation of this process
+            return false;
+        }
+    }
+
+    /**
+     * Gives to the files of the database the permissions that a file created by
+     * this process has. ArcadeDB creates some of them without permissions for
+     * the group and for the other users, who then can't open the graph of a case
+     * that they can read.
+     */
+    private static void setDefaultPermissions(File db) {
+        try {
+            if (Files.getFileAttributeView(db.toPath(), PosixFileAttributeView.class) == null) {
+                return;
+            }
+            Path sample = Files.createFile(db.toPath().resolveSibling("permissions"));
+            Set<PosixFilePermission> permissions = Files.getPosixFilePermissions(sample);
+            Files.delete(sample);
+            File[] files = db.listFiles(File::isFile);
+            if (files != null) {
+                for (File file : files) {
+                    if (!Files.getPosixFilePermissions(file.toPath()).containsAll(permissions)) {
+                        Files.setPosixFilePermissions(file.toPath(), permissions);
+                    }
+                }
+            }
+        } catch (IOException e) {
+            LOGGER.warn("Could not set the permissions of the graph database files in " + db, e);
+        }
+    }
+
+    /**
+     * Stops the import of the CSVs and returns without waiting for it:
+     * {@link #generate(ImportListener, File, File...)} removes what it created and
+     * returns false. It has no effect after the CSVs were imported.
+     */
+    public void cancel() {
+        cancelled = true;
+        GraphImportRunner runner = this.runner;
+        if (runner != null) {
+            runner.cancel();
+        }
+    }
+
+    void runPostImportOps(File output) throws IOException {
         GraphService graphService = null;
         try {
             graphService = GraphServiceFactoryImpl.getInstance().getGraphService();
-            graphService.start(output);
+            graphService.start(output, false);
             GraphConfiguration config = (GraphConfiguration) ConfigurationManager.get()
                     .findObject(GraphTaskConfig.class)
                     .getConfiguration();
 
             runPostGenerationStatements(graphService, config);
-            groupContacts(graphService, config);
 
         } finally {
             if (graphService != null) {
                 graphService.stop();
             }
-        }
-    }
-
-    private boolean importDB(ImportListener listener, File output, File... input) {
-        try {
-            LocalConfig localConfig = ConfigurationManager.get().findObject(LocalConfig.class);
-            GraphImportRunner runner = new GraphImportRunner(listener, input);
-            runner.run(output, GraphTask.DB_NAME, localConfig.isOutputOnSSD());
-            return true;
-        } catch (Exception e) {
-            LOGGER.error("Error generating database.", e);
-            return false;
         }
     }
 
     public void runPostGenerationStatements(GraphService graphService, GraphConfiguration config) {
         long start = System.currentTimeMillis();
         LOGGER.info("Running post generation statements.");
-        GraphDatabaseService graphDB = graphService.getGraphDb();
-        Transaction tx = null;
-        try {
-            tx = graphDB.beginTx();
-
-            for (String stmt : config.getPostGenerationStatements()) {
-                LOGGER.info("Running {}", stmt);
-                tx.execute(stmt);
-            }
-
-            tx.commit();
-        } finally {
-            tx.close();
+        Database database = ((GraphServiceImpl) graphService).getDatabase();
+        for (String stmt : config.getPostGenerationStatements()) {
+            LOGGER.info("Running {}", stmt);
+            database.command(CYPHER, stmt).close();
         }
         LOGGER.info("Finished running post generation statements in " + (System.currentTimeMillis() - start) + "ms.");
-    }
-
-    public static void main(String[] args) throws Exception {
-        // String path = args[0];
-        // String configPath = args[1];
-        String path = "/media/positivo/707e68d4-1326-40a5-81b6-65c842c4240d/databases";
-        String configPath = "/home/positivo/projetos/iped/iped/resources/config/conf";
-
-        GraphService graphService = null;
-        try {
-            graphService = GraphServiceFactoryImpl.getInstance().getGraphService();
-            graphService.start(new File(path));
-            GraphConfiguration config = GraphConfiguration.loadFrom(new File(configPath, GraphTaskConfig.CONFIG_FILE));
-
-            GraphGenerator graphGenerator = new GraphGenerator();
-            graphGenerator.groupContacts(graphService, config);
-        } catch (Exception e) {
-            LOGGER.error("Error generating database.", e);
-        } finally {
-            if (graphService != null) {
-                graphService.stop();
-            }
-        }
-
-    }
-
-    private void groupContacts(GraphService graphService, GraphConfiguration config, String label) {
-        String query = "MATCH (c: " + label
-                + ")--(n:EVIDENCIA {category:'Contatos'})--(in:EVIDENCIA {source:'UfedXmlReader'}) WHERE NOT (n.name ENDS WITH 'sqlite') RETURN in as input, n.name as name, n as evidence, c as con ORDER BY c.nodeId";
-
-        GraphDatabaseService graphDB = graphService.getGraphDb();
-        Transaction tx = null;
-        try {
-            tx = graphDB.beginTx();
-
-            Result result = tx.execute(query);
-            Node currentContact = null;
-            String currentName = null;
-            Map<Long, Node> inputs = new HashMap<>();
-            Map<Long, Node> evidences = new HashMap<>();
-
-            int count = 0;
-
-            LOGGER.info("Grouping " + label + " contacts.");
-
-            while (result.hasNext()) {
-                Map<String, Object> cols = result.next();
-                Node contact = (Node) cols.get("con");
-
-                if (currentContact != null && contact.getId() != currentContact.getId()) {
-                    Node newGroup = tx.createNode(DynLabel.label("CONTACT_GROUP"));
-                    newGroup.setProperty("name", currentName);
-                    newGroup.setProperty("isGroup", true);
-
-                    List<Long> groupedIds = evidences.values().stream().map(e -> e.getId())
-                            .collect(Collectors.toList());
-                    newGroup.setProperty("groupedIds", (Long[]) groupedIds.toArray(new Long[groupedIds.size()]));
-
-                    for (Node inputNode : inputs.values()) {
-                        inputNode.createRelationshipTo(newGroup,
-                                DynRelationshipType.withName(config.getDefaultRelationship()));
-                    }
-
-                    for (Node evidence : evidences.values()) {
-                        newGroup.createRelationshipTo(evidence,
-                                DynRelationshipType.withName(config.getDefaultRelationship()));
-                    }
-
-                    newGroup.createRelationshipTo(currentContact,
-                            DynRelationshipType.withName(config.getDefaultRelationship()));
-
-                    currentName = null;
-                    currentContact = null;
-                    inputs.clear();
-                    evidences.clear();
-                }
-
-                Node input = (Node) cols.get("input");
-                inputs.put(input.getId(), input);
-
-                Node evidence = (Node) cols.get("evidence");
-                inputs.put(evidence.getId(), evidence);
-
-                String name = getName((String) cols.get("name"));
-                if (currentName == null || (name.length() > currentName.length() && !isHashLikeContact(name))) {
-                    currentName = name;
-                }
-
-                currentContact = contact;
-                count++;
-
-                if (count % 1000 == 0) {
-                    LOGGER.info("Grouped " + count + " " + label + " contacts.");
-                }
-            }
-
-            tx.commit();
-            LOGGER.info("Grouped " + count + " " + label + " contacts.");
-        } finally {
-            tx.close();
-        }
-    }
-
-    public void groupContacts(GraphService graphService, GraphConfiguration config) {
-        groupContacts(graphService, config, "TELEFONE");
-        groupContacts(graphService, config, "EMAIL");
-        groupContacts(graphService, config, "FACEBOOK");
-    }
-
-    private boolean isHashLikeContact(String name) {
-        return HASH_LIKE_CONTACT.matcher(name).matches();
-    }
-
-    private String getName(String name) {
-
-        String[] split = name.split("_|:", 2);
-
-        if (split.length > 1) {
-            name = split[1];
-        }
-
-        return name.trim();
     }
 
 }

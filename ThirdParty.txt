@@ -52,6 +52,10 @@ OFX Client
 - Site: https://github.com/stoicflame/ofx4j
 - License: Apache License, Version 2.0
 
+ArcadeDB
+- Site: https://arcadedb.com/
+- License: Apache License, Version 2.0
+
 ----------------------------------------------------
 
 Simple Logging Facade for Java
@@ -113,10 +117,6 @@ Eclipse Jersey, Grizzly and HK2
 - License: Eclipse Public License 2.0
 
 --------------------------------------------
-
-Neo4j Community Edition
-- Site: https://github.com/neo4j/neo4j
-- License: GNU GPL v3
 
 BellSoft Liberica JRE (bundled Java runtime)
 - Site: https://bell-sw.com/libericajdk/

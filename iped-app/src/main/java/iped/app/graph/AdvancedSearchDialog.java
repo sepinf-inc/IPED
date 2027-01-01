@@ -1,19 +1,16 @@
 package iped.app.graph;
 
+import java.util.concurrent.CancellationException;
+import java.io.UncheckedIOException;
 import java.awt.Cursor;
 import java.awt.ComponentOrientation;
 import java.awt.Dimension;
 import java.awt.event.ActionEvent;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
-import java.io.BufferedWriter;
 import java.io.File;
-import java.io.FileNotFoundException;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.OutputStreamWriter;
 import java.io.Writer;
-import java.nio.charset.Charset;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -42,15 +39,15 @@ import javax.swing.SwingWorker;
 import javax.swing.WindowConstants;
 import javax.swing.table.AbstractTableModel;
 
-import org.neo4j.graphdb.Node;
-import org.neo4j.graphdb.Path;
-import org.neo4j.graphdb.QueryExecutionException;
-import org.neo4j.graphdb.Relationship;
 
 import iped.app.ui.App;
 import iped.app.ui.AppFileChooser;
 import iped.app.ui.Messages;
 import iped.engine.graph.FreeQueryListener;
+import iped.engine.graph.GraphNode;
+import iped.engine.graph.GraphPath;
+import iped.engine.graph.GraphQueryException;
+import iped.engine.graph.GraphRelationship;
 import iped.engine.graph.GraphService;
 import iped.engine.graph.GraphServiceFactoryImpl;
 import iped.utils.UiUtil;
@@ -255,9 +252,12 @@ public class AdvancedSearchDialog extends JDialog {
         private String query;
         private File output;
 
+        private ExportFile file;
         private Writer out;
 
         private List<String> columns;
+
+        private boolean failed;
 
         public ExportQueryWorker(String query, File output) {
             super();
@@ -270,43 +270,52 @@ public class AdvancedSearchDialog extends JDialog {
             setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
             setEnabled(false);
 
-            open();
-
             GraphService graphService = GraphServiceFactoryImpl.getInstance().getGraphService();
             try {
                 graphService.advancedSearch(query, this);
-            } catch (QueryExecutionException e) {
+                if (file != null) {
+                    // the destination is only replaced when all the rows were written
+                    file.commit();
+                }
+            } catch (GraphQueryException e) {
+                failed = true;
                 JOptionPane.showMessageDialog(AdvancedSearchDialog.this, e.getLocalizedMessage());
+            } finally {
+                if (file != null) {
+                    file.close();
+                }
             }
             return null;
         }
 
-        private void open() throws FileNotFoundException {
-            out = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(output), Charset.forName("utf-8")));
-        }
-
         @Override
         protected void done() {
-            close();
             setEnabled(true);
             setCursor(Cursor.getPredefinedCursor(Cursor.DEFAULT_CURSOR));
-            JOptionPane.showMessageDialog(AdvancedSearchDialog.this, Messages.getString("GraphAnalysis.Done"));
-        }
-
-        private void close() {
-            if (out != null) {
-                try {
-                    out.close();
-                } catch (IOException e) {
-                    throw new RuntimeException(e);
-                }
+            if (failed || isCancelled()) {
+                return;
             }
+            try {
+                get();
+            } catch (CancellationException e) {
+                return;
+            } catch (InterruptedException | ExecutionException e) {
+                AppGraphAnalytics.LOGGER.error("Error exporting the query to " + output, e);
+                JOptionPane.showMessageDialog(AdvancedSearchDialog.this, Messages.getString("GraphAnalysis.Error"),
+                        "Error", JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+            JOptionPane.showMessageDialog(AdvancedSearchDialog.this, Messages.getString("GraphAnalysis.Done"));
         }
 
         @Override
         public void columnsFound(List<String> columns) {
             this.columns = columns;
             try {
+                // written to a temporary file: a query that is refused or fails does not
+                // replace an existing file
+                file = new ExportFile(output);
+                out = file.getWriter();
                 Iterator<String> iterator = columns.iterator();
                 while (iterator.hasNext()) {
                     out.write("\"");
@@ -318,7 +327,7 @@ public class AdvancedSearchDialog extends JDialog {
                 }
                 out.write("\r\n");
             } catch (IOException e) {
-                throw new RuntimeException(e);
+                throw new UncheckedIOException(e);
             }
         }
 
@@ -341,7 +350,7 @@ public class AdvancedSearchDialog extends JDialog {
                 }
                 out.write("\r\n");
             } catch (IOException e) {
-                throw new RuntimeException(e);
+                throw new UncheckedIOException(e);
             }
 
         }
@@ -367,7 +376,7 @@ public class AdvancedSearchDialog extends JDialog {
                 start = System.currentTimeMillis();
                 graphService.advancedSearch(query, dataModel);
                 end = System.currentTimeMillis();
-            } catch (QueryExecutionException e) {
+            } catch (GraphQueryException e) {
                 JOptionPane.showMessageDialog(AdvancedSearchDialog.this, e.getLocalizedMessage());
             }
             return null;
@@ -395,26 +404,26 @@ public class AdvancedSearchDialog extends JDialog {
                 return;
             }
 
-            HashSet<Long> idEntities = new HashSet<>(rowCount);
-            HashSet<Long> idRelationships = new HashSet<>(rowCount);
+            HashSet<String> idEntities = new HashSet<>(rowCount);
+            HashSet<String> idRelationships = new HashSet<>(rowCount);
 
             for (int index = 0; index < rowCount; index++) {
                 for (int col = 0; col < dataModel.getColumnCount(); col++) {
                     Object value = dataModel.getValueAt(index, col);
-                    if (value instanceof Node) {
-                        Node node = (Node) value;
+                    if (value instanceof GraphNode) {
+                        GraphNode node = (GraphNode) value;
                         idEntities.add(node.getId());
-                    } else if (value instanceof Relationship) {
-                        Relationship rel = (Relationship) value;
+                    } else if (value instanceof GraphRelationship) {
+                        GraphRelationship rel = (GraphRelationship) value;
                         idEntities.add(rel.getStartNodeId());
                         idEntities.add(rel.getEndNodeId());
                         idRelationships.add(rel.getId());
-                    } else if (value instanceof Path) {
-                        Path path = (Path) value;
-                        for (Node node : path.nodes()) {
+                    } else if (value instanceof GraphPath) {
+                        GraphPath path = (GraphPath) value;
+                        for (GraphNode node : path.nodes()) {
                             idEntities.add(node.getId());
                         }
-                        for (Relationship rel : path.relationships()) {
+                        for (GraphRelationship rel : path.relationships()) {
                             idRelationships.add(rel.getId());
                         }
                     }
@@ -488,7 +497,7 @@ public class AdvancedSearchDialog extends JDialog {
                 value = resultMap.get(columns.get(index));
                 result[index] = value;
                 if (!enabled) {
-                    enabled = value instanceof Node || value instanceof Relationship || value instanceof Path;
+                    enabled = value instanceof GraphNode || value instanceof GraphRelationship || value instanceof GraphPath;
                     addButton.setEnabled(enabled);
                 }
             }

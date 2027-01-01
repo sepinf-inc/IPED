@@ -475,6 +475,19 @@ public class Manager {
         Level CONSOLE = Level.getLevel("MSG"); //$NON-NLS-1$
         LOGGER.log(CONSOLE, "Removing evidence '{}' from case...", evidenceName);
 
+        // a case of a previous version keeps its Neo4j graph, even after a graph of
+        // this version was created when evidences were added to it
+        boolean legacyGraph = new File(output, GraphTask.LEGACY_DB_DATA_PATH).exists();
+        String legacyGraphWarning = "WARNING: this case has a graph database created by a previous version with Neo4j, "
+                + "which IPED no longer supports. It is not changed and keeps the connections of the removed "
+                + "evidence, which the analysis application of that version, if it is still in the case, "
+                + "keeps showing. The connections are removed from the graph CSVs, from which this version "
+                + "creates the graph.";
+        if (legacyGraph) {
+            // before the case is changed
+            LOGGER.log(CONSOLE, legacyGraphWarning);
+        }
+
         // query evidenceUUID and tskID
         String evidenceUUID;
         Integer tskID = null;
@@ -527,10 +540,10 @@ public class Manager {
         try {
             if (new File(output, GraphTask.DB_DATA_PATH).exists()) {
                 graphService = GraphServiceFactoryImpl.getInstance().getGraphService();
-                graphService.start(new File(output, GraphTask.DB_HOME_DIR));
+                graphService.start(new File(output, GraphTask.DB_DATA_PATH), false);
                 int deletions = graphService.deleteRelationshipsFromDatasource(evidenceUUID);
                 LOGGER.log(CONSOLE, "Deleted {} graph connections.", deletions);
-            } else {
+            } else if (!legacyGraph) {
                 LOGGER.log(CONSOLE, "Graph database not found.");
             }
         } finally {
@@ -541,12 +554,24 @@ public class Manager {
 
         // Delete relations from graph source CSV
         LOGGER.log(CONSOLE, "Deleting connections from graph CSVs...");
-        int deletions = GraphFileWriter.removeDeletedRelationships(evidenceUUID,
-                new File(output, GraphTask.CSVS_PATH));
+        File graphCsvDir = GraphTask.getCsvDir(output);
+        int deletions = GraphFileWriter.removeDeletedRelationships(evidenceUUID, graphCsvDir);
         LOGGER.log(CONSOLE, "Deleted {} CSV connections.", deletions);
+        // the CSVs of a previous version are kept when evidences are added to its case
+        File legacyGraphCsvDir = new File(output, GraphTask.LEGACY_CSVS_PATH);
+        if (!legacyGraphCsvDir.equals(graphCsvDir)) {
+            GraphFileWriter.removeDeletedRelationships(evidenceUUID, legacyGraphCsvDir);
+        }
+        // and the copy of the previous CSVs, which --restart brings back
+        GraphFileWriter.removeDeletedRelationships(evidenceUUID, new File(output, GraphTask.PREVIOUS_CSVS_PATH));
 
         status.removeEvidence(evidenceName);
         status.save();
+
+        if (legacyGraph) {
+            // again in the end, where the result of the removal is read
+            LOGGER.log(CONSOLE, legacyGraphWarning);
+        }
     }
 
     private void openIndex() throws IOException {
