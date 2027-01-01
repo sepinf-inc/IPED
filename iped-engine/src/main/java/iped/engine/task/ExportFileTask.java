@@ -101,6 +101,7 @@ import iped.engine.util.Util;
 import iped.exception.IPEDException;
 import iped.exception.ZipBombException;
 import iped.io.SeekableInputStream;
+import iped.parsers.util.EmbeddedDocuments;
 import iped.parsers.util.ExportFolder;
 import iped.properties.ExtraProperties;
 import iped.utils.FileInputStreamFactory;
@@ -692,7 +693,7 @@ public class ExportFileTask extends AbstractTask {
                 try (TemporaryResources tmp = new TemporaryResources()) {
 
                     TikaInputStream tis = TikaInputStream.get(inputStream, tmp, null);
-                    InputStream poiInputStream = Util.getPOIFSInputStream(tis);
+                    InputStream poiInputStream = EmbeddedDocuments.getPOIFSInputStream(tis);
                     inputStream = poiInputStream != null ? poiInputStream : tis;
 
                     long total = 0;
@@ -708,6 +709,10 @@ public class ExportFileTask extends AbstractTask {
                         } catch (Exception e) {
                             // catch exceptions here to extract some content, even runtime exceptions
                             exception = e;
+                        }
+                        if (exception != null && total == 0 && baos.size() == 0) {
+                            // nothing was read: the size is unknown, not zero
+                            throw exception;
                         }
                         if ((i == -1 || exception != null) && storeInSQLite() && total == 0 && evidence.getMetadata().get(ExtraProperties.EXTRACTED_FILE) == null) {
                             if (baos.size() == 0) {

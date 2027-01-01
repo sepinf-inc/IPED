@@ -34,6 +34,7 @@ import java.util.concurrent.atomic.AtomicLong;
 
 import org.apache.commons.compress.archivers.ArchiveStreamFactory;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.poi.poifs.filesystem.DirectoryEntry;
 import org.apache.tika.detect.EncodingDetector;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
@@ -926,7 +927,9 @@ public class ParsingTask extends ThumbTask implements EmbeddedDocumentExtractor 
         // The extraction stream closes a closeable container (POIFSFileSystem,
         // OPCPackageWrapper...) when it is closed, which may happen before the queued
         // child is parsed. Let the parser of the child reopen the extracted bytes.
-        return container instanceof Closeable ? null : container;
+        // A document embedded in an OLE2 document, such as a message attached to
+        // another one, is a directory of the parent and is closed together with it.
+        return container instanceof Closeable || container instanceof DirectoryEntry ? null : container;
     }
 
 }

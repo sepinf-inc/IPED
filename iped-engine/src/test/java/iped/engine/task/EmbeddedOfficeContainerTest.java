@@ -8,13 +8,16 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
+import org.apache.commons.lang3.ArrayUtils;
 import org.apache.poi.hpsf.PropertySetFactory;
 import org.apache.poi.hpsf.SummaryInformation;
 import org.apache.poi.openxml4j.opc.OPCPackage;
 import org.apache.poi.openxml4j.opc.PackageAccess;
+import org.apache.poi.poifs.filesystem.DirectoryEntry;
 import org.apache.poi.poifs.filesystem.POIFSFileSystem;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
@@ -25,6 +28,8 @@ import org.apache.tika.sax.BodyContentHandler;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
+
+import iped.parsers.util.EmbeddedDocuments;
 
 public class EmbeddedOfficeContainerTest {
     @Rule
@@ -106,6 +111,67 @@ public class EmbeddedOfficeContainerTest {
             stream.setOpenContainer(closeable);
             assertNull(ParsingTask.getEmbeddedOpenContainer(stream));
         }
+    }
+
+    /**
+     * An Outlook message attached to another one is a directory of its OLE2
+     * container, which is closed before the queued child is parsed.
+     */
+    @Test
+    public void extractsAttachedMessageAsAFileOfItsOwn() throws Exception {
+        byte[] subject = "Synthetic subject".getBytes(StandardCharsets.UTF_16LE);
+        // the header ends with the numbers of recipients and attachments
+        byte[] header = new byte[24];
+        header[16] = 1;
+        byte[] properties = "one property 16B".getBytes(StandardCharsets.US_ASCII);
+        byte[] extracted;
+        Object transferred;
+        try (POIFSFileSystem parent = new POIFSFileSystem()) {
+            DirectoryEntry attachment = parent.createDirectory("__attach_version1.0_#00000000");
+            DirectoryEntry message = attachment.createDirectory("__substg1.0_3701000D");
+            message.createDocument("__substg1.0_0037001F", new ByteArrayInputStream(subject));
+            message.createDocument("__properties_version1.0",
+                    new ByteArrayInputStream(ArrayUtils.addAll(header, properties)));
+            try (TikaInputStream stream = TikaInputStream.getFromContainer(message, 0, new Metadata())) {
+                transferred = ParsingTask.getEmbeddedOpenContainer(stream);
+                extracted = EmbeddedDocuments.getPOIFSInputStream(stream).readAllBytes();
+            }
+        }
+        assertNull(transferred);
+        try (POIFSFileSystem file = new POIFSFileSystem(new ByteArrayInputStream(extracted))) {
+            assertArrayEquals(subject, file.createDocumentInputStream("__substg1.0_0037001F").readAllBytes());
+            // the header of a message file has 32 bytes
+            assertArrayEquals(ArrayUtils.addAll(Arrays.copyOf(header, 32), properties),
+                    file.createDocumentInputStream("__properties_version1.0").readAllBytes());
+        }
+    }
+
+    private static byte[] extractPropertiesOfAttachedMessage(byte[] properties) throws Exception {
+        try (POIFSFileSystem parent = new POIFSFileSystem()) {
+            DirectoryEntry message = parent.createDirectory("__substg1.0_3701000D");
+            message.createDocument("__properties_version1.0", new ByteArrayInputStream(properties));
+            try (TikaInputStream stream = TikaInputStream.getFromContainer(message, 0, new Metadata());
+                    POIFSFileSystem file = new POIFSFileSystem(EmbeddedDocuments.getPOIFSInputStream(stream))) {
+                return file.createDocumentInputStream("__properties_version1.0").readAllBytes();
+            }
+        }
+    }
+
+    @Test
+    public void completesOnlyTheShortHeaderOfAttachedMessages() throws Exception {
+        byte[] property = "one property 16B".getBytes(StandardCharsets.US_ASCII);
+        // the end of the stream can be damaged
+        for (byte[] rest : new byte[][] { {}, { 1, 2, 3 }, new byte[8] }) {
+            byte[] properties = ArrayUtils.addAll(property, rest);
+            byte[] full = ArrayUtils.addAll(new byte[32], properties);
+            assertArrayEquals(full, extractPropertiesOfAttachedMessage(ArrayUtils.addAll(new byte[24], properties)));
+            // some programs already write the 32 bytes of a message file
+            assertArrayEquals(full, extractPropertiesOfAttachedMessage(full));
+        }
+        // zeros where the first property was are not a full header
+        byte[] wiped = ArrayUtils.addAll(new byte[16], property);
+        assertArrayEquals(ArrayUtils.addAll(new byte[32], wiped),
+                extractPropertiesOfAttachedMessage(ArrayUtils.addAll(new byte[24], wiped)));
     }
 
     @Test

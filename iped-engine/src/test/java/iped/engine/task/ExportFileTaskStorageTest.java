@@ -1,13 +1,18 @@
 package iped.engine.task;
 
 import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.IOException;
 import java.io.InputStream;
+import java.io.SequenceInputStream;
 import java.sql.Connection;
 import java.sql.Statement;
 import java.util.Collections;
@@ -26,8 +31,10 @@ import org.junit.rules.TemporaryFolder;
 import iped.configuration.Configurable;
 import iped.data.IItem;
 import iped.engine.config.ConfigurationManager;
+import iped.engine.data.CaseData;
 import iped.engine.data.Item;
 import iped.exception.IPEDException;
+import iped.utils.tika.SyncMetadata;
 
 /**
  * SQLite rolls back the whole transaction when the disk is full, so the items
@@ -78,6 +85,25 @@ public class ExportFileTaskStorageTest {
         Item item = new Item();
         task.insertIntoStorage(item, content, content.length);
         return item;
+    }
+
+    private Item extract(InputStream stream) throws Exception {
+        ConfigurationManager.createInstance(null);
+        task.caseData = new CaseData();
+        Item item = new Item();
+        item.setMetadata(new SyncMetadata());
+        task.extractFile(stream, item, null);
+        return item;
+    }
+
+    /** Like an entry of a ZIP with password, or the damaged part of a file */
+    private static InputStream unreadable() {
+        return new InputStream() {
+            @Override
+            public int read() throws IOException {
+                throw new IOException("unreadable");
+            }
+        };
     }
 
     private static byte[] read(Item item) throws Exception {
@@ -138,6 +164,19 @@ public class ExportFileTaskStorageTest {
         ExportFileTask.commitStorage(output);
         assertArrayEquals(a, read(itemA));
         assertArrayEquals(b, read(itemB));
+    }
+
+    @Test
+    public void testUnreadableContentIsNotAnEmptyFile() throws Exception {
+        assertNull(extract(unreadable()).getLength());
+        assertEquals(Long.valueOf(0), extract(InputStream.nullInputStream()).getLength());
+    }
+
+    @Test
+    public void testReadablePartOfADamagedFileIsKept() throws Exception {
+        byte[] start = content(10_000);
+        Item item = extract(new SequenceInputStream(new ByteArrayInputStream(start), unreadable()));
+        assertArrayEquals(start, read(item));
     }
 
     @Test

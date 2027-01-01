@@ -1,8 +1,19 @@
 package iped.parsers.util;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.SequenceInputStream;
+import java.nio.ByteBuffer;
+import java.util.Arrays;
 
+import org.apache.commons.io.output.ByteArrayOutputStream;
+import org.apache.poi.poifs.common.POIFSConstants;
+import org.apache.poi.poifs.filesystem.DirectoryEntry;
+import org.apache.poi.poifs.filesystem.DocumentEntry;
+import org.apache.poi.poifs.filesystem.DocumentInputStream;
+import org.apache.poi.poifs.filesystem.Entry;
+import org.apache.poi.poifs.filesystem.POIFSFileSystem;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
 import org.apache.tika.io.TemporaryResources;
 import org.apache.tika.io.TikaInputStream;
@@ -18,6 +29,12 @@ import iped.utils.EmptyInputStream;
  * of the context.
  */
 public class EmbeddedDocuments {
+
+    private static final String MSG_PROPERTIES = "__properties_version1.0";
+
+    // POI needs about 7 times the size of a document to write it, or more if it
+    // has many streams, and the external parsing processes have little memory
+    private static final long MAX_OLE2_SIZE = Math.min(1 << 27, Runtime.getRuntime().maxMemory() / 10);
 
     private EmbeddedDocuments() {
     }
@@ -42,6 +59,74 @@ public class EmbeddedDocuments {
         try (TemporaryResources tmp = new TemporaryResources()) {
             extractor.parseEmbedded(TikaInputStream.get(stream, tmp, null), handler, metadata, context, outputHtml);
         }
+    }
+
+    /**
+     * Returns a document that is embedded in an OLE2 document as a file of its own,
+     * or null for any other stream. Tika gives such a document only as a directory
+     * of the open container: the stream itself has no bytes.
+     */
+    public static InputStream getPOIFSInputStream(TikaInputStream stream) throws IOException {
+        if (!(stream.getOpenContainer() instanceof DirectoryEntry)) {
+            return null;
+        }
+        DirectoryEntry document = (DirectoryEntry) stream.getOpenContainer();
+        long size = getSize(document);
+        if (size > MAX_OLE2_SIZE) {
+            throw new IOException("Embedded OLE2 document is too large to be extracted: " + size + " bytes");
+        }
+        try (POIFSFileSystem fs = new POIFSFileSystem(); ByteArrayOutputStream baos = new ByteArrayOutputStream()) {
+            copy(document, fs.getRoot());
+            fs.writeFilesystem(baos);
+            return baos.toInputStream();
+        }
+    }
+
+    private static long getSize(DirectoryEntry dir) {
+        long size = 0;
+        for (Entry entry : dir) {
+            // the directory has a record for each entry, even for an empty one
+            size += POIFSConstants.PROPERTY_SIZE;
+            if (entry instanceof DirectoryEntry) {
+                size += getSize((DirectoryEntry) entry);
+            } else {
+                // negative if damaged
+                size += Math.max(0, ((DocumentEntry) entry).getSize());
+            }
+        }
+        return size;
+    }
+
+    private static void copy(DirectoryEntry sourceDir, DirectoryEntry destDir) throws IOException {
+        for (Entry entry : sourceDir) {
+            if (entry instanceof DirectoryEntry) {
+                // Need to recurse
+                DirectoryEntry newDir = destDir.createDirectory(entry.getName());
+                copy((DirectoryEntry) entry, newDir);
+            } else {
+                // Copy entry
+                try (InputStream contents = new DocumentInputStream((DocumentEntry) entry)) {
+                    boolean isAttachedMessage = sourceDir.getParent() != null && destDir.getParent() == null
+                            && MSG_PROPERTIES.equals(entry.getName());
+                    destDir.createDocument(entry.getName(), isAttachedMessage ? completeMsgHeader(contents) : contents);
+                }
+            }
+        }
+    }
+
+    /**
+     * The properties of a MSG file, such as its dates, come after a header of 32
+     * bytes. The last 8, which are reserved, don't exist in a message attached to
+     * another one. Some programs write them there too: then they are zero, while a
+     * property never starts with zeros.
+     */
+    private static InputStream completeMsgHeader(InputStream properties) throws IOException {
+        byte[] start = properties.readNBytes(24);
+        byte[] next = properties.readNBytes(12);
+        ByteBuffer buffer = ByteBuffer.wrap(Arrays.copyOf(next, 12));
+        boolean isComplete = buffer.getLong() == 0 && buffer.getInt() != 0;
+        InputStream header = new ByteArrayInputStream(Arrays.copyOf(start, isComplete ? 24 : 32));
+        return new SequenceInputStream(new SequenceInputStream(header, new ByteArrayInputStream(next)), properties);
     }
 
 }

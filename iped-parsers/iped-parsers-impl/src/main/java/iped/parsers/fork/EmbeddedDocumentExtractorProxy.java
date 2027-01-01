@@ -16,6 +16,8 @@ import org.apache.tika.io.TikaInputStream;
 import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
 
+import iped.parsers.util.EmbeddedDocuments;
+
 public class EmbeddedDocumentExtractorProxy implements EmbeddedDocumentExtractor, ForkProxy {
 
     /**
@@ -56,6 +58,8 @@ public class EmbeddedDocumentExtractorProxy implements EmbeddedDocumentExtractor
 
         // System.err.println(count++);
 
+        InputStream content = getContent(stream);
+
         try {
             // needed to update progress
             handler.characters("".toCharArray(), 0, 0);
@@ -65,7 +69,7 @@ public class EmbeddedDocumentExtractorProxy implements EmbeddedDocumentExtractor
 
             List<ForkResource> r = new ArrayList<>();
 
-            sendObject(stream, r);
+            sendObject(content, r);
             sendObject(metadata, r);
 
             waitForResponse(r);
@@ -76,6 +80,21 @@ public class EmbeddedDocumentExtractorProxy implements EmbeddedDocumentExtractor
             e.printStackTrace();
         }
 
+    }
+
+    /**
+     * The main process only gets the bytes of the stream. A document embedded in an
+     * OLE2 document has none, only its open container.
+     */
+    private static InputStream getContent(TikaInputStream stream) {
+        try {
+            InputStream file = EmbeddedDocuments.getPOIFSInputStream(stream);
+            return file != null ? file : stream;
+        } catch (IOException | RuntimeException | OutOfMemoryError e) {
+            // damaged or too large: the main process creates an empty item
+            e.printStackTrace();
+            return stream;
+        }
     }
 
     private void sendObject(Object object, List<ForkResource> resources) throws IOException, TikaException {
