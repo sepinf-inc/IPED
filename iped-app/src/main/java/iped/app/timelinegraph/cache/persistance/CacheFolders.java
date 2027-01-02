@@ -127,8 +127,10 @@ public class CacheFolders {
     }
 
     private boolean hasCache(Class<? extends TimePeriod> period, TimeZone timeZone) {
-        File cacheFile = new File(new File(getFolder(timeZone), period.getSimpleName()), CACHE_FILE);
-        if (!cacheFile.isFile()) {
+        File folder = new File(getFolder(timeZone), period.getSimpleName());
+        File cacheFile = new File(folder, CACHE_FILE);
+        // without the index, each refresh would read all the entries before the visible ones
+        if (!cacheFile.isFile() || !new File(folder, UPPER_PERIOD_INDEX_FILE).isFile()) {
             return false;
         }
         try (DataInputStream dis = new DataInputStream(new BufferedInputStream(new FileInputStream(cacheFile)))) {

@@ -99,6 +99,13 @@ public class CacheFoldersTest {
     }
 
     @Test
+    public void testIgnoreCachesWithoutIndex() throws IOException {
+        createCache(Day.class, CUIABA, CachePersistance.COMMITTED);
+        assertTrue(new File(folders.getFolder(CUIABA), "Day/1").delete());
+        assertNull(folders.findCache(Day.class, CUIABA));
+    }
+
+    @Test
     public void testReferenceIsTheFirstTimeZone() throws IOException {
         assertNull(folders.getReferenceTimeZone());
 
