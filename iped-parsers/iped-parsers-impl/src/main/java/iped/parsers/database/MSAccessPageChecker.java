@@ -28,6 +28,9 @@ class MSAccessPageChecker extends DefaultCodecProvider.DummyHandler {
     private static final short DELETED_ROW = (short) 0x8000;
     private static final int POINTER_SIZE = 4;
 
+    // in a row. The definition of a table with 255 columns needs about 10
+    private static final int MAX_DEFINITION_PAGES = 100;
+
     private final CodecHandler decoder;
     private final PageChannel channel;
     private final JetFormat format;
@@ -37,6 +40,7 @@ class MSAccessPageChecker extends DefaultCodecProvider.DummyHandler {
     private final ByteBuffer newPage;
     private int newPageNumber;
     private boolean isFollowingPointer;
+    private int definitionPages;
 
     MSAccessPageChecker(CodecHandler decoder, PageChannel channel, long fileLength, MSAccessExtractor extractor) {
         this.decoder = decoder;
@@ -60,14 +64,44 @@ class MSAccessPageChecker extends DefaultCodecProvider.DummyHandler {
         }
         // the first byte is the type of the page
         byte type = page.get(0);
-        boolean isKnown = type >= PageTypes.DATA && type <= PageTypes.USAGE_MAP || type == UNUSED_PAGE_TYPE;
-        if (!isKnown || type == PageTypes.DATA && removeDamagedRows(page)) {
+        definitionPages = type == PageTypes.TABLE_DEF ? definitionPages + 1 : 0;
+        if (definitionPages > MAX_DEFINITION_PAGES) {
+            // the next table can still be read
+            definitionPages = 0;
+            throw new IOException("Endless definition of a table on page " + pageNumber);
+        }
+        boolean isDamaged;
+        if (type == PageTypes.DATA) {
+            isDamaged = removeDamagedRows(page);
+        } else if (type == PageTypes.INDEX_NODE || type == PageTypes.INDEX_LEAF) {
+            isDamaged = removeLoop(page, format.OFFSET_NEXT_INDEX_PAGE, pageNumber)
+                    | removeLoop(page, format.OFFSET_CHILD_TAIL_INDEX_PAGE, pageNumber);
+        } else if (type == PageTypes.TABLE_DEF) {
+            isDamaged = removeLoop(page, format.OFFSET_NEXT_TABLE_DEF_PAGE, pageNumber);
+        } else {
+            isDamaged = type != PageTypes.USAGE_MAP && type != UNUSED_PAGE_TYPE;
+        }
+        if (isDamaged) {
             extractor.addError(new IOException("Damaged page " + pageNumber));
         }
     }
 
     /**
+     * A damaged page can name itself as the next page or as its last child.
+     * Jackcess would read it forever.
+     */
+    private static boolean removeLoop(ByteBuffer page, int otherPageOffset, int pageNumber) {
+        boolean isLoop = page.getInt(otherPageOffset) == pageNumber;
+        if (isLoop) {
+            page.putInt(otherPageOffset, 0);
+        }
+        return isLoop;
+    }
+
+    /**
      * Marks the rows that can't be read as deleted, so Jackcess leaves them out.
+     * Returns true if there are any, or if rows are missing: then the free space is
+     * not as large as the header says.
      */
     private boolean removeDamagedRows(ByteBuffer page) throws IOException {
         boolean isDamaged = false;
@@ -98,7 +132,7 @@ class MSAccessPageChecker extends DefaultCodecProvider.DummyHandler {
             // the next row ends where this one begins
             end = start;
         }
-        return isDamaged;
+        return isDamaged || page.getShort(format.OFFSET_FREE_SPACE) != end - TableImpl.getRowStartOffset(rows, format);
     }
 
     /**

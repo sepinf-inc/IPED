@@ -527,13 +527,47 @@ public class MSAccessParserTest extends TestCase {
             for (int page = 0; page < content.length; page += 4096) {
                 // a page of an index of the catalog, whose definition is on page 2
                 if (content[page] == 4 && content[page + 4] == 2 && content[page + 5] == 0) {
-                    Files.write(file.toPath(), content);
-                    write(file, page / 4096, 0, new int[4096]);
-                    assertEquals(lines, getLines(file, true));
+                    int number = page / 4096;
+                    // zeros, without most of its entries, or naming itself as the next page or as
+                    // its last child, which would never end. The tables are found without it
+                    int[][] damages = { new int[4097], new int[31], { 16, number }, { 20, number } };
+                    damages[1][0] = 27;
+                    for (int[] damage : damages) {
+                        Files.write(file.toPath(), content);
+                        write(file, number, damage[0], Arrays.copyOfRange(damage, 1, damage.length));
+                        assertEquals(lines, getLines(file, true));
+                    }
                     indexes++;
                 }
             }
             assertEquals(2, indexes);
+
+            // with a wrong place of a row, the catalog can only be read with its indexes
+            int catalogPage = 0;
+            while (content[catalogPage * 4096] != 1 || content[catalogPage * 4096 + 4] != 2) {
+                catalogPage++;
+            }
+            Files.write(file.toPath(), content);
+            write(file, catalogPage, 16, 15);
+            assertEquals(lines, getLines(file, true));
+
+            // the definition of the table names itself as the next page
+            int definitionPage;
+            int otherPage;
+            Files.write(file.toPath(), content);
+            try (Database db = new DatabaseBuilder(file).open()) {
+                new TableBuilder("Names").addColumn(new ColumnBuilder("Name", DataType.TEXT)).toTable(db)
+                        .addRow("maria");
+                definitionPage = ((TableImpl) db.getTable("Dates")).getTableDefPageNumber();
+                otherPage = ((TableImpl) db.getSystemTable("MSysRelationships")).getTableDefPageNumber();
+            }
+            write(file, definitionPage, 4, definitionPage);
+            assertTrue(getLines(file, true).containsAll(lines));
+            // two definitions name each other, which would never end. Other tables are
+            // still found
+            write(file, definitionPage, 4, otherPage);
+            write(file, otherPage, 4, definitionPage);
+            assertTrue(getLines(file, true).contains("maria"));
         } finally {
             file.delete();
         }
@@ -569,6 +603,14 @@ public class MSAccessParserTest extends TestCase {
             int pointer = page * 4096 + 55;
             int listPage = (content[pointer + 1] & 0xff) | (content[pointer + 2] & 0xff) << 8;
             write(file, listPage, getPlace(content, listPage * 4096, content[pointer]), new int[69]);
+            assertEquals(Arrays.asList("People", "Name"), getLines(file, true));
+            // the same with an index that has no entries and names itself as the next page
+            for (int index = 0; index < content.length / 4096; index++) {
+                if (content[index * 4096] == 4 && content[index * 4096 + 4] == page) {
+                    write(file, index, 27, new int[453]);
+                    write(file, index, 16, index);
+                }
+            }
             assertEquals(Arrays.asList("People", "Name"), getLines(file, true));
         } finally {
             file.delete();

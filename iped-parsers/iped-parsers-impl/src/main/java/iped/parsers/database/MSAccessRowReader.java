@@ -17,7 +17,6 @@ import com.healthmarketscience.jackcess.impl.ByteUtil;
 import com.healthmarketscience.jackcess.impl.ColumnImpl;
 import com.healthmarketscience.jackcess.impl.IndexData;
 import com.healthmarketscience.jackcess.impl.IndexImpl;
-import com.healthmarketscience.jackcess.impl.JetFormat;
 import com.healthmarketscience.jackcess.impl.NullMask;
 import com.healthmarketscience.jackcess.impl.PageTypes;
 import com.healthmarketscience.jackcess.impl.RowIdImpl;
@@ -55,6 +54,8 @@ class MSAccessRowReader {
     private final TableImpl.RowState rowState;
     private final int maxColumnCount;
     private int page = NO_PAGE;
+    // the page with the definition of the table, which the header of the page names
+    private int definitionPage;
     private int rowNumber;
     private RowIdImpl rowId;
     private boolean hasRows;
@@ -88,8 +89,11 @@ class MSAccessRowReader {
                     page = NO_PAGE;
                     continue;
                 }
-                if (rowId.getRowNumber() == 0 && isPageOfAnotherTable(getTable(buffer))) {
-                    throw new IOException("Damaged page " + page + " in the table " + table.getName());
+                if (rowId.getRowNumber() == 0) {
+                    definitionPage = buffer.getInt(MSAccessPageChecker.TABLE_OFFSET);
+                    if (isPageOfAnotherTable()) {
+                        throw new IOException("Damaged page " + page + " in the table " + table.getName());
+                    }
                 }
                 isPageUsable = true;
                 if (!rowState.isDeleted()) {
@@ -131,37 +135,26 @@ class MSAccessRowReader {
         return page != NO_PAGE;
     }
 
-    /**
-     * Jackcess takes an overwritten page for one without rows, and doesn't notice a
-     * wrong number of rows. The header of the page also has the size of the free
-     * space between the places of the rows and the last row.
-     */
     private void checkPage() throws IOException {
-        JetFormat format = table.getFormat();
-        ByteBuffer buffer = readPage(page);
-        if (buffer.get(0) == MSAccessPageChecker.UNUSED_PAGE_TYPE && table.getRowCount() == 0) {
-            return;
+        if (rowId.getRowNumber() == 0) {
+            // Jackcess takes an overwritten page for one without rows
+            ByteBuffer buffer = readPage(page);
+            if (buffer.get(0) == MSAccessPageChecker.UNUSED_PAGE_TYPE && table.getRowCount() == 0) {
+                return;
+            }
+            definitionPage = buffer.get(0) == PageTypes.DATA ? buffer.getInt(MSAccessPageChecker.TABLE_OFFSET)
+                    : NO_PAGE;
         }
-        int rows = buffer.getShort(format.OFFSET_NUM_ROWS_ON_DATA_PAGE);
-        int freeSpace = TableImpl.findRowEnd(buffer, rows, format) - TableImpl.getRowStartOffset(rows, format);
-        if (buffer.get(0) != PageTypes.DATA || getTable(buffer) != table.getTableDefPageNumber()
-                || buffer.getShort(format.OFFSET_FREE_SPACE) != freeSpace) {
+        if (definitionPage != table.getTableDefPageNumber()) {
             throw new IOException("Damaged page " + page + " in the table " + table.getName());
         }
-    }
-
-    /**
-     * Returns the page with the definition of the table, which the header names.
-     */
-    private static int getTable(ByteBuffer page) {
-        return page.getInt(MSAccessPageChecker.TABLE_OFFSET);
     }
 
     /**
      * If the number in the header of a page doesn't belong to anything else, only the
      * number is damaged, and the rows can still be read.
      */
-    private boolean isPageOfAnotherTable(int definitionPage) throws IOException {
+    private boolean isPageOfAnotherTable() throws IOException {
         if (definitionPage == table.getTableDefPageNumber()) {
             return false;
         }

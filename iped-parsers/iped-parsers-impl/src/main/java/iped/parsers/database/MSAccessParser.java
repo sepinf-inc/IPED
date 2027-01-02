@@ -21,7 +21,6 @@ import org.xml.sax.SAXException;
 
 import com.healthmarketscience.jackcess.Database;
 import com.healthmarketscience.jackcess.DatabaseBuilder;
-import com.healthmarketscience.jackcess.IndexCursor;
 import com.healthmarketscience.jackcess.crypt.CryptCodecProvider;
 import com.healthmarketscience.jackcess.crypt.InvalidCredentialsException;
 import com.healthmarketscience.jackcess.impl.CodecProvider;
@@ -96,36 +95,21 @@ public class MSAccessParser implements Parser {
     }
 
     /**
-     * Opens the database. If an index of its catalog is damaged, the catalog can
-     * still be read without it.
+     * Opens the database. Its catalog is read without the indexes, because a
+     * damaged one can hide tables. They are only used if the catalog can't be read
+     * without them.
      */
     private static Database open(DatabaseBuilder builder, MSAccessExtractor extractor) throws IOException {
-        Database database = null;
         try {
-            database = builder.open();
-            database.getTableNames();
-            // the other index is used for calculated columns and attachments, for example
-            IndexCursor ids = database.getSystemTable("MSysObjects").newCursor().setIndexByColumnNames("Id")
-                    .toIndexCursor();
-            while (ids.moveToNextRow()) {
-                // only to see if it can be read
-            }
+            return builder.setIgnoreBrokenSystemCatalogIndex(true).open();
         } catch (ClosedChannelException | InvalidCredentialsException e) {
             // the parsing was interrupted, or the password is wrong
             throw e;
         } catch (IOException | RuntimeException e) {
-            try {
-                Database databaseWithoutIndex = builder.setIgnoreBrokenSystemCatalogIndex(true).open();
-                close(database);
-                database = databaseWithoutIndex;
-            } catch (IOException | RuntimeException e2) {
-                if (database == null) {
-                    throw e;
-                }
-            }
+            Database database = builder.setIgnoreBrokenSystemCatalogIndex(false).open();
             extractor.addError(e);
+            return database;
         }
-        return database;
     }
 
     private static void close(Database database) {

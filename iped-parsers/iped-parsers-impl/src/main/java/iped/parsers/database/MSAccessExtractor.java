@@ -50,13 +50,17 @@ import org.apache.tika.sax.XHTMLContentHandler;
 import org.xml.sax.SAXException;
 
 import com.healthmarketscience.jackcess.Column;
+import com.healthmarketscience.jackcess.Cursor;
 import com.healthmarketscience.jackcess.DataType;
 import com.healthmarketscience.jackcess.Database;
 import com.healthmarketscience.jackcess.DateTimeType;
+import com.healthmarketscience.jackcess.Index;
 import com.healthmarketscience.jackcess.PropertyMap;
+import com.healthmarketscience.jackcess.RowId;
 import com.healthmarketscience.jackcess.Table;
 import com.healthmarketscience.jackcess.TableDefinition;
 import com.healthmarketscience.jackcess.TableMetaData;
+import com.healthmarketscience.jackcess.impl.DatabaseImpl;
 import com.healthmarketscience.jackcess.impl.query.QueryImpl;
 import com.healthmarketscience.jackcess.query.Query;
 import com.healthmarketscience.jackcess.util.OleBlob;
@@ -145,6 +149,7 @@ class MSAccessExtractor {
                 writeQuery(query);
             }
         }
+        read(() -> checkIndexes(((DatabaseImpl) database).getSystemCatalog()));
 
         if (firstError != null) {
             throw new TikaException("Corrupt Access database: " + firstError.getMessage(), firstError);
@@ -189,6 +194,38 @@ class MSAccessExtractor {
                 }
             }
         }
+    }
+
+    /**
+     * The tables are found without the indexes of the catalog. But if an index has
+     * other rows, a page was overwritten with another valid one, and tables can be
+     * missing.
+     */
+    private static boolean checkIndexes(Table catalog) throws IOException {
+        Set<RowId> rows = getRows(catalog.newCursor().toCursor());
+        for (Index index : catalog.getIndexes()) {
+            Cursor entries;
+            try {
+                entries = index.newCursor().toIndexCursor();
+            } catch (IllegalArgumentException e) {
+                // Jackcess doesn't know its sort order
+                continue;
+            }
+            if (!getRows(entries).equals(rows)) {
+                throw new IOException("Damaged catalog or index " + index.getName());
+            }
+        }
+        return true;
+    }
+
+    private static Set<RowId> getRows(Cursor cursor) throws IOException {
+        Set<RowId> rows = new HashSet<>();
+        while (cursor.moveToNextRow()) {
+            if (!rows.add(cursor.getSavepoint().getCurrentPosition().getRowId())) {
+                throw new IOException("Endless index of the catalog");
+            }
+        }
+        return rows;
     }
 
     private boolean moveToNextRow(MSAccessRowReader rows) throws ClosedChannelException {
