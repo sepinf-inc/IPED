@@ -21,7 +21,6 @@ import java.awt.geom.AffineTransform;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
-import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Date;
@@ -50,7 +49,6 @@ import org.jfree.chart.plot.XYPlot;
 import org.jfree.chart.plot.Zoomable;
 import org.jfree.data.time.Hour;
 import org.jfree.data.time.Millisecond;
-import org.jfree.data.time.RegularTimePeriod;
 import org.jfree.data.time.Second;
 import org.jfree.data.time.TimePeriod;
 
@@ -586,27 +584,19 @@ public class IpedChartPanel extends ChartPanel implements KeyListener {
     }
 
     public Date removeNextFromDatePart(Date date) {
-        RegularTimePeriod t;
-        try {
-            t = (RegularTimePeriod) ipedChartsPanel.getTimePeriodClass().getConstructor(Date.class).newInstance(date);
-            return new Date(t.getEnd().getTime() + 1);
-        } catch (InstantiationException | IllegalAccessException | IllegalArgumentException | InvocationTargetException | NoSuchMethodException | SecurityException e) {
-            e.printStackTrace();
-        }
+        return new Date(lastdateFromDatePart(date).getTime() + 1);
+    }
 
-        return DateUtil.newLocalDate(1999, 0, 1);
+    /**
+     * Period of the chart that has the date, in the time zone of the chart.
+     */
+    private TimePeriod getTimePeriod(Date date) {
+        return ipedChartsPanel.getDomainAxis().getDateOnConfiguredTimePeriod(ipedChartsPanel.getTimePeriodClass(), date);
     }
 
     public Date removeFromDatePart(Date date) {
-        TimePeriod t;
-        try {
-            t = ipedChartsPanel.getTimePeriodClass().getConstructor(Date.class).newInstance(date);
-            return t.getStart();
-        } catch (InstantiationException | IllegalAccessException | IllegalArgumentException | InvocationTargetException | NoSuchMethodException | SecurityException e) {
-            e.printStackTrace();
-        }
-
-        return DateUtil.newLocalDate(1999, 0, 1);
+        TimePeriod t = getTimePeriod(date);
+        return t != null ? t.getStart() : DateUtil.newLocalDate(1999, 0, 1);
     }
 
     public Date removeFromDatePart(Date date, int fromDatePart) {
@@ -623,15 +613,8 @@ public class IpedChartPanel extends ChartPanel implements KeyListener {
     }
 
     public Date lastdateFromDatePart(Date date) {
-        TimePeriod t;
-        try {
-            t = ipedChartsPanel.getTimePeriodClass().getConstructor(Date.class).newInstance(date);
-            return t.getEnd();
-        } catch (InstantiationException | IllegalAccessException | IllegalArgumentException | InvocationTargetException | NoSuchMethodException | SecurityException e) {
-            e.printStackTrace();
-        }
-
-        return DateUtil.newLocalDate(1999, 0, 1);
+        TimePeriod t = getTimePeriod(date);
+        return t != null ? t.getEnd() : DateUtil.newLocalDate(1999, 0, 1);
     }
 
     public Date lastdateFromDatePart(Date date, int fromDatePart) {
