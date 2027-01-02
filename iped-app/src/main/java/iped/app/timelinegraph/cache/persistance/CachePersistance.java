@@ -245,7 +245,7 @@ public class CachePersistance {
         try (PositionOutputStream pos = new PositionOutputStream(Files.newOutputStream(indexFile.toPath()));
                 DataOutputStream dos = new DataOutputStream(pos);
                 DataOutputStream upperPeriodIndexDos = new DataOutputStream(new PositionOutputStream(Files.newOutputStream(upperPeriodIndexFile.toPath())))) {
-            dos.writeShort(0);
+            dos.writeShort(CacheVersion.INCOMPLETE);
             dos.writeUTF(timeStampCache.getCacheTimeZone().getID());
             dos.writeInt(entry.size());
 
@@ -312,7 +312,7 @@ public class CachePersistance {
         }
         if (commit) {
             try (DataOutputStream dos = new DataOutputStream(Files.newOutputStream(indexFile.toPath(), StandardOpenOption.WRITE))) {
-                dos.writeShort(1);
+                dos.writeShort(CacheVersion.CURRENT);
             } catch (IOException e) {
                 e.printStackTrace();
             }
