@@ -299,7 +299,8 @@ public class IpedTimelineDataset extends AbstractIntervalXYDataset implements Cl
 
     int MEMORY_WINDOW_CACHE_PROPORTION = 2;// how many times the visible range the memory window will load, forward and
                                            // backward.
-    List<CacheTimePeriodEntry> memoryWindowCache = new ArrayList<CacheTimePeriodEntry>();
+    // periods already loaded, looked up once for each period of the cache in every reload
+    Set<CacheTimePeriodEntry> memoryWindowCache = new HashSet<CacheTimePeriodEntry>();
 
     static public Date MIN_DATE = DateUtil.newLocalDate(0, 0, 1);// 01/01/1900 is the min JfreeChart date
     static public Date MAX_DATE = DateUtil.newLocalDate(8099, 11, 31);// 01/01/9999 is the maxJfreeChart date
