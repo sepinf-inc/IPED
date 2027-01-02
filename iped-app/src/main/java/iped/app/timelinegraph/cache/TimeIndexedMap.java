@@ -136,6 +136,10 @@ public class TimeIndexedMap extends HashMap<String, Set<CacheTimePeriodEntry>> {
         return null;
     }
 
+    CacheTimePeriodEntry loadEntry(DataInputStream dis) throws IOException {
+        return CachePersistance.loadNextEntry(dis, CachePersistance.getInstance().isBitstreamSerialize());
+    }
+
     class ResultIterator implements Iterator<CacheTimePeriodEntry> {
         CacheTimePeriodEntry lastHasNext = null;// found entry if existent when iterating
         int cacheCurrentIndex = 0;// current index being iterated (sum with startIndex to identify correspondent
@@ -149,7 +153,6 @@ public class TimeIndexedMap extends HashMap<String, Set<CacheTimePeriodEntry>> {
         private String className;
         boolean useCache = false;
         private TimelineCache timelineCache;
-        CachePersistance cp = CachePersistance.getInstance();
         int countRead = 0;// counters to log number of cache reads
         int countCache = 0;// counters to log number of disk reads
         private Reference<CacheTimePeriodEntry>[] lsoftcache;// soft reference cache (a more complete cache but with SoftReferences)
@@ -207,7 +210,7 @@ public class TimeIndexedMap extends HashMap<String, Set<CacheTimePeriodEntry>> {
                         if (nextSeekPos != lcacheSfis.getPosition()) {
                             lcacheSfis.seek(nextSeekPos);
                         }
-                        lastHasNext = cp.loadNextEntry(lcacheDis, cp.isBitstreamSerialize());
+                        lastHasNext = loadEntry(lcacheDis);
                         nextSeekPos = lcacheSfis.getPosition();
                     }
                     countRead++;
@@ -216,8 +219,9 @@ public class TimeIndexedMap extends HashMap<String, Set<CacheTimePeriodEntry>> {
                         if (hasSoftCache) {
                             lsoftcache[startIndex + cacheCurrentIndex] = new SoftReference<CacheTimePeriodEntry>(lastHasNext);
                         }
-                        lcacheIndexes.put(nextSeekPos, startIndex + cacheCurrentIndex);
                         cacheCurrentIndex++;
+                        // the position is of the next entry, not of the one just read
+                        lcacheIndexes.put(nextSeekPos, startIndex + cacheCurrentIndex);
                     }
                 } else {
                     countCache++;
