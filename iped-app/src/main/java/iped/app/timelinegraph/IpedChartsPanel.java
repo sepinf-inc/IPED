@@ -136,8 +136,7 @@ public class IpedChartsPanel extends JPanel implements ResultSetViewer, TableMod
     String timePeriodString = "Day";
 
     static TreeMap<String, String> timeEventColumnNamesList = new TreeMap<String, String>();
-    static String ordToEventName[];
-    static private HashMap<String, Integer> eventNameToOrd = new HashMap<>();
+    private static final EventNames eventNames = new EventNames();
     AtomicBoolean dataSetUpdated = new AtomicBoolean();
     AtomicBoolean loadingCacheStarted = new AtomicBoolean();
     volatile boolean isUpdated = true;
@@ -722,6 +721,15 @@ public class IpedChartsPanel extends JPanel implements ResultSetViewer, TableMod
         // populates list with timeevent column names with uppercase letters
         @Override
         public void run() {
+            String[] names = null;
+            try {
+                names = loadEventNames();
+            } finally {
+                eventNames.setLoaded(names);
+            }
+        }
+
+        private String[] loadEventNames() {
             ColumnsManager cm = (ColumnsManager) ((App) resultsProvider).getColumnsManager();
             String[] columnsArray = cm.fieldGroups[cm.fieldGroups.length - 1];
             synchronized (timeEventColumnNamesList) {
@@ -730,12 +738,11 @@ public class IpedChartsPanel extends JPanel implements ResultSetViewer, TableMod
                     SortedSetDocValues timeEventGroupValues = reader.getSortedSetDocValues(BasicProps.TIME_EVENT);
                     if (timeEventGroupValues != null) {
                         TermsEnum te = timeEventGroupValues.termsEnum();
-                        ordToEventName = new String[(int) timeEventGroupValues.getValueCount()];
+                        String[] names = new String[(int) timeEventGroupValues.getValueCount()];
                         int j = 0;
                         while (j < timeEventGroupValues.getValueCount()) {
                             String eventType = timeEventGroupValues.lookupOrd(j).utf8ToString();
-                            ordToEventName[j] = eventType;
-                            eventNameToOrd.put(eventType, j);
+                            names[j] = eventType;
                             for (int i = 0; i < columnsArray.length; i++) {
                                 if (columnsArray[i].toLowerCase().equals(eventType)) {
                                     timeEventColumnNamesList.put(eventType, columnsArray[i]);
@@ -743,20 +750,22 @@ public class IpedChartsPanel extends JPanel implements ResultSetViewer, TableMod
                             }
                             j++;
                         }
+                        return names;
                     }
                 } catch (IOException e) {
                     e.printStackTrace();
                 }
             }
+            return null;
         }
     };
 
     static public Integer getEventOrd(String event) {
-        return eventNameToOrd.get(event);
+        return eventNames.getOrd(event);
     }
 
     static public String getEventName(int ord) {
-        return ordToEventName[ord];
+        return eventNames.getName(ord);
     }
 
     @Override
@@ -1158,8 +1167,14 @@ public class IpedChartsPanel extends JPanel implements ResultSetViewer, TableMod
         return chartPanel.definedFilters.size() > 0 || chartPanel.excludedEvents.size() > 0;
     }
 
+    /**
+     * Waits until all the event types are loaded.
+     * 
+     * @return the event types in the order of their ordinals, or null if there is
+     *         none
+     */
     public static String[] getOrdToEventName() {
-        return ordToEventName;
+        return eventNames.getNames();
     }
     
 }
