@@ -43,6 +43,7 @@ import org.jfree.data.time.Month;
 import org.jfree.data.time.Quarter;
 import org.jfree.data.time.RegularTimePeriod;
 import org.jfree.data.time.Second;
+import org.jfree.data.time.SimpleTimePeriod;
 import org.jfree.data.time.TimePeriod;
 import org.jfree.data.time.Week;
 import org.jfree.data.time.Year;
@@ -239,13 +240,12 @@ public class IpedDateAxis extends DateAxis implements MouseResponsiveChartEntity
         return super.findMaximumTickLabelHeight(ticks, g2, drawArea, vertical) * 2;// doubled as tick labels upper text are painted bellow main tick label
     }
 
-    private Calendar calendarInstance;
+    // Replaced only when the time zone changes and never modified, as datasets of
+    // other threads clone it
+    private volatile Calendar periodCalendar = DateUtil.newPeriodCalendar(getTimeZone());
 
     public TimePeriod getDateOnConfiguredTimePeriod(Class<? extends TimePeriod> timePeriodClass, Date date) {
-        if (calendarInstance == null) {
-            calendarInstance = Calendar.getInstance(getTimeZone());
-        }
-        Calendar cal = (Calendar) calendarInstance.clone();
+        Calendar cal = (Calendar) periodCalendar.clone();
         try {
             TimePeriod t = _getDateOnConfiguredTimePeriod(timePeriodClass, date, cal);
             return t;
@@ -274,7 +274,7 @@ public class IpedDateAxis extends DateAxis implements MouseResponsiveChartEntity
         if (timePeriodClass == Day.class) {
             return new Day(date, cal);
         } else if (timePeriodClass == Hour.class) {
-            return new Hour(date, cal);
+            return separateRepeatedTimes(new Hour(date, cal), timePeriodClass, 60 * 60 * 1000L, date, cal);
         } else if (timePeriodClass == Year.class) {
             return new Year(date, cal);
         } else if (timePeriodClass == Quarter.class) {
@@ -282,19 +282,49 @@ public class IpedDateAxis extends DateAxis implements MouseResponsiveChartEntity
         } else if (timePeriodClass == Month.class) {
             return new Month(date, cal);
         } else if (timePeriodClass == Week.class) {
-            return new Week(date, cal);
+            return new Week(date, cal) {
+                private static final long serialVersionUID = 1L;
+
+                @Override
+                public long getLastMillisecond(Calendar calendar) {
+                    // Week ends before the first midnight of the next one, but the clocks can be put
+                    // back to the last day after it
+                    Date lastDay = new Date(super.getLastMillisecond(calendar));
+                    return new Day(lastDay, calendar).getLastMillisecond();
+                }
+            };
         } else if (timePeriodClass == Minute.class) {
-            return new Minute(date, cal);
-        } else if (timePeriodClass == iped.jfextensions.model.Minute.class) {
-            return new iped.jfextensions.model.Minute(date, cal);
+            return separateRepeatedTimes(new Minute(date, cal), timePeriodClass, 60 * 1000L, date, cal);
         } else if (timePeriodClass == Second.class) {
-            return new Second(date, cal);
+            return separateRepeatedTimes(new Second(date, cal), timePeriodClass, 1000L, date, cal);
         } else if (timePeriodClass == Millisecond.class) {
             return new Millisecond(date, cal);
         } else if (timePeriodClass == FixedMillisecond.class) {
             return new FixedMillisecond(date);
         }
         throw new RuntimeException(timePeriodClass.getName() + " not handled!");
+    }
+
+    /**
+     * When clocks are put back, an hour happens twice, with its minutes and seconds.
+     * The classes of JFreeChart only have the local time, so they can't tell one
+     * from the other.
+     *
+     * @return the given hour, minute or second or, if its limits aren't the ones of
+     *         the period that has the date, another one with the right limits
+     */
+    private static TimePeriod separateRepeatedTimes(RegularTimePeriod period, Class<? extends TimePeriod> unit,
+            long unitMillis, Date date, Calendar cal) {
+        long start = DateUtil.getPeriodStart(unit, date.getTime(), cal.getTimeZone()).getTime();
+        long end = start + unitMillis - 1;
+        long lastStart = DateUtil.getPeriodStart(unit, end, cal.getTimeZone()).getTime();
+        if (lastStart > date.getTime()) { // clocks changed in the middle of the period
+            end = lastStart - 1;
+        }
+        if (period.getFirstMillisecond() == start && period.getLastMillisecond() == end) {
+            return period;
+        }
+        return new SimpleTimePeriod(start, end);
     }
 
     public String ISO8601DateFormat(Date date) {
@@ -304,21 +334,7 @@ public class IpedDateAxis extends DateAxis implements MouseResponsiveChartEntity
     }
 
     public String ISO8601DateFormatUTC(Date date) {
-        StringBuffer result = new StringBuffer();
-        Calendar d = DateUtil.toLocalCalendar(new Date(date.getTime() - DateUtil.computerTimezoneOffset));
-        result.append(String.format("%04d", DateUtil.localYear(d)));
-        result.append("-");
-        result.append(String.format("%02d", d.get(Calendar.MONTH) + 1));
-        result.append("-");
-        result.append(String.format("%02d", d.get(Calendar.DAY_OF_MONTH)));
-        result.append("T");
-        result.append(String.format("%02d", d.get(Calendar.HOUR_OF_DAY)));
-        result.append(":");
-        result.append(String.format("%02d", d.get(Calendar.MINUTE)));
-        result.append(":");
-        result.append(String.format("%02d", d.get(Calendar.SECOND)));
-        result.append("Z");
-        return result.toString();
+        return DateUtil.ISO8601DateFormatUTC(date);
     }
 
     public Date ISO8601DateParse(String strDate) {
@@ -343,6 +359,7 @@ public class IpedDateAxis extends DateAxis implements MouseResponsiveChartEntity
         }
 
         super.setTimeZone(zone);
+        periodCalendar = DateUtil.newPeriodCalendar(zone);
     }
 
     public DateFormat getLongDateFormaterTickUnit(DateTickUnit dateTickUnit) {

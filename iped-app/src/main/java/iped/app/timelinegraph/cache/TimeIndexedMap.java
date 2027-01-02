@@ -13,6 +13,7 @@ import java.util.Set;
 import java.util.TreeMap;
 
 
+import iped.app.timelinegraph.cache.persistance.CacheFolders;
 import iped.app.timelinegraph.cache.persistance.CachePersistance;
 
 public class TimeIndexedMap extends HashMap<String, Set<CacheTimePeriodEntry>> {
@@ -20,7 +21,15 @@ public class TimeIndexedMap extends HashMap<String, Set<CacheTimePeriodEntry>> {
     HashMap<String, File> cacheFiles = new HashMap<String, File>();
     HashMap<String, File> monthIndexCacheFiles = new HashMap<String, File>();
 
-    TimelineCache timelineCache = TimelineCache.get();
+    private final TimelineCache timelineCache;
+
+    public TimeIndexedMap(TimelineCache timelineCache) {
+        this.timelineCache = timelineCache;
+    }
+
+    public TimelineCache getTimelineCache() {
+        return timelineCache;
+    }
 
     @Override
     public Set<CacheTimePeriodEntry> put(String key, Set<CacheTimePeriodEntry> value) {
@@ -42,7 +51,7 @@ public class TimeIndexedMap extends HashMap<String, Set<CacheTimePeriodEntry>> {
         try (RandomAccessBufferedFileInputStream lcacheSfis = new RandomAccessBufferedFileInputStream(cacheFile); DataInputStream lcacheDis = new DataInputStream(lcacheSfis)) {
             committed = lcacheDis.readShort();
         }
-        if (committed != 1) {
+        if (committed != CachePersistance.COMMITTED) {
             String msg = "File not committed:" + f.getName();
             throw new IOException(msg);
         }
@@ -127,6 +136,10 @@ public class TimeIndexedMap extends HashMap<String, Set<CacheTimePeriodEntry>> {
         return null;
     }
 
+    CacheTimePeriodEntry loadEntry(DataInputStream dis) throws IOException {
+        return CachePersistance.loadNextEntry(dis, CachePersistance.getInstance().isBitstreamSerialize());
+    }
+
     class ResultIterator implements Iterator<CacheTimePeriodEntry> {
         CacheTimePeriodEntry lastHasNext = null;// found entry if existent when iterating
         int cacheCurrentIndex = 0;// current index being iterated (sum with startIndex to identify correspondent
@@ -140,7 +153,6 @@ public class TimeIndexedMap extends HashMap<String, Set<CacheTimePeriodEntry>> {
         private String className;
         boolean useCache = false;
         private TimelineCache timelineCache;
-        CachePersistance cp = CachePersistance.getInstance();
         int countRead = 0;// counters to log number of cache reads
         int countCache = 0;// counters to log number of disk reads
         private Reference<CacheTimePeriodEntry>[] lsoftcache;// soft reference cache (a more complete cache but with SoftReferences)
@@ -198,7 +210,7 @@ public class TimeIndexedMap extends HashMap<String, Set<CacheTimePeriodEntry>> {
                         if (nextSeekPos != lcacheSfis.getPosition()) {
                             lcacheSfis.seek(nextSeekPos);
                         }
-                        lastHasNext = cp.loadNextEntry(lcacheDis, cp.isBitstreamSerialize());
+                        lastHasNext = loadEntry(lcacheDis);
                         nextSeekPos = lcacheSfis.getPosition();
                     }
                     countRead++;
@@ -207,8 +219,9 @@ public class TimeIndexedMap extends HashMap<String, Set<CacheTimePeriodEntry>> {
                         if (hasSoftCache) {
                             lsoftcache[startIndex + cacheCurrentIndex] = new SoftReference<CacheTimePeriodEntry>(lastHasNext);
                         }
-                        lcacheIndexes.put(nextSeekPos, startIndex + cacheCurrentIndex);
                         cacheCurrentIndex++;
+                        // the position is of the next entry, not of the one just read
+                        lcacheIndexes.put(nextSeekPos, startIndex + cacheCurrentIndex);
                     }
                 } else {
                     countCache++;
@@ -238,7 +251,6 @@ public class TimeIndexedMap extends HashMap<String, Set<CacheTimePeriodEntry>> {
     };
 
     public void createOrLoadUpperPeriodIndex(IndexTimeStampCache indexTimeStampCache) {
-        CachePersistance cp = CachePersistance.getInstance();
         if (upperPeriodIndex.size() == 0) {
             for (Iterator iterator = indexTimeStampCache.getPeriodClassesToCache().iterator(); iterator.hasNext();) {
                 String ev = (String) ((Class) iterator.next()).getSimpleName();
@@ -247,9 +259,11 @@ public class TimeIndexedMap extends HashMap<String, Set<CacheTimePeriodEntry>> {
                 Map<Long, Integer> positionsIndexes = timelineCache.getCachesIndexes(ev);
                 try {
                     if (f.exists()) {
-                        cp.loadUpperPeriodIndex(ev, datesPos, positionsIndexes);
+                        CacheFolders.loadUpperPeriodIndex(f, datesPos, positionsIndexes);
                         upperPeriodIndex.put(ev, datesPos);
                     }
+                } catch (IOException e) {
+                    e.printStackTrace();
                 } finally {
                     timelineCache.liberateCachesIndexes(ev);
                 }

@@ -10,6 +10,10 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.concurrent.Semaphore;
 
+/**
+ * Entries of the timeline caches kept in memory. Each dataset manager has its
+ * own, so the ones of different time zones are not mixed.
+ */
 public class TimelineCache {
     Date startDate;
     Date endDate;
@@ -23,15 +27,6 @@ public class TimelineCache {
     static HashSet<String> neverUnloadCache = new HashSet<String>();
     static {
         // neverUnloadCache.add("Day");
-    }
-
-    static TimelineCache singleton = new TimelineCache();
-
-    static public TimelineCache get() {
-        return singleton;
-    }
-
-    private TimelineCache() {
     }
 
     public void clean(String period, Date startDate, Date endDate) {
@@ -54,10 +49,6 @@ public class TimelineCache {
             };
             r.run();
         }
-    }
-
-    public void clear() {
-        caches.clear();
     }
 
     public void cleanPeriod(String period) {

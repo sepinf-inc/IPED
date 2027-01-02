@@ -116,7 +116,8 @@ import iped.viewers.api.IQueryFilterer;
 import iped.viewers.api.ResultSetViewer;
 import iped.viewers.api.events.RowSorterTableDataChange;
 
-public class IpedChartsPanel extends JPanel implements ResultSetViewer, TableModelListener, ListSelectionListener, IQueryFilterer, ComponentListener {
+public class IpedChartsPanel extends JPanel
+        implements ResultSetViewer, TableModelListener, ListSelectionListener, IQueryFilterer, ComponentListener {
     JTable resultsTable;
     IMultiSearchResultProvider resultsProvider;
     GUIProvider guiProvider;
@@ -124,7 +125,8 @@ public class IpedChartsPanel extends JPanel implements ResultSetViewer, TableMod
     CDockableLocationListener dockableLocationListener;
     IpedTimelineDatasetManager ipedTimelineDatasetManager;
 
-    static ThreadPoolExecutor swExecutor = new ThreadPoolExecutor(1, 1, 20000, TimeUnit.MILLISECONDS, new LinkedBlockingQueue<Runnable>());
+    static ThreadPoolExecutor swExecutor = new ThreadPoolExecutor(1, 1, 20000, TimeUnit.MILLISECONDS,
+            new LinkedBlockingQueue<Runnable>());
 
     private static final Logger logger = LogManager.getLogger(IpedChartsPanel.class);
 
@@ -192,7 +194,8 @@ public class IpedChartsPanel extends JPanel implements ResultSetViewer, TableMod
             public String generateToolTip(XYDataset dataset, int series, int item) {
                 String event = dataset.getSeriesKey(series).toString();
 
-                return "<html>" + LocalizedProperties.getLocalizedTimeEvent(event) + ":" + dataset.getYValue(series, item) + "</html>";
+                return "<html>" + LocalizedProperties.getLocalizedTimeEvent(event) + ":"
+                        + dataset.getYValue(series, item) + "</html>";
             }
         };
     }
@@ -210,7 +213,8 @@ public class IpedChartsPanel extends JPanel implements ResultSetViewer, TableMod
         }
 
         @Override
-        public Component getListCellRendererComponent(JList<? extends LegendItemBlockContainer> list, LegendItemBlockContainer value, int index, boolean isSelected, boolean cellHasFocus) {
+        public Component getListCellRendererComponent(JList<? extends LegendItemBlockContainer> list,
+                LegendItemBlockContainer value, int index, boolean isSelected, boolean cellHasFocus) {
 
             JLabel result = this;
 
@@ -419,7 +423,8 @@ public class IpedChartsPanel extends JPanel implements ResultSetViewer, TableMod
                     result.put(category, ipedTimelineDatasetManager.getBestDataset(timePeriodClass, category));
                 }
             } else {
-                result.put(Messages.getString("TimeLineGraph.Items"), ipedTimelineDatasetManager.getBestDataset(timePeriodClass, null));
+                result.put(Messages.getString("TimeLineGraph.Items"),
+                        ipedTimelineDatasetManager.getBestDataset(timePeriodClass, null));
             }
             return result;
         } catch (Exception e) {
@@ -499,7 +504,8 @@ public class IpedChartsPanel extends JPanel implements ResultSetViewer, TableMod
                 }
 
                 @Override
-                public Void get(long timeout, TimeUnit unit) throws InterruptedException, ExecutionException, TimeoutException {
+                public Void get(long timeout, TimeUnit unit)
+                        throws InterruptedException, ExecutionException, TimeoutException {
                     return null;
                 }
 
@@ -538,7 +544,8 @@ public class IpedChartsPanel extends JPanel implements ResultSetViewer, TableMod
                                 splitPane.setVisible(true);
 
                                 // hide hidden events
-                                IpedCombinedDomainXYPlot rootPlot = ((IpedCombinedDomainXYPlot) getChartPanel().getChart().getPlot());
+                                IpedCombinedDomainXYPlot rootPlot = ((IpedCombinedDomainXYPlot) getChartPanel()
+                                        .getChart().getPlot());
 
                                 if (rootPlot != null && rootPlot.getSubplots().size() > 0) {
                                     List<XYPlot> xyPlots = rootPlot.getSubplots();
@@ -810,8 +817,10 @@ public class IpedChartsPanel extends JPanel implements ResultSetViewer, TableMod
 
     private JFreeChart createChart(HashMap<String, AbstractIntervalXYDataset> datasets, boolean resetDomainRange) {
         String period = domainAxis.isInverted() ? DateUtil.getTimePeriodName(timePeriodClass) : timePeriodString;
-        String zone = domainAxis.isInverted() ? timeZone.getDisplayName(LocaleResolver.getLocale()) : timeZone.getDisplayName();
-        domainAxis.setLabel(Messages.getString("TimeLineGraph.Date") + " (" + period + ") [" + zone + " " + DateUtil.getTimezoneOffsetInformation(timeZone) + "]");
+        String zone = domainAxis.isInverted() ? timeZone.getDisplayName(LocaleResolver.getLocale())
+                : timeZone.getDisplayName();
+        domainAxis.setLabel(Messages.getString("TimeLineGraph.Date") + " (" + period + ") [" + zone + " "
+                + DateUtil.getTimezoneOffsetInformation(timeZone) + "]");
 
         combinedPlot.setSkipFireEventChange(true);
 
@@ -967,9 +976,9 @@ public class IpedChartsPanel extends JPanel implements ResultSetViewer, TableMod
 
     @Override
     public void clearFilter() {
-        chartPanel.isClearing=true;
+        chartPanel.isClearing = true;
         chartPanel.removeAllFilters();
-        chartPanel.isClearing=false;
+        chartPanel.isClearing = false;
     }
 
     @Override
@@ -1000,8 +1009,17 @@ public class IpedChartsPanel extends JPanel implements ResultSetViewer, TableMod
     }
 
     public void setTimeZone(TimeZone timezone) {
+        if (this.timeZone.equals(timezone)) {
+            return;
+        }
+
         this.timeZone = timezone;
         domainAxis.setTimeZone(timezone);
+
+        ipedTimelineDatasetManager.cancelCacheCreation();
+        notifyCaseDataChanged();
+        new Thread(ipedTimelineDatasetManager::startCacheCreation).start();
+
         refreshChart();
     }
 
@@ -1161,5 +1179,5 @@ public class IpedChartsPanel extends JPanel implements ResultSetViewer, TableMod
     public static String[] getOrdToEventName() {
         return ordToEventName;
     }
-    
+
 }
