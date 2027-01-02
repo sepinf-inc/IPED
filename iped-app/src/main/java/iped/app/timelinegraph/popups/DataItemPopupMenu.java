@@ -10,6 +10,7 @@ import java.util.List;
 import javax.swing.JMenuItem;
 
 import org.jfree.chart.entity.XYItemEntity;
+import org.jfree.data.xy.IntervalXYDataset;
 import org.roaringbitmap.RoaringBitmap;
 
 import iped.app.timelinegraph.IpedChartPanel;
@@ -87,11 +88,8 @@ public class DataItemPopupMenu extends AppPopupMenu implements ActionListener {
         }
 
         if (e.getSource() == highlightPeriodItens) {
-            Calendar c = Calendar.getInstance(ipedChartPanel.getIpedChartsPanel().getTimeZone());
-            c.setTime(new Date((long) chartEntity.getDataset().getXValue(chartEntity.getSeriesIndex(), chartEntity.getItem())));
-            Calendar cEnd = (Calendar) c.clone();
-            cEnd.add(Calendar.DAY_OF_MONTH, 1);
-            ipedChartPanel.getIpedChartsPanel().highlightItemsOnInterval(c.getTime(), cEnd.getTime(), true);
+            Date[] period = getBarPeriod((IntervalXYDataset) chartEntity.getDataset(), chartEntity.getSeriesIndex(), chartEntity.getItem());
+            ipedChartPanel.getIpedChartsPanel().highlightItemsOnInterval(period[0], period[1], true);
         }
         if (e.getSource() == checkEventItens) {
             Calendar c = Calendar.getInstance(ipedChartPanel.getIpedChartsPanel().getTimeZone());
@@ -121,6 +119,14 @@ public class DataItemPopupMenu extends AppPopupMenu implements ActionListener {
             Date end = new Date(timestamp + (long) ipedChartPanel.getIpedChartsPanel().getTimePeriodLength() - 1l);
             ipedChartPanel.getIpedChartsPanel().checkItemsOnInterval(start, end, false);
         }
+    }
+
+    /**
+     * Returns the first and the last millisecond of the period of a bar. The bar that
+     * starts right after it is not in the interval.
+     */
+    static Date[] getBarPeriod(IntervalXYDataset dataset, int series, int item) {
+        return new Date[] { new Date((long) dataset.getStartXValue(series, item)), new Date((long) dataset.getEndXValue(series, item)) };
     }
 
     public void setChartEntityList(List<XYItemEntity> entityList) {
