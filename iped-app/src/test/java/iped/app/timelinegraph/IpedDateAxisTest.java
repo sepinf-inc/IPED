@@ -2,6 +2,7 @@ package iped.app.timelinegraph;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 
 import java.time.Instant;
 import java.time.zone.ZoneOffsetTransition;
@@ -14,9 +15,12 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.jfree.data.time.Day;
 import org.jfree.data.time.Hour;
 import org.jfree.data.time.Month;
+import org.jfree.data.time.Second;
 import org.jfree.data.time.TimePeriod;
 import org.jfree.data.time.Week;
 import org.junit.Test;
+
+import iped.jfextensions.model.Minute;
 
 public class IpedDateAxisTest {
 
@@ -92,6 +96,33 @@ public class IpedDateAxisTest {
         check("2020-10-25T02:00:00Z", "2020-10-25T03:00:00Z", Hour.class, "2020-10-25T02:30:00Z");
     }
 
+    @Test
+    public void minutesAndSecondsThatHappenTwiceAreSeparatePeriods() {
+        // from 00:00 to 23:00 of the previous day
+        axis.setTimeZone(TimeZone.getTimeZone("America/Sao_Paulo"));
+        for (String hour : new String[] { "2018-02-18T00:", "2018-02-18T01:", "2018-02-18T02:", "2018-02-18T03:" }) {
+            for (String minute : new String[] { "00", "20", "59" }) {
+                Instant start = Instant.parse(hour + minute + ":00Z");
+                String date = hour + minute + ":10Z";
+                check(start.toString(), start.plusSeconds(60).toString(), Minute.class, date);
+                check(date, start.plusSeconds(11).toString(), Second.class, date);
+                check(start.toString(), start.plusSeconds(1).toString(), Second.class, start.toString());
+            }
+        }
+        for (Class<? extends TimePeriod> periodClass : List.of(Minute.class, Second.class)) {
+            TimePeriod first = period(periodClass, "2018-02-18T01:20:10.100Z");
+            TimePeriod second = period(periodClass, "2018-02-18T02:20:10.100Z");
+            assertNotEquals(first, second);
+            // the dataset adds the events of equal periods
+            assertEquals(first, period(periodClass, "2018-02-18T01:20:10.900Z"));
+            assertEquals(second, period(periodClass, "2018-02-18T02:20:10.900Z"));
+        }
+    }
+
+    private TimePeriod period(Class<? extends TimePeriod> periodClass, String date) {
+        return axis.getDateOnConfiguredTimePeriod(periodClass, Date.from(Instant.parse(date)));
+    }
+
     /**
      * The filters use the limits of the periods, so they must have all the dates
      * that are counted in them.
@@ -110,6 +141,16 @@ public class IpedDateAxisTest {
                     for (Class<? extends TimePeriod> periodClass : List.of(Day.class, Week.class, Month.class)) {
                         TimePeriod period = checkHasDate(id, periodClass, date);
                         assertEquals(period.getStart(), DateUtil.getPeriodStart(periodClass, date.getTime(), zone));
+                    }
+                    for (Class<? extends TimePeriod> periodClass : List.of(Minute.class, Second.class)) {
+                        TimePeriod period = checkHasDate(id, periodClass, date);
+                        assertEquals(period.getStart(), DateUtil.getPeriodStart(periodClass, date.getTime(), zone));
+                        long length = period.getEnd().getTime() - period.getStart().getTime() + 1;
+                        if (periodClass == Second.class) {
+                            assertEquals(id + " " + date.toInstant(), 1000, length);
+                        } else if (t.getDuration().getSeconds() % 60 == 0) { // otherwise, a minute is cut
+                            assertEquals(id + " " + date.toInstant(), 60000, length);
+                        }
                     }
                     if (t.isOverlap()) {
                         checkHasDate(id, Hour.class, date);

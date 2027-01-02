@@ -43,6 +43,7 @@ import org.jfree.data.time.Month;
 import org.jfree.data.time.Quarter;
 import org.jfree.data.time.RegularTimePeriod;
 import org.jfree.data.time.Second;
+import org.jfree.data.time.SimpleTimePeriod;
 import org.jfree.data.time.TimePeriod;
 import org.jfree.data.time.Week;
 import org.jfree.data.time.Year;
@@ -293,17 +294,37 @@ public class IpedDateAxis extends DateAxis implements MouseResponsiveChartEntity
                 }
             };
         } else if (timePeriodClass == Minute.class) {
-            return new Minute(date, cal);
-        } else if (timePeriodClass == iped.jfextensions.model.Minute.class) {
-            return new iped.jfextensions.model.Minute(date, cal);
+            return separateRepeatedTimes(new Minute(date, cal), date, 60 * 1000L, cal);
         } else if (timePeriodClass == Second.class) {
-            return new Second(date, cal);
+            return separateRepeatedTimes(new Second(date, cal), date, 1000L, cal);
         } else if (timePeriodClass == Millisecond.class) {
             return new Millisecond(date, cal);
         } else if (timePeriodClass == FixedMillisecond.class) {
             return new FixedMillisecond(date);
         }
         throw new RuntimeException(timePeriodClass.getName() + " not handled!");
+    }
+
+    /**
+     * When clocks are put back, the minutes and seconds of an hour happen twice. The
+     * classes of JFreeChart only have the local time, so they can't tell one from
+     * the other.
+     *
+     * @return the given minute or second or, if it isn't the one that has the date,
+     *         a period with the right limits
+     */
+    private static TimePeriod separateRepeatedTimes(RegularTimePeriod period, Date date, long unitMillis, Calendar cal) {
+        Class<? extends TimePeriod> unit = unitMillis == 1000L ? Second.class : Minute.class;
+        long start = DateUtil.getPeriodStart(unit, date.getTime(), cal.getTimeZone()).getTime();
+        long end = start + unitMillis - 1;
+        if (period.getFirstMillisecond() == start && period.getLastMillisecond() == end) {
+            return period;
+        }
+        long lastStart = DateUtil.getPeriodStart(unit, end, cal.getTimeZone()).getTime();
+        if (lastStart > date.getTime()) { // clocks changed in the middle of the minute
+            end = lastStart - 1;
+        }
+        return new SimpleTimePeriod(start, end);
     }
 
     public String ISO8601DateFormat(Date date) {
