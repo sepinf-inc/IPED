@@ -15,6 +15,7 @@ import org.jfree.data.time.Day;
 import org.jfree.data.time.Hour;
 import org.jfree.data.time.Minute;
 import org.jfree.data.time.Month;
+import org.jfree.data.time.Quarter;
 import org.jfree.data.time.RegularTimePeriod;
 import org.jfree.data.time.Second;
 import org.jfree.data.time.TimeTableXYDataset;
@@ -29,7 +30,7 @@ public class DataItemPopupMenuTest {
     @Test
     public void periodOfABarHasOnlyThatBar() {
         for (String zone : Arrays.asList("UTC", "America/Sao_Paulo", "Asia/Kolkata")) {
-            for (Class<? extends RegularTimePeriod> unit : Arrays.asList(Second.class, Minute.class, Hour.class, Day.class, Week.class, Month.class, Year.class)) {
+            for (Class<? extends RegularTimePeriod> unit : Arrays.asList(Second.class, Minute.class, Hour.class, Day.class, Week.class, Month.class, Quarter.class, Year.class)) {
                 assertOnlyTheBar(unit, "2026-01-30T22:58:58Z", TimeZone.getTimeZone(zone));
             }
         }
