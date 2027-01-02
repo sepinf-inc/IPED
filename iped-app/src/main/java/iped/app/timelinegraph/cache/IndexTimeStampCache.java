@@ -87,6 +87,9 @@ public class IndexTimeStampCache implements TimeStampCache {
                 ArrayList<EventTimestampCache> cacheLoaders = new ArrayList<EventTimestampCache>();
 
                 String[] cachedEventNames = ipedChartsPanel.getOrdToEventName();
+                if (cachedEventNames == null) {
+                    return; // no events
+                }
 
                 int ord = 0;
                 while (ord < cachedEventNames.length) {

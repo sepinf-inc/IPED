@@ -14,6 +14,7 @@ import java.util.TreeMap;
 
 
 import iped.app.timelinegraph.cache.persistance.CachePersistance;
+import iped.app.timelinegraph.cache.persistance.CacheVersion;
 
 public class TimeIndexedMap extends HashMap<String, Set<CacheTimePeriodEntry>> {
     HashMap<String, TreeMap<Long, Long>> upperPeriodIndex = new HashMap<String, TreeMap<Long, Long>>();
@@ -38,11 +39,7 @@ public class TimeIndexedMap extends HashMap<String, Set<CacheTimePeriodEntry>> {
         this.cacheFiles.put(string, cacheFile);
         this.monthIndexCacheFiles.put(string, new File(new File(f, string), "1"));
 
-        int committed = 0;
-        try (RandomAccessBufferedFileInputStream lcacheSfis = new RandomAccessBufferedFileInputStream(cacheFile); DataInputStream lcacheDis = new DataInputStream(lcacheSfis)) {
-            committed = lcacheDis.readShort();
-        }
-        if (committed != 1) {
+        if (!CacheVersion.canBeUsed(string, cacheFile)) {
             String msg = "File not committed:" + f.getName();
             throw new IOException(msg);
         }
