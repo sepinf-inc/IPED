@@ -1,6 +1,5 @@
 package iped.app.timelinegraph.cache.persistance;
 
-import iped.app.timelinegraph.DateUtil;
 import java.nio.charset.StandardCharsets;
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
@@ -15,9 +14,7 @@ import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.StandardOpenOption;
 import java.security.MessageDigest;
-import java.util.Calendar;
 import java.util.Collection;
-import java.util.Date;
 import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.Iterator;
@@ -49,9 +46,10 @@ public class CachePersistance {
     /**
      * First value of a cache file that was completely written. It must be changed
      * when the content changes, so that the caches of older versions are created
-     * again: the ones with 1 have wrong periods for some time zones.
+     * again: the ones with 1 have wrong periods for some time zones, and the ones
+     * with 2 can have a wrong index of the periods.
      */
-    public static final short COMMITTED = 2;
+    public static final short COMMITTED = 3;
 
     File baseDir;
 
@@ -228,15 +226,13 @@ public class CachePersistance {
         boolean commit = false;
         try (PositionOutputStream pos = new PositionOutputStream(Files.newOutputStream(indexFile.toPath()));
                 DataOutputStream dos = new DataOutputStream(pos);
-                DataOutputStream upperPeriodIndexDos = new DataOutputStream(
-                        new PositionOutputStream(Files.newOutputStream(upperPeriodIndexFile.toPath())))) {
+                UpperPeriodIndexWriter upperPeriodIndex = new UpperPeriodIndexWriter(
+                        Files.newOutputStream(upperPeriodIndexFile.toPath()), file.getName(),
+                        timeStampCache.getCacheTimeZone())) {
             dos.writeShort(0);
             dos.writeUTF(timeStampCache.getCacheTimeZone().getID());
             dos.writeInt(entry.size());
 
-            Date lastUpperPeriod = null;
-            Calendar c = (Calendar) Calendar.getInstance().clone();
-            int internalCount = 0;
             long lastPos = pos.position;
 
             int ctIndex = 0;
@@ -266,25 +262,7 @@ public class CachePersistance {
                 }
                 dos.writeInt(-1);
 
-                Calendar ctDate = DateUtil.toLocalCalendar(ct.getDate());
-                c.clear();
-                c.set(Calendar.YEAR, DateUtil.localYear(ctDate));
-                c.set(Calendar.MONTH, ctDate.get(Calendar.MONTH));
-                c.set(Calendar.DAY_OF_MONTH, ctDate.get(Calendar.DAY_OF_MONTH));
-                if (file.getName().contains("Minute") || file.getName().contains("Second")) {
-                    c.set(Calendar.HOUR_OF_DAY, ctDate.get(Calendar.HOUR_OF_DAY));
-                }
-
-                internalCount += events.length;
-                Date upperPeriod = c.getTime();
-                if (!upperPeriod.equals(lastUpperPeriod) || internalCount > 4000) {
-                    lastUpperPeriod = upperPeriod;
-                    internalCount = 0;
-
-                    upperPeriodIndexDos.writeLong(upperPeriod.getTime());
-                    upperPeriodIndexDos.writeLong(lastPos);
-                    upperPeriodIndexDos.writeInt(ctIndex);
-                }
+                upperPeriodIndex.add(ct.date, events.length, lastPos, ctIndex);
 
                 if (cache != null) {
                     cache[ctIndex] = ct;// keep in cache as it will be used

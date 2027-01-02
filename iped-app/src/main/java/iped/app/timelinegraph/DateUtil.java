@@ -74,25 +74,6 @@ public class DateUtil {
     }
 
     /**
-     * Local time zone calendar of the date, to replace the deprecated Date getters
-     * (getMonth(), getDate(), getHours()...). Use {@link #localYear(Calendar)}
-     * instead of Calendar.YEAR.
-     */
-    public static Calendar toLocalCalendar(Date date) {
-        Calendar c = new GregorianCalendar();
-        c.setTime(date);
-        return c;
-    }
-
-    /**
-     * Same as the deprecated Date.getYear() + 1900, which is Calendar.YEAR (for BC
-     * dates both return the positive year of the era).
-     */
-    public static int localYear(Calendar c) {
-        return c.get(Calendar.YEAR);
-    }
-
-    /**
      * Instant of a date stored in the index, which is in UTC (yyyy-MM-ddTHH:mm:ssZ).
      */
     private static long parseUtcMillis(byte[] b) {
