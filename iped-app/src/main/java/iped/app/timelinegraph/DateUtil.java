@@ -143,8 +143,13 @@ public class DateUtil {
     public static Date ISO8601DateParse(Class<? extends TimePeriod> timePeriodClass, byte[] b, TimeZone timeZone) {
         if (b.length < 19)
             return null;
-        long time = parseUtcMillis(b);
+        return getPeriodStart(timePeriodClass, parseUtcMillis(b), timeZone);
+    }
 
+    /**
+     * Start of the time period, in the given time zone, that contains the instant.
+     */
+    public static Date getPeriodStart(Class<? extends TimePeriod> timePeriodClass, long time, TimeZone timeZone) {
         if (timePeriodClass == Millisecond.class || timePeriodClass == FixedMillisecond.class) {
             return new Date(time);
         } else if (timePeriodClass == Second.class) {
@@ -155,7 +160,7 @@ public class DateUtil {
             return truncate(time, 60 * 60 * 1000L, timeZone);
         }
 
-        Calendar c = Calendar.getInstance(timeZone);
+        Calendar c = newPeriodCalendar(timeZone);
         c.setTimeInMillis(time);
 
         // First moves to the starting date, then to its midnight: if daylight saving
@@ -181,6 +186,39 @@ public class DateUtil {
         c.set(Calendar.SECOND, 0);
         c.set(Calendar.MILLISECOND, 0);
         return c.getTime();
+    }
+
+    /**
+     * Calendar to get the limits of the periods of the chart. When clocks are put
+     * back, some local times happen twice, and the usual calendar takes the last
+     * one. In this one, the start of an hour is the first one, so that a period that
+     * starts at it (a day, if it is midnight) has all its dates. The end of a period
+     * is still the last one.
+     */
+    public static Calendar newPeriodCalendar(TimeZone timeZone) {
+        return new GregorianCalendar(timeZone) {
+            private static final long serialVersionUID = 1L;
+
+            @Override
+            protected void computeTime() {
+                super.computeTime();
+                time = getFirstHourStart(time, getTimeZone());
+            }
+        };
+    }
+
+    /**
+     * @return if the instant is the start of an hour in the local time, the first
+     *         instant with the same local time. Otherwise, the given instant
+     */
+    private static long getFirstHourStart(long time, TimeZone timeZone) {
+        int offset = timeZone.getOffset(time);
+        if (Math.floorMod(time + offset, 60 * 60 * 1000L) != 0) {
+            return time;
+        }
+        int previousOffset = timeZone.getOffset(time - 24 * 60 * 60 * 1000L);
+        long first = time + offset - previousOffset;
+        return previousOffset > offset && timeZone.getOffset(first) == previousOffset ? first : time;
     }
 
     /**

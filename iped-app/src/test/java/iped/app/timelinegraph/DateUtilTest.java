@@ -139,7 +139,7 @@ public class DateUtilTest {
                 "2020-10-03", "2020-10-25" };
         for (String id : TimeZone.getAvailableIDs()) {
             TimeZone zone = TimeZone.getTimeZone(id);
-            Calendar calendar = Calendar.getInstance(zone);
+            Calendar calendar = DateUtil.newPeriodCalendar(zone);
             for (String day : days) {
                 for (int minute = 0; minute < 24 * 60; minute += 10) {
                     String stored = String.format("%sT%02d:%02d:13Z", day, minute / 60, minute % 60);
@@ -152,6 +152,24 @@ public class DateUtilTest {
                             week.getTime());
                 }
             }
+        }
+    }
+
+    @Test
+    public void midnightThatHappensTwice() {
+        // from 01:00 to 00:00 in Havana, in a Sunday that is the first day of the month
+        Locale defaultLocale = Locale.getDefault();
+        Locale.setDefault(Locale.US);
+        try {
+            for (String stored : new String[] { "2020-11-01T04:30:00Z", "2020-11-01T05:30:00Z" }) {
+                check("2020-11-01T04:00:00Z", Day.class, stored, "America/Havana");
+                check("2020-11-01T04:00:00Z", Week.class, stored, "America/Havana");
+                check("2020-11-01T04:00:00Z", Month.class, stored, "America/Havana");
+            }
+            check("2020-10-31T04:00:00Z", Day.class, "2020-11-01T03:59:59Z", "America/Havana");
+            check("2020-11-02T05:00:00Z", Day.class, "2020-11-02T05:00:00Z", "America/Havana");
+        } finally {
+            Locale.setDefault(defaultLocale);
         }
     }
 

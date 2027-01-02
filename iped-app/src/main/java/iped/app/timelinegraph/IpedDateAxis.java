@@ -244,7 +244,7 @@ public class IpedDateAxis extends DateAxis implements MouseResponsiveChartEntity
     public TimePeriod getDateOnConfiguredTimePeriod(Class<? extends TimePeriod> timePeriodClass, Date date) {
         Calendar instance = calendarInstance; // may be set to null by another thread
         if (instance == null) {
-            instance = Calendar.getInstance(getTimeZone());
+            instance = DateUtil.newPeriodCalendar(getTimeZone());
             calendarInstance = instance;
         }
         Calendar cal = (Calendar) instance.clone();
@@ -284,7 +284,17 @@ public class IpedDateAxis extends DateAxis implements MouseResponsiveChartEntity
         } else if (timePeriodClass == Month.class) {
             return new Month(date, cal);
         } else if (timePeriodClass == Week.class) {
-            return new Week(date, cal);
+            return new Week(date, cal) {
+                private static final long serialVersionUID = 1L;
+
+                @Override
+                public long getLastMillisecond(Calendar calendar) {
+                    // Week ends before the first midnight of the next one, but the clocks can be put
+                    // back to the last day after it
+                    Date lastDay = new Date(super.getLastMillisecond(calendar));
+                    return new Day(lastDay, calendar).getLastMillisecond();
+                }
+            };
         } else if (timePeriodClass == Minute.class) {
             return new Minute(date, cal);
         } else if (timePeriodClass == iped.jfextensions.model.Minute.class) {

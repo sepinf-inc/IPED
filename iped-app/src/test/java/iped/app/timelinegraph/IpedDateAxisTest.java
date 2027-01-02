@@ -1,0 +1,101 @@
+package iped.app.timelinegraph;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+
+import java.time.Instant;
+import java.time.zone.ZoneOffsetTransition;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+import java.util.TimeZone;
+
+import org.jfree.data.time.Day;
+import org.jfree.data.time.Hour;
+import org.jfree.data.time.Month;
+import org.jfree.data.time.TimePeriod;
+import org.jfree.data.time.Week;
+import org.junit.Test;
+
+public class IpedDateAxisTest {
+
+    private final IpedDateAxis axis = new IpedDateAxis("Date", null);
+
+    private void check(String expectedStart, String expectedEnd, Class<? extends TimePeriod> periodClass,
+            String date) {
+        TimePeriod period = axis.getDateOnConfiguredTimePeriod(periodClass, Date.from(Instant.parse(date)));
+        assertEquals(periodClass.getSimpleName(), Instant.parse(expectedStart), period.getStart().toInstant());
+        assertEquals(periodClass.getSimpleName(), Instant.parse(expectedEnd).minusMillis(1),
+                period.getEnd().toInstant());
+    }
+
+    @Test
+    public void periodsUseTheTimeZoneOfTheAxis() {
+        axis.setTimeZone(TimeZone.getTimeZone("UTC"));
+        check("2020-06-15T00:00:00Z", "2020-06-16T00:00:00Z", Day.class, "2020-06-15T03:00:00Z");
+        axis.setTimeZone(TimeZone.getTimeZone("Asia/Tokyo"));
+        check("2020-06-14T15:00:00Z", "2020-06-15T15:00:00Z", Day.class, "2020-06-15T03:00:00Z");
+    }
+
+    @Test
+    public void midnightThatHappensTwice() {
+        // from 01:00 to 00:00 in Havana, in a Sunday that is the first day of the month
+        Locale defaultLocale = Locale.getDefault();
+        Locale.setDefault(Locale.US);
+        try {
+            axis.setTimeZone(TimeZone.getTimeZone("America/Havana"));
+            for (String date : new String[] { "2020-11-01T04:30:00Z", "2020-11-01T05:30:00Z" }) {
+                check("2020-11-01T04:00:00Z", "2020-11-02T05:00:00Z", Day.class, date);
+                check("2020-11-01T04:00:00Z", "2020-11-08T05:00:00Z", Week.class, date);
+                check("2020-11-01T04:00:00Z", "2020-12-01T05:00:00Z", Month.class, date);
+                check("2020-11-01T04:00:00Z", "2020-11-01T06:00:00Z", Hour.class, date);
+            }
+            check("2020-10-31T04:00:00Z", "2020-11-01T04:00:00Z", Day.class, "2020-11-01T03:30:00Z");
+        } finally {
+            Locale.setDefault(defaultLocale);
+        }
+    }
+
+    @Test
+    public void hourThatHappensTwiceIsASinglePeriod() {
+        axis.setTimeZone(TimeZone.getTimeZone("Europe/Berlin"));
+        check("2020-10-25T00:00:00Z", "2020-10-25T02:00:00Z", Hour.class, "2020-10-25T00:30:00Z");
+        check("2020-10-25T00:00:00Z", "2020-10-25T02:00:00Z", Hour.class, "2020-10-25T01:30:00Z");
+        check("2020-10-25T02:00:00Z", "2020-10-25T03:00:00Z", Hour.class, "2020-10-25T02:30:00Z");
+    }
+
+    /**
+     * The filters use the limits of the periods, so they must have all the dates
+     * that are counted in them.
+     */
+    @Test
+    public void periodsHaveAllTheirDates() {
+        for (String id : TimeZone.getAvailableIDs()) {
+            TimeZone zone = TimeZone.getTimeZone(id);
+            axis.setTimeZone(zone);
+            for (ZoneOffsetTransition t : zone.toZoneId().getRules().getTransitions()) {
+                if (t.getInstant().isBefore(Instant.parse("1970-01-01T00:00:00Z"))) {
+                    continue;
+                }
+                for (int minute = -26 * 60; minute <= 26 * 60; minute += 30) {
+                    Date date = Date.from(t.getInstant().plusSeconds(minute * 60 + 13));
+                    for (Class<? extends TimePeriod> periodClass : List.of(Day.class, Week.class, Month.class)) {
+                        TimePeriod period = checkHasDate(id, periodClass, date);
+                        assertEquals(period.getStart(), DateUtil.getPeriodStart(periodClass, date.getTime(), zone));
+                    }
+                    if (t.isOverlap()) {
+                        checkHasDate(id, Hour.class, date);
+                    }
+                }
+            }
+        }
+    }
+
+    private TimePeriod checkHasDate(String id, Class<? extends TimePeriod> periodClass, Date date) {
+        TimePeriod period = axis.getDateOnConfiguredTimePeriod(periodClass, date);
+        String msg = id + " " + date.toInstant() + " " + period;
+        assertFalse(msg, period.getStart().after(date));
+        assertFalse(msg, period.getEnd().before(date));
+        return period;
+    }
+}
