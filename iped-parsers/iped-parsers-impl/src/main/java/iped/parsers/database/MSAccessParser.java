@@ -1,6 +1,8 @@
 package iped.parsers.database;
 
+import java.io.File;
 import java.io.IOException;
+import java.nio.channels.ClosedChannelException;
 import java.util.Collections;
 import java.util.Set;
 
@@ -13,27 +15,21 @@ import org.apache.tika.mime.MediaType;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.parser.Parser;
 import org.apache.tika.parser.PasswordProvider;
-import org.apache.tika.parser.microsoft.JackcessDateTimeExtractor;
-import org.apache.tika.sax.ContentHandlerDecorator;
 import org.apache.tika.sax.XHTMLContentHandler;
-import org.xml.sax.Attributes;
 import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
-import org.xml.sax.helpers.AttributesImpl;
 
 import com.healthmarketscience.jackcess.Database;
 import com.healthmarketscience.jackcess.DatabaseBuilder;
 import com.healthmarketscience.jackcess.crypt.CryptCodecProvider;
+import com.healthmarketscience.jackcess.crypt.InvalidCredentialsException;
+import com.healthmarketscience.jackcess.impl.CodecProvider;
 import com.healthmarketscience.jackcess.util.LinkResolver;
 
 /**
- * Parser of MS Access databases. It is the JackcessParser of Tika with another
- * extractor, which keeps the time of the Date/Time values: the tables, the
- * queries, the embedded documents and the metadata are extracted by the code of
- * Tika.
- * <p>
- * The database is opened here, as JackcessParser does, because that parser
- * creates its extractor itself.
+ * Parser of MS Access databases. It opens them like the JackcessParser of Tika,
+ * but with another extractor, because the one of Tika loses part of the content
+ * and JackcessParser creates it itself.
  */
 @TikaComponent(name = "iped-jackcess-parser", spi = false)
 public class MSAccessParser implements Parser {
@@ -59,7 +55,7 @@ public class MSAccessParser implements Parser {
     public void parse(TikaInputStream stream, ContentHandler handler, Metadata metadata, ParseContext context)
             throws IOException, SAXException, TikaException {
 
-        XHTMLContentHandler xhtml = new XHTMLContentHandler(new TableNameHandler(handler), metadata, context);
+        XHTMLContentHandler xhtml = new XHTMLContentHandler(handler, metadata, context);
         xhtml.startDocument();
 
         String password = null;
@@ -71,9 +67,13 @@ public class MSAccessParser implements Parser {
         try {
             // the codec provider gives a wrong password error, instead of a missing codec one
             CryptCodecProvider codecProvider = password == null ? new CryptCodecProvider() : new CryptCodecProvider(password);
-            database = new DatabaseBuilder(stream.getFile()).setCodecProvider(codecProvider).setReadOnly(true).open();
+            MSAccessExtractor extractor = new MSAccessExtractor(xhtml, metadata, context);
+            File file = stream.getFile();
+            CodecProvider pageChecker = (channel, charset) -> new MSAccessPageChecker(
+                    codecProvider.createHandler(channel, charset), channel, file.length(), extractor);
+            database = open(new DatabaseBuilder(file).setCodecProvider(pageChecker).setReadOnly(true), extractor);
             database.setLinkResolver(IGNORE_LINK_RESOLVER);
-            new JackcessDateTimeExtractor(metadata, context).parse(database, xhtml);
+            extractor.extract(database);
 
         } catch (IOException e) {
             String message = e.getMessage();
@@ -89,36 +89,35 @@ public class MSAccessParser implements Parser {
             }
             throw e;
         } finally {
-            if (database != null) {
-                try {
-                    database.close();
-                } catch (IOException e) {
-                    // nothing to do
-                }
-            }
+            close(database);
         }
         xhtml.endDocument();
     }
 
     /**
-     * Writes the name of each table as its caption. The extractor of Tika puts the
-     * name only in an attribute of the table, which is not part of the text.
+     * Opens the database. Its catalog is read without the indexes, because a
+     * damaged one can hide tables. They are only used if the catalog can't be read
+     * without them.
      */
-    private static class TableNameHandler extends ContentHandlerDecorator {
-
-        TableNameHandler(ContentHandler handler) {
-            super(handler);
+    private static Database open(DatabaseBuilder builder, MSAccessExtractor extractor) throws IOException {
+        try {
+            return builder.setIgnoreBrokenSystemCatalogIndex(true).open();
+        } catch (ClosedChannelException | InvalidCredentialsException e) {
+            // the parsing was interrupted, or the password is wrong
+            throw e;
+        } catch (IOException | RuntimeException e) {
+            Database database = builder.setIgnoreBrokenSystemCatalogIndex(false).open();
+            extractor.addError(e);
+            return database;
         }
+    }
 
-        @Override
-        public void startElement(String uri, String localName, String name, Attributes atts) throws SAXException {
-            super.startElement(uri, localName, name, atts);
-            String tableName = "table".equals(localName) ? atts.getValue("name") : null;
-            if (tableName != null) {
-                super.startElement(uri, "caption", "caption", new AttributesImpl());
-                super.characters(tableName.toCharArray(), 0, tableName.length());
-                super.endElement(uri, "caption", "caption");
-                super.characters(new char[] { '\n' }, 0, 1);
+    private static void close(Database database) {
+        if (database != null) {
+            try {
+                database.close();
+            } catch (IOException e) {
+                // nothing to do
             }
         }
     }
