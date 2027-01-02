@@ -24,6 +24,7 @@ import org.roaringbitmap.RoaringBitmap;
 import iped.app.timelinegraph.IpedChartsPanel;
 import iped.app.timelinegraph.cache.persistance.CacheFolders;
 import iped.app.timelinegraph.cache.persistance.CachePersistance;
+import iped.app.timelinegraph.datasets.IpedTimelineDatasetManager;
 import iped.engine.core.Manager;
 import iped.viewers.api.IMultiSearchResultProvider;
 
@@ -37,14 +38,21 @@ public class IndexTimeStampCache implements TimeStampCache {
     Semaphore timeStampCacheSemaphore = new Semaphore(1);
     IMultiSearchResultProvider resultsProvider;
     IpedChartsPanel ipedChartsPanel;
+    private final IpedTimelineDatasetManager datasetManager;
     TimeZone timezone;
 
     private final TimelineCache timelineCache;
     TimeIndexedMap newCache;
     private volatile boolean cancelled = false;
 
-    public IndexTimeStampCache(IpedChartsPanel ipedChartsPanel, IMultiSearchResultProvider resultsProvider,
-            TimelineCache timelineCache) {
+    /**
+     * @param datasetManager
+     *            manager that has this cache, which may no longer be the one of the
+     *            panel when the cache is ready
+     */
+    public IndexTimeStampCache(IpedChartsPanel ipedChartsPanel, IpedTimelineDatasetManager datasetManager,
+            IMultiSearchResultProvider resultsProvider, TimelineCache timelineCache) {
+        this.datasetManager = datasetManager;
         this.timelineCache = timelineCache;
         this.newCache = new TimeIndexedMap(timelineCache);
         this.resultsProvider = resultsProvider;
@@ -73,20 +81,24 @@ public class IndexTimeStampCache implements TimeStampCache {
             if (periodClassesToCache.size() == 0) {
                 periodClassesToCache.add(ipedChartsPanel.getTimePeriodClass());
             }
-            // if the same cache is already being created, waits and uses it
-            synchronized (CachePersistance.getInstance().getCacheFolders().getLock(periodClassesToCache.get(0), timezone)) {
-                if (!cancelled && !loadCache()) {
-                    createCache();
-                }
-            }
+            loadOrCreateCache();
             if (!cancelled) {
-                ipedChartsPanel.getIpedTimelineDatasetManager().setCacheLoaded(true);
+                datasetManager.setCacheLoaded(true);
             }
         } catch (Exception e) {
             e.printStackTrace();
         } finally {
             Thread.currentThread().setPriority(oldPriority);
             timeStampCacheSemaphore.release();
+        }
+    }
+
+    void loadOrCreateCache() throws IOException {
+        // if the same cache is already being created, waits and uses it
+        synchronized (CachePersistance.getInstance().getCacheFolders().getLock(periodClassesToCache.get(0), timezone)) {
+            if (!cancelled && !loadCache()) {
+                createCache();
+            }
         }
     }
 

@@ -49,7 +49,7 @@ public class IpedTimelineDatasetManager {
 
         TimelineCache timelineCache = new TimelineCache();
         for (Class<? extends TimePeriod> period : periods) {
-            TimeStampCache timeStampCache = new IndexTimeStampCache(ipedChartsPanel, ipedChartsPanel.getResultsProvider(), timelineCache);
+            TimeStampCache timeStampCache = new IndexTimeStampCache(ipedChartsPanel, this, ipedChartsPanel.getResultsProvider(), timelineCache);
             timeStampCache.addTimePeriodClassToCache(period);
             timeStampCaches.add(timeStampCache);
         }
