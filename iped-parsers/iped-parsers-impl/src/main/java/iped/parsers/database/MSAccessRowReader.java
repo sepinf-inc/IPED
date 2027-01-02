@@ -186,6 +186,17 @@ class MSAccessRowReader {
         return buffer;
     }
 
+    RowIdImpl getRowId() {
+        return rowId;
+    }
+
+    /**
+     * Moves to a row that was read before.
+     */
+    void moveTo(RowIdImpl rowId) {
+        this.rowId = rowId;
+    }
+
     /**
      * Returns the value of a column in the current row.
      */

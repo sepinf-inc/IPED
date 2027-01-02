@@ -1,5 +1,6 @@
 package iped.parsers.database;
 
+import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -7,6 +8,8 @@ import java.io.File;
 import java.io.InputStream;
 import java.io.RandomAccessFile;
 import java.math.BigDecimal;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.time.LocalDateTime;
@@ -17,10 +20,13 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.TimeZone;
+import java.util.regex.Pattern;
+import javax.imageio.ImageIO;
 import org.apache.poi.poifs.filesystem.Ole10Native;
 import org.apache.poi.poifs.filesystem.POIFSFileSystem;
 import org.apache.tika.extractor.EmbeddedDocumentExtractor;
 import org.apache.tika.metadata.OfficeOpenXMLExtended;
+import com.healthmarketscience.jackcess.Column;
 import com.healthmarketscience.jackcess.ColumnBuilder;
 import com.healthmarketscience.jackcess.DataType;
 import com.healthmarketscience.jackcess.Database;
@@ -29,8 +35,13 @@ import com.healthmarketscience.jackcess.IndexBuilder;
 import com.healthmarketscience.jackcess.Row;
 import com.healthmarketscience.jackcess.Table;
 import com.healthmarketscience.jackcess.TableBuilder;
+import com.healthmarketscience.jackcess.complex.Attachment;
+import com.healthmarketscience.jackcess.complex.ComplexValueForeignKey;
+import com.healthmarketscience.jackcess.impl.JetFormat;
+import com.healthmarketscience.jackcess.impl.PageTypes;
 import com.healthmarketscience.jackcess.impl.RowIdImpl;
 import com.healthmarketscience.jackcess.impl.TableImpl;
+import com.healthmarketscience.jackcess.impl.complex.ComplexColumnInfoImpl;
 import com.healthmarketscience.jackcess.util.OleBlob;
 
 import iped.properties.ExtraProperties;
@@ -251,6 +262,160 @@ public class MSAccessParserTest extends TestCase {
     }
 
     @Test
+    public void testAttachmentsListsAndOldTexts() throws Exception {
+        // made with DAO
+        List<String> files = new ArrayList<>();
+        BodyContentHandler handler = new BodyContentHandler();
+        ParseContext context = new ParseContext();
+        context.set(EmbeddedDocumentExtractor.class, new EmbeddedDocumentExtractor() {
+            @Override
+            public boolean shouldParseEmbedded(Metadata metadata, ParseContext context) {
+                return true;
+            }
+
+            @Override
+            public void parseEmbedded(TikaInputStream stream, ContentHandler handler, Metadata metadata,
+                    ParseContext context, boolean outputHtml) throws IOException {
+                files.add(metadata.get(TikaCoreProperties.RESOURCE_NAME_KEY) + ": "
+                        + new String(stream.readAllBytes(), StandardCharsets.ISO_8859_1));
+            }
+        });
+        try (TikaInputStream stream = getStream("test-files/test_accessAttachments.accdb")) {
+            new MSAccessParser().parse(stream, handler, new Metadata(), context);
+        }
+        // the picture is stored without compression
+        assertEquals(List.of("first.txt: This is the first attached file.\r\n",
+                "picture.jpg: \u00ff\u00d8\u00ff\u00e0\0\u0010JFIF\0\u0001\u00ff\u00d9",
+                "second.txt: This is the second attached file.\r\n",
+                "first.txt: This is the first attached file.\r\n"), files);
+        String text = handler.toString();
+        // the two texts with older versions are in the same hidden table, and one of
+        // them is rich text
+        for (String value : new String[] { "red", "green", "blue", ", Remark: first text 1", ", Remark: second text 1",
+                ", Note: an old note", ", Note: a new note" }) {
+            assertTrue(value, text.contains(value));
+        }
+        // the third text was empty between two versions
+        String date = "[-0-9]{10} [:.0-9]+";
+        assertTrue(text, Pattern.compile("text 3\\s+" + date + ", Remark: \\s+" + date + ", Remark: third text 3")
+                .matcher(text).find());
+        assertTrue(text, text.contains("AllPeople: SELECT"));
+
+        // the preview has no files, but their names
+        context.set(EmbeddedDocumentExtractor.class, new EmbeddedDocumentExtractor() {
+            @Override
+            public boolean shouldParseEmbedded(Metadata metadata, ParseContext context) {
+                return false;
+            }
+
+            @Override
+            public void parseEmbedded(TikaInputStream stream, ContentHandler handler, Metadata metadata,
+                    ParseContext context, boolean outputHtml) {
+                fail();
+            }
+        });
+        handler = new BodyContentHandler();
+        try (TikaInputStream stream = getStream("test-files/test_accessAttachments.accdb")) {
+            new MSAccessParser().parse(stream, handler, new Metadata(), context);
+        }
+        assertTrue(handler.toString(), handler.toString().contains("picture.jpg"));
+    }
+
+    @Test
+    public void testDamagedAttachments() throws Exception {
+        File file = File.createTempFile("iped-access-test", ".accdb");
+        try {
+            try (InputStream stream = getStream("test-files/test_accessAttachments.accdb")) {
+                Files.write(file.toPath(), stream.readAllBytes());
+            }
+            List<Attachment> attachments;
+            List<Integer> hiddenTables = new ArrayList<>();
+            try (Database db = new DatabaseBuilder(file).setReadOnly(true).open()) {
+                Table table = db.getTable("People");
+                attachments = ((ComplexValueForeignKey) table.getNextRow().get("Files")).getAttachments();
+                for (Column column : table.getColumns()) {
+                    if (column.getType() == DataType.COMPLEX_TYPE) {
+                        Column key = ((ComplexColumnInfoImpl<?>) column.getComplexInfo())
+                                .getComplexValueForeignKeyColumn();
+                        hiddenTables.add(((TableImpl) key.getTable()).getTableDefPageNumber());
+                    }
+                }
+            }
+            // the values are found without the indexes of the hidden tables
+            ByteBuffer content = ByteBuffer.wrap(Files.readAllBytes(file.toPath())).order(ByteOrder.LITTLE_ENDIAN);
+            int indexes = 0;
+            for (int page = 0; page < content.capacity(); page += 4096) {
+                if (content.get(page) == PageTypes.INDEX_LEAF && hiddenTables.contains(content.getInt(page + 4))) {
+                    write(file, page / 4096, 0, new int[4096]);
+                    indexes++;
+                }
+            }
+            assertTrue(indexes >= hiddenTables.size());
+            List<byte[]> files = new ArrayList<>();
+            assertTrue(getLines(file, false, files).contains("green"));
+            assertEquals(4, files.size());
+            byte[] firstFile = files.get(0);
+
+            // the picture and the second text get a wrong length, also in the header of
+            // the picture. Then the text is no longer marked as compressed. Jackcess
+            // would never return from its header
+            for (int[] damage : new int[][] { { 1, 9 }, { 1, 4 }, { 2, 4 }, { 2, 0 } }) {
+                byte[] data = attachments.get(damage[0]).getEncodedFileData();
+                int place = new String(content.array(), StandardCharsets.ISO_8859_1)
+                        .indexOf(new String(data, StandardCharsets.ISO_8859_1)) + damage[1];
+                data[damage[1]]--;
+                content.put(place, data[damage[1]]);
+                write(file, place / 4096, place % 4096, data[damage[1]]);
+                files.clear();
+                getLines(file, true, files);
+                // extracted as it is, and the other files are still complete
+                assertEquals(4, files.size());
+                assertTrue(Arrays.equals(data, files.get(damage[0])));
+                assertTrue(Arrays.equals(firstFile, files.get(0)));
+                assertTrue(Arrays.equals(firstFile, files.get(3)));
+            }
+        } finally {
+            file.delete();
+        }
+    }
+
+    @Test
+    public void testOldTextsWithoutTheirDate() throws Exception {
+        File file = File.createTempFile("iped-access-test", ".accdb");
+        try {
+            try (InputStream stream = getStream("test-files/test_accessAttachments.accdb")) {
+                Files.write(file.toPath(), stream.readAllBytes());
+            }
+            int page = 0;
+            JetFormat format;
+            try (Database db = new DatabaseBuilder(file).setReadOnly(true).open()) {
+                TableImpl table = (TableImpl) db.getTable("People");
+                format = table.getFormat();
+                for (Column column : table.getColumns()) {
+                    if (column.getName().startsWith("VersionHistory")) {
+                        Column key = ((ComplexColumnInfoImpl<?>) column.getComplexInfo())
+                                .getComplexValueForeignKeyColumn();
+                        page = ((TableImpl) key.getTable()).getTableDefPageNumber();
+                    }
+                }
+            }
+            // the date in the definition of the hidden table becomes a number
+            byte[] content = Files.readAllBytes(file.toPath());
+            int place = format.OFFSET_INDEX_DEF_BLOCK
+                    + content[page * 4096 + format.OFFSET_NUM_INDEXES] * format.SIZE_INDEX_DEFINITION;
+            while (content[page * 4096 + place] != DataType.SHORT_DATE_TIME.getValue()) {
+                place += format.SIZE_COLUMN_HEADER;
+            }
+            write(file, page, place, DataType.DOUBLE.getValue());
+            String text = String.join("\n", getLines(file, true));
+            assertTrue(text, text.contains("Remark: first text 1"));
+            assertTrue(text, text.contains("third text 3"));
+        } finally {
+            file.delete();
+        }
+    }
+
+    @Test
     public void testFormsOfExtendedDates() throws Exception {
         File file = File.createTempFile("iped-access-test", ".accdb");
         try {
@@ -330,12 +495,16 @@ public class MSAccessParserTest extends TestCase {
     }
 
     private static List<String> getLines(File file, boolean isDamaged) throws Exception {
+        return getLines(file, isDamaged, new ArrayList<>());
+    }
+
+    private static List<String> getLines(File file, boolean isDamaged, List<byte[]> embeddedFiles) throws Exception {
         BodyContentHandler handler = new BodyContentHandler(-1);
         // an endless loop can't be interrupted
         Exception[] error = new Exception[1];
         Thread thread = new Thread(() -> {
             try {
-                parse(file, handler, new ArrayList<>());
+                parse(file, handler, embeddedFiles);
             } catch (Exception e) {
                 error[0] = e;
             }
@@ -829,6 +998,49 @@ public class MSAccessParserTest extends TestCase {
                 .addRow(link.toByteArray()), files);
         assertEquals(1, files.size());
         assertTrue(new String(files.get(0), StandardCharsets.US_ASCII).contains("C:\\photo.bmp"));
+    }
+
+    @Test
+    public void testPicturesFromTheClipboard() throws Exception {
+        // a green and a red pixel without the header of a BMP file: with 24 bits, with
+        // 8 and 1 bits and a palette, and with 32 bits and masks for the colors
+        String header = "28000000020000000100000001001800000000000000000000000000000000000000000000000000";
+        String greenAndRed = "00ff00000000ff00";
+        String[] bitmaps = { header + "00ff000000ff0000",
+                header.replace("01001800", "01000800").replaceAll("0{16}$", "0200000000000000") + greenAndRed
+                        + "00010000",
+                header.replace("01001800", "01000100") + greenAndRed + "40000000",
+                header.replace("0100180000000000", "0100200003000000") + "0000ff0000ff0000ff000000" + greenAndRed };
+        String oldBitmap = "0c000000020001000100180000ff000000ff0000" + "00".repeat(40);
+        String metafile = "0100090000030c000000000003000000000003000000000000000000";
+        List<byte[]> files = new ArrayList<>();
+        getText(db -> {
+            Table table = new TableBuilder("Pictures").addColumn(new ColumnBuilder("Data", DataType.OLE)).toTable(db);
+            for (String bitmap : bitmaps) {
+                table.addRow(getPicture("DIB", bitmap));
+            }
+            // with the kind of the size, 10 mm x 20 mm
+            table.addRow(getPicture("METAFILEPICT", "0800e803d0070000" + metafile));
+            // another kind of size, and a bitmap with the oldest kind of description
+            table.addRow(getPicture("METAFILEPICT", "0100e803d0070000" + metafile));
+            table.addRow(getPicture("DIB", oldBitmap));
+        }, files);
+        assertEquals(7, files.size());
+        for (int i = 0; i < bitmaps.length; i++) {
+            BufferedImage image = ImageIO.read(new ByteArrayInputStream(files.get(i)));
+            assertEquals(2, image.getWidth());
+            assertEquals("bitmap " + i, 0xff00ff00, image.getRGB(0, 0));
+            assertEquals("bitmap " + i, 0xffff0000, image.getRGB(1, 0));
+        }
+        // the size in hundredths of a millimeter (2540 in an inch), and a checksum
+        assertEquals("d7cdc69a000000000000e803d007ec0900000000c55a" + metafile, HexFormat.of().formatHex(files.get(4)));
+        assertEquals(metafile, HexFormat.of().formatHex(files.get(5)));
+        assertEquals(oldBitmap, HexFormat.of().formatHex(files.get(6)));
+    }
+
+    private static OleBlob getPicture(String type, String bytes) throws IOException {
+        return new OleBlob.Builder().setOtherBytes(HexFormat.of().parseHex(bytes)).setPackagePrettyName("Picture")
+                .setPackageClassName("Picture").setPackageTypeName(type).toBlob();
     }
 
     @Test

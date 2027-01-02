@@ -1,6 +1,8 @@
 package iped.parsers.database;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.math.BigDecimal;
 import java.nio.ByteBuffer;
@@ -15,11 +17,14 @@ import java.time.temporal.ChronoField;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
+import java.util.zip.InflaterInputStream;
 
 import org.apache.poi.poifs.filesystem.DirectoryNode;
 import org.apache.poi.poifs.filesystem.DocumentEntry;
@@ -60,7 +65,14 @@ import com.healthmarketscience.jackcess.RowId;
 import com.healthmarketscience.jackcess.Table;
 import com.healthmarketscience.jackcess.TableDefinition;
 import com.healthmarketscience.jackcess.TableMetaData;
+import com.healthmarketscience.jackcess.complex.ComplexColumnInfo;
+import com.healthmarketscience.jackcess.complex.ComplexValueForeignKey;
 import com.healthmarketscience.jackcess.impl.DatabaseImpl;
+import com.healthmarketscience.jackcess.impl.RowIdImpl;
+import com.healthmarketscience.jackcess.impl.complex.AttachmentColumnInfoImpl;
+import com.healthmarketscience.jackcess.impl.complex.ComplexColumnInfoImpl;
+import com.healthmarketscience.jackcess.impl.complex.MultiValueColumnInfoImpl;
+import com.healthmarketscience.jackcess.impl.complex.VersionHistoryColumnInfoImpl;
 import com.healthmarketscience.jackcess.impl.query.QueryImpl;
 import com.healthmarketscience.jackcess.query.Query;
 import com.healthmarketscience.jackcess.util.OleBlob;
@@ -90,6 +102,8 @@ class MSAccessExtractor {
     private static final int MAX_CATALOG_ERRORS = 1000;
     // in the header of an OLE object
     private static final int OLE_LINK = 1;
+    // how Access stores the older version of a text that was empty
+    private static final String EMPTY_VERSION = "\0";
 
     private final XHTMLContentHandler xhtml;
     private final Metadata metadata;
@@ -321,10 +335,13 @@ class MSAccessExtractor {
 
     private void writeTable(Table table) throws IOException, SAXException {
         List<? extends Column> columns = table.getColumns();
-        Set<Column> richTextColumns = new HashSet<>();
+        Set<String> richTextColumns = new HashSet<>();
+        Map<Column, ComplexValues> complexValues = new HashMap<>();
         for (Column column : columns) {
             if (isRichText(column)) {
-                richTextColumns.add(column);
+                richTextColumns.add(column.getName());
+            } else if (column.getType() == DataType.COMPLEX_TYPE) {
+                complexValues.put(column, read(() -> findComplexValues(column)));
             }
         }
         startTable(table.getName(), columns);
@@ -335,8 +352,13 @@ class MSAccessExtractor {
             for (Column column : columns) {
                 xhtml.startElement("td");
                 Object value = read(() -> rows.getValue(column));
-                if (value != null) {
-                    writeValue(value, column, richTextColumns.contains(column));
+                if (value instanceof ComplexValueForeignKey) {
+                    ComplexValues values = complexValues.get(column);
+                    if (values != null) {
+                        writeComplexField(((ComplexValueForeignKey) value).get(), column, values, richTextColumns);
+                    }
+                } else if (value != null) {
+                    writeValue(value, column, richTextColumns.contains(column.getName()));
                 }
                 xhtml.endElement("td");
             }
@@ -382,7 +404,7 @@ class MSAccessExtractor {
             }
         }
         xhtml.startElement("div", "type", "sqlQuery");
-        xhtml.characters(sql.toString());
+        xhtml.characters(query.getName() + ": " + sql);
         xhtml.endElement("div");
     }
 
@@ -395,10 +417,120 @@ class MSAccessExtractor {
             extractFile((byte[]) value, null);
         } else if (isRichText) {
             xhtml.characters(getTextOfHtml((String) value));
-        } else if (column.getType() != DataType.COMPLEX_TYPE) {
-            // complex fields only have the key of their values in another table
+        } else {
             xhtml.characters(toText(value, column.getType()));
         }
+    }
+
+    /**
+     * The rows of a hidden table, by the key of the field that they belong to.
+     */
+    private record ComplexValues(MSAccessRowReader reader, Map<Object, List<RowIdImpl>> rows) {
+    }
+
+    /**
+     * A field for attached files, for several entries of a list, or for all
+     * versions of a text only has a key. The values are in a hidden table. Its
+     * index isn't used, because it can be damaged.
+     */
+    private ComplexValues findComplexValues(Column column) throws ClosedChannelException {
+        Column key = ((ComplexColumnInfoImpl<?>) column.getComplexInfo()).getComplexValueForeignKeyColumn();
+        ComplexValues values = new ComplexValues(new MSAccessRowReader(key.getTable()), new HashMap<>());
+        while (moveToNextRow(values.reader)) {
+            values.rows.computeIfAbsent(read(() -> values.reader.getValue(key)), k -> new ArrayList<>())
+                    .add(values.reader.getRowId());
+        }
+        return values;
+    }
+
+    private void writeComplexField(Object key, Column column, ComplexValues values, Set<String> richTextColumns)
+            throws IOException, SAXException {
+        ComplexColumnInfo<?> info = column.getComplexInfo();
+        for (RowIdImpl rowId : values.rows.getOrDefault(key, List.of())) {
+            values.reader.moveTo(rowId);
+            if (info instanceof AttachmentColumnInfoImpl) {
+                AttachmentColumnInfoImpl attachment = (AttachmentColumnInfoImpl) info;
+                Object name = read(() -> values.reader.getValue(attachment.getFileNameColumn()));
+                Object data = read(() -> values.reader.getValue(attachment.getFileDataColumn()));
+                extractAttachment((String) name, data == null ? new byte[0] : (byte[]) data);
+            } else if (info instanceof MultiValueColumnInfoImpl) {
+                Column entry = ((MultiValueColumnInfoImpl) info).getValueColumn();
+                Object value = read(() -> values.reader.getValue(entry));
+                if (value != null) {
+                    xhtml.element("p", toText(value, entry.getType()));
+                }
+            } else if (info instanceof VersionHistoryColumnInfoImpl) {
+                writeVersion((VersionHistoryColumnInfoImpl) info, values.reader, richTextColumns);
+            }
+        }
+    }
+
+    /**
+     * A table has one hidden table for all its texts with older versions, with a
+     * column for each of them. Only the text that was changed has a value.
+     */
+    private void writeVersion(VersionHistoryColumnInfoImpl info, MSAccessRowReader reader, Set<String> richTextColumns)
+            throws IOException, SAXException {
+        // the column is missing if the definition of the hidden table is damaged
+        Object date = read(() -> reader.getValue(info.getModifiedDateColumn()));
+        for (Column column : info.getComplexValueForeignKeyColumn().getTable().getColumns()) {
+            Object value = column.getType() == DataType.MEMO ? read(() -> reader.getValue(column)) : null;
+            if (value != null) {
+                String text = value.equals(EMPTY_VERSION) ? "" : (String) value;
+                xhtml.element("p", (date == null ? "" : toText(date, DataType.SHORT_DATE_TIME) + ", ")
+                        + column.getName() + ": "
+                        + (richTextColumns.contains(column.getName()) ? getTextOfHtml(text) : text));
+            }
+        }
+    }
+
+    private void extractAttachment(String name, byte[] data) throws IOException, SAXException {
+        if (data.length > 0 && read(() -> checkAttachment(data)) != null) {
+            extractFile(TikaInputStream.get(() -> openAttachment(data), new TemporaryResources(), null),
+                    getMetadata(name));
+        } else {
+            // damaged: extracted as it is
+            extractFile(data, name);
+        }
+    }
+
+    /**
+     * An attached file is stored after a header with its extension. Access
+     * compresses both, but not for kinds of files that are compressed already, such
+     * as jpg. Before them stand a number for that and their length.
+     */
+    private static InputStream openAttachment(byte[] data) throws IOException {
+        InputStream stream = openStoredAttachment(data);
+        // the header begins with its length
+        stream.skipNBytes(readNumber(stream) - 4);
+        return stream;
+    }
+
+    private static InputStream openStoredAttachment(byte[] data) throws IOException {
+        InputStream stream = new ByteArrayInputStream(data);
+        boolean isCompressed = readNumber(stream) == 1;
+        stream.skipNBytes(4);
+        return isCompressed ? new InflaterInputStream(stream) : stream;
+    }
+
+    private static int readNumber(InputStream stream) throws IOException {
+        return ByteBuffer.wrap(stream.readNBytes(4)).order(ByteOrder.LITTLE_ENDIAN).getInt();
+    }
+
+    /**
+     * Reads the file once to see if it is damaged, without a copy in memory.
+     * Jackcess 5.0.4 never returns if its header is damaged.
+     */
+    private static boolean checkAttachment(byte[] data) throws IOException {
+        int length = ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN).getInt(4);
+        try (InputStream stream = openStoredAttachment(data)) {
+            int headerLength = readNumber(stream);
+            stream.skipNBytes(length - 4);
+            if (headerLength < 4 || headerLength > length || stream.read() != -1) {
+                throw new IOException("Damaged attached file");
+            }
+        }
+        return true;
     }
 
     private boolean isRichText(Column column) throws ClosedChannelException {
@@ -482,8 +614,12 @@ class MSAccessExtractor {
             OleBlob.SimplePackageContent file = (OleBlob.SimplePackageContent) content;
             extractFile(file.getStream().readAllBytes(), file.getFileName(), file.getFilePath(),
                     file.getLocalFilePath());
-        } else if (content instanceof OleBlob.EmbeddedContent) {
-            extractFile(((OleBlob.EmbeddedContent) content).getStream().readAllBytes(), null);
+        } else if (content instanceof OleBlob.OtherContent) {
+            OleBlob.OtherContent file = (OleBlob.OtherContent) content;
+            if (file.length() > 0) {
+                extractFile(TikaInputStream.get(() -> MSAccessPicture.open(file), new TemporaryResources(), null),
+                        new Metadata());
+            }
         } else {
             extractFile(bytes, null);
         }
@@ -574,8 +710,12 @@ class MSAccessExtractor {
 
     private void extractFile(TikaInputStream stream, Metadata fileMetadata) throws IOException, SAXException {
         try (stream) {
+            String name = fileMetadata.get(TikaCoreProperties.RESOURCE_NAME_KEY);
             if (extractor.shouldParseEmbedded(fileMetadata, context)) {
                 extractor.parseEmbedded(stream, xhtml, fileMetadata, context, true);
+            } else if (name != null) {
+                // in the preview, which has no files
+                xhtml.element("p", name);
             }
         }
     }
