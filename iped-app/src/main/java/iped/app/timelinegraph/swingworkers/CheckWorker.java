@@ -24,8 +24,7 @@ public class CheckWorker extends HighlightWorker {
 
     @Override
     public void processResultsItem(JTable t, int i) {
-        Boolean checked = (Boolean) t.getModel().getValueAt(i, 1);
-        t.getModel().setValueAt(!checked.booleanValue(), i, 1);
+        t.getModel().setValueAt(highlight, i, 1);
     }
 
     @Override

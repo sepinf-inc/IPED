@@ -114,10 +114,8 @@ public class DataItemPopupMenu extends AppPopupMenu implements ActionListener {
             bsCheck.execute();
         }
         if (e.getSource() == checkPeriodItens) {
-            long timestamp = (long) chartEntity.getDataset().getXValue(chartEntity.getSeriesIndex(), chartEntity.getItem());
-            Date start = new Date(timestamp);
-            Date end = new Date(timestamp + (long) ipedChartPanel.getIpedChartsPanel().getTimePeriodLength() - 1l);
-            ipedChartPanel.getIpedChartsPanel().checkItemsOnInterval(start, end, false);
+            Date[] period = getBarPeriod((IntervalXYDataset) chartEntity.getDataset(), chartEntity.getSeriesIndex(), chartEntity.getItem());
+            ipedChartPanel.getIpedChartsPanel().checkItemsOnInterval(period[0], period[1], false);
         }
     }
 
