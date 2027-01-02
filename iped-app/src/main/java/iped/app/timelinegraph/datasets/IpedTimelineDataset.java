@@ -998,6 +998,11 @@ public class IpedTimelineDataset extends AbstractIntervalXYDataset implements Cl
         return clone;
     }
 
+    @Override
+    public int[] getSeriesWithEvents(int item) {
+        return accumulator.getSeriesWithEvents(item);
+    }
+
     public List<IItemId> bitSetItems(String eventType, RoaringBitmap bs) {
         StringBuffer timeFilter = new StringBuffer();
         timeFilter.append("timeEvent:\"");
@@ -1197,6 +1202,16 @@ public class IpedTimelineDataset extends AbstractIntervalXYDataset implements Cl
                 }
             }
 
+        }
+
+        int[] getSeriesWithEvents(int row) {
+            // periods may be loaded by other threads while the chart is drawn
+            synchronized (rowTimestamps) {
+                if (row >= counts.size()) {
+                    return new int[0];
+                }
+                return counts.get(row).keySet().stream().mapToInt(Integer::intValue).sorted().toArray();
+            }
         }
 
         void remove(TimePeriod t) {
