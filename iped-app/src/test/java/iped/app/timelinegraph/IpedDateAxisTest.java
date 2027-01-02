@@ -9,6 +9,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.TimeZone;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.jfree.data.time.Day;
 import org.jfree.data.time.Hour;
@@ -35,6 +36,33 @@ public class IpedDateAxisTest {
         check("2020-06-15T00:00:00Z", "2020-06-16T00:00:00Z", Day.class, "2020-06-15T03:00:00Z");
         axis.setTimeZone(TimeZone.getTimeZone("Asia/Tokyo"));
         check("2020-06-14T15:00:00Z", "2020-06-15T15:00:00Z", Day.class, "2020-06-15T03:00:00Z");
+    }
+
+    @Test
+    public void newTimeZoneIsUsedIfItChangesWhileAPeriodIsCreated() {
+        TimeZone tokyo = TimeZone.getTimeZone("Asia/Tokyo");
+        AtomicBoolean changeNow = new AtomicBoolean();
+        IpedDateAxis axis = new IpedDateAxis("Date", null) {
+            @Override
+            public TimeZone getTimeZone() {
+                TimeZone current = super.getTimeZone();
+                if (changeNow != null && changeNow.getAndSet(false)) {
+                    setTimeZone(tokyo); // as the user would do while a dataset is created in another thread
+                }
+                return current;
+            }
+        };
+        axis.setTimeZone(TimeZone.getTimeZone("UTC"));
+        Date date = Date.from(Instant.parse("2020-06-15T03:00:00Z"));
+
+        changeNow.set(true);
+        axis.getDateOnConfiguredTimePeriod(Day.class, date);
+        if (changeNow.getAndSet(false)) { // the time zone was not read
+            axis.setTimeZone(tokyo);
+        }
+
+        assertEquals(Instant.parse("2020-06-14T15:00:00Z"),
+                axis.getDateOnConfiguredTimePeriod(Day.class, date).getStart().toInstant());
     }
 
     @Test

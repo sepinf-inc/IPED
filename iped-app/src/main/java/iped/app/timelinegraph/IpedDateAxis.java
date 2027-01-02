@@ -239,15 +239,12 @@ public class IpedDateAxis extends DateAxis implements MouseResponsiveChartEntity
         return super.findMaximumTickLabelHeight(ticks, g2, drawArea, vertical) * 2;// doubled as tick labels upper text are painted bellow main tick label
     }
 
-    private volatile Calendar calendarInstance;
+    // Replaced only when the time zone changes and never modified, as datasets of
+    // other threads clone it
+    private volatile Calendar periodCalendar = DateUtil.newPeriodCalendar(getTimeZone());
 
     public TimePeriod getDateOnConfiguredTimePeriod(Class<? extends TimePeriod> timePeriodClass, Date date) {
-        Calendar instance = calendarInstance; // may be set to null by another thread
-        if (instance == null) {
-            instance = DateUtil.newPeriodCalendar(getTimeZone());
-            calendarInstance = instance;
-        }
-        Calendar cal = (Calendar) instance.clone();
+        Calendar cal = (Calendar) periodCalendar.clone();
         try {
             TimePeriod t = _getDateOnConfiguredTimePeriod(timePeriodClass, date, cal);
             return t;
@@ -341,7 +338,7 @@ public class IpedDateAxis extends DateAxis implements MouseResponsiveChartEntity
         }
 
         super.setTimeZone(zone);
-        calendarInstance = null; // created again with the new time zone
+        periodCalendar = DateUtil.newPeriodCalendar(zone);
     }
 
     public DateFormat getLongDateFormaterTickUnit(DateTickUnit dateTickUnit) {
