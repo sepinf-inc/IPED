@@ -299,7 +299,8 @@ public class IpedTimelineDataset extends AbstractIntervalXYDataset implements Cl
 
     int MEMORY_WINDOW_CACHE_PROPORTION = 2;// how many times the visible range the memory window will load, forward and
                                            // backward.
-    List<CacheTimePeriodEntry> memoryWindowCache = new ArrayList<CacheTimePeriodEntry>();
+    // periods already loaded, looked up once for each period of the cache in every reload
+    Set<CacheTimePeriodEntry> memoryWindowCache = new HashSet<CacheTimePeriodEntry>();
 
     static public Date MIN_DATE = DateUtil.newLocalDate(0, 0, 1);// 01/01/1900 is the min JfreeChart date
     static public Date MAX_DATE = DateUtil.newLocalDate(8099, 11, 31);// 01/01/9999 is the maxJfreeChart date
@@ -998,6 +999,11 @@ public class IpedTimelineDataset extends AbstractIntervalXYDataset implements Cl
         return clone;
     }
 
+    @Override
+    public int[] getSeriesWithEvents(int item) {
+        return accumulator.getSeriesWithEvents(item);
+    }
+
     public List<IItemId> bitSetItems(String eventType, RoaringBitmap bs) {
         StringBuffer timeFilter = new StringBuffer();
         timeFilter.append("timeEvent:\"");
@@ -1197,6 +1203,16 @@ public class IpedTimelineDataset extends AbstractIntervalXYDataset implements Cl
                 }
             }
 
+        }
+
+        int[] getSeriesWithEvents(int row) {
+            // periods may be loaded by other threads while the chart is drawn
+            synchronized (rowTimestamps) {
+                if (row >= counts.size()) {
+                    return new int[0];
+                }
+                return counts.get(row).keySet().stream().mapToInt(Integer::intValue).sorted().toArray();
+            }
         }
 
         void remove(TimePeriod t) {

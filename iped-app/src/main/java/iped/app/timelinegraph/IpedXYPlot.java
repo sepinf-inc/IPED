@@ -25,8 +25,10 @@ import org.jfree.chart.util.Args;
 import org.jfree.data.DomainOrder;
 import org.jfree.data.general.DatasetUtils;
 import org.jfree.data.xy.AbstractIntervalXYDataset;
+import org.jfree.data.xy.IntervalXYDataset;
 import org.jfree.data.xy.XYDataset;
 
+import iped.app.timelinegraph.datasets.TimelineDataset;
 import iped.app.ui.themes.Theme;
 
 public class IpedXYPlot extends XYPlot {
@@ -304,6 +306,24 @@ public class IpedXYPlot extends XYPlot {
             // reset cached min/max rendered value in X axis
             renderer.minEndX = null;
             renderer.maxStartX = null;
+
+            if (dataset instanceof TimelineDataset && dataset instanceof IntervalXYDataset) {
+                // Periods loaded for a wider range are kept in the dataset after a zoom, and
+                // each period has events of only a few series. So skip whole periods out of
+                // view and the series without events, instead of testing each combination.
+                TimelineDataset timelineDataset = (TimelineDataset) dataset;
+                IntervalXYDataset intervalDataset = (IntervalXYDataset) dataset;
+                for (int pass = 0; pass < passCount; pass++) {
+                    for (int item = 0; item < dataset.getItemCount(0); item++) {
+                        if (renderer.isInView(intervalDataset.getStartXValue(0, item), intervalDataset.getEndXValue(0, item), dataArea, xAxis, getDomainAxisEdge())) {
+                            for (int series : timelineDataset.getSeriesWithEvents(item)) {
+                                renderer.drawItem(g2, state, dataArea, info, this, xAxis, yAxis, dataset, series, item, crosshairState, pass);
+                            }
+                        }
+                    }
+                }
+                return foundData;
+            }
 
             for (int pass = 0; pass < passCount; pass++) {
                 int seriesCount = dataset.getSeriesCount();

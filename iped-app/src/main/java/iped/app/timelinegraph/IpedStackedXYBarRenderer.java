@@ -131,6 +131,25 @@ public class IpedStackedXYBarRenderer extends StackedXYBarRenderer {
     Double maxStartX;
     Double minEndX;
 
+    private static double getViewLimit(Rectangle2D dataArea) {
+        return 2 * dataArea.getWidth();
+    }
+
+    /**
+     * Tells if some part of an interval of the domain axis may be in the drawn area.
+     * The limits are computed once for each drawing of the plot.
+     */
+    boolean isInView(double startX, double endX, Rectangle2D dataArea, ValueAxis domainAxis, RectangleEdge edge) {
+        // Convert both viewport edges to timestamps before culling bars on an inverted axis.
+        if (minEndX == null) {
+            double left = domainAxis.java2DToValue(0, dataArea, edge);
+            double right = domainAxis.java2DToValue(getViewLimit(dataArea), dataArea, edge);
+            minEndX = Math.min(left, right);
+            maxStartX = Math.max(left, right);
+        }
+        return endX >= minEndX && startX <= maxStartX;
+    }
+
     /**
      * Draws the visual representation of a single data item.
      *
@@ -187,15 +206,7 @@ public class IpedStackedXYBarRenderer extends StackedXYBarRenderer {
             return;
         }
 
-        // Convert both viewport edges to timestamps before culling bars on an inverted axis.
-        double limit = 2 * dataArea.getWidth();
-        if (minEndX == null) {
-            double left = domainAxis.java2DToValue(0, dataArea, edgeD);
-            double right = domainAxis.java2DToValue(limit, dataArea, edgeD);
-            minEndX = Math.min(left, right);
-            maxStartX = Math.max(left, right);
-        }
-        if (endX < minEndX || startX > maxStartX) {
+        if (!isInView(startX, endX, dataArea, domainAxis, edgeD)) {
             return;
         }
 
@@ -203,7 +214,7 @@ public class IpedStackedXYBarRenderer extends StackedXYBarRenderer {
         double x2 = domainAxis.valueToJava2D(endX, dataArea, edgeD);
         double translatedStartX = Math.min(x1, x2);
         double translatedEndX = Math.max(x1, x2);
-        if (translatedEndX < 0 || translatedStartX > limit) {
+        if (translatedEndX < 0 || translatedStartX > getViewLimit(dataArea)) {
             return;
         }
 
