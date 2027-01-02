@@ -257,10 +257,10 @@ public class DateUtil {
         int offset = timeZone.getOffset(time);
         long unit = Math.floorDiv(time + offset, unitMillis);
         long start = unit * unitMillis - offset;
-        int startOffset = timeZone.getOffset(start);
-        if (startOffset != offset && Math.floorDiv(start + startOffset, unitMillis) != unit) {
+        if (timeZone.getOffset(start) != offset) {
             // The offset changed after this instant, which is in another hour (e.g. clocks
-            // advanced from 02:00 to 02:30): the unit starts at the change.
+            // advanced from 02:00 to 02:30) or in the first time of the same one (e.g. they
+            // were put back from 02:00 to 01:30): the unit starts at the change.
             start = findOffsetChange(timeZone, start, time);
         }
         return new Date(start);

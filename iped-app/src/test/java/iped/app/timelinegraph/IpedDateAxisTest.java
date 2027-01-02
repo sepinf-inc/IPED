@@ -80,8 +80,9 @@ public class IpedDateAxisTest {
                 check("2020-11-01T04:00:00Z", "2020-11-02T05:00:00Z", Day.class, date);
                 check("2020-11-01T04:00:00Z", "2020-11-08T05:00:00Z", Week.class, date);
                 check("2020-11-01T04:00:00Z", "2020-12-01T05:00:00Z", Month.class, date);
-                check("2020-11-01T04:00:00Z", "2020-11-01T06:00:00Z", Hour.class, date);
             }
+            check("2020-11-01T04:00:00Z", "2020-11-01T05:00:00Z", Hour.class, "2020-11-01T04:30:00Z");
+            check("2020-11-01T05:00:00Z", "2020-11-01T06:00:00Z", Hour.class, "2020-11-01T05:30:00Z");
             check("2020-10-31T04:00:00Z", "2020-11-01T04:00:00Z", Day.class, "2020-11-01T03:30:00Z");
         } finally {
             Locale.setDefault(defaultLocale);
@@ -89,11 +90,28 @@ public class IpedDateAxisTest {
     }
 
     @Test
-    public void hourThatHappensTwiceIsASinglePeriod() {
+    public void hoursThatHappenTwiceAreSeparatePeriods() {
         axis.setTimeZone(TimeZone.getTimeZone("Europe/Berlin"));
-        check("2020-10-25T00:00:00Z", "2020-10-25T02:00:00Z", Hour.class, "2020-10-25T00:30:00Z");
-        check("2020-10-25T00:00:00Z", "2020-10-25T02:00:00Z", Hour.class, "2020-10-25T01:30:00Z");
-        check("2020-10-25T02:00:00Z", "2020-10-25T03:00:00Z", Hour.class, "2020-10-25T02:30:00Z");
+        for (String hour : new String[] { "2020-10-24T23:", "2020-10-25T00:", "2020-10-25T01:", "2020-10-25T02:" }) {
+            Instant start = Instant.parse(hour + "00:00Z");
+            check(start.toString(), start.plusSeconds(3600).toString(), Hour.class, hour + "00:00Z");
+            check(start.toString(), start.plusSeconds(3600).toString(), Hour.class, hour + "30:00Z");
+        }
+        assertNotEquals(period(Hour.class, "2020-10-25T00:30:00Z"), period(Hour.class, "2020-10-25T01:30:00Z"));
+        assertEquals(period(Hour.class, "2020-10-25T00:10:00Z"), period(Hour.class, "2020-10-25T00:30:00Z"));
+    }
+
+    @Test
+    public void hoursAreCutWhenTheClocksChangeInTheMiddleOfThem() {
+        // from 02:00 to 01:30
+        axis.setTimeZone(TimeZone.getTimeZone("Australia/Lord_Howe"));
+        check("2020-04-04T14:00:00Z", "2020-04-04T15:00:00Z", Hour.class, "2020-04-04T14:45:00Z");
+        check("2020-04-04T15:00:00Z", "2020-04-04T15:30:00Z", Hour.class, "2020-04-04T15:10:00Z");
+        check("2020-04-04T15:30:00Z", "2020-04-04T16:30:00Z", Hour.class, "2020-04-04T15:45:00Z");
+        // from 00:01 to 01:01
+        axis.setTimeZone(TimeZone.getTimeZone("America/Goose_Bay"));
+        check("2010-03-14T04:00:00Z", "2010-03-14T04:01:00Z", Hour.class, "2010-03-14T04:00:30Z");
+        check("2010-03-14T04:01:00Z", "2010-03-14T05:00:00Z", Hour.class, "2010-03-14T04:30:00Z");
     }
 
     @Test
@@ -152,9 +170,12 @@ public class IpedDateAxisTest {
                             assertEquals(id + " " + date.toInstant(), 60000, length);
                         }
                     }
-                    if (t.isOverlap()) {
-                        checkHasDate(id, Hour.class, date);
-                    }
+                    TimePeriod hour = checkHasDate(id, Hour.class, date);
+                    String msg = id + " " + date.toInstant();
+                    assertEquals(msg, hour.getStart(), DateUtil.getPeriodStart(Hour.class, date.getTime(), zone));
+                    // neighbor periods don't overlap
+                    Date previous = new Date(hour.getStart().getTime() - 1);
+                    assertEquals(msg, previous, axis.getDateOnConfiguredTimePeriod(Hour.class, previous).getEnd());
                 }
             }
         }

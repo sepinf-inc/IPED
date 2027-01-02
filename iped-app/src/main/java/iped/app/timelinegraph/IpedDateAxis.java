@@ -274,7 +274,7 @@ public class IpedDateAxis extends DateAxis implements MouseResponsiveChartEntity
         if (timePeriodClass == Day.class) {
             return new Day(date, cal);
         } else if (timePeriodClass == Hour.class) {
-            return new Hour(date, cal);
+            return separateRepeatedTimes(new Hour(date, cal), timePeriodClass, 60 * 60 * 1000L, date, cal);
         } else if (timePeriodClass == Year.class) {
             return new Year(date, cal);
         } else if (timePeriodClass == Quarter.class) {
@@ -294,9 +294,9 @@ public class IpedDateAxis extends DateAxis implements MouseResponsiveChartEntity
                 }
             };
         } else if (timePeriodClass == Minute.class) {
-            return separateRepeatedTimes(new Minute(date, cal), date, 60 * 1000L, cal);
+            return separateRepeatedTimes(new Minute(date, cal), timePeriodClass, 60 * 1000L, date, cal);
         } else if (timePeriodClass == Second.class) {
-            return separateRepeatedTimes(new Second(date, cal), date, 1000L, cal);
+            return separateRepeatedTimes(new Second(date, cal), timePeriodClass, 1000L, date, cal);
         } else if (timePeriodClass == Millisecond.class) {
             return new Millisecond(date, cal);
         } else if (timePeriodClass == FixedMillisecond.class) {
@@ -306,23 +306,23 @@ public class IpedDateAxis extends DateAxis implements MouseResponsiveChartEntity
     }
 
     /**
-     * When clocks are put back, the minutes and seconds of an hour happen twice. The
-     * classes of JFreeChart only have the local time, so they can't tell one from
-     * the other.
+     * When clocks are put back, an hour happens twice, with its minutes and seconds.
+     * The classes of JFreeChart only have the local time, so they can't tell one
+     * from the other.
      *
-     * @return the given minute or second or, if it isn't the one that has the date,
-     *         a period with the right limits
+     * @return the given hour, minute or second or, if its limits aren't the ones of
+     *         the period that has the date, another one with the right limits
      */
-    private static TimePeriod separateRepeatedTimes(RegularTimePeriod period, Date date, long unitMillis, Calendar cal) {
-        Class<? extends TimePeriod> unit = unitMillis == 1000L ? Second.class : Minute.class;
+    private static TimePeriod separateRepeatedTimes(RegularTimePeriod period, Class<? extends TimePeriod> unit,
+            long unitMillis, Date date, Calendar cal) {
         long start = DateUtil.getPeriodStart(unit, date.getTime(), cal.getTimeZone()).getTime();
         long end = start + unitMillis - 1;
+        long lastStart = DateUtil.getPeriodStart(unit, end, cal.getTimeZone()).getTime();
+        if (lastStart > date.getTime()) { // clocks changed in the middle of the period
+            end = lastStart - 1;
+        }
         if (period.getFirstMillisecond() == start && period.getLastMillisecond() == end) {
             return period;
-        }
-        long lastStart = DateUtil.getPeriodStart(unit, end, cal.getTimeZone()).getTime();
-        if (lastStart > date.getTime()) { // clocks changed in the middle of the minute
-            end = lastStart - 1;
         }
         return new SimpleTimePeriod(start, end);
     }
